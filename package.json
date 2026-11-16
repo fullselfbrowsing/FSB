@@ -30,6 +30,7 @@
     "test:openai-request": "node tests/openai-agent-request.test.js",
     "test:grok-build": "npm --prefix mcp run build && node tests/mcp-grok-build-adapter.test.js && node tests/mcp-grok-acp-compatibility.test.js",
     "test:grok-compatibility:live": "npm --prefix mcp run build && node scripts/check-grok-compatibility.mjs",
+    "test:provider-cache:live": "node scripts/check-provider-cache.mjs",
     "test:lattice": "node tests/lattice-public-package.test.js && node tests/lattice-smoke.test.js && node tests/lattice-tripwire-smoke.test.js && node tests/lattice-checkpoint-smoke.test.js && node tests/lattice-providers-smoke.test.js && node tests/lattice-survivability-smoke.test.js && node tests/lattice-provider-bridge-smoke.test.js && node tests/lattice-host-step-transition-smoke.test.js && node tests/lattice-session-replay.test.js && node --test tests/lattice-replay-playback.test.js && node tests/lattice-replay-background-contract.test.js && node tests/lattice-step-emitter-smoke.test.js",
     "test:mcp-smoke:lifecycle": "npm --prefix mcp run build && node tests/mcp-lifecycle-smoke.test.js",
     "test:mcp-smoke:tools": "npm --prefix mcp run build && node tests/mcp-tool-smoke.test.js",
