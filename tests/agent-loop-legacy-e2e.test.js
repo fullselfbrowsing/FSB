@@ -226,12 +226,16 @@ scenario('an undeclared capability call still reaches the capability search', { 
 // ---- scenarios: requests ---------------------------------------------------
 scenario('the task rides in the system prompt and the first turn is "Begin."', { tag: EXPECTED_TO_CHANGE }, async (t, world) => {
   world.addTab({ url: 'https://news.test/front' });
-  world.model.push(turn('', [call('complete_task', { summary: 'done' })]));
+  world.model.push(turn('', [click('#top')]), turn('', [call('complete_task', { summary: 'done' })]));
   world.startLegacy({ task: 'Find the top headline' });
   await world.run();
-  const first = world.model.normalized()[0];
+  const [first, second] = world.model.normalized();
   t.ok(first.system.includes('TASK: Find the top headline') && first.system.includes('CURRENT PAGE: https://news.test/front'), 'task and address are in the system prompt');
   t.eq(first.turns.map((x) => [x.role, x.text]), [['user', 'Begin.']], 'a placeholder user turn');
+  // The placeholder is only added while the history is empty (or, in the chat
+  // shape, while it holds no user message), so the other two shapes open their
+  // second request with the assistant's tool call.
+  t.eq(second.turns[0].role, world.provider === 'xai' ? 'user' : 'assistant', 'who opens the second request');
   t.eq(first.toolNames.length, 57, 'all 57 registry tools are declared');
   t.ok(first.toolNames.includes('report_progress') && first.toolNames.includes('trigger'), 'including narration and trigger tools');
 });
