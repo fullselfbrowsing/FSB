@@ -1,0 +1,78 @@
+# Autopilot harness rewrite: decision record
+
+Recorded 2026-11-16. Covers stages 0 and 1 of the seven-stage plan to replace the autopilot agent loop (`extension/ai/agent-loop.js`) with a smaller one.
+
+- **Stage 0:** a test that runs today's loop end to end with a scripted model. No extension code changes.
+- **Stage 1:** the new loop, built as four files and loaded behind a setting that defaults to the old loop.
+
+Base commit: `a8c8a32a0`. Branch: `LakshmanTurlapati/autopilot-harness-next`.
+
+## What this record supersedes
+
+The rewrite supersedes three invariants from `.planning/milestones/v0.10.0-REQUIREMENTS.md` and one earlier product choice. That file and `.planning/LATTICE-PIN.md` are left unedited; this record is where the change is written down.
+
+| Superseded | What it said | What changes |
+|---|---|---|
+| INV-03 (provider parity) | Every improvement works equally across all seven providers | The new loop is provider-aware where providers differ: context window per model, a longer default time limit for LM Studio, screenshots kept in history for Anthropic only, a merged Gemini converter. The offscreen Lattice bridge stays the only path to a provider |
+| INV-04 (MV3 survivability) | The `setTimeout`-chained iterator must not be replaced | The new loop runs as one async function. A timer-per-step driver is kept as a fallback and every scenario runs under both |
+| INV-06 (Lattice primitives stay in Lattice) | FSB code is integration glue and does not re-implement Lattice primitives | The new loop keeps its own run state, context trimming and restart marker. The package pin half of INV-06 is unchanged |
+| June 2026 "a tiny prompt hint, not two tool schemas" | Capability tools are named in the prompt but not declared | For the new loop only, `search_capabilities` and `invoke_capability` are declared to the model. They stay out of the shared tool registry and the MCP surface |
+
+## Findings behind the capability-tool decision
+
+**Capability tools (`search_capabilities`, `invoke_capability`)**
+- Leaving them undeclared was deliberate. The June 2026 plan chose "a tiny prompt hint, not two tool schemas" and deferred real model use to "a later refinement" that never happened. A test (`tests/provider-parity.test.js`) requires the schemas to be absent from the old loop's tool list.
+- The plumbing works: `executeTool` routes both names to the same router MCP uses (`extension/ai/tool-executor.js`, `executeCapabilityToolForAutopilot`).
+- The catalog holds 2,319 capabilities across 129 apps. 1,312 are labelled ready, but that label is static. Live proof exists for 5 writes; 567 writes fail closed and fall back to the page.
+- No log, test or benchmark shows any model ever calling them. The old prompt also names `run_task`, which does not exist on this path.
+
+**OpenTabs**
+- Dormant since 2026-07-27. Since FSB's pin: one new plugin (Hex), a few tools added to four plugins, and every community PR closed by the stale bot. Its autonomous build pipeline was retired in July.
+- It exposes tools through two meta-tools (list, call) with no search. FSB's search-then-invoke design is already ahead of it.
+- Nothing there to lean on for the harness. A snapshot refresh is not part of this work.
+
+## Decisions
+
+| Item | Decision | Why |
+|---|---|---|
+| Stuck stops | All off. Two counters add notes for the model at 3, 5 and 8 and log `would_stop`. No code path ends a run for being stuck | The owner's call. Step and time limits are the only harness stops |
+| Capability tools | Declared in the new loop's own tool list as `search_capabilities{query}` and `invoke_capability{slug, params}`, with a switch to turn them off for comparison runs. The prompt keeps its four pinned phrases and drops `run_task` | See the findings above |
+| Trigger tools (4) | Not declared | Arming returns at once, nothing in the loop reacts to a fire, and the extension sends no notification. They only suit an MCP caller that waits |
+| `report_progress` | Not declared. The overlay shows the first line of the model's own reply text, else a per-tool label | Its text reached only the overlay; the side panel and MCP never showed it |
+| Step limit | Unchanged (the user setting, default 100). Now exactly N model steps, the last one the wrap-up turn | No data yet to justify a new default |
+| Time limit | Stored minutes, else 10. LM Studio with nothing stored gets 30. MCP-started runs are capped at 10 | Local calls take 180 to 300 s; both MCP `run_task` timers fire at 600 s |
+| Context window | Discovery cache value when present, else a table by model prefix, else 128,000, or 32,000 for LM Studio and custom. Trim when history exceeds half of (window minus fixed head minus output cap) | Fixes the small-window gap. Thresholds are provisional constants in one place |
+| Output cap | Stays 4,096, one field per provider | Raising it risks 400s on models with lower limits; the loop handles cut-off replies |
+| Stop label | Harness stops keep "Partial result" | The text is now the model's own wrap-up report |
+| Memory | None in the new loop | Its extractor is an extra model call per run outside the bridge |
+| Follow-ups | The first user message gains an "Earlier in this conversation" block (previous task and result, capped at 1,500 characters, omitted on any read failure) | Today a follow-up starts with no context |
+| Engine switch | `fsbLoopEngine` in storage only: `legacy` (default) or `next` | Experimental; no settings screen at this stage |
+
+Declared tools: the registry's 57, minus 8 (`get_dom_snapshot`, `close_tab`, `report_progress`, `search_memory`, four triggers), plus 2 = **51**.
+
+Smaller calls:
+- A read and a completion claim sent together after a send-back: the read counts, and the claim is asked for again in the next reply. This costs one model call and never mislabels.
+- Anthropic keeps screenshots in history, capped at 12 per run (provisional).
+- The restart message changes only when the new loop's marker exists, so old-loop behaviour is untouched.
+
+## Outcome vocabulary
+
+What the model is told after each action. To be confirmed on real pages in stage 2.
+
+| The model sees | When |
+|---|---|
+| `ok · page changed` | Address change, observed navigation, or evidence tied to the target element |
+| `ok · value set` | Typed value read back; option or checkbox state changed |
+| `ok · not checked` | Only whole-page signals; CDP tools; `execute_js`; a successful capability call |
+| `sent · no change seen` | The page handler's own "may have executed, no effect seen" |
+| `error: delivery unknown` | Budget ran out or the channel closed |
+| `error: not delivered` | No receiver, page not ready, CDP blocked, a capability's typed fallback |
+| `error: <text>` | Definite failures, including "Type action had no effect" (the #157 case) |
+
+A definite failure or not-delivered adds to the failure streak. Any `ok` resets it. `sent` does neither, but it halts the batch and opens a completion debt.
+
+## Not in stages 0 and 1
+
+- Stages 2 to 6, including any real-Chrome run, the worker-lifetime experiment and the old-versus-new comparison.
+- An OpenTabs snapshot refresh.
+- Pushing, opening a PR, or touching the 0.9.96 hot patch (PR #166).
