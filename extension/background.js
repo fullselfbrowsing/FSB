@@ -812,6 +812,7 @@ importScripts('ai/tool-use-adapter.js');
 importScripts('ai/screenshot-attachments.js');
 importScripts('ai/tool-executor.js');
 importScripts('ai/agent-loop.js');
+try { importScripts('ai/agent-loop-next.js'); } catch (e) { console.error('[FSB] Failed to load agent-loop-next.js:', e.message); }
 importScripts('ai/model-discovery.js');
 
 // Memory layer modules
@@ -13809,11 +13810,16 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Read settings from storage before creating session
     const storedSettings = await getStorageWithTimeout(
-      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport'],
+      ['maxIterations', 'animatedActionHighlights', 'domOptimization', 'maxDOMElements', 'prioritizeViewport', 'fsbLoopEngine'],
       3000,
-      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true }
+      { maxIterations: 100, animatedActionHighlights: true, domOptimization: true, maxDOMElements: 2000, prioritizeViewport: true, fsbLoopEngine: 'legacy' }
     );
     const userMaxIterations = parseInt(storedSettings.maxIterations) || 100;
+    // Which agent loop runs this session. fsbLoopEngine is 'legacy' (the default,
+    // ai/agent-loop.js) or 'next' (ai/agent-loop-next.js). 'next' applies only when
+    // that file loaded; anything else falls back to the old loop.
+    const useNextLoop = storedSettings.fsbLoopEngine === 'next'
+      && typeof FsbLoop !== 'undefined' && !!FsbLoop && typeof FsbLoop.run === 'function';
 
     // Browser-native sessions retain their current-window tab pool. A real
     // MCP agent receives only its registry-owned tabs so the autopilot loop
@@ -13892,8 +13898,9 @@ async function handleStartAutomation(request, sender, sendResponse) {
       sessionData._dashboardTaskRunId = 'run_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     }
 
-    // Multi-site orchestration: detect multi-company career task
-    if (typeof extractCompaniesFromTask === 'function') {
+    // Multi-site orchestration: detect multi-company career task. The next loop
+    // takes the task as the user wrote it, so the rewrite is skipped for it.
+    if (!useNextLoop && typeof extractCompaniesFromTask === 'function') {
       const companies = extractCompaniesFromTask(sessionData.task);
       if (companies && companies.length >= 2) {
         // Initialize multi-site orchestration state
@@ -14105,7 +14112,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
 
     // Start the modular agent loop (Phase 181, D-01/D-02)
     const sessionHooks = createSessionHooks(sessionId);
-    runAgentLoop(sessionId, {
+    const loopOptions = {
       activeSessions,
       persistSession,
       sendSessionStatus,
@@ -14118,7 +14125,15 @@ async function handleStartAutomation(request, sender, sendResponse) {
       resolveAuthWall: typeof resolveAuthWall === 'function' ? resolveAuthWall : null,
       hooks: sessionHooks,
       emitter: null
-    });
+    };
+    if (useNextLoop) {
+      // source tells the loop when an MCP run_task call is waiting on the result.
+      Promise.resolve(FsbLoop.run(sessionId, Object.assign({ source: source || null }, loopOptions))).catch((loopError) => {
+        automationLogger.error('Next agent loop rejected', { sessionId, error: loopError && loopError.message });
+      });
+    } else {
+      runAgentLoop(sessionId, loopOptions);
+    }
 
   } catch (error) {
     automationLogger.error('Error starting automation', { error: error.message, isChromePage: error.isChromePage || false });
