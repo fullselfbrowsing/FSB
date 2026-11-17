@@ -2,21 +2,17 @@
 
 /**
  * Plants one fault at a time in today's agent loop and checks that
- * tests/agent-loop-legacy-e2e.test.js notices.
+ * tests/agent-loop-legacy-e2e.test.js notices. Every fault must be caught.
  *
  *   node tests/tools/legacy-loop-faults.js            run every fault
  *   node tests/tools/legacy-loop-faults.js <id> ...   run the named faults
  *
- * A fault is a one-site edit applied to the source text as the harness loads
- * it; nothing on disk changes. The bar is MIN_CAUGHT of the faults caught.
+ * See loop-fault-runner.js for what counts as caught.
  * FSB_LOADER picks the loader (default: worker).
  */
 
-const fs = require('fs');
-const path = require('path');
-const { spawnSync } = require('child_process');
+const runner = require('./loop-fault-runner.js');
 
-const MIN_CAUGHT = 24;
 const LOOP = 'ai/agent-loop.js';
 const EXECUTOR = 'ai/tool-executor.js';
 
@@ -46,49 +42,28 @@ const FAULTS = [
   { id: 'bad-request-retried', file: LOOP, find: 'if (errStatus === 400) {', replace: 'if (errStatus === 4000) {' },
   { id: 'usage-not-tracked', file: LOOP, find: "bgAnalytics.trackUsage(model, inputTokens, outputTokens, true, 'automation', providerKey);", replace: 'void 0;' },
   { id: 'tab-not-switched', file: LOOP, find: 'session.tabId = newTabId;', replace: 'void 0;' },
-  { id: 'no-receiver-result', file: EXECUTOR, find: 'result: { bfCacheDetected: true, currentUrl: tab?.url }', replace: "result: { bfCacheDetected: false, currentUrl: tab?.url }" }
+  { id: 'no-receiver-result', file: EXECUTOR, find: 'result: { bfCacheDetected: true, currentUrl: tab?.url }', replace: "result: { bfCacheDetected: false, currentUrl: tab?.url }" },
+  // Added after review: areas the first 26 did not reach.
+  { id: 'usage-arguments-swapped', file: LOOP, find: "bgAnalytics.trackUsage(model, inputTokens, outputTokens, true, 'automation', providerKey);", replace: "bgAnalytics.trackUsage(model, outputTokens, inputTokens, true, 'automation', providerKey);" },
+  { id: 'forbidden-retried', file: LOOP, find: 'if (errStatus === 401 || errStatus === 403) {', replace: 'if (errStatus === 401) {' },
+  { id: 'conversation-id-dropped', file: LOOP, find: "conversationId: sess.conversationId || null,\n        historySessionId: sess.historySessionId || sid,", replace: "conversationId: null,\n        historySessionId: sess.historySessionId || sid," },
+  { id: 'final-persist-dropped', file: LOOP, find: 'await persist(sessionId, session);\n        await finalizeSession(sessionId, session, successOutcome);', replace: 'await finalizeSession(sessionId, session, successOutcome);' },
+  { id: 'summary-lines', file: LOOP, find: 'const TURN_WINDOW_SUMMARY_LINES = 8;', replace: 'const TURN_WINDOW_SUMMARY_LINES = 1;' },
+  { id: 'narration-throws', file: LOOP, find: 'result = { success: true, hadEffect: false, error: null, navigationTriggered: false, result: { displayed: true } };', replace: "throw new TypeError('boom');" },
+  { id: 'step-crashes-before-try', file: LOOP, find: 'session.agentState.iterationCount++;\n  var iterNum', replace: 'null.x;\n  var iterNum' },
+  { id: 'conversation-persist-dropped', file: LOOP, find: 'await helperHost.fsbPersistTerminalMessageToConversation(_convId, sid, _content);', replace: 'void 0;' },
+  { id: 'screenshot-delivery-not-recorded', file: LOOP, find: '_al_ScreenshotAttachments.markDelivered(sessionId, session.messages);', replace: 'void 0;' },
+  { id: 'snapshot-budget', file: LOOP, find: 'options: { charBudget: 12000, maxElements: 80 }', replace: 'options: { charBudget: 6000, maxElements: 80 }' },
+  { id: 'capability-call-unrouted', file: EXECUTOR, find: 'if (CAPABILITY_TOOL_NAMES.has(name)) {', replace: 'if (false) {' },
+  { id: 'init-failure-keeps-overlay', file: LOOP, find: "await options.endSessionOverlays(session, 'error');", replace: 'void 0;' },
+  { id: 'opened-tab-not-bound', file: LOOP, find: 'var openTabBinding = await openTabRegistry.bindTab(openTabAgentId, newTabId);', replace: 'var openTabBinding = { success: true };' },
+  { id: 'cleanup-not-delayed', file: LOOP, find: 'await sleep(900);', replace: 'await sleep(0);' }
 ];
 
-function apply(fault, source) {
-  const parts = source.split(fault.find);
-  if (parts.length !== 2) throw new Error('fault ' + fault.id + ': its anchor matches ' + (parts.length - 1) + ' times in ' + fault.file + ', expected 1');
-  return parts.join(fault.replace);
+const overridesFor = (id) => runner.overridesFor(FAULTS, id);
+
+module.exports = { FAULTS, overridesFor };
+
+if (require.main === module) {
+  runner.runFaults({ suite: 'tests/agent-loop-legacy-e2e.test.js', faults: FAULTS, faultVariable: 'FSB_LEGACY_FAULT', env: { FSB_LOADER: process.env.FSB_LOADER || 'worker' } }, process.argv.slice(2));
 }
-
-function overridesFor(id) {
-  const fault = FAULTS.find((f) => f.id === id);
-  if (!fault) throw new Error('unknown fault: ' + id);
-  return { [fault.file]: (source) => apply(fault, source) };
-}
-
-function main(ids) {
-  const root = path.join(__dirname, '..', '..');
-  const suite = path.join(root, 'tests', 'agent-loop-legacy-e2e.test.js');
-  const chosen = ids.length ? FAULTS.filter((f) => ids.includes(f.id)) : FAULTS;
-  let caught = 0;
-  let stale = 0;
-  for (const fault of chosen) {
-    try {
-      apply(fault, fs.readFileSync(path.join(root, 'extension', fault.file), 'utf8'));
-    } catch (error) {
-      stale += 1;
-      process.stdout.write('  STALE:  ' + fault.id + ' (' + error.message + ')\n');
-      continue;
-    }
-    const run = spawnSync(process.execPath, [suite], {
-      cwd: root, encoding: 'utf8', timeout: 180000,
-      env: Object.assign({}, process.env, { FSB_LEGACY_FAULT: fault.id, FSB_LOADER: process.env.FSB_LOADER || 'worker' })
-    });
-    const noticed = run.status !== 0;
-    if (noticed) caught += 1;
-    const first = (run.stdout || '').split('\n').find((line) => line.startsWith('  FAIL: '));
-    process.stdout.write((noticed ? '  CAUGHT: ' : '  MISSED: ') + fault.id + (first ? '  <- ' + first.slice(8, 120) : (run.error ? '  <- ' + run.error.message : '')) + '\n');
-  }
-  const bar = ids.length ? chosen.length : MIN_CAUGHT;
-  process.stdout.write('\n=== Faults: ' + caught + ' of ' + chosen.length + ' caught, ' + stale + ' stale (bar: ' + bar + ') ===\n');
-  process.exit(caught >= bar && stale === 0 ? 0 : 1);
-}
-
-module.exports = { FAULTS, MIN_CAUGHT, overridesFor };
-
-if (require.main === module) main(process.argv.slice(2));

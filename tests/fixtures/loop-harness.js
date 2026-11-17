@@ -29,8 +29,9 @@ const scriptCache = new Map();
 
 // The files today's loop needs, in the order background.js loads them. The
 // order is read from background.js so the harness follows the real one.
+const NEXT_LOOP_FILE = 'ai/agent-loop-next.js';
 const LEGACY_FILES = [
-  'ai/lattice-provider-bridge.js', 'ai/tool-definitions.js', 'ai/engine-config.js', 'ai/cost-tracker.js',
+  'ai/lattice-provider-bridge.js', 'ai/lattice-step-emitter.js', 'ai/lattice-runtime-adapter.js', 'ai/tool-definitions.js', 'ai/engine-config.js', 'ai/cost-tracker.js',
   'ai/transcript-store.js', 'ai/hook-pipeline.js', 'ai/turn-result.js', 'ai/action-history.js',
   'ai/session-schema.js', 'ai/permission-context.js', 'ai/hooks/safety-hooks.js', 'ai/hooks/permission-hook.js',
   'ai/hooks/progress-hook.js', 'ai/tool-use-adapter.js', 'ai/screenshot-attachments.js', 'ai/tool-executor.js',
@@ -43,15 +44,18 @@ function readExtension(rel, overrides) {
   return change ? change(source) : source;
 }
 
-function importOrder(wanted) {
+// `wanted` in the order background.js loads it. A file background.js does not
+// load is an error, unless it is named in `mayBeUnlisted`: those go last.
+function importOrder(wanted, mayBeUnlisted) {
   const order = [];
   const re = /importScripts\('([^']+)'\)/g;
   const source = readExtension('background.js');
   let m;
   while ((m = re.exec(source)) !== null) if (wanted.includes(m[1]) && !order.includes(m[1])) order.push(m[1]);
   const missing = wanted.filter((f) => !order.includes(f));
-  if (missing.length) throw new Error('background.js no longer loads: ' + missing.join(', '));
-  return order;
+  const unexpected = missing.filter((f) => !(mayBeUnlisted || []).includes(f));
+  if (unexpected.length) throw new Error('background.js no longer loads: ' + unexpected.join(', '));
+  return order.concat(missing);
 }
 
 // Cuts one top-level function out of a source file: from its declaration to the
@@ -127,7 +131,8 @@ function installVirtualDate(scope, clock) {
 const turn = (text, calls, extra) => Object.assign({ kind: 'turn', text: text || '', calls: calls || [] }, extra || {});
 const say = (text, extra) => turn(text, [], extra);
 const call = (name, args, id) => ({ name, args: args || {}, id });
-const fail = (status, message, extra) => Object.assign({ kind: 'error', status, message: message || ('HTTP ' + status) }, extra || {});
+// fail(status, body) is an HTTP error with that response body; fail(undefined, text) is a failed fetch.
+const fail = (status, message, extra) => Object.assign({ kind: 'error', status, message: message === undefined ? (typeof status === 'number' ? '' : 'Failed to fetch') : message }, extra || {});
 const hang = () => ({ kind: 'hang' });
 const after = (ms, reply) => ({ kind: 'after', ms, reply });
 const raw = (body) => ({ kind: 'raw', body });
@@ -212,18 +217,21 @@ function normalizeRequest(provider, body) {
 // --------------------------------------------------------------------------
 function storageArea(seed) {
   const data = Object.assign({}, seed || {});
+  const read = (keys) => {
+    if (keys === null || keys === undefined) return clone(data);
+    if (typeof keys === 'string') return keys in data ? { [keys]: clone(data[keys]) } : {};
+    const out = {};
+    if (Array.isArray(keys)) { for (const k of keys) if (k in data) out[k] = clone(data[k]); return out; }
+    for (const k of Object.keys(keys)) out[k] = k in data ? clone(data[k]) : keys[k];
+    return out;
+  };
+  // Like chrome.storage: a promise, or a callback when one is passed.
+  const answer = (value, callback) => (typeof callback === 'function' ? void callback(value) : Promise.resolve(value));
   return {
     data,
-    async get(keys) {
-      if (keys === null || keys === undefined) return clone(data);
-      if (typeof keys === 'string') return keys in data ? { [keys]: clone(data[keys]) } : {};
-      const out = {};
-      if (Array.isArray(keys)) { for (const k of keys) if (k in data) out[k] = clone(data[k]); return out; }
-      for (const k of Object.keys(keys)) out[k] = k in data ? clone(data[k]) : keys[k];
-      return out;
-    },
-    async set(items) { Object.assign(data, clone(items)); },
-    async remove(keys) { for (const k of [].concat(keys)) delete data[k]; }
+    get(keys, callback) { return typeof keys === 'function' ? answer(read(null), keys) : answer(read(keys), callback); },
+    set(items, callback) { Object.assign(data, clone(items)); return answer(undefined, callback); },
+    remove(keys, callback) { for (const k of [].concat(keys)) delete data[k]; return answer(undefined, callback); }
   };
 }
 
@@ -234,11 +242,12 @@ function listeners() {
 
 function createWorld(options) {
   const opts = Object.assign({ loader: 'worker', provider: 'xai', model: 'grok-4-1-fast', files: LEGACY_FILES }, options || {});
+  if (!LOADERS.includes(opts.loader)) throw new Error('unknown loader "' + opts.loader + '" (use ' + LOADERS.join(' or ') + ')');
   const clock = createClock(opts.now);
   const world = {
     loader: opts.loader, provider: opts.provider, clock,
     violations: [], lifecycle: [], overlay: [], overlayEnds: [], persisted: [], runtimeMessages: [], cdpCalls: [], cleanups: [],
-    logs: [], usage: [], console: [], tabs: new Map(), nextTabId: 100, keepAliveStarts: 0, disposers: []
+    logs: [], usage: [], console: [], tabs: new Map(), nextTabId: 100, keepAliveStarts: 0, disposers: [], loadErrors: [], sessions: []
   };
 
   // ---- scripted model --------------------------------------------------
@@ -254,7 +263,12 @@ function createWorld(options) {
     if (typeof spec === 'function') return answer(spec(clone(request.body), n), request, n);
     if (spec.kind === 'after') return new Promise((resolve) => clock.setTimeout(() => resolve(answer(spec.reply, request, n)), spec.ms));
     if (spec.kind === 'hang') return new Promise(() => {});
-    if (spec.kind === 'error') return Promise.resolve({ ok: false, error: { kind: spec.errorKind || 'adapter_error', message: spec.message, status: spec.status, providerError: spec.providerError } });
+    if (spec.kind === 'error') {
+      // The shape extension/offscreen/lattice-host.js sends for a failed fetch.
+      const http = typeof spec.status === 'number';
+      const message = http ? request.provider + ' provider failed with ' + spec.status + (spec.message ? ': ' + spec.message : '') : spec.message;
+      return Promise.resolve({ ok: false, error: { kind: spec.errorKind || 'fetch_error', message, status: http ? spec.status : undefined, providerError: http && spec.message ? spec.message : undefined } });
+    }
     if (spec.kind === 'raw') return Promise.resolve({ ok: true, response: { rawResponse: clone(spec.body) } });
     return Promise.resolve({ ok: true, response: { rawResponse: toWire(request.provider, spec, n) } });
   }
@@ -325,7 +339,15 @@ function createWorld(options) {
       onUpdated: listeners(), onRemoved: listeners(),
       async get(tabId) { const t = getTab(tabId); return { id: t.id, url: t.url, title: t.title, windowId: t.windowId, active: t.active, status: t.status }; },
       async query() { return Array.from(world.tabs.values()).map((t) => ({ id: t.id, url: t.url, title: t.title, windowId: t.windowId, active: t.active })); },
-      async update(tabId, props) { const t = getTab(tabId); if (props && props.url) t.url = props.url; if (props && props.active) t.active = true; return { id: t.id, url: t.url }; },
+      async update(tabId, props) {
+        const t = getTab(tabId);
+        if (props && props.url) {
+          t.url = props.url;
+          if (t.page.loadMs > 0) { t.status = 'loading'; clock.setTimeout(() => { t.status = 'complete'; }, t.page.loadMs); }
+        }
+        if (props && props.active) t.active = true;
+        return { id: t.id, url: t.url };
+      },
       async create(props) { const t = addTab({ url: (props && props.url) || 'about:blank', active: !!(props && props.active) }); return { id: t.id, url: t.url }; },
       async remove(tabId) { world.tabs.delete(tabId); },
       async goBack(tabId) { getTab(tabId); },
@@ -354,15 +376,24 @@ function createWorld(options) {
     initializeAnalytics: () => ({ trackUsage: (...args) => world.usage.push(args) }),
     fsbBroadcastAutomationLifecycle: (message) => { world.lifecycle.push(Object.assign({ at: clock.now() }, clone(message))); return Promise.resolve(); },
     sendSessionStatus: async (tabId, status) => { world.overlay.push(Object.assign({ tabId, at: clock.now() }, clone(status))); },
-    setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, setInterval: clock.setInterval, clearInterval: clock.clearInterval
+    setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, setInterval: clock.setInterval, clearInterval: clock.clearInterval,
+    FSB_LATTICE_RUNTIME_ADAPTER_ENABLED: true   // background.js turns the runtime adapter on
   };
   Object.assign(hostFakes, opts.globals || {});
   const capture = (level) => (...args) => { world.console.push({ level, text: args.map((a) => (typeof a === 'string' ? a : (a && a.message) || JSON.stringify(a))).join(' ') }); };
   const fakeConsole = { log: capture('log'), info: capture('info'), debug: capture('debug'), warn: capture('warn'), error: capture('error') };
 
   // ---- load the loop's source files ------------------------------------
-  const files = importOrder(opts.files.filter((f) => !(opts.unlisted || []).includes(f))).concat(opts.unlisted || []);
+  const files = importOrder(opts.files, [NEXT_LOOP_FILE]);
   world.files = files;
+  world.dispose = () => { while (world.disposers.length) world.disposers.pop()(); };
+  try {
+    loadFiles();
+  } catch (error) {
+    world.dispose();   // a failed load must not leave the fakes installed
+    throw error;
+  }
+  function loadFiles() {
   if (opts.loader === 'worker') {
     const sandbox = Object.assign({}, hostFakes, {
       console: fakeConsole, EventTarget, Event, CustomEvent: typeof CustomEvent === 'function' ? CustomEvent : undefined,
@@ -383,12 +414,15 @@ function createWorld(options) {
     sandbox.importScripts = (...rels) => { for (const rel of rels) load(rel); };
     sandbox.__virtualNow = clock.now;
     vm.runInContext('(' + installVirtualDate.toString() + ')(globalThis, { now: __virtualNow }); delete globalThis.__virtualNow;', context);
-    for (const rel of files) load(rel);
+    for (const rel of files) {
+      if (rel !== NEXT_LOOP_FILE) { load(rel); continue; }
+      try { load(rel); } catch (error) { world.loadErrors.push(error); }   // background.js guards this load
+    }
     world.loaded = loaded;
     world.get = (name) => vm.runInContext('typeof ' + name + ' === "undefined" ? undefined : ' + name, context);
     world.evaluate = (source) => vm.runInContext('(' + source + ')', context);
     world.setGlobal = (name, value) => { sandbox[name] = value; };
-    world.globalNames = () => Object.keys(sandbox).concat(vm.runInContext('Object.getOwnPropertyNames(globalThis)', context));
+    world.globalNames = () => Array.from(new Set(Object.keys(sandbox).concat(vm.runInContext('Object.getOwnPropertyNames(globalThis)', context))));
   } else {
     const exportsByName = {};
     const cache = new Map();
@@ -411,26 +445,29 @@ function createWorld(options) {
       wrapper.call(module.exports, module.exports, localRequire, module, file, path.dirname(file));
       return module.exports;
     };
-    for (const rel of files) Object.assign(exportsByName, loadCjs(path.join(EXTENSION_ROOT, rel)));
+    for (const rel of files) {
+      try { Object.assign(exportsByName, loadCjs(path.join(EXTENSION_ROOT, rel))); } catch (error) { if (rel !== NEXT_LOOP_FILE) throw error; world.loadErrors.push(error); }
+    }
     world.loaded = new Set(Array.from(cache.keys()).map((f) => path.relative(EXTENSION_ROOT, f).split(path.sep).join('/')));
     world.get = (name) => (name in exportsByName ? exportsByName[name] : globalThis[name]);
     world.evaluate = (source) => new Function('__scope', 'with (__scope) { return (' + source + '); }')(new Proxy(exportsByName, { has: (t, k) => typeof k === 'string' && k in t }));
     world.setGlobal = (name, value) => { globalThis[name] = value; };
     world.globalNames = () => Object.getOwnPropertyNames(globalThis).filter((k) => !before.has(k));
   }
+  }
 
   // ---- today's session and options shapes (background.js handleStartAutomation)
-  const background = readExtension('background.js');
+  const background = readExtension('background.js', opts.overrides);
   world.cut = (name) => world.evaluate(cutFunction(background, name));
   world.persistSession = async (sessionId, sess) => { world.persisted.push({ sessionId, status: sess.status, at: clock.now() }); await session.set({ ['session_' + sessionId]: { sessionId, task: sess.task, tabId: sess.tabId, status: sess.status, startTime: sess.startTime, conversationId: sess.conversationId || null, commandCount: sess.commandCount || 1 } }); };
   world.endSessionOverlays = async (sess, reason) => { world.overlayEnds.push({ tabId: sess.tabId, reason, at: clock.now() }); };
-  world.cleanupSession = async (sessionId) => {
+  world.cleanupSession = async (sessionId, cleanupOptions) => {
     const sess = activeSessions.get(sessionId);
     world.cleanups.push({ sessionId, at: clock.now() });
     if (sess) {
       sess.isTerminating = true;
       if (sess._stopAbortController) { sess._stopAbortController.abort(); sess._stopAbortController = null; }
-      await world.endSessionOverlays(sess, 'cleanup');
+      if (!(cleanupOptions && cleanupOptions.preserveFinalOverlay)) await world.endSessionOverlays(sess, 'cleanup');
     }
     const attachments = world.get('FsbScreenshotAttachments');
     if (attachments && typeof attachments.discard === 'function') attachments.discard(sessionId);
@@ -456,6 +493,7 @@ function createWorld(options) {
       totalCost: 0, totalInputTokens: 0, totalOutputTokens: 0
     }, s.agentId ? { agentId: s.agentId } : {}, s.extra || {});
     activeSessions.set(sessionId, sessionData);
+    world.sessions.push(sessionId);
     return sessionId;
   };
   world.loopOptions = (sessionId, extra) => Object.assign({
@@ -468,6 +506,12 @@ function createWorld(options) {
     const sessionId = world.newSession(spec);
     const options = world.loopOptions(sessionId, spec && spec.options);
     world.started = Promise.resolve(world.get('runAgentLoop')(sessionId, options));
+    return sessionId;
+  };
+  world.startNext = (spec) => {
+    const sessionId = world.newSession(spec);
+    const options = world.loopOptions(sessionId, Object.assign({ source: (spec && spec.source) || undefined }, spec && spec.options));
+    world.started = Promise.resolve(world.get('FsbLoop').run(sessionId, options));
     return sessionId;
   };
   // What background.js handleStopAutomation does to a live session.
@@ -496,11 +540,10 @@ function createWorld(options) {
   world.actions = (tabId) => world.page(tabId || Array.from(world.tabs.keys())[0]).log.map((entry) => entry.verb);
   // Scripted-model strictness: every reply used, no request left unanswered.
   world.problems = () => world.violations.concat(queue.length ? ['unused scripted replies: ' + queue.length] : []);
-  world.dispose = () => { while (world.disposers.length) world.disposers.pop()(); };
   return world;
 }
 
 module.exports = {
-  EXTENSION_ROOT, LOADERS, WIRES, LEGACY_FILES, createWorld, createClock, cutFunction, readExtension, importOrder,
+  EXTENSION_ROOT, LOADERS, WIRES, LEGACY_FILES, NEXT_LOOP_FILE, NEXT_FILES: LEGACY_FILES.concat([NEXT_LOOP_FILE]), createWorld, createClock, cutFunction, readExtension, importOrder,
   normalizeRequest, toWire, clone, turn, say, call, fail, hang, after, raw
 };

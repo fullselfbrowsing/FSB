@@ -48,7 +48,7 @@ const click = (selector) => call('click', { selector });
 scenario('a click then complete_task ends as success', {}, async (t, world) => {
   const tab = world.addTab({ url: 'https://shop.test/cart' });
   world.model.push(turn('Clicking buy', [click('#buy')]), turn('', [call('complete_task', { summary: 'Bought it' })]));
-  const id = world.startLegacy({ task: 'Buy the thing', tabId: tab.id });
+  const id = world.startLegacy({ task: 'Buy the thing', tabId: tab.id, conversationId: 'conv_buy' });
   await world.run();
   const end = only(t, world, id);
   t.eq(end.action, 'automationComplete', 'completion action');
@@ -56,7 +56,9 @@ scenario('a click then complete_task ends as success', {}, async (t, world) => {
   t.eq([end.partial, end.stopped, end.error], [false, false, null], 'not partial, not stopped, no error');
   t.eq(end.tabId, tab.id, 'the terminal message names the tab');
   t.eq(world.actions(tab.id), ['click'], 'one click reached the page');
-  t.eq(world.usage.length, 2, 'usage tracked once per model call');
+  t.eq(world.usage, [[world.modelName, 1001, 50, true, 'automation', world.provider], [world.modelName, 1002, 50, true, 'automation', world.provider]], 'usage tracked once per model call: model, input, output, success, kind, provider');
+  t.eq([end.conversationId, end.historySessionId], ['conv_buy', id], 'the terminal message names the conversation');
+  t.eq(world.persisted.map((entry) => entry.status), ['running', 'completed'], 'persisted after the step and again with the final status');
   t.eq(world.activeSessions.has(id), false, 'session removed after the run');
   t.eq(world.cleanups.length, 1, 'cleanup ran once');
   t.eq(world.cleanups[0].at - end.at, 900, 'cleanup waits 900 ms after the terminal message');
@@ -110,9 +112,13 @@ scenario('a completion claim is accepted beside a failed click', { tag: EXPECTED
   await world.run();
   const end = only(t, world, id);
   t.eq([end.outcome, end.result], ['success', 'Form submitted'], 'the claim wins although the click failed');
+  t.eq(world.actions(tab.id), ['click'], 'the click was sent to the page');
   t.eq(world.model.requests.length, 1, 'the model never saw the failure');
 });
 
+// handleStartAutomation resolves the LM Studio model before it creates a
+// session, so the extension does not reach this today. It is the loop's only
+// way to fail before its first step, and it shows what any such failure does.
 scenario('the init failure for an unconfigured LM Studio model sends no terminal message', { tag: EXPECTED_TO_CHANGE, wires: ['lmstudio'], model: '' }, async (t, world) => {
   world.addTab();
   const id = world.startLegacy({});
@@ -212,6 +218,20 @@ scenario('open_tab moves the run to the new tab', {}, async (t, world) => {
   t.eq(only(t, world, id).tabId, opened.id, 'the run ends on the new tab');
 });
 
+scenario('open_tab binds the new tab to the run\'s agent', {}, async (t, world) => {
+  const first = world.addTab({ url: 'https://a.test/' });
+  const bound = [];
+  world.setGlobal('fsbAgentRegistryInstance', { findAgentByTabId: () => 'agent_1', bindTab: async (agent, tabId) => { bound.push([agent, tabId]); return { success: true, ownershipToken: 'token_2' }; }, stampAgentNavigation: () => {} });
+  world.model.push(turn('', [call('open_tab', { url: 'https://b.test/' })]), turn('', [call('complete_task', { summary: 'done' })]));
+  const id = world.startLegacy({ tabId: first.id, agentId: 'agent_1' });
+  let token = null;
+  world.clock.setTimeout(() => { const session = world.activeSessions.get(id); token = session ? session.ownershipToken : token; }, 50);
+  await world.run();
+  const opened = Array.from(world.tabs.values()).find((x) => x.url === 'https://b.test/');
+  t.eq(bound, [['agent_1', opened.id]], 'the registry is asked to bind the new tab');
+  t.eq([token, only(t, world, id).tabId], ['token_2', opened.id], 'the session takes the new ownership token and moves to the tab');
+});
+
 scenario('an undeclared capability call still reaches the capability search', { tag: EXPECTED_TO_CHANGE, globals: () => ({ FsbCapabilityRouter: { invoke: async () => ({ success: true }) }, FsbCapabilitySearch: { search: (query, origin, limit) => [{ slug: 'github.notifications.list', query, origin, limit }] } }) }, async (t, world) => {
   world.addTab({ url: 'https://github.com/notifications' });
   world.model.push(turn('', [call('search_capabilities', { query: 'list notifications' })]), turn('', [call('complete_task', { summary: 'done' })]));
@@ -264,6 +284,8 @@ scenario('report_progress text reaches the overlay', {}, async (t, world) => {
   world.startLegacy({ maxIterations: 40 });
   await world.run();
   const texts = world.overlay.map((o) => o.statusText).filter(Boolean);
+  t.eq(world.actions(), ['click'], 'the click beside the narration ran');
+  t.eq(results(world.model.normalized()[1]).length, 2, 'and both calls are answered');
   t.ok(texts.includes('Step 1/40: Looking for the buy button'), 'the narration is shown with the step count');
   t.eq(texts[0], 'Step 1/40: …', 'the first overlay line has no detail yet');
 });
@@ -279,6 +301,8 @@ scenario('a ten-page collection loses page one', { tag: EXPECTED_TO_CHANGE }, as
   t.eq(last.includes('MARKER-1 rows'), false, 'page one is no longer in the request');
   t.ok(last.includes('MARKER-10 rows'), 'page ten is');
   t.ok(last.includes('Earlier automation context:') && last.includes('Earlier turns omitted'), 'older turns are replaced by a short summary');
+  const summary = world.model.normalized()[10].turns.find((x) => x.text.startsWith('Earlier automation context:')).text.split('\n');
+  t.eq([summary.length, /^Earlier turns omitted \d+ message\(s\)\.$/.test(summary[1])], [10, true], 'the summary is a heading, a count and the last eight omitted messages, one line each');
   const final = world.model.normalized()[10];
   t.eq(final.turns.length, 16, 'the summary plus the last five steps: a 12-message window widened to whole steps');
   t.eq(only(t, world, id).outcome, 'success', 'the run still ends as success');
@@ -310,14 +334,30 @@ scenario('the terminal result is written to the conversation log', {}, async (t,
 scenario('a follow-up run starts with no memory of the previous one', { tag: EXPECTED_TO_CHANGE }, async (t, world) => {
   world.addTab();
   world.setGlobal('fsbPersistTerminalMessageToConversation', world.cut('fsbPersistTerminalMessageToConversation'));
+  // The side panel writes the user's message to this log; the loop writes the result.
+  await world.chrome.storage.local.set({ fsbConversationMessages: { v: 1, byConv: { conv_2: { v: 1, messages: [{ role: 'user', content: 'Find the cheapest flight to Lisbon', timestamp: 1, kind: 'text' }] } }, lru: ['conv_2'] } });
   world.model.push(turn('', [call('complete_task', { summary: 'The cheapest flight is 230 dollars' })]));
   world.startLegacy({ task: 'Find the cheapest flight to Lisbon', conversationId: 'conv_2' });
   await world.run();
+  t.eq(world.chrome.storage.local.data.fsbConversationMessages.byConv.conv_2.messages.map((m) => m.content), ['Find the cheapest flight to Lisbon', 'The cheapest flight is 230 dollars'], 'the log holds the earlier task and its result');
   world.model.push(turn('', [call('complete_task', { summary: 'Booked' })]));
   world.startLegacy({ task: 'Book that one', conversationId: 'conv_2', sessionId: 'session_follow_up' });
   await world.run();
   const followUp = bodyText(world, 1);
   t.eq(followUp.includes('Lisbon') || followUp.includes('230 dollars'), false, 'neither the earlier task nor its result is in the request');
+});
+
+scenario('the harness builds the session and the loop options that background.js builds', { wires: ['xai'] }, async (t, world) => {
+  const background = H.readExtension('background.js');
+  // Top-level keys of an object literal in handleStartAutomation, read from the source.
+  const keysAt = (start) => background.slice(start, background.indexOf('\n    }', start)).split('\n').slice(1)
+    .map((line) => (line.match(/^ {6}([A-Za-z_]+)\s*[:,]/) || line.match(/^ {6}([A-Za-z_]+)$/) || [])[1]).filter(Boolean).sort();
+  world.addTab();
+  const id = world.newSession({});
+  t.eq(Object.keys(world.activeSessions.get(id)).sort(), keysAt(background.indexOf('const sessionData = {')), 'session fields');
+  const named = background.indexOf('const loopOptions = {');
+  t.eq(Object.keys(world.loopOptions(id)).sort(), keysAt(named >= 0 ? named : background.lastIndexOf('runAgentLoop(sessionId, {')), 'loop options');
+  world.activeSessions.delete(id);
 });
 
 // ---- scenarios: limits and errors -----------------------------------------
@@ -345,7 +385,7 @@ scenario('the time limit is checked only between steps', { tag: EXPECTED_TO_CHAN
   t.ok(end.at - startedAt > 75000, 'a one-minute limit let the run reach ' + Math.round((end.at - startedAt) / 1000) + ' s');
 });
 
-scenario('a 429 is retried every five seconds with no retry cap', { tag: EXPECTED_TO_CHANGE }, async (t, world) => {
+scenario('a 429 is retried every five seconds with no retry cap', { tag: EXPECTED_TO_CHANGE, stepErrors: 5 }, async (t, world) => {
   world.addTab();
   for (let i = 0; i < 5; i += 1) world.model.push(fail(429, 'rate limited'));
   const id = world.startLegacy({ maxIterations: 6 });
@@ -357,34 +397,38 @@ scenario('a 429 is retried every five seconds with no retry cap', { tag: EXPECTE
   t.eq(/rate/i.test(end.result), false, 'the user is never told about the rate limit');
 });
 
-scenario('a 401 ends with the API key message', {}, async (t, world) => {
+scenario('a 401 or a 403 ends with the API key message', { stepErrors: 2 }, async (t, world) => {
   world.addTab();
   world.model.push(fail(401, 'invalid key'));
   const id = world.startLegacy({});
   await world.run();
   const end = only(t, world, id);
   t.eq([end.action, end.error], ['automationError', 'API key invalid or expired. Please check your API key in settings.'], 'key error');
+  world.model.push(fail(403, 'forbidden'));
+  const second = world.startLegacy({ sessionId: 'session_403' });
+  await world.run();
+  t.eq([world.model.requests.length, only(t, world, second).error], [2, 'API key invalid or expired. Please check your API key in settings.'], 'a 403 is terminal too, with no retry');
 });
 
-scenario('a 400 ends with the provider detail', {}, async (t, world) => {
+scenario('a 400 ends with the provider detail', { stepErrors: 1 }, async (t, world) => {
   world.addTab();
   world.model.push(fail(400, 'tools.3.name: invalid'));
   const id = world.startLegacy({});
   await world.run();
-  t.eq(only(t, world, id).error, 'API rejected request (400): tools.3.name: invalid', 'bad request error');
+  t.eq(only(t, world, id).error, 'API rejected request (400): ' + world.provider + ' provider failed with 400: tools.3.name: invalid', 'bad request error');
 });
 
-scenario('a network error is retried once after two seconds', {}, async (t, world) => {
+scenario('a network error is retried once after two seconds', { stepErrors: 3 }, async (t, world) => {
   world.addTab();
-  world.model.push(fail(undefined, 'fetch failed', { errorKind: 'fetch_error' }), turn('', [call('complete_task', { summary: 'recovered' })]));
+  world.model.push(fail(), turn('', [call('complete_task', { summary: 'recovered' })]));
   const id = world.startLegacy({});
   await world.run();
   t.eq(world.model.requests[1].at - world.model.requests[0].at, 2000, 'two-second wait');
   t.eq(only(t, world, id).result, 'recovered', 'the retry carried on');
-  world.model.push(fail(undefined, 'fetch failed'), fail(undefined, 'fetch failed'));
+  world.model.push(fail(), fail());
   const second = world.startLegacy({ sessionId: 'session_twice' });
   await world.run();
-  t.eq(only(t, world, second).error, 'API call failed: fetch failed', 'a second failure on the same step is terminal');
+  t.eq(only(t, world, second).error, 'API call failed: Failed to fetch', 'a second failure on the same step is terminal');
 });
 
 // ---- scenarios: the four stuck stops --------------------------------------
@@ -443,14 +487,29 @@ async function runOne(s, loader, provider) {
   try {
     world = H.createWorld({ loader, provider, model: modelName, local: s.local, cdp: s.cdp, globals: s.globals ? s.globals() : undefined, overrides: fault });
     world.modelName = modelName;
+    stray = failures;
     await s.run(t, world);
     for (const problem of world.problems()) failures.push('scripted model: ' + problem);
+    // The loop catches whatever a step throws and treats it as a network error.
+    // Only scenarios that script a provider error expect that to happen.
+    const stepErrors = world.console.filter((entry) => entry.text.includes('[AgentLoop] Iteration error')).length;
+    if (stepErrors !== (s.stepErrors || 0)) failures.push('the loop caught ' + stepErrors + ' error(s) inside a step, expected ' + (s.stepErrors || 0) + ': ' + world.console.filter((entry) => entry.text.includes('Iteration error')).map((entry) => entry.text.slice(0, 160)).join(' | '));
   } catch (error) {
     failures.push('threw: ' + (error && error.stack ? error.stack.split('\n').slice(0, 3).join(' | ') : error));
   } finally {
     if (world) world.dispose();
   }
   return failures;
+}
+
+// An error thrown outside the loop's own try blocks surfaces here. It fails
+// the scenario that was running instead of ending the whole suite.
+let stray = null;
+for (const event of ['unhandledRejection', 'uncaughtException']) {
+  process.on(event, (error) => {
+    const text = event + ': ' + (error && error.stack ? error.stack.split('\n').slice(0, 3).join(' | ') : error);
+    if (stray) stray.push(text); else { process.stderr.write(text + '\n'); process.exit(1); }
+  });
 }
 
 (async () => {
