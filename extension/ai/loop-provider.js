@@ -125,15 +125,17 @@
     return { role: 'user', parts: [{ text: msg.content || '' }] };
   }
 
-  // Gemini wants user and model turns to alternate, and every function
-  // response for one model turn in a single user turn. Adjacent turns of one
-  // role are joined, which merges adjacent function responses and folds a
-  // harness note into the turn it follows.
+  // Gemini wants every function response for one model turn in a single user
+  // turn. Adjacent user turns of the same kind are joined: function responses
+  // with function responses, text with text. A harness note stays a turn of
+  // its own after the responses, which is how the old loop has always sent
+  // its hints.
   function mergeGeminiTurns(contents) {
+    const kind = (turn) => ((turn.parts || []).some((part) => part && part.functionResponse) ? 'responses' : 'text');
     const merged = [];
     for (const turn of contents) {
       const last = merged[merged.length - 1];
-      if (last && last.role === turn.role) last.parts = last.parts.concat(turn.parts || []);
+      if (last && turn.role === 'user' && last.role === 'user' && kind(last) === kind(turn)) last.parts = last.parts.concat(turn.parts || []);
       else merged.push({ role: turn.role, parts: (turn.parts || []).slice() });
     }
     return merged;
@@ -288,8 +290,9 @@
 
   /**
    * The entries that answer one assistant turn: one result per call, in call
-   * order, plus an optional harness note. Anthropic and Gemini get a single
-   * user turn holding every result, with the note after them. The chat shape
+   * order, plus an optional harness note. Anthropic gets a single user turn
+   * holding every result with the note after them. Gemini gets one user turn
+   * holding every result, then the note as a turn of its own. The chat shape
    * gets one tool message per call and the note as a user message.
    * @param {Array<{id: string, name: string, text: string, isError: boolean}>} results
    */
@@ -300,9 +303,9 @@
       return [{ role: 'user', content: blocks }];
     }
     if (providerKey === 'gemini') {
-      const parts = results.map((r) => ({ functionResponse: { id: r.id, name: r.name, response: { result: r.text } } }));
-      if (note) parts.push({ text: note });
-      return [{ role: 'user', parts }];
+      const turns = [{ role: 'user', parts: results.map((r) => ({ functionResponse: { id: r.id, name: r.name, response: { result: r.text } } })) }];
+      if (note) turns.push({ role: 'user', parts: [{ text: note }] });
+      return turns;
     }
     const messages = results.map((r) => ({ role: 'tool', tool_call_id: r.id, name: r.name, content: r.text }));
     if (note) messages.push(userMessage(note));

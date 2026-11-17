@@ -106,8 +106,10 @@ function invariants(t, world, s) {
       t.eq(results.map((r) => r[key]), turns[i].calls.map((c) => c[key]), label + 'every call has its result, in order');
     }
     if (world.provider === 'gemini') {
-      const roles = request.body.contents.map((c) => c.role);
-      t.ok(roles.every((role, i) => i === 0 || role !== roles[i - 1]), label + 'Gemini turns alternate (' + roles.join(',') + ')');
+      // A turn of function responses holds nothing else (a screenshot aside), and no two neighbours are the same kind.
+      const kinds = request.body.contents.map((c) => (c.role === 'model' ? 'model' : (c.parts.some((p) => p.functionResponse) ? 'responses' : 'text')));
+      t.ok(kinds.every((kind, i) => i === 0 || kind !== kinds[i - 1]), label + 'no two neighbouring Gemini turns are the same kind (' + kinds.join(',') + ')');
+      t.ok(request.body.contents.every((c) => !c.parts.some((p) => p.functionResponse) || c.parts.every((p) => p.functionResponse || p.inlineData)), label + 'a Gemini turn of function responses holds only those');
     }
     const flat = flatten(world.provider, request.body);
     const before = previous[turns[0].text];
@@ -584,10 +586,9 @@ scenario('three calls, three results and a note stay paired in every wire shape'
   t.eq(world.actions(tab.id), ['click', 'click', 'readPage', 'type', 'click'], 'all calls ran in order');
   t.eq(answers(world, 3).map((text) => text.split('\n')[0].slice(0, 16)), ['ok', 'ok · value set', 'error: Element n'], 'results in call order');
   t.ok(/Note: "Clicking #c" has now been sent 3 times/.test(said(world, 3)), 'the note rides with the results');
-  if (world.provider !== 'xai') {
-    const lastUser = world.model.normalized()[3].turns.slice(-1)[0];
-    t.eq([lastUser.results.length, /has now been sent 3 times/.test(lastUser.text)], [3, true], 'one user turn holds all three results and the note');
-  }
+  const [resultsTurn, lastTurn] = world.model.normalized()[3].turns.slice(-2);
+  if (world.provider === 'anthropic') t.eq([lastTurn.results.length, /has now been sent 3 times/.test(lastTurn.text)], [3, true], 'Anthropic: one user turn holds all three results, then the note');
+  if (world.provider === 'gemini') t.eq([resultsTurn.results.length, resultsTurn.text, lastTurn.results.length, /has now been sent 3 times/.test(lastTurn.text)], [3, '', 0, true], 'Gemini: one user turn holds the three results and nothing else; the note is the next turn');
 });
 
 scenario('an undeclared tool and broken arguments are answered, not run', { wires: ['xai'] }, async (t, world) => {
@@ -884,6 +885,19 @@ scenario('a session closed by something else gets one terminal message', {}, asy
   const end = only(t, world, id);
   t.eq([end.outcome, end.reason, end.stopped], ['stopped', 'session_closed', true], 'reported as closed');
   t.eq(world.actions(), [], 'the late reply\'s click never ran');
+});
+
+scenario('a session ended by something that sends no message still gets one', {}, async (t, world) => {
+  world.addTab();
+  world.model.push(after(3000, turn('', [click('#late')])));
+  const id = world.go({});
+  // What handleCloseTab does: mark the session stopped and clean it up, with no terminal message.
+  world.clock.setTimeout(() => { world.activeSessions.get(id).status = 'stopped'; world.cleanupSession(id); }, 1000);
+  const startedAt = world.clock.now();
+  await world.run();
+  const end = only(t, world, id);
+  t.eq([end.outcome, end.reason, end.at - startedAt], ['stopped', 'session_closed', 9000], 'after waiting 8 s for someone else to say so, the run says it');
+  t.eq(world.actions(), [], 'nothing ran after the session was taken away');
 });
 
 // ---- one task per tab -----------------------------------------------------------------------

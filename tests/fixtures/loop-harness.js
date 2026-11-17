@@ -370,11 +370,19 @@ function createWorld(options) {
   // ---- background.js stand-ins the loop calls --------------------------
   const logger = new Proxy({}, { get: (t, key) => (typeof key !== 'string' || key === 'then' ? undefined : (...args) => { world.logs.push({ level: key, args }); }) });
   const activeSessions = world.activeSessions = new Map();
+  const lifecycleBus = new EventTarget();
   const hostFakes = {
     chrome,
     automationLogger: logger,
     initializeAnalytics: () => ({ trackUsage: (...args) => world.usage.push(args) }),
-    fsbBroadcastAutomationLifecycle: (message) => { world.lifecycle.push(Object.assign({ at: clock.now() }, clone(message))); return Promise.resolve(); },
+    // background.js sends every terminal message to the UI and mirrors it on an
+    // in-worker bus, which is how the MCP bridge client hears it.
+    fsbAutomationLifecycleBus: lifecycleBus,
+    fsbBroadcastAutomationLifecycle: (message) => {
+      world.lifecycle.push(Object.assign({ at: clock.now() }, clone(message)));
+      if (message && message.action) lifecycleBus.dispatchEvent(new CustomEvent(message.action, { detail: message }));
+      return Promise.resolve();
+    },
     sendSessionStatus: async (tabId, status) => { world.overlay.push(Object.assign({ tabId, at: clock.now() }, clone(status))); },
     setTimeout: clock.setTimeout, clearTimeout: clock.clearTimeout, setInterval: clock.setInterval, clearInterval: clock.clearInterval,
     FSB_LATTICE_RUNTIME_ADAPTER_ENABLED: true   // background.js turns the runtime adapter on

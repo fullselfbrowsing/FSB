@@ -36,6 +36,7 @@
     wrapUpShare: 0.25,             // and never more than this share of the time limit
     rateWaits: [5000, 15000, 30000],
     networkWaits: [2000, 5000],
+    outsideEndMs: 8000,            // how long to wait for whoever ended the session to say so
     finalOverlayMs: 900
   };
   const REASONS = { step: 'iteration_limit_exceeded', time: 'time_limit_exceeded' };
@@ -78,6 +79,18 @@
       return store(() => chrome.storage.session.set({ ['fsb_run_' + sessionId]: marker }));
     };
     run.clearMarker = () => store(() => chrome.storage.session.remove('fsb_run_' + sessionId));
+    // Whoever takes the session away mid-run (a user stop, a closed tab) sends
+    // the terminal message. The lifecycle bus says whether one was sent.
+    const bus = root.fsbAutomationLifecycleBus && root.fsbAutomationLifecycleBus.addEventListener ? root.fsbAutomationLifecycleBus : null;
+    let heard = null;
+    const listen = (event) => { if (!run.ended && event && event.detail && event.detail.sessionId === sessionId) { run.terminalSeen = true; if (heard) heard(); } };
+    for (const name of ['automationComplete', 'automationError']) if (bus) bus.addEventListener(name, listen);
+    run.unwatch = () => { for (const name of ['automationComplete', 'automationError']) if (bus) bus.removeEventListener(name, listen); };
+    run.terminalFromElsewhere = (ms) => new Promise((resolve) => {
+      if (run.terminalSeen || !bus) return resolve(true);   // with no bus there is no way to tell
+      const timer = setTimeout(() => resolve(false), ms);
+      heard = () => { clearTimeout(timer); resolve(true); };
+    });
     return run;
   }
 
@@ -394,8 +407,7 @@
     const busy = Array.from(options.activeSessions).some(([id, other]) => id !== sessionId && other && other.status === 'running'
       && other.tabId === session.tabId && (other._nextLoop === true || !!other.agentState));
     session._nextLoop = true;
-    let settings = null;
-    let failure = null;
+    let settings = null, failure = null;
     try { settings = await Provider.loadSettings(session, Object.assign({ sessionId }, options)); } catch (error) { failure = error; }
     const state = createRun(sessionId, session, options, settings || NO_SETTINGS);
     try {
@@ -406,14 +418,18 @@
       } else {
         await start(state);
         await drive(state);
-        // Something other than a user stop took the session away mid-run.
-        if (!state.ended && session.status === 'running') await finalize(state, { outcome: 'stopped', reason: 'session_closed', summary: 'The run was closed before it finished.' });
+        // Something took the session away mid-run. A user stop or a closed tab
+        // sends the terminal message itself. If nothing does, this run sends it.
+        if (!state.ended && (session.status === 'running' || !(await state.terminalFromElsewhere(LIMITS.outsideEndMs)))) {
+          await finalize(state, { outcome: 'stopped', reason: 'session_closed', summary: 'The run was closed before it finished.' });
+        }
       }
     } catch (error) {
       log('error', 'Next loop failed', { sessionId, error: (error && error.message) || String(error), stack: error && error.stack ? String(error.stack).slice(0, 600) : null });
       await finalize(state, { outcome: 'error', reason: 'error', error: 'The run stopped on an internal error: ' + ((error && error.message) || error) });
     } finally {
       state.shots.length = 0;
+      state.unwatch();
       await state.clearMarker();
     }
   }
