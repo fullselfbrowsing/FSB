@@ -5032,6 +5032,33 @@ async function removePersistedSession(sessionId) {
   }
 }
 
+// A run of the next agent loop (ai/agent-loop-next.js) that a worker restart cut
+// short. Writes what was in flight to the conversation log and to the MCP task
+// snapshot, then drops the run's marker. Best-effort: a failure here never
+// blocks session restore.
+async function fsbRecordInterruptedRun(persistedSession, runMarker, text) {
+  const sessionId = persistedSession.sessionId;
+  const inFlightAction = (runMarker && runMarker.action) || null;
+  try {
+    await fsbPersistTerminalMessageToConversation(persistedSession.conversationId, sessionId, text);
+  } catch (_e) { /* best-effort */ }
+  try {
+    const store = globalThis.FsbMcpTaskStore;
+    const snapshot = (store && typeof store.readSnapshot === 'function') ? await store.readSnapshot(sessionId) : null;
+    if (snapshot) {
+      await store.writeSnapshot(sessionId, {
+        ...snapshot,
+        status: 'partial',
+        in_flight_action: inFlightAction,
+        final_result: { sw_evicted: true, last_heartbeat_at: snapshot.last_heartbeat_at, in_flight_action: inFlightAction, message: text }
+      });
+    }
+  } catch (_e) { /* best-effort */ }
+  try {
+    await chrome.storage.session.remove('fsb_run_' + sessionId);
+  } catch (_e) { /* best-effort */ }
+}
+
 // Restore sessions from storage on service worker startup
 // Note: Restored sessions can only be stopped, not resumed (loop state is lost)
 async function restoreSessionsFromStorage() {
@@ -5060,6 +5087,17 @@ async function restoreSessionsFromStorage() {
           // LIFE-03 (D-04): If session was running, it cannot resume -- notify sidepanel
           if (persistedSession.status === 'running') {
             const restoredSession = activeSessions.get(persistedSession.sessionId);
+            // The next agent loop leaves a marker saying what it was doing. With one,
+            // the message names the action that was in flight. Without one (the old
+            // loop), the text below is unchanged.
+            const runMarker = allStorage['fsb_run_' + persistedSession.sessionId] || null;
+            const interruptedText = (runMarker && typeof FsbLoopContext !== 'undefined' && FsbLoopContext
+                && typeof FsbLoopContext.restartText === 'function')
+              ? FsbLoopContext.restartText(runMarker)
+              : 'Session interrupted by service worker restart. Automation cannot resume.';
+            if (runMarker) {
+              fsbRecordInterruptedRun(persistedSession, runMarker, interruptedText);
+            }
             try {
               fsbBroadcastAutomationLifecycle({
                 action: 'automationComplete',
@@ -5068,7 +5106,7 @@ async function restoreSessionsFromStorage() {
                 tabId: (persistedSession && typeof persistedSession.tabId === 'number') ? persistedSession.tabId : null,
                 conversationId: persistedSession.conversationId || null,
                 historySessionId: persistedSession.historySessionId || persistedSession.sessionId,
-                result: 'Session interrupted by service worker restart. Automation cannot resume.',
+                result: interruptedText,
                 partial: false,
                 stopped: true,
                 error: null,
@@ -5079,10 +5117,10 @@ async function restoreSessionsFromStorage() {
                 outcomeDetails: {
                   outcome: 'stopped',
                   reason: 'service_worker_restart',
-                  summary: 'Session interrupted by service worker restart. Automation cannot resume.',
+                  summary: interruptedText,
                   blocker: null,
                   nextStep: null,
-                  result: 'Session interrupted by service worker restart. Automation cannot resume.',
+                  result: interruptedText,
                   error: null
                 },
                 task: persistedSession.task || null

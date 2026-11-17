@@ -2626,6 +2626,9 @@ class MCPBridgeClient {
     }
 
     const sessionId = response.sessionId;
+    // The agent this run belongs to. Stored with each snapshot so a lookup by
+    // agent id can find a record that is keyed by session id.
+    const snapshotAgentId = (response && response.agentId) || (payload && payload.agentId) || null;
 
     // Listen for automation completion via message listener
     //
@@ -2694,6 +2697,7 @@ class MCPBridgeClient {
           if (store && typeof store.writeSnapshot === 'function') {
             await store.writeSnapshot(sessionId, {
               task_id: sessionId,
+              agent_id: snapshotAgentId,
               status: 'in_progress',
               started_at: heartbeatStartedAt,
               last_heartbeat_at: lastHeartbeatAt,
@@ -2702,6 +2706,8 @@ class MCPBridgeClient {
               current_step: (session && session.iterationCount) || 0,
               ai_cycle_count: (session && session.iterationCount) || 0,
               last_dom_hash: (session && session.lastDOMHash) || null,
+              // What the run was doing at this tick: null, or { phase, tool, label }.
+              in_flight_action: (session && session._inFlightAction) || null,
             });
           }
         } catch (_e) { /* best-effort persistence */ }
@@ -2731,6 +2737,7 @@ class MCPBridgeClient {
             else if (value && (value.status === 'partial' || value.partial)) terminalStatus = 'partial';
             store.writeSnapshot(sessionId, {
               task_id: sessionId,
+              agent_id: snapshotAgentId,
               status: terminalStatus,
               started_at: heartbeatStartedAt,
               last_heartbeat_at: Date.now(),
@@ -2739,6 +2746,7 @@ class MCPBridgeClient {
               current_step: heartbeatTickCount,
               ai_cycle_count: heartbeatTickCount,
               last_dom_hash: null,
+              in_flight_action: null,
               final_result: value,
             }).catch(() => { /* best-effort */ });
           }
@@ -2819,6 +2827,7 @@ class MCPBridgeClient {
         if (_store && typeof _store.writeSnapshot === 'function') {
           _store.writeSnapshot(sessionId, {
             task_id: sessionId,
+            agent_id: snapshotAgentId,
             status: 'in_progress',
             started_at: heartbeatStartedAt,
             last_heartbeat_at: heartbeatStartedAt,
@@ -2827,6 +2836,7 @@ class MCPBridgeClient {
             current_step: 0,
             ai_cycle_count: 0,
             last_dom_hash: null,
+            in_flight_action: null,
           }).catch(() => { /* best-effort */ });
         }
       } catch (_e) { /* never block subscribe on persistence */ }
@@ -2923,9 +2933,20 @@ class MCPBridgeClient {
       var store = (typeof globalThis !== 'undefined') ? globalThis.FsbMcpTaskStore : null;
       if (store && typeof store.readSnapshot === 'function' && agentId) {
         snapshot = await store.readSnapshot(agentId);
+        // Snapshots are written under the session id, which is not the agent
+        // id. When nothing is stored under the caller's agent id, take the
+        // newest snapshot that names that agent.
+        if (!snapshot && typeof store.hydrate === 'function') {
+          const envelope = await store.hydrate();
+          const records = Object.values((envelope && envelope.records) || {});
+          snapshot = records
+            .filter((record) => record && record.agent_id === agentId)
+            .sort((a, b) => (b.last_heartbeat_at || 0) - (a.last_heartbeat_at || 0))[0] || null;
+        }
       }
     } catch (_e) { /* best-effort */ }
-    return { success: true, snapshot };
+    // in_flight_action says what the run was doing when the snapshot was taken.
+    return { success: true, snapshot, in_flight_action: (snapshot && snapshot.in_flight_action) || null };
   }
 
   /**
