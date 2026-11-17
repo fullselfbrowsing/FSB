@@ -633,7 +633,7 @@
 
     reset() {
       this.map.clear();
-      this.counter = 0;
+      // The counter is not reset: a ref from an older snapshot must never name a different element.
       this.generationId++;
     }
 
