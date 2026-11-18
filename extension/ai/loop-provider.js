@@ -23,7 +23,7 @@
     defaultMinutes: 10,
     lmstudioMinutes: 30,        // local calls take 180 to 300 s each
     mcpCapMs: 600000,           // both MCP run_task timers fire at 600 s
-    mcpReplyMarginMs: 15000,    // so the result reaches the caller before they do
+    mcpReplyMarginMs: 30000,    // so the result reaches the caller before they do, counting the start-up before the run
     defaultWindow: 128000,
     smallWindow: 32000,         // LM Studio and custom endpoints with an unknown model
     screenshotsPerRun: 12
@@ -246,30 +246,58 @@
   }
 
   // ---- reply -------------------------------------------------------------------
-  // One provider response as { text, calls, cutOff, refused, usage }.
-  function readReply(providerKey, response) {
-    const calls = adapter.parseToolCalls(response, providerKey) || [];
+  /**
+   * One provider response as { text, calls, cutOff, refused, malformed, usage }.
+   * `malformed` means the body held no reply at all (an error object sent with
+   * a 200, for example); the loop treats that as a failed call, not as an
+   * empty reply. `serial` makes Gemini call ids unique across steps: Gemini
+   * often sends none, and the adapter's stand-in repeats in every reply.
+   */
+  function readReply(providerKey, response, serial) {
+    const body = response && typeof response === 'object' ? response : {};
+    const calls = adapter.parseToolCalls(body, providerKey) || [];
     let text = '';
     let finish = '';
+    let malformed = false;
     if (providerKey === 'anthropic') {
-      text = (response.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
-      finish = response.stop_reason || '';
+      malformed = !Array.isArray(body.content);
+      text = (body.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+      finish = body.stop_reason || '';
     } else if (providerKey === 'gemini') {
-      const candidate = (response.candidates || [])[0] || {};
-      text = ((candidate.content && candidate.content.parts) || []).filter((p) => typeof p.text === 'string' && !p.thought).map((p) => p.text).join('\n');
-      finish = candidate.finishReason || '';
+      const candidate = (body.candidates || [])[0];
+      const blocked = body.promptFeedback && body.promptFeedback.blockReason;
+      malformed = !candidate && !blocked;
+      text = ((candidate && candidate.content && candidate.content.parts) || []).filter((p) => typeof p.text === 'string' && !p.thought).map((p) => p.text).join('\n');
+      finish = (candidate && candidate.finishReason) || (blocked ? 'SAFETY' : '');
+      calls.forEach((c, i) => { if (/^gemini-call-\d+$/.test(String(c.id))) c.id = 'gemini-call-' + (serial || 0) + '-' + i; });
     } else {
-      const choice = (response.choices || [])[0] || {};
-      text = choice.message && typeof choice.message.content === 'string' ? choice.message.content : '';
-      finish = choice.finish_reason || '';
+      const choice = (body.choices || [])[0];
+      malformed = !choice || !choice.message;
+      text = choice && choice.message && typeof choice.message.content === 'string' ? choice.message.content : '';
+      finish = (choice && choice.finish_reason) || '';
     }
-    const usage = adapter.extractUsage(response, providerKey) || {};
+    const usage = adapter.extractUsage(body, providerKey) || {};
     return {
-      text: text.trim(), calls, finish,
+      text: text.trim(), calls, finish, malformed,
       cutOff: /^(max_tokens|length|MAX_TOKENS)$/.test(finish),
       refused: /^(refusal|content_filter|SAFETY|RECITATION|PROHIBITED_CONTENT|BLOCKLIST|SPII)$/.test(finish),
       usage: { input: usage.input || 0, output: usage.output || 0 }
     };
+  }
+
+  // Counts one model step: tokens, cost, the analytics the control panel
+  // reads, and the session fields the heartbeat and the dashboard read.
+  function recordUsage(run, usage) {
+    const { session, settings } = run;
+    run.step += 1;
+    run.usage.input += usage.input;
+    run.usage.output += usage.output;
+    try {
+      const estimate = cjs ? cjs('./cost-tracker.js').estimateCost : root.estimateCost;
+      if (typeof estimate === 'function') run.usage.cost += estimate(settings.model, usage.input, usage.output, settings.providerKey) || 0;
+      if (typeof initializeAnalytics === 'function') initializeAnalytics().trackUsage(settings.model, usage.input, usage.output, true, 'automation', settings.providerKey);
+    } catch (_error) { /* accounting never breaks a run */ }
+    Object.assign(session, { iterationCount: run.step, totalInputTokens: run.usage.input, totalOutputTokens: run.usage.output, totalCost: run.usage.cost });
   }
 
   // ---- history entries ----------------------------------------------------------
@@ -340,7 +368,7 @@
 
   const api = {
     LIMITS, WINDOW_BY_PREFIX, SETTING_KEYS, contextWindow, loadSettings, convertToGeminiFormat, mergeGeminiTurns,
-    buildRequestBody, callProviderWithTools, readReply, userMessage, assistantMessage, resultMessages,
+    buildRequestBody, callProviderWithTools, readReply, recordUsage, userMessage, assistantMessage, resultMessages,
     withScreenshots, imageRejection, reasoningRejection
   };
   root.FsbLoopProvider = api;

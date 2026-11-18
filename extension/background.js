@@ -13858,6 +13858,11 @@ async function handleStartAutomation(request, sender, sendResponse) {
     // that file loaded; anything else falls back to the old loop.
     const useNextLoop = storedSettings.fsbLoopEngine === 'next'
       && typeof FsbLoop !== 'undefined' && !!FsbLoop && typeof FsbLoop.run === 'function';
+    // The next loop runs one task per tab. Refuse here, before a session exists
+    // and before the overlay or the page state of the running task is touched.
+    if (useNextLoop && typeof FsbLoop.tabBusy === 'function' && FsbLoop.tabBusy(activeSessions, targetTabId)) {
+      throw new Error(FsbLoop.BUSY_TEXT);
+    }
 
     // Browser-native sessions retain their current-window tab pool. A real
     // MCP agent receives only its registry-owned tabs so the autopilot loop

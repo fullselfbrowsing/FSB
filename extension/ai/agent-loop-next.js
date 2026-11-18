@@ -36,12 +36,14 @@
     wrapUpShare: 0.25,             // and never more than this share of the time limit
     rateWaits: [5000, 15000, 30000],
     networkWaits: [2000, 5000],
+    outputCapMax: 16384,           // the output cap may grow to this after a reply that used it all up on reasoning
     outsideEndMs: 8000,            // how long to wait for whoever ended the session to say so
     finalOverlayMs: 900
   };
   const REASONS = { step: 'iteration_limit_exceeded', time: 'time_limit_exceeded' };
-  // Looking at the page settles a "sent, no change seen".
-  const PAGE_READS = { read_page: 1, get_page_snapshot: 1, get_text: 1, get_attribute: 1, read_sheet: 1, capture_screenshot: 1 };
+  const BUSY_TEXT = 'Another task is already running in this tab. Stop it, or wait for it to finish, then try again.';
+  // Reading the page settles a "sent, no change seen". A screenshot does not: it may never reach the model.
+  const PAGE_READS = { read_page: 1, get_page_snapshot: 1, get_text: 1, get_attribute: 1, read_sheet: 1 };
   const NO_SETTINGS = { providerKey: '', model: '', timeLimitMs: 600000, windowTokens: 128000, outputCap: 4096, maxSteps: 1, capabilityTools: false, driver: 'chain', earlier: '' };
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -52,7 +54,7 @@
   function createRun(sessionId, session, options, settings) {
     const controller = new AbortController();
     session._stopAbortController = controller;   // cleanupSession aborts it, which is how a stop reaches the run
-    const now = Date.now();
+    const now = Math.min(Date.now(), session.startTime || Date.now());   // the limit runs from when the session was created
     const reserve = Math.min(settings.providerKey === 'lmstudio' ? LIMITS.wrapUpLocalMs : LIMITS.wrapUpMs, Math.floor(settings.timeLimitMs * LIMITS.wrapUpShare));
     const tools = Tools.project({ capabilities: settings.capabilityTools });
     const system = Context.systemPrompt({ capabilities: settings.capabilityTools });
@@ -63,7 +65,7 @@
       signal: controller.signal,
       hardDeadline: now + settings.timeLimitMs,
       deadline: now + settings.timeLimitMs - reserve,   // normal steps stop here; the report may run to hardDeadline
-      resultChars: budget.resultChars,
+      resultChars: budget.resultChars, outputCap: settings.outputCap, tokenScale: 1,
       history: [], step: 0, shots: [], knownTabs: new Set(), notes: [],
       failures: 0, tally: {}, debt: null, lastUrl: '', lastLine: '', persistedTab: session.tabId,
       usage: { input: 0, output: 0, cost: 0 }, tries: { rate: 0, network: 0 }, ended: false
@@ -83,7 +85,12 @@
     // the terminal message. The lifecycle bus says whether one was sent.
     const bus = root.fsbAutomationLifecycleBus && root.fsbAutomationLifecycleBus.addEventListener ? root.fsbAutomationLifecycleBus : null;
     let heard = null;
-    const listen = (event) => { if (!run.ended && event && event.detail && event.detail.sessionId === sessionId) { run.terminalSeen = true; if (heard) heard(); } };
+    const listen = (event) => {
+      if (run.ended || !event || !event.detail || event.detail.sessionId !== sessionId) return;
+      run.terminalSeen = true;
+      controller.abort();   // whatever the run is waiting on, it is over
+      if (heard) heard();
+    };
     for (const name of ['automationComplete', 'automationError']) if (bus) bus.addEventListener(name, listen);
     run.unwatch = () => { for (const name of ['automationComplete', 'automationError']) if (bus) bus.removeEventListener(name, listen); };
     run.terminalFromElsewhere = (ms) => new Promise((resolve) => {
@@ -109,32 +116,16 @@
   }
 
   // ---- endings -------------------------------------------------------------
-  function resultText(end) {
-    if (end.outcome === 'error') return end.error || 'Task failed';
-    if (end.outcome === 'partial') {
-      return [end.summary, end.blocker ? 'Blocker: ' + end.blocker : '', end.nextStep ? 'Next step: ' + end.nextStep : ''].filter(Boolean).join('\n\n') || 'Task partially completed.';
-    }
-    return end.summary || (end.outcome === 'success' ? 'Task completed.' : 'Stopped.');
-  }
-
-  function endingFor(call) {
-    const args = call.args || {};
-    const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
-    if (call.name === 'complete_task') return { outcome: 'success', reason: 'complete_task', summary: text(args.summary) };
-    if (call.name === 'fail_task') return { outcome: 'error', reason: 'fail_task', error: text(args.reason) || 'Task failed' };
-    return { outcome: 'partial', reason: text(args.reason) || 'blocked', summary: text(args.summary), blocker: text(args.blocker) || 'An external blocker prevented the final step', nextStep: text(args.next_step) };
-  }
-
   /**
    * Ends the run: records the outcome on the session, writes the result to the
    * conversation log, sends the one terminal message and cleans up.
    * Always resolves to false, so a step can return it.
    */
   async function finalize(run, end) {
-    if (run.ended) return false;
+    if (run.ended || run.terminalSeen) return false;   // one terminal message per run, whoever sends it
     run.ended = true;
     const { session, sessionId, options } = run;
-    const text = resultText(end);
+    const text = Context.resultText(end);
     const failed = end.outcome === 'error';
     const stopped = end.outcome === 'stopped';
     const details = { outcome: end.outcome, reason: end.reason || null, summary: end.summary || null, blocker: end.blocker || null, nextStep: end.nextStep || null, result: text, error: failed ? text : null };
@@ -182,14 +173,22 @@
     const message = (error && error.message) || String(error);
     if (status === 401 || status === 403) return { failed: 'API key invalid or expired. Please check your API key in settings.' };
     if (sentImages && Provider.imageRejection(error)) {
-      for (const shot of run.shots) shot.data = null;                // retry without images
-      run.history = Context.withoutReasoning(run.history);
+      for (const shot of run.shots) shot.data = null;                // retry without images, and take no more
+      run.noImages = true;
+      run.history = Context.withoutReasoning(run.history).concat([Provider.userMessage(Context.NOTES.noImages)]);
       return null;
     }
     if (!run.reasoningDropped && Provider.reasoningRejection(error)) {
       run.reasoningDropped = true;
       run.history = Context.withoutReasoning(run.history);
       return null;
+    }
+    const detail = message + ' ' + String((error && error.providerError) || '');
+    if (status === 400 && run.outputCap > run.settings.outputCap) { run.outputCap = run.settings.outputCap; run.capFixed = true; return null; }   // the raised cap may be what was rejected
+    if (!run.overflowTrimmed && (status === 400 || status === 413) && /context|too long|too many tokens|token limit|exceeds/i.test(detail)) {
+      run.overflowTrimmed = true;                                    // the history was larger than estimated: shorten hard, once
+      const trimmed = Context.trim(run.history, Math.floor(Context.estimateTokens(run.history) / 2), tried(run));
+      if (trimmed.changed) { run.history = trimmed.history; return null; }
     }
     if (status === 400 || status === 404 || status === 413 || status === 422) return { failed: 'API rejected request (' + status + '): ' + Context.clip(String((error && error.providerError) || message), 300) };
     const kind = status === 429 ? 'rate' : 'network';
@@ -214,28 +213,19 @@
       const messages = [{ role: 'system', content: run.system }].concat(out.messages);
       try {
         const response = await Provider.callProviderWithTools(settings.instance, settings.model, null, messages, run.tools, settings.providerKey,
-          { outputCap: settings.outputCap, remainingMs, signal: run.signal, attempt: run.tries.network });
+          { outputCap: run.outputCap, remainingMs, signal: run.signal, attempt: run.tries.network });
+        const reply = Provider.readReply(settings.providerKey, response, run.step + 1);
+        if (reply.malformed) throw new Error('the provider answered without a reply: ' + Context.clip(JSON.stringify(response), 200));
+        // Tokens are estimated from characters. The provider's own count corrects the estimate (images aside).
+        if (reply.usage.input > 0 && !run.shots.some((shot) => shot.data)) run.tokenScale = Math.max(1, reply.usage.input / (run.budget.headTokens + Context.estimateTokens(run.history)));
         for (const shot of out.sent) if (settings.providerKey !== 'anthropic') shot.data = null;   // sent once; Anthropic keeps it in history
         run.tries = { rate: 0, network: 0 };
-        return { response, reply: Provider.readReply(settings.providerKey, response) };
+        return { response, reply };
       } catch (error) {
         const next = await recover(run, error, out.sent.length > 0);
         if (next) return next;
       }
     }
-  }
-
-  function account(run, usage) {
-    const { session, settings } = run;
-    run.step += 1;
-    run.usage.input += usage.input;
-    run.usage.output += usage.output;
-    try {
-      const estimate = cjs ? cjs('./cost-tracker.js').estimateCost : root.estimateCost;
-      if (typeof estimate === 'function') run.usage.cost += estimate(settings.model, usage.input, usage.output, settings.providerKey) || 0;
-      if (typeof initializeAnalytics === 'function') initializeAnalytics().trackUsage(settings.model, usage.input, usage.output, true, 'automation', settings.providerKey);
-    } catch (_error) { /* accounting never breaks a run */ }
-    Object.assign(session, { iterationCount: run.step, totalInputTokens: run.usage.input, totalOutputTokens: run.usage.output, totalCost: run.usage.cost });
   }
 
   // ---- counters: notes for the model, never a stop --------------------------
@@ -278,8 +268,8 @@
   }
 
   function fit(run) {
-    if (Context.estimateTokens(run.history) <= run.budget.trimAt) return;
-    const trimmed = Context.trim(run.history, run.budget.trimTo, tried(run));
+    if (Context.estimateTokens(run.history) * run.tokenScale <= run.budget.trimAt) return;
+    const trimmed = Context.trim(run.history, Math.floor(run.budget.trimTo / run.tokenScale), tried(run));
     if (!trimmed.changed) return;
     run.history = trimmed.history;
     log('info', 'Next loop shortened old tool results', { sessionId: run.sessionId, step: run.step, tokens: Context.estimateTokens(run.history) });
@@ -302,8 +292,8 @@
     run.setInFlight({ phase: 'model' });
     overlay(run, 'thinking', 'Writing the report');
     const asked = await ask(run);
-    if (asked.stopped) return false;
-    if (asked.reply) account(run, asked.reply.usage);
+    if (asked.stopped || run.stopped()) return false;
+    if (asked.reply) Provider.recordUsage(run, asked.reply.usage);
     const report = asked.reply ? asked.reply.text : '';
     log('info', 'Next loop reached its ' + limit + ' limit', { sessionId: run.sessionId, steps: run.step, modelReport: !!report });
     return finalize(run, { outcome: 'stopped', reason: REASONS[limit], summary: report || Context.fallbackReport(limit, run.step, run.session._lastActionSummary) });
@@ -319,7 +309,10 @@
     if (reply.refused) return finalize(run, { outcome: 'error', reason: 'model_refused', error: 'The model declined to continue with this task.' + (reply.text ? ' It said: ' + Context.clip(reply.text, 300) : '') });
     if (reply.calls.length === 0) {
       if (reply.text) run.history.push(Provider.assistantMessage(providerKey, response));
-      run.history.push(Provider.userMessage(reply.cutOff ? notes.cutOff : (reply.text ? notes.textOnly : notes.empty)));
+      // A reply cut off before any text or call spent its whole allowance on reasoning: give the next one more room.
+      const spent = reply.cutOff && !reply.text && !run.capFixed && run.outputCap < LIMITS.outputCapMax;
+      if (spent) run.outputCap = Math.min(run.outputCap * 2, LIMITS.outputCapMax);
+      run.history.push(Provider.userMessage(spent ? notes.cutOffEmpty : (reply.cutOff ? notes.cutOff : (reply.text ? notes.textOnly : notes.empty))));
       return proceed(run);
     }
     run.history.push(Provider.assistantMessage(providerKey, response));
@@ -330,10 +323,10 @@
     let ending = null;
     for (const call of reply.calls) {
       if (halted) { results.push({ id: call.id, name: call.name, text: halted, isError: true }); continue; }
-      if (Tools.isTerminal(call.name)) {
+      if (Tools.isTerminal(call.name) && !call.argsParseError) {   // with broken arguments it is answered as an error below
         // A completion claim written before the model saw the page is asked for again.
         const held = call.name !== 'complete_task' ? null : (run.debt ? notes.claimHeld(run.debt) : (owed && paid ? notes.claimAfterRead : null));
-        if (!held) { ending = endingFor(call); break; }
+        if (!held) { ending = Context.endingFor(call); break; }
         results.push({ id: call.id, name: call.name, text: held, isError: true });
         halted = notes.skipped;
         continue;
@@ -350,7 +343,7 @@
       if (kind === 'sent' || kind === 'unknown') run.debt = '"' + Context.toolLabel(call.name, call.args) + '" was sent and its effect was not seen.';
       if (kind !== 'ok') halted = notes.skipped;
     }
-    if (ending) return finalize(run, ending);
+    if (ending) return run.stopped() ? false : finalize(run, ending);
     run.history.push.apply(run.history, Provider.resultMessages(providerKey, results, run.notes.splice(0).join('\n')));
     return proceed(run);
   }
@@ -364,10 +357,10 @@
     run.setInFlight({ phase: 'model' });
     overlay(run, 'thinking', run.lastLine || 'Planning the next step');
     const asked = await ask(run);
-    if (asked.stopped) return false;
+    if (asked.stopped || run.stopped()) return false;   // a reply that arrives after the session was taken away is dropped
     if (asked.failed) return finalize(run, { outcome: 'error', reason: 'error', error: asked.failed });
     if (asked.budget) return wrapUp(run, 'time');   // no time left for a normal step
-    account(run, asked.reply.usage);
+    Provider.recordUsage(run, asked.reply.usage);
     return react(run, asked);
   }
 
@@ -394,6 +387,12 @@
     log('info', 'Next loop started', { sessionId: run.sessionId, provider: settings.providerKey, model: settings.model, tools: run.tools.length, maxSteps: settings.maxSteps, timeLimitMs: settings.timeLimitMs, windowTokens: settings.windowTokens, driver: settings.driver });
   }
 
+  // A tab runs one task at a time. True when another session is already working in this tab.
+  function tabBusy(activeSessions, tabId, exceptId) {
+    return Array.from(activeSessions).some(([id, other]) => id !== exceptId && other && other.status === 'running'
+      && other.tabId === tabId && (other._nextLoop === true || !!other.agentState));
+  }
+
   /**
    * Entry point, called from handleStartAutomation in place of runAgentLoop.
    * @param {string} sessionId
@@ -402,17 +401,16 @@
   async function run(sessionId, options) {
     const session = options && options.activeSessions ? options.activeSessions.get(sessionId) : null;
     if (!session) return;
-    // A tab runs one task at a time. Checked before the first await, so of two
-    // runs started together exactly one wins.
-    const busy = Array.from(options.activeSessions).some(([id, other]) => id !== sessionId && other && other.status === 'running'
-      && other.tabId === session.tabId && (other._nextLoop === true || !!other.agentState));
+    // handleStartAutomation checks this before it creates the session. Checked
+    // again here before the first await, so of two runs started together exactly one wins.
+    const busy = tabBusy(options.activeSessions, session.tabId, sessionId);
     session._nextLoop = true;
     let settings = null, failure = null;
     try { settings = await Provider.loadSettings(session, Object.assign({ sessionId }, options)); } catch (error) { failure = error; }
     const state = createRun(sessionId, session, options, settings || NO_SETTINGS);
     try {
       if (busy) {
-        await finalize(state, { outcome: 'error', reason: 'tab_busy', keepOverlay: true, error: 'Another task is already running in this tab. Stop it, or wait for it to finish, then try again.' });
+        await finalize(state, { outcome: 'error', reason: 'tab_busy', keepOverlay: true, error: BUSY_TEXT });
       } else if (failure) {
         await finalize(state, { outcome: 'error', reason: 'error', error: (failure && failure.message) || String(failure) });
       } else {
@@ -434,7 +432,7 @@
     }
   }
 
-  const api = { run, LIMITS, REASONS };
+  const api = { run, tabBusy, BUSY_TEXT, LIMITS, REASONS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.FsbLoop = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

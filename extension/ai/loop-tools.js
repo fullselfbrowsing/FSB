@@ -22,7 +22,7 @@
     settleMs: 8000,      // waiting for a navigation to finish loading
     followMs: 5000,      // binding and preparing a tab the run moved to
     settlePollMs: 100,
-    readyMs: 4000,       // waiting for the page script after a navigation
+    readyMs: 10000,      // injecting the page script after a navigation and waiting for it
     resultChars: 1500,   // generic result detail
     dataChars: 6000      // capability and sheet payloads
   };
@@ -123,8 +123,9 @@
     try { return await chrome.tabs.get(tabId); } catch (_error) { return null; }
   }
 
-  // After a navigation: wait for the load to finish and the page script to be
-  // reachable, so the next call in the reply is not sent into a dead page.
+  // After a navigation: wait for the load to finish, then put the page script
+  // back. A new document has none until it is injected, so without this the
+  // next call in the reply would be sent into a page that cannot hear it.
   async function settle(run, tabId) {
     let waiting = true;
     await bounded(run, async () => {
@@ -135,7 +136,7 @@
       }
     }, LIMITS.settleMs);
     waiting = false;   // the wait was left; stop polling
-    if (typeof root.waitForContentScriptReady === 'function') await bounded(run, () => root.waitForContentScriptReady(tabId, LIMITS.readyMs - 1000), LIMITS.readyMs);
+    if (typeof root.ensureContentScriptInjected === 'function') await bounded(run, () => Promise.resolve(root.ensureContentScriptInjected(tabId, 1)).catch(() => false), LIMITS.readyMs);
   }
 
   // ---- tab scope ---------------------------------------------------------
@@ -245,15 +246,18 @@
   }
 
   // ---- dispatch ----------------------------------------------------------
-  function noteSideEffects(run, call, raw) {
+  // Session history and metrics get the classified outcome, so a call that
+  // never reached the page is not recorded as a success.
+  function noteSideEffects(run, call, outcome) {
     const session = run.session;
+    const success = outcome.kind === 'ok';
     try {
       if (!Array.isArray(session.actionHistory)) session.actionHistory = [];
-      session.actionHistory.push({ tool: call.name, params: call.args, result: { success: !!(raw && raw.success), hadEffect: !!(raw && raw.hadEffect), error: (raw && raw.error) || null }, timestamp: Date.now(), iteration: run.step });
+      session.actionHistory.push({ tool: call.name, params: call.args, result: { success, hadEffect: outcome === OUTCOME.changed || outcome === OUTCOME.value, error: success ? null : outcome.label }, timestamp: Date.now(), iteration: run.step });
       const recorder = root.fsbMcpMetricsRecorder;
       if (recorder && typeof recorder.recordDispatch === 'function') {
         recorder.recordDispatch({
-          client: 'Autopilot', tool: call.name, success: !!(raw && raw.success), dispatcher_route: 'autopilot',
+          client: 'Autopilot', tool: call.name, success, dispatcher_route: 'autopilot',
           requestMetadata: { textLength: call.args && typeof call.args.text === 'string' ? call.args.text.length : 0 },
           drivingModel: { provider: run.settings.providerKey, model_id: run.settings.model, reasoning_tokens: undefined }
         });
@@ -296,6 +300,7 @@
     if (call.name === 'switch_tab' && !scope(run).has(Number(args.tabId))) {
       return local(false, null, 'Tab ' + args.tabId + ' is not one of this task\'s tabs. Use list_tabs to see them.');
     }
+    if (call.name === 'capture_screenshot' && run.noImages) return local(false, null, 'This model does not accept images. Use read_page or get_page_snapshot instead.');
     if (call.name === 'capture_screenshot' && run.shots.length >= Provider.LIMITS.screenshotsPerRun) {
       return local(false, null, 'This run has reached its limit of ' + Provider.LIMITS.screenshotsPerRun + ' screenshots. Use read_page or get_page_snapshot instead.');
     }
@@ -332,8 +337,7 @@
     if (Array.isArray(session.allowedTabs) && session.allowedTabs.indexOf(target) < 0) session.allowedTabs.push(target);
     run.knownTabs.add(target);
     session.previousTabId = session.tabId;
-    session.tabId = target;
-    try { await chrome.scripting.executeScript({ target: { tabId: target }, files: ['content/messaging.js'] }); } catch (_error) { /* already injected or restricted */ }
+    session.tabId = target;   // settle() then makes sure the page script is there
   }
 
   // Takes the image out of a capture result and keeps it in the run, off the
@@ -390,7 +394,6 @@
     let raw = left.error ? local(false, null, left.error.message || String(left.error)) : (left.value || null);
     if (call.name === 'capture_screenshot') raw = keepScreenshot(run, call, raw);
     await bounded(run, () => followTab(run, call, raw), LIMITS.followMs);
-    noteSideEffects(run, call, raw);
     const landed = session.tabId;
     if (raw && (NAVIGATION[call.name] || raw.navigationTriggered)) await settle(run, landed);
     const after = await tabInfo(landed);
@@ -400,6 +403,7 @@
     const movedBefore = before && before.url && run.lastUrl && before.url !== run.lastUrl
       ? 'The page address had already changed to ' + before.url + ' when this call ran. Refs from earlier snapshots no longer apply.\n' : '';
     const outcome = classify(call.name, raw, facts);
+    noteSideEffects(run, call, outcome);
     // Give the page script a chance to come up before the model tries again.
     if (outcome.kind === 'undelivered' && def && def._route === 'content') await settle(run, landed);
     if (after && after.url) { run.lastUrl = after.url; session.lastKnownUrl = after.url; }

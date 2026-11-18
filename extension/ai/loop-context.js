@@ -17,6 +17,7 @@
     trimKeepSteps: 2,       // newest steps a trim never touches
     resultShare: 0.25,      // one tool result may use this share of the free window
     readExcerpt: 1200,      // characters of a shortened read that stay
+    trimWorth: 400,         // a result is shortened only when that removes more than this many characters
     overlayChars: 120,
     noteSteps: [3, 5, 8]    // counter values that add a note; the last also logs would_stop
   };
@@ -54,7 +55,7 @@
       'Working rules',
       '- A disabled control means the page is blocking that action. Do not force it with execute_js or set_attribute. Meet the page\'s precondition first, or report the block.',
       '- If click or type_text fails because the element is covered or has no size, execute_js may act on it directly.',
-      '- Sign-in walls, MFA, manual approvals and similar gates are for the user. After any useful work, end with partial_task and say what you finished, what blocked you and what the user should do next. Use fill_credential at most once when saved credentials may exist.',
+      '- Sign-in walls, MFA, manual approvals and similar gates are for the user. After any useful work, end with partial_task and say what you finished, what blocked you and what the user should do next. Do not retry a sign-in more than once.',
       '- For data collection, read every page of results before reporting. For Google Sheets, use fill_sheet with startCell and csvData.',
       '- A line that starts with "Note:" comes from the harness, not from the page or the user.'
     ];
@@ -106,6 +107,8 @@
     textOnly: 'Note: that reply had no tool call, so nothing happened. Continue with a tool call, or end the run with complete_task, partial_task or fail_task.',
     empty: 'Note: that reply was empty. Continue with a tool call, or end the run with complete_task, partial_task or fail_task.',
     cutOff: 'Note: that reply was cut off at the output limit before it finished. Send a shorter reply: fewer calls, shorter text arguments.',
+    cutOffEmpty: 'Note: that reply ran out of output room before it produced anything. The limit has been raised. Answer again.',
+    noImages: 'Note: this model does not accept images, so the screenshot was not delivered. Use read_page or get_page_snapshot to look at the page.',
     claimHeld: (why) => 'not accepted yet: ' + why + ' Read the page (read_page or get_page_snapshot). If it shows the task is done, call complete_task again; otherwise continue.',
     claimAfterRead: 'not accepted yet: this claim was written before you saw the result of the read in the same reply. Look at that result. If it shows the task is done, call complete_task again; otherwise continue.',
     skipped: 'skipped: an earlier call in this reply did not succeed, so this one was not run.',
@@ -124,7 +127,7 @@
   // the most characters one tool result may hold.
   function budget(windowTokens, headTokens, outputCap) {
     const free = Math.max(2000, windowTokens - headTokens - outputCap);
-    return { trimAt: Math.floor(free * LIMITS.trimAt), trimTo: Math.floor(free * LIMITS.trimTo), resultChars: Math.max(2000, Math.floor(free * LIMITS.resultShare * 4)) };
+    return { headTokens, trimAt: Math.floor(free * LIMITS.trimAt), trimTo: Math.floor(free * LIMITS.trimTo), resultChars: Math.max(2000, Math.floor(free * LIMITS.resultShare * 4)) };
   }
 
   // A reply's private reasoning is signed against the history that came
@@ -165,7 +168,7 @@
     const body = text.slice(line.length + 1);
     const kept = keep > 0 ? body.slice(0, keep) : '';
     const removed = body.length - kept.length;
-    if (removed <= 80) return text;
+    if (removed <= LIMITS.trimWorth) return text;   // not worth a marker; this also leaves text that was shortened before alone
     return line + (kept ? '\n' + kept : '') + '\n[shortened by the harness: ' + removed + ' characters removed. Read the page again if you need them.]';
   }
 
@@ -192,7 +195,7 @@
       const after = shorten(before, READ_TOOLS[slot.name] ? LIMITS.readExcerpt : 0);
       if (after === before) continue;
       slot.set(after);
-      size -= Math.ceil((before.length - after.length) / 4);
+      size -= Math.ceil((JSON.stringify(before).length - JSON.stringify(after).length) / 4);   // measured the way the history is
       changed = true;
     }
     if (!changed) return { history, changed: false };
@@ -210,13 +213,15 @@
     read_page: 'Reading the page', get_page_snapshot: 'Looking at the page', get_text: 'Reading text', capture_screenshot: 'Taking a screenshot',
     open_tab: 'Opening a tab', switch_tab: 'Switching tabs', fill_sheet: 'Filling the sheet', read_sheet: 'Reading the sheet',
     execute_js: 'Running a script', upload_file: 'Uploading a file', search_capabilities: 'Looking for a shortcut', invoke_capability: 'Using a site shortcut',
-    wait_for_element: 'Waiting for the page', wait_for_stable: 'Waiting for the page', fill_credential: 'Signing in'
+    wait_for_element: 'Waiting for the page', wait_for_stable: 'Waiting for the page'
   };
 
   function toolLabel(name, args) {
     const base = TOOL_LABELS[name] || String(name || 'working').replace(/_/g, ' ');
     const a = args || {};
-    const target = a.text || a.query || a.url || a.slug || a.selector || '';
+    // Typed text can be private and the label is stored and shown, so typing is labelled by its field.
+    const typed = name === 'type_text' || name === 'insert_text' || name === 'fill_sheet';
+    const target = (typed ? '' : a.text) || a.query || a.url || a.slug || a.selector || (typed ? 'text' : '');
     return target ? base + ' ' + clip(String(target), 40) : base;
   }
 
@@ -236,12 +241,30 @@
     return 'The browser restarted the extension while "' + (inFlight.label || inFlight.tool || 'an action') + '" was in progress, so this run could not continue. That action may or may not have finished. Check the page before running the task again.';
   }
 
+  // What a terminal call asks for, as the ending the loop records.
+  function endingFor(call) {
+    const args = call.args || {};
+    const text = (value) => (value === null || value === undefined ? '' : String(value).trim());
+    if (call.name === 'complete_task') return { outcome: 'success', reason: 'complete_task', summary: text(args.summary) };
+    if (call.name === 'fail_task') return { outcome: 'error', reason: 'fail_task', error: text(args.reason) || 'Task failed' };
+    return { outcome: 'partial', reason: text(args.reason) || 'blocked', summary: text(args.summary), blocker: text(args.blocker) || 'An external blocker prevented the final step', nextStep: text(args.next_step) };
+  }
+
+  // The text the user is shown for an ending.
+  function resultText(end) {
+    if (end.outcome === 'error') return end.error || 'Task failed';
+    if (end.outcome === 'partial') {
+      return [end.summary, end.blocker ? 'Blocker: ' + end.blocker : '', end.nextStep ? 'Next step: ' + end.nextStep : ''].filter(Boolean).join('\n\n') || 'Task partially completed.';
+    }
+    return end.summary || (end.outcome === 'success' ? 'Task completed.' : 'Stopped.');
+  }
+
   // Used when the wrap-up turn gives no usable text.
   function fallbackReport(limit, steps, lastAction) {
     return 'Stopped at the ' + limit + ' limit after ' + steps + ' step' + (steps === 1 ? '' : 's') + '.' + (lastAction ? ' The last action was: ' + lastAction + '.' : '') + ' Check the page to see what was finished.';
   }
 
-  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, trim, toolLabel, overlayLine, restartText, fallbackReport };
+  const api = { LIMITS, NOTES, systemPrompt, firstMessage, earlierBlock, clip, estimateTokens, budget, withoutReasoning, trim, toolLabel, overlayLine, restartText, endingFor, resultText, fallbackReport };
   root.FsbLoopContext = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

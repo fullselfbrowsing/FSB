@@ -247,7 +247,7 @@ function createWorld(options) {
   const world = {
     loader: opts.loader, provider: opts.provider, clock,
     violations: [], lifecycle: [], overlay: [], overlayEnds: [], persisted: [], runtimeMessages: [], cdpCalls: [], cleanups: [],
-    logs: [], usage: [], console: [], tabs: new Map(), nextTabId: 100, keepAliveStarts: 0, disposers: [], loadErrors: [], sessions: []
+    logs: [], usage: [], console: [], tabs: new Map(), nextTabId: 100, keepAliveStarts: 0, disposers: [], loadErrors: [], sessions: [], injections: []
   };
 
   // ---- scripted model --------------------------------------------------
@@ -343,6 +343,7 @@ function createWorld(options) {
         const t = getTab(tabId);
         if (props && props.url) {
           t.url = props.url;
+          if (typeof t.page.onNavigate === 'function') t.page.onNavigate(t);
           if (t.page.loadMs > 0) { t.status = 'loading'; clock.setTimeout(() => { t.status = 'complete'; }, t.page.loadMs); }
         }
         if (props && props.active) t.active = true;
@@ -358,7 +359,7 @@ function createWorld(options) {
     scripting: {
       async executeScript(details) {
         const tab = getTab(details.target.tabId);
-        if (details.files) return [{ result: null }];
+        if (details.files) { world.injections.push({ tabId: tab.id, files: details.files.slice() }); return [{ result: null }]; }
         const handler = tab.page.on.executeScript || (() => ({ success: true, result: 'ok' }));
         return [{ result: await handler(details.args || [], { tab, world }) }];
       }
