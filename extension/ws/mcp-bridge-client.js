@@ -2935,12 +2935,14 @@ class MCPBridgeClient {
         snapshot = await store.readSnapshot(agentId);
         // Snapshots are written under the session id, which is not the agent
         // id. When nothing is stored under the caller's agent id, take the
-        // newest snapshot that names that agent.
+        // newest snapshot that names that agent and was cut short. A finished
+        // task is never returned here: its record stays in the store, and it
+        // must not be mistaken for the run the caller is asking about.
         if (!snapshot && typeof store.hydrate === 'function') {
           const envelope = await store.hydrate();
           const records = Object.values((envelope && envelope.records) || {});
           snapshot = records
-            .filter((record) => record && record.agent_id === agentId)
+            .filter((record) => record && record.agent_id === agentId && (record.status === 'in_progress' || record.status === 'partial'))
             .sort((a, b) => (b.last_heartbeat_at || 0) - (a.last_heartbeat_at || 0))[0] || null;
         }
       }
