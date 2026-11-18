@@ -71,6 +71,13 @@ What the model is told after each action. To be confirmed on real pages in stage
 
 A definite failure or not-delivered adds to the failure streak. Any `ok` resets it. `sent` does neither, but it halts the batch and opens a completion debt.
 
+## Decisions made while building
+
+The plan left some choices open, and the review of stage 1 changed a few. They are listed in `STAGE-1-RESULTS.md` under "Where the build differs from the plan" and "Decisions made while building". Two of them adjust a row of the table above:
+
+- **Time limit.** It runs from when the session was created, and a run an MCP `run_task` call is waiting on ends 30 seconds before the 600-second timers.
+- **Output cap.** It starts at 4,096. After a reply that was cut off before it produced any text or call, it doubles, up to 16,384, and goes back to 4,096 if the provider rejects the larger value.
+
 ## Not in stages 0 and 1
 
 - Stages 2 to 6, including any real-Chrome run, the worker-lifetime experiment and the old-versus-new comparison.

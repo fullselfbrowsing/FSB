@@ -6,6 +6,7 @@ Working record for the rewrite of the autopilot agent loop.
 |---|---|
 | `DECISIONS.md` | The decisions the build follows, and the invariants they supersede |
 | `STAGE-0-RESULTS.md` | What the scripted end-to-end run of today's loop found |
+| `STAGE-1-RESULTS.md` | What was built for the new loop, how it was checked, what the review changed, and what is still unverified |
 | `BASELINE-PROTOCOL.md` | How to measure the old loop against the new one on real tasks (not yet run) |
 
 ## Source material still to be added
