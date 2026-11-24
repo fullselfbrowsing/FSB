@@ -110,7 +110,7 @@ These need a real browser, real providers or both. They are stage 2.
 
 - No run against a real page or a real model. The scripted model answers what the scenario tells it to.
 - The outcome classification is checked against the response shapes read from `extension/content/actions.js`, not against live pages.
-- Whether each provider accepts the requests as built: three cache marks for Anthropic, a note turn after Gemini function responses, a history that keeps reasoning blocks.
+- Whether each provider accepts the requests as built: three cache marks for Anthropic, a note turn after Gemini function responses, a history that keeps reasoning blocks. The live check (`npm run test:provider-cache:live`) covers the first two: from its third request each sequence carries a harness note where the loop puts one. A rejected request with the note is sent again without it, and if only the note was refused the check fails and says so. `tests/check-provider-cache.test.mjs` tests that logic offline. Reasoning blocks need a real model's replies, so they wait for stage 2.
 - How long the page-script injection takes after a real navigation. The loop allows it 10 seconds.
 - The service worker's lifetime under one long async function, and whether the timer driver is ever needed.
 - The context-window table by model prefix is a guess at current limits; the discovery cache is the real source where it has a value.

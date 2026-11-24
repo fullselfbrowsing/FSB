@@ -175,6 +175,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/server-jev-gateway-boot.test.js',
   'node tests/agent-loop-legacy-e2e.test.js',
   'node tests/agent-loop-e2e.test.js',
+  'node tests/check-provider-cache.test.mjs',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

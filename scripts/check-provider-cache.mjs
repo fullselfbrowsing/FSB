@@ -12,7 +12,7 @@
 // picks the model. The default is the first model in the extension's shipped
 // list for that provider; for Anthropic it is claude-opus-5-5.
 //   --dry-run          build the requests and print their sizes without sending
-//   --steps N          number of requests per provider (default 4)
+//   --steps N          number of requests per provider (default 4, at least 3)
 //   --shape next|legacy   whose requests to send (default next)
 //
 // Each provider gets one sequence that grows the way a run does: one more tool
@@ -20,7 +20,8 @@
 // request builder, so they are what a run sends:
 //   next    the next loop (ai/agent-loop-next.js): a fixed system prompt, the
 //           task as the first user message, 51 tools, a cache mark on the
-//           newest block for Anthropic
+//           newest block for Anthropic, and from the third request on a
+//           harness note after one step's tool results (see NOTE_STEP)
 //   legacy  today's loop (ai/agent-loop.js): the task inside the system
 //           prompt, 57 tools, and from the second request on a history that
 //           opens with the assistant's turn for Anthropic and Gemini. Whether
@@ -46,12 +47,21 @@ const Tools = require('../extension/ai/loop-tools.js');
 const { FALLBACK_MODELS } = require('../extension/ai/model-discovery.js');
 
 const OUTPUT_CAP = 4096;
+// In the next shape the results of this step carry a harness note, the way
+// the loop adds one between steps (here the note for a page whose address
+// changed), so request NOTE_STEP + 1 is the first to carry it. The loop puts
+// a note in the same user turn as the tool results for Anthropic, in a user
+// message after the tool messages for the chat shape, and in a user turn of
+// its own after the turn of function responses for Gemini: two user turns in
+// a row. Whether each provider accepts that is one of the things this shows.
+export const NOTE_STEP = 2;
+const NOTE = Context.NOTES.redirect('https://example.com/page-2');
 const TASK = 'This is a cache check, not a real task. Reply with the single word OK and do not call any tool.';
 const PAGE = 'https://example.com/';
 
 // Endpoints and headers mirror computeUrl and computeHeaders in
 // extension/offscreen/lattice-host.js, which is what the extension sends.
-const PROVIDERS = [
+export const PROVIDERS = [
   { key: 'xai', env: 'XAI_API_KEY', wire: 'chat', url: () => 'https://api.x.ai/v1/chat/completions', headers: (k) => ({ Authorization: 'Bearer ' + k }) },
   { key: 'openai', env: 'OPENAI_API_KEY', wire: 'chat', url: () => 'https://api.openai.com/v1/chat/completions', headers: (k) => ({ Authorization: 'Bearer ' + k }) },
   { key: 'anthropic', env: 'ANTHROPIC_API_KEY', wire: 'anthropic', model: 'claude-opus-5-5', url: () => 'https://api.anthropic.com/v1/messages', headers: (k) => ({ 'x-api-key': k, 'anthropic-version': '2023-06-01' }) },
@@ -59,7 +69,7 @@ const PROVIDERS = [
   { key: 'openrouter', env: 'OPENROUTER_API_KEY', wire: 'chat', url: () => 'https://openrouter.ai/api/v1/chat/completions', headers: (k) => ({ Authorization: 'Bearer ' + k }) }
 ];
 
-function modelFor(provider) {
+export function modelFor(provider) {
   const override = process.env['FSB_CACHE_CHECK_MODEL_' + provider.key.toUpperCase()];
   if (override) return override;
   if (provider.model) return provider.model;
@@ -73,20 +83,29 @@ function pageText(step) {
 }
 
 // One finished step in the history, the way the loops store it for this wire.
-function stepMessages(provider, n, history) {
+// A note is sent only with tool-call history; the plain-text fallback has none.
+function stepMessages(provider, n, history, note) {
   if (history === 'text') return [{ role: provider.wire === 'gemini' ? 'model' : 'assistant', ...(provider.wire === 'gemini' ? { parts: [{ text: 'Reading page ' + n + '.' }] } : { content: 'Reading page ' + n + '.' }) }, Provider.userMessage(pageText(n))];
   const id = (provider.wire === 'anthropic' ? 'toolu_check_' : 'call_check_') + n;
   let assistant = { role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name: 'read_page', arguments: '{}' } }] };
   if (provider.wire === 'anthropic') assistant = { role: 'assistant', content: [{ type: 'tool_use', id, name: 'read_page', input: {} }] };
   if (provider.wire === 'gemini') assistant = { role: 'model', parts: [{ functionCall: { name: 'read_page', args: {} } }] };
-  return [assistant].concat(Provider.resultMessages(provider.key, [{ id, name: 'read_page', text: pageText(n), isError: false }], ''));
+  return [assistant].concat(Provider.resultMessages(provider.key, [{ id, name: 'read_page', text: pageText(n), isError: false }], note || ''));
+}
+
+// Whether request number `count` carries the harness note.
+export function carriesNote(count, history = 'tools', shape = 'next') {
+  return shape === 'next' && history === 'tools' && count > NOTE_STEP;
 }
 
 // The body for request number `count` (1-based): `count - 1` finished steps.
 // history 'tools' replays each step as a tool call and result; 'text' replays
 // it as plain turns, for providers that refuse a synthetic tool call.
-export function buildRequest(provider, model, count, history = 'tools', shape = 'next') {
-  const steps = Array.from({ length: count - 1 }, (_, i) => i + 1).reduce((all, n) => all.concat(stepMessages(provider, n, history)), []);
+// `withNote: false` leaves the harness note out, to tell a rejected note from
+// a rejected history.
+export function buildRequest(provider, model, count, history = 'tools', shape = 'next', { withNote = true } = {}) {
+  const noted = withNote && carriesNote(count, history, shape);
+  const steps = Array.from({ length: count - 1 }, (_, i) => i + 1).reduce((all, n) => all.concat(stepMessages(provider, n, history, noted && n === NOTE_STEP ? NOTE : '')), []);
   if (shape === 'legacy') {
     const messages = [{ role: 'system', content: buildSystemPrompt(TASK, PAGE) }].concat(steps);
     return Provider.buildRequestBody(model, messages, getPublicTools(), provider.key);
@@ -115,7 +134,7 @@ export function readUsage(wire, response) {
   return { input: u.prompt_tokens || 0, cached, written: null, output: u.completion_tokens || 0 };
 }
 
-async function send(provider, model, key, body) {
+export async function send(provider, model, key, body) {
   const started = Date.now();
   const response = await fetch(provider.url(model, key), {
     method: 'POST',
@@ -134,36 +153,51 @@ async function send(provider, model, key, body) {
 
 const pad = (value, width) => String(value === null || value === undefined ? 'n/a' : value).padStart(width);
 
-async function checkProvider(provider, key, steps, dryRun, shape) {
+const NOTE_PLACE = { anthropic: 'in the turn of tool results', gemini: 'as a user turn of its own after the function responses', chat: 'as a user message after the tool messages' };
+
+export async function checkProvider(provider, key, steps, dryRun, shape, { pause = 1000 } = {}) {
   const model = modelFor(provider);
   if (!model) { console.log('\n' + provider.key + ': no model known, set FSB_CACHE_CHECK_MODEL_' + provider.key.toUpperCase()); return false; }
   console.log('\n' + provider.key + '  ' + model + (dryRun ? '  (dry run, nothing sent)' : ''));
   console.log('  step   input  cached  written  output      ms');
   for (const history of ['tools', 'text']) {
     const rows = [];
+    let count = 0;
     try {
-      for (let count = 1; count <= steps; count += 1) {
+      for (count = 1; count <= steps; count += 1) {
         const body = buildRequest(provider, model, count, history, shape);
         if (dryRun) {
-          console.log('  ' + pad(count, 4) + '  ' + pad(Math.round(JSON.stringify(body).length / 4), 6) + ' estimated input tokens, ' + JSON.stringify(body).length + ' bytes');
+          console.log('  ' + pad(count, 4) + '  ' + pad(Math.round(JSON.stringify(body).length / 4), 6) + ' estimated input tokens, ' + JSON.stringify(body).length + ' bytes' + (carriesNote(count, history, shape) ? ', with the harness note' : ''));
           continue;
         }
         const { json, ms } = await send(provider, model, key, body);
         const usage = readUsage(provider.wire, json);
         rows.push(usage);
         console.log('  ' + pad(count, 4) + '  ' + pad(usage.input, 6) + '  ' + pad(usage.cached, 6) + '  ' + pad(usage.written, 7) + '  ' + pad(usage.output, 6) + '  ' + pad(ms, 6));
-        await new Promise((done) => setTimeout(done, 1000));
+        if (pause) await new Promise((done) => setTimeout(done, pause));
       }
     } catch (error) {
+      // A rejected request that carries the note is sent again without it. If
+      // that one is accepted, the note is what the provider refused, and a
+      // next-loop run that adds a note would fail the same way.
+      if (error.status === 400 && carriesNote(count, history, shape)) {
+        let withoutNote = null;
+        try { withoutNote = await send(provider, model, key, buildRequest(provider, model, count, history, shape, { withNote: false })); } catch (_retryError) { withoutNote = null; }
+        if (withoutNote) {
+          console.log('  verdict: request ' + count + ' was rejected with the harness note ' + NOTE_PLACE[provider.wire] + ' and accepted without it (' + error.message + ')');
+          return false;
+        }
+      }
       // Only a request that carries history can have had its history rejected.
       if (history === 'tools' && error.status === 400 && rows.length > 0) {
-        console.log('  the request with tool-call history was rejected (' + error.message + '); starting again with plain-text history');
+        console.log('  the request with tool-call history was rejected (' + error.message + '); starting again with plain-text history' + (shape === 'next' ? ', which carries no harness note' : ''));
         continue;
       }
       console.log('  failed on request ' + (rows.length + 1) + ': ' + error.message);
       return false;
     }
     if (dryRun) return true;
+    if (carriesNote(steps, history, shape)) console.log('  note: requests ' + (NOTE_STEP + 1) + ' to ' + steps + ' carried a harness note ' + NOTE_PLACE[provider.wire] + ', and the provider accepted it');
     const later = rows.slice(1);
     const hits = later.filter((row) => row.cached > 0).length;
     const last = rows[rows.length - 1];
@@ -178,7 +212,7 @@ async function checkProvider(provider, key, steps, dryRun, shape) {
 export async function main(argv, env) {
   const dryRun = argv.includes('--dry-run');
   const stepsAt = argv.indexOf('--steps');
-  const steps = stepsAt >= 0 ? Math.max(2, Number.parseInt(argv[stepsAt + 1], 10) || 4) : 4;
+  const steps = stepsAt >= 0 ? Math.max(NOTE_STEP + 1, Number.parseInt(argv[stepsAt + 1], 10) || 4) : 4;
   const shapeAt = argv.indexOf('--shape');
   const shape = shapeAt >= 0 ? argv[shapeAt + 1] : 'next';
   if (shape !== 'next' && shape !== 'legacy') {
