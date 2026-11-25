@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 const Context = require('../extension/ai/loop-context.js');
@@ -15,9 +16,7 @@ const quiet = async (work) => {
   try { return { value: await work(), lines }; } finally { console.log = log; }
 };
 const { value: check } = await quiet(() => import('../scripts/check-provider-cache.mjs'));
-const { PROVIDERS, NOTE_STEP, buildRequest, carriesNote, checkProvider, modelFor } = check;
-
-const NOTE = Context.NOTES.redirect('https://example.com/page-2');
+const { PROVIDERS, NOTE_STEP, NOTE, buildRequest, carriesNote, checkProvider, modelFor } = check;
 const byKey = (key) => PROVIDERS.find((p) => p.key === key);
 const WIRES = { xai: 'chat', anthropic: 'anthropic', gemini: 'gemini' };
 const count = (text, part) => text.split(part).length - 1;
@@ -58,6 +57,15 @@ test('the note rides on the results of step ' + NOTE_STEP + ', in the place the 
   }
 });
 
+test('the note is a counter note, the kind the loop sends with the tool results', () => {
+  assert.equal(NOTE, Context.NOTES.repeats(3, '"Clicking Next page"'));
+  // If the loop stops sending counter notes through resultMessages, the check
+  // no longer sends what a run sends and needs changing with it.
+  const loop = readFileSync(new URL('../extension/ai/agent-loop-next.js', import.meta.url), 'utf8');
+  assert.match(loop, /run\.notes\.push\(Context\.NOTES\.repeats\(/);
+  assert.match(loop, /Provider\.resultMessages\(providerKey, results, run\.notes\.splice\(0\)\.join\('\\n'\)\)/);
+});
+
 test('which requests carry the note', () => {
   for (const key of Object.keys(WIRES)) {
     const provider = byKey(key);
@@ -85,7 +93,9 @@ test('each request extends the one before it, the note included', () => {
   }
 });
 
-// A fake provider: `reject(body, attempt)` returns true to answer 400.
+// A fake provider. `reject(body, attempt)` returns false to answer 200, true
+// for a 400, another status number for that status, or 'network' to fail the
+// way fetch does when the connection drops.
 function fakeFetch(wire, reject) {
   const sent = [];
   const usage = {
@@ -96,7 +106,9 @@ function fakeFetch(wire, reject) {
   const fetch = async (_url, init) => {
     const body = JSON.parse(init.body);
     sent.push(body);
-    if (reject(body, sent.length)) return { ok: false, status: 400, text: async () => '{"error":{"message":"rejected by the fake"}}' };
+    const answer = reject(body, sent.length);
+    if (answer === 'network') throw new TypeError('fetch failed');
+    if (answer) return { ok: false, status: answer === true ? 400 : answer, text: async () => '{"error":{"message":"rejected by the fake"}}' };
     return { ok: true, status: 200, text: async () => JSON.stringify(usage) };
   };
   return { fetch, sent };
@@ -159,5 +171,19 @@ test('a provider that refuses request 3 with or without the note: the note is no
     assert.deepEqual(run.sent.slice(0, 4).map(noted), [false, false, true, false], key + ': request 3, then request 3 without the note');
     assert.ok(!run.lines.some((l) => l.includes('rejected with the harness note')), key + ': ' + run.lines.join(' / '));
     assert.ok(run.lines.some((l) => l.includes('starting again with plain-text history')), key + ': it falls back to plain text');
+  }
+});
+
+test('a refused note whose retry fails for another reason is inconclusive, not a pass', async () => {
+  for (const key of Object.keys(WIRES)) {
+    for (const retryFailure of [503, 529, 429, 'network']) {
+      // The note is refused; the retry without it (the fourth fetch) fails.
+      const run = await runCheck(key, (body, attempt) => (attempt === 4 ? retryFailure : noted(body)));
+      const label = key + ' with ' + retryFailure + ' on the retry';
+      assert.equal(run.ok, false, label + ': the check fails');
+      assert.equal(run.sent.length, 4, label + ': nothing is sent after the retry');
+      assert.ok(run.lines.some((l) => l.startsWith('  inconclusive: request 3 was rejected with the harness note') && l.includes('failed for another reason')), label + ': ' + run.lines.join(' / '));
+      assert.ok(!run.lines.some((l) => l.includes('starting again with plain-text history')), label + ': the history is not blamed');
+    }
   }
 });

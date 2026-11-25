@@ -47,15 +47,19 @@ const Tools = require('../extension/ai/loop-tools.js');
 const { FALLBACK_MODELS } = require('../extension/ai/model-discovery.js');
 
 const OUTPUT_CAP = 4096;
-// In the next shape the results of this step carry a harness note, the way
-// the loop adds one between steps (here the note for a page whose address
-// changed), so request NOTE_STEP + 1 is the first to carry it. The loop puts
-// a note in the same user turn as the tool results for Anthropic, in a user
-// message after the tool messages for the chat shape, and in a user turn of
-// its own after the turn of function responses for Gemini: two user turns in
-// a row. Whether each provider accepts that is one of the things this shows.
+// In the next shape the results of this step carry a harness note, so
+// request NOTE_STEP + 1 is the first to carry it. It is a counter note (the
+// one for an action repeated without effect): those travel with the tool
+// results (Provider.resultMessages), in the same user turn for Anthropic, in
+// a user message after the tool messages for the chat shape, and in a user
+// turn of its own after the turn of function responses for Gemini, which
+// makes two user turns in a row. Whether each provider accepts that is one of
+// the things this shows. The notes for a moved page or a new tab are sent as
+// a user message of their own instead; for Gemini and the chat shape that is
+// the same wire shape, and Anthropic reads two user messages in a row as one
+// turn.
 export const NOTE_STEP = 2;
-const NOTE = Context.NOTES.redirect('https://example.com/page-2');
+export const NOTE = Context.NOTES.repeats(3, '"Clicking Next page"');
 const TASK = 'This is a cache check, not a real task. Reply with the single word OK and do not call any tool.';
 const PAGE = 'https://example.com/';
 
@@ -179,12 +183,22 @@ export async function checkProvider(provider, key, steps, dryRun, shape, { pause
     } catch (error) {
       // A rejected request that carries the note is sent again without it. If
       // that one is accepted, the note is what the provider refused, and a
-      // next-loop run that adds a note would fail the same way.
+      // next-loop run that adds a note would fail the same way. Only a 400 on
+      // the retry as well means the history itself was refused; any other
+      // failure of the retry (overload, rate limit, network) settles nothing.
       if (error.status === 400 && carriesNote(count, history, shape)) {
-        let withoutNote = null;
-        try { withoutNote = await send(provider, model, key, buildRequest(provider, model, count, history, shape, { withNote: false })); } catch (_retryError) { withoutNote = null; }
-        if (withoutNote) {
+        let retryError = null;
+        try {
+          await send(provider, model, key, buildRequest(provider, model, count, history, shape, { withNote: false }));
+        } catch (caught) {
+          retryError = caught;
+        }
+        if (!retryError) {
           console.log('  verdict: request ' + count + ' was rejected with the harness note ' + NOTE_PLACE[provider.wire] + ' and accepted without it (' + error.message + ')');
+          return false;
+        }
+        if (retryError.status !== 400) {
+          console.log('  inconclusive: request ' + count + ' was rejected with the harness note (' + error.message + '), and the same request without it then failed for another reason (' + retryError.message + ')');
           return false;
         }
       }
