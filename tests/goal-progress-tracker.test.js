@@ -299,76 +299,82 @@ console.log('\n--- Test 8: the service worker sees the threshold helper ---');
   assertEqual(page.self.getGoalProgressOverrideThreshold, undefined, 'page realm does not also attach to self');
 }
 
-console.log('\n--- Integration Test 6: the task is classified when no task type is set ---');
+console.log('\n--- Integration Test 6: a form task gets the form window when no task type is set ---');
 {
-  // In the worker AIIntegration is a global; here it is lent for this block.
-  // ai-integration.js reads navigator.userAgent as it loads. Node 21 and later
-  // have a navigator global, but Node 20 (the CI runtime) does not, so one is
-  // lent here too when the runtime lacks it.
-  const lendNavigator = typeof globalThis.navigator === 'undefined';
-  if (lendNavigator) globalThis.navigator = { userAgent: '' };
-  globalThis.AIIntegration = require('../extension/ai/ai-integration.js');
-  try {
-    const runLoop = (task, iterations) => {
-      const session = makeSession({ task: task });
-      let firedAt = null;
-      for (let i = 1; i <= iterations; i++) {
-        session.agentState.iterationCount = i;
-        session.iterationCount = i;
-        session.lastKnownUrl = 'https://app.test/form';
-        const outcome = detectStuck(session, varyingDropdownResultsAt(i));
-        if (firedAt === null && outcome.reasonCode === STUCK_REASONS.NO_GOAL_PROGRESS) firedAt = i;
-      }
-      return { session: session, firedAt: firedAt };
-    };
+  // Runs the alternating-dropdown loop (no goal progress after iteration 2)
+  // and returns the first iteration that reports NO_GOAL_PROGRESS, or null.
+  const firstNoProgress = (session, iterations) => {
+    for (let i = 1; i <= iterations; i++) {
+      session.agentState.iterationCount = i;
+      session.iterationCount = i;
+      session.lastKnownUrl = 'https://app.test/form';
+      const outcome = detectStuck(session, varyingDropdownResultsAt(i));
+      if (outcome.reasonCode === STUCK_REASONS.NO_GOAL_PROGRESS) return i;
+    }
+    return null;
+  };
 
-    const form = runLoop('Fill out the contact form with my details', 12);
-    assertEqual(form.session._goalTaskType && form.session._goalTaskType.type, 'form', 'a form task is classified as form');
-    assertEqual(form.firedAt, null, 'a form task gets the 16-step window: no NO_GOAL_PROGRESS by iteration 12');
-
-    const search = runLoop('Search for wireless headphones', 12);
-    assertEqual(search.session._goalTaskType && search.session._goalTaskType.type, 'search', 'a search task is classified as search');
-    assert(search.firedAt !== null && search.firedAt <= 10, 'a search task keeps the 8-step window (fired at ' + search.firedAt + ')');
-
-    const explicit = makeSession({ task: 'Search for wireless headphones', taskType: 'form_fill' });
-    explicit.agentState.iterationCount = 1;
-    explicit.iterationCount = 1;
-    detectStuck(explicit, varyingDropdownResultsAt(1));
-    assertEqual(explicit._goalTaskType, undefined, 'an assigned session.taskType is used as is, without classifying');
-
-    // A follow-up command replaces session.task; it is classified afresh.
-    const followUp = makeSession({ task: 'Search for wireless headphones' });
-    followUp.agentState.iterationCount = 1;
-    followUp.iterationCount = 1;
-    detectStuck(followUp, varyingDropdownResultsAt(1));
-    followUp.task = 'Now fill out the contact form';
-    followUp.agentState.iterationCount = 2;
-    followUp.iterationCount = 2;
-    detectStuck(followUp, varyingDropdownResultsAt(2));
-    assertEqual(followUp._goalTaskType && followUp._goalTaskType.type, 'form', 'a follow-up task is classified afresh');
-  } finally {
-    delete globalThis.AIIntegration;
-    if (lendNavigator) delete globalThis.navigator;
+  // Tasks that ask to fill in or submit a form, including phrasings the prompt
+  // builder's classifier files under shopping, career, gaming or email.
+  const formTasks = [
+    'Fill out the contact form with my details',
+    'Fill out the contact form with my name, email and phone number',
+    'Complete the checkout form with my shipping address',
+    'Fill out the order form for 3 items',
+    'Apply to this job and fill in all the fields',
+    'Fill in the display name field',
+    'Submit the signup form',
+    'Please sign up for the newsletter',
+    'Create an account using the sign-up page',
+    'Submitting the survey is the last step',
+    'FORMS: there are two of them on this page'
+  ];
+  for (const task of formTasks) {
+    assertEqual(firstNoProgress(makeSession({ task: task }), 12), null, 'form window (no stop by iteration 12): ' + JSON.stringify(task));
   }
 
-  // Without the classifier (or with one that throws) the default window stays.
-  const plain = makeSession({ task: 'Fill out the contact form with my details' });
-  plain.agentState.iterationCount = 1;
-  plain.iterationCount = 1;
-  detectStuck(plain, varyingDropdownResultsAt(1));
-  assertEqual(plain._goalTaskType && plain._goalTaskType.type, null, 'no classifier: no task type, default window');
-
-  globalThis.AIIntegration = { prototype: { detectTaskType: function () { throw new Error('boom'); } } };
-  try {
-    const broken = makeSession({ task: 'Fill out the contact form with my details' });
-    broken.agentState.iterationCount = 1;
-    broken.iterationCount = 1;
-    const outcome = detectStuck(broken, varyingDropdownResultsAt(1));
-    assertEqual(broken._goalTaskType && broken._goalTaskType.type, null, 'a throwing classifier leaves the default window');
-    assertEqual(outcome.isStuck, false, 'and detectStuck still answers');
-  } finally {
-    delete globalThis.AIIntegration;
+  // Tasks that only contain "form" or "fill" inside another word keep 8.
+  const otherTasks = [
+    'Search for wireless headphones',
+    'Get the information from this page',
+    'Summarize the performance review document',
+    'Go to the platform settings page',
+    'Change the date format to ISO',
+    'Find the refill price',
+    'Book a flight to Boston'
+  ];
+  for (const task of otherTasks) {
+    const firedAt = firstNoProgress(makeSession({ task: task }), 12);
+    assert(firedAt !== null && firedAt <= 10, 'default window (fired at ' + firedAt + '): ' + JSON.stringify(task));
   }
+
+  // No task text, or a task that is not a string, keeps the default.
+  assert(firstNoProgress(makeSession({}), 12) !== null, 'no task: default window');
+  assert(firstNoProgress(makeSession({ task: { text: 'fill the form' } }), 12) !== null, 'a non-string task: default window');
+
+  // An assigned task type is used as is.
+  assertEqual(firstNoProgress(makeSession({ task: 'Search for wireless headphones', taskType: 'form_fill' }), 12), null, 'an assigned session.taskType wins over the task text');
+  const assigned = firstNoProgress(makeSession({ task: 'Fill out the contact form', taskType: 'search' }), 12);
+  assert(assigned !== null && assigned <= 10, 'an assigned non-form type keeps 8 even for form words (fired at ' + assigned + ')');
+
+  // A follow-up command replaces session.task on the same session, and the
+  // window follows it. The last growth was at iteration 2, so with the form
+  // window nothing is reported before iteration 18; with 8 it would be at once.
+  const followUp = makeSession({ task: 'Search for wireless headphones' });
+  assert(firstNoProgress(followUp, 12) !== null, 'the first command keeps the default window');
+  followUp.task = 'Now fill out the contact form';
+  let reported = null;
+  for (let i = 13; i <= 17 && reported === null; i++) {
+    followUp.agentState.iterationCount = i;
+    followUp.iterationCount = i;
+    if (detectStuck(followUp, varyingDropdownResultsAt(i)).reasonCode === STUCK_REASONS.NO_GOAL_PROGRESS) reported = i;
+  }
+  assertEqual(reported, null, 'after the task changes to a form task, the same session gets the form window');
+
+  // The check leaves nothing behind on the session.
+  const plain = makeSession({ task: 'Fill out the contact form' });
+  firstNoProgress(plain, 1);
+  assertEqual(Object.keys(plain).filter((k) => /task/i.test(k)).sort().join(','), 'task', 'no task-type field is added to the session');
 }
 
 console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');

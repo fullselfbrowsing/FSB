@@ -423,41 +423,24 @@ function checkSafetyBreakers(session) {
  * @param {Array<{callId: string, name: string, args: Object, result: Object}>} toolResults - Results from this iteration
  * @returns {{ isStuck: boolean, hint: string|null }}
  */
+// A task that asks to fill in or submit a form, matched on whole words so
+// "information", "platform" or "performance" do not count.
+var _AL_FORM_TASK = /\b(fill(ing)?|forms?|submit(ting)?|sign[ -]?up)\b/i;
+
 /**
- * The task type for the goal-progress window (form filling gets 16 steps, not
- * 8). Nothing on this path assigns session.taskType, so the task is classified
- * here with the rules the prompt builder uses (AIIntegration.detectTaskType,
- * with the site guide when one matches). The result is kept per task text, so
- * a follow-up command is classified afresh. Null when the classifier is not
- * loaded or throws, which keeps the default window.
+ * The task type for the goal-progress window: 'form' (16 steps, not 8) when
+ * the task's own words ask to fill in or submit a form, else null (8).
+ * Nothing on this path assigns session.taskType, so the task text decides.
+ * The prompt builder's detectTaskType is not used here: it matches
+ * substrings ("information" counts as a form) and checks shopping, career and
+ * gaming first, so many form tasks would still get 8.
  *
  * @param {Object} session
- * @param {string|null} url - Best known page URL at the time of the check.
  * @returns {string|null}
  */
-function _al_goalTaskType(session, url) {
+function _al_goalTaskType(session) {
   var task = (session && typeof session.task === 'string') ? session.task : '';
-  if (!task) return null;
-  if (session._goalTaskType && session._goalTaskType.task === task) return session._goalTaskType.type;
-  var type = null;
-  try {
-    var classifier = (typeof AIIntegration !== 'undefined' && AIIntegration && AIIntegration.prototype)
-      ? AIIntegration.prototype.detectTaskType
-      : null;
-    if (typeof classifier === 'function') {
-      var guide = null;
-      try {
-        guide = (typeof getGuideForTask === 'function') ? getGuideForTask(task, url || null) : null;
-      } catch (_guideErr) {
-        guide = null;
-      }
-      type = classifier.call(null, task, url || null, guide) || null;
-    }
-  } catch (_e) {
-    type = null;
-  }
-  session._goalTaskType = { task: task, type: type };
-  return type;
+  return _AL_FORM_TASK.test(task) ? 'form' : null;
 }
 
 function detectStuck(session, toolResults) {
@@ -595,7 +578,7 @@ function detectStuck(session, toolResults) {
       focusedElementId: gpFocused,
       actionOutcomeKey: gpOutcomeKey
     });
-    var taskTypeForGoal = session.taskType || (session.agentState && session.agentState.taskType) || _al_goalTaskType(session, gpUrl);
+    var taskTypeForGoal = session.taskType || (session.agentState && session.agentState.taskType) || _al_goalTaskType(session);
     goalWindowSize = _al_getGoalProgressOverrideThreshold(taskTypeForGoal);
     goalStuck = !session.goalProgressTracker.hasProgressed(iterForTracker, goalWindowSize);
     // Reset goal-progress warning counter on actual progress.
