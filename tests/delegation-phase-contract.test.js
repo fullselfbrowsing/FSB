@@ -215,6 +215,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/browser-profiles.test.js',
   'node tests/claude-plugin-spec.test.js',
   'node tests/chrome-mcp-only.test.js',
+  'node tests/mcp-tool-annotations.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([
