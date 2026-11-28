@@ -1237,7 +1237,10 @@ const MCP_EXTENSION_PAGE_ERROR = 'Extension pages cannot be opened or driven ove
   + 'Use the settings tool to read or change FSB settings, and a full https:// URL to open a web page.';
 
 function resolveMcpTargetUrl(raw) {
-  if (typeof raw !== 'string') return null;
+  // A blank URL names no page: open_tab falls back to about:blank, and a tab
+  // that has not committed yet reports url '' beside its pendingUrl. Resolved
+  // against the base it would read as the extension's own root.
+  if (typeof raw !== 'string' || raw.trim() === '') return null;
   let base = 'chrome-extension://invalid/';
   try {
     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {

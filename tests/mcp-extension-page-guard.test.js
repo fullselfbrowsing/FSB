@@ -89,7 +89,9 @@ async function run() {
   ]) {
     check(isTarget(url) === true, `${JSON.stringify(url)} is an extension page target`);
   }
-  for (const url of ['https://example.com', 'http://localhost:3000/a', 'about:blank', 'file:///tmp/a.html', undefined, null, 42]) {
+  // A blank URL names no page; resolved against the base it would read as
+  // the extension's own root.
+  for (const url of ['https://example.com', 'http://localhost:3000/a', 'about:blank', 'file:///tmp/a.html', '', '   ', undefined, null, 42]) {
     check(isTarget(url) === false, `${JSON.stringify(url)} is not an extension page target`);
   }
 
@@ -109,6 +111,10 @@ async function run() {
   calls.create.length = 0;
   const web = await dispatcher.dispatchMcpToolRoute({ tool: 'open_tab', params: { url: 'https://example.com', agentId: 'agent_guard' }, payload: {} });
   check(calls.create.length === 1 && !(web && web.errorCode === 'restricted_active_tab'), 'open_tab of a web page still opens it');
+  calls.create.length = 0;
+  const blank = await dispatcher.dispatchMcpToolRoute({ tool: 'open_tab', params: { url: '', agentId: 'agent_guard' }, payload: {} });
+  check(calls.create.length === 1 && calls.create[0].url === 'about:blank' && !(blank && blank.errorCode === 'restricted_active_tab'),
+    'open_tab with an empty url still opens about:blank');
 
   console.log('\n--- switch_tab never claims a tab that shows an extension page ---');
   tabs.set(9, { id: 9, url: `${BASE}ui/control_panel.html`, active: false, windowId: 1 });
@@ -119,6 +125,17 @@ async function run() {
     check(sw && sw.success === false && sw.errorCode === 'restricted_active_tab', `switch_tab(${tabId}) is refused (got ${sw && sw.errorCode})`);
     check(calls.bind.length === 0, `switch_tab(${tabId}) claims nothing`);
   }
+  // Before its first commit a tab reports url '' beside its pendingUrl.
+  tabs.set(11, { id: 11, url: '', pendingUrl: 'https://example.com/', active: false, windowId: 1 });
+  calls.bind.length = 0;
+  const loading = await dispatcher.dispatchMcpToolRoute({ tool: 'switch_tab', params: { tabId: 11, agentId: 'agent_guard' }, payload: {} });
+  check(!(loading && loading.errorCode === 'restricted_active_tab') && calls.bind.length === 1,
+    `switch_tab to a web tab that has not committed yet claims it (got ${loading && loading.errorCode})`);
+  tabs.set(12, { id: 12, url: '', pendingUrl: `${BASE}ui/control_panel.html`, active: false, windowId: 1 });
+  calls.bind.length = 0;
+  const loadingPanel = await dispatcher.dispatchMcpToolRoute({ tool: 'switch_tab', params: { tabId: 12, agentId: 'agent_guard' }, payload: {} });
+  check(loadingPanel && loadingPanel.errorCode === 'restricted_active_tab' && calls.bind.length === 0,
+    'switch_tab to a tab still loading the Control Panel is refused');
 
   console.log('\n--- the CDP executor refuses an extension page for every caller ---');
   const background = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
