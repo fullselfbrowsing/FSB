@@ -8807,6 +8807,11 @@ document.addEventListener('DOMContentLoaded', () => {
     autoAnalyzeToggle: 'autoAnalyzeMemories'
   });
 
+  // Controls that save their key the moment they change, outside Save. They
+  // never hold an unsaved edit, so an edit there marks nothing touched and the
+  // control keeps following writes made outside the panel.
+  const IMMEDIATE_WRITE_IDS = Object.freeze(['autoAnalyzeToggle', 'fsbTelemetryOptOut']);
+
   // Buttons that change a value on click without an input or change event.
   const CLICK_EDIT_SELECTOR = '#fsbAgentCapReset, #fsbTriggerCapReset';
 
@@ -9335,7 +9340,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function onEdit(event) {
     const target = event && event.target;
-    const key = keyForElementId(target && typeof target.id === 'string' ? target.id : '');
+    const id = target && typeof target.id === 'string' ? target.id : '';
+    if (IMMEDIATE_WRITE_IDS.indexOf(id) !== -1) return;
+    const key = keyForElementId(id);
     if (key) noteTouched(key);
   }
 

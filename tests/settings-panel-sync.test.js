@@ -1005,6 +1005,23 @@ plainClick.closest = () => null;
 fireDocument('click', plainClick);
 check(sync.inspect().touched.indexOf('maxDOMElements') === -1, 'a plain click on a field does not mark it touched');
 
+// The Auto-Analyze and telemetry toggles save on change, outside Save. A click
+// there marks nothing touched, so the toggle keeps following outside writes.
+sync.reset({ autoAnalyzeMemories: true, fsbTelemetryOptOut: true });
+registry.get('autoAnalyzeToggle').checked = false;
+fireDocument('change', registry.get('autoAnalyzeToggle'));
+fireStorage({ autoAnalyzeMemories: { oldValue: true, newValue: false } });
+check(sync.inspect().touched.indexOf('autoAnalyzeMemories') === -1, 'a change on #autoAnalyzeToggle marks nothing touched');
+fireStorage({ autoAnalyzeMemories: { oldValue: false, newValue: true } });
+check(registry.get('autoAnalyzeToggle').checked === true, 'after a click the Auto-Analyze toggle still follows an outside write');
+registry.get('fsbTelemetryOptOut').checked = true;
+fireDocument('change', registry.get('fsbTelemetryOptOut'));
+fireStorage({ fsbTelemetryOptOut: { oldValue: true, newValue: false } });
+check(sync.inspect().touched.indexOf('fsbTelemetryOptOut') === -1, 'a change on the telemetry toggle marks nothing touched');
+fireStorage({ fsbTelemetryOptOut: { oldValue: false, newValue: true } });
+check(registry.get('fsbTelemetryOptOut').checked === false, 'after a click the telemetry toggle still shows an outside opt-out');
+sync.reset({});
+
 // WR-06: typing in the model filter box leaves the provider group untouched,
 // so an external provider write is still shown and not reverted by Save; the
 // combobox commit (change on #modelName) is the edit.
