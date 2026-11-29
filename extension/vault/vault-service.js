@@ -35,7 +35,9 @@
  * and restarts until acknowledgeRestore() is called, so the person learns
  * that their latest changes were lost however soon the next save comes.
  * Once acknowledged, the same fallback stays quiet through restarts, and
- * the next save drops the file that did not open.
+ * the next save drops the file that did not open. A fallback found after
+ * a new file was stored is a new loss and a new notice, even when it lands
+ * on the same earlier file, whether or not the person saw the first one.
  *
  * Deleting a login or card removes it for good; FSB keeps no Recycle Bin
  * copy of it. Entries in a Recycle Bin an imported database brought along
@@ -65,22 +67,24 @@
  *     own PIN or passphrase.
  *   - The earlier vault settles for this vault (meta.legacySettledAt) once
  *     a conversion has run to the end, a PIN of this vault was found not
- *     to open it, it could not be read at all, or setup was told to leave
- *     it waiting. Until then, while it holds entries that open with a PIN
- *     (or with nothing), resolveLogin's credential_not_found carries
- *     legacy: true, so a fill can offer the unlock step first, and
- *     unlock() of a vault that is already unlocked checks the PIN
- *     (counted) and converts as any unlock does: a worker stopped after
- *     making the vault and before saving the entries into it leaves it
- *     unlocked and empty for the rest of the browser session. Once it has
- *     settled, neither happens, since what is left does not open with this
- *     vault's PIN, did not open at all, or could not be stored; an unlock
- *     of a locked vault still tries again. An earlier vault that opens
- *     with a passphrase, or with a PIN other than this vault's, converts
- *     after the first try only through convertLegacy with its own secret,
- *     which the Vault page offers while status().legacy.present. That
- *     includes a passphrase vault whose conversion stopped between making
- *     the vault and saving into it.
+ *     to open it, it could not be read at all, setup was told to leave it
+ *     waiting, or it was found to hold no entry (as on most profiles,
+ *     which never had one; nothing in FSB writes its entries any more).
+ *     Until then, while it holds entries that open with a PIN (or with
+ *     nothing), resolveLogin's credential_not_found carries legacy: true,
+ *     so a fill can offer the unlock step first, and unlock() of a vault
+ *     that is already unlocked checks the PIN (counted) and converts as
+ *     any unlock does: a worker stopped after making the vault and before
+ *     saving the entries into it leaves it unlocked and empty for the rest
+ *     of the browser session. Once it has settled, neither happens, and
+ *     neither reads the earlier vault, since nothing is left, or what is
+ *     left does not open with this vault's PIN, did not open at all, or
+ *     could not be stored; an unlock of a locked vault still tries again.
+ *     An earlier vault that opens with a passphrase, or with a PIN other
+ *     than this vault's, converts after the first try only through
+ *     convertLegacy with its own secret, which the Vault page offers while
+ *     status().legacy.present. That includes a passphrase vault whose
+ *     conversion stopped between making the vault and saving into it.
  *   - Converted logins keep the earlier vault's host with no port, so
  *     they fill on the default port of their scheme only (site-match.js
  *     compares ports); 0.9.95 filled a host on any port. A login used on
@@ -404,7 +408,7 @@
      * with nothing), and it has not settled for this vault (see the file
      * comment). Otherwise null, also when the store cannot say. Reads the
      * small meta record first, so a settled vault costs no read of the
-     * earlier one.
+     * earlier one; an earlier vault found to hold nothing settles here.
      */
     async function legacyWaitingForPin() {
       try {
@@ -414,6 +418,7 @@
         return null;
       }
       const legacy = await legacySummary();
+      if (legacy && !legacy.present) await noteLegacySettled();
       return legacy && legacy.present && !legacy.passphrase ? legacy : null;
     }
 
@@ -459,6 +464,14 @@
       };
     }
 
+    // Whether kept, the notice in meta, is about the fallback restored
+    // describes: the same earlier file, with the file that did not open
+    // still the newest. Once a new file has replaced that one (replacedAt),
+    // any fallback is a new loss, even onto the same earlier file.
+    function sameFallback(kept, restored) {
+      return !!kept && !!restored && !kept.replacedAt && kept.rev === restored.restoredRev;
+    }
+
     // The notice that FSB fell back to an earlier file, or null: the one
     // kept in meta until the person has seen it, else the open copy's own
     // (when keeping it failed), unless meta records that fallback as seen.
@@ -468,7 +481,7 @@
         return { code: 'vault_storage_error', recoverable: true, restoredRev: kept.rev, restoredAt: kept.savedAt };
       }
       const fresh = restoredInfo(open);
-      if (fresh && kept && kept.rev === fresh.restoredRev) return null;
+      if (sameFallback(kept, fresh)) return null;
       return fresh;
     }
 
@@ -484,12 +497,13 @@
 
     // Keeps the fallback notice in meta until acknowledgeRestore(), so the
     // next save, which drops the file that did not open, does not hide it.
-    // A notice for the same fallback is left as it is, seen or not.
+    // A notice for the same fallback is left as it is, seen or not; any
+    // other fallback gets a new notice, not yet seen.
     async function keepRestoreNotice(restored) {
       if (!restored) return;
       try {
         await store().updateMeta((meta) => {
-          if (!meta.restored || meta.restored.rev !== restored.restoredRev) {
+          if (!sameFallback(meta.restored, restored)) {
             meta.restored = { rev: restored.restoredRev, savedAt: restored.restoredAt, detectedAt: now() };
           }
           return meta;
@@ -1229,8 +1243,9 @@
       if (read) return createdResult(pinText.length, rev, await convertIntoNew(open, read));
       if (legacy && !legacy.present && legacy.pinProtected) await eraseEmptyLegacy();
       // Left waiting on purpose: it converts through convertLegacy, or an
-      // unlock with a PIN that opens it too.
-      if (waiting) await noteLegacySettled();
+      // unlock with a PIN that opens it too. An earlier vault that holds
+      // nothing (most profiles never had one) has nothing to bring over.
+      if (waiting || (legacy && !legacy.present)) await noteLegacySettled();
       return createdResult(pinText.length, rev);
     }
 
@@ -1313,12 +1328,13 @@
      * Clears the notice that FSB fell back to an earlier file, once the
      * person has seen it. Meta keeps that fallback as seen, so the same
      * fallback after a restart raises no notice, until the next save drops
-     * the file that did not open.
+     * the file that did not open. A fallback found after a new file was
+     * stored is not the same one (see sameFallback).
      */
     async function acknowledgeRestore() {
       const fresh = restoredInfo(cache);
       await store().updateMeta((meta) => {
-        if (fresh && (!meta.restored || meta.restored.rev !== fresh.restoredRev)) {
+        if (fresh && !sameFallback(meta.restored, fresh)) {
           meta.restored = { rev: fresh.restoredRev, savedAt: fresh.restoredAt, detectedAt: now(), acknowledgedAt: 0 };
         }
         if (meta.restored && !meta.restored.acknowledgedAt) meta.restored.acknowledgedAt = now() || 1;

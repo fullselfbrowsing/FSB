@@ -31,8 +31,10 @@
  *      stored vault is read back to hold is erased: a save that reports
  *      success without storing the entries erases nothing. Once the
  *      earlier vault has settled for this vault (converted, left waiting
- *      by setup, or opened by a passphrase), misses stop offering the
- *      unlock step and unlock on an unlocked vault checks nothing.
+ *      by setup, opened by a passphrase, or found empty, as on a profile
+ *      that never had one), misses stop offering the unlock step, unlock
+ *      on an unlocked vault checks nothing, and neither reads the earlier
+ *      vault again.
  *   5. A vault from before PINs (a passphrase) needs a new PIN, and its
  *      refusals speak of a passphrase. A damaged PIN check is
  *      vault_storage_error (legacy_damaged), not counted.
@@ -733,6 +735,40 @@ async function checkSettled() {
   check(passStatus.legacy.present && passStatus.legacy.passphrase, 'status shows the earlier vault waiting for its passphrase');
   check(sameJson((await call(passVault.convertLegacy(PASSPHRASE.secret))).converted, { logins: 1, cards: 1 }),
     'convertLegacy with the passphrase brings it over');
+
+  // A profile that never had the earlier vault, the most common one. Its
+  // summary reads all of chrome.storage.local, so once setup has found it
+  // empty, misses and unlock on the unlocked vault must not read it again.
+  const fresh = makeHarness(null, { local: { someSetting: 1, fsbSessions: 'x'.repeat(1000) } });
+  let fullReads = 0;
+  const readArea = fresh.chrome.storage.local.get.bind(fresh.chrome.storage.local);
+  fresh.chrome.storage.local.get = (query) => {
+    if (query === undefined || query === null) fullReads += 1;
+    return readArea(query);
+  };
+  const freshMeta = () => fresh.idb.read(DB, STORE, 'meta') || {};
+  check((await call(fresh.service.setup('135790'))).ok && freshMeta().legacySettledAt === clock.now,
+    'no earlier vault at all: setup settles it');
+  await call(fresh.service.saveLogin('https://a.example/', { username: 'a', password: 'legacy-secret' }));
+  fullReads = 0;
+  const freshMisses = [];
+  for (let i = 0; i < 5; i += 1) freshMisses.push(await call(fresh.service.resolveLogin('https://missing.example/login')));
+  check(freshMisses.every((miss) => errorCode(miss) === 'credential_not_found' && !('legacy' in miss)) && fullReads === 0,
+    'no earlier vault at all: misses read none of chrome.storage.local');
+  const freshAgain = await call(fresh.service.unlock('000000'));
+  check(freshAgain.ok && freshAgain.alreadyUnlocked === true && fullReads === 0 && storedThrottle(fresh).failures === 0,
+    'no earlier vault at all: unlock on the unlocked vault reads nothing and checks no PIN');
+  // A vault that did not settle when it was made (the reader did not
+  // answer then, say): the first miss that finds the earlier vault empty
+  // settles it.
+  await fresh.store.updateMeta((meta) => Object.assign(meta, { legacySettledAt: 0 }));
+  fullReads = 0;
+  await call(fresh.service.resolveLogin('https://missing.example/login'));
+  const firstMissReads = fullReads;
+  await call(fresh.service.resolveLogin('https://missing.example/login'));
+  await call(fresh.service.unlock('000000'));
+  check(firstMissReads === 1 && fullReads === 1 && freshMeta().legacySettledAt === clock.now,
+    'not settled yet: the first miss finds the earlier vault empty and settles it; nothing reads it after that');
 }
 
 // ---- 5. A passphrase vault -------------------------------------------------

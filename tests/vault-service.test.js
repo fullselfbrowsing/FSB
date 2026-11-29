@@ -23,8 +23,9 @@
  *      keep the file and that time, the head record that tells the rev
  *      without the files, failed requests and commits that change
  *      nothing, the restore notice in meta (a seen one cleared by the next
- *      new file), reset keeping only settings, a versionchange closing the
- *      connection, the memory backend.
+ *      new file, an unseen one marked replaced by it), reset keeping only
+ *      settings, a versionchange closing the connection, the memory
+ *      backend.
  *   4. Service: no vault (empty lists, vault_not_configured; an earlier
  *      vault reads as legacy and locked), setup, unlock and lock, a worker
  *      restart, the wrong-PIN throttle and its persistence (never a wipe),
@@ -37,7 +38,9 @@
  *      refused, failed saves that leave the stored vault as it was, log
  *      lines without error text, falling back to an earlier generation
  *      (the notice kept until acknowledged, and quiet after that through
- *      restarts; a rewrap that keeps the damaged file), the settings the
+ *      restarts; a new notice when a file saved after the fallback does
+ *      not open either, even if the first was seen only after that save;
+ *      a rewrap that keeps the damaged file), the settings the
  *      first saves turn on, the idle lock (and session keys wiped after a
  *      look), raising the PIN key's cost, saves right after a PIN change
  *      or cost raise, and the default instance.
@@ -504,15 +507,21 @@ async function checkStore() {
   await store.writeThrottle({ failures: 3, lockedUntil: 77, extra: 'x' });
   check(sameJson(storedRecord({ idb }, 'throttle'), { id: 'throttle', failures: 3, lockedUntil: 77 }), 'the throttle record');
   await store.updateMeta((meta) => Object.assign(meta, { restored: { rev: 4, savedAt: 11, detectedAt: 12, extra: 'x' } }));
-  check(sameJson(plain(await store.readMeta()).restored, { rev: 4, savedAt: 11, detectedAt: 12, acknowledgedAt: 0 }), 'meta keeps the restore notice');
+  check(sameJson(plain(await store.readMeta()).restored, { rev: 4, savedAt: 11, detectedAt: 12, acknowledgedAt: 0, replacedAt: 0 }),
+    'meta keeps the restore notice');
   const unseen = storedRecordOf(idb).rev;
   await store.commitKdbx({ expectedRev: unseen, kdbx: bufferOf(Buffer.from([9])), now: clock.now + 30 });
   check(plain(await store.readMeta()).restored.rev === 4, 'a new file keeps a notice the person has not seen');
-  await store.updateMeta((meta) => Object.assign(meta, { restored: Object.assign(meta.restored, { acknowledgedAt: 13 }) }));
+  check(plain(await store.readMeta()).restored.replacedAt === clock.now + 30,
+    'and marks it replaced: the file it is about is gone, so a later fallback is a new loss');
+  await store.commitKdbx({ expectedRev: unseen + 1, kdbx: bufferOf(Buffer.from([9, 1])), now: clock.now + 31 });
+  check(plain(await store.readMeta()).restored.replacedAt === clock.now + 30, 'the next new file keeps when it was first replaced');
+  await store.updateMeta((meta) => Object.assign(meta, { restored: Object.assign(meta.restored, { acknowledgedAt: 13, replacedAt: 0 }) }));
   check(plain(await store.readMeta()).restored.acknowledgedAt === 13, 'and keeps when it was seen');
-  await store.commitWrap({ expectedRev: unseen + 1, kdf: storedRecordOf(idb).kdf, wrap: storedRecordOf(idb).wrap, pinLength: 8, now: clock.now + 31 });
-  check(plain(await store.readMeta()).restored.acknowledgedAt === 13, 'a rewrap keeps a seen notice (the file is the same)');
-  await store.commitKdbx({ expectedRev: unseen + 2, kdbx: bufferOf(Buffer.from([10])), now: clock.now + 32 });
+  await store.commitWrap({ expectedRev: unseen + 2, kdf: storedRecordOf(idb).kdf, wrap: storedRecordOf(idb).wrap, pinLength: 8, now: clock.now + 32 });
+  check(plain(await store.readMeta()).restored.acknowledgedAt === 13 && plain(await store.readMeta()).restored.replacedAt === 0,
+    'a rewrap keeps a seen notice and replaces nothing (the file is the same)');
+  await store.commitKdbx({ expectedRev: unseen + 3, kdbx: bufferOf(Buffer.from([10])), now: clock.now + 33 });
   check(plain(await store.readMeta()).restored === null, 'the next new file clears a seen notice');
   await store.updateMeta((meta) => Object.assign(meta, { restored: { rev: 'x' } }));
   check(plain(await store.readMeta()).restored === null, 'a damaged restore notice reads as none');
@@ -1242,6 +1251,43 @@ async function checkGenerationFallback() {
   const again = plain(await seen.start().status());
   check(again.storageError && again.storageError.restoredRev === resaved.previous[0].rev,
     'a later file that does not open raises a new notice, even when it falls back to the same earlier file');
+
+  // Saved over while the notice was still unseen, then acknowledged: the
+  // notice is about a file that is gone. When the new file does not open
+  // either and the vault falls back to the same earlier file, that is a
+  // new loss, and the person must hear of it.
+  const late = makeHarness();
+  await late.service.setup('123456');
+  for (const site of ['a', 'b', 'c']) await late.service.saveLogin(`https://${site}.test`, { username: site, password: 'pw-one' });
+  const lateRecord = storedVault(late);
+  const lateRev3SavedAt = lateRecord.previous[0].savedAt;
+  lateRecord.kdbx = damaged(lateRecord.kdbx);
+  late.idb.write(DB, STORE, lateRecord);
+  const lateNotice = { code: 'vault_storage_error', recoverable: true, restoredRev: 3, restoredAt: lateRev3SavedAt };
+  const lateFell = late.start();
+  check(sameJson(plain(await lateFell.status()).storageError, lateNotice), 'saved over before it was seen: a fallback to rev 3 raises the notice');
+  clock.now += 1000;
+  const lateD = plain(await lateFell.saveLogin('https://d.test', { username: 'd', password: 'pw-two' }));
+  check(lateD.ok && storedVault(late).rev === 5 && sameJson(storedVault(late).previous.map((g) => g.rev), [3, 2])
+      && sameJson(plain(await lateFell.status()).storageError, lateNotice),
+    'saved over before it was seen: a save drops the damaged file and keeps the notice');
+  check((await lateFell.acknowledgeRestore()).ok && !('storageError' in plain(await lateFell.status())),
+    'saved over before it was seen: the person acknowledges it after that save');
+  const lateNewest = storedVault(late);
+  lateNewest.kdbx = damaged(lateNewest.kdbx);
+  late.idb.write(DB, STORE, lateNewest);
+  clock.now += 60000;
+  const lostAgain = late.start();
+  const lostStatus = plain(await lostAgain.status());
+  check(sameJson(lostStatus.storageError, lateNotice) && !(await lostAgain.listLogins()).logins.some((l) => l.id === lateD.id),
+    'saved over before it was seen: the new file not opening either, falling back to rev 3 again raises a new notice (the save of d is lost)');
+  const lostMeta = storedRecord(late, 'meta').restored;
+  check(lostMeta && lostMeta.rev === 3 && lostMeta.acknowledgedAt === 0 && lostMeta.replacedAt === 0 && lostMeta.detectedAt === clock.now,
+    'saved over before it was seen: meta holds the new notice, not seen and not replaced');
+  await lostAgain.lock();
+  check(sameJson(plain(await lostAgain.unlock('123456')).storageError, lateNotice), 'saved over before it was seen: an unlock reports it too');
+  check((await lostAgain.acknowledgeRestore()).ok && !('storageError' in plain(await late.start().status())),
+    'saved over before it was seen: acknowledged, that fallback stays quiet after a restart');
 
   record = storedVault(harness);
   record.kdbx = damaged(record.kdbx);

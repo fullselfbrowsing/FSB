@@ -30,11 +30,14 @@
  *       how many saves since, which settings the first saves already
  *       turned on, the idle lock (0 is off), restored, and when FSB's
  *       earlier vault last settled for this vault (see vault-service.js).
- *       restored is null, or { rev, savedAt, detectedAt, acknowledgedAt }
- *       when the newest file did not open and an earlier one was used: the
- *       notice is kept until the person has seen it, and a seen one
- *       (acknowledgedAt set) until the next new file is stored, which drops
- *       the file that did not open.
+ *       restored is null, or { rev, savedAt, detectedAt, acknowledgedAt,
+ *       replacedAt } when the newest file did not open and an earlier one
+ *       was used: the notice is kept until the person has seen it, and a
+ *       seen one (acknowledgedAt set) until the next new file is stored,
+ *       which drops the file that did not open. A new file stored while the
+ *       notice is unseen sets replacedAt: the file the notice is about is
+ *       no longer the newest, so a fallback found after that is a new
+ *       loss, even when it lands on the same earlier file.
  *
  * Every write is one readwrite transaction, so a save lands whole or not
  * at all, and resolves only once the transaction completes. Writes to the
@@ -165,6 +168,7 @@
       savedAt: nonNegative(value.savedAt),
       detectedAt: nonNegative(value.detectedAt),
       acknowledgedAt: nonNegative(value.acknowledgedAt),
+      replacedAt: nonNegative(value.replacedAt),
     };
   }
 
@@ -449,7 +453,8 @@
      * The file it replaces moves to the front of previous, which keeps two,
      * with the time it was saved; generations whose rev is in skipRevs
      * (files known not to open) are dropped instead. Counts a change since
-     * the last export, and clears a restore notice the person has seen.
+     * the last export, clears a restore notice the person has seen, and
+     * marks one they have not seen as replaced (see the file comment).
      * Returns the new rev.
      */
     function commitKdbx(change) {
@@ -471,6 +476,7 @@
         const meta = metaOf(current.meta);
         meta.changesSinceExport += 1;
         if (meta.restored && meta.restored.acknowledgedAt) meta.restored = null;
+        else if (meta.restored && !meta.restored.replacedAt) meta.restored.replacedAt = nonNegative(change.now) || 1;
         return { puts: [next, headOf(next.rev), meta], result: next.rev };
       });
     }
