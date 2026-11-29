@@ -45,6 +45,45 @@
  * An optional idle lock (off unless the person sets minutes) locks the
  * vault through chrome.alarms that long after it was last used.
  *
+ * FSB's earlier vault (0.9.95 and before, read by secureConfig in
+ * extension/config/secure-config.js) converts into this one, nothing lost:
+ *   - unlock(pin) with no vault yet reads the earlier vault with its PIN
+ *     (a wrong one counts as a wrong PIN here) and makes the vault, locked
+ *     with that same PIN, or with options.newPin when one is given. An
+ *     earlier vault opened by a passphrase instead needs the new PIN:
+ *     unlock(passphrase, { newPin }), and vault_new_pin_required without
+ *     it. setup(pin) does the same for logins saved before the earlier
+ *     vault had a PIN.
+ *   - unlock(pin) of an existing vault also brings over what the earlier
+ *     vault still holds when the same PIN opens it; convertLegacy(pin)
+ *     does it on request, into an unlocked vault, with the earlier vault's
+ *     own PIN.
+ *   - Logins become Title = host, URL = https:// (http:// for local
+ *     network names and IP addresses) + host, UserName, Password, Notes,
+ *     FSB_Match=exact unless subdomains were allowed; cards keep every
+ *     field, billing included, and their brand; both keep their created
+ *     and modified times, and carry FSB_LegacyKey, the storage key they
+ *     had. They go into the FSB group.
+ *   - An entry is added unless the vault already holds an entry with the
+ *     same FSB_LegacyKey and the same secrets (in its current values or
+ *     its history), so running the conversion again adds nothing twice.
+ *   - After the vault is saved, it is read back from storage, and only the
+ *     earlier entries it is seen to hold are erased; entries that did not
+ *     open, or that FSB could not store, stay where they were, as does the
+ *     earlier vault's PIN check while anything is left. The earlier vault's
+ *     session keys are removed. Stopped at any point, a later run finishes
+ *     the job.
+ *   - Results report { converted: { logins, cards }, unreadable: [keys],
+ *     notConverted: [keys], remaining: { logins, cards }, turnedOn }: what
+ *     the vault now holds from this run, what did not open, what FSB could
+ *     not store, and what the earlier vault still has. The keys name hosts
+ *     and card ids, so these reports are for FSB's own pages only.
+ *   - Converted logins and cards turn the settings on as the first saves do.
+ *   - setup(pin) is refused with vault_exists (legacy: true) while an
+ *     earlier vault with a PIN still holds entries, unless options
+ *     keepLegacy is true; deleteLegacy({ confirm: true }) erases it all,
+ *     unreadable entries included.
+ *
  * Results are { ok: true, ... } or { ok: false, errorCode, error, ... }.
  * Agent-facing codes: vault_not_configured, vault_locked,
  * vault_unavailable, vault_storage_error, credential_not_found,
@@ -52,7 +91,8 @@
  * multiple_credentials (with candidates { id, title, username, group }),
  * payment_method_not_found and invalid_request. For the vault's own pages
  * also: vault_bad_pin (attemptsLeft, retryAfterMs),
- * vault_unlock_throttled (retryAfterMs), vault_exists and vault_conflict.
+ * vault_unlock_throttled (retryAfterMs), vault_exists, vault_conflict and
+ * vault_new_pin_required (reason 'passphrase' or 'no_pin').
  *
  * Secrets: resolveLogin and resolveCard return passwords, one-time codes
  * and card details so the service worker can fill them. Callers send them
@@ -62,13 +102,15 @@
  * createVaultService(options) makes an instance; options replace what it
  * uses, for tests: store (FsbVaultStore.createStore), chrome (storage,
  * runtime, alarms), kdf (FsbVaultKeys.kdfPolicy overrides, for a cheap
- * Argon2), now (a clock in ms), legacySummary, listenForAlarms (false to
+ * Argon2), now (a clock in ms), legacy (the earlier vault's reader, in
+ * place of self.secureConfig), legacySummary, listenForAlarms (false to
  * leave chrome.alarms.onAlarm alone), and engine, model, keys and
  * siteMatch.
  *
  * Loads in the service worker only, after the vault's libraries and
  * extension/vault/{site-match,totp,vault-model,kdbx-engine,vault-store,
- * vault-keys}.js. Sets self.FsbVaultService and self.fsbVault.
+ * vault-keys}.js; reads the earlier vault through self.secureConfig
+ * (config/secure-config.js). Sets self.FsbVaultService and self.fsbVault.
  */
 (function initFsbVaultService(root) {
   'use strict';
@@ -95,6 +137,9 @@
     'nickname', 'cardholderName', 'cardNumber', 'expiryMonth', 'expiryYear', 'cvv', 'pin',
     'billingName', 'addressLine1', 'addressLine2', 'city', 'stateRegion', 'postalCode', 'country',
   ]);
+
+  // The earlier vault's passphrases, as its reader takes them.
+  const MAX_LEGACY_PASSPHRASE_LENGTH = 1024;
 
   // Error properties a failure result carries over.
   const ERROR_DETAILS = Object.freeze([
@@ -261,8 +306,22 @@
 
     // ---- Earlier vault ----------------------------------------------------
 
+    // The earlier vault's reader, or null when it did not load.
+    function legacyReaderOrNull() {
+      const reader = opts.legacy || root.secureConfig;
+      return reader && typeof reader === 'object' ? reader : null;
+    }
+
+    function legacyReader() {
+      const reader = legacyReaderOrNull();
+      if (!reader || typeof reader.readLegacyVault !== 'function' || typeof reader.purgeLegacyVault !== 'function') {
+        throw vaultError('vault_unavailable', 'The vault did not load (secureConfig)');
+      }
+      return reader;
+    }
+
     function defaultLegacySummary() {
-      const reader = root.secureConfig;
+      const reader = legacyReaderOrNull();
       return reader && typeof reader.getLegacyVaultSummary === 'function' ? reader.getLegacyVaultSummary() : null;
     }
 
@@ -271,15 +330,22 @@
       return Number.isFinite(number) && number > 0 ? Math.floor(number) : 0;
     }
 
-    /** What FSB's earlier vault left: { present, pinProtected, pinLength, logins, cards } or null. */
+    /**
+     * What FSB's earlier vault left: { present, pinProtected, pinLength,
+     * passphrase, logins, cards } or null. passphrase: it opens with text,
+     * not a PIN.
+     */
     async function legacySummary() {
       try {
         const summary = await (opts.legacySummary || defaultLegacySummary)();
         if (!summary || typeof summary !== 'object') return null;
+        const pinProtected = summary.pinProtected === true;
+        const pinLength = count(summary.pinLength) || null;
         return {
           present: summary.present === true,
-          pinProtected: summary.pinProtected === true,
-          pinLength: count(summary.pinLength) || null,
+          pinProtected,
+          pinLength,
+          passphrase: pinProtected && (summary.passphrase === true || !pinLength),
           logins: count(summary.logins),
           cards: count(summary.cards),
         };
@@ -465,12 +531,13 @@
     // ---- PIN --------------------------------------------------------------
 
     /**
-     * The vault key for a PIN, counted by the wrong-PIN throttle. The try
-     * is counted before the key is derived, so stopping the worker halfway
-     * still counts it; a correct PIN clears the count, and a failure that
-     * is not a wrong PIN puts it back.
+     * Runs attempt(), a PIN check that throws vault_bad_pin for a wrong
+     * PIN, counted by the wrong-PIN throttle. The try is counted before the
+     * check runs, so stopping the worker halfway still counts it; a correct
+     * PIN clears the count, and a failure that is not a wrong PIN puts it
+     * back.
      */
-    async function vaultKeyForPin(pin, record) {
+    async function countedTry(attempt) {
       const before = await store().readThrottle();
       const wait = keys().throttleStatus(before, now());
       if (wait.retryAfterMs > 0) {
@@ -481,9 +548,9 @@
       }
       const counted = keys().afterFailure(before, now());
       await store().writeThrottle(counted);
-      let vaultKey;
+      let result;
       try {
-        vaultKey = await keys().openWrap(pin, record);
+        result = await attempt();
       } catch (error) {
         if (error && error.code === 'vault_bad_pin') {
           const after = keys().throttleStatus(counted, now());
@@ -496,7 +563,12 @@
         throw error;
       }
       await store().writeThrottle(keys().CLEAR_THROTTLE);
-      return vaultKey;
+      return result;
+    }
+
+    /** The vault key for a PIN, counted by the wrong-PIN throttle. */
+    function vaultKeyForPin(pin, record) {
+      return countedTry(() => keys().openWrap(pin, record));
     }
 
     // Wrap settings for a new wrap of a stored record: kept, unless they
@@ -517,6 +589,326 @@
       });
       if (cache && cache.rev === record.rev) cache.rev = rev;
       return { rev, pinLength: sealed.pinLength };
+    }
+
+    // ---- Converting the earlier vault -------------------------------------
+
+    // A field's exact text: a string, or a protected value's text.
+    function exactText(fields, name) {
+      const value = fields && typeof fields.get === 'function' ? fields.get(name) : undefined;
+      if (value && typeof value === 'object' && typeof value.getText === 'function') return value.getText();
+      return typeof value === 'string' ? value : '';
+    }
+
+    // Entries carrying FSB_LegacyKey: key -> those entries and their
+    // history copies, everywhere in the database.
+    function legacyCopies(db) {
+      const found = new Map();
+      for (const entry of db.getDefaultGroup().allEntries()) {
+        const key = siteMatch().customDataValue(entry.customData, model().CUSTOM_DATA.LEGACY_KEY);
+        if (!key) continue;
+        if (!found.has(key)) found.set(key, []);
+        found.get(key).push(entry, ...(entry.history || []));
+      }
+      return found;
+    }
+
+    // Whether copies hold this earlier login: its user name and password.
+    function holdsLogin(copies, login) {
+      return (copies.get(login.storageKey) || []).some((entry) =>
+        exactText(entry.fields, model().FIELDS.USERNAME) === login.username
+        && exactText(entry.fields, model().FIELDS.PASSWORD) === login.password);
+    }
+
+    // Whether copies hold this earlier card: its number and security code.
+    function holdsCard(copies, card) {
+      return (copies.get(card.storageKey) || []).some((entry) =>
+        model().cardDigits(exactText(entry.fields, model().CARD_FIELDS.NUMBER)) === card.cardNumber
+        && exactText(entry.fields, model().CARD_FIELDS.CVV) === card.cvv);
+    }
+
+    // The earlier vault kept a host with no scheme or port; it is filled
+    // over https, or http for local network names and IP addresses.
+    function legacyLoginInput(login) {
+      const input = {
+        username: login.username,
+        password: login.password,
+        allowSubdomains: login.allowSubdomains === true,
+        legacyKey: login.storageKey,
+      };
+      const site = siteMatch().siteUrlFor(login.domain);
+      // A host FSB cannot fill is kept by name, so nothing is lost.
+      if (site) input.url = site;
+      else input.title = login.domain || login.storageKey;
+      if (login.notes) input.notes = login.notes;
+      return input;
+    }
+
+    function legacyCardInput(card) {
+      const input = { legacyKey: card.storageKey };
+      for (const name of CARD_INPUT) {
+        if (typeof card[name] === 'string') input[name] = card[name];
+      }
+      return input;
+    }
+
+    function realDate(ms) {
+      return typeof ms === 'number' && Number.isFinite(ms) && ms > 0 ? new Date(ms) : null;
+    }
+
+    // The times an entry had in the earlier vault.
+    function keepTimes(entry, item) {
+      const created = realDate(item.createdAt);
+      const modified = realDate(item.updatedAt) || created;
+      if (created) entry.times.creationTime = created;
+      if (modified) entry.times.lastModTime = modified;
+    }
+
+    // The brand the earlier vault recorded, when the number does not tell.
+    function keepBrand(entry, card) {
+      const type = model().CARD_FIELDS.TYPE;
+      const label = card.cardBrand !== 'unknown' && hasOwn(model().BRAND_LABELS, card.cardBrand)
+        ? model().BRAND_LABELS[card.cardBrand]
+        : '';
+      if (label && !exactText(entry.fields, type)) entry.fields.set(type, label);
+    }
+
+    /**
+     * Adds the entries of read the database does not hold yet. An entry
+     * the model refuses (a card number that fails its check, say) is left
+     * out and listed in notConverted; nothing else is changed for it.
+     */
+    function addLegacyEntries(db, read) {
+      const copies = legacyCopies(db);
+      const added = { logins: 0, cards: 0 };
+      const notConverted = [];
+      const add = (create) => {
+        try {
+          create();
+          return true;
+        } catch (error) {
+          if (!isVaultError(error)) throw error;
+          return false;
+        }
+      };
+      for (const login of read.logins) {
+        if (holdsLogin(copies, login)) continue;
+        const made = add(() => keepTimes(model().createLogin(db, null, legacyLoginInput(login)), login));
+        if (made) added.logins += 1;
+        else notConverted.push(login.storageKey);
+      }
+      for (const card of read.cards) {
+        if (holdsCard(copies, card)) continue;
+        const made = add(() => {
+          const entry = model().createCard(db, null, legacyCardInput(card));
+          keepBrand(entry, card);
+          keepTimes(entry, card);
+        });
+        if (made) added.cards += 1;
+        else notConverted.push(card.storageKey);
+      }
+      return { added, notConverted };
+    }
+
+    // The earlier vault's reply as entries, or throws: vault_bad_pin for
+    // a wrong PIN, invalid_request for one of the wrong shape, and
+    // vault_storage_error (reason 'legacy_damaged') when it cannot be read.
+    function legacyEntriesOf(read) {
+      if (read && read.success === true && Array.isArray(read.logins) && Array.isArray(read.cards)) return read;
+      const code = read && read.errorCode;
+      if (code === 'invalid_pin' && read.reason === 'format') {
+        throw invalid('Enter the PIN of the earlier FSB vault', 'pin');
+      }
+      if (code === 'invalid_pin') throw vaultError('vault_bad_pin', 'Wrong PIN');
+      throw vaultError('vault_storage_error', "FSB's earlier vault could not be read", { reason: 'legacy_damaged' });
+    }
+
+    /** The earlier vault's entries, read with secret ('' for none). */
+    async function readLegacy(secret) {
+      return legacyEntriesOf(await legacyReader().readLegacyVault(secret));
+    }
+
+    /** The same, as a PIN try the wrong-PIN throttle counts. */
+    async function readLegacyCounted(secret) {
+      const reader = legacyReader();
+      return countedTry(async () => legacyEntriesOf(await reader.readLegacyVault(secret)));
+    }
+
+    // The secret the earlier vault opens with, checked before anything is
+    // derived: its PIN's length, or a passphrase of 1 to 1024 characters.
+    function legacySecret(secret, legacy) {
+      if (!legacy.passphrase) return keys().checkUnlockPin(secret, legacy.pinLength);
+      if (typeof secret !== 'string' || secret.length === 0 || secret.length > MAX_LEGACY_PASSPHRASE_LENGTH) {
+        throw invalid('Enter the passphrase of the earlier FSB vault', 'passphrase');
+      }
+      return secret;
+    }
+
+    function newPinRequired(reason) {
+      return vaultError('vault_new_pin_required', 'Choose a PIN of 6 or 8 digits for the FSB vault', { reason, legacy: true });
+    }
+
+    // options.newPin, checked, or null when none is given.
+    function newPinOf(options) {
+      const pin = options && options.newPin;
+      return pin === undefined || pin === null || pin === '' ? null : keys().checkNewPin(pin);
+    }
+
+    // The earlier vault's entries the stored vault holds, opened again
+    // from storage, so only what is on disk counts.
+    async function storedLegacyCopies(vaultKey) {
+      const record = await store().readVault();
+      if (!record) return new Map();
+      const copy = keys().copyBytes(vaultKey);
+      try {
+        return legacyCopies((await openRecord(record, copy)).db);
+      } finally {
+        copy.fill(0);
+      }
+    }
+
+    function storageKeysOf(read) {
+      return read.logins.map((login) => login.storageKey).concat(read.cards.map((card) => card.storageKey));
+    }
+
+    /**
+     * Brings read's entries into the open vault (see the file comment),
+     * saves it, erases from the earlier vault what the stored vault holds,
+     * and turns on the settings the first saves do.
+     */
+    async function convertInto(open, read) {
+      let outcome;
+      try {
+        outcome = addLegacyEntries(open.db, read);
+      } catch (error) {
+        dropCache();
+        throw error;
+      }
+      const saved = outcome.added.logins + outcome.added.cards > 0;
+      if (saved) await commit(open);
+
+      const held = await storedLegacyCopies(open.vaultKey);
+      const verified = [];
+      const converted = { logins: 0, cards: 0 };
+      for (const login of read.logins) {
+        if (!holdsLogin(held, login)) continue;
+        verified.push(login.storageKey);
+        converted.logins += 1;
+      }
+      for (const card of read.cards) {
+        if (!holdsCard(held, card)) continue;
+        verified.push(card.storageKey);
+        converted.cards += 1;
+      }
+      const reader = legacyReader();
+      try {
+        if (verified.length > 0) {
+          await reader.purgeLegacyVault(verified);
+          // Pages showing the earlier vault look again (a save told them already).
+          if (!saved) broadcast(cache ? cache.rev : open.rev);
+        }
+        if (typeof reader.clearLegacySession === 'function') await reader.clearLegacySession();
+      } catch (error) {
+        // The vault holds them; a later run erases them.
+        console.warn('[FSB vault] the earlier vault was not cleaned up:', error && error.message);
+      }
+      const after = await legacySummary();
+      const turnedOn = [];
+      if (converted.logins > 0 && await turnOnOnce(AUTO_ON.LOGIN)) turnedOn.push(AUTO_ON.LOGIN);
+      if (converted.cards > 0 && await turnOnOnce(AUTO_ON.PAYMENTS)) turnedOn.push(AUTO_ON.PAYMENTS);
+      const readKeys = storageKeysOf(read);
+      return {
+        converted,
+        unreadable: Array.isArray(read.unreadableKeys) ? read.unreadableKeys.slice() : [],
+        notConverted: outcome.notConverted.concat(readKeys.filter((key) =>
+          verified.indexOf(key) < 0 && outcome.notConverted.indexOf(key) < 0)),
+        remaining: { logins: after ? after.logins : 0, cards: after ? after.cards : 0 },
+        turnedOn,
+      };
+    }
+
+    // A conversion right after a vault was made for it: the vault stays
+    // made and unlocked when it fails, and the result says why, so the
+    // person is not asked again for a PIN that worked.
+    async function convertIntoNew(open, read) {
+      try {
+        return await convertInto(open, read);
+      } catch (error) {
+        const info = failureFrom(error);
+        console.warn('[FSB vault] the earlier vault was not converted:', info.error);
+        return { conversionError: { code: info.errorCode, reason: info.reason } };
+      }
+    }
+
+    /**
+     * Makes a new, empty vault locked with pinText and unlocks it. Returns
+     * the open vault.
+     */
+    async function createVault(pinText) {
+      const vaultKey = keys().newVaultKey();
+      const db = engine().createInternal(vaultKey);
+      const bytes = await engine().saveInternal(db);
+      const reloaded = await engine().verifyInternal(bytes, vaultKey, db);
+      const sealed = await keys().createWrap(pinText, vaultKey, { policy: kdfPolicy() });
+      const rev = await store().createVault({
+        createdAt: now(),
+        pinLength: sealed.pinLength,
+        kdf: sealed.kdf,
+        wrap: sealed.wrap,
+        kdbx: bytes,
+      });
+      await keys().saveSessionKey(session(), vaultKey);
+      dropCache();
+      cache = { db: reloaded, rev, vaultKey, restored: null, damagedRevs: [] };
+      broadcast(rev);
+      await noteActivity();
+      return cache;
+    }
+
+    // The result of making a vault; rev is the newest one this worker
+    // saved (a conversion saves again after the vault is made).
+    function createdResult(pinLength, rev, extra) {
+      return ok(Object.assign({
+        state: STATE.UNLOCKED,
+        created: true,
+        pinLength,
+        rev: cache ? cache.rev : rev,
+      }, extra || {}));
+    }
+
+    /**
+     * With no vault yet: reads the earlier vault (PIN-protected) with
+     * secret, counted as a PIN try, and makes the vault locked with the
+     * same PIN, or with options.newPin (needed when it opens with a
+     * passphrase), then converts.
+     */
+    async function convertIntoNewVault(secret, legacy, options) {
+      const chosen = newPinOf(options);
+      if (legacy.passphrase && !chosen) throw newPinRequired('passphrase');
+      const oldSecret = legacySecret(secret, legacy);
+      const vaultPin = chosen || oldSecret;
+      const read = await readLegacyCounted(oldSecret);
+      const open = await createVault(vaultPin);
+      const rev = open.rev;
+      return createdResult(vaultPin.length, rev, await convertIntoNew(open, read));
+    }
+
+    /**
+     * Converts what the earlier vault still holds into the open vault
+     * after it was unlocked with secret, if secret opens the earlier vault
+     * too. Not counted as a PIN try (secret has just opened this vault),
+     * and never fails the unlock: returns the report, or null.
+     */
+    async function convertAfterUnlock(secret, legacy) {
+      try {
+        const reader = legacyReader();
+        const read = await reader.readLegacyVault(legacy.pinProtected ? secret : '');
+        if (!read || read.success !== true) return null;
+        return await convertInto(await requireOpen(), legacyEntriesOf(read));
+      } catch (error) {
+        console.warn('[FSB vault] the earlier vault was not converted:', error && error.message);
+        return null;
+      }
     }
 
     // ---- Operations -------------------------------------------------------
@@ -577,34 +969,54 @@
       return ok(Object.assign(base, extra));
     }
 
-    /** Makes a new vault locked with pin (6 or 8 digits) and unlocks it. */
-    async function setup(pin) {
+    /**
+     * Makes a new vault locked with pin (6 or 8 digits) and unlocks it.
+     * Logins the earlier vault saved before it had a PIN convert into it.
+     * While an earlier vault with a PIN still holds entries, refused with
+     * vault_exists (legacy: true), as they convert with that PIN (unlock),
+     * unless options.keepLegacy is true: then they wait in the earlier
+     * vault (convertLegacy). An earlier vault left with no entries is
+     * erased.
+     */
+    async function setup(pin, options) {
       const pinText = keys().checkNewPin(pin);
       if (await store().readVault()) throw vaultError('vault_exists', 'There is already a vault');
-      const vaultKey = keys().newVaultKey();
-      const db = engine().createInternal(vaultKey);
-      const bytes = await engine().saveInternal(db);
-      const reloaded = await engine().verifyInternal(bytes, vaultKey, db);
-      const sealed = await keys().createWrap(pinText, vaultKey, { policy: kdfPolicy() });
-      const rev = await store().createVault({
-        createdAt: now(),
-        pinLength: sealed.pinLength,
-        kdf: sealed.kdf,
-        wrap: sealed.wrap,
-        kdbx: bytes,
-      });
-      await keys().saveSessionKey(session(), vaultKey);
-      dropCache();
-      cache = { db: reloaded, rev, vaultKey, restored: null, damagedRevs: [] };
-      broadcast(rev);
-      await noteActivity();
-      return ok({ state: STATE.UNLOCKED, created: true, pinLength: sealed.pinLength, rev });
+      const legacy = await legacySummary();
+      const waiting = !!legacy && legacy.present && legacy.pinProtected;
+      if (waiting && !(options && options.keepLegacy === true)) {
+        throw vaultError('vault_exists', "FSB's earlier vault still holds entries; unlock it with its PIN to bring them over", { legacy: true });
+      }
+      const read = legacy && legacy.present && !legacy.pinProtected ? await readLegacy('') : null;
+      const open = await createVault(pinText);
+      const rev = open.rev;
+      if (read) return createdResult(pinText.length, rev, await convertIntoNew(open, read));
+      if (legacy && !legacy.present && legacy.pinProtected) await eraseEmptyLegacy();
+      return createdResult(pinText.length, rev);
     }
 
-    async function unlock(pin) {
+    // Erases an earlier vault that holds no entries: its PIN check and
+    // session keys.
+    async function eraseEmptyLegacy() {
+      try {
+        const reader = legacyReader();
+        await reader.purgeLegacyVault([]);
+      } catch (error) {
+        console.warn('[FSB vault] the empty earlier vault was not erased:', error && error.message);
+      }
+    }
+
+    /**
+     * Unlocks the vault with pin for this browser session. With no vault
+     * yet and an earlier vault with a PIN (or passphrase, with
+     * options.newPin) waiting, makes the vault from it; with a vault, also
+     * brings over what the earlier vault still holds when pin opens it too.
+     * See the file comment.
+     */
+    async function unlock(pin, options) {
       const record = await store().readVault();
       if (!record) {
         const legacy = await legacySummary();
+        if (legacy && legacy.present && legacy.pinProtected) return convertIntoNewVault(pin, legacy, options);
         throw vaultError('vault_not_configured', 'The FSB vault is not set up yet',
           legacy && legacy.present ? { legacy: true } : null);
       }
@@ -636,6 +1048,8 @@
       const result = { state: STATE.UNLOCKED, pinLength: record.pinLength };
       const restored = restoredInfo(cache);
       if (restored) result.storageError = restored;
+      const legacy = await legacySummary();
+      if (legacy && legacy.present) Object.assign(result, await convertAfterUnlock(pinText, legacy));
       return ok(result);
     }
 
@@ -668,17 +1082,57 @@
 
     /**
      * Deletes the vault, the wrong-PIN count and the session key. Entries
-     * FSB's earlier vault left in chrome.storage.local are not touched.
+     * FSB's earlier vault left in chrome.storage.local are not touched,
+     * and while they wait behind a PIN, neither is the wrong-PIN count,
+     * which also counts tries of that PIN.
      */
     async function reset() {
       dropCache();
       // The session key goes first: stopped halfway, the vault is locked.
       await keys().clearSessionKey(session());
       await clearIdleAlarm();
-      await store().deleteVault();
-      broadcast(0);
       const legacy = await legacySummary();
+      const waiting = !!legacy && legacy.present && legacy.pinProtected;
+      await store().deleteVault({ keepThrottle: waiting });
+      broadcast(0);
       return ok({ state: legacy && legacy.present ? STATE.LEGACY : STATE.NONE });
+    }
+
+    /**
+     * Converts what FSB's earlier vault holds, on request: with no vault
+     * yet as unlock (or, for logins from before the earlier vault had a
+     * PIN, as setup with options.newPin) does; into an unlocked vault with
+     * the earlier vault's own PIN (or passphrase), counted as a PIN try.
+     * vault_locked when the vault is locked.
+     */
+    async function convertLegacy(secret, options) {
+      const legacy = await legacySummary();
+      if (!legacy || !legacy.present) {
+        return ok({ converted: { logins: 0, cards: 0 }, unreadable: [], notConverted: [], remaining: { logins: 0, cards: 0 }, turnedOn: [] });
+      }
+      if (!(await store().readVault())) {
+        if (legacy.pinProtected) return convertIntoNewVault(secret, legacy, options);
+        const chosen = newPinOf(options);
+        if (!chosen) throw newPinRequired('no_pin');
+        return setup(chosen);
+      }
+      const open = await requireOpen();
+      const read = legacy.pinProtected ? await readLegacyCounted(legacySecret(secret, legacy)) : await readLegacy('');
+      return ok(await convertInto(open, read));
+    }
+
+    /**
+     * Erases everything FSB's earlier vault left, entries that did not
+     * open included; options.confirm must be true. Returns { removed }.
+     */
+    async function deleteLegacy(options) {
+      if (!options || options.confirm !== true) throw invalid("Confirm erasing FSB's earlier vault", 'confirm');
+      const purged = await legacyReader().purgeLegacyVault(null);
+      const record = await store().readVault();
+      // With no vault, the wrong-PIN count counted only the earlier one's.
+      if (!record) await store().writeThrottle(keys().CLEAR_THROTTLE);
+      broadcast(record ? record.rev : 0);
+      return ok({ removed: count(purged && purged.removed) });
     }
 
     // ---- Entries ----------------------------------------------------------
@@ -959,8 +1413,8 @@
 
     return Object.freeze({
       status: () => operation(status),
-      setup: (pin) => operation(() => setup(pin)),
-      unlock: (pin) => operation(() => unlock(pin)),
+      setup: (pin, options) => operation(() => setup(pin, options)),
+      unlock: (pin, options) => operation(() => unlock(pin, options)),
       lock: () => operation(lock),
       changePin: (currentPin, newPin) => operation(() => changePin(currentPin, newPin)),
       reset: () => operation(reset),
@@ -976,6 +1430,9 @@
       describeCard: (id) => operation(() => describeCard(id)),
       resolveCard: (id) => operation(() => resolveCard(id)),
       setIdleLock: (minutes) => operation(() => setIdleLock(minutes)),
+      legacySummary: () => operation(async () => ok({ legacy: await legacySummary() })),
+      convertLegacy: (secret, options) => operation(() => convertLegacy(secret, options)),
+      deleteLegacy: (options) => operation(() => deleteLegacy(options)),
       handleAlarm,
     });
   }

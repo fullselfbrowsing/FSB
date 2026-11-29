@@ -1,0 +1,57 @@
+{
+  "about": "An FSB vault from before PINs (version 1, text passphrase), written by tests/fixtures/legacy-vault/generate.js with the frozen 0.9.95 secure-config.js.",
+  "extensionId": "test-extension-id",
+  "secret": "correct horse 1",
+  "passphrase": true,
+  "local": {
+    "cred_accounts.example.org": "{\"encrypted\":\"bCE3ZhET/DNkWEyalOqlx7IX2zFTc5x0VCtQoJYFUXuUxklo42YZm8dPmqhrTNPye4OTJwokOxn9olhZShgfvZ7ohecuQLyA3czplshWStRJni19IKAndBVHsuZrnpusS+wPK/GFPBkSaq757sF5GkbaUIBNxVByzIkDQZc04i6xbsFai7Jfo2+RFPwMTwxueH0QhFAZNrR5OvMqQXIghMhfEYfZ/e8+YE5H5mY3P2cgLkmaouiT\",\"salt\":\"TXc6wTTFWFhx7sD4IS8csf4GMm+ihwVz5/CH4ypa4mXho7RX6Kq9+ozXxTu7jVVw8sJe1+6hlj0GbYs2+mZvpQ==\",\"iv\":\"jcbAUzl3dU9GZGxhPNuV6g==\"}",
+    "credentialVaultConfig": {
+      "version": 1,
+      "salt": "/AiKbno5DfhAk+aRO1GTSbClN5RjNJg0Iw/s/rvd1Qk=",
+      "verifier": "{\"encrypted\":\"K2DdmYtqddjSLs5fVRZ0oBtZYWv5hOYsHiVomMXR12wOqsQX/21Q\",\"salt\":\"TCsJ3RvcuIqW1gVSpF1QIedz1cKvS/rZi5nEF2bWnRvyp+tSX9qUwWVYvlNA3noHLYYrq20XRtBIoiXCf0l6QA==\",\"iv\":\"I6sW9YmwC+7nHsbC3Vsvyg==\"}",
+      "createdAt": 1776502800000
+    },
+    "payment_method_0b9d4e2a-6c1f-4a3b-9d8e-7f6a5b4c3d21": "{\"encrypted\":\"7sQlU1JxJ4xk051Vbl9xoUgydR3miqK2Qp5NmU00aamfxVSkJi/G+Jxe+BVyi/mxvueb/7XutyzxfVg8oQ6ekPpTMbj/rfC7uwy5hcDoxtTXihF26ZX2/qgEz3UngQ4QSHHN4wpFFoodKzYSvOrYGu2pa0k71CoBKy+49T2ge2H1LSzWTSmek7mk/+MsrGPsneAtdBWdd65ux6ZR2bWKaPXjbv5fisTU/pfzeurcCbAQ8RlXpXlGBilANWbopF9/ZL9TA+r8LMJHO6S6ikoI+fO5LGAQvW2FlxxvX4wCN2rrPwOB7tSQOjePyA9Xzj9t3Rm6FseaqVp3KHxBC9RzQVw7mGcwnBOrxogrnnHB81OKJJ9vaohAka7p/RQViqm/Sgo+tPhI0KI5fXmvZQodRRILjmUXnEgk5ST5FNB8sXcOOHWntdlcbIVGuqLOco2WKE+0FopMfsSpw0I0+izew6Rx0KxVfTWxbiFjL41FSMtP1fOE6F1ANzkdOuGWMnJ/tGg1p8LwbrHJLZJiIQQN+T2qJDzZF45ASh2pbjjopqRDPi9pwQ==\",\"salt\":\"pKyLzrSpNZqPcmz4HaIBhpqWKeE1Vd7hR1u6rB8LlFGjr4vG7rQug6DVs8hPGpD8o4KoWV3i1joDs6w8Hk3+yg==\",\"iv\":\"wybNvao89uBWFglBaLdG/A==\"}"
+  },
+  "session": {
+    "fsbCredentialVaultSessionKey": "/FT4P2DZUonplwgOG9ylFN5XPYgvYmwaFcikEdZfWVI=",
+    "fsbPaymentAccessUnlocked": true
+  },
+  "expected": {
+    "logins": [
+      {
+        "storageKey": "cred_accounts.example.org",
+        "username": "frank",
+        "password": "passphrase era",
+        "notes": "",
+        "allowSubdomains": false,
+        "domain": "accounts.example.org",
+        "createdAt": 1776506400000,
+        "updatedAt": 1776506400000
+      }
+    ],
+    "cards": [
+      {
+        "storageKey": "payment_method_0b9d4e2a-6c1f-4a3b-9d8e-7f6a5b4c3d21",
+        "id": "0b9d4e2a-6c1f-4a3b-9d8e-7f6a5b4c3d21",
+        "nickname": "Travel",
+        "cardholderName": "Frank Example",
+        "cardNumber": "5555555555554444",
+        "cardBrand": "mastercard",
+        "expiryMonth": "09",
+        "expiryYear": "2030",
+        "cvv": "321",
+        "billingName": "Frank Example",
+        "addressLine1": "5 Pine Ave",
+        "addressLine2": "",
+        "city": "Denver",
+        "stateRegion": "CO",
+        "postalCode": "80202",
+        "country": "US",
+        "createdAt": 1776596400000,
+        "updatedAt": 1776596400000
+      }
+    ],
+    "unreadableKeys": []
+  }
+}

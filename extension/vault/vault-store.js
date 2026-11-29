@@ -447,15 +447,17 @@
     }
 
     /**
-     * Removes the vault and the wrong-PIN count in one transaction. Meta
-     * keeps only the settings in META_PREFERENCES.
+     * Removes the vault and the wrong-PIN count in one transaction (the
+     * count stays with options.keepThrottle). Meta keeps only the settings
+     * in META_PREFERENCES.
      */
-    function deleteVault() {
+    function deleteVault(options) {
+      const deletes = options && options.keepThrottle === true ? [IDS.VAULT] : [IDS.VAULT, IDS.THROTTLE];
       return db.transact('readwrite', [IDS.META], (current) => {
         const meta = metaOf(current.meta);
         const kept = metaOf(null);
         for (const key of META_PREFERENCES) kept[key] = meta[key];
-        return { puts: [kept], deletes: [IDS.VAULT, IDS.THROTTLE], result: true };
+        return { puts: [kept], deletes, result: true };
       });
     }
 

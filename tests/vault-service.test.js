@@ -532,15 +532,18 @@ async function checkNoVault() {
   check((await vault.lock()).state === 'none', 'lock with no vault reads none');
   check(!harness.idb.databases.has(DB) || !harness.idb.keys(DB, STORE).includes('vault'), 'nothing makes a vault but setup');
 
-  const legacy = { present: true, pinProtected: true, pinLength: 4, logins: 2, cards: 1 };
+  const legacy = { present: true, pinProtected: true, pinLength: 4, passphrase: false, logins: 2, cards: 1 };
   const old = makeHarness({ legacySummary: async () => legacy });
   const oldStatus = plain(await old.service.status());
   check(oldStatus.state === 'legacy' && oldStatus.pinLength === 4 && sameJson(oldStatus.legacy, legacy), 'an earlier vault reads as legacy');
   const oldResolve = plain(await old.service.resolveLogin('https://example.com/'));
   check(oldResolve.errorCode === 'vault_locked' && oldResolve.legacy === true
       && errorCode(await old.service.listLogins()) === 'vault_locked', 'with an earlier vault, agents are told the vault is locked');
+  // Converting it needs its reader (tests/vault-legacy-conversion.test.js
+  // runs the real one); without it, unlock cannot convert anything.
   const oldUnlock = plain(await old.service.unlock('1234'));
-  check(oldUnlock.errorCode === 'vault_not_configured' && oldUnlock.legacy === true, 'unlock says there is no new vault yet');
+  check(oldUnlock.errorCode === 'vault_unavailable' && !old.idb.keys(DB, STORE).includes('vault'),
+    'unlock without the earlier vault\'s reader is vault_unavailable and makes no vault');
 }
 
 async function checkSetupUnlockLock() {
@@ -729,8 +732,8 @@ async function checkReset() {
   await vault.lock();
   check((await vault.reset()).ok && (await vault.status()).state === 'none', 'a locked vault can be reset (forgotten PIN)');
 
-  const old = makeHarness({ legacySummary: async () => ({ present: true, pinLength: 6, logins: 1, cards: 0 }) });
-  await old.service.setup('123456');
+  const old = makeHarness({ legacySummary: async () => ({ present: true, pinProtected: true, pinLength: 6, logins: 1, cards: 0 }) });
+  check((await old.service.setup('123456', { keepLegacy: true })).ok, 'a vault beside a waiting earlier vault');
   check((await old.service.reset()).state === 'legacy', 'reset with an earlier vault left reads legacy');
 }
 
@@ -1178,7 +1181,8 @@ async function checkDefaultInstance() {
   fresh.indexedDB = createFakeIndexedDb();
   loadVaultModules(fresh);
   const names = ['status', 'setup', 'unlock', 'lock', 'changePin', 'reset', 'listLogins', 'listCards', 'saveLogin', 'updateLogin',
-    'deleteLogin', 'saveCard', 'updateCard', 'deleteCard', 'resolveLogin', 'describeCard', 'resolveCard', 'setIdleLock', 'handleAlarm'];
+    'deleteLogin', 'saveCard', 'updateCard', 'deleteCard', 'resolveLogin', 'describeCard', 'resolveCard', 'setIdleLock',
+    'legacySummary', 'convertLegacy', 'deleteLegacy', 'handleAlarm'];
   check(fresh.fsbVault && names.every((name) => typeof fresh.fsbVault[name] === 'function') && Object.isFrozen(fresh.fsbVault),
     'self.fsbVault has the service API');
   check(fakeChrome.alarms.listeners.length === 1, 'it listens for the idle-lock alarm from the start');

@@ -242,20 +242,47 @@ class SecureConfig {
   }
 
   // ==========================================
-  // Legacy vault (read-only, for the move to 1Password)
+  // FSB's earlier vault (read-only, for converting it)
   // ==========================================
   //
-  // FSB used to keep logins and cards in its own PIN-protected vault in
-  // chrome.storage.local. 1Password replaced it: FSB no longer saves, lists, or
-  // fills from this data. What is left lets a user read the old entries once
-  // (with their PIN) so the background can hand them to the FSB local server
-  // for import into 1Password, and then erase them.
+  // FSB 0.9.95 and earlier kept logins and cards in a PIN-protected vault of
+  // their own in chrome.storage.local. The FSB vault (extension/vault/)
+  // replaced it, and nothing saves, lists or fills from this data any more.
+  // What is left reads the old entries, with the old PIN, so the vault
+  // service can convert them, and erases the ones the new vault holds.
+  //
+  // What the earlier vault stored:
+  //   credentialVaultConfig  { version: 2, salt (base64, 32 bytes), verifier,
+  //                            pinLength: 4 or 6, createdAt }. Vaults made
+  //                            before PINs have version 1, no pinLength, and
+  //                            a text passphrase instead of a PIN.
+  //   cred_<host>            one login per host (no scheme, no port):
+  //                            { username, password, notes, allowSubdomains,
+  //                              domain, createdAt, updatedAt }
+  //   payment_method_<id>    one card: { id, nickname, cardholderName,
+  //                            cardNumber, cardBrand, expiryMonth (MM),
+  //                            expiryYear (YYYY), cvv, billingName,
+  //                            addressLine1, addressLine2, city, stateRegion,
+  //                            postalCode, country, createdAt, updatedAt }
+  // Each value is an encrypt() envelope whose password is the vault's
+  // session key, base64(PBKDF2-SHA256(PIN, salt, 120,000 iterations,
+  // 256 bits)); the verifier is FSB_CREDENTIAL_VAULT_V1 sealed the same way.
+  // Logins saved before the vault existed used 'fsb-cred-' + the extension
+  // id as the password instead, and some may still, so logins are tried with
+  // both. While unlocked, the earlier vault kept its session key in
+  // chrome.storage.session; it opens every old entry, so it is removed once
+  // a conversion has run.
 
   static LEGACY_CREDENTIAL_PREFIX = 'cred_';
   static LEGACY_PAYMENT_PREFIX = 'payment_method_';
   static LEGACY_VAULT_CONFIG_KEY = 'credentialVaultConfig';
   static LEGACY_VAULT_VERIFIER = 'FSB_CREDENTIAL_VAULT_V1';
   static LEGACY_SESSION_KEYS = ['fsbCredentialVaultSessionKey', 'fsbPaymentAccessUnlocked'];
+  static LEGACY_PIN_LENGTHS = [4, 6];
+  static LEGACY_MAX_PASSPHRASE_LENGTH = 1024;
+  // The latest time a JavaScript Date can hold, in milliseconds; a larger
+  // stored value is not a time.
+  static LEGACY_MAX_TIME = 8.64e15;
 
   // Pre-vault credentials were encrypted with a key derived from the extension id.
   _legacyExtensionPassword() {
@@ -280,6 +307,7 @@ class SecureConfig {
     return btoa(String.fromCharCode(...new Uint8Array(bits)));
   }
 
+  // Entries sorted by storage key, so they convert in the same order every time.
   async _legacyEntries() {
     const all = await chrome.storage.local.get();
     const logins = [];
@@ -288,122 +316,213 @@ class SecureConfig {
       if (key.startsWith(SecureConfig.LEGACY_CREDENTIAL_PREFIX)) logins.push([key, value]);
       else if (key.startsWith(SecureConfig.LEGACY_PAYMENT_PREFIX)) cards.push([key, value]);
     }
+    const byKey = (a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+    logins.sort(byKey);
+    cards.sort(byKey);
     return { config: all[SecureConfig.LEGACY_VAULT_CONFIG_KEY] || null, logins, cards };
   }
 
-  // What is left of the old vault, without decrypting anything.
+  // How the old vault opens: 'none' (no config: only logins from before the
+  // vault, which need no secret), 'pin' (4 or 6 digits, as long as the stored
+  // pinLength), or 'passphrase' (version 1, or no PIN length stored: text).
+  _legacyUnlockKind(config) {
+    if (!config) return 'none';
+    if (config.version !== 1 && SecureConfig.LEGACY_PIN_LENGTHS.includes(config.pinLength)) return 'pin';
+    return 'passphrase';
+  }
+
+  _isLegacyBase64(text) {
+    if (typeof text !== 'string' || text.length === 0 || text.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(text)) return false;
+    try {
+      atob(text);
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  // Whether the config holds a salt and verifier FSB could have written, so
+  // that a failure to open the verifier can only mean a wrong PIN.
+  _legacyConfigUsable(config) {
+    if (!config || typeof config !== 'object' || !this._isLegacyBase64(config.salt)) return false;
+    try {
+      const sealed = JSON.parse(config.verifier);
+      return !!sealed && ['encrypted', 'salt', 'iv'].every((name) => this._isLegacyBase64(sealed[name]));
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  _legacyTime(value) {
+    return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= SecureConfig.LEGACY_MAX_TIME
+      ? value
+      : null;
+  }
+
+  // The record in an envelope, opened with the first password that works, or
+  // null when none does or what it holds is not a record.
+  async _openLegacyRecord(value, passwords) {
+    for (const password of passwords) {
+      let text;
+      try {
+        text = await this.decrypt(value, password);
+      } catch (_error) {
+        continue; // Not this password.
+      }
+      try {
+        const data = JSON.parse(text);
+        return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+      } catch (_error) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  // What is left of the old vault, without decrypting anything:
+  // { present, pinProtected, pinLength, passphrase, logins, cards }.
+  // passphrase: the old vault opens with text, not a PIN (pinLength null).
   async getLegacyVaultSummary() {
     const { config, logins, cards } = await this._legacyEntries();
+    const unlock = this._legacyUnlockKind(config);
     return {
       present: logins.length > 0 || cards.length > 0,
       pinProtected: !!config,
-      pinLength: config?.pinLength || null,
+      pinLength: unlock === 'pin' ? config.pinLength : null,
+      passphrase: unlock === 'passphrase',
       logins: logins.length,
       cards: cards.length
     };
   }
 
-  // Decrypt every old entry with the user's PIN. Secrets stay in the service
-  // worker; callers send them only to the FSB local server for import.
-  async readLegacyVault(pin) {
+  // Decrypts every old entry with the old vault's PIN (or passphrase; no
+  // secret is needed when only pre-vault logins are left). Secrets stay in
+  // the service worker, which converts them into the FSB vault.
+  //
+  // Returns { success: true, unlock, logins, cards, unreadableKeys,
+  // unreadable } with each login as { storageKey, domain, username,
+  // password, notes, allowSubdomains, createdAt, updatedAt } and each card as
+  // { storageKey, id, nickname, cardholderName, cardNumber, cardBrand,
+  // expiryMonth, expiryYear, cvv, billingName, addressLine1, addressLine2,
+  // city, stateRegion, postalCode, country, createdAt, updatedAt }; times are
+  // milliseconds, or null when the entry has none. unreadableKeys lists the
+  // entries that did not open (unreadable is how many); they are left alone.
+  // Failures: { success: false, errorCode: 'invalid_pin', reason: 'format' }
+  // for a PIN of the wrong shape, reason 'wrong' when it does not open the
+  // vault, and errorCode 'legacy_config_damaged' when the stored salt or
+  // verifier is not one FSB wrote.
+  async readLegacyVault(secret) {
     const { config, logins, cards } = await this._legacyEntries();
+    const unlock = this._legacyUnlockKind(config);
     let vaultKey = null;
 
-    if (config) {
-      if (!pin || !/^\d{4,6}$/.test(String(pin))) {
-        return { success: false, errorCode: 'invalid_pin', error: 'Enter the PIN you used for the FSB vault' };
+    if (unlock !== 'none') {
+      const text = typeof secret === 'string' || typeof secret === 'number' ? String(secret) : '';
+      const wellFormed = unlock === 'pin'
+        ? text.length === config.pinLength && /^\d+$/.test(text)
+        : text.length > 0 && text.length <= SecureConfig.LEGACY_MAX_PASSPHRASE_LENGTH;
+      if (!wellFormed) {
+        return {
+          success: false,
+          errorCode: 'invalid_pin',
+          reason: 'format',
+          error: unlock === 'pin'
+            ? 'Enter the ' + config.pinLength + '-digit PIN of the earlier FSB vault'
+            : 'Enter the passphrase of the earlier FSB vault'
+        };
+      }
+      if (!this._legacyConfigUsable(config)) {
+        return { success: false, errorCode: 'legacy_config_damaged', error: 'The earlier FSB vault is damaged' };
       }
       try {
-        vaultKey = await this._deriveLegacyVaultKey(String(pin), config.salt);
+        vaultKey = await this._deriveLegacyVaultKey(text, config.salt);
         const verifier = await this.decrypt(config.verifier, vaultKey);
         if (verifier !== SecureConfig.LEGACY_VAULT_VERIFIER) throw new Error('verifier mismatch');
       } catch (_error) {
-        return { success: false, errorCode: 'invalid_pin', error: 'Incorrect PIN' };
+        return { success: false, errorCode: 'invalid_pin', reason: 'wrong', error: 'Incorrect PIN' };
       }
     }
 
-    const out = { success: true, logins: [], cards: [], unreadable: 0 };
-    const legacyPassword = this._legacyExtensionPassword();
+    const out = { success: true, unlock, logins: [], cards: [], unreadableKeys: [], unreadable: 0 };
+    const loginPasswords = [vaultKey, this._legacyExtensionPassword()].filter(Boolean);
 
     for (const [key, value] of logins) {
-      let decrypted = null;
-      for (const password of [vaultKey, legacyPassword]) {
-        if (!password) continue;
-        try {
-          decrypted = await this.decrypt(value, password);
-          break;
-        } catch (_error) {
-          // Try the next key.
-        }
-      }
-      if (!decrypted) {
-        out.unreadable += 1;
+      const data = await this._openLegacyRecord(value, loginPasswords);
+      if (!data) {
+        out.unreadableKeys.push(key);
         continue;
       }
-      try {
-        const data = JSON.parse(decrypted);
-        out.logins.push({
-          storageKey: key,
-          domain: this.normalizeDomain(data?.domain || key.slice(SecureConfig.LEGACY_CREDENTIAL_PREFIX.length)),
-          username: String(data?.username || ''),
-          password: String(data?.password || ''),
-          notes: String(data?.notes || ''),
-          allowSubdomains: data?.allowSubdomains === true
-        });
-      } catch (_error) {
-        out.unreadable += 1;
-      }
+      const createdAt = this._legacyTime(data.createdAt);
+      out.logins.push({
+        storageKey: key,
+        domain: this.normalizeDomain(String(data.domain || key.slice(SecureConfig.LEGACY_CREDENTIAL_PREFIX.length))),
+        username: String(data.username || ''),
+        password: String(data.password || ''),
+        notes: String(data.notes || ''),
+        allowSubdomains: data.allowSubdomains === true,
+        createdAt,
+        updatedAt: this._legacyTime(data.updatedAt) || createdAt
+      });
     }
 
+    // Cards always needed the vault, so only its key opens them.
     for (const [key, value] of cards) {
-      if (!vaultKey) {
-        out.unreadable += 1;
+      const data = vaultKey ? await this._openLegacyRecord(value, [vaultKey]) : null;
+      if (!data) {
+        out.unreadableKeys.push(key);
         continue;
       }
-      try {
-        const data = JSON.parse(await this.decrypt(value, vaultKey));
-        out.cards.push({
-          storageKey: key,
-          nickname: String(data?.nickname || ''),
-          cardholderName: String(data?.cardholderName || ''),
-          cardNumber: String(data?.cardNumber || '').replace(/\D/g, ''),
-          expiryMonth: String(data?.expiryMonth || ''),
-          expiryYear: String(data?.expiryYear || ''),
-          cvv: String(data?.cvv || '').replace(/\D/g, ''),
-          billingName: String(data?.billingName || ''),
-          addressLine1: String(data?.addressLine1 || ''),
-          addressLine2: String(data?.addressLine2 || ''),
-          city: String(data?.city || ''),
-          stateRegion: String(data?.stateRegion || ''),
-          postalCode: String(data?.postalCode || ''),
-          country: String(data?.country || '')
-        });
-      } catch (_error) {
-        out.unreadable += 1;
-      }
+      const createdAt = this._legacyTime(data.createdAt);
+      out.cards.push({
+        storageKey: key,
+        id: String(data.id || key.slice(SecureConfig.LEGACY_PAYMENT_PREFIX.length)),
+        nickname: String(data.nickname || ''),
+        cardholderName: String(data.cardholderName || ''),
+        cardNumber: String(data.cardNumber || '').replace(/\D/g, ''),
+        cardBrand: String(data.cardBrand || ''),
+        expiryMonth: String(data.expiryMonth || ''),
+        expiryYear: String(data.expiryYear || ''),
+        cvv: String(data.cvv || '').replace(/\D/g, ''),
+        billingName: String(data.billingName || ''),
+        addressLine1: String(data.addressLine1 || ''),
+        addressLine2: String(data.addressLine2 || ''),
+        city: String(data.city || ''),
+        stateRegion: String(data.stateRegion || ''),
+        postalCode: String(data.postalCode || ''),
+        country: String(data.country || ''),
+        createdAt,
+        updatedAt: this._legacyTime(data.updatedAt) || createdAt
+      });
     }
 
+    out.unreadable = out.unreadableKeys.length;
     return out;
   }
 
+  // Removes the earlier vault's unlock state from session storage.
+  async clearLegacySession() {
+    try {
+      await chrome.storage.session?.remove(SecureConfig.LEGACY_SESSION_KEYS);
+    } catch (_error) {
+      // Session storage may be unavailable; it clears on browser restart anyway.
+    }
+  }
+
   // Erase old vault entries. With no list, erases everything, including the
-  // PIN verifier and any leftover session state.
+  // PIN verifier and any leftover session state. With a list, erases only
+  // those entries, and the verifier and session state once nothing is left.
   async purgeLegacyVault(storageKeys = null) {
     const { logins, cards } = await this._legacyEntries();
     const existing = new Set([...logins, ...cards].map(([key]) => key));
     const targets = Array.isArray(storageKeys)
-      ? storageKeys.filter((key) => existing.has(key))
+      ? [...new Set(storageKeys)].filter((key) => existing.has(key))
       : [...existing];
     if (targets.length > 0) await chrome.storage.local.remove(targets);
 
     const remaining = [...existing].filter((key) => !targets.includes(key));
     if (remaining.length === 0) {
       await chrome.storage.local.remove(SecureConfig.LEGACY_VAULT_CONFIG_KEY);
-      try {
-        await chrome.storage.session?.remove(SecureConfig.LEGACY_SESSION_KEYS);
-      } catch (_error) {
-        // Session storage may be unavailable; it clears on browser restart anyway.
-      }
+      await this.clearLegacySession();
     }
     return { success: true, removed: targets.length, remaining: remaining.length };
   }
