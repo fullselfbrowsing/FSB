@@ -6,7 +6,8 @@
 // What the context has, as a classic service worker does: self/globalThis,
 // WebCrypto (crypto.getRandomValues and crypto.subtle), WebAssembly,
 // TextEncoder/TextDecoder, URL/URLSearchParams, atob/btoa, timers,
-// queueMicrotask and console.
+// queueMicrotask, structuredClone, performance and console. It has no
+// chrome or indexedDB; tests pass fakes (tests/helpers/vault-fakes.js).
 // What it lacks: DOMParser, XMLSerializer, document, window, Buffer, process,
 // require, module, exports and define. kdbxweb and hash-wasm are UMD builds
 // that would take a CommonJS or AMD branch if any of the last four existed.
@@ -36,7 +37,10 @@ const VAULT_DIR = path.join(__dirname, '..', '..', 'extension', 'vault');
 const VAULT_LIB_LOAD_ORDER = Object.freeze(['xmldom.min.js', 'kdbxweb.min.js', 'argon2.min.js']);
 
 // The vault's own scripts, in the order the service worker imports them.
-const VAULT_MODULE_LOAD_ORDER = Object.freeze(['site-match.js', 'totp.js', 'vault-model.js', 'kdbx-engine.js']);
+const VAULT_MODULE_LOAD_ORDER = Object.freeze([
+  'site-match.js', 'totp.js', 'vault-model.js', 'kdbx-engine.js',
+  'vault-store.js', 'vault-keys.js', 'vault-service.js',
+]);
 
 const ABSENT_GLOBALS = Object.freeze([
   'DOMParser', 'XMLSerializer', 'document', 'window',
@@ -120,6 +124,8 @@ function createServiceWorkerContext({ allowWasm = true } = {}) {
     setInterval,
     clearInterval,
     queueMicrotask,
+    structuredClone,
+    performance,
     console,
   };
   for (const [name, value] of Object.entries(globals)) context[name] = value;

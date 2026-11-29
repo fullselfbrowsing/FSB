@@ -189,6 +189,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/vault-site-match.test.js',
   'node tests/vault-totp.test.js',
   'node tests/vault-kdbx-model.test.js',
+  'node tests/vault-service.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([
