@@ -194,7 +194,9 @@ jobs:
           ./keepassxc-cli-2.8.0 --version
           echo "KEEPASSXC_CLI_280=$dir/keepassxc-cli-2.8.0" >> "$GITHUB_ENV"
       - name: Vault files open in KeePassXC, and KeePassXC files open in the vault
-        run: node scripts/kdbx-interop-check.mjs --cli keepassxc-cli --cli "$KEEPASSXC_CLI_280"
+        # --expect-version fails the run if the wrapper reaches some other
+        # keepassxc-cli instead of the AppImage's own.
+        run: node scripts/kdbx-interop-check.mjs --cli keepassxc-cli --cli "$KEEPASSXC_CLI_280" --expect-version 2.8.0
       - name: KeePassXC 2.8.0 computes the vault's one-time codes
         run: KEEPASSXC_CLI="$KEEPASSXC_CLI_280" node tests/vault-keepassxc-cli.test.js
 

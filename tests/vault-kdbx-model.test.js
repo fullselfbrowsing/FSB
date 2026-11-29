@@ -8,15 +8,18 @@
  *   1. The vault's own file: KDBX 4.0, AES-KDF at one round, keyed by the
  *      vault key as a raw key file. It saves, verifies and loads again, the
  *      caller's key bytes are unchanged after every use, and a wrong key,
- *      damaged bytes or a file FSB did not write are refused.
+ *      damaged bytes or a file FSB did not write are refused, always as
+ *      vault_storage_error, a broken header included.
  *   2. Files from outside: kdbxweb's MIT fixtures (Argon2d, Argon2id,
  *      ChaCha20, KDBX 4.1, a version 2 key file alone) and the
  *      KeePassXC-made fixtures open with their password and key file; a
  *      wrong password or key file is vault_import_bad_key.
  *   3. Refusals before any key derivation: Twofish, Argon2 version 0x10,
  *      unknown KDFs, Argon2 secret keys, memory, iteration, lane and AES
- *      round counts over the caps, files that are not KDBX, other KDBX
- *      versions, damaged headers and oversized files. Argon2 never runs.
+ *      round counts over the caps (64-bit values too large for a number
+ *      included), missing Argon2 settings, files that are not KDBX, other
+ *      KDBX versions, damaged headers and oversized files. Argon2 never
+ *      runs, and every refusal is an FsbVaultError.
  *   4. Exports: KDBX 4.0, Argon2d at 64 MiB with two lanes, AES-256, no
  *      deletion records, no FSB_* database custom data, no empty elements
  *      KeePassXC refuses; an optional key file; a password floor; the
@@ -26,14 +29,21 @@
  *      included.
  *   6. The UUID-keeping merge: new entries and groups arrive with their
  *      custom data, history and attachments; the newer copy of an entry
- *      wins and the older one goes to history; merging twice duplicates
- *      nothing; the source's Recycle Bin is skipped.
+ *      wins and the older one goes to history, kept to HistoryMaxItems;
+ *      history copies with no time are neither lost nor doubled; merging
+ *      twice duplicates nothing; the source's Recycle Bin is skipped; an
+ *      entry follows the more recent move, into or out of the target's
+ *      Recycle Bin, and the stats count the ones left there.
  *   7. The fixes before every save, and history copies that keep custom
  *      data (kdbxweb's own pushHistory drops it).
  *   8. The model: card and login classification across KeePassXC's,
  *      Strongbox's, KeePassDX's and Bitwarden's field names, Luhn and
- *      brands, expiry formats, the metadata agents see (and that it never
- *      holds a secret), and the writers for logins and cards.
+ *      brands, expiry formats, the metadata agents see (it never holds a
+ *      secret, nor a card number kept in a title or name however it is
+ *      split), and the writers for logins and cards: a new login fills its
+ *      own host only unless allowSubdomains is exactly true, null means
+ *      "not given" and is never stored as text, values that are not text
+ *      are refused, and a refused first save leaves no empty FSB group.
  *
  * scripts/kdbx-interop-check.mjs checks the same files against a real
  * keepassxc-cli, in CI's kdbx-interop job.
@@ -101,6 +111,13 @@ function sameJson(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+// Where a KDBX file's outer header ends.
+function headerLength(bytes) {
+  const header = kdbxweb.KdbxHeader.read(new kdbxweb.BinaryStream(realmBuffer(bytes)),
+    new kdbxweb.KdbxContext({ kdbx: new kdbxweb.Kdbx() }));
+  return header.endPos;
+}
+
 async function errorOf(promiseOrFn) {
   try {
     await (typeof promiseOrFn === 'function' ? promiseOrFn() : promiseOrFn);
@@ -120,6 +137,10 @@ function text(value) {
 
 function isProtected(value) {
   return !!value && typeof value.getText === 'function';
+}
+
+function hasCustomData(entry, key) {
+  return !!entry.customData && entry.customData.has(key);
 }
 
 async function openFixture(spec) {
@@ -234,6 +255,28 @@ async function checkInternalFile() {
   const outside = await errorOf(engine.loadInternal(read('kdbxweb/Argon2.kdbx'), vaultKey));
   check(outside && outside.code === 'vault_storage_error' && argon2Runs === outsideRuns,
     `a file FSB did not write is ${describeError(outside)}, before any Argon2`);
+  // Whatever is wrong with the vault's own file, its header included, the
+  // code is vault_storage_error, which the store's fallback relies on.
+  const good = bytesOf(bytes);
+  const signature = Buffer.from(good);
+  signature.writeUInt32LE(0xb54bfb65, 4);
+  const newerVersion = Buffer.from(good);
+  newerVersion.writeUInt16LE(5, 10);
+  const brokenFiles = [
+    ['random bytes', crypto.randomBytes(4096)],
+    ['no bytes', Buffer.alloc(0)],
+    ['a header cut off at 40 bytes', good.subarray(0, 40)],
+    ['a header cut off before its end', good.subarray(0, headerLength(good) - 8)],
+    ['a KeePass 1 signature', signature],
+    ['KDBX 5', newerVersion],
+  ];
+  for (const [name, input] of brokenFiles) {
+    const loaded = await errorOf(engine.loadInternal(input, vaultKey));
+    const verified = await errorOf(engine.verifyInternal(input, vaultKey, db));
+    check(loaded && loaded.code === 'vault_storage_error' && loaded.reason === 'corrupt'
+        && verified && verified.code === 'vault_storage_error' && verified.reason === 'corrupt',
+      `${name} as the vault's own file: load ${describeError(loaded)}, verify ${describeError(verified)}`);
+  }
   const shortKey = await errorOf(() => engine.createInternal(crypto.randomBytes(16)));
   check(shortKey && shortKey.code === 'invalid_request', 'a vault key that is not 32 bytes is refused');
 
@@ -317,6 +360,13 @@ async function craftHeader(input) {
     case 'unknown-kdf': params.set('$UUID', ValueType.Bytes, lib.ByteUtils.arrayToBuffer(new Uint8Array(16).fill(9))); break;
     case 'aes-rounds': params.set('R', ValueType.UInt64, new lib.Int64(1000000001)); break;
     case 'aes-rounds-v3': header.keyEncryptionRounds = 1000000001; break;
+    // 2^53: too large for a JavaScript number, where kdbxweb's Int64 throws.
+    case 'argon2-memory-2^53': params.set('M', ValueType.UInt64, new lib.Int64(0, 0x200000)); break;
+    case 'argon2-iterations-2^64': params.set('I', ValueType.UInt64, new lib.Int64(0xffffffff, 0xffffffff)); break;
+    case 'aes-rounds-2^53': params.set('R', ValueType.UInt64, new lib.Int64(0, 0x200000)); break;
+    case 'argon2-no-version': params.remove('V'); break;
+    case 'argon2-0x14': params.set('V', ValueType.UInt32, 0x14); break;
+    case 'argon2-no-memory': params.remove('M'); break;
     default: throw new Error('unknown change ' + input.change);
   }
   const out = new lib.BinaryStream();
@@ -350,14 +400,25 @@ async function checkRefusals() {
     ['an unknown KDF', argon2File, 'unknown-kdf', 'kdf'],
     ['AES-KDF over a billion rounds (KDBX 4)', aesFile, 'aes-rounds', 'kdf_limits'],
     ['AES-KDF over a billion rounds (KDBX 3)', v3File, 'aes-rounds-v3', 'kdf_limits'],
+    ['Argon2 memory of 2^53 bytes', argon2File, 'argon2-memory-2^53', 'kdf_limits'],
+    ['Argon2 iterations of 2^64 - 1', argon2File, 'argon2-iterations-2^64', 'kdf_limits'],
+    ['AES-KDF rounds of 2^53', aesFile, 'aes-rounds-2^53', 'kdf_limits'],
+    ['Argon2 with no version', argon2File, 'argon2-no-version', 'corrupt'],
+    ['Argon2 version 0x14', argon2File, 'argon2-0x14', 'argon2_version'],
+    ['Argon2 with no memory size', argon2File, 'argon2-no-memory', 'corrupt'],
   ];
   for (const [name, file, change, reason] of cases) {
     const bytes = await crafted(file, change);
     const before = argon2Runs;
     const error = await errorOf(engine.openFile(bytes, { password: 'demo', keyFile: read('kdbxweb/demo.key') }));
-    check(error && error.code === 'vault_import_unsupported' && error.reason === reason && argon2Runs === before,
+    check(engine.isVaultError(error) && error.code === 'vault_import_unsupported' && error.reason === reason && argon2Runs === before,
       `${name}: ${describeError(error)}, with no Argon2 run`);
   }
+  const oversized = engine.inspectHeader(await crafted(argon2File, 'argon2-memory-2^53'));
+  check(oversized.kdf.memoryBytes === Infinity && oversized.kdf.iterations > 0,
+    'a 64-bit cost too large for a JavaScript number reads as Infinity, not an exception');
+  const noVersion = await errorOf(engine.openFile(await crafted(argon2File, 'argon2-no-version'), { password: 'demo', keyFile: read('kdbxweb/demo.key') }));
+  check(noVersion && !/0x10/.test(noVersion.message), `a missing Argon2 version is not reported as 0x10 ("${noVersion && noVersion.message}")`);
 
   const atCap = engine.inspectHeader(await crafted(argon2File, 'argon2-memory-at-cap'));
   check(engine.checkHeader(atCap) === atCap, 'exactly 1 GiB, 100 iterations and 16 lanes are allowed');
@@ -441,8 +502,11 @@ async function checkExports(internal) {
     const error = await errorOf(engine.exportCopy(bytes, vaultKey, { password: short, iterations: 2 }));
     check(error && error.code === 'invalid_request', `an export password of ${short.length} characters is refused`);
   }
-  const badIterations = await errorOf(engine.exportCopy(bytes, vaultKey, { password, iterations: 101 }));
-  check(badIterations && badIterations.code === 'invalid_request', 'more than 100 export iterations are refused');
+  for (const iterations of [0, 1, 2.5, 101, 'many']) {
+    const error = await errorOf(engine.exportCopy(bytes, vaultKey, { password, iterations }));
+    check(error && error.code === 'invalid_request',
+      `${JSON.stringify(iterations)} export iterations are refused (${engine.EXPORT_KDF.minIterations} to ${engine.EXPORT_KDF.maxIterations} are allowed)`);
+  }
 
   // A database whose groups and metadata leave out values KeePassXC needs.
   const sparse = await loadSparse();
@@ -508,6 +572,17 @@ async function checkTransferAndAdopt() {
   const wrongKey = await errorOf(engine.openTransfer(transfer.bytes, crypto.randomBytes(32)));
   check(wrongKey && wrongKey.code === 'vault_import_unsupported' && wrongKey.reason === 'transfer',
     `a wrong transfer key is ${describeError(wrongKey)}`);
+  const sent = bytesOf(transfer.bytes);
+  for (const [name, input] of [
+    ['random bytes', crypto.randomBytes(4096)],
+    ['no bytes', Buffer.alloc(0)],
+    ['a header cut off at 40 bytes', sent.subarray(0, 40)],
+    ['a header cut off before its end', sent.subarray(0, headerLength(sent) - 8)],
+  ]) {
+    const error = await errorOf(engine.openTransfer(input, transfer.key));
+    check(error && error.code === 'vault_import_unsupported' && error.reason === 'transfer',
+      `${name} as a transfer copy: ${describeError(error)}`);
+  }
   const argonRuns = argon2Runs;
   const notTransfer = await errorOf(engine.openTransfer(read('kdbxweb/Argon2.kdbx'), crypto.randomBytes(32)));
   check(notTransfer && notTransfer.reason === 'transfer' && argon2Runs === argonRuns,
@@ -540,7 +615,7 @@ async function checkMerge() {
   const sourceIds = model.listEntries(source).filter((view) => !view.inRecycleBin).map((view) => view.id).sort();
 
   const stats = engine.mergeInto(target, source);
-  check(sameJson(stats, { added: 11, updated: 0, unchanged: 0, skippedRecycleBin: 1, groupsAdded: 3, total: 11 }),
+  check(sameJson(stats, { added: 11, updated: 0, unchanged: 0, moved: 0, inRecycleBin: 0, skippedRecycleBin: 1, groupsAdded: 3, total: 11 }),
     `the first merge adds everything outside the Recycle Bin: ${JSON.stringify(stats)}`);
   const targetIds = engine.entryIds(target);
   check(sourceIds.every((id) => targetIds.includes(id)) && targetIds.includes(engine.idOf(mine)) && !targetIds.includes(want.binned.id),
@@ -604,6 +679,87 @@ async function checkMerge() {
   const withBin = engine.createInternal(crypto.randomBytes(32));
   const binStats = engine.mergeInto(withBin, (await openFixture(fixtures.KEEPASSXC_FIXTURES.password)).db, { includeRecycleBin: true });
   check(binStats.added === 12 && binStats.skippedRecycleBin === 0, 'includeRecycleBin brings the Recycle Bin\'s entries too');
+
+  checkMergedHistory();
+  checkMergeAndRecycleBin();
+}
+
+function passwordsOf(entry) {
+  return entry.history.map((old) => text(old.fields.get('Password')));
+}
+
+// A copy of entry with another password and modification time, for history.
+function historyCopy(entry, db, password, time) {
+  const old = engine.copyEntry(entry, db, false);
+  old.fields.set('Password', kdbxweb.ProtectedValue.fromString(password));
+  old.times.lastModTime = time === null ? undefined : new Date(time);
+  return old;
+}
+
+// The same entry (same UUID) in a second database, at the source's root.
+function sourceCopyOf(entry, source) {
+  const copy = engine.copyEntry(entry, source, false);
+  copy.parentGroup = source.getDefaultGroup();
+  source.getDefaultGroup().entries.push(copy);
+  return copy;
+}
+
+function checkMergedHistory() {
+  console.log('\n--- merged history ---');
+  const base = Date.UTC(2026, 0, 1);
+  const target = engine.createInternal(crypto.randomBytes(32));
+  target.meta.historyMaxItems = 3;
+  const mine = model.createLogin(target, null, { title: 'Kept short', url: 'https://short.example.com', username: 'u', password: 'p0' });
+  mine.times.lastModTime = new Date(base);
+  const source = engine.createInternal(crypto.randomBytes(32));
+  const theirs = sourceCopyOf(mine, source);
+  for (let i = 1; i <= 5; i++) theirs.history.push(historyCopy(theirs, source, 'h' + i, base + i * 1000));
+  theirs.fields.set('Password', kdbxweb.ProtectedValue.fromString('p6'));
+  theirs.times.lastModTime = new Date(base + 6000);
+  const first = engine.mergeInto(target, source);
+  check(first.updated === 1 && text(mine.fields.get('Password')) === 'p6' && sameJson(passwordsOf(mine), ['h3', 'h4', 'h5']),
+    `merged history is kept to HistoryMaxItems, newest kept (${passwordsOf(mine).join(', ')})`);
+  engine.mergeInto(target, source);
+  engine.mergeInto(target, source);
+  check(sameJson(passwordsOf(mine), ['h3', 'h4', 'h5']), 'merging again does not grow it');
+
+  const timeless = engine.createInternal(crypto.randomBytes(32));
+  const entry = model.createLogin(timeless, null, { title: 'No times', url: 'https://times.example.com', username: 'u', password: 'now' });
+  entry.times.lastModTime = new Date(base);
+  const from = engine.createInternal(crypto.randomBytes(32));
+  const copy = sourceCopyOf(entry, from);
+  copy.history.push(historyCopy(copy, from, 'untimed-1', null), historyCopy(copy, from, 'untimed-2', null));
+  copy.times.lastModTime = new Date(base + 1000);
+  engine.mergeInto(timeless, from);
+  const once = passwordsOf(entry).slice().sort();
+  check(sameJson(once, ['now', 'untimed-1', 'untimed-2']), `history copies with no time are all kept (${once.join(', ')})`);
+  engine.mergeInto(timeless, from);
+  check(sameJson(passwordsOf(entry).slice().sort(), once), 'and are not doubled by a second merge');
+}
+
+function checkMergeAndRecycleBin() {
+  console.log('\n--- merging and the Recycle Bin ---');
+  const now = Date.now();
+  const target = engine.createInternal(crypto.randomBytes(32));
+  const binned = model.createLogin(target, null, { title: 'Binned here', url: 'https://binned.example.com', username: 'u', password: 'p' });
+  const source = engine.createInternal(crypto.randomBytes(32));
+  const theirs = sourceCopyOf(binned, source);
+  theirs.times.locationChanged = new Date(now - 86400000);
+  target.move(binned, engine.recycleBin(target));
+  const stats = engine.mergeInto(target, source);
+  check(engine.isInRecycleBin(target, binned) && stats.moved === 0 && stats.inRecycleBin === 1 && stats.unchanged === 1,
+    `an entry binned after the import's copy last moved stays binned, and is counted: ${JSON.stringify(stats)}`);
+  check(!model.listLoginMetadata(target).some((login) => login.title === 'Binned here'), 'so agents still do not see it');
+
+  theirs.times.locationChanged = new Date(now + 86400000);
+  const restored = engine.mergeInto(target, source);
+  check(!engine.isInRecycleBin(target, binned) && binned.parentGroup === target.getDefaultGroup()
+      && restored.moved === 1 && restored.inRecycleBin === 0
+      && binned.times.locationChanged.getTime() === theirs.times.locationChanged.getTime(),
+    `an entry the import moved more recently follows it out of the Recycle Bin: ${JSON.stringify(restored)}`);
+  const again = engine.mergeInto(target, source);
+  check(again.moved === 0 && target.getDefaultGroup().entries.filter((entry) => entry === binned).length === 1,
+    'merging again moves nothing and duplicates nothing');
 }
 
 // ---- 7. Fixes before saving and history -----------------------------------
@@ -665,6 +821,13 @@ async function checkSaveFixesAndHistory() {
     [kdbxError('InvalidKey'), 'internal', 'vault_storage_error', 'bad_key'],
     [kdbxError('FileCorrupt'), 'internal', 'vault_storage_error', 'corrupt'],
     [kdbxError('InvalidKey'), 'transfer', 'vault_import_unsupported', 'transfer'],
+    // An import's error met in the vault's own file or a transfer copy.
+    [new engine.FsbVaultError('vault_import_unsupported', 'not KDBX', 'not_kdbx'), 'internal', 'vault_storage_error', 'corrupt'],
+    [new engine.FsbVaultError('vault_import_bad_key', 'wrong key'), 'internal', 'vault_storage_error', 'bad_key'],
+    [new engine.FsbVaultError('vault_import_unsupported', 'kdf', 'kdf_limits'), 'transfer', 'vault_import_unsupported', 'transfer'],
+    [new engine.FsbVaultError('vault_import_unsupported', 'kdf', 'kdf_limits'), 'import', 'vault_import_unsupported', 'kdf_limits'],
+    [new engine.FsbVaultError('invalid_request', 'bad call'), 'internal', 'invalid_request', undefined],
+    [new engine.FsbVaultError('vault_storage_error', 'no kdbxweb', 'unavailable'), 'transfer', 'vault_storage_error', 'unavailable'],
   ];
   for (const [error, scope, code, reason] of cases) {
     const mapped = engine.toVaultError(error, scope);
@@ -758,10 +921,22 @@ async function checkModel() {
   const cardMeta = model.cardMetadata(cardView);
   check(sameJson(cardMeta, { id: cardView.id, title: 'Daily card', cardBrand: 'visa', last4: '4242', cardholderName: 'Ann Owner', expiryMonth: '04', expiryYearLast2: '31' }),
     `an FSB card: ${JSON.stringify(cardMeta)}`);
-  const leaky = entryOf({ Title: 'Visa 4242 4242 4242 4242', CardNumber: '4242424242424242', CardHolderName: '4242424242424242' });
-  const leakyMeta = model.cardMetadata(Object.assign({ id: 'x' }, leaky));
-  check(leakyMeta.title === 'Visa 4242' && leakyMeta.cardholderName === '' && !JSON.stringify(leakyMeta).includes('42424242'),
-    'a card number kept in a title or name is not shown');
+  const leaks = [
+    'Visa 4242 4242 4242 4242', 'Visa 4242.4242.4242.4242', '4242/4242/4242/4242', '4242  4242  4242  4242',
+    '4242 - 4242 - 4242 - 4242', 'card 4242x4242x4242x4242', 'ends 4242 4242 x', '378282246310005',
+  ];
+  for (const leak of leaks) {
+    const number = leak === '378282246310005' ? '378282246310005' : '4242424242424242';
+    const meta = model.cardMetadata(Object.assign({ id: 'x' }, entryOf({ Title: leak, CardNumber: number, CardHolderName: leak })));
+    const middle = number.slice(4, 12);
+    check(meta.title === model.BRAND_LABELS[model.detectBrand(number)] + ' ' + number.slice(-4) && meta.cardholderName === ''
+        && !JSON.stringify(meta).replace(/\D/g, '').includes(middle),
+      `a card number kept in a title or name as "${leak}" is not shown (${meta.title})`);
+  }
+  for (const fine of ['Visa 4242', 'Travel card 04/2031', 'Ann Owner']) {
+    const meta = model.cardMetadata(Object.assign({ id: 'x' }, entryOf({ Title: fine, CardNumber: '4242424242424242', CardHolderName: fine })));
+    check(meta.title === fine && meta.cardholderName === fine, `a title or name without the number, "${fine}", is shown as it is`);
+  }
   const bare = model.cardMetadata(Object.assign({ id: 'x' }, entryOf({ CardNumber: '6200000000000005' }, { KPEX_LayoutType: 'CreditCard' })));
   check(bare.title === 'Card 0005' && bare.cardBrand === 'unknown' && bare.expiryMonth === '' && bare.expiryYearLast2 === '',
     'a card of unknown brand and no expiry gets a plain title');
@@ -792,6 +967,39 @@ async function checkModel() {
   const open = model.createLogin(loginDb, null, { url: 'nas.local', allowSubdomains: true });
   check(model.fieldText(open.fields, 'URL') === 'http://nas.local' && !open.customData.has('FSB_Match'),
     'a local name is stored with http, and allowSubdomains leaves FSB_Match off');
+  console.log('\n--- what a login fills ---');
+  for (const [given, exact] of [[undefined, true], [null, true], ['false', true], ['true', true], [1, true], [false, true], [true, false]]) {
+    const made = model.createLogin(loginDb, null, { url: 'https://sub.example.com', username: 'x', allowSubdomains: given });
+    check(hasCustomData(made, 'FSB_Match') === exact,
+      `allowSubdomains ${JSON.stringify(given) || 'undefined'} on a new login: ${exact ? 'this host only (FSB_Match=exact)' : 'subdomains too'}`);
+  }
+  const edited = model.createLogin(loginDb, null, { url: 'https://edit.example.com', username: 'x', allowSubdomains: true });
+  model.applyLogin(edited, { allowSubdomains: null, username: 'y' });
+  check(!hasCustomData(edited, 'FSB_Match'), 'an edit with allowSubdomains null leaves the setting as it was');
+  model.applyLogin(edited, { allowSubdomains: 'yes' });
+  check(hasCustomData(edited, 'FSB_Match') && edited.customData.get('FSB_Match').value === 'exact',
+    'an edit with any value but true makes it this host only');
+
+  console.log('\n--- null and other values in what is written ---');
+  const nulls = model.createLogin(loginDb, null, { url: 'https://null.example.com', title: null, username: null, password: null, notes: null, otp: null, legacyKey: null });
+  const nullView = model.viewOf(loginDb, nulls);
+  const stored = Array.from(nulls.fields.values()).map(text);
+  check(!stored.includes('null') && sameJson(model.loginSecrets(nullView), { username: '', password: '' })
+      && model.fieldText(nulls.fields, 'Title') === 'null.example.com' && !nulls.fields.has('otp') && !hasCustomData(nulls, 'FSB_LegacyKey'),
+    `null values in a new login store nothing, not the text "null" (${JSON.stringify(stored)})`);
+  const keep = model.createLogin(loginDb, null, { url: 'https://keep.example.com', username: 'kept', password: 'kept-pw', notes: 'kept notes', otp: 'JBSWY3DPEHPK3PXP' });
+  model.applyLogin(keep, { username: null, password: null, notes: null, otp: null, url: null, title: null });
+  check(sameJson(model.loginSecrets(model.viewOf(loginDb, keep)), { username: 'kept', password: 'kept-pw' })
+      && model.fieldText(keep.fields, 'Notes') === 'kept notes' && keep.fields.has('otp')
+      && model.fieldText(keep.fields, 'URL') === 'https://keep.example.com',
+    'null values in an edit leave every field as it was');
+  for (const [name, value] of [['username', { a: 1 }], ['password', ['x']], ['notes', true], ['url', { href: 'https://x.example.com' }], ['title', NaN]]) {
+    const error = await errorOf(() => model.createLogin(loginDb, null, { url: 'https://types.example.com', [name]: value }));
+    check(error && error.code === 'invalid_request' && error.reason === name, `a login ${name} of ${String(value)} is refused (${describeError(error)})`);
+  }
+  const numeric = model.createLogin(loginDb, null, { url: 'https://numbers.example.com', username: 12345, password: 678 });
+  check(sameJson(model.loginSecrets(model.viewOf(loginDb, numeric)), { username: '12345', password: '678' }), 'numbers are written as their digits');
+
   const group = model.saveGroup(loginDb);
   const count = group.entries.length;
   const badUrl = await errorOf(() => model.createLogin(loginDb, null, { url: 'javascript:alert(1)', username: 'x' }));
@@ -840,6 +1048,40 @@ async function checkModel() {
     check(error && error.code === 'invalid_request' && error.reason === reason, `${JSON.stringify(input)} is refused (${describeError(error)})`);
   }
   check(model.saveGroup(cardDb).entries.length === 1, 'refused cards leave no entry behind');
+  const nullCard = model.createCard(cardDb, null, {
+    cardNumber: '4242424242424242', expiryMonth: '1', expiryYear: '2030', nickname: null,
+    cardholderName: null, addressLine2: null, country: null, cvv: null, pin: null, legacyKey: null,
+  });
+  const nullDetails = model.cardDetails(model.viewOf(cardDb, nullCard));
+  check(!Array.from(nullCard.fields.values()).map(text).includes('null') && !nullCard.fields.has('CVV') && !nullCard.fields.has('PIN')
+      && nullDetails.cardholderName === '' && nullDetails.billingAddress.line2 === '' && nullDetails.billingAddress.country === ''
+      && model.fieldText(nullCard.fields, 'Title') === 'Visa 4242',
+    'null values in a new card store nothing, and a null CVV or PIN is not refused');
+  model.applyCard(nullCard, { cvv: '321', cardholderName: 'Nell' });
+  model.applyCard(nullCard, { cvv: null, cardholderName: null, cardNumber: null, expiryMonth: null, expiryYear: null });
+  check(text(nullCard.fields.get('CVV')) === '321' && model.fieldText(nullCard.fields, 'CardHolderName') === 'Nell'
+      && text(nullCard.fields.get('CardNumber')) === '4242424242424242' && model.fieldText(nullCard.fields, 'Expiry') === '01/2030',
+    'null values in a card edit leave every field as it was');
+  const objectCvv = await errorOf(() => model.applyCard(nullCard, { cvv: { value: '123' } }));
+  check(objectCvv && objectCvv.code === 'invalid_request' && objectCvv.reason === 'cvv', 'a CVV that is not text is refused');
+  const nullNumber = await errorOf(() => model.createCard(cardDb, null, { cardNumber: null, expiryMonth: '1', expiryYear: '2030' }));
+  check(nullNumber && nullNumber.reason === 'cardNumber', 'a new card with a null number is refused as having none');
+
+  console.log('\n--- a refused first save ---');
+  for (const [name, create] of [
+    ['login', (db) => model.createLogin(db, null, { url: 'javascript:alert(1)' })],
+    ['card', (db) => model.createCard(db, null, { cardNumber: '4242424242424241', expiryMonth: '1', expiryYear: '2030' })],
+  ]) {
+    const fresh = engine.createInternal(crypto.randomBytes(32));
+    const groupsBefore = engine.groupIds(fresh);
+    const refused = await errorOf(() => create(fresh));
+    check(refused && refused.code === 'invalid_request' && sameJson(engine.groupIds(fresh), groupsBefore) && engine.entryIds(fresh).length === 0,
+      `a refused first ${name} in a new vault leaves no entry and no empty FSB group`);
+  }
+  const existing = engine.createInternal(crypto.randomBytes(32));
+  const kept = model.saveGroup(existing);
+  await errorOf(() => model.createLogin(existing, null, { url: 'javascript:alert(1)' }));
+  check(model.saveGroup(existing) === kept, 'a save group that was already there stays');
   const plainEntry = cardDb.createEntry(model.saveGroup(cardDb));
   plainEntry.fields.set('Title', 'Not yet a card');
   const refusedCard = await errorOf(() => model.applyCard(plainEntry, { cardNumber: '4242424242424242', expiryMonth: '1', expiryYear: '2030', cvv: 'x' }));

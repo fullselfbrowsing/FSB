@@ -46,8 +46,13 @@
  *   vault_import_unsupported  reason 'not_kdbx', 'version', 'cipher',
  *                             'kdf', 'argon2_version', 'kdf_limits',
  *                             'too_large', 'corrupt' or 'transfer';
- *   vault_storage_error       the vault's own file did not load or save;
+ *   vault_storage_error       the vault's own file did not load or save,
+ *                             whatever was wrong with it, its header
+ *                             included (reason 'bad_key', 'corrupt' or
+ *                             'verify');
  *   invalid_request           a caller passed something unusable.
+ * A transfer copy that does not open is vault_import_unsupported with
+ * reason 'transfer', whatever was wrong with it.
  *
  * Loads as a classic script after lib/kdbxweb.min.js and lib/argon2.min.js
  * (and, in the service worker, lib/xmldom.min.js before kdbxweb), where it
@@ -143,22 +148,39 @@
     return String((error && error.message) || error || '');
   }
 
+  function storageError(text, reason) {
+    return vaultError('vault_storage_error', 'The vault file could not be read or written: ' + (text || 'unknown error'), reason);
+  }
+
+  function transferError(text) {
+    return unsupported('transfer', 'The import could not be handed over: ' + (text || 'unknown error'));
+  }
+
+  // inspectHeader reports what is wrong with a header as it would for an
+  // import. In the vault's own file or a transfer copy the same fault is a
+  // storage or transfer failure, so callers and agents get one code for it.
+  function rescope(error, scope) {
+    if (!/^vault_import_/.test(error.code)) return error;
+    if (scope === 'internal') {
+      return storageError(messageOf(error), error.code === 'vault_import_bad_key' ? 'bad_key' : 'corrupt');
+    }
+    if (scope === 'transfer' && error.reason !== 'transfer') return transferError(messageOf(error));
+    return error;
+  }
+
   /**
    * An FsbVaultError for anything kdbxweb (or a broken file) threw.
    * scope 'import' reads a file the person picked; 'internal' the vault's
-   * own file; 'transfer' a transfer copy.
+   * own file; 'transfer' a transfer copy. An import's error met in the
+   * vault's own file becomes vault_storage_error, and in a transfer copy
+   * vault_import_unsupported with reason 'transfer'.
    */
   function toVaultError(error, scope) {
-    if (isVaultError(error)) return error;
+    if (isVaultError(error)) return rescope(error, scope);
     const kdbxCode = error && error.name === 'KdbxError' ? error.code : null;
     const text = messageOf(error);
-    if (scope === 'internal') {
-      const reason = kdbxCode === 'InvalidKey' ? 'bad_key' : 'corrupt';
-      return vaultError('vault_storage_error', 'The vault file could not be read or written: ' + (text || 'unknown error'), reason);
-    }
-    if (scope === 'transfer') {
-      return unsupported('transfer', 'The import could not be handed over: ' + (text || 'unknown error'));
-    }
+    if (scope === 'internal') return storageError(text, kdbxCode === 'InvalidKey' ? 'bad_key' : 'corrupt');
+    if (scope === 'transfer') return transferError(text);
     if (/key ?file/i.test(text) && (kdbxCode === 'InvalidArg' || kdbxCode === 'FileCorrupt')) {
       return vaultError('vault_import_bad_key', 'The key file could not be read', 'key_file');
     }
@@ -331,50 +353,30 @@
 
   // ---- Header -------------------------------------------------------------
 
+  // The largest high word of a 64-bit value that still fits a JavaScript
+  // number exactly (2^53 = 0x200000 * 2^32); kdbxweb's Int64 throws above.
+  const INT64_MAX_SAFE_HIGH_WORD = 0x1fffff;
+
+  // A header number. kdbxweb hands 64-bit values over as Int64 { lo, hi };
+  // one too large for a JavaScript number reads as Infinity, which every
+  // cap refuses. Anything that is not a number reads as undefined.
   function numberOf(value) {
     if (typeof value === 'number') return value;
-    if (value && typeof value === 'object' && typeof value.value === 'number') return value.value;
+    if (value && typeof value === 'object' && typeof value.lo === 'number' && typeof value.hi === 'number') {
+      return value.hi > INT64_MAX_SAFE_HIGH_WORD ? Infinity : value.hi * 0x100000000 + value.lo;
+    }
     return undefined;
   }
 
-  /**
-   * What a KDBX file's outer header says, read without any key:
-   *   { version: '4.0', versionMajor, versionMinor, cipher: 'aes' |
-   *     'chacha20' | 'twofish' | 'unknown', kdf: { name: 'argon2d' |
-   *     'argon2id' | 'aes' | 'unknown', memoryBytes, iterations,
-   *     parallelism, argon2Version, rounds, hasSecretKey } }
-   * KDBX 3 files keep their AES-KDF rounds in a fixed header field.
-   * Throws vault_import_unsupported (not_kdbx, version or corrupt).
-   */
-  function inspectHeader(bytes) {
-    const lib = kdbx();
-    let header;
-    try {
-      const context = new lib.KdbxContext({ kdbx: new lib.Kdbx() });
-      header = lib.KdbxHeader.read(new lib.BinaryStream(toArrayBuffer(bytes)), context);
-    } catch (error) {
-      throw toVaultError(error, 'import');
-    }
-    const cipherId = header.dataCipherUuid ? header.dataCipherUuid.toString() : '';
-    const info = {
-      version: header.versionMajor + '.' + header.versionMinor,
-      versionMajor: header.versionMajor,
-      versionMinor: header.versionMinor,
-      cipher: CIPHERS[cipherId] || 'unknown',
-      kdf: { name: 'unknown' },
-    };
+  function kdfInfo(lib, header) {
     const params = header.kdfParameters;
-    if (!params) {
-      info.kdf = { name: 'aes', rounds: header.keyEncryptionRounds };
-      return info;
-    }
+    if (!params) return { name: 'aes', rounds: header.keyEncryptionRounds };
     const uuid = params.get('$UUID');
     const kdfId = isBytes(uuid) ? lib.ByteUtils.bytesToBase64(new Uint8Array(uuid)) : '';
     const name = KDFS[kdfId] || 'unknown';
-    if (name === 'aes') {
-      info.kdf = { name, rounds: numberOf(params.get('R')) };
-    } else if (name === 'argon2d' || name === 'argon2id') {
-      info.kdf = {
+    if (name === 'aes') return { name, rounds: numberOf(params.get('R')) };
+    if (name === 'argon2d' || name === 'argon2id') {
+      return {
         name,
         memoryBytes: numberOf(params.get('M')),
         iterations: numberOf(params.get('I')),
@@ -383,16 +385,51 @@
         hasSecretKey: !!params.get('K') || !!params.get('A'),
       };
     }
-    return info;
+    return { name };
+  }
+
+  /**
+   * What a KDBX file's outer header says, read without any key:
+   *   { version: '4.0', versionMajor, versionMinor, cipher: 'aes' |
+   *     'chacha20' | 'twofish' | 'unknown', kdf: { name: 'argon2d' |
+   *     'argon2id' | 'aes' | 'unknown', memoryBytes, iterations,
+   *     parallelism, argon2Version, rounds, hasSecretKey } }
+   * KDBX 3 files keep their AES-KDF rounds in a fixed header field. A
+   * 64-bit value too large for a JavaScript number reads as Infinity; a
+   * value the header leaves out reads as undefined.
+   * Throws vault_import_unsupported (not_kdbx, version or corrupt).
+   */
+  function inspectHeader(bytes) {
+    const lib = kdbx();
+    try {
+      const context = new lib.KdbxContext({ kdbx: new lib.Kdbx() });
+      const header = lib.KdbxHeader.read(new lib.BinaryStream(toArrayBuffer(bytes)), context);
+      const cipherId = header.dataCipherUuid ? header.dataCipherUuid.toString() : '';
+      return {
+        version: header.versionMajor + '.' + header.versionMinor,
+        versionMajor: header.versionMajor,
+        versionMinor: header.versionMinor,
+        cipher: CIPHERS[cipherId] || 'unknown',
+        kdf: kdfInfo(lib, header),
+      };
+    } catch (error) {
+      throw toVaultError(error, 'import');
+    }
   }
 
   function positiveInteger(value) {
     return typeof value === 'number' && Number.isFinite(value) && value >= 1 && Math.floor(value) === value;
   }
 
+  function noKeySettings() {
+    return unsupported('corrupt', 'This database has no usable key settings');
+  }
+
   /**
    * Refuses, before any key derivation, a header FSB cannot or will not
-   * open. limits defaults to IMPORT_LIMITS.
+   * open. limits defaults to IMPORT_LIMITS. Costs are compared with the
+   * caps before they are checked for sense, so a value too large to read
+   * (Infinity) is a refusal over the limits, not damage.
    */
   function checkHeader(info, limits) {
     const caps = limits || IMPORT_LIMITS;
@@ -404,24 +441,28 @@
     }
     const kdf = info.kdf || {};
     if (kdf.name === 'aes') {
-      if (!positiveInteger(kdf.rounds)) throw unsupported('corrupt', 'This database has no usable key settings');
       if (kdf.rounds > caps.maxAesRounds) throw unsupported('kdf_limits', 'This database asks for more key rounds than FSB allows');
+      if (!positiveInteger(kdf.rounds)) throw noKeySettings();
       return info;
     }
     if (kdf.name !== 'argon2d' && kdf.name !== 'argon2id') {
       throw unsupported('kdf', 'This database uses a key derivation FSB cannot read');
     }
-    if (kdf.argon2Version !== ARGON2_VERSION) {
+    if (kdf.argon2Version === undefined) throw noKeySettings();
+    if (kdf.argon2Version === 0x10) {
       throw unsupported('argon2_version', 'This database uses Argon2 version 0x10, which FSB cannot read. Change its encryption settings in KeePassXC first');
     }
-    if (kdf.hasSecretKey) throw unsupported('kdf', 'This database uses Argon2 settings FSB cannot read');
-    if (!positiveInteger(kdf.memoryBytes) || !positiveInteger(kdf.iterations) || !positiveInteger(kdf.parallelism)) {
-      throw unsupported('corrupt', 'This database has no usable key settings');
+    if (kdf.argon2Version !== ARGON2_VERSION) {
+      throw unsupported('argon2_version', 'This database uses an Argon2 version FSB cannot read');
     }
+    if (kdf.hasSecretKey) throw unsupported('kdf', 'This database uses Argon2 settings FSB cannot read');
     if (kdf.memoryBytes > caps.maxArgon2MemoryBytes
         || kdf.iterations > caps.maxArgon2Iterations
         || kdf.parallelism > caps.maxArgon2Parallelism) {
       throw unsupported('kdf_limits', 'This database asks for more memory or time than FSB allows');
+    }
+    if (!positiveInteger(kdf.memoryBytes) || !positiveInteger(kdf.iterations) || !positiveInteger(kdf.parallelism)) {
+      throw noKeySettings();
     }
     return info;
   }
@@ -576,8 +617,11 @@
   /**
    * Opens a KDBX file the person picked, with { password, keyFile }.
    * Without a password it tries no password first and then an empty one,
-   * as KeePassXC does, since KeePass tells the two apart. Returns
-   * { db, info } where info is inspectHeader's answer.
+   * as KeePassXC does, since KeePass tells the two apart. That second try
+   * runs the whole key derivation again, so a wrong key file given alone
+   * takes twice as long to refuse as a wrong password; a progress display
+   * should allow for it. Returns { db, info } where info is inspectHeader's
+   * answer.
    */
   async function openFile(bytes, options) {
     const opts = options || {};
@@ -653,8 +697,9 @@
   function exportIterations(options) {
     if (options.iterations === undefined) return null;
     const iterations = Number(options.iterations);
-    if (!positiveInteger(iterations) || iterations > EXPORT_KDF.maxIterations) {
-      throw vaultError('invalid_request', 'Export iterations must be between 1 and ' + EXPORT_KDF.maxIterations);
+    if (!positiveInteger(iterations) || iterations < EXPORT_KDF.minIterations || iterations > EXPORT_KDF.maxIterations) {
+      throw vaultError('invalid_request',
+        'Export iterations must be between ' + EXPORT_KDF.minIterations + ' and ' + EXPORT_KDF.maxIterations);
     }
     return iterations;
   }
@@ -663,7 +708,8 @@
    * A KeePassXC-ready copy of the vault's own file, keyed with
    * options.password (at least MIN_EXPORT_PASSWORD_LENGTH characters) and
    * optionally options.keyFile. Argon2d, 64 MiB, two lanes; the iteration
-   * count is options.iterations, or calibrated to options.targetMs
+   * count is options.iterations (EXPORT_KDF.minIterations to
+   * maxIterations), or calibrated to options.targetMs
    * (default 1000 ms) with options.now as the clock. KDBX 4.0, AES-256, no
    * deletion records, no FSB_* database custom data. The file is opened
    * again with the same password and key file before it is returned.
@@ -877,6 +923,12 @@
    */
   function pushHistory(db, entry) {
     entry.history.push(copyEntry(entry, db, false));
+    trimHistory(db, entry);
+  }
+
+  // Drops the oldest history copies beyond the database's HistoryMaxItems
+  // (-1, or no value, keeps them all).
+  function trimHistory(db, entry) {
     const max = db.meta.historyMaxItems;
     if (typeof max === 'number' && max >= 0 && entry.history.length > max) {
       entry.history.splice(0, entry.history.length - max);
@@ -901,41 +953,87 @@
 
   // ---- Merging ------------------------------------------------------------
 
-  function modTime(item) {
-    const time = item && item.times && item.times.lastModTime;
-    return isDate(time) ? time.getTime() : 0;
+  // A time in milliseconds, cut to whole seconds as KDBX stores it, so a
+  // copy still in memory and the same copy read from a file compare equal.
+  // No time (or an invalid one) is 0.
+  function secondsOf(time) {
+    const ms = isDate(time) ? time.getTime() : NaN;
+    return Number.isFinite(ms) ? Math.floor(ms / 1000) * 1000 : 0;
   }
 
-  // Both histories, oldest first, one copy per modification time.
+  function modTime(item) {
+    return secondsOf(item && item.times && item.times.lastModTime);
+  }
+
+  function locationTime(item) {
+    return secondsOf(item && item.times && item.times.locationChanged);
+  }
+
+  function fieldKeyText(value) {
+    return value && typeof value.getText === 'function' ? value.getText() : String(value);
+  }
+
+  // What tells one history copy from another: its modification time, as
+  // KeePassXC's merge uses, or for a copy with no time, its fields and
+  // tags. The text exists only while the merge runs.
+  function historyKey(item) {
+    const time = modTime(item);
+    if (time) return 'time:' + time;
+    const fields = Array.from(item.fields.keys()).sort().map((name) => [name, fieldKeyText(item.fields.get(name))]);
+    return 'content:' + JSON.stringify([fields, (item.tags || []).slice().sort()]);
+  }
+
+  // Every local copy, and each remote copy the local ones do not already
+  // hold, oldest first. Copies with no time count as the oldest and keep
+  // their order (the sort is stable).
   function mergeHistories(local, remote, targetDb) {
-    const byTime = new Map();
-    for (const old of local) {
-      const time = modTime(old);
-      if (!byTime.has(time)) byTime.set(time, old);
-    }
+    const seen = new Set(local.map(historyKey));
+    const merged = local.slice();
     for (const old of remote) {
-      const time = modTime(old);
-      if (!byTime.has(time)) byTime.set(time, copyEntry(old, targetDb, false));
+      const key = historyKey(old);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(copyEntry(old, targetDb, false));
     }
-    return Array.from(byTime.keys()).sort((a, b) => a - b).map((time) => byTime.get(time));
+    return merged.sort((a, b) => modTime(a) - modTime(b));
   }
 
   // Merges source (from another database) into target, an entry with the
   // same UUID. The newer copy becomes the entry; the older one goes into
-  // history unless an identical modification time is already there.
+  // history unless a copy with its modification time is already there.
+  // History is then trimmed to the target's HistoryMaxItems.
   function mergeEntry(target, source, targetDb) {
     const localTime = modTime(target);
     const remoteTime = modTime(source);
+    let result = 'unchanged';
     if (remoteTime > localTime) {
       const previous = copyEntry(target, targetDb, false);
       const kept = target.history;
       copyEntryData(target, source, targetDb);
       target.history = mergeHistories(kept.concat([previous]), source.history, targetDb);
-      return 'updated';
+      result = 'updated';
+    } else {
+      const remoteHistory = remoteTime < localTime ? source.history.concat([source]) : source.history;
+      target.history = mergeHistories(target.history, remoteHistory, targetDb);
     }
-    const remoteHistory = remoteTime < localTime ? source.history.concat([source]) : source.history;
-    target.history = mergeHistories(target.history, remoteHistory, targetDb);
-    return 'unchanged';
+    trimHistory(targetDb, target);
+    return result;
+  }
+
+  // As KeePassXC's merge does: when the source moved its copy of an entry
+  // more recently than the target moved its own, the target's entry
+  // follows to group (the target's match for the source's group). An entry
+  // the person put in the Recycle Bin after that stays there.
+  function relocateEntry(target, source, group) {
+    if (target.parentGroup === group || locationTime(source) <= locationTime(target)) return false;
+    const from = target.parentGroup;
+    const index = from ? from.entries.indexOf(target) : -1;
+    if (index >= 0) from.entries.splice(index, 1);
+    group.entries.push(target);
+    target.parentGroup = group;
+    if (from) target.previousParentGroup = copyUuid(from.uuid);
+    target.times.locationChanged = copyDate(source.times.locationChanged);
+    return true;
   }
 
   function newGroupLike(source, parent) {
@@ -953,35 +1051,54 @@
    * root, a group or entry that already exists (by UUID) is merged where it
    * is, and anything else is copied in with its custom data, history and
    * attachments. Of two copies of one entry the newer (by modification
-   * time) wins and the older goes into its history, so nothing is lost.
+   * time) wins and the older goes into its history, so nothing is lost;
+   * the history of an entry both hold is kept to the target's
+   * HistoryMaxItems (a new entry keeps all of its own). An entry the source
+   * moved more recently than the target follows it to the matching group;
+   * otherwise it stays where the target has it, the target's Recycle Bin
+   * included. Groups the target already has stay where they are.
    * Deletion records in source are ignored. Entries in the source's Recycle
    * Bin are skipped unless options.includeRecycleBin is set. Custom icons
    * and database custom data the target lacks are added (FSB_* data
-   * excepted). Returns { added, updated, unchanged, skippedRecycleBin,
-   * groupsAdded, total }.
+   * excepted). Returns { added, updated, unchanged, moved, inRecycleBin,
+   * skippedRecycleBin, groupsAdded, total }, where inRecycleBin counts the
+   * source's entries that end up in the target's Recycle Bin (and so stay
+   * out of agents' reach), for the import preview to mention.
    */
   function mergeInto(target, source, options) {
     const opts = options || {};
-    const stats = { added: 0, updated: 0, unchanged: 0, skippedRecycleBin: 0, groupsAdded: 0, total: 0 };
+    const stats = {
+      added: 0, updated: 0, unchanged: 0, moved: 0, inRecycleBin: 0, skippedRecycleBin: 0, groupsAdded: 0, total: 0,
+    };
     const targetEntries = new Map();
     for (const entry of allEntries(target)) targetEntries.set(entry.uuid.id, entry);
     const targetGroups = new Map();
     for (const group of rootGroup(target).allGroups()) targetGroups.set(group.uuid.id, group);
     const sourceBin = recycleBin(source);
+    const targetBin = recycleBin(target);
+
+    function inTargetBin(entry) {
+      for (let group = entry.parentGroup; group; group = group.parentGroup) {
+        if (group === targetBin) return true;
+      }
+      return false;
+    }
 
     function visit(sourceGroup, targetGroup) {
       for (const entry of sourceGroup.entries) {
         stats.total += 1;
-        const existing = targetEntries.get(entry.uuid.id);
-        if (existing) {
-          stats[mergeEntry(existing, entry, target)] += 1;
-          continue;
+        let merged = targetEntries.get(entry.uuid.id);
+        if (merged) {
+          if (relocateEntry(merged, entry, targetGroup)) stats.moved += 1;
+          stats[mergeEntry(merged, entry, target)] += 1;
+        } else {
+          merged = copyEntry(entry, target, true);
+          merged.parentGroup = targetGroup;
+          targetGroup.entries.push(merged);
+          targetEntries.set(merged.uuid.id, merged);
+          stats.added += 1;
         }
-        const copy = copyEntry(entry, target, true);
-        copy.parentGroup = targetGroup;
-        targetGroup.entries.push(copy);
-        targetEntries.set(copy.uuid.id, copy);
-        stats.added += 1;
+        if (targetBin && inTargetBin(merged)) stats.inRecycleBin += 1;
       }
       for (const child of sourceGroup.groups) {
         if (child === sourceBin && !opts.includeRecycleBin) {

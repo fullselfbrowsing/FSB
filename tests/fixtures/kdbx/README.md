@@ -7,7 +7,7 @@ KeePass databases that `tests/vault-kdbx-model.test.js` and
 
 ## kdbxweb/
 
-Copied unchanged from kdbxweb's own tests, `test/resources/` at the commit
+Copied unchanged from kdbxweb's own test files, `resources/` at the commit
 tagged 2.1.1 (`9b86a035a53f1827e427a0fc081bdcccc24f4f1b`) of
 https://github.com/keeweb/kdbxweb. kdbxweb is MIT-licensed, copyright (C)
 2021 Antelle; its licence is in `kdbxweb/LICENSE`. The git blob ids below

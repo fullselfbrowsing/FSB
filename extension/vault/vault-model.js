@@ -33,9 +33,10 @@
  *
  * What agents see: loginMetadata and cardMetadata. They never include a
  * password, one-time code or its key, card number, CVV, PIN, notes, custom
- * fields or custom data. A card title that holds a long run of digits is
- * replaced by the brand and last four digits, so a number kept in a title
- * does not leak.
+ * fields or custom data. A card title or holder name that could hold a
+ * card number (nine or more digits however they are split, or eight digits
+ * in a row of the card's own number) is replaced by the brand and last four
+ * digits, or left empty, so a number kept there does not leak.
  *
  * Ids are entry UUIDs as 32 lowercase hex characters.
  *
@@ -463,9 +464,24 @@
     return (BRAND_LABELS[brand] || BRAND_LABELS.unknown) + (last4 ? ' ' + last4 : '');
   }
 
-  // Nine or more digits, maybe split by single spaces or hyphens.
-  function holdsLongNumber(text) {
-    return /\d(?:[\s-]?\d){8,}/.test(String(text || ''));
+  // Nine or more digits with at most three non-letters between each, so
+  // "4242 4242 ...", "4242.4242..." and "4242 / 4242 ..." all count.
+  const SPLIT_LONG_NUMBER = /\d(?:[^\p{L}\d]{0,3}\d){8,}/u;
+  // Digits of the card's own number that a title may not hold in a row.
+  const OWN_NUMBER_RUN = 8;
+
+  // Whether text could hold a card number: a long run of digits however it
+  // is split, or, with every other character removed, eight digits in a
+  // row of this card's own number.
+  function holdsCardNumber(text, number) {
+    const value = String(text || '');
+    if (SPLIT_LONG_NUMBER.test(value)) return true;
+    const digits = value.replace(/\D/g, '');
+    if (number.length < 12 || digits.length < OWN_NUMBER_RUN) return false;
+    for (let start = 0; start + OWN_NUMBER_RUN <= number.length; start += 1) {
+      if (digits.includes(number.slice(start, start + OWN_NUMBER_RUN))) return true;
+    }
+    return false;
   }
 
   /** { id, title, cardBrand, last4, cardholderName, expiryMonth, expiryYearLast2 } */
@@ -479,10 +495,10 @@
     const holder = firstText(fields, CARD_ALIASES.holder);
     return {
       id: String(view.id),
-      title: clip(stored && !holdsLongNumber(stored) ? stored : defaultCardTitle(brand, last4), MAX_TITLE_LENGTH),
+      title: clip(stored && !holdsCardNumber(stored, number) ? stored : defaultCardTitle(brand, last4), MAX_TITLE_LENGTH),
       cardBrand: brand,
       last4,
-      cardholderName: clip(holdsLongNumber(holder) ? '' : holder, MAX_NAME_LENGTH),
+      cardholderName: clip(holdsCardNumber(holder, number) ? '' : holder, MAX_NAME_LENGTH),
       expiryMonth: expiry ? pad2(expiry.month) : '',
       expiryYearLast2: expiry ? pad2(expiry.year % 100) : '',
     };
@@ -617,16 +633,33 @@
     }
   }
 
+  // Whether the input gives a value for name. undefined and null both mean
+  // "not given": forms and runtime messages send null for an empty field,
+  // and treating it as "leave this as it is" means a missing value never
+  // erases what is stored. '' is a value, and clears an optional field.
   function hasValue(input, name) {
-    return !!input && Object.prototype.hasOwnProperty.call(input, name) && input[name] !== undefined;
+    return !!input && Object.prototype.hasOwnProperty.call(input, name)
+      && input[name] !== undefined && input[name] !== null;
+  }
+
+  // A given value as text: a string as it is, a finite number in decimal.
+  // Anything else is refused, never stored as "[object Object]" or "true".
+  function inputText(input, name) {
+    const value = input[name];
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+    throw invalid('The ' + name + ' must be text', name);
   }
 
   /**
    * Writes a login's fields. input: { title, username, password, url (a
    * page URL or a host), notes, otp (a typed key, an otpauth URI or a
    * KeeOtp value; '' removes it), allowSubdomains, legacyKey }. A value
-   * left undefined stays as it was. Callers editing an existing entry save
-   * its history first (FsbKdbxEngine.pushHistory).
+   * that is undefined or null stays as it was; text values must be strings
+   * (or numbers). Only allowSubdomains === true lets the login fill
+   * subdomains; any other value given (false, 'false', 1) writes
+   * FSB_Match=exact. Callers editing an existing entry save its history
+   * first (FsbKdbxEngine.pushHistory).
    */
   function applyLogin(entry, input) {
     return atomically(entry, () => writeLogin(entry, input || {}));
@@ -635,22 +668,24 @@
   function writeLogin(entry, data) {
     const fields = entry.fields;
     if (hasValue(data, 'url')) {
-      const url = data.url ? siteMatch().siteUrlFor(String(data.url)) : '';
-      if (data.url && !url) throw invalid('The website is not an http or https address', 'url');
+      const given = inputText(data, 'url');
+      const url = given.trim() ? siteMatch().siteUrlFor(given) : '';
+      if (given.trim() && !url) throw invalid('The website is not an http or https address', 'url');
       fields.set(FIELDS.URL, url);
     }
-    if (hasValue(data, 'username')) fields.set(FIELDS.USERNAME, String(data.username));
-    if (hasValue(data, 'password')) fields.set(FIELDS.PASSWORD, protect(String(data.password)));
-    if (hasValue(data, 'notes')) fields.set(FIELDS.NOTES, String(data.notes));
+    if (hasValue(data, 'username')) fields.set(FIELDS.USERNAME, inputText(data, 'username'));
+    if (hasValue(data, 'password')) fields.set(FIELDS.PASSWORD, protect(inputText(data, 'password')));
+    if (hasValue(data, 'notes')) fields.set(FIELDS.NOTES, inputText(data, 'notes'));
+    const title = hasValue(data, 'title') ? inputText(data, 'title').trim() : '';
     if (hasValue(data, 'title') || !fieldText(fields, FIELDS.TITLE)) {
-      const fallback = siteMatch().siteHosts(fields)[0] || '';
-      fields.set(FIELDS.TITLE, String(hasValue(data, 'title') && data.title ? data.title : fallback).trim());
+      fields.set(FIELDS.TITLE, title || siteMatch().siteHosts(fields)[0] || '');
     }
     if (hasValue(data, 'otp')) {
-      if (!data.otp) {
+      const otp = inputText(data, 'otp');
+      if (!otp.trim()) {
         fields.delete(FIELDS.OTP);
       } else {
-        const uri = totp().otpFieldFromInput(String(data.otp), {
+        const uri = totp().otpFieldFromInput(otp, {
           title: fieldText(fields, FIELDS.TITLE),
           username: fieldText(fields, FIELDS.USERNAME),
         });
@@ -658,15 +693,17 @@
         fields.set(FIELDS.OTP, protect(uri));
       }
     }
-    if (hasValue(data, 'allowSubdomains')) setCustomData(entry, CUSTOM_DATA.MATCH, data.allowSubdomains ? null : EXACT_MATCH);
-    if (hasValue(data, 'legacyKey')) setCustomData(entry, CUSTOM_DATA.LEGACY_KEY, data.legacyKey);
+    if (hasValue(data, 'allowSubdomains')) {
+      setCustomData(entry, CUSTOM_DATA.MATCH, data.allowSubdomains === true ? null : EXACT_MATCH);
+    }
+    if (hasValue(data, 'legacyKey')) setCustomData(entry, CUSTOM_DATA.LEGACY_KEY, inputText(data, 'legacyKey'));
     touch(entry);
     return entry;
   }
 
   function cardExpiryFrom(data) {
-    const month = monthOf(data.expiryMonth);
-    const year = fullYear(data.expiryYear);
+    const month = monthOf(hasValue(data, 'expiryMonth') ? inputText(data, 'expiryMonth') : '');
+    const year = fullYear(hasValue(data, 'expiryYear') ? inputText(data, 'expiryYear') : '');
     if (!month || !year) throw invalid('The expiry month and year are not valid', 'expiry');
     return { month, year };
   }
@@ -675,8 +712,9 @@
    * Writes a card. input, with the names FSB's earlier vault used:
    * { nickname, cardholderName, cardNumber, expiryMonth, expiryYear, cvv,
    *   pin, billingName, addressLine1, addressLine2, city, stateRegion,
-   *   postalCode, country, legacyKey }. A value left undefined stays as it
-   * was; '' removes an optional one. The number must pass the Luhn check.
+   *   postalCode, country, legacyKey }. A value that is undefined or null
+   * stays as it was; '' removes an optional one. Text values must be
+   * strings (or numbers). The number must pass the Luhn check.
    */
   function applyCard(entry, input) {
     return atomically(entry, () => writeCard(entry, input || {}));
@@ -688,7 +726,7 @@
     entry.customData.set(CUSTOM_DATA.LAYOUT, { value: CARD_LAYOUT });
 
     if (hasValue(data, 'cardNumber')) {
-      const digits = cardDigits(data.cardNumber);
+      const digits = cardDigits(inputText(data, 'cardNumber'));
       if (!isCardNumber(digits)) throw invalid('The card number is not valid', 'cardNumber');
       fields.set(CARD_FIELDS.NUMBER, protect(digits));
       // A brand FSB cannot tell from the number keeps any CardType stored.
@@ -702,12 +740,12 @@
       entry.times.expiryTime = endOfMonth(expiry.month, expiry.year);
     }
     if (hasValue(data, 'cvv')) {
-      const cvv = String(data.cvv).trim();
+      const cvv = inputText(data, 'cvv').trim();
       if (cvv && !/^\d{3,4}$/.test(cvv)) throw invalid('The security code must be 3 or 4 digits', 'cvv');
       setOrDelete(fields, CARD_FIELDS.CVV, cvv, true);
     }
     if (hasValue(data, 'pin')) {
-      const pin = String(data.pin).trim();
+      const pin = inputText(data, 'pin').trim();
       if (pin && !/^\d{4,12}$/.test(pin)) throw invalid('The card PIN must be 4 to 12 digits', 'pin');
       setOrDelete(fields, CARD_FIELDS.PIN, pin, true);
     }
@@ -722,16 +760,27 @@
       ['country', CARD_FIELDS.BILLING_COUNTRY],
     ];
     for (const [name, field] of plain) {
-      if (hasValue(data, name)) setOrDelete(fields, field, String(data[name]), false);
+      if (hasValue(data, name)) setOrDelete(fields, field, inputText(data, name), false);
     }
     if (hasValue(data, 'nickname') || !fieldText(fields, FIELDS.TITLE)) {
       const number = cardNumberOf(fields, true);
-      const title = hasValue(data, 'nickname') ? String(data.nickname || '').trim() : '';
+      const title = hasValue(data, 'nickname') ? inputText(data, 'nickname').trim() : '';
       fields.set(FIELDS.TITLE, title || defaultCardTitle(brandOf(fields, number), number.slice(-4)));
     }
-    if (hasValue(data, 'legacyKey')) setCustomData(entry, CUSTOM_DATA.LEGACY_KEY, data.legacyKey);
+    if (hasValue(data, 'legacyKey')) setCustomData(entry, CUSTOM_DATA.LEGACY_KEY, inputText(data, 'legacyKey'));
     touch(entry);
     return entry;
+  }
+
+  // The group marked FSB_SaveGroup outside the Recycle Bin, or null.
+  function findSaveGroup(db) {
+    const bin = recycleBinOf(db);
+    for (const group of db.getDefaultGroup().allGroups()) {
+      if (customDataValue(group.customData, CUSTOM_DATA.SAVE_GROUP) !== '1') continue;
+      if (bin && groupChain({ parentGroup: group }).indexOf(bin) >= 0) continue;
+      return group;
+    }
+    return null;
   }
 
   /**
@@ -740,30 +789,42 @@
    * root.
    */
   function saveGroup(db) {
-    const bin = recycleBinOf(db);
-    for (const group of db.getDefaultGroup().allGroups()) {
-      if (customDataValue(group.customData, CUSTOM_DATA.SAVE_GROUP) !== '1') continue;
-      if (bin && groupChain({ parentGroup: group }).indexOf(bin) >= 0) continue;
-      return group;
-    }
+    const found = findSaveGroup(db);
+    if (found) return found;
     const group = db.createGroup(db.getDefaultGroup(), SAVE_GROUP_NAME);
     group.customData = new Map([[CUSTOM_DATA.SAVE_GROUP, { value: '1' }]]);
     return group;
   }
 
-  /**
-   * A new login entry in group (FSB's save group when omitted), written by
-   * applyLogin. It fills its own host only unless input.allowSubdomains.
-   */
-  function createLogin(db, group, input) {
-    const data = Object.assign({ allowSubdomains: false }, input || {});
-    const entry = db.createEntry(group || saveGroup(db));
+  function removeItem(list, item) {
+    const index = list ? list.indexOf(item) : -1;
+    if (index >= 0) list.splice(index, 1);
+  }
+
+  // Adds an entry to group (FSB's save group when omitted) and writes it
+  // with write(entry). If the write is refused, the entry goes again, and
+  // so does a save group made for it, so a refused save leaves nothing.
+  function createWith(db, group, write) {
+    const madeGroup = !group && !findSaveGroup(db);
+    const parent = group || saveGroup(db);
+    const entry = db.createEntry(parent);
     try {
-      return applyLogin(entry, data);
+      return write(entry);
     } catch (error) {
-      entry.parentGroup.entries.splice(entry.parentGroup.entries.indexOf(entry), 1);
+      removeItem(parent.entries, entry);
+      if (madeGroup && parent.parentGroup) removeItem(parent.parentGroup.groups, parent);
       throw error;
     }
+  }
+
+  /**
+   * A new login entry in group (FSB's save group when omitted), written by
+   * applyLogin. It fills its own host only unless input.allowSubdomains is
+   * exactly true.
+   */
+  function createLogin(db, group, input) {
+    const data = Object.assign({}, input || {}, { allowSubdomains: !!input && input.allowSubdomains === true });
+    return createWith(db, group, (entry) => applyLogin(entry, data));
   }
 
   /**
@@ -774,13 +835,7 @@
     const data = input || {};
     if (!hasValue(data, 'cardNumber')) throw invalid('A card number is required', 'cardNumber');
     if (!hasValue(data, 'expiryMonth') || !hasValue(data, 'expiryYear')) throw invalid('An expiry date is required', 'expiry');
-    const entry = db.createEntry(group || saveGroup(db));
-    try {
-      return applyCard(entry, data);
-    } catch (error) {
-      entry.parentGroup.entries.splice(entry.parentGroup.entries.indexOf(entry), 1);
-      throw error;
-    }
+    return createWith(db, group, (entry) => applyCard(entry, data));
   }
 
   const api = Object.freeze({

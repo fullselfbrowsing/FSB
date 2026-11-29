@@ -31,16 +31,25 @@
  *      README) and must read as the committed copies do; and an FSB export
  *      that keepassxc-cli has edited, and so saved with its own writer,
  *      opens with FSB's entries and custom data intact.
+ *   5. KeePassXC's own key settings. A database keepassxc-cli makes with
+ *      its one-second benchmark (db-create -t 1000) opens within FSB's
+ *      limits, and a wrong password is vault_import_bad_key. The 2.8.0 CLI
+ *      benchmarks AES-KDF and cannot make an Argon2 database, so Argon2d
+ *      and Argon2id files with the defaults KeePassXC's app starts from
+ *      (KEEPASSXC_ARGON2_DEFAULTS) are written here, saved again by
+ *      keepassxc-cli with its own writer, and checked the same way.
  * The committed KeePassXC fixtures are opened too.
  *
  * Usage:
- *   node scripts/kdbx-interop-check.mjs [--cli <keepassxc-cli>]...
+ *   node scripts/kdbx-interop-check.mjs [--cli <keepassxc-cli> [--expect-version <x.y.z>]]...
  *   node scripts/kdbx-interop-check.mjs --write-fixtures [--cli <keepassxc-cli>]
  * Without --cli it uses $KEEPASSXC_CLI, else keepassxc-cli on PATH. Each
  * --cli names one executable; wrap an extracted AppImage's "AppRun cli" in
- * a script. --write-fixtures remakes the committed KeePassXC fixtures with
- * the first CLI and checks them. Exits 1 when a check fails or a CLI does
- * not run.
+ * a script. --expect-version fails the run unless the CLI before it
+ * reports that version, so a wrapper that falls through to another
+ * keepassxc-cli is caught. --write-fixtures remakes the committed KeePassXC
+ * fixtures with the first CLI and checks them. Exits 1 when a check fails
+ * or a CLI does not run.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -64,6 +73,12 @@ const totp = require('../extension/vault/totp.js');
 const EXPORT_PASSWORD = 'interop export passphrase';
 const EXPORT_ITERATIONS = 2;
 const OTP_SECRET = 'JBSWY3DPEHPK3PXP';
+
+// The Argon2 settings KeePassXC 2.8.0's app starts a new database from
+// (src/crypto/kdf/Argon2Kdf.h: 64 MiB, 4 lanes, 10 rounds, version 0x13);
+// it then benchmarks the rounds to one second.
+const KEEPASSXC_ARGON2_DEFAULTS = Object.freeze({ memoryKiB: 64 * 1024, parallelism: 4, iterations: 10 });
+const KEY_SETTINGS_PASSWORD = 'keepassxc key settings';
 
 const LOGIN = Object.freeze({
   title: 'Example login',
@@ -148,16 +163,26 @@ function parseArgs(argv) {
   let writeFixtures = false;
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--cli' && argv[i + 1]) {
-      clis.push(argv[i + 1]);
+      clis.push({ path: argv[i + 1], expectVersion: null });
+      i += 1;
+    } else if (argv[i] === '--expect-version' && argv[i + 1] && clis.length > 0) {
+      clis[clis.length - 1].expectVersion = argv[i + 1];
       i += 1;
     } else if (argv[i] === '--write-fixtures') {
       writeFixtures = true;
     } else {
-      throw new Error(`unknown argument ${argv[i]}`);
+      throw new Error(`unknown or incomplete argument ${argv[i]}`);
     }
   }
-  if (clis.length === 0) clis.push(process.env.KEEPASSXC_CLI || 'keepassxc-cli');
+  if (clis.length === 0) clis.push({ path: process.env.KEEPASSXC_CLI || 'keepassxc-cli', expectVersion: null });
   return { clis, writeFixtures };
+}
+
+// keepassxc-cli --version prints "keepassxc-cli 2.8.0" (or the bare
+// number); the version must appear as a whole word.
+function reportsVersion(output, version) {
+  const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|\\s)${escaped}(\\s|$)`).test(output.trim());
 }
 
 function quote(arg) {
@@ -441,13 +466,81 @@ async function checkKeepassxcToFsb(cli, vault, dir, exportFile) {
   return made;
 }
 
-async function checkCli(cli) {
+async function errorOf(promise) {
+  try {
+    await promise;
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
+
+// An Argon2 database with KeePassXC's starting settings, written here.
+async function keepassxcArgon2Database(vault, name) {
+  const { engine, kdbxweb } = vault;
+  engine.ensureArgon2();
+  const db = kdbxweb.Kdbx.create(new kdbxweb.Credentials(kdbxweb.ProtectedValue.fromString(KEY_SETTINGS_PASSWORD)), `${name} defaults`);
+  db.setVersion(4);
+  db.setKdf(name === 'argon2id' ? kdbxweb.Consts.KdfId.Argon2id : kdbxweb.Consts.KdfId.Argon2d);
+  const ValueType = kdbxweb.VarDictionary.ValueType;
+  const params = db.header.kdfParameters;
+  params.set('M', ValueType.UInt64, kdbxweb.Int64.from(KEEPASSXC_ARGON2_DEFAULTS.memoryKiB * 1024));
+  params.set('I', ValueType.UInt64, kdbxweb.Int64.from(KEEPASSXC_ARGON2_DEFAULTS.iterations));
+  params.set('P', ValueType.UInt32, KEEPASSXC_ARGON2_DEFAULTS.parallelism);
+  params.set('V', ValueType.UInt32, 0x13);
+  return bytesOf(await engine.save(db));
+}
+
+// FSB opens file with KEY_SETTINGS_PASSWORD and finds the login titled
+// title in it; a wrong password is vault_import_bad_key.
+async function checkOpensInFsb(vault, file, title, label) {
+  const started = Date.now();
+  let opened = null;
+  const error = await errorOf((async () => { opened = await openWithEngine(vault, file, KEY_SETTINGS_PASSWORD); })());
+  const ms = Date.now() - started;
+  check(!error && vault.model.listLoginMetadata(opened.db).some((login) => login.title === title),
+    `${label} opens in FSB${opened ? ` (KDBX ${opened.info.version}, ${opened.info.kdf.name}, ${ms} ms)` : ` (${error && (error.code || error.message)})`}`);
+  const wrong = await errorOf(openWithEngine(vault, file, 'not the password'));
+  check(!!wrong && wrong.code === 'vault_import_bad_key', `${label}: a wrong password is ${wrong ? wrong.code : 'accepted'}`);
+}
+
+async function checkKeepassxcKeySettings(cli, vault, dir) {
+  console.log('\n--- KeePassXC\'s own key settings open in FSB ---');
+  const benchmarked = path.join(dir, 'benchmarked.kdbx');
+  const auth = { input: [KEY_SETTINGS_PASSWORD] };
+  const created = runCli(cli, ['db-create', '-q', '-p', '-t', '1000', benchmarked], { input: [KEY_SETTINGS_PASSWORD, KEY_SETTINGS_PASSWORD] });
+  const added = runCli(cli, ['add', '-q', '-u', 'bench', '--url', 'https://bench.example.com', '-p', benchmarked, 'Benchmarked'],
+    { input: [KEY_SETTINGS_PASSWORD, 'bench-password'] });
+  const info = runCli(cli, ['db-info', '-q', benchmarked], auth);
+  const kdf = (info.stdout.match(/^KDF: .*$/m) || [info.stderr.trim()])[0];
+  check(created.status === 0 && added.status === 0 && info.status === 0,
+    `keepassxc-cli makes a database with its one-second benchmark (${kdf})${created.status ? ` (${created.stderr.trim()})` : ''}`);
+  await checkOpensInFsb(vault, benchmarked, 'Benchmarked', 'the benchmarked database');
+
+  for (const name of ['argon2d', 'argon2id']) {
+    const file = path.join(dir, `${name}-keepassxc-defaults.kdbx`);
+    fs.writeFileSync(file, await keepassxcArgon2Database(vault, name));
+    const title = `Added to ${name}`;
+    const resaved = runCli(cli, ['add', '-q', '-u', name, '--url', `https://${name}.example.com`, '-p', file, title],
+      { input: [KEY_SETTINGS_PASSWORD, `${name}-password`] });
+    const shown = runCli(cli, ['db-info', '-q', file], auth);
+    const want = `KDF: Argon2${name === 'argon2d' ? 'd' : 'id'} (${KEEPASSXC_ARGON2_DEFAULTS.iterations} rounds, ${KEEPASSXC_ARGON2_DEFAULTS.memoryKiB} KB)`;
+    check(resaved.status === 0 && shown.status === 0 && shown.stdout.split('\n').includes(want),
+      `keepassxc-cli saves a database with KeePassXC's ${name} defaults again (${(shown.stdout.match(/^KDF: .*$/m) || [shown.stderr.trim()])[0]})`);
+    await checkOpensInFsb(vault, file, title, `a database with KeePassXC's ${name} defaults`);
+  }
+}
+
+async function checkCli({ path: cli, expectVersion }) {
   const version = runCli(cli, ['--version']);
   if (version.error || version.status !== 0) {
     check(false, `${cli} runs (${version.error ? version.error.code : `exit ${version.status}: ${version.stderr.trim()}`})`);
     return;
   }
   console.log(`\n=== ${cli}: ${version.stdout.trim()} ===`);
+  if (expectVersion) {
+    check(reportsVersion(version.stdout, expectVersion), `${cli} is KeePassXC ${expectVersion} (it says "${version.stdout.trim()}")`);
+  }
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fsb-kdbx-interop-'));
   try {
     const vault = makeVaultContext();
@@ -455,6 +548,7 @@ async function checkCli(cli) {
     const made = await checkKeepassxcToFsb(cli, vault, dir, exportFile);
     if (made.ok) await checkMerge(cli, vault, made, dir);
     await checkSparseDatabase(cli, vault, dir);
+    await checkKeepassxcKeySettings(cli, vault, dir);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -484,7 +578,7 @@ async function writeFixtures(cli) {
 
 async function main() {
   const { clis, writeFixtures: write } = parseArgs(process.argv.slice(2));
-  if (write) await writeFixtures(clis[0]);
+  if (write) await writeFixtures(clis[0].path);
 
   console.log('\n=== the committed KeePassXC fixtures open in FSB ===');
   await checkFixtureFiles(makeVaultContext(), {
