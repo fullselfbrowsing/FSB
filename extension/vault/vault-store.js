@@ -5,7 +5,8 @@
  * worker is the only part of FSB that does.
  *
  * Records:
- *   { id: 'vault', format: 1, createdAt, updatedAt, rev, pinLength,
+ *   { id: 'vault', format: 1, createdAt, updatedAt, kdbxSavedAt, rev,
+ *     pinLength,
  *     kdf: { name: 'argon2id', memKiB, iterations, parallelism, version,
  *            salt },
  *     wrap: { iv, ct },
@@ -15,13 +16,17 @@
  *       wrapped with the PIN (salt, iv and ct in base64). previous holds
  *       the two generations of the file before this one, newest first, so
  *       a file that no longer opens can fall back to the one before.
+ *       updatedAt is the last write of any kind (a new PIN wrap included);
+ *       kdbxSavedAt and savedAt are when each file was saved.
  *   { id: 'throttle', failures, lockedUntil }
  *       Wrong PINs in a row, and when the next try is allowed (ms).
  *   { id: 'meta', lastExportAt, changesSinceExport, autoEnabled,
- *     idleLockMinutes }
+ *     idleLockMinutes, restored }
  *       Bookkeeping that holds no secret: when the vault was last exported,
  *       how many saves since, which settings the first saves already
- *       turned on, and the idle lock (0 is off).
+ *       turned on, the idle lock (0 is off), and restored: null, or
+ *       { rev, savedAt, detectedAt } when the newest file did not open and
+ *       an earlier one was used, kept until the person has seen it.
  *
  * Every write is one readwrite transaction, so a save lands whole or not
  * at all, and resolves only once the transaction completes. Writes to the
@@ -134,9 +139,20 @@
     return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
   }
 
+  // When the record's KDBX file was saved. A rewrap moves updatedAt but
+  // not this.
+  function kdbxSavedAtOf(record) {
+    return nonNegative(record.kdbxSavedAt) || nonNegative(record.updatedAt);
+  }
+
   function throttleOf(record) {
     const value = isPlainObject(record) ? record : {};
     return { failures: Math.floor(nonNegative(value.failures)), lockedUntil: nonNegative(value.lockedUntil) };
+  }
+
+  function restoredOf(value) {
+    if (!isPlainObject(value) || !positiveInteger(value.rev)) return null;
+    return { rev: value.rev, savedAt: nonNegative(value.savedAt), detectedAt: nonNegative(value.detectedAt) };
   }
 
   function metaOf(record) {
@@ -153,6 +169,7 @@
       changesSinceExport: Math.floor(nonNegative(value.changesSinceExport)),
       autoEnabled,
       idleLockMinutes: Math.floor(nonNegative(value.idleLockMinutes)),
+      restored: restoredOf(value.restored),
     };
   }
 
@@ -377,6 +394,7 @@
           format: FORMAT,
           createdAt: fields.createdAt,
           updatedAt: fields.createdAt,
+          kdbxSavedAt: fields.createdAt,
           rev: 1,
           pinLength: fields.pinLength,
           kdf: fields.kdf,
@@ -400,22 +418,23 @@
 
     /**
      * Stores a new generation of the KDBX file over revision expectedRev.
-     * The file it replaces moves to the front of previous, which keeps two;
-     * generations whose rev is in skipRevs (files known not to open) are
-     * dropped instead. Counts a change since the last export. Returns the
-     * new rev.
+     * The file it replaces moves to the front of previous, which keeps two,
+     * with the time it was saved; generations whose rev is in skipRevs
+     * (files known not to open) are dropped instead. Counts a change since
+     * the last export. Returns the new rev.
      */
     function commitKdbx(change) {
       return db.transact('readwrite', [IDS.VAULT, IDS.META], (current) => {
         const record = currentAt(current, change.expectedRev);
         const skip = Array.isArray(change.skipRevs) ? change.skipRevs : [];
-        const previous = [{ rev: record.rev, kdbx: record.kdbx, savedAt: record.updatedAt }]
+        const previous = [{ rev: record.rev, kdbx: record.kdbx, savedAt: kdbxSavedAtOf(record) }]
           .concat(record.previous)
           .filter((generation) => skip.indexOf(generation.rev) < 0)
           .slice(0, MAX_PREVIOUS);
         const next = Object.assign({}, record, {
           rev: record.rev + 1,
           updatedAt: change.now,
+          kdbxSavedAt: change.now,
           kdbx: change.kdbx,
           previous,
         });
@@ -428,8 +447,8 @@
 
     /**
      * Stores a new PIN wrap ({ kdf, wrap, pinLength }) over revision
-     * expectedRev. The KDBX file and its earlier generations stay as they
-     * are. Returns the new rev.
+     * expectedRev. The KDBX file, the time it was saved and its earlier
+     * generations stay as they are. Returns the new rev.
      */
     function commitWrap(change) {
       return db.transact('readwrite', [IDS.VAULT], (current) => {

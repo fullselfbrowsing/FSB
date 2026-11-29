@@ -22,15 +22,17 @@
  * step leaves the stored vault as it was, and the open copy is dropped, to
  * be opened again from storage on the next call.
  *
- * Reads use the open copy, which stays current because every write goes
- * through this queue; status() still compares it with the stored revision,
- * and a save over a revision that changed meanwhile is refused with
- * vault_conflict and opens the vault again on the next call. After the
- * service worker restarts, the vault opens again from IndexedDB with the
- * vault key from session storage. When the newest file does not open, the
- * newest earlier generation that does is used, and status() reports
- * vault_storage_error with recoverable: true, restoredRev and restoredAt
- * until the next save.
+ * Reads use the open copy while its revision is still the stored one;
+ * every call reads the stored revision first, and a copy that is behind
+ * is opened again. A save over a revision that changed meanwhile is
+ * refused with vault_conflict. After the service worker restarts, the
+ * vault opens again from IndexedDB with the vault key from session
+ * storage. When the newest file does not open, the newest earlier
+ * generation that does is used, and status() reports vault_storage_error
+ * with recoverable: true, restoredRev and restoredAt (when that file was
+ * saved), kept in the meta record through later saves and restarts until
+ * acknowledgeRestore() is called, so the person learns that their latest
+ * changes were lost however soon the next save comes.
  *
  * Deleting a login or card removes it for good; FSB keeps no Recycle Bin
  * copy of it. Entries in a Recycle Bin an imported database brought along
@@ -85,6 +87,8 @@
  *     unreadable entries included.
  *
  * Results are { ok: true, ... } or { ok: false, errorCode, error, ... }.
+ * error is FSB's own English text, for logs; pages show their own copy for
+ * errorCode. Log lines name an error's code or name, never its message.
  * Agent-facing codes: vault_not_configured, vault_locked,
  * vault_unavailable, vault_storage_error, credential_not_found,
  * credential_needs_https, credential_domain_mismatch,
@@ -178,9 +182,16 @@
     return result;
   }
 
+  // What a log line may say about an error: its code (and reason) or its
+  // name, never its message, which could carry text from a decrypted file.
+  function errorLabel(error) {
+    if (error && typeof error.code === 'string') return error.code + (error.reason ? '/' + error.reason : '');
+    return (error && typeof error.name === 'string' && error.name) || typeof error;
+  }
+
   function failureFrom(error) {
     if (isVaultError(error)) return fail(error.code, error.message, error);
-    console.warn('[FSB vault] unexpected error:', error && error.message ? error.message : String(error));
+    console.warn('[FSB vault] unexpected error:', errorLabel(error));
     return fail('vault_unavailable', 'The vault could not do that');
   }
 
@@ -286,7 +297,7 @@
       try {
         await alarms[method](...args);
       } catch (error) {
-        console.warn('[FSB vault] alarm ' + method + ' failed:', error && error.message);
+        console.warn('[FSB vault] alarm ' + method + ' failed:', errorLabel(error));
       }
     }
 
@@ -296,7 +307,7 @@
         const minutes = await idleLockMinutes();
         if (minutes > 0) await callAlarms('create', IDLE_LOCK_ALARM, { delayInMinutes: minutes });
       } catch (error) {
-        console.warn('[FSB vault] idle lock not scheduled:', error && error.message);
+        console.warn('[FSB vault] idle lock not scheduled:', errorLabel(error));
       }
     }
 
@@ -383,6 +394,30 @@
       };
     }
 
+    // The notice that FSB fell back to an earlier file: the one kept in
+    // meta, or (when keeping it failed) the open copy's own.
+    function restoredNotice(meta, open) {
+      const kept = meta && meta.restored;
+      if (kept) return { code: 'vault_storage_error', recoverable: true, restoredRev: kept.rev, restoredAt: kept.savedAt };
+      return restoredInfo(open);
+    }
+
+    // Keeps the fallback notice in meta until acknowledgeRestore(), so the
+    // next save, which drops the file that did not open, does not hide it.
+    async function keepRestoreNotice(restored) {
+      if (!restored) return;
+      try {
+        await store().updateMeta((meta) => {
+          if (!meta.restored || meta.restored.rev !== restored.restoredRev) {
+            meta.restored = { rev: restored.restoredRev, savedAt: restored.restoredAt, detectedAt: now() };
+          }
+          return meta;
+        });
+      } catch (error) {
+        console.warn('[FSB vault] the restore notice was not kept:', errorLabel(error));
+      }
+    }
+
     /**
      * Opens a stored record with the vault key: the newest file, or the
      * newest earlier generation that opens. Throws vault_storage_error
@@ -390,7 +425,7 @@
      * one refused the key.
      */
     async function openRecord(record, vaultKey) {
-      const generations = [{ rev: record.rev, kdbx: record.kdbx, savedAt: record.updatedAt, newest: true }]
+      const generations = [{ rev: record.rev, kdbx: record.kdbx, savedAt: record.kdbxSavedAt || record.updatedAt, newest: true }]
         .concat(record.previous);
       const damagedRevs = [];
       let refusedKey = true;
@@ -438,22 +473,26 @@
         }
         throw error;
       }
-      if (cache.restored) broadcast(cache.rev);
+      if (cache.restored) {
+        await keepRestoreNotice(cache.restored);
+        broadcast(cache.rev);
+      }
       return cache;
     }
 
-    /** The open vault, or throws vault_not_configured or vault_locked. */
+    /**
+     * The open vault, or throws vault_not_configured or vault_locked. The
+     * open copy is used only while its revision is the stored one.
+     */
     async function requireOpen() {
-      const vaultKey = await keys().loadSessionKey(session());
-      if (vaultKey && cache && keys().sameBytes(cache.vaultKey, vaultKey)) {
-        vaultKey.fill(0);
-        return cache;
-      }
-      if (vaultKey) vaultKey.fill(0);
       const record = await store().readVault();
       if (!record) {
         dropCache();
-        if (vaultKey) await keys().clearSessionKey(session());
+        const vaultKey = await keys().loadSessionKey(session());
+        if (vaultKey) {
+          vaultKey.fill(0);
+          await keys().clearSessionKey(session());
+        }
         throw await missingVault();
       }
       const open = await openFromSession(record);
@@ -523,7 +562,7 @@
         });
         return turnOn;
       } catch (error) {
-        console.warn('[FSB vault] could not turn on ' + setting + ':', error && error.message);
+        console.warn('[FSB vault] could not turn on ' + setting + ':', errorLabel(error));
         return false;
       }
     }
@@ -587,7 +626,12 @@
         pinLength: sealed.pinLength,
         now: now(),
       });
-      if (cache && cache.rev === record.rev) cache.rev = rev;
+      if (cache && cache.rev === record.rev) {
+        // A rewrap keeps the file under a new revision. When that file is
+        // the one that did not open, the next save must still drop it.
+        if (cache.damagedRevs.indexOf(record.rev) >= 0) cache.damagedRevs.push(rev);
+        cache.rev = rev;
+      }
       return { rev, pinLength: sealed.pinLength };
     }
 
@@ -810,7 +854,7 @@
         if (typeof reader.clearLegacySession === 'function') await reader.clearLegacySession();
       } catch (error) {
         // The vault holds them; a later run erases them.
-        console.warn('[FSB vault] the earlier vault was not cleaned up:', error && error.message);
+        console.warn('[FSB vault] the earlier vault was not cleaned up:', errorLabel(error));
       }
       const after = await legacySummary();
       const turnedOn = [];
@@ -835,7 +879,7 @@
         return await convertInto(open, read);
       } catch (error) {
         const info = failureFrom(error);
-        console.warn('[FSB vault] the earlier vault was not converted:', info.error);
+        console.warn('[FSB vault] the earlier vault was not converted:', errorLabel(error));
         return { conversionError: { code: info.errorCode, reason: info.reason } };
       }
     }
@@ -906,7 +950,7 @@
         if (!read || read.success !== true) return null;
         return await convertInto(await requireOpen(), legacyEntriesOf(read));
       } catch (error) {
-        console.warn('[FSB vault] the earlier vault was not converted:', error && error.message);
+        console.warn('[FSB vault] the earlier vault was not converted:', errorLabel(error));
         return null;
       }
     }
@@ -962,9 +1006,10 @@
           storageError: { code: info.errorCode, reason: info.reason, recoverable: false },
         }));
       }
-      if (!open) return ok(Object.assign(base, { state: wait.retryAfterMs > 0 ? STATE.BLOCKED : STATE.LOCKED }));
-      const extra = { state: STATE.UNLOCKED, counts: model().summarize(open.db) };
-      const restored = restoredInfo(open);
+      const extra = open
+        ? { state: STATE.UNLOCKED, counts: model().summarize(open.db) }
+        : { state: wait.retryAfterMs > 0 ? STATE.BLOCKED : STATE.LOCKED };
+      const restored = restoredNotice(meta, open);
       if (restored) extra.storageError = restored;
       return ok(Object.assign(base, extra));
     }
@@ -1001,7 +1046,7 @@
         const reader = legacyReader();
         await reader.purgeLegacyVault([]);
       } catch (error) {
-        console.warn('[FSB vault] the empty earlier vault was not erased:', error && error.message);
+        console.warn('[FSB vault] the empty earlier vault was not erased:', errorLabel(error));
       }
     }
 
@@ -1029,6 +1074,7 @@
         await keys().saveSessionKey(session(), vaultKey);
         dropCache();
         cache = await openRecord(record, vaultKey);
+        await keepRestoreNotice(cache.restored);
       } catch (error) {
         dropCache();
         vaultKey.fill(0);
@@ -1040,7 +1086,7 @@
         try {
           rev = (await rewrap(pinText, cache.vaultKey, record, { policy: kdfPolicy() })).rev;
         } catch (error) {
-          console.warn('[FSB vault] the PIN key cost was not raised:', error && error.message);
+          console.warn('[FSB vault] the PIN key cost was not raised:', errorLabel(error));
         }
       }
       broadcast(rev);
@@ -1057,9 +1103,30 @@
       dropCache();
       await keys().clearSessionKey(session());
       await clearIdleAlarm();
-      const record = await store().readVault().catch(() => null);
+      let record;
+      try {
+        record = await store().readVault();
+      } catch (_error) {
+        record = undefined; // unknown: the store did not answer
+      }
       broadcast(record ? record.rev : 0);
-      return ok({ state: record ? STATE.LOCKED : STATE.NONE });
+      // A store that cannot be read may still hold a vault.
+      return ok({ state: record === null ? STATE.NONE : STATE.LOCKED });
+    }
+
+    /**
+     * Clears the notice that FSB fell back to an earlier file, once the
+     * person has seen it.
+     */
+    async function acknowledgeRestore() {
+      await store().updateMeta((meta) => {
+        meta.restored = null;
+        return meta;
+      });
+      if (cache) cache.restored = null;
+      const record = await store().readVault();
+      broadcast(record ? record.rev : 0);
+      return ok({ acknowledged: true });
     }
 
     /** Changes the PIN (the current one, counted as unlock tries do). */
@@ -1198,11 +1265,12 @@
       return ok({ cards });
     }
 
-    // A login outside the Recycle Bin saved for exactly this site with
-    // this user name, or null.
+    // A login agents may use (outside the Recycle Bin, not
+    // BrowserHideEntry) saved for exactly this site with this user name, or
+    // null. A hidden one is never updated: it would still never fill.
     function sameLogin(db, site, username) {
       const name = String(username || '').trim();
-      return viewsOfKind(db, model().KIND.LOGIN, true).find((view) => {
+      return viewsOfKind(db, model().KIND.LOGIN, false).find((view) => {
         if (model().fieldText(view.fields, 'UserName') !== name) return false;
         return siteMatch().siteUrls(view.fields).some((url) => siteMatch().siteUrlFor(url) === site);
       }) || null;
@@ -1212,9 +1280,10 @@
      * Saves a login for the site of origin (a page URL or origin), from
      * input { username, password, title, otp, notes, allowSubdomains }. A
      * new login fills its own host only unless allowSubdomains is true. A
-     * login already saved for this site and user name is updated instead
-     * (its old values go to history), and keeps how it matches unless
-     * allowSubdomains is true.
+     * login agents may use, already saved for this site and user name, is
+     * updated instead (its old values go to history), and keeps how it
+     * matches unless allowSubdomains is true. One marked BrowserHideEntry
+     * is left as it is, and a new login is saved beside it.
      * Returns { id, created, updated, login (metadata), turnedOn }.
      */
     async function saveLogin(origin, input) {
@@ -1386,14 +1455,23 @@
         return meta;
       });
       idleMinutes = value;
-      if (value === 0) await clearIdleAlarm();
-      else if (await keys().loadSessionKey(session())) await noteActivity();
+      if (value === 0) {
+        await clearIdleAlarm();
+      } else {
+        const vaultKey = await keys().loadSessionKey(session());
+        if (vaultKey) {
+          vaultKey.fill(0);
+          await noteActivity();
+        }
+      }
       return ok({ idleLockMinutes: value });
     }
 
     async function idleLock() {
       if ((await idleLockMinutes()) === 0) return ok({ locked: false });
-      const wasUnlocked = !!(await keys().loadSessionKey(session()));
+      const vaultKey = await keys().loadSessionKey(session());
+      const wasUnlocked = !!vaultKey;
+      if (vaultKey) vaultKey.fill(0);
       const result = await lock();
       return ok({ locked: wasUnlocked, state: result.state, reason: 'idle' });
     }
@@ -1416,6 +1494,7 @@
       setup: (pin, options) => operation(() => setup(pin, options)),
       unlock: (pin, options) => operation(() => unlock(pin, options)),
       lock: () => operation(lock),
+      acknowledgeRestore: () => operation(acknowledgeRestore),
       changePin: (currentPin, newPin) => operation(() => changePin(currentPin, newPin)),
       reset: () => operation(reset),
       listLogins: (options) => operation(() => listLogins(options)),

@@ -15,22 +15,30 @@
  *      doubling to 15 min; the session key name; PIN lengths; the database
  *      name and store; the production instance has no test settings.
  *   2. Keys: the wait schedule, calibration, PIN rules, the wrap (opened
- *      again independently with WebCrypto and the documented AAD), stored
- *      settings checks and the session key helpers.
+ *      again independently with WebCrypto and the documented AAD, and
+ *      refused when it does not open again), stored settings checks and
+ *      the session key helpers.
  *   3. Store: one transaction per write, compare and swap on rev, two
- *      earlier generations, rewraps that keep the file, failed requests
- *      and commits that change nothing, reset keeping only settings, the
- *      memory backend.
+ *      earlier generations with the time each file was saved, rewraps that
+ *      keep the file and that time, failed requests and commits that
+ *      change nothing, the restore notice in meta, reset keeping only
+ *      settings, a versionchange closing the connection, the memory
+ *      backend.
  *   4. Service: no vault (empty lists, vault_not_configured; an earlier
  *      vault reads as legacy and locked), setup, unlock and lock, a worker
  *      restart, the wrong-PIN throttle and its persistence (never a wipe),
  *      Change PIN rewrapping only, reset, saving, listing and resolving
  *      logins (https, ports, subdomains, this host only, requireUnique,
- *      one-time codes), cards, BrowserHideEntry, BrowserSkipAutoSubmit and
- *      the Recycle Bin, writes in order one at a time, failed saves that
- *      leave the stored vault as it was, falling back to an earlier
- *      generation, the settings the first saves turn on, the idle lock,
- *      raising the PIN key's cost, and the default instance.
+ *      one-time codes), cards, BrowserHideEntry (never updated by a typed
+ *      save), BrowserSkipAutoSubmit and the Recycle Bin, reads and writes
+ *      that follow the stored revision, writes in order one at a time, a
+ *      write racing in refused, failed saves that leave the stored vault
+ *      as it was, log lines without error text, falling back to an earlier
+ *      generation (the notice kept until acknowledged, a rewrap that keeps
+ *      the damaged file), the settings the first saves turn on, the idle
+ *      lock (and session keys wiped after a look), raising the PIN key's
+ *      cost, saves right after a PIN change or cost raise, and the default
+ *      instance.
  *   5. Across every run: each vaultChanged message is { action, rev } and
  *      nothing else, and session storage holds fsbVaultKey alone.
  *
@@ -74,11 +82,12 @@ const RealmMap = vm.runInContext('Map', context);
 // Every Argon2id run, counted (and failed on request), so a refusal can
 // prove none happened.
 const realArgon2id = context.hashwasm.argon2id;
-const argon2 = { runs: 0, memory: [], fault: null };
+const argon2 = { runs: 0, memory: [], fault: null, onRun: null };
 context.hashwasm = Object.assign({}, context.hashwasm, {
   argon2id(options) {
     argon2.runs += 1;
     argon2.memory.push(options.memorySize);
+    if (argon2.onRun) argon2.onRun(options);
     if (argon2.fault) {
       const fault = argon2.fault;
       argon2.fault = null;
@@ -328,6 +337,19 @@ async function checkKeys() {
       && sealed.kdf.version === 0x13 && salt.byteLength === 16 && sealed.pinLength === 6, 'a wrap records Argon2id settings and a 16-byte salt');
   check(keys.fromBase64(sealed.wrap.iv).byteLength === 12 && keys.fromBase64(sealed.wrap.ct).byteLength === 48,
     'a wrap holds a 12-byte IV and 32 bytes plus a 16-byte tag');
+  // Every wrap is opened again before it is used: a ciphertext that came
+  // out wrong is refused rather than stored.
+  const realEncrypt = context.crypto.subtle.encrypt;
+  context.crypto.subtle.encrypt = async (...args) => {
+    context.crypto.subtle.encrypt = realEncrypt;
+    const out = new Uint8Array(await realEncrypt(...args));
+    out[0] ^= 0xff;
+    return out.buffer;
+  };
+  const garbled = await errorOf(() => keys.createWrap('123456', vaultKey, { policy }));
+  context.crypto.subtle.encrypt = realEncrypt;
+  check(garbled && garbled.code === 'vault_storage_error' && garbled.reason === 'verify',
+    `a wrap that does not open again is refused (${garbled && garbled.code}/${garbled && garbled.reason})`);
   check(sameBytes(vaultKey, keyCopy), "wrapping leaves the caller's key bytes as they were");
   check(sameBytes(await keys.openWrap('123456', sealed), keyCopy), 'the right PIN opens the wrap');
   const wrong = await errorOf(() => keys.openWrap('654321', sealed));
@@ -452,6 +474,7 @@ async function checkStore() {
   const rewrapped = storedRecordOf(idb);
   check(rewrapped.rev === 6 && rewrapped.pinLength === 8 && rewrapped.wrap.ct === 'bmV3' && sameBytes(rewrapped.kdbx, [5])
       && sameJson(rewrapped.previous.map((g) => g.rev), [3, 2]) && rewrapped.updatedAt === clock.now + 9, 'a rewrap keeps the file and its generations');
+  check(rewrapped.kdbxSavedAt === clock.now, 'a rewrap keeps when the file was saved');
 
   const metaBefore = await store.readMeta();
   idb.failNext('put', 'UnknownError');
@@ -462,17 +485,33 @@ async function checkStore() {
   const quota = await errorOf(() => store.commitKdbx({ expectedRev: 6, kdbx: bufferOf(Buffer.from([8])), now: clock.now }));
   check(quota && quota.code === 'vault_storage_error' && quota.reason === 'quota' && storedRecordOf(idb).rev === 6,
     'a full disk at commit is vault_storage_error (quota) and changes nothing');
+  await store.commitKdbx({ expectedRev: 6, kdbx: bufferOf(Buffer.from([6])), now: clock.now + 20 });
+  const afterRewrap = storedRecordOf(idb);
+  check(afterRewrap.previous[0].rev === 6 && afterRewrap.previous[0].savedAt === clock.now && afterRewrap.kdbxSavedAt === clock.now + 20,
+    'the rewrapped file moves to previous with the time it was saved, not the time of the rewrap');
   idb.failNext('get', 'UnknownError');
   const readFailed = await errorOf(() => store.readVault());
   check(readFailed && readFailed.code === 'vault_storage_error', 'a failed read is vault_storage_error');
 
   await store.writeThrottle({ failures: 3, lockedUntil: 77, extra: 'x' });
   check(sameJson(storedRecord({ idb }, 'throttle'), { id: 'throttle', failures: 3, lockedUntil: 77 }), 'the throttle record');
-  await store.updateMeta((meta) => Object.assign(meta, { idleLockMinutes: 15, lastExportAt: 5, autoEnabled: { enableLogin: 9 } }));
+  await store.updateMeta((meta) => Object.assign(meta, { restored: { rev: 4, savedAt: 11, detectedAt: 12, extra: 'x' } }));
+  check(sameJson(plain(await store.readMeta()).restored, { rev: 4, savedAt: 11, detectedAt: 12 }), 'meta keeps the restore notice');
+  await store.updateMeta((meta) => Object.assign(meta, { restored: { rev: 'x' } }));
+  check(plain(await store.readMeta()).restored === null, 'a damaged restore notice reads as none');
+  await store.updateMeta((meta) => Object.assign(meta, { idleLockMinutes: 15, lastExportAt: 5, autoEnabled: { enableLogin: 9 }, restored: { rev: 4 } }));
   await store.deleteVault();
   check(sameJson(idb.keys(DB, STORE), ['meta']) && sameJson(plain(await store.readMeta()), {
-    id: 'meta', lastExportAt: 0, changesSinceExport: 0, autoEnabled: {}, idleLockMinutes: 15,
+    id: 'meta', lastExportAt: 0, changesSinceExport: 0, autoEnabled: {}, idleLockMinutes: 15, restored: null,
   }), 'deleting the vault removes it and the throttle, and meta keeps only the idle lock');
+
+  // Another context asking to upgrade or delete the database: the store
+  // closes its connection so that can go ahead, and opens a new one on
+  // the next call.
+  const opens = idb.openCount();
+  check(idb.versionChange(DB) >= 1 && !idb.hasOpenConnection(DB), 'a versionchange closes the connection');
+  check((await store.readMeta()).idleLockMinutes === 15 && idb.openCount() === opens + 1 && idb.hasOpenConnection(DB),
+    'the next call opens the database again');
 
   idb.write(DB, STORE, { id: 'vault', format: 1, rev: 3, kdf: {}, kdbx: bufferOf(Buffer.from([1])) });
   const corrupt = await errorOf(() => store.readVault());
@@ -622,10 +661,18 @@ async function checkThrottle() {
   await vault.saveLogin('https://example.com', { username: 'ann', password: 'pw-ann' });
   await vault.lock();
 
+  // The try is stored before the key is derived, so a worker stopped
+  // halfway through still counts it.
+  let duringDerivation = null;
+  argon2.onRun = () => {
+    argon2.onRun = null;
+    duringDerivation = storedRecord(harness, 'throttle');
+  };
   for (let i = 1; i <= 4; i += 1) {
     const result = plain(await vault.unlock('000000'));
     check(result.errorCode === 'vault_bad_pin' && result.attemptsLeft === 5 - i && result.retryAfterMs === 0, `wrong PIN ${i}: no wait`);
   }
+  check(duringDerivation && duringDerivation.failures === 1, 'the first wrong PIN was counted in storage while its key was being derived');
   const fifth = plain(await vault.unlock('000000'));
   check(fifth.errorCode === 'vault_bad_pin' && fifth.attemptsLeft === 0 && fifth.retryAfterMs === 30000, 'the 5th wrong PIN: wait 30 s');
   const runs = argon2.runs;
@@ -696,10 +743,12 @@ async function checkChangePin() {
   check(!!(await errorOf(() => keys.openWrap('123456', after))), 'the old PIN no longer opens the wrap');
   check(lastRev(harness) === after.rev, 'vaultChanged carries the new rev');
   check((await vault.resolveLogin('https://example.com/')).ok, 'the open vault keeps working');
+  const savedAfterChange = plain(await vault.saveLogin('https://example.net', { username: 'ann', password: 'pw-ann' }));
+  check(savedAfterChange.ok && storedVault(harness).rev === after.rev + 1, 'and a save on the same worker right after it works');
 
   await vault.lock();
   check(errorCode(await vault.unlock('123456')) === 'invalid_request', 'a 6-digit PIN is refused for an 8-digit vault');
-  check((await vault.unlock('87654321')).ok && (await vault.listLogins()).logins.length === 2, 'the new PIN opens the same logins');
+  check((await vault.unlock('87654321')).ok && (await vault.listLogins()).logins.length === 3, 'the new PIN opens the same logins');
   await vault.lock();
   const whileLocked = plain(await vault.changePin('87654321', '11223344'));
   check(whileLocked.ok && sessionKey(harness) && (await vault.status()).state === 'unlocked', 'Change PIN on a locked vault unlocks it');
@@ -897,12 +946,13 @@ async function checkHiddenAndBinned() {
   db.move(engine.findEntry(db, binned.id), engine.recycleBin(db));
   await commitStored(harness, db);
 
-  check(errorCode(await vault.saveLogin('https://late.test', { username: 'l', password: 'pw-one' })) === 'vault_conflict',
-    'a save over a vault another writer changed is vault_conflict');
-  for (const [label, service] of [['the same worker, after the conflict', vault], ['a restarted worker', harness.start()]]) {
+  const late = plain(await vault.saveLogin('https://late.test', { username: 'l', password: 'pw-one' }));
+  check(late.ok && storedVault(harness).rev === 7,
+    'a save after another writer changed the vault opens the stored revision first, so both changes are kept');
+  for (const [label, service] of [['the same worker', vault], ['a restarted worker', harness.start()]]) {
     const agents = plain(await service.listLogins());
     const page = plain(await service.listLogins({ forVaultPage: true }));
-    check(sameJson(agents.logins.map((l) => l.id), [skip.id]), label + ': agents never see hidden or binned logins');
+    check(sameJson(agents.logins.map((l) => l.id).sort(), [skip.id, late.id].sort()), label + ': agents never see hidden or binned logins');
     check(page.logins.some((l) => l.id === hidden.id && l.hiddenFromAgents === true) && !page.logins.some((l) => l.id === binned.id),
       label + ': the Vault page shows hidden logins, tagged, but nothing in the Recycle Bin');
   }
@@ -917,7 +967,15 @@ async function checkHiddenAndBinned() {
       && errorCode(await service.describeCard(card.id)) === 'payment_method_not_found'
       && errorCode(await service.resolveCard(card.id)) === 'payment_method_not_found', 'a hidden card is never offered or filled');
   const counts = (await service.status()).counts;
-  check(counts.hidden === 2 && counts.recycleBin === 1 && counts.logins === 2 && counts.cards === 1, 'status counts hidden and binned entries');
+  check(counts.hidden === 2 && counts.recycleBin === 1 && counts.logins === 3 && counts.cards === 1, 'status counts hidden and binned entries');
+  // Saving the same site and user name again never updates a hidden login,
+  // which would still never fill: a new one is saved beside it.
+  const again = plain(await service.saveLogin('https://hidden.test', { username: 'h', password: 'pw-two' }));
+  check(again.ok && again.created && again.id !== hidden.id && (await service.resolveLogin('https://hidden.test/')).login.password === 'pw-two',
+    'a typed save for a hidden login saves a new login that fills');
+  const hiddenNow = engine.findEntry(await openStored(harness), hidden.id);
+  check(hiddenNow && hiddenNow.history.length === 0 && hiddenNow.fields.get('Password').getText() === 'pw-one',
+    'and leaves the hidden one, and its history, as they were');
   check(errorCode(await service.updateLogin(binned.id, { username: 'x' })) === 'credential_not_found', 'a binned login cannot be edited');
   check((await service.deleteLogin(hidden.id)).ok, 'a hidden login can be deleted from the Vault page');
 }
@@ -955,6 +1013,29 @@ async function checkSerializedWrites() {
   check(storedVault(harness).rev === 7 && sameJson(messages(harness).slice(sentBefore).map((m) => m.rev), [2, 3, 4, 5, 6, 7]),
     'revisions go up by one per save, announced in order');
   check((await vault.listLogins()).logins.length === 6, 'nothing is lost');
+
+  // A write that lands after the save read the vault and before it is
+  // stored is still refused: the store compares and swaps on rev.
+  let race = null;
+  const racingEngine = Object.assign({}, engine, {
+    async verifyInternal(bytes, vaultKey, db) {
+      const reloaded = await engine.verifyInternal(bytes, vaultKey, db);
+      if (race) {
+        const run = race;
+        race = null;
+        await run();
+      }
+      return reloaded;
+    },
+  });
+  const racing = makeHarness({ service: { engine: racingEngine } });
+  await racing.service.setup('123456');
+  await racing.service.saveLogin('https://one.test', { username: 'a', password: 'pw-one' });
+  race = async () => commitStored(racing, await openStored(racing));
+  check(errorCode(await racing.service.saveLogin('https://two.test', { username: 'b', password: 'pw-two' })) === 'vault_conflict'
+      && storedVault(racing).rev === 3, 'a write racing in between is vault_conflict, and the other write stands');
+  check((await racing.service.saveLogin('https://two.test', { username: 'b', password: 'pw-two' })).ok
+      && (await racing.service.listLogins()).logins.length === 2, 'the next try saves over it');
 }
 
 async function checkFailedWrites() {
@@ -1003,6 +1084,35 @@ async function checkFailedWrites() {
   check((await vault.saveLogin('https://later.test', { username: 'y', password: 'pw-one' })).ok
       && storedVault(harness).previous.length === 2, 'the next save works');
 
+  // Logs name an error by its code or name, never its message, which can
+  // carry text from a decrypted file.
+  const warnings = [];
+  const realWarn = console.warn;
+  console.warn = (...args) => warnings.push(args.map(String).join(' '));
+  try {
+    let leak = false;
+    const leaky = makeHarness({ service: { engine: Object.assign({}, engine, {
+      async saveInternal(db) {
+        if (leak) throw new TypeError('canary-log-text from the file');
+        return engine.saveInternal(db);
+      },
+    }) } });
+    await leaky.service.setup('123456');
+    leak = true;
+    const unexpected = plain(await leaky.service.saveLogin('https://example.com', { username: 'x', password: 'pw-one' }));
+    check(unexpected.errorCode === 'vault_unavailable' && !JSON.stringify(unexpected).includes('canary-log-text'),
+      'an unexpected error is vault_unavailable, with none of its text');
+  } finally {
+    console.warn = realWarn;
+  }
+  check(warnings.length > 0 && warnings.every((line) => !line.includes('canary-log-text')),
+    `the warning names the error without its message (${warnings[0]})`);
+
+  // lock() with a store that does not answer: a vault may be there.
+  harness.idb.failNext('get', 'UnknownError');
+  check(plain(await vault.lock()).state === 'locked', 'lock with an unreadable store reads locked, not none');
+  await vault.unlock('123456');
+
   const refused = plain(await vault.updateLogin(first.id, { otp: 'not a key!' }));
   check(refused.reason === 'otp' && (await vault.resolveLogin('https://example.com/')).login.password === 'pw-ann', 'a refused edit changes nothing');
   await vault.updateLogin(first.id, { password: 'pw-ann-2' });
@@ -1038,9 +1148,20 @@ async function checkGenerationFallback() {
   record = storedVault(harness);
   check(four.ok && record.rev === 5 && sameJson(record.previous.map((g) => g.rev), [3, 2]),
     'the next save is rev 5 and does not keep the damaged file');
-  check(!('storageError' in plain(await restarted.status())), 'and the warning goes');
-  check(sameJson((await harness.start().listLogins()).logins.map((l) => l.id).sort(), [one.id, two.id, four.id].sort()),
+  const expectedNotice = { code: 'vault_storage_error', recoverable: true, restoredRev: 3, restoredAt: rev3SavedAt };
+  check(sameJson(plain(await restarted.status()).storageError, expectedNotice),
+    'the warning stays after that save, so the person still learns of the lost changes');
+  const afterRestart = harness.start();
+  check(sameJson((await afterRestart.listLogins()).logins.map((l) => l.id).sort(), [one.id, two.id, four.id].sort()),
     'a restart opens rev 5');
+  check(sameJson(plain(await afterRestart.status()).storageError, expectedNotice), 'and still shows the warning');
+  await afterRestart.lock();
+  check(sameJson(plain(await afterRestart.status()).storageError, expectedNotice), 'even while locked');
+  await afterRestart.unlock('123456');
+  const sentBeforeAck = messages(harness).length;
+  check((await afterRestart.acknowledgeRestore()).ok && !('storageError' in plain(await afterRestart.status()))
+      && storedRecord(harness, 'meta').restored === null && messages(harness).length === sentBeforeAck + 1,
+    'acknowledgeRestore clears it, and pages are told');
   void three;
 
   record = storedVault(harness);
@@ -1072,6 +1193,34 @@ async function checkGenerationFallback() {
   other.idb.write(DB, STORE, shaped);
   const shapedStatus = plain(await other.start().status());
   check(shapedStatus.state === 'unavailable' && shapedStatus.storageError.reason === 'corrupt', 'a damaged record: unavailable (corrupt)');
+
+  // A new PIN wrap keeps the file under a new revision. After a fallback
+  // that file is the damaged one, and the next save must still drop it.
+  for (const [label, rewrap] of [
+    ['Change PIN', async (h) => h.service.changePin('123456', '87654321')],
+    ['an unlock that raises the PIN key cost', async (h) => {
+      await h.service.lock();
+      return h.start({ kdf: { memKiB: 128, iterations: 2 } }).unlock('123456');
+    }],
+  ]) {
+    const h = makeHarness();
+    await h.service.setup('123456');
+    for (const site of ['a', 'b', 'c']) await h.service.saveLogin(`https://${site}.test`, { username: site, password: 'pw-one' });
+    const damagedRecord = storedVault(h);
+    const damagedRev = damagedRecord.rev;
+    damagedRecord.kdbx = damaged(damagedRecord.kdbx);
+    h.idb.write(DB, STORE, damagedRecord);
+    const fell = h.start();
+    check((await fell.listLogins()).logins.length === 2, `${label}: the vault falls back to the generation before`);
+    check((await rewrap(h)).ok && storedVault(h).rev === damagedRev + 1, `${label}: the rewrap stores the damaged file as rev ${damagedRev + 1}`);
+    const service = h.service;
+    check((await service.saveLogin('https://d.test', { username: 'd', password: 'pw-two' })).ok, `${label}: then a save on the same worker works`);
+    const after = storedVault(h);
+    const opens = [];
+    for (const generation of after.previous) opens.push(!(await errorOf(() => engine.loadInternal(generation.kdbx, sessionKey(h)))));
+    check(after.previous.length === 2 && opens.every(Boolean) && !after.previous.some((g) => g.rev === damagedRev + 1),
+      `${label}: every earlier generation kept opens; the damaged file is not one of them (${after.previous.map((g) => g.rev).join(', ')})`);
+  }
 }
 
 async function checkAutoOn() {
@@ -1140,6 +1289,12 @@ async function checkIdleLock() {
   count = creates();
   await vault.status();
   check(creates() === count, 'status is not use');
+  const clearsBefore = alarms.log.filter((e) => e.op === 'clear').length;
+  await vault.lock();
+  check(alarms.log.filter((e) => e.op === 'clear' && e.name === 'fsb-vault-idle-lock').length > 0
+      && alarms.log.filter((e) => e.op === 'clear').length === clearsBefore + 1 && !alarms.has('fsb-vault-idle-lock'),
+    'locking clears the idle lock alarm');
+  await vault.unlock('123456');
   const sent = messages(harness).length;
   await alarms.fire('fsb-vault-idle-lock');
   check((await vault.status()).state === 'locked' && harness.chrome.storage.session.data.size === 0 && messages(harness).length === sent + 1,
@@ -1153,6 +1308,22 @@ async function checkIdleLock() {
   const stale = plain(await restarted.handleAlarm({ name: 'fsb-vault-idle-lock' }));
   check(stale.ok && stale.locked === false && (await restarted.status()).state === 'unlocked', 'an alarm left from before does not lock');
   check((await restarted.handleAlarm({ name: 'something-else' })) === null, 'other alarms are not the vault’s');
+
+  // Keys read from session storage only to see whether the vault is
+  // unlocked are wiped after the look.
+  const loaded = [];
+  const watchedKeys = Object.assign({}, keys, {
+    async loadSessionKey(area) {
+      const key = await keys.loadSessionKey(area);
+      if (key) loaded.push(key);
+      return key;
+    },
+  });
+  const watched = harness.start({ keys: watchedKeys, listenForAlarms: false });
+  await watched.setIdleLock(20);
+  await watched.handleAlarm({ name: 'fsb-vault-idle-lock' });
+  check(loaded.length >= 2 && loaded.every((key) => key.every((byte) => byte === 0)),
+    `setIdleLock and the idle lock wipe the session keys they read (${loaded.length} read)`);
 }
 
 async function checkKdfUpgrade() {
@@ -1167,9 +1338,12 @@ async function checkKdfUpgrade() {
   const after = storedVault(harness);
   check(after.kdf.memKiB === 64 && after.kdf.iterations === 3 && after.rev === before.rev + 1 && sameBytes(after.kdbx, before.kdbx)
       && after.kdf.salt !== before.kdf.salt, 'the wrap is raised to the current cost; the file stays');
+  check((await stronger.saveLogin('https://example.org', { username: 'ann', password: 'pw-ann' })).ok && storedVault(harness).rev === after.rev + 1,
+    'a save on the same worker right after the raise works');
+  const savedRev = storedVault(harness).rev;
   await stronger.lock();
   const weaker = harness.start({ kdf: { memKiB: 32, iterations: 2 } });
-  check((await weaker.unlock('123456')).ok && storedVault(harness).kdf.memKiB === 64 && storedVault(harness).rev === after.rev,
+  check((await weaker.unlock('123456')).ok && storedVault(harness).kdf.memKiB === 64 && storedVault(harness).rev === savedRev,
     'a cheaper policy never lowers a stored wrap');
 }
 
@@ -1180,7 +1354,7 @@ async function checkDefaultInstance() {
   fresh.chrome = fakeChrome;
   fresh.indexedDB = createFakeIndexedDb();
   loadVaultModules(fresh);
-  const names = ['status', 'setup', 'unlock', 'lock', 'changePin', 'reset', 'listLogins', 'listCards', 'saveLogin', 'updateLogin',
+  const names = ['status', 'setup', 'unlock', 'lock', 'acknowledgeRestore', 'changePin', 'reset', 'listLogins', 'listCards', 'saveLogin', 'updateLogin',
     'deleteLogin', 'saveCard', 'updateCard', 'deleteCard', 'resolveLogin', 'describeCard', 'resolveCard', 'setIdleLock',
     'legacySummary', 'convertLegacy', 'deleteLegacy', 'handleAlarm'];
   check(fresh.fsbVault && names.every((name) => typeof fresh.fsbVault[name] === 'function') && Object.isFrozen(fresh.fsbVault),

@@ -18,6 +18,9 @@
 //   - values are stored and read as structured clones.
 // Faults can be queued with failNext(op, name): op is 'open', 'get', 'put',
 // 'delete' or 'commit', name the DOMException name ('QuotaExceededError').
+// versionChange(name) fires versionchange on every open connection to a
+// database, as another context asking to upgrade or delete it would;
+// openCount() says how many connections were opened.
 //
 // createFakeChrome() gives chrome.storage.session and .local (promise
 // style), chrome.runtime.sendMessage (recorded in runtime.sent; it rejects
@@ -38,6 +41,7 @@ function createFakeIndexedDb() {
   const databases = new Map();
   const faults = [];
   const log = [];
+  let opened = 0;
 
   function takeFault(op) {
     const index = faults.findIndex((fault) => fault.op === op);
@@ -248,6 +252,7 @@ function createFakeIndexedDb() {
         req.onupgradeneeded({ target: req, oldVersion, newVersion: wanted });
       }
       upgrading.value = false;
+      opened += 1;
       if (req.onsuccess) req.onsuccess({ target: req });
     });
     return req;
@@ -269,6 +274,23 @@ function createFakeIndexedDb() {
     },
     pendingFaults() {
       return faults.length;
+    },
+    openCount() {
+      return opened;
+    },
+    // Returns how many connections were told.
+    versionChange(dbName) {
+      const state = databases.get(dbName);
+      const connections = state ? Array.from(state.connections) : [];
+      for (const connection of connections) {
+        if (connection.onversionchange) connection.onversionchange({ target: connection, oldVersion: state.version, newVersion: state.version + 1 });
+      }
+      return connections.length;
+    },
+    // Whether any connection to the database is still open.
+    hasOpenConnection(dbName) {
+      const state = databases.get(dbName);
+      return !!state && Array.from(state.connections).some((connection) => !connection.closed);
     },
     // A structured clone of a stored record, or undefined.
     read(dbName, storeName, key) {
