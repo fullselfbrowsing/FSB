@@ -15,10 +15,13 @@
  *   6. Parameter bounds, defaults, and HOTP giving no code; algorithm
  *      spellings and parameter names KeePassXC reads differently giving no
  *      code.
- *   7. Period boundaries and the seconds left on a code.
- *   8. The otpauth URI FSB writes, in KeePassXC's form, and its round trip.
- *   9. Field access through objects, Maps and ProtectedValue-like values.
- *  10. The module loads as a classic script in a service-worker-shaped
+ *   7. Stored text read as it stands: empty numbers, whitespace around
+ *      values and fields, control characters in secrets, Steam's "S", and
+ *      fields FSB cannot read.
+ *   8. Period boundaries and the seconds left on a code.
+ *   9. The otpauth URI FSB writes, in KeePassXC's form, and its round trip.
+ *  10. Field access through objects, Maps and ProtectedValue-like values.
+ *  11. The module loads as a classic script in a service-worker-shaped
  *      context and computes codes there.
  *
  * Run: node tests/vault-totp.test.js
@@ -162,8 +165,12 @@ async function checkPrecedence() {
   equal(await totp.codeForFields({ 'TOTP Settings': `key=${SECRET_B}` }, now), otp, 'which needs no seed');
   equal(await totp.codeForFields({ 'TOTP Settings': 'otpauth://totp/T:u?digits=8', 'TOTP Seed': SECRET_A }, now), null,
     'a URI there without a secret gives no code; the seed does not stand in');
-  equal(await totp.codeForFields({ 'TOTP Settings': `KEY=${SECRET_B}`, 'TOTP Seed': SECRET_A }, now), legacy,
-    "a value that is not KeeOtp to KeePassXC is read as 'step;digits', giving the defaults for the seed");
+  // KeePassXC reads "KEY=" as 'step;digits' and shows the seed's code,
+  // whatever the key says.
+  equal(await totp.codeForFields({ 'TOTP Settings': `KEY=${SECRET_B}`, 'TOTP Seed': SECRET_A }, now), null,
+    "a KeeOtp value there with KEY= for key= gives no code, rather than the seed's");
+  equal(await totp.codeForFields({ 'TOTP Settings': 'whatever', 'TOTP Seed': SECRET_A }, now), legacy,
+    "other text without a ';' means the default settings for the seed, as in KeePassXC");
   equal(await totp.codeForFields({ 'TOTP Settings': '', 'TOTP Seed': SECRET_A, otp: `otpauth://totp/A?secret=${SECRET_B}` }, now), legacy,
     "an empty 'TOTP Settings' beside a seed means the default settings, as in KeePassXC");
   equal(await totp.codeForFields(new Map([['TOTP Settings', { getText: () => '' }], ['TOTP Seed', SECRET_A]]), now), legacy,
@@ -347,6 +354,118 @@ async function checkParameters() {
   equal(await totp.generate(null, at(59)), null, 'generate refuses missing settings');
 }
 
+// Stored values are read as they stand, as KeePassXC reads them. Each case
+// here is also run against keepassxc-cli in tests/vault-keepassxc-cli.test.js.
+async function checkStoredText() {
+  console.log('\n--- stored text, read as it stands ---');
+  const now = at(1795912110);
+  const code = (settings) => totp.generate(settings, now);
+  const read = (fields) => totp.codeForFields(fields, now);
+  const uri = (query, secret = SECRET_A) => `otpauth://totp/T:u?secret=${secret}${query}`;
+
+  // KeePassXC reads a number that is present but empty as 0, and then uses
+  // 1 digit or a 1-second period.
+  for (const otp of [uri('&digits='), uri('&digits'), uri('&period='), uri('&period'), uri('&digits=&digits=8'),
+    `key=${SECRET_A}&size=`, `key=${SECRET_A}&size`, `key=${SECRET_A}&step=`, `key=${SECRET_A}&step`, `key=${SECRET_A}&size= `]) {
+    equal(await read({ otp }), null, `otp ${JSON.stringify(otp)}: an empty number gives no code`);
+  }
+  equal(await read({ 'TOTP Settings': `key=${SECRET_A}&size=` }), null, "and so does one in a KeeOtp value in 'TOTP Settings'");
+  for (const settings of ['60;', ';8', ';', '30;;', '30 ;', ' ; 8']) {
+    equal(await read({ 'TOTP Settings': settings, 'TOTP Seed': SECRET_A }), null,
+      `'TOTP Settings' ${JSON.stringify(settings)}: an empty step or digit count gives no code`);
+  }
+  equal(await read({ otp: uri('&digits=8&digits=') }), await code({ secret: SECRET_A, digits: 8 }),
+    'an empty second copy of a name is ignored, as the first copy wins');
+  equal(await read({ otp: uri('&encoder=steam&digits=') }), await code({ secret: SECRET_A, encoder: 'steam' }),
+    "Steam's code does not depend on digits, even an empty one");
+
+  // Steam only for exactly "S" after the ';'.
+  const steamA = await code({ secret: SECRET_A, encoder: 'steam' });
+  for (const settings of [';S', ' 30;S', '30 ;S', '30;S;x', 'x;S']) {
+    equal(await read({ 'TOTP Settings': settings, 'TOTP Seed': SECRET_A }), steamA, `'TOTP Settings' ${JSON.stringify(settings)} is Steam`);
+  }
+  for (const settings of ['30; S', '30;S ', '30;s']) {
+    equal(await read({ 'TOTP Settings': settings, 'TOTP Seed': SECRET_A }), null,
+      `'TOTP Settings' ${JSON.stringify(settings)}, which KeePassXC reads as 0 digits, gives no code`);
+  }
+
+  // Spaces, tabs and line breaks around the numbers of 'TOTP Settings'
+  // and the TimeOtp fields are skipped; a no-break space is not.
+  const eightA = await code({ secret: SECRET_A, digits: 8 });
+  for (const settings of [' 30 ; 8 ', '\t30;8\n', '30;8 ', '60;8;x']) {
+    const expected = settings === '60;8;x' ? await code({ secret: SECRET_A, digits: 8, period: 60 }) : eightA;
+    equal(await read({ 'TOTP Settings': settings, 'TOTP Seed': SECRET_A }), expected, `'TOTP Settings' ${JSON.stringify(settings)} is read`);
+  }
+  equal(await read({ 'TOTP Settings': '30;8 ', 'TOTP Seed': SECRET_A }), null, 'a no-break space after the digits gives no code');
+  equal(await read({ 'TimeOtp-Secret-Base32': SECRET_A, 'TimeOtp-Length': '\t8 ', 'TimeOtp-Period': '60\n' }),
+    await code({ secret: SECRET_A, digits: 8, period: 60 }), 'TimeOtp numbers with whitespace around them are read');
+  equal(await read({ 'TimeOtp-Secret-Base32': SECRET_A, 'TimeOtp-Length': '', 'TimeOtp-Period': '' }), await code({ secret: SECRET_A }),
+    'empty TimeOtp numbers mean the defaults');
+  for (const name of ['TimeOtp-Length', 'TimeOtp-Period']) {
+    equal(await read({ 'TimeOtp-Secret-Base32': SECRET_A, [name]: ' ' }), null,
+      `a ${name} of only whitespace, an error in KeePassXC, gives no code`);
+  }
+
+  // An otpauth URI or KeeOtp value in 'TOTP Settings' with whitespace
+  // before it is 'step;digits' to KeePassXC, which then uses the seed.
+  for (const settings of [`  ${uri('&digits=8', SECRET_B)}  `, `\n${uri('&digits=8', SECRET_B)}`, ` key=${SECRET_B}&size=8`, `\tkey=${SECRET_B}`]) {
+    equal(await read({ 'TOTP Settings': settings, 'TOTP Seed': SECRET_A }), null,
+      `'TOTP Settings' ${JSON.stringify(settings)} gives no code, rather than the seed's`);
+  }
+  equal(await read({ 'TOTP Settings': `${uri('&digits=8', SECRET_B)}  `, 'TOTP Seed': SECRET_A }),
+    await code({ secret: SECRET_B, digits: 8 }), 'one with spaces only after it is read, as its last value ends in spaces');
+  equal(await read({ 'TOTP Settings': `key=${SECRET_B}&size=8 `, 'TOTP Seed': SECRET_A }),
+    await code({ secret: SECRET_B, digits: 8 }), 'and so is a KeeOtp value');
+
+  // 'otp' is read as it stands too: whitespace before a URI or KeeOtp
+  // value gives no code in either app.
+  for (const otp of [`  ${uri('')}  `, `\t${uri('')}`, ` key=${SECRET_A}`]) {
+    equal(await read({ otp }), null, `otp ${JSON.stringify(otp)} gives no code`);
+  }
+
+  // Whitespace at the end belongs to the last value.
+  const sha256B = await code({ secret: SECRET_B, algorithm: 'SHA256' });
+  equal(await read({ otp: uri('&algorithm=SHA256', SECRET_B) }), sha256B, 'algorithm=SHA256 is SHA-256');
+  for (const otp of [uri('&algorithm=SHA256  ', SECRET_B), uri('&algorithm=SHA256\n', SECRET_B), `key=${SECRET_B}&otpHashMode=Sha256  `]) {
+    equal(await read({ otp }), null, `${JSON.stringify(otp)}, SHA-1 to KeePassXC, gives no code`);
+  }
+  equal(await read({ otp: uri('&algorithm=SHA1 ') }), await code({ secret: SECRET_A }), 'SHA1 with a space after it is still SHA-1');
+  for (const otp of [uri('&digits=8 '), uri('&digits=%208'), uri('&digits=8  '), `key=${SECRET_A}&size=8 `]) {
+    equal(await read({ otp }), eightA, `${JSON.stringify(otp)}: spaces around a number are skipped`);
+  }
+  for (const otp of [uri('&digits=8\n'), uri('&digits=8%09'), uri('&digits=%C2%A08'), uri('&period=60\t'), uri('&period=60%0A'),
+    `key=${SECRET_A}&size=8\n`]) {
+    equal(await read({ otp }), null, `${JSON.stringify(otp)}: a tab, line break or no-break space by a number gives no code`);
+  }
+  for (const otp of [uri('&issuer=X\n', SECRET_B), uri('#frag\nx', SECRET_B), `${uri('', SECRET_B)}  `, `key=${SECRET_B}&type=Totp\n`]) {
+    equal(await read({ otp }), await code({ secret: SECRET_B }), `${JSON.stringify(otp)}: whitespace KeePassXC ignores is ignored`);
+  }
+
+  // A secret holding a tab or line break, raw or percent-encoded.
+  for (const otp of [uri('\n', SECRET_B), `otpauth://totp/T:u?digits=8&secret=${SECRET_B}\n`, 'otpauth://totp/T:u?secret=JBSW%0AY3DPEHPK3PXP',
+    'otpauth://totp/T:u?secret=JBSW%09Y3DPEHPK3PXP', `key=${SECRET_A}%0D`]) {
+    equal(await read({ otp }), null, `${JSON.stringify(otp)}: a control character in the secret gives no code`);
+  }
+  equal(await read({ otp: 'otpauth://totp/T:u?secret=JBSW%2DY3DP%20EHPK3PXP%3D%3D' }), await code({ secret: SECRET_A }),
+    'escapes for a hyphen, space and padding are read as those characters');
+  equal(await read({ 'TOTP Settings': '30;6', 'TOTP Seed': `\t${SECRET_A}\n` }), await code({ secret: SECRET_A }),
+    "a 'TOTP Seed' with whitespace around it is read, as it is no URI");
+
+  // A field FSB cannot read ends the search, as KeePassXC would read it.
+  const long = 'x'.repeat(5000);
+  equal(await read({ otp: uri(`&issuer=${long}`, SECRET_B), 'TimeOtp-Secret-Base32': SECRET_C }), null,
+    'an oversized otp gives no code, and the TimeOtp fields are not used instead');
+  equal(await read({ 'TOTP Settings': long, 'TOTP Seed': SECRET_A, otp: uri('', SECRET_B) }), null,
+    "and so does an oversized 'TOTP Settings'");
+  equal(await read({ 'TOTP Settings': '', 'TOTP Seed': long, otp: uri('', SECRET_B) }), null, "or 'TOTP Seed'");
+  equal(await read({ 'TimeOtp-Secret-Base32': SECRET_C, 'TimeOtp-Length': long }), null, 'or a TimeOtp number');
+  equal(await read({ otp: 42, 'TimeOtp-Secret-Base32': SECRET_C }), null, 'or a field that is not text');
+  equal(await read({ otp: undefined, 'TimeOtp-Secret-Base32': SECRET_C }), await code({ secret: SECRET_C }),
+    'a property holding undefined is no field');
+  equal(await read({ 'TOTP Settings': '', 'TOTP Seed': '  ', otp: uri('', SECRET_B) }), null,
+    "an empty 'TOTP Settings' beside a seed of only spaces gives no code, as KeePassXC reads that pair");
+}
+
 async function checkTime() {
   console.log('\n--- period boundaries ---');
   const settings = { secret: SECRET_A };
@@ -461,6 +580,7 @@ async function main() {
   await checkSteam();
   checkBase32();
   await checkParameters();
+  await checkStoredText();
   await checkTime();
   await checkWriter();
   await checkFieldAccess();

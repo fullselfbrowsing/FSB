@@ -20,31 +20,51 @@
  *
  * Against keepassxc-cli 2.8.0 (tests/vault-keepassxc-cli.test.js runs each
  * case below): when both apps show a code for an entry, it is the same code,
- * except for Steam. Where KeePassXC would read an entry differently from
- * what the entry says, FSB shows no code rather than a different one:
+ * except for Steam. Stored values are read as they stand, without trimming
+ * them first, as KeePassXC reads them: spaces at the end belong to the last
+ * parameter, and an 'otp' value with whitespace before it gives no code in
+ * either app. Where KeePassXC would read an entry differently from what the
+ * entry says, FSB shows no code rather than a different one:
  *   - an algorithm KeePassXC does not know by that spelling. It reads
  *     SHA256 and SHA512 in any case in otpauth URIs and KeeOtp values, and
  *     also HMAC-SHA-256 and HMAC-SHA-512 in 'TimeOtp-Algorithm', without
  *     trimming spaces; anything else is SHA-1 to it. So "SHA-256",
- *     "HMAC-SHA256" and "MD5" give no code here, while spellings of SHA-1
- *     agree and are read;
- *   - a parameter name in another case than KeePassXC's ("Secret=",
- *     "DIGITS=", "otphashmode="), which KeePassXC ignores;
+ *     "HMAC-SHA256", "MD5" and "SHA256 " give no code here, while
+ *     spellings of SHA-1 agree and are read;
+ *   - a parameter name in another case than KeePassXC's, or with spaces
+ *     around it ("Secret=", "DIGITS=", "otphashmode=", " key="), which
+ *     KeePassXC ignores;
+ *   - an otpauth URI or KeeOtp value in 'TOTP Settings' with whitespace
+ *     before it, or a KeeOtp value there with "KEY=" for "key=". KeePassXC
+ *     reads these as "step;digits" and uses 'TOTP Seed' with the defaults;
  *   - counter-based codes (otpauth://hotp/, KeeOtp type=Hotp) and any
  *     otpauth type but totp, which KeePassXC computes as time-based;
  *   - fewer than 6 digits, more than 10, or a period of 0, which KeePassXC
  *     uses, clamps or reports as an error;
- *   - a secret whose length cannot come from whole bytes, or none at all.
- * FSB shows a code in a few places where KeePassXC shows none:
- *   - an 'otp' value with spaces around it;
- *   - an empty field counts as absent, so FSB goes on to the next form
- *     where KeePassXC stops (an empty 'TOTP Settings' with no 'TOTP Seed',
- *     or an empty 'otp' before TimeOtp fields).
- * Steam accepts only its own codes, so an entry whose encoder is steam, in
- * any case, or whose 'TOTP Settings' is "step;S" gets one: five characters,
- * SHA-1 and 30 seconds, whatever else it says. KeePassXC reads
- * encoder=steam only in lower case, and takes a URI's length (6 when
- * absent), algorithm and period from the URI.
+ *   - a number that is empty or is not plain digits. KeePassXC reads
+ *     "digits=", a bare "digits", "60;" and ";8" as 0, and so uses 1 digit
+ *     or a 1-second period. Its URL parser keeps a tab or line break in a
+ *     URI or KeeOtp value percent-encoded, so "digits=8%09" is 0 to it as
+ *     well. Spaces around a number agree in every form, and so do tabs and
+ *     line breaks in 'TOTP Settings' and the TimeOtp fields. An empty
+ *     TimeOtp field means the default in both apps; one that holds only
+ *     whitespace is an error in KeePassXC;
+ *   - a secret in a URI or KeeOtp value that holds a tab or line break,
+ *     raw or percent-encoded. KeePassXC reads the escape's characters as
+ *     part of the key ("%0A" adds "OA");
+ *   - a secret whose length cannot come from whole bytes, or none at all;
+ *   - a field FSB cannot read (longer than 4096 characters, or not text),
+ *     where KeePassXC would read it.
+ * FSB shows a code in a few places where KeePassXC shows none: a field that
+ * is empty or holds only whitespace counts as absent, so FSB goes on to the
+ * next form where KeePassXC stops (an empty 'TOTP Settings' with no
+ * 'TOTP Seed', or an empty 'otp' before TimeOtp fields).
+ * Steam accepts only its own codes, so an entry whose encoder is steam (in
+ * any case, with or without whitespace around it), or whose
+ * 'TOTP Settings' is "step;S" with exactly "S", gets one: five characters,
+ * SHA-1 and 30 seconds, whatever else it says. KeePassXC reads encoder=steam
+ * only exactly so, and takes a URI's length (6 when absent), algorithm and
+ * period from the URI.
  *
  * Fields are a plain object (or a Map) of field name to string. A value may
  * also be a kdbxweb ProtectedValue; its text is read with getText().
@@ -75,6 +95,13 @@
   const STEAM_LENGTH = 5;
   const STEAM_PERIOD = 30;
 
+  // What KeePassXC's number reader (QString::toUInt) skips around the
+  // digits. In a URI or KeeOtp value only spaces reach it as whitespace;
+  // its URL parser keeps tabs and line breaks percent-encoded there.
+  const ASCII_WHITESPACE_AROUND = /^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g;
+  const SPACES_AROUND = /^ +| +$/g;
+  const CONTROL_CHARACTER = /[\u0000-\u001f\u007f]/;
+
   const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   // Digits people type for the letters they resemble; base32 has no 0, 1 or 8.
   const BASE32_LOOKALIKES = { 0: 'O', 1: 'L', 8: 'B' };
@@ -104,26 +131,38 @@
 
   // ---- Field access -------------------------------------------------------
 
-  // A field's text as stored, or null when the entry has no such field.
+  /**
+   * A field's text as stored. Undefined when the entry has no such field,
+   * and null when it has one FSB cannot read: not text, or longer than any
+   * real setting.
+   */
   function fieldRaw(fields, name) {
-    if (!fields || typeof fields !== 'object') return null;
+    if (!fields || typeof fields !== 'object') return undefined;
     let value;
     if (typeof fields.get === 'function' && typeof fields.has === 'function') {
-      if (!fields.has(name)) return null;
+      if (!fields.has(name)) return undefined;
       value = fields.get(name);
     } else if (Object.prototype.hasOwnProperty.call(fields, name)) {
       value = fields[name];
     } else {
-      return null;
+      return undefined;
     }
-    if (value && typeof value === 'object' && typeof value.getText === 'function') value = value.getText();
+    if (value === undefined || value === null) return undefined;
+    if (typeof value === 'object' && typeof value.getText === 'function') value = value.getText();
     if (typeof value !== 'string' || value.length > MAX_FIELD_LENGTH) return null;
     return value;
   }
 
+  // A field's text without whitespace around it; '' when it is absent or
+  // cannot be read.
   function fieldText(fields, name) {
     const raw = fieldRaw(fields, name);
-    return raw === null ? '' : raw.trim();
+    return typeof raw === 'string' ? raw.trim() : '';
+  }
+
+  // True when the field has text other than whitespace.
+  function hasText(raw) {
+    return typeof raw === 'string' && raw.trim() !== '';
   }
 
   // ---- Base32 (RFC 4648) --------------------------------------------------
@@ -190,12 +229,38 @@
 
   // ---- Settings -----------------------------------------------------------
 
-  function wholeNumber(value, fallback, min, max) {
-    if (value === undefined || value === null || value === '') return fallback;
-    const text = String(value).trim();
+  function digitsInRange(text, min, max) {
     if (!/^\d{1,6}$/.test(text)) return null;
     const number = Number(text);
     return number >= min && number <= max ? number : null;
+  }
+
+  // For settings FSB is handed directly: absent or empty means the default.
+  function wholeNumber(value, fallback, min, max) {
+    if (value === undefined || value === null || value === '') return fallback;
+    return digitsInRange(String(value).trim(), min, max);
+  }
+
+  /**
+   * A number in a stored form, or null. Undefined (the name is absent)
+   * means the default. Anything else must be digits, with only the given
+   * whitespace around them: KeePassXC reads an empty value or any other
+   * text as 0.
+   */
+  function storedNumber(value, fallback, min, max, whitespaceAround) {
+    if (value === undefined) return fallback;
+    if (typeof value !== 'string') return null;
+    return digitsInRange(value.replace(whitespaceAround, ''), min, max);
+  }
+
+  /**
+   * A secret from a URI or KeeOtp value, or null if it holds a control
+   * character, raw or percent-encoded. KeePassXC's URL parser keeps one
+   * percent-encoded, and its base32 reader then takes the escape's
+   * characters as part of the key.
+   */
+  function querySecret(value) {
+    return typeof value === 'string' && !CONTROL_CHARACTER.test(value) ? value : null;
   }
 
   /**
@@ -277,26 +342,25 @@
     }
   }
 
-  // otpauth://TYPE[/LABEL][?QUERY], matched with a pattern rather than new
-  // URL: URL parsers have treated non-special schemes such as otpauth
-  // differently across browser versions.
-  const OTPAUTH_PATTERN = /^otpauth:\/\/([a-z0-9]+)(?:\/([^?#]*))?(?:\?([^#]*))?(?:#.*)?$/i;
+  // otpauth://TYPE[/LABEL][?QUERY][#FRAGMENT], matched with a pattern
+  // rather than new URL: URL parsers have treated non-special schemes such
+  // as otpauth differently across browser versions.
+  const OTPAUTH_PATTERN = /^otpauth:\/\/([a-z0-9]+)(?:\/([^?#]*))?(?:\?([^#]*))?(?:#[\s\S]*)?$/i;
 
   function parseOtpauthUri(value) {
-    const match = OTPAUTH_PATTERN.exec(String(value || '').trim());
+    const match = OTPAUTH_PATTERN.exec(String(value || ''));
     if (!match || match[1].toLowerCase() !== 'totp') return null;
     const params = parseQuery(match[3]);
     if (hasMisspelledName(params, OTPAUTH_PARAMS)) return null;
-    // A Steam code is always SHA-1, so its algorithm is never read.
-    const algorithm = isSteamEncoder(params.encoder) ? DEFAULT_ALGORITHM : storedAlgorithm(params.algorithm, URI_ALGORITHMS);
-    if (!algorithm) return null;
-    return makeSettings({
-      secret: params.secret,
-      algorithm,
-      digits: params.digits,
-      period: params.period,
-      encoder: params.encoder,
-    });
+    const secret = querySecret(params.secret);
+    // A Steam code is always SHA-1, five characters and 30 seconds, so
+    // nothing else is read.
+    if (isSteamEncoder(params.encoder)) return makeSettings({ secret, encoder: STEAM });
+    const algorithm = storedAlgorithm(params.algorithm, URI_ALGORITHMS);
+    const digits = storedNumber(params.digits, DEFAULT_DIGITS, MIN_DIGITS, MAX_DIGITS, SPACES_AROUND);
+    const period = storedNumber(params.period, DEFAULT_PERIOD, 1, MAX_PERIOD, SPACES_AROUND);
+    if (!algorithm || digits === null || period === null) return null;
+    return makeSettings({ secret, algorithm, digits, period });
   }
 
   function isKeeOtpValue(text) {
@@ -304,62 +368,85 @@
   }
 
   function parseKeeOtp(value) {
-    const params = parseQuery(String(value || '').trim());
+    const params = parseQuery(String(value || ''));
     if (hasMisspelledName(params, KEEOTP_PARAMS) || !('key' in params)) return null;
     if (params.type && params.type.trim().toLowerCase() !== 'totp') return null;
     const algorithm = storedAlgorithm(params.otpHashMode, URI_ALGORITHMS);
-    if (!algorithm) return null;
-    return makeSettings({
-      secret: params.key,
-      algorithm,
-      digits: params.size,
-      period: params.step,
-    });
+    const digits = storedNumber(params.size, DEFAULT_DIGITS, MIN_DIGITS, MAX_DIGITS, SPACES_AROUND);
+    const period = storedNumber(params.step, DEFAULT_PERIOD, 1, MAX_PERIOD, SPACES_AROUND);
+    if (!algorithm || digits === null || period === null) return null;
+    return makeSettings({ secret: querySecret(params.key), algorithm, digits, period });
   }
 
-  /** The 'otp' field: an otpauth URI or a KeeOtp value. */
+  /** The 'otp' field, as stored: an otpauth URI or a KeeOtp value. */
   function parseOtpField(value) {
-    const text = String(value || '').trim();
+    const text = String(value || '');
     if (/^otpauth:/i.test(text)) return parseOtpauthUri(text);
     return parseKeeOtp(text);
   }
 
   /**
-   * KeePassXC's older 'TOTP Settings' ("step;digits" or "step;S") with
-   * 'TOTP Seed'. An otpauth URI or KeeOtp value there is read as that form,
-   * and the seed is not used.
+   * KeePassXC's older 'TOTP Settings' ("step;digits" or "step;S"), as
+   * stored, with 'TOTP Seed'. An otpauth URI or KeeOtp value there is read
+   * as that form, and the seed is not used.
    */
   function parseLegacySettings(settings, seed) {
-    const text = String(settings || '').trim();
+    const text = String(settings || '');
     if (/^otpauth:/i.test(text)) return parseOtpauthUri(text);
     if (isKeeOtpValue(text)) return parseKeeOtp(text);
-    const parts = text.split(';').map((part) => part.trim());
-    if (parts.length >= 2 && parts[1] === 'S') return makeSettings({ secret: seed, encoder: STEAM });
-    if (parts.length >= 2) return makeSettings({ secret: seed, period: parts[0], digits: parts[1] });
-    return makeSettings({ secret: seed });
+    // KeePassXC knows those forms only as they stand. It reads
+    // " otpauth://..." or "KEY=..." as "step;digits", which uses the seed
+    // whatever the URI or key says, so FSB shows no code for them.
+    if (/^otpauth:/i.test(text.trimStart()) || hasMisspelledName(parseQuery(text), ['key'])) return null;
+    const parts = text.split(';');
+    if (parts.length < 2) return makeSettings({ secret: seed });
+    // Steam only for exactly "S": KeePassXC reads " S" as 0 digits.
+    if (parts[1] === 'S') return makeSettings({ secret: seed, encoder: STEAM });
+    const period = storedNumber(parts[0], null, 1, MAX_PERIOD, ASCII_WHITESPACE_AROUND);
+    const digits = storedNumber(parts[1], null, MIN_DIGITS, MAX_DIGITS, ASCII_WHITESPACE_AROUND);
+    if (period === null || digits === null) return null;
+    return makeSettings({ secret: seed, period, digits });
   }
 
   function parseKeePass2(fields) {
-    // KeePassXC does not trim this value, so " HMAC-SHA-256" is SHA-1 to it.
-    const algorithm = storedAlgorithm(fieldRaw(fields, FIELDS.KEEPASS2_ALGORITHM), KEEPASS2_ALGORITHMS);
-    if (!algorithm) return null;
-    return makeSettings({
-      secret: fieldText(fields, FIELDS.KEEPASS2_SECRET),
-      algorithm,
-      digits: fieldText(fields, FIELDS.KEEPASS2_LENGTH),
-      period: fieldText(fields, FIELDS.KEEPASS2_PERIOD),
-    });
+    const algorithmText = fieldRaw(fields, FIELDS.KEEPASS2_ALGORITHM);
+    const length = fieldRaw(fields, FIELDS.KEEPASS2_LENGTH);
+    const period = fieldRaw(fields, FIELDS.KEEPASS2_PERIOD);
+    if (algorithmText === null || length === null || period === null) return null;
+    // KeePassXC does not trim the algorithm, so " HMAC-SHA-256" is SHA-1 to
+    // it. It skips an empty length or period, and reads one that holds
+    // only whitespace as 0.
+    const algorithm = storedAlgorithm(algorithmText, KEEPASS2_ALGORITHMS);
+    const digits = storedNumber(length || undefined, DEFAULT_DIGITS, MIN_DIGITS, MAX_DIGITS, ASCII_WHITESPACE_AROUND);
+    const step = storedNumber(period || undefined, DEFAULT_PERIOD, 1, MAX_PERIOD, ASCII_WHITESPACE_AROUND);
+    if (!algorithm || digits === null || step === null) return null;
+    return makeSettings({ secret: fieldText(fields, FIELDS.KEEPASS2_SECRET), algorithm, digits, period: step });
   }
 
-  /** The entry's one-time-code settings, in KeePassXC's order, or null. */
+  /**
+   * The entry's one-time-code settings, in KeePassXC's order, or null. A
+   * field FSB cannot read ends the search with no code, since KeePassXC
+   * would read that field rather than the next one.
+   */
   function readSettings(fields) {
-    const legacy = fieldText(fields, FIELDS.LEGACY_SETTINGS);
-    const seed = fieldText(fields, FIELDS.LEGACY_SEED);
-    // KeePassXC reads an empty 'TOTP Settings' as the defaults for the seed.
-    if (legacy || (seed && fieldRaw(fields, FIELDS.LEGACY_SETTINGS) !== null)) return parseLegacySettings(legacy, seed);
-    const otp = fieldText(fields, FIELDS.OTP);
-    if (otp) return parseOtpField(otp);
-    if (fieldText(fields, FIELDS.KEEPASS2_SECRET)) return parseKeePass2(fields);
+    const legacy = fieldRaw(fields, FIELDS.LEGACY_SETTINGS);
+    if (legacy !== undefined) {
+      const seed = fieldRaw(fields, FIELDS.LEGACY_SEED);
+      if (legacy === null || seed === null) return null;
+      // KeePassXC reads an empty 'TOTP Settings' as the defaults for the
+      // seed, even a seed of only spaces. FSB moves on to 'otp' only when
+      // 'TOTP Settings' is blank and the seed absent or empty, where
+      // KeePassXC shows no code.
+      if (hasText(legacy) || (seed !== undefined && seed !== '')) {
+        return parseLegacySettings(legacy, fieldText(fields, FIELDS.LEGACY_SEED));
+      }
+    }
+    const otp = fieldRaw(fields, FIELDS.OTP);
+    if (otp === null) return null;
+    if (hasText(otp)) return parseOtpField(otp);
+    const secret = fieldRaw(fields, FIELDS.KEEPASS2_SECRET);
+    if (secret === null) return null;
+    if (hasText(secret)) return parseKeePass2(fields);
     return null;
   }
 

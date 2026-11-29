@@ -17,8 +17,9 @@
  *
  * One-time codes: for each form KeePassXC reads (otpauth URIs, KeeOtp values,
  * 'TOTP Settings' with 'TOTP Seed', KeePass 2's TimeOtp-* fields, Steam, and
- * the URIs extension/vault/totp.js writes), keepassxc-cli's code equals the
- * one FsbVaultTotp computes. For each entry the two read differently, as
+ * the URIs extension/vault/totp.js writes, with the whitespace and escapes
+ * both read alike), keepassxc-cli's code equals the one FsbVaultTotp
+ * computes. For each entry the two read differently, as
  * extension/vault/totp.js lists them, FSB shows no code (or, for Steam,
  * Steam's code) and keepassxc-cli shows what that list says it shows.
  *
@@ -164,16 +165,42 @@ const OTP_ENTRIES = Object.freeze([
   ['TimeOtp-Algorithm HMAC-SHA1', { 'TimeOtp-Secret-Base32': OTP_SECRET_B, 'TimeOtp-Algorithm': 'HMAC-SHA1' }],
   ['written by FSB', { otp: totp.buildOtpUri({ secret: OTP_SECRET_C, algorithm: 'SHA512', digits: 7, period: 45 }, { title: 'A (b) & c', username: 'j@x.y' }) }],
   ['written by FSB for Steam', { otp: totp.buildOtpUri({ secret: OTP_SECRET_A, encoder: 'steam' }, { title: 'Steam', username: 'gamer' }) }],
+  // Whitespace and escapes both apps read the same way.
+  ['TOTP Settings with spaces around both numbers', { 'TOTP Settings': ' 30 ; 8 ', 'TOTP Seed': OTP_SECRET_A }],
+  ['TOTP Settings with a tab before and a line break after', { 'TOTP Settings': '\t30;8\n', 'TOTP Seed': OTP_SECRET_A }],
+  ['TOTP Settings with a third part', { 'TOTP Settings': '60;8;x', 'TOTP Seed': OTP_SECRET_A }],
+  ['TOTP Settings without a semicolon', { 'TOTP Settings': 'whatever', 'TOTP Seed': OTP_SECRET_A }],
+  ['TOTP Settings of only spaces beside a seed', { 'TOTP Settings': '   ', 'TOTP Seed': OTP_SECRET_A }],
+  ['TOTP Settings ;S', { 'TOTP Settings': ';S', 'TOTP Seed': OTP_SECRET_B }],
+  ['TOTP Settings with a space before 30;S', { 'TOTP Settings': ' 30;S', 'TOTP Seed': OTP_SECRET_B }],
+  ['TOTP Settings holding a URI with spaces after it', { 'TOTP Settings': `otpauth://totp/T:u?secret=${OTP_SECRET_B}&digits=8  `, 'TOTP Seed': OTP_SECRET_A }],
+  ['TOTP Seed with whitespace around it', { 'TOTP Settings': '30;6', 'TOTP Seed': `\t${OTP_SECRET_A}\n` }],
+  ['otpauth digits with spaces around it', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&digits=%208 ` }],
+  ['otpauth secret with spaces after it', { otp: `otpauth://totp/T:u?digits=8&secret=${OTP_SECRET_B}  ` }],
+  ['otpauth SHA1 with a space after it', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=SHA1 ` }],
+  ['otpauth issuer with a line break after it', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&issuer=X\n` }],
+  ['otpauth fragment with a line break in it', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}#frag\nx` }],
+  ['otpauth secret with escaped hyphen, space and padding', { otp: 'otpauth://totp/T:u?secret=JBSW%2DY3DP%20EHPK3PXP%3D%3D' }],
+  ['otpauth empty second digits', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&digits=8&digits=` }],
+  ['KeeOtp step with a space after it', { otp: `key=${OTP_SECRET_B}&step=60 ` }],
+  ['KeeOtp type=Totp with a line break after it', { otp: `key=${OTP_SECRET_B}&type=Totp\n` }],
+  ['TimeOtp numbers with whitespace around them', { 'TimeOtp-Secret-Base32': OTP_SECRET_A, 'TimeOtp-Length': '\t8 ', 'TimeOtp-Period': '60\n' }],
+  ['TimeOtp numbers empty', { 'TimeOtp-Secret-Base32': OTP_SECRET_A, 'TimeOtp-Length': '', 'TimeOtp-Period': '' }],
 ]);
 
-// Entries the two apps read differently, as extension/vault/totp.js lists
-// them: [title, fields, fsb, keepassxc], where
+// Entries where FSB shows no code (or, for Steam, Steam's code), as
+// extension/vault/totp.js lists them: [title, fields, fsb, keepassxc], where
 //   fsb        is null when FSB shows no code, or fields whose code FSB shows;
 //   keepassxc  is fields whose code keepassxc-cli shows, 'code' for a code
 //              FSB cannot compute (an empty key, 5 or 11 digits, a Steam code
-//              of another length or period), 'error' when it prints an error
-//              instead, or null when it has no code.
+//              of another length or period), a RegExp for such a code of a
+//              known shape, 'error' when it prints an error instead, or null
+//              when it has no code.
 const sha1Of = (secret) => ({ otp: `otpauth://totp/T:u?secret=${secret}` });
+// KeePassXC reads an empty or unreadable number as 0, then uses 1 digit or
+// a 1-second period.
+const ONE_DIGIT = /^\d$/;
+const oneSecondOf = (secret, digits = 6) => ({ otp: `otpauth://totp/T:u?secret=${secret}&period=1&digits=${digits}` });
 const OTP_DIFFERENCES = Object.freeze([
   ['algorithm SHA-256 with a hyphen', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=SHA-256` }, null, sha1Of(OTP_SECRET_B)],
   ['algorithm HMAC-SHA256', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=HMAC-SHA256` }, null, sha1Of(OTP_SECRET_B)],
@@ -194,7 +221,59 @@ const OTP_DIFFERENCES = Object.freeze([
   ['TimeOtp-Length 11', { 'TimeOtp-Secret-Base32': OTP_SECRET_A, 'TimeOtp-Length': '11' }, null, 'code'],
   ['TimeOtp-Period 0', { 'TimeOtp-Secret-Base32': OTP_SECRET_A, 'TimeOtp-Period': '0' }, null, 'error'],
   ['a secret cut short', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}A` }, null, 'code'],
-  ['otp with spaces around it', { otp: `  otpauth://totp/T:u?secret=${OTP_SECRET_A}  ` }, sha1Of(OTP_SECRET_A), null],
+  // Numbers that are present but empty.
+  ['otpauth digits=', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&digits=` }, null, ONE_DIGIT],
+  ['otpauth bare digits', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&digits` }, null, ONE_DIGIT],
+  ['otpauth empty digits before digits=8', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&digits=&digits=8` }, null, ONE_DIGIT],
+  ['otpauth period=', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&period=` }, null, oneSecondOf(OTP_SECRET_A)],
+  ['otpauth bare period', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&period` }, null, oneSecondOf(OTP_SECRET_A)],
+  ['KeeOtp size=', { otp: `key=${OTP_SECRET_A}&size=` }, null, ONE_DIGIT],
+  ['KeeOtp size= with a space', { otp: `key=${OTP_SECRET_A}&size= ` }, null, ONE_DIGIT],
+  ['KeeOtp step=', { otp: `key=${OTP_SECRET_A}&step=` }, null, oneSecondOf(OTP_SECRET_A)],
+  ['KeeOtp bare step', { otp: `key=${OTP_SECRET_A}&step` }, null, oneSecondOf(OTP_SECRET_A)],
+  ['TOTP Settings holding KeeOtp size=', { 'TOTP Settings': `key=${OTP_SECRET_A}&size=` }, null, ONE_DIGIT],
+  ['TOTP Settings 60;', { 'TOTP Settings': '60;', 'TOTP Seed': OTP_SECRET_A }, null, ONE_DIGIT],
+  ['TOTP Settings ;8', { 'TOTP Settings': ';8', 'TOTP Seed': OTP_SECRET_A }, null, oneSecondOf(OTP_SECRET_A, 8)],
+  ['TOTP Settings 30;;', { 'TOTP Settings': '30;;', 'TOTP Seed': OTP_SECRET_A }, null, ONE_DIGIT],
+  ['TOTP Settings 30 ;', { 'TOTP Settings': '30 ;', 'TOTP Seed': OTP_SECRET_A }, null, ONE_DIGIT],
+  ['TOTP Settings 30; S', { 'TOTP Settings': '30; S', 'TOTP Seed': OTP_SECRET_A }, null, ONE_DIGIT],
+  ['TOTP Settings 30;S with a space after it', { 'TOTP Settings': '30;S ', 'TOTP Seed': OTP_SECRET_A }, null, ONE_DIGIT],
+  ['TOTP Settings with a no-break space after the digits', { 'TOTP Settings': '30;8 ', 'TOTP Seed': OTP_SECRET_A }, null, ONE_DIGIT],
+  ['TimeOtp-Length of a space', { 'TimeOtp-Secret-Base32': OTP_SECRET_A, 'TimeOtp-Length': ' ' }, null, 'error'],
+  ['TimeOtp-Period of a space', { 'TimeOtp-Secret-Base32': OTP_SECRET_A, 'TimeOtp-Period': ' ' }, null, 'error'],
+  // Another form in 'TOTP Settings' that KeePassXC does not see as one, and
+  // so reads as 'step;digits' with the seed.
+  ['TOTP Settings with spaces around a URI', { 'TOTP Settings': `  otpauth://totp/T:u?secret=${OTP_SECRET_B}&digits=8  `, 'TOTP Seed': OTP_SECRET_A },
+    null, sha1Of(OTP_SECRET_A)],
+  ['TOTP Settings with a line break before a URI', { 'TOTP Settings': `\notpauth://totp/T:u?secret=${OTP_SECRET_B}&digits=8`, 'TOTP Seed': OTP_SECRET_A },
+    null, sha1Of(OTP_SECRET_A)],
+  ['TOTP Settings with a space before key=', { 'TOTP Settings': ` key=${OTP_SECRET_B}&size=8`, 'TOTP Seed': OTP_SECRET_A }, null, sha1Of(OTP_SECRET_A)],
+  ['TOTP Settings with KEY=', { 'TOTP Settings': `KEY=${OTP_SECRET_B}`, 'TOTP Seed': OTP_SECRET_A }, null, sha1Of(OTP_SECRET_A)],
+  // Whitespace at the end belongs to the last value, and a tab or line
+  // break there stays percent-encoded for KeePassXC.
+  ['algorithm SHA256 with spaces after it', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=SHA256  ` }, null, sha1Of(OTP_SECRET_B)],
+  ['algorithm SHA256 with a line break after it', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=SHA256\n` }, null, sha1Of(OTP_SECRET_B)],
+  ['KeeOtp otpHashMode with spaces after it', { otp: `key=${OTP_SECRET_B}&otpHashMode=Sha256  ` }, null, sha1Of(OTP_SECRET_B)],
+  ['digits with a line break after it', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&digits=8\n` }, null, ONE_DIGIT],
+  ['digits with an escaped tab after it', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&digits=8%09` }, null, ONE_DIGIT],
+  ['digits after an escaped no-break space', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&digits=%C2%A08` }, null, ONE_DIGIT],
+  ['period with a tab after it', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&period=60\t` }, null, oneSecondOf(OTP_SECRET_B)],
+  ['KeeOtp size with a line break after it', { otp: `key=${OTP_SECRET_B}&size=8\n` }, null, ONE_DIGIT],
+  // KeePassXC reads an escaped line break in a secret as "OA".
+  ['secret with a line break after it', { otp: `otpauth://totp/T:u?digits=8&secret=${OTP_SECRET_B}\n` },
+    null, { otp: `otpauth://totp/T:u?digits=8&secret=${OTP_SECRET_B}OA` }],
+  ['secret with an escaped line break in it', { otp: 'otpauth://totp/T:u?secret=JBSW%0AY3DPEHPK3PXP' },
+    null, { otp: 'otpauth://totp/T:u?secret=JBSWOAY3DPEHPK3PXP' }],
+  // A field FSB cannot read, which KeePassXC reads before the next form.
+  ['oversized otp before TimeOtp fields', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&issuer=${'x'.repeat(5000)}`, 'TimeOtp-Secret-Base32': OTP_SECRET_C },
+    null, sha1Of(OTP_SECRET_B)],
+  ['empty TOTP Settings beside a seed of spaces', { 'TOTP Settings': '', 'TOTP Seed': '  ', otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}` },
+    null, 'code'],
+  // Neither app shows a code.
+  ['otp with spaces around it', { otp: `  otpauth://totp/T:u?secret=${OTP_SECRET_A}  ` }, null, null],
+  ['otp with a tab before it', { otp: `\totpauth://totp/T:u?secret=${OTP_SECRET_A}` }, null, null],
+  ['otp with a space before key=', { otp: ` key=${OTP_SECRET_A}` }, null, null],
+  // FSB goes on to the next form; KeePassXC stops.
   ['empty TOTP Settings without a seed', { 'TOTP Settings': '', otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}` }, sha1Of(OTP_SECRET_B), null],
   ['empty otp before TimeOtp fields', { otp: '', 'TimeOtp-Secret-Base32': OTP_SECRET_C }, sha1Of(OTP_SECRET_C), null],
   // Steam's code for FSB; for KeePassXC, a six-digit SHA-1 code, then a
@@ -205,6 +284,10 @@ const OTP_DIFFERENCES = Object.freeze([
     { 'TOTP Settings': '30;S', 'TOTP Seed': OTP_SECRET_B }, 'code'],
   ['Steam with a 60-second period', { otp: `otpauth://totp/S:u?secret=${OTP_SECRET_B}&encoder=steam&digits=5&period=60` },
     { 'TOTP Settings': '30;S', 'TOTP Seed': OTP_SECRET_B }, 'code'],
+  ['Steam encoder with spaces after it', { otp: `otpauth://totp/S:u?secret=${OTP_SECRET_B}&encoder=steam  ` },
+    { 'TOTP Settings': '30;S', 'TOTP Seed': OTP_SECRET_B }, sha1Of(OTP_SECRET_B)],
+  ['Steam with empty digits', { otp: `otpauth://totp/S:u?secret=${OTP_SECRET_B}&encoder=steam&digits=` },
+    { 'TOTP Settings': '30;S', 'TOTP Seed': OTP_SECRET_B }, /^[23456789BCDFGHJKMNPQRTVWXY]$/],
 ]);
 
 // The codes for these fields just before and just after run(), since a
@@ -226,7 +309,8 @@ async function checkOneTimeCodeDifferences(file, password) {
       const fsb = await codesAround(fsbFields, () => totp.codeForFields(fields, { time: Date.now() }));
       check(fsb.result !== null && fsb.codes.includes(fsb.result), `${title}: FSB shows ${fsb.result}`);
     }
-    const kx = keepassxc !== null && typeof keepassxc === 'object'
+    const readsFields = keepassxc !== null && typeof keepassxc === 'object' && !(keepassxc instanceof RegExp);
+    const kx = readsFields
       ? await codesAround(keepassxc, () => show(title))
       : { result: show(title), codes: [] };
     const shown = kx.result;
@@ -236,6 +320,8 @@ async function checkOneTimeCodeDifferences(file, password) {
       check(shown.status !== 0 && /no TOTP/i.test(shown.stderr), `${title}: keepassxc-cli shows none (${said})`);
     } else if (keepassxc === 'code') {
       check(shown.status === 0 && /^[0-9A-Z]+$/.test(printed), `${title}: keepassxc-cli shows a code FSB cannot make (${said})`);
+    } else if (keepassxc instanceof RegExp) {
+      check(shown.status === 0 && keepassxc.test(printed), `${title}: keepassxc-cli shows a code like ${keepassxc} (${said})`);
     } else if (keepassxc === 'error') {
       check(!/^[0-9A-Z]+$/.test(printed), `${title}: keepassxc-cli shows an error, not a code (${said})`);
     } else {
