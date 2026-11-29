@@ -710,6 +710,19 @@ async function run() {
     JSON.stringify(manifest.background) === JSON.stringify({ service_worker: 'background.js' }),
     'background service-worker declaration remains unchanged',
   );
+  // The vault's Argon2 runs as WebAssembly, which Chromium's default MV3
+  // policy ("script-src 'self';") blocks. 'wasm-unsafe-eval' allows only
+  // WebAssembly compilation; eval and remote code stay blocked.
+  assert(
+    JSON.stringify(manifest.content_security_policy)
+      === JSON.stringify({ extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';" }),
+    'extension-page CSP adds only WebAssembly to the MV3 default',
+  );
+  assert(
+    !/'unsafe-eval'|'unsafe-inline'/.test(JSON.stringify(manifest.content_security_policy))
+      && !Object.prototype.hasOwnProperty.call(manifest, 'sandbox'),
+    "extension CSP allows neither 'unsafe-eval' nor 'unsafe-inline', and declares no sandbox pages",
+  );
   assert(
     JSON.stringify(manifest.content_scripts) === JSON.stringify(prePhase61ContentScripts),
     'content-script declarations remain unchanged',
