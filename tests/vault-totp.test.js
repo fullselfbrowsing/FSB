@@ -7,11 +7,14 @@
  *   2. The same vectors read from each form KeePassXC reads: otpauth URIs,
  *      KeeOtp values, 'TOTP Settings' with 'TOTP Seed', and KeePass 2's
  *      TimeOtp-* fields.
- *   3. Precedence between those forms, as KeePassXC applies it.
+ *   3. Precedence between those forms, as KeePassXC applies it, including
+ *      'TOTP Settings' that hold another form or are empty.
  *   4. Steam Guard codes, against a code keepassxc-cli 2.8.0 printed and
  *      against node:crypto.
  *   5. RFC 4648 Base32, tolerant of lower case, spaces and missing padding.
- *   6. Parameter bounds, defaults, and HOTP giving no code.
+ *   6. Parameter bounds, defaults, and HOTP giving no code; algorithm
+ *      spellings and parameter names KeePassXC reads differently giving no
+ *      code.
  *   7. Period boundaries and the seconds left on a code.
  *   8. The otpauth URI FSB writes, in KeePassXC's form, and its round trip.
  *   9. Field access through objects, Maps and ProtectedValue-like values.
@@ -149,6 +152,24 @@ async function checkPrecedence() {
     otp: `otpauth://hotp/A?secret=${SECRET_B}&counter=0`,
     'TimeOtp-Secret-Base32': SECRET_C,
   }, now), null, "an HOTP 'otp' gives no code, and the TimeOtp fields are not used instead");
+
+  // KeePassXC reads 'TOTP Settings' with the same parser as 'otp'.
+  equal(await totp.codeForFields({ 'TOTP Settings': `otpauth://totp/T:u?secret=${SECRET_B}`, 'TOTP Seed': SECRET_A }, now), otp,
+    "an otpauth URI in 'TOTP Settings' is read as one, and the seed is not used");
+  equal(await totp.codeForFields({ 'TOTP Settings': `OTPAUTH://totp/T:u?secret=${SECRET_B}&digits=8`, 'TOTP Seed': SECRET_A }, now),
+    await totp.generate({ secret: SECRET_B, digits: 8 }, now), 'with its own settings, whatever the case of its scheme');
+  equal(await totp.codeForFields({ 'TOTP Settings': `key=${SECRET_B}`, 'TOTP Seed': SECRET_A }, now), otp, 'and so is a KeeOtp value');
+  equal(await totp.codeForFields({ 'TOTP Settings': `key=${SECRET_B}` }, now), otp, 'which needs no seed');
+  equal(await totp.codeForFields({ 'TOTP Settings': 'otpauth://totp/T:u?digits=8', 'TOTP Seed': SECRET_A }, now), null,
+    'a URI there without a secret gives no code; the seed does not stand in');
+  equal(await totp.codeForFields({ 'TOTP Settings': `KEY=${SECRET_B}`, 'TOTP Seed': SECRET_A }, now), legacy,
+    "a value that is not KeeOtp to KeePassXC is read as 'step;digits', giving the defaults for the seed");
+  equal(await totp.codeForFields({ 'TOTP Settings': '', 'TOTP Seed': SECRET_A, otp: `otpauth://totp/A?secret=${SECRET_B}` }, now), legacy,
+    "an empty 'TOTP Settings' beside a seed means the default settings, as in KeePassXC");
+  equal(await totp.codeForFields(new Map([['TOTP Settings', { getText: () => '' }], ['TOTP Seed', SECRET_A]]), now), legacy,
+    'in a Map of ProtectedValues too');
+  equal(await totp.codeForFields({ 'TOTP Seed': SECRET_A }, now), null, "a 'TOTP Seed' without 'TOTP Settings' gives no code");
+  equal(await totp.codeForFields({ otp: '', 'TimeOtp-Secret-Base32': SECRET_C }, now), keepass2, "an empty 'otp' counts as absent");
 }
 
 // Steam Guard codes, computed independently with node:crypto.
@@ -195,6 +216,10 @@ async function checkSteam() {
     'a Steam code always has five characters and a 30-second period');
   equal(await totp.codeForFields({ otp: `otpauth://totp/Steam:jane?secret=${SECRET_B}&issuer=Steam` }, window), '10056780'.slice(2),
     'an issuer of Steam alone does not make a Steam code, as in KeePassXC');
+  for (const extra of ['&encoder=STEAM', '&encoder=steam&period=60', '&encoder=steam&algorithm=SHA-256', '&encoder=steam&algorithm=SHA512']) {
+    equal(await totp.codeForFields({ otp: `otpauth://totp/Steam:jane?secret=${SECRET_B}${extra}` }, window), '6RPK6',
+      `${extra} still gives Steam's code`);
+  }
 
   let alphabetOnly = true;
   for (let seconds = 0; seconds < 30 * 200; seconds += 30) {
@@ -247,14 +272,49 @@ async function checkParameters() {
   for (const query of ['&digits=5', '&digits=11', '&digits=abc', '&period=0', '&period=86401', '&period=-30', '&algorithm=MD5']) {
     equal(totp.parseOtpField(uri(query)), null, `${query} gives no code`);
   }
+
+  // Algorithms in otpauth URIs and KeeOtp values: KeePassXC knows SHA256
+  // and SHA512 in any case and reads everything else as SHA-1. A spelling
+  // it would misread gives no code, so the two apps never disagree.
+  for (const [name, expected] of [['SHA256', 'SHA256'], ['sha256', 'SHA256'], ['Sha512', 'SHA512'], ['SHA1', 'SHA1'],
+    ['sha1', 'SHA1'], ['SHA-1', 'SHA1'], ['HMAC-SHA1', 'SHA1'], ['', 'SHA1']]) {
+    const settings = totp.parseOtpField(uri(`&algorithm=${name}`));
+    equal(settings && settings.algorithm, expected, `algorithm=${name} reads as ${expected}`);
+  }
+  for (const name of ['SHA-256', 'sha-512', 'HMAC-SHA256', 'HMAC-SHA-512', 'SHA384', '%20SHA256', 'SHA256%20']) {
+    equal(totp.parseOtpField(uri(`&algorithm=${name}`)), null, `algorithm=${name}, which KeePassXC reads as SHA-1, gives no code`);
+  }
+  equal(totp.parseOtpField(`key=${SECRET_C}&otpHashMode=SHA512`).algorithm, 'SHA512', 'KeeOtp otpHashMode in capitals');
+  for (const value of [`key=${SECRET_A}&otpHashMode=SHA-256`, `key=${SECRET_A}&otpHashMode=Md5`]) {
+    equal(totp.parseOtpField(value), null, `${value} gives no code`);
+  }
+
+  // Parameter names: KeePassXC matches them exactly and ignores the rest.
+  equal(totp.parseOtpField(`OTPAUTH://TOTP/A?algorithm=SHA256&secret=${SECRET_A}&digits=8#label`),
+    { secret: SECRET_A, algorithm: 'SHA256', digits: 8, period: 30, encoder: null },
+    'scheme and type are read without regard to case, parameters in any order, before a fragment');
+  for (const query of [`Secret=${SECRET_A}`, `secret=${SECRET_A}&DIGITS=8`, `secret=${SECRET_A}&ALGORITHM=SHA256`,
+    `secret=${SECRET_A}&Period=60`, `secret=${SECRET_A}&Encoder=steam`, `secret=${SECRET_A}&%20digits=8`, `secret=${SECRET_A}&Secret=${SECRET_B}`]) {
+    equal(totp.parseOtpField(`otpauth://totp/A?${query}`), null, `${query}: a name KeePassXC would ignore gives no code`);
+  }
+  equal(totp.parseOtpField(`otpauth://totp/A?secret=${SECRET_A}&Issuer=X&IMAGE=y`).secret, SECRET_A,
+    'names that do not change the code may take any case');
+  for (const value of [`KEY=${SECRET_A}`, `key=${SECRET_A}&Size=8`, `key=${SECRET_A}&STEP=60`, `key=${SECRET_A}&otphashmode=Sha256`,
+    `key=${SECRET_A}&Type=Hotp`]) {
+    equal(totp.parseOtpField(value), null, `KeeOtp ${value}: a name KeePassXC would ignore gives no code`);
+  }
+
+  // Labels are optional, as KeePassXC reads them.
+  equal(totp.parseOtpField(`otpauth://totp?secret=${SECRET_A}&digits=8`),
+    { secret: SECRET_A, algorithm: 'SHA1', digits: 8, period: 30, encoder: null }, 'an otpauth URI without a label is read');
+  equal(totp.parseOtpField(`otpauth://totp/?secret=${SECRET_A}`).secret, SECRET_A, 'and one with an empty label');
+  equal(totp.parseOtpField(`otpauth:totp?secret=${SECRET_A}`), null, 'but not one without the two slashes');
+  equal(totp.parseOtpField(`otpauth://totpx?secret=${SECRET_A}`), null, 'nor another type');
   equal(totp.parseOtpField(uri('&period=86400')).period, 86400, 'a period of a day is allowed');
   equal(totp.parseOtpField(uri('&period=90')).period, 90, 'any period in range is allowed');
   for (const [name, expected] of [['SHA256', 'SHA256'], ['sha256', 'SHA256'], ['SHA-512', 'SHA512'], ['HMAC-SHA-256', 'SHA256'], ['Sha1', 'SHA1'], ['', 'SHA1']]) {
     equal(totp.normalizeAlgorithm(name), expected, `algorithm "${name}" reads as ${expected}`);
   }
-  equal(totp.parseOtpField(`OTPAUTH://TOTP/A?ALGORITHM=SHA256&Secret=${SECRET_A}&DIGITS=8#label`),
-    { secret: SECRET_A, algorithm: 'SHA256', digits: 8, period: 30, encoder: null },
-    'scheme, type and parameter names are read without regard to case, in any order, before a fragment');
   equal(totp.parseOtpField('otpauth://totp/ACME%20Co:jane%40example.com?issuer=ACME%20Co&secret=jbsw%20y3dp%20ehpk%203pxp'),
     { secret: SECRET_A, algorithm: 'SHA1', digits: 6, period: 30, encoder: null }, 'percent-encoded labels and secrets are read');
   equal(totp.parseOtpField('otpauth://totp/A?secret=%E0%A4%A&digits=6'), null, 'a malformed percent escape is not a secret');
@@ -269,6 +329,20 @@ async function checkParameters() {
   equal(totp.readSettings({ otp: 'otpauth://totp/A?issuer=A' }), null, 'an otpauth URI without a secret gives no code');
   equal(totp.readSettings({ 'TimeOtp-Secret-Base32': SECRET_A, 'TimeOtp-Algorithm': 'HMAC-SHA-384' }), null,
     'an unsupported TimeOtp algorithm gives no code');
+  // KeePassXC reads HMAC-SHA-256, HMAC-SHA-512, SHA256 and SHA512 here in
+  // any case, untrimmed, and everything else as SHA-1.
+  for (const [name, expected] of [['HMAC-SHA-256', 'SHA256'], ['hmac-sha-512', 'SHA512'], ['SHA256', 'SHA256'], ['Sha512', 'SHA512'],
+    ['HMAC-SHA-1', 'SHA1'], ['HMAC-SHA1', 'SHA1'], ['   ', 'SHA1'], ['', 'SHA1']]) {
+    const settings = totp.readSettings({ 'TimeOtp-Secret-Base32': SECRET_A, 'TimeOtp-Algorithm': name });
+    equal(settings && settings.algorithm, expected, `TimeOtp-Algorithm ${JSON.stringify(name)} reads as ${expected}`);
+  }
+  for (const name of ['SHA-256', 'HMAC-SHA256', 'HMAC-SHA512', ' HMAC-SHA-256 ', 'MD5']) {
+    equal(totp.readSettings({ 'TimeOtp-Secret-Base32': SECRET_A, 'TimeOtp-Algorithm': name }), null,
+      `TimeOtp-Algorithm ${JSON.stringify(name)}, which KeePassXC reads as SHA-1, gives no code`);
+  }
+  for (const name of ['TimeOtp-Secret', 'TimeOtp-Secret-Hex', 'TimeOtp-Secret-Base64']) {
+    equal(totp.readSettings({ [name]: SECRET_A }), null, `${name} is not read, as in KeePassXC`);
+  }
   equal(await totp.generate({ secret: 'not base32!' }, at(59)), null, 'generate refuses an invalid secret');
   equal(await totp.generate(null, at(59)), null, 'generate refuses missing settings');
 }

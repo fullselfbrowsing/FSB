@@ -5,15 +5,18 @@
  *
  *   1. Hosts: www., case, trailing dots, IDN, look-alikes, IP addresses,
  *      local-network names and the scheme a bare host takes.
- *   2. Ports, and https logins never filling http pages.
+ *   2. Ports (a bare host's port is read against the scheme it takes), and
+ *      https logins never filling http pages.
  *   3. Subdomains follow KeePassXC's rule: allowed unless the entry is
  *      FSB_Match=exact, never under a public suffix, and never between
  *      sibling subdomains.
  *   4. The cases that once let a login leak to another site under the same
  *      suffix (maybank2u.com.my and evil.com.my, duckdns.org, shared hosting).
  *   5. Every website an entry names: URL and the KP2A_URL* fields.
- *   6. Ranking tiers, requireUnique and the candidates agents see.
- *   7. resolveLogin's results and codes, with and without a credential id.
+ *   6. Ranking tiers, requireUnique and the candidates agents see, and
+ *      results that never serialise an entry's secrets.
+ *   7. resolveLogin's results, codes and messages, with and without a
+ *      credential id.
  *   8. Recycle Bin, BrowserHideEntry and BrowserSkipAutoSubmit.
  *   9. The module loads as a classic script in a service-worker-shaped
  *      context.
@@ -140,6 +143,32 @@ function checkPortsAndSchemes() {
     equal(tierOf(host, `http://${host}/`), 'exact', `bare ${host} fills its http page`);
   }
 
+  // An explicit port is compared with the port the page is on.
+  equal(tierOf('http://example.com:443', 'https://example.com/'), 'exact', 'an http website on 443 fills https on its default port');
+  equal(tierOf('http://example.com:443', 'http://example.com/'), null, 'but not plain http on 80');
+  equal(tierOf('https://example.com:80', 'http://example.com/'), 'needs_https', 'an https website on 80 is refused on http there');
+  equal(match.matchSite('https://example.com', { hostname: 'example.com', port: '443', protocol: 'https:' }), 'exact',
+    "a hand-built page on its scheme's default port counts as having none");
+  equal(match.matchSite('http://localhost:3000', { hostname: 'localhost', port: 3000, protocol: 'http:' }), 'exact', 'a numeric port is read too');
+
+  console.log('\n--- a bare host with a port ---');
+  equal(match.parseHostTarget('nas.local:80'), { hostname: 'nas.local', port: '', protocol: null }, "nas.local:80 is on http's default port");
+  equal(match.parseHostTarget('192.168.1.1:443'), { hostname: '192.168.1.1', port: '443', protocol: null }, "192.168.1.1:443 keeps 443, which is not http's default");
+  equal(match.parseHostTarget('example.com:443'), { hostname: 'example.com', port: '', protocol: null }, "example.com:443 is on https's default port");
+  equal(match.parseHostTarget('example.com:80'), { hostname: 'example.com', port: '80', protocol: null }, 'example.com:80 keeps 80');
+  for (const host of ['192.168.1.1', 'nas.local', 'localhost', 'printer.lan', '[::1]']) {
+    equal(tierOf(`${host}:443`, `http://${host}/`), null, `${host}:443 never fills plain http on port 80`);
+    equal(tierOf(`${host}:443`, `https://${host}/`), 'exact', `${host}:443 fills https, which is on 443`);
+    equal(tierOf(`${host}:443`, `http://${host}:443/`), 'exact', `and http on 443`);
+    equal(tierOf(`${host}:80`, `http://${host}/`), 'exact', `${host}:80 fills its http page`);
+    equal(tierOf(`${host}:80`, `http://${host}:8080/`), null, `${host}:80 does not fill another port`);
+  }
+  equal(match.matchSite('nas.local:443', 'http://nas.local/'), null, 'matchSite agrees for nas.local:443');
+  equal(match.matchSite('localhost:80', 'http://localhost/'), 'exact', 'and for localhost:80');
+  equal(tierOf('example.com:443', 'https://example.com/'), 'exact', 'example.com:443 fills https');
+  equal(tierOf('example.com:80', 'http://example.com/'), 'needs_https', 'example.com:80 is https on port 80, so plain http is refused');
+  equal(tierOf('example.com:80', 'https://example.com/'), null, 'and https on 443 is another port');
+
   equal(match.matchSite('https://example.com', 'chrome://settings'), null, 'non-web pages never match');
   equal(match.matchSite('https://example.com', 'example.com'), null, 'a page must carry its scheme');
   equal(match.parsePageUrl('https://Example.com:8443/x?y#z'), { hostname: 'example.com', port: '8443', protocol: 'https:' }, 'parsePageUrl');
@@ -224,6 +253,16 @@ function checkSuffixLeaks() {
   equal(tierOf('nas.duckdns.org', 'https://admin.nas.duckdns.org'), 'subdomain', 'a dynamic-DNS name fills its own subdomains');
   equal(tierOf('duckdns.org', 'https://evil.duckdns.org'), null, "the dynamic-DNS provider's own login never fills its customers' names");
   equal(tierOf('com.my', 'https://maybank2u.com.my'), null, 'a country suffix never fills the sites under it');
+
+  // Public suffixes whose provider signs people in on the suffix itself:
+  // a login imported for the provider must not fill its customers' sites.
+  for (const suffix of ['pythonanywhere.com', 'myqnapcloud.com', 'carrd.co', 'dyndns.org', 'no-ip.org', 'hopto.org', 'freeddns.org',
+    'synology.me', 'replit.dev', 'notion.site', 'square.site', 'framer.website', 'typedream.app', 'beget.app']) {
+    equal(tierOf(`https://www.${suffix}/login/`, `https://evil.${suffix}`), null, `a login for www.${suffix} does not fill evil.${suffix}`);
+    equal(tierOf(`https://www.${suffix}/login/`, `https://${suffix}/account`), 'exact', `but still fills ${suffix} itself`);
+  }
+  const leaking = match.PUBLIC_SUFFIXES.filter((suffix) => tierOf(suffix, `https://customer.${suffix}`) !== null);
+  equal(leaking, [], 'no listed suffix fills a subdomain under it');
 }
 
 function checkExtraUrls() {
@@ -267,6 +306,22 @@ function checkExtraUrls() {
   equal(match.siteUrlFor('nas.local'), 'http://nas.local', 'a bare local-network host takes http');
   equal(match.siteUrlFor('example.com'), 'https://example.com', 'a bare public host takes https');
   equal(match.siteUrlFor('chrome://settings'), null, 'a non-web page has no website');
+
+  // A bare host's port survives being stored, and so does what it matches.
+  equal(match.siteUrlFor('192.168.1.1:443'), 'http://192.168.1.1:443', "siteUrlFor keeps a bare host's port that is not its scheme's default");
+  equal(match.siteUrlFor('nas.local:443'), 'http://nas.local:443', 'for a local-network name too');
+  equal(match.siteUrlFor('nas.local:80'), 'http://nas.local', 'and drops one that is');
+  equal(match.siteUrlFor('example.com:443'), 'https://example.com', "https's default port is dropped");
+  equal(match.siteUrlFor('example.com:80'), 'https://example.com:80', 'port 80 on a public host is kept, with https');
+  equal(match.siteHosts({ URL: '192.168.1.1:443', KP2A_URL: 'nas.local:80', KP2A_URL_1: 'example.com:443', KP2A_URL_2: 'localhost:443' }),
+    ['192.168.1.1:443', 'nas.local', 'example.com', 'localhost:443'], 'siteHosts reads bare ports the same way');
+  const pages = ['http://192.168.1.1/', 'https://192.168.1.1/', 'http://192.168.1.1:443/', 'http://nas.local/', 'https://nas.local/',
+    'http://nas.local:443/', 'http://example.com/', 'https://example.com/', 'https://example.com:80/', 'http://localhost:3000/', 'http://localhost/'];
+  for (const bare of ['192.168.1.1:443', 'nas.local:80', 'nas.local:443', 'example.com:443', 'example.com:80', 'localhost:3000']) {
+    const stored = match.siteUrlFor(bare);
+    const same = pages.every((page) => match.matchSite(stored, page) === match.matchSite(bare, page));
+    check(same, `${bare} stored as ${stored} matches the same pages`);
+  }
 }
 
 function checkRanking() {
@@ -316,6 +371,28 @@ function checkRanking() {
   for (let i = 0; i < 15; i++) crowd.push(login('https://crowd.example', { modified: i }));
   equal(match.resolveLogin(crowd, 'https://crowd.example', { requireUnique: true }).candidates.length, 10, 'at most 10 candidates come back');
 
+  console.log('\n--- results never carry secrets when serialised ---');
+  const secretEntry = login('https://secret.example', {
+    modified: 50, fields: { Password: 'secret-pw', otp: 'otpauth://totp/x?secret=AAAA', Notes: 'private note' },
+  });
+  const other = login('https://secret.example', { modified: 1 });
+  const found = match.resolveLogin([other, secretEntry], 'https://secret.example/login');
+  check(found.ok && found.entry === secretEntry && found.id === secretEntry.id, 'the entry to fill is on the result, under entry');
+  equal(Object.keys(found), ['ok', 'id', 'tier', 'url', 'matches'], 'but not among its enumerable keys');
+  equal(found.matches, [
+    { id: secretEntry.id, tier: 'exact', url: 'https://secret.example' },
+    { id: other.id, tier: 'exact', url: 'https://secret.example' },
+  ], 'matches list ids, tiers and websites only');
+  const ranked2 = match.rankLogins([secretEntry], 'https://secret.example');
+  check(ranked2.matches[0].entry === secretEntry, 'rankLogins also keeps the entry under entry');
+  const serialised = [
+    JSON.stringify(found), JSON.stringify({ ...found }), JSON.stringify(structuredClone(found)),
+    JSON.stringify(ranked2), JSON.stringify(structuredClone(ranked2)),
+  ];
+  check(serialised.every((text) => !text.includes('secret-pw') && !text.includes('otpauth') && !text.includes('private note')),
+    'JSON.stringify, object spread and structured cloning carry no password, otp or notes');
+  check({ ...found }.entry === undefined && structuredClone(found).entry === undefined, 'and drop the entry altogether');
+
   const long = login('https://long.example', { title: 't'.repeat(500), username: 'u'.repeat(500), fields: { Password: 'secret-pw', otp: 'otpauth://totp/x?secret=AAAA' } });
   const described = match.describeCandidate(long);
   equal(Object.keys(described), ['id', 'title', 'username', 'group'], 'a candidate carries no other field');
@@ -338,6 +415,15 @@ function checkResolve() {
   check(/never fills/.test(insecure.message), 'and says FSB never fills it there');
   const plainHttp = match.resolveLogin(entries, 'http://other.example');
   check(plainHttp.code === 'credential_not_found' && /http:\/\/ page/.test(plainHttp.message), 'on an http page, not-found explains the https rule');
+  // On an http subdomain the page's host is not where the login is saved,
+  // so the message names only the scheme.
+  const onSubById = match.resolveLogin(entries, 'http://login.bank.com', { id: bank.id });
+  equal(onSubById.code, 'credential_needs_https', 'an https login seen from an http subdomain is credential_needs_https');
+  check(/saved for https:\/\/ only/.test(onSubById.message) && !onSubById.message.includes('https://login.bank.com'),
+    'and the message does not say it is saved for the subdomain');
+  const onSub = match.resolveLogin(entries, 'http://login.bank.com');
+  check(onSub.code === 'credential_needs_https' && /https:\/\/ only/.test(onSub.message) && !onSub.message.includes('https://login.bank.com'),
+    'nor without a credential id');
   const withHttp = match.resolveLogin([bank, login('http://bank.com', { title: 'Plain' })], 'http://bank.com');
   check(withHttp.ok && withHttp.entry.fields.Title === 'Plain', 'an http login still fills when an https one is withheld');
 

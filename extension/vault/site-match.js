@@ -9,12 +9,15 @@
  *   - Only http and https pages are considered.
  *   - A website saved without a scheme takes defaultSchemeForHost: http for
  *     IP addresses, single-label and local-network names, https otherwise.
+ *     A port it carries is read against that scheme, so "nas.local:80" is
+ *     http://nas.local and "192.168.1.1:443" is http://192.168.1.1:443.
  *   - A website saved with https never fills an http page. That comes back
  *     as its own result, needs_https, so callers refuse with
  *     credential_needs_https rather than offer to type the login there. A
  *     website saved with http fills either.
- *   - A website with a port fills only that port. One without a port fills
- *     only a page on its scheme's default port.
+ *   - A website with a port fills only pages on that port, where a page
+ *     without a port is on its scheme's default (80 for http, 443 for
+ *     https). A website without a port fills only pages without one.
  *   - IP addresses match only themselves.
  *   - Otherwise the page's host must equal the website's host, or be a
  *     subdomain of it. Subdomains count only when the entry is not marked
@@ -24,6 +27,10 @@
  *   - A leading "www." is ignored on both sides.
  * There is no matching between sibling subdomains: a login for
  * accounts.example.com does not fill mail.example.com.
+ *
+ * KeePassXC looks public suffixes up in the whole Public Suffix List. FSB
+ * keeps part of that list in PUBLIC_SUFFIXES below, so for a suffix missing
+ * there FSB may fill a subdomain KeePassXC would not.
  *
  * Ranking: an exact host beats a subdomain; within each tier the most
  * recently modified entry comes first.
@@ -42,6 +49,13 @@
  *   }
  * Entries in the Recycle Bin or marked BrowserHideEntry are left out unless
  * includeHidden is set; isAgentVisible gives the same answer for lists.
+ * Expiry times are not checked here: a caller that keeps expired entries
+ * from agents drops them before matching.
+ *
+ * Results from rankLogins and resolveLogin hold the matched entry, secrets
+ * and all, in a non-enumerable `entry` property, so JSON.stringify, object
+ * spread and structured cloning leave it out. Read the fields to fill from
+ * it; never copy it into a reply.
  *
  * Loads as a classic script (importScripts in the service worker, or a
  * <script> tag), where it sets self.FsbVaultSiteMatch, and under Node's
@@ -50,9 +64,13 @@
 (function initFsbVaultSiteMatch(root) {
   'use strict';
 
-  // Suffixes under which unrelated parties each get their own name. A
-  // website whose host is one of these never matches the hosts under it.
-  // Adding an entry only ever makes matching stricter.
+  // Suffixes under which unrelated parties each get their own name, taken
+  // from the Public Suffix List (publicsuffix.org). A website whose host is
+  // one of these never matches the hosts under it. That matters most where
+  // the provider's own sign-in page sits on the suffix itself (a login saved
+  // for pythonanywhere.com must not fill evil.pythonanywhere.com), so add
+  // such a suffix whenever one comes up. Adding an entry only ever makes
+  // matching stricter.
   const PUBLIC_SUFFIXES = new Set([
     // Multi-level country suffixes.
     'co.uk', 'co.jp', 'co.kr', 'co.in', 'co.nz', 'co.za', 'co.il', 'co.id',
@@ -63,17 +81,23 @@
     'net.au', 'net.br',
     'ac.uk', 'ac.jp', 'ne.jp', 'nhs.uk',
     'edu.au', 'edu.cn',
-    // Shared hosting and dynamic DNS, where every customer gets a subdomain.
+    // Shared hosting and site builders, where every customer gets a subdomain.
     'github.io', 'githubusercontent.com', 'gitlab.io', 'bitbucket.io', 'codeberg.page',
     'vercel.app', 'now.sh', 'netlify.app', 'pages.dev', 'workers.dev', 'r2.dev',
-    'web.app', 'firebaseapp.com', 'appspot.com', 'blogspot.com',
+    'web.app', 'firebaseapp.com', 'appspot.com', 'blogspot.com', 'run.app', 'cloudfunctions.net',
     'herokuapp.com', 'onrender.com', 'fly.dev', 'up.railway.app', 'deno.dev',
     'azurewebsites.net', 'azurestaticapps.net', 'cloudfront.net', 'amplifyapp.com',
-    's3.amazonaws.com', 'elasticbeanstalk.com',
-    'glitch.me', 'surge.sh', 'repl.co', 'readthedocs.io', 'webflow.io',
-    'myshopify.com', 'wixsite.com', 'neocities.org',
+    's3.amazonaws.com', 'elasticbeanstalk.com', 'supabase.co', 'trycloudflare.com',
+    'glitch.me', 'surge.sh', 'repl.co', 'replit.dev', 'readthedocs.io', 'webflow.io', 'csb.app',
+    'pythonanywhere.com', 'beget.app',
+    'myshopify.com', 'wixsite.com', 'neocities.org', 'carrd.co', 'notion.site', 'square.site',
+    'framer.website', 'typedream.app',
     'ngrok.io', 'ngrok.app', 'ngrok-free.app',
-    'duckdns.org', 'ddns.net',
+    // Dynamic DNS and the names NAS and router makers hand out.
+    'duckdns.org', 'ddns.net', 'dyndns.org', 'no-ip.org', 'hopto.org', 'zapto.org', 'sytes.net',
+    'freeddns.org', 'dynu.net', 'dynv6.net', 'dedyn.io',
+    'myqnapcloud.com', 'synology.me', 'myds.me', 'diskstation.me', 'dscloud.me', 'i234.me',
+    'myfritz.net',
   ]);
 
   // Names that resolve only on a local network: mDNS (.local), home.arpa
@@ -85,6 +109,7 @@
 
   const MATCH = Object.freeze({ EXACT: 'exact', SUBDOMAIN: 'subdomain', NEEDS_HTTPS: 'needs_https' });
   const TIER_ORDER = Object.freeze({ exact: 0, subdomain: 1, needs_https: 2 });
+  const DEFAULT_PORTS = Object.freeze({ 'http:': '80', 'https:': '443' });
 
   const HOST_PATTERN = /^[a-z0-9.-]+$/;
   const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
@@ -159,10 +184,21 @@
 
   // ---- URLs ---------------------------------------------------------------
 
+  function parseUrl(text) {
+    try {
+      return new URL(text);
+    } catch (_error) {
+      return null;
+    }
+  }
+
   /**
    * A URL or bare host as { hostname, port, protocol }, where protocol is
-   * 'http:', 'https:', or null for a bare host such as "example.com". Returns
-   * null for anything that is not an http(s) origin with a plausible host.
+   * 'http:', 'https:', or null for a bare host such as "example.com". The
+   * port is '' when it is the scheme's default, and a bare host's port is
+   * read against the scheme defaultSchemeForHost gives it: "nas.local:80"
+   * has none, "192.168.1.1:443" keeps 443. Returns null for anything that is
+   * not an http(s) origin with a plausible host.
    */
   function parseHostTarget(input) {
     if (typeof input !== 'string') return null;
@@ -170,16 +206,16 @@
     if (!trimmed || trimmed.length > MAX_URL_LENGTH) return null;
     const hasScheme = SCHEME_PATTERN.test(trimmed);
     if (!hasScheme && (OPAQUE_SCHEME_PATTERN.test(trimmed) || /^[^/?#]*@/.test(trimmed))) return null;
-    let url;
-    try {
-      url = new URL(hasScheme ? trimmed : 'https://' + trimmed);
-    } catch (_error) {
-      return null;
-    }
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    // A bare host is parsed as https first, only to find its hostname.
+    const url = parseUrl(hasScheme ? trimmed : 'https://' + trimmed);
+    if (!url || (url.protocol !== 'https:' && url.protocol !== 'http:')) return null;
     const hostname = normalizeHostname(url.hostname);
     if (!hostname) return null;
-    return { hostname, port: url.port || '', protocol: hasScheme ? url.protocol : null };
+    if (hasScheme) return { hostname, port: url.port || '', protocol: url.protocol };
+    const scheme = defaultSchemeForHost(hostname);
+    const again = scheme === url.protocol ? url : parseUrl(scheme + '//' + trimmed);
+    if (!again || normalizeHostname(again.hostname) !== hostname) return null;
+    return { hostname, port: again.port || '', protocol: null };
   }
 
   /** A website as matched: its scheme filled in from the host when missing. */
@@ -324,9 +360,15 @@
     if (typeof page === 'string') return parsePageUrl(page);
     if (!page || typeof page !== 'object' || (page.protocol !== 'http:' && page.protocol !== 'https:')) return null;
     const hostname = normalizeHostname(page.hostname);
-    const port = page.port === undefined || page.port === null ? '' : String(page.port);
+    let port = page.port === undefined || page.port === null ? '' : String(page.port);
     if (!hostname || !/^\d{0,5}$/.test(port)) return null;
+    if (port === DEFAULT_PORTS[page.protocol]) port = '';
     return { hostname, port, protocol: page.protocol };
+  }
+
+  // The port a page is on, with its scheme's default filled in.
+  function pagePort(target) {
+    return target.port || DEFAULT_PORTS[target.protocol];
   }
 
   /**
@@ -338,7 +380,7 @@
     const site = parseSite(siteUrl);
     const target = asPage(page);
     if (!site || !target) return null;
-    if (site.port ? site.port !== target.port : target.port !== '') return null;
+    if (site.port ? site.port !== pagePort(target) : target.port !== '') return null;
     const tier = hostTier(site.hostname, target.hostname, !!(options && options.exactOnly));
     if (!tier) return null;
     if (site.protocol === 'https:' && target.protocol === 'http:') return MATCH.NEEDS_HTTPS;
@@ -371,17 +413,24 @@
   function compareRanked(a, b) {
     return TIER_ORDER[a.tier] - TIER_ORDER[b.tier]
       || modifiedTime(b.entry) - modifiedTime(a.entry)
-      || (String(a.entry.id) < String(b.entry.id) ? -1 : String(a.entry.id) > String(b.entry.id) ? 1 : 0);
+      || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   }
 
   function listOf(entries) {
     return Array.isArray(entries) ? entries : [];
   }
 
+  // Attaches the entry so that only code which asks for it by name sees it:
+  // JSON.stringify, object spread and structured cloning skip it.
+  function withEntry(result, entry) {
+    Object.defineProperty(result, 'entry', { value: entry, enumerable: false });
+    return result;
+  }
+
   /**
    * Every entry (from an array) that fills the page, best first, as
-   * { entry, tier, url }, and whether any other entry was withheld only
-   * because the page is http.
+   * { id, tier, url } with the entry itself in a non-enumerable `entry`,
+   * and whether any other entry was withheld only because the page is http.
    */
   function rankLogins(entries, page, options) {
     const target = asPage(page);
@@ -394,7 +443,7 @@
       const best = matchEntry(entry, target);
       if (!best) continue;
       if (best.tier === MATCH.NEEDS_HTTPS) needsHttps = true;
-      else matches.push({ entry, tier: best.tier, url: best.url });
+      else matches.push(withEntry({ id: String(entry.id), tier: best.tier, url: best.url }, entry));
     }
     matches.sort(compareRanked);
     return { matches, needsHttps };
@@ -419,16 +468,25 @@
     return Object.assign({ ok: false, code, message }, extra || {});
   }
 
+  // The best match, with every match as { id, tier, url } beside it.
+  function success(matches) {
+    const best = matches[0];
+    const summary = matches.map((match) => ({ id: match.id, tier: match.tier, url: match.url }));
+    return withEntry({ ok: true, id: best.id, tier: best.tier, url: best.url, matches: summary }, best.entry);
+  }
+
   /**
    * The login to fill on a page, from an array of entries.
    *   options.id             fill this entry, which must still match the page;
    *   options.requireUnique  without an id, refuse when several entries share
    *                          the best tier, returning them as candidates;
    *   options.includeHidden  also consider Recycle Bin and hidden entries.
-   * Returns { ok: true, entry, tier, url, matches } or
+   * Returns { ok: true, id, tier, url, matches } with the entry to fill in a
+   * non-enumerable `entry` and matches as [{ id, tier, url }], or
    * { ok: false, code, message, host[, candidates] } with code one of
    * invalid_request, credential_not_found, credential_needs_https,
-   * credential_domain_mismatch or multiple_credentials.
+   * credential_domain_mismatch or multiple_credentials. Messages never name
+   * the website a login is saved for, only the page.
    */
   function resolveLogin(entries, pageUrl, options) {
     const opts = options || {};
@@ -443,12 +501,12 @@
     if (requested) {
       const pool = listOf(entries).filter((entry) => entry && String(entry.id) === requested);
       const { matches, needsHttps } = rankLogins(pool, target, opts);
-      if (matches.length > 0) return { ok: true, entry: matches[0].entry, tier: matches[0].tier, url: matches[0].url, matches };
+      if (matches.length > 0) return success(matches);
       const visible = pool.some((entry) => opts.includeHidden || isAgentVisible(entry));
       if (!visible) return failure('credential_not_found', 'No saved login has that id', { host });
       if (needsHttps) {
         return failure('credential_needs_https',
-          'That login is saved for https://' + target.hostname + ', and FSB never fills it on an http:// page', { host });
+          'That login is saved for https:// only, and FSB never fills it on this http:// page', { host });
       }
       return failure('credential_domain_mismatch', 'That login is not saved for ' + host + httpNote, { host });
     }
@@ -457,7 +515,8 @@
     if (matches.length === 0) {
       if (needsHttps) {
         return failure('credential_needs_https',
-          'A login is saved for https://' + target.hostname + ', and FSB never fills it on an http:// page', { host });
+          'A saved login matches ' + host + ' but is saved for https:// only, and FSB never fills it on this http:// page',
+          { host });
       }
       return failure('credential_not_found', 'No saved login matches ' + host + httpNote, { host });
     }
@@ -467,7 +526,7 @@
         'Several saved logins match ' + host + '. Pass credential_id to choose one.',
         { host, candidates: topTier.slice(0, MAX_CANDIDATES).map((match) => describeCandidate(match.entry)) });
     }
-    return { ok: true, entry: matches[0].entry, tier: matches[0].tier, url: matches[0].url, matches };
+    return success(matches);
   }
 
   const api = Object.freeze({

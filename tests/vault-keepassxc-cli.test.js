@@ -18,7 +18,9 @@
  * One-time codes: for each form KeePassXC reads (otpauth URIs, KeeOtp values,
  * 'TOTP Settings' with 'TOTP Seed', KeePass 2's TimeOtp-* fields, Steam, and
  * the URIs extension/vault/totp.js writes), keepassxc-cli's code equals the
- * one FsbVaultTotp computes.
+ * one FsbVaultTotp computes. For each entry the two read differently, as
+ * extension/vault/totp.js lists them, FSB shows no code (or, for Steam,
+ * Steam's code) and keepassxc-cli shows what that list says it shows.
  *
  * keepassxc-cli is not on CI's root runner, so this file is not in the npm
  * test chain; it prints SKIP and exits 0 when the CLI is absent.
@@ -150,15 +152,103 @@ const OTP_ENTRIES = Object.freeze([
   ['TimeOtp fields', { 'TimeOtp-Secret-Base32': OTP_SECRET_B, 'TimeOtp-Algorithm': 'HMAC-SHA-256', 'TimeOtp-Length': '8', 'TimeOtp-Period': '60' }],
   ['TOTP Settings before otp', { 'TOTP Settings': '30;6', 'TOTP Seed': OTP_SECRET_A, otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}` }],
   ['otp before TimeOtp', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}`, 'TimeOtp-Secret-Base32': OTP_SECRET_C }],
+  ['otpauth without a label', { otp: `otpauth://totp?secret=${OTP_SECRET_A}&digits=8` }],
+  ['otpauth algorithm in mixed case', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_C}&algorithm=Sha512` }],
+  ['otpauth algorithm SHA-1 spelled with a hyphen', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=SHA-1` }],
+  ['KeeOtp otpHashMode in capitals', { otp: `key=${OTP_SECRET_C}&otpHashMode=SHA512` }],
+  ['TOTP Settings holding an otpauth URI', { 'TOTP Settings': `otpauth://totp/T:u?secret=${OTP_SECRET_B}&digits=8`, 'TOTP Seed': OTP_SECRET_A }],
+  ['TOTP Settings holding a KeeOtp value', { 'TOTP Settings': `key=${OTP_SECRET_B}&size=8` }],
+  ['empty TOTP Settings beside a TOTP Seed', { 'TOTP Settings': '', 'TOTP Seed': OTP_SECRET_A, otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}` }],
+  ['TimeOtp-Algorithm SHA256', { 'TimeOtp-Secret-Base32': OTP_SECRET_B, 'TimeOtp-Algorithm': 'SHA256' }],
+  ['TimeOtp-Algorithm hmac-sha-512', { 'TimeOtp-Secret-Base32': OTP_SECRET_C, 'TimeOtp-Algorithm': 'hmac-sha-512' }],
+  ['TimeOtp-Algorithm HMAC-SHA1', { 'TimeOtp-Secret-Base32': OTP_SECRET_B, 'TimeOtp-Algorithm': 'HMAC-SHA1' }],
   ['written by FSB', { otp: totp.buildOtpUri({ secret: OTP_SECRET_C, algorithm: 'SHA512', digits: 7, period: 45 }, { title: 'A (b) & c', username: 'j@x.y' }) }],
   ['written by FSB for Steam', { otp: totp.buildOtpUri({ secret: OTP_SECRET_A, encoder: 'steam' }, { title: 'Steam', username: 'gamer' }) }],
 ]);
+
+// Entries the two apps read differently, as extension/vault/totp.js lists
+// them: [title, fields, fsb, keepassxc], where
+//   fsb        is null when FSB shows no code, or fields whose code FSB shows;
+//   keepassxc  is fields whose code keepassxc-cli shows, 'code' for a code
+//              FSB cannot compute (an empty key, 5 or 11 digits, a Steam code
+//              of another length or period), 'error' when it prints an error
+//              instead, or null when it has no code.
+const sha1Of = (secret) => ({ otp: `otpauth://totp/T:u?secret=${secret}` });
+const OTP_DIFFERENCES = Object.freeze([
+  ['algorithm SHA-256 with a hyphen', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=SHA-256` }, null, sha1Of(OTP_SECRET_B)],
+  ['algorithm HMAC-SHA256', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=HMAC-SHA256` }, null, sha1Of(OTP_SECRET_B)],
+  ['algorithm MD5', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=MD5` }, null, sha1Of(OTP_SECRET_B)],
+  ['KeeOtp otpHashMode SHA-256', { otp: `key=${OTP_SECRET_B}&otpHashMode=SHA-256` }, null, sha1Of(OTP_SECRET_B)],
+  ['TimeOtp-Algorithm HMAC-SHA256', { 'TimeOtp-Secret-Base32': OTP_SECRET_B, 'TimeOtp-Algorithm': 'HMAC-SHA256' }, null, sha1Of(OTP_SECRET_B)],
+  ['TimeOtp-Algorithm with spaces', { 'TimeOtp-Secret-Base32': OTP_SECRET_B, 'TimeOtp-Algorithm': ' HMAC-SHA-256 ' }, null, sha1Of(OTP_SECRET_B)],
+  ['DIGITS in capitals', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&DIGITS=8` }, null, sha1Of(OTP_SECRET_A)],
+  ['ALGORITHM in capitals', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&ALGORITHM=SHA256` }, null, sha1Of(OTP_SECRET_B)],
+  ['Secret with a capital', { otp: `otpauth://totp/T:u?Secret=${OTP_SECRET_A}` }, null, 'code'],
+  ['KeeOtp otphashmode in lower case', { otp: `key=${OTP_SECRET_B}&otphashmode=Sha256` }, null, sha1Of(OTP_SECRET_B)],
+  ['KeeOtp Size with a capital', { otp: `key=${OTP_SECRET_A}&Size=8` }, null, sha1Of(OTP_SECRET_A)],
+  ['otpauth hotp', { otp: `otpauth://hotp/T:u?secret=${OTP_SECRET_B}&counter=0` }, null, sha1Of(OTP_SECRET_B)],
+  ['otpauth of another type', { otp: `otpauth://steam/T:u?secret=${OTP_SECRET_B}` }, null, sha1Of(OTP_SECRET_B)],
+  ['KeeOtp type=Hotp', { otp: `key=${OTP_SECRET_B}&type=Hotp` }, null, sha1Of(OTP_SECRET_B)],
+  ['5 digits', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&digits=5` }, null, 'code'],
+  ['11 digits', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&digits=11` }, null, 'code'],
+  ['TimeOtp-Length 11', { 'TimeOtp-Secret-Base32': OTP_SECRET_A, 'TimeOtp-Length': '11' }, null, 'code'],
+  ['TimeOtp-Period 0', { 'TimeOtp-Secret-Base32': OTP_SECRET_A, 'TimeOtp-Period': '0' }, null, 'error'],
+  ['a secret cut short', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}A` }, null, 'code'],
+  ['otp with spaces around it', { otp: `  otpauth://totp/T:u?secret=${OTP_SECRET_A}  ` }, sha1Of(OTP_SECRET_A), null],
+  ['empty TOTP Settings without a seed', { 'TOTP Settings': '', otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}` }, sha1Of(OTP_SECRET_B), null],
+  ['empty otp before TimeOtp fields', { otp: '', 'TimeOtp-Secret-Base32': OTP_SECRET_C }, sha1Of(OTP_SECRET_C), null],
+  // Steam's code for FSB; for KeePassXC, a six-digit SHA-1 code, then a
+  // six-character Steam code and one with a 60-second period.
+  ['Steam encoder in capitals', { otp: `otpauth://totp/S:u?secret=${OTP_SECRET_B}&encoder=Steam` },
+    { 'TOTP Settings': '30;S', 'TOTP Seed': OTP_SECRET_B }, sha1Of(OTP_SECRET_B)],
+  ['Steam without digits', { otp: `otpauth://totp/S:u?secret=${OTP_SECRET_B}&encoder=steam` },
+    { 'TOTP Settings': '30;S', 'TOTP Seed': OTP_SECRET_B }, 'code'],
+  ['Steam with a 60-second period', { otp: `otpauth://totp/S:u?secret=${OTP_SECRET_B}&encoder=steam&digits=5&period=60` },
+    { 'TOTP Settings': '30;S', 'TOTP Seed': OTP_SECRET_B }, 'code'],
+]);
+
+// The codes for these fields just before and just after run(), since a
+// code can roll over while the CLI runs; either counts.
+async function codesAround(fields, run) {
+  const before = await totp.codeForFields(fields, { time: Date.now() });
+  const result = await run();
+  const after = await totp.codeForFields(fields, { time: Date.now() });
+  return { result, codes: [before, after] };
+}
+
+async function checkOneTimeCodeDifferences(file, password) {
+  console.log('\n--- where KeePassXC reads an entry differently, FSB shows no code or Steam\'s ---');
+  const show = (title) => cli(['show', '-q', '-t', file, title], { password });
+  for (const [title, fields, fsbFields, keepassxc] of OTP_DIFFERENCES) {
+    if (fsbFields === null) {
+      check(await totp.codeForFields(fields, { time: Date.now() }) === null, `${title}: FSB shows no code`);
+    } else {
+      const fsb = await codesAround(fsbFields, () => totp.codeForFields(fields, { time: Date.now() }));
+      check(fsb.result !== null && fsb.codes.includes(fsb.result), `${title}: FSB shows ${fsb.result}`);
+    }
+    const kx = keepassxc !== null && typeof keepassxc === 'object'
+      ? await codesAround(keepassxc, () => show(title))
+      : { result: show(title), codes: [] };
+    const shown = kx.result;
+    const printed = shown.stdout.trim();
+    const said = printed || shown.stderr.trim();
+    if (keepassxc === null) {
+      check(shown.status !== 0 && /no TOTP/i.test(shown.stderr), `${title}: keepassxc-cli shows none (${said})`);
+    } else if (keepassxc === 'code') {
+      check(shown.status === 0 && /^[0-9A-Z]+$/.test(printed), `${title}: keepassxc-cli shows a code FSB cannot make (${said})`);
+    } else if (keepassxc === 'error') {
+      check(!/^[0-9A-Z]+$/.test(printed), `${title}: keepassxc-cli shows an error, not a code (${said})`);
+    } else {
+      check(shown.status === 0 && kx.codes.includes(printed), `${title}: keepassxc-cli shows ${said}, as FSB computes its reading`);
+    }
+  }
+}
 
 async function checkOneTimeCodes(context, dir) {
   console.log('\n--- KeePassXC computes the same one-time codes as FsbVaultTotp ---');
   const password = 'otp-interop-passphrase';
   const base64 = await runInServiceWorker(context, writeOtpVault, {
-    password, entries: OTP_ENTRIES.map(([title, fields]) => ({ title, fields })),
+    password, entries: OTP_ENTRIES.concat(OTP_DIFFERENCES).map(([title, fields]) => ({ title, fields })),
   });
   const file = path.join(dir, 'otp.kdbx');
   fs.writeFileSync(file, Buffer.from(base64, 'base64'));
@@ -171,6 +261,7 @@ async function checkOneTimeCodes(context, dir) {
     check(shown.status === 0 && before !== null && (code === before || code === after),
       `${title}: keepassxc-cli ${code || shown.stderr.trim()}, FSB ${before}${after !== before ? ` then ${after}` : ''}`);
   }
+  await checkOneTimeCodeDifferences(file, password);
 }
 
 // Runs inside the service-worker context: opens a KeePassXC-made file.
