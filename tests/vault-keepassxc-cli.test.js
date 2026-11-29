@@ -165,6 +165,13 @@ const OTP_ENTRIES = Object.freeze([
   ['TimeOtp-Algorithm SHA256', { 'TimeOtp-Secret-Base32': OTP_SECRET_B, 'TimeOtp-Algorithm': 'SHA256' }],
   ['TimeOtp-Algorithm hmac-sha-512', { 'TimeOtp-Secret-Base32': OTP_SECRET_C, 'TimeOtp-Algorithm': 'hmac-sha-512' }],
   ['TimeOtp-Algorithm HMAC-SHA1', { 'TimeOtp-Secret-Base32': OTP_SECRET_B, 'TimeOtp-Algorithm': 'HMAC-SHA1' }],
+  // KeePassXC reads the HMAC- spellings, upper-cased, in every form.
+  ['otpauth algorithm HMAC-SHA-256', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=HMAC-SHA-256` }],
+  ['otpauth algorithm hmac-sha-512', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_C}&algorithm=hmac-sha-512` }],
+  ['KeeOtp otpHashMode HMAC-SHA-512', { otp: `key=${OTP_SECRET_C}&otpHashMode=HMAC-SHA-512` }],
+  ['KeeOtp otpHashMode hmac-sha-256', { otp: `key=${OTP_SECRET_B}&otpHashMode=hmac-sha-256` }],
+  ['otpauth algorithm with a long s', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&algorithm=%C5%BFha256` }],
+  ['TimeOtp-Algorithm with a long s', { 'TimeOtp-Secret-Base32': OTP_SECRET_C, 'TimeOtp-Algorithm': '\u017fha512' }],
   ['written by FSB', { otp: totp.buildOtpUri({ secret: OTP_SECRET_C, algorithm: 'SHA512', digits: 7, period: 45 }, { title: 'A (b) & c', username: 'j@x.y' }) }],
   ['written by FSB for Steam', { otp: totp.buildOtpUri({ secret: OTP_SECRET_A, encoder: 'steam' }, { title: 'Steam', username: 'gamer' }) }],
   // Whitespace and escapes both apps read the same way.
@@ -223,6 +230,18 @@ const OTP_DIFFERENCES = Object.freeze([
   ['TimeOtp-Length 11', { 'TimeOtp-Secret-Base32': OTP_SECRET_A, 'TimeOtp-Length': '11' }, null, 'code'],
   ['TimeOtp-Period 0', { 'TimeOtp-Secret-Base32': OTP_SECRET_A, 'TimeOtp-Period': '0' }, null, 'error'],
   ['a secret cut short', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}A` }, null, 'code'],
+  // KeePassXC drops a character that is not base32, letters outside ASCII
+  // included, and reads the rest.
+  ['secret with a 9 in it', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}9` }, null, sha1Of(OTP_SECRET_A)],
+  ['TimeOtp secret with a !', { 'TimeOtp-Secret-Base32': 'JBSW!Y3DPEHPK3PXP' }, null, sha1Of(OTP_SECRET_A)],
+  ['secret with a dotless i', { otp: 'otpauth://totp/T:u?secret=JBSWY3DPEHPK3PX\u0131' }, null, sha1Of('JBSWY3DPEHPK3PX')],
+  ['secret with an escaped long s', { otp: 'otpauth://totp/T:u?secret=JB%C5%BFWY3DPEHPK3PXP' }, null, sha1Of('JBWY3DPEHPK3PXP')],
+  ['KeeOtp key with a long s', { otp: 'key=JB\u017fWY3DPEHPK3PXP' }, null, sha1Of('JBWY3DPEHPK3PXP')],
+  ['TOTP Seed with a long s', { 'TOTP Settings': '30;6', 'TOTP Seed': 'JB\u017fWY3DPEHPK3PXP' }, null, sha1Of('JBWY3DPEHPK3PXP')],
+  ['TOTP Seed with an e acute', { 'TOTP Settings': '30;6', 'TOTP Seed': 'JBSWY3DPEHPK3PX\u00e9P' }, null, sha1Of(OTP_SECRET_A)],
+  ['TimeOtp secret with an ff ligature', { 'TimeOtp-Secret-Base32': 'JBSWY3DPEHPK\ufb00P' }, null, sha1Of('JBSWY3DPEHPKP')],
+  // Without the sharp s, 14 characters, a length FSB refuses.
+  ['TimeOtp secret with a sharp s', { 'TimeOtp-Secret-Base32': 'JBSWY3DPEHPK3P\u00df' }, null, 'code'],
   // Numbers that are present but empty.
   ['otpauth digits=', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&digits=` }, null, ONE_DIGIT],
   ['otpauth bare digits', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&digits` }, null, ONE_DIGIT],

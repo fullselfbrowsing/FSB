@@ -25,12 +25,12 @@
  * parameter, and an 'otp' value with whitespace before it gives no code in
  * either app. Where KeePassXC would read an entry differently from what the
  * entry says, FSB shows no code rather than a different one:
- *   - an algorithm KeePassXC does not know by that spelling. It reads
- *     SHA256 and SHA512 in any case in otpauth URIs and KeeOtp values, and
- *     also HMAC-SHA-256 and HMAC-SHA-512 in 'TimeOtp-Algorithm', without
- *     trimming spaces; anything else is SHA-1 to it. So "SHA-256",
- *     "HMAC-SHA256", "MD5" and "SHA256 " give no code here, while
- *     spellings of SHA-1 agree and are read;
+ *   - an algorithm KeePassXC does not know by that spelling. In every form
+ *     (otpauth URIs, KeeOtp values and 'TimeOtp-Algorithm') it reads
+ *     SHA256, SHA512, HMAC-SHA-256 and HMAC-SHA-512 in any case, compared
+ *     after upper-casing and without trimming spaces; anything else is
+ *     SHA-1 to it. So "SHA-256", "HMAC-SHA256", "MD5" and "SHA256 " give
+ *     no code here, while spellings of SHA-1 agree and are read;
  *   - a parameter name in another case than KeePassXC's, or with spaces
  *     around it ("Secret=", "DIGITS=", "otphashmode=", " key="), which
  *     KeePassXC ignores;
@@ -52,6 +52,11 @@
  *   - a secret in a URI or KeeOtp value that holds a tab or line break,
  *     raw or percent-encoded. KeePassXC reads the escape's characters as
  *     part of the key ("%0A" adds "OA");
+ *   - a secret holding any character but base32 letters (in either case),
+ *     the digits 2 to 7, the lookalikes 0, 1 and 8, spaces, hyphens and
+ *     '=' (and, outside URIs and KeeOtp values, tabs and line breaks).
+ *     KeePassXC drops other characters, letters outside ASCII included,
+ *     and computes a code from the rest ("JBSW9Y3DP" is "JBSWY3DP" to it);
  *   - a secret whose length cannot come from whole bytes, or none at all;
  *   - a field FSB cannot read (longer than 4096 characters, or not text),
  *     where KeePassXC would read it.
@@ -108,11 +113,11 @@
 
   const WEBCRYPTO_HASH = Object.freeze({ SHA1: 'SHA-1', SHA256: 'SHA-256', SHA512: 'SHA-512' });
 
-  // The values KeePassXC reads as SHA-256 and SHA-512, compared in lower
-  // case without trimming. It reads every other value as SHA-1.
-  const URI_ALGORITHMS = Object.freeze({ sha256: 'SHA256', sha512: 'SHA512' });
-  const KEEPASS2_ALGORITHMS = Object.freeze({
-    sha256: 'SHA256', sha512: 'SHA512', 'hmac-sha-256': 'SHA256', 'hmac-sha-512': 'SHA512',
+  // The values KeePassXC reads as SHA-256 and SHA-512 in every stored
+  // form, compared after upper-casing (as its getHashTypeByName does) and
+  // without trimming. It reads every other value as SHA-1.
+  const KEEPASSXC_ALGORITHMS = Object.freeze({
+    SHA256: 'SHA256', SHA512: 'SHA512', 'HMAC-SHA-256': 'SHA256', 'HMAC-SHA-512': 'SHA512',
   });
 
   // Parameter names KeePassXC reads, matched exactly.
@@ -175,10 +180,14 @@
   function normalizeSecret(text) {
     if (typeof text !== 'string' || text.length > MAX_SECRET_LENGTH) return null;
     let out = '';
-    for (const raw of text.toUpperCase()) {
+    for (const raw of text) {
       if (raw === ' ' || raw === '\t' || raw === '\r' || raw === '\n' || raw === '-' || raw === '=') continue;
-      const ch = BASE32_LOOKALIKES[raw] || raw;
-      if (BASE32_ALPHABET.indexOf(ch) < 0) return null;
+      // Only a to z are upper-cased. JavaScript would also turn a dotless
+      // i, a long s, a sharp s or a ligature into base32 letters, where
+      // KeePassXC drops them.
+      const upper = raw >= 'a' && raw <= 'z' ? raw.toUpperCase() : raw;
+      const ch = BASE32_LOOKALIKES[upper] || upper;
+      if (ch.length !== 1 || BASE32_ALPHABET.indexOf(ch) < 0) return null;
       out += ch;
     }
     if (!out) return null;
@@ -275,15 +284,15 @@
   }
 
   /**
-   * An algorithm as a stored form names it, given the values KeePassXC reads
-   * as SHA-256 and SHA-512 there. Returns null for a value that KeePassXC
-   * reads as SHA-1 but that names something else, so that the two apps
-   * never show different codes for one entry.
+   * An algorithm as a stored form names it, read as KeePassXC reads it.
+   * Returns null for a value that KeePassXC reads as SHA-1 but that names
+   * something else, so that the two apps never show different codes for
+   * one entry.
    */
-  function storedAlgorithm(value, known) {
+  function storedAlgorithm(value) {
     const text = typeof value === 'string' ? value : '';
-    const folded = text.toLowerCase();
-    if (Object.prototype.hasOwnProperty.call(known, folded)) return known[folded];
+    const upper = text.toUpperCase();
+    if (Object.prototype.hasOwnProperty.call(KEEPASSXC_ALGORITHMS, upper)) return KEEPASSXC_ALGORITHMS[upper];
     return normalizeAlgorithm(text) === DEFAULT_ALGORITHM ? DEFAULT_ALGORITHM : null;
   }
 
@@ -356,7 +365,7 @@
     // A Steam code is always SHA-1, five characters and 30 seconds, so
     // nothing else is read.
     if (isSteamEncoder(params.encoder)) return makeSettings({ secret, encoder: STEAM });
-    const algorithm = storedAlgorithm(params.algorithm, URI_ALGORITHMS);
+    const algorithm = storedAlgorithm(params.algorithm);
     const digits = storedNumber(params.digits, DEFAULT_DIGITS, MIN_DIGITS, MAX_DIGITS, SPACES_AROUND);
     const period = storedNumber(params.period, DEFAULT_PERIOD, 1, MAX_PERIOD, SPACES_AROUND);
     if (!algorithm || digits === null || period === null) return null;
@@ -371,7 +380,7 @@
     const params = parseQuery(String(value || ''));
     if (hasMisspelledName(params, KEEOTP_PARAMS) || !('key' in params)) return null;
     if (params.type && params.type.trim().toLowerCase() !== 'totp') return null;
-    const algorithm = storedAlgorithm(params.otpHashMode, URI_ALGORITHMS);
+    const algorithm = storedAlgorithm(params.otpHashMode);
     const digits = storedNumber(params.size, DEFAULT_DIGITS, MIN_DIGITS, MAX_DIGITS, SPACES_AROUND);
     const period = storedNumber(params.step, DEFAULT_PERIOD, 1, MAX_PERIOD, SPACES_AROUND);
     if (!algorithm || digits === null || period === null) return null;
@@ -416,7 +425,7 @@
     // KeePassXC does not trim the algorithm, so " HMAC-SHA-256" is SHA-1 to
     // it. It skips an empty length or period, and reads one that holds
     // only whitespace as 0.
-    const algorithm = storedAlgorithm(algorithmText, KEEPASS2_ALGORITHMS);
+    const algorithm = storedAlgorithm(algorithmText);
     const digits = storedNumber(length || undefined, DEFAULT_DIGITS, MIN_DIGITS, MAX_DIGITS, ASCII_WHITESPACE_AROUND);
     const step = storedNumber(period || undefined, DEFAULT_PERIOD, 1, MAX_PERIOD, ASCII_WHITESPACE_AROUND);
     if (!algorithm || digits === null || step === null) return null;

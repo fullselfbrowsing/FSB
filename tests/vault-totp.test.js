@@ -258,6 +258,23 @@ function checkBase32() {
     equal(totp.decodeBase32(bad), null, `${JSON.stringify(bad)} is not a usable secret`);
   }
   equal(totp.normalizeSecret('A'.repeat(1025)), null, 'an oversized secret is refused');
+  // KeePassXC drops every character outside ASCII. JavaScript's
+  // toUpperCase would turn these into base32 letters (I, S, SS, FF), so
+  // the two apps would show different codes; FSB shows none.
+  for (const [name, secret] of [['a dotless i', 'JBSWY3DPEHPK3PX\u0131'], ['a long s', 'JB\u017fWY3DPEHPK3PXP'],
+    ['a sharp s', 'JBSWY3DPEHPK3P\u00df'], ['an ff ligature', 'JBSWY3DPEHPK\ufb00P'], ['an e with an acute accent', 'JBSWY3DPEHPK3PX\u00e9P']]) {
+    equal(totp.normalizeSecret(secret), null, `a secret with ${name} is not a usable secret`);
+    for (const [form, fields] of [
+      ['an otpauth URI', { otp: `otpauth://totp/T:u?secret=${secret}` }],
+      ['an otpauth URI, percent-encoded', { otp: `otpauth://totp/T:u?secret=${encodeURIComponent(secret)}` }],
+      ['a KeeOtp value', { otp: `key=${secret}` }],
+      ['TOTP Seed', { 'TOTP Settings': '30;6', 'TOTP Seed': secret }],
+      ['TimeOtp-Secret-Base32', { 'TimeOtp-Secret-Base32': secret }],
+    ]) {
+      equal(totp.readSettings(fields), null, `${name} in ${form} gives no code`);
+    }
+  }
+  equal(totp.normalizeSecret('jbswy3dpehpk3pxp'), SECRET_A, 'ASCII letters still read in either case');
   let roundTrips = true;
   for (let length = 1; length <= 40; length++) {
     const bytes = crypto.randomBytes(length);
@@ -280,19 +297,24 @@ async function checkParameters() {
     equal(totp.parseOtpField(uri(query)), null, `${query} gives no code`);
   }
 
-  // Algorithms in otpauth URIs and KeeOtp values: KeePassXC knows SHA256
-  // and SHA512 in any case and reads everything else as SHA-1. A spelling
-  // it would misread gives no code, so the two apps never disagree.
+  // Algorithms in otpauth URIs and KeeOtp values, as in TimeOtp-Algorithm:
+  // KeePassXC knows SHA256, SHA512, HMAC-SHA-256 and HMAC-SHA-512 in any
+  // case (it upper-cases them first, so a long s reads as S) and reads
+  // everything else as SHA-1. A spelling it would misread gives no code,
+  // so the two apps never disagree.
   for (const [name, expected] of [['SHA256', 'SHA256'], ['sha256', 'SHA256'], ['Sha512', 'SHA512'], ['SHA1', 'SHA1'],
-    ['sha1', 'SHA1'], ['SHA-1', 'SHA1'], ['HMAC-SHA1', 'SHA1'], ['', 'SHA1']]) {
+    ['sha1', 'SHA1'], ['SHA-1', 'SHA1'], ['HMAC-SHA1', 'SHA1'], ['', 'SHA1'], ['HMAC-SHA-256', 'SHA256'],
+    ['HMAC-SHA-512', 'SHA512'], ['hmac-sha-512', 'SHA512'], ['%C5%BFha256', 'SHA256']]) {
     const settings = totp.parseOtpField(uri(`&algorithm=${name}`));
     equal(settings && settings.algorithm, expected, `algorithm=${name} reads as ${expected}`);
   }
-  for (const name of ['SHA-256', 'sha-512', 'HMAC-SHA256', 'HMAC-SHA-512', 'SHA384', '%20SHA256', 'SHA256%20']) {
+  for (const name of ['SHA-256', 'sha-512', 'HMAC-SHA256', 'HMAC-SHA512', 'SHA384', '%20SHA256', 'SHA256%20', '%20HMAC-SHA-256']) {
     equal(totp.parseOtpField(uri(`&algorithm=${name}`)), null, `algorithm=${name}, which KeePassXC reads as SHA-1, gives no code`);
   }
   equal(totp.parseOtpField(`key=${SECRET_C}&otpHashMode=SHA512`).algorithm, 'SHA512', 'KeeOtp otpHashMode in capitals');
-  for (const value of [`key=${SECRET_A}&otpHashMode=SHA-256`, `key=${SECRET_A}&otpHashMode=Md5`]) {
+  equal(totp.parseOtpField(`key=${SECRET_C}&otpHashMode=HMAC-SHA-512`).algorithm, 'SHA512', 'KeeOtp otpHashMode HMAC-SHA-512');
+  equal(totp.parseOtpField(`key=${SECRET_B}&otpHashMode=hmac-sha-256`).algorithm, 'SHA256', 'KeeOtp otpHashMode hmac-sha-256');
+  for (const value of [`key=${SECRET_A}&otpHashMode=SHA-256`, `key=${SECRET_A}&otpHashMode=Md5`, `key=${SECRET_A}&otpHashMode=HMAC-SHA512`]) {
     equal(totp.parseOtpField(value), null, `${value} gives no code`);
   }
 
