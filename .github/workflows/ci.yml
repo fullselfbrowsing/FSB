@@ -157,6 +157,47 @@ jobs:
       - name: Prove complete offline payload and negative cases
         run: node tests/mcp-native-host-packaging.test.js --section workflow-and-pack
 
+  # The FSB vault stores KeePass (KDBX) databases. This job proves real
+  # KeePassXC builds open what the vault writes, and that the vault opens
+  # what they write: the Ubuntu package's keepassxc-cli and KeePassXC 2.8.0
+  # from its release AppImage, pinned by sha256 and extracted without FUSE.
+  # It needs no npm install; the vault's libraries are vendored.
+  kdbx-interop:
+    name: vault KDBX interop (KeePassXC)
+    runs-on: ubuntu-latest
+    env:
+      KEEPASSXC_APPIMAGE: KeePassXC-2.8.0-1-x86_64.AppImage
+      KEEPASSXC_APPIMAGE_SHA256: 3ab1bfbb422272334b48057e6bfc984c839375d9a1cd9350c4ea62ca0b55ca5f
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the Ubuntu package's keepassxc-cli
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends keepassxc-minimal \
+            || sudo apt-get install -y --no-install-recommends keepassxc
+          keepassxc-cli --version
+      - name: Fetch KeePassXC 2.8.0, check its sha256 and extract it
+        run: |
+          dir="$RUNNER_TEMP/keepassxc-2.8.0"
+          mkdir -p "$dir"
+          cd "$dir"
+          curl -fsSL --retry 3 -o "$KEEPASSXC_APPIMAGE" \
+            "https://github.com/keepassxreboot/keepassxc/releases/download/2.8.0/$KEEPASSXC_APPIMAGE"
+          echo "$KEEPASSXC_APPIMAGE_SHA256  $KEEPASSXC_APPIMAGE" | sha256sum -c -
+          chmod +x "$KEEPASSXC_APPIMAGE"
+          "./$KEEPASSXC_APPIMAGE" --appimage-extract > /dev/null
+          printf '#!/usr/bin/env bash\nexec "%s/squashfs-root/AppRun" cli "$@"\n' "$dir" > keepassxc-cli-2.8.0
+          chmod +x keepassxc-cli-2.8.0
+          ./keepassxc-cli-2.8.0 --version
+          echo "KEEPASSXC_CLI_280=$dir/keepassxc-cli-2.8.0" >> "$GITHUB_ENV"
+      - name: Vault files open in KeePassXC, and KeePassXC files open in the vault
+        run: node scripts/kdbx-interop-check.mjs --cli keepassxc-cli --cli "$KEEPASSXC_CLI_280"
+      - name: KeePassXC 2.8.0 computes the vault's one-time codes
+        run: KEEPASSXC_CLI="$KEEPASSXC_CLI_280" node tests/vault-keepassxc-cli.test.js
+
   website:
     name: showcase (build + crawler smoke)
     runs-on: ubuntu-latest
@@ -209,7 +250,7 @@ jobs:
 
   all-green:
     name: all-green
-    needs: [extension, mcp-smoke, website, native-host-windows, runtime-payload]
+    needs: [extension, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop]
     runs-on: ubuntu-latest
     steps:
       - run: echo "All required CI checks passed."

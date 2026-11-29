@@ -29,10 +29,14 @@ const vm = require('vm');
 const { webcrypto } = require('crypto');
 
 const LIB_DIR = path.join(__dirname, '..', '..', 'extension', 'lib');
+const VAULT_DIR = path.join(__dirname, '..', '..', 'extension', 'vault');
 
 // The order the service worker imports them in: kdbxweb captures the
 // '@xmldom/xmldom' global when it loads.
 const VAULT_LIB_LOAD_ORDER = Object.freeze(['xmldom.min.js', 'kdbxweb.min.js', 'argon2.min.js']);
+
+// The vault's own scripts, in the order the service worker imports them.
+const VAULT_MODULE_LOAD_ORDER = Object.freeze(['site-match.js', 'totp.js', 'vault-model.js', 'kdbx-engine.js']);
 
 const ABSENT_GLOBALS = Object.freeze([
   'DOMParser', 'XMLSerializer', 'document', 'window',
@@ -134,6 +138,18 @@ function loadVaultLibs(context, only = VAULT_LIB_LOAD_ORDER) {
   return context;
 }
 
+// Loads extension/vault scripts into a context that already has the
+// libraries, in service-worker order. `only` limits the list, keeping that
+// order.
+function loadVaultModules(context, only = VAULT_MODULE_LOAD_ORDER) {
+  for (const file of VAULT_MODULE_LOAD_ORDER) {
+    if (!only.includes(file)) continue;
+    const source = fs.readFileSync(path.join(VAULT_DIR, file), 'utf8');
+    vm.runInContext(source, context, { filename: `extension/vault/${file}` });
+  }
+  return context;
+}
+
 // Runs fn inside the context and returns its result. fn is serialised with
 // toString(), so it must not close over host variables; pass JSON-safe input
 // through `input` instead. Inside fn, every literal and constructor belongs
@@ -146,8 +162,11 @@ function runInServiceWorker(context, fn, input) {
 module.exports = {
   ABSENT_GLOBALS,
   LIB_DIR,
+  VAULT_DIR,
   VAULT_LIB_LOAD_ORDER,
+  VAULT_MODULE_LOAD_ORDER,
   createServiceWorkerContext,
   loadVaultLibs,
+  loadVaultModules,
   runInServiceWorker,
 };

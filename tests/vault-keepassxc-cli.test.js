@@ -24,7 +24,9 @@
  * Steam's code) and keepassxc-cli shows what that list says it shows.
  *
  * keepassxc-cli is not on CI's root runner, so this file is not in the npm
- * test chain; it prints SKIP and exits 0 when the CLI is absent.
+ * test chain; it prints SKIP and exits 0 when the CLI is absent. CI's
+ * kdbx-interop job runs it with KEEPASSXC_CLI set to KeePassXC 2.8.0 from
+ * its release AppImage.
  *
  * Run: node tests/vault-keepassxc-cli.test.js
  */

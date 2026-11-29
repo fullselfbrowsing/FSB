@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<KeePassFile>
+	<Meta>
+		<Generator>FSB test fixture</Generator>
+		<DatabaseName>KeePassXC fixture</DatabaseName>
+		<DatabaseNameChanged>2026-01-02T03:04:05Z</DatabaseNameChanged>
+		<MemoryProtection>
+			<ProtectTitle>False</ProtectTitle>
+			<ProtectUserName>False</ProtectUserName>
+			<ProtectPassword>True</ProtectPassword>
+			<ProtectURL>False</ProtectURL>
+			<ProtectNotes>False</ProtectNotes>
+		</MemoryProtection>
+		<RecycleBinEnabled>True</RecycleBinEnabled>
+		<HistoryMaxItems>10</HistoryMaxItems>
+		<HistoryMaxSize>6291456</HistoryMaxSize>
+		<CustomData>
+			<Item>
+				<Key>KPXC_BROWSER_fixture-browser</Key>
+				<Value>fixture-association-key</Value>
+			</Item>
+		</CustomData>
+	</Meta>
+	<Root>
+		<Group>
+			<UUID>ADMciC1LUb6x5J/IOSLudg==</UUID>
+			<Name>KeePassXC fixture</Name>
+			<IconID>48</IconID>
+			<Group>
+				<UUID>esZUt2FcUluku4xWPD9D6w==</UUID>
+				<Name>Web</Name>
+				<IconID>1</IconID>
+				<CustomData>
+					<Item>
+						<Key>BrowserOmitWww</Key>
+						<Value>true</Value>
+					</Item>
+				</CustomData>
+				<Entry>
+					<UUID>PLPjJilcX4m084Sf5mjz2g==</UUID>
+					<IconID>0</IconID>
+					<ForegroundColor>#FF0000</ForegroundColor>
+					<Tags>web;mail</Tags>
+					<Times>
+						<LastModificationTime>2026-03-04T05:06:07Z</LastModificationTime>
+						<CreationTime>2026-01-02T03:04:05Z</CreationTime>
+						<LastAccessTime>2026-03-04T05:06:07Z</LastAccessTime>
+						<ExpiryTime>2026-01-02T03:04:05Z</ExpiryTime>
+						<Expires>False</Expires>
+						<UsageCount>3</UsageCount>
+						<LocationChanged>2026-01-02T03:04:05Z</LocationChanged>
+					</Times>
+					<String><Key>Title</Key><Value>Example</Value></String>
+					<String><Key>UserName</Key><Value>alice@example.com</Value></String>
+					<String><Key>Password</Key><Value ProtectInMemory="True">canary-password-example</Value></String>
+					<String><Key>URL</Key><Value>https://example.com/login</Value></String>
+					<String><Key>KP2A_URL</Key><Value>https://accounts.example.com</Value></String>
+					<String><Key>Notes</Key><Value>canary-notes-recovery-codes 1111-2222</Value></String>
+					<String><Key>otp</Key><Value ProtectInMemory="True">otpauth://totp/Example:alice@example.com?secret=JBSWY3DPEHPK3PXP&amp;period=30&amp;digits=6&amp;issuer=Example</Value></String>
+					<String><Key>Security question</Key><Value ProtectInMemory="True">canary-security-answer</Value></String>
+					<CustomData>
+						<Item>
+							<Key>KeePassXC-Browser Settings</Key>
+							<Value>{"Allow":["https://example.com"],"Deny":[],"Realm":""}</Value>
+						</Item>
+					</CustomData>
+					<History>
+						<Entry>
+							<UUID>PLPjJilcX4m084Sf5mjz2g==</UUID>
+							<IconID>0</IconID>
+							<Times>
+								<LastModificationTime>2026-02-03T04:05:06Z</LastModificationTime>
+								<CreationTime>2026-01-02T03:04:05Z</CreationTime>
+								<LastAccessTime>2026-02-03T04:05:06Z</LastAccessTime>
+								<ExpiryTime>2026-01-02T03:04:05Z</ExpiryTime>
+								<Expires>False</Expires>
+								<UsageCount>1</UsageCount>
+								<LocationChanged>2026-01-02T03:04:05Z</LocationChanged>
+							</Times>
+							<String><Key>Title</Key><Value>Example</Value></String>
+							<String><Key>UserName</Key><Value>alice@example.com</Value></String>
+							<String><Key>Password</Key><Value ProtectInMemory="True">canary-password-example-old</Value></String>
+							<String><Key>URL</Key><Value>https://example.com/login</Value></String>
+						</Entry>
+					</History>
+				</Entry>
+				<Entry>
+					<UUID>w5yxIEr7U9+Gg/88XSy2gA==</UUID>
+					<String><Key>Title</Key><Value>Hidden from browsers</Value></String>
+					<String><Key>UserName</Key><Value>bob</Value></String>
+					<String><Key>Password</Key><Value ProtectInMemory="True">canary-password-hidden</Value></String>
+					<String><Key>URL</Key><Value>https://hidden.example.org</Value></String>
+					<CustomData>
+						<Item>
+							<Key>BrowserHideEntry</Key>
+							<Value>true</Value>
+						</Item>
+					</CustomData>
+				</Entry>
+				<Entry>
+					<UUID>t3LTioRQWtSjL53FJT490w==</UUID>
+					<String><Key>Title</Key><Value>No auto submit</Value></String>
+					<String><Key>UserName</Key><Value>dana</Value></String>
+					<String><Key>Password</Key><Value ProtectInMemory="True">canary-password-skip</Value></String>
+					<String><Key>URL</Key><Value>https://shop.example.net</Value></String>
+					<CustomData>
+						<Item>
+							<Key>BrowserSkipAutoSubmit</Key>
+							<Value>true</Value>
+						</Item>
+					</CustomData>
+				</Entry>
+				<Entry>
+					<UUID>PpMtNslDXdOuzjPYw+eVWQ==</UUID>
+					<String><Key>Title</Key><Value>Legacy TOTP</Value></String>
+					<String><Key>UserName</Key><Value>erin</Value></String>
+					<String><Key>Password</Key><Value ProtectInMemory="True">canary-password-legacy</Value></String>
+					<String><Key>URL</Key><Value>legacy.example.com</Value></String>
+					<String><Key>TOTP Seed</Key><Value ProtectInMemory="True">GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ</Value></String>
+					<String><Key>TOTP Settings</Key><Value>30;8</Value></String>
+				</Entry>
+				<Entry>
+					<UUID>qWu8V61SWAKQZnON4JBojA==</UUID>
+					<String><Key>Title</Key><Value>Old login</Value></String>
+					<String><Key>UserName</Key><Value>frank</Value></String>
+					<String><Key>Password</Key><Value ProtectInMemory="True">canary-password-binned</Value></String>
+					<String><Key>URL</Key><Value>https://old.example.com</Value></String>
+				</Entry>
+			</Group>
+			<Group>
+				<UUID>/LRcPuXMVyOj8B3sYolwbA==</UUID>
+				<Name>Cards</Name>
+				<Entry>
+					<UUID>QZof9jwfVJSx0nDAWk0JHg==</UUID>
+					<String><Key>Title</Key><Value>Everyday Visa</Value></String>
+					<String><Key>CardNumber</Key><Value ProtectInMemory="True">4242424242424242</Value></String>
+					<String><Key>CardHolderName</Key><Value>Alice Example</Value></String>
+					<String><Key>Expiry</Key><Value>12/2030</Value></String>
+					<String><Key>CVV</Key><Value ProtectInMemory="True">123</Value></String>
+					<String><Key>PIN</Key><Value ProtectInMemory="True">9876</Value></String>
+					<String><Key>CardType</Key><Value>Visa</Value></String>
+					<String><Key>BillingName</Key><Value>Alice Example</Value></String>
+					<String><Key>BillingAddressLine1</Key><Value>1 Main Street</Value></String>
+					<String><Key>BillingAddressLine2</Key><Value>Flat 2</Value></String>
+					<String><Key>BillingCity</Key><Value>Springfield</Value></String>
+					<String><Key>BillingState</Key><Value>IL</Value></String>
+					<String><Key>BillingPostalCode</Key><Value>62701</Value></String>
+					<String><Key>BillingCountry</Key><Value>US</Value></String>
+					<CustomData>
+						<Item>
+							<Key>KPEX_LayoutType</Key>
+							<Value>CreditCard</Value>
+						</Item>
+					</CustomData>
+				</Entry>
+				<Entry>
+					<UUID>omrKYncyWPuONmix6opSLQ==</UUID>
+					<String><Key>Title</Key><Value>Strongbox card</Value></String>
+					<String><Key>CardNumber</Key><Value ProtectInMemory="True">5555 5555 5555 4444</Value></String>
+					<String><Key>CardholderName</Key><Value>Bea Strong</Value></String>
+					<String><Key>ExpiryDate</Key><Value>09 / 27</Value></String>
+					<String><Key>CVV</Key><Value ProtectInMemory="True">321</Value></String>
+					<String><Key>CardType</Key><Value>MasterCard</Value></String>
+				</Entry>
+				<Entry>
+					<UUID>y5BSRCQbV2WRM2A1SNIEfw==</UUID>
+					<Times>
+						<LastModificationTime>2026-03-04T05:06:07Z</LastModificationTime>
+						<CreationTime>2026-01-02T03:04:05Z</CreationTime>
+						<LastAccessTime>2026-03-04T05:06:07Z</LastAccessTime>
+						<ExpiryTime>2029-03-31T23:59:59Z</ExpiryTime>
+						<Expires>True</Expires>
+						<UsageCount>0</UsageCount>
+						<LocationChanged>2026-01-02T03:04:05Z</LocationChanged>
+					</Times>
+					<String><Key>Title</Key><Value>KeePassDX card</Value></String>
+					<String><Key>Number</Key><Value ProtectInMemory="True">378282246310005</Value></String>
+					<String><Key>Holder</Key><Value>Cy Droid</Value></String>
+					<String><Key>CVV</Key><Value ProtectInMemory="True">7777</Value></String>
+				</Entry>
+				<Entry>
+					<UUID>A908YjBDXYSaj3gKU3nRTw==</UUID>
+					<String><Key>Title</Key><Value>Bitwarden card</Value></String>
+					<String><Key>card_number</Key><Value ProtectInMemory="True">6011111111111117</Value></String>
+					<String><Key>card_cardholderName</Key><Value>Dee Warden</Value></String>
+					<String><Key>card_expMonth</Key><Value>7</Value></String>
+					<String><Key>card_expYear</Key><Value>2031</Value></String>
+					<String><Key>card_code</Key><Value ProtectInMemory="True">456</Value></String>
+					<String><Key>card_brand</Key><Value>Discover</Value></String>
+				</Entry>
+				<Entry>
+					<UUID>eepEfsgIUUmVvfFXgubQig==</UUID>
+					<String><Key>Title</Key><Value>Membership number</Value></String>
+					<String><Key>Number</Key><Value>4111111111111111</Value></String>
+				</Entry>
+			</Group>
+			<Group>
+				<UUID>wGQbbZqqWaKzQwcpEvxs6A==</UUID>
+				<Name>Notes</Name>
+				<Entry>
+					<UUID>xNQY5tcYXRyI+WuwnE26CQ==</UUID>
+					<String><Key>Title</Key><Value>Wi-Fi</Value></String>
+					<String><Key>Notes</Key><Value>canary-notes-wifi</Value></String>
+				</Entry>
+				<Entry>
+					<UUID>NPTNNkkXWW6DIIY1xiMqIg==</UUID>
+					<String><Key>Title</Key><Value>Temp</Value></String>
+					<String><Key>UserName</Key><Value>gone</Value></String>
+				</Entry>
+			</Group>
+		</Group>
+		<DeletedObjects/>
+	</Root>
+</KeePassFile>
