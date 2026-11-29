@@ -27,7 +27,7 @@
 //                                               differs from a fresh build
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -314,7 +314,18 @@ async function main(argv) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+// Node gives this module its real path, but process.argv[1] as typed, so
+// a run through a symlinked checkout compares real paths.
+function runDirectly() {
+  if (!process.argv[1]) return false;
+  try {
+    return import.meta.url === pathToFileURL(realpathSync(resolve(process.argv[1]))).href;
+  } catch (_error) {
+    return false;
+  }
+}
+
+if (runDirectly()) {
   main(process.argv.slice(2)).catch((error) => {
     console.error(`vendor-vault-libs: ${error.message}`);
     process.exit(1);

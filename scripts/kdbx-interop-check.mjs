@@ -9,7 +9,8 @@
  * tests/helpers/vault-sw-context.js, with the vendored libraries. For each
  * keepassxc-cli:
  *   1. FSB to KeePassXC. FsbKdbxEngine and FsbVaultModel write a vault with
- *      a login (one-time code, an extra website), a card in the KeePassXC
+ *      a login (one-time code, an extra website, a tab in its notes), a card
+ *      in the KeePassXC
  *      layout with billing fields, a note, a deleted login and FSB_*
  *      database custom data. keepassxc-cli opens the vault's own file with
  *      the vault key as its key file, an export with a password, and an
@@ -86,7 +87,8 @@ const LOGIN = Object.freeze({
   username: 'fsb-user@example.com',
   password: 'fsb-interop-password',
   otp: OTP_SECRET,
-  notes: 'interop notes',
+  // A tab, which kdbxweb's own XML reader used to delete.
+  notes: 'interop\tnotes',
   extraUrl: 'https://alt.example.com',
 });
 const CARD = Object.freeze({

@@ -26,6 +26,15 @@
  *   service worker, keyed with a random one-time key and AES-KDF.
  *
  * kdbxweb workarounds kept here, so callers never meet them:
+ *   - kdbxweb's XML reader (XmlUtils.parse) deletes every tab before it
+ *     parses, so a tab in an unprotected field (a user name, notes, a URL,
+ *     a custom field, a history copy) was lost on each load. In the
+ *     service worker, xmldom also applied XML 1.1's line ends, turning
+ *     U+0085 and U+2028 into line feeds there but not on pages. And a parse
+ *     error quoted the document, which is decrypted vault content. The
+ *     engine replaces XmlUtils.parse with parseXml when it loads, which
+ *     keeps tabs and both characters and reports a parse error as "bad xml"
+ *     alone.
  *   - ProtectedValue.fromBinary scrambles the buffer it is given, so every
  *     key passed to kdbxweb is a fresh copy and the caller's bytes stay as
  *     they were.
@@ -52,7 +61,9 @@
  *                             'verify');
  *   invalid_request           a caller passed something unusable.
  * A transfer copy that does not open is vault_import_unsupported with
- * reason 'transfer', whatever was wrong with it.
+ * reason 'transfer', whatever was wrong with it. Messages are FSB's own
+ * fixed text: what kdbxweb or the XML parser said is never passed on, since
+ * it can quote the decrypted file.
  *
  * Loads as a classic script after lib/kdbxweb.min.js and lib/argon2.min.js
  * (and, in the service worker, lib/xmldom.min.js before kdbxweb), where it
@@ -80,8 +91,11 @@
 
   const ARGON2_VERSION = 0x13;
 
-  // The most a file from outside may ask of the key derivation. KeePassXC's
-  // defaults (64 MiB, about a second of rounds, up to 4 lanes) sit far below.
+  // The most a file from outside may ask of the key derivation. KeePassXC
+  // 2.8's defaults (64 MiB, about a second of rounds, up to 4 lanes) sit far
+  // below. KeePassXC 2.7 and earlier gave a new database one lane per CPU
+  // thread, and a database keeps that when KeePassXC is upgraded, so one
+  // made on a desktop with more than 16 threads is over the lane cap.
   const IMPORT_LIMITS = Object.freeze({
     maxFileBytes: 25 * 1024 * 1024,
     maxKeyFileBytes: 25 * 1024 * 1024,
@@ -144,16 +158,22 @@
     return !!error && error.name === 'FsbVaultError' && typeof error.code === 'string';
   }
 
+  // Read only to tell kinds of error apart; never put into a message.
   function messageOf(error) {
     return String((error && error.message) || error || '');
   }
 
-  function storageError(text, reason) {
-    return vaultError('vault_storage_error', 'The vault file could not be read or written: ' + (text || 'unknown error'), reason);
+  const STORAGE_MESSAGES = Object.freeze({
+    bad_key: 'The vault file does not open with the vault key',
+    corrupt: 'The vault file is damaged or cannot be read',
+  });
+
+  function storageError(reason) {
+    return vaultError('vault_storage_error', STORAGE_MESSAGES[reason] || 'The vault file could not be read or written', reason);
   }
 
-  function transferError(text) {
-    return unsupported('transfer', 'The import could not be handed over: ' + (text || 'unknown error'));
+  function transferError() {
+    return unsupported('transfer', 'The import could not be handed over');
   }
 
   // inspectHeader reports what is wrong with a header as it would for an
@@ -161,10 +181,8 @@
   // storage or transfer failure, so callers and agents get one code for it.
   function rescope(error, scope) {
     if (!/^vault_import_/.test(error.code)) return error;
-    if (scope === 'internal') {
-      return storageError(messageOf(error), error.code === 'vault_import_bad_key' ? 'bad_key' : 'corrupt');
-    }
-    if (scope === 'transfer' && error.reason !== 'transfer') return transferError(messageOf(error));
+    if (scope === 'internal') return storageError(error.code === 'vault_import_bad_key' ? 'bad_key' : 'corrupt');
+    if (scope === 'transfer' && error.reason !== 'transfer') return transferError();
     return error;
   }
 
@@ -173,14 +191,15 @@
    * scope 'import' reads a file the person picked; 'internal' the vault's
    * own file; 'transfer' a transfer copy. An import's error met in the
    * vault's own file becomes vault_storage_error, and in a transfer copy
-   * vault_import_unsupported with reason 'transfer'.
+   * vault_import_unsupported with reason 'transfer'. The message is FSB's
+   * own: kdbxweb's can quote the decrypted XML.
    */
   function toVaultError(error, scope) {
     if (isVaultError(error)) return rescope(error, scope);
     const kdbxCode = error && error.name === 'KdbxError' ? error.code : null;
     const text = messageOf(error);
-    if (scope === 'internal') return storageError(text, kdbxCode === 'InvalidKey' ? 'bad_key' : 'corrupt');
-    if (scope === 'transfer') return transferError(text);
+    if (scope === 'internal') return storageError(kdbxCode === 'InvalidKey' ? 'bad_key' : 'corrupt');
+    if (scope === 'transfer') return transferError();
     if (/key ?file/i.test(text) && (kdbxCode === 'InvalidArg' || kdbxCode === 'FileCorrupt')) {
       return vaultError('vault_import_bad_key', 'The key file could not be read', 'key_file');
     }
@@ -206,7 +225,68 @@
   function kdbx() {
     const lib = root.kdbxweb;
     if (!lib || !lib.Kdbx) throw vaultError('vault_storage_error', 'kdbxweb is not loaded', 'unavailable');
+    useXmlParser(lib);
     return lib;
+  }
+
+  // ---- XML ----------------------------------------------------------------
+
+  // The control characters XML 1.0 does not allow. kdbxweb 2.1.1's
+  // XmlUtils.parse deletes U+0000 to U+0009 instead, taking TAB with them.
+  const XML_DISALLOWED_CONTROLS = /[\x00-\x08\x0B\x0C\x0E-\x1F]/g;
+
+  // XML 1.0's line ends: CR LF and a lone CR become LF. xmldom's default
+  // follows XML 1.1, which also turns U+0085 and U+2028 into LF.
+  function xml10LineEnds(text) {
+    return text.replace(/\r\n?/g, '\n');
+  }
+
+  // xmldom hands its handlers text that quotes the document; it is dropped.
+  function refuseXml() {
+    throw new Error('bad xml');
+  }
+
+  // The browser's DOMParser on pages; xmldom in the service worker, which
+  // has none.
+  function xmlParser() {
+    if (typeof root.DOMParser === 'function') return new root.DOMParser();
+    const xmldom = root['@xmldom/xmldom'];
+    if (!xmldom || typeof xmldom.DOMParser !== 'function') return null;
+    return new xmldom.DOMParser({
+      normalizeLineEndings: xml10LineEnds,
+      errorHandler: { warning: refuseXml, error: refuseXml, fatalError: refuseXml },
+    });
+  }
+
+  function badXml() {
+    const lib = root.kdbxweb;
+    return new lib.KdbxError(lib.Consts.ErrorCodes.FileCorrupt, 'bad xml');
+  }
+
+  /**
+   * kdbxweb's XmlUtils.parse, with the same steps and results, except that
+   * only the control characters XML 1.0 forbids are removed (tabs stay),
+   * xmldom reads line ends as XML 1.0 does, and a parse error is
+   * KdbxError FileCorrupt "bad xml" with nothing from the document.
+   */
+  function parseXml(xml) {
+    const parser = xmlParser();
+    if (!parser) throw vaultError('vault_storage_error', 'No XML parser is loaded', 'unavailable');
+    let doc;
+    try {
+      doc = parser.parseFromString(String(xml).replace(XML_DISALLOWED_CONTROLS, ''), 'application/xml');
+    } catch (_error) {
+      throw badXml();
+    }
+    if (!doc || !doc.documentElement || doc.getElementsByTagName('parsererror')[0]) throw badXml();
+    return doc;
+  }
+
+  // kdbxweb reads XmlUtils.parse from its module each time it parses
+  // (loading a database, loadXml and XML key files), so replacing it there
+  // reaches every call.
+  function useXmlParser(lib) {
+    if (lib.XmlUtils && lib.XmlUtils.parse !== parseXml) lib.XmlUtils.parse = parseXml;
   }
 
   let argon2Installed = false;
@@ -456,10 +536,11 @@
       throw unsupported('argon2_version', 'This database uses an Argon2 version FSB cannot read');
     }
     if (kdf.hasSecretKey) throw unsupported('kdf', 'This database uses Argon2 settings FSB cannot read');
-    if (kdf.memoryBytes > caps.maxArgon2MemoryBytes
-        || kdf.iterations > caps.maxArgon2Iterations
-        || kdf.parallelism > caps.maxArgon2Parallelism) {
+    if (kdf.memoryBytes > caps.maxArgon2MemoryBytes || kdf.iterations > caps.maxArgon2Iterations) {
       throw unsupported('kdf_limits', 'This database asks for more memory or time than FSB allows');
+    }
+    if (kdf.parallelism > caps.maxArgon2Parallelism) {
+      throw unsupported('kdf_limits', 'This database uses more Argon2 lanes (parallelism) than FSB allows');
     }
     if (!positiveInteger(kdf.memoryBytes) || !positiveInteger(kdf.iterations) || !positiveInteger(kdf.parallelism)) {
       throw noKeySettings();
@@ -694,8 +775,10 @@
     }
   }
 
+  // The given iteration count, or null to calibrate (none given: undefined
+  // or null, as a form sends for an empty field).
   function exportIterations(options) {
-    if (options.iterations === undefined) return null;
+    if (options.iterations === undefined || options.iterations === null) return null;
     const iterations = Number(options.iterations);
     if (!positiveInteger(iterations) || iterations < EXPORT_KDF.minIterations || iterations > EXPORT_KDF.maxIterations) {
       throw vaultError('invalid_request',
@@ -709,8 +792,9 @@
    * options.password (at least MIN_EXPORT_PASSWORD_LENGTH characters) and
    * optionally options.keyFile. Argon2d, 64 MiB, two lanes; the iteration
    * count is options.iterations (EXPORT_KDF.minIterations to
-   * maxIterations), or calibrated to options.targetMs
-   * (default 1000 ms) with options.now as the clock. KDBX 4.0, AES-256, no
+   * maxIterations), or, when that is undefined or null, calibrated to
+   * options.targetMs (default 1000 ms) with options.now as the clock. KDBX
+   * 4.0, AES-256, no
    * deletion records, no FSB_* database custom data. The file is opened
    * again with the same password and key file before it is returned.
    * Returns { bytes, version, kdf, entries, groups }.
@@ -764,8 +848,8 @@
     let reopened;
     try {
       reopened = await lib.Kdbx.load(copyBytes(bytes).buffer, exportCredentials(opts.password, keyFile));
-    } catch (error) {
-      throw vaultError('vault_storage_error', 'The export did not open again: ' + messageOf(error), 'verify');
+    } catch (_error) {
+      throw vaultError('vault_storage_error', 'The export did not open again', 'verify');
     }
     const info = inspectHeader(bytes);
     if (!sameIds(entryIds(reopened), expected.entries) || !sameIds(groupIds(reopened), expected.groups)
@@ -1167,6 +1251,10 @@
     pushHistory,
     mergeInto,
   });
+
+  // kdbxweb loads first (lib/kdbxweb.min.js), so the XML fix is in place
+  // before anything opens a database, kdbxweb used directly included.
+  if (root.kdbxweb && root.kdbxweb.Kdbx) useXmlParser(root.kdbxweb);
 
   root.FsbKdbxEngine = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

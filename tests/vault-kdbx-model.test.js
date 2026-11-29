@@ -36,7 +36,12 @@
  *      Recycle Bin, and the stats count the ones left there.
  *   7. The fixes before every save, and history copies that keep custom
  *      data (kdbxweb's own pushHistory drops it).
- *   8. The model: card and login classification across KeePassXC's,
+ *   8. Text kdbxweb's own XML reader changed: tabs, U+2028 and U+0085 in
+ *      user names, notes, custom fields and history survive the vault's own
+ *      file, an export and an import (the KeePassXC-made fixtures hold them
+ *      too), and a parse error, whichever parser reports it, quotes nothing
+ *      from the decrypted file.
+ *   9. The model: card and login classification across KeePassXC's,
  *      Strongbox's, KeePassDX's and Bitwarden's field names, Luhn and
  *      brands, expiry formats, the metadata agents see (it never holds a
  *      secret, nor a card number kept in a title or name however it is
@@ -551,8 +556,101 @@ async function checkExports(internal) {
   const calibrated = await engine.exportCopy(bytes, vaultKey, { password, now: clock(100) });
   check(calibrated.kdf.iterations === 10 && engine.inspectHeader(calibrated.bytes).kdf.iterations === 10,
     'without an iteration count, the export calibrates one');
+  const nullCount = await errorOf(async () => {
+    const result = await engine.exportCopy(bytes, vaultKey, { password, iterations: null, now: clock(100) });
+    check(result.kdf.iterations === 10, 'an iteration count of null calibrates too, as a form sends for an empty field');
+  });
+  check(nullCount === null, `an iteration count of null is not refused (${describeError(nullCount)})`);
   check(engine.EXPORT_KDF.name === 'argon2d' && engine.EXPORT_KDF.memoryKiB === 65536 && engine.EXPORT_KDF.parallelism === 2
       && engine.EXPORT_KDF.targetMs === 1000, 'the export KDF is Argon2d, 64 MiB, 2 lanes, about 1 s');
+}
+
+// ---- 8. Text kdbxweb's own XML reader changed --------------------------------
+
+const TAB_USER = 'tab\tuser@example.com';
+const ODD_NOTES = 'col1\tcol2\u2028line separator\u0085next line\nlast';
+
+function oddTextOf(entry) {
+  return {
+    username: text(entry.fields.get('UserName')),
+    notes: text(entry.fields.get('Notes')),
+    custom: text(entry.fields.get('Column\tlist')),
+    history: entry.history.map((old) => text(old.fields.get('Notes'))),
+  };
+}
+
+const ODD_EXPECTED = { username: TAB_USER, notes: ODD_NOTES, custom: 'a\tb', history: [ODD_NOTES] };
+
+async function checkXmlText() {
+  console.log('\n--- text kdbxweb\'s own XML reader changed ---');
+  const vaultKey = crypto.randomBytes(32);
+  const db = engine.createInternal(vaultKey);
+  const login = model.createLogin(db, null, {
+    url: 'https://tabs.example.com', username: TAB_USER, password: 'canary-tab-password', notes: ODD_NOTES,
+  });
+  login.fields.set('Column\tlist', 'a\tb');
+  engine.pushHistory(db, login);
+  model.applyLogin(login, { password: 'canary-tab-password-2' });
+  const id = engine.idOf(login);
+  const bytes = await engine.saveInternal(db);
+  const reloaded = engine.findEntry(await engine.loadInternal(bytes, vaultKey), id);
+  check(!!reloaded && sameJson(oddTextOf(reloaded), ODD_EXPECTED),
+    `the vault's own file keeps tabs, U+2028 and U+0085 in the user name, notes, a custom field and history (${JSON.stringify(reloaded && oddTextOf(reloaded))})`);
+  const twice = engine.findEntry(await engine.loadInternal(await engine.saveInternal(await engine.loadInternal(bytes, vaultKey)), vaultKey), id);
+  check(!!twice && sameJson(oddTextOf(twice), ODD_EXPECTED), 'and keeps them through another save and load');
+  const password = 'xml text export passphrase';
+  const exported = await engine.exportCopy(bytes, vaultKey, { password, iterations: 2 });
+  const imported = engine.findEntry((await engine.openFile(exported.bytes, { password })).db, id);
+  check(!!imported && sameJson(oddTextOf(imported), ODD_EXPECTED), 'so does an export, opened again as an import');
+
+  // Control characters XML 1.0 forbids are still removed, as kdbxweb
+  // removes them; KeePassXC never writes them.
+  login.fields.set('Notes', 'bell\u0007 and form feed\u000c');
+  const stripped = engine.findEntry(await engine.loadInternal(await engine.saveInternal(db), vaultKey), id);
+  check(!!stripped && text(stripped.fields.get('Notes')) === 'bell and form feed',
+    'control characters XML 1.0 does not allow are removed, as before');
+
+  console.log('\n--- a parse error quotes nothing from the file ---');
+  const canary = 'canary-xml-content';
+  // xmldom quotes an unquoted attribute value in its error.
+  const badXml = `<KeePassFile><Meta><Generator c=${canary}>x</Generator></Meta><Root/></KeePassFile>`;
+  const serialize = kdbxweb.XmlUtils.serialize;
+  const leaks = (error) => !error || [error.message, error.stack, String(error), JSON.stringify(error)].some((part) => String(part).includes(canary));
+  async function withBadXml(save) {
+    kdbxweb.XmlUtils.serialize = () => badXml;
+    try {
+      return await save();
+    } finally {
+      kdbxweb.XmlUtils.serialize = serialize;
+    }
+  }
+  const brokenInternal = await withBadXml(() => engine.saveInternal(engine.createInternal(vaultKey)));
+  const internalError = await errorOf(engine.loadInternal(brokenInternal, vaultKey));
+  check(internalError && internalError.code === 'vault_storage_error' && internalError.reason === 'corrupt' && !leaks(internalError),
+    `the vault's own file: ${describeError(internalError)}, "${internalError && internalError.message}"`);
+  const outside = kdbxweb.Kdbx.create(new kdbxweb.Credentials(kdbxweb.ProtectedValue.fromString('outside')), 'outside');
+  outside.setKdf(kdbxweb.Consts.KdfId.Aes);
+  outside.header.kdfParameters.set('R', kdbxweb.VarDictionary.ValueType.UInt64, new kdbxweb.Int64(1));
+  const brokenImport = await withBadXml(() => outside.save());
+  const importError = await errorOf(engine.openFile(bytesOf(brokenImport), { password: 'outside' }));
+  check(importError && importError.code === 'vault_import_unsupported' && importError.reason === 'corrupt' && !leaks(importError),
+    `an import: ${describeError(importError)}, "${importError && importError.message}"`);
+  const brokenTransfer = await withBadXml(() => engine.transferCopy(engine.createInternal(vaultKey)));
+  const transferError = await errorOf(engine.openTransfer(brokenTransfer.bytes, brokenTransfer.key));
+  check(transferError && transferError.code === 'vault_import_unsupported' && transferError.reason === 'transfer' && !leaks(transferError),
+    `a transfer copy: ${describeError(transferError)}, "${transferError && transferError.message}"`);
+
+  // On a page the browser's DOMParser reports errors in a <parsererror>
+  // element, whose text quotes the document.
+  const page = loadVaultModules(loadVaultLibs(createServiceWorkerContext()), ['kdbx-engine.js']);
+  vm.runInContext(`self.DOMParser = class {
+    parseFromString() {
+      return { documentElement: {}, getElementsByTagName: (name) => (name === 'parsererror' ? [{ textContent: ${JSON.stringify(canary)} }] : []) };
+    }
+  };`, page);
+  const pageError = await errorOf(page.FsbKdbxEngine.loadInternal(bytes, vaultKey));
+  check(pageError && pageError.code === 'vault_storage_error' && pageError.reason === 'corrupt' && !leaks(pageError),
+    `the browser's parser error: ${describeError(pageError)}, "${pageError && pageError.message}"`);
 }
 
 // ---- 5. Transfer copies and adoption ---------------------------------------
@@ -1101,6 +1199,7 @@ async function main() {
   await checkTransferAndAdopt();
   await checkMerge();
   await checkSaveFixesAndHistory();
+  await checkXmlText();
   await checkModel();
 
   console.log(`\nvault-kdbx-model: ${passed} passed, ${failed} failed`);

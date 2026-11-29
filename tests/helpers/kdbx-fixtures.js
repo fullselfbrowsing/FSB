@@ -31,6 +31,17 @@ const KEEPASSXC_FIXTURES = Object.freeze({
 const ATTACHMENT_NAME = 'note.txt';
 const ATTACHMENT_TEXT = 'attachment for the fixture\n';
 
+// A login keepassxc-cli adds with tabs in its user name and notes, which
+// kdbxweb's own XML reader used to delete. Plain ASCII, so the CLI reads
+// the arguments alike in any locale.
+const TABBED_LOGIN = Object.freeze({
+  title: 'Tabbed login',
+  username: 'tab\tuser',
+  notes: 'col1\tcol2\ncol3',
+  url: 'https://tabs.example.com',
+  password: 'canary-password-tabs',
+});
+
 // The keepassxc-cli commands that make the KeePassXC fixtures, run in a
 // directory holding source.xml, with each `input` line written to stdin.
 // tests/fixtures/kdbx/README.md lists the same commands for a shell.
@@ -49,6 +60,8 @@ function keepassxcFixtureSteps() {
     { args: ['rm', '-q', 'keepassxc-password.kdbx', 'Recycle Bin/Temp'], input: [P] },
     { args: ['db-create', '-q', '-p', '--set-key-file', 'keepassxc-keyfile.keyx', 'keepassxc-keyfile.kdbx'], input: [K, K] },
     { args: ['add', '-q', '-k', 'keepassxc-keyfile.keyx', '-u', 'gina', '--url', 'https://keyfile.example.com', '-p', 'keepassxc-keyfile.kdbx', 'Key file login'], input: [K, 'canary-password-keyfile'] },
+    { args: ['add', '-q', '-k', 'keepassxc-keyfile.keyx', '-u', TABBED_LOGIN.username, '--notes', TABBED_LOGIN.notes,
+      '--url', TABBED_LOGIN.url, '-p', 'keepassxc-keyfile.kdbx', TABBED_LOGIN.title], input: [K, TABBED_LOGIN.password] },
   ];
 }
 
@@ -79,6 +92,9 @@ const KEEPASSXC_PASSWORD_EXPECTED = Object.freeze({
     billingAddress: { line1: '1 Main Street', line2: 'Flat 2', city: 'Springfield', region: 'IL', postalCode: '62701', country: 'US' },
   }),
   other: Object.freeze(['Membership number', 'Wi-Fi']),
+  // source.xml writes these as character references: a tab, U+2028 and
+  // U+0085, each kept as it is (XML 1.0 has no line end but CR and LF).
+  wifiNotes: 'canary-notes-wifi\ttab line separator\u0085next line',
   hidden: Object.freeze({ title: 'Hidden from browsers', id: 'c39cb1204afb53df8683ff3c5d2cb680' }),
   binned: Object.freeze({ title: 'Old login', id: 'a96bbc57ad5258029066738de090688c' }),
   skipsAutoSubmit: 'No auto submit',
@@ -99,8 +115,10 @@ const KEEPASSXC_PASSWORD_EXPECTED = Object.freeze({
 const KEEPASSXC_KEYFILE_EXPECTED = Object.freeze({
   logins: Object.freeze({
     'Key file login': { id: null, title: 'Key file login', domain: 'keyfile.example.com', domains: ['keyfile.example.com'], username: 'gina', hasOneTimeCode: false, group: '' },
+    [TABBED_LOGIN.title]: { id: null, title: TABBED_LOGIN.title, domain: 'tabs.example.com', domains: ['tabs.example.com'], username: TABBED_LOGIN.username, hasOneTimeCode: false, group: '' },
   }),
-  password: 'canary-password-keyfile',
+  passwords: Object.freeze({ 'Key file login': 'canary-password-keyfile', [TABBED_LOGIN.title]: TABBED_LOGIN.password }),
+  notes: Object.freeze({ [TABBED_LOGIN.title]: TABBED_LOGIN.notes }),
 });
 
 // Secret values in the KeePassXC fixtures that no agent-facing projection
@@ -108,7 +126,7 @@ const KEEPASSXC_KEYFILE_EXPECTED = Object.freeze({
 const FIXTURE_SECRETS = Object.freeze([
   'canary-password-example', 'canary-password-example-old', 'canary-security-answer', 'canary-notes-recovery-codes',
   'canary-password-hidden', 'canary-password-skip', 'canary-password-legacy', 'canary-password-binned',
-  'canary-password-cli', 'canary-notes-wifi', 'canary-password-keyfile',
+  'canary-password-cli', 'canary-notes-wifi', 'canary-password-keyfile', 'canary-password-tabs', 'col1\tcol2',
   'JBSWY3DPEHPK3PXP', 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
   '4242424242424242', '5555555555554444', '5555 5555 5555 4444', '378282246310005', '6011111111111117', '4111111111111111',
 ]);
@@ -170,6 +188,9 @@ function checkKeepassxcPasswordDb(vault, db, check, label) {
   const views = model.listEntries(db);
   const other = views.filter((view) => view.kind === model.KIND.OTHER).map((view) => model.fieldText(view.fields, 'Title')).sort();
   check(sameJson(other, want.other.slice().sort()), `${tag}${other.join(' and ')} are neither logins nor cards`);
+  const wifi = views.find((view) => model.fieldText(view.fields, 'Title') === 'Wi-Fi');
+  check(!!wifi && textOf(wifi.fields.get('Notes')) === want.wifiNotes,
+    `${tag}a tab, U+2028 and U+0085 in notes read back as they are (${JSON.stringify(wifi && textOf(wifi.fields.get('Notes')))})`);
 
   const visa = views.find((view) => view.id === want.cards['Everyday Visa'].id);
   check(!!visa && sameJson(model.cardDetails(visa), want.visaDetails), `${tag}the KeePassXC-layout card fills every field`);
@@ -208,11 +229,23 @@ function checkKeepassxcPasswordDb(vault, db, check, label) {
 function checkKeepassxcKeyFileDb(vault, db, check, label) {
   const { model } = vault;
   const tag = label ? label + ': ' : '';
-  const logins = model.listLoginMetadata(db);
-  const want = KEEPASSXC_KEYFILE_EXPECTED.logins['Key file login'];
-  check(logins.length === 1 && sameJson(withoutGeneratedId(logins[0], want), want), `${tag}${JSON.stringify(logins[0])}`);
-  const view = model.logins(db)[0];
-  check(!!view && model.loginSecrets(view).password === KEEPASSXC_KEYFILE_EXPECTED.password, `${tag}the password reads back`);
+  const want = KEEPASSXC_KEYFILE_EXPECTED;
+  const logins = byTitle(model.listLoginMetadata(db));
+  check(sameJson(Object.keys(logins).sort(), Object.keys(want.logins).sort()), `${tag}the logins are ${Object.keys(logins).join(', ')}`);
+  for (const [title, expected] of Object.entries(want.logins)) {
+    const got = logins[title] ? withoutGeneratedId(logins[title], expected) : null;
+    check(!!got && sameJson(got, expected), `${tag}${JSON.stringify(got)}`);
+  }
+  const viewOf = (title) => model.logins(db).find((view) => model.fieldText(view.fields, 'Title') === title);
+  for (const [title, password] of Object.entries(want.passwords)) {
+    const view = viewOf(title);
+    check(!!view && model.loginSecrets(view).password === password, `${tag}${title}: the password reads back`);
+  }
+  for (const [title, notes] of Object.entries(want.notes)) {
+    const view = viewOf(title);
+    const got = view ? textOf(view.fields.get('Notes')) : undefined;
+    check(got === notes, `${tag}${title}: tabs in the user name and notes are kept (${JSON.stringify(got)})`);
+  }
 }
 
 module.exports = {
@@ -226,6 +259,7 @@ module.exports = {
   KEEPASSXC_KEYFILE_EXPECTED,
   KEEPASSXC_PASSWORD_EXPECTED,
   LOGIN_METADATA_KEYS,
+  TABBED_LOGIN,
   checkKeepassxcKeyFileDb,
   checkKeepassxcPasswordDb,
   fixturePath,

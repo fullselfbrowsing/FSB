@@ -36,11 +36,14 @@ a KeePass XML file made for these tests. It holds:
 - one card for each set of card field names FSB reads: KeePassXC's card
   layout (`KPEX_LayoutType=CreditCard` with billing fields), Strongbox's,
   KeePassDX's and the names KeePassXC's Bitwarden importer writes;
-- an entry with a `Number` field that is not a card, and a note.
+- an entry with a `Number` field that is not a card, and a note whose
+  text holds a tab, U+2028 and U+0085 (written as character references).
 
 The commands then add an attachment, add a login, move a login to the
 Recycle Bin (which makes KeePassXC write KDBX 4.1) and delete another for
-good (which leaves a deletion record).
+good (which leaves a deletion record). The key-file database gets two
+logins, one with tabs in its user name and notes. kdbxweb's own XML reader
+deletes tabs; FSB's engine replaces it, and these entries prove it.
 
 | File | Opens with | Format |
 |---|---|---|
@@ -71,6 +74,7 @@ printf '%s\n' "$P" | keepassxc-cli rm -q keepassxc-password.kdbx Notes/Temp
 printf '%s\n' "$P" | keepassxc-cli rm -q keepassxc-password.kdbx 'Recycle Bin/Temp'
 printf '%s\n%s\n' "$K" "$K" | keepassxc-cli db-create -q -p --set-key-file keepassxc-keyfile.keyx keepassxc-keyfile.kdbx
 printf '%s\n%s\n' "$K" canary-password-keyfile | keepassxc-cli add -q -k keepassxc-keyfile.keyx -u gina --url https://keyfile.example.com -p keepassxc-keyfile.kdbx 'Key file login'
+printf '%s\n%s\n' "$K" canary-password-tabs | keepassxc-cli add -q -k keepassxc-keyfile.keyx -u "$(printf 'tab\tuser')" --notes "$(printf 'col1\tcol2\ncol3')" --url https://tabs.example.com -p keepassxc-keyfile.kdbx 'Tabbed login'
 ```
 
 KeePassXC writes new salts, keys and times each run, so the files differ

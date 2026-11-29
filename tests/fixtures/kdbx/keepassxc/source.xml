@@ -200,7 +200,7 @@
 				<Entry>
 					<UUID>xNQY5tcYXRyI+WuwnE26CQ==</UUID>
 					<String><Key>Title</Key><Value>Wi-Fi</Value></String>
-					<String><Key>Notes</Key><Value>canary-notes-wifi</Value></String>
+					<String><Key>Notes</Key><Value>canary-notes-wifi&#9;tab&#x2028;line separator&#x85;next line</Value></String>
 				</Entry>
 				<Entry>
 					<UUID>NPTNNkkXWW6DIIY1xiMqIg==</UUID>
