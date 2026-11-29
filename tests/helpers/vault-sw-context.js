@@ -5,7 +5,8 @@
 //
 // What the context has, as a classic service worker does: self/globalThis,
 // WebCrypto (crypto.getRandomValues and crypto.subtle), WebAssembly,
-// TextEncoder/TextDecoder, atob/btoa, timers, queueMicrotask and console.
+// TextEncoder/TextDecoder, URL/URLSearchParams, atob/btoa, timers,
+// queueMicrotask and console.
 // What it lacks: DOMParser, XMLSerializer, document, window, Buffer, process,
 // require, module, exports and define. kdbxweb and hash-wasm are UMD builds
 // that would take a CommonJS or AMD branch if any of the last four existed.
@@ -106,6 +107,8 @@ function createServiceWorkerContext({ allowWasm = true } = {}) {
     crypto,
     TextEncoder,
     TextDecoder,
+    URL,
+    URLSearchParams,
     atob: globalThis.atob,
     btoa: globalThis.btoa,
     setTimeout,

@@ -15,6 +15,11 @@
  * writes KDBX 4 with Argon2d), and the Argon2d file after keepassxc-cli has
  * added an entry and re-saved it with its own Argon2.
  *
+ * One-time codes: for each form KeePassXC reads (otpauth URIs, KeeOtp values,
+ * 'TOTP Settings' with 'TOTP Seed', KeePass 2's TimeOtp-* fields, Steam, and
+ * the URIs extension/vault/totp.js writes), keepassxc-cli's code equals the
+ * one FsbVaultTotp computes.
+ *
  * keepassxc-cli is not on CI's root runner, so this file is not in the npm
  * test chain; it prints SKIP and exits 0 when the CLI is absent.
  *
@@ -32,6 +37,7 @@ const {
   loadVaultLibs,
   runInServiceWorker,
 } = require('./helpers/vault-sw-context');
+const totp = require('../extension/vault/totp.js');
 
 const CLI = process.env.KEEPASSXC_CLI || 'keepassxc-cli';
 
@@ -105,6 +111,66 @@ async function writeVault(input) {
   card.customData = new Map([['KPEX_LayoutType', { value: 'CreditCard' }]]);
   const saved = await db.save();
   return kdbxweb.ByteUtils.bytesToBase64(saved);
+}
+
+// Runs inside the service-worker context. Writes a password-only KDBX 4.0
+// file with AES-KDF holding one entry per { title, fields } item; every field
+// is stored protected, as FSB stores otp.
+async function writeOtpVault(input) {
+  const kdbxweb = self.kdbxweb;
+  const db = kdbxweb.Kdbx.create(new kdbxweb.Credentials(kdbxweb.ProtectedValue.fromString(input.password)), 'FSB otp');
+  db.setKdf(kdbxweb.Consts.KdfId.Aes);
+  db.header.kdfParameters.set('R', kdbxweb.VarDictionary.ValueType.UInt64, new kdbxweb.Int64(1));
+  for (const item of input.entries) {
+    const entry = db.createEntry(db.getDefaultGroup());
+    entry.fields.set('Title', item.title);
+    for (const name of Object.keys(item.fields)) entry.fields.set(name, kdbxweb.ProtectedValue.fromString(item.fields[name]));
+  }
+  return kdbxweb.ByteUtils.bytesToBase64(await db.save());
+}
+
+const OTP_SECRET_A = 'JBSWY3DPEHPK3PXP';
+const OTP_SECRET_B = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+const OTP_SECRET_C = 'MFRGGZDFMZTWQ2LKNNWG23TPOBYXE43UOV3HO6DZPJQWEY3E';
+const OTP_ENTRIES = Object.freeze([
+  ['otpauth SHA-1', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&period=30&digits=6&issuer=T` }],
+  ['otpauth SHA-256 8 digits 60 s', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}&period=60&digits=8&issuer=T&algorithm=SHA256` }],
+  ['otpauth SHA-512', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_C}&algorithm=SHA512` }],
+  ['otpauth 10 digits', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_A}&digits=10` }],
+  ['otpauth lower-case secret with spaces', { otp: 'otpauth://totp/T:u?secret=jbsw%20y3dp%20ehpk%203pxp' }],
+  ['otpauth unpadded 26 characters', { otp: 'otpauth://totp/T:u?secret=MFRGGZDFMZTWQ2LKNNWG23TPOA' }],
+  // KeePassXC takes a Steam code's length from digits (6 when absent), so
+  // this is its own form; FSB always gives Steam's five characters.
+  ['otpauth Steam', { otp: `otpauth://totp/Steam:u?secret=${OTP_SECRET_B}&period=30&digits=5&issuer=Steam&encoder=steam` }],
+  ['KeeOtp', { otp: `key=${OTP_SECRET_A}&size=8&step=60` }],
+  ['KeeOtp SHA-256', { otp: `key=${OTP_SECRET_B}&size=6&step=30&otpHashMode=Sha256` }],
+  ['TOTP Settings 30;6', { 'TOTP Settings': '30;6', 'TOTP Seed': OTP_SECRET_A }],
+  ['TOTP Settings 60;8', { 'TOTP Settings': '60;8', 'TOTP Seed': OTP_SECRET_C }],
+  ['TOTP Settings 30;S', { 'TOTP Settings': '30;S', 'TOTP Seed': OTP_SECRET_B }],
+  ['TimeOtp fields', { 'TimeOtp-Secret-Base32': OTP_SECRET_B, 'TimeOtp-Algorithm': 'HMAC-SHA-256', 'TimeOtp-Length': '8', 'TimeOtp-Period': '60' }],
+  ['TOTP Settings before otp', { 'TOTP Settings': '30;6', 'TOTP Seed': OTP_SECRET_A, otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}` }],
+  ['otp before TimeOtp', { otp: `otpauth://totp/T:u?secret=${OTP_SECRET_B}`, 'TimeOtp-Secret-Base32': OTP_SECRET_C }],
+  ['written by FSB', { otp: totp.buildOtpUri({ secret: OTP_SECRET_C, algorithm: 'SHA512', digits: 7, period: 45 }, { title: 'A (b) & c', username: 'j@x.y' }) }],
+  ['written by FSB for Steam', { otp: totp.buildOtpUri({ secret: OTP_SECRET_A, encoder: 'steam' }, { title: 'Steam', username: 'gamer' }) }],
+]);
+
+async function checkOneTimeCodes(context, dir) {
+  console.log('\n--- KeePassXC computes the same one-time codes as FsbVaultTotp ---');
+  const password = 'otp-interop-passphrase';
+  const base64 = await runInServiceWorker(context, writeOtpVault, {
+    password, entries: OTP_ENTRIES.map(([title, fields]) => ({ title, fields })),
+  });
+  const file = path.join(dir, 'otp.kdbx');
+  fs.writeFileSync(file, Buffer.from(base64, 'base64'));
+  for (const [title, fields] of OTP_ENTRIES) {
+    // A code can roll over while the CLI runs, so either side of the call counts.
+    const before = await totp.codeForFields(fields, { time: Date.now() });
+    const shown = cli(['show', '-q', '-t', file, title], { password });
+    const after = await totp.codeForFields(fields, { time: Date.now() });
+    const code = shown.stdout.trim();
+    check(shown.status === 0 && before !== null && (code === before || code === after),
+      `${title}: keepassxc-cli ${code || shown.stderr.trim()}, FSB ${before}${after !== before ? ` then ${after}` : ''}`);
+  }
 }
 
 // Runs inside the service-worker context: opens a KeePassXC-made file.
@@ -250,6 +316,8 @@ async function main() {
           && out.card.stdout === [CARD.number, CARD.holder, CARD.expiry, CARD.cvv].join('\n') + '\n',
         'KeePassXC reads CardNumber, CardHolderName, Expiry and CVV unchanged');
     }
+
+    await checkOneTimeCodes(context, dir);
 
     console.log('\n--- KeePassXC-written files open in the service-worker context ---');
     const made = path.join(dir, 'keepassxc-made.kdbx');

@@ -186,6 +186,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/onepassword-mcp-errors.test.js',
   'node tests/dashboard-sunset.test.js',
   'node tests/vault-vendored-libs.test.js',
+  'node tests/vault-site-match.test.js',
+  'node tests/vault-totp.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([
