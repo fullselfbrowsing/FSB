@@ -38,6 +38,13 @@
  * in a row of the card's own number) is replaced by the brand and last four
  * digits, or left empty, so a number kept there does not leak.
  *
+ * Which entries agents may use: everything outside the Recycle Bin that is
+ * not marked BrowserHideEntry. An entry whose expiry time has passed is
+ * not left out. A card's entry expires with the card, and a login's expiry
+ * is usually a reminder to change the password, which still works.
+ * (KeePassXC's browser integration hides expired entries unless "Allow
+ * returning expired credentials" is on.)
+ *
  * Ids are entry UUIDs as 32 lowercase hex characters.
  *
  * Entry views (viewOf, listEntries) are what extension/vault/site-match.js
