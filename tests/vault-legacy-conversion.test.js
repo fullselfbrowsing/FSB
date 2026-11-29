@@ -9,8 +9,9 @@
  * the code that shipped the earlier vault (tests/fixtures/legacy-vault/).
  *
  *   1. The frozen copy is 0.9.95's secure-config.js byte for byte (its git
- *      blob id), and the fixture generator still writes vaults the reader
- *      reads as 0.9.95 did.
+ *      blob id, kept from line-end conversion by .gitattributes), and the
+ *      fixture generator still writes vaults the reader reads as 0.9.95
+ *      did.
  *   2. The mixed 4-digit PIN vault converts with its old PIN: every login
  *      and card, with their fields, times, FSB_Match and FSB_LegacyKey, in
  *      the FSB group; only what the stored vault holds is erased; entries
@@ -20,9 +21,17 @@
  *   3. A wrong old PIN counts as a wrong PIN, changes nothing and is
  *      throttled; a PIN of the wrong length is not counted.
  *   4. Running again is safe: after a worker stopped between saving and
- *      erasing, after an edit to a converted login, after the save itself
- *      failed, and beside an entry from elsewhere with the same storage key.
- *   5. A vault from before PINs (a passphrase) needs a new PIN.
+ *      erasing, or between making the vault and saving into it (unlock on
+ *      the still unlocked vault checks the PIN and finishes, and fills are
+ *      told entries wait), after an edit to a converted login, after the
+ *      save itself failed (also when it fails after an unlock), and beside
+ *      entries from elsewhere with the same storage key, whether their
+ *      secrets differ or only their notes or billing. Only what the stored
+ *      vault is read back to hold is erased: a save that reports success
+ *      without storing the entries erases nothing.
+ *   5. A vault from before PINs (a passphrase) needs a new PIN, and its
+ *      refusals speak of a passphrase. A damaged PIN check is
+ *      vault_storage_error (legacy_damaged), not counted.
  *   6. Logins from before the earlier vault had a PIN convert on setup.
  *   7. With a vault already there: setup waits for the earlier vault unless
  *      told otherwise, convertLegacy brings it over with its own PIN, and
@@ -240,6 +249,11 @@ async function checkFrozenCopy() {
   const text = body.toString('utf8');
   check(text.includes('async createCredentialVault(passphrase)') && text.includes('iterations: 120000') && text.includes('iterations: 10000'),
     'it is the code that made PIN vaults (PBKDF2 120,000 for the PIN, 10,000 per value)');
+  // A checkout that turns LF into CRLF (core.autocrlf on Windows) would
+  // change the blob and hide the header's end marker.
+  const attributes = fs.readFileSync(path.join(ROOT, '.gitattributes'), 'utf8').split(/\r?\n/);
+  check(attributes.some((line) => /^tests\/fixtures\/legacy-vault\/secure-config-0\.9\.95\.js\s+(-text|.*\beol=lf\b)/.test(line)),
+    '.gitattributes keeps git from converting the frozen copy\'s line ends');
 
   for (const [name, build] of [['mixed', generator.buildMixedVault], ['passphrase', generator.buildPassphraseVault]]) {
     const fresh = await build();
@@ -486,6 +500,118 @@ async function checkSameKeyFromElsewhere() {
   check(!('credentialVaultConfig' in local(harness)), 'with nothing left, the PIN check is erased too');
 }
 
+async function checkSameKeyOtherData() {
+  console.log('\n--- entries from elsewhere with the same key and secrets, but other notes or billing ---');
+  const harness = makeHarness(MIXED);
+  const vault = harness.service;
+  check((await call(vault.setup('135790', { keepLegacy: true }))).ok, 'a vault beside the waiting earlier vault');
+  const login = MIXED.expected.logins.find((item) => item.storageKey === 'cred_example.com');
+  const card = MIXED.expected.cards[0];
+  const db = await openStored(harness);
+  model.createLogin(db, null, {
+    url: 'https://example.com', username: login.username, password: login.password, notes: 'notes from elsewhere', legacyKey: login.storageKey,
+  });
+  const cardInput = { legacyKey: card.storageKey };
+  for (const name of ['nickname', 'cardholderName', 'cardNumber', 'expiryMonth', 'expiryYear', 'cvv', 'billingName',
+    'addressLine1', 'addressLine2', 'city', 'stateRegion', 'postalCode', 'country']) {
+    if (typeof card[name] === 'string') cardInput[name] = card[name];
+  }
+  cardInput.city = 'Elsewhere';
+  model.createCard(db, null, cardInput);
+  await harness.store.commitKdbx({ expectedRev: storedVault(harness).rev, kdbx: await engine.saveInternal(db), now: clock.now });
+  const result = await call(vault.convertLegacy(MIXED.secret));
+  check(result.ok && sameJson(result.converted, { logins: 6, cards: 2 }), 'the earlier vault converts in full');
+  const { found } = await convertedEntries(harness);
+  check(sameJson(found[login.storageKey].map((view) => fieldOf(view.entry, 'Notes')).sort(), [login.notes, 'notes from elsewhere'].sort()),
+    'the login is added beside the one with other notes, so its notes are kept');
+  check(sameJson(found[card.storageKey].map((view) => fieldOf(view.entry, 'BillingCity')).sort(), [card.city, 'Elsewhere'].sort()),
+    'the card is added beside the one with another billing city, so its address is kept');
+  check(sameJson(legacyKeys(local(harness)), MIXED.expected.unreadableKeys), 'and then erased from the earlier vault');
+  const again = await call(vault.convertLegacy(MIXED.secret));
+  check(again.ok && sameJson(again.converted, { logins: 0, cards: 0 }) && model.listEntries(await openStored(harness)).length === 10,
+    'a second run adds nothing');
+}
+
+async function checkStopBeforeSave() {
+  console.log('\n--- a worker stopped after making the vault, before saving the entries ---');
+  const harness = makeHarness(MIXED);
+  let reached;
+  const stalled = new Promise((resolve) => { reached = resolve; });
+  // The save of the converted entries never finishes, as when the worker stops there.
+  harness.store.commitKdbx = () => {
+    reached();
+    return new Promise(() => {});
+  };
+  harness.service.unlock(MIXED.secret);
+  await stalled;
+  check(storedVault(harness).rev === 1 && !!sessionKey(harness) && model.listEntries(await openStored(harness)).length === 0
+      && sameJson(local(harness), MIXED.local), 'the vault was made and unlocked, empty, and the earlier vault is untouched');
+
+  // The worker starts again; session storage still holds the vault key.
+  const vault = harness.start();
+  const status = await call(vault.status());
+  check(status.state === 'unlocked' && status.counts.total === 0 && status.legacy.logins === 8 && status.legacy.cards === 3,
+    'after the restart: unlocked and empty, the earlier vault still full');
+  const missing = await call(vault.resolveLogin('https://example.com/'));
+  check(errorCode(missing) === 'credential_not_found' && missing.legacy === true,
+    'a fill finds nothing, and is told that logins still wait in the earlier vault');
+  const wrong = await call(vault.unlock('0000'));
+  check(errorCode(wrong) === 'vault_bad_pin' && storedThrottle(harness).failures === 1,
+    'unlock on the unlocked vault checks the PIN, counted');
+  const rerun = await call(vault.unlock(MIXED.secret));
+  check(rerun.ok && rerun.alreadyUnlocked === true && sameJson(rerun.converted, { logins: 6, cards: 2 })
+      && storedThrottle(harness).failures === 0, 'with the right PIN it converts everything, without locking first');
+  check((await call(vault.resolveLogin('https://example.com/'))).ok && sameJson(legacyKeys(local(harness)), MIXED.expected.unreadableKeys),
+    'the login fills, and only the unreadable entries are left');
+
+  const plainVault = makeHarness(null);
+  await call(plainVault.service.setup('135790'));
+  const plainMissing = await call(plainVault.service.resolveLogin('https://example.com/'));
+  const plainAgain = await call(plainVault.service.unlock('000000'));
+  check(errorCode(plainMissing) === 'credential_not_found' && !('legacy' in plainMissing)
+      && plainAgain.ok && plainAgain.alreadyUnlocked === true && storedThrottle(plainVault).failures === 0,
+    'with no earlier vault, a miss says nothing more and unlock on an unlocked vault checks nothing');
+}
+
+async function checkReadBackBeforeErase() {
+  console.log('\n--- only what the stored vault is read back to hold is erased ---');
+  const harness = makeHarness(MIXED);
+  const realCommit = harness.store.commitKdbx;
+  // A store that reports a save it did not make: it keeps the file it had.
+  harness.store.commitKdbx = (change) => realCommit(Object.assign({}, change, { kdbx: storedVault(harness).kdbx }));
+  const result = await call(harness.service.unlock(MIXED.secret));
+  const readable = MIXED.expected.logins.map((login) => login.storageKey).concat(MIXED.expected.cards.map((card) => card.storageKey)).sort();
+  check(result.ok && result.created && sameJson(result.converted, { logins: 0, cards: 0 })
+      && sameJson(result.notConverted.slice().sort(), readable) && sameJson(result.remaining, { logins: 8, cards: 3 }),
+    'the save reported success, but the stored vault holds none of the entries: none count as converted');
+  check(sameJson(legacyKeys(local(harness)), legacyKeys(MIXED.local)) && legacyKeys(MIXED.local).every((key) => local(harness)[key] === MIXED.local[key]),
+    'and the earlier vault keeps every entry, unchanged');
+}
+
+async function checkFailedConversionAfterUnlock() {
+  console.log('\n--- the conversion after an unlock fails ---');
+  const harness = makeHarness(null, { local: STORAGE.pinVault });
+  check((await call(harness.service.setup(STORAGE.pin, { keepLegacy: true }))).ok, 'a vault with the earlier PIN, the earlier vault waiting');
+  await call(harness.service.lock());
+  const realCommit = harness.store.commitKdbx;
+  let failures = 1;
+  harness.store.commitKdbx = (change) => {
+    if (failures > 0) {
+      failures -= 1;
+      return Promise.reject(Object.assign(new Error('disk full'), { name: 'FsbVaultError', code: 'vault_storage_error', reason: 'quota' }));
+    }
+    return realCommit(change);
+  };
+  const unlocked = await call(harness.service.unlock(STORAGE.pin));
+  check(unlocked.ok && unlocked.state === 'unlocked' && !unlocked.converted
+      && sameJson(unlocked.conversionError, { code: 'vault_storage_error', reason: 'quota' }),
+    'the unlock succeeds and says the conversion failed, as a new vault\'s does');
+  check(legacyKeys(local(harness)).length === 3, 'nothing is erased');
+  const retried = await call(harness.service.convertLegacy(STORAGE.pin));
+  check(retried.ok && sameJson(retried.converted, { logins: 2, cards: 1 }) && legacyKeys(local(harness)).length === 0,
+    'convertLegacy brings it over afterwards');
+}
+
 // ---- 5. A passphrase vault -------------------------------------------------
 
 async function checkPassphraseVault() {
@@ -502,9 +628,17 @@ async function checkPassphraseVault() {
   check(errorCode(await call(vault.unlock(PASSPHRASE.secret, { newPin: '1234' }))) === 'invalid_request',
     'the new PIN must be 6 or 8 digits');
   const wrong = await call(vault.unlock('correct horse 2', { newPin: '135790' }));
-  check(errorCode(wrong) === 'vault_bad_pin' && storedThrottle(harness).failures === 1 && !hasVault(harness),
-    'a wrong passphrase is a wrong PIN, counted');
-  const made = await call(vault.unlock(PASSPHRASE.secret, { newPin: '135790' }));
+  check(errorCode(wrong) === 'vault_bad_pin' && wrong.error === 'Wrong passphrase' && storedThrottle(harness).failures === 1 && !hasVault(harness),
+    'a wrong passphrase is a wrong PIN, counted, and says passphrase');
+  // A passphrase the reader finds of the wrong shape is refused as a
+  // passphrase, not a PIN, and not counted.
+  const shapeReader = Object.create(reader);
+  shapeReader.readLegacyVault = async () => ({ success: false, errorCode: 'invalid_pin', reason: 'format', error: 'Enter the passphrase' });
+  const shaped = await call(harness.start({ legacy: shapeReader }).unlock(PASSPHRASE.secret, { newPin: '135790' }));
+  check(errorCode(shaped) === 'invalid_request' && shaped.reason === 'passphrase' && storedThrottle(harness).failures === 1,
+    'a passphrase of the wrong shape is invalid_request (passphrase), not counted');
+  harness.start({ legacy: undefined });
+  const made = await call(harness.service.unlock(PASSPHRASE.secret, { newPin: '135790' }));
   check(made.ok && made.created && made.pinLength === 6 && sameJson(made.converted, { logins: 1, cards: 1 }),
     'with a new PIN, the passphrase converts the login and the card');
   check(legacyKeys(local(harness)).length === 0 && !('credentialVaultConfig' in local(harness)),
@@ -513,9 +647,16 @@ async function checkPassphraseVault() {
   const card = found[PASSPHRASE.expected.cards[0].storageKey][0].entry;
   check(fieldOf(card, 'CardType') === 'Mastercard' && fieldOf(card, 'Title') === 'Travel' && fieldOf(card, 'Expiry') === '09/2030',
     'the card keeps its brand, title and expiry');
-  await call(vault.lock());
-  check(errorCode(await call(vault.unlock(PASSPHRASE.secret))) === 'invalid_request', 'the passphrase no longer unlocks anything');
-  check((await call(vault.unlock('135790'))).ok, 'the new PIN does');
+  await call(harness.service.lock());
+  check(errorCode(await call(harness.service.unlock(PASSPHRASE.secret))) === 'invalid_request', 'the passphrase no longer unlocks anything');
+  check((await call(harness.service.unlock('135790'))).ok, 'the new PIN does');
+
+  // A PIN check FSB did not write (its salt is damaged) cannot be read.
+  const broken = makeHarness(MIXED, { local: { credentialVaultConfig: Object.assign({}, MIXED.local.credentialVaultConfig, { salt: 'not base64!' }) } });
+  const damagedConfig = await call(broken.service.unlock(MIXED.secret));
+  check(errorCode(damagedConfig) === 'vault_storage_error' && damagedConfig.reason === 'legacy_damaged'
+      && storedThrottle(broken).failures === 0 && !hasVault(broken) && sameJson(legacyKeys(local(broken)), legacyKeys(MIXED.local)),
+    'a damaged PIN check is vault_storage_error (legacy_damaged), not counted, and changes nothing');
 }
 
 // ---- 6. Logins from before the earlier vault had a PIN -----------------------
@@ -630,8 +771,10 @@ function checkAcrossRuns() {
   const all = harnesses.flatMap((harness) => harness.chrome.runtime.sent);
   check(all.length > 20 && all.every((message) => sameJson(sortedKeys(message), ['action', 'rev']) && message.action === 'vaultChanged'
       && Number.isInteger(message.rev) && message.rev >= 0), `all ${all.length} vaultChanged messages are { action, rev } alone`);
+  // Entry ids are random hex, which can hold a short CVV such as "321" by
+  // chance, so they are blanked before the search.
   const text = JSON.stringify(results.filter((result) => !(result && result.login && result.login.password))
-    .filter((result) => !(result && result.details)));
+    .filter((result) => !(result && result.details))).replace(/"[0-9a-f]{32}"/g, '""');
   check(results.length > 50 && SECRETS.every((secret) => !text.includes(secret)), 'no result but a fill holds a secret');
   check(harnesses.filter((harness) => hasVault(harness)).every((harness) => {
     const names = sortedKeys(harness.chrome.storage.session.snapshot());
@@ -646,6 +789,10 @@ async function main() {
   await checkRerunAfterStop();
   await checkRerunAfterFailedSave();
   await checkSameKeyFromElsewhere();
+  await checkSameKeyOtherData();
+  await checkStopBeforeSave();
+  await checkReadBackBeforeErase();
+  await checkFailedConversionAfterUnlock();
   await checkPassphraseVault();
   await checkPreVault();
   await checkExistingVault();

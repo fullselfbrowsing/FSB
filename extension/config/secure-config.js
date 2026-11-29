@@ -439,7 +439,7 @@ class SecureConfig {
         const verifier = await this.decrypt(config.verifier, vaultKey);
         if (verifier !== SecureConfig.LEGACY_VAULT_VERIFIER) throw new Error('verifier mismatch');
       } catch (_error) {
-        return { success: false, errorCode: 'invalid_pin', reason: 'wrong', error: 'Incorrect PIN' };
+        return { success: false, errorCode: 'invalid_pin', reason: 'wrong', error: unlock === 'pin' ? 'Incorrect PIN' : 'Incorrect passphrase' };
       }
     }
 

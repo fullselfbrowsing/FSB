@@ -3,3 +3,5 @@ graphify-out/**/manifest.json filter=lfs diff=lfs merge=lfs -text
 graphify-out/**/*.graphml filter=lfs diff=lfs merge=lfs -text
 graphify-out/**/*.svg filter=lfs diff=lfs merge=lfs -text
 graphify-out/**/graph.html filter=lfs diff=lfs merge=lfs -text
+# The frozen 0.9.95 code is checked against its git blob, byte for byte.
+tests/fixtures/legacy-vault/secure-config-0.9.95.js -text
