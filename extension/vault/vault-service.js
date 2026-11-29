@@ -23,16 +23,19 @@
  * be opened again from storage on the next call.
  *
  * Reads use the open copy while its revision is still the stored one;
- * every call reads the stored revision first, and a copy that is behind
- * is opened again. A save over a revision that changed meanwhile is
+ * every call reads the stored revision first (from a small record, so the
+ * files are read only when the open copy is behind), and a copy that is
+ * behind is opened again. A save over a revision that changed meanwhile is
  * refused with vault_conflict. After the service worker restarts, the
  * vault opens again from IndexedDB with the vault key from session
  * storage. When the newest file does not open, the newest earlier
- * generation that does is used, and status() reports vault_storage_error
- * with recoverable: true, restoredRev and restoredAt (when that file was
- * saved), kept in the meta record through later saves and restarts until
- * acknowledgeRestore() is called, so the person learns that their latest
- * changes were lost however soon the next save comes.
+ * generation that does is used, and status() (and unlock()) report
+ * vault_storage_error with recoverable: true, restoredRev and restoredAt
+ * (when that file was saved), kept in the meta record through later saves
+ * and restarts until acknowledgeRestore() is called, so the person learns
+ * that their latest changes were lost however soon the next save comes.
+ * Once acknowledged, the same fallback stays quiet through restarts, and
+ * the next save drops the file that did not open.
  *
  * Deleting a login or card removes it for good; FSB keeps no Recycle Bin
  * copy of it. Entries in a Recycle Bin an imported database brought along
@@ -57,14 +60,27 @@
  *     it. setup(pin) does the same for logins saved before the earlier
  *     vault had a PIN.
  *   - unlock(pin) of an existing vault also brings over what the earlier
- *     vault still holds when the same PIN opens it, an already unlocked
- *     vault included: a worker stopped after making the vault and before
- *     saving the entries into it leaves it unlocked and empty for the rest
- *     of the browser session, so unlock then checks the PIN (counted) and
- *     converts. convertLegacy(pin) does it on request, into an unlocked
- *     vault, with the earlier vault's own PIN. While the earlier vault
- *     holds entries, resolveLogin's credential_not_found carries
- *     legacy: true, so a fill can offer the unlock step first.
+ *     vault still holds when the same PIN opens it. convertLegacy(secret)
+ *     does it on request, into an unlocked vault, with the earlier vault's
+ *     own PIN or passphrase.
+ *   - The earlier vault settles for this vault (meta.legacySettledAt) once
+ *     a conversion has run to the end, a PIN of this vault was found not
+ *     to open it, it could not be read at all, or setup was told to leave
+ *     it waiting. Until then, while it holds entries that open with a PIN
+ *     (or with nothing), resolveLogin's credential_not_found carries
+ *     legacy: true, so a fill can offer the unlock step first, and
+ *     unlock() of a vault that is already unlocked checks the PIN
+ *     (counted) and converts as any unlock does: a worker stopped after
+ *     making the vault and before saving the entries into it leaves it
+ *     unlocked and empty for the rest of the browser session. Once it has
+ *     settled, neither happens, since what is left does not open with this
+ *     vault's PIN, did not open at all, or could not be stored; an unlock
+ *     of a locked vault still tries again. An earlier vault that opens
+ *     with a passphrase, or with a PIN other than this vault's, converts
+ *     after the first try only through convertLegacy with its own secret,
+ *     which the Vault page offers while status().legacy.present. That
+ *     includes a passphrase vault whose conversion stopped between making
+ *     the vault and saving into it.
  *   - Converted logins keep the earlier vault's host with no port, so
  *     they fill on the default port of their scheme only (site-match.js
  *     compares ports); 0.9.95 filled a host on any port. A login used on
@@ -79,9 +95,12 @@
  *     same FSB_LegacyKey and every value the conversion writes for it (in
  *     its current fields or its history): user name, password, notes,
  *     title and website for a login; number, security code, PIN, expiry,
- *     holder, billing, brand and title for a card. So running the
- *     conversion again adds nothing twice, and an entry erased from the
- *     earlier vault is never one whose notes or billing the vault lacks.
+ *     holder, billing, brand and title for a card. Values are compared as
+ *     a save leaves them, since KDBX's XML turns CR LF and a lone CR into
+ *     LF and keeps no control character but tab and line feed in text. So
+ *     running the conversion again adds nothing twice, and an entry erased
+ *     from the earlier vault is never one whose notes or billing the vault
+ *     lacks.
  *   - After the vault is saved, it is read back from storage, and only the
  *     earlier entries it is seen to hold are erased; entries that did not
  *     open, or that FSB could not store, stay where they were, as does the
@@ -379,6 +398,38 @@
       }
     }
 
+    /**
+     * The earlier vault's summary while it may still bring entries over
+     * with this vault's PIN: it holds entries that open with a PIN (or
+     * with nothing), and it has not settled for this vault (see the file
+     * comment). Otherwise null, also when the store cannot say. Reads the
+     * small meta record first, so a settled vault costs no read of the
+     * earlier one.
+     */
+    async function legacyWaitingForPin() {
+      try {
+        if ((await store().readMeta()).legacySettledAt) return null;
+      } catch (error) {
+        console.warn('[FSB vault] the conversion state was not read:', errorLabel(error));
+        return null;
+      }
+      const legacy = await legacySummary();
+      return legacy && legacy.present && !legacy.passphrase ? legacy : null;
+    }
+
+    // Records that the earlier vault settled for this vault. Failing to
+    // record it only means fills keep offering the unlock step.
+    async function noteLegacySettled() {
+      try {
+        await store().updateMeta((meta) => {
+          meta.legacySettledAt = now() || 1;
+          return meta;
+        });
+      } catch (error) {
+        console.warn('[FSB vault] the conversion was not noted:', errorLabel(error));
+      }
+    }
+
     async function missingVault() {
       const legacy = await legacySummary();
       if (legacy && legacy.present) {
@@ -408,16 +459,32 @@
       };
     }
 
-    // The notice that FSB fell back to an earlier file: the one kept in
-    // meta, or (when keeping it failed) the open copy's own.
+    // The notice that FSB fell back to an earlier file, or null: the one
+    // kept in meta until the person has seen it, else the open copy's own
+    // (when keeping it failed), unless meta records that fallback as seen.
     function restoredNotice(meta, open) {
       const kept = meta && meta.restored;
-      if (kept) return { code: 'vault_storage_error', recoverable: true, restoredRev: kept.rev, restoredAt: kept.savedAt };
-      return restoredInfo(open);
+      if (kept && !kept.acknowledgedAt) {
+        return { code: 'vault_storage_error', recoverable: true, restoredRev: kept.rev, restoredAt: kept.savedAt };
+      }
+      const fresh = restoredInfo(open);
+      if (fresh && kept && kept.rev === fresh.restoredRev) return null;
+      return fresh;
+    }
+
+    // restoredNotice with the stored meta, or the open copy's own notice
+    // when meta cannot be read.
+    async function currentNotice(open) {
+      try {
+        return restoredNotice(await store().readMeta(), open);
+      } catch (_error) {
+        return restoredInfo(open);
+      }
     }
 
     // Keeps the fallback notice in meta until acknowledgeRestore(), so the
     // next save, which drops the file that did not open, does not hide it.
+    // A notice for the same fallback is left as it is, seen or not.
     async function keepRestoreNotice(restored) {
       if (!restored) return;
       try {
@@ -494,11 +561,26 @@
       return cache;
     }
 
+    // The open copy, when the stored revision is still its own and the
+    // session still holds its key; null when the full record must be read.
+    async function currentCache() {
+      if (!cache) return null;
+      const rev = await store().readRev();
+      if (rev === null || rev !== cache.rev) return null;
+      const vaultKey = await keys().loadSessionKey(session());
+      if (!vaultKey) return null;
+      const same = keys().sameBytes(cache.vaultKey, vaultKey);
+      vaultKey.fill(0);
+      return same ? cache : null;
+    }
+
     /**
      * The open vault, or throws vault_not_configured or vault_locked. The
      * open copy is used only while its revision is the stored one.
      */
     async function requireOpen() {
+      const current = await currentCache();
+      if (current) return current;
       const record = await store().readVault();
       if (!record) {
         dropCache();
@@ -671,26 +753,73 @@
       return found;
     }
 
-    // What the conversion writes for an earlier entry, as field name ->
-    // text, found by running the same writers on a scratch entry; null
-    // when the model refuses it.
-    function writtenFields(write) {
-      const scratch = { fields: new Map(), times: {}, customData: undefined };
-      try {
-        write(scratch);
-      } catch (error) {
-        if (isVaultError(error)) return null;
-        throw error;
-      }
-      const out = new Map();
-      for (const name of scratch.fields.keys()) out.set(name, exactText(scratch.fields, name));
-      return out;
+    // The earlier entry's writers, as the conversion runs them on an entry.
+    function writeLegacyLogin(entry, login) {
+      model().applyLogin(entry, legacyLoginInput(login));
     }
 
-    // Whether copies hold an earlier entry: a copy carrying its storage key
-    // whose fields (current or in history) hold every value the conversion
-    // writes for it, so erasing the earlier entry loses nothing.
-    function holdsAll(copies, storageKey, written) {
+    function writeLegacyCard(entry, card) {
+      model().applyCard(entry, legacyCardInput(card));
+      keepBrand(entry, card);
+    }
+
+    /**
+     * What a saved vault holds for each of read's entries: storage key ->
+     * (field name -> text) for the fields the conversion writes, or null
+     * for an entry the model refuses. The writers fill entries of a scratch
+     * database whose fields start empty, which is saved and opened again,
+     * since a save changes some text (XML's line ends and the control
+     * characters it does not allow); comparing with the values before the
+     * save would never find an entry with a CR in its notes held, and would
+     * add it again on every run. Fields a database fills in for a new entry
+     * (an empty Notes, a default user name) are not the conversion's, so
+     * they are not compared.
+     */
+    async function legacyWrites(read) {
+      const scratchKey = keys().newVaultKey();
+      try {
+        const db = engine().createInternal(scratchKey);
+        const group = db.getDefaultGroup();
+        const written = [];
+        const write = (storageKey, writer) => {
+          const entry = db.createEntry(group);
+          entry.fields.clear();
+          try {
+            writer(entry);
+          } catch (error) {
+            if (!isVaultError(error)) throw error;
+            written.push({ storageKey, id: '', names: [] });
+            return;
+          }
+          written.push({ storageKey, id: engine().idOf(entry), names: Array.from(entry.fields.keys()) });
+        };
+        for (const login of read.logins) write(login.storageKey, (entry) => writeLegacyLogin(entry, login));
+        for (const card of read.cards) write(card.storageKey, (entry) => writeLegacyCard(entry, card));
+        const saved = await engine().loadInternal(await engine().saveInternal(db), scratchKey);
+        const writes = new Map();
+        for (const item of written) {
+          if (!item.id) {
+            writes.set(item.storageKey, null);
+            continue;
+          }
+          const entry = engine().findEntry(saved, item.id);
+          // Never seen: every saved entry opens again. Better no conversion
+          // than one that adds the entry again on every run.
+          if (!entry) throw vaultError('vault_storage_error', 'A converted entry did not survive a save', { reason: 'verify' });
+          writes.set(item.storageKey, new Map(item.names.map((name) => [name, exactText(entry.fields, name)])));
+        }
+        return writes;
+      } finally {
+        scratchKey.fill(0);
+      }
+    }
+
+    // Whether copies hold the earlier entry stored under storageKey: a copy
+    // carrying that key whose fields (current or in history) hold every
+    // value the conversion writes for it (writes, from legacyWrites), so
+    // erasing the earlier entry loses nothing.
+    function holds(copies, writes, storageKey) {
+      const written = writes.get(storageKey);
       if (!written) return false;
       return (copies.get(storageKey) || []).some((entry) => {
         for (const [name, text] of written) {
@@ -698,17 +827,6 @@
         }
         return true;
       });
-    }
-
-    function holdsLogin(copies, login) {
-      return holdsAll(copies, login.storageKey, writtenFields((entry) => model().applyLogin(entry, legacyLoginInput(login))));
-    }
-
-    function holdsCard(copies, card) {
-      return holdsAll(copies, card.storageKey, writtenFields((entry) => {
-        model().applyCard(entry, legacyCardInput(card));
-        keepBrand(entry, card);
-      }));
     }
 
     // The earlier vault kept a host with no scheme or port; it is filled
@@ -758,11 +876,12 @@
     }
 
     /**
-     * Adds the entries of read the database does not hold yet. An entry
-     * the model refuses (a card number that fails its check, say) is left
-     * out and listed in notConverted; nothing else is changed for it.
+     * Adds the entries of read the database does not hold yet (writes, from
+     * legacyWrites). An entry the model refuses (a card number that fails
+     * its check, say) is left out and listed in notConverted; nothing else
+     * is changed for it.
      */
-    function addLegacyEntries(db, read) {
+    function addLegacyEntries(db, read, writes) {
       const copies = legacyCopies(db);
       const added = { logins: 0, cards: 0 };
       const notConverted = [];
@@ -776,13 +895,13 @@
         }
       };
       for (const login of read.logins) {
-        if (holdsLogin(copies, login)) continue;
+        if (holds(copies, writes, login.storageKey)) continue;
         const made = add(() => keepTimes(model().createLogin(db, null, legacyLoginInput(login)), login));
         if (made) added.logins += 1;
         else notConverted.push(login.storageKey);
       }
       for (const card of read.cards) {
-        if (holdsCard(copies, card)) continue;
+        if (holds(copies, writes, card.storageKey)) continue;
         const made = add(() => {
           const entry = model().createCard(db, null, legacyCardInput(card));
           keepBrand(entry, card);
@@ -866,9 +985,10 @@
      * and turns on the settings the first saves do.
      */
     async function convertInto(open, read) {
+      const writes = await legacyWrites(read);
       let outcome;
       try {
-        outcome = addLegacyEntries(open.db, read);
+        outcome = addLegacyEntries(open.db, read, writes);
       } catch (error) {
         dropCache();
         throw error;
@@ -880,12 +1000,12 @@
       const verified = [];
       const converted = { logins: 0, cards: 0 };
       for (const login of read.logins) {
-        if (!holdsLogin(held, login)) continue;
+        if (!holds(held, writes, login.storageKey)) continue;
         verified.push(login.storageKey);
         converted.logins += 1;
       }
       for (const card of read.cards) {
-        if (!holdsCard(held, card)) continue;
+        if (!holds(held, writes, card.storageKey)) continue;
         verified.push(card.storageKey);
         converted.cards += 1;
       }
@@ -901,6 +1021,7 @@
         // The vault holds them; a later run erases them.
         console.warn('[FSB vault] the earlier vault was not cleaned up:', errorLabel(error));
       }
+      await noteLegacySettled();
       const after = await legacySummary();
       const turnedOn = [];
       if (converted.logins > 0 && await turnOnOnce(AUTO_ON.LOGIN)) turnedOn.push(AUTO_ON.LOGIN);
@@ -989,31 +1110,38 @@
      * and never fails the unlock: returns the report, null when secret
      * does not open the earlier vault, or { conversionError: { code,
      * reason } } when the conversion failed, as convertIntoNew reports it.
+     * A secret that does not open it, or an earlier vault that cannot be
+     * read, settles it for this vault; a failure that may pass does not.
      */
     async function convertAfterUnlock(secret, legacy) {
       try {
         const reader = legacyReader();
         const read = await reader.readLegacyVault(legacy.pinProtected ? secret : '');
         // Another PIN (or one of another shape) brings nothing over.
-        if (read && read.success !== true && read.errorCode === 'invalid_pin') return null;
+        if (read && read.success !== true && read.errorCode === 'invalid_pin') {
+          await noteLegacySettled();
+          return null;
+        }
         return await convertInto(await requireOpen(), legacyEntriesOf(read, legacy));
       } catch (error) {
         const info = failureFrom(error);
         console.warn('[FSB vault] the earlier vault was not converted:', errorLabel(error));
+        if (info.reason === 'legacy_damaged') await noteLegacySettled();
         return { conversionError: { code: info.errorCode, reason: info.reason } };
       }
     }
 
     /**
      * unlock() of a vault that is already unlocked. Nothing to check,
-     * unless FSB's earlier vault still holds entries: then the PIN is
-     * checked against this vault (counted as any try) and the conversion
-     * runs as after any unlock (see the file comment).
+     * unless FSB's earlier vault may still bring entries over with this
+     * vault's PIN: then the PIN is checked against this vault (counted as
+     * any try) and the conversion runs as after any unlock (see the file
+     * comment).
      */
     async function unlockedAlready(pin, record) {
       const result = { state: STATE.UNLOCKED, alreadyUnlocked: true, pinLength: record.pinLength };
-      const legacy = await legacySummary();
-      if (!legacy || !legacy.present) return ok(result);
+      const legacy = await legacyWaitingForPin();
+      if (!legacy) return ok(result);
       const pinText = keys().checkUnlockPin(pin, record.pinLength);
       (await vaultKeyForPin(pinText, record)).fill(0);
       return ok(Object.assign(result, await convertAfterUnlock(pinText, legacy)));
@@ -1100,6 +1228,9 @@
       const rev = open.rev;
       if (read) return createdResult(pinText.length, rev, await convertIntoNew(open, read));
       if (legacy && !legacy.present && legacy.pinProtected) await eraseEmptyLegacy();
+      // Left waiting on purpose: it converts through convertLegacy, or an
+      // unlock with a PIN that opens it too.
+      if (waiting) await noteLegacySettled();
       return createdResult(pinText.length, rev);
     }
 
@@ -1156,7 +1287,7 @@
       broadcast(rev);
       await noteActivity();
       const result = { state: STATE.UNLOCKED, pinLength: record.pinLength };
-      const restored = restoredInfo(cache);
+      const restored = await currentNotice(cache);
       if (restored) result.storageError = restored;
       const legacy = await legacySummary();
       if (legacy && legacy.present) Object.assign(result, await convertAfterUnlock(pinText, legacy));
@@ -1180,16 +1311,20 @@
 
     /**
      * Clears the notice that FSB fell back to an earlier file, once the
-     * person has seen it.
+     * person has seen it. Meta keeps that fallback as seen, so the same
+     * fallback after a restart raises no notice, until the next save drops
+     * the file that did not open.
      */
     async function acknowledgeRestore() {
+      const fresh = restoredInfo(cache);
       await store().updateMeta((meta) => {
-        meta.restored = null;
+        if (fresh && (!meta.restored || meta.restored.rev !== fresh.restoredRev)) {
+          meta.restored = { rev: fresh.restoredRev, savedAt: fresh.restoredAt, detectedAt: now(), acknowledgedAt: 0 };
+        }
+        if (meta.restored && !meta.restored.acknowledgedAt) meta.restored.acknowledgedAt = now() || 1;
         return meta;
       });
-      if (cache) cache.restored = null;
-      const record = await store().readVault();
-      broadcast(record ? record.rev : 0);
+      broadcast((await store().readRev()) || 0);
       return ok({ acknowledged: true });
     }
 
@@ -1469,12 +1604,9 @@
       });
       if (!result.ok) {
         const details = Object.assign({}, result);
-        // Logins still in FSB's earlier vault are not in this one yet; a
-        // fill can offer the unlock step that brings them over.
-        if (result.code === 'credential_not_found') {
-          const legacy = await legacySummary();
-          if (legacy && legacy.present) details.legacy = true;
-        }
+        // Logins still in FSB's earlier vault may not be in this one yet;
+        // a fill can offer the unlock step that brings them over.
+        if (result.code === 'credential_not_found' && await legacyWaitingForPin()) details.legacy = true;
         return fail(result.code, result.message, details);
       }
       const view = result.entry;

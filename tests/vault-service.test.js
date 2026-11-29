@@ -20,10 +20,11 @@
  *      the session key helpers.
  *   3. Store: one transaction per write, compare and swap on rev, two
  *      earlier generations with the time each file was saved, rewraps that
- *      keep the file and that time, failed requests and commits that
- *      change nothing, the restore notice in meta, reset keeping only
- *      settings, a versionchange closing the connection, the memory
- *      backend.
+ *      keep the file and that time, the head record that tells the rev
+ *      without the files, failed requests and commits that change
+ *      nothing, the restore notice in meta (a seen one cleared by the next
+ *      new file), reset keeping only settings, a versionchange closing the
+ *      connection, the memory backend.
  *   4. Service: no vault (empty lists, vault_not_configured; an earlier
  *      vault reads as legacy and locked), setup, unlock and lock, a worker
  *      restart, the wrong-PIN throttle and its persistence (never a wipe),
@@ -31,14 +32,15 @@
  *      logins (https, ports, subdomains, this host only, requireUnique,
  *      one-time codes), cards, BrowserHideEntry (never updated by a typed
  *      save), BrowserSkipAutoSubmit and the Recycle Bin, reads and writes
- *      that follow the stored revision, writes in order one at a time, a
- *      write racing in refused, failed saves that leave the stored vault
- *      as it was, log lines without error text, falling back to an earlier
- *      generation (the notice kept until acknowledged, a rewrap that keeps
- *      the damaged file), the settings the first saves turn on, the idle
- *      lock (and session keys wiped after a look), raising the PIN key's
- *      cost, saves right after a PIN change or cost raise, and the default
- *      instance.
+ *      that follow the stored revision (reading no file while the open
+ *      copy is current), writes in order one at a time, a write racing in
+ *      refused, failed saves that leave the stored vault as it was, log
+ *      lines without error text, falling back to an earlier generation
+ *      (the notice kept until acknowledged, and quiet after that through
+ *      restarts; a rewrap that keeps the damaged file), the settings the
+ *      first saves turn on, the idle lock (and session keys wiped after a
+ *      look), raising the PIN key's cost, saves right after a PIN change
+ *      or cost raise, and the default instance.
  *   5. Across every run: each vaultChanged message is { action, rev } and
  *      nothing else, and session storage holds fsbVaultKey alone.
  *
@@ -444,15 +446,20 @@ async function checkStore() {
   check(sameJson(await store.readThrottle(), { failures: 0, lockedUntil: 0 }), 'no wrong PINs at first');
   check((await store.readMeta()).idleLockMinutes === 0 && (await store.readMeta()).changesSinceExport === 0, 'meta defaults');
 
+  check((await store.readRev()) === null, 'no head record at first');
   check((await store.createVault(vaultFields([1]))) === 1, 'a new vault is rev 1');
+  check((await store.readRev()) === 1 && sameJson(storedRecord({ idb }, 'head'), { id: 'head', rev: 1 }),
+    'the head record holds its rev, for reads that need no file');
   const exists = await errorOf(() => store.createVault(vaultFields([9])));
   check(exists && exists.code === 'vault_exists' && sameBytes(storedRecordOf(idb).kdbx, [1]), 'a second vault is refused');
 
   const logBefore = idb.log.length;
   check((await store.commitKdbx({ expectedRev: 1, kdbx: bufferOf(Buffer.from([2])), now: clock.now + 1 })) === 2, 'a new file is rev 2');
   const commits = idb.log.slice(logBefore);
+  // The head record is written, never read, in the same transaction.
   check(commits.length === 1 && commits[0].mode === 'readwrite' && commits[0].outcome === 'complete'
-      && sameJson(commits[0].ops, ['get', 'get', 'put', 'put']), 'a commit is one readwrite transaction (vault and meta)');
+      && sameJson(commits[0].ops, ['get', 'get', 'put', 'put', 'put']), 'a commit is one readwrite transaction (vault, head and meta)');
+  check((await store.readRev()) === 2, 'and moves the head to rev 2');
   const storeLog = idb.log.slice(storeLogStart);
   check(storeLog.filter((t) => t.mode === 'readwrite').every((t) => t.durability === 'strict')
       && storeLog.filter((t) => t.mode === 'readwrite').length >= 2, 'every write asks for strict durability');
@@ -475,6 +482,7 @@ async function checkStore() {
   check(rewrapped.rev === 6 && rewrapped.pinLength === 8 && rewrapped.wrap.ct === 'bmV3' && sameBytes(rewrapped.kdbx, [5])
       && sameJson(rewrapped.previous.map((g) => g.rev), [3, 2]) && rewrapped.updatedAt === clock.now + 9, 'a rewrap keeps the file and its generations');
   check(rewrapped.kdbxSavedAt === clock.now, 'a rewrap keeps when the file was saved');
+  check((await store.readRev()) === 6, 'a rewrap moves the head too');
 
   const metaBefore = await store.readMeta();
   idb.failNext('put', 'UnknownError');
@@ -496,14 +504,25 @@ async function checkStore() {
   await store.writeThrottle({ failures: 3, lockedUntil: 77, extra: 'x' });
   check(sameJson(storedRecord({ idb }, 'throttle'), { id: 'throttle', failures: 3, lockedUntil: 77 }), 'the throttle record');
   await store.updateMeta((meta) => Object.assign(meta, { restored: { rev: 4, savedAt: 11, detectedAt: 12, extra: 'x' } }));
-  check(sameJson(plain(await store.readMeta()).restored, { rev: 4, savedAt: 11, detectedAt: 12 }), 'meta keeps the restore notice');
+  check(sameJson(plain(await store.readMeta()).restored, { rev: 4, savedAt: 11, detectedAt: 12, acknowledgedAt: 0 }), 'meta keeps the restore notice');
+  const unseen = storedRecordOf(idb).rev;
+  await store.commitKdbx({ expectedRev: unseen, kdbx: bufferOf(Buffer.from([9])), now: clock.now + 30 });
+  check(plain(await store.readMeta()).restored.rev === 4, 'a new file keeps a notice the person has not seen');
+  await store.updateMeta((meta) => Object.assign(meta, { restored: Object.assign(meta.restored, { acknowledgedAt: 13 }) }));
+  check(plain(await store.readMeta()).restored.acknowledgedAt === 13, 'and keeps when it was seen');
+  await store.commitWrap({ expectedRev: unseen + 1, kdf: storedRecordOf(idb).kdf, wrap: storedRecordOf(idb).wrap, pinLength: 8, now: clock.now + 31 });
+  check(plain(await store.readMeta()).restored.acknowledgedAt === 13, 'a rewrap keeps a seen notice (the file is the same)');
+  await store.commitKdbx({ expectedRev: unseen + 2, kdbx: bufferOf(Buffer.from([10])), now: clock.now + 32 });
+  check(plain(await store.readMeta()).restored === null, 'the next new file clears a seen notice');
   await store.updateMeta((meta) => Object.assign(meta, { restored: { rev: 'x' } }));
   check(plain(await store.readMeta()).restored === null, 'a damaged restore notice reads as none');
-  await store.updateMeta((meta) => Object.assign(meta, { idleLockMinutes: 15, lastExportAt: 5, autoEnabled: { enableLogin: 9 }, restored: { rev: 4 } }));
+  await store.updateMeta((meta) => Object.assign(meta, { idleLockMinutes: 15, lastExportAt: 5, autoEnabled: { enableLogin: 9 }, restored: { rev: 4 }, legacySettledAt: 7 }));
+  check(plain(await store.readMeta()).legacySettledAt === 7, 'meta keeps when the earlier vault settled');
   await store.deleteVault();
   check(sameJson(idb.keys(DB, STORE), ['meta']) && sameJson(plain(await store.readMeta()), {
-    id: 'meta', lastExportAt: 0, changesSinceExport: 0, autoEnabled: {}, idleLockMinutes: 15, restored: null,
-  }), 'deleting the vault removes it and the throttle, and meta keeps only the idle lock');
+    id: 'meta', lastExportAt: 0, changesSinceExport: 0, autoEnabled: {}, idleLockMinutes: 15, restored: null, legacySettledAt: 0,
+  }), 'deleting the vault removes it, its head and the throttle, and meta keeps only the idle lock');
+  check((await store.readRev()) === null, 'with no head left');
 
   // Another context asking to upgrade or delete the database: the store
   // closes its connection so that can go ahead, and opens a new one on
@@ -980,6 +999,37 @@ async function checkHiddenAndBinned() {
   check((await service.deleteLogin(hidden.id)).ok, 'a hidden login can be deleted from the Vault page');
 }
 
+async function checkReadsSkipFiles() {
+  console.log('\n--- reads while the open copy is current read no file ---');
+  const harness = makeHarness();
+  const vault = harness.service;
+  await vault.setup('123456');
+  const ann = plain(await vault.saveLogin('https://ann.test', { username: 'ann', password: 'pw-ann' }));
+  let fullReads = 0;
+  const realRead = harness.store.readVault;
+  harness.store.readVault = () => {
+    fullReads += 1;
+    return realRead();
+  };
+  for (let i = 0; i < 3; i += 1) {
+    await vault.resolveLogin('https://ann.test/');
+    await vault.listLogins();
+  }
+  check(fullReads === 0, 'fills and lists on an open copy at the stored revision read the small head record, not the files');
+  const db = await openStored(harness);
+  engine.findEntry(db, ann.id).fields.set('UserName', 'ann-edited');
+  await commitStored(harness, db);
+  const seen = plain(await vault.resolveLogin('https://ann.test/'));
+  check(fullReads === 1 && seen.ok && seen.login.username === 'ann-edited',
+    'after another writer stores a new revision, the next read opens it');
+  harness.chrome.storage.session.data.delete('fsbVaultKey');
+  check(errorCode(await vault.resolveLogin('https://ann.test/')) === 'vault_locked', 'with the session key gone, the vault reads locked');
+  harness.store.readVault = realRead;
+  await vault.unlock('123456');
+  harness.idb.write(DB, STORE, { id: 'head' });
+  check((await vault.resolveLogin('https://ann.test/')).ok, 'a head record that holds no rev means reading the vault record');
+}
+
 async function checkSerializedWrites() {
   console.log('\n--- one write at a time ---');
   let inFlight = 0;
@@ -1160,9 +1210,38 @@ async function checkGenerationFallback() {
   await afterRestart.unlock('123456');
   const sentBeforeAck = messages(harness).length;
   check((await afterRestart.acknowledgeRestore()).ok && !('storageError' in plain(await afterRestart.status()))
-      && storedRecord(harness, 'meta').restored === null && messages(harness).length === sentBeforeAck + 1,
+      && (storedRecord(harness, 'meta').restored || {}).acknowledgedAt === clock.now && messages(harness).length === sentBeforeAck + 1,
     'acknowledgeRestore clears it, and pages are told');
+  await afterRestart.saveLogin('https://five.test', { username: 'e', password: 'pw-two' });
+  check(storedRecord(harness, 'meta').restored === null && !('storageError' in plain(await afterRestart.status())),
+    'the next save forgets the seen notice');
   void three;
+
+  // Acknowledged before any save, and then the worker stops (MV3 stops an
+  // idle one after about 30 seconds): the same fallback raises no notice.
+  const seen = makeHarness();
+  await seen.service.setup('123456');
+  for (const site of ['a', 'b', 'c']) await seen.service.saveLogin(`https://${site}.test`, { username: site, password: 'pw-one' });
+  const seenRecord = storedVault(seen);
+  seenRecord.kdbx = damaged(seenRecord.kdbx);
+  seen.idb.write(DB, STORE, seenRecord);
+  const fellBack = seen.start();
+  check(plain(await fellBack.status()).storageError.restoredRev === 3, 'a fallback to rev 3 raises the notice');
+  check((await fellBack.acknowledgeRestore()).ok && !('storageError' in plain(await fellBack.status())), 'the person acknowledges it');
+  clock.now += 60000;
+  const idleRestart = seen.start();
+  check(!('storageError' in plain(await idleRestart.status())), 'after a restart, the same fallback raises no notice again');
+  await idleRestart.lock();
+  const seenUnlock = plain(await idleRestart.unlock('123456'));
+  check(seenUnlock.ok && !('storageError' in seenUnlock) && !('storageError' in plain(await idleRestart.status())),
+    'nor does an unlock that opens the same fallback');
+  await idleRestart.saveLogin('https://d.test', { username: 'd', password: 'pw-two' });
+  const resaved = storedVault(seen);
+  resaved.kdbx = damaged(resaved.kdbx);
+  seen.idb.write(DB, STORE, resaved);
+  const again = plain(await seen.start().status());
+  check(again.storageError && again.storageError.restoredRev === resaved.previous[0].rev,
+    'a later file that does not open raises a new notice, even when it falls back to the same earlier file');
 
   record = storedVault(harness);
   record.kdbx = damaged(record.kdbx);
@@ -1388,6 +1467,7 @@ async function main() {
   await checkLogins();
   await checkCards();
   await checkHiddenAndBinned();
+  await checkReadsSkipFiles();
   await checkSerializedWrites();
   await checkFailedWrites();
   await checkGenerationFallback();

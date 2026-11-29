@@ -18,15 +18,23 @@
  *       a file that no longer opens can fall back to the one before.
  *       updatedAt is the last write of any kind (a new PIN wrap included);
  *       kdbxSavedAt and savedAt are when each file was saved.
+ *   { id: 'head', rev }
+ *       The vault record's rev, written in the same transaction as every
+ *       change to it, so a caller can tell whether its open copy is still
+ *       the stored one without reading the files (readRev).
  *   { id: 'throttle', failures, lockedUntil }
  *       Wrong PINs in a row, and when the next try is allowed (ms).
  *   { id: 'meta', lastExportAt, changesSinceExport, autoEnabled,
- *     idleLockMinutes, restored }
+ *     idleLockMinutes, restored, legacySettledAt }
  *       Bookkeeping that holds no secret: when the vault was last exported,
  *       how many saves since, which settings the first saves already
- *       turned on, the idle lock (0 is off), and restored: null, or
- *       { rev, savedAt, detectedAt } when the newest file did not open and
- *       an earlier one was used, kept until the person has seen it.
+ *       turned on, the idle lock (0 is off), restored, and when FSB's
+ *       earlier vault last settled for this vault (see vault-service.js).
+ *       restored is null, or { rev, savedAt, detectedAt, acknowledgedAt }
+ *       when the newest file did not open and an earlier one was used: the
+ *       notice is kept until the person has seen it, and a seen one
+ *       (acknowledgedAt set) until the next new file is stored, which drops
+ *       the file that did not open.
  *
  * Every write is one readwrite transaction, so a save lands whole or not
  * at all, and resolves only once the transaction completes. Writes to the
@@ -47,7 +55,7 @@
   const DB_NAME = 'fsb-vault';
   const DB_VERSION = 1;
   const STORE_NAME = 'records';
-  const IDS = Object.freeze({ VAULT: 'vault', THROTTLE: 'throttle', META: 'meta' });
+  const IDS = Object.freeze({ VAULT: 'vault', HEAD: 'head', THROTTLE: 'throttle', META: 'meta' });
   const FORMAT = 1;
   const MAX_PREVIOUS = 2;
 
@@ -152,7 +160,16 @@
 
   function restoredOf(value) {
     if (!isPlainObject(value) || !positiveInteger(value.rev)) return null;
-    return { rev: value.rev, savedAt: nonNegative(value.savedAt), detectedAt: nonNegative(value.detectedAt) };
+    return {
+      rev: value.rev,
+      savedAt: nonNegative(value.savedAt),
+      detectedAt: nonNegative(value.detectedAt),
+      acknowledgedAt: nonNegative(value.acknowledgedAt),
+    };
+  }
+
+  function headOf(rev) {
+    return { id: IDS.HEAD, rev };
   }
 
   function metaOf(record) {
@@ -170,6 +187,7 @@
       autoEnabled,
       idleLockMinutes: Math.floor(nonNegative(value.idleLockMinutes)),
       restored: restoredOf(value.restored),
+      legacySettledAt: nonNegative(value.legacySettledAt),
     };
   }
 
@@ -354,6 +372,16 @@
       return vault === undefined || vault === null ? null : checkVaultRecord(vault);
     }
 
+    /**
+     * The stored vault's rev, read without its files: a number, or null
+     * when there is no head record (no vault, or one stored without it), in
+     * which case only readVault tells.
+     */
+    async function readRev() {
+      const { head } = await read([IDS.HEAD]);
+      return isPlainObject(head) && positiveInteger(head.rev) ? head.rev : null;
+    }
+
     /** { failures, lockedUntil }, zeros when nothing is stored. */
     async function readThrottle() {
       const { throttle } = await read([IDS.THROTTLE]);
@@ -405,7 +433,7 @@
         checkVaultRecord(record);
         const meta = metaOf(current.meta);
         const next = Object.assign(metaOf(null), { idleLockMinutes: meta.idleLockMinutes });
-        return { puts: [record, next], result: record.rev };
+        return { puts: [record, headOf(record.rev), next], result: record.rev };
       });
     }
 
@@ -421,7 +449,8 @@
      * The file it replaces moves to the front of previous, which keeps two,
      * with the time it was saved; generations whose rev is in skipRevs
      * (files known not to open) are dropped instead. Counts a change since
-     * the last export. Returns the new rev.
+     * the last export, and clears a restore notice the person has seen.
+     * Returns the new rev.
      */
     function commitKdbx(change) {
       return db.transact('readwrite', [IDS.VAULT, IDS.META], (current) => {
@@ -441,7 +470,8 @@
         checkVaultRecord(next);
         const meta = metaOf(current.meta);
         meta.changesSinceExport += 1;
-        return { puts: [next, meta], result: next.rev };
+        if (meta.restored && meta.restored.acknowledgedAt) meta.restored = null;
+        return { puts: [next, headOf(next.rev), meta], result: next.rev };
       });
     }
 
@@ -461,7 +491,7 @@
           wrap: change.wrap,
         });
         checkVaultRecord(next);
-        return { puts: [next], result: next.rev };
+        return { puts: [next, headOf(next.rev)], result: next.rev };
       });
     }
 
@@ -471,7 +501,7 @@
      * in META_PREFERENCES.
      */
     function deleteVault(options) {
-      const deletes = options && options.keepThrottle === true ? [IDS.VAULT] : [IDS.VAULT, IDS.THROTTLE];
+      const deletes = options && options.keepThrottle === true ? [IDS.VAULT, IDS.HEAD] : [IDS.VAULT, IDS.HEAD, IDS.THROTTLE];
       return db.transact('readwrite', [IDS.META], (current) => {
         const meta = metaOf(current.meta);
         const kept = metaOf(null);
@@ -483,6 +513,7 @@
     return {
       backend: db,
       readVault,
+      readRev,
       readThrottle,
       writeThrottle,
       readMeta,
