@@ -25,7 +25,6 @@ Chosen option 1. In a Chromium test, every key typed into an input inside a clos
 - **Values.** Typed values travel on a dedicated `chrome.runtime` port, not `runtime.sendMessage`, which would reach every extension context.
 - **The sheet.** It pauses when the page takes focus. Sign-in stays off unless the sheet is fully visible. The site name comes from the tab URL, never from page text.
 - **Values never shown.** No secret value is shown in any FSB surface, except by Show on the Vault page ([0020](0020-vault-page-show-after-pin.md)).
-- **The PIN and card approval.** For the same reason, the vault's PIN and the approval of a card fill are asked in this frame too when an MCP client fills, since the side panel is usually closed then. Autopilot, and MCP servers too old to wait for the frame, ask in the side panel.
 - **Scope.** The full rules are in [../surfaces/vault.md](../surfaces/vault.md).
 
 ## Evidence

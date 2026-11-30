@@ -15,7 +15,7 @@ Confident, technical, specific. Make a claim, then back it.
 - **Casing.** Sentence case for headings, buttons and labels. Uppercase is only for eyebrows, footer column titles and the `recommended` flag, always letter-spaced.
 - **MUST** set product names, model names, selectors, tool calls and version strings in mono, and mark them `translate="no"`.
 - **MUST NOT** use emoji.
-- **Compatible apps.** On web-page surfaces the vault is the "FSB vault". **MUST** name KeePassXC and KeePass only in plain text, as apps that open or make its files ("import a .kdbx file from KeePassXC or another KeePass app"), and let buttons name the file type ("Import .kdbx"). **MUST NOT** write "KeePassXC vault", "powered by KeePass" or "integration". See [0019](../decisions/0019-name-keepass-as-a-format.md).
+- **Compatible apps.** On web-page surfaces the vault is the "FSB vault". **MUST** name KeePassXC and KeePass only in plain text, as the file format ("Encrypted on this device, in the KeePass format.") or as apps that open or make its files ("import a .kdbx file from KeePassXC or another KeePass app"), and let buttons name the file type ("Import .kdbx"). **MUST NOT** make either a brand of FSB's vault: no "KeePassXC vault", "powered by KeePass", "KeePass integration" or "Connect KeePassXC". See [0019](../decisions/0019-name-keepass-as-a-format.md).
 - **Feedback:**
   - a toast confirms an action that leaves no visible trace (copied, saved);
   - failures go inline, next to the control that failed, and say what to do next.

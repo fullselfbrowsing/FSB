@@ -5,7 +5,7 @@
 
 ## Context and problem statement
 
-[0009](0009-secret-input-in-extension-frame.md) and DESIGN.md's accessibility rules said that no FSB surface ever shows a secret value. With the vault built into FSB, the Vault page is where people add and edit their logins and cards, and FSB may be the only place a password is kept. Without a way to read one value back, someone who forgets a password saved only in FSB would have to export the whole vault and open it in another app. The approved plan chose a guarded reveal, with "no reveal" as the alternative.
+[0009](0009-secret-input-in-extension-frame.md) and DESIGN.md's accessibility rules said that no FSB surface ever shows a secret value. With the vault built into FSB, the Vault page is where people add and edit their logins and cards, and FSB may be the only place a password is kept. Without a way to read one value back, someone who forgets a password saved only in FSB would have to export the whole vault and open it in another app.
 
 ## Considered options
 
@@ -15,7 +15,7 @@
 
 ## Decision outcome
 
-Chosen option 1. It asks for what an unlock asks for, so it gives nothing to someone who could not already open the vault, and wrong PINs count towards the same pause. The value is never in an attribute, where page reads, snapshots and other extensions could copy it, or in the clipboard, which other apps can read. It leaves the screen by itself.
+Chosen option 1, by the owner. It asks for what an unlock asks for, so it gives nothing to someone who could not already open the vault, and wrong PINs count towards the same pause. The value is never in an attribute, where page reads, snapshots and other extensions could copy it, or in the clipboard, which other apps can read. It leaves the screen by itself.
 
 ## Consequences
 
