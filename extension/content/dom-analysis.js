@@ -5858,6 +5858,30 @@
     }
 
     if (!BIND_READ_TOOLS.has(tool)) {
+      // A match clickable only by its cursor is often text inside a control
+      // ("Proceed" in a "Proceed $42.00" submit button). Its click reaches
+      // that control, so the control is checked too, and offered by its ref.
+      const control = chosen.needsPointer
+        ? jevFindAncestor(chosen.el.parentElement, (node) => bindStrength(node) >= 2)
+        : null;
+      if (control) {
+        let controlRisk;
+        try {
+          controlRisk = classifyJevRisk(control, {});
+        } catch (_e) {
+          controlRisk = 'unclassified';
+        }
+        if (controlRisk !== null) {
+          const strength = bindStrength(control);
+          const name = bindNameOf(control, strength);
+          const outer = { el: control, index: chosen.index, strength, name, nName: bindNormalize(name), role: '', ref: null, ctx: null };
+          const [line] = bindCandidateLines([outer], false);
+          return bindRefusal('BIND_NEEDS_CONFIRMATION',
+            `text=${shown} matched text inside ${line}, a control that can commit (${controlRisk}), rather than its whole name, so nothing was executed. `
+              + `If it is the right element, retry with ${outer.ref} as the selector.`,
+            1);
+        }
+      }
       let risk;
       try {
         risk = classifyJevRisk(chosen.el, {});

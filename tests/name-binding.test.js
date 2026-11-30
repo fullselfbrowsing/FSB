@@ -927,6 +927,51 @@ test('a commit-class pointer div needs confirmation unless its name is exact and
   assert.equal(del.clicks, 1);
 });
 
+test('text inside a control that can commit is confirmed, and the control is offered by ref', () => {
+  // The browser passes the button's pointer cursor down to its spans, so
+  // "Proceed" alone is a pointer target whose click reaches the button.
+  const pointerSpan = (ctx, text) => {
+    const span = ctx.el('span', {}, [text]);
+    span.style.cursor = 'pointer';
+    return span;
+  };
+  const ctx = loadContentScripts();
+  const submit = ctx.el('button', { id: 'go', type: 'submit' },
+    [pointerSpan(ctx, 'Proceed'), ' ', pointerSpan(ctx, '$42.00')]);
+  submit.style.cursor = 'pointer';
+  ctx.mount(ctx.el('form', { id: 'checkout', action: '/checkout' },
+    [ctx.el('input', { id: 'email', type: 'text', 'aria-label': 'Email' }), submit]));
+  const proceed = ctx.execute('click', { selector: 'text=Proceed' });
+  assert.equal(proceed.result, null);
+  assert.equal(proceed.refused[0].errorCode, 'BIND_NEEDS_CONFIRMATION');
+  assert.match(proceed.refused[0].error, /^text="Proceed" matched text inside e\d+ button "Proceed \$42\.00", a control that can commit \(form_submit\)/);
+  const named = proceed.refused[0].error.match(/retry with (e\d+) as the selector/);
+  assert.ok(named, proceed.refused[0].error);
+  assert.equal(ctx.FSB.resolveRef(named[1]), submit, 'the button itself is offered');
+  assert.deepEqual(ctx.toolCalls, []);
+
+  // A download link labelled by a span is confirmed the same way.
+  const ctx2 = loadContentScripts();
+  const fileLink = ctx2.el('a', { id: 'dl', href: '/figures-q3.csv', download: '' },
+    [pointerSpan(ctx2, 'Q3 figures'), ' ', pointerSpan(ctx2, 'CSV')]);
+  ctx2.mount(ctx2.el('main', {}, [fileLink]));
+  const fetched = ctx2.execute('click', { selector: 'text=Q3 figures' });
+  assert.equal(fetched.result, null);
+  assert.equal(fetched.refused[0].errorCode, 'BIND_NEEDS_CONFIRMATION');
+  assert.match(fetched.refused[0].error, /a control that can commit \(download\)/);
+  assert.equal(ctx2.FSB.resolveRef(fetched.refused[0].error.match(/retry with (e\d+) as the selector/)[1]), fileLink);
+  assert.deepEqual(ctx2.toolCalls, []);
+
+  // Text inside a plain navigation link still binds and clicks.
+  const ctx3 = loadContentScripts();
+  const title = pointerSpan(ctx3, 'Blue mug');
+  const link = ctx3.el('a', { id: 'mug', href: '/products/blue-mug' }, [title, ' ', pointerSpan(ctx3, '$12')]);
+  ctx3.mount(ctx3.el('main', {}, [link]));
+  const opened = ctx3.execute('click', { selector: 'text=Blue mug' });
+  assert.equal(opened.refused, null, opened.refused && opened.refused[0].error);
+  assert.equal(opened.result.target, title);
+});
+
 test('reads bind any named element, including headings', () => {
   const ctx = loadContentScripts();
   const heading = ctx.el('h2', { id: 'total-h' }, ['Order total']);
