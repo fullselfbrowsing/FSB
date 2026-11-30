@@ -750,6 +750,34 @@ test('a text field picked by position is confirmed before anything is typed', ()
   assert.deepEqual(ctx.toolCalls, []);
 });
 
+test('a text field matched with help from nearby text is confirmed before anything is typed', () => {
+  // "last" in the form's own text must not turn "Last name" into the Name field.
+  const ctx = loadContentScripts();
+  const name = ctx.el('input', { id: 'name', type: 'text', 'aria-label': 'Name' });
+  const email = ctx.el('input', { id: 'email', type: 'text', 'aria-label': 'Email' });
+  ctx.mount(ctx.el('form', { id: 'contact' }, [
+    ctx.el('h2', {}, ['Contact us']),
+    ctx.el('p', {}, ['Use the name on your last invoice.']),
+    name, email
+  ]));
+  const outcome = ctx.execute('type', { selector: 'text=Last name', text: 'Lovelace' });
+  assert.equal(outcome.result, null);
+  assert.equal(outcome.refused[0].errorCode, 'BIND_NEEDS_CONFIRMATION');
+  assert.match(outcome.refused[0].error, /with help from nearby text/);
+  const named = outcome.refused[0].error.match(/retry with (e\d+) as the selector/);
+  assert.ok(named, outcome.refused[0].error);
+  assert.equal(ctx.FSB.resolveRef(named[1]), name, 'the field the nearby text picked is named by ref');
+  assert.equal(name.value + email.value, '');
+  assert.deepEqual(ctx.toolCalls, []);
+
+  // A click matched the same way still runs ("Add to cart blue mug").
+  const ctx2 = loadContentScripts();
+  const cards = buildCatalog(ctx2);
+  const clicked = ctx2.execute('click', { selector: 'text=Add to cart blue mug' });
+  assert.equal(clicked.refused, null);
+  assert.equal(clicked.result.target, cards.blue.add);
+});
+
 // A div made clickable by script alone: no role, handler attribute, tab stop
 // or href, only a pointer cursor.
 function scriptClickable(ctx, text, attrs = {}) {

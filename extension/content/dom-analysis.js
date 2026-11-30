@@ -5805,6 +5805,17 @@
         1);
     }
 
+    // A text field matched with help from nearby text may be a different
+    // field: "Last name" covers a lone "Name" field when "last" appears in the
+    // form's own text. Typing is confirmed first.
+    if (family === 'field' && by === 'context') {
+      const [line] = bindCandidateLines([chosen], true);
+      return bindRefusal('BIND_NEEDS_CONFIRMATION',
+        `text=${shown} matched ${line} ${BIND_BY_WORDS.context}, and that may be a different field than the one meant, so nothing was executed. `
+          + `If it is the right element, retry with ${chosen.ref} as the selector.`,
+        1);
+    }
+
     if (!BIND_READ_TOOLS.has(tool)) {
       let risk;
       try {
