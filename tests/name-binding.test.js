@@ -618,6 +618,37 @@ test('on a page too large to search whole, a commit-class name needs confirmatio
   assert.equal(place.clicks, 0);
 });
 
+test('on a page too large to search whole, a name binds only when the whole document has it once', () => {
+  // Two "Viewed" checkboxes and two "Reply" links, the second of each past
+  // the part of the page the candidate search covers.
+  const ctx = loadContentScripts();
+  const viewed1 = ctx.el('input', { id: 'viewed-1', type: 'checkbox', 'aria-label': 'Viewed' });
+  const reply1 = ctx.el('a', { id: 'reply-1', href: '/thread/1#reply' }, ['Reply']);
+  const pricing = ctx.el('a', { id: 'pricing', href: '/pricing' }, ['Pricing']);
+  const filler = [];
+  for (let i = 0; i < 20000; i++) filler.push(ctx.el('div'));
+  const viewed2 = ctx.el('input', { id: 'viewed-2', type: 'checkbox', 'aria-label': 'Viewed' });
+  const reply2 = ctx.el('a', { id: 'reply-2', href: '/thread/2#reply' }, ['Reply']);
+  ctx.mount(ctx.el('main', {}, [viewed1, reply1, pricing, ctx.el('div', { id: 'filler' }, filler), viewed2, reply2]));
+
+  for (const [tool, target, first] of [['toggleCheckbox', 'text=Viewed', viewed1], ['click', 'text=Reply', reply1]]) {
+    const outcome = ctx.execute(tool, { selector: target });
+    assert.equal(outcome.result, null, `${target} is not bound to the first match`);
+    assert.equal(outcome.refused[0].errorCode, 'BIND_NEEDS_CONFIRMATION');
+    assert.match(outcome.refused[0].error, /the page is too large to prove that name unique/);
+    const named = outcome.refused[0].error.match(/retry with (e\d+) as the selector/);
+    assert.ok(named, outcome.refused[0].error);
+    assert.equal(ctx.FSB.resolveRef(named[1]), first);
+  }
+  assert.equal(viewed1.checked || viewed2.checked, false);
+  assert.equal(reply1.clicks + reply2.clicks, 0);
+
+  // A name the whole document has once still binds.
+  const unique = ctx.execute('click', { selector: 'text=Pricing' });
+  assert.equal(unique.refused, null, unique.refused && unique.refused[0].error);
+  assert.equal(unique.result.target, pricing);
+});
+
 test('type_text binds only text fields; check_box only toggles', () => {
   const ctx = loadContentScripts();
   const searchButton = ctx.el('button', { id: 'go', type: 'button' }, ['Search']);

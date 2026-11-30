@@ -5846,6 +5846,17 @@
         1);
     }
 
+    // On a page too large to search whole, another element may carry this
+    // name past the part searched. An exact name binds only when a count over
+    // the whole document finds it once; anything else is confirmed first.
+    if (!pool.complete && !(by === 'exact' && bindExactCount(nTarget, family, pointer) === 1)) {
+      const [line] = bindCandidateLines([chosen], by === 'context');
+      return bindRefusal('BIND_NEEDS_CONFIRMATION',
+        `text=${shown} matched ${line}, but the page is too large to prove that name unique, so nothing was executed. `
+          + `If it is the right element, retry with ${chosen.ref} as the selector.`,
+        1);
+    }
+
     if (!BIND_READ_TOOLS.has(tool)) {
       let risk;
       try {
