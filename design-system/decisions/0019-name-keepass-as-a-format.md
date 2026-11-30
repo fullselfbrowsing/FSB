@@ -17,7 +17,7 @@ FSB's built-in vault stores a KeePass database (KDBX 4). Its `.kdbx` exports ope
 
 Chosen option 1, by the owner. Option 2 suggests an integration and an endorsement that do not exist, and the icon and the names belong to their projects. Option 3 hides the facts that make the vault and its exports useful: which format it keeps, and which apps open the file.
 
-- **Web-page surfaces**, the vault pill and the credential sheet, say "FSB vault". FSB's own pages, the Vault page and the side panel, may say "your vault" or "vault".
+- **Web-page surfaces**, the vault pill and the credential sheet, say "FSB vault". FSB's own pages, the Vault page and the side panel, may also say "your vault" or "vault".
 - **KeePassXC and KeePass** appear in plain text only, in two roles:
   - as the file format: "a KeePass database", "in the KeePass format", "This file is not a KeePass database.";
   - as apps that open or make the file: "import a .kdbx file from KeePassXC or another KeePass app", "In KeePassXC, switch it to AES-256 or ChaCha20".
@@ -30,7 +30,7 @@ Chosen option 1, by the owner. Option 2 suggests an integration and an endorseme
 
 ## Consequences
 
-- **One name for the vault on every surface FSB draws on a page.** The pill and the sheet both say "FSB vault", so a person reading a page prompt knows it comes from FSB, not from the site or another app. FSB's own pages shorten it to "your vault", since nothing else there could claim it.
+- **One name for the vault on every surface FSB draws on a page.** The pill and the sheet both say "FSB vault", so a person reading a page prompt knows it comes from FSB, not from the site or another app. FSB's own pages may also shorten it to "your vault" or "vault", since nothing else there could claim it.
 - **Names stay as written.** KeePassXC, KeePass, KDBX, `.kdbx` and `.keyx` are in `PROTECTED` in `scripts/verify-extension-i18n.mjs`, so no extension locale translates them. Showcase copy marks them `translate="no"` like any product name ([voice-and-copy.md](../foundations/voice-and-copy.md)).
 - **Harder:** the feature cannot borrow KeePassXC's familiar icon, so the copy has to explain compatibility in words.
 - **Pages that changed:** [voice-and-copy.md](../foundations/voice-and-copy.md) and [iconography.md](../foundations/iconography.md) carry the rule, and [vault.md](../surfaces/vault.md) applies it under "Copy and i18n".
