@@ -6173,7 +6173,9 @@ const tools = {
 
     if (passwordField && password) {
       credentialSetValue(passwordField, password);
-      guardFilled(passwordField, false);
+      // A password box draws its own dots; any other field is drawn as dots
+      // too, which also marks it for reads made from the page's world.
+      guardFilled(passwordField, String(passwordField.type || '').toLowerCase() !== 'password');
       filled.push('password');
     }
 

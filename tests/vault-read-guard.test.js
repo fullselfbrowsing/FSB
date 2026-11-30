@@ -14,7 +14,11 @@
  *      filled (password, one-time code, card number, security code), and
  *      get_text and get_attribute('value') read them as '[hidden]'; so does
  *      the text type_text reports back after typing into one, or into any
- *      password box.
+ *      password box. A login fill into a field that is not a password box
+ *      draws it as dots too. MCP's change report (mcp-tool-dispatcher.js,
+ *      built in the page's world) reads those fields and every password
+ *      box as [hidden], before and after, and drops the earlier value of
+ *      a mirrored value attribute on them.
  *   3. extension/content/dom-analysis.js: the forms in the page context
  *      (their fields and HTML), the snapshot's "= value", each element's
  *      value and attributes, and the HTML of the page's relevant elements
@@ -177,6 +181,20 @@ async function checkFills() {
     const result = await tools.fillCredentialFields({ username: 'ann', password: 'hunter2', expectedOrigin: 'https://example.com' });
     check(result.success === true && env.FSB.isSecretField(pass) && !env.FSB.isSecretField(user), 'a login fill marks the password, not the username');
     check(env.FSB.readableValue(user) === 'ann' && env.FSB.readableValue(pass) === '[hidden]', 'reads show the username and hide the password');
+    check(!('-webkit-text-security' in pass.styleProps), 'a password box keeps its own dots');
+  }
+  {
+    // A password field that is not a password box (a "show password" toggle
+    // left on): drawn as dots, which also marks it for the page-world reads
+    // of MCP's change report.
+    const env = makeContentContext();
+    const purposes = new Map();
+    const shown = env.input({ type: 'text', name: 'password' });
+    purposes.set(shown, { role: 'credential-input', intent: 'password' });
+    const tools = loadFills(env, purposes);
+    await tools.fillCredentialFields({ password: 'hunter2', expectedOrigin: 'https://example.com' });
+    check(env.FSB.readableValue(shown) === '[hidden]' && shown.styleProps['-webkit-text-security'] === 'disc !important',
+      'a password filled into a text field is hidden from reads and drawn as dots');
   }
   {
     const env = makeContentContext();
@@ -337,6 +355,70 @@ async function checkTypeReadBack() {
     'an ordinary field (the cardholder name) still reports its text');
   const plainUser = await type({ selector: '#user', text: 'ann' });
   check(plainUser.success === true && plainUser.final_text === 'ann', 'and so does a username');
+}
+
+// ---- change reports --------------------------------------------------------------
+
+// The page-world halves of MCP's change report (mcp-tool-dispatcher.js), run
+// over a small page, then the report built from what they return
+// (utils/action-verification.js), as the dispatcher does.
+async function checkChangeReport() {
+  console.log('\n--- change reports carry no secret ---');
+  const start = DISPATCHER.indexOf('function _fsbHarvestStartInPage(');
+  const stop = DISPATCHER.indexOf('function _fsbHarvestStopInPage(');
+  const source = DISPATCHER.slice(start, DISPATCHER.indexOf('\n// Page-context harvest stop', start))
+    + DISPATCHER.slice(stop, DISPATCHER.indexOf('\n// Wait for DOM-stable', stop));
+  const field = (attrs, value, masked) => ({
+    tagName: 'INPUT',
+    type: attrs.type || 'text',
+    id: attrs.id,
+    name: '',
+    value,
+    textContent: '',
+    className: '',
+    offsetWidth: 100,
+    style: { getPropertyValue: (name) => (masked && name === '-webkit-text-security' ? 'disc' : '') },
+    getAttribute: (name) => (name === 'id' ? attrs.id : null),
+  });
+  const card = field({ id: 'ccnum' }, '4111111111111111', true);
+  const password = field({ id: 'pw', type: 'password' }, 'Sup3r-Secret-Passw0rd!', false);
+  const name = field({ id: 'ccname' }, 'Ann Lee', false);
+  const inputs = [card, password, name];
+  const observers = [];
+  const root = { tagName: 'FORM', className: '', textContent: '', parentElement: null, getAttribute: () => null };
+  const context = {
+    window: { location: { href: 'https://shop.test/checkout' } },
+    document: {
+      documentElement: root, title: 'Checkout', activeElement: null,
+      querySelector: () => null, querySelectorAll: (selector) => (selector === '*' ? [] : inputs),
+    },
+    MutationObserver: class { constructor(callback) { this.callback = callback; observers.push(this); } observe() {} disconnect() {} },
+    Date, String,
+    setTimeout: () => ({}), clearTimeout() {},
+  };
+  const page = vm.runInNewContext(`${source}\n({ start: _fsbHarvestStartInPage, stop: _fsbHarvestStopInPage })`, context);
+  const started = page.start(null, 't', Date.now() + 1000);
+  card.value += 'x';
+  password.value += 'x';
+  name.value += ' Jr';
+  observers[0].callback([
+    { type: 'attributes', attributeName: 'value', oldValue: 'Sup3r-Secret-Passw0rd!', target: password },
+    { type: 'attributes', attributeName: 'data-value', oldValue: '4111111111111111', target: card },
+    { type: 'attributes', attributeName: 'class', oldValue: 'empty', target: password },
+  ]);
+  const stopped = page.stop('t');
+  const secrets = /4111|Sup3r|Passw0rd/;
+  check(started.ok && started.beforeState.inputValues.ccnum === '[hidden]' && started.beforeState.inputValues.pw === '[hidden]'
+      && started.beforeState.inputValues.ccname === 'Ann Lee', 'before: a filled card number and a password box read as [hidden]; the name as it is');
+  check(stopped.afterState.inputValues.ccnum === '[hidden]' && stopped.afterState.inputValues.pw === '[hidden]'
+      && stopped.afterState.inputValues.ccname === 'Ann Lee Jr', 'after: the same');
+  const old = stopped.mutations.map((record) => record.oldValue);
+  check(old[0] === '[hidden]' && old[1] === '[hidden]' && old[2] === 'empty',
+    "a secret field's mirrored value attributes lose their earlier value; its class keeps it");
+  const { buildChangeReport } = require('../extension/utils/action-verification.js');
+  const report = buildChangeReport(started.beforeState, stopped.afterState, stopped.mutations, { settleMs: 0 });
+  check(!secrets.test(JSON.stringify(report)) && report.inputs_changed.ccname && !report.inputs_changed.ccnum,
+    'so the report the agent reads holds no secret, and still shows the ordinary field changing');
 }
 
 // ---- mirrored attributes and copied HTML ------------------------------------------
@@ -695,6 +777,7 @@ async function run() {
   checkUtils();
   await checkFills();
   await checkTypeReadBack();
+  await checkChangeReport();
   checkMirroredAttributes();
   checkDomAnalysis();
   await checkSheetGuard();

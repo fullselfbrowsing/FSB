@@ -3695,6 +3695,25 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       }
       return el.tagName.toLowerCase();
     }
+    // A field whose value FSB's own reads hide (content/utils.js
+    // isSecretField) is reported as [hidden], so a change report never
+    // carries a secret: every password box, and the code, card-number and
+    // security-code fields (and a password field that is not a password
+    // box) that a vault fill drew as dots with -webkit-text-security. This
+    // runs in the page's world, which cannot see the content script's own
+    // record of filled fields, so the dots are what marks them here.
+    function isSecretInput(el) {
+      if (!el || typeof el.tagName !== 'string') return false;
+      if (String(el.type || '').toLowerCase() === 'password') return true;
+      try {
+        return !!(el.style && typeof el.style.getPropertyValue === 'function'
+          && el.style.getPropertyValue('-webkit-text-security'));
+      } catch (_) { return false; }
+    }
+    function readableInput(el) {
+      const value = el.value || el.textContent || '';
+      return value && isSecretInput(el) ? '[hidden]' : value;
+    }
     function captureState() {
       const state = {
         url: window.location.href,
@@ -3708,7 +3727,7 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       for (let i = 0; i < inputs.length && i < 20; i++) {
         const inp = inputs[i];
         const key = inp.id || inp.name || ('input_' + i);
-        state.inputValues[key] = inp.value || inp.textContent || '';
+        state.inputValues[key] = readableInput(inp);
       }
       const ae = document.activeElement;
       if (ae && ae !== document.body) state.activeElementSelector = buildSel(ae);
@@ -3788,6 +3807,25 @@ function _fsbHarvestStopInPage(token) {
       }
       return el.tagName.toLowerCase();
     }
+    // A field whose value FSB's own reads hide (content/utils.js
+    // isSecretField) is reported as [hidden], so a change report never
+    // carries a secret: every password box, and the code, card-number and
+    // security-code fields (and a password field that is not a password
+    // box) that a vault fill drew as dots with -webkit-text-security. This
+    // runs in the page's world, which cannot see the content script's own
+    // record of filled fields, so the dots are what marks them here.
+    function isSecretInput(el) {
+      if (!el || typeof el.tagName !== 'string') return false;
+      if (String(el.type || '').toLowerCase() === 'password') return true;
+      try {
+        return !!(el.style && typeof el.style.getPropertyValue === 'function'
+          && el.style.getPropertyValue('-webkit-text-security'));
+      } catch (_) { return false; }
+    }
+    function readableInput(el) {
+      const value = el.value || el.textContent || '';
+      return value && isSecretInput(el) ? '[hidden]' : value;
+    }
     function captureState() {
       const state = {
         url: window.location.href,
@@ -3801,7 +3839,7 @@ function _fsbHarvestStopInPage(token) {
       for (let i = 0; i < inputs.length && i < 20; i++) {
         const inp = inputs[i];
         const key = inp.id || inp.name || ('input_' + i);
-        state.inputValues[key] = inp.value || inp.textContent || '';
+        state.inputValues[key] = readableInput(inp);
       }
       const ae = document.activeElement;
       if (ae && ae !== document.body) state.activeElementSelector = buildSel(ae);
@@ -3865,10 +3903,15 @@ function _fsbHarvestStopInPage(token) {
       if (rec.addedNodes) for (let j = 0; j < rec.addedNodes.length; j++) added.push(serializeNode(rec.addedNodes[j]));
       const removed = [];
       if (rec.removedNodes) for (let j = 0; j < rec.removedNodes.length; j++) removed.push(serializeNode(rec.removedNodes[j]));
+      // Pages mirror what is typed into attributes (React keeps a
+      // controlled input's value attribute in step), so on a secret field
+      // only structural attributes keep their earlier value.
+      const keepsOldValue = rec.type !== 'attributes' || !isSecretInput(rec.target)
+        || /^(id|class|type|name|disabled|readonly|required|role|aria-[a-z-]+)$/.test(rec.attributeName || '');
       serialized.push({
         type: rec.type,
         attributeName: rec.attributeName || null,
-        oldValue: rec.oldValue == null ? null : String(rec.oldValue),
+        oldValue: rec.oldValue == null ? null : (keepsOldValue || rec.oldValue === '' ? String(rec.oldValue) : '[hidden]'),
         target: serializeNode(rec.target),
         addedNodes: added,
         removedNodes: removed
