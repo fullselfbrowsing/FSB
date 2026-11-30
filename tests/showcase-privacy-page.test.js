@@ -305,8 +305,8 @@ const sep29Body = sep29Start >= 0 && sep29End > sep29Start ? archiveHtml.slice(s
 check('the September 29 archive note names September 29, 2026',
   /<p class="archive-note">[^<]*September 29, 2026[^<]*<\/p>/.test(sep29Body),
   'archive note must say the text stood from September 29, 2026');
-check('the September 29 archive note names the November 27, 2026 update that replaced it',
-  /<p class="archive-note">[^<]*before the November 27, 2026 update\.<\/p>/.test(sep29Body),
+check('the September 29 archive note names the November 30, 2026 update that replaced it',
+  /<p class="archive-note">[^<]*before the November 30, 2026 update\.<\/p>/.test(sep29Body),
   'the archive note must name the update that followed the archived text');
 check('the September 29 archive keeps the earlier native-host registration sentence',
   sep29Body.includes('is registered only by an explicit action you take, by running <code [attr.translate]="\'no\'">fsb-mcp-server install --native-host</code>'),
@@ -343,57 +343,162 @@ check('the September 29 archive carries no nested i18n markers',
 }
 
 // =============================================================================
-// 9. Logins and cards come from 1Password. FSB's own PIN vault is gone, so the
-//    policy says what the 1Password connection stores, what the AI sees, and
-//    that FSB keeps no logins, cards or CVVs, and no longer claims a local
-//    credential manager or payment-method vault.
+// 9. Logins, one-time codes and cards live in FSB's own vault: a KeePass
+//    database (KDBX 4) inside the extension, on this device, locked with a
+//    PIN. The policy says where it is kept, how it is locked, what leaves it
+//    (only the metadata agents see), how export, import and the conversion
+//    of the old vault work, what the read guard covers and what it does not,
+//    and that FSB approves every card fill. Nothing may still describe the
+//    1Password connection this vault replaced.
 // =============================================================================
 {
   const unit = (id) => ((html.match(new RegExp(`i18n="@@privacy\\.section\\.${id.replace(/\./g, '\\.')}">([\\s\\S]*?)</(?:li|p|h2)>`)) || [])[1] || '')
-    .replace(/<[^>]+>/g, '');
-  check('the Connecting 1Password section has its stable anchor',
-    /<h2 data-depth-anchor="\d+" id="onepassword" i18n="@@privacy\.section\.onePassword\.title">/.test(html),
-    'the 1Password section needs id="onepassword"');
-  check('FSB keeps no passwords or cards of its own',
-    unit('onePassword.body').includes('keeps no passwords or cards of its own'),
-    'the 1Password section must say FSB keeps no logins or cards');
-  const settings = unit('onePassword.li.2');
-  check('the settings file, its permissions and the unencrypted service-account token are disclosed',
-    settings.includes('~/.fsb/onepassword.json') && settings.includes('readable only by you') &&
-      settings.includes('service-account token') && settings.includes('rather than encrypted'),
-    'the policy must name onepassword.json, its owner-only access and that the token is not encrypted');
-  check('Disconnect deletes the settings file',
-    unit('onePassword.li.3').includes('Disconnect deletes onepassword.json'),
-    'the policy must say what Disconnect removes');
-  check('nothing about logins or cards reaches FSB servers',
-    unit('onePassword.li.4').includes("Nothing about your logins or cards is sent to FSB's servers"),
-    'the policy must say no login or card data goes to FSB servers');
-  check('the old vault is disclosed until it is moved or deleted',
-    /stay encrypted/.test(unit('onePassword.li.5')) && unit('onePassword.li.5').includes('batches of 10'),
-    'the policy must say old vault entries stay until moved or deleted');
-  check('an https login is never filled on an http page',
-    unit('autoPasswords.li.1').includes('never filled on an http page'),
-    'the logins section must keep the https rule');
-  check('passwords and one-time codes never reach an MCP client',
-    unit('autoPasswords.li.4').includes('never to an MCP client'),
-    'the logins section must say secrets never reach MCP clients');
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ');
+  check('the Your FSB Vault section has its stable anchor',
+    /<h2 data-depth-anchor="\d+" id="vault" i18n="@@privacy\.section\.vault\.title">Your <span[^>]*>FSB<\/span> Vault<\/h2>/.test(html),
+    'the vault section needs id="vault" on its heading');
+  const vaultIds = [...html.matchAll(/i18n="@@privacy\.section\.(vault\.[a-z0-9.]+)"/g)].map((m) => m[1]);
+  check('the vault section is built from vault.* units: title, body and its list',
+    vaultIds[0] === 'vault.title' && vaultIds[1] === 'vault.body' &&
+      vaultIds.slice(2).every((id, i) => id === `vault.li.${i + 1}`) && vaultIds.length >= 8,
+    `vault units in order: ${vaultIds.join(', ')}`);
+  check('the Data Storage bullet points readers to the vault section',
+    unit('dataStorage.li.2').includes('one encrypted vault on this device, described under Your FSB Vault below'),
+    'dataStorage.li.2 should name the vault section');
+  check('every section heading keeps its rail position in order',
+    [...html.matchAll(/<h2 data-depth-anchor="(\d+)"/g)].every((m, i) => Number(m[1]) === i),
+    'data-depth-anchor values must run 0, 1, 2, ... in page order');
+
+  const body = unit('vault.body');
+  check('the vault lives on this device, needs no other app, and is a KDBX 4 KeePass database',
+    body.includes('on this device') && body.includes('needs no other app or account') &&
+      body.includes('KeePass database (KDBX 4)') && body.includes('KeePassXC'),
+    'vault.body must say where the vault lives and that it is KeePassXC-compatible');
+  check('the vault body says the first save asks for a PIN',
+    body.includes('the first time you save something, FSB asks you to choose a PIN'),
+    'vault.body must say there is nothing to set up');
+  const li1 = unit('vault.li.1');
+  check('the vault is encrypted with AES-256 under a random key locked by the PIN through Argon2id, in IndexedDB',
+    li1.includes('AES-256') && li1.includes('random key') && li1.includes('Argon2id') &&
+      li1.includes('IndexedDB') && li1.includes('two previous versions'),
+    'vault.li.1 must describe the key hierarchy and where the file is kept');
+  const li2 = unit('vault.li.2');
+  check('the PIN is asked once per browser session, the key sits in chrome.storage.session, and the idle lock is off by default',
+    li2.includes('once per browser session') && li2.includes('chrome.storage.session') &&
+      li2.includes('press Lock') && li2.includes('off unless you choose a time'),
+    'vault.li.2 must describe unlocking, what locks it, and the optional idle lock');
+  const li3 = unit('vault.li.3');
+  check('the PIN limits are stated honestly',
+    li3.includes('6 or 8 digits') && li3.includes('cannot fully protect the vault') &&
+      li3.includes('copies your browser profile') && li3.includes('never wiped'),
+    'vault.li.3 must say what a PIN does not protect against');
+  const li4 = unit('vault.li.4');
+  check('the vault does not sync and nothing of it goes to FSB servers',
+    li4.includes('stays on this device') && li4.includes('does not sync') &&
+      li4.includes("sends no part of it to FSB's servers") && li4.includes('only when an agent asks'),
+    'vault.li.4 must say the vault is never synced or sent, apart from what agents see');
+  const li5 = unit('vault.li.5');
+  check('an export is a .kdbx file with its own password, made after the PIN, and FSB keeps neither',
+    li5.includes('.kdbx') && li5.includes('password of its own') && li5.includes('at least 14 characters') &&
+      li5.includes('asks for your PIN before each export') && li5.includes('keeps neither the password nor the file'),
+    'vault.li.5 must describe how exports are protected');
+  const li6 = unit('vault.li.6');
+  check('an import opens a .kdbx file on this device, keeps all of it, and lets you choose the groups agents use',
+    li6.includes('.kdbx') && li6.includes('on this device') && li6.includes('notes and attachments') &&
+      li6.includes('keeps neither the password nor the file itself') && li6.includes('which of its groups agents may use'),
+    'vault.li.6 must describe what an import stores and who can use it');
+  const li7 = unit('vault.li.7');
+  check('showing a saved secret needs the PIN again and never copies it',
+    li7.includes('asks for your PIN again') && li7.includes('about 10 seconds') && li7.includes('never copied to the clipboard'),
+    'vault.li.7 must describe the Vault page reveal');
+  const li8 = unit('vault.li.8');
+  check('FSB cannot recover a forgotten PIN, and deletes reach the earlier versions after two saves',
+    li8.includes('cannot recover a forgotten PIN') && li8.includes('earlier versions included') &&
+      li8.includes('after two more saves') && li8.includes('history'),
+    'vault.li.8 must say what reset, delete and edits leave behind');
+  const conversion = unit('vault.li.9');
+  check('the old vault converts with its PIN kept, and its entries are erased only once the new vault holds them',
+    conversion.includes('v0.9.95 or earlier') && conversion.includes('keeps that PIN') &&
+      conversion.includes('chrome.storage.local') && conversion.includes('holds every one of them') &&
+      conversion.includes('cannot be read stay where they were'),
+    'vault.li.9 must describe the conversion of the old vault');
+  const leftover = unit('vault.li.10');
+  check('the old vault may have left copies that put a kept PIN at risk',
+    leftover.includes('may have left copies') && leftover.includes('would also open a vault that still uses it') &&
+      leftover.includes('choose a new PIN'),
+    'vault.li.10 must warn about the old vault\'s leftover copies');
+
+  check('the logins section is Saved Logins',
+    unit('autoPasswords.title') === 'Saved Logins',
+    'autoPasswords.title must read Saved Logins');
+  const logins1 = unit('autoPasswords.li.1');
+  check('an https login is never filled on an http page, and FSB-saved logins fill their own host only',
+    logins1.includes('never filled on an http page') && logins1.includes('on that host alone unless you allow its subdomains'),
+    'the logins section must keep the https and host rules');
+  const logins4 = unit('autoPasswords.li.4');
+  check('passwords and one-time codes never reach an MCP client, and hidden groups are never listed',
+    logins4.includes('never to an MCP client') && logins4.includes("title, site, username and group") &&
+      logins4.includes('turned off for agents') && logins4.includes('never listed or filled'),
+    'the logins section must say what agents see and what they never get');
+  check('a typed login is saved only with Save to FSB vault on, and the first save asks for a PIN',
+    unit('autoPasswords.li.5').includes('only if you leave Save to FSB vault on') &&
+      unit('autoPasswords.li.5').includes('first save asks you to choose a PIN'),
+    'the logins section must describe the typed-login save');
+  check('one-time codes are made inside the extension from the otp key, which stays in the vault',
+    unit('autoPasswords.li.6').includes('computed inside the extension') && unit('autoPasswords.li.6').includes('otp') &&
+      unit('autoPasswords.li.6').includes('the key stays in the vault'),
+    'the logins section must say where one-time codes are made');
+  const guard = unit('autoPasswords.li.7');
+  check('the read guard is described as built: masking, redacted reads, the sheet guard, and execute_js not yet checked',
+    guard.includes('[hidden]') && guard.includes('drawn as dots') && guard.includes('get_attribute') &&
+      guard.includes('cannot click, type or take screenshots') && guard.includes('execute_js') &&
+      guard.includes('does not yet check'),
+    'autoPasswords.li.7 must say what the read guard covers and what it does not');
+  check('the first saved login turns on Enable Auto-Login once',
+    unit('autoPasswords.li.8').includes('turns on Enable Auto-Login') && unit('autoPasswords.li.8').includes('only once for each vault'),
+    'the logins section must disclose the switch the first save turns on');
+
+  check('the cards section is Saved Payment Cards',
+    unit('paymentMethods.title') === 'Saved Payment Cards',
+    'paymentMethods.title must read Saved Payment Cards');
   check('cards fill only on https pages',
     unit('paymentMethods.li.1').includes('only on https pages'),
     'the cards section must keep the https-only rule');
-  check('the card-approval line says FSB shows no prompt over MCP and names use_payment_method',
-    unit('paymentMethods.li.5').includes('shows no prompt of its own') && unit('paymentMethods.li.5').includes('use_payment_method'),
+  check('agents see the expiry month and year, never the number or security code',
+    unit('paymentMethods.li.4').includes('expiry month and year') && unit('paymentMethods.li.4').includes('never its number or security code') &&
+      !/expiry are never included/.test(unit('paymentMethods.li.2')),
+    'the cards section must say what agents see about a card');
+  const approval = unit('paymentMethods.li.5');
+  check('FSB approves every card fill, on the page for MCP and in the side panel for autopilot',
+    approval.includes('nothing is filled until you approve') && approval.includes('use_payment_method') &&
+      approval.includes('asks on the page') && approval.includes("side panel") &&
+      approval.includes('nothing is filled while the side panel is closed'),
     'the cards section must say who asks before a card is filled');
-  check('expiry is no longer claimed to stay out of AI prompts',
-    !/expiry are never included/.test(unit('paymentMethods.li.2')) && unit('paymentMethods.li.4').includes('expiry month and year'),
-    'agents see the expiry month and year, so the policy must say so');
-  check('FSB never stores a CVV',
-    unit('paymentMethods.li.6').includes('never stores a CVV'),
-    'the cards section must say no CVV is stored');
-  for (const removed of ['credential manager', 'payment-method vault', 'vault-derived key', 'PBKDF2']) {
-    check(`the current policy no longer claims the removed vault (${removed})`,
-      !html.includes(removed),
-      `"${removed}" describes the PIN vault that 1Password replaced`);
+  check('the security code is optional and encrypted with the card',
+    unit('paymentMethods.li.6').includes('is optional') && unit('paymentMethods.li.6').includes('encrypted in the vault'),
+    'the cards section must say the CVV is optional');
+  check('the first saved card turns on Enable Saved Payment Methods once',
+    unit('paymentMethods.li.7').includes('turns on Enable Saved Payment Methods') && unit('paymentMethods.li.7').includes('no saved card is listed or filled'),
+    'the cards section must disclose the switch the first card turns on');
+
+  check('the External Services list no longer has the 1Password bullet',
+    !html.includes('@@privacy.section.external.li.6'),
+    'external.li.6 described the 1Password connection');
+  check('the local service records no longer mention a vault settings file',
+    !/settings file/.test(unit('localService.li.5')),
+    'localService.li.5 must list only the operational records');
+  for (const removed of ['1Password', 'onepassword', 'onepassword.json', 'service account', 'service-account',
+    'credential manager', 'payment-method vault', 'vault-derived key', 'PBKDF2', 'shows no prompt of its own']) {
+    check(`the current policy says nothing of "${removed}"`,
+      !html.toLowerCase().includes(removed.toLowerCase()),
+      `"${removed}" describes a vault FSB no longer has`);
   }
+  const localeDir = path.join(ROOT, 'showcase/angular/src/locale');
+  const catalogs = fs.readdirSync(localeDir).filter((name) => /^messages(\.[A-Za-z-]+)?\.xlf$/.test(name));
+  check('no locale catalog still carries 1Password text',
+    catalogs.length === 8 && catalogs.every((name) => !/1password|onepassword/i.test(fs.readFileSync(path.join(localeDir, name), 'utf8'))),
+    `catalogs checked: ${catalogs.join(', ')}`);
 }
 
 // Policy History: the newest entry keeps the text the latest update replaced, so
@@ -413,7 +518,7 @@ check('the September 29 archive carries no nested i18n markers',
   const sep29Start = archiveHtml.indexOf('i18n="@@privacy.archive.september29.body"');
   const sep29 = sep29Start === -1 ? '' : archiveHtml.slice(sep29Start, archiveHtml.indexOf('</details>', sep29Start));
   check('September 29, 2026 archive keeps the Remote Dashboard wording it was written with',
-    sep29.includes('as it stood from September 29, 2026, before the November 27, 2026 update.') &&
+    sep29.includes('as it stood from September 29, 2026, before the November 30, 2026 update.') &&
       sep29.includes('remote control now handled by the Sync tab') &&
       sep29.includes('Region (city-level) metric') &&
       !/ i18n="/.test(sep29) && !/ id="/.test(sep29),
