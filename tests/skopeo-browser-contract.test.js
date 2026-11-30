@@ -2098,7 +2098,7 @@ function delay(milliseconds) {
   return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
 
-async function readDevToolsEndpoint(activePortPath, child, stderr) {
+async function readDevToolsEndpoint(activePortPath, child, stderr, label = 'storage boundary') {
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
     if (fs.existsSync(activePortPath)) {
@@ -2108,11 +2108,11 @@ async function readDevToolsEndpoint(activePortPath, child, stderr) {
       }
     }
     if (child.exitCode !== null) {
-      assert.fail('storage boundary Chrome exited before DevTools was ready\n' + stderr());
+      assert.fail(label + ' Chrome exited before DevTools was ready\n' + stderr());
     }
     await delay(25);
   }
-  assert.fail('storage boundary Chrome did not expose DevTools in time\n' + stderr());
+  assert.fail(label + ' Chrome did not expose DevTools in time\n' + stderr());
 }
 
 function openCdpClient(endpoint) {
@@ -2398,6 +2398,100 @@ async function runLoadedExtensionStorageContract(resolution, tempRoot) {
   }
 }
 
+// Opens the fixture in headless Chrome on real time and reads the result over
+// DevTools once the page has written it. A --dump-dom run with
+// --virtual-time-budget raced the fixture: virtual time skips ahead while the
+// page waits for an animation frame, so the budget could run out before a new
+// iframe's first frame and the dump caught the page mid-flow.
+async function runFixtureInChrome(resolution, tempRoot, fixturePath, width, height, label) {
+  const fixtureUrl = url.pathToFileURL(fixturePath).href;
+  const profilePath = path.join(tempRoot, 'profile-' + label);
+  let chromeStderr = '';
+  let cdp = null;
+  const child = childProcess.spawn(resolution.executable, [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    '--run-all-compositor-stages-before-draw',
+    '--disable-background-networking',
+    '--disable-component-update',
+    '--disable-default-apps',
+    '--disable-sync',
+    '--metrics-recording-only',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--no-pings',
+    '--allow-file-access-from-files',
+    '--force-device-scale-factor=1',
+    '--window-size=' + width + ',' + height,
+    '--user-data-dir=' + profilePath,
+    fixtureUrl
+  ], {
+    cwd: path.resolve(__dirname, '..'),
+    stdio: ['ignore', 'ignore', 'pipe']
+  });
+  const exited = new Promise(resolve => child.once('exit', resolve));
+  child.stderr.on('data', chunk => {
+    chromeStderr = (chromeStderr + String(chunk)).slice(-10000);
+  });
+  try {
+    const endpoint = await readDevToolsEndpoint(
+      path.join(profilePath, 'DevToolsActivePort'),
+      child,
+      () => chromeStderr,
+      'fixture'
+    );
+    cdp = await openCdpClient(endpoint);
+
+    let page = null;
+    let seen = [];
+    const pageDeadline = Date.now() + 10000;
+    while (!page && Date.now() < pageDeadline) {
+      const targets = await cdp.command('Target.getTargets');
+      seen = (targets.targetInfos || []).map(info => info.type + ' ' + info.url);
+      page = (targets.targetInfos || []).find(info => info.type === 'page' && info.url === fixtureUrl) || null;
+      if (!page) await delay(50);
+    }
+    assert.ok(page, 'fixture Chrome opens the fixture page (targets: ' + JSON.stringify(seen) + ')');
+    const attached = await cdp.command('Target.attachToTarget', { targetId: page.targetId, flatten: true });
+    assert.ok(attached.sessionId, 'fixture Chrome attaches to the fixture page');
+    await cdp.command('Runtime.enable', {}, attached.sessionId);
+
+    const deadline = Date.now() + 30000;
+    let finished = false;
+    while (!finished && Date.now() < deadline) {
+      const evaluated = await cdp.command('Runtime.evaluate', {
+        expression: "(() => { const node = document.getElementById('skopeo-contract-result'); return !!node && (node.hasAttribute('data-json') || node.hasAttribute('data-error')); })()",
+        returnByValue: true
+      }, attached.sessionId);
+      if (evaluated.exceptionDetails) {
+        assert.fail('fixture result check failed: ' + JSON.stringify(evaluated.exceptionDetails));
+      }
+      finished = !!(evaluated.result && evaluated.result.value === true);
+      if (!finished) await delay(50);
+    }
+    const serialized = await cdp.command('Runtime.evaluate', {
+      expression: 'document.documentElement.outerHTML',
+      returnByValue: true
+    }, attached.sessionId);
+    const html = String((serialized.result && serialized.result.value) || '');
+    if (finished) return parseResult(html);
+    // Node prints an error's stack, which keeps the message it was created
+    // with, so the stall details go into a new failure, not onto the old one.
+    let stall;
+    try {
+      return parseResult(html);
+    } catch (error) {
+      stall = error.message;
+    }
+    assert.fail(stall + '\nThe fixture wrote no result within 30 s of real time.' +
+      '\nChrome stderr (last 1500 characters):\n' + chromeStderr.slice(-1500));
+  } finally {
+    if (cdp) cdp.close();
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL');
+    await Promise.race([exited, delay(5000)]);
+  }
+}
+
 async function runChromeContract() {
   assert.equal(new Set(ADAPTIVE_GENRES).size, 9,
     'browser mechanics declare all nine adaptive genres without setting live_approved');
@@ -2420,61 +2514,8 @@ async function runChromeContract() {
   };
   try {
     fs.writeFileSync(fixturePath, fixtureHtml(scriptUrls), 'utf8');
-    // Headless --dump-dom sometimes snapshots the page before the fixture
-    // script has finished (no result yet, with or without data-progress), even
-    // when the same build passes seconds earlier. Only a dump without a result
-    // is retried, each time with a fresh profile; a fixture error or a wrong
-    // result still fails at once, and a real hang fails every attempt.
-    function runAt(width, height, label) {
-      const attempts = 3;
-      for (let attempt = 1; ; attempt += 1) {
-        const run = dumpAt(width, height, label + (attempt === 1 ? '' : '-retry' + attempt));
-        const noResult = !/id="skopeo-contract-result"[^>]*data-(?:json|error)="/.test(run.stdout);
-        if (noResult && attempt < attempts) continue;
-        try {
-          return parseResult(run.stdout);
-        } catch (error) {
-          if (noResult) error.message += '\nChrome stderr (last 1500 characters, attempt ' + attempt + '):\n' + run.stderr.slice(-1500);
-          throw error;
-        }
-      }
-    }
-    function dumpAt(width, height, label) {
-      const run = childProcess.spawnSync(resolution.executable, [
-        '--headless=new',
-        '--run-all-compositor-stages-before-draw',
-        '--disable-background-networking',
-        '--disable-component-update',
-        '--disable-default-apps',
-        '--disable-sync',
-        '--metrics-recording-only',
-        '--no-first-run',
-        '--no-default-browser-check',
-        '--no-pings',
-        '--allow-file-access-from-files',
-        '--force-device-scale-factor=1',
-        '--window-size=' + width + ',' + height,
-        // Headless virtual time also advances with compositor frames, so on a
-        // busy CI runner a 5 s budget can end mid-flow; the dump then lacks the
-        // result node. The budget and the process cap leave headroom.
-        '--virtual-time-budget=15000',
-        '--user-data-dir=' + path.join(tempRoot, 'profile-' + label),
-        '--dump-dom',
-        url.pathToFileURL(fixturePath).href
-      ], {
-        cwd: path.resolve(__dirname, '..'),
-        encoding: 'utf8',
-        maxBuffer: 10 * 1024 * 1024,
-        timeout: 30000,
-        killSignal: 'SIGKILL'
-      });
-      const expectedDumpTimeout = !!(run.error && run.error.code === 'ETIMEDOUT' && run.stdout);
-      assert.ok(!run.error || expectedDumpTimeout, 'local Chrome process launches successfully: ' + String(run.error || ''));
-      if (!expectedDumpTimeout) assert.equal(run.status, 0, 'local Chrome exits successfully\n' + String(run.stderr || ''));
-      return { stdout: String(run.stdout || ''), stderr: String(run.stderr || '') };
-    }
     const storageBoundary = await runLoadedExtensionStorageContract(resolution, tempRoot);
-    const result = runAt(1024, 768, 'normal');
+    const result = await runFixtureInChrome(resolution, tempRoot, fixturePath, 1024, 768, 'normal');
     result.storageBoundary = storageBoundary;
 
     assert.equal(storageBoundary.extensionLoaded, true,
