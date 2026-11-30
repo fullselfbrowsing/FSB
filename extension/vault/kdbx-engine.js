@@ -21,7 +21,9 @@
  *   file): Argon2d at 64 MiB with two lanes and a calibrated iteration
  *   count, KDBX 4.0 for the widest app support, no deletion records (so a
  *   KeePassXC "Merge From Database" never removes anything) and no FSB_*
- *   database custom data. It is opened again before it is returned. A
+ *   database custom data. An imported KDBX 4.1 database loses what only
+ *   4.1 holds: previous parent groups (Restore from the Recycle Bin) and
+ *   the times on custom-data items. It is opened again before it is returned. A
  *   transfer copy carries an opened import from an extension page to the
  *   service worker, keyed with a random one-time key and AES-KDF.
  *
@@ -42,6 +44,10 @@
  *     loaded file left out (EnableSearching, EnableAutoType, a group's
  *     IconID, UsageCount, and the meta numbers such as HistoryMaxItems).
  *     normalizeForSave fills them in before every save.
+ *   - kdbxweb reads an empty protected value (a card's Password) back as
+ *     plain text. KeePassXC always protects Password, so a plain one made
+ *     every repeated Merge of an export warn of conflicting changes; the
+ *     export protects them all again (protectPasswords).
  *   - kdbxweb's importEntry gives entries new UUIDs, and its copyFrom (used
  *     by pushHistory and merge) drops entry custom data. FSB never calls
  *     them: copyEntry, pushHistory and mergeInto keep UUIDs, custom data,
@@ -772,6 +778,23 @@
     return Math.min(EXPORT_KDF.maxIterations, Math.max(EXPORT_KDF.minIterations, iterations));
   }
 
+  // KeePassXC keeps every entry's Password protected, whatever the file
+  // says. kdbxweb reads an empty protected value back as plain text, so a
+  // card's empty Password would leave in an export unprotected, and each
+  // later Merge of the same export into KeePassXC would warn of
+  // "conflicting changes" for every card. History copies count too.
+  function protectPasswords(db) {
+    const lib = kdbx();
+    const protect = (entry) => {
+      const value = entry.fields.get('Password');
+      if (typeof value === 'string') entry.fields.set('Password', lib.ProtectedValue.fromString(value));
+    };
+    for (const entry of allEntries(db)) {
+      protect(entry);
+      for (const old of entry.history) protect(old);
+    }
+  }
+
   function stripFsbDatabaseData(db) {
     for (const key of Array.from(db.meta.customData.keys())) {
       if (key.startsWith(FSB_CUSTOM_DATA_PREFIX)) db.meta.customData.delete(key);
@@ -798,7 +821,8 @@
    * maxIterations), or, when that is undefined or null, calibrated to
    * options.targetMs (default 1000 ms) with options.now as the clock. KDBX
    * 4.0, AES-256, no
-   * deletion records, no FSB_* database custom data. The file is opened
+   * deletion records, no FSB_* database custom data, and every Password
+   * protected, as KeePassXC keeps it. The file is opened
    * again with the same password and key file before it is returned.
    * Returns { bytes, version, kdf, entries, groups }.
    */
@@ -829,6 +853,10 @@
 
     db.deletedObjects = [];
     stripFsbDatabaseData(db);
+    protectPasswords(db);
+    // KDBX 4.0 opens in the most apps. Data only 4.1 holds does not survive
+    // it: an entry's or group's previous parent (which KeePassXC's Restore
+    // from the Recycle Bin uses) and the times on custom-data items.
     db.setVersion(4);
     setAesCipher(db);
     const kdf = {

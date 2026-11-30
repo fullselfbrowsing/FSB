@@ -494,6 +494,29 @@ async function checkExports(internal) {
       && model.saveGroup(db).customData.get('FSB_SaveGroup').value === '1',
     'entry and group custom data stay in the export');
 
+  // KeePassXC always keeps an entry's Password protected. A card has an
+  // empty one, which kdbxweb reads back as plain text; written that way,
+  // every later Merge of the same export into KeePassXC warned of
+  // "conflicting changes" for each card. History copies are written too.
+  const withHistory = await engine.loadInternal(bytes, vaultKey);
+  const cardEntry = model.cards(withHistory)[0].entry;
+  engine.pushHistory(withHistory, cardEntry);
+  cardEntry.fields.set('Title', 'Daily card, renamed');
+  const historyKey = crypto.randomBytes(32);
+  engine.useVaultKey(withHistory, historyKey);
+  const historyBytes = await engine.saveInternal(withHistory);
+  const reloadedCard = model.cards(await engine.loadInternal(historyBytes, historyKey))[0].entry;
+  check(reloadedCard.fields.get('Password') === '' && reloadedCard.history.length === 1,
+    'inside the vault, a card\'s empty Password reads back as plain text (kdbxweb drops the flag on empty values)');
+  const historyExport = await engine.exportCopy(historyBytes, historyKey, { password, iterations: 2 });
+  const exportXml = serializedXml(await kdbxweb.Kdbx.load(realmBuffer(bytesOf(historyExport.bytes)),
+    new kdbxweb.Credentials(kdbxweb.ProtectedValue.fromString(password)), { preserveXml: true }));
+  const passwordValues = exportXml.match(/<Key>Password<\/Key>\s*<Value[^>]*\/?>/g) || [];
+  const historyPasswords = (exportXml.match(/<History>[\s\S]*?<\/History>/g) || []).join('').match(/<Key>Password<\/Key>/g) || [];
+  check(passwordValues.length >= 4 && historyPasswords.length >= 1
+      && passwordValues.every((value) => /Protected="True"/.test(value)),
+    `every Password in the export is protected, empty ones and history copies included (${passwordValues.length} values)`);
+
   const keyFile = await engine.createKeyFile();
   check(/<KeyFile>[\s\S]*<Version>2\.0<\/Version>[\s\S]*<Data Hash="[0-9A-F]{8}">/.test(bytesOf(keyFile.buffer).toString('utf8')),
     'createKeyFile writes a version 2 .keyx file');

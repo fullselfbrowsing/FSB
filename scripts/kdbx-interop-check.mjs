@@ -21,7 +21,10 @@
  *   2. Merge. The vault adopts a KeePassXC-made database, edits a login,
  *      deletes an entry and adds a login; keepassxc-cli merges the export
  *      into the original twice. The edit and the new login arrive once
- *      each and nothing is deleted.
+ *      each, nothing is deleted, and the second merge reports no
+ *      conflicting changes for the cards, whose Password is empty (only
+ *      for the binned entry, whose previous parent group the KDBX 4.0
+ *      export leaves out).
  *   3. A database whose groups lack EnableSearching, EnableAutoType, IconID
  *      and UsageCount, and whose metadata lacks the history settings (as
  *      some apps write it), opens in KeePassXC once the vault has adopted
@@ -417,8 +420,19 @@ async function checkMerge(cli, vault, made, dir) {
   fs.writeFileSync(source, bytesOf(exported.bytes));
 
   for (const round of [1, 2]) {
-    const merged = runCli(cli, ['merge', '-q', '-s', target, source], auth);
+    const merged = runCli(cli, ['merge', '-s', target, source], auth);
     check(merged.status === 0, `merge ${round} runs${merged.status ? ` (${merged.stderr.trim()})` : ''}`);
+    // KeePassXC always protects Password. An export with a plain one (a
+    // card's empty Password, as kdbxweb reads it back) drew this warning
+    // for every card on each later merge, though nothing changed. The
+    // entry this database keeps in its Recycle Bin is still reported: its
+    // previous parent group is KDBX 4.1 data, which the 4.0 export leaves
+    // out.
+    const conflicts = (merged.stdout + merged.stderr).split('\n').filter((line) => /conflicting changes/i.test(line));
+    const unexpected = conflicts.filter((line) => !line.includes('Entry of Old login['));
+    if (round === 2) {
+      check(unexpected.length === 0, `merging the same export again reports no conflicting changes but for the binned entry${unexpected.length ? ` (${unexpected.join('; ')})` : ''}`);
+    }
   }
   const after = listed(runCli(cli, ['ls', '-q', '-R', '-f', target], auth));
   const entries = (lines) => lines.filter((line) => !line.endsWith('/'));
