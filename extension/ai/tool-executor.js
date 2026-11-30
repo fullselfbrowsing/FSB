@@ -607,7 +607,7 @@ async function executeCapabilityToolForAutopilot(name, params, tabId, options = 
         && typeof FsbCapabilityCatalog.resolve === 'function')
         ? FsbCapabilityCatalog.resolve(finalParams.slug, origin)
         : null;
-      const sheetRefusal = vaultSheetRefusal(tabId, name,
+      const sheetRefusal = autopilotSheetRefusal(tabId, name,
         !!(sheetEntry && sheetEntry.descriptor && sheetEntry.descriptor.sideEffectClass === 'read'));
       if (sheetRefusal) return sheetRefusal;
 
@@ -855,12 +855,18 @@ async function executeVaultToolForAutopilot(tool, params, tabId, options = {}) {
  * or see it. A refusal (errorCode vault_sheet_open) from
  * vault/vault-fill.js sheetGuard, or null.
  *
+ * Named apart from ws/mcp-tool-dispatcher.js vaultSheetRefusal on purpose:
+ * both files load as classic scripts into the one worker scope, where a
+ * later top-level function of the same name silently replaces the earlier
+ * one, and the two return different shapes (this one nests errorCode in
+ * result, as autopilot's results do; MCP reads it at the top level).
+ *
  * @param {number} tabId
  * @param {string} name - Tool name
  * @param {boolean} readOnly - Whether the tool only reads the page
  * @returns {Object|null} makeResult-shaped refusal, or null
  */
-function vaultSheetRefusal(tabId, name, readOnly) {
+function autopilotSheetRefusal(tabId, name, readOnly) {
   const vaultFill = (typeof globalThis !== 'undefined') ? globalThis.fsbVaultFill : null;
   if (!vaultFill || typeof vaultFill.sheetGuard !== 'function' || typeof tabId !== 'number') return null;
   const refusal = vaultFill.sheetGuard(tabId, name, readOnly === true);
@@ -905,7 +911,7 @@ async function executeTool(name, params, tabId, options = {}) {
   // Autopilot vault tools: out of the registry too, so routed before it.
   const vaultTool = autopilotVaultTool(name);
   if (vaultTool) {
-    const sheetRefusal = vaultSheetRefusal(tabId, name, vaultTool._readOnly === true);
+    const sheetRefusal = autopilotSheetRefusal(tabId, name, vaultTool._readOnly === true);
     if (sheetRefusal) return sheetRefusal;
     return executeVaultToolForAutopilot(vaultTool, params, tabId, options);
   }
@@ -919,7 +925,7 @@ async function executeTool(name, params, tabId, options = {}) {
     });
   }
 
-  const sheetRefusal = vaultSheetRefusal(tabId, tool.name, tool._readOnly === true);
+  const sheetRefusal = autopilotSheetRefusal(tabId, tool.name, tool._readOnly === true);
   if (sheetRefusal) return sheetRefusal;
 
   // Apply parameter transforms (e.g., fill_sheet csvData -> data)
