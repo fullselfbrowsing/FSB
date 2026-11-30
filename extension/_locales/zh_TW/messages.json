@@ -5335,6 +5335,14 @@
   "panel_0deb7964a5": {
     "message": "此資料庫的金鑰設定需要的記憶體或時間超出 FSB 允許的範圍。請在 KeePassXC 的「資料庫設定」中調低，然後重試。"
   },
+  "panel_f41bd3e7ef": {
+    "message": "此資料庫需要的執行緒數（平行處理）超出 FSB 允許的範圍。請在 KeePassXC 的「資料庫設定」中將平行處理設為 $MAX$ 或更少，然後重試。",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
   "panel_8aa9589072": {
     "message": "此檔案太大。FSB 可匯入的檔案最大為 $SIZE$ MB。",
     "placeholders": {

@@ -5335,6 +5335,14 @@
   "panel_0deb7964a5": {
     "message": "此数据库的密钥设置需要的内存或时间超出 FSB 允许的范围。请在 KeePassXC 的“数据库设置”中调低，然后重试。"
   },
+  "panel_f41bd3e7ef": {
+    "message": "此数据库需要的线程数（并行度）超出 FSB 允许的范围。请在 KeePassXC 的“数据库设置”中将并行度设为 $MAX$ 或更少，然后重试。",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
   "panel_8aa9589072": {
     "message": "此文件太大。FSB 可导入的文件最大为 $SIZE$ MB。",
     "placeholders": {

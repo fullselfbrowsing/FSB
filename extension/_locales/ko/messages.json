@@ -5335,6 +5335,14 @@
   "panel_0deb7964a5": {
     "message": "이 데이터베이스의 키 설정은 FSB가 허용하는 것보다 많은 메모리나 시간이 필요합니다. KeePassXC의 데이터베이스 설정에서 낮춘 다음 다시 시도하세요."
   },
+  "panel_f41bd3e7ef": {
+    "message": "이 데이터베이스는 FSB가 허용하는 것보다 많은 스레드(병렬 처리)를 요구합니다. KeePassXC의 데이터베이스 설정에서 병렬 처리를 $MAX$ 이하로 설정한 다음 다시 시도하세요.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
   "panel_8aa9589072": {
     "message": "이 파일은 너무 큽니다. FSB는 최대 $SIZE$MB 파일을 가져옵니다.",
     "placeholders": {

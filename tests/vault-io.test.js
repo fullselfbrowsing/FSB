@@ -197,6 +197,8 @@ function checkWiring() {
   check(/importScripts\('\.\.\/lib\/argon2\.min\.js'\);/.test(worker), 'the worker loads lib/argon2.min.js');
   check(/const MAX_FILE_BYTES = 25 \* 1024 \* 1024;/.test(io) && engine.IMPORT_LIMITS.maxFileBytes === 25 * 1024 * 1024,
     'the page checks the engine\'s 25 MiB file limit before reading a file');
+  check(/const MAX_ARGON2_PARALLELISM = 16;/.test(io) && engine.IMPORT_LIMITS.maxArgon2Parallelism === 16,
+    'the lane limit the page names in its refusal is the engine\'s');
   check(/const MAX_TRANSFER_CHARS = 64 \* 1024 \* 1024 - 64 \* 1024;/.test(io) && engine.MAX_TRANSFER_BYTES === 64 * 1024 * 1024,
     'a transfer copy stays under Chrome\'s 64 MiB message cap');
   check(/const MIN_EXPORT_PASSWORD = 14;/.test(read('extension/ui/vault-page.js')) && engine.MIN_EXPORT_PASSWORD_LENGTH === 14,
@@ -921,8 +923,9 @@ async function checkPageImport() {
       "This database uses Twofish encryption, which FSB can't open. In KeePassXC, switch it to AES-256 or ChaCha20, save, and try again."],
     ['Argon2 version 0x10', 'old.kdbx', crafted.argon2v10, undefined,
       "This database uses settings FSB can't read. In KeePassXC, save it with the default encryption settings, then try again."],
+    // Lowering memory or time would not help: the copy names Parallelism.
     ['more Argon2 lanes than FSB allows', 'lanes.kdbx', crafted.lanes, undefined,
-      "This database's key settings need more memory or time than FSB allows. In KeePassXC, lower them under Database Settings, then try again."],
+      'This database asks for more threads (Parallelism) than FSB allows. In KeePassXC, set Parallelism to 16 or fewer under Database Settings, then try again.'],
     ['not a KeePass file', 'photo.kdbx', Buffer.alloc(4096, 7), undefined, 'This file is not a KeePass database.'],
   ]) {
     const runs = page.workers.runs.length;

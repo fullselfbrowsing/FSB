@@ -5335,6 +5335,14 @@
   "panel_0deb7964a5": {
     "message": "This database's key settings need more memory or time than FSB allows. In KeePassXC, lower them under Database Settings, then try again."
   },
+  "panel_f41bd3e7ef": {
+    "message": "This database asks for more threads (Parallelism) than FSB allows. In KeePassXC, set Parallelism to $MAX$ or fewer under Database Settings, then try again.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
   "panel_8aa9589072": {
     "message": "This file is too large. FSB imports files up to $SIZE$ MB.",
     "placeholders": {

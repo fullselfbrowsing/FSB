@@ -5335,6 +5335,14 @@
   "panel_0deb7964a5": {
     "message": "La configuración de clave de esta base de datos necesita más memoria o tiempo del que FSB permite. En KeePassXC, redúcela en Configuración de la base de datos y vuelve a intentarlo."
   },
+  "panel_f41bd3e7ef": {
+    "message": "Esta base de datos pide más hilos (Paralelismo) de los que FSB permite. En KeePassXC, pon el Paralelismo en $MAX$ o menos en Configuración de la base de datos y vuelve a intentarlo.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
   "panel_8aa9589072": {
     "message": "Este archivo es demasiado grande. FSB importa archivos de hasta $SIZE$ MB.",
     "placeholders": {

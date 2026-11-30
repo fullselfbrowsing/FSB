@@ -400,7 +400,7 @@ async function checkRefusals() {
     ['Argon2 version 0x10', argon2File, 'argon2-0x10', 'argon2_version'],
     ['Argon2 memory over 1 GiB', argon2File, 'argon2-memory', 'kdf_limits'],
     ['Argon2 over 100 iterations', argon2File, 'argon2-iterations', 'kdf_limits'],
-    ['Argon2 over 16 lanes', argon2File, 'argon2-parallelism', 'kdf_limits'],
+    ['Argon2 over 16 lanes', argon2File, 'argon2-parallelism', 'kdf_lanes'],
     ['an Argon2 secret key', argon2File, 'argon2-secret-key', 'kdf'],
     ['an unknown KDF', argon2File, 'unknown-kdf', 'kdf'],
     ['AES-KDF over a billion rounds (KDBX 4)', aesFile, 'aes-rounds', 'kdf_limits'],

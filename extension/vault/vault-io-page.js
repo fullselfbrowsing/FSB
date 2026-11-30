@@ -33,8 +33,9 @@
  * Results are { ok: true, ... } or { ok: false, errorCode, reason }, with
  * the engine's codes: vault_import_bad_key (reason 'key_file' when the key
  * file cannot be read), vault_import_unsupported (reasons not_kdbx,
- * version, cipher, kdf, argon2_version, kdf_limits, too_large, corrupt,
- * transfer; a cipher refusal also gives cipher, 'twofish' or 'unknown')
+ * version, cipher, kdf, argon2_version, kdf_limits, kdf_lanes, too_large,
+ * corrupt, transfer; a cipher refusal also gives cipher, 'twofish' or
+ * 'unknown')
  * and vault_unavailable when the code or the worker did not load.
  * Nothing here logs a password, a key file or what a file holds.
  *
@@ -57,6 +58,10 @@
   // The largest file FSB imports: FsbKdbxEngine.IMPORT_LIMITS.maxFileBytes,
   // checked here before the file is read.
   const MAX_FILE_BYTES = 25 * 1024 * 1024;
+  // The most Argon2 lanes (KeePassXC's Parallelism) an imported file may
+  // ask for: FsbKdbxEngine.IMPORT_LIMITS.maxArgon2Parallelism, named in the
+  // page's refusal.
+  const MAX_ARGON2_PARALLELISM = 16;
   // Chrome caps an extension message at 64 MiB; the rest of the message
   // needs a little room.
   const MAX_TRANSFER_CHARS = 64 * 1024 * 1024 - 64 * 1024;
@@ -386,6 +391,7 @@
 
   root.fsbVaultIo = Object.freeze({
     MAX_FILE_BYTES,
+    MAX_ARGON2_PARALLELISM,
     MAX_TRANSFER_CHARS,
     PASSPHRASE_BITS,
     ensureLoaded,

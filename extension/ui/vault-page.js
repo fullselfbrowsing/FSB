@@ -181,6 +181,7 @@
     twofish: "This database uses Twofish encryption, which FSB can't open. In KeePassXC, switch it to AES-256 or ChaCha20, save, and try again.",
     unsupported: "This database uses settings FSB can't read. In KeePassXC, save it with the default encryption settings, then try again.",
     kdfLimits: "This database's key settings need more memory or time than FSB allows. In KeePassXC, lower them under Database Settings, then try again.",
+    kdfLanes: 'This database asks for more threads (Parallelism) than FSB allows. In KeePassXC, set Parallelism to $MAX$ or fewer under Database Settings, then try again.',
     tooLarge: 'This file is too large. FSB imports files up to $SIZE$ MB.',
     damaged: "This database is damaged, so FSB can't read it.",
     cantOpenHere: 'FSB could not open the database on this page. Reload the page and try again.',
@@ -1828,6 +1829,11 @@
     return String(Math.floor(((tools && tools.MAX_FILE_BYTES) || 25 * 1024 * 1024) / (1024 * 1024)));
   }
 
+  function importMaxLanes() {
+    const tools = io();
+    return String((tools && tools.MAX_ARGON2_PARALLELISM) || 16);
+  }
+
   // The copy for a file that did not open: [english, subs].
   function openErrorCopy(result) {
     const code = result && result.errorCode;
@@ -1838,6 +1844,7 @@
         case 'not_kdbx': return [COPY.notKdbx];
         case 'cipher': return [result.cipher === 'twofish' ? COPY.twofish : COPY.unsupported];
         case 'kdf_limits': return [COPY.kdfLimits];
+        case 'kdf_lanes': return [COPY.kdfLanes, { max: importMaxLanes() }];
         case 'too_large': return [COPY.tooLarge, { size: importSizeMb() }];
         case 'corrupt': return [COPY.damaged];
         default: return [COPY.unsupported];

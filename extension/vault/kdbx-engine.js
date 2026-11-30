@@ -53,7 +53,9 @@
  *                             reason 'key_file' when the key file itself
  *                             cannot be read;
  *   vault_import_unsupported  reason 'not_kdbx', 'version', 'cipher',
- *                             'kdf', 'argon2_version', 'kdf_limits',
+ *                             'kdf', 'argon2_version', 'kdf_limits'
+ *                             (too much memory, time or rounds),
+ *                             'kdf_lanes' (too many Argon2 lanes),
  *                             'too_large', 'corrupt' or 'transfer';
  *   vault_storage_error       the vault's own file did not load or save,
  *                             whatever was wrong with it, its header
@@ -540,7 +542,8 @@
       throw unsupported('kdf_limits', 'This database asks for more memory or time than FSB allows');
     }
     if (kdf.parallelism > caps.maxArgon2Parallelism) {
-      throw unsupported('kdf_limits', 'This database uses more Argon2 lanes (parallelism) than FSB allows');
+      // Its own reason: lowering memory or time does not help here.
+      throw unsupported('kdf_lanes', 'This database uses more Argon2 lanes (parallelism) than FSB allows');
     }
     if (!positiveInteger(kdf.memoryBytes) || !positiveInteger(kdf.iterations) || !positiveInteger(kdf.parallelism)) {
       throw noKeySettings();
