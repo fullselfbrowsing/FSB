@@ -5205,6 +5205,19 @@
     return s.replace(/\s+/g, ' ').trim();
   }
 
+  // The trailing count bindNormalize removes ("(2)", "[99+]", "(2019)"), as
+  // written, or null when the text ends in none.
+  function bindTrailingCount(text) {
+    let s = typeof text === 'string' ? text : '';
+    try {
+      s = s.normalize('NFKC');
+    } catch (_e) {
+      // keep the text as given
+    }
+    const match = s.match(/[([]\s*(\d[\d.,]*\+?)\s*[)\]]\s*$/);
+    return match ? match[1] : null;
+  }
+
   function bindTokens(normalized) {
     return normalized ? normalized.split(' ') : [];
   }
@@ -5545,7 +5558,7 @@
       const nameTokens = new Set(bindTokens(nName));
       const extraTokens = new Set(bindTokens(bindNormalize(bindExtraText(el, name))));
       if (!targetTokens.some((token) => nameTokens.has(token) || extraTokens.has(token))) return;
-      entries.push({ el, index, strength, name, nName, nameTokens, extraTokens, needsPointer, ctx: null, inViewport: false, role: '', ref: null });
+      entries.push({ el, index, strength, name, nName, count: bindTrailingCount(name), nameTokens, extraTokens, needsPointer, ctx: null, inViewport: false, role: '', ref: null });
     }, BIND_LIMITS.POOL_VISIT_MAX);
     const usable = [];
     for (const entry of entries) {
@@ -5564,9 +5577,15 @@
   }
 
   // The best rank with any candidate and its candidates (nesting removed).
-  function bindRank(entries, nTarget, exactOnly) {
+  // targetCount: the trailing count the caller wrote, or null. Among names
+  // equal once counts are removed, those ending in that count come first.
+  function bindRank(entries, nTarget, exactOnly, targetCount) {
     const tokens = bindTokens(nTarget);
-    const exact = entries.filter((entry) => entry.nName === nTarget);
+    let exact = entries.filter((entry) => entry.nName === nTarget);
+    if (typeof targetCount === 'string') {
+      const sameCount = exact.filter((entry) => entry.count === targetCount);
+      if (sameCount.length > 0) exact = sameCount;
+    }
     if (exact.length > 0 || exactOnly) return { by: 'exact', list: bindDedupe(exact) };
     const match = entries.filter((entry) => tokens.every((token) => bindCovers(entry, token, false)));
     if (match.length > 0) return { by: 'match', list: bindDedupe(match) };
@@ -5716,6 +5735,7 @@
     text = jevCut(text, BIND_LIMITS.TARGET_CHARS);
     const shown = bindQuote(text);
     const nTarget = bindNormalize(text);
+    const targetCount = bindTrailingCount(text);
     if (!nTarget) {
       return bindRefusal('BIND_NOT_FOUND',
         `text=${shown} has no letters or digits to match, so nothing was executed. Use a CSS selector or a ref from get_page_snapshot.`, 0);
@@ -5723,7 +5743,7 @@
     const targetTokens = bindTokens(nTarget);
     const pointer = BIND_POINTER_TOOLS.has(tool);
     const pool = bindCollect(family, nTarget, targetTokens, pointer);
-    const full = bindRank(pool.entries, nTarget, exactOnly);
+    const full = bindRank(pool.entries, nTarget, exactOnly, targetCount);
     // The name belongs to a password, payment, one-time-code or vault-filled
     // field: no other element is bound in its place by looser rules.
     if (pool.excludedExact && !(full.by === 'exact' && full.list.length > 0)) {
@@ -5812,6 +5832,16 @@
       const [line] = bindCandidateLines([chosen], true);
       return bindRefusal('BIND_NEEDS_CONFIRMATION',
         `text=${shown} matched ${line} ${BIND_BY_WORDS.context}, and that may be a different field than the one meant, so nothing was executed. `
+          + `If it is the right element, retry with ${chosen.ref} as the selector.`,
+        1);
+    }
+
+    // A number the caller wrote that the bound name ends in differently can
+    // name another item ("(2019)" against "(1994)"), or a count that changed.
+    if (by === 'exact' && targetCount !== null && typeof chosen.count === 'string' && chosen.count !== targetCount) {
+      const [line] = bindCandidateLines([chosen], false);
+      return bindRefusal('BIND_NEEDS_CONFIRMATION',
+        `text=${shown} matched ${line}, whose number differs from the one given, so nothing was executed. `
           + `If it is the right element, retry with ${chosen.ref} as the selector.`,
         1);
     }

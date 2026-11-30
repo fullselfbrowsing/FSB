@@ -452,6 +452,35 @@ test('an exact unique name binds and the tool runs on that element\'s ref', () =
   assert.equal(again.bound.by, 'exact');
 });
 
+test('a number written in the name picks the item that ends in it, and never binds a different one', () => {
+  // Only the 1994 film is on the page: "(2019)" names something else.
+  const ctx = loadContentScripts();
+  const old = ctx.el('a', { id: 'lk94', href: '/title/1994' }, ['The Lion King (1994)']);
+  ctx.mount(ctx.el('main', {}, [old]));
+  const missing = ctx.execute('click', { selector: 'text=The Lion King (2019)' });
+  assert.equal(missing.result, null);
+  assert.equal(missing.refused[0].errorCode, 'BIND_NEEDS_CONFIRMATION');
+  assert.match(missing.refused[0].error, /whose number differs from the one given/);
+  const named = missing.refused[0].error.match(/retry with (e\d+) as the selector/);
+  assert.ok(named, missing.refused[0].error);
+  assert.equal(ctx.FSB.resolveRef(named[1]), old);
+  assert.equal(old.clicks, 0);
+
+  // With both on the page, the number picks one.
+  const ctx2 = loadContentScripts();
+  const a94 = ctx2.el('a', { id: 'lk94', href: '/title/1994' }, ['The Lion King (1994)']);
+  const a19 = ctx2.el('a', { id: 'lk19', href: '/title/2019' }, ['The Lion King (2019)']);
+  ctx2.mount(ctx2.el('main', {}, [a94, a19]));
+  const picked = ctx2.execute('click', { selector: 'text=The Lion King (2019)' });
+  assert.equal(picked.refused, null, picked.refused && picked.refused[0].error);
+  assert.equal(picked.result.target, a19);
+  assert.equal(picked.bound.by, 'exact');
+  assert.equal(a94.clicks, 0);
+  // Without a number, the two are still ambiguous.
+  const either = ctx2.execute('click', { selector: 'text=The Lion King' });
+  assert.equal(either.refused[0].errorCode, 'BIND_AMBIGUOUS');
+});
+
 test('words and the surrounding item bind: "Add to cart blue mug"', () => {
   const ctx = loadContentScripts();
   const cards = buildCatalog(ctx);
