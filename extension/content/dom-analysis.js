@@ -421,20 +421,25 @@
       if (autocomplete.includes('cc-name') || /name on card|cardholder|card holder|name as it appears/.test(combined)) {
         return { role: 'payment-input', intent: 'cc-name', sensitive: false, priority: 'high' };
       }
-      if ((autocomplete.includes('billing') || /billing/.test(combined)) && (autocomplete.includes('postal-code') || /zip|postal/.test(combined))) {
+      const billingField = autocomplete.includes('billing') || /billing/.test(combined);
+      const lineOneToken = autocomplete.includes('address-line1') || autocomplete.includes('street-address');
+      if (billingField && (autocomplete.includes('postal-code') || /zip|postal/.test(combined))) {
         return { role: 'payment-input', intent: 'billing-postal-code', sensitive: false, priority: 'high' };
       }
-      if ((autocomplete.includes('billing') || /billing/.test(combined)) && (autocomplete.includes('address-line2') || /address line 2|apt|suite|unit/.test(combined))) {
+      if (billingField && (autocomplete.includes('address-line2') || /address line 2|apt|suite|unit/.test(combined))) {
         return { role: 'payment-input', intent: 'billing-address-line2', sensitive: false, priority: 'medium' };
       }
-      if ((autocomplete.includes('billing') || /billing/.test(combined)) && (autocomplete.includes('address-line1') || autocomplete.includes('street-address') || /address|street/.test(combined))) {
-        return { role: 'payment-input', intent: 'billing-address-line1', sensitive: false, priority: 'high' };
-      }
-      if ((autocomplete.includes('billing') || /billing/.test(combined)) && (autocomplete.includes('address-level2') || /city/.test(combined))) {
+      // City and region are told apart before line 1: the city's token,
+      // "billing address-level2", and names such as billing_address_city
+      // say "address" too. A line-1 token still wins.
+      if (billingField && !lineOneToken && (autocomplete.includes('address-level2') || /city/.test(combined))) {
         return { role: 'payment-input', intent: 'billing-city', sensitive: false, priority: 'medium' };
       }
-      if ((autocomplete.includes('billing') || /billing/.test(combined)) && (autocomplete.includes('address-level1') || /state|province|region/.test(combined))) {
+      if (billingField && !lineOneToken && (autocomplete.includes('address-level1') || /state|province|region/.test(combined))) {
         return { role: 'payment-input', intent: 'billing-region', sensitive: false, priority: 'medium' };
+      }
+      if (billingField && (lineOneToken || /address|street/.test(combined))) {
+        return { role: 'payment-input', intent: 'billing-address-line1', sensitive: false, priority: 'high' };
       }
       if ((autocomplete.includes('billing') || /billing/.test(combined)) && (autocomplete.includes('country') || /country/.test(combined))) {
         return { role: 'payment-input', intent: 'billing-country', sensitive: false, priority: 'medium' };

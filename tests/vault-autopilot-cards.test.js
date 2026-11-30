@@ -31,6 +31,9 @@
  *      cards are off; a PIN asked only to list cards says so; a tab that
  *      moves after the approval, even while the card is read, gets nothing;
  *      every refusal reads as whole sentences.
+ *  10. The content script's fill, with FSB's own field classifier, puts
+ *      each billing value in its own field, the city and region included,
+ *      whether autocomplete tokens or field names say which is which.
  *
  * Run: node tests/vault-autopilot-cards.test.js
  */
@@ -1040,6 +1043,77 @@ async function noSecrets() {
   check(holdsNone(tools, SECRETS()), 'nor in the tool definitions');
 }
 
+// The content script's card fill (extension/content/actions.js
+// fillPaymentFields), where every card fill ends, with FSB's own field
+// classifier (extension/content/dom-analysis.js inferElementPurpose).
+async function billingFields() {
+  console.log('\n--- each billing value reaches its own field ---');
+  const domAnalysis = read('extension/content/dom-analysis.js');
+  const start = domAnalysis.indexOf('  function inferElementPurpose(element) {');
+  const classifierSource = domAnalysis.slice(start, domAnalysis.indexOf('\n  }\n', start) + 4);
+  const classify = vm.runInNewContext(`(function () {
+    const getClassName = (element) => String(element.className || '');
+    ${classifierSource}
+    return inferElementPurpose;
+  })()`, {});
+  const field = (attrs) => ({
+    tagName: 'INPUT', type: 'text', name: attrs.name || '', id: attrs.id || '', placeholder: '', className: '',
+    textContent: '', dataset: {}, offsetParent: {}, value: '',
+    getAttribute(name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; },
+    focus() {}, dispatchEvent() { return true; },
+  });
+  const fillInto = async (fields) => {
+    const context = {
+      tools: {},
+      window: { location: { origin: 'https://shop.test' } },
+      document: { querySelectorAll: () => Object.values(fields) },
+      Event: class Event { constructor(type) { this.type = type; } },
+      FSB: { inferElementPurpose: classify },
+    };
+    vm.runInNewContext(between(read('extension/content/actions.js'), '  const OTP_FIELD_PATTERN', '  FSB.clickAtCoordinates = clickAtCoordinates;'), context);
+    return plain(await context.tools.fillPaymentFields({
+      expectedOrigin: 'https://shop.test', cardNumber: CARD.cardNumber, cvv: CARD.cvv, expiryMonth: '8', expiryYear: '2031',
+      cardholderName: 'Ann Lee',
+      billingAddress: { line1: '1 Main St', line2: 'Flat 2', city: 'Chicago', region: 'IL', postalCode: '60601', country: 'US' },
+    }));
+  };
+  const values = (fields) => Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value]));
+  const expected = { line1: '1 Main St', line2: 'Flat 2', city: 'Chicago', region: 'IL', postal: '60601', country: 'US' };
+
+  // Named by autocomplete tokens alone: the city's and the region's say
+  // "address" too, and once both went into line 1 while the city stayed
+  // empty.
+  const byToken = {
+    number: field({ autocomplete: 'cc-number', name: 'f1' }),
+    line1: field({ autocomplete: 'billing address-line1', name: 'f2' }),
+    line2: field({ autocomplete: 'billing address-line2', name: 'f3' }),
+    city: field({ autocomplete: 'billing address-level2', name: 'f4' }),
+    region: field({ autocomplete: 'billing address-level1', name: 'f5' }),
+    postal: field({ autocomplete: 'billing postal-code', name: 'f6' }),
+    country: field({ autocomplete: 'billing country', name: 'f7' }),
+  };
+  check(['line1', 'line2', 'city', 'region', 'postal', 'country'].map((key) => classify(byToken[key]).intent).join() ===
+      'billing-address-line1,billing-address-line2,billing-city,billing-region,billing-postal-code,billing-country',
+    'autocomplete tokens name each billing field, the city (address-level2) and region (address-level1) included');
+  const tokenFill = await fillInto(byToken);
+  const tokenValues = values(byToken);
+  check(tokenFill.success === true && tokenValues.number === CARD.cardNumber
+      && Object.entries(expected).every(([key, value]) => tokenValues[key] === value),
+    'the fill puts each billing value in its own field: ' + JSON.stringify(tokenValues));
+
+  // Named by their names alone.
+  const byName = {
+    number: field({ name: 'cc-number' }),
+    line1: field({ name: 'billing_address_line1' }),
+    city: field({ name: 'billing_address_city' }),
+    region: field({ name: 'billing_address_state' }),
+  };
+  await fillInto(byName);
+  const nameValues = values(byName);
+  check(nameValues.line1 === '1 Main St' && nameValues.city === 'Chicago' && nameValues.region === 'IL',
+    'so does a form whose field names alone say billing address city and state: ' + JSON.stringify(nameValues));
+}
+
 // A call that waits forever (a prompt nobody answers) would let Node exit
 // with code 0 before the summary: that counts as a failure.
 let finished = false;
@@ -1052,7 +1126,7 @@ process.on('exit', () => {
 
 (async () => {
   const sections = [registryBoundary, paymentsGate, listing, approvalBeforeRead, declineAndTimeout, httpsOnly, lockedVault,
-    runStops, tabMovesAfterApproval, refusalsAsSentences, inputsAndFailures, translated, noSecrets];
+    runStops, tabMovesAfterApproval, refusalsAsSentences, inputsAndFailures, translated, billingFields, noSecrets];
   for (const section of sections) {
     try {
       await section();
