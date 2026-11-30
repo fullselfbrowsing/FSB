@@ -72,6 +72,15 @@ function domNode(tagName, id, text) {
   };
 }
 
+// An FSB overlay host (the action glow, the status pill): FSB stamps every
+// such host with data-fsb-overlay, and the harvest finds it through closest().
+function overlayNode(id) {
+  const node = domNode('DIV', id || 'fsb-action-glow-host');
+  node.nodeType = 1;
+  node.closest = (selector) => (String(selector).includes('data-fsb-overlay') ? node : null);
+  return node;
+}
+
 function makePage() {
   const observers = [];
   class FakeMutationObserver {
@@ -112,6 +121,19 @@ function makePage() {
       addedNodes: [domNode('LI', id, 'Row ' + id)],
       removedNodes: []
     }]);
+  };
+  // Deliver arbitrary records to the live harvest observer.
+  page.deliver = (records) => {
+    observers[observers.length - 1].callback(records);
+  };
+  // FSB draws its glow: the old host leaves the document, a new one joins it.
+  page.addOverlay = () => {
+    page.deliver([
+      { type: 'childList', attributeName: null, oldValue: null, target: document.documentElement,
+        addedNodes: [], removedNodes: [overlayNode('fsb-action-glow-host')] },
+      { type: 'childList', attributeName: null, oldValue: null, target: document.documentElement,
+        addedNodes: [overlayNode('fsb-action-glow-host')], removedNodes: [] }
+    ]);
   };
   page.window = window;
   return page;
@@ -313,6 +335,70 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     const env = setup();
     const { elapsed } = await act(env, 'click', async () => result, { selector: '#go' });
     check(env.calls.includes('_fsbWaitStableInPage') && elapsed >= 480, `click with ${label}: the settle wait runs (${elapsed} ms)`);
+  }
+
+  console.log('\n--- FSB\'s own overlays are not page mutations for the shortcuts ---');
+  for (const [verb, label] of [['click', 'click'], ['type', 'type_text']]) {
+    // A ref or text= target leaves the harvest watching the whole document,
+    // where FSB draws its glow on every click. That glow alone must not count
+    // as the page having answered, or "Load more" by ref loses its rows.
+    const env = setup();
+    let lateTimer = null;
+    const { response, elapsed } = await act(env, verb, async () => {
+      env.page.addOverlay();
+      lateTimer = setTimeout(() => env.page.addRow(verb + '-late-after-glow'), 250);
+      return { success: true, hadEffect: false, pageStable: true, tool: verb };
+    }, { selector: 'e12001' });
+    clearTimeout(lateTimer);
+    const cr = response.change_report;
+    check(env.calls.includes('_fsbHarvestPeekInPage') && env.calls.includes('_fsbWaitStableInPage') && elapsed >= 480,
+      `${label} by ref with pageStable and only FSB's glow recorded: the settle wait runs (${elapsed} ms)`);
+    check(cr && cr.nodes_added.some((n) => n.selector === '#' + verb + '-late-after-glow'),
+      `${label} by ref: a result that arrives 250 ms after the glow is in the report`);
+  }
+  {
+    const env = setup();
+    const { response, elapsed } = await act(env, 'click', async () => {
+      env.page.addOverlay();
+      env.page.addRow('row-with-glow');
+      return { success: true, hadEffect: true, pageStable: true, tool: 'click' };
+    }, { selector: 'e12001' });
+    check(JSON.stringify(env.calls) === JSON.stringify(['_fsbHarvestStartInPage', '_fsbHarvestPeekInPage', '_fsbHarvestStopInPage']),
+      `click by ref with the glow and a page row: the shortcut is still taken (got ${env.calls.join(', ')})`);
+    check(elapsed < 100, `click by ref with the glow and a page row: report taken at once (${elapsed} ms)`);
+    const cr = response.change_report;
+    check(cr && cr.mutation_count === 3 && cr.nodes_added.some((n) => n.selector === '#row-with-glow'),
+      'the report itself still counts every record, the glow included');
+  }
+  {
+    // The visual-session tick no longer blocks the action, so the status pill
+    // can be drawn while an execute_js harvest runs.
+    const env = setup();
+    const { elapsed } = await act(env, 'execute_js', async () => {
+      env.page.addOverlay();
+      return { success: true, result: '3', tool: 'execute_js' };
+    }, { code: 'return document.querySelectorAll("li").length;' });
+    check(env.calls.includes('_fsbHarvestPeekInPage') && elapsed >= 140 && elapsed < 400,
+      `execute_js with only an FSB overlay recorded: the quiet exit still applies (${elapsed} ms)`);
+  }
+  {
+    // Peek directly: a record that touches an overlay host and a page node is
+    // a page change; records inside an overlay host, or of a text node in
+    // one, are not.
+    const page = makePage();
+    assert.equal(page.start(null, 'mixed', Date.now() + 1000).ok, true);
+    const host = overlayNode('fsb-progress-host');
+    page.deliver([
+      { type: 'attributes', attributeName: 'class', oldValue: '', target: host, addedNodes: [], removedNodes: [] },
+      { type: 'characterData', attributeName: null, oldValue: 'a', target: { nodeType: 3, parentElement: host }, addedNodes: [], removedNodes: [] }
+    ]);
+    check(page.peek('mixed').pageMutationCount === 0, 'peek: changes inside an overlay host are not page mutations');
+    page.deliver([{ type: 'childList', attributeName: null, oldValue: null, target: domNode('BODY', null),
+      addedNodes: [overlayNode(), domNode('DIV', 'banner', 'Saved')], removedNodes: [] }]);
+    check(page.peek('mixed').pageMutationCount === 1, 'peek: a record that also adds a page node is a page mutation');
+    page.deliver([{ type: 'childList', attributeName: null, oldValue: null, target: domNode('UL', 'rows'),
+      addedNodes: [], removedNodes: [] }]);
+    check(page.peek('mixed').pageMutationCount === 2, 'peek: a childList record with no nodes is not taken as FSB\'s');
   }
 
   console.log('\n--- press_enter, select_option, check_box keep the old wait ---');

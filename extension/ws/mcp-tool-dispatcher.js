@@ -4557,9 +4557,11 @@ async function handleFailTaskRoute({ params, payload }) {
 //   in SW context with serialized mutation records.
 // - 500ms safety net (D-09) caps total wait. partial:true is set on hit.
 //   click and type_text skip the wait when their content script reports
-//   pageStable and the harvest has already recorded a mutation; execute_js
-//   ends it 150 ms after the script when the harvest has recorded nothing and
-//   the script starts nothing that can change the page later.
+//   pageStable and the harvest has already recorded a page mutation; execute_js
+//   ends it 150 ms after the script when the harvest has recorded no page
+//   mutation and the script starts nothing that can change the page later.
+//   FSB's own overlays (the action glow, the status pill) are not page
+//   mutations for either shortcut, though the report still lists them.
 // - Cross-origin transition (D-08) skips DOM inspection and emits URL-only
 //   report with cross_origin:true.
 // - All harvest failures are swallowed (try/catch); the underlying action
@@ -4705,7 +4707,7 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
     const sensitiveSide = { raw: {}, els: [] };
     const beforeState = captureState(sensitiveSide);
     const root = resolveScope(targetSelector);
-    const handle = { beforeState, mutations: [], mutationCount: 0, startedAt: Date.now() };
+    const handle = { beforeState, mutations: [], mutationCount: 0, pageMutationCount: 0, startedAt: Date.now() };
     // D-25: the raw values of sensitive inputs stay on this page-side handle
     // for the stop's change detection and are never returned; they are
     // deleted with the handle at stop or at the two-minute expiry.
@@ -4724,10 +4726,36 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       handle.noObserver = true;
       return { ok: true, beforeState };
     }
+    // FSB marks every overlay host it draws (the action glow, the viewport
+    // glow, the status pill) with data-fsb-overlay. A record that only adds,
+    // removes or changes such a host is FSB's drawing, not the page's answer
+    // to the action, so pageMutationCount leaves it out. A record that also
+    // touches a page node counts.
+    function isFsbOverlayNode(node) {
+      try {
+        const el = node && node.nodeType === 3 ? node.parentElement : node;
+        return !!el && typeof el.closest === 'function' && el.closest('[data-fsb-overlay]') !== null;
+      } catch (_) { return false; }
+    }
+    function isFsbOverlayRecord(record) {
+      if (!record) return false;
+      if (isFsbOverlayNode(record.target)) return true;
+      if (record.type !== 'childList') return false;
+      let nodes = 0;
+      for (const list of [record.addedNodes, record.removedNodes]) {
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          if (!isFsbOverlayNode(list[i])) return false;
+          nodes++;
+        }
+      }
+      return nodes > 0;
+    }
     const observer = new MutationObserver((records) => {
       handle.mutationCount += records.length;
-      for (let i = 0; i < records.length && handle.mutations.length < 5000; i++) {
-        handle.mutations.push(records[i]);
+      for (let i = 0; i < records.length; i++) {
+        if (!isFsbOverlayRecord(records[i])) handle.pageMutationCount++;
+        if (handle.mutations.length < 5000) handle.mutations.push(records[i]);
       }
     });
     try {
@@ -4963,17 +4991,18 @@ function _fsbWaitStableInPage() {
   } catch (_) { return Promise.resolve(true); }
 }
 
-// Page-context harvest peek: reports how many mutations the harvest observer
-// has recorded so far and whether the URL is still the one captured at
-// harvest start, without stopping the harvest. ok:false when the harvest has
-// no live observer, so nothing can be concluded.
+// Page-context harvest peek: reports how many page mutations the harvest
+// observer has recorded so far (FSB's own overlays are not counted) and
+// whether the URL is still the one captured at harvest start, without
+// stopping the harvest. ok:false when the harvest has no live observer, so
+// nothing can be concluded.
 function _fsbHarvestPeekInPage(token) {
   try {
     const handles = window.__fsbChangeReportHandles || {};
     const handle = handles[token];
     if (!handle || !handle.observer) return { ok: false };
     const startUrl = handle.beforeState ? handle.beforeState.url : null;
-    return { ok: true, mutationCount: handle.mutationCount, urlUnchanged: window.location.href === startUrl };
+    return { ok: true, pageMutationCount: handle.pageMutationCount, urlUnchanged: window.location.href === startUrl };
   } catch (_) {
     return { ok: false };
   }
@@ -4990,8 +5019,8 @@ async function _safeGetTab(tabId) {
 // in-page waiter saw 300 ms without a mutation (it gives up at 450 ms), or
 // 'safety' when the 500 ms safety net wins first. With quietExit, it also
 // resolves 'quiet' 150 ms after the action when the harvest has recorded no
-// mutation, the URL is unchanged and the tab is not loading a new document;
-// once anything is recorded, only the waiter and the safety net can end it.
+// page mutation, the URL is unchanged and the tab is not loading a new
+// document; once the page changes, only the waiter and the safety net can end it.
 function _awaitChangeReportSettle(tabId, harvestToken, quietExit) {
   return new Promise((resolve) => {
     let done = false;
@@ -5013,7 +5042,7 @@ function _awaitChangeReportSettle(tabId, harvestToken, quietExit) {
         .then(([peek, tab]) => {
           const loading = !tab || tab.status === 'loading'
             || (typeof tab.pendingUrl === 'string' && tab.pendingUrl.length > 0);
-          if (!loading && peek && peek.ok === true && peek.mutationCount === 0 && peek.urlUnchanged === true) {
+          if (!loading && peek && peek.ok === true && peek.pageMutationCount === 0 && peek.urlUnchanged === true) {
             finish('quiet');
           }
         }, () => { /* the waiter or the safety net still ends the wait */ });
@@ -5380,21 +5409,23 @@ async function wrapWithChangeReport(ctx) {
   // click and type_text already waited for page stability in the content
   // script after acting. That wait cannot see the page's own requests, so its
   // "stable" means only that the DOM was quiet. The report is taken now when
-  // that wait saw the page settle and the harvest has already recorded a
-  // mutation. An action that has changed nothing yet may still be loading its
-  // result ("Load more", a type-ahead list), so the settle wait below runs, as
-  // it does when the content wait did not run or timed out.
+  // that wait saw the page settle and the harvest has already recorded a page
+  // mutation. FSB's own glow does not count: a ref or text= target leaves the
+  // harvest watching the whole document, where every such click draws it. An
+  // action that has changed nothing yet may still be loading its result
+  // ("Load more", a type-ahead list), so the settle wait below runs, as it
+  // does when the content wait did not run or timed out.
   const canonicalTool = (toolDef && typeof toolDef.name === 'string') ? toolDef.name : toolName;
   let contentSettled = _CONTENT_SETTLED_TOOLS.indexOf(canonicalTool) !== -1
     && !!response && typeof response === 'object' && response.pageStable === true;
   if (contentSettled) {
     const peek = await _injectFn(tabId, _fsbHarvestPeekInPage, [harvestToken]);
-    contentSettled = !!(peek && peek.ok === true && peek.mutationCount > 0);
+    contentSettled = !!(peek && peek.ok === true && peek.pageMutationCount > 0);
   }
 
   // Race waitStable vs 500ms safety net. partial:true on safety hit.
-  // execute_js may also end early when nothing has been recorded and its
-  // code starts nothing that can change the page later.
+  // execute_js may also end early when no page mutation has been recorded and
+  // its code starts nothing that can change the page later.
   const quietExit = canonicalTool === 'execute_js'
     && !(typeof params.code === 'string' && _EXECUTE_JS_LATER_EFFECT_PATTERN.test(params.code));
   let partial = false;
