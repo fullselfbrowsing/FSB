@@ -952,8 +952,13 @@ async function checkExistingVault() {
   const paused = await call(cycle.service.convertLegacy(MIXED.secret));
   check(errorCode(paused) === 'vault_unlock_throttled' && paused.retryAfterMs === 30000 && legacyKeys(local(cycle)).length === 11,
     'and even the right old PIN waits, converting nothing');
+  const openStatus = await call(cycle.service.status());
+  check(openStatus.state === 'unlocked' && openStatus.retryAfterMs === 30000 && openStatus.attemptsLeft === 0,
+    "the open vault's status gives that wait, for the old vault's panel");
   await call(cycle.service.lock());
-  check((await call(cycle.service.unlock('135790'))).ok, "the new vault's own unlock does not wait for the old PIN's count");
+  const lockedStatus = await call(cycle.service.status());
+  check(lockedStatus.state === 'locked' && lockedStatus.retryAfterMs === 0, 'while the locked vault itself does not wait');
+  check((await call(cycle.service.unlock('135790'))).ok, "and its own unlock does not wait for the old PIN's count");
   clock.now += 30000;
   const after = await call(cycle.service.convertLegacy(MIXED.secret));
   check(after.ok && sameJson(after.converted, { logins: 6, cards: 2 }) && storedLegacyThrottle(cycle).failures === 0,
