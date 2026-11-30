@@ -4665,15 +4665,6 @@
   "copy_264681c742": {
     "message": "保存到 1Password"
   },
-  "entry_vault_checking": {
-    "message": "正在检查 1Password"
-  },
-  "entry_vault_signing_1p": {
-    "message": "正在使用 1Password 登录"
-  },
-  "entry_vault_filled_1p": {
-    "message": "已从 1Password 填写"
-  },
   "entry_vault_signing_typed": {
     "message": "正在登录"
   },
@@ -4688,9 +4679,6 @@
   },
   "entry_vault_typed_by_you_agent": {
     "message": "由你输入 · 不会发送给你的代理"
-  },
-  "entry_vault_filled_saved": {
-    "message": "已填写 · 已保存到 1Password"
   },
   "entry_vault_filled_not_saved": {
     "message": "已填写 · 未保存"
@@ -4741,9 +4729,6 @@
   "entry_vault_sheet_hide": {
     "message": "隐藏密码"
   },
-  "entry_vault_sheet_no_save": {
-    "message": "不保存 · 未设置新登录信息的保险库"
-  },
   "entry_vault_sheet_paused": {
     "message": "已暂停"
   },
@@ -4753,26 +4738,8 @@
   "entry_vault_sheet_covered": {
     "message": "被页面部分遮挡"
   },
-  "entry_vault_sheet_use_1p": {
-    "message": "改用 1Password"
-  },
-  "entry_vault_sheet_add_title": {
-    "message": "在 1Password 中添加"
-  },
-  "entry_vault_sheet_add_note": {
-    "message": "请在 1Password 中保存此网站的登录信息，然后继续。"
-  },
   "entry_vault_sheet_type_instead": {
     "message": "改为在此输入"
-  },
-  "entry_vault_sheet_still_missing": {
-    "message": "此网站仍未保存任何内容。"
-  },
-  "entry_vault_approve": {
-    "message": "在 1Password 中批准 FSB"
-  },
-  "entry_vault_waiting_for_you": {
-    "message": "正在等你"
   },
   "entry_vault_entering_code": {
     "message": "正在输入验证码"
@@ -4785,15 +4752,6 @@
   },
   "entry_vault_card_needs_https": {
     "message": "未填写 · 银行卡需要 https"
-  },
-  "entry_vault_locked": {
-    "message": "1Password 已锁定"
-  },
-  "entry_vault_unlock": {
-    "message": "解锁后继续"
-  },
-  "entry_vault_unreachable": {
-    "message": "无法连接 1Password"
   },
   "entry_vault_filling_card": {
     "message": "正在填写银行卡"
@@ -5666,5 +5624,47 @@
         "content": "$2"
       }
     }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "解锁你的 FSB 保险库"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "在你关闭浏览器之前，它会保持解锁状态。"
+  },
+  "entry_vault_unavailable": {
+    "message": "无法打开你的 FSB 保险库"
+  },
+  "copy_9fee619d39": {
+    "message": "保存到 FSB 保险库"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "不保存 · 你的 FSB 保险库已锁定"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "改为解锁 FSB 保险库"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "保存此登录信息？"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "为你的 FSB 保险库选择一个 6 位 PIN。每次打开浏览器时，FSB 会要求输入一次。"
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "以后再说"
+  },
+  "entry_vault_checking_vault": {
+    "message": "正在检查你的 FSB 保险库"
+  },
+  "entry_vault_filled_vault": {
+    "message": "已从你的 FSB 保险库填写"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "已填写 · 已保存到你的 FSB 保险库"
+  },
+  "entry_vault_locked_vault": {
+    "message": "你的 FSB 保险库已锁定"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "请在 FSB 中解锁"
   }
 }

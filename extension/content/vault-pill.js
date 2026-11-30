@@ -1,11 +1,13 @@
 // ============================================================================
-// VAULT PILL - on-page status for 1Password work driven over MCP, and the
-// sheet for typing a login when 1Password has none for the site.
+// VAULT PILL - on-page status for fills from the FSB vault driven over MCP,
+// and the sheet that asks the user (unlock the vault, type a login, choose a
+// PIN to save it).
 // ============================================================================
-// The service worker sends { action: 'vaultPill', state } (messaging.js routes
-// it here). States carry no secret values. While the pill asks, its body is an
-// extension frame (ui/credential-sheet.html): the user types there, so the
-// page never receives a keystroke, and the frame talks only to the worker.
+// The service worker (vault/vault-fill.js) sends { action: 'vaultPill',
+// state } (messaging.js routes it here). States carry no secret values.
+// While the pill asks, its body is an extension frame
+// (ui/credential-sheet.html): the user types there, so the page never
+// receives a keystroke, and the frame talks only to the worker.
 // The pill lives in a closed shadow root in the top layer, and hides the
 // progress card while it is up.
 // Depends on: init.js (FSB namespace), ui-locale.js (fsbUiLocale, optional).
@@ -59,7 +61,6 @@
     '.op-meta { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px 0 12px; font: 400 10px/1 ' + MONO + '; letter-spacing: 0.14em; text-transform: uppercase; color: #94a3b8; white-space: nowrap; }',
     '.op-meta .who { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.02em; text-transform: none; font-size: 10.5px; color: #cbd5e1; }',
     '.op-key { flex: none; width: 14px; height: 14px; color: #a1a1aa; }',
-    '.op-key.fv-breathe { animation: fvBreathe 2.4s ease-in-out infinite; }',
     '.op-chips { display: flex; gap: 6px; padding: 0 14px 10px 12px; }',
     '.op-chip { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); font: 400 9px/1 ' + MONO + '; letter-spacing: 0.12em; text-transform: uppercase; color: #cbd5e1; }',
     '.op-chip.ok { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; }',
@@ -70,7 +71,6 @@
     '.op-frame { display: block; width: 300px; height: 236px; border: 0; margin: 0; padding: 0; background: #000000; color-scheme: dark; }',
     '.fv-in { animation: fvIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards; }',
     '@keyframes fvIn { from { opacity: 0; transform: translateY(6px); } }',
-    '@keyframes fvBreathe { 0%, 100% { opacity: 0.55; transform: scale(0.96); } 50% { opacity: 1; transform: scale(1.04); } }',
     '@keyframes opSweep { from { transform: translateX(-120%); } to { transform: translateX(320%); } }',
     '@media (prefers-reduced-motion: reduce) { .op, .dim { transition: none; } .fv-in { animation: none; } .op-track i { animation-duration: 2.4s; } }'
   ].join('\n');
@@ -119,23 +119,21 @@
     var s = state || {};
     switch (s.phase) {
       case 'checking':
-        return { mode: 'vault', tone: 'vault', text: ov('entry_vault_checking', 'Checking 1Password'), who: s.site || '' };
-      case 'approve':
-        return { mode: 'vault', tone: 'vault', breathe: true, text: ov('entry_vault_approve', 'Approve FSB in 1Password'), who: ov('entry_vault_waiting_for_you', 'waiting for you') };
+        return { mode: 'vault', tone: 'vault', text: ov('entry_vault_checking_vault', 'Checking your FSB vault'), who: s.site || '' };
       case 'filled_code':
         return {
           mode: 'vault', tone: 'vault', text: ov('entry_vault_entering_code', 'Entering the code'), chips: s.chips,
           who: s.who ? s.who + ' · ' + ov('entry_vault_one_time_code', 'one-time code') : ov('entry_vault_one_time_code', 'one-time code'),
-          then: { mode: 'text', tone: 'done', text: ov('entry_vault_filled_1p', 'Filled from 1Password'), exitAfter: EXIT_AFTER.done }
+          then: { mode: 'text', tone: 'done', text: ov('entry_vault_filled_vault', 'Filled from your FSB vault'), exitAfter: EXIT_AFTER.done }
         };
       case 'not_https':
         return { mode: 'text', tone: 'guard', text: ov('entry_vault_not_https', 'Not filled · page isn\'t https'), exitAfter: EXIT_AFTER.guard };
       case 'card_needs_https':
         return { mode: 'text', tone: 'guard', text: ov('entry_vault_card_needs_https', 'Not filled · cards need https'), exitAfter: EXIT_AFTER.guard };
-      case 'locked':
-        return { mode: 'vault', tone: 'guard', noTrack: true, text: ov('entry_vault_locked', '1Password is locked'), who: ov('entry_vault_unlock', 'unlock it to continue'), exitAfter: EXIT_AFTER.guard };
-      case 'unreachable':
-        return { mode: 'text', tone: 'err', text: ov('entry_vault_unreachable', 'Can\'t reach 1Password'), exitAfter: EXIT_AFTER.guard };
+      case 'vault_locked':
+        return { mode: 'vault', tone: 'guard', noTrack: true, text: ov('entry_vault_locked_vault', 'Your FSB vault is locked'), who: ov('entry_vault_unlock_in_fsb', 'unlock it in FSB'), exitAfter: EXIT_AFTER.guard };
+      case 'vault_error':
+        return { mode: 'text', tone: 'err', text: ov('entry_vault_unavailable', 'Can\'t open your FSB vault'), exitAfter: EXIT_AFTER.guard };
       case 'filling_card':
         return { mode: 'vault', tone: 'vault', text: ov('entry_vault_filling_card', 'Filling card'), who: s.who || '' };
       case 'card_filled':
@@ -143,12 +141,12 @@
           mode: 'vault', tone: 'vault', text: ov('entry_vault_filling_card', 'Filling card'), who: s.who || '', chips: s.chips,
           then: { mode: 'text', tone: 'done', text: ov('entry_vault_card_filled', 'Card filled · review and pay'), exitAfter: EXIT_AFTER.done }
         };
-      case 'signing_1p':
-        return { mode: 'vault', tone: 'vault', text: ov('entry_vault_signing_1p', 'Signing in with 1Password'), who: s.who || '' };
-      case 'filled_1p':
+      case 'signing_vault':
+        return { mode: 'vault', tone: 'vault', text: ov('entry_vault_signing_typed', 'Signing in'), who: s.who || '' };
+      case 'filled_vault':
         return {
-          mode: 'vault', tone: 'vault', text: ov('entry_vault_signing_1p', 'Signing in with 1Password'), who: s.who || '', chips: s.chips,
-          then: { mode: 'text', tone: 'done', text: ov('entry_vault_filled_1p', 'Filled from 1Password'), exitAfter: EXIT_AFTER.done }
+          mode: 'vault', tone: 'vault', text: ov('entry_vault_signing_typed', 'Signing in'), who: s.who || '', chips: s.chips,
+          then: { mode: 'text', tone: 'done', text: ov('entry_vault_filled_vault', 'Filled from your FSB vault'), exitAfter: EXIT_AFTER.done }
         };
       case 'ask':
         return { mode: 'ask', tone: 'ask' };
@@ -161,7 +159,7 @@
           then: {
             mode: 'text', tone: 'done', exitAfter: EXIT_AFTER.done,
             text: s.phase === 'filled_saved'
-              ? ov('entry_vault_filled_saved', 'Filled · saved to 1Password')
+              ? ov('entry_vault_filled_saved_vault', 'Filled · saved to your FSB vault')
               : ov('entry_vault_filled_not_saved', 'Filled · not saved')
           }
         };
@@ -310,7 +308,7 @@
       line.textContent = view.text || '';
       var meta = document.createElement('div');
       meta.className = 'op-meta';
-      meta.innerHTML = view.breathe ? KEY_SVG.replace('class="op-key"', 'class="op-key fv-breathe"') : KEY_SVG;
+      meta.innerHTML = KEY_SVG;
       var who = document.createElement('span');
       who.className = 'who';
       who.textContent = view.who || '';

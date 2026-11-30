@@ -1,14 +1,22 @@
-// The typed-login sheet, inside the FSB status pill on a web page.
+// The FSB vault sheet, inside the FSB status pill on a web page.
 //
 // This page runs as an extension frame, so keys typed here never reach the
 // page's scripts. It learns its request from the pill's content script (a
 // postMessage "hello" carrying the request id and nonce), then talks only to
-// the service worker over the fsb-credential-sheet port. What the user types
-// is sent once, on Sign in, and the fields are cleared right away.
+// the service worker over the fsb-credential-sheet port
+// (extension/vault/vault-fill.js). It has three modes, which the worker
+// picks:
+//   unlock  one masked PIN field; the PIN is sent once it is complete (or on
+//           Unlock), and the field is cleared right away;
+//   type    a login typed here, sent once on Sign in, with "Save to FSB
+//           vault";
+//   create  after a typed login was filled, when there is no vault yet: a
+//           new 6-digit PIN, typed twice, then Save or Not now.
+// What the user types is sent once and the fields are cleared at once.
 //
-// Sign in stays disabled while the sheet is covered by something on the page
-// (IntersectionObserver v2 visibility) or while typing is paused because the
-// page took focus.
+// Every button that acts stays disabled while the sheet is covered by
+// something on the page (IntersectionObserver v2 visibility), and typing
+// pauses when the page takes focus.
 (function () {
   'use strict';
 
@@ -16,47 +24,82 @@
   var $ = function (id) { return document.getElementById(id); };
   var els = {
     sheet: $('sheet'),
-    modeType: $('modeType'),
-    modeAdd: $('modeAdd'),
-    siteType: $('siteType'),
-    siteAdd: $('siteAdd'),
-    siteTypeRow: $('siteTypeRow'),
-    siteAddRow: $('siteAddRow'),
-    userBox: $('userBox'),
-    pwBox: $('pwBox'),
+    modes: { unlock: $('modeUnlock'), type: $('modeType'), create: $('modeCreate') },
+    sites: [$('siteUnlock'), $('siteType'), $('siteCreate')],
+    siteRows: [$('siteUnlockRow'), $('siteTypeRow'), $('siteCreateRow')],
+    boxes: [$('unlockPinBox'), $('userBox'), $('pwBox'), $('newPinBox'), $('repeatPinBox')],
+    unlockPin: $('unlockPin'),
+    unlockOldPin: $('unlockOldPin'),
+    unlockError: $('unlockError'),
+    unlockErrorText: $('unlockErrorText'),
+    cancelUnlock: $('cancelUnlock'),
+    unlockBtn: $('unlockBtn'),
+    typeInstead: $('typeInstead'),
+    forgotPin: $('forgotPin'),
     user: $('user'),
     pw: $('pw'),
     eye: $('eye'),
     saveRow: $('saveRow'),
     saveToggle: $('saveToggle'),
-    noSave: $('noSave'),
-    pause: $('pause'),
-    covered: $('covered'),
+    lockedNoSave: $('lockedNoSave'),
     cancelType: $('cancelType'),
     signIn: $('signIn'),
-    toAdd: $('toAdd'),
-    stillMissing: $('stillMissing'),
-    cancelAdd: $('cancelAdd'),
-    continueAdd: $('continueAdd'),
-    toType: $('toType')
+    unlockInstead: $('unlockInstead'),
+    newPin: $('newPin'),
+    repeatPin: $('repeatPin'),
+    createError: $('createError'),
+    notNow: $('notNow'),
+    savePin: $('savePin'),
+    covered: $('covered'),
+    pause: $('pause')
   };
+  var PIN_FIELDS = [els.unlockPin, els.newPin, els.repeatPin];
 
   var state = {
     port: null,
     connecting: false,
     ready: false,
-    sent: false,
+    busy: false,
+    mode: '',
     canSave: false,
     save: true,
+    locked: false,
+    canType: false,
+    pinLength: 6,
+    newPinLength: 6,
+    blockedUntil: 0,
+    countdown: null,
     covered: false,
     paused: false,
-    typing: false,
-    mode: 'type'
+    typing: false
   };
 
+  function locale() {
+    return globalThis.fsbUiLocale || null;
+  }
+
   function t(key, english, subs) {
-    var locale = globalThis.fsbUiLocale;
-    return locale && typeof locale.text === 'function' ? locale.text(key, english, subs) : english;
+    var api = locale();
+    if (api && typeof api.text === 'function') return api.text(key, english, subs);
+    if (!subs) return english;
+    return english.replace(/\$([A-Za-z0-9_]+)\$/g, function (all, name) {
+      var value = subs[name] != null ? subs[name] : subs[name.toLowerCase()];
+      return value == null ? all : String(value);
+    });
+  }
+
+  // Text that follows a language change: the locale module re-renders a
+  // node filled this way.
+  function show(node, key, english, subs) {
+    var api = locale();
+    if (api && typeof api.fill === 'function') api.fill(node, key, english, subs);
+    else node.textContent = t(key, english, subs);
+  }
+
+  // A static label whose key changes (Unlock, then Unlocking...).
+  function label(node, key, english) {
+    node.setAttribute('data-i18n', key);
+    node.textContent = t(key, english);
   }
 
   function reportSize() {
@@ -66,25 +109,33 @@
     }
   }
 
+  function blocked() {
+    return state.blockedUntil > Date.now();
+  }
+
   function refresh() {
+    var idle = state.ready && !state.busy && !state.covered && !state.paused;
     var typed = els.user.value.length > 0 && els.pw.value.length > 0;
-    els.signIn.disabled = !state.ready || state.sent || !typed || state.covered || state.paused;
-    els.continueAdd.disabled = !state.ready || state.sent;
-    els.covered.hidden = !state.covered || state.mode !== 'type';
-    els.pause.hidden = !state.paused || state.mode !== 'type';
-    els.userBox.classList.toggle('focus', !state.paused && document.activeElement === els.user);
-    els.pwBox.classList.toggle('focus', !state.paused && document.activeElement === els.pw);
+    var pinDone = els.unlockPin.value.length === state.pinLength;
+    var newDone = els.newPin.value.length === state.newPinLength && els.repeatPin.value.length === state.newPinLength;
+    els.unlockBtn.disabled = !idle || !pinDone || blocked();
+    els.unlockPin.disabled = !state.ready || state.busy || blocked();
+    els.signIn.disabled = !idle || !typed;
+    els.savePin.disabled = !idle || !newDone;
+    [els.cancelUnlock, els.cancelType, els.notNow, els.typeInstead, els.unlockInstead].forEach(function (button) {
+      button.disabled = !state.ready || state.busy;
+    });
+    els.newPin.disabled = !state.ready || state.busy;
+    els.repeatPin.disabled = !state.ready || state.busy;
+    els.covered.hidden = !state.covered;
+    els.pause.hidden = !state.paused;
+    els.boxes.forEach(function (box) {
+      var input = box.querySelector('input');
+      box.classList.toggle('focus', !state.paused && !!input && document.activeElement === input);
+    });
     els.saveToggle.classList.toggle('on', state.save);
     els.saveToggle.setAttribute('aria-pressed', state.save ? 'true' : 'false');
     reportSize();
-  }
-
-  function setMode(mode) {
-    state.mode = mode;
-    els.modeType.hidden = mode !== 'type';
-    els.modeAdd.hidden = mode !== 'add';
-    if (mode === 'type') els.stillMissing.hidden = true;
-    refresh();
   }
 
   function send(message) {
@@ -97,38 +148,127 @@
     }
   }
 
-  function clearFields() {
+  function clearSecrets() {
+    els.unlockPin.value = '';
     els.user.value = '';
     els.pw.value = '';
+    els.newPin.value = '';
+    els.repeatPin.value = '';
   }
 
   function showSite(site) {
-    var label = typeof site === 'string' ? site : '';
-    els.siteType.textContent = label;
-    els.siteAdd.textContent = label;
-    var insecure = label.indexOf('http:') === 0;
-    els.siteTypeRow.classList.toggle('bad', insecure);
-    els.siteAddRow.classList.toggle('bad', insecure);
+    var text = typeof site === 'string' ? site : '';
+    var insecure = text.indexOf('http:') === 0;
+    els.sites.forEach(function (node) { node.textContent = text; });
+    els.siteRows.forEach(function (row) { row.classList.toggle('bad', insecure); });
   }
 
-  function start(init) {
-    state.ready = true;
-    state.canSave = init.canSave === true;
-    state.save = state.canSave;
-    els.saveRow.hidden = !state.canSave;
-    els.noSave.hidden = state.canSave;
-    showSite(init.site);
+  function focusFirst() {
+    var target = state.mode === 'unlock' ? els.unlockPin : (state.mode === 'create' ? els.newPin : els.user);
+    try { target.focus(); } catch (_e) { /* focus needs a click on some pages */ }
+  }
+
+  function stopCountdown() {
+    if (state.countdown) clearInterval(state.countdown);
+    state.countdown = null;
+  }
+
+  function hideUnlockError() {
+    els.unlockError.hidden = true;
+    els.unlockErrorText.textContent = '';
+  }
+
+  function showUnlockError(key, english, subs) {
+    show(els.unlockErrorText, key, english, subs);
+    els.unlockError.hidden = false;
+  }
+
+  // Too many wrong PINs: the field waits, with the seconds left.
+  function startCountdown(retryAfterMs) {
+    stopCountdown();
+    state.blockedUntil = Date.now() + Math.max(0, Number(retryAfterMs) || 0);
+    var tick = function () {
+      var left = Math.ceil((state.blockedUntil - Date.now()) / 1000);
+      if (left <= 0) {
+        stopCountdown();
+        state.blockedUntil = 0;
+        hideUnlockError();
+        refresh();
+        focusFirst();
+        return;
+      }
+      showUnlockError('panel_498e96639e', 'Too many tries · wait $SECONDS$ s', { seconds: String(left) });
+      refresh();
+    };
+    tick();
+    if (state.blockedUntil > Date.now()) state.countdown = setInterval(tick, 1000);
+  }
+
+  // Shows a mode the worker chose (init or mode messages).
+  function enter(message) {
+    var mode = message.mode;
+    if (!els.modes[mode]) return;
+    state.mode = mode;
+    state.busy = false;
+    stopCountdown();
+    state.blockedUntil = 0;
+    hideUnlockError();
+    els.createError.hidden = true;
+    clearSecrets();
+    label(els.unlockBtn, 'entry_unlock', 'Unlock');
+    Object.keys(els.modes).forEach(function (name) { els.modes[name].hidden = name !== mode; });
+    if (typeof message.site === 'string') showSite(message.site);
+    if (mode === 'unlock') {
+      var length = Number(message.pinLength);
+      state.pinLength = length >= 4 && length <= 8 ? length : 6;
+      els.unlockPin.maxLength = state.pinLength;
+      els.unlockOldPin.hidden = message.legacy !== true;
+      state.canType = message.canType === true;
+      els.typeInstead.hidden = !state.canType;
+      if (Number(message.retryAfterMs) > 0) startCountdown(message.retryAfterMs);
+    } else if (mode === 'type') {
+      state.canSave = message.canSave === true;
+      state.save = state.canSave;
+      state.locked = message.locked === true;
+      els.saveRow.hidden = !state.canSave;
+      els.lockedNoSave.hidden = !state.locked;
+      els.unlockInstead.hidden = !state.locked;
+    } else if (mode === 'create') {
+      var newLength = Number(message.pinLength);
+      state.newPinLength = newLength >= 6 && newLength <= 8 ? newLength : 6;
+      els.newPin.maxLength = state.newPinLength;
+      els.repeatPin.maxLength = state.newPinLength;
+    }
     els.sheet.hidden = false;
-    setMode('type');
-    try { els.user.focus(); } catch (_e) { /* focus needs a click on some pages */ }
     refresh();
+    focusFirst();
   }
 
   function stop() {
     state.ready = false;
     state.port = null;
-    clearFields();
+    stopCountdown();
+    clearSecrets();
     refresh();
+  }
+
+  // The worker's answer to a step that left the mode as it was.
+  function answer(message) {
+    state.busy = false;
+    label(els.unlockBtn, 'entry_unlock', 'Unlock');
+    if (message.type === 'unlock_failed') {
+      if (message.errorCode === 'vault_unlock_throttled' || Number(message.retryAfterMs) > 0) {
+        startCountdown(message.retryAfterMs);
+      } else if (message.errorCode === 'vault_bad_pin' && typeof message.attemptsLeft === 'number') {
+        showUnlockError('panel_0279a1369c', 'Wrong PIN · tries left: $COUNT$', { count: String(message.attemptsLeft) });
+      } else if (message.errorCode === 'vault_bad_pin' || message.errorCode === 'invalid_request') {
+        showUnlockError('copy_f76f82ec1f', 'Incorrect PIN');
+      } else {
+        showUnlockError('entry_vault_unavailable', 'Can\'t open your FSB vault');
+      }
+    }
+    refresh();
+    focusFirst();
   }
 
   function connect(requestId, nonce) {
@@ -146,7 +286,8 @@
         if (message.type === 'init') {
           state.connecting = false;
           state.port = port;
-          start(message);
+          state.ready = true;
+          enter(message);
         } else if (message.type === 'refused') {
           // A forged hello from the page: drop it and wait for the real one.
           state.connecting = false;
@@ -154,11 +295,8 @@
         }
         return;
       }
-      if (message.type === 'still_missing') {
-        state.sent = false;
-        els.stillMissing.hidden = false;
-        refresh();
-      }
+      if (message.type === 'mode') enter(message);
+      else answer(message);
     });
     port.onDisconnect.addListener(function () {
       if (state.port === port) stop();
@@ -175,16 +313,41 @@
     connect(data.requestId, data.nonce);
   });
 
+  // Sends one step; nothing else is sent until the worker answers.
+  function step(message) {
+    state.busy = true;
+    refresh();
+    if (!send(message)) {
+      state.busy = false;
+      refresh();
+    }
+  }
+
+  // ---- unlock ----
+  function unlock() {
+    if (els.unlockBtn.disabled) return;
+    var pin = els.unlockPin.value;
+    els.unlockPin.value = '';
+    hideUnlockError();
+    label(els.unlockBtn, 'entry_unlocking', 'Unlocking...');
+    step({ type: 'unlock', pin: pin });
+  }
+  els.unlockBtn.addEventListener('click', unlock);
+  els.typeInstead.addEventListener('click', function () {
+    if (state.busy || !state.canType) return;
+    step({ type: 'type_instead' });
+  });
+  els.forgotPin.addEventListener('click', function () { send({ type: 'open_vault_page' }); });
+
+  // ---- type ----
   function signIn() {
     if (els.signIn.disabled) return;
     var username = els.user.value;
     var password = els.pw.value;
-    state.sent = true;
-    clearFields();
-    refresh();
-    send({ type: 'submit', username: username, password: password, save: state.canSave && state.save });
+    els.user.value = '';
+    els.pw.value = '';
+    step({ type: 'submit', username: username, password: password, save: state.canSave && state.save });
   }
-
   els.signIn.addEventListener('click', signIn);
   els.pw.addEventListener('keydown', function (event) {
     if (event.key === 'Enter') {
@@ -198,7 +361,82 @@
       els.pw.focus();
     }
   });
-  [els.user, els.pw].forEach(function (input) {
+  els.unlockInstead.addEventListener('click', function () {
+    if (state.busy || !state.locked) return;
+    step({ type: 'unlock_instead' });
+  });
+  els.eye.addEventListener('click', function () {
+    var reveal = els.pw.type === 'password';
+    els.pw.type = reveal ? 'text' : 'password';
+    els.eye.classList.toggle('on', reveal);
+    els.eye.setAttribute('aria-label', reveal
+      ? t('entry_vault_sheet_hide', 'Hide password')
+      : t('panel_6aeaa6a53d', 'Show password'));
+    els.pw.focus();
+  });
+  els.saveToggle.addEventListener('click', function () {
+    state.save = !state.save;
+    refresh();
+  });
+
+  // ---- create ----
+  function savePin() {
+    if (els.savePin.disabled) return;
+    var pin = els.newPin.value;
+    var repeat = els.repeatPin.value;
+    els.newPin.value = '';
+    els.repeatPin.value = '';
+    if (pin !== repeat) {
+      els.createError.hidden = false;
+      refresh();
+      try { els.newPin.focus(); } catch (_e) { /* no focus */ }
+      return;
+    }
+    els.createError.hidden = true;
+    step({ type: 'create', pin: pin });
+  }
+  els.savePin.addEventListener('click', savePin);
+  els.notNow.addEventListener('click', function () {
+    if (state.busy) return;
+    clearSecrets();
+    step({ type: 'not_now' });
+  });
+
+  // ---- PIN fields: digits only; a complete field moves on ----
+  PIN_FIELDS.forEach(function (input) {
+    input.addEventListener('input', function () {
+      var max = input === els.unlockPin ? state.pinLength : state.newPinLength;
+      var digits = input.value.replace(/\D/g, '').slice(0, max);
+      if (digits !== input.value) input.value = digits;
+      if (input === els.newPin && digits.length === max) {
+        els.createError.hidden = true;
+        try { els.repeatPin.focus(); } catch (_e) { /* no focus */ }
+      }
+      refresh();
+      if (digits.length === max && input === els.unlockPin) unlock();
+      else if (digits.length === max && input === els.repeatPin) savePin();
+    });
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (input === els.unlockPin) unlock();
+        else savePin();
+        return;
+      }
+      // Digits, and keys that edit or move (Tab, Backspace, the arrows).
+      if (event.key && event.key.length === 1 && !/\d/.test(event.key) && !event.ctrlKey && !event.metaKey) event.preventDefault();
+    });
+  });
+
+  function cancel() {
+    if (!state.ready || state.busy) return;
+    clearSecrets();
+    step({ type: 'cancel' });
+  }
+  els.cancelUnlock.addEventListener('click', cancel);
+  els.cancelType.addEventListener('click', cancel);
+
+  [els.unlockPin, els.user, els.pw, els.newPin, els.repeatPin].forEach(function (input) {
     input.addEventListener('input', refresh);
     input.addEventListener('focus', function () {
       state.typing = true;
@@ -207,57 +445,19 @@
     input.addEventListener('blur', refresh);
   });
 
-  els.eye.addEventListener('click', function () {
-    var show = els.pw.type === 'password';
-    els.pw.type = show ? 'text' : 'password';
-    els.eye.classList.toggle('on', show);
-    els.eye.setAttribute('aria-label', show
-      ? t('entry_vault_sheet_hide', 'Hide password')
-      : t('panel_6aeaa6a53d', 'Show password'));
-    els.pw.focus();
-  });
-
-  els.saveToggle.addEventListener('click', function () {
-    state.save = !state.save;
-    refresh();
-  });
-
-  function cancel() {
-    if (state.sent) return;
-    state.sent = true;
-    clearFields();
-    refresh();
-    send({ type: 'cancel' });
-  }
-  els.cancelType.addEventListener('click', cancel);
-  els.cancelAdd.addEventListener('click', cancel);
-
-  els.toAdd.addEventListener('click', function () { setMode('add'); });
-  els.toType.addEventListener('click', function () {
-    setMode('type');
-    try { els.user.focus(); } catch (_e) { /* no focus */ }
-  });
-  els.continueAdd.addEventListener('click', function () {
-    if (!state.ready || state.sent) return;
-    state.sent = true;
-    els.stillMissing.hidden = true;
-    refresh();
-    send({ type: 'retry' });
-  });
-
   // The page took focus while the user was typing: pause, and say so.
   window.addEventListener('blur', function () {
-    if (!state.ready || state.sent || !state.typing) return;
+    if (!state.ready || state.busy || !state.typing) return;
     state.paused = true;
     refresh();
   });
   els.pause.addEventListener('click', function () {
     state.paused = false;
     refresh();
-    try { (els.user.value ? els.pw : els.user).focus(); } catch (_e) { /* no focus */ }
+    focusFirst();
   });
 
-  // Something on the page drawn over the sheet disables Sign in.
+  // Something on the page drawn over the sheet disables its buttons.
   function watchVisibility() {
     if (typeof IntersectionObserver !== 'function') return;
     try {
@@ -278,15 +478,15 @@
   }
   watchVisibility();
 
-  var locale = globalThis.fsbUiLocale;
-  if (locale && typeof locale.boot === 'function') {
-    locale.boot().then(function () {
-      if (typeof locale.apply === 'function') locale.apply(document);
+  var boot = locale();
+  if (boot && typeof boot.boot === 'function') {
+    boot.boot().then(function () {
+      if (typeof boot.apply === 'function') boot.apply(document);
       reportSize();
     }).catch(function () { /* English stays */ });
-    if (typeof locale.onChange === 'function') {
-      locale.onChange(function () {
-        if (typeof locale.apply === 'function') locale.apply(document);
+    if (typeof boot.onChange === 'function') {
+      boot.onChange(function () {
+        if (typeof boot.apply === 'function') boot.apply(document);
         reportSize();
       });
     }

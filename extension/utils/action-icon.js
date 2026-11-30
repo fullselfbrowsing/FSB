@@ -179,9 +179,9 @@
     ring: { duration: 1600, form: 'ring', from: '#8b5cf6', to: '#8b5cf6', animated: true },
     // A trigger watch. fsb-trigger-badge-dot cadence.
     breathe: { duration: 2400, form: 'breathe', from: '#ff8c00', to: '#ffa500', animated: true, bounded: BREATHE_HOLD_MS },
-    // The page is asking the user to type a login (the 1Password sheet). The
-    // design's orange ring and key dot: it tells the real prompt from a
-    // lookalike drawn by the page.
+    // The page is asking the user something in FSB's vault sheet (a PIN, a
+    // login). The design's orange ring and key dot: it tells the real prompt
+    // from a lookalike drawn by the page.
     ask: { duration: 1600, form: 'ask', from: '#ff8c00', to: '#ff8c00', animated: true }
   };
 

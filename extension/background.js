@@ -127,8 +127,9 @@ try { importScripts('utils/onepassword-client.js'); } catch (e) { console.error(
 
 // The FSB vault: its libraries, then its modules, in one load. xmldom must
 // come before kdbxweb, which looks for it as it loads (the worker has no
-// DOMParser). vault-service.js sets self.fsbVault; if anything here fails,
-// fsbVault is missing and every vault call answers vault_unavailable.
+// DOMParser). vault-service.js sets self.fsbVault and vault-fill.js
+// self.fsbVaultFill; if anything here fails, they are missing and every
+// vault call answers vault_unavailable.
 try {
   importScripts(
     'lib/xmldom.min.js',
@@ -140,7 +141,8 @@ try {
     'vault/kdbx-engine.js',
     'vault/vault-store.js',
     'vault/vault-keys.js',
-    'vault/vault-service.js'
+    'vault/vault-service.js',
+    'vault/vault-fill.js'
   );
 } catch (e) {
   console.error('[FSB] Failed to load the vault:', e.message);
@@ -5160,12 +5162,13 @@ const contentScriptPorts = new Map();
 chrome.runtime.onConnect.addListener((port) => {
   armMcpBridge('runtime.onConnect');
   debugLog('[FSB Background] onConnect received, port name:', port.name);
-  // The on-page credential sheet (ui/credential-sheet.html). Its messages carry
-  // what the user types, so they travel on this port, which only the worker
-  // receives, and are never logged.
+  // The on-page vault sheet (ui/credential-sheet.html). Its messages carry
+  // what the user types (a PIN, a login), so they travel on this port, which
+  // only the worker receives, and are never logged. vault/vault-fill.js
+  // checks the sender and the request's nonce.
   if (port.name === 'fsb-credential-sheet') {
-    const onePassword = globalThis.fsbOnePassword;
-    if (onePassword && typeof onePassword.serveSheetPort === 'function') onePassword.serveSheetPort(port);
+    const vaultFill = globalThis.fsbVaultFill;
+    if (vaultFill && typeof vaultFill.serveSheetPort === 'function') vaultFill.serveSheetPort(port);
     else port.disconnect();
     return;
   }
@@ -20626,8 +20629,8 @@ async function clearRetiredDashboardData() {
 
 // FSB's 1Password connection was never released; the builds that had it
 // left three chrome.storage.local keys behind: the Vault page's signed-in
-// flag, the account name it filled in, and a pending disconnect. Removed on
-// every install or update; nothing reads them any more.
+// flag, the account name it filled in, and a pending disconnect. That
+// Vault page is gone, so they are removed on every install or update.
 const RETIRED_SIGN_IN_STORAGE_KEYS = ['fsbOnePasswordLoggedIn', 'fsbOnePasswordAccountName', 'fsbOnePasswordDisconnectPending'];
 
 async function clearRetiredSignInKeys() {

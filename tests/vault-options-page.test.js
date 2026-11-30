@@ -136,6 +136,7 @@ function checkWiring() {
   check(JSON.stringify(order) === JSON.stringify([
     'lib/xmldom.min.js', 'lib/kdbxweb.min.js', 'lib/argon2.min.js', 'vault/site-match.js', 'vault/totp.js',
     'vault/vault-model.js', 'vault/kdbx-engine.js', 'vault/vault-store.js', 'vault/vault-keys.js', 'vault/vault-service.js',
+    'vault/vault-fill.js',
   ]), 'background.js loads the vault libraries and modules in one call, in dependency order');
   check(background.indexOf("importScripts('config/secure-config.js')") >= 0
       && background.indexOf("importScripts('config/secure-config.js')") < background.indexOf("'lib/xmldom.min.js'"),

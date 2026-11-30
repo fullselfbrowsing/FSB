@@ -4,26 +4,29 @@ import type { WebSocketBridge } from '../bridge.js';
 import type { TaskQueue } from '../queue.js';
 import { AgentScope } from '../agent-scope.js';
 import { sendAgentScopedBridgeMessage } from '../agent-bridge.js';
-import { mapFSBError } from '../errors.js';
+import { mapFSBError, NEVER_IN_CHAT } from '../errors.js';
 
-// The first 1Password call in a while can wait on the user approving FSB in the
-// 1Password desktop app, so these leave room for that prompt.
-const LIST_TIMEOUT_MS = 75_000;
-// With nothing saved for the site, the user gets up to 2 minutes to type a
-// login on the page, then saving it may wait on 1Password again.
-const FILL_TIMEOUT_MS = 250_000;
-// Card metadata lookup and the card read, each of which may wait on a
-// 1Password approval. Over MCP FSB shows no prompt of its own: the agent asks
-// the user first.
-const PAYMENT_CONFIRMATION_TIMEOUT_MS = 160_000;
+// The vault is in the extension, so a list answers at once.
+const LIST_TIMEOUT_MS = 15_000;
+// A fill may ask the user on the page twice, up to 2 minutes each: the
+// vault PIN, then a typed login (or a typed login, then a new PIN to save
+// it).
+const FILL_TIMEOUT_MS = 260_000;
+// A card fill may ask for the vault PIN on the page (up to 2 minutes), then
+// for FSB's approval in its side panel (up to 2 minutes).
+const PAYMENT_TIMEOUT_MS = 260_000;
+// Sent with fill_credential and use_payment_method: this server waits long
+// enough for FSB to ask the user on the page. An extension that does not
+// see it answers at once and asks nothing.
+const VAULT_PROTOCOL = 2;
 const MAX_CANDIDATES = 20;
 
 /**
- * Several 1Password logins match the tab's site. mapFSBError renders only the
- * error text, which would drop the candidates and file this under page
- * navigation, so the choice is answered here. Each candidate is rebuilt from
- * id, title, and username only, so no other field can reach the tool result.
- * Returns null for any other result.
+ * Several saved logins match the tab's site. mapFSBError renders only the
+ * error text, which would drop the candidates, so the choice is answered
+ * here. Each candidate is rebuilt from id, title, username and group only,
+ * so no other field can reach the tool result. Returns null for any other
+ * result.
  */
 export function multipleCredentialsResult(
   result: Record<string, unknown> | null | undefined,
@@ -33,24 +36,24 @@ export function multipleCredentialsResult(
   const candidates = (Array.isArray(result.candidates) ? result.candidates : [])
     .map((entry) => {
       const record = entry && typeof entry === 'object' ? entry as Record<string, unknown> : {};
-      const candidate: { id: string; title: string; username: string; vault?: string } = {
+      const candidate: { id: string; title: string; username: string; group?: string } = {
         id: text(record.id),
         title: text(record.title),
         username: text(record.username),
       };
-      // Which vault holds it, when 1Password named one: two copies of a login
-      // in different vaults otherwise look the same.
-      if (text(record.vault)) candidate.vault = text(record.vault);
+      // The vault group that holds it: two copies of a login in different
+      // groups otherwise look the same.
+      if (text(record.group)) candidate.group = text(record.group);
       return candidate;
     })
     .filter((candidate) => candidate.id)
     .slice(0, MAX_CANDIDATES);
   const lines = [
-    'Detected: Several 1Password logins match this site',
+    'Detected: Several saved logins match this site',
     `Why: ${text(result.error) || 'More than one saved login matches the tab\'s site.'}`,
     candidates.length > 0
-      ? 'Next action: Call fill_credential again with credential_id set to the id of the login to use.'
-      : 'Next action: Call list_credentials, then call fill_credential again with credential_id set to the id of the login to use.',
+      ? `Next action: Call fill_credential again with credential_id set to the id of the login to use. ${NEVER_IN_CHAT}`
+      : `Next action: Call list_credentials, then call fill_credential again with credential_id set to the id of the login to use. ${NEVER_IN_CHAT}`,
   ];
   return {
     isError: true,
@@ -65,13 +68,13 @@ export function multipleCredentialsResult(
  * Register the credential tools: list_credentials, fill_credential,
  * list_payment_methods, use_payment_method.
  *
- * Credentials come from the user's 1Password account: every vault the sign-in
- * can read, or only the vaults the user limited FSB to. The FSB server's
- * 1Password broker resolves items for the extension over the paired loopback
- * bridge; the extension fills them into the page. Tool results carry only
- * ids, titles, hosts, usernames, vault names, and card brand, last 4,
- * cardholder name, and expiry -- never passwords, one-time codes, card
- * numbers, or CVVs.
+ * Logins and cards live in the FSB vault built into the extension: a
+ * KeePass (KDBX 4) database on the user's device, locked with a PIN that
+ * FSB asks for once per browser session; KeePassXC files import and
+ * export. This server stores nothing. The extension resolves and fills
+ * every value itself; tool results carry only ids, titles, hosts,
+ * usernames, groups, and card brand, last 4, cardholder name and expiry --
+ * never passwords, one-time codes, PINs, card numbers or CVVs.
  *
  * SECURITY: registered directly (not via TOOL_REGISTRY) to keep an explicit
  * security boundary around everything that ends in a secret being typed.
@@ -87,7 +90,7 @@ export function registerVaultTools(
   // gate enforces ownership). The list tools stay tab-agnostic.
   server.tool(
     'list_credentials',
-    'List the 1Password logins FSB may use (every vault the user\'s 1Password sign-in can read, unless the user limited FSB to some vaults). Returns id, title, saved website domains, and username for each login -- passwords and one-time codes are never included. Use fill_credential to sign in.',
+    'List the logins saved in the user\'s FSB vault, the password vault built into the FSB extension (KeePassXC-compatible). Returns id, title, saved website domains, username, group and whether a one-time code is saved for each login -- passwords and one-time codes are never included. An empty list means nothing is saved yet; fill_credential still works and lets the user sign in on the page. If the vault is locked, the call fails with vault_locked: call fill_credential instead, which asks the user for their vault PIN on the page. Use fill_credential to sign in.',
     {},
     async () => {
       if (!bridge.isConnected) {
@@ -103,7 +106,7 @@ export function registerVaultTools(
 
   server.tool(
     'fill_credential',
-    'Sign in on the agent\'s tab with a login from the user\'s 1Password. Fills whichever login fields the page shows: username, password, and a one-time (TOTP) code when the 1Password item has one -- call it again on a two-factor code page. Values are resolved by FSB and typed into the page; they never appear in this tool\'s result. The login is chosen from the tab\'s real URL, never from a parameter. If nothing is saved for the site, FSB asks the user on the page to type a login (and optionally save it to 1Password); the call waits up to 2 minutes for them, and the result says by: "you". If they decline, the call fails with credential_not_provided: never ask for the password in chat. If several logins match, the call fails with the candidates; pass credential_id (from list_credentials or that error) to pick one. Does not press submit. The first call may wait for the user to approve FSB in the 1Password app. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED. Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    'Sign in on the agent\'s tab with a login from the user\'s FSB vault, the password vault built into the FSB extension (KeePassXC-compatible). Fills whichever login fields the page shows: username, password, and a one-time (TOTP) code when the saved login has one -- call it again on a two-factor code page. The login is chosen from the tab\'s real URL, never from a parameter, and FSB types the values into the page; they never appear in this tool\'s result. If the vault is locked, FSB first asks the user for their vault PIN on the page. If nothing is saved for the site, FSB asks the user on the page to type a login, and to save it to their FSB vault (choosing a PIN the first time); each step waits up to 2 minutes, and the result says by: "you" and saved: true or false. If they decline, the call fails with credential_not_provided. Never ask for a password, PIN or code in chat. If several logins match, the call fails with the candidates; pass credential_id (from list_credentials or that error) to pick one. Does not press submit. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED. Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
     {
       credential_id: z.string().max(140).optional().describe('Optional. A login id from list_credentials. It must still be saved for the tab\'s site, otherwise the fill is refused.'),
       domain: z.string().optional().describe('Ignored. The site is always derived from the resolved tab URL. Kept for backward compatibility.'),
@@ -115,7 +118,7 @@ export function registerVaultTools(
       }
       return queue.enqueue('fill_credential', async () => {
         const targetTabId = typeof tab_id === 'number' ? tab_id : null;
-        const payload: Record<string, unknown> = { domain };
+        const payload: Record<string, unknown> = { domain, vaultProtocol: VAULT_PROTOCOL };
         if (credential_id !== undefined) payload.credentialId = credential_id;
         if (tab_id !== undefined) payload.tab_id = tab_id;
         const result = await sendAgentScopedBridgeMessage(
@@ -132,7 +135,7 @@ export function registerVaultTools(
 
   server.tool(
     'list_payment_methods',
-    'List the credit cards saved in the 1Password vaults FSB may use. Returns id, title, card brand, last 4 digits, cardholder name, and expiry month/year -- full card numbers and CVVs are never included. Use use_payment_method to fill a checkout form.',
+    'List the payment cards saved in the user\'s FSB vault, the password vault built into the FSB extension. Returns id, title, card brand, last 4 digits, cardholder name, and expiry month/year -- full card numbers and security codes are never included. Fails with payments_disabled when the user has turned saved cards off, and with vault_locked when the vault is locked (use_payment_method then asks the user for their PIN on the page). Use use_payment_method to fill a checkout form.',
     {},
     async () => {
       if (!bridge.isConnected) {
@@ -147,11 +150,11 @@ export function registerVaultTools(
   );
 
   // Fill domain comes from chrome.tabs.get inside the extension, not from this
-  // request. Over MCP the agent must ask the user before calling this tool;
-  // FSB fills only https pages and only while the tab stays on that site.
+  // request. FSB asks the user to approve every card fill itself, and fills
+  // only https pages and only while the tab stays on that site.
   server.tool(
     'use_payment_method',
-    'Fill the checkout form on the agent\'s tab with a credit card from the user\'s 1Password. FSB shows no approval prompt of its own: before calling, ask the user in this conversation and name the card (title, brand, last 4 from list_payment_methods) and the merchant. FSB fills only https pages, and only while the tab stays on the site it was on (taken from the tab URL, not this request); the card number and CVV never appear in the result. Never submits the payment. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED. Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    'Fill the checkout form on the agent\'s tab with a card from the user\'s FSB vault. FSB asks the user to approve the fill in its side panel first, showing the card (title, brand, last 4) and the merchant, and asks for their vault PIN on the page if the vault is locked; each step waits up to 2 minutes, and the call fails with payment_not_approved if they decline or do not answer. Tell the user in this conversation which card and merchant you are about to use. FSB fills only https pages, and only while the tab stays on the site it was on (taken from the tab URL, not this request); the card number and security code never appear in the result. Never submits the payment. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED. Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
     {
       payment_method_id: z.string().max(140).describe('ID of the card to use (from list_payment_methods)'),
       tab_id: z.coerce.number().int().positive().finite().optional().describe('Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple.'),
@@ -162,14 +165,14 @@ export function registerVaultTools(
       }
       return queue.enqueue('use_payment_method', async () => {
         const targetTabId = typeof tab_id === 'number' ? tab_id : null;
-        const payload: Record<string, unknown> = { paymentMethodId: payment_method_id };
+        const payload: Record<string, unknown> = { paymentMethodId: payment_method_id, vaultProtocol: VAULT_PROTOCOL };
         if (tab_id !== undefined) payload.tab_id = tab_id;
         const result = await sendAgentScopedBridgeMessage(
           bridge,
           agentScope,
           'mcp:use-payment-method',
           payload,
-          { timeout: PAYMENT_CONFIRMATION_TIMEOUT_MS, targetTabId },
+          { timeout: PAYMENT_TIMEOUT_MS, targetTabId },
         );
         return mapFSBError(result);
       });

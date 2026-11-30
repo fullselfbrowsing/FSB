@@ -10,8 +10,8 @@ FSB keeps no passwords or cards of its own. Logins and credit cards stay in the 
 |---|---|---|---|
 | Vault page | `#vault` in `extension/ui/control_panel.html`; `extension/ui/vault-page.js`; `extension/vault/vault-io-page.js`; `.vault-*`, `.credential-*`, `.payment-*` and `.pin-*` in `options.css` | product | in the control panel |
 | Side panel prompts | `showLoginPrompt`, the card check sheet and `vaultRowSpec` in `extension/ui/sidepanel.js`; `.vp` in `sidepanel.css` | product | autopilot only |
-| Vault pill | `extension/content/vault-pill.js` (`.op-*`) | overlay | 1Password work over MCP |
-| Credential sheet | `extension/ui/credential-sheet.html`, `.css`, `.js` (`.os-*`, `.cx-*`) | overlay black | over MCP, when nothing is saved for the site |
+| Vault pill | `extension/content/vault-pill.js` (`.op-*`) | overlay | fills from the FSB vault over MCP |
+| Credential sheet | `extension/ui/credential-sheet.html`, `.css`, `.js` (`.os-*`, `.cx-*`) | overlay black | over MCP: to unlock the FSB vault, to type a login when none is saved, and to choose a PIN when that first login is saved |
 
 ### How secrets move
 
@@ -26,11 +26,13 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
 7. **Shared hosts are separate sites.** Each customer of github.io, vercel.app, pages.dev and the rest of `PUBLIC_SUFFIXES` is its own site. 1Password's own rules apply: `AnywhereOnWebsite`, `ExactDomain`, `Never`.
 8. **No guessing.** Several matches return candidates (id, title, username) instead of a fill (`multiple_credentials`).
 9. **Nothing is submitted for you.** `fillCredentialFields` and `fillPaymentFields` type the values and stop.
-10. **Cards ask first.** Over MCP the agent asks in its own app before the call (`confirm: 'agent'` in `_handleUsePaymentMethod`). In autopilot the side panel asks (`requestPaymentConfirmation`): one prompt at a time, its request id echoed, two minutes at most. Without a `{ shown: true }` reply it settles at once as `sidepanel_unavailable`.
+10. **Cards ask first.** FSB asks in its side panel before a card from the FSB vault is read (`requestPaymentConfirmation` in `extension/vault/vault-fill.js`), over MCP as in autopilot: one prompt at a time, its request id echoed, two minutes at most, answered only by the side panel itself. Without a `{ shown: true }` reply it settles at once as `sidepanel_unavailable`. Enable Saved Payment Methods gates both card tools (`payments_disabled`).
 11. **Secret input only in an extension frame**, never in page DOM or a shadow root. In a Chromium test, keys typed into a closed shadow root reached page listeners; keys typed into an extension frame reached nothing.
 12. **The nonce goes by postMessage.** On load, the pill posts `{ fsbCredentialSheet: 'hello', requestId, nonce }` to the frame's own origin. It never goes in the frame URL, which the page can read from its resource-timing entries.
-13. **Typed values ride a dedicated port.** The sheet sends them once, on Sign in, over `chrome.runtime.connect({ name: 'fsb-credential-sheet' })`, then clears its fields. The worker accepts the port only from the sheet URL, in a subframe of the asking tab, with the nonce (`sheetSenderOk`); a forged hello gets `refused`.
+13. **PINs and typed values ride a dedicated port.** The sheet sends a PIN once it is complete and a login once on Sign in, over `chrome.runtime.connect({ name: 'fsb-credential-sheet' })`, then clears its fields. The worker (`extension/vault/vault-fill.js`) accepts the port only from the sheet URL, in a subframe of the asking tab, with the nonce (`sheetSenderOk`); a forged hello gets `refused`. A login typed before the vault exists waits in the worker only until the PIN step ends.
 14. **No secret value is ever shown.** Every surface shows titles, usernames, sites and last 4 only. The sheet's eye button reveals only what the person is typing.
+15. **Nobody acts on the sheet for the user.** While it asks on a tab, tools that could click, type or take a screenshot there get `vault_sheet_open` (`sheetGuard`); read-only tools and other tabs are left alone.
+16. **Filled secrets read as `[hidden]`.** Passwords, one-time codes, card numbers and security codes FSB filled, and every password box, read as `[hidden]` in FSB's own page reads (`readableValue` in `extension/content/utils.js`); filled code, card-number and security-code fields are drawn as dots (`-webkit-text-security`). The page's own scripts, and `execute_js`, can still read them.
 
 ## Palette and tokens
 
@@ -64,8 +66,10 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
   - `.op-frame`: the sheet's iframe, 300 wide; the frame reports its height, clamped to 80–640.
   - `.dim`: a page wash, `rgba(20, 18, 14, 0.18)`, while asking.
 - **Credential sheet.** `#sheet` stays hidden until the worker sends `init`, so a page that embeds the frame itself sees nothing.
-  - Type mode: "Sign in"; the site row (lock and host); two 38px fields, "Email or username" and "Password" with an eye button; the "Save to 1Password" switch, or "Not saved · no vault set for new logins"; Cancel and Sign in, 36px; "Use 1Password instead".
-  - Add mode: "Add it in 1Password"; the site row; "Save a login for this site in 1Password, then continue."; Cancel and Continue; "Type it here instead".
+  - Every field, button and link is 44px tall.
+  - Unlock mode: "Unlock your FSB vault"; the site row; one masked numeric PIN field as long as the PIN; "Use the PIN from your old FSB vault" when FSB 0.9.95's vault waits; "It stays unlocked until you close the browser."; Cancel and Unlock; "Type it here instead" (logins only) and "Forgot PIN?", which opens the Vault page.
+  - Type mode: "Sign in"; the site row (lock and host); "Email or username" and "Password" with an eye button; the "Save to FSB vault" switch, or "Not saved · your FSB vault is locked" with "Unlock your FSB vault instead"; Cancel and Sign in.
+  - Create mode, after a typed login was filled with no vault yet: "Save this login?"; the site row; "Choose a 6-digit PIN for your FSB vault. FSB asks for it once each time you open the browser."; two masked PIN fields (Choose a PIN, Confirm PIN); "PINs do not match"; Not now and Save.
 - **Vault page** (`#vault`, run by `vault-page.js`, which calls FSB's own vault over the `fsb-vault` port through `vault/vault-page-client.js`):
   - The two switches, Enable Auto-Login and Enable Saved Payment Methods. Each shows a line when the first saved login or card turned it on.
   - The status card `#vaultPanel`, in seven states: checking; nothing to set up (Add login, Add card, Import .kdbx; the first save asks for a PIN); the old FSB vault waiting; locked (one masked PIN field, Forgot PIN, which resets); unlocked (Import .kdbx, Export .kdbx, Groups agents can use, Lock, Change PIN, Delete vault, and the idle lock, off by default); paused (a countdown); unavailable (Try again, and Reset only when the vault file cannot be opened). It also holds the restore notice with Got it, a nudge to replace a 4-digit PIN or one kept from the old vault, and "Save a backup now".
@@ -81,25 +85,24 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
 
 ## States
 
-**Vault pill** (`viewFor` in `vault-pill.js`; `onepassword-client.js` sends each phase)
+**Vault pill** (`viewFor` in `vault-pill.js`; `vault-fill.js` sends each phase)
 
 | Phase | Shows | Tone | Leaves |
 |---|---|---|---|
-| `checking` | "Checking 1Password" and the site | vault | at the next phase |
-| `approve` | "Approve FSB in 1Password", "waiting for you", the key breathing | vault | at the next phase; sent once 1Password has not answered in 2500ms (`APPROVAL_HINT_MS`) |
-| `signing_1p`, then `filled_1p` | "Signing in with 1Password" and chips, then "Filled from 1Password" | vault, then done | 3000ms after done |
-| `filled_code` | "Entering the code", then "Filled from 1Password" | vault, then done | 3000ms |
+| `checking` | "Checking your FSB vault" and the site | vault | at the next phase |
+| `signing_vault`, then `filled_vault` | "Signing in" and chips, then "Filled from your FSB vault" | vault, then done | 3000ms after done |
+| `filled_code` | "Entering the code", then "Filled from your FSB vault" | vault, then done | 3000ms |
 | `filling_card`, then `card_filled` | "Filling card" and chips, then "Card filled · review and pay" | vault, then done | 3000ms |
-| `ask` | the credential sheet; the page dims | ask | on an answer, a closed frame, or after 120000ms (`LOGIN_ASK_TIMEOUT_MS`) |
-| `signing_typed`, then `filled_saved` or `filled_not_saved` | "Signing in", "typed by you · not sent to $CLIENT$", then "Filled · saved to 1Password" or "Filled · not saved" | vault, then done | 3000ms |
+| `ask` | the credential sheet; the page dims | ask | on an answer, a closed frame, or after 120000ms in one step (`STEP_TIMEOUT_MS`) or 240000ms in all (`ASK_LIFETIME_MS`) |
+| `signing_typed`, then `filled_saved` or `filled_not_saved` | "Signing in", "typed by you · not sent to $CLIENT$", then "Filled · saved to your FSB vault" or "Filled · not saved" | vault, then done | 3000ms |
 | `several` | "$COUNT$ logins match · $CLIENT$ will ask you" | ask | 4000ms |
 | `not_https`, `card_needs_https` | "Not filled · page isn't https", "Not filled · cards need https" | guard | 4000ms |
 | `page_changed` | "Page changed · nothing filled" | guard | 4000ms |
-| `locked` | "1Password is locked", "unlock it to continue", no track | guard | 4000ms |
-| `unreachable` | "Can't reach 1Password" | err | 4000ms |
+| `vault_locked` | "Your FSB vault is locked", "unlock it in FSB", no track | guard | 4000ms |
+| `vault_error` | "Can't open your FSB vault" | err | 4000ms |
 | `cancelled` | "Cancelled · nothing filled" | none | 2600ms |
 
-- **Sheet.** Sign in stays off until both fields have text, and while the sheet is covered, paused or sending. When the page takes focus, "Paused · click to keep typing" covers the fields. "Partly covered by the page" shows while something overlaps the sheet. "Still nothing saved for this site." answers a Continue that finds nothing.
+- **Sheet.** Unlock, Sign in and Save stay off until their fields are complete, and while the sheet is covered, paused or waiting on the worker. When the page takes focus, "Paused · click to keep typing" covers the sheet. "Partly covered by the page" shows while something overlaps it. A wrong PIN shows "Wrong PIN · tries left: $COUNT$"; after five, "Too many tries · wait $SECONDS$ s" counts down with the field off.
 - **Vault page card** (`VAULT_VIEWS` in `options.js`). Connected: "Logged in", or "Connected" for a service account. Connecting: "Waiting for approval", "Waiting for you", "Locked", "Declined", "Not paired", "Rate limited". Disconnected: "Not connected", "Not available", "Not reachable", "Sign-in failed", "Update needed". Each state has its own line, body and action. Disconnect always asks first (`disconnectOnePassword`); for a service account the question adds that the saved token is deleted and reconnecting needs the terminal.
 - **Side panel rows** (`vaultRowSpec`): "Signed in with 1Password", "Signed in on $DOMAIN$", "Skipped the sign-in", "Card filled on $DOMAIN$", "You declined the card fill", "The card fill timed out", "Not filled on $DOMAIN$", "Page changed, nothing filled", and "1Password isn't connected" with "Open Vault settings".
 
@@ -109,14 +112,14 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
 - **Pill morph.** Width and height take 0.52s on `cubic-bezier(0.5, 0, 0.15, 1.22)`, the status pill's growing curve; the ring 0.4s; opacity 0.26s.
 - **Follow-up view.** The green "Filled" line lands 1100ms after its chips.
 - **Exit.** A fade with a 14px lift and scale 0.4; the host is removed 620ms later and the status pill shows again.
-- **Loops.** The track sweeps every 1.2s; the approval key breathes every 2.4s; content rises in over 0.42s (`fvIn`).
+- **Loops.** The track sweeps every 1.2s; content rises in over 0.42s (`fvIn`).
 - **Side panel.** Fill card arms after 700ms, and a 2:00 countdown drains over 120000ms (`VP_PAYMENT_LIMIT_MS`).
 - **Vault page.** The path drawing pings and flows every 1.6s (`vxPing`, `vxFlow`); the move bar sweeps every 1.4s (`vxBusy`).
 - **Reduced motion.** The pill drops its transitions and the rise-in; the sheet drops its rise-in and pause animation; the side panel drops `vpIn` and the sheet's slide; the Vault page stops the ping, flow and busy bar. Gaps are under Known issues.
 
 ## Copy and i18n
 
-- **Helper.** The pill's lines go through `ov()` with the `entry_vault_*` keys: 42 of them, in all eight catalogs. The sheet uses `data-i18n` and `data-i18n-attr`.
+- **Helper.** The pill's lines go through `ov()` with the `entry_vault_*` keys: 41 of them, in all eight catalogs. The sheet uses `data-i18n` and `data-i18n-attr`, and the Vault page's PIN lines (`panel_*`) for its errors.
 - **Gates.** [`verify-extension-copy.mjs`](../../scripts/verify-extension-copy.mjs) has `vault-pill.js`, `credential-sheet.html` and `credential-sheet.js` in `SCOPE`. `verify-extension-i18n.mjs` has `1Password` in `PROTECTED`, so the name stays English in every locale.
 - **Identifiers.** Font families registered from a content script are kebab-case (`fsb-vault-poppins`), so the gate does not read them as copy.
 - **Names.** `$CLIENT$` is the MCP client's label from the tab's visual session (`_visualClientLabel` in `mcp-bridge-client.js`); with none, the copy says "your agent". The site row is `translate="no"`.
@@ -125,7 +128,7 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
 ## Accessibility
 
 - **The pill is announced.** `role="status"` with `aria-live="polite"`, or `role="dialog"` while asking; named "FSB"; not `aria-hidden`, unlike the [in-page overlays](overlays.md).
-- **The sheet.** Enter in the username moves to the password, and Enter there signs in. The save switch is a button with `aria-pressed`. The eye button is named "Show password" or "Hide password". Buttons, the eye, the switch and the links show a 2px `#ffb45c` focus outline; a focused field gets an orange border.
+- **The sheet.** A complete PIN is sent at once, and Enter after it sends nothing more. Enter in the username moves to the password, and Enter there signs in. The save switch is a button with `aria-pressed`. The eye button is named "Show password" or "Hide password". Buttons, the eye, the switch and the links show a 2px `#ffb45c` focus outline; a focused field gets an orange border.
 - **Covered or distracted.** Sign in stays off unless the sheet is fully visible (`IntersectionObserver` with `trackVisibility` and a 100ms delay), and typing pauses when the page takes focus (the window `blur` listener).
 - **A real prompt is provable.** While the sheet asks, the toolbar icon shows its `ask` state, an orange inset ring and key dot (`drawAskBadge` in `extension/utils/action-icon.js`), which no page can draw. It outranks every other icon motion (`RANK` `ask: 5`), and its ring follows the rounded tile (`tilePath`) like every other state.
 - **Not colour alone.** Every tone also changes the text.
@@ -135,10 +138,13 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
 
 These pin it:
 
-- `tests/onepassword-credential-sheet.test.js`: the sheet port is refused for a wrong nonce, the top frame, another tab, another extension page or another extension; a second frame cannot take a bound request; fills are origin-pinned and results carry no value; saving happens only with a save vault; cancel, a closed frame, the timeout, a replacement ask and "still missing" each end cleanly.
+- `tests/vault-credential-sheet.test.js`: the sheet port is refused for a wrong nonce, the top frame, another tab, another extension page or another extension; a second frame cannot take a bound request; unlock, wrong PINs and the pause; type, save and the create step; cancel, a closed frame, each step's timeout and a replacement ask end cleanly; the frame's masked PIN fields send once.
+- `tests/vault-fill.test.js`: fills are origin-pinned and results carry no value; the sheet opens only with `vaultProtocol` 2; one-time codes; the card switch; FSB's side-panel approval comes before the card is read.
+- `tests/vault-read-guard.test.js`: filled secrets read as `[hidden]` and are drawn as dots; `vault_sheet_open`.
+- `tests/vault-mcp-errors.test.js`: the guidance an agent reads for each vault code, and what FSB 0.9.95 sent.
+- `tests/onepassword-credential-sheet.test.js`: the 1Password client's own sheet code, which no port reaches any more.
 - `tests/onepassword-client.test.js`: only the origin is sent, fills land only on it, results carry no secret, cards need a trusted approval for the same merchant, autopilot never guesses between logins, the old vault moves in batches.
 - `tests/onepassword-broker.test.js`: site matching, vault scope, secret projection, card gating, saving, sign-in failure reasons.
-- `tests/onepassword-mcp-errors.test.js`: the guidance an agent reads for each 1Password error.
 - `tests/vault-list-state.test.js`: metadata-only lists. `tests/secure-config-credential-vault.test.js`: the old vault still decrypts once for the move, then is erased.
 - `tests/action-icon-behavior.test.js`: the icon's fifth state, `ask`.
 - The copy and i18n gates above.
@@ -146,7 +152,7 @@ These pin it:
 ## Known issues
 
 1. **The tone colour is never drawn.** Each tone sets `--c1`, but nothing reads it; only the ring shows the state.
-2. **Reduced motion still moves.** The track keeps sweeping, slowed to 2.4s, and the approval key keeps breathing.
+2. **Reduced motion still moves.** The track keeps sweeping, slowed to 2.4s.
 3. **The pill blocks clicks.** `.op` takes pointer events in every mode, so even a status line covers the page's top-right corner. The status pill is click-through except its Stop button (`.pl-stop`).
 4. **A fourth orange.** The sheet's primary button is `#ff7a1a`, in neither the product nor the overlay family.
 5. **The side panel's typed login uses `sendMessage`.** Its autopilot form sends the values with `chrome.runtime.sendMessage` (`loginFormSubmitted`), which every extension context receives. The port rule covers only the on-page sheet.
@@ -158,7 +164,7 @@ These pin it:
 
 ## Sources
 
-- The code: [`vault-pill.js`](../../extension/content/vault-pill.js); [`credential-sheet.html`](../../extension/ui/credential-sheet.html), [`.css`](../../extension/ui/credential-sheet.css) and [`.js`](../../extension/ui/credential-sheet.js); [`onepassword-client.js`](../../extension/utils/onepassword-client.js); [`actions.js`](../../extension/content/actions.js) (`fillOriginRefusal`); [`messaging.js`](../../extension/content/messaging.js) (`vaultPill`); [`mcp-bridge-client.js`](../../extension/ws/mcp-bridge-client.js) (`_vaultPillHooks`); [`control_panel.html`](../../extension/ui/control_panel.html) (`#vault`), [`options.css`](../../extension/ui/options.css) and [`options.js`](../../extension/ui/options.js); [`sidepanel.js`](../../extension/ui/sidepanel.js) and [`sidepanel.css`](../../extension/ui/sidepanel.css); [`action-icon.js`](../../extension/utils/action-icon.js) (`ask`, `TILES`, `tilePath`, `RANK`, `getMotion`); [`domain-match.ts`](../../mcp/src/onepassword/domain-match.ts), [`broker.ts`](../../mcp/src/onepassword/broker.ts) and [`config.ts`](../../mcp/src/onepassword/config.ts); [`vault.ts`](../../mcp/src/tools/vault.ts); [`vault-boundary.md`](../../skills/fsb/references/vault-boundary.md).
+- The code: [`vault-pill.js`](../../extension/content/vault-pill.js); [`credential-sheet.html`](../../extension/ui/credential-sheet.html), [`.css`](../../extension/ui/credential-sheet.css) and [`.js`](../../extension/ui/credential-sheet.js); [`vault-fill.js`](../../extension/vault/vault-fill.js); [`onepassword-client.js`](../../extension/utils/onepassword-client.js); [`actions.js`](../../extension/content/actions.js) (`fillOriginRefusal`, `guardFilled`); [`utils.js`](../../extension/content/utils.js) (`readableValue`); [`messaging.js`](../../extension/content/messaging.js) (`vaultPill`); [`mcp-bridge-client.js`](../../extension/ws/mcp-bridge-client.js) (`_vaultPillHooks`); [`control_panel.html`](../../extension/ui/control_panel.html) (`#vault`), [`options.css`](../../extension/ui/options.css) and [`options.js`](../../extension/ui/options.js); [`sidepanel.js`](../../extension/ui/sidepanel.js) and [`sidepanel.css`](../../extension/ui/sidepanel.css); [`action-icon.js`](../../extension/utils/action-icon.js) (`ask`, `TILES`, `tilePath`, `RANK`, `getMotion`); [`domain-match.ts`](../../mcp/src/onepassword/domain-match.ts), [`broker.ts`](../../mcp/src/onepassword/broker.ts) and [`config.ts`](../../mcp/src/onepassword/config.ts); [`vault.ts`](../../mcp/src/tools/vault.ts); [`vault-boundary.md`](../../skills/fsb/references/vault-boundary.md).
 - First read on the PR #172 branch at `c3c162888`. The merged head is `ddc3d28ab` (merge `117472425` into PR #173). After the merge, the type, the `ask` ring and every known issue but the second were checked against the merged code.
 - The "FSB · 1Password vault" design canvas ([sources.md](../sources.md)): Main, VaultStates, SidePanel, Overlay, OverlayStates, CredInput, CredWhere and Security. The Notes board reviews the PR and is not a source of rules. The canvas's mock data is personal and is not copied here.
 - Related: [In-page overlays](overlays.md), decisions [0003](../decisions/0003-overlay-accent-ff8c00.md), [0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md) and [0009](../decisions/0009-secret-input-in-extension-frame.md).

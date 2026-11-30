@@ -181,6 +181,50 @@
     return true;
   }
 
+  // ---- Values FSB's own page reads hide -------------------------------------
+  // Fields FSB filled from the vault with a secret (a password, a one-time
+  // code, a card number, a security code), and every password box, read as
+  // HIDDEN_VALUE in what FSB reads off the page: its snapshots, get_text,
+  // get_attribute('value') and the forms in the page context. Filled code,
+  // card-number and security-code fields are also drawn as dots
+  // (-webkit-text-security), so a screenshot shows none of them; a password
+  // box already is. The page's own scripts can still read the values.
+  const HIDDEN_VALUE = '[hidden]';
+  const filledSecrets = new WeakSet();
+
+  /**
+   * Remembers a field FSB filled with a secret. options.mask also draws it
+   * as dots.
+   * @param {Element} element
+   * @param {{ mask?: boolean }} [options]
+   */
+  function markFilledSecret(element, options) {
+    if (!element || typeof element !== 'object') return;
+    filledSecrets.add(element);
+    if (options && options.mask && element.style && typeof element.style.setProperty === 'function') {
+      try {
+        element.style.setProperty('-webkit-text-security', 'disc', 'important');
+      } catch (_error) {
+        // The page froze the element's style; its value stays hidden from reads.
+      }
+    }
+  }
+
+  /** Whether FSB's reads hide the field's value. */
+  function isSecretField(element) {
+    if (!element || typeof element !== 'object') return false;
+    if (filledSecrets.has(element)) return true;
+    return String(element.tagName || '').toUpperCase() === 'INPUT' && String(element.type || '').toLowerCase() === 'password';
+  }
+
+  /** A field's value as FSB's reads may show it: HIDDEN_VALUE for a secret. */
+  function readableValue(element) {
+    if (!element) return '';
+    const value = element.value;
+    if (value === undefined || value === null || value === '') return value;
+    return isSecretField(element) ? HIDDEN_VALUE : value;
+  }
+
   // Attach all exports to FSB namespace
   FSB.getClassName = getClassName;
   FSB.stripUnicodeControl = stripUnicodeControl;
@@ -191,6 +235,10 @@
   FSB.deepElementFromPoint = deepElementFromPoint;
   FSB.composedContains = composedContains;
   FSB.shallowEqual = shallowEqual;
+  FSB.HIDDEN_VALUE = HIDDEN_VALUE;
+  FSB.markFilledSecret = markFilledSecret;
+  FSB.isSecretField = isSecretField;
+  FSB.readableValue = readableValue;
 
   window.FSB._modules['utils'] = { loaded: true, timestamp: Date.now() };
 })();

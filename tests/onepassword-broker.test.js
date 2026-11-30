@@ -981,39 +981,6 @@ async function run() {
     assert.equal(response.candidates.length, 2);
   });
 
-  console.log('\n--- MCP tool results ---');
-  const { multipleCredentialsResult } = await import(pathToFileURL(path.join(__dirname, '..', 'mcp', 'build', 'tools', 'vault.js')).href);
-  await check('several matching logins reach the agent as candidates', () => {
-    const mapped = multipleCredentialsResult({
-      success: false,
-      errorCode: 'multiple_credentials',
-      error: 'Several 1Password logins match example.com. Pass credential_id to choose one.',
-      candidates: [
-        { id: 'vaultA:loginA', title: 'Example', username: 'alice', password: 'pw-a' },
-        { id: 'vaultA:loginA2', title: 'Example work', username: 'alice@work' },
-      ],
-    });
-    assert.equal(mapped.isError, true);
-    const text = mapped.content[0].text;
-    assert.match(text, /^Detected: Several 1Password logins match this site/);
-    assert.match(text, /credential_id/);
-    const payload = JSON.parse(text.slice(text.indexOf('{')));
-    assert.deepEqual(payload.candidates, [
-      { id: 'vaultA:loginA', title: 'Example', username: 'alice' },
-      { id: 'vaultA:loginA2', title: 'Example work', username: 'alice@work' },
-    ]);
-    assert.ok(!text.includes('pw-a'), 'only id, title, and username are kept');
-  });
-  await check('other results keep the generic error mapping', () => {
-    assert.equal(multipleCredentialsResult({ success: false, errorCode: 'credential_not_found', error: 'x' }), null);
-    assert.equal(multipleCredentialsResult({ success: true, filled: ['password'] }), null);
-    assert.equal(multipleCredentialsResult(null), null);
-  });
-  await check('a choice without candidates points at list_credentials', () => {
-    const mapped = multipleCredentialsResult({ success: false, errorCode: 'multiple_credentials', error: 'Several match.' });
-    assert.match(mapped.content[0].text, /Call list_credentials/);
-  });
-
   console.log('\n--- bridge hub routing ---');
   const { WebSocketBridge } = await import(pathToFileURL(path.join(__dirname, '..', 'mcp', 'build', 'bridge.js')).href);
   await check('onepassword.* is answered by the hub without agent-spawn and never relayed', async () => {

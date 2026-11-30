@@ -4665,15 +4665,6 @@
   "copy_264681c742": {
     "message": "1Password에 저장"
   },
-  "entry_vault_checking": {
-    "message": "1Password 확인 중"
-  },
-  "entry_vault_signing_1p": {
-    "message": "1Password로 로그인 중"
-  },
-  "entry_vault_filled_1p": {
-    "message": "1Password에서 입력함"
-  },
   "entry_vault_signing_typed": {
     "message": "로그인 중"
   },
@@ -4688,9 +4679,6 @@
   },
   "entry_vault_typed_by_you_agent": {
     "message": "직접 입력함 · 에이전트에 보내지 않음"
-  },
-  "entry_vault_filled_saved": {
-    "message": "입력함 · 1Password에 저장됨"
   },
   "entry_vault_filled_not_saved": {
     "message": "입력함 · 저장 안 함"
@@ -4741,9 +4729,6 @@
   "entry_vault_sheet_hide": {
     "message": "비밀번호 숨기기"
   },
-  "entry_vault_sheet_no_save": {
-    "message": "저장 안 함 · 새 로그인 정보용 보관함이 설정되지 않음"
-  },
   "entry_vault_sheet_paused": {
     "message": "일시 중지됨"
   },
@@ -4753,26 +4738,8 @@
   "entry_vault_sheet_covered": {
     "message": "페이지에 일부가 가려짐"
   },
-  "entry_vault_sheet_use_1p": {
-    "message": "대신 1Password 사용"
-  },
-  "entry_vault_sheet_add_title": {
-    "message": "1Password에 추가"
-  },
-  "entry_vault_sheet_add_note": {
-    "message": "1Password에 이 사이트의 로그인 정보를 저장한 다음 계속하세요."
-  },
   "entry_vault_sheet_type_instead": {
     "message": "대신 여기에 입력"
-  },
-  "entry_vault_sheet_still_missing": {
-    "message": "이 사이트에는 아직 저장된 항목이 없습니다."
-  },
-  "entry_vault_approve": {
-    "message": "1Password에서 FSB 허용"
-  },
-  "entry_vault_waiting_for_you": {
-    "message": "사용자를 기다리는 중"
   },
   "entry_vault_entering_code": {
     "message": "코드 입력 중"
@@ -4785,15 +4752,6 @@
   },
   "entry_vault_card_needs_https": {
     "message": "입력 안 함 · 카드는 https 필요"
-  },
-  "entry_vault_locked": {
-    "message": "1Password가 잠겨 있음"
-  },
-  "entry_vault_unlock": {
-    "message": "잠금을 해제하고 계속"
-  },
-  "entry_vault_unreachable": {
-    "message": "1Password에 연결할 수 없음"
   },
   "entry_vault_filling_card": {
     "message": "카드 입력 중"
@@ -5666,5 +5624,47 @@
         "content": "$2"
       }
     }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "FSB 보관함 잠금 해제"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "브라우저를 닫을 때까지 잠금 해제 상태로 유지됩니다."
+  },
+  "entry_vault_unavailable": {
+    "message": "FSB 보관함을 열 수 없음"
+  },
+  "copy_9fee619d39": {
+    "message": "FSB 보관함에 저장"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "저장 안 함 · FSB 보관함이 잠겨 있음"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "대신 FSB 보관함 잠금 해제"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "이 로그인 정보를 저장할까요?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "FSB 보관함에 사용할 6자리 PIN을 선택하세요. FSB는 브라우저를 열 때마다 한 번 PIN을 묻습니다."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "나중에"
+  },
+  "entry_vault_checking_vault": {
+    "message": "FSB 보관함 확인 중"
+  },
+  "entry_vault_filled_vault": {
+    "message": "FSB 보관함에서 입력함"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "입력함 · FSB 보관함에 저장됨"
+  },
+  "entry_vault_locked_vault": {
+    "message": "FSB 보관함이 잠겨 있음"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "FSB에서 잠금을 해제하세요"
   }
 }

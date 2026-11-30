@@ -5059,7 +5059,8 @@ const tools = {
   getText: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
     if (element) {
-      const textValue = element.innerText || element.textContent || element.value || '';
+      const fieldValue = typeof FSB.readableValue === 'function' ? FSB.readableValue(element) : element.value;
+      const textValue = element.innerText || element.textContent || fieldValue || '';
       return { success: true, text: textValue, value: textValue };
     }
     return { success: false, error: 'Element not found' };
@@ -5106,7 +5107,15 @@ const tools = {
 
   getAttribute: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
-    if (element) { return { success: true, attribute: params.attribute, value: element.getAttribute(params.attribute) }; }
+    if (element) {
+      let value = element.getAttribute(params.attribute);
+      // A page may mirror a secret field's value into its attribute.
+      if (value && String(params.attribute).toLowerCase() === 'value'
+          && typeof FSB.isSecretField === 'function' && FSB.isSecretField(element)) {
+        value = FSB.HIDDEN_VALUE;
+      }
+      return { success: true, attribute: params.attribute, value };
+    }
     return { success: false, error: 'Element not found' };
   },
 
@@ -6030,20 +6039,20 @@ const tools = {
   };
 
   // =========================================================================
-  // 1PASSWORD FILL: fillCredentialFields -- fill login form using classified inputs
+  // VAULT FILL: fillCredentialFields -- fill login form using classified inputs
   // Uses FSB.inferElementPurpose to detect credential-input fields by role/intent.
-  // Params: { username, password, oneTimeCode } -- resolved from 1Password by the
-  // background; any of them may be empty. One-time codes go into
-  // autocomplete="one-time-code" inputs or OTP-looking fields, including split
-  // one-digit boxes.
+  // Params: { username, password, oneTimeCode } -- from the FSB vault, or typed
+  // by the user in FSB's sheet, sent by the background; any of them may be
+  // empty. One-time codes go into autocomplete="one-time-code" inputs or
+  // OTP-looking fields, including split one-digit boxes.
   // Returns: { success, filled, fieldsFound } or { success: false, error }.
   // =========================================================================
   const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|passcode|login.?code|sign.?in.?code)([^a-z]|$)/i;
   const OTP_EXCLUDE_PATTERN = /cvv|cvc|csc|card|cc-|zip|postal|phone|promo|coupon|gift/i;
 
-  // The background resolved these values from 1Password for one origin. If the
-  // tab navigated before this message landed, this is another document: refuse
-  // before any value touches the page. A missing origin is refused too.
+  // The background resolved these values for one origin. If the tab navigated
+  // before this message landed, this is another document: refuse before any
+  // value touches the page. A missing origin is refused too.
   function fillOriginRefusal(params, errorCode) {
     const expected = params && typeof params.expectedOrigin === 'string' ? params.expectedOrigin : '';
     if (expected && expected === window.location.origin) return null;
@@ -6059,6 +6068,14 @@ const tools = {
     element.dispatchEvent(new Event('input', { bubbles: true }));
     element.dispatchEvent(new Event('change', { bubbles: true }));
     return element.value === value;
+  }
+
+  // FSB's own reads hide what a fill typed into a secret field, and code and
+  // card fields are drawn as dots too (FSB.markFilledSecret, content/utils.js).
+  function guardFilled(element, mask) {
+    if (typeof FSB !== 'undefined' && FSB && typeof FSB.markFilledSecret === 'function') {
+      FSB.markFilledSecret(element, { mask: mask === true });
+    }
   }
 
   function isOneTimeCodeInput(input) {
@@ -6149,6 +6166,7 @@ const tools = {
 
     if (passwordField && password) {
       credentialSetValue(passwordField, password);
+      guardFilled(passwordField, false);
       filled.push('password');
     }
 
@@ -6158,9 +6176,13 @@ const tools = {
     }
     if (oneTimeCode && codeField) {
       credentialSetValue(codeField, oneTimeCode);
+      guardFilled(codeField, true);
       filled.push('one-time-code');
     } else if (oneTimeCode && splitCode) {
-      splitCode.forEach((input, index) => credentialSetValue(input, oneTimeCode[index]));
+      splitCode.forEach((input, index) => {
+        credentialSetValue(input, oneTimeCode[index]);
+        guardFilled(input, true);
+      });
       filled.push('one-time-code');
     }
 
@@ -6227,10 +6249,16 @@ const tools = {
     }
 
     // Fill card number
-    if (fillField(fieldMap['cc-number'], cardNumber)) filled.push('cc-number');
+    if (fillField(fieldMap['cc-number'], cardNumber)) {
+      guardFilled(fieldMap['cc-number'], true);
+      filled.push('cc-number');
+    }
 
     // Fill CVV/CVC
-    if (fillField(fieldMap['cc-csc'], cvv)) filled.push('cc-csc');
+    if (fillField(fieldMap['cc-csc'], cvv)) {
+      guardFilled(fieldMap['cc-csc'], true);
+      filled.push('cc-csc');
+    }
 
     // Fill expiry -- handle combined and split fields
     if (fieldMap['cc-exp'] && expiryMonth && expiryYear) {

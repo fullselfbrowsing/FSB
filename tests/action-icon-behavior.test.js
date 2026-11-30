@@ -464,7 +464,7 @@ const cutOf = (group, size) => {
       bounded: /bounded:/.test(body)
     };
   }
-  // The fifth state, ask, is the 1Password typed-login sheet's key badge.
+  // The fifth state, ask, is the vault sheet's key badge.
   assertEq(Object.keys(iconStates).length, 5, 'icon defines exactly 5 states');
   // The key IS the form. Under the tool-category model the old phase names
   // (acting / thinking) would misname the animations outright -- orbit means

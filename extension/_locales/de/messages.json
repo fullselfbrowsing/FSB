@@ -4665,15 +4665,6 @@
   "copy_264681c742": {
     "message": "In 1Password speichern"
   },
-  "entry_vault_checking": {
-    "message": "1Password wird geprüft"
-  },
-  "entry_vault_signing_1p": {
-    "message": "Anmeldung mit 1Password"
-  },
-  "entry_vault_filled_1p": {
-    "message": "Aus 1Password ausgefüllt"
-  },
   "entry_vault_signing_typed": {
     "message": "Anmeldung läuft"
   },
@@ -4688,9 +4679,6 @@
   },
   "entry_vault_typed_by_you_agent": {
     "message": "von dir eingegeben · nicht an deinen Agenten gesendet"
-  },
-  "entry_vault_filled_saved": {
-    "message": "Ausgefüllt · in 1Password gespeichert"
   },
   "entry_vault_filled_not_saved": {
     "message": "Ausgefüllt · nicht gespeichert"
@@ -4741,9 +4729,6 @@
   "entry_vault_sheet_hide": {
     "message": "Passwort verbergen"
   },
-  "entry_vault_sheet_no_save": {
-    "message": "Nicht gespeichert · kein Tresor für neue Anmeldedaten festgelegt"
-  },
   "entry_vault_sheet_paused": {
     "message": "Pausiert"
   },
@@ -4753,26 +4738,8 @@
   "entry_vault_sheet_covered": {
     "message": "Teilweise von der Seite verdeckt"
   },
-  "entry_vault_sheet_use_1p": {
-    "message": "Stattdessen 1Password verwenden"
-  },
-  "entry_vault_sheet_add_title": {
-    "message": "In 1Password hinzufügen"
-  },
-  "entry_vault_sheet_add_note": {
-    "message": "Speichere Anmeldedaten für diese Website in 1Password und fahre dann fort."
-  },
   "entry_vault_sheet_type_instead": {
     "message": "Stattdessen hier eingeben"
-  },
-  "entry_vault_sheet_still_missing": {
-    "message": "Für diese Website ist noch nichts gespeichert."
-  },
-  "entry_vault_approve": {
-    "message": "FSB in 1Password erlauben"
-  },
-  "entry_vault_waiting_for_you": {
-    "message": "wartet auf dich"
   },
   "entry_vault_entering_code": {
     "message": "Code wird eingegeben"
@@ -4785,15 +4752,6 @@
   },
   "entry_vault_card_needs_https": {
     "message": "Nicht ausgefüllt · Karten nur über https"
-  },
-  "entry_vault_locked": {
-    "message": "1Password ist gesperrt"
-  },
-  "entry_vault_unlock": {
-    "message": "zum Fortfahren entsperren"
-  },
-  "entry_vault_unreachable": {
-    "message": "1Password nicht erreichbar"
   },
   "entry_vault_filling_card": {
     "message": "Karte wird ausgefüllt"
@@ -5666,5 +5624,47 @@
         "content": "$2"
       }
     }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Deinen FSB-Tresor entsperren"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "Er bleibt entsperrt, bis du den Browser schließt."
+  },
+  "entry_vault_unavailable": {
+    "message": "FSB-Tresor lässt sich nicht öffnen"
+  },
+  "copy_9fee619d39": {
+    "message": "Im FSB-Tresor speichern"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Nicht gespeichert · dein FSB-Tresor ist gesperrt"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Stattdessen FSB-Tresor entsperren"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "Diese Anmeldedaten speichern?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Wähle einen 6-stelligen PIN für deinen FSB-Tresor. FSB fragt jedes Mal einmal danach, wenn du den Browser öffnest."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Nicht jetzt"
+  },
+  "entry_vault_checking_vault": {
+    "message": "FSB-Tresor wird geprüft"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Aus deinem FSB-Tresor ausgefüllt"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Ausgefüllt · in deinem FSB-Tresor gespeichert"
+  },
+  "entry_vault_locked_vault": {
+    "message": "Dein FSB-Tresor ist gesperrt"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "in FSB entsperren"
   }
 }

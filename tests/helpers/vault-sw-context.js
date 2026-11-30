@@ -39,7 +39,7 @@ const VAULT_LIB_LOAD_ORDER = Object.freeze(['xmldom.min.js', 'kdbxweb.min.js', '
 // The vault's own scripts, in the order the service worker imports them.
 const VAULT_MODULE_LOAD_ORDER = Object.freeze([
   'site-match.js', 'totp.js', 'vault-model.js', 'kdbx-engine.js',
-  'vault-store.js', 'vault-keys.js', 'vault-service.js',
+  'vault-store.js', 'vault-keys.js', 'vault-service.js', 'vault-fill.js',
 ]);
 
 const ABSENT_GLOBALS = Object.freeze([

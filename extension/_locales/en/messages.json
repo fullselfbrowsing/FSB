@@ -4665,15 +4665,6 @@
   "copy_264681c742": {
     "message": "Save to 1Password"
   },
-  "entry_vault_checking": {
-    "message": "Checking 1Password"
-  },
-  "entry_vault_signing_1p": {
-    "message": "Signing in with 1Password"
-  },
-  "entry_vault_filled_1p": {
-    "message": "Filled from 1Password"
-  },
   "entry_vault_signing_typed": {
     "message": "Signing in"
   },
@@ -4688,9 +4679,6 @@
   },
   "entry_vault_typed_by_you_agent": {
     "message": "typed by you · not sent to your agent"
-  },
-  "entry_vault_filled_saved": {
-    "message": "Filled · saved to 1Password"
   },
   "entry_vault_filled_not_saved": {
     "message": "Filled · not saved"
@@ -4741,9 +4729,6 @@
   "entry_vault_sheet_hide": {
     "message": "Hide password"
   },
-  "entry_vault_sheet_no_save": {
-    "message": "Not saved · no vault set for new logins"
-  },
   "entry_vault_sheet_paused": {
     "message": "Paused"
   },
@@ -4753,26 +4738,8 @@
   "entry_vault_sheet_covered": {
     "message": "Partly covered by the page"
   },
-  "entry_vault_sheet_use_1p": {
-    "message": "Use 1Password instead"
-  },
-  "entry_vault_sheet_add_title": {
-    "message": "Add it in 1Password"
-  },
-  "entry_vault_sheet_add_note": {
-    "message": "Save a login for this site in 1Password, then continue."
-  },
   "entry_vault_sheet_type_instead": {
     "message": "Type it here instead"
-  },
-  "entry_vault_sheet_still_missing": {
-    "message": "Still nothing saved for this site."
-  },
-  "entry_vault_approve": {
-    "message": "Approve FSB in 1Password"
-  },
-  "entry_vault_waiting_for_you": {
-    "message": "waiting for you"
   },
   "entry_vault_entering_code": {
     "message": "Entering the code"
@@ -4785,15 +4752,6 @@
   },
   "entry_vault_card_needs_https": {
     "message": "Not filled · cards need https"
-  },
-  "entry_vault_locked": {
-    "message": "1Password is locked"
-  },
-  "entry_vault_unlock": {
-    "message": "unlock it to continue"
-  },
-  "entry_vault_unreachable": {
-    "message": "Can't reach 1Password"
   },
   "entry_vault_filling_card": {
     "message": "Filling card"
@@ -5666,5 +5624,47 @@
         "content": "$2"
       }
     }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Unlock your FSB vault"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "It stays unlocked until you close the browser."
+  },
+  "entry_vault_unavailable": {
+    "message": "Can't open your FSB vault"
+  },
+  "copy_9fee619d39": {
+    "message": "Save to FSB vault"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Not saved · your FSB vault is locked"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Unlock your FSB vault instead"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "Save this login?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Choose a 6-digit PIN for your FSB vault. FSB asks for it once each time you open the browser."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Not now"
+  },
+  "entry_vault_checking_vault": {
+    "message": "Checking your FSB vault"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Filled from your FSB vault"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Filled · saved to your FSB vault"
+  },
+  "entry_vault_locked_vault": {
+    "message": "Your FSB vault is locked"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "unlock it in FSB"
   }
 }

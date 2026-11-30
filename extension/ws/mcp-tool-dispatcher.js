@@ -988,6 +988,13 @@ async function handleCaptureScreenshotMessageRoute({ payload = {}, client = null
     if (gateResult) return gateResult;
   }
 
+  // No picture of a tab where FSB's vault sheet is asking the user.
+  const vaultFill = typeof globalThis !== 'undefined' ? globalThis.fsbVaultFill : null;
+  const sheetRefusal = vaultFill && typeof vaultFill.sheetGuard === 'function'
+    ? vaultFill.sheetGuard(resolved.tabId, 'capture_screenshot', true)
+    : null;
+  if (sheetRefusal) return sheetRefusal;
+
   let tab;
   try {
     tab = await getChromeTabsApi().get(resolved.tabId);

@@ -4665,15 +4665,6 @@
   "copy_264681c742": {
     "message": "Guardar en 1Password"
   },
-  "entry_vault_checking": {
-    "message": "Consultando 1Password"
-  },
-  "entry_vault_signing_1p": {
-    "message": "Iniciando sesión con 1Password"
-  },
-  "entry_vault_filled_1p": {
-    "message": "Rellenado desde 1Password"
-  },
   "entry_vault_signing_typed": {
     "message": "Iniciando sesión"
   },
@@ -4688,9 +4679,6 @@
   },
   "entry_vault_typed_by_you_agent": {
     "message": "escrito por ti · no se envía a tu agente"
-  },
-  "entry_vault_filled_saved": {
-    "message": "Rellenado · guardado en 1Password"
   },
   "entry_vault_filled_not_saved": {
     "message": "Rellenado · sin guardar"
@@ -4741,9 +4729,6 @@
   "entry_vault_sheet_hide": {
     "message": "Ocultar contraseña"
   },
-  "entry_vault_sheet_no_save": {
-    "message": "No se guarda · no hay bóveda para nuevos inicios de sesión"
-  },
   "entry_vault_sheet_paused": {
     "message": "En pausa"
   },
@@ -4753,26 +4738,8 @@
   "entry_vault_sheet_covered": {
     "message": "La página lo tapa en parte"
   },
-  "entry_vault_sheet_use_1p": {
-    "message": "Usar 1Password en su lugar"
-  },
-  "entry_vault_sheet_add_title": {
-    "message": "Añádelo en 1Password"
-  },
-  "entry_vault_sheet_add_note": {
-    "message": "Guarda un inicio de sesión para este sitio en 1Password y luego continúa."
-  },
   "entry_vault_sheet_type_instead": {
     "message": "Escribirlo aquí"
-  },
-  "entry_vault_sheet_still_missing": {
-    "message": "Todavía no hay nada guardado para este sitio."
-  },
-  "entry_vault_approve": {
-    "message": "Aprueba FSB en 1Password"
-  },
-  "entry_vault_waiting_for_you": {
-    "message": "esperándote"
   },
   "entry_vault_entering_code": {
     "message": "Introduciendo el código"
@@ -4785,15 +4752,6 @@
   },
   "entry_vault_card_needs_https": {
     "message": "Sin rellenar · las tarjetas requieren https"
-  },
-  "entry_vault_locked": {
-    "message": "1Password está bloqueado"
-  },
-  "entry_vault_unlock": {
-    "message": "desbloquéalo para continuar"
-  },
-  "entry_vault_unreachable": {
-    "message": "No se puede acceder a 1Password"
   },
   "entry_vault_filling_card": {
     "message": "Rellenando la tarjeta"
@@ -5666,5 +5624,47 @@
         "content": "$2"
       }
     }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Desbloquea tu bóveda de FSB"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "Seguirá desbloqueada hasta que cierres el navegador."
+  },
+  "entry_vault_unavailable": {
+    "message": "No se puede abrir tu bóveda de FSB"
+  },
+  "copy_9fee619d39": {
+    "message": "Guardar en la bóveda de FSB"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Sin guardar · tu bóveda de FSB está bloqueada"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Desbloquear la bóveda de FSB"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "¿Guardar este inicio de sesión?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Elige un PIN de 6 dígitos para tu bóveda de FSB. FSB lo pide una vez cada vez que abres el navegador."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Ahora no"
+  },
+  "entry_vault_checking_vault": {
+    "message": "Consultando tu bóveda de FSB"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Rellenado desde tu bóveda de FSB"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Rellenado · guardado en tu bóveda de FSB"
+  },
+  "entry_vault_locked_vault": {
+    "message": "Tu bóveda de FSB está bloqueada"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "desbloquéala en FSB"
   }
 }

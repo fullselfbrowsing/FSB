@@ -55,16 +55,30 @@ const LAYER_LABELS = {
   pageNavigation: 'Page navigation',
   visualSession: 'Visual session contract',
   sessionLookup: 'Session lookup',
-  vault: '1Password',
-  vaultFill: '1Password fill refused',
+  vault: 'FSB vault',
+  vaultFill: 'FSB vault fill refused',
 } as const;
 
-// Error codes from the 1Password tools (fill_credential, use_payment_method,
-// list_credentials, list_payment_methods). Each gets its own guidance, so an
-// agent never reads one as a page problem and retries. None of them ever
-// carries a secret value.
-const VAULT_ERROR_CODE = /^(onepassword_[a-z_]+|credential_[a-z_]+|payment_[a-z_]+|card_[a-z_]+|page_changed|merchant_changed|invalid_request)$/;
-const NEVER_IN_CHAT = 'Never ask for a password, one-time code or card number in chat, and never type one with type_text.';
+// Error codes from the FSB vault tools (fill_credential, use_payment_method,
+// list_credentials, list_payment_methods), the vault built into the FSB
+// extension. Each gets its own guidance, so an agent never reads one as a
+// page problem and retries. None of them ever carries a secret value.
+// vault_sheet_open comes from any tool on a tab where FSB is asking the user.
+const VAULT_ERROR_CODE = /^(vault_[a-z_]+|credential_[a-z_]+|payments?_[a-z_]+|card_[a-z_]+|multiple_credentials|page_changed|merchant_changed|invalid_request|fill_failed)$/;
+// Added to the next action of every vault code, here and in
+// multipleCredentialsResult (tools/vault.ts).
+export const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text.';
+
+// What FSB 0.9.95's vault tools answered without a code. A newer server
+// still meets that extension, so these read as the codes they mean.
+const LEGACY_VAULT_ERRORS: Array<[RegExp, string]> = [
+  [/^No credential found for /, 'credential_not_found'],
+  [/^Payment method not found$/, 'payment_method_not_found'],
+  [/^Payment confirmation requires the FSB sidepanel to be open$/, 'payment_not_approved'],
+  [/^Payment confirmation timed out \(2 minutes\)$/, 'payment_not_approved'],
+  [/^User declined payment fill$/, 'payment_not_approved'],
+  [/^paymentMethodId is required$/, 'invalid_request'],
+];
 
 const CODE_ONLY_ERROR_KEYS = new Set([
   'NO_OWNED_TAB',
@@ -162,6 +176,10 @@ function resolveErrorKey(
   if (explicitCode && VAULT_ERROR_CODE.test(explicitCode)) {
     return explicitCode;
   }
+  if (!explicitCode) {
+    const legacy = LEGACY_VAULT_ERRORS.find(([pattern]) => pattern.test(errorMsg));
+    if (legacy) return legacy[1];
+  }
 
   const lower = errorMsg.toLowerCase();
   if (lower.includes('version mismatch') || lower.includes('package.json') || lower.includes('server.json')) {
@@ -200,23 +218,6 @@ function isBridgeOwnershipError(
   return fsbResult?.bridgeMode === 'disconnected'
     || fsbResult?.hubConnected === false
     || /bridge disconnected|port 7225|relay|disconnected mode/i.test(errorMsg);
-}
-
-// What to do after a 1Password sign-in failed, by the reason the FSB server
-// gives. Each one needs the user first: calling again at once fails the same way.
-function authFailedNextAction(reason: unknown): string {
-  switch (reason) {
-    case 'app_missing':
-      return 'The 1Password desktop app is not installed on this computer. Tell the user, and do not retry until they have installed it and logged in to 1Password from FSB settings.';
-    case 'integration_off':
-      return 'Ask the user to open the 1Password app, go to Settings > Developer, and turn on Integrate with 1Password SDKs. Retry once after they have.';
-    case 'declined':
-      return `The user declined FSB in the 1Password app. Do not retry; ask the user how they want to continue. ${NEVER_IN_CHAT}`;
-    case 'locked':
-      return 'Ask the user to unlock 1Password, then retry once.';
-    default:
-      return 'Ask the user to unlock 1Password or approve FSB in the 1Password app, then retry once.';
-  }
 }
 
 function buildLayeredDetail(
@@ -427,23 +428,64 @@ function buildLayeredDetail(
           ? fsbResult.recoveryHint
           : 'Use list_sessions to see historical sessions, or get_task_status to check for an active session.',
       };
+    case 'vault_locked':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'The FSB vault is locked.',
+        nextAction: fsbResult?.reason === 'sheet_unavailable'
+          ? 'FSB could not ask for the PIN on this page. Ask the user to unlock the vault in FSB\'s side panel or on its Vault page, then retry once.'
+          : 'Call fill_credential or use_payment_method on the agent\'s tab: FSB asks the user for the vault PIN on the page. Otherwise ask the user to unlock the vault in FSB\'s side panel or on its Vault page, then retry once; do not retry in a loop.',
+      };
+    case 'vault_not_configured':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'No FSB vault is set up yet.',
+        nextAction: 'fill_credential still works: FSB lets the user sign in on the page and save the login. For cards, the user can add one, or import a KeePassXC file, on FSB\'s Vault page.',
+      };
+    case 'vault_unavailable':
+    case 'vault_storage_error':
+    case 'vault_status_unavailable':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'FSB could not open its vault.',
+        nextAction: 'Tell the user; FSB\'s Vault page shows what is wrong. Do not retry in a loop.',
+      };
+    case 'vault_unlock_throttled':
+    case 'vault_bad_pin':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'Too many wrong PINs; FSB paused unlocking for a while.',
+        nextAction: 'Do not retry now. Tell the user the vault is locked for a while after wrong PINs.',
+      };
+    case 'vault_sheet_open':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'FSB is asking the user something on this tab (its vault sheet).',
+        nextAction: 'Wait for the user to answer FSB on the page; the pending vault call reports the outcome. Do not click, type or take screenshots on this tab until then.',
+      };
+    case 'payments_disabled':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'Saved cards are turned off in FSB.',
+        nextAction: 'Do not retry. Tell the user; they can turn on Enable Saved Payment Methods on FSB\'s Vault page, or enter the card themselves.',
+      };
     case 'credential_not_found':
       return {
         detected: LAYER_LABELS.vault,
-        why: errorMsg || 'No 1Password login is saved for this site.',
-        nextAction: `Tell the user. They can save a login for this site in 1Password, then you call fill_credential again. ${NEVER_IN_CHAT}`,
+        why: errorMsg || 'No login is saved for this site in the FSB vault.',
+        nextAction: 'Tell the user. They can sign in on the page themselves, or add the login on FSB\'s Vault page; then call fill_credential again.',
       };
     case 'credential_not_provided':
       return {
         detected: LAYER_LABELS.vault,
         why: errorMsg || 'The user did not sign in; nothing was filled.',
-        nextAction: `Do not call fill_credential again on your own. Ask the user how they want to continue, for example by signing in on the page themselves. ${NEVER_IN_CHAT}`,
+        nextAction: 'Do not call fill_credential again on your own. Ask the user how they want to continue, for example by signing in on the page themselves.',
       };
     case 'credential_needs_https':
       return {
         detected: LAYER_LABELS.vaultFill,
         why: errorMsg || 'The login is saved for the https site, and this page is plain http.',
-        nextAction: `Do not retry on this page. Tell the user the sign-in page is not https. ${NEVER_IN_CHAT}`,
+        nextAction: 'Do not retry on this page. Tell the user the sign-in page is not https.',
       };
     case 'credential_domain_mismatch':
       return {
@@ -451,16 +493,24 @@ function buildLayeredDetail(
         why: errorMsg || 'That login is not saved for the site in the tab.',
         nextAction: 'Call list_credentials and pass the credential_id of a login saved for this site, or call fill_credential without one.',
       };
+    case 'multiple_credentials':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'Several saved logins match this site.',
+        nextAction: 'Call list_credentials, then call fill_credential again with credential_id set to the id of the login to use.',
+      };
     case 'payment_not_approved':
       return {
         detected: LAYER_LABELS.vault,
         why: errorMsg || 'The card fill was not approved.',
-        nextAction: `Do not retry the fill. Tell the user the card was not filled and ask how they want to continue. ${NEVER_IN_CHAT}`,
+        nextAction: fsbResult?.reason === 'sidepanel_unavailable'
+          ? 'FSB approves card fills in its side panel, which is not open. Ask the user to open FSB\'s side panel, then call use_payment_method once more.'
+          : 'Do not retry the fill. Tell the user the card was not filled and ask how they want to continue.',
       };
     case 'payment_method_not_found':
       return {
         detected: LAYER_LABELS.vault,
-        why: errorMsg || 'That card is not in the vaults FSB may use.',
+        why: errorMsg || 'That card is not in the FSB vault.',
         nextAction: 'Call list_payment_methods and pass one of its ids.',
       };
     case 'card_requires_https':
@@ -476,59 +526,11 @@ function buildLayeredDetail(
         why: errorMsg || 'The tab moved to another site before the fill; nothing was filled.',
         nextAction: 'Check the page with read_page. Call the tool again only if the tab is on the site the user meant.',
       };
-    case 'onepassword_timeout':
+    case 'fill_failed':
       return {
-        detected: LAYER_LABELS.vault,
-        why: errorMsg || '1Password did not answer in time.',
-        nextAction: 'The 1Password app may be asking the user to approve FSB. Ask them to check it, then retry once.',
-      };
-    case 'onepassword_bridge_offline':
-      return {
-        detected: LAYER_LABELS.vault,
-        why: errorMsg || 'FSB cannot reach its local server, which holds the 1Password connection.',
-        nextAction: 'Ask the user to install or start the FSB local server (npx fsb-mcp-server install --native-host). Do not retry until they have.',
-      };
-    case 'onepassword_bridge_unpaired':
-      return {
-        detected: LAYER_LABELS.vault,
-        why: errorMsg || 'FSB is not paired with its local server.',
-        nextAction: 'Ask the user to open FSB settings so FSB pairs with the local server, then retry once.',
-      };
-    case 'onepassword_server_outdated':
-      return {
-        detected: LAYER_LABELS.vault,
-        why: errorMsg || 'The FSB local server is too old for 1Password.',
-        nextAction: 'Ask the user to update fsb-mcp-server, then retry.',
-      };
-    case 'onepassword_rate_limited':
-      return {
-        detected: LAYER_LABELS.vault,
-        why: errorMsg || '1Password is rate limiting requests.',
-        nextAction: 'Wait a minute before the next 1Password call.',
-      };
-    case 'onepassword_not_configured':
-      return {
-        detected: LAYER_LABELS.vault,
-        why: errorMsg || '1Password is not set up in FSB yet.',
-        nextAction: 'Ask the user to open the Vault page in FSB and press Log in to 1Password. Do not retry until they have.',
-      };
-    case 'onepassword_no_vaults':
-      return {
-        detected: LAYER_LABELS.vault,
-        why: errorMsg || 'FSB can read no 1Password vault.',
-        nextAction: 'Ask the user to open the Vault page in FSB and check which vaults FSB may use (under Advanced). Do not retry until they have.',
-      };
-    case 'onepassword_save_vault_missing':
-      return {
-        detected: LAYER_LABELS.vault,
-        why: errorMsg || 'No 1Password vault is chosen for new logins.',
-        nextAction: 'Ask the user to choose where new logins are saved on the Vault page in FSB. Do not retry until they have.',
-      };
-    case 'onepassword_auth_failed':
-      return {
-        detected: LAYER_LABELS.vault,
-        why: errorMsg || '1Password did not let FSB sign in.',
-        nextAction: authFailedNextAction(fsbResult?.reason),
+        detected: LAYER_LABELS.vaultFill,
+        why: errorMsg || 'FSB could not fill the page.',
+        nextAction: 'Check the page with read_page; the form may have changed. Tell the user if it fails again.',
       };
     case 'no_active_tab':
       return {
@@ -541,7 +543,7 @@ function buildLayeredDetail(
         return {
           detected: LAYER_LABELS.vault,
           why: errorMsg || `Tool returned error code: ${errorKey}.`,
-          nextAction: `Tell the user what happened and ask how to continue; do not retry in a loop. ${NEVER_IN_CHAT}`,
+          nextAction: 'Tell the user what happened and ask how to continue; do not retry in a loop.',
         };
       }
       return {
@@ -602,13 +604,15 @@ export function mapFSBError(
   const validRecoveryTools = getValidRecoveryTools(fsbResult);
   const errorKey = resolveErrorKey(fsbResult, errorMsg);
   const detail = buildLayeredDetail(errorKey, { ...(fsbResult || {}), ...(context || {}) }, errorMsg, validRecoveryTools);
+  const vaultCode = VAULT_ERROR_CODE.test(errorKey);
+  if (vaultCode) detail.nextAction = `${detail.nextAction} ${NEVER_IN_CHAT}`;
   let text = [
     `Detected: ${detail.detected}`,
     `Why: ${detail.why}`,
     `Next action: ${detail.nextAction}`,
   ].join('\n');
   text = appendRawError(text, errorMsg, errorKey);
-  if (VAULT_ERROR_CODE.test(errorKey)) {
+  if (vaultCode) {
     const tail: Record<string, unknown> = { errorCode: errorKey };
     if (typeof fsbResult?.reason === 'string') tail.reason = fsbResult.reason;
     text = `${text}\n\n${JSON.stringify(tail)}`;

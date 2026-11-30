@@ -1269,8 +1269,8 @@
         }
         break;
 
-      // 1Password status pill and the typed-login sheet (vault-pill.js). Only
-      // the top frame draws it.
+      // The vault status pill and the sheet that asks the user
+      // (vault-pill.js). Only the top frame draws it.
       case 'vaultPill':
         if (window !== window.top || !FSB.vaultPill) {
           sendResponse({ success: false, shown: false });

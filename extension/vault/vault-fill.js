@@ -1,0 +1,1133 @@
+/**
+ * Fills from the FSB vault, as the service worker runs them: self.fsbVaultFill.
+ *
+ * MCP's fill_credential and use_payment_method (extension/ws/
+ * mcp-bridge-client.js) come here, and so will autopilot's card fills.
+ * Secrets go one way only: from self.fsbVault (vault-service.js) to the
+ * content script that types them into the page (`send`). No result, pill
+ * state, sheet message or log line carries a password, a one-time code, a
+ * PIN, a card number or a security code.
+ *
+ * The page. Every value is resolved for one origin (scheme, host and
+ * port), read from the tab itself (chrome.tabs.get), never from a tool
+ * argument. The tab is read again before and after each step that may
+ * wait (sameOrigin), and the content script refuses a fill whose
+ * expectedOrigin is not its own document's. Logins saved for https never
+ * fill an http page (credential_needs_https, from site-match.js); cards
+ * are read and filled only on https (card_requires_https).
+ *
+ * Asking the user on the page (the credential sheet). A fill can ask the
+ * user in ui/credential-sheet.html, an extension frame inside the FSB
+ * status pill (content/vault-pill.js), so page scripts never see a key
+ * press. Its modes:
+ *   unlock  the vault is locked, or FSB 0.9.95's vault waits for its PIN:
+ *           the PIN unlocks the vault (and brings the old one over), then
+ *           the fill goes on in the same sheet;
+ *   type    nothing is saved for the site: the user types a login, FSB
+ *           fills it, and saves it to the vault when they leave "Save to
+ *           FSB vault" on;
+ *   create  that save, when there is no vault yet: the user chooses a PIN
+ *           (typed twice in the sheet), FSB makes the vault and saves the
+ *           login. The typed values wait in this worker only until this
+ *           step ends.
+ * Each step waits STEP_TIMEOUT_MS at most, and a whole ask ASK_LIFETIME_MS,
+ * inside the 260 s the MCP server waits; a step already working when the
+ * time runs out finishes and reports what it did. The frame talks to
+ * this worker only over its own port (SHEET_PORT), which background.js
+ * hands to serveSheetPort, and must present the request's nonce; the pill
+ * gives the frame the nonce by postMessage, never in the frame URL, which
+ * the page can read. One ask per tab: a new one replaces the old.
+ *
+ * The sheet opens only for a caller that can wait for it: MCP servers
+ * that send vaultProtocol: 2 wait up to 260 s. An older server gives up
+ * on fill_credential after 15 s, so without it every fill answers at once
+ * (vault_locked, credential_not_found) and opens no sheet.
+ *
+ * While a sheet asks on a tab, sheetGuard refuses tools that could click,
+ * type or take a screenshot there (vault_sheet_open), so an agent can
+ * neither answer the sheet for the user nor see it.
+ *
+ * Cards. Saved cards are used only while Enable Saved Payment Methods is
+ * on (payments_disabled otherwise). FSB asks the user to approve each
+ * card fill in its side panel (requestPaymentConfirmation) before the
+ * card is read: one prompt at a time, with its own request id, two
+ * minutes at most, answered only by the side panel itself.
+ *
+ * Results: fills give { success, ... } with metadata only, as MCP and
+ * autopilot report them; failures carry errorCode, error (English, for
+ * agents) and at most reason, candidates ({ id, title, username, group })
+ * and retryAfterMs. Never a conversion report: those name hosts and card
+ * ids, and are for FSB's own pages.
+ *
+ * createVaultFill(options) makes an instance; options replace what it
+ * uses, for tests: vault (the fsbVault API), chrome (tabs, runtime,
+ * storage), setTimeout, clearTimeout and now (a clock in ms),
+ * stepTimeoutMs, askLifetimeMs and paymentTimeoutMs.
+ *
+ * Loads in the service worker only, after extension/vault/
+ * vault-service.js (self.fsbVault, self.FsbVaultService). Sets
+ * self.FsbVaultFill and self.fsbVaultFill.
+ */
+(function initFsbVaultFill(root) {
+  'use strict';
+
+  const SHEET_PAGE = 'ui/credential-sheet.html';
+  const SHEET_PORT = 'fsb-credential-sheet';
+  const VAULT_PAGE = 'ui/control_panel.html#vault';
+  const STEP_TIMEOUT_MS = 120000;
+  // However often the user goes back and forth between steps, an ask ends
+  // within this, before the MCP server (260 s) stops waiting for it.
+  const ASK_LIFETIME_MS = 240000;
+  const PAYMENT_CONFIRM_TIMEOUT_MS = 120000;
+  const MAX_TYPED_LENGTH = 2048;
+  // New vaults made from the sheet take a 6-digit PIN; the Vault page also
+  // offers 8.
+  const NEW_PIN_LENGTH = 6;
+  // The MCP server that waits long enough for the sheet sends this.
+  const VAULT_PROTOCOL = 2;
+  // Tools a sheet on the tab never blocks, besides read-only ones:
+  // capture_screenshot is read-only but would show the sheet.
+  const BLOCKED_READ_TOOLS = Object.freeze(['capture_screenshot']);
+  const SETTING_PAYMENTS = 'enableSavedPayments';
+
+  function failure(errorCode, error, extra) {
+    return Object.assign({ success: false, errorCode, error }, extra || {});
+  }
+
+  function textOf(value) {
+    return typeof value === 'string' ? value : '';
+  }
+
+  // What an agent may learn from a failure: the code, the English text and
+  // a few plain details, never anything else the vault returned.
+  function toFillFailure(result, fallback) {
+    const out = {
+      success: false,
+      errorCode: (result && typeof result.errorCode === 'string' && result.errorCode) || 'vault_unavailable',
+      error: (result && typeof result.error === 'string' && result.error) || fallback,
+    };
+    if (result && typeof result.reason === 'string') out.reason = result.reason;
+    if (result && typeof result.retryAfterMs === 'number' && result.retryAfterMs > 0) out.retryAfterMs = result.retryAfterMs;
+    if (result && Array.isArray(result.candidates)) {
+      out.candidates = result.candidates.map((candidate) => {
+        const described = {
+          id: textOf(candidate && candidate.id),
+          title: textOf(candidate && candidate.title),
+          username: textOf(candidate && candidate.username),
+        };
+        // The group tells apart copies of one login kept in two groups.
+        const group = textOf(candidate && candidate.group);
+        if (group) described.group = group;
+        return described;
+      }).filter((candidate) => candidate.id);
+    }
+    return out;
+  }
+
+  function filledFields(reply) {
+    return Array.isArray(reply && reply.filled)
+      ? reply.filled.filter((field) => typeof field === 'string')
+      : [];
+  }
+
+  function randomToken(bytes) {
+    const buffer = new Uint8Array(bytes);
+    (root.crypto || globalThis.crypto).getRandomValues(buffer);
+    let out = '';
+    for (let i = 0; i < buffer.length; i += 1) out += (buffer[i] < 16 ? '0' : '') + buffer[i].toString(16);
+    return out;
+  }
+
+  // `hooks.status(state)` reports progress to the on-page status pill. It is
+  // optional, receives no secret values, and its failures never affect a fill.
+  function pill(hooks, state) {
+    if (!hooks || typeof hooks.status !== 'function') return Promise.resolve(null);
+    try {
+      return Promise.resolve(hooks.status(state)).catch(() => null);
+    } catch (_error) {
+      return Promise.resolve(null);
+    }
+  }
+
+  // The pill state for a failed fill: amber for a refusal on purpose, red
+  // for a vault that cannot be opened, nothing for the rest.
+  function failurePhase(result) {
+    const code = result && result.errorCode;
+    if (code === 'multiple_credentials') {
+      return { phase: 'several', count: Array.isArray(result.candidates) ? result.candidates.length : 0 };
+    }
+    if (code === 'credential_needs_https') return { phase: 'not_https' };
+    if (code === 'card_requires_https') return { phase: 'card_needs_https' };
+    if (code === 'page_changed' || code === 'merchant_changed') return { phase: 'page_changed' };
+    if (code === 'vault_locked' || code === 'vault_unlock_throttled') return { phase: 'vault_locked' };
+    if (code === 'vault_unavailable' || code === 'vault_storage_error') return { phase: 'vault_error' };
+    return { phase: 'exit' };
+  }
+
+  function createVaultFill(options) {
+    const opts = options || {};
+    const stepTimeoutMs = Number.isFinite(opts.stepTimeoutMs) ? opts.stepTimeoutMs : STEP_TIMEOUT_MS;
+    const paymentTimeoutMs = Number.isFinite(opts.paymentTimeoutMs) ? opts.paymentTimeoutMs : PAYMENT_CONFIRM_TIMEOUT_MS;
+    const askLifetimeMs = Number.isFinite(opts.askLifetimeMs) ? opts.askLifetimeMs : ASK_LIFETIME_MS;
+    const now = () => (typeof opts.now === 'function' ? opts.now() : Date.now());
+    const setTimer = (fn, ms) => (opts.setTimeout || setTimeout)(fn, ms);
+    const clearTimer = (id) => (opts.clearTimeout || clearTimeout)(id);
+
+    function vault() {
+      const api = opts.vault || root.fsbVault;
+      return api && typeof api === 'object' ? api : null;
+    }
+
+    function chromeApi() {
+      return opts.chrome || root.chrome || null;
+    }
+
+    function extensionId() {
+      const api = chromeApi();
+      return api && api.runtime ? api.runtime.id : '';
+    }
+
+    function extensionUrl(path) {
+      const api = chromeApi();
+      return api && api.runtime && typeof api.runtime.getURL === 'function'
+        ? api.runtime.getURL(path)
+        : 'chrome-extension://' + extensionId() + '/' + path;
+    }
+
+    // One vault call; a vault that did not load, or a call that throws,
+    // answers vault_unavailable.
+    async function vaultCall(method, ...args) {
+      const api = vault();
+      if (!api || typeof api[method] !== 'function') {
+        return { ok: false, errorCode: 'vault_unavailable', error: 'The FSB vault did not load' };
+      }
+      try {
+        const result = await api[method](...args);
+        return result && typeof result === 'object'
+          ? result
+          : { ok: false, errorCode: 'vault_unavailable', error: 'The FSB vault did not answer' };
+      } catch (error) {
+        console.warn('[FSB vault fill] ' + method + ' failed:', (error && (error.code || error.name)) || typeof error);
+        return { ok: false, errorCode: 'vault_unavailable', error: 'The FSB vault did not answer' };
+      }
+    }
+
+    async function tabSite(tabId) {
+      const api = chromeApi();
+      let tab;
+      try {
+        tab = await api.tabs.get(tabId);
+      } catch (_error) {
+        return { error: failure('tab_unavailable', 'Tab ' + tabId + ' could not be loaded') };
+      }
+      if (!tab || !tab.url) return { error: failure('tab_unavailable', 'No URL on the target tab') };
+      try {
+        const parsed = new URL(tab.url);
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+          return { error: failure('unsupported_page', 'Credentials can only be filled on http(s) pages') };
+        }
+        return {
+          url: tab.url,
+          origin: parsed.origin,
+          hostname: parsed.hostname,
+          // What the user is shown: host plus any non-default port, and the
+          // scheme too when the page is not https.
+          label: parsed.protocol === 'https:' ? parsed.host : parsed.origin,
+        };
+      } catch (_error) {
+        return { error: failure('unsupported_page', 'Cannot determine the site from the tab URL') };
+      }
+    }
+
+    // The tab is still on the origin the values were resolved for.
+    async function sameOrigin(tabId, origin) {
+      const now = await tabSite(tabId);
+      return !now.error && now.origin === origin;
+    }
+
+    async function paymentsEnabled() {
+      const api = chromeApi();
+      const local = api && api.storage && api.storage.local;
+      if (!local || typeof local.get !== 'function') return false;
+      try {
+        const stored = await local.get(SETTING_PAYMENTS);
+        return !!(stored && stored[SETTING_PAYMENTS] === true);
+      } catch (_error) {
+        return false;
+      }
+    }
+
+    function paymentsOff() {
+      return failure('payments_disabled',
+        'Saved cards are turned off in FSB (Enable Saved Payment Methods); nothing was read from the FSB vault');
+    }
+
+    // Whether FSB 0.9.95's vault waits for its PIN, with no vault yet.
+    function legacyPinWaiting(status) {
+      const legacy = status && status.legacy;
+      return !!(status && status.state === 'legacy' && legacy && legacy.present && legacy.pinProtected && !legacy.passphrase);
+    }
+
+    function lockedFailure(site) {
+      return failure('vault_locked', 'The FSB vault is locked; nothing was filled on ' + site.hostname);
+    }
+
+    // ---- Lists -------------------------------------------------------------
+
+    /** list_credentials: { success, credentials } with metadata only. */
+    async function listLogins() {
+      const result = await vaultCall('listLogins');
+      if (!result.ok) return toFillFailure(result, 'The FSB vault could not list its logins');
+      const credentials = (Array.isArray(result.logins) ? result.logins : []).map((login) => ({
+        id: textOf(login && login.id),
+        title: textOf(login && login.title),
+        domain: textOf(login && login.domain),
+        domains: Array.isArray(login && login.domains) ? login.domains.filter((d) => typeof d === 'string') : [],
+        username: textOf(login && login.username),
+        hasOneTimeCode: !!(login && login.hasOneTimeCode === true),
+        group: textOf(login && login.group),
+      }));
+      return { success: true, credentials };
+    }
+
+    /** list_payment_methods: { success, paymentMethods } with metadata only. */
+    async function listCards() {
+      if (!(await paymentsEnabled())) return paymentsOff();
+      const result = await vaultCall('listCards');
+      if (!result.ok) return toFillFailure(result, 'The FSB vault could not list its cards');
+      const paymentMethods = (Array.isArray(result.cards) ? result.cards : []).map((card) => ({
+        id: textOf(card && card.id),
+        title: textOf(card && card.title),
+        cardBrand: textOf(card && card.cardBrand) || 'unknown',
+        last4: textOf(card && card.last4),
+        cardholderName: textOf(card && card.cardholderName),
+        expiryMonth: textOf(card && card.expiryMonth),
+        expiryYearLast2: textOf(card && card.expiryYearLast2),
+      }));
+      return { success: true, paymentMethods };
+    }
+
+    // ---- Logins --------------------------------------------------------------
+
+    /**
+     * What to do for a login on site: { login } to fill, { ask: { mode,
+     * ... } } to ask the user on the page, or { failure }. options: itemId,
+     * requireUnique, askUser (typing a login may be offered), canAsk (the
+     * caller waits for the sheet).
+     */
+    async function planLogin(site, options) {
+      const status = await vaultCall('status');
+      if (!status.ok || status.state === 'unavailable') {
+        return { failure: failure('vault_unavailable', 'FSB could not open its vault') };
+      }
+      const canAsk = options.canAsk === true;
+      const canType = canAsk && options.askUser === true && !options.itemId;
+      if (status.state === 'locked' || status.state === 'blocked') {
+        if (!canAsk) return { failure: lockedFailure(site) };
+        return { ask: { mode: 'unlock', pinLength: status.pinLength, retryAfterMs: status.retryAfterMs, typeCanSave: false } };
+      }
+      if (legacyPinWaiting(status)) {
+        if (!canAsk) return { failure: lockedFailure(site) };
+        return { ask: { mode: 'unlock', legacy: true, pinLength: status.pinLength, retryAfterMs: status.retryAfterMs, typeCanSave: false } };
+      }
+      if (status.state !== 'unlocked') {
+        // No vault yet (FSB 0.9.95's vault, if any, opens with a passphrase
+        // or held logins without a PIN): a typed login can make one.
+        if (canType) return { ask: { mode: 'type', canSave: true } };
+        return { failure: failure('credential_not_found', 'No login is saved for ' + site.hostname + ' in the FSB vault') };
+      }
+      const resolved = await vaultCall('resolveLogin', site.url, { itemId: options.itemId, requireUnique: options.requireUnique === true });
+      if (resolved.ok && resolved.login) return { login: resolved.login };
+      if (resolved.errorCode === 'vault_locked') {
+        if (!canAsk) return { failure: lockedFailure(site) };
+        return { ask: { mode: 'unlock', pinLength: status.pinLength, typeCanSave: false } };
+      }
+      if (resolved.errorCode === 'credential_not_found') {
+        // FSB 0.9.95's vault may still hold this login: its PIN brings it over.
+        if (resolved.legacy === true && canAsk) {
+          return { ask: { mode: 'unlock', legacy: true, pinLength: status.pinLength, typeCanSave: true } };
+        }
+        if (canType) return { ask: { mode: 'type', canSave: true } };
+      }
+      return { failure: toFillFailure(resolved, 'No login is saved for ' + site.hostname + ' in the FSB vault') };
+    }
+
+    /**
+     * fill_credential: fills a login from the vault into the tab, or asks
+     * the user on the page (see the file comment). options: itemId,
+     * requireUnique, askUser, client (the MCP client's name, for the pill),
+     * vaultProtocol.
+     */
+    async function fillLoginInTab(tabId, options, send, hooks) {
+      const given = options || {};
+      const site = await tabSite(tabId);
+      if (site.error) return toFillFailure(site.error, 'Tab unavailable');
+      pill(hooks, { phase: 'checking', site: site.label });
+      const plan = await planLogin(site, {
+        itemId: typeof given.itemId === 'string' && given.itemId ? given.itemId : undefined,
+        requireUnique: given.requireUnique === true,
+        askUser: given.askUser === true,
+        canAsk: given.askUser === true && given.vaultProtocol === VAULT_PROTOCOL,
+      });
+      if (plan.login) return fillResolvedLogin(tabId, site, plan.login, send, hooks);
+      if (plan.ask) {
+        return askInTab(tabId, site, send, hooks, Object.assign({
+          purpose: 'login',
+          itemId: typeof given.itemId === 'string' && given.itemId ? given.itemId : undefined,
+          client: typeof given.client === 'string' ? given.client : '',
+        }, plan.ask));
+      }
+      pill(hooks, failurePhase(plan.failure));
+      return plan.failure;
+    }
+
+    // Types one login from the vault into the tab.
+    async function fillResolvedLogin(tabId, site, login, send, hooks) {
+      const who = [login.title, login.username].filter(Boolean).join(' · ');
+      pill(hooks, { phase: 'signing_vault', who });
+      if (!(await sameOrigin(tabId, site.origin))) {
+        pill(hooks, { phase: 'page_changed' });
+        return failure('page_changed', 'The page changed before the login was filled; nothing was filled');
+      }
+      let reply;
+      try {
+        reply = await send(tabId, {
+          action: 'executeAction',
+          tool: 'fillCredentialFields',
+          params: {
+            username: login.username || '',
+            password: login.password || '',
+            oneTimeCode: login.oneTimeCode || '',
+            expectedOrigin: site.origin,
+          },
+        });
+      } catch (error) {
+        pill(hooks, { phase: 'exit' });
+        return failure('fill_failed', 'The page could not be filled: ' + ((error && error.message) || 'no answer'));
+      }
+      const ok = !!reply && reply.success !== false;
+      const out = {
+        success: ok,
+        credentialId: textOf(login.id),
+        title: textOf(login.title),
+        site: site.hostname,
+        filled: filledFields(reply),
+        fieldsFound: (reply && reply.fieldsFound && typeof reply.fieldsFound === 'object') ? reply.fieldsFound : {},
+      };
+      if (!ok) {
+        out.errorCode = (reply && typeof reply.errorCode === 'string' && reply.errorCode) || 'fill_failed';
+        out.error = (reply && typeof reply.error === 'string' && reply.error) || 'Fill failed';
+      }
+      const codeOnly = out.filled.length === 1 && out.filled[0] === 'one-time-code';
+      pill(hooks, ok
+        ? { phase: codeOnly ? 'filled_code' : 'filled_vault', who: codeOnly ? textOf(login.title) : who, chips: out.filled }
+        : failurePhase(out));
+      return out;
+    }
+
+    // ---- The sheet ---------------------------------------------------------
+
+    const pendingAsks = Object.create(null);
+    const asksByTab = Object.create(null);
+
+    function notProvided(site, reason) {
+      return {
+        success: false,
+        errorCode: 'credential_not_provided',
+        reason,
+        error: reason === 'timeout'
+          ? 'Nobody answered FSB on ' + site.hostname + ' within 2 minutes; nothing was filled'
+          : 'The user did not sign in to ' + site.hostname + '; nothing was filled',
+      };
+    }
+
+    function cardNotApproved(reason) {
+      return {
+        success: false,
+        declined: true,
+        reason,
+        errorCode: 'payment_not_approved',
+        error: reason === 'timeout'
+          ? 'Nobody unlocked the FSB vault within 2 minutes; nothing was filled'
+          : 'The user did not unlock the FSB vault; nothing was filled',
+      };
+    }
+
+    // How an ask ends when the user leaves it: cancelled, closed, timeout
+    // or replaced. After a typed fill the fill stands and only the save is
+    // lost.
+    function endedResult(entry, reason) {
+      if (entry.typedResult) {
+        return Object.assign({}, entry.typedResult, { saved: false, saveErrorCode: reason === 'cancelled' ? 'not_now' : reason });
+      }
+      if (entry.purpose === 'card') return cardNotApproved(reason);
+      return notProvided(entry.site, reason);
+    }
+
+    function endedPhase(entry, reason) {
+      if (reason === 'replaced') return null;
+      if (entry.typedResult) return { phase: 'filled_not_saved', chips: entry.typedResult.filled };
+      return { phase: reason === 'closed' ? 'exit' : 'cancelled' };
+    }
+
+    function settleAsk(entry, result, finalState) {
+      if (entry.settled) return;
+      entry.settled = true;
+      entry.held = null;
+      clearTimer(entry.timer);
+      delete pendingAsks[entry.requestId];
+      if (asksByTab[entry.tabId] === entry.requestId) delete asksByTab[entry.tabId];
+      if (finalState) pill(entry.hooks, finalState);
+      if (entry.port) {
+        try { entry.port.disconnect(); } catch (_error) { /* already gone */ }
+        entry.port = null;
+      }
+      entry.resolve(result);
+    }
+
+    function endAsk(entry, reason) {
+      settleAsk(entry, endedResult(entry, reason), endedPhase(entry, reason));
+    }
+
+    // Each step gets its own time limit, cut short by the ask's own. A step
+    // under way when it runs out finishes; resumeWaiting then ends the ask
+    // if nothing moved on.
+    function startStepTimer(entry) {
+      clearTimer(entry.timer);
+      entry.expired = false;
+      const left = Math.max(0, Math.min(stepTimeoutMs, entry.deadline - now()));
+      entry.timer = setTimer(() => {
+        if (entry.busy) {
+          entry.expired = true;
+          return;
+        }
+        endAsk(entry, 'timeout');
+      }, left);
+    }
+
+    // Back to waiting for the user after a step that changed nothing. If the
+    // time ran out or the frame closed meanwhile, the ask ends now. Returns
+    // true when it ended.
+    function resumeWaiting(entry) {
+      entry.busy = false;
+      if (entry.frameClosed) {
+        endAsk(entry, 'closed');
+        return true;
+      }
+      if (!entry.expired) return false;
+      endAsk(entry, 'timeout');
+      return true;
+    }
+
+    // What the sheet needs to show a mode. No secret, and nothing the page
+    // could not see anyway.
+    function modeMessage(entry, type) {
+      const message = { type, mode: entry.mode, site: entry.site.label, client: entry.client };
+      if (entry.mode === 'unlock') {
+        message.pinLength = entry.pinLength;
+        message.legacy = entry.legacy === true;
+        message.canType = entry.purpose === 'login' && !entry.itemId;
+        if (entry.retryAfterMs > 0) message.retryAfterMs = entry.retryAfterMs;
+      } else if (entry.mode === 'type') {
+        message.canSave = entry.canSave === true;
+        message.locked = entry.lockedTyping === true;
+      } else if (entry.mode === 'create') {
+        message.pinLength = NEW_PIN_LENGTH;
+      }
+      return message;
+    }
+
+    // The next step for the user. A frame that closed during the step
+    // before leaves nobody to answer: the ask ends instead.
+    function switchMode(entry, mode, settings) {
+      entry.mode = mode;
+      Object.assign(entry, settings || {});
+      entry.retryAfterMs = 0;
+      entry.busy = false;
+      if (entry.frameClosed) {
+        endAsk(entry, 'closed');
+        return null;
+      }
+      startStepTimer(entry);
+      return modeMessage(entry, 'mode');
+    }
+
+    /**
+     * Opens the sheet on the tab and resolves with how the ask ended: a
+     * fill result for a login, { ok: true } once a card fill's unlock
+     * succeeded, or a failure. settings: purpose ('login' or 'card'), mode,
+     * pinLength, legacy, retryAfterMs, canSave, typeCanSave, itemId,
+     * client.
+     */
+    function askInTab(tabId, site, send, hooks, settings) {
+      const previous = asksByTab[tabId] && pendingAsks[asksByTab[tabId]];
+      if (previous) endAsk(previous, 'replaced');
+      return new Promise((resolve) => {
+        const entry = {
+          requestId: randomToken(16),
+          nonce: randomToken(24),
+          tabId,
+          site,
+          send,
+          hooks,
+          purpose: settings.purpose === 'card' ? 'card' : 'login',
+          mode: settings.mode,
+          pinLength: Number(settings.pinLength) || NEW_PIN_LENGTH,
+          legacy: settings.legacy === true,
+          retryAfterMs: Number(settings.retryAfterMs) || 0,
+          canSave: settings.canSave === true,
+          typeCanSave: settings.typeCanSave === true,
+          lockedTyping: false,
+          itemId: settings.itemId,
+          client: settings.client || '',
+          typedResult: null,
+          held: null,
+          port: null,
+          frameClosed: false,
+          busy: false,
+          expired: false,
+          settled: false,
+          resolve,
+          timer: null,
+          deadline: now() + askLifetimeMs,
+        };
+        pendingAsks[entry.requestId] = entry;
+        asksByTab[tabId] = entry.requestId;
+        startStepTimer(entry);
+        pill(hooks, {
+          phase: 'ask',
+          site: site.label,
+          frameUrl: extensionUrl(SHEET_PAGE),
+          requestId: entry.requestId,
+          nonce: entry.nonce,
+        }).then((reply) => {
+          // No sheet on this page (no content script, or a page FSB cannot
+          // draw on): report what the sheet was for at once instead of
+          // waiting out the timer.
+          if (reply && reply.shown === true) return;
+          if (entry.mode === 'unlock') {
+            settleAsk(entry, Object.assign(lockedFailure(site), { reason: 'sheet_unavailable' }), { phase: 'vault_locked' });
+          } else {
+            settleAsk(entry, failure('credential_not_found',
+              'No login is saved for ' + site.hostname + ' in the FSB vault, and FSB could not ask on this page',
+              { reason: 'sheet_unavailable' }), { phase: 'exit' });
+          }
+        });
+      });
+    }
+
+    function sheetSenderOk(entry, message, sender) {
+      if (!sender || sender.id !== extensionId()) return false;
+      if (!message || typeof message.nonce !== 'string' || message.nonce !== entry.nonce) return false;
+      if (!sender.tab || sender.tab.id !== entry.tabId) return false;
+      if (typeof sender.frameId !== 'number' || sender.frameId <= 0) return false;
+      if (typeof sender.url !== 'string') return false;
+      return sender.url.split(/[?#]/)[0] === extensionUrl(SHEET_PAGE);
+    }
+
+    // After the vault opened: fill, or go on to typing, or report.
+    async function afterUnlock(entry) {
+      if (entry.purpose === 'card') {
+        settleAsk(entry, { ok: true });
+        return null;
+      }
+      const resolved = await vaultCall('resolveLogin', entry.site.url, { itemId: entry.itemId, requireUnique: true });
+      if (entry.settled) return null;
+      if (resolved.ok && resolved.login) {
+        entry.busy = true;
+        const out = await fillResolvedLogin(entry.tabId, entry.site, resolved.login, entry.send, entry.hooks);
+        settleAsk(entry, out);
+        return null;
+      }
+      if (resolved.errorCode === 'credential_not_found' && !entry.itemId) {
+        return switchMode(entry, 'type', { canSave: true, lockedTyping: false });
+      }
+      const failed = toFillFailure(resolved, 'No login is saved for ' + entry.site.hostname + ' in the FSB vault');
+      settleAsk(entry, failed, failurePhase(failed));
+      return null;
+    }
+
+    async function unlockFromSheet(entry, message) {
+      const pin = typeof message.pin === 'string' ? message.pin : '';
+      if (!/^\d{4,8}$/.test(pin)) return { type: 'unlock_failed', errorCode: 'invalid_request' };
+      entry.busy = true;
+      const result = await vaultCall('unlock', pin);
+      if (entry.settled) return null;
+      if (result.ok) return afterUnlock(entry);
+      const code = result.errorCode;
+      if (code === 'vault_bad_pin' || code === 'vault_unlock_throttled' || code === 'invalid_request') {
+        if (resumeWaiting(entry)) return null;
+        const reply = { type: 'unlock_failed', errorCode: code };
+        if (typeof result.attemptsLeft === 'number') reply.attemptsLeft = result.attemptsLeft;
+        if (typeof result.retryAfterMs === 'number' && result.retryAfterMs > 0) reply.retryAfterMs = result.retryAfterMs;
+        return reply;
+      }
+      const failed = toFillFailure(result, 'FSB could not open its vault');
+      settleAsk(entry, failed, failurePhase(failed));
+      return null;
+    }
+
+    // The vault's state when a typed login is to be saved: 'save' (open),
+    // 'create' (no vault yet) or 'locked'.
+    async function saveRoute() {
+      const status = await vaultCall('status');
+      if (!status.ok) return 'failed';
+      if (status.state === 'unlocked') return 'save';
+      if (status.state === 'none' || (status.state === 'legacy' && !legacyPinWaiting(status))) return 'create';
+      if (status.state === 'unavailable') return 'failed';
+      return 'locked';
+    }
+
+    async function saveTyped(entry, out, username, password) {
+      const saved = await vaultCall('saveLogin', entry.site.url, { username, password });
+      out.saved = !!saved.ok;
+      if (saved.ok && typeof saved.id === 'string' && saved.id) out.credentialId = saved.id;
+      if (!saved.ok) out.saveErrorCode = saved.errorCode === 'vault_locked' ? 'vault_locked' : 'save_failed';
+      return out;
+    }
+
+    function finishTyped(entry, out) {
+      settleAsk(entry, out, { phase: out.saved ? 'filled_saved' : 'filled_not_saved', chips: out.filled });
+    }
+
+    async function submitTypedLogin(entry, message) {
+      const username = typeof message.username === 'string' ? message.username : '';
+      const password = typeof message.password === 'string' ? message.password : '';
+      if ((!username && !password) || username.length > MAX_TYPED_LENGTH || password.length > MAX_TYPED_LENGTH) {
+        return { type: 'refused', errorCode: 'invalid_request' };
+      }
+      const site = entry.site;
+      const wantsSave = message.save === true;
+      // A login is saved only with its password; a vault is never made for
+      // a user name alone.
+      const save = wantsSave && entry.canSave && password !== '';
+      entry.busy = true;
+      // A login saved into a vault that does not exist yet needs the sheet
+      // again for the PIN, so the pill keeps the sheet up meanwhile; any
+      // other pill state would take the frame away.
+      const route = save ? await saveRoute() : null;
+      if (entry.settled) return null;
+      if (route !== 'create') pill(entry.hooks, { phase: 'signing_typed', client: entry.client });
+      const stillOnSite = await sameOrigin(entry.tabId, site.origin);
+      // A newer ask on this tab replaced this one meanwhile: it was told
+      // nothing was filled, so nothing is.
+      if (entry.settled) return null;
+      if (!stillOnSite) {
+        settleAsk(entry, failure('page_changed', 'The page changed before the typed login was filled; nothing was filled'),
+          { phase: 'page_changed' });
+        return null;
+      }
+      let reply;
+      try {
+        reply = await entry.send(entry.tabId, {
+          action: 'executeAction',
+          tool: 'fillCredentialFields',
+          params: { username, password, oneTimeCode: '', expectedOrigin: site.origin },
+        });
+      } catch (error) {
+        settleAsk(entry, failure('fill_failed', 'The page could not be filled: ' + ((error && error.message) || 'no answer')), { phase: 'exit' });
+        return null;
+      }
+      const ok = !!reply && reply.success !== false;
+      const out = {
+        success: ok,
+        site: site.hostname,
+        by: 'you',
+        filled: filledFields(reply),
+        fieldsFound: (reply && reply.fieldsFound && typeof reply.fieldsFound === 'object') ? reply.fieldsFound : {},
+        saved: false,
+      };
+      if (!ok) {
+        out.errorCode = (reply && typeof reply.errorCode === 'string' && reply.errorCode) || 'fill_failed';
+        out.error = (reply && typeof reply.error === 'string' && reply.error) || 'Fill failed';
+        settleAsk(entry, out, { phase: out.errorCode === 'page_changed' ? 'page_changed' : 'exit' });
+        return null;
+      }
+      // From here on the fill stands, however the ask ends.
+      entry.typedResult = out;
+      if (!save) {
+        if (entry.lockedTyping) out.saveErrorCode = 'vault_locked';
+        else if (wantsSave) out.saveErrorCode = 'no_password';
+        finishTyped(entry, out);
+        return null;
+      }
+      if (route === 'save') {
+        finishTyped(entry, await saveTyped(entry, out, username, password));
+        return null;
+      }
+      if (route === 'create') {
+        // The vault is made at this first save: the typed values wait here
+        // for the PIN, and nowhere else.
+        entry.held = { username, password };
+        return switchMode(entry, 'create');
+      }
+      out.saveErrorCode = route === 'locked' ? 'vault_locked' : 'save_failed';
+      finishTyped(entry, out);
+      return null;
+    }
+
+    async function createFromSheet(entry, message) {
+      const pin = typeof message.pin === 'string' ? message.pin : '';
+      if (!new RegExp('^\\d{' + NEW_PIN_LENGTH + '}$').test(pin)) return { type: 'refused', errorCode: 'invalid_request' };
+      const held = entry.held;
+      const out = entry.typedResult;
+      if (!held || !out) return { type: 'refused', errorCode: 'invalid_request' };
+      entry.busy = true;
+      // Logins FSB 0.9.95 kept under a passphrase stay there, for the Vault
+      // page to bring over with that passphrase.
+      const made = await vaultCall('setup', pin, { keepLegacy: true });
+      if (entry.settled) return null;
+      if (!made.ok && made.errorCode === 'invalid_request') {
+        if (resumeWaiting(entry)) return null;
+        return { type: 'refused', errorCode: 'invalid_request' };
+      }
+      if (!made.ok) {
+        // A vault made meanwhile (on the Vault page, say) takes the login
+        // if it is open.
+        const route = made.errorCode === 'vault_exists' ? await saveRoute() : 'failed';
+        if (entry.settled) return null;
+        if (route !== 'save') {
+          out.saveErrorCode = route === 'locked' ? 'vault_locked' : 'save_failed';
+          finishTyped(entry, out);
+          return null;
+        }
+      }
+      finishTyped(entry, await saveTyped(entry, out, held.username, held.password));
+      return null;
+    }
+
+    function openVaultPage() {
+      const api = chromeApi();
+      try {
+        const opened = api.tabs.create({ url: extensionUrl(VAULT_PAGE) });
+        if (opened && typeof opened.catch === 'function') opened.catch(() => {});
+      } catch (_error) {
+        // No tab could be opened.
+      }
+    }
+
+    async function handleSheetMessage(entry, message) {
+      if (entry.settled || !message || typeof message.type !== 'string') return null;
+      if (message.type === 'open_vault_page') {
+        openVaultPage();
+        return null;
+      }
+      if (entry.busy) return null;
+      const mode = entry.mode;
+      if (message.type === 'cancel') {
+        endAsk(entry, 'cancelled');
+        return null;
+      }
+      if (mode === 'unlock' && message.type === 'unlock') return unlockFromSheet(entry, message);
+      if (mode === 'unlock' && message.type === 'type_instead' && entry.purpose === 'login' && !entry.itemId) {
+        // Typing while the vault stays locked: nothing can be saved, unless
+        // the vault is open and only FSB 0.9.95's vault waited.
+        return switchMode(entry, 'type', { canSave: entry.typeCanSave, lockedTyping: !entry.typeCanSave });
+      }
+      if (mode === 'type' && message.type === 'submit') return submitTypedLogin(entry, message);
+      if (mode === 'type' && message.type === 'unlock_instead' && entry.lockedTyping) {
+        return switchMode(entry, 'unlock');
+      }
+      if (mode === 'create' && message.type === 'create') return createFromSheet(entry, message);
+      if (mode === 'create' && message.type === 'not_now') {
+        endAsk(entry, 'cancelled');
+        return null;
+      }
+      return { type: 'refused', errorCode: 'invalid_request' };
+    }
+
+    function postSafely(port, message) {
+      try { port.postMessage(message); } catch (_error) { /* the frame went away */ }
+    }
+
+    /** background.js hands every port named SHEET_PORT here. */
+    function serveSheetPort(port) {
+      let entry = null;
+      port.onMessage.addListener((message) => {
+        if (!entry) {
+          const candidate = message && typeof message.requestId === 'string' ? pendingAsks[message.requestId] : null;
+          if (!candidate || candidate.port || candidate.settled || message.type !== 'ready'
+              || !sheetSenderOk(candidate, message, port.sender)) {
+            postSafely(port, { type: 'refused', errorCode: 'untrusted_sender' });
+            return;
+          }
+          entry = candidate;
+          entry.port = port;
+          postSafely(port, modeMessage(entry, 'init'));
+          return;
+        }
+        Promise.resolve(handleSheetMessage(entry, message)).then((reply) => {
+          if (reply && entry.port === port) postSafely(port, reply);
+        }, (error) => {
+          console.warn('[FSB vault fill] a sheet step failed:', (error && (error.code || error.name)) || typeof error);
+          if (!entry.settled) settleAsk(entry, failure('vault_unavailable', 'FSB could not finish this step'), { phase: 'vault_error' });
+        });
+      });
+      port.onDisconnect.addListener(() => {
+        // A closed or navigated frame ends the ask at once. A step already
+        // under way finishes on its own, and the ask ends after it unless
+        // that step settled it.
+        if (!entry || entry.port !== port || entry.settled) return;
+        if (entry.busy) entry.frameClosed = true;
+        else endAsk(entry, 'closed');
+      });
+    }
+
+    /**
+     * While a sheet asks on tabId: a refusal for a tool that could click,
+     * type or capture there (every tool that is not read-only, and
+     * capture_screenshot), else null.
+     */
+    function sheetGuard(tabId, tool, readOnly) {
+      const requestId = asksByTab[tabId];
+      const entry = requestId && pendingAsks[requestId];
+      if (!entry || entry.settled) return null;
+      if (readOnly === true && BLOCKED_READ_TOOLS.indexOf(tool) < 0) return null;
+      return failure('vault_sheet_open',
+        'FSB is asking the user something on this tab (its vault sheet); ' + (tool || 'this tool') + ' waits until they answer');
+    }
+
+    function sheetOpenOn(tabId) {
+      const requestId = asksByTab[tabId];
+      return !!(requestId && pendingAsks[requestId] && !pendingAsks[requestId].settled);
+    }
+
+    // ---- Cards ---------------------------------------------------------------
+
+    let pendingPayment = null;
+
+    // Answers come only from FSB's side panel (no tab, at ui/sidepanel.html).
+    function fromSidePanel(sender) {
+      const service = root.FsbVaultService;
+      return !!(service && typeof service.pageOfSender === 'function'
+        && service.pageOfSender(sender, extensionId()) === 'side_panel');
+    }
+
+    /**
+     * Asks the side panel to approve a card fill. Resolves { approved,
+     * reason }. Each prompt carries its own request id, which the answer
+     * must echo, and only one prompt is open at a time: one click can never
+     * approve two fills. The side panel answers the request with { shown:
+     * true } once the prompt is on screen; any other answer (another page,
+     * or none) settles at once as sidepanel_unavailable instead of waiting
+     * out the 2 minutes.
+     */
+    function requestPaymentConfirmation(details) {
+      if (pendingPayment) pendingPayment({ approved: false, reason: 'replaced' });
+      const api = chromeApi();
+      return new Promise((resolve) => {
+        let settled = false;
+        const requestId = randomToken(12);
+        const timeoutId = setTimer(() => settle({ approved: false, reason: 'timeout' }), paymentTimeoutMs);
+        function settle(value) {
+          if (settled) return;
+          settled = true;
+          clearTimer(timeoutId);
+          api.runtime.onMessage.removeListener(handler);
+          if (pendingPayment === settle) pendingPayment = null;
+          resolve(value);
+        }
+        function handler(request, sender, sendResponse) {
+          if (!request || request.requestId !== requestId || request.paymentMethodId !== details.paymentMethodId) return;
+          if (request.action !== 'paymentFillApproved' && request.action !== 'paymentFillDenied') return;
+          if (!fromSidePanel(sender)) return;
+          sendResponse({ received: true });
+          settle(request.action === 'paymentFillApproved' ? { approved: true } : { approved: false, reason: 'user_declined' });
+        }
+        pendingPayment = settle;
+        api.runtime.onMessage.addListener(handler);
+        let sent;
+        try {
+          sent = api.runtime.sendMessage({
+            action: 'paymentFillConfirmation',
+            requestId,
+            paymentMethodId: details.paymentMethodId,
+            cardBrand: details.cardBrand || 'unknown',
+            last4: details.last4 || '****',
+            title: details.title || '',
+            expiryMonth: details.expiryMonth || '',
+            expiryYearLast2: details.expiryYearLast2 || '',
+            merchantDomain: details.merchantDomain,
+          });
+        } catch (_error) {
+          sent = Promise.reject(new Error('no listener'));
+        }
+        Promise.resolve(sent).then((reply) => {
+          if (!reply || reply.shown !== true) settle({ approved: false, reason: 'sidepanel_unavailable' });
+        }, () => settle({ approved: false, reason: 'sidepanel_unavailable' }));
+      });
+    }
+
+    /**
+     * use_payment_method: fills a card from the vault into the tab's
+     * checkout after the user approved it in FSB's side panel. options:
+     * askUser and vaultProtocol (a locked vault is unlocked on the page
+     * first, as for logins), client.
+     */
+    async function fillCardInTab(tabId, itemId, send, options, hooks) {
+      const given = options || {};
+      if (!(await paymentsEnabled())) return paymentsOff();
+      const site = await tabSite(tabId);
+      if (site.error) return toFillFailure(site.error, 'Tab unavailable');
+      if (site.origin.indexOf('https:') !== 0) {
+        pill(hooks, { phase: 'card_needs_https' });
+        return failure('card_requires_https',
+          'Cards are filled only on https pages, and ' + site.label + ' is not https; nothing was read from the FSB vault',
+          { merchantDomain: site.label });
+      }
+      pill(hooks, { phase: 'checking', site: site.label });
+      const status = await vaultCall('status');
+      if (!status.ok || status.state === 'unavailable') {
+        const broken = failure('vault_unavailable', 'FSB could not open its vault');
+        pill(hooks, failurePhase(broken));
+        return broken;
+      }
+      if (status.state === 'locked' || status.state === 'blocked' || legacyPinWaiting(status)) {
+        const canAsk = given.askUser === true && given.vaultProtocol === VAULT_PROTOCOL;
+        if (!canAsk) {
+          const locked = lockedFailure(site);
+          pill(hooks, failurePhase(locked));
+          return locked;
+        }
+        const unlocked = await askInTab(tabId, site, send, hooks, {
+          purpose: 'card',
+          mode: 'unlock',
+          legacy: legacyPinWaiting(status),
+          pinLength: status.pinLength,
+          retryAfterMs: status.retryAfterMs,
+          client: typeof given.client === 'string' ? given.client : '',
+        });
+        if (!unlocked || unlocked.ok !== true) return unlocked;
+        pill(hooks, { phase: 'checking', site: site.label });
+      } else if (status.state !== 'unlocked') {
+        const none = failure('payment_method_not_found', 'No cards are saved in the FSB vault');
+        pill(hooks, failurePhase(none));
+        return none;
+      }
+
+      // Metadata only until the fill is approved.
+      const described = await vaultCall('describeCard', String(itemId || ''));
+      if (!described.ok || !described.card) {
+        const missing = toFillFailure(described, 'That card is not in the FSB vault');
+        pill(hooks, failurePhase(missing));
+        return missing;
+      }
+      const card = described.card;
+      const who = [card.title, card.last4].filter(Boolean).join(' · ');
+      const confirm = await requestPaymentConfirmation({
+        paymentMethodId: String(itemId),
+        cardBrand: card.cardBrand,
+        last4: card.last4,
+        title: card.title,
+        expiryMonth: card.expiryMonth,
+        expiryYearLast2: card.expiryYearLast2,
+        merchantDomain: site.label,
+      });
+      if (!confirm.approved) {
+        const reason = confirm.reason || 'user_declined';
+        pill(hooks, { phase: 'exit' });
+        return {
+          success: false,
+          declined: true,
+          reason,
+          errorCode: 'payment_not_approved',
+          error: reason === 'sidepanel_unavailable'
+            ? 'Card fills are approved in the FSB side panel, which is not open; nothing was filled'
+            : (reason === 'timeout'
+              ? 'Nobody answered FSB\'s card prompt within 2 minutes; nothing was filled'
+              : (reason === 'replaced' ? 'Another card fill replaced this one; nothing was filled' : 'The user declined the card fill')),
+        };
+      }
+      pill(hooks, { phase: 'filling_card', who });
+
+      // The fill was approved for this origin. Check before reading the
+      // card, and again after.
+      const merchantChanged = failure('merchant_changed', 'The page changed after approval; the card was not filled');
+      if (!(await sameOrigin(tabId, site.origin))) {
+        pill(hooks, failurePhase(merchantChanged));
+        return merchantChanged;
+      }
+      const resolved = await vaultCall('resolveCard', String(itemId));
+      if (!resolved.ok || !resolved.details) {
+        const unread = toFillFailure(resolved, 'FSB could not read the card from its vault');
+        pill(hooks, failurePhase(unread));
+        return unread;
+      }
+      if (!(await sameOrigin(tabId, site.origin))) {
+        pill(hooks, failurePhase(merchantChanged));
+        return merchantChanged;
+      }
+      const details = resolved.details;
+      const billing = details.billingAddress || {};
+      let reply;
+      try {
+        reply = await send(tabId, {
+          action: 'executeAction',
+          tool: 'fillPaymentFields',
+          params: {
+            expectedOrigin: site.origin,
+            cardNumber: details.cardNumber || '',
+            expiryMonth: details.expiryMonth || '',
+            expiryYear: details.expiryYear || '',
+            cvv: details.cvv || '',
+            cardholderName: details.cardholderName || '',
+            // fillPaymentFields reads billing from this nested shape.
+            billingAddress: (billing.line1 || billing.city || billing.postalCode || billing.country) ? {
+              line1: billing.line1 || '',
+              line2: billing.line2 || '',
+              city: billing.city || '',
+              region: billing.region || '',
+              postalCode: billing.postalCode || '',
+              country: billing.country || '',
+            } : null,
+          },
+        });
+      } catch (error) {
+        pill(hooks, { phase: 'exit' });
+        return failure('fill_failed', 'The checkout could not be filled: ' + ((error && error.message) || 'no answer'));
+      }
+      const ok = !!reply && reply.success !== false;
+      const out = {
+        success: ok,
+        paymentMethodId: String(itemId),
+        title: textOf(card.title),
+        cardBrand: textOf(card.cardBrand),
+        last4: textOf(card.last4),
+        merchantDomain: site.label,
+        filled: filledFields(reply),
+        totalFieldsDetected: (reply && Number(reply.totalFieldsDetected)) || 0,
+      };
+      if (!ok) {
+        out.errorCode = (reply && typeof reply.errorCode === 'string' && reply.errorCode) || 'fill_failed';
+        out.error = (reply && typeof reply.error === 'string' && reply.error) || 'Payment fill failed';
+      }
+      pill(hooks, ok ? { phase: 'card_filled', who, chips: out.filled } : failurePhase(out));
+      return out;
+    }
+
+    return Object.freeze({
+      listLogins,
+      listCards,
+      fillLoginInTab,
+      fillCardInTab,
+      requestPaymentConfirmation,
+      serveSheetPort,
+      sheetGuard,
+      sheetOpenOn,
+      paymentsEnabled,
+    });
+  }
+
+  const api = Object.freeze({
+    SHEET_PAGE,
+    SHEET_PORT,
+    STEP_TIMEOUT_MS,
+    ASK_LIFETIME_MS,
+    NEW_PIN_LENGTH,
+    VAULT_PROTOCOL,
+    createVaultFill,
+  });
+
+  root.FsbVaultFill = api;
+  root.fsbVaultFill = createVaultFill();
+})(typeof globalThis !== 'undefined' ? globalThis : self);

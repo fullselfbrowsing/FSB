@@ -4665,15 +4665,6 @@
   "copy_264681c742": {
     "message": "1Password に保存"
   },
-  "entry_vault_checking": {
-    "message": "1Password を確認中"
-  },
-  "entry_vault_signing_1p": {
-    "message": "1Password でサインイン中"
-  },
-  "entry_vault_filled_1p": {
-    "message": "1Password から入力しました"
-  },
   "entry_vault_signing_typed": {
     "message": "サインイン中"
   },
@@ -4688,9 +4679,6 @@
   },
   "entry_vault_typed_by_you_agent": {
     "message": "あなたが入力 · エージェントには送信されません"
-  },
-  "entry_vault_filled_saved": {
-    "message": "入力済み · 1Password に保存しました"
   },
   "entry_vault_filled_not_saved": {
     "message": "入力済み · 保存していません"
@@ -4741,9 +4729,6 @@
   "entry_vault_sheet_hide": {
     "message": "パスワードを隠す"
   },
-  "entry_vault_sheet_no_save": {
-    "message": "保存しません · 新しいログイン情報の保存先の保管庫が未設定です"
-  },
   "entry_vault_sheet_paused": {
     "message": "一時停止中"
   },
@@ -4753,26 +4738,8 @@
   "entry_vault_sheet_covered": {
     "message": "ページで一部が隠れています"
   },
-  "entry_vault_sheet_use_1p": {
-    "message": "代わりに 1Password を使う"
-  },
-  "entry_vault_sheet_add_title": {
-    "message": "1Password に追加する"
-  },
-  "entry_vault_sheet_add_note": {
-    "message": "このサイトのログイン情報を 1Password に保存してから続行してください。"
-  },
   "entry_vault_sheet_type_instead": {
     "message": "代わりにここで入力する"
-  },
-  "entry_vault_sheet_still_missing": {
-    "message": "このサイトにはまだ何も保存されていません。"
-  },
-  "entry_vault_approve": {
-    "message": "1Password で FSB を許可してください"
-  },
-  "entry_vault_waiting_for_you": {
-    "message": "あなたの操作待ち"
   },
   "entry_vault_entering_code": {
     "message": "コードを入力中"
@@ -4785,15 +4752,6 @@
   },
   "entry_vault_card_needs_https": {
     "message": "入力していません · カードには https が必要です"
-  },
-  "entry_vault_locked": {
-    "message": "1Password がロックされています"
-  },
-  "entry_vault_unlock": {
-    "message": "ロックを解除して続行"
-  },
-  "entry_vault_unreachable": {
-    "message": "1Password に接続できません"
   },
   "entry_vault_filling_card": {
     "message": "カードを入力中"
@@ -5666,5 +5624,47 @@
         "content": "$2"
       }
     }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "FSB 保管庫のロックを解除"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "ブラウザーを閉じるまでロック解除されたままです。"
+  },
+  "entry_vault_unavailable": {
+    "message": "FSB 保管庫を開けません"
+  },
+  "copy_9fee619d39": {
+    "message": "FSB 保管庫に保存"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "保存しません · FSB 保管庫がロックされています"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "代わりに FSB 保管庫のロックを解除する"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "このログイン情報を保存しますか？"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "FSB 保管庫用に 6 桁の PIN を選んでください。FSB はブラウザーを開くたびに 1 回だけ PIN を求めます。"
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "今はしない"
+  },
+  "entry_vault_checking_vault": {
+    "message": "FSB 保管庫を確認中"
+  },
+  "entry_vault_filled_vault": {
+    "message": "FSB 保管庫から入力しました"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "入力済み · FSB 保管庫に保存しました"
+  },
+  "entry_vault_locked_vault": {
+    "message": "FSB 保管庫がロックされています"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "FSB でロックを解除してください"
   }
 }

@@ -2125,6 +2125,15 @@ class MCPBridgeClient {
     const tabId = resolved.tabId;
     const tab = { id: tabId };
 
+    // While FSB's vault sheet asks the user on this tab (a PIN, a login),
+    // nothing may click, type or take a screenshot there
+    // (vault/vault-fill.js sheetGuard).
+    const vaultFill = typeof globalThis !== 'undefined' ? globalThis.fsbVaultFill : null;
+    const sheetRefusal = vaultFill && typeof vaultFill.sheetGuard === 'function'
+      ? vaultFill.sheetGuard(tabId, toolName, !!(toolDef && toolDef._readOnly === true))
+      : null;
+    if (sheetRefusal) return sheetRefusal;
+
     // Phase 256 Plan 03 -- implicit visual-session lifecycle tick.
     // Runs AFTER resolveAgentTabOrError approves the tab + agent pairing
     // (v0.9.60 ownership gate) and BEFORE the underlying executeFn fires.
@@ -3131,27 +3140,28 @@ class MCPBridgeClient {
   }
 
   // --------------------------------------------------------------------------
-  // Credential handlers -- 1Password via the FSB local server.
-  // Results carry ids, titles, hosts, usernames, vault names, and card brand,
-  // last 4, cardholder name, and expiry only.
-  // Passwords, one-time codes, card numbers, and CVVs go from the server to
-  // the page fill and are never part of a reply on this socket.
+  // Credential handlers -- the FSB vault built into the extension
+  // (vault/vault-service.js), filled through vault/vault-fill.js.
+  // Results carry ids, titles, hosts, usernames, groups, and card brand,
+  // last 4, cardholder name, and expiry only. Passwords, one-time codes,
+  // PINs, card numbers, and CVVs go from the vault to the page fill and are
+  // never part of a reply on this socket.
   // --------------------------------------------------------------------------
 
-  _onePassword() {
-    return (typeof globalThis !== 'undefined' && globalThis.fsbOnePassword) || null;
+  _vaultFill() {
+    return (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
   }
 
-  _onePasswordFailure(result, fallback) {
-    const out = {
-      success: false,
-      errorCode: (result && result.errorCode) || 'onepassword_request_failed',
-      error: (result && result.error) || fallback,
-    };
-    // Why a sign-in failed (locked, declined, app_missing): the agent's next step depends on it.
-    if (result && typeof result.reason === 'string') out.reason = result.reason;
-    if (result && Array.isArray(result.candidates)) out.candidates = result.candidates;
-    return out;
+  _vaultMissing() {
+    return { success: false, errorCode: 'vault_unavailable', error: 'The FSB vault did not load' };
+  }
+
+  // Servers that wait long enough for FSB to ask the user on the page send
+  // vaultProtocol 2; without it a fill answers at once and asks nothing.
+  _vaultProtocolOf(payload) {
+    const params = (payload && payload.params) || payload || {};
+    const given = params.vaultProtocol !== undefined ? params.vaultProtocol : (payload && payload.vaultProtocol);
+    return given === 2 ? 2 : 1;
   }
 
   async _resolveAgentTab(payload) {
@@ -3165,36 +3175,29 @@ class MCPBridgeClient {
   }
 
   async _handleListCredentials() {
-    const onePassword = this._onePassword();
-    if (!onePassword) return { success: false, errorCode: 'onepassword_unavailable', error: '1Password support did not load' };
-    const response = await onePassword.listLogins();
-    if (!response || !response.ok) return this._onePasswordFailure(response, 'Failed to list 1Password logins');
-    const credentials = (response.logins || []).map(c => ({
-      id: String(c.id || ''),
-      title: String(c.title || ''),
-      domain: Array.isArray(c.domains) && c.domains.length ? String(c.domains[0]) : '',
-      domains: Array.isArray(c.domains) ? c.domains.map(String) : [],
-      username: String(c.username || ''),
-    }));
-    return { success: true, credentials };
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
+    // No vault yet lists as an empty success; a locked one fails with
+    // vault_locked, and fill_credential then asks for the PIN on the page.
+    return vaultFill.listLogins();
   }
 
   async _handleFillCredential(payload) {
-    const onePassword = this._onePassword();
-    if (!onePassword) return { success: false, errorCode: 'onepassword_unavailable', error: '1Password support did not load' };
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
     const resolved = await this._resolveAgentTab(payload);
     if (resolved.success === false) {
       return resolved;
     }
     const params = (payload && payload.params) || payload || {};
-    const itemId = typeof params.credentialId === 'string' ? params.credentialId : undefined;
+    const itemId = typeof params.credentialId === 'string' && params.credentialId ? params.credentialId : undefined;
     const tabId = resolved.tabId;
     const client = await this._visualClientLabel(tabId);
-    // With nothing saved for the site, the user may type a login on the page
-    // (askUser). The agent never sees what they type.
-    return onePassword.fillLoginInTab(
+    // The user may unlock the vault, or type a login, on the page (askUser).
+    // The agent never sees what they type.
+    return vaultFill.fillLoginInTab(
       tabId,
-      { itemId, requireUnique: true, askUser: true, client },
+      { itemId, requireUnique: true, askUser: true, client, vaultProtocol: this._vaultProtocolOf(payload) },
       (target, message) => this._sendToContentScript(target, message),
       this._vaultPillHooks(tabId, client),
     );
@@ -3213,8 +3216,8 @@ class MCPBridgeClient {
     }
   }
 
-  // Status pill updates for 1Password work on the tab, plus the toolbar key
-  // badge while the page asks the user to type a login.
+  // Status pill updates for vault fills on the tab, plus the toolbar key
+  // badge while the page asks the user something.
   _vaultPillHooks(tabId, client) {
     const icon = globalThis.fsbActionIcon;
     return {
@@ -3228,40 +3231,31 @@ class MCPBridgeClient {
   }
 
   async _handleListPayments() {
-    const onePassword = this._onePassword();
-    if (!onePassword) return { success: false, errorCode: 'onepassword_unavailable', error: '1Password support did not load' };
-    const response = await onePassword.listCards();
-    if (!response || !response.ok) return this._onePasswordFailure(response, 'Failed to list 1Password cards');
-    const paymentMethods = (response.cards || []).map(pm => ({
-      id: String(pm.id || ''),
-      title: String(pm.title || ''),
-      cardBrand: String(pm.cardBrand || 'unknown'),
-      last4: String(pm.last4 || ''),
-      cardholderName: String(pm.cardholderName || ''),
-      expiryMonth: String(pm.expiryMonth || ''),
-      expiryYearLast2: String(pm.expiryYearLast2 || ''),
-    }));
-    return { success: true, paymentMethods };
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
+    // payments_disabled while Enable Saved Payment Methods is off.
+    return vaultFill.listCards();
   }
 
   async _handleUsePaymentMethod(payload) {
-    const { paymentMethodId } = payload || {};
-    if (!paymentMethodId) return { success: false, error: 'paymentMethodId is required' };
-    const onePassword = this._onePassword();
-    if (!onePassword) return { success: false, errorCode: 'onepassword_unavailable', error: '1Password support did not load' };
+    const params = (payload && payload.params) || payload || {};
+    const paymentMethodId = params.paymentMethodId;
+    if (!paymentMethodId) return { success: false, errorCode: 'invalid_request', error: 'paymentMethodId is required' };
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
     const resolved = await this._resolveAgentTab(payload);
     if (resolved.success === false) {
       return resolved;
     }
-    // Over MCP the agent asks the user in its own app before this call, so
-    // FSB shows status only (confirm: 'agent'); autopilot keeps the side panel.
+    // FSB asks the user to approve the card fill in its side panel before
+    // the card is read; a locked vault is unlocked on the page first.
     const tabId = resolved.tabId;
     const client = await this._visualClientLabel(tabId);
-    return onePassword.fillCardInTab(
+    return vaultFill.fillCardInTab(
       tabId,
       String(paymentMethodId),
       (target, message) => this._sendToContentScript(target, message),
-      { confirm: 'agent' },
+      { askUser: true, client, vaultProtocol: this._vaultProtocolOf(payload) },
       this._vaultPillHooks(tabId, client),
     );
   }
