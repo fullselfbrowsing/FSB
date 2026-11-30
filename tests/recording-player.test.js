@@ -9,6 +9,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
+const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
@@ -84,4 +85,26 @@ test('the side panel opens the player for the session it lists', () => {
   assert.match(sidepanelJs, /chrome\.runtime\.getURL\('ui\/recording-player\.html\?session=' \+ encodeURIComponent\(sessionId\)\)/);
   assert.match(sidepanelJs, /closest\('\.history-watch-btn'\)/);
   assert.match(sidepanelJs, /fsbPageRecordingIndex/);
+});
+
+test('picking a tab pauses the tab that was playing', () => {
+  const start = pageJs.indexOf("chip.addEventListener('click'");
+  const handler = pageJs.slice(start, pageJs.indexOf('track.chip = chip;', start));
+  // seekTo pauses only a track it replaces; the handler has already swapped model.active.
+  assert.match(handler, /if \(model\.active && model\.active !== track\) model\.active\.player\.pause\(\);\s*model\.active = track;/);
+});
+
+test('the history list re-renders only when the set of recorded sessions changes', () => {
+  const start = sidepanelJs.indexOf('function recordedSessionIds(');
+  assert.ok(start !== -1, 'recordedSessionIds is defined');
+  const source = sidepanelJs.slice(start, sidepanelJs.indexOf('\n}\n', start) + 2);
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(source, ctx);
+  const ids = ctx.recordedSessionIds;
+  assert.equal(ids({ b: { durationMs: 1 }, a: { state: 'recording' } }), ids({ a: { state: 'ready' }, b: { durationMs: 9 } }),
+    'new values for the same sessions change nothing on screen');
+  assert.notEqual(ids({ a: {} }), ids({ a: {}, b: {} }));
+  assert.equal(ids(undefined), '');
+  assert.match(sidepanelJs, /if \(recordedSessionIds\(change\.oldValue\) === recordedSessionIds\(change\.newValue\)\) return;/);
 });

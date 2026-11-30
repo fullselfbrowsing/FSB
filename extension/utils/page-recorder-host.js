@@ -36,6 +36,10 @@
   var PENDING_END_MS = 2000;
   var HELLO_FALLBACK_MS = 1000;
   var DEFAULT_RETENTION_DAYS = 30;
+  // The longest an action waits for its recording to start. The work goes on
+  // after that; the action never waits on a stalled injection or database.
+  var START_BUDGET_MS = 1500;
+  var ROLLED_OVER = 'history-rolled-over';
 
   var _deps = {
     chrome: null,
@@ -43,6 +47,7 @@
     now: function () { return Date.now(); },
     setTimeout: function (fn, ms) { return setTimeout(fn, ms); },
     clearTimeout: function (handle) { clearTimeout(handle); },
+    startBudgetMs: START_BUDGET_MS,
     recorder: function () { return globalScope.fsbMcpSessionRecorder || null; },
     journal: function () { return globalScope.FsbMcpLatticeJournal || null; },
     logger: function () { return globalScope.automationLogger || null; }
@@ -274,7 +279,10 @@
     var pending = (async function () {
       var reuse = await store().findRecordingByCorrelation(correlation);
       var row = null;
+      // A recording closed because its history row rolled over stays closed:
+      // reopening it would keep the old row's link and roll over again.
       if (reuse && !reuse.truncated && reuse.status === store().STATUS_FINISHED &&
+          reuse.endReason !== ROLLED_OVER &&
           now() - (reuse.endedAt || 0) < REJOIN_WINDOW_MS) {
         row = await store().reopenRecording(reuse.id);
       }
@@ -389,7 +397,7 @@
     await linkRecording(rec, null);
     delete _state.recordings[rec.correlation];
     persistSoon();
-    await store().finishRecording(rec.recordingId, now()).catch(function (error) { warn('finish failed', error); });
+    await store().finishRecording(rec.recordingId, now(), reason || 'finished').catch(function (error) { warn('finish failed', error); });
     indexSoon();
   }
 
@@ -432,7 +440,7 @@
     if (rec.historySessionId && rec.driver === 'mcp' && !rec.recordingRunId) {
       // A legacy MCP session rolled over to a new history row: close this
       // recording; the next action starts one for the new row.
-      await finalizeRecording(rec, 'history-rolled-over');
+      await finalizeRecording(rec, ROLLED_OVER);
       return rec.historySessionId;
     }
     rec.historySessionId = id;
@@ -622,7 +630,21 @@
   // Action hooks
   // ---------------------------------------------------------------------------
 
-  async function noteActionStart(input) {
+  // Both drivers await this before running the action, so it resolves within
+  // the start budget even when the injection or the database stalls (a page
+  // showing a JS dialog takes no injection until it closes).
+  function noteActionStart(input) {
+    var work = startAction(input);
+    var timer = null;
+    var budget = new Promise(function (resolve) {
+      timer = _deps.setTimeout(resolve, _deps.startBudgetMs);
+    });
+    return Promise.race([work, budget]).then(function () {
+      if (timer !== null) _deps.clearTimeout(timer);
+    });
+  }
+
+  async function startAction(input) {
     var info = input || {};
     try {
       await restored();
@@ -799,25 +821,29 @@
   // Chrome event wiring
   // ---------------------------------------------------------------------------
 
+  // A navigation can be the event that wakes a stopped service worker, so the
+  // saved state is restored before deciding whether this tab is recorded.
   function onCommitted(details) {
-    if (!details || details.frameId !== 0 || details.documentLifecycle === 'prerender') return;
-    var found = recordingForTab(details.tabId);
-    if (!found || !found.track.live) return;
-    var verdict = recordableUrl(details.url);
-    if (!verdict.ok) {
-      appendMarker(found.rec, found.track, 'gap', { reason: verdict.reason, origin: verdict.origin });
-      return;
-    }
-    inject(details.tabId, details.documentId || null);
-    if (details.documentId) {
-      var documentId = details.documentId;
-      _deps.setTimeout(function () {
-        if (!_helloSeen.has(documentId) && recordingForTab(details.tabId)) {
-          _injecting.delete(details.tabId + ':' + documentId);
-          inject(details.tabId, documentId);
-        }
-      }, HELLO_FALLBACK_MS);
-    }
+    if (!details || details.frameId !== 0 || details.documentLifecycle === 'prerender') return null;
+    return restored().then(function () {
+      var found = recordingForTab(details.tabId);
+      if (!found || !found.track.live) return;
+      var verdict = recordableUrl(details.url);
+      if (!verdict.ok) {
+        appendMarker(found.rec, found.track, 'gap', { reason: verdict.reason, origin: verdict.origin });
+        return;
+      }
+      inject(details.tabId, details.documentId || null);
+      if (details.documentId) {
+        var documentId = details.documentId;
+        _deps.setTimeout(function () {
+          if (!_helloSeen.has(documentId) && recordingForTab(details.tabId)) {
+            _injecting.delete(details.tabId + ':' + documentId);
+            inject(details.tabId, documentId);
+          }
+        }, HELLO_FALLBACK_MS);
+      }
+    }).catch(function (error) { warn('navigation follow failed', error); });
   }
 
   function onAlarm(alarm) {
@@ -888,6 +914,7 @@
     onHistoryCleared: onHistoryCleared,
     housekeeping: housekeeping,
     _test: {
+      START_BUDGET_MS: START_BUDGET_MS,
       recordableUrl: recordableUrl,
       sanitizeLabel: sanitizeLabel,
       correlationFor: correlationFor,

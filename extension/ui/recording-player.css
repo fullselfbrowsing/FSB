@@ -117,7 +117,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: var(--fsb-space-2);
-  min-height: 32px;
+  min-height: 44px;
   padding: var(--fsb-space-1) var(--fsb-space-3);
   border: 1px solid var(--fsb-border-subtle);
   border-radius: var(--fsb-radius-pill);

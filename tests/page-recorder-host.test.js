@@ -368,7 +368,56 @@ test('legacy MCP sessions link through the recorder and split on rollover', asyn
   legacy.ids = ['legacy-2'];
   await host.noteActionEnd({ tabId: 5, actionId: 'y' });
   await tick(20);
-  assert.equal((await store.getRecording(start.recordingId)).status, store.STATUS_FINISHED);
+  const first = await store.getRecording(start.recordingId);
+  assert.equal(first.status, store.STATUS_FINISHED);
+  assert.equal(first.endReason, 'history-rolled-over');
+  // The next action records the new history row; it must not reopen the
+  // closed recording, which would keep legacy-1 and roll over again.
+  const next = await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', actionId: 'z' }, 'doc-2');
+  assert.notEqual(next.start.recordingId, start.recordingId, 'a new recording, not the closed one reopened');
+  await host.noteActionEnd({ tabId: 5, actionId: 'z' });
+  await tick(20);
+  const second = await store.getRecording(next.start.recordingId);
+  assert.equal(second.status, store.STATUS_RECORDING);
+  assert.equal(second.historySessionId, 'legacy-2');
+  const old = await store.getRecording(start.recordingId);
+  assert.equal(old.status, store.STATUS_FINISHED, 'the rolled-over recording stays closed');
+  assert.equal(old.historySessionId, 'legacy-1');
+});
+
+test('a navigation that wakes a stopped service worker restores state before following it', async () => {
+  const { chrome } = setup();
+  await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R1' });
+  await host._test.persistNow();
+  host._test.reset();
+  host._test.setDeps({ chrome, store, now: () => clock, setTimeout: (fn, ms) => setTimeout(fn, ms) });
+  Object.keys(chrome._listeners).forEach((key) => { chrome._listeners[key].length = 0; });
+  host.init();
+  // The navigation is the waking event: it arrives before the saved state is read back.
+  const before = chrome._injections.length;
+  await host._test.onCommitted({ tabId: 5, frameId: 0, documentId: 'doc-2', url: 'https://shop.example/checkout' });
+  await tick(5);
+  assert.equal(chrome._injections.length, before + 1, 'the new document is injected');
+  assert.deepEqual(chrome._injections[before].target, { tabId: 5, documentIds: ['doc-2'] });
+  const port = await connect(chrome, 5, 'doc-2', { href: 'https://shop.example/checkout' });
+  assert.equal(port.received.find((m) => m.type === 'start').segment, 1, 'the track continues in a new segment');
+});
+
+test('an action waits at most the start budget for a stalled injection', async () => {
+  const { chrome } = setup();
+  // A page showing a JS dialog takes no injection until the dialog closes.
+  chrome.scripting.executeScript = () => new Promise(() => {});
+  host._test.setDeps({ startBudgetMs: 50 });
+  try {
+    const outcome = await Promise.race([
+      host.noteActionStart({ driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R1', actionId: 'c1' }).then(() => 'resolved'),
+      tick(1000).then(() => 'stalled')
+    ]);
+    assert.equal(outcome, 'resolved', 'the action goes ahead without its recording');
+    assert.ok(host._test.state().tabs[5], 'the track still waits for its recorder');
+  } finally {
+    host._test.setDeps({ startBudgetMs: host._test.START_BUDGET_MS });
+  }
 });
 
 test('closing a recorded tab ends its track; injection failures leave a gap', async () => {

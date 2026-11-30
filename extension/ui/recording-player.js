@@ -391,6 +391,8 @@
       chip.addEventListener('click', function () {
         model.follow = false;
         els.follow.setAttribute('aria-pressed', 'false');
+        // seekTo only pauses a track it replaces, and it cannot see this one.
+        if (model.active && model.active !== track) model.active.player.pause();
         model.active = track;
         seekTo(model.position);
       });

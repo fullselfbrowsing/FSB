@@ -6597,10 +6597,18 @@ function openRecordingPlayer(sessionId) {
   chrome.tabs.create({ url, active: true });
 }
 
-// A recording can finish while the history view is open; refresh its buttons.
+// The history list shows a Watch button wherever the index has an entry, so
+// only a change to the set of recorded sessions needs a new render.
+function recordedSessionIds(index) {
+  return index && typeof index === 'object' ? Object.keys(index).sort().join('\n') : '';
+}
+
+// A recording can start or be deleted while the history view is open; refresh its buttons.
 if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
   chrome.storage.onChanged.addListener(function (changes, area) {
     if (area !== 'local' || !changes.fsbPageRecordingIndex) return;
+    const change = changes.fsbPageRecordingIndex;
+    if (recordedSessionIds(change.oldValue) === recordedSessionIds(change.newValue)) return;
     const historyView = document.getElementById('historyView');
     if (historyView && !historyView.classList.contains('hidden')) loadHistoryList();
   });

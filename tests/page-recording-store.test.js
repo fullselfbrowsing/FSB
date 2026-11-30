@@ -131,6 +131,7 @@ test('links history sessions and summarizes playable recordings', async () => {
   assert.equal(summary['hist-1'].durationMs, 3000);
   assert.equal(summary['hist-1'].tracks, 1);
   assert.equal(summary['hist-2'].state, 'recording');
+  assert.equal(summary['hist-2'].durationMs, null, 'a live recording has no duration yet, so the index holds still while it grows');
   assert.equal(empty.historySessionId, 'hist-3');
 });
 
@@ -198,6 +199,18 @@ test('finishing closes open tracks and is idempotent', async () => {
   assert.equal(finished.tracks.primary.endedAt, 99);
   const again = await store.finishRecording(row.id, 500);
   assert.equal(again.endedAt, 99);
+});
+
+test('a finish reason is kept until the recording reopens', async () => {
+  fresh();
+  const row = await store.createRecording({ correlation: 'r' });
+  const finished = await store.finishRecording(row.id, 10, 'history-rolled-over');
+  assert.equal(finished.endReason, 'history-rolled-over');
+  const reopened = await store.reopenRecording(row.id);
+  assert.equal(reopened.status, store.STATUS_RECORDING);
+  assert.equal('endReason' in reopened, false);
+  const plain = await store.finishRecording(row.id, 20);
+  assert.equal('endReason' in plain, false, 'no reason given, none stored');
 });
 
 test('parallel appends keep byte totals consistent', async () => {

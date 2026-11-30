@@ -1770,6 +1770,7 @@ body[data-sidepanel-view="history"] .author-footer {
 
 /* Watch: look-only playback of the session's page recording. */
 .history-watch-btn {
+  position: relative;
   width: 30px;
   height: 30px;
   background: color-mix(in srgb, var(--bg-tertiary) 88%, var(--bg-primary) 12%);
@@ -1785,6 +1786,14 @@ body[data-sidepanel-view="history"] .author-footer {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* The box matches the Replay and Delete buttons; the target is 44px square.
+   It reaches 7px past the box, inside the row's 8px gap and 12px padding. */
+.history-watch-btn::before {
+  content: '';
+  position: absolute;
+  inset: calc((100% - 44px) / 2);
 }
 
 .history-item:hover .history-watch-btn {

@@ -2211,6 +2211,8 @@ async function runAgentIteration(sessionId, options) {
     for (var ci = 0; ci < toolCalls.length; ci++) {
       var call = toolCalls[ci];
       var result;
+      // Tab whose page recording saw this call start; its end is noted there.
+      var pageRecordingTabId = null;
 
       // Malformed/truncated JSON arguments (flagged by parseToolCalls): do NOT
       // execute. Return a paired error result so the assistant tool_calls
@@ -2673,6 +2675,7 @@ async function runAgentIteration(sessionId, options) {
               reason: call.name
             });
           } catch (_recErr) { /* recording never blocks an action */ }
+          pageRecordingTabId = actionOpenerTabId;
         }
         try {
           result = await _executeTool(call.name, call.args, actionOpenerTabId, {
@@ -2763,10 +2766,13 @@ async function runAgentIteration(sessionId, options) {
       }
 
       toolResults.push({ callId: call.id, name: call.name, result: result });
-      if (globalThis.FsbPageRecorderHost) {
+      // Only a call that noted a start notes an end, on the tab it started on:
+      // report_progress never starts one, and open_tab / switch_tab have
+      // already moved session.tabId to the new tab by now.
+      if (globalThis.FsbPageRecorderHost && pageRecordingTabId !== null) {
         try {
           globalThis.FsbPageRecorderHost.noteActionEnd({
-            tabId: session.tabId,
+            tabId: pageRecordingTabId,
             actionId: call.id || null,
             tool: call.name,
             success: !(result && result.success === false)

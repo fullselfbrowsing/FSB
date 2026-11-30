@@ -422,11 +422,14 @@
     });
   }
 
-  function finishRecording(recordingId, endedAt) {
+  // `reason` is kept as endReason so the host can tell a recording it closed on
+  // purpose (a history rollover) from one that only went idle.
+  function finishRecording(recordingId, endedAt, reason) {
     return updateRecording(recordingId, function (row) {
       if (row.status === STATUS_FINISHED) return false;
       row.status = STATUS_FINISHED;
       row.endedAt = Number.isFinite(endedAt) ? endedAt : now();
+      if (typeof reason === 'string' && reason) row.endReason = reason;
       Object.keys(row.tracks || {}).forEach(function (trackId) {
         if (!Number.isFinite(row.tracks[trackId].endedAt)) row.tracks[trackId].endedAt = row.endedAt;
       });
@@ -582,6 +585,7 @@
       if (row.status === STATUS_RECORDING || row.truncated) return false;
       row.status = STATUS_RECORDING;
       row.endedAt = null;
+      delete row.endReason;
     });
   }
 
@@ -645,7 +649,9 @@
 
   /**
    * Summary keyed by history session id, for the side panel's Watch button.
-   * The newest recording wins when one history row has several.
+   * The newest recording wins when one history row has several. A live
+   * recording has no duration yet: one that grew with every chunk would make
+   * the summary, and so the stored index, change several times a second.
    */
   async function buildIndexSummary() {
     var rows = await listRecordings();
@@ -654,7 +660,7 @@
       if (!row.historySessionId || row.chunkCount <= 0) return;
       summary[row.historySessionId] = {
         recordingId: row.id,
-        durationMs: durationOf(row),
+        durationMs: row.status === STATUS_RECORDING ? null : durationOf(row),
         tracks: Object.keys(row.tracks || {}).length,
         state: row.status === STATUS_RECORDING ? 'recording' : (row.truncated ? 'truncated' : 'ready'),
         startedAt: row.startedAt

@@ -67,7 +67,14 @@ test('the Autopilot loop notes each tool call around execution and finalizes aft
   const startAt = agentLoop.indexOf("driver: 'autopilot',");
   const executeAt = agentLoop.indexOf('result = await _executeTool(call.name, call.args, actionOpenerTabId, {');
   assert.ok(startAt !== -1 && executeAt !== -1 && startAt < executeAt, 'noteActionStart runs before _executeTool');
-  assert.match(agentLoop, /toolResults\.push\(\{ callId: call\.id, name: call\.name, result: result \}\);\s*if \(globalThis\.FsbPageRecorderHost\) \{\s*try \{\s*globalThis\.FsbPageRecorderHost\.noteActionEnd\(\{\s*tabId: session\.tabId,/);
+  // Re-pinned when the end moved to the tab its start used. It used to run for
+  // every tool call on session.tabId, so report_progress noted ends with no
+  // start, and open_tab / switch_tab noted theirs on the tab they moved to.
+  assert.match(agentLoop, /var call = toolCalls\[ci\];\s*var result;\s*(?:\/\/[^\n]*\n\s*)*var pageRecordingTabId = null;/,
+    'each tool call starts with no recorded start tab');
+  const markAt = agentLoop.indexOf('pageRecordingTabId = actionOpenerTabId;');
+  assert.ok(startAt < markAt && markAt < executeAt, 'the start tab is noted after noteActionStart, before _executeTool');
+  assert.match(agentLoop, /toolResults\.push\(\{ callId: call\.id, name: call\.name, result: result \}\);\s*(?:\/\/[^\n]*\n\s*)*if \(globalThis\.FsbPageRecorderHost && pageRecordingTabId !== null\) \{\s*try \{\s*globalThis\.FsbPageRecorderHost\.noteActionEnd\(\{\s*tabId: pageRecordingTabId,/);
   assert.match(agentLoop, /await sleep\(900\);[\s\S]{0,300}finalizeAutopilotSession\(sid\)/);
 });
 
