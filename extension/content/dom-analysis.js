@@ -2343,6 +2343,20 @@
       return false;
     }
 
+    // Listed checkboxes and radios drawn by their visible label. One whose
+    // input sits under a hidden wrapper is never reached by the walk, so it
+    // is written where that wrapper is skipped. Found once, on first need.
+    let drawnToggles = null;
+    function drawnTogglesWithin(node) {
+      if (drawnToggles === null) {
+        drawnToggles = [];
+        for (const el of interactiveSet) {
+          if (el.tagName === 'INPUT' && FSB.visibleLabelOfHiddenToggle?.(el)) drawnToggles.push(el);
+        }
+      }
+      return drawnToggles.filter((el) => el !== node && node.contains(el));
+    }
+
     const lines = [];
     let currentLine = '';
     let listDepth = 0;
@@ -2382,8 +2396,12 @@
       if (node.nodeType !== Node.ELEMENT_NODE) return;
 
       // Skip hidden elements (entire subtree). A listed checkbox or radio that
-      // is drawn by its visible label stays, whatever hides the input itself.
-      if (!isVisibleForSnapshot(node) && !(interactiveSet.has(node) && FSB.visibleLabelOfHiddenToggle?.(node))) return;
+      // is drawn by its visible label stays, whatever hides the input itself
+      // or any wrapper around it.
+      if (!isVisibleForSnapshot(node) && !(interactiveSet.has(node) && FSB.visibleLabelOfHiddenToggle?.(node))) {
+        for (const toggle of drawnTogglesWithin(node)) visit(toggle);
+        return;
+      }
 
       const tag = node.tagName.toLowerCase();
 

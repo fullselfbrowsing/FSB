@@ -629,6 +629,29 @@ test('the page snapshot gives each styled control one ref, whatever hides the in
   assert.equal(snapshot.includes('Never shown'), false);
 });
 
+test('a styled control whose input sits under a hidden wrapper still gets one ref', () => {
+  // The snapshot walk skips the hidden wrapper, so the listed input is
+  // written there; its label elsewhere is plain text.
+  const ctx = loadContentScripts();
+  const tos = ctx.el('input', { id: 'tos', type: 'checkbox' });
+  tos.rect = { left: 10, top: 10, width: 16, height: 16 };
+  const wrap = ctx.el('div', { id: 'wrap' }, [tos]);
+  wrap.style.display = 'none';
+  const outer = ctx.el('div', { id: 'outer' }, [wrap]);
+  outer.style.visibility = 'hidden';
+  const tosLabel = at(ctx.el('label', { id: 'tos-label', for: 'tos' }, ['I agree to the terms']), 100);
+  const save = at(ctx.el('button', { id: 'save', type: 'button' }, ['Save']), 340);
+  ctx.append(ctx.el('main', {}, [outer, tosLabel, save]));
+  assert.ok(ctx.FSB.getFilteredElements({ maxElements: Infinity }).includes(tos), 'fixture: the input is listed');
+
+  const { snapshot } = ctx.FSB.buildMarkdownSnapshot({});
+  assert.match(snapshot, /`e\d+: checkbox "I agree to the terms"`/, snapshot);
+  assert.equal(count(snapshot, '"I agree to the terms"'), 1, `one ref, even under two hidden wrappers:\n${snapshot}`);
+  const ref = snapshot.match(/`(e\d+): checkbox "I agree to the terms"`/)[1];
+  assert.equal(ctx.FSB.resolveRef(ref), tos);
+  assert.match(snapshot, /`e\d+: button "Save"`/);
+});
+
 test('a styled control far down the page is scored and placed by its label box', () => {
   const ctx = loadContentScripts();
   // display:none leaves the input a zero box at the origin; its label is below the fold.
