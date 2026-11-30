@@ -5626,5 +5626,14 @@
   },
   "copy_431e2053cd": {
     "message": "Gib den PIN deines Tresors ein, um sie auszufüllen"
+  },
+  "copy_bb98df2b5a": {
+    "message": "Gib den PIN deines Tresors ein, um deine gespeicherten Karten zu sehen"
+  },
+  "copy_09d93fb9fa": {
+    "message": "Deine alten Anmeldedaten übernehmen?"
+  },
+  "copy_c176a62719": {
+    "message": "Dein alter FSB-Tresor enthält vielleicht noch Anmeldedaten für diese Website. Gib den PIN deines Tresors ein, um sie in diesen Tresor zu verschieben."
   }
 }

@@ -5626,5 +5626,14 @@
   },
   "copy_431e2053cd": {
     "message": "Introduce el PIN de tu bóveda para rellenarla"
+  },
+  "copy_bb98df2b5a": {
+    "message": "Introduce el PIN de tu bóveda para ver tus tarjetas guardadas"
+  },
+  "copy_09d93fb9fa": {
+    "message": "¿Traer tus inicios de sesión antiguos?"
+  },
+  "copy_c176a62719": {
+    "message": "Puede que tu antigua bóveda de FSB aún guarde inicios de sesión de este sitio. Introduce el PIN de tu bóveda para moverlos a esta."
   }
 }

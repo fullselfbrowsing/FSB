@@ -23,9 +23,14 @@
  *   6. A locked vault asks for its PIN in the side panel; the PIN goes over
  *      the vault's port only, and the worker believes the vault's status,
  *      not the message that says it opened.
- *   7. A run that stopped fills nothing, and takes its prompt with it.
+ *   7. A run that stopped fills nothing, takes its prompt with it, and
+ *      opens no new prompt.
  *   8. No card number, security code or PIN is in a tool result, a runtime
  *      message, a chat row or a log line.
+ *   9. With no vault at all, the list is an empty success even while saved
+ *      cards are off; a PIN asked only to list cards says so; a tab that
+ *      moves after the approval, even while the card is read, gets nothing;
+ *      every refusal reads as whole sentences.
  *
  * Run: node tests/vault-autopilot-cards.test.js
  */
@@ -215,7 +220,7 @@ function recordingConsole(lines) {
 const PANEL_FUNCTIONS = [
   'escapeHtml', 'escapeAttr', 'spExactKey', 'spSubsJson', 'spHtml', 'spAttr', 'spLine',
   'vpPortCall', 'vpVaultCall', 'vpSend', 'vpChip', 'vpChips', 'removeLoginPrompt', 'vaultRowSpec', 'addVaultRow',
-  'closePaymentSheet', 'vpPaymentRunEnded', 'paymentSheetMarkup', 'paymentPinLength', 'paymentUnlockMarkup',
+  'closePaymentSheet', 'vpPaymentRunEnded', 'paymentSheetMarkup', 'paymentPinLength', 'paymentListing', 'paymentUnlockMarkup',
   'showPaymentFillConfirmation',
 ];
 // The runtime cases the card prompt and its rows go through.
@@ -490,8 +495,10 @@ async function registryBoundary() {
     'fill_payment_method takes one card id, and no visual-session or tab fields');
   check(/never included/.test(list.description) && /side panel/.test(list.description) && /payments_disabled/.test(list.description)
       && /approve/.test(fill.description) && /payment_not_approved/.test(fill.description) && /https/.test(fill.description)
-      && /never submits the payment/.test(fill.description),
-    'the descriptions say what stays hidden, who approves, and when it fails');
+      && /never submits the payment/.test(fill.description)
+      && /vault_locked when FSB's side panel is not open/.test(list.description)
+      && /side panel to be open: without it the call fails at once, with vault_locked if the vault is locked/.test(fill.description),
+    'the descriptions say what stays hidden, who approves, and when it fails, a closed side panel included');
   const prompt = loop.buildSystemPrompt('buy the blue mug', SHOP);
   check(prompt.includes('list_payment_methods and fill_payment_method') && prompt.includes('approves every card fill')
       && prompt.includes('Never ask for a card number or security code'),
@@ -520,14 +527,26 @@ async function paymentsGate() {
       && filled.success === false && filled.result.errorCode === 'payments_disabled'
       && /Enable Saved Payment Methods/.test(filled.error) && filled.hadEffect === false,
     'both fail with payments_disabled, naming the switch');
-  check(world.h.vaultCalls.length === before && world.prompts.length === 0 && world.h.fills.length === 0,
-    'nothing is read from the vault and nobody is asked');
+  check(world.h.vaultCalls.slice(before).every((call) => call === 'status') && world.prompts.length === 0 && world.h.fills.length === 0,
+    'no card is read from the vault (only its state is checked) and nobody is asked');
   const rows = world.panel.rows();
   check(rows.length === 2 && rows.every((row) => row === 'Saved cards are off | Turn on Enable Saved Payment Methods on the Vault page.'),
   'the chat says saved cards are off, once per call');
-  world.panel.document.querySelector('[data-vp-action]').click();
+  const action = world.panel.document.querySelector('[data-vp-action]');
+  check(/height: 44px/.test(action.getAttribute('style') || ''), 'its button is 44px tall, as every new control is');
+  action.click();
   check(JSON.stringify(world.panel.opened) === '["vault"]', 'its button opens the Vault page');
+  check(listed.error === 'Saved cards are turned off in FSB (Enable Saved Payment Methods); nothing was read from the FSB vault. '
+      + 'Do not retry. Tell the user they can turn on Enable Saved Payment Methods on FSB\'s Vault page, or enter the card themselves. '
+      + NEVER_IN_CHAT, 'the model is told, in whole sentences, what to do instead: ' + listed.error);
   exposures.push(exposure(world));
+
+  // A fresh install: no vault, and saved cards off as installed. There is
+  // nothing for the switch to keep back, so the list is simply empty.
+  const fresh = makeWorld({ local: {} });
+  const freshList = await fresh.run('list_payment_methods');
+  check(freshList.success === true && JSON.stringify(freshList.result.paymentMethods) === '[]' && fresh.prompts.length === 0
+      && fresh.panel.rows().length === 0, 'with no vault, the list is empty even while saved cards are off, with no prompt and no row');
 }
 
 async function listing() {
@@ -556,6 +575,10 @@ async function listing() {
   check(prompt.mode === 'unlock' && prompt.merchantDomain === 'shop.test' && prompt.sessionId === SESSION
       && prompt.pinLength === 6 && prompt.paymentMethodId === '' && !('last4' in prompt) && !('cardBrand' in prompt),
   'a locked vault asks the side panel for its PIN first, naming the site only');
+  const listSheet = world.panel.text(world.panel.sheet());
+  check(prompt.purpose === 'list' && listSheet.includes('Unlock your FSB vault') && listSheet.includes('Enter your vault PIN to see your saved cards')
+      && !listSheet.includes('Fill your card?') && world.panel.sheet().getAttribute('aria-label') === 'Unlock your FSB vault',
+  'and says it is for listing the cards, not filling one');
   world.panel.typePin(world.h.PIN);
   world.panel.q('[data-vp-unlock]').click();
   const unlocked = await pending;
@@ -573,6 +596,26 @@ async function listing() {
   const mcpList = plain(await world.h.fill.listCards());
   check(mcpList.errorCode === 'vault_locked' && world.prompts.length === 1, 'without the autopilot option, a locked list answers vault_locked and asks nobody');
   exposures.push(exposure(world));
+
+  // Declining the list's PIN step fills nothing, so no "declined the card
+  // fill" row; a PIN step nobody answers leaves the vault locked, and the
+  // row says that, not that a card fill timed out.
+  {
+    const declined = world.run('list_payment_methods');
+    await until(() => world.panel.q('[data-vp-decline]'), 'the PIN step');
+    world.panel.q('[data-vp-decline]').click();
+    const result = await declined;
+    check(result.success === false && result.result.errorCode === 'payment_not_approved' && world.panel.rows().length === 0,
+      'declining the PIN for a list adds no row');
+    const unanswered = world.run('list_payment_methods');
+    await until(() => world.panel.q('[data-vp-pin]'), 'the PIN step');
+    await world.h.advance(120000);
+    const timedOut = await unanswered;
+    check(timedOut.result.reason === 'timeout'
+        && JSON.stringify(world.panel.rows()) === '["Your vault is locked | Unlock it to sign in or fill cards."]',
+    'a list PIN nobody typed ends with "Your vault is locked", not a card-fill timeout');
+    world.panel.clock.advance(120000);
+  }
 }
 
 async function approvalBeforeRead() {
@@ -639,6 +682,13 @@ async function declineAndTimeout() {
     check(!world.h.vaultCalls.includes('resolveCard') && world.h.fills.length === 0, 'a declined fill never reads the card');
     check(JSON.stringify(world.panel.rows()) === '["You declined the card fill | Nothing was read from your vault."]',
       'one row: the side panel\'s own');
+    // Every open side panel shows a card prompt; the row for declining it
+    // goes only to the conversation of the run that asked.
+    world.panel.dispatch({ action: 'paymentFillConfirmation', mode: 'approve', requestId: 'r'.repeat(24), paymentMethodId: id,
+      merchantDomain: 'shop.test', sessionId: 'another_session', cardBrand: 'visa', last4: '1111' });
+    world.panel.q('[data-vp-decline]').click();
+    await idle();
+    check(world.panel.rows().length === 1 && !world.panel.sheet(), 'declining another run\'s prompt adds no row to this conversation');
     exposures.push(exposure(world));
   }
   {
@@ -701,8 +751,8 @@ async function lockedVault() {
     const pending = world.run('fill_payment_method', { paymentMethodId: id });
     await until(() => world.panel.q('[data-vp-pin]'), 'the PIN step');
     const prompt = world.prompts[0];
-    check(prompt.mode === 'unlock' && prompt.paymentMethodId === id && prompt.merchantDomain === 'shop.test' && prompt.legacy === false
-        && !('last4' in prompt) && !world.h.vaultCalls.slice(before).includes('describeCard'),
+    check(prompt.mode === 'unlock' && prompt.purpose === 'fill' && prompt.paymentMethodId === id && prompt.merchantDomain === 'shop.test'
+        && prompt.legacy === false && !('last4' in prompt) && !world.h.vaultCalls.slice(before).includes('describeCard'),
     'the PIN comes first; nothing about the card is read or shown yet');
     const pin = world.panel.q('[data-vp-pin]');
     const unlock = world.panel.q('[data-vp-unlock]');
@@ -837,6 +887,81 @@ async function runStops() {
     check(result.success === false && result.result.reason === 'cancelled' && !result.result.paymentMethods,
       'a list whose run stopped while the PIN was typed lists nothing');
   }
+  // A run that has already stopped when the tool starts asks for nothing.
+  // A prompt that shows anyway is declined here, so the call still ends.
+  {
+    const { world, id } = await cardWorld();
+    const shown = [];
+    const ask = async (name, params) => {
+      const pending = world.run(name, params);
+      await idle();
+      if (world.panel.sheet()) {
+        shown.push(name);
+        world.panel.q('[data-vp-decline]').click();
+      }
+      return pending;
+    };
+    await world.h.service.lock();
+    world.running = false;
+    const listed = await ask('list_payment_methods');
+    const locked = await ask('fill_payment_method', { paymentMethodId: id });
+    await world.h.service.unlock(world.h.PIN);
+    const open = await ask('fill_payment_method', { paymentMethodId: id });
+    check([listed, locked, open].every((result) => result.success === false && result.result.reason === 'cancelled')
+        && shown.length === 0 && world.prompts.length === 0,
+    'a list, a locked fill and an open fill for a stopped run show no PIN step and no approval' + (shown.length ? ': ' + shown.join(', ') : ''));
+    check(!world.h.vaultCalls.includes('resolveCard') && world.h.fills.length === 0 && world.panel.rows().length === 0,
+      'and read, fill and say nothing');
+  }
+}
+
+async function tabMovesAfterApproval() {
+  console.log('\n--- a tab that moves after the approval gets nothing ---');
+  {
+    const { world, id } = await cardWorld();
+    const pending = world.run('fill_payment_method', { paymentMethodId: id });
+    await until(() => world.panel.q('[data-vp-fill]'), 'the card sheet');
+    world.panel.clock.advance(700);
+    world.h.tab.url = 'https://elsewhere.test/pay';
+    world.panel.q('[data-vp-fill]').click();
+    const result = await pending;
+    check(result.result.errorCode === 'merchant_changed' && !world.h.vaultCalls.includes('resolveCard') && world.h.fills.length === 0,
+      'moved between the approval and the read: the card is never read');
+    check(JSON.stringify(world.panel.rows()) === '["Page changed, nothing filled | The tab moved to another site."]', 'one row says so');
+  }
+  {
+    const { world, id } = await cardWorld();
+    const release = world.h.hold('resolveCard');
+    const pending = world.run('fill_payment_method', { paymentMethodId: id });
+    await until(() => world.panel.q('[data-vp-fill]'), 'the card sheet');
+    world.panel.clock.advance(700);
+    world.panel.q('[data-vp-fill]').click();
+    await until(() => world.h.vaultCalls.includes('resolveCard'), 'the card read');
+    world.h.tab.url = 'https://elsewhere.test/pay';
+    release();
+    const result = await pending;
+    check(result.result.errorCode === 'merchant_changed' && world.h.fills.length === 0,
+      'moved while the card was read: nothing reaches the page');
+    check(JSON.stringify(world.panel.rows()) === '["Page changed, nothing filled | The tab moved to another site."]', 'one row says so');
+    exposures.push(exposure(world));
+  }
+}
+
+async function refusalsAsSentences() {
+  console.log('\n--- every refusal reads as whole sentences ---');
+  const { world, id } = await cardWorld();
+  await world.run('fill_payment_method', { paymentMethodId: 'f'.repeat(32) });
+  await world.run('fill_payment_method', {});
+  const pending = world.run('fill_payment_method', { paymentMethodId: id });
+  await until(() => world.panel.q('[data-vp-decline]'), 'the card sheet');
+  world.panel.q('[data-vp-decline]').click();
+  await pending;
+  await world.h.chrome.storage.local.set({ enableSavedPayments: false });
+  await world.run('list_payment_methods');
+  const errors = world.results.filter((result) => result.success === false).map((result) => result.error);
+  check(errors.length === 4 && errors.every((text) => text.endsWith(' ' + NEVER_IN_CHAT)
+      && /[.!?]$/.test(text.slice(0, -NEVER_IN_CHAT.length - 1)) && !/\.\./.test(text)),
+  'each ends its own text with a stop before the never-in-chat line: ' + JSON.stringify(errors.map((text) => text.slice(0, 60))));
 }
 
 async function inputsAndFailures() {
@@ -870,7 +995,8 @@ async function inputsAndFailures() {
 
 async function translated() {
   console.log('\n--- the new side-panel copy is translated ---');
-  const world = makeWorld({ catalog: DE, local: { enableSavedPayments: false } });
+  const { world } = await cardWorld({ catalog: DE });
+  await world.h.chrome.storage.local.set({ enableSavedPayments: false });
   const markup = world.panel.context.paymentUnlockMarkup({ merchantDomain: 'shop.example', pinLength: 4 });
   check(markup.includes(DE[copyKey('Enter your vault PIN to fill it')].message) && markup.includes(DE[copyKey('Fill your card?')].message)
       && markup.includes(DE.entry_unlock.message) && markup.includes('maxlength="4"') && markup.includes('<span>shop.example</span>'),
@@ -879,11 +1005,16 @@ async function translated() {
   check(legacy.includes(DE.panel_f3e9d9876a.message) && legacy.includes(DE[copyKey('this page')].message),
     'FSB 0.9.95\'s PIN line and the this-page fallback too');
   check(!world.panel.context.paymentUnlockMarkup({ merchantDomain: '<img src=x>' }).includes('<img'), 'the site is escaped');
+  const listMarkup = world.panel.context.paymentUnlockMarkup({ mode: 'unlock', purpose: 'list', merchantDomain: 'shop.example' });
+  check(listMarkup.includes(DE[copyKey('Enter your vault PIN to see your saved cards')].message)
+      && listMarkup.includes(DE.entry_vault_sheet_unlock_title.message) && !listMarkup.includes(DE[copyKey('Fill your card?')].message),
+  'the PIN step for a list renders in German too');
   await world.run('list_payment_methods');
   const row = world.panel.rows()[0] || '';
   check(row === DE[copyKey('Saved cards are off')].message + ' | ' + DE[copyKey('Turn on Enable Saved Payment Methods on the Vault page.')].message,
     'the saved-cards-off row too');
-  for (const english of ['Saved cards are off', 'Turn on Enable Saved Payment Methods on the Vault page.', 'Enter your vault PIN to fill it']) {
+  for (const english of ['Saved cards are off', 'Turn on Enable Saved Payment Methods on the Vault page.', 'Enter your vault PIN to fill it',
+    'Enter your vault PIN to see your saved cards']) {
     const key = copyKey(english);
     const locales = ['de', 'en', 'es', 'ja', 'ko', 'ru', 'zh_CN', 'zh_TW'];
     const messages = locales.map((locale) => JSON.parse(read('extension/_locales/' + locale + '/messages.json'))[key]);
@@ -921,7 +1052,7 @@ process.on('exit', () => {
 
 (async () => {
   const sections = [registryBoundary, paymentsGate, listing, approvalBeforeRead, declineAndTimeout, httpsOnly, lockedVault,
-    runStops, inputsAndFailures, translated, noSecrets];
+    runStops, tabMovesAfterApproval, refusalsAsSentences, inputsAndFailures, translated, noSecrets];
   for (const section of sections) {
     try {
       await section();

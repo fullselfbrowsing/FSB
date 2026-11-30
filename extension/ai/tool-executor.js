@@ -704,14 +704,25 @@ function autopilotVaultTool(name) {
 // Every vault refusal tells the model this, as the MCP server's do.
 const VAULT_NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text.';
 
+// What the model should do next, for the refusals where that is not plain
+// from the text itself.
+const VAULT_NEXT_STEP = {
+  payments_disabled: 'Do not retry. Tell the user they can turn on Enable Saved Payment Methods on FSB\'s Vault page, or enter the card themselves.'
+};
+
 function vaultToolFailure(fill, fallback) {
   const extra = { errorCode: (fill && typeof fill.errorCode === 'string' && fill.errorCode) || 'vault_unavailable' };
   if (fill && typeof fill.reason === 'string') extra.reason = fill.reason;
   if (fill && fill.declined === true) extra.declined = true;
+  // The vault layer's texts have no closing stop; each part gets one.
+  const sentence = (text) => (/[.!?]$/.test(text) ? text : text + '.');
+  const parts = [sentence(String((fill && typeof fill.error === 'string' && fill.error) || fallback).trim())];
+  if (Object.prototype.hasOwnProperty.call(VAULT_NEXT_STEP, extra.errorCode)) parts.push(VAULT_NEXT_STEP[extra.errorCode]);
+  parts.push(VAULT_NEVER_IN_CHAT);
   return makeResult({
     success: false,
     hadEffect: false,
-    error: ((fill && typeof fill.error === 'string' && fill.error) || fallback) + ' ' + VAULT_NEVER_IN_CHAT,
+    error: parts.join(' '),
     result: extra
   });
 }
@@ -719,15 +730,17 @@ function vaultToolFailure(fill, fallback) {
 /**
  * The one side-panel chat row for a card tool's outcome, metadata only, or
  * null. A declined prompt has none here: the side panel adds its own row
- * when the user declines there.
+ * when the user declines there. listing: the outcome of
+ * list_payment_methods, whose only prompt asks for the vault PIN, so a PIN
+ * nobody typed leaves the vault locked rather than a card fill timed out.
  */
-function vaultCardRow(fill) {
+function vaultCardRow(fill, listing) {
   if (!fill) return null;
   if (fill.success === true) {
     return { outcome: 'card_filled', domain: fill.merchantDomain || '', title: fill.title || '', brand: fill.cardBrand || '', last4: fill.last4 || '' };
   }
   if (fill.errorCode === 'payments_disabled') return { outcome: 'payments_off' };
-  if (fill.reason === 'timeout') return { outcome: 'card_timeout' };
+  if (fill.reason === 'timeout') return listing === true ? { outcome: 'vault_locked' } : { outcome: 'card_timeout' };
   if (fill.errorCode === 'card_requires_https') return { outcome: 'not_https', domain: fill.merchantDomain || '' };
   if (fill.errorCode === 'merchant_changed') return { outcome: 'page_changed' };
   if (fill.errorCode === 'vault_locked') return { outcome: 'vault_locked' };
@@ -772,7 +785,7 @@ async function executeVaultToolForAutopilot(tool, params, tabId, options = {}) {
     if (tool.name === 'list_payment_methods') {
       const listed = await vaultFill.listCards({ tabId, unlockInSidePanel: true, sessionId }, hooks);
       if (!listed || listed.success !== true) {
-        postVaultRow(sessionId, vaultCardRow(listed));
+        postVaultRow(sessionId, vaultCardRow(listed, true));
         return vaultToolFailure(listed, 'The FSB vault could not list its cards.');
       }
       return makeResult({

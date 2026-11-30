@@ -6384,15 +6384,22 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
     stopCountdown();
     busy = false;
     let blockedUntil = 0;
+    // typeCanSave: the vault is open already, and its PIN only brings over
+    // what FSB 0.9.95's vault still holds for this site.
+    const bringOver = asked.typeCanSave === true && asked.legacy !== true;
+    const actionLabel = bringOver ? 'Move them' : 'Unlock';
+    let hint = spHtml('It stays unlocked until you close the browser.');
+    if (asked.legacy === true) hint = spHtml('Use the PIN from your old FSB vault');
+    else if (bringOver) hint = spHtml('Your old FSB vault may still hold logins for this site. Enter your vault PIN to move them into this vault.');
     container.innerHTML = `
-      <p class="sp-t">${spHtml('Unlock your FSB vault')}</p>
+      <p class="sp-t">${bringOver ? spHtml('Bring over your old logins?') : spHtml('Unlock your FSB vault')}</p>
       <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
-      <p class="sp-loc"><span>${asked.legacy === true ? spHtml('Use the PIN from your old FSB vault') : spHtml('It stays unlocked until you close the browser.')}</span></p>
+      <p class="sp-loc"><span>${hint}</span></p>
       <div class="sp-field first"><div class="box" style="height: 44px;"><input type="password" id="loginPromptPin" inputmode="numeric" pattern="[0-9]*" maxlength="${pinLength}" autocomplete="off" autocapitalize="off" spellcheck="false" ${spAttr('Enter PIN', 'placeholder,aria-label')} aria-describedby="loginPromptPinError"></div></div>
       <p class="sp-loc" id="loginPromptPinError" role="alert" style="display: none; color: var(--err);" hidden></p>
       <div class="sp-acts row">
         <button type="button" class="fv-btn ghost tall" id="loginPromptSkip">${spHtml('Skip')}</button>
-        <button type="button" class="fv-btn primary tall" id="loginPromptUnlock" disabled>${spHtml('Unlock')}</button>
+        <button type="button" class="fv-btn primary tall" id="loginPromptUnlock" disabled>${spHtml(actionLabel)}</button>
       </div>
       <div class="sp-acts" style="margin-top: 8px;">
         <button type="button" class="fv-btn quiet tall" id="loginPromptTypeInstead">${spHtml('Type it instead')}</button>
@@ -6451,7 +6458,7 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
         finish('Signing in...');
         return;
       }
-      unlockBtn.innerHTML = spHtml('Unlock');
+      unlockBtn.innerHTML = spHtml(actionLabel);
       const code = result.errorCode;
       if (code === 'vault_unlock_throttled' || Number(result.retryAfterMs) > 0) {
         startCountdown(result.retryAfterMs);
@@ -6697,7 +6704,7 @@ function addVaultRow(row) {
   element.className = 'vp sp-row fv-in';
   element.innerHTML = `<span class="sp-row-ic${spec.tone ? ' ' + spec.tone : ''}">${spec.icon}</span>`
     + `<div class="sp-row-t"><b>${spec.title}</b><span>${spec.sub}</span>${spec.chips || ''}`
-    + (spec.action ? `<button type="button" class="fv-btn ghost" data-vp-action>${spec.action}</button>` : '')
+    + (spec.action ? `<button type="button" class="fv-btn ghost" data-vp-action style="height: 44px;">${spec.action}</button>` : '')
     + '</div>';
   chatMessages.appendChild(element);
   if (spec.onAction) {
@@ -6717,6 +6724,7 @@ function addVaultRow(row) {
  * - 'unlock' asks for the vault PIN first, when the vault is locked. The PIN
  *   goes to the vault over the fsb-vault port, never in a runtime message;
  *   the worker only hears that the vault opened, then sends the approval.
+ *   With purpose 'list' it asks only to list the saved cards, and says so.
  * The bar drains over the 2-minute limit. Escape declines. A prompt that
  * names an autopilot run goes away when that run ends.
  */
@@ -6769,12 +6777,20 @@ function paymentPinLength(data) {
   return asked >= 4 && asked <= 8 ? Math.floor(asked) : 6;
 }
 
+// Whether an unlock prompt asks for the PIN only to list the saved cards
+// (list_payment_methods), not to fill one.
+function paymentListing(data) {
+  return !!data && data.mode === 'unlock' && data.purpose === 'list';
+}
+
 // The unlock prompt: the site, one masked PIN field and its error line.
 function paymentUnlockMarkup(data) {
   const merchant = data && data.merchantDomain ? escapeHtml(data.merchantDomain) : spHtml('this page');
-  const hint = data && data.legacy === true ? spHtml('Use the PIN from your old FSB vault') : spHtml('Enter your vault PIN to fill it');
+  const listing = paymentListing(data);
+  let hint = listing ? spHtml('Enter your vault PIN to see your saved cards') : spHtml('Enter your vault PIN to fill it');
+  if (data && data.legacy === true) hint = spHtml('Use the PIN from your old FSB vault');
   return `<span class="sp-grab"></span>
-    <div class="sp-sh-top"><p class="sp-t">${spHtml('Fill your card?')}</p><span class="sp-timer">${VP_SVG.clock}<span data-vp-clock>2:00</span></span></div>
+    <div class="sp-sh-top"><p class="sp-t">${listing ? spHtml('Unlock your FSB vault') : spHtml('Fill your card?')}</p><span class="sp-timer">${VP_SVG.clock}<span data-vp-clock>2:00</span></span></div>
     <p class="sp-loc">${VP_SVG.lock}<span>${merchant}</span></p>
     <p class="sp-loc"><span>${hint}</span></p>
     <div class="sp-field first"><div class="box" style="height: 44px;"><input type="password" id="paymentSheetPin" data-vp-pin inputmode="numeric" pattern="[0-9]*" maxlength="${paymentPinLength(data)}" autocomplete="off" autocapitalize="off" spellcheck="false" ${spAttr('Enter PIN', 'placeholder,aria-label')} aria-describedby="paymentSheetPinError"></div></div>
@@ -6789,6 +6805,7 @@ function showPaymentFillConfirmation(data) {
   const requestId = typeof request.requestId === 'string' ? request.requestId : '';
   const paymentMethodId = typeof request.paymentMethodId === 'string' ? request.paymentMethodId : '';
   const unlockStep = request.mode === 'unlock';
+  const listing = paymentListing(request);
   const dim = document.createElement('div');
   dim.className = 'vp sp-dim';
   const header = document.querySelector('.sidepanel-header');
@@ -6797,7 +6814,7 @@ function showPaymentFillConfirmation(data) {
   sheet.className = 'vp sp-sheet';
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-modal', 'true');
-  sheet.setAttribute('aria-label', spLine('Fill your card?'));
+  sheet.setAttribute('aria-label', spLine(listing ? 'Unlock your FSB vault' : 'Fill your card?'));
   sheet.innerHTML = unlockStep ? paymentUnlockMarkup(request) : paymentSheetMarkup(request);
   document.body.appendChild(dim);
   document.body.appendChild(sheet);
@@ -6816,7 +6833,12 @@ function showPaymentFillConfirmation(data) {
     if (_vpPaymentSheet !== state) return;
     closePaymentSheet();
     vpSend({ action, paymentMethodId, requestId });
-    if (action === 'paymentFillDenied') addVaultRow({ outcome: 'card_declined' });
+    // A declined fill gets its row in the conversation of the run that
+    // asked (the prompt itself shows in every open side panel). Declining
+    // the PIN for a list fills nothing, so it gets none.
+    if (action === 'paymentFillDenied' && !listing && (!state.sessionId || state.sessionId === currentSessionId)) {
+      addVaultRow({ outcome: 'card_declined' });
+    }
   };
   state.timer = setInterval(() => {
     const left = Math.max(0, Math.ceil((VP_PAYMENT_LIMIT_MS - (Date.now() - started)) / 1000));

@@ -2,10 +2,11 @@
 
 // list_credentials / list_payment_methods are answered from the FSB vault
 // built into the extension (extension/ws/mcp-bridge-client.js through
-// extension/vault/vault-fill.js). No vault yet lists as an empty success, a
-// locked vault fails with vault_locked, saved cards stay off while Enable
-// Saved Payment Methods is off (payments_disabled), and each item is
-// projected to metadata only.
+// extension/vault/vault-fill.js). No vault yet lists as an empty success
+// (cards too, whatever Enable Saved Payment Methods says, since there is no
+// card to keep back), a locked vault fails with vault_locked, saved cards
+// in a vault stay off while that setting is off (payments_disabled), and
+// each item is projected to metadata only.
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -115,4 +116,22 @@ test('_handleListPayments stays off until Enable Saved Payment Methods is on', a
     assert.equal(result.errorCode, 'payments_disabled');
   }
   assert.equal(asked, 0, 'the vault is never asked for cards while the switch is off');
+});
+
+test('_handleListPayments with no vault yet lists nothing, as a success, even with the switch off', async () => {
+  const method = extractMethod('_handleListPayments');
+  let asked = 0;
+  const vault = {
+    status: async () => ({ ok: true, state: 'none' }),
+    listCards: async () => { asked += 1; return { ok: true, cards: [] }; },
+  };
+  for (const settings of [{}, { enableSavedPayments: false }]) {
+    const result = await method.call(clientWith(fillWith(vault, settings)));
+    assert.equal(result.success, true);
+    assert.deepEqual(Array.from(result.paymentMethods), []);
+  }
+  assert.equal(asked, 0, 'the cards themselves are never asked for while the switch is off');
+  const locked = { status: async () => ({ ok: true, state: 'locked' }), listCards: vault.listCards };
+  const refused = await method.call(clientWith(fillWith(locked, {})));
+  assert.equal(refused.errorCode, 'payments_disabled', 'a vault that exists keeps the switch');
 });

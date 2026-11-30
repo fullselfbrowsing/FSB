@@ -372,6 +372,10 @@ async function checkAgentGroups() {
     'the preview gives the vault root, already turned off: ' + JSON.stringify(preview));
   check(preview.rootEntries === 1, 'and counts the vault\'s own top-level entry, which the file\'s top-level setting covers too');
   check(sameJson(preview.turnsOn, ['enableSavedPayments']), 'Auto-Login was turned on by the first import; Saved Payment Methods could still be');
+  const usableLogins = plain(await h.service.listLogins()).logins.length;
+  const usableCards = plain(await h.service.listCards()).cards.length;
+  check(preview.usable && preview.usable.rootLogins === 1 && preview.usable.logins === usableLogins && preview.usable.cards === usableCards,
+    'and counts the logins agents may use already, the top-level one apart, whatever its own setting: ' + JSON.stringify(preview.usable));
   const merged = plain(await h.service.importVault(Object.assign(await transferOf(extra), { groups: [{ id: extraRoot, agents: true }] })));
   check(merged.ok && merged.adopted === false && merged.added === 1, 'the merge adds the top-level login');
   check(sameJson(await agentTitles(h), ['extra', 'homer', 'mailer', 'top', 'worker']),
@@ -430,7 +434,8 @@ async function checkImportRefusals() {
   check(errorCode(await h.service.importPreview({ entryIds: [] })) === 'vault_locked', 'nor gives a preview');
   const none = makeService();
   check(sameJson(plain(await none.service.importPreview({ entryIds: ['ab'.repeat(16)] })),
-    { ok: true, vaultEmpty: true, existing: 0, rootId: '', rootEntries: 0, denied: [], turnsOn: ['enableLogin', 'enableSavedPayments'] }),
+    { ok: true, vaultEmpty: true, existing: 0, rootId: '', rootEntries: 0, denied: [], turnsOn: ['enableLogin', 'enableSavedPayments'],
+      usable: { logins: 0, cards: 0, rootLogins: 0, rootCards: 0 } }),
   'with no vault, the preview is an empty vault\'s, and both settings could still turn on');
   const switchedOn = makeService({ local: { enableLogin: true } });
   check(sameJson(plain(await switchedOn.service.importPreview({})).turnsOn, ['enableSavedPayments']), 'a setting already on is not one the import turns on');
@@ -467,8 +472,9 @@ async function checkExport() {
   const sent = h.chrome.runtime.sent.length;
   clock.now += 60000;
   const exported = plain(await h.service.exportVault({ pin: PIN, password: EXPORT_PASSWORD }));
-  check(exported.ok && sameJson(Object.keys(exported).sort(), ['entries', 'file', 'keyFile', 'ok', 'version']) && exported.keyFile === null,
-    'the reply holds the encrypted file and nothing else: ' + Object.keys(exported).join(', '));
+  check(exported.ok && sameJson(Object.keys(exported).sort(), ['entries', 'exportId', 'file', 'keyFile', 'ok', 'version']) && exported.keyFile === null
+      && /^[0-9a-f]{32}$/.test(exported.exportId),
+  'the reply holds the encrypted file, and the export\'s own id, and nothing else: ' + Object.keys(exported).join(', '));
   check(plain(await h.service.status()).attemptsLeft === 5, 'the right PIN clears the count');
   const bytes = Buffer.from(exported.file, 'base64');
   check(!bytes.includes(Buffer.from('pw-bank-ann')) && !bytes.includes(Buffer.from(EXPORT_PASSWORD)), 'the file holds no password in the clear');
@@ -485,17 +491,22 @@ async function checkExport() {
   const status = plain(await h.service.status());
   check(status.lastExportAt === 0 && status.changesSinceExport === 4,
     'the export is not a backup yet: the page has not saved its files');
-  check(sameJson(plain(await h.store.readMeta()).pendingExport, { at: exportedAt, changes: 4 }),
-    'meta holds it as an export waiting to be saved, with the changes the file holds');
+  check(sameJson(plain(await h.store.readMeta()).pendingExport, { at: exportedAt, changes: 4, id: exported.exportId }),
+    'meta holds it as an export waiting to be saved, with the changes the file holds and its id');
   clock.now += 60000;
   await h.service.saveLogin('https://later.example.com', { username: 'lee', password: 'pw-later' });
-  const saved = plain(await h.service.exportSaved());
+  for (const exportId of [undefined, '', 'f'.repeat(32), exported.exportId.slice(1), 7]) {
+    const other = plain(await h.service.exportSaved({ exportId }));
+    check(other.ok && other.recorded === false, 'exportSaved with ' + JSON.stringify(exportId) + ' for its id records nothing');
+  }
+  check(plain(await h.service.status()).lastExportAt === 0, 'and the export still waits');
+  const saved = plain(await h.service.exportSaved({ exportId: exported.exportId.toUpperCase() }));
   check(saved.ok && saved.recorded === true && saved.lastExportAt === exportedAt, 'exportSaved records it as the last backup, at the time it was made');
   const afterSaved = plain(await h.service.status());
   check(afterSaved.lastExportAt === exportedAt && afterSaved.changesSinceExport === 1,
     'and counts only the change made after the export: ' + afterSaved.changesSinceExport);
   check(plain(await h.store.readMeta()).pendingExport === null, 'nothing waits any more');
-  const twice = plain(await h.service.exportSaved());
+  const twice = plain(await h.service.exportSaved({ exportId: exported.exportId }));
   check(twice.ok && twice.recorded === false && plain(await h.service.status()).changesSinceExport === 1,
     'a second exportSaved records nothing');
   check(h.chrome.runtime.sent.slice(sent).every((message) => sameJson(Object.keys(message).sort(), ['action', 'rev'])),
@@ -523,12 +534,32 @@ async function checkExport() {
   const details = plain(await fresh.service.resolveCard(card.id));
   check(details.ok && details.details.cardNumber === '4242424242424242' && details.details.cvv === '321', 'and its card with the same id');
 
+  console.log('\n--- two pages exporting at once: only the newer export is recorded ---');
+  {
+    const both = makeService();
+    await both.service.setup(PIN);
+    await both.service.saveLogin('https://two.example.com', { username: 'two', password: 'pw-two' });
+    clock.now += 1000;
+    const first = plain(await both.service.exportVault({ pin: PIN, password: EXPORT_PASSWORD, keyFile: true }));
+    clock.now += 1000;
+    await both.service.saveLogin('https://three.example.com', { username: 'three', password: 'pw-three' });
+    clock.now += 1000;
+    const second = plain(await both.service.exportVault({ pin: PIN, password: EXPORT_PASSWORD, keyFile: true }));
+    check(first.exportId !== second.exportId, 'each export has its own id');
+    const stale = plain(await both.service.exportSaved({ exportId: first.exportId }));
+    check(stale.ok && stale.recorded === false && plain(await both.service.status()).lastExportAt === 0,
+      'the first page saving its files records nothing: the second export replaced it, and holds changes the first lacks');
+    const fresh = plain(await both.service.exportSaved({ exportId: second.exportId }));
+    check(fresh.recorded === true && fresh.lastExportAt === clock.now && plain(await both.service.status()).changesSinceExport === 0,
+      'the second page saving its files records the second export');
+  }
+
   console.log('\n--- exportSaved with no export, and a reply too large for the port ---');
   const unsaved = makeService();
   check(errorCode(await unsaved.service.exportSaved()) === 'vault_not_configured', 'with no vault, exportSaved is vault_not_configured');
   await unsaved.service.setup(PIN);
   await unsaved.service.saveLogin('https://unsaved.example.com', { username: 'una', password: 'pw-una' });
-  const nothing = plain(await unsaved.service.exportSaved());
+  const nothing = plain(await unsaved.service.exportSaved({ exportId: 'a'.repeat(32) }));
   check(nothing.ok && nothing.recorded === false && plain(await unsaved.service.status()).lastExportAt === 0,
     'with no export waiting, exportSaved records nothing');
   // A cap below the size of any file stands in for a vault of about 48 MB.
@@ -611,7 +642,7 @@ async function checkSenders() {
   check((await h.store.readVault()).rev === before && plain(await h.service.status()).lastExportAt === 0, 'and none of those calls ran');
   const exported = await portCall(h.service, SENDERS.vaultPage, 'exportVault', calls.exportVault);
   check(exported.ok && typeof exported.file === 'string' && typeof exported.keyFile === 'string', 'the Vault page exports over the port');
-  const recorded = await portCall(h.service, SENDERS.vaultPage, 'exportSaved', {});
+  const recorded = await portCall(h.service, SENDERS.vaultPage, 'exportSaved', { exportId: exported.exportId });
   check(recorded.ok && recorded.recorded === true && plain(await h.service.status()).lastExportAt > 0, 'and records it once its files are saved');
   const imported = await portCall(h.service, SENDERS.vaultPage, 'importVault', handed);
   check(imported.ok && imported.added === WANT.summary.total - 1, 'and imports');
@@ -1155,6 +1186,35 @@ async function checkPickerCascade() {
   check(plain(await page.service.agentGroups()).groups.every((group) => group.agents), 'every group is open to agents again');
 }
 
+async function checkTurnsOnCountsTheVault() {
+  console.log('\n--- the page: "Importing turns on" counts what the vault already holds ---');
+  const page = makeIoPage();
+  await page.open();
+  await page.service.setup(PIN);
+  await page.service.saveLogin('https://held.example.com', { username: 'held', password: 'pw-held' });
+  // A vault whose login agents may use, with Auto-Login never turned on by
+  // FSB: as after an import with its login groups off, later turned on in
+  // the Groups dialog.
+  await page.store.updateMeta((meta) => Object.assign(meta, { autoEnabled: {} }));
+  await page.chrome.storage.local.set({ enableLogin: false, enableSavedPayments: false });
+  await page.vaultPage.refresh();
+  await page.idle();
+  await pickImportFile(page, 'vaultImportBtn', fakeFile('passwords.kdbx', fixture(PASSWORD.file)));
+  await page.type('vaultImportPassword', PASSWORD.password);
+  await openImport(page);
+  const rows = groupRows(page, 'vaultImportGroups');
+  for (const row of rows) {
+    if (row.name !== 'Cards' && row.box.checked) await page.click(row.box);
+  }
+  check(rows.every((row) => row.box.checked === (row.name === 'Cards')), 'every group of the file but Cards is turned off');
+  check(page.visible('vaultImportTurnsOn') && page.text('vaultImportTurnsOn') === 'Importing turns on Auto-Login and Saved Payment Methods.',
+    'the line still names Auto-Login, for the login the vault holds: ' + page.text('vaultImportTurnsOn'));
+  await page.click('vaultImportSubmit');
+  await waitFor(page, () => !page.visible('vaultImportModal'), 'the import');
+  check(page.el('enableLogin').checked && page.chrome.storage.local.data.get('enableLogin') === true,
+    'and the import does turn Auto-Login on, as the line said');
+}
+
 // ---- Run ----------------------------------------------------------------------
 
 (async () => {
@@ -1169,6 +1229,7 @@ async function checkPickerCascade() {
   await checkPageExport(page);
   await checkPageExportGuards();
   await checkPickerCascade();
+  await checkTurnsOnCountsTheVault();
   console.log(`\nvault-io: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);
 })().catch((error) => {

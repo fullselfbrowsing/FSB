@@ -451,7 +451,12 @@
         if (status && status.ok) {
           state.status = status;
           state.reachable = true;
-          if (status.state === 'blocked') state.blockedUntil = Date.now() + (Number(status.retryAfterMs) || 0);
+          const wait = Number(status.retryAfterMs) || 0;
+          if (status.state === 'blocked') state.blockedUntil = Date.now() + wait;
+          // The old vault's PIN is counted by the same pause, so its panel
+          // (before the vault exists, or merging into an open one) waits
+          // out a pause too.
+          else if (status.state === 'legacy' || status.state === 'unlocked') state.blockedUntil = wait > 0 ? Date.now() + wait : 0;
           else if (status.state !== 'locked') state.blockedUntil = 0;
         } else {
           state.status = null;
@@ -646,7 +651,7 @@
   }
 
   function legacyPaused(view) {
-    return view === 'legacy' && state.blockedUntil > Date.now();
+    return !!legacyInfo() && (view === 'legacy' || view === 'unlocked') && state.blockedUntil > Date.now();
   }
 
   function clearLegacyFields() {
@@ -655,8 +660,11 @@
     if (passphrase) passphrase.value = '';
   }
 
-  // The result of a conversion, shown in the old-vault panel.
-  function afterConversion(result) {
+  // The result of a conversion, shown in the old-vault panel. quiet: an
+  // unlock that brought nothing over says nothing (entries that cannot be
+  // read stay in the old vault, and its panel still offers them); a move
+  // the person asked for always reports.
+  function afterConversion(result, quiet) {
     if (!result || !result.ok) return;
     noteTurnedOn(result.turnedOn);
     if (result.created) state.backupNudge = true;
@@ -666,7 +674,9 @@
       return;
     }
     const converted = result.converted;
-    if (converted && (converted.logins > 0 || converted.cards > 0 || result.unreadable > 0 || result.notConverted > 0)) {
+    const moved = !!converted && (converted.logins > 0 || converted.cards > 0);
+    const kept = result.unreadable > 0 || result.notConverted > 0;
+    if (converted && (moved || (kept && quiet !== true))) {
       state.legacyStage = 'done';
       state.legacyResult = result;
       state.backupNudge = true;
@@ -779,7 +789,7 @@
       return;
     }
     hideError(errorNode);
-    afterConversion(result);
+    afterConversion(result, true);
     await refresh();
   }
 
@@ -1917,15 +1927,20 @@
   }
 
   // Says which settings the import will turn on: those the service could
-  // still turn on, when agents may use a login (or a card) the file
-  // brings, given the groups ticked now.
+  // still turn on, when agents may use a login (or a card) once the import
+  // is done, given the groups ticked now. That one may be in the file or
+  // already in the vault; the vault's own top-level entries follow the
+  // file's top-level row in a merge.
   function renderTurnsOn(flow) {
     const node = el('vaultImportTurnsOn');
     if (!node || !flow.preview || !flow.picker) return;
     const could = new Set((flow.vault && flow.vault.turnsOn) || []);
-    const usable = (kind) => flow.preview.groups.some((group) => Number(group[kind]) > 0 && flow.picker.allowed(group.id));
-    const login = could.has('enableLogin') && usable('logins');
-    const cards = could.has('enableSavedPayments') && usable('cards');
+    const held = (flow.vault && flow.vault.usable) || {};
+    const rootOn = flow.picker.allowed(flow.preview.rootId);
+    const usable = (kind, rootKind) => Number(held[kind]) > 0 || (rootOn && Number(held[rootKind]) > 0)
+      || flow.preview.groups.some((group) => Number(group[kind]) > 0 && flow.picker.allowed(group.id));
+    const login = could.has('enableLogin') && usable('logins', 'rootLogins');
+    const cards = could.has('enableSavedPayments') && usable('cards', 'rootCards');
     if (login || cards) say(node, login && cards ? COPY.turnsOnBoth : login ? COPY.turnsOnLogin : COPY.turnsOnCards);
     else writePlain(node, '');
     show(node, login || cards);
@@ -2070,6 +2085,7 @@
       keyFileSaved: false,
       warned: false,
       recorded: false,
+      exportId: '',
     };
     const generated = el('vaultExportModeGenerated');
     const own = el('vaultExportModeOwn');
@@ -2180,6 +2196,7 @@
     io().download(result.file, fileName);
     flow.keyFile = typeof result.keyFile === 'string' ? result.keyFile : null;
     flow.keyFileName = io().exportFileName(when, 'keyx');
+    flow.exportId = typeof result.exportId === 'string' ? result.exportId : '';
     flow.stage = 'done';
     // A browser that already holds a file of that name adds " (1)" before
     // the extension, so the line names the file without it.
@@ -2204,12 +2221,13 @@
     recordExport(flow);
   }
 
-  // Tells the service the export's files are saved, so it counts as the
-  // last backup and the backup nudge gives way.
+  // Tells the service this export's files are saved, so it counts as the
+  // last backup and the backup nudge gives way. Its id keeps another
+  // page's export, made meanwhile, from being recorded in its place.
   async function recordExport(flow) {
     if (flow.recorded) return;
     flow.recorded = true;
-    const result = await client().exportSaved();
+    const result = await client().exportSaved(flow.exportId);
     if (result && result.ok && result.recorded) state.backupNudge = false;
     await refresh();
   }

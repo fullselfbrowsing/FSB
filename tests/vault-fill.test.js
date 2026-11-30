@@ -307,9 +307,9 @@ async function checkCards() {
     const before = h.vaultCalls.length;
     const listed = plain(await h.fill.listCards());
     const used = plain(await h.fillCard(saved.id));
-    check(listed.errorCode === 'payments_disabled' && used.errorCode === 'payments_disabled' && h.vaultCalls.length === before
-        && h.prompts.length === 0 && h.fills.length === 0,
-    'with Enable Saved Payment Methods off, neither card tool reads the vault or asks anyone');
+    check(listed.errorCode === 'payments_disabled' && used.errorCode === 'payments_disabled'
+        && h.vaultCalls.slice(before).every((call) => call === 'status') && h.prompts.length === 0 && h.fills.length === 0,
+    'with Enable Saved Payment Methods off, neither card tool reads a card (the list checks only whether a vault exists) or asks anyone');
     await h.chrome.storage.local.set({ enableSavedPayments: true });
     const on = plain(await h.fill.listCards());
     check(on.success === true && on.paymentMethods.length === 1 && on.paymentMethods[0].last4 === '1111'

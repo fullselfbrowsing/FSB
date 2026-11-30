@@ -446,6 +446,7 @@ ${PANEL_CASES}
 }
 `, context, { filename: 'extension/ui/sidepanel.js (sign-in)' });
   panel.dispatch = (message) => context.__dispatch(message, () => {});
+  panel.removePrompt = () => context.removeLoginPrompt();
   panel.$ = (id) => document.getElementById(id);
   panel.prompt = () => document.getElementById('login-prompt');
   panel.text = (node) => (node ? node.textContent.replace(/\s+/g, ' ').trim() : '');
@@ -493,8 +494,12 @@ async function sourceChecks() {
   check((HOOK.match(/\.resolveLogin\(/g) || []).length === 1
       && /loginVault\.resolveLogin\(currentUrl, \{ requireUnique: true \}\)/.test(HOOK),
     'the hook asks the vault once, for a unique login: no second, unguarded lookup');
-  check(!fs.existsSync(path.join(ROOT, 'extension/utils/onepassword-client.js'))
-      && !/onepassword-client|fsbOnePassword\b|fsbOnePasswordClient/.test(BACKGROUND + PANEL + EXECUTOR + read('extension/ai/agent-loop.js')),
+  // The earlier client's file and global names are built from parts, so
+  // this file never spells out the retired vendor's name.
+  const oldFile = 'one' + 'password-client';
+  const oldGlobal = 'fsbOne' + 'Password';
+  check(!fs.existsSync(path.join(ROOT, 'extension/utils/' + oldFile + '.js'))
+      && !new RegExp(oldFile + '|' + oldGlobal + '\\b|' + oldGlobal + 'Client').test(BACKGROUND + PANEL + EXECUTOR + read('extension/ai/agent-loop.js')),
     'the earlier credential client is gone, and nothing loads or calls it');
   const runtimeAnswers = /const FSB_LOGIN_RUNTIME_ANSWERS = Object\.freeze\(\[([^\]]*)\]\);/.exec(BACKGROUND);
   check(!!runtimeAnswers && /'loginVaultUnlocked'/.test(runtimeAnswers[1]) && !/loginFormSubmitted/.test(runtimeAnswers[1]),
@@ -693,8 +698,11 @@ async function typedSaveIntoOpenVault() {
   check(holdsNone(leaks(worker, panel)), 'the typed password is in no runtime message, row or log line, nor left in the prompt');
 }
 
+// With Auto-Login on and no vault yet. A real fresh install stores
+// Auto-Login off, so the hook does not run there at all (see freshInstall):
+// its first save comes from the Vault page or an MCP fill instead.
 async function noVaultYet() {
-  console.log('\n--- no vault yet: the first save makes it, with a PIN chosen in the panel ---');
+  console.log('\n--- no vault yet, with Auto-Login on: the first save makes it, with a PIN chosen in the panel ---');
   const fresh = await freshInstallSettings();
   const worker = startWorker({ local: Object.assign({}, fresh, { enableLogin: true }) });
   const panel = startPanel(worker);
@@ -898,6 +906,50 @@ async function senders() {
   check(panel.opened.includes('vault'), 'and opens Vault settings');
   const late = await portCall(worker, 'fsb-login-answer', sidePanelSender(worker), typed);
   check(late.errorCode === 'no_prompt' && worker.pageFills.length === 0, 'a typed login sent after the prompt ended goes nowhere');
+}
+
+async function promptEndsMidUnlock() {
+  console.log('\n--- a prompt taken away while its unlock is under way ---');
+  const worker = startWorker({ local: { enableLogin: true } });
+  const panel = startPanel(worker);
+  await openVaultWithLogin(worker, 'https://example.com', { username: 'ann@example.com', password: SECRET });
+  await worker.h.service.lock();
+  const pass = worker.hookPass();
+  await waitForPrompt(worker, panel);
+  panel.type('loginPromptPin', PIN);
+  panel.click('loginPromptUnlock');
+  // The run ends before the vault answers (removeLoginPrompt, as on a
+  // session's end).
+  const field = panel.$('loginPromptPin');
+  panel.removePrompt();
+  await until(() => panel.portMessages('fsb-vault').some((message) => message.op === 'unlock'), 'the unlock call');
+  for (let i = 0; i < 500 && plain(await worker.h.service.status()).state !== 'unlocked'; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  check(plain(await worker.h.service.status()).state === 'unlocked', 'the unlock itself still went through');
+  check(!panel.prompt() && field.value === '', 'the prompt is gone, and its PIN field is empty');
+  check(!panel.sent.some((message) => message.action === 'loginVaultUnlocked') && !panel.statuses.includes('Signing in...'),
+    'the late answer neither tells the worker the vault opened nor says "Signing in..."');
+  worker.fireLongTimers();
+  await pass;
+}
+
+async function bringOverStep() {
+  console.log('\n--- the vault is open, and FSB 0.9.95\'s vault may still hold the login ---');
+  const worker = startWorker({ local: { enableLogin: true } });
+  const panel = startPanel(worker);
+  panel.dispatch({ action: 'loginDetected', sessionId: SESSION, domain: 'example.com', fields: ['username', 'password'],
+    canSave: true, createVault: false, vaultLocked: true, legacy: false, pinLength: 6, typeCanSave: true, retryAfterMs: 0, candidates: [] });
+  const text = panel.text(panel.prompt());
+  check(text.includes('Bring over your old logins?')
+      && text.includes('Your old FSB vault may still hold logins for this site. Enter your vault PIN to move them into this vault.')
+      && panel.text(panel.$('loginPromptUnlock')) === 'Move them'
+      && !text.includes('Unlock your FSB vault') && !text.includes('It stays unlocked until you close the browser.'),
+  'the step says it moves logins over from the old vault, not that it unlocks an open vault');
+  panel.click('loginPromptTypeInstead');
+  check(!!panel.$('loginPromptSave'), '"Type it instead" may still save, since the vault is open');
+  panel.click('loginPromptSkip');
 }
 
 async function unlockClaimedButLocked() {
@@ -1104,7 +1156,7 @@ async function executorCases() {
 
 (async () => {
   const sections = [sourceChecks, freshInstall, lockedVault, oldVaultPin, typedSaveIntoOpenVault, noVaultYet, lockedTyping,
-    skipAutoSubmitAndChooser, senders, unlockClaimedButLocked, contentFill, executorCases];
+    skipAutoSubmitAndChooser, senders, promptEndsMidUnlock, bringOverStep, unlockClaimedButLocked, contentFill, executorCases];
   for (const section of sections) {
     try {
       await section();

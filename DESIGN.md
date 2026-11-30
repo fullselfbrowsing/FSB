@@ -271,7 +271,7 @@ Detail: `@design-system/surfaces/overlays.md`.
 - **Contrast:** WCAG AA in both themes of each palette.
 - **Colour** is never the only signal.
 - **Keyboard:** every action is reachable.
-- **Secrets:** never show a secret value. Never collect secret input in page DOM or a shadow root ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)).
+- **Secrets:** never show a secret value, with one exception: Show on the Vault page asks for the PIN again, then shows one saved value as text for about 10 seconds, never in an attribute and never copied to the clipboard. Never collect secret input in page DOM or a shadow root ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)).
 
 Rules: `@design-system/foundations/accessibility.md`.
 

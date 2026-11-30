@@ -29,8 +29,9 @@
  *     agentDeniedGroups, pendingExport }
  *       Bookkeeping that holds no secret: when the vault was last exported,
  *       how many saves since, an export the Vault page has not saved yet
- *       (pendingExport: null, or { at, changes }, changes being the count
- *       of saves since the last export that the file holds; see
+ *       (pendingExport: null, or { at, changes, id }, changes being the
+ *       count of saves since the last export that the file holds, and id
+ *       the export's own, 32 lowercase hex characters; see
  *       vault-service.js), which settings the first saves already
  *       turned on, the idle lock (0 is off), restored, when FSB's earlier
  *       vault last settled for this vault (see vault-service.js), when
@@ -183,10 +184,13 @@
     };
   }
 
-  // An export made and not yet saved by the page: { at, changes }, or null.
+  // An export made and not yet saved by the page: { at, changes, id }, or
+  // null. An id that is not 32 lowercase hex characters reads as '', which
+  // no exportSaved call matches.
   function pendingExportOf(value) {
     if (!isPlainObject(value) || !nonNegative(value.at)) return null;
-    return { at: value.at, changes: Math.floor(nonNegative(value.changes)) };
+    const id = typeof value.id === 'string' && /^[0-9a-f]{32}$/.test(value.id) ? value.id : '';
+    return { at: value.at, changes: Math.floor(nonNegative(value.changes)), id };
   }
 
   // A list of distinct group ids (32 lowercase hex characters), in the

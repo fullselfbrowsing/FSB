@@ -321,6 +321,16 @@ async function checkEditAndReveal(page) {
   check(login.username === 'ann.b@example.com' && login.password === 'pw-first-login' && /^\d{6}$/.test(login.oneTimeCode || ''),
     'the password and one-time-code key are kept');
 
+  // Notes often hold recovery codes: they leave the page with the form.
+  await page.click(rows(page, 'credentialsList')[0].querySelectorAll('button')[1]);
+  await page.type('credModalNotes', 'Recovery codes: 8842-1190');
+  await page.click('credentialModalSave');
+  check(!page.visible('credentialModal') && !page.holds('8842-1190'), 'saved notes are not left in the closed form');
+  await page.click(rows(page, 'credentialsList')[0].querySelectorAll('button')[1]);
+  check(page.el('credModalNotes').value === 'Recovery codes: 8842-1190', 'the edit form shows the saved notes');
+  await page.click('credentialModalCancel');
+  check(page.el('credModalNotes').value === '' && !page.holds('8842-1190'), 'and Cancel clears them from the page');
+
   console.log('\n--- showing a password needs the PIN again ---');
   const showButton = rows(page, 'credentialsList')[0].querySelectorAll('button')[0];
   await page.click(showButton);
@@ -396,6 +406,9 @@ async function checkSearchDeleteLock(page) {
   check(page.text('vaultPillText') === 'Locked' && page.text('vaultStatusText') === 'Vault is locked.' && page.visible('vaultLockedState')
       && !page.visible('vaultItemsGroup') && rows(page, 'credentialsList').length === 0, 'Lock locks the vault and clears the list');
   check(page.el('vaultUnlockPinInput').maxLength === 6 && page.visible('vaultForgotPinBtn'), 'a six-digit field and Forgot PIN');
+  await page.type('vaultUnlockPinInput', '135');
+  page.vaultPage.leave();
+  check(page.el('vaultUnlockPinInput').value === '', 'leaving the section clears a partly typed PIN');
   for (let i = 0; i < 5; i += 1) {
     await page.type('vaultUnlockPinInput', '111111');
     if (page.el('vaultUnlockPinInput').value) await page.click('vaultUnlockBtn');
@@ -487,13 +500,45 @@ async function checkLegacy() {
   const short = MIXED.expected.cards.map((card) => card.cvv).concat([MIXED.secret]);
   check(secrets.every((secret) => !page.holds(secret)) && !page.domStrings().some((value) => short.includes(value.trim())),
     'no converted secret or PIN is in the DOM');
-  await page.click('legacyVaultDoneBtn');
-  check(!page.visible('legacyVaultDoneRow'), 'Done closes the report');
+  await page.click('vaultLockBtn');
+  check(!page.visible('legacyVaultPanel') && !page.visible('legacyVaultDoneRow'), 'Lock takes the moved-items report away with it');
+  await page.type('vaultUnlockPinInput', MIXED.secret);
+  check(page.text('vaultPillText') === 'Unlocked' && !page.visible('legacyVaultDoneRow') && page.visible('legacyVaultPanel')
+      && page.text('legacyVaultSummaryText').startsWith('Logins still in your old FSB vault: '),
+  'and an unlock that moves nothing more brings no report back: the panel offers what is left in the old vault');
   await page.click('vaultPinNudgeBtn');
   check(page.text('vaultPinModalTitle') === 'Change PIN' && page.el('vaultPinCurrentInput').maxLength === 4, 'the nudge opens Change PIN');
   await page.type('vaultPinCurrentInput', MIXED.secret);
   await choosePin(page, '975310');
   check(page.lastToast() === 'PIN changed' && !page.visible('vaultPinNudge'), 'a longer PIN ends the nudge');
+}
+
+async function checkLegacyPauseAndLeave() {
+  console.log("\n--- the old vault's panel: a wrong-PIN pause, leaving, and a reset ---");
+  const page = makePage({ fixture: MIXED });
+  await page.open();
+  await page.type('legacyVaultPinInput', '00');
+  page.vaultPage.leave();
+  check(page.el('legacyVaultPinInput').value === '', "leaving the section clears a partly typed PIN of the old vault");
+  for (let i = 0; i < 5; i += 1) {
+    await page.type('legacyVaultPinInput', '0000');
+    if (!page.el('legacyVaultMoveBtn').disabled) await page.click('legacyVaultMoveBtn');
+  }
+  check(/^Too many tries · wait (29|30) s$/.test(page.text('legacyVaultError')) && page.el('legacyVaultMoveBtn').disabled
+      && page.el('legacyVaultPinInput').disabled, 'five wrong PINs pause the panel: Move them and the field are off');
+  await page.advance(10000);
+  check(/^Too many tries · wait (19|20) s$/.test(page.text('legacyVaultError')), 'and the wait counts down');
+  await page.advance(21000);
+  check(!page.el('legacyVaultMoveBtn').disabled && !page.el('legacyVaultPinInput').disabled && !page.visible('legacyVaultError'),
+    'then the panel takes a PIN again');
+  await page.type('legacyVaultPinInput', MIXED.secret);
+  await page.click('legacyVaultMoveBtn');
+  check(page.visible('legacyVaultDoneRow'), 'the right PIN moves the old vault');
+  await page.click('vaultDeleteBtn');
+  await page.click('vaultConfirmOk');
+  check(page.text('vaultPillText') === 'Not set up' && !page.visible('legacyVaultDoneRow')
+      && page.text('legacyVaultSummaryText').startsWith('Logins in your old FSB vault: '),
+  'Delete vault takes the report away too: the panel offers what is left in the old vault');
 }
 
 async function checkKeptSixDigitPin() {
@@ -570,6 +615,20 @@ async function checkOtherStates() {
     await page.open();
     check(page.text('vaultPillText') === 'Paused' && page.text('vaultStatusText') === 'Too many tries · wait 61 s'
         && page.el('vaultUnlockPinInput').disabled, 'a paused vault counts down');
+    check(page.el('vaultStatusText').getAttribute('aria-live') === 'off', 'and the seconds are not read out every second');
+  }
+  {
+    // An imported vault also holds notes and entries in its Recycle Bin.
+    const client = standInClient({
+      status: { ok: true, state: 'unlocked', pinLength: 6, lastExportAt: 1, changesSinceExport: 0, counts: { logins: 1, cards: 1, other: 3, recycleBin: 2, total: 7 } },
+      listLogins: { ok: true, logins: [] },
+      listCards: { ok: true, cards: [] },
+    });
+    const page = makePage({ client });
+    await page.open();
+    await page.click('vaultDeleteBtn');
+    check(page.text('vaultConfirmBody') === 'Delete your vault? Entries that will be deleted from this browser: 7. Export a .kdbx file first if you want to keep them.',
+      'Delete vault counts every entry it deletes, notes and the Recycle Bin included');
   }
 }
 
@@ -596,6 +655,7 @@ async function checkSwitchesAndSpanish() {
   await checkEditAndReveal(page);
   await checkSearchDeleteLock(page);
   await checkLegacy();
+  await checkLegacyPauseAndLeave();
   await checkKeptSixDigitPin();
   await checkOtherStates();
   await checkSwitchesAndSpanish();

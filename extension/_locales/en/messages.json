@@ -5626,5 +5626,14 @@
   },
   "copy_431e2053cd": {
     "message": "Enter your vault PIN to fill it"
+  },
+  "copy_bb98df2b5a": {
+    "message": "Enter your vault PIN to see your saved cards"
+  },
+  "copy_09d93fb9fa": {
+    "message": "Bring over your old logins?"
+  },
+  "copy_c176a62719": {
+    "message": "Your old FSB vault may still hold logins for this site. Enter your vault PIN to move them into this vault."
   }
 }

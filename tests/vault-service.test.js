@@ -780,8 +780,11 @@ async function checkStore() {
   check(plain(await store.readMeta()).legacyPinKeptAt === 8, "meta keeps when the vault took the earlier vault's PIN");
   check(sameJson(plain(await store.readMeta()).agentDeniedGroups, [groupA, groupB]),
     'meta keeps the groups agents may not use, as distinct lowercase ids, and nothing else in that list');
-  await store.updateMeta((meta) => Object.assign(meta, { pendingExport: { at: 21, changes: 3.7, file: 'x' } }));
-  check(sameJson(plain(await store.readMeta()).pendingExport, { at: 21, changes: 3 }), 'meta keeps an export the page has not saved yet, and only its time and count');
+  await store.updateMeta((meta) => Object.assign(meta, { pendingExport: { at: 21, changes: 3.7, file: 'x', id: 'A'.repeat(32) } }));
+  check(sameJson(plain(await store.readMeta()).pendingExport, { at: 21, changes: 3, id: '' }),
+    'meta keeps an export the page has not saved yet, and only its time, count and a well-formed id');
+  await store.updateMeta((meta) => Object.assign(meta, { pendingExport: { at: 21, changes: 3, id: 'a'.repeat(32) } }));
+  check(plain(await store.readMeta()).pendingExport.id === 'a'.repeat(32), 'an id of 32 lowercase hex characters is kept');
   await store.updateMeta((meta) => Object.assign(meta, { pendingExport: { changes: 2 } }));
   check(plain(await store.readMeta()).pendingExport === null, 'one with no time reads as none');
   await store.updateMeta((meta) => Object.assign(meta, { pendingExport: { at: 22, changes: 0 } }));

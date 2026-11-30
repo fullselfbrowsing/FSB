@@ -75,8 +75,9 @@
  * the service worker, and only when they fit in one port message. The
  * export counts as a backup only once the page has saved every file it
  * brought (the .keyx included, without which the file never opens): meta
- * keeps it as pendingExport until the page calls exportSaved, which
- * records lastExportAt and counts changesSinceExport from the export on.
+ * keeps it as pendingExport, under an id only the page that made it
+ * holds, until that page calls exportSaved, which records lastExportAt
+ * and counts changesSinceExport from the export on.
  *
  * The first login saved turns on Enable Auto-Login (enableLogin in
  * chrome.storage.local) and the first card saved Enable Saved Payment
@@ -321,6 +322,13 @@
   }
 
   function noop() {}
+
+  // A random id for one export: 16 bytes as 32 lowercase hex characters.
+  function newExportId() {
+    const bytes = new Uint8Array(16);
+    root.crypto.getRandomValues(bytes);
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  }
 
   // ---- Base64, for the bytes pages send and receive ---------------------
 
@@ -1987,14 +1995,19 @@
      * merge the file's top-level setting covers them too), denied (those
      * groups, and the vault root, that are turned off), turnsOn (the
      * settings the import turns on if agents can use a login, or a card,
-     * after it) }. With no vault yet, an empty vault's answer.
+     * after it), usable (the logins and cards already in the vault that
+     * agents may use: { logins, cards } outside the vault root, and
+     * { rootLogins, rootCards } directly in it, whose setting the file's
+     * top level decides in a merge) }. With no vault yet, an empty vault's
+     * answer.
      */
     async function importPreview(input) {
       const entryIds = idListOf(input && input.entryIds, 'entryIds', MAX_PREVIEW_IDS);
       const groupIds = idListOf(input && input.groupIds, 'groupIds', MAX_PREVIEW_IDS);
       const open = await openOrNone();
+      const none = { logins: 0, cards: 0, rootLogins: 0, rootCards: 0 };
       if (!open) {
-        return ok({ vaultEmpty: true, existing: 0, rootId: '', rootEntries: 0, denied: [], turnsOn: await settingsToTurnOn(null) });
+        return ok({ vaultEmpty: true, existing: 0, rootId: '', rootEntries: 0, denied: [], turnsOn: await settingsToTurnOn(null), usable: none });
       }
       const held = new Set(engine().entryIds(open.db));
       const denied = await deniedGroups();
@@ -2009,7 +2022,24 @@
         rootEntries: root.entries.filter((entry) => !inFile.has(engine().idOf(entry))).length,
         denied: Array.from(asked).filter((id) => denied.has(id)),
         turnsOn: await settingsToTurnOn(await store().readMeta()),
+        usable: usableHeld(open.db, rootId, denied, none),
       });
+    }
+
+    // The logins and cards a vault holds that agents may use, for
+    // importPreview: those in the vault root are counted apart, whatever
+    // the root's own setting, since a merge applies the file's top-level
+    // choice to them.
+    function usableHeld(db, rootId, denied, none) {
+      const out = Object.assign({}, none);
+      for (const view of model().listEntries(db)) {
+        if (view.inRecycleBin || !siteMatch().isAgentVisible(view)) continue;
+        const kind = view.kind === model().KIND.LOGIN ? 'logins' : (view.kind === model().KIND.CARD ? 'cards' : '');
+        if (!kind) continue;
+        if (view.groupId === rootId) out[kind === 'logins' ? 'rootLogins' : 'rootCards'] += 1;
+        else if (!model().inDeniedGroup(view, denied)) out[kind] += 1;
+      }
+      return out;
     }
 
     // An adoption's numbers, in the shape mergeInto reports.
@@ -2097,12 +2127,12 @@
      * password (the export's, at least
      * FsbKdbxEngine.MIN_EXPORT_PASSWORD_LENGTH characters), keyFile (true
      * for a new .keyx as well) }. Returns { file (the .kdbx, base64),
-     * keyFile (the .keyx, base64, or null), entries, version }, or
-     * vault_export_too_large when the two would not fit in one port
-     * message. Notes the export in meta as pendingExport; exportSaved
-     * records it once the page has saved the files. Secrets: the file is
-     * encrypted; the key file opens it with the password, so both go to
-     * FSB's Vault page only.
+     * keyFile (the .keyx, base64, or null), entries, version, exportId },
+     * or vault_export_too_large when the two would not fit in one port
+     * message. Notes the export in meta as pendingExport, under exportId;
+     * exportSaved records it once the page that made it has saved the
+     * files. Secrets: the file is encrypted; the key file opens it with the
+     * password, so both go to FSB's Vault page only.
      */
     async function exportVault(input) {
       const opts = input || {};
@@ -2135,6 +2165,7 @@
         keyFile: keyFile ? bytesToBase64(keyFile) : null,
         entries: exported.entries,
         version: exported.version,
+        exportId: newExportId(),
       };
       if (keyFile) keyFile.fill(0);
       await noteActivity();
@@ -2144,9 +2175,10 @@
       }
       try {
         // Kept until the page has saved the files (see exportSaved). The
-        // changes counted so far are in this file; later ones are not.
+        // changes counted so far are in this file; later ones are not. A
+        // later export replaces it, so only the newest one can be recorded.
         await store().updateMeta((meta) => {
-          meta.pendingExport = { at: now() || 1, changes: meta.changesSinceExport };
+          meta.pendingExport = { at: now() || 1, changes: meta.changesSinceExport, id: result.exportId };
           return meta;
         });
       } catch (error) {
@@ -2157,18 +2189,23 @@
     }
 
     /**
-     * The Vault page saved every file of the last export (the .kdbx, and
-     * the .keyx when it made one): records that export as the last backup.
-     * changesSinceExport keeps only the changes made after the export.
-     * Returns { recorded (false when no export was waiting), lastExportAt }.
+     * The Vault page saved every file of an export (the .kdbx, and the
+     * .keyx when it made one): input { exportId, from exportVault }.
+     * Records that export as the last backup when it is the one waiting;
+     * an older export, replaced by one another page made since, records
+     * nothing. changesSinceExport keeps only the changes made after the
+     * export. Returns { recorded (false when that export is not the one
+     * waiting), lastExportAt }.
      */
-    async function exportSaved() {
+    async function exportSaved(input) {
+      const given = input && typeof input.exportId === 'string' ? input.exportId.toLowerCase() : '';
+      const exportId = /^[0-9a-f]{32}$/.test(given) ? given : '';
       const record = await store().readVault();
       if (!record) throw await missingVault();
       let recorded = false;
       const meta = await store().updateMeta((next) => {
         const pending = next.pendingExport;
-        if (!pending) return next;
+        if (!pending || !exportId || pending.id !== exportId) return next;
         next.lastExportAt = pending.at;
         next.changesSinceExport = Math.max(0, next.changesSinceExport - pending.changes);
         next.pendingExport = null;
@@ -2253,7 +2290,7 @@
       importPreview: (input) => operation(() => importPreview(input)),
       importVault: (input) => operation(() => importVault(input)),
       exportVault: (input) => operation(() => exportVault(input)),
-      exportSaved: () => operation(exportSaved),
+      exportSaved: (input) => operation(() => exportSaved(input)),
       legacySummary: () => operation(async () => ok({ legacy: await legacySummary() })),
       convertLegacy: (secret, options) => operation(() => convertLegacy(secret, options)),
       deleteLegacy: (options) => operation(() => deleteLegacy(options)),
@@ -2330,7 +2367,7 @@
     importPreview: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.importPreview({ entryIds: args.entryIds, groupIds: args.groupIds }) },
     importVault: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.importVault({ transfer: args.transfer, key: args.key, groups: args.groups }) },
     exportVault: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.exportVault({ pin: args.pin, password: args.password, keyFile: args.keyFile === true }) },
-    exportSaved: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.exportSaved() },
+    exportSaved: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.exportSaved({ exportId: args.exportId }) },
     legacySummary: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.legacySummary() },
     convertLegacy: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.convertLegacy(args.secret, { newPin: args.newPin }) },
     deleteLegacy: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteLegacy({ confirm: args.confirm === true }) },

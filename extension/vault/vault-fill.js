@@ -58,8 +58,11 @@
  * panel too, in the same kind of prompt: the PIN goes from the side panel
  * to the vault over the vault's own port, and the prompt only learns that
  * the vault opened, which this worker then checks. hooks.stillWanted(),
- * when given, is asked after each wait: once it answers false (the
- * autopilot run stopped), nothing more is read or filled.
+ * when given, is asked before each side-panel prompt and after each
+ * wait: once it answers false (the autopilot run stopped), nothing more
+ * is asked, read or filled. With no vault at all, listing cards is an
+ * empty success even while that setting is off: there is nothing for it
+ * to keep back.
  *
  * Results: fills give { success, ... } with metadata only, as MCP and
  * autopilot report them; failures carry errorCode, error (English, for
@@ -367,13 +370,23 @@
      */
     async function listCards(options, hooks) {
       const given = options || {};
-      if (!(await paymentsEnabled())) return paymentsOff();
+      if (!(await paymentsEnabled())) {
+        // With no vault there is no card for the switch to keep back: the
+        // list is empty, as it is for logins, and nothing asks the user
+        // to turn on a setting that would change nothing.
+        const status = await vaultCall('status');
+        if (status.ok && status.state === 'none') return { success: true, paymentMethods: [] };
+        return paymentsOff();
+      }
       let result = await vaultCall('listCards');
       if (!result.ok && result.errorCode === 'vault_locked' && given.unlockInSidePanel === true) {
         const status = await vaultCall('status');
         if (status.ok && (status.state === 'locked' || status.state === 'blocked' || legacyPinWaiting(status))) {
           const site = await tabSite(given.tabId);
+          // A run that already stopped asks the user for nothing.
+          if (!stillWanted(hooks)) return notUnlocked('cancelled');
           const unlocked = await unlockInSidePanel(status, {
+            purpose: 'list',
             merchantDomain: site.error ? '' : site.label,
             sessionId: given.sessionId,
           }, failure('vault_locked', 'The FSB vault is locked; no cards were listed'));
@@ -1032,7 +1045,8 @@
      * mode 'approve' names the card and the site and takes
      * paymentFillApproved or paymentFillDenied; mode 'unlock' asks for the
      * vault PIN, which the side panel sends to the vault on its own port,
-     * and takes paymentVaultUnlocked or paymentFillDenied. Each prompt
+     * and takes paymentVaultUnlocked or paymentFillDenied; details.purpose
+     * 'list' marks one asked only to list the cards. Each prompt
      * carries its own request id, which the answer must echo, and only one
      * prompt is open at a time: a new one settles the old as replaced, so
      * one click can never answer two. The side panel answers the request
@@ -1076,6 +1090,9 @@
           merchantDomain: textOf(details.merchantDomain),
         };
         if (mode === 'unlock') {
+          // 'list' when the PIN is asked only to list the cards, so the
+          // side panel does not speak of filling one.
+          message.purpose = details.purpose === 'list' ? 'list' : 'fill';
           message.pinLength = Number.isFinite(details.pinLength) ? details.pinLength : null;
           message.legacy = details.legacy === true;
           message.retryAfterMs = Number(details.retryAfterMs) > 0 ? Number(details.retryAfterMs) : 0;
@@ -1115,6 +1132,7 @@
      */
     async function unlockInSidePanel(status, details, whenLocked) {
       const answer = await askSidePanel('unlock', {
+        purpose: details.purpose,
         paymentMethodId: details.paymentMethodId,
         merchantDomain: details.merchantDomain,
         sessionId: details.sessionId,
@@ -1171,6 +1189,11 @@
           });
           if (!unlocked || unlocked.ok !== true) return unlocked;
         } else if (given.unlockInSidePanel === true) {
+          // A run that already stopped asks the user for nothing.
+          if (!stillWanted(hooks)) {
+            pill(hooks, { phase: 'exit' });
+            return notUnlocked('cancelled');
+          }
           const unlocked = await unlockInSidePanel(status, {
             paymentMethodId: String(itemId || ''),
             merchantDomain: site.label,
@@ -1209,6 +1232,10 @@
       }
       const card = described.card;
       const who = [card.title, card.last4].filter(Boolean).join(' · ');
+      if (!stillWanted(hooks)) {
+        pill(hooks, { phase: 'exit' });
+        return notApproved('cancelled');
+      }
       const confirm = await requestPaymentConfirmation({
         paymentMethodId: String(itemId),
         cardBrand: card.cardBrand,
