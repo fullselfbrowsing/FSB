@@ -2937,6 +2937,13 @@ const tools = {
       // Capture pre-state for verification
       const preState = captureActionState(element, 'type');
       mutationAttempted = true;
+      // A field FSB filled from the vault with a secret, or a password box:
+      // the text this tool reports back shows it no more than FSB's other
+      // reads do (content/utils.js readableValue), so typing into a filled
+      // field cannot read the secret back.
+      const secretField = typeof FSB.isSecretField === 'function' && FSB.isSecretField(element);
+      const reportedText = (text) => (secretField && typeof text === 'string' && text !== ''
+        ? (FSB.HIDDEN_VALUE || '[hidden]') : text);
 
     if (element) {
       // Check if it's a valid input element with enhanced contenteditable detection
@@ -3382,9 +3389,9 @@ const tools = {
             error: mayHaveExecuted
               ? 'Editable text changed but did not match the requested text. Inspect it before retrying.'
               : 'The editable field did not accept the text.',
-            expectedValue: expected,
-            actualValue: observed,
-            final_text: observed
+            expectedValue: reportedText(expected),
+            actualValue: reportedText(observed),
+            final_text: reportedText(observed)
           };
         }
       }
@@ -3409,9 +3416,9 @@ const tools = {
             ? 'Text insertion was attempted but could not be verified. Inspect the field before retrying.'
             : 'The field did not accept the requested text.',
           typed: params.text,
-          actualValue: insertionCheck,
-          expectedValue,
-          final_text: insertionCheck
+          actualValue: reportedText(insertionCheck),
+          expectedValue: reportedText(expectedValue),
+          final_text: reportedText(insertionCheck)
         };
       }
 
@@ -3484,8 +3491,8 @@ const tools = {
         return {
           success: true,
           typed: params.text,
-          final_text: finalCheck,
-          actualValue: finalCheck,
+          final_text: reportedText(finalCheck),
+          actualValue: reportedText(finalCheck),
           selector: currentSelector,
           hadEffect: true,
           insertionSuccess: true,
@@ -3534,8 +3541,8 @@ const tools = {
           reason: verification.reason,
           changes: verification.changes
         },
-        actualValue: finalCheck,
-        final_text: finalCheck,
+        actualValue: reportedText(finalCheck),
+        final_text: reportedText(finalCheck),
         pressedEnter: !!params.pressEnter,
         clickedFirst: !shouldSkipClick,
         focused: element.getRootNode().activeElement === element,
@@ -3544,11 +3551,11 @@ const tools = {
         insertionSuccess: isContentEditable ? insertionSuccess : true,
         amazonSpecific: isAmazonSearch,
         validationPassed: true,
-        finalTextContent: finalCheck,
+        finalTextContent: reportedText(finalCheck),
         elementInfo: {
           tag: element.tagName,
           type: isInput ? element.type : 'contenteditable',
-          previousValue: previousValue.substring(0, 20),
+          previousValue: reportedText(previousValue.substring(0, 20)),
           name: element.name || element.id || FSB.getClassName(element),
           contentEditable: isContentEditable,
           ariaLabel: element.getAttribute('aria-label'),

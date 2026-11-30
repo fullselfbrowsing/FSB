@@ -185,11 +185,12 @@
   // Fields FSB filled from the vault with a secret (a password, a one-time
   // code, a card number, a security code), and every password box, read as
   // HIDDEN_VALUE in what FSB reads off the page: its snapshots (values,
-  // attributes and the HTML they copy), get_text, get_attribute, triggers
-  // and the forms in the page context. Filled code,
-  // card-number and security-code fields are also drawn as dots
-  // (-webkit-text-security), so a screenshot shows none of them; a password
-  // box already is. The page's own scripts can still read the values.
+  // attributes and the HTML they copy), get_text, get_attribute, the text
+  // type_text reports back, triggers and the forms in the page context.
+  // Filled code, card-number and security-code fields are also drawn as
+  // dots (-webkit-text-security), so a screenshot shows none of them; a
+  // password box already is. The page's own scripts can still read the
+  // values.
   const HIDDEN_VALUE = '[hidden]';
   const filledSecrets = new WeakSet();
 

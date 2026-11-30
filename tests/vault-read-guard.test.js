@@ -12,7 +12,9 @@
  *      that holds the value, hidden in attributes and HTML FSB copies.
  *   2. extension/content/actions.js: the login and card fills mark what they
  *      filled (password, one-time code, card number, security code), and
- *      get_text and get_attribute('value') read them as '[hidden]'.
+ *      get_text and get_attribute('value') read them as '[hidden]'; so does
+ *      the text type_text reports back after typing into one, or into any
+ *      password box.
  *   3. extension/content/dom-analysis.js: the forms in the page context
  *      (their fields and HTML), the snapshot's "= value", each element's
  *      value and attributes, and the HTML of the page's relevant elements
@@ -252,6 +254,89 @@ async function checkFills() {
   'get_attribute hides a value a page mirrored into a secret field\'s attribute, and nothing else');
   check(readTools.getAttribute({ selector: '#pass', attribute: 'data-value' }).value === '[hidden]',
     'and any other attribute holding the secret field\'s value');
+}
+
+// ---- type_text on a filled field ---------------------------------------------------
+
+// The type tool from actions.js, run over the small field model with the
+// real utils.js helpers, so it sees fields as FSB's other reads do.
+function loadTypeTool(env, bySelector) {
+  for (const element of Object.values(bySelector)) {
+    element.click = () => {};
+    element.getRootNode = () => ({ activeElement: element });
+  }
+  Object.assign(env.FSB, {
+    sessionId: 'test',
+    querySelectorWithShadow: (selector) => bySelector[selector] || null,
+    smartEnsureReady: async () => ({ ready: true }),
+    isCanvasBasedEditor: () => false,
+    detectCodeEditor: () => ({ isCodeEditor: false }),
+    getClassName: () => '',
+    openOrClosedShadowRoot: () => null,
+  });
+  Object.assign(env.context.window.location, { hostname: 'example.com', pathname: '/checkout' });
+  Object.assign(env.context, {
+    logger: { logActionExecution() {}, debug() {}, warn() {}, error() {} },
+    KeyboardEvent: class KeyboardEvent { constructor(type, options) { this.type = type; Object.assign(this, options); } },
+    waitForStability: async () => {},
+    waitForPageStability: async () => {},
+    captureActionState: () => ({}),
+    verifyActionEffect: () => ({ verified: true, changes: {} }),
+    captureElementDetails: () => ({}),
+    actionRecorder: { record() {} },
+    cdpRefusedBeforeInput: () => null,
+  });
+  const helpers = ACTIONS.slice(ACTIONS.indexOf('  function normalizeEditorText('), ACTIONS.indexOf('// COORDINATE FALLBACK UTILITIES'));
+  const method = ACTIONS.slice(ACTIONS.indexOf('  type: async (params) => {'),
+    ACTIONS.indexOf('  // Press Enter key on an element with verification'));
+  return vm.runInNewContext(`${helpers}\n({${method}}).type`, env.context, { filename: 'content/actions.js' });
+}
+
+async function checkTypeReadBack() {
+  console.log('\n--- type_text reports no secret back ---');
+  const env = makeContentContext();
+  const purposes = new Map();
+  const fields = {};
+  for (const intent of ['cc-number', 'cc-csc', 'cc-name']) {
+    fields[intent] = env.input({ type: 'text', name: intent });
+    purposes.set(fields[intent], { role: 'payment-input', intent });
+  }
+  const user = env.input({ type: 'text', name: 'username' });
+  const password = env.input({ type: 'password', name: 'password' });
+  purposes.set(user, { role: 'credential-input', intent: 'username' });
+  purposes.set(password, { role: 'credential-input', intent: 'password' });
+  const fills = loadFills(env, purposes);
+  await fills.fillPaymentFields({
+    expectedOrigin: 'https://example.com', cardNumber: '4111111111111111', cvv: '737', expiryMonth: '08', expiryYear: '2031', cardholderName: 'Ann Lee',
+  });
+  // A password the user typed into the page themselves.
+  password.value = 'Sup3r-Secret-Passw0rd!';
+  const rejecting = env.input({ type: 'password', name: 'pin' });
+  rejecting.value = 'Kept-Secret-1';
+  rejecting.dispatchEvent = (event) => { if (event.type === 'input') rejecting.value = 'Kept-Secret-1'; return true; };
+  const type = loadTypeTool(env, {
+    '#ccnum': fields['cc-number'], '#cvc': fields['cc-csc'], '#name': fields['cc-name'], '#user': user, '#pw': password, '#pin': rejecting,
+  });
+  const secrets = /4111|737|Sup3r|Secret|Passw0rd/;
+
+  const card = await type({ selector: '#ccnum', text: 'x', clear_first: false });
+  check(card.success === true && fields['cc-number'].value === '4111111111111111x', 'appending to a filled card number still types');
+  check(card.actualValue === '[hidden]' && card.final_text === '[hidden]' && card.finalTextContent === '[hidden]'
+      && card.elementInfo.previousValue === '[hidden]', 'but its text and earlier value come back as [hidden]');
+  check(!secrets.test(JSON.stringify(card)), 'nothing in the result holds the card number');
+  const cvc = await type({ selector: '#cvc', text: 'x', clear_first: false });
+  check(cvc.success === true && !secrets.test(JSON.stringify(cvc)), 'nor the security code');
+  const typed = await type({ selector: '#pw', text: 'x', clear_first: false });
+  check(typed.success === true && typed.actualValue === '[hidden]' && !secrets.test(JSON.stringify(typed)),
+    'a password the user typed themselves comes back as [hidden] too');
+  const refused = await type({ selector: '#pin', text: 'x', clear_first: false });
+  check(refused.success === false && refused.actualValue === '[hidden]' && refused.expectedValue === '[hidden]'
+      && !secrets.test(JSON.stringify(refused)), 'and so does a field that refused the text, expected text included');
+  const name = await type({ selector: '#name', text: ' Jr', clear_first: false });
+  check(name.success === true && name.actualValue === 'Ann Lee Jr' && name.elementInfo.previousValue === 'Ann Lee',
+    'an ordinary field (the cardholder name) still reports its text');
+  const plainUser = await type({ selector: '#user', text: 'ann' });
+  check(plainUser.success === true && plainUser.final_text === 'ann', 'and so does a username');
 }
 
 // ---- mirrored attributes and copied HTML ------------------------------------------
@@ -609,6 +694,7 @@ process.on('exit', (code) => {
 async function run() {
   checkUtils();
   await checkFills();
+  await checkTypeReadBack();
   checkMirroredAttributes();
   checkDomAnalysis();
   await checkSheetGuard();
