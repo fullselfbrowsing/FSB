@@ -45,7 +45,7 @@ Use this package when you want your AI client to drive the browser directly whil
 - The long-lived local agent service owns hub port 7225. A stdio server joins it as a relay, or hands the port over once nothing is in flight.
 - Uninstalling FSB from its last client removes a helper that `install` set up, unless the extension has run a delegated agent through it. After `uninstall --all` or `uninstall --native-host`, the helper stays off until the next `install`.
 - One helper can serve several browsers, and `uninstall --native-host --browser <name>` removes only that browser's registration.
-- The hub answers the extension's 1Password requests, so logins and cards come from the user's 1Password, and `fsb-mcp-server onepassword` configures the connection from a terminal. See [1Password for logins and cards](#1password-for-logins-and-cards).
+- `fill_credential` and `use_payment_method` send `vaultProtocol: 2` and wait up to 260 seconds, so FSB extension 0.9.99 can ask the user on the page for the vault PIN, a typed login, or a card approval. `payment_method_id` is now optional: without it the user chooses the card in FSB's prompt. The vault is built into the extension, and this server stores nothing. See [The FSB vault for logins and cards](#the-fsb-vault-for-logins-and-cards).
 - **Compatibility:** `fsb-mcp-server` 0.95.0 requires FSB extension 0.9.99 or newer for `mcp:task-status`. Upgrade the extension and restart the MCP host together.
 
 ### What's New In v0.11.5
@@ -123,7 +123,7 @@ This is the FSB v0.9.60 milestone release. The headline change is the new multi-
 - Route-aware tool dispatch and centralized parameter mapping.
 - Layered diagnostics through `doctor` and `status --watch`.
 - Persistent visual session glow across content script reinjection.
-- 1Password-backed login and card tools that never return secrets to the MCP client.
+- Secure vault tools that avoid sending raw secrets over the bridge.
 - One-command installer coverage for 21 platforms.
 
 Background-agent MCP tools were retired with the extension's background-agent sunset. The last tool left in that module, `back`, duplicated `go_back` and has been removed.
@@ -281,35 +281,18 @@ A helper serves one extension ID. When `install` set it up for the Web Store ID 
 
 `--browser` selects one browser's user-scoped native-messaging registration. One helper can be registered in several browsers with the same extension ID. `uninstall --native-host --browser <name>` removes only that browser's registration, and the helper's files go with its last registration. To add a browser where you have since installed FSB, run `install` again.
 
-### 1Password for logins and cards
+### The FSB vault for logins and cards
 
-FSB keeps no passwords or cards of its own. `fill_credential`, `use_payment_method`, and their list tools read the user's 1Password. This server signs in to 1Password with the [1Password JavaScript SDK](https://www.npmjs.com/package/@1password/sdk) and hands values to the extension over the paired loopback bridge; the extension fills the page. The 1Password connection lives in this server, so the extension has to reach it over the paired bridge. When it cannot, the Vault page shows the command that installs the local helper.
+`fill_credential`, `use_payment_method`, and their list tools use the FSB vault, the password vault built into the FSB extension: a KeePass (KDBX 4) database on the user's device, compatible with KeePassXC through `.kdbx` import and export. This server stores nothing, needs no setup, and adds no dependency for it. It relays each call to the extension, which resolves the login or card for the tab's own site and types the values into the page itself. Tool results carry metadata only.
 
-**Log in from the extension.** Open the FSB control panel, choose **Vault**, and press **Log in to 1Password**. The button does not skip 1Password's own steps; it walks you through them:
+- **Plug and play.** No vault has to exist first. With none, the list tools return empty lists, and `fill_credential` lets the user type a login on the page; saving it there creates the vault, with a PIN the user chooses in the same place. Users can also add logins and cards, or import a KeePassXC database, on the extension's **Vault** page.
+- **The PIN, asked on the page.** The vault unlocks with a PIN once per browser session and stays unlocked until the browser closes, FSB is updated or reloaded, or the user presses **Lock**. When it is locked, `fill_credential` and `use_payment_method` ask for the PIN in FSB's credential sheet: an extension frame on the page that the page's scripts cannot read. `list_credentials` and `list_payment_methods` never ask; they fail with `vault_locked`, and the advice points the agent at the fill tools.
+- **The sheet's steps.** Unlock asks for the PIN; on an install upgraded from FSB 0.9.95, the PIN from the old vault also brings its entries over. Type lets the user type a login when nothing is saved for the site; FSB fills it and saves it while **Save to FSB vault** stays on. Create asks for a new PIN when that save is the first. Card asks the user to approve a card fill. Each step waits up to 2 minutes and a whole ask ends within about 4 minutes, inside this server's 260-second wait. While the sheet is open on a tab, tools that could click, type, or take a screenshot there fail with `vault_sheet_open`, so an agent can neither answer the sheet nor see it.
+- **FSB approves every card fill.** `use_payment_method` shows the merchant and the card (title, brand, last 4, expiry) in the sheet and fills nothing until the user presses Fill card, which accepts no click for its first 700 ms. Without `payment_method_id`, the user chooses the card there. Saved cards work only while **Enable Saved Payment Methods** is on (`payments_disabled` otherwise; it turns on with the first card saved), fill only `https` pages, and fill only while the tab stays on the site it was on. FSB never submits the payment.
+- **Site rules.** The site always comes from the tab's URL, never from a parameter. A login fills on the host it was saved for, on the same port, and on that host's subdomains unless it is limited to the exact host, which is the default for logins saved in FSB; a login saved for `https://` never fills an `http://` page (`credential_needs_https`). Entries in a KeePassXC Recycle Bin, entries hidden from browser extensions in KeePassXC, and groups the user turned off for agents are never listed or filled. When several logins match, `fill_credential` fails with candidates (id, title, username, group); pass one as `credential_id`.
+- **What results carry.** Logins: `id`, `title`, `domain`, `domains`, `username`, `hasOneTimeCode`, and `group`. Cards: `id`, `title`, `cardBrand`, `last4`, `cardholderName`, `expiryMonth`, and `expiryYearLast2`. A fill reports which fields it filled and, when the user typed the login, `by: "you"` and whether it was `saved`. A one-time code is computed inside the extension at fill time; call `fill_credential` again on a two-factor code page. No result carries a password, one-time code, PIN, card number, or security code. Every vault error keeps its code and gets its own advice, which ends: "Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text."
 
-1. **The 1Password desktop app**, installed and signed in. When it is missing, the Vault page links to the download.
-2. **Settings > Developer > Integrate with 1Password SDKs** in the 1Password app. FSB opens that pane for you (`onepassword://settings/developers`) and continues once the setting is on. On a managed device, your administrator may have to allow it.
-3. **Your account name**, if FSB asks for it: the name at the top of the 1Password sidebar, such as `my.1password.com`.
-4. **Your approval** in the 1Password app. 1Password asks again after 10 idle minutes, after the app locks, and after this server restarts.
-
-After you approve, the Vault page lists the logins and cards FSB can use: titles, usernames, and sites, and for cards the brand, last 4 digits, cardholder name, and expiry. It is read-only; add, edit, and delete items in 1Password.
-
-**Which vaults FSB reads.** By default, every vault the account can see, except transfer vaults and vault types the SDK does not support. To narrow it to some vaults, choose them under **Advanced** on the Vault page, or run `npx fsb-mcp-server onepassword --allow <id,id>`; **Use all vaults** there, or `--all-vaults`, goes back to every vault. "Save to 1Password" writes new logins to your Personal vault unless you choose another save vault. If 1Password reports no Personal vault, the Vault page asks you to pick one; `--save-vault <id>` sets it from a terminal. FSB offers "Save to 1Password" only while it has a save vault it can read.
-
-**Headless: a service account, from the terminal only.** For a machine where nobody is at the 1Password app, create a 1Password service account with read access to the vaults FSB should use, then:
-
-```bash
-npx fsb-mcp-server onepassword --service-account   # token is read hidden, or from OP_SERVICE_ACCOUNT_TOKEN
-npx fsb-mcp-server onepassword --vaults            # list vault ids
-npx fsb-mcp-server onepassword --allow <vaultId>   # limit FSB to that vault
-npx fsb-mcp-server onepassword --all-vaults        # or: let FSB use every vault it can see again
-npx fsb-mcp-server onepassword --save-vault <vaultId>   # optional: where "Save to 1Password" writes
-npx fsb-mcp-server onepassword                     # show the current setup
-```
-
-Service accounts cannot read Personal vaults, so set `--save-vault` if you want "Save to 1Password". The Vault page does not set up service accounts, but it shows one set up this way as connected and offers Disconnect.
-
-Settings live in `~/.fsb/onepassword.json` (owner-only). A service-account token is stored there and never sent to the extension. `--desktop <account>` sets up the desktop app from the CLI, and `--reset` forgets everything. Logins are released only for a site one of their saved websites matches, following the item's 1Password autofill setting, and a website saved as `https://` is never matched by a plain-`http://` page. Cards fill only on `https` pages and only while the tab stays on the site it was on. Over MCP, FSB shows no card prompt of its own, so the agent asks the user before calling `use_payment_method`. In autopilot, card fills need **Enable Saved Payment Methods** turned on in the Vault page, and FSB asks in the side panel before each one.
+**Protocol and older versions.** This server sends `vaultProtocol: 2` with `fill_credential` and `use_payment_method` to tell the extension it waits long enough for the sheet. `fsb-mcp-server` 0.11.5 sends no `vaultProtocol` and stops waiting for a fill after 15 seconds, so FSB extension 0.9.99 answers such a request at once and opens no sheet: a locked vault fails with `vault_locked`, a site with nothing saved fails with `credential_not_found`, and a card fill needs `payment_method_id` and is approved in FSB's side panel, which must be open. FSB extension 0.9.95 answers this server from its own PIN vault, asks nothing on the page, and needs `payment_method_id`; its plain-text errors are mapped to the same codes and advice.
 
 ### Grok Build as the extension's AI provider
 
@@ -686,12 +669,12 @@ One MCP task is recorded as one history session even when it uses several tabs. 
 
 | Tool | Purpose |
 |------|---------|
-| `list_credentials` | List the 1Password logins FSB may use: id, title, site domains, username. |
-| `fill_credential` | Fill username, password, and one-time code from the 1Password login saved for the tab's site. With none saved, FSB asks the user to type one on the page. |
-| `list_payment_methods` | List 1Password credit cards: id, title, brand, last 4, cardholder name, expiry. |
-| `use_payment_method` | Fill a checkout form with a 1Password card on an `https` page. FSB shows no prompt of its own, so ask the user first. |
+| `list_credentials` | List the logins saved in the user's FSB vault: id, title, site domains, username, group, and whether a one-time code is saved. |
+| `fill_credential` | Fill username, password, and one-time code from the login saved for the tab's site. FSB asks the user on the page for the vault PIN when it is locked, and to type a login when none is saved. |
+| `list_payment_methods` | List the cards saved in the user's FSB vault: id, title, brand, last 4, cardholder name, expiry. |
+| `use_payment_method` | Fill a checkout form on an `https` page with a saved card, once the user approves it in FSB's prompt on the page. Omit `payment_method_id` to let the user choose the card there. |
 
-These tools read the user's 1Password once it is connected, usually with **Log in to 1Password** on the extension's Vault page (see [1Password](#1password-for-logins-and-cards)). Responses expose metadata only. Passwords, one-time codes, full card numbers, and CVV values go from 1Password to this server to the extension to the page, and are never returned to the MCP client.
+These tools use the FSB vault built into the extension (see [The FSB vault for logins and cards](#the-fsb-vault-for-logins-and-cards)). Responses expose metadata only. Passwords, one-time codes, full card numbers, and CVV values go from the vault to the page inside the extension, never through this server, and are never returned to the MCP client.
 
 ### Tool Count Contract
 
@@ -792,7 +775,7 @@ Contract-sensitive changes should be covered by tests before publishing:
 - installer platform config writers
 - restricted-tab recovery messages
 - visual-session token lifecycle
-- vault redaction boundaries
+- vault redaction boundaries, the `vaultProtocol` handshake, and the vault error codes and advice
 - multi-agent contract: `agent_id` capture, ownership gate, configurable cap, ownership tokens
 - trigger contract: `trigger`, `stop_trigger`, `get_trigger_status`, `list_triggers`, blocking/detached reporting, and local browser-open limits
 - terminal task-outcome contract: `mcp:task-status`, agent/ownership context, serialized lifecycle ordering, and `fail_task` acknowledgement semantics

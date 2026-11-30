@@ -1,24 +1,34 @@
 # Vault boundary
 
-FSB has no password vault of its own. Logins and credit cards come from the user's 1Password account: every vault FSB can see, unless the user limited it to some. Passwords, one-time codes, card numbers, and CVVs never cross into chat, tool arguments, or tool results. The model only ever sees ids, titles, site domains, usernames, vault names, and for cards the brand, last 4 digits, cardholder name, and expiry month and year. Cards in shared vaults are listed too, so the cardholder names can be other people's.
+Logins and credit cards live in the FSB vault, the password vault built into the FSB Chrome extension: a KeePass (KDBX 4) database on the user's device, locked with a PIN that FSB asks for once per browser session. It needs no other app and no setup, and KeePassXC users can import and export `.kdbx` files on FSB's Vault page. Passwords, one-time codes, PINs, card numbers, and CVVs never cross into chat, tool arguments, or tool results. The model only ever sees ids, titles, site domains, usernames, group names, and whether a login has a one-time code, and for cards the title, brand, last 4 digits, cardholder name, and expiry month and year.
 
 ## The rule
 
-1. Logins are entered through `fill_credential` ONLY. The model passes nothing secret: FSB picks the 1Password login whose saved website matches the tab's real URL. If several logins match, the call fails and returns the candidates (id, title, username, and the name of the vault that holds each, which tells apart copies of one login kept in two vaults); call again with `credential_id` set to one of those ids, or to an id from `list_credentials`. When two candidates look the same, ask the user which vault's copy to use.
-   - If nothing is saved for the site, FSB asks the user on the page to type a login in an FSB frame the page cannot read, and optionally save it to 1Password. The call waits up to 2 minutes; a success reports `by: "you"` and `savedTo1Password`, never the values. If the user declines, the call fails with `credential_not_provided`.
-2. One-time (TOTP) codes use the same tool. When the page shows a two-factor code field and the 1Password item has a one-time password, `fill_credential` fills the current code. Call it again on the code page after submitting the password.
-3. Credit cards are entered through `use_payment_method` ONLY, with a `payment_method_id` from `list_payment_methods`. Ask the user in the conversation first, naming the card (title, brand, last 4) and the merchant: FSB shows no prompt of its own over MCP. FSB fills only https pages, and only while the tab stays on the site it was on. It never submits the payment.
-4. No secrets in chat. The model MUST NOT echo a credential value, MUST NOT include one in tool args, MUST NOT log one in narration.
-5. `requires.env: []` is mandatory in `SKILL.md` frontmatter. The skill holds no secrets and no provider env vars. 1Password is connected once in FSB (the Log in to 1Password button on the Vault page, or `npx fsb-mcp-server onepassword` for headless setups), not in the agent host.
+1. Logins are entered through `fill_credential` ONLY. The model passes nothing secret: FSB picks the login whose saved website matches the tab's real URL. If several logins match, the call fails and returns the candidates (id, title, username, and the group that holds each, which tells apart copies of one login kept in two groups); call again with `credential_id` set to one of those ids, or to an id from `list_credentials`. When two candidates look the same, ask the user which one to use.
+   - If the vault is locked, FSB asks the user for the vault PIN on the page, in an FSB frame the page cannot read, and then fills.
+   - If nothing is saved for the site, FSB asks the user on the page to type a login, fills it, and saves it to the FSB vault unless they turn Save to FSB vault off (the first save also asks them to choose a PIN). A success reports `by: "you"` and `saved`, never the values. If the user declines, the call fails with `credential_not_provided`.
+   - Each of those steps waits up to 2 minutes, so one call can take about 4 minutes.
+2. One-time (TOTP) codes use the same tool. When the page shows a two-factor code field and the saved login has a one-time code (`hasOneTimeCode` in `list_credentials`), `fill_credential` fills the current code. Call it again on the code page after submitting the password.
+3. Credit cards are entered through `use_payment_method` ONLY. FSB asks the user to approve every card fill on the page, showing the merchant and the card (title, brand, last 4, expiry), and asks for the vault PIN there first if the vault is locked. Pass a `payment_method_id` from `list_payment_methods`, or omit it to let the user choose the card in that prompt. FSB's prompt is the approval, so you do not need to ask for one in chat, but tell the user which merchant you are filling a card for (and which card, if you picked one). FSB fills only https pages, only while the tab stays on the site it was on, and never submits the payment.
+4. No secrets in chat. The model MUST NOT ask for a password, PIN, one-time code, or card number in chat, MUST NOT echo one, MUST NOT pass one in tool args or `type_text`, and MUST NOT log one in narration.
+5. While FSB asks the user on a tab, do not click, type, or take screenshots there: those tools fail with `vault_sheet_open`. Wait for the pending vault call to report the outcome.
+6. `requires.env: []` is mandatory in `SKILL.md` frontmatter. The skill holds no secrets and no provider env vars. The vault needs no setup in the agent host or in the MCP server.
 
 ## Where values live and how they move
 
-1. The user keeps logins and cards in 1Password. FSB reads every vault the account can see, except transfer vaults, unless the user limited it to some on the Vault page. New logins the user chooses to save go to their Personal vault unless they picked another save vault.
-2. The FSB local server (fsb-mcp-server) signs in to 1Password through the 1Password desktop app after the user presses Log in to 1Password on FSB's Vault page. That needs the app's Settings > Developer > Integrate with 1Password SDKs setting (FSB opens the pane), possibly the account name, and the user's approval in the app. 1Password asks for that approval again after 10 idle minutes, after the app locks, and after the local server restarts. Headless setups use a 1Password service account configured from the terminal instead.
-3. For a fill, the FSB extension takes the site from the agent's tab URL and asks the local server for a matching item over the paired, loopback-only bridge.
-4. The extension types the values into the page. The tool result reports which fields were filled, never the values.
+1. The user's logins and cards are in the FSB vault inside the extension, encrypted on their device. The user adds them on FSB's Vault page, imports a KeePassXC `.kdbx` file there, or saves a login they type when FSB asks on a page. FSB never syncs the vault or sends it anywhere.
+2. The vault unlocks with the user's PIN, typed only in FSB's own pages or in its frame on the page, once per browser session. It locks again when the browser closes, FSB is updated or reloaded, or the user presses Lock.
+3. For a fill, the extension takes the site from the agent's tab URL, finds the matching entry in the vault, and types the values into the page itself. The FSB local server (fsb-mcp-server) only relays the request and the metadata-only result.
+4. The tool result reports which fields were filled, never the values. Afterwards, FSB's own page reads and screenshots hide the password, code, and card fields it filled.
 
 The values are never returned to the MCP client, the agent host, or the model.
+
+## What agents can and cannot reach
+
+- Entries in the vault's Recycle Bin, entries KeePassXC hides from browser extensions, and groups the user turned off for agents on the Vault page are never listed or filled.
+- A login fills only on the site it was saved for. Logins saved in FSB fill on their exact host unless the user allowed subdomains, and a login saved for an https site never fills an http page (`credential_needs_https`).
+- Saved cards work only while the user keeps Enable Saved Payment Methods on (`payments_disabled` otherwise).
+- With no vault yet, `list_credentials` and `list_payment_methods` return empty lists. `fill_credential` still works: the user types the login on the page, and saving it creates the vault.
 
 ## Anti-patterns
 
@@ -26,7 +36,7 @@ The values are never returned to the MCP client, the agent host, or the model.
 [BAD]  type_text({ selector: "#password", text: "hunter2" })
        # secret leaks into MCP args, host logs, model context, retry buffers.
 [GOOD] fill_credential({})
-       # FSB picks the 1Password login saved for this site.
+       # FSB picks the login saved in the FSB vault for this site.
 [GOOD] fill_credential({ credential_id: "<id from list_credentials>" })
 ```
 
@@ -34,37 +44,44 @@ The values are never returned to the MCP client, the agent host, or the model.
 [BAD]  use_payment_method({ card_number: "4111-1111-1111-1111", cvv: "123" })
        # full PAN + CVV leak into MCP args.
 [GOOD] use_payment_method({ payment_method_id: "<id from list_payment_methods>" })
+[GOOD] use_payment_method({})
+       # the user chooses the card in FSB's prompt on the page.
 ```
 
 ```
-[BAD]  Ask the user to paste a password or code into chat.
-[GOOD] Call fill_credential: with nothing saved, FSB asks the user on the page.
-[GOOD] Ask the user to save the login in 1Password, then call fill_credential.
+[BAD]  Ask the user to paste a password, PIN, or code into chat.
+[GOOD] Call fill_credential: FSB asks the user on the page for the PIN, or for the login when none is saved.
+[GOOD] Ask the user to add the login on FSB's Vault page, then call fill_credential.
 ```
 
 ```
-[BAD]  Add provider keys or 1Password tokens to SKILL.md `requires.env`.
+[BAD]  Add provider keys or vault secrets to SKILL.md `requires.env`.
        # the skill never holds secrets. requires.env stays empty.
-[GOOD] Ask the user to press Log in to 1Password on FSB's Vault page.
+[GOOD] Leave the vault to FSB: there is nothing to configure in the agent host.
 ```
 
 ## When a fill fails
 
-- No 1Password login is saved for the site: `fill_credential` already asks the user on the page. If it still fails with `credential_not_found` (FSB could not show the sheet there), ask the user to add a login in 1Password. Do not type credentials yourself.
+Every vault error carries its code and ends with a reminder never to ask for a secret in chat.
+
+- `vault_locked` from `list_credentials` or `list_payment_methods`: the list tools never ask for the PIN. Call `fill_credential`, or `use_payment_method` without `payment_method_id`, on the agent's tab instead; FSB asks for the PIN on the page. If a fill itself fails with `vault_locked`, FSB could not ask on that page: ask the user to unlock the vault on FSB's Vault page, then retry once.
+- `vault_unlock_throttled` or `vault_bad_pin`: too many wrong PINs paused unlocking. Do not retry now; tell the user.
+- `vault_unavailable` or `vault_storage_error`: FSB could not open its vault. Tell the user; the Vault page shows what is wrong. Do not retry in a loop.
+- `vault_sheet_open`: FSB is asking the user on that tab. Wait for the pending vault call; do not click, type, or take screenshots there meanwhile.
+- `credential_not_found`: nothing is saved for the site, and FSB could not ask on the page. Tell the user; they can sign in on the page themselves or add the login on FSB's Vault page, then call `fill_credential` again. Do not type credentials yourself.
 - `credential_not_provided`: the user declined or did not answer the on-page sheet. Do not call `fill_credential` again on your own; ask the user how they want to continue.
-- 1Password is not connected (`onepassword_not_configured`): ask the user to open FSB's Vault page and press Log in to 1Password. Do not retry until they say it is done.
-- FSB can read no vaults (`onepassword_no_vaults`): FSB is signed in, but its vault limit is empty or the sign-in can see no vault FSB reads (transfer vaults are skipped). Ask the user to open FSB's Vault page and, under Advanced, turn on at least one vault or press Use all vaults. Do not retry until they say it is done.
-- `onepassword_auth_failed`: 1Password refused the sign-in, and the result's `reason` says why when FSB can tell.
-  - `app_missing`: the 1Password desktop app is not installed. Ask the user to install it, then log in from the Vault page.
-  - `integration_off`: the app's Settings > Developer > Integrate with 1Password SDKs setting is off, or the app closed the connection. Ask the user to press Log in to 1Password on the Vault page, which opens that setting. On a managed device, an administrator may have to allow it.
-  - `locked`: ask the user to unlock 1Password, then retry once.
-  - `declined`: the user declined FSB in 1Password. Do not retry on your own; ask how they want to continue.
-  - `unknown` or no reason: tell the user what the error says and ask them to check the Vault page.
-- The call timed out (`onepassword_timeout`): 1Password may be waiting for the user to approve FSB. It asks again after 10 idle minutes, after the app locks, and after the local server restarts, so this can happen in the middle of a session. Ask the user to check the 1Password app, then retry once.
+- `multiple_credentials`: pass one candidate's id as `credential_id` (see rule 1).
+- `credential_needs_https`: the login is saved for https and the page is http. Do not retry on this page.
+- `credential_domain_mismatch`: the `credential_id` you passed is not saved for this site. Call `list_credentials` and pass a matching id, or call `fill_credential` without one.
+- `payment_not_approved`: the user declined or did not answer FSB's card prompt. Do not retry the fill, and do not fill the card any other way; ask the user how to continue. With `reason: "sheet_unavailable"`, FSB could not show its prompt: check that the checkout has loaded (`read_page`), then try once more.
+- `payments_disabled`: saved cards are turned off in FSB. Do not retry; the user can turn on Enable Saved Payment Methods on the Vault page, or enter the card themselves.
+- `payment_method_not_found`: that card is not in the vault. Call `list_payment_methods`, or call `use_payment_method` without `payment_method_id` so the user chooses. With `reason: "no_cards"`, no card is saved at all.
+- `card_requires_https`: cards fill only on https pages. Do not retry on this page.
+- `page_changed` or `merchant_changed`: the tab moved to another site before the fill, and nothing was filled. Check with `read_page`, and call again only if the tab is on the site the user meant.
 
 ## Why this boundary matters
 
-The MCP transport layer logs tool args by default; OpenClaw and other hosts retain context across turns; retry buffers in the bridge can replay calls. Anything passed as a tool argument or returned as a tool result is durable. Secrets resolved by FSB are not -- they move from 1Password to the FSB local server to the extension to the page, never through a tool argument or result. With the 1Password desktop app that whole path stays on the user's machine; a service account first fetches them from 1Password's servers. Routing a password through `type_text` instead of `fill_credential` collapses that boundary and turns a one-shot page fill into a value that persists across the entire stack.
+The MCP transport layer logs tool args by default; OpenClaw and other hosts retain context across turns; retry buffers in the bridge can replay calls. Anything passed as a tool argument or returned as a tool result is durable. Secrets resolved by FSB are not -- they move from the vault to the page inside the extension, on the user's machine, never through a tool argument or result and never through the MCP server. Routing a password through `type_text` instead of `fill_credential` collapses that boundary and turns a one-shot page fill into a value that persists across the entire stack.
 
 ## See also
 

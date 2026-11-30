@@ -25,7 +25,7 @@ FSB lets you drive the user's real Chrome via the FSB extension and a local MCP 
 
 - If a request mentions a real website, prefer FSB tools when one fits.
 - ALWAYS escalate to FSB for click, type, auth, multi-tab, or anything chrome-state-dependent.
-- ALWAYS escalate to FSB when a logged-in session, a 1Password login or one-time code, or a saved card is required.
+- ALWAYS escalate to FSB when a logged-in session, a saved login or one-time code, or a saved card is required.
 - ALWAYS escalate to FSB when the page is dynamic, gated, or rendered after JS.
 - Stay on WebFetch for public-doc, static JSON, or RSS reads where no interaction is needed.
 - If unsure, prefer FSB; the cost of a stale WebFetch is higher than the cost of a Chrome round-trip.
@@ -58,13 +58,13 @@ Never pass `agent_id` (the server mints it). Use `go_back` instead of `execute_j
 
 ## Vault and credentials
 
-Logins, one-time codes, and cards come from the user's 1Password and resolve INSIDE FSB via `fill_credential` and `use_payment_method`. Never put secrets in chat, prompts, logs, or tool args. If 1Password is not connected, ask the user to press Log in to 1Password on FSB's Vault page; 1Password may ask them to approve FSB again after 10 idle minutes, a lock, or a local-server restart. See `references/vault-boundary.md`.
+Logins, one-time codes, and cards come from the FSB vault built into the extension (KeePassXC-compatible, unlocked with a PIN once per browser session) and resolve INSIDE FSB via `fill_credential` and `use_payment_method`. Never put secrets in chat, prompts, logs, or tool args, and never ask the user for a password, PIN, one-time code, or card number. If the vault is locked, the fill tools ask the user for the PIN on the page; with nothing saved, `fill_credential` lets the user type the login there. FSB asks the user to approve every card fill itself. See `references/vault-boundary.md`.
 
 ## References (load on demand)
 
 - `references/visual-session-lifecycle.md` -- v0.9.62 implicit contract: field bundle (visual_reason / client / is_final), sliding 60s window, is_final immediate clear, read-tool vs action-tool split, typed-error recovery.
 - `references/tool-decision-tree.md` -- read_page vs get_dom_snapshot vs get_page_snapshot vs get_site_guide; when execute_js is first-class vs when typed tools are required; per-branch field-bundle reminders; verify after "no detectable effect" warnings.
-- `references/multi-agent-contract.md` -- typed errors (NO_OWNED_TAB, AMBIGUOUS_TAB, TAB_NOT_OWNED, AGENT_CAP_REACHED, TAB_INCOGNITO_NOT_SUPPORTED, TAB_OUT_OF_SCOPE), the back tool, tab ownership behavior, and the default recovery ladder.
+- `references/multi-agent-contract.md` -- typed errors (NO_OWNED_TAB, AMBIGUOUS_TAB, TAB_NOT_OWNED, AGENT_CAP_REACHED, TAB_INCOGNITO_NOT_SUPPORTED, TAB_OUT_OF_SCOPE), go_back for history navigation, tab ownership behavior, and the default recovery ladder.
 - `references/restricted-tab-recovery.md` -- chrome://, edge://, and web-store recovery tools.
 - `references/vault-boundary.md` -- credential routing rules and forbidden patterns.
 - `references/default-to-fsb.md` -- soft preference and hard escalation rule in full.

@@ -120,7 +120,7 @@ Want to run FSB standalone from the extension popup/side panel? Open settings, p
 - Searches a 128-app capability catalog and invokes verified signed, audited, denylist-gated first-party API capabilities through the MCP capability surface.
 - Uploads real local files to file inputs through the supervised `upload_file` tool with sensitive-path safeguards.
 - Maintains long term memory for past sites, workflows, selectors, and task outcomes.
-- Signs in and fills checkout forms with logins, one-time codes, and cards from the user's 1Password, without exposing them to the model.
+- Signs in and fills checkout forms with logins, one-time codes, and cards from its built-in vault, a KeePassXC-compatible database on your device, without exposing them to the model.
 - Exposes a local MCP server so Claude Code, Codex, Cursor, VS Code, Antigravity, Cline, and other MCP clients can drive the browser.
 
 Background agents were removed in v0.9.45rc1. When the extension updates, it deletes the saved agent definitions and alarms they left behind. For scheduled or recurring work, use [OpenClaw](https://github.com/openclaw/openclaw) or [Claude Routines](https://www.anthropic.com/claude/routines).
@@ -146,11 +146,11 @@ FSB is most reliable when the task can be expressed as page structure and user a
 | Action execution | Supports clicks, typing, keys, scrolling, navigation, tabs, spreadsheet ranges, coordinate tools, direct JavaScript, and real file uploads. |
 | Capability catalog | Searches the 128-app catalog and invokes verified signed, audited, denylist-gated T1/T1b first-party API capabilities through `search_capabilities` and `invoke_capability`. Catalog-tail hits remain learn-pending, discovery-pending, or guarded fail-closed until proven. Sensitive origins are flagged, while denylisted origins remain blocked. |
 | Verification | Checks post-action state, loading behavior, DOM stability, and stuck-action repetition. |
-| UI surfaces | Popup chat, persistent side panel, options/control panel, logs, analytics, memory, and 1Password connection. |
+| UI surfaces | Popup chat, persistent side panel, options/control panel, logs, analytics, memory, and the vault. |
 | Model support | Hosted providers, OpenRouter routing, LM Studio local models, custom endpoints, and live model discovery. |
 | Output rendering | Markdown, sanitized HTML, Mermaid diagrams, Chart.js charts, and task progress messages. |
 | Observability | Session history, action logs, token/cost accounting, diagnostics ring buffer, and MCP status probes. |
-| Security | Encrypted keys, 1Password-backed credential fills, redaction helpers, DOMPurify, capability signature/audit gates, origin denylisting, upload-path denylisting, and restricted-tab recovery messaging. |
+| Security | Encrypted keys, a built-in encrypted vault (KeePass KDBX 4) with PIN unlock and user-approved card fills, redaction helpers, DOMPurify, capability signature/audit gates, origin denylisting, upload-path denylisting, and restricted-tab recovery messaging. |
 | Trigger watchers | MCP callers can arm one-element watches with blocking or detached reporting, plus status/list/stop companions. |
 
 The core design goal is to keep the browser as the source of truth. The model receives structured page context, makes a tool decision, and the extension verifies what changed before moving to the next step.
@@ -158,6 +158,8 @@ The core design goal is to keep the browser as the source of truth. The model re
 ---
 
 ## What's New
+
+**A built-in vault that speaks KeePass.** FSB keeps logins, one-time codes, and payment cards in a vault inside the extension, with no other app to install and nothing to set up: the first save asks for a PIN, and after that FSB asks once per browser session. The vault is a KeePass (KDBX 4) database, so **Export .kdbx** and **Import .kdbx** move it to and from KeePassXC. MCP clients and autopilot sign in and fill checkouts from it without ever seeing a password, one-time code, or card number, and FSB asks the user to approve every card fill. See [The FSB Vault](#the-fsb-vault-optional).
 
 **Native Capability Catalog: first-party API execution.** Beyond DOM automation, FSB can search a capability catalog covering 128 apps and invoke verified API capabilities with `search_capabilities` and `invoke_capability`. Verified capabilities run through a router that checks the origin, verifies the recipe signature, checks the denylist, serializes the action, and logs an audit record that never includes secrets. Capabilities that are not yet verified are clearly labeled instead of being presented as ready to use. Every origin is allowed by default unless it is on the denylist, and denylisted origins stay blocked. Sensitive origins are flagged in the interface and the audit trail, and reading data through network capture on a sensitive origin still asks for extra confirmation. The API integration model is inspired by **OpenTabs** (see [Acknowledgements](#acknowledgements)). Capability execution is fully supported and has been tested, including live browser testing. The automated test suite is green.
 
@@ -279,13 +281,19 @@ For an unpacked build, record the ID on `chrome://extensions/`. A different inst
 
 If a site uses heavy client rendering, custom canvas controls, or unusual shadow DOM, start by asking FSB to read the page and identify available controls. That gives the model a better first snapshot and makes failures easier to debug.
 
-### Connect 1Password (Optional)
+### The FSB Vault (Optional)
 
-FSB has no password vault of its own. To let it sign in and fill checkouts from your 1Password, open the control panel's **Vault** page and press **Log in to 1Password**. This needs the 1Password desktop app and the FSB local server (`fsb-mcp-server`), which holds the 1Password connection.
+FSB has a password vault built in, so it can sign in and fill checkouts for you without showing the model a secret. There is nothing to install or set up: no other app, no account, and no local server. The vault is made the first time you save something, and that save asks you to choose a PIN.
 
-One button does not remove 1Password's own steps. 1Password needs its **Settings > Developer > Integrate with 1Password SDKs** setting turned on (FSB opens that pane for you), possibly your account name, and your approval. It asks for that approval again after 10 idle minutes, after the app locks, and after the local server restarts.
+- **Saving.** Add logins and cards on the control panel's **Vault** page, import a `.kdbx` file there, or let FSB save a login you type when it asks on a page. The first login you save turns on **Enable Auto-Login**, and the first card turns on **Enable Saved Payment Methods**; the Vault page says so, and turning either off afterwards sticks. A login you save in FSB fills only on its exact host unless you tick **Allow this credential on subdomains**.
+- **One PIN per browser session.** A new vault takes a 6- or 8-digit PIN. FSB asks for it once, then keeps the vault unlocked until you close the browser, update or reload FSB, or press **Lock**; locking after a period of no use is optional. After five wrong PINs, unlocking pauses for 30 seconds, doubling with each further miss up to 15 minutes. The vault is never wiped for wrong PINs, and FSB cannot recover a forgotten one: **Forgot PIN?** deletes the vault, after which you can import an export.
+- **KeePass format.** The vault is a KeePass database (KDBX 4), encrypted with AES-256 under a random key that your PIN locks (Argon2id). It stays in the extension's own storage on this device; FSB never syncs it or sends it anywhere. **Export .kdbx** asks for the PIN again and writes a file that KeePassXC and other apps that read KDBX 4 can open, protected by its own password (a generated passphrase, or one of at least 14 characters) and, if you like, a `.keyx` key file. The export marks nothing as deleted, so merging it into a KeePassXC database adds and updates entries but never removes any. **Import .kdbx** reads a KeePass database of up to 25 MB with its password or key file, keeps its groups, history, attachments, and one-time-code settings, and lets you choose which groups agents may use. The Recycle Bin and entries hidden from browser extensions in KeePassXC are never offered to agents.
+- **What agents see.** For logins: title, site, username, group, and whether a one-time code is saved. For cards: title, brand, last 4 digits, cardholder name, and expiry. Passwords, one-time codes, card numbers, and security codes go from the vault straight into the page inside the extension; neither they nor the PIN ever reach the model or an MCP client. On the Vault page, **Show password** and **Show card number** ask for the PIN again and show the value for 10 seconds, with no copy to the clipboard.
+- **Where FSB asks.** When an MCP client calls `fill_credential` and the vault is locked, FSB asks for the PIN in a frame on the page that the page's scripts cannot read. When nothing is saved for the site, it lets you type the login in that frame and saves it while **Save to FSB vault** stays on. Card fills over MCP are approved in the same frame, where you can also choose the card. Autopilot asks in the side panel instead, and needs it open for card fills.
+- **Honest limits.** A PIN keeps out people who use your browser. Someone who copies your browser profile could try every 6-digit PIN on another computer in a day or two, so keep your computer account locked, and keep copies of the vault as exports with their own strong password.
+- **Upgrading from 0.9.95.** The first time you unlock with the PIN from FSB's old vault, its logins and cards move into the new vault, which keeps that PIN; the Vault page suggests choosing a new one. An old vault that used a passphrase asks for a new PIN instead. Old entries are erased only once the new vault is checked to hold them, and any that cannot be read stay where they were.
 
-FSB reads all of your vaults by default; you can limit it to some under **Advanced** on the Vault page. Logins you choose to save go to your Personal vault unless you pick another one. Passwords, one-time codes, and card numbers are typed into the page and never reach the model. For a headless machine, set up a 1Password service account from the terminal instead; see [1Password for logins and cards](mcp/README.md#1password-for-logins-and-cards).
+FSB is not affiliated with KeePassXC or KeePass. How the vault tools behave for MCP clients is in [The FSB vault for logins and cards](mcp/README.md#the-fsb-vault-for-logins-and-cards).
 
 ### Quick Troubleshooting
 
@@ -298,7 +306,9 @@ FSB reads all of your vaults by default; you can limit it to some under **Advanc
 | Typed text does not stick | Prefer `type_text` over JavaScript value assignment on controlled inputs. |
 | MCP tools are missing | Restart the host client and run `npx -y fsb-mcp-server@latest doctor`. |
 | MCP tools time out | Check `status --watch`, active tab readiness, and whether another task is queued. |
-| 1Password does not connect | Unlock the 1Password app, check **Settings > Developer > Integrate with 1Password SDKs**, then press **Log in to 1Password** on the Vault page again. |
+| Forgot the vault PIN | FSB cannot recover it. **Forgot PIN?** on the Vault page deletes the vault; then import a `.kdbx` export if you have one. |
+| A saved login does not fill | Check its site on the Vault page. A login fills only on that site's host and port (subdomains only when allowed), one saved for `https://` never fills an `http://` page, and a group turned off under **Groups agents can use** is never used. |
+| `fill_credential` fails with `vault_locked` and asks nothing | The MCP server is older than 0.95.0 and does not wait for FSB to ask on the page. Update it and restart the MCP host, or unlock the vault on the Vault page first. |
 
 Most failures are recoverable by inspecting the current page, refreshing selectors, or restarting the local MCP bridge. Reinstalling the MCP config should be the last step, not the first.
 
@@ -464,7 +474,7 @@ graph TB
 
 ### State And Data Flow
 
-FSB stores configuration and runtime data in Chrome storage. API keys and saved sensitive values go through the secure configuration layer. Session logs, analytics, and memory records are kept locally.
+FSB stores configuration and runtime data in Chrome storage. API keys go through the secure configuration layer, and logins and cards live in the FSB vault, an encrypted KeePass database in the extension's own IndexedDB that only the background worker writes. Session logs, analytics, and memory records are kept locally.
 
 During a task, the background worker owns the session state and talks to three main collaborators:
 
@@ -490,7 +500,7 @@ The MCP server exposes a curated public surface around that registry plus direct
 | Developer / UAT | 1 | `capture_screenshot` |
 | Capabilities | 2 | `search_capabilities`, `invoke_capability` |
 | Observability and replay | 7 | `list_sessions`, `get_session_replay`, `replay_session` |
-| Vault (1Password) | 4 | `list_credentials`, `fill_credential`, `use_payment_method` |
+| Vault | 4 | `list_credentials`, `fill_credential`, `list_payment_methods`, `use_payment_method` |
 
 Read-only tools bypass the mutation queue where safe. `capture_screenshot` is semantically read-only but remains serialized because it consumes Chromium's exclusive debugger resource. Mutation tools are serialized so two clients do not click, type, upload, invoke, or navigate at the same time. Capability tools remain outside the canonical extension registry by design; `search_capabilities` bypasses the queue, while `invoke_capability` serializes like other side-effecting tools. Search results include readiness labels so callers can distinguish `t1-ready` direct execution from `t1-guarded-fail-closed`, `learn-pending`, and `discovery-pending` catalog-tail hits.
 
@@ -588,7 +598,7 @@ Memory and site maps are especially useful for:
 ## Security And Safety
 
 - API keys are encrypted with AES-GCM and stored in Chrome storage.
-- Logins and cards resolve from 1Password inside FSB; passwords, one-time codes, and card data are never returned to MCP clients.
+- Logins and cards resolve from FSB's built-in vault inside the extension; passwords, one-time codes, PINs, and card data are never returned to MCP clients or sent to the model. FSB's own page reads and screenshots hide the passwords, codes, and card numbers it filled, and while FSB asks the user something on a tab, tools that could click, type, or take a screenshot there are refused. Page scripts, and `execute_js`, can still read a filled field.
 - Rendered chat output is sanitized with DOMPurify.
 - Automation is scoped to the active session tab where possible.
 - Logs can be reviewed or disabled for sensitive use cases.
@@ -602,12 +612,14 @@ Use separate API keys for development and production, rotate keys regularly, res
 - The extension can interact with the active page, tabs, and debugger-backed coordinate tools because those permissions are declared in the MV3 manifest.
 - `upload_file` requires an absolute local path, blocks known sensitive path patterns, and records audit metadata without persisting the disk path.
 - Capability invokes allow every non-denied origin under Auto and run through denylist, mutation, signature, and audit gates. Only verified T1/T1b capabilities execute directly; guarded or catalog-tail capabilities return typed pending/fallback responses. Sensitive origins are flagged for review; network-capture discovery on sensitive origins still requires extra confirmation.
-- Logins and cards come from the user's own 1Password, connected explicitly from the control panel's Vault page or with `fsb-mcp-server onepassword`; FSB keeps none of its own.
+- Logins and cards come only from the FSB vault on this device, unlocked with the user's PIN once per browser session. Every card fill waits for the user's approval in FSB's own prompt, on the page or in the side panel, and FSB never submits a payment.
 - Automation should be treated like a fast assistant operating your browser, not like an unattended production worker.
 
 ### Data Handling
 
 Provider calls receive the page/task context needed to complete the requested automation. That can include visible page text, form labels, selectors, and user-supplied task instructions. Avoid running automation on sensitive pages unless you are comfortable sending that task context to the selected model provider.
+
+When autopilot lists saved cards, each card's title, brand, last 4 digits, cardholder name, and expiry go to the model provider too, so it can pick one; the card number and security code never do. Autopilot's own sign-in passes nothing from the vault to the model, though the page it reads afterwards can show the username that was filled.
 
 FSB does not require a hosted FSB account for local extension use. The showcase backend is separate from normal local extension operation.
 
@@ -684,6 +696,7 @@ The root README should describe what a new user needs to understand before insta
 ## Acknowledgements
 
 - **OpenTabs** inspired FSB's Native Capability Catalog (first-party API execution: turning authenticated browser sessions into reusable, signed, audited API capabilities). Thanks for the direction on this approach.
+- **kdbxweb**, **hash-wasm**, and **@xmldom/xmldom** read and write the FSB vault's KeePass files. They are vendored in `extension/lib/` with their licenses in `extension/lib/licenses/`. **KeePassXC** is the reference the vault's import, export, one-time codes, and site matching are checked against.
 
 ## License
 

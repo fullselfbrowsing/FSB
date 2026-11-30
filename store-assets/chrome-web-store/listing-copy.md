@@ -22,6 +22,7 @@ What FSB does:
 - Shows visible page progress with overlays, action feedback, and session status.
 - Includes developer-oriented diagnostics, action history, token/cost tracking, and analytics views.
 - Offers site memory and page-intelligence tools for understanding complex web pages.
+- Signs in and fills checkouts from a built-in, encrypted vault that works with KeePassXC through .kdbx import and export, without showing passwords or card numbers to the AI.
 - Connects to the optional `fsb-mcp-server` bridge so MCP clients such as Claude Code, Codex, Cursor, VS Code, and other compatible tools can drive the same browser extension.
 
 Why install it:
@@ -36,7 +37,9 @@ Setup notes:
 
 - AI-powered automation requires your own provider API key or a reachable local model endpoint such as LM Studio.
 - The extension stores configuration in Chrome storage.
-- API keys are encrypted in the extension's secure configuration. Logins and cards come from the user's own 1Password and are filled into the page without being shown to the AI.
+- API keys are encrypted in the extension's secure configuration.
+- Logins, one-time codes, and cards you save go into FSB's built-in vault, encrypted on your device in the KeePass (KDBX 4) format and unlocked with your PIN once per browser session. Nothing needs to be installed or set up; the first save asks for a PIN. FSB fills them into the page without showing them to the AI, asks you before every card fill, and never syncs the vault or sends it anywhere.
+- FSB is not affiliated with KeePassXC or KeePass.
 - FSB asks for broad browser permissions because it needs to read and act on the pages you choose to automate.
 - Model requests are sent to the provider you configure.
 
@@ -98,6 +101,7 @@ What FSB does NOT collect:
 - Plaintext IP addresses (the server hashes the request IP with a daily-rotating salt for rate limiting and discards it).
 - Names, usernames, account handles, or any free-form identity fields.
 - Email addresses, phone numbers, or contact information.
+- Anything in your FSB vault: logins, one-time codes, and cards stay encrypted on your device.
 
 Retention:
 
