@@ -9,6 +9,7 @@ Font Awesome 6.6 Free, provider marks as SVG, no emoji. See [0005](../decisions/
 - **MUST NOT** use emoji in any interface or copy. The only non-letter glyph in the brand vocabulary is ▽, the version prefix.
 - **SHOULD** draw a feature icon as a tile: a 34px square at `--radius-sm`, an orange glyph on a 10% orange wash. Provider and competitor cards use larger bare glyphs in the secondary text colour.
 - **Provider and client marks** are the shipped SVG and PNG files. **SHOULD** use `fill="currentColor"` where the mark allows it, so it follows the theme. Brand marks belong to their owners; do not redraw them.
+- **MUST NOT** show the logo, icon or colours of an app FSB only works with, such as KeePassXC or KeePass; name it in plain text ([0019](../decisions/0019-name-keepass-as-a-format.md)).
 - **MUST** give icon-only buttons an accessible name (`aria-label`).
 
 ## Tokens

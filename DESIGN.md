@@ -237,6 +237,7 @@ Font Awesome 6.6 Free; showcase glyphs go through the self-hosted subset (`node 
 - **Casing:** sentence case everywhere. Uppercase only for eyebrows, footer column titles and the `recommended` flag.
 - **Feedback:** a toast confirms an action with no visible trace. Errors appear inline, next to their control.
 - **Numbers:** never type a version, a tool count or a benchmark figure into a page by hand.
+- **Other apps' names:** on web-page surfaces the vault is the "FSB vault". KeePassXC and KeePass appear only as plain-text names of apps that open its files, never as a logo, icon or colour, and buttons name the file type (`.kdbx`) ([decision 0019](design-system/decisions/0019-name-keepass-as-a-format.md)).
 - **Extension copy** goes through `extension/_locales` (checked by `scripts/verify-extension-copy.mjs`).
 - **Showcase copy** carries Angular i18n markers (checked by `lint:i18n`). Terms that stay English are listed in `showcase/angular/src/locale/DO-NOT-TRANSLATE.md`.
 
@@ -252,7 +253,7 @@ FSB has no component library. The design tool's prototyping kit lives in `design
 - [control panel](design-system/surfaces/control-panel.md)
 - [onboarding](design-system/surfaces/onboarding.md)
 - [overlays](design-system/surfaces/overlays.md)
-- [1Password vault](design-system/surfaces/vault.md)
+- [vault](design-system/surfaces/vault.md)
 
 ## Overlays
 
@@ -271,7 +272,7 @@ Detail: `@design-system/surfaces/overlays.md`.
 - **Contrast:** WCAG AA in both themes of each palette.
 - **Colour** is never the only signal.
 - **Keyboard:** every action is reachable.
-- **Secrets:** never show a secret value, with one exception: Show on the Vault page asks for the PIN again, then shows one saved value as text for about 10 seconds, never in an attribute and never copied to the clipboard. Never collect secret input in page DOM or a shadow root ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)).
+- **Secrets:** never show a secret value, with one exception: Show on the Vault page asks for the PIN again, then shows one saved value as text for about 10 seconds, never in an attribute and never copied to the clipboard ([decision 0020](design-system/decisions/0020-vault-page-show-after-pin.md)). Never collect secret input in page DOM or a shadow root ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)).
 
 Rules: `@design-system/foundations/accessibility.md`.
 
@@ -311,7 +312,7 @@ These are open, or decided and not yet applied. Each has a home in a foundation 
 7. **Raw values remain.**
    - `design-system/style-literals.baseline.json` records them per file, and the counts may only fall. HTML inline styles are not counted yet.
    - The conflicts named in [0013](design-system/decisions/0013-name-values-before-changing-them.md) are settled ([0014](design-system/decisions/0014-product-status-colours-one-per-role.md) to [0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md)), except shadows, which need a scale first. Shadows and focus rings keep literal alphas.
-8. **The 1Password surfaces predate the colour decisions.** The side panel's `.vp` prompts, the Vault page's `.vx-*` tags and the credential sheet keep their own red, green, amber and orange (for example `.vp` `--err: #c23a3a`, `--ok: #0b7a54`, `--warn: #9a5a00`) instead of [0014](design-system/decisions/0014-product-status-colours-one-per-role.md)–[0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md). Folding them in is a visible change with contrast trade-offs, so it waits for a decision. See `@design-system/surfaces/vault.md#known-issues`.
+8. **The vault surfaces predate the colour decisions.** The side panel's `.vp` prompts and the credential sheet keep their own red, green, amber and orange (for example `.vp` `--err: #c23a3a`, `--ok: #0b7a54`, `--warn: #9a5a00`) instead of [0014](design-system/decisions/0014-product-status-colours-one-per-role.md)–[0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md). Folding them in is a visible change with contrast trade-offs, so it waits for a decision. See `@design-system/surfaces/vault.md#known-issues`.
 9. **Overlay gaps against these rules:**
     - The viewport glow's bead keeps travelling under `prefers-reduced-motion`, and the crawl card and the element highlight ignore it.
     - The status pill overshoots as it pops in and grows, and scales new text in, against the motion rules.

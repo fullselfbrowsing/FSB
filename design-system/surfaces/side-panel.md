@@ -47,7 +47,7 @@ The side panel uses the product palette ([0002](../decisions/0002-three-palettes
 | Runner | `#automationRunner` | `.pixel-loader`: three 3×5 `.pixel-letter` grids (F, S, B) beside `#automationTimer` |
 | Composer | `.chat-input-area .input-wrapper` | contenteditable `#chatInput.chat-input` (`role="textbox"`, `aria-multiline`), then 36px `#stopBtn`, `#micBtn`, `#sendBtn` |
 | Footer | `.author-footer` | `#footerVersion`, which no script fills |
-| 1Password card check | built by sidepanel.js | `.vp.sp-dim` scrim and `.vp.sp-sheet`; see [vault.md](vault.md) |
+| Vault card check | built by sidepanel.js | `.vp.sp-dim` scrim and `.vp.sp-sheet`, for a card fill and its PIN step; see [vault.md](vault.md) |
 
 `addMessage()` in sidepanel.js gives each bubble the class `message <type> new`:
 
@@ -61,7 +61,7 @@ The side panel uses the product palette ([0002](../decisions/0002-three-palettes
 | `.message.status-message` | `addStatusMessage()` creates it only as a hidden `.status-anchor`; progress shows in the header and the runner | `--status-bg` (never painted) |
 | `.message.ai` | no side panel code path renders it; `renderPersistedMessage()` maps restored messages to the classes above | `--ai-*` |
 
-Inline cards in the list: the 1Password prompts (`.vp.sp-card`, `.vp.sp-row`; see [vault.md](vault.md)), `.replay-preview-card`, `.replay-decision-card`, `.action-summary-group` and `.recon-suggestion`.
+Inline cards in the list: the vault prompts and result rows (`.vp.sp-card`, `.vp.sp-row`; see [vault.md](vault.md)), `.replay-preview-card`, `.replay-decision-card`, `.action-summary-group` and `.recon-suggestion`.
 
 ## States
 
@@ -155,7 +155,7 @@ The design checks also hold this surface. [`check-style-literals.mjs`](../../scr
 - **44px only for delegated controls.** The header and composer buttons stay under 44px, and a test pins the composer at 36px.
 - **Off-brand colours.**
   - `--text-tertiary` is undeclared and falls back to `#666`.
-  - The 1Password prompts bring their own palette in `.vp` (see [vault.md](vault.md), known issue 8).
+  - The vault prompts bring their own palette in `.vp` (see [vault.md](vault.md), known issue 7).
   - The recon button uses the brand orange, not indigo ([0016](../decisions/0016-indigo-folds-into-brand-orange.md)). Card-network labels (Amex, Discover) are fixed literals.
 - **Dead selectors.** `body[data-ui-state="running"]`, `body[data-ui-state="error"]` and `body[data-sidepanel-view="history"]` style states that no script sets. `.message.ai`, the visible `.message.status-message` and `.message.completed` have no caller in sidepanel.js, so the `--ai-*` and `--status-bg` tokens paint nothing.
 - **Restricted-page notice.** `showChromepageError()` appends to `#messages`, which does not exist (the list is `#chatMessages`). The notice throws instead of rendering, and its styles are inline.

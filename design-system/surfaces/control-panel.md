@@ -4,7 +4,7 @@ Status: shipped on main
 
 ## What it is
 
-The control panel is the extension's options page: provider setup, settings, the 1Password vault, memory, logs, help and a usage dashboard.
+The control panel is the extension's options page: provider setup, settings, the FSB vault ([vault.md](vault.md)), memory, logs, help and a usage dashboard.
 
 - **Entry.** [`manifest.json`](../../extension/manifest.json) `options_page` points at [`control_panel.html`](../../extension/ui/control_panel.html).
   - The settings buttons in the [side panel](side-panel.md) and [popup](popup.md) call `chrome.runtime.openOptionsPage()`.

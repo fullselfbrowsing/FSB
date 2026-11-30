@@ -71,7 +71,7 @@ Accent and status tokens ([0013](../decisions/0013-name-values-before-changing-t
 - **Orange text on light surfaces.** `#ff6b35` is 2.84:1 on white and 2.47:1 on its soft wash, so small orange text on a light product page fails AA (the transcribing mic, the recon button, the AI memory badge). A darker text orange is an open decision.
 - **Tonal shades stay literal:** alert text on tints (`#991b1b` on `#fee2e2`) and the Visa, Amex and Discover labels (fixed card colours).
 - **Off-palette colours:**
-  - the 1Password surfaces declare their own palettes (`.vp` in the side panel, the credential sheet's literals; [vault.md](../surfaces/vault.md) known issue 8);
+  - the vault surfaces declare their own palettes (`.vp` in the side panel, the credential sheet's literals; [vault.md](../surfaces/vault.md) known issue 7);
   - `markdown.css` (message rendering) uses no tokens at all.
 - **Research pages keep their own palettes.** phantom-stream sets `--primary` to blue inside `.ps-page`; prometheus has its own `--text`.
 - Raw colours outside token blocks are counted by `scripts/check-style-literals.mjs`, and that count may only fall.
