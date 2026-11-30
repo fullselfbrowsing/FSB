@@ -220,7 +220,11 @@ function makePage(options) {
       },
       onMessage: { addListener: (fn) => runtimeListeners.push(fn) },
     },
-    storage: { onChanged: { addListener: (fn) => storageListeners.push(fn) } },
+    storage: {
+      // The page saves the two vault switches itself (ui/vault-page.js).
+      local: { get: (keys) => chrome.storage.local.get(keys), set: (items) => chrome.storage.local.set(items) },
+      onChanged: { addListener: (fn) => storageListeners.push(fn) },
+    },
   };
 
   const sandbox = {

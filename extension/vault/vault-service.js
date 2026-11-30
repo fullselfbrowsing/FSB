@@ -81,9 +81,11 @@
  *
  * The first login saved turns on Enable Auto-Login (enableLogin in
  * chrome.storage.local) and the first card saved Enable Saved Payment
- * Methods (enableSavedPayments), once per vault; saves say so in
- * turnedOn, so a page can show it. Turning a setting off afterwards
- * sticks.
+ * Methods (enableSavedPayments), once per vault, and so do imports and
+ * conversions that bring the first of either; saves say so in turnedOn,
+ * so a page can show it, and status().autoOn lists those of the two
+ * still on, wherever the first save came from. Turning a setting off
+ * afterwards sticks.
  *
  * An optional idle lock (off unless the person sets minutes) locks the
  * vault through chrome.alarms that long after it was last used.
@@ -1418,6 +1420,7 @@
         lastExportAt: meta.lastExportAt,
         changesSinceExport: meta.changesSinceExport,
         legacyPinKept: meta.legacyPinKeptAt > 0,
+        autoOn: await settingsStillTurnedOn(meta),
       });
       let open;
       try {
@@ -1432,6 +1435,13 @@
       const extra = open
         ? { state: STATE.UNLOCKED, counts: model().summarize(open.db) }
         : { state: wait.retryAfterMs > 0 ? STATE.BLOCKED : STATE.LOCKED };
+      // An open vault takes PIN tries only for the earlier vault, when it
+      // still waits behind one (convertLegacy), which its own count paces too.
+      if (open && legacy && legacy.present && legacy.pinProtected) {
+        const legacyWait = waitOf(throttle, legacyThrottle);
+        extra.retryAfterMs = legacyWait.retryAfterMs;
+        extra.attemptsLeft = legacyWait.attemptsLeft;
+      }
       const restored = restoredNotice(meta, open);
       if (restored) extra.storageError = restored;
       return ok(Object.assign(base, extra));
@@ -1994,6 +2004,25 @@
       broadcast((await store().readRev()) || 0);
       await noteActivity();
       return ok({ turnedOff: meta.agentDeniedGroups.length });
+    }
+
+    // Which of the two settings FSB's first saves turned on for this vault
+    // (see turnOnOnce) and that are still on, so the Vault page can say so
+    // whichever surface the first save came from.
+    async function settingsStillTurnedOn(meta) {
+      const settings = localSettings();
+      if (!settings) return [];
+      const out = [];
+      try {
+        for (const setting of [AUTO_ON.LOGIN, AUTO_ON.PAYMENTS]) {
+          if (!meta.autoEnabled[setting]) continue;
+          const stored = await settings.get(setting);
+          if (stored && stored[setting] === true) out.push(setting);
+        }
+      } catch (error) {
+        console.warn('[FSB vault] could not read the settings:', errorLabel(error));
+      }
+      return out;
     }
 
     // Which of the two settings an import could still turn on (see

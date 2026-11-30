@@ -453,9 +453,10 @@
           state.reachable = true;
           const wait = Number(status.retryAfterMs) || 0;
           if (status.state === 'blocked') state.blockedUntil = Date.now() + wait;
-          // The old vault's PIN is counted by the same pause, so its panel
-          // (before the vault exists, or merging into an open one) waits
-          // out a pause too.
+          // Tries of the old vault's PIN are paced too (status gives that
+          // wait for an open vault while the old one waits behind a PIN),
+          // so its panel (before the vault exists, or merging into an open
+          // one) waits out a pause too.
           else if (status.state === 'legacy' || status.state === 'unlocked') state.blockedUntil = wait > 0 ? Date.now() + wait : 0;
           else if (status.state !== 'locked') state.blockedUntil = 0;
         } else {
@@ -473,6 +474,7 @@
           state.listed = false;
         }
         render();
+        if (state.status) showAutoOn(state.status.autoOn);
       } while (state.refreshAgain);
     })().finally(() => {
       state.refreshing = null;
@@ -850,13 +852,53 @@
     }
   }
 
+  // The lines for the settings FSB's first saves turned on that are still
+  // on (status().autoOn), whichever surface made the save: the page, the
+  // frame on a site, the side panel, an import or a conversion.
+  function showAutoOn(list) {
+    const on = Array.isArray(list) ? list : [];
+    for (const setting of AUTO_ON_SETTINGS) {
+      if (on.indexOf(setting) < 0) continue;
+      const box = el(setting);
+      if (box) box.checked = true;
+      show(el(setting + 'AutoOn'), true);
+    }
+  }
+
+  /**
+   * One of the two switches changed: saved at once, not through the
+   * control panel's Save, which stays off until an AI provider is set up,
+   * as it never is for MCP alone. FSB turns these on by itself at the
+   * first save, so turning one off must never wait on that.
+   */
+  function saveSwitch(setting) {
+    const box = el(setting);
+    const chromeApi = root.chrome;
+    if (!box || !chromeApi || !chromeApi.storage || !chromeApi.storage.local) return;
+    const checked = box.checked === true;
+    if (!checked) show(el(setting + 'AutoOn'), false);
+    try {
+      const saved = chromeApi.storage.local.set({ [setting]: checked });
+      if (saved && typeof saved.catch === 'function') {
+        saved.catch((error) => console.warn('[FSB vault page] could not save ' + setting + ':', (error && error.name) || typeof error));
+      }
+    } catch (error) {
+      console.warn('[FSB vault page] could not save ' + setting + ':', (error && error.name) || typeof error);
+    }
+  }
+
   function onStorageChange(changes, area) {
     if (area !== 'local' || !changes) return;
     for (const setting of AUTO_ON_SETTINGS) {
       const change = changes[setting];
-      if (!change || change.newValue !== true || change.oldValue === true) continue;
+      if (!change || change.newValue === change.oldValue) continue;
       const box = el(setting);
-      if (box) box.checked = true;
+      if (change.newValue === true) {
+        if (box) box.checked = true;
+      } else if (change.newValue === false) {
+        if (box) box.checked = false;
+        show(el(setting + 'AutoOn'), false);
+      }
     }
   }
 
@@ -2276,6 +2318,7 @@
     on('vaultDeleteBtn', 'click', (event) => resetVault({ opener: event.currentTarget }));
     on('vaultRestoreAckBtn', 'click', () => acknowledgeRestore());
     on('vaultIdleLock', 'change', () => setIdleLock());
+    for (const setting of AUTO_ON_SETTINGS) on(setting, 'change', () => saveSwitch(setting));
     on('vaultEmptyAddLoginBtn', 'click', (event) => withVault(() => openLoginModal(null), event.currentTarget));
     on('vaultEmptyAddCardBtn', 'click', (event) => withVault(() => openCardModal(null), event.currentTarget));
     on('vaultAddLoginBtn', 'click', (event) => withVault(() => openLoginModal(null, event.currentTarget), event.currentTarget));

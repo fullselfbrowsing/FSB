@@ -922,8 +922,8 @@ function setupEventListeners() {
     elements.prioritizeViewport,
     elements.animatedActionHighlights,
     elements.showSidepanelProgress,
-    elements.enableLogin,
-    elements.enableSavedPayments,
+    // The two vault switches are not here: ui/vault-page.js saves them as
+    // soon as they change, as Save waits for an AI provider.
     elements.captchaSolverEnabled,
     elements.captchaApiKey,
     elements.sttProvider,
@@ -2488,8 +2488,9 @@ function saveSettings() {
     prioritizeViewport: elements.prioritizeViewport?.checked ?? true,
     animatedActionHighlights: elements.animatedActionHighlights?.checked ?? true,
     showSidepanelProgress: elements.showSidepanelProgress?.checked ?? false,
-    enableLogin: elements.enableLogin?.checked ?? false,
-    enableSavedPayments: elements.enableSavedPayments?.checked ?? false,
+    // enableLogin and enableSavedPayments are saved by ui/vault-page.js as
+    // they change; writing them here could undo one FSB turned on since
+    // this page loaded.
     captchaSolverEnabled: elements.captchaSolverEnabled?.checked ?? false,
     captchaApiKey: (elements.captchaApiKey?.value || '').trim(),
     sttProvider: elements.sttProvider?.checked ? 'whisper' : 'browser',

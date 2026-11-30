@@ -47,6 +47,9 @@
  *      left in the DOM once a form closes; nothing goes through
  *      runtime.sendMessage; leaving the section clears what is shown.
  *  10. Copy: Spanish renders from the catalog.
+ *  11. The two switches save as soon as they change, not through the
+ *      control panel's Save (off until an AI provider is set up); a first
+ *      save made elsewhere shows its line once the page reads the vault.
  *
  * Run: node tests/vault-options-page.test.js
  */
@@ -652,6 +655,39 @@ async function checkSwitchesAndSpanish() {
   check(page.el('enableLogin').checked === true, 'the Auto-Login switch follows a change made elsewhere');
 }
 
+async function checkSwitchesSaveAtOnce() {
+  console.log('\n--- the two switches save at once, with no AI provider set up ---');
+  const options = read('extension/ui/options.js');
+  const formInputs = options.slice(options.indexOf('const formInputs = ['), options.indexOf('];', options.indexOf('const formInputs = [')));
+  const saved = options.slice(options.indexOf('function saveSettings() {'), options.indexOf('chrome.storage.local.set(settings,', options.indexOf('function saveSettings() {')));
+  check(formInputs.length > 0 && !/enableLogin|enableSavedPayments/.test(formInputs.replace(/\/\/.*$/gm, ''))
+      && saved.length > 0 && !/^\s*enable(Login|SavedPayments):/m.test(saved),
+  "the control panel's Save, which waits for an AI provider, neither waits on nor writes the vault switches");
+
+  const page = makePage();
+  await page.open();
+  // A login saved somewhere else (the frame on a site, the side panel):
+  // the page says so the next time it reads the vault.
+  await page.service.setup('135790');
+  await page.service.saveLogin('https://example.com', { username: 'ann', password: 'pw-1' });
+  await page.vaultPage.refresh();
+  await page.idle();
+  check(page.el('enableLogin').checked === true && page.visible('enableLoginAutoOn') && !page.visible('enableSavedPaymentsAutoOn'),
+    'a first login saved elsewhere turns Auto-Login on, and the page says so');
+  await page.click('enableLogin');
+  check(page.chrome.storage.local.data.get('enableLogin') === false && !page.visible('enableLoginAutoOn'),
+    'turning it off is saved at once, and the line goes');
+  await page.service.saveLogin('https://second.example', { username: 'bo', password: 'pw-2' });
+  await page.vaultPage.refresh();
+  await page.idle();
+  check(page.chrome.storage.local.data.get('enableLogin') === false && page.el('enableLogin').checked === false
+      && !page.visible('enableLoginAutoOn'), 'and it stays off through the next save and read');
+  await page.click('enableSavedPayments');
+  check(page.chrome.storage.local.data.get('enableSavedPayments') === true, 'turning a switch on is saved at once too');
+  page.storageListeners.forEach((fn) => fn({ enableSavedPayments: { oldValue: true, newValue: false } }, 'local'));
+  check(page.el('enableSavedPayments').checked === false, 'and the switch follows one turned off elsewhere');
+}
+
 (async () => {
   checkWiring();
   const page = await checkFirstSave();
@@ -663,6 +699,7 @@ async function checkSwitchesAndSpanish() {
   await checkKeptSixDigitPin();
   await checkOtherStates();
   await checkSwitchesAndSpanish();
+  await checkSwitchesSaveAtOnce();
   console.log(`\nvault-options-page: ${passed} passed, ${failed} failed`);
   if (failed > 0) process.exit(1);
 })().catch((error) => {
