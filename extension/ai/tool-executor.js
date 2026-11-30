@@ -458,7 +458,8 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         // locked vault answers vault_locked. The autopilot model is not
         // offered this tool (it is in neither TOOL_REGISTRY nor
         // AUTOPILOT_VAULT_TOOLS): autopilot signs in through the login
-        // detection hook in background.js.
+        // hook in background.js (fsbAutopilotSignIn), which the agent loop
+        // runs before each model turn.
         const vaultFill = (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
         if (!vaultFill) {
           return makeResult({ success: false, error: 'The FSB vault is not available' });

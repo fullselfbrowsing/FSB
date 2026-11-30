@@ -1885,6 +1885,22 @@ async function runAgentIteration(sessionId, options) {
   }
 
   try {
+    // e2. Autopilot sign-in (background.js fsbAutopilotSignIn): with Enable
+    // Auto-Login on, a login page is signed in to before the model is
+    // asked. A login saved in the FSB vault fills, or the side panel asks
+    // the user. The model gets a note when FSB signed in, never a secret.
+    if (typeof options.signInOnLoginPage === 'function') {
+      var signInNote = '';
+      try {
+        signInNote = await options.signInOnLoginPage(sessionId, session);
+      } catch (signInError) {
+        console.warn('[AgentLoop] Sign-in step failed (non-fatal):', signInError && signInError.message);
+      }
+      // The run may have stopped while the side panel asked the user.
+      if (activeSessions.get(sessionId) !== session || session.status !== 'running') return;
+      if (signInNote) session.messages.push({ role: 'user', content: String(signInNote) });
+    }
+
     // f. Get provider settings from cached session config
     var providerKey = session.providerConfig.providerKey;
     var model = session.providerConfig.model;

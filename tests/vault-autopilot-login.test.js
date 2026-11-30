@@ -3,8 +3,9 @@
 /**
  * Autopilot sign-in from the FSB vault.
  *
- * The LOGIN DETECTION HOOK in extension/background.js runs from its own
- * source, with the helpers it calls, in a service-worker context with the
+ * The login hook in extension/background.js (fsbLoginHookPass) and the
+ * step that runs it before each agent-loop model turn (fsbAutopilotSignIn)
+ * run from their own source, with the helpers it calls, in a service-worker context with the
  * real vault service (tests/helpers/vault-fill-harness.js) and the real
  * settings reader (extension/config/config.js). The side panel's sign-in
  * prompt (showLoginPrompt and the loginDetected and vaultResultRow cases in
@@ -40,7 +41,15 @@
  *   8. The executor's fill_credential case uses the FSB vault
  *      (fsbVaultFill). Autopilot's card tools have their own suite,
  *      tests/vault-autopilot-cards.test.js.
- *   9. The content script's fills, where every other vault fill ends:
+ *   9. The agent loop (extension/ai/agent-loop.js runAgentIteration, which
+ *      background.js starts for every autopilot run) runs the sign-in step
+ *      before each model turn: Auto-Login off reads nothing; a page with
+ *      no password box costs one probe; a saved login fills and the model
+ *      gets a note with no secret; a page that stays put is filled once
+ *      more, then not again; a locked vault unlocks in the side panel
+ *      before the model is asked; a run stopped while the panel asks fills
+ *      nothing and never calls the model.
+ *  10. The content script's fills, where every other vault fill ends:
  *      values for another origin are refused before the page is read, and
  *      passwords and one-time codes go into the right fields.
  *
@@ -144,15 +153,20 @@ function between(source, from, to) {
   return source.slice(start, end);
 }
 
-const HOOK = between(BACKGROUND, '// LOGIN DETECTION HOOK (Passwords Beta)', '// END LOGIN DETECTION HOOK');
+const HOOK = namedFunction(BACKGROUND, 'fsbLoginHookPass');
+// What cleanupSession does with a sign-in prompt still waiting.
+const LOGIN_CLEANUP = between(namedFunction(BACKGROUND, 'cleanupSession'),
+  '    // Clean up orphaned login handler if session had one', '    // Terminal replay overlays');
 
 const SIGN_IN_FUNCTIONS = [
   'fsbReplayOrigin', 'fsbIsSidePanelSender', 'waitForLoginResponse', 'fsbTypedLoginAnswer',
   'fsbServeLoginAnswerPort', 'extractLoginFields', 'fsbVaultApi', 'fsbLoginVaultCall', 'fsbLegacyPinWaiting',
   'fsbLoginVaultCanCreate', 'fsbLoginUnlockAsk', 'fsbLoginCandidates', 'fsbResolveChosenLogin', 'fsbSaveTypedLogin',
   'fsbSendVaultRow', 'fsbSignedInRow', 'fillCredentialsOnPage', 'fillCredentialsOnPageDirect',
+  'fsbLoginHookPass', 'fsbLoginPageProbe', 'fsbAutopilotSignIn',
 ];
-const SIGN_IN_CONSTS = ['FSB_LOGIN_ANSWER_PORT', 'FSB_LOGIN_RUNTIME_ANSWERS', 'FSB_LOGIN_MAX_TYPED_LENGTH', 'fsbLoginPromptWaiters'];
+const SIGN_IN_CONSTS = ['FSB_LOGIN_ANSWER_PORT', 'FSB_LOGIN_RUNTIME_ANSWERS', 'FSB_LOGIN_MAX_TYPED_LENGTH', 'fsbLoginPromptWaiters',
+  'FSB_SIGN_IN_PASSES', 'FSB_SIGN_INS_PER_PAGE'];
 
 // The hook and its helpers, as background.js has them, inside a function
 // that takes the timers: a timer of a minute or more (the prompt's two
@@ -161,12 +175,11 @@ vm.runInContext(read('extension/config/config.js'), swContext, { filename: 'exte
 const makeSignIn = vm.runInContext(`(function makeSignIn(setTimeout, clearTimeout) {
 ${SIGN_IN_CONSTS.map((name) => constLine(BACKGROUND, name)).join('\n')}
 ${SIGN_IN_FUNCTIONS.map((name) => namedFunction(BACKGROUND, name)).join('\n\n')}
-async function loginHookPass(session, sessionId, domResponse, settings, loopResolve) {
-  const currentUrl = domResponse.structuredDOM.url;
-  ${HOOK}
-  return 'continued';
+function dropLoginPrompt(session, sessionId) {
+${LOGIN_CLEANUP}
 }
-return { loginHookPass, fsbServeLoginAnswerPort, fsbLoginPromptWaiters, fsbLoginUnlockAsk, fsbTypedLoginAnswer, fsbIsSidePanelSender };
+return { loginHookPass: fsbLoginHookPass, fsbAutopilotSignIn, dropLoginPrompt, fsbServeLoginAnswerPort, fsbLoginPromptWaiters,
+  fsbLoginUnlockAsk, fsbTypedLoginAnswer, fsbIsSidePanelSender };
 })`, swContext, { filename: 'extension/background.js (sign-in)' });
 
 // A fresh install's settings: what init-config.js stores on install.
@@ -235,9 +248,15 @@ function startWorker(options) {
 
   // The MAIN-world page fill: what it was given, and the page's answer.
   const pageFills = [];
-  const worker = { h, pageFills, pageReply: PAGE_FILLED, workerSent: [], logs: [], restarts: [], panel: null, longTimers: new Map() };
+  const worker = { h, pageFills, pageReply: PAGE_FILLED, workerSent: [], logs: [], panel: null, longTimers: new Map(),
+    passwordBox: true, probes: 0, domReads: 0 };
   chrome.scripting = {
     async executeScript(details) {
+      // fsbLoginPageProbe: is there a password box on the tab's page?
+      if (/passwordBox/.test(String(details.func))) {
+        worker.probes += 1;
+        return [{ result: { url: h.tab.url, passwordBox: worker.passwordBox } }];
+      }
       pageFills.push({ target: plain(details.target), world: details.world, args: plain(details.args), source: String(details.func) });
       return [{ result: worker.pageReply }];
     },
@@ -262,7 +281,7 @@ function startWorker(options) {
     };
   }
 
-  const session = { tabId: h.TAB, task: 'Check my account', iterationCount: 1, maxIterations: 100, animatedActionHighlights: false };
+  const session = { tabId: h.TAB, task: 'Check my account', status: 'running', iterationCount: 1, maxIterations: 100, animatedActionHighlights: false };
   const log = (level) => (...args) => worker.logs.push([level, plain(args)]);
   Object.assign(swContext, {
     fsbVault: vault,
@@ -270,10 +289,27 @@ function startWorker(options) {
     sendSessionStatus: (tabId, state) => worker.logs.push(['status', plain(state)]),
     calculateProgress: () => ({ progressPercent: 10, estimatedTimeRemaining: null }),
     activeSessions: new Map([[SESSION, session]]),
-    isSessionTerminating: () => false,
-    startAutomationLoop: (id) => worker.restarts.push(id),
+    isSessionTerminating: (id) => !swContext.activeSessions.get(id) || swContext.activeSessions.get(id).status !== 'running',
+    // background.js's content-script messenger, as fsbAutopilotSignIn uses
+    // it to read the page.
+    sendMessageWithRetry: async (_tabId, message) => {
+      if (!message || message.action !== 'getDOM') return {};
+      worker.domReads += 1;
+      return Object.assign({ success: true }, loginDom(h.tab.url));
+    },
   });
-  swContext.config = vm.runInContext('new Config()', swContext);
+  // background.js reads settings through config.js's own instance, a
+  // top-level const that bare `config` names (not swContext.config). Start
+  // it fresh for this worker, and let this worker's storage changes clear
+  // its cache, as Chrome's do.
+  const sharedConfig = vm.runInContext('config', swContext);
+  const freshSettings = () => {
+    sharedConfig._cachedConfig = null;
+    sharedConfig._cacheTimestamp = 0;
+  };
+  freshSettings();
+  changeListeners.push((_changes, area) => { if (area === 'local') freshSettings(); });
+  swContext.config = sharedConfig;
 
   let timerId = 0;
   const setTimer = (fn, ms) => {
@@ -301,7 +337,7 @@ function startWorker(options) {
   worker.hookPass = async (url) => {
     if (url) h.tab.url = url;
     const settings = await swContext.config.getAll();
-    return bg.loginHookPass(session, SESSION, loginDom(h.tab.url), settings, () => {});
+    return bg.loginHookPass(session, SESSION, loginDom(h.tab.url), settings);
   };
   worker.sent = (action) => worker.workerSent.filter((message) => message && message.action === action);
   worker.rows = () => worker.sent('vaultResultRow').map((message) => message.row);
@@ -577,7 +613,7 @@ async function freshInstall() {
   // reaches it at once.
   const second = await worker.hookPass();
   const fill = worker.pageFills[0];
-  check(second === undefined && fill && fill.world === 'MAIN'
+  check(second === 'signed_in' && fill && fill.world === 'MAIN'
       && JSON.stringify(fill.args) === JSON.stringify(['https://example.com', '#email', '#password', '#signin', 'ann@example.com', SECRET]),
     'the next login page fills from the vault, pinned to its origin, with the fresh-install settings');
   // The page-fill function checks the origin again inside the page,
@@ -594,8 +630,7 @@ async function freshInstall() {
   await until(() => panel.rows().length === 1, 'the signed-in row');
   check(panel.rows()[0].includes('Signed in from your vault') && panel.rows()[0].includes('Example · ann@example.com'),
     'the chat says "Signed in from your vault", with the title and user name only');
-  await until(() => worker.restarts.length > 0, 'the loop to start again');
-  check(worker.restarts.includes(SESSION) && worker.sent('loginDetected').length === 0, 'nothing was asked; the loop goes on to check the sign-in');
+  check(worker.sent('loginDetected').length === 0, 'nothing was asked; the page is read again to check the sign-in');
   check(holdsNone(leaks(worker, panel)), 'no password or PIN is in a runtime message, row or log line');
 }
 
@@ -636,12 +671,11 @@ async function lockedVault() {
       && panel.sent.every((message) => Object.keys(message).every((key) => key === 'action' || key === 'sessionId')),
     'the panel tells the worker only that the vault opened');
   const outcome = await pass;
-  await until(() => worker.restarts.length > 0, 'the loop to start again');
-  check(outcome === undefined && worker.restarts.includes(SESSION) && !worker.handled().includes(worker.h.tab.url),
-    'the hook starts again to look the site up, without marking the page handled');
+  check(outcome === 'reread' && !worker.handled().includes(worker.h.tab.url),
+    'the hook asks for the page to be read again, to look the site up, without marking the page handled');
   check(worker.pageFills.length === 0, 'nothing was filled before the second look');
   const again = await worker.hookPass();
-  check(again === undefined && worker.pageFills.length === 1 && worker.pageFills[0].args[5] === SECRET,
+  check(again === 'signed_in' && worker.pageFills.length === 1 && worker.pageFills[0].args[5] === SECRET,
     'the second pass fills from the now open vault');
   check(holdsNone(leaks(worker, panel)), 'no PIN or password is in a runtime message, row or log line, nor left in the prompt');
 }
@@ -687,7 +721,7 @@ async function typedSaveIntoOpenVault() {
   const answers = panel.portMessages('fsb-login-answer');
   check(answers.length === 1 && answers[0].password === TYPED_SECRET && answers[0].username === 'bo@other.example' && answers[0].save === true,
     'the typed login goes over its own port, trimmed user name and all');
-  check(outcome === undefined && worker.pageFills.length === 1 && worker.pageFills[0].args[5] === TYPED_SECRET
+  check(outcome === 'signed_in' && worker.pageFills.length === 1 && worker.pageFills[0].args[5] === TYPED_SECRET
       && worker.pageFills[0].args[0] === 'https://other.example', 'the worker fills it on its own origin');
   const resolved = plain(await worker.h.service.resolveLogin('https://other.example/login', { requireUnique: true }));
   check(resolved.ok && resolved.login.username === 'bo@other.example' && resolved.login.password === TYPED_SECRET,
@@ -729,7 +763,7 @@ async function noVaultYet() {
   const outcome = await pass;
   const answers = panel.portMessages('fsb-login-answer');
   check(answers.length === 1 && answers[0].newPin === NEW_PIN && answers[0].save === true, 'the PIN goes with the typed login, over its port');
-  check(outcome === undefined && worker.pageFills.length === 1 && worker.pageFills[0].args[5] === TYPED_SECRET, 'the login fills');
+  check(outcome === 'signed_in' && worker.pageFills.length === 1 && worker.pageFills[0].args[5] === TYPED_SECRET, 'the login fills');
   const status = plain(await worker.h.service.status());
   check(status.state === 'unlocked' && status.pinLength === 6 && status.counts && status.counts.logins === 1,
     'the vault is made, open, with the typed login in it');
@@ -792,7 +826,7 @@ async function lockedTyping() {
   const reply = await portCall(worker, 'fsb-login-answer', sidePanelSender(worker),
     { sessionId: SESSION, username: 'bo', password: TYPED_SECRET, save: true, newPin: NEW_PIN });
   const outcome = await pass;
-  check(reply.ok === true && outcome === undefined && worker.pageFills.length === 1, 'the typed login fills');
+  check(reply.ok === true && outcome === 'signed_in' && worker.pageFills.length === 1, 'the typed login fills');
   const status = plain(await worker.h.service.status());
   check(status.state === 'locked' && worker.rows().some((row) => row.outcome === 'signed_in_typed' && row.saved === false),
     'but nothing is saved, and the vault stays locked with no new PIN');
@@ -818,12 +852,10 @@ async function skipAutoSubmitAndChooser() {
 
   // The page read says example.com, but the tab went elsewhere meanwhile.
   worker.session._loginHandledForUrl = [];
-  worker.restarts.length = 0;
   worker.h.tab.url = 'https://evil.test/login';
   const settings = await swContext.config.getAll();
-  const moved = await worker.bg.loginHookPass(worker.session, SESSION, loginDom('https://example.com/login'), settings, () => {});
-  await until(() => worker.restarts.length > 0, 'the loop to read the new page');
-  check(moved === undefined && worker.pageFills.length === 1 && !worker.handled().includes('https://example.com/login'),
+  const moved = await worker.bg.loginHookPass(worker.session, SESSION, loginDom('https://example.com/login'), settings);
+  check(moved === 'reread' && worker.pageFills.length === 1 && !worker.handled().includes('https://example.com/login'),
     'a tab that moved before the fill gets nothing, and the loop reads the new page');
 
   const several = startWorker({ local: { enableLogin: true } });
@@ -952,6 +984,153 @@ async function bringOverStep() {
   panel.click('loginPromptSkip');
 }
 
+// ---- the agent loop: sign-in before each model turn -------------------------
+
+// A session as ai/agent-loop.js runAgentIteration needs it, on the worker's
+// own session object, with a provider that ends the run on its first turn.
+function loopReady(worker) {
+  // The provider bridge first, as the worker loads it: agent-loop.js calls
+  // its executeViaBridge.
+  require(path.join(ROOT, 'extension/ai/lattice-provider-bridge.js'));
+  const loop = require(path.join(ROOT, 'extension/ai/agent-loop.js'));
+  Object.assign(worker.session, {
+    status: 'running',
+    messages: [{ role: 'system', content: 'You drive a browser.' }, { role: 'user', content: 'Check my account' }],
+    agentState: { iterationCount: 0, totalCost: 0, totalInputTokens: 0, totalOutputTokens: 0, startTime: Date.now() },
+    tools: loop.getPublicTools(),
+    providerConfig: {
+      providerKey: 'xai',
+      model: 'grok-test',
+      providerInstance: { config: { keyField: 'apiKey' }, settings: { apiKey: 'test-key' }, model: 'grok-test', getEndpoint: () => 'test' },
+    },
+  });
+  return loop;
+}
+
+// Runs one agent-loop iteration with fsbAutopilotSignIn as background.js
+// passes it. The provider call goes over the Lattice bridge
+// (chrome.runtime.sendMessage in this Node context), where its request is
+// kept and answered with a closing text turn.
+async function oneIteration(worker, loop, requests, whileRunning) {
+  const saved = global.chrome;
+  global.chrome = {
+    runtime: {
+      id: 'fsb-test',
+      sendMessage: async (envelope) => {
+        if (!envelope || envelope.type !== 'lattice-provider-execute') return undefined;
+        requests.push(JSON.parse(JSON.stringify(envelope.requestBody)));
+        return { ok: true, response: { rawResponse: { choices: [{ message: { role: 'assistant', content: 'Done.' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 1, completion_tokens: 1 } } } };
+      },
+    },
+    storage: { local: { get: async () => ({}), set: async () => {} } },
+    tabs: { get: async (tabId) => ({ id: tabId, url: worker.h.tab.url }) },
+  };
+  try {
+    const order = [];
+    const iteration = loop.runAgentIteration(SESSION, {
+      activeSessions: swContext.activeSessions,
+      persistSession: async () => {},
+      sendSessionStatus: async () => {},
+      endSessionOverlays: async () => {},
+      cleanupSession: async () => { order.push('cleanup'); },
+      signInOnLoginPage: async (sessionId, session) => {
+        order.push('sign-in');
+        const note = await worker.bg.fsbAutopilotSignIn(sessionId, session);
+        order.push('signed-in');
+        return note;
+      },
+      hooks: null,
+    });
+    if (whileRunning) await whileRunning();
+    await iteration;
+    return order;
+  } finally {
+    global.chrome = saved;
+  }
+}
+
+async function agentLoopSignIn() {
+  console.log('\n--- the agent loop signs in before it asks the model ---');
+  const LOOP = read('extension/ai/agent-loop.js');
+  const iteration = namedFunction(LOOP, 'runAgentIteration');
+  const step = iteration.indexOf('signInNote = await options.signInOnLoginPage(sessionId, session);');
+  check(step > 0 && step < iteration.indexOf('response = await callProviderWithTools(')
+      && step < iteration.indexOf('var turnMessages = buildTurnMessages(session);'),
+    'runAgentIteration runs the sign-in step before it builds the turn and calls the provider');
+  check((BACKGROUND.match(/runAgentLoop\(sessionId, \{/g) || []).length === 2
+      && (BACKGROUND.match(/signInOnLoginPage: fsbAutopilotSignIn,/g) || []).length === 2,
+    'both agent-loop starts in background.js (a new run and a follow-up) pass fsbAutopilotSignIn');
+  check(!/startAutomationLoop|loopResolve/.test(HOOK), 'the hook itself no longer restarts the old loop: it says what happened');
+
+  {
+    // Auto-Login off: no page is touched.
+    const worker = startWorker({ local: {} });
+    check(await worker.bg.fsbAutopilotSignIn(SESSION, worker.session) === '' && worker.probes === 0 && worker.domReads === 0,
+      'with Auto-Login off, nothing is read, not even whether there is a password box');
+  }
+  {
+    const worker = startWorker({ local: { enableLogin: true } });
+    startPanel(worker);
+    await openVaultWithLogin(worker, 'https://example.com', { username: 'ann@example.com', password: SECRET });
+    worker.passwordBox = false;
+    check(await worker.bg.fsbAutopilotSignIn(SESSION, worker.session) === '' && worker.probes === 1 && worker.domReads === 0
+        && worker.pageFills.length === 0, 'a page with no password box costs one small probe and no page read');
+    worker.passwordBox = true;
+    const note = await worker.bg.fsbAutopilotSignIn(SESSION, worker.session);
+    check(worker.pageFills.length === 1 && worker.pageFills[0].args[5] === SECRET && worker.domReads === 1,
+      'on a login page it reads the page once and fills the saved login');
+    check(/FSB filled the sign-in form on example\.com/.test(note) && /never shown to you/.test(note)
+        && /Never ask for a password, PIN or one-time code in chat, and never type one\./.test(note) && holdsNone(note),
+      'and tells the model it signed in, with no secret: ' + note);
+    // The tab stayed on the sign-in URL (a two-step form, or a password the
+    // site refused): one more try there, then none.
+    const second = await worker.bg.fsbAutopilotSignIn(SESSION, worker.session);
+    const third = await worker.bg.fsbAutopilotSignIn(SESSION, worker.session);
+    check(second !== '' && third === '' && worker.pageFills.length === 2,
+      'a page that stays put after a sign-in is filled once more, and then not again in this run');
+  }
+  {
+    // A locked vault: the side panel asks for the PIN, then the next pass
+    // fills, all before the model is asked.
+    const worker = startWorker({ local: { enableLogin: true } });
+    const panel = startPanel(worker);
+    await openVaultWithLogin(worker, 'https://example.com', { username: 'ann@example.com', password: SECRET });
+    await worker.h.service.lock();
+    const loop = loopReady(worker);
+    const requests = [];
+    const order = await oneIteration(worker, loop, requests, async () => {
+      await waitForPrompt(worker, panel);
+      check(requests.length === 0, 'while the side panel asks for the PIN, the model is not asked');
+      panel.type('loginPromptPin', PIN);
+      panel.click('loginPromptUnlock');
+    });
+    const turn = requests[0] ? JSON.stringify(requests[0]) : '';
+    check(order[0] === 'sign-in' && order[1] === 'signed-in' && requests.length === 1 && worker.pageFills.length === 1
+        && worker.pageFills[0].args[5] === SECRET, 'the vault unlocks, the login fills, and only then is the model asked');
+    check(/FSB filled the sign-in form on example\.com/.test(turn) && holdsNone(requests),
+      'the model\'s turn carries the note and no PIN or password');
+  }
+  {
+    // The run stops while the side panel asks: cleanupSession settles the
+    // prompt, the step ends, and the model is never asked.
+    const worker = startWorker({ local: { enableLogin: true } });
+    const panel = startPanel(worker);
+    await openVaultWithLogin(worker, 'https://example.com', { username: 'ann@example.com', password: SECRET });
+    await worker.h.service.lock();
+    const loop = loopReady(worker);
+    const requests = [];
+    const order = await oneIteration(worker, loop, requests, async () => {
+      await waitForPrompt(worker, panel);
+      worker.session.status = 'stopped';
+      worker.bg.dropLoginPrompt(worker.session, SESSION);
+    });
+    check(JSON.stringify(order) === '["sign-in","signed-in"]' && requests.length === 0 && worker.pageFills.length === 0
+        && !worker.bg.fsbLoginPromptWaiters.has(SESSION),
+      'a run stopped while the side panel asks fills nothing and never calls the model');
+  }
+}
+
 async function unlockClaimedButLocked() {
   console.log('\n--- "the vault opened" while it did not ---');
   const worker = startWorker({ local: { enableLogin: true } });
@@ -963,7 +1142,7 @@ async function unlockClaimedButLocked() {
   worker.h.deliver({ action: 'loginVaultUnlocked', sessionId: SESSION }, sidePanelSender(worker));
   const outcome = await pass;
   await new Promise((resolve) => setTimeout(resolve, 10));
-  check(outcome === 'continued' && worker.restarts.length === 0 && worker.handled().includes(worker.h.tab.url) && worker.pageFills.length === 0,
+  check(outcome === 'continued' && worker.handled().includes(worker.h.tab.url) && worker.pageFills.length === 0,
     'the hook checks the vault itself: still locked, it asks no more on this page and leaves it to the AI');
 }
 
@@ -1160,7 +1339,7 @@ async function executorCases() {
 
 (async () => {
   const sections = [sourceChecks, freshInstall, lockedVault, oldVaultPin, typedSaveIntoOpenVault, noVaultYet, lockedTyping,
-    skipAutoSubmitAndChooser, senders, promptEndsMidUnlock, bringOverStep, unlockClaimedButLocked, contentFill, executorCases];
+    skipAutoSubmitAndChooser, senders, promptEndsMidUnlock, bringOverStep, unlockClaimedButLocked, agentLoopSignIn, contentFill, executorCases];
   for (const section of sections) {
     try {
       await section();

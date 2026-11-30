@@ -4424,8 +4424,11 @@ async function cleanupSession(sessionId, options = {}) {
     if (session._loginHandler) {
       chrome.runtime.onMessage.removeListener(session._loginHandler.handler);
       clearTimeout(session._loginHandler.timeout);
-      // A typed login sent after this finds no prompt waiting for it.
+      // A typed login sent after this finds no prompt waiting for it, and
+      // the sign-in step waiting on the prompt goes on as skipped.
+      const settleLogin = fsbLoginPromptWaiters.get(sessionId);
       fsbLoginPromptWaiters.delete(sessionId);
+      if (typeof settleLogin === 'function') settleLogin({ action: 'loginSkipped', sessionId, reason: 'stopped' });
       session._loginHandler = null;
     }
 
@@ -13195,6 +13198,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
           executeCDPToolDirect: executeCDPToolDirect,
           handleDataTool: null,
           resolveAuthWall: typeof resolveAuthWall === 'function' ? resolveAuthWall : null,
+          signInOnLoginPage: fsbAutopilotSignIn,
           hooks: reactivationHooks,
           emitter: null
         });
@@ -13595,6 +13599,7 @@ async function handleStartAutomation(request, sender, sendResponse) {
       executeCDPToolDirect: executeCDPToolDirect,
       handleDataTool: null,
       resolveAuthWall: typeof resolveAuthWall === 'function' ? resolveAuthWall : null,
+      signInOnLoginPage: fsbAutopilotSignIn,
       hooks: sessionHooks,
       emitter: null
     });
@@ -16175,6 +16180,379 @@ async function handleBackgroundAction(action, session) {
  * @param {string} sessionId - The unique session identifier
  * @returns {Promise<void>}
  */
+// ==========================================
+// Autopilot sign-in (the login hook)
+// ==========================================
+
+/**
+ * One pass of the login hook on the page autopilot is on: with Enable
+ * Auto-Login on and a password box in domResponse (a getDOM read of the
+ * tab), the login saved in the FSB vault for the site is filled and
+ * submitted, or the side panel asks the user (unlock the vault, choose
+ * one of several logins, or type one, which may be saved). A page is
+ * handled once, unless a fill left the tab on the same URL.
+ *
+ * Resolves what happened:
+ *   'signed_in'  a login was filled (from the vault, chosen, or typed);
+ *                the page should be read again to check the sign-in;
+ *   'reread'     the vault was unlocked, or the page changed before the
+ *                fill: read the page and run the hook again;
+ *   'continued'  nothing to do here, or the user skipped, or the fill
+ *                failed: the AI handles the page.
+ */
+async function fsbLoginHookPass(session, sessionId, domResponse, settings) {
+  const currentUrl = domResponse.structuredDOM.url;
+  const enableLogin = settings.enableLogin === true;
+  const domElements = domResponse.structuredDOM?.elements || [];
+  const domForms = domResponse.structuredDOM?.htmlContext?.pageStructure?.forms || [];
+  const hasPasswordField = domElements.some(el =>
+    el.type === 'input' && (
+      el.inputType === 'password' ||
+      el.attributes?.type === 'password' ||
+      (el.id && el.id.includes('password')) ||
+      el.selectors?.some(s => typeof s === 'string' && s.includes('type="password"'))
+    )
+  ) || domForms.some(f => f.fields?.some(field => field.type === 'password'));
+
+  if (enableLogin && hasPasswordField && !session._loginHandledForUrl?.includes(currentUrl)) {
+    const loginDomain = secureConfig.normalizeDomain(currentUrl);
+    // Credentials are only filled into this origin, even if the tab moves
+    // while the vault or the user is answering.
+    const loginOrigin = fsbReplayOrigin(currentUrl);
+    // A refused fill means this DOM snapshot is stale: the page is read
+    // again instead of the old one going to the AI.
+    const pageChanged = () => {
+      automationLogger.info('Page changed before the login fill, nothing was filled', { sessionId, domain: loginDomain });
+      return 'reread';
+    };
+    automationLogger.debug('Login page detected', { sessionId, domain: loginDomain, url: currentUrl });
+
+    // Track that we've handled login for this URL to avoid repeated prompts
+    if (!session._loginHandledForUrl) session._loginHandledForUrl = [];
+
+    // Look the site up in the FSB vault (self.fsbVault, only what agents
+    // may use). Like fill_credential, this never guesses between several
+    // matching logins (personal and work, say): it gets
+    // multiple_credentials, and the user is asked below instead of the
+    // newest login being submitted. A vault that is not open is not read
+    // here: the side panel asks for its PIN first, or, with no vault yet,
+    // for the login itself.
+    const loginVault = fsbVaultApi();
+    const loginStatus = await fsbLoginVaultCall('status');
+    let lookup = null;
+    if (loginVault && loginStatus.ok && loginStatus.state === 'unlocked') {
+      try {
+        lookup = await loginVault.resolveLogin(currentUrl, { requireUnique: true });
+      } catch (_error) {
+        lookup = { ok: false, errorCode: 'vault_unavailable' };
+      }
+    }
+    const savedCred = lookup && lookup.ok ? lookup.login : null;
+    if (lookup && !lookup.ok && lookup.errorCode === 'multiple_credentials') {
+      automationLogger.info('Several saved logins match this site; asking the user instead of choosing one', {
+        sessionId,
+        domain: loginDomain,
+        candidates: Array.isArray(lookup.candidates) ? lookup.candidates.length : 0
+      });
+    } else if (lookup && !lookup.ok && lookup.errorCode !== 'credential_not_found') {
+      automationLogger.info('Vault lookup unavailable on login page', { sessionId, domain: loginDomain, errorCode: lookup.errorCode });
+    } else if (!lookup) {
+      automationLogger.info('The FSB vault is not open on login page', { sessionId, domain: loginDomain, state: loginStatus.state || 'unavailable' });
+    }
+
+    if (savedCred && (savedCred.username || savedCred.password)) {
+      // SILENT AUTO-FILL: use the login saved in the vault
+      automationLogger.info('Auto-filling a login from the FSB vault', { sessionId, domain: loginDomain });
+
+      sendSessionStatus(session.tabId, {
+        phase: 'acting',
+        taskName: session.task,
+        iteration: session.iterationCount,
+        maxIterations: session.maxIterations || 100,
+        statusText: 'Signing in...',
+        animatedHighlights: session.animatedActionHighlights
+      });
+
+      const signinProgress = calculateProgress(session);
+      chrome.runtime.sendMessage({
+        action: 'statusUpdate',
+        sessionId,
+        message: 'Signing in...',
+        iteration: session.iterationCount,
+        maxIterations: session.maxIterations || 100,
+        progressPercent: signinProgress.progressPercent,
+        estimatedTimeRemaining: signinProgress.estimatedTimeRemaining
+      }).catch((err) => {
+        console.warn('[FSB] statusUpdate sendMessage delivery failed', { sessionId, error: err && err.message });
+      });
+
+      const fillResult = await fillCredentialsOnPage(session.tabId, savedCred, domResponse.structuredDOM, loginOrigin);
+
+      automationLogger.debug('Auto-fill result', { sessionId, success: fillResult?.success, filledUsername: fillResult?.filledUsername, filledPassword: fillResult?.filledPassword ? '***' : false, usernameVerified: fillResult?.usernameVerified, passwordVerified: fillResult?.passwordVerified });
+
+      if (fillResult?.originChanged) {
+        return pageChanged();
+      }
+
+      if (fillResult?.success) {
+        fsbSendVaultRow(sessionId, fsbSignedInRow(savedCred, fillResult));
+        session._loginHandledForUrl.push(currentUrl);
+
+        // Wait for page to settle after login submission
+        await new Promise(r => setTimeout(r, 2000));
+
+        // Check if login actually succeeded (URL changed = redirect after login)
+        try {
+          const tab = await chrome.tabs.get(session.tabId);
+          const newUrl = tab?.url || '';
+          if (newUrl === currentUrl) {
+            // Still on login page - login may have failed, allow re-detection
+            const idx = session._loginHandledForUrl.indexOf(currentUrl);
+            if (idx !== -1) session._loginHandledForUrl.splice(idx, 1);
+            automationLogger.debug('Still on login page after fill - re-enabling detection', { sessionId });
+          }
+        } catch (e) { /* tab may be gone */ }
+
+        // Auto-fill succeeded: the page is read again to check the sign-in.
+        return 'signed_in';
+      }
+      // Auto-fill failed -- fall through to AI call so it can handle the login form
+      automationLogger.info('Auto-fill failed, deferring to AI for login handling', { sessionId, domain: loginDomain });
+      session._loginHandledForUrl.push(currentUrl); // Prevent re-triggering hook next iteration
+    } else {
+      // NO SAVED LOGIN TO FILL: interrupt sidepanel for credentials
+      const loginFields = extractLoginFields(domResponse.structuredDOM);
+      // An https login exists but this page is plain http: a refusal on
+      // purpose, so FSB does not ask the user to type one here either.
+      if (lookup && lookup.errorCode === 'credential_needs_https') {
+        fsbSendVaultRow(sessionId, { outcome: 'not_https', domain: loginDomain });
+        session._loginHandledForUrl.push(currentUrl);
+      } else {
+        // The vault needs its PIN first (locked, or FSB 0.9.95's vault
+        // waits for its own): the side panel asks for it, then this hook
+        // looks the site up again.
+        const unlockAsk = fsbLoginUnlockAsk(loginStatus, lookup,
+          !!session._loginUnlockAskedForUrl?.includes(currentUrl));
+        // "Save to FSB vault" is offered when an open vault has nothing
+        // for this site, or when there is no vault yet (saving makes one,
+        // with a PIN chosen in the side panel). Never next to several
+        // matching logins, and never while the vault stays locked.
+        const canSave = !!(loginStatus.ok && loginStatus.state === 'unlocked'
+          && lookup && lookup.errorCode === 'credential_not_found');
+        const createVault = !unlockAsk && fsbLoginVaultCanCreate(loginStatus);
+        if (unlockAsk) {
+          automationLogger.info('The FSB vault is locked on login page; asking the user to unlock it', { sessionId, domain: loginDomain, legacy: unlockAsk.legacy });
+          if (!session._loginUnlockAskedForUrl) session._loginUnlockAskedForUrl = [];
+          session._loginUnlockAskedForUrl.push(currentUrl);
+        } else {
+          automationLogger.info('No saved login for site, requesting from user', { sessionId, domain: loginDomain });
+        }
+
+        chrome.runtime.sendMessage({
+          action: 'loginDetected',
+          sessionId,
+          domain: loginDomain,
+          fields: loginFields,
+          canSave,
+          createVault,
+          vaultLocked: !!unlockAsk,
+          legacy: !!(unlockAsk && unlockAsk.legacy),
+          pinLength: unlockAsk ? unlockAsk.pinLength : null,
+          typeCanSave: !!(unlockAsk && unlockAsk.typeCanSave),
+          retryAfterMs: unlockAsk ? unlockAsk.retryAfterMs : 0,
+          // Several logins match: the side panel lets the user pick one.
+          candidates: fsbLoginCandidates(lookup)
+        }).catch((err) => {
+          console.warn('[FSB] loginDetected sendMessage delivery failed', { sessionId, error: err && err.message });
+        });
+
+        // PAUSE: wait for user response
+        const userResponse = await waitForLoginResponse(sessionId);
+
+        if (userResponse.action === 'loginVaultUnlocked') {
+          // The PIN went from the side panel to the vault; the answer only
+          // says it opened. Look the site up again on a fresh read of the
+          // page.
+          const opened = await fsbLoginVaultCall('status');
+          if (opened.ok && opened.state === 'unlocked') {
+            automationLogger.info('The FSB vault was unlocked in the side panel; looking the site up again', { sessionId, domain: loginDomain });
+            return 'reread';
+          }
+          automationLogger.info('The FSB vault is still not open, deferring to AI', { sessionId, domain: loginDomain });
+          session._loginHandledForUrl.push(currentUrl);
+        } else if (userResponse.action === 'loginAccountChosen') {
+          // The user picked one of several matching logins.
+          const chosen = await fsbResolveChosenLogin(currentUrl, userResponse.itemId);
+          if (chosen && chosen.login) {
+            const chosenFill = await fillCredentialsOnPage(session.tabId, chosen.login, domResponse.structuredDOM, loginOrigin);
+            if (chosenFill?.originChanged) {
+              return pageChanged();
+            }
+            if (chosenFill?.success) {
+              fsbSendVaultRow(sessionId, fsbSignedInRow(chosen.login, chosenFill));
+              session._loginHandledForUrl.push(currentUrl);
+              // Wait for page to settle after login submission
+              await new Promise(r => setTimeout(r, 2000));
+              return 'signed_in';
+            }
+          }
+          automationLogger.info('Chosen login could not be filled, deferring to AI', { sessionId, domain: loginDomain });
+          session._loginHandledForUrl.push(currentUrl);
+        } else if (userResponse.action === 'loginFormSubmitted') {
+          // Fill the form on page
+          const directFillResult = await fillCredentialsOnPageDirect(session.tabId, {
+            expectedOrigin: loginOrigin,
+            usernameSelector: loginFields.usernameSelector,
+            passwordSelector: loginFields.passwordSelector,
+            submitSelector: loginFields.submitSelector,
+            username: userResponse.credentials.username,
+            password: userResponse.credentials.password
+          });
+
+          if (directFillResult?.originChanged) {
+            return pageChanged();
+          }
+
+          if (directFillResult?.success) {
+            // Then save it, if the user asked and the prompt offered it.
+            let savedToVault = false;
+            if (userResponse.save === true && (canSave || createVault)) {
+              const saved = await fsbSaveTypedLogin(loginOrigin, userResponse.credentials,
+                createVault ? userResponse.newPin : '');
+              savedToVault = saved.saved === true;
+              automationLogger.info('Save typed login to the FSB vault', {
+                sessionId,
+                domain: loginDomain,
+                saved: savedToVault,
+                errorCode: saved.saved ? undefined : saved.errorCode
+              });
+            }
+            fsbSendVaultRow(sessionId, { outcome: 'signed_in_typed', domain: loginDomain, saved: savedToVault });
+            session._loginHandledForUrl.push(currentUrl);
+
+            // Wait for page to settle
+            await new Promise(r => setTimeout(r, 2000));
+
+            // Check if login actually succeeded (URL changed = redirect after login)
+            try {
+              const tab = await chrome.tabs.get(session.tabId);
+              const newUrl = tab?.url || '';
+              if (newUrl === currentUrl) {
+                const idx = session._loginHandledForUrl.indexOf(currentUrl);
+                if (idx !== -1) session._loginHandledForUrl.splice(idx, 1);
+                automationLogger.debug('Still on login page after direct fill - re-enabling detection', { sessionId });
+              }
+            } catch (e) { /* tab may be gone */ }
+
+            // Direct fill succeeded: the page is read again.
+            return 'signed_in';
+          }
+          // Direct fill failed -- fall through to AI
+          automationLogger.info('Direct credential fill failed, deferring to AI', { sessionId, domain: loginDomain });
+          session._loginHandledForUrl.push(currentUrl);
+        } else {
+          // User skipped - mark as handled so we don't prompt again
+          session._loginHandledForUrl.push(currentUrl);
+          // An unlock nobody answered: the chat says the vault is locked.
+          if (unlockAsk && userResponse.reason === 'timeout') {
+            fsbSendVaultRow(sessionId, { outcome: 'vault_locked' });
+          }
+          // Continue automation, AI will handle as it can
+        }
+      }
+    }
+  }
+
+  return 'continued';
+}
+
+// Passes of the login hook before the model is asked: a fill after the
+// vault was unlocked, or after the page changed, takes a second pass.
+const FSB_SIGN_IN_PASSES = 3;
+// Sign-ins on one page in one run. A sign-in that leaves the tab on the
+// same URL may be a two-step form, so the hook may fill there once more,
+// but not before every turn: a wrong saved password would otherwise be
+// submitted again and again, until the site locked the account.
+const FSB_SIGN_INS_PER_PAGE = 2;
+
+// The tab's top-frame URL and whether it shows a password box, or null
+// when the page cannot be read (a browser page, a tab that went away).
+// Cheap enough to run before every model turn; the full page read waits
+// for a password box.
+async function fsbLoginPageProbe(tabId) {
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId, frameIds: [0] },
+      func: () => ({
+        url: location.href,
+        passwordBox: !!document.querySelector('input[type="password" i], input[id*="password" i]')
+      })
+    });
+    const page = results && results[0] && results[0].result;
+    return page && typeof page.url === 'string' ? page : null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+/**
+ * Autopilot sign-in, before each model turn: ai/agent-loop.js
+ * runAgentIteration calls it as options.signInOnLoginPage. With Enable
+ * Auto-Login on and a password box on the tab's page, it reads the page
+ * and runs the login hook (fsbLoginHookPass) until the hook has nothing
+ * more to do there: a login saved in the FSB vault fills, or the side
+ * panel asks the user. Resolves a note for the model when FSB signed in,
+ * or '' otherwise, and '' once the run has stopped. A note never holds a
+ * secret.
+ */
+async function fsbAutopilotSignIn(sessionId, session) {
+  if (!session || typeof session.tabId !== 'number') return '';
+  let settings;
+  try {
+    settings = await config.getAll();
+  } catch (_error) {
+    return '';
+  }
+  if (!settings || settings.enableLogin !== true) return '';
+  const live = () => activeSessions.get(sessionId) === session && !isSessionTerminating(sessionId);
+  if (!session._loginSignInsForUrl) session._loginSignInsForUrl = {};
+  let signedInOn = '';
+  for (let pass = 0; pass < FSB_SIGN_IN_PASSES && live(); pass += 1) {
+    const page = await fsbLoginPageProbe(session.tabId);
+    if (!page || !page.passwordBox || session._loginHandledForUrl?.includes(page.url)
+        || (session._loginSignInsForUrl[page.url] || 0) >= FSB_SIGN_INS_PER_PAGE) {
+      break;
+    }
+    let domResponse = null;
+    try {
+      domResponse = await sendMessageWithRetry(session.tabId, {
+        action: 'getDOM',
+        options: {
+          useIncrementalDiff: false,
+          maxElements: settings.maxDOMElements || 2000,
+          prioritizeViewport: settings.prioritizeViewport !== false
+        }
+      });
+    } catch (_error) {
+      domResponse = null;
+    }
+    const url = domResponse && domResponse.structuredDOM && domResponse.structuredDOM.url;
+    if (typeof url !== 'string' || !url) break;
+    const step = await fsbLoginHookPass(session, sessionId, domResponse, settings);
+    if (step === 'signed_in') {
+      session._loginSignInsForUrl[url] = (session._loginSignInsForUrl[url] || 0) + 1;
+      signedInOn = secureConfig.normalizeDomain(url) || 'this site';
+      break;
+    }
+    if (step !== 'reread') break;
+  }
+  if (!signedInOn || !live()) return '';
+  return 'FSB filled the sign-in form on ' + signedInOn + ' with a saved login, or one the user typed in FSB\'s side panel; '
+    + 'the password is never shown to you. Read the page again before you go on: if the sign-in form is still there, '
+    + 'click its sign-in button once, and if that does not sign in, tell the user. '
+    + 'Never ask for a password, PIN or one-time code in chat, and never type one.';
+}
+
 async function startAutomationLoop(sessionId) {
   const session = activeSessions.get(sessionId);
 
@@ -16817,292 +17195,16 @@ async function startAutomationLoop(sessionId) {
     // Get settings for AI call using config
     const settings = await config.getAll();
 
-    // ==========================================
-    // LOGIN DETECTION HOOK (Passwords Beta)
-    // ==========================================
-    const enableLogin = settings.enableLogin === true;
-    const domElements = domResponse.structuredDOM?.elements || [];
-    const domForms = domResponse.structuredDOM?.htmlContext?.pageStructure?.forms || [];
-    const hasPasswordField = domElements.some(el =>
-      el.type === 'input' && (
-        el.inputType === 'password' ||
-        el.attributes?.type === 'password' ||
-        (el.id && el.id.includes('password')) ||
-        el.selectors?.some(s => typeof s === 'string' && s.includes('type="password"'))
-      )
-    ) || domForms.some(f => f.fields?.some(field => field.type === 'password'));
-
-    if (enableLogin && hasPasswordField && !session._loginHandledForUrl?.includes(currentUrl)) {
-      const loginDomain = secureConfig.normalizeDomain(currentUrl);
-      // Credentials are only filled into this origin, even if the tab moves
-      // while the vault or the user is answering.
-      const loginOrigin = fsbReplayOrigin(currentUrl);
-      // A refused fill means this DOM snapshot is stale: read the new page
-      // instead of handing the old one to the AI.
-      const restartOnNewPage = () => {
-        automationLogger.info('Page changed before the login fill, nothing was filled', { sessionId, domain: loginDomain });
-        loopResolve?.();
-        if (!isSessionTerminating(sessionId) && activeSessions.has(sessionId)) {
-          setTimeout(() => startAutomationLoop(sessionId), 500);
-        }
-      };
-      automationLogger.debug('Login page detected', { sessionId, domain: loginDomain, url: currentUrl });
-
-      // Track that we've handled login for this URL to avoid repeated prompts
-      if (!session._loginHandledForUrl) session._loginHandledForUrl = [];
-
-      // Look the site up in the FSB vault (self.fsbVault, only what agents
-      // may use). Like fill_credential, this never guesses between several
-      // matching logins (personal and work, say): it gets
-      // multiple_credentials, and the user is asked below instead of the
-      // newest login being submitted. A vault that is not open is not read
-      // here: the side panel asks for its PIN first, or, with no vault yet,
-      // for the login itself.
-      const loginVault = fsbVaultApi();
-      const loginStatus = await fsbLoginVaultCall('status');
-      let lookup = null;
-      if (loginVault && loginStatus.ok && loginStatus.state === 'unlocked') {
-        try {
-          lookup = await loginVault.resolveLogin(currentUrl, { requireUnique: true });
-        } catch (_error) {
-          lookup = { ok: false, errorCode: 'vault_unavailable' };
-        }
+    // Autopilot sign-in (fsbLoginHookPass): a login page is signed in to,
+    // or the user asked, before the AI is; then the page is read again.
+    const loginStep = await fsbLoginHookPass(session, sessionId, domResponse, settings);
+    if (loginStep !== 'continued') {
+      loopResolve?.();
+      if (!isSessionTerminating(sessionId) && activeSessions.has(sessionId)) {
+        setTimeout(() => startAutomationLoop(sessionId), 500);
       }
-      const savedCred = lookup && lookup.ok ? lookup.login : null;
-      if (lookup && !lookup.ok && lookup.errorCode === 'multiple_credentials') {
-        automationLogger.info('Several saved logins match this site; asking the user instead of choosing one', {
-          sessionId,
-          domain: loginDomain,
-          candidates: Array.isArray(lookup.candidates) ? lookup.candidates.length : 0
-        });
-      } else if (lookup && !lookup.ok && lookup.errorCode !== 'credential_not_found') {
-        automationLogger.info('Vault lookup unavailable on login page', { sessionId, domain: loginDomain, errorCode: lookup.errorCode });
-      } else if (!lookup) {
-        automationLogger.info('The FSB vault is not open on login page', { sessionId, domain: loginDomain, state: loginStatus.state || 'unavailable' });
-      }
-
-      if (savedCred && (savedCred.username || savedCred.password)) {
-        // SILENT AUTO-FILL: use the login saved in the vault
-        automationLogger.info('Auto-filling a login from the FSB vault', { sessionId, domain: loginDomain });
-
-        sendSessionStatus(session.tabId, {
-          phase: 'acting',
-          taskName: session.task,
-          iteration: session.iterationCount,
-          maxIterations: session.maxIterations || 100,
-          statusText: 'Signing in...',
-          animatedHighlights: session.animatedActionHighlights
-        });
-
-        const signinProgress = calculateProgress(session);
-        chrome.runtime.sendMessage({
-          action: 'statusUpdate',
-          sessionId,
-          message: 'Signing in...',
-          iteration: session.iterationCount,
-          maxIterations: session.maxIterations || 100,
-          progressPercent: signinProgress.progressPercent,
-          estimatedTimeRemaining: signinProgress.estimatedTimeRemaining
-        }).catch((err) => {
-          console.warn('[FSB] statusUpdate sendMessage delivery failed', { sessionId, error: err && err.message });
-        });
-
-        const fillResult = await fillCredentialsOnPage(session.tabId, savedCred, domResponse.structuredDOM, loginOrigin);
-
-        automationLogger.debug('Auto-fill result', { sessionId, success: fillResult?.success, filledUsername: fillResult?.filledUsername, filledPassword: fillResult?.filledPassword ? '***' : false, usernameVerified: fillResult?.usernameVerified, passwordVerified: fillResult?.passwordVerified });
-
-        if (fillResult?.originChanged) {
-          restartOnNewPage();
-          return;
-        }
-
-        if (fillResult?.success) {
-          fsbSendVaultRow(sessionId, fsbSignedInRow(savedCred, fillResult));
-          session._loginHandledForUrl.push(currentUrl);
-
-          // Wait for page to settle after login submission
-          await new Promise(r => setTimeout(r, 2000));
-
-          // Check if login actually succeeded (URL changed = redirect after login)
-          try {
-            const tab = await chrome.tabs.get(session.tabId);
-            const newUrl = tab?.url || '';
-            if (newUrl === currentUrl) {
-              // Still on login page - login may have failed, allow re-detection
-              const idx = session._loginHandledForUrl.indexOf(currentUrl);
-              if (idx !== -1) session._loginHandledForUrl.splice(idx, 1);
-              automationLogger.debug('Still on login page after fill - re-enabling detection', { sessionId });
-            }
-          } catch (e) { /* tab may be gone */ }
-
-          // Auto-fill succeeded -- restart loop to verify login worked
-          loopResolve?.();
-          if (!isSessionTerminating(sessionId) && activeSessions.has(sessionId)) {
-            setTimeout(() => startAutomationLoop(sessionId), 500);
-          }
-          return;
-        }
-        // Auto-fill failed -- fall through to AI call so it can handle the login form
-        automationLogger.info('Auto-fill failed, deferring to AI for login handling', { sessionId, domain: loginDomain });
-        session._loginHandledForUrl.push(currentUrl); // Prevent re-triggering hook next iteration
-      } else {
-        // NO SAVED LOGIN TO FILL: interrupt sidepanel for credentials
-        const loginFields = extractLoginFields(domResponse.structuredDOM);
-        // An https login exists but this page is plain http: a refusal on
-        // purpose, so FSB does not ask the user to type one here either.
-        if (lookup && lookup.errorCode === 'credential_needs_https') {
-          fsbSendVaultRow(sessionId, { outcome: 'not_https', domain: loginDomain });
-          session._loginHandledForUrl.push(currentUrl);
-        } else {
-          // The vault needs its PIN first (locked, or FSB 0.9.95's vault
-          // waits for its own): the side panel asks for it, then this hook
-          // looks the site up again.
-          const unlockAsk = fsbLoginUnlockAsk(loginStatus, lookup,
-            !!session._loginUnlockAskedForUrl?.includes(currentUrl));
-          // "Save to FSB vault" is offered when an open vault has nothing
-          // for this site, or when there is no vault yet (saving makes one,
-          // with a PIN chosen in the side panel). Never next to several
-          // matching logins, and never while the vault stays locked.
-          const canSave = !!(loginStatus.ok && loginStatus.state === 'unlocked'
-            && lookup && lookup.errorCode === 'credential_not_found');
-          const createVault = !unlockAsk && fsbLoginVaultCanCreate(loginStatus);
-          if (unlockAsk) {
-            automationLogger.info('The FSB vault is locked on login page; asking the user to unlock it', { sessionId, domain: loginDomain, legacy: unlockAsk.legacy });
-            if (!session._loginUnlockAskedForUrl) session._loginUnlockAskedForUrl = [];
-            session._loginUnlockAskedForUrl.push(currentUrl);
-          } else {
-            automationLogger.info('No saved login for site, requesting from user', { sessionId, domain: loginDomain });
-          }
-
-          chrome.runtime.sendMessage({
-            action: 'loginDetected',
-            sessionId,
-            domain: loginDomain,
-            fields: loginFields,
-            canSave,
-            createVault,
-            vaultLocked: !!unlockAsk,
-            legacy: !!(unlockAsk && unlockAsk.legacy),
-            pinLength: unlockAsk ? unlockAsk.pinLength : null,
-            typeCanSave: !!(unlockAsk && unlockAsk.typeCanSave),
-            retryAfterMs: unlockAsk ? unlockAsk.retryAfterMs : 0,
-            // Several logins match: the side panel lets the user pick one.
-            candidates: fsbLoginCandidates(lookup)
-          }).catch((err) => {
-            console.warn('[FSB] loginDetected sendMessage delivery failed', { sessionId, error: err && err.message });
-          });
-
-          // PAUSE: wait for user response
-          const userResponse = await waitForLoginResponse(sessionId);
-
-          if (userResponse.action === 'loginVaultUnlocked') {
-            // The PIN went from the side panel to the vault; the answer only
-            // says it opened. Look the site up again on a fresh read of the
-            // page.
-            const opened = await fsbLoginVaultCall('status');
-            if (opened.ok && opened.state === 'unlocked') {
-              automationLogger.info('The FSB vault was unlocked in the side panel; looking the site up again', { sessionId, domain: loginDomain });
-              loopResolve?.();
-              if (!isSessionTerminating(sessionId) && activeSessions.has(sessionId)) {
-                setTimeout(() => startAutomationLoop(sessionId), 500);
-              }
-              return;
-            }
-            automationLogger.info('The FSB vault is still not open, deferring to AI', { sessionId, domain: loginDomain });
-            session._loginHandledForUrl.push(currentUrl);
-          } else if (userResponse.action === 'loginAccountChosen') {
-            // The user picked one of several matching logins.
-            const chosen = await fsbResolveChosenLogin(currentUrl, userResponse.itemId);
-            if (chosen && chosen.login) {
-              const chosenFill = await fillCredentialsOnPage(session.tabId, chosen.login, domResponse.structuredDOM, loginOrigin);
-              if (chosenFill?.originChanged) {
-                restartOnNewPage();
-                return;
-              }
-              if (chosenFill?.success) {
-                fsbSendVaultRow(sessionId, fsbSignedInRow(chosen.login, chosenFill));
-                session._loginHandledForUrl.push(currentUrl);
-                loopResolve?.();
-                if (!isSessionTerminating(sessionId) && activeSessions.has(sessionId)) {
-                  setTimeout(() => startAutomationLoop(sessionId), 2500);
-                }
-                return;
-              }
-            }
-            automationLogger.info('Chosen login could not be filled, deferring to AI', { sessionId, domain: loginDomain });
-            session._loginHandledForUrl.push(currentUrl);
-          } else if (userResponse.action === 'loginFormSubmitted') {
-            // Fill the form on page
-            const directFillResult = await fillCredentialsOnPageDirect(session.tabId, {
-              expectedOrigin: loginOrigin,
-              usernameSelector: loginFields.usernameSelector,
-              passwordSelector: loginFields.passwordSelector,
-              submitSelector: loginFields.submitSelector,
-              username: userResponse.credentials.username,
-              password: userResponse.credentials.password
-            });
-
-            if (directFillResult?.originChanged) {
-              restartOnNewPage();
-              return;
-            }
-
-            if (directFillResult?.success) {
-              // Then save it, if the user asked and the prompt offered it.
-              let savedToVault = false;
-              if (userResponse.save === true && (canSave || createVault)) {
-                const saved = await fsbSaveTypedLogin(loginOrigin, userResponse.credentials,
-                  createVault ? userResponse.newPin : '');
-                savedToVault = saved.saved === true;
-                automationLogger.info('Save typed login to the FSB vault', {
-                  sessionId,
-                  domain: loginDomain,
-                  saved: savedToVault,
-                  errorCode: saved.saved ? undefined : saved.errorCode
-                });
-              }
-              fsbSendVaultRow(sessionId, { outcome: 'signed_in_typed', domain: loginDomain, saved: savedToVault });
-              session._loginHandledForUrl.push(currentUrl);
-
-              // Wait for page to settle
-              await new Promise(r => setTimeout(r, 2000));
-
-              // Check if login actually succeeded (URL changed = redirect after login)
-              try {
-                const tab = await chrome.tabs.get(session.tabId);
-                const newUrl = tab?.url || '';
-                if (newUrl === currentUrl) {
-                  const idx = session._loginHandledForUrl.indexOf(currentUrl);
-                  if (idx !== -1) session._loginHandledForUrl.splice(idx, 1);
-                  automationLogger.debug('Still on login page after direct fill - re-enabling detection', { sessionId });
-                }
-              } catch (e) { /* tab may be gone */ }
-
-              // Direct fill succeeded -- restart loop
-              loopResolve?.();
-              if (!isSessionTerminating(sessionId) && activeSessions.has(sessionId)) {
-                setTimeout(() => startAutomationLoop(sessionId), 500);
-              }
-              return;
-            }
-            // Direct fill failed -- fall through to AI
-            automationLogger.info('Direct credential fill failed, deferring to AI', { sessionId, domain: loginDomain });
-            session._loginHandledForUrl.push(currentUrl);
-          } else {
-            // User skipped - mark as handled so we don't prompt again
-            session._loginHandledForUrl.push(currentUrl);
-            // An unlock nobody answered: the chat says the vault is locked.
-            if (unlockAsk && userResponse.reason === 'timeout') {
-              fsbSendVaultRow(sessionId, { outcome: 'vault_locked' });
-            }
-            // Continue automation, AI will handle as it can
-          }
-        }
-      }
+      return;
     }
-    // ==========================================
-    // END LOGIN DETECTION HOOK
-    // ==========================================
 
     // Detect repeated action failures
     const repeatedFailures = detectRepeatedActionFailures(session);
