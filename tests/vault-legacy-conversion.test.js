@@ -19,7 +19,9 @@
  *      old session keys go; Auto-Login and Saved Payment Methods turn on;
  *      the old PIN unlocks the new vault; agents can use the entries.
  *   3. A wrong old PIN counts as a wrong PIN, changes nothing and is
- *      throttled; a PIN of the wrong length is not counted.
+ *      throttled; a PIN of the wrong length is not counted. Guesses at the
+ *      old PIN also keep a count of their own, which a correct PIN of a
+ *      new vault does not clear.
  *   4. Running again is safe: after a worker stopped between saving and
  *      erasing, or between making the vault and saving into it (unlock on
  *      the still unlocked vault checks the PIN and finishes, and fills are
@@ -176,6 +178,11 @@ function storedVault(harness) {
 
 function storedThrottle(harness) {
   return harness.idb.read(DB, STORE, 'throttle') || { failures: 0, lockedUntil: 0 };
+}
+
+// The count of tries of the earlier vault's PIN alone.
+function storedLegacyThrottle(harness) {
+  return harness.idb.read(DB, STORE, 'legacyThrottle') || { failures: 0, lockedUntil: 0 };
 }
 
 function hasVault(harness) {
@@ -927,6 +934,30 @@ async function checkExistingVault() {
   const both = await call(same.service.unlock(STORAGE.pin));
   check(both.ok && sameJson(both.converted, { logins: 2, cards: 1 }) && legacyKeys(local(same)).length === 0,
     'unlocking with a PIN that opens both vaults brings the earlier one over');
+
+  // Guesses at the earlier vault's PIN keep a count of their own: the
+  // correct PIN of the new vault, which the guesser knows, clears only
+  // the shared count, so it buys no more guesses at the old PIN.
+  const cycle = makeHarness(MIXED);
+  await call(cycle.service.setup('135790', { keepLegacy: true }));
+  const guesses = ['0000', '0001', '0002', '0003', '0004', '0005'].filter((guess) => guess !== MIXED.secret);
+  for (let i = 0; i < 4; i += 1) await call(cycle.service.convertLegacy(guesses[i]));
+  await call(cycle.service.lock());
+  const reopened = await call(cycle.service.unlock('135790'));
+  check(reopened.ok && storedThrottle(cycle).failures === 0 && storedLegacyThrottle(cycle).failures === 4,
+    "the new vault's correct PIN clears its own count, not the old PIN's");
+  const fifth = await call(cycle.service.convertLegacy(guesses[4]));
+  check(errorCode(fifth) === 'vault_bad_pin' && fifth.attemptsLeft === 0 && fifth.retryAfterMs === 30000,
+    'so the fifth wrong guess at the old PIN still starts the pause');
+  const paused = await call(cycle.service.convertLegacy(MIXED.secret));
+  check(errorCode(paused) === 'vault_unlock_throttled' && paused.retryAfterMs === 30000 && legacyKeys(local(cycle)).length === 11,
+    'and even the right old PIN waits, converting nothing');
+  await call(cycle.service.lock());
+  check((await call(cycle.service.unlock('135790'))).ok, "the new vault's own unlock does not wait for the old PIN's count");
+  clock.now += 30000;
+  const after = await call(cycle.service.convertLegacy(MIXED.secret));
+  check(after.ok && sameJson(after.converted, { logins: 6, cards: 2 }) && storedLegacyThrottle(cycle).failures === 0,
+    'after the wait the right old PIN converts and clears its count');
 }
 
 // ---- 8. Leftovers ----------------------------------------------------------
@@ -957,7 +988,8 @@ async function checkLeftovers() {
   check(deleted.ok && deleted.removed === 4, 'then it erases the 4 entries left, unreadable ones included');
   const gone = local(harness);
   check(legacyKeys(gone).length === 0 && !('credentialVaultConfig' in gone), 'with the PIN check');
-  check(storedThrottle(harness).failures === 0, 'and, with no vault left, the wrong-PIN count');
+  check(storedThrottle(harness).failures === 0 && storedLegacyThrottle(harness).failures === 0,
+    "and, with no vault left, the wrong-PIN count, the old PIN's own included");
   const status = await call(vault.status());
   check(status.state === 'none' && status.legacy && !status.legacy.present, 'status: nothing left');
   check(errorCode(await call(vault.setup('135790'))) === null, 'and a new vault can be set up');

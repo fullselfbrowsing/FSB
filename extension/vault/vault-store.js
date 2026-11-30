@@ -24,6 +24,9 @@
  *       the stored one without reading the files (readRev).
  *   { id: 'throttle', failures, lockedUntil }
  *       Wrong PINs in a row, and when the next try is allowed (ms).
+ *   { id: 'legacyThrottle', failures, lockedUntil }
+ *       The same for tries of the PIN of FSB 0.9.95's vault alone, which
+ *       a correct PIN of this vault does not clear (see vault-service.js).
  *   { id: 'meta', lastExportAt, changesSinceExport, autoEnabled,
  *     idleLockMinutes, restored, legacySettledAt, legacyPinKeptAt,
  *     agentDeniedGroups, pendingExport }
@@ -67,7 +70,7 @@
   const DB_NAME = 'fsb-vault';
   const DB_VERSION = 1;
   const STORE_NAME = 'records';
-  const IDS = Object.freeze({ VAULT: 'vault', HEAD: 'head', THROTTLE: 'throttle', META: 'meta' });
+  const IDS = Object.freeze({ VAULT: 'vault', HEAD: 'head', THROTTLE: 'throttle', LEGACY_THROTTLE: 'legacyThrottle', META: 'meta' });
   const FORMAT = 1;
   const MAX_PREVIOUS = 2;
 
@@ -431,9 +434,27 @@
       return throttleOf(throttle);
     }
 
-    async function writeThrottle(throttle) {
-      const value = throttleOf(throttle);
-      await db.transact('readwrite', [], () => ({ puts: [{ id: IDS.THROTTLE, failures: value.failures, lockedUntil: value.lockedUntil }] }));
+    /** The count of tries of FSB 0.9.95's PIN alone, as readThrottle. */
+    async function readLegacyThrottle() {
+      const { legacyThrottle } = await read([IDS.LEGACY_THROTTLE]);
+      return throttleOf(legacyThrottle);
+    }
+
+    /**
+     * Writes the wrong-PIN count and, when legacyThrottle is given, the
+     * count of tries of FSB 0.9.95's PIN, in one transaction. throttle
+     * null leaves the first as stored.
+     */
+    async function writeThrottle(throttle, legacyThrottle) {
+      const puts = [];
+      const record = (id, counted) => {
+        const value = throttleOf(counted);
+        puts.push({ id, failures: value.failures, lockedUntil: value.lockedUntil });
+        return value;
+      };
+      const value = throttle === null ? null : record(IDS.THROTTLE, throttle);
+      if (legacyThrottle !== undefined && legacyThrottle !== null) record(IDS.LEGACY_THROTTLE, legacyThrottle);
+      if (puts.length) await db.transact('readwrite', [], () => ({ puts }));
       return value;
     }
 
@@ -542,8 +563,9 @@
 
     /**
      * Removes the vault and the wrong-PIN count in one transaction (the
-     * count stays with options.keepThrottle). Meta keeps only the settings
-     * in META_PREFERENCES.
+     * count stays with options.keepThrottle). The count of tries of FSB
+     * 0.9.95's PIN always stays. Meta keeps only the settings in
+     * META_PREFERENCES.
      */
     function deleteVault(options) {
       const deletes = options && options.keepThrottle === true ? [IDS.VAULT, IDS.HEAD] : [IDS.VAULT, IDS.HEAD, IDS.THROTTLE];
@@ -560,6 +582,7 @@
       readVault,
       readRev,
       readThrottle,
+      readLegacyThrottle,
       writeThrottle,
       readMeta,
       updateMeta,

@@ -751,6 +751,16 @@ async function checkStore() {
 
   await store.writeThrottle({ failures: 3, lockedUntil: 77, extra: 'x' });
   check(sameJson(storedRecord({ idb }, 'throttle'), { id: 'throttle', failures: 3, lockedUntil: 77 }), 'the throttle record');
+  check(sameJson(await store.readLegacyThrottle(), { failures: 0, lockedUntil: 0 }), 'no tries of the earlier vault\'s PIN at first');
+  const throttleWrites = idb.log.length;
+  await store.writeThrottle({ failures: 4, lockedUntil: 0 }, { failures: 2, lockedUntil: 5 });
+  check(sameJson(storedRecord({ idb }, 'throttle'), { id: 'throttle', failures: 4, lockedUntil: 0 })
+      && sameJson(storedRecord({ idb }, 'legacyThrottle'), { id: 'legacyThrottle', failures: 2, lockedUntil: 5 })
+      && idb.log.slice(throttleWrites).filter((entry) => entry.mode === 'readwrite').length === 1,
+  'with a second count, both records are written in one transaction');
+  await store.writeThrottle(null, { failures: 1, lockedUntil: 0 });
+  check(storedRecord({ idb }, 'throttle').failures === 4 && sameJson(await store.readLegacyThrottle(), { failures: 1, lockedUntil: 0 }),
+    'null leaves the first as stored');
   await store.updateMeta((meta) => Object.assign(meta, { restored: { rev: 4, savedAt: 11, detectedAt: 12, extra: 'x' } }));
   check(sameJson(plain(await store.readMeta()).restored, { rev: 4, savedAt: 11, detectedAt: 12, acknowledgedAt: 0, replacedAt: 0 }),
     'meta keeps the restore notice');
@@ -789,10 +799,10 @@ async function checkStore() {
   check(plain(await store.readMeta()).pendingExport === null, 'one with no time reads as none');
   await store.updateMeta((meta) => Object.assign(meta, { pendingExport: { at: 22, changes: 0 } }));
   await store.deleteVault();
-  check(sameJson(idb.keys(DB, STORE), ['meta']) && sameJson(plain(await store.readMeta()), {
+  check(sameJson(idb.keys(DB, STORE).sort(), ['legacyThrottle', 'meta']) && sameJson(plain(await store.readMeta()), {
     id: 'meta', lastExportAt: 0, changesSinceExport: 0, autoEnabled: {}, idleLockMinutes: 15, restored: null, legacySettledAt: 0, legacyPinKeptAt: 0,
     agentDeniedGroups: [], pendingExport: null,
-  }), 'deleting the vault removes it, its head and the throttle, and meta keeps only the idle lock');
+  }), "deleting the vault removes it, its head and the throttle, keeps the earlier vault's own count, and meta keeps only the idle lock");
   check((await store.readRev()) === null, 'with no head left');
 
   // Another context asking to upgrade or delete the database: the store

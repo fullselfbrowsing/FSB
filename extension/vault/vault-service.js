@@ -102,6 +102,10 @@
  *     vault still holds when the same PIN opens it. convertLegacy(secret)
  *     does it on request, into an unlocked vault, with the earlier vault's
  *     own PIN or passphrase.
+ *   - Wrong tries of the earlier vault's PIN or passphrase also count in a
+ *     record of their own, which only that vault's correct secret (or
+ *     erasing it) clears, so a correct PIN of this vault in between buys
+ *     no more guesses at the old one.
  *   - The earlier vault settles for this vault (meta.legacySettledAt) once
  *     a conversion has run to the end, a PIN of this vault was found not
  *     to open it, it could not be read at all, setup was told to leave it
@@ -851,16 +855,36 @@
 
     // ---- PIN --------------------------------------------------------------
 
+    // The wait of two wrong-PIN counts together: the longer pause, and the
+    // fewer tries left. legacyThrottle null counts for nothing.
+    function waitOf(throttle, legacyThrottle) {
+      const wait = keys().throttleStatus(throttle, now());
+      if (!legacyThrottle) return wait;
+      const legacyWait = keys().throttleStatus(legacyThrottle, now());
+      return {
+        retryAfterMs: Math.max(wait.retryAfterMs, legacyWait.retryAfterMs),
+        attemptsLeft: Math.min(wait.attemptsLeft, legacyWait.attemptsLeft),
+      };
+    }
+
     /**
      * Runs attempt(), a PIN check that throws vault_bad_pin for a wrong
      * PIN, counted by the wrong-PIN throttle. The try is counted before the
      * check runs, so stopping the worker halfway still counts it; a correct
      * PIN clears the count, and a failure that is not a wrong PIN puts it
      * back.
+     *
+     * options.legacy marks a try of the PIN of FSB 0.9.95's vault. It is
+     * also counted in a record of its own, which waits as the shared count
+     * does and is cleared only by that vault's own correct PIN (or by
+     * erasing that vault): a correct PIN of this vault clears the shared
+     * count alone, so it cannot buy more guesses at the old PIN.
      */
-    async function countedTry(attempt) {
+    async function countedTry(attempt, options) {
+      const legacyTry = !!(options && options.legacy === true);
       const before = await store().readThrottle();
-      const wait = keys().throttleStatus(before, now());
+      const legacyBefore = legacyTry ? await store().readLegacyThrottle() : null;
+      const wait = waitOf(before, legacyBefore);
       if (wait.retryAfterMs > 0) {
         throw vaultError('vault_unlock_throttled', 'Too many wrong PINs. Try again later', {
           retryAfterMs: wait.retryAfterMs,
@@ -868,22 +892,23 @@
         });
       }
       const counted = keys().afterFailure(before, now());
-      await store().writeThrottle(counted);
+      const legacyCounted = legacyTry ? keys().afterFailure(legacyBefore, now()) : null;
+      await store().writeThrottle(counted, legacyCounted);
       let result;
       try {
         result = await attempt();
       } catch (error) {
         if (error && error.code === 'vault_bad_pin') {
-          const after = keys().throttleStatus(counted, now());
+          const after = waitOf(counted, legacyCounted);
           throw vaultError('vault_bad_pin', error.message || 'Wrong PIN', {
             attemptsLeft: after.attemptsLeft,
             retryAfterMs: after.retryAfterMs,
           });
         }
-        await store().writeThrottle(before);
+        await store().writeThrottle(before, legacyBefore);
         throw error;
       }
-      await store().writeThrottle(keys().CLEAR_THROTTLE);
+      await store().writeThrottle(keys().CLEAR_THROTTLE, legacyTry ? keys().CLEAR_THROTTLE : null);
       return result;
     }
 
@@ -1122,10 +1147,10 @@
       return legacyEntriesOf(await legacyReader().readLegacyVault(secret), legacy);
     }
 
-    /** The same, as a PIN try the wrong-PIN throttle counts. */
+    /** The same, as a try of the earlier vault's PIN, counted (countedTry). */
     async function readLegacyCounted(secret, legacy) {
       const reader = legacyReader();
-      return countedTry(async () => legacyEntriesOf(await reader.readLegacyVault(secret), legacy));
+      return countedTry(async () => legacyEntriesOf(await reader.readLegacyVault(secret), legacy), { legacy: true });
     }
 
     // The secret the earlier vault opens with, checked before anything is
@@ -1353,10 +1378,12 @@
     async function status() {
       let record;
       let throttle;
+      let legacyThrottle;
       let meta;
       try {
         record = await store().readVault();
         throttle = await store().readThrottle();
+        legacyThrottle = await store().readLegacyThrottle();
         meta = await store().readMeta();
       } catch (error) {
         dropCache();
@@ -1366,7 +1393,9 @@
           storageError: { code: info.errorCode, reason: info.reason, recoverable: false },
         });
       }
-      const wait = keys().throttleStatus(throttle, now());
+      // With no vault, every PIN try is one of the earlier vault's PIN,
+      // which its own count also paces (countedTry).
+      const wait = waitOf(throttle, record ? null : legacyThrottle);
       const legacy = await legacySummary();
       const base = {
         retryAfterMs: wait.retryAfterMs,
@@ -1602,8 +1631,9 @@
       if (!options || options.confirm !== true) throw invalid("Confirm erasing FSB's earlier vault", 'confirm');
       const purged = await legacyReader().purgeLegacyVault(null);
       const record = await store().readVault();
-      // With no vault, the wrong-PIN count counted only the earlier one's.
-      if (!record) await store().writeThrottle(keys().CLEAR_THROTTLE);
+      // With no vault, the wrong-PIN count counted only the earlier one's;
+      // the earlier vault's own count goes with it either way.
+      await store().writeThrottle(record ? null : keys().CLEAR_THROTTLE, keys().CLEAR_THROTTLE);
       broadcast(record ? record.rev : 0);
       return ok({ removed: count(purged && purged.removed) });
     }
