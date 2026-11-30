@@ -402,7 +402,10 @@
     // Types one login from the vault into the tab. cancelled(), when given,
     // says the ask this fill belongs to has ended meanwhile (replaced, or
     // out of time): its caller was told nothing was filled, so nothing is,
-    // and the pill is left to whatever replaced it. Resolves null then.
+    // and the pill is left to whatever replaced it. Resolves null then. An
+    // ask can also end while the page is being filled; the fill cannot be
+    // taken back, but the pill is still left alone (a pill state would take
+    // down the sheet of the ask that replaced this one) and null resolves.
     async function fillResolvedLogin(tabId, site, login, send, hooks, cancelled) {
       const ended = () => typeof cancelled === 'function' && cancelled() === true;
       const who = [login.title, login.username].filter(Boolean).join(' · ');
@@ -426,9 +429,11 @@
           },
         });
       } catch (error) {
+        if (ended()) return null;
         pill(hooks, { phase: 'exit' });
         return failure('fill_failed', 'The page could not be filled: ' + ((error && error.message) || 'no answer'));
       }
+      if (ended()) return null;
       const ok = !!reply && reply.success !== false;
       const out = {
         success: ok,
@@ -511,8 +516,10 @@
     // Each step gets its own time limit, cut short by the ask's own. A step
     // under way when it runs out gets BUSY_GRACE_MS more to finish, and
     // resumeWaiting then ends the ask if nothing moved on; a step that has
-    // not finished by then ends the ask anyway, and what it does later
-    // fills nothing (every step checks entry.settled after each wait).
+    // not finished by then ends the ask anyway. Every step checks
+    // entry.settled after each wait, so what it does later fills, saves and
+    // shows nothing, and keeps no typed value (only a fill the page was
+    // already typing when the ask ended cannot be taken back).
     function startStepTimer(entry) {
       clearTimer(entry.timer);
       entry.expired = false;
@@ -560,8 +567,10 @@
     }
 
     // The next step for the user. A frame that closed during the step
-    // before leaves nobody to answer: the ask ends instead.
+    // before leaves nobody to answer: the ask ends instead. An ask that has
+    // already ended gets no next step (and no new timer).
     function switchMode(entry, mode, settings) {
+      if (entry.settled) return null;
       entry.mode = mode;
       Object.assign(entry, settings || {});
       entry.retryAfterMs = 0;
@@ -748,9 +757,14 @@
           params: { username, password, oneTimeCode: '', expectedOrigin: site.origin },
         });
       } catch (error) {
+        if (entry.settled) return null;
         settleAsk(entry, failure('fill_failed', 'The page could not be filled: ' + ((error && error.message) || 'no answer')), { phase: 'exit' });
         return null;
       }
+      // The ask ended while the page was being filled (out of time, or
+      // replaced): its caller already has its answer. Nothing more is done
+      // for it: no pill state, no save, and the typed values are not kept.
+      if (entry.settled) return null;
       const ok = !!reply && reply.success !== false;
       const out = {
         success: ok,

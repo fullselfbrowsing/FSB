@@ -2643,6 +2643,12 @@ class MCPBridgeClient {
     });
 
     if (!response || !response.success) {
+      // FSB is asking the user something on that tab (its vault sheet). The
+      // refusal goes back whole, as a result with success false, so the
+      // server maps its errorCode to the right advice (wait for the user,
+      // never ask for a PIN in chat). A thrown error would reach the agent
+      // as bare text, filed as some other failure.
+      if (response && response.errorCode === 'vault_sheet_open') return response;
       throw new Error(response?.error || 'Failed to start automation');
     }
 

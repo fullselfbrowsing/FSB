@@ -572,6 +572,37 @@ async function runAutomationLifecycleBusCase() {
   delete globalThis.fsbAutomationLifecycleBus;
 }
 
+async function runRunTaskVaultSheetRefusalCase() {
+  console.log('\n--- run_task refused while FSB\'s vault sheet asks on the tab ---');
+
+  const refusal = {
+    success: false,
+    errorCode: 'vault_sheet_open',
+    error: 'FSB is asking the user something on this tab (its vault sheet); run_task waits until they answer'
+  };
+  let response = refusal;
+  const harness = buildClientHarness({ dispatchMcpMessageRoute: async () => response });
+  const client = harness.exports.mcpBridgeClient;
+  const sent = [];
+  client._send = (frame) => { sent.push(toPlainObject(frame)); };
+
+  await client._handleMessage(JSON.stringify({ id: 'mcp-run-task-sheet', type: 'mcp:start-automation', payload: { task: 'sign in' } }));
+  await flushMicrotasks();
+  const frame = sent.find((entry) => entry.id === 'mcp-run-task-sheet');
+  assertEqual(frame && frame.type, 'mcp:result', 'the refusal goes back as a result frame');
+  assertDeepEqual(frame && frame.payload, refusal,
+    'whose payload keeps errorCode vault_sheet_open (and success false), so the server gives its advice');
+  assertEqual(harness.chrome.runtime.onMessage._listeners().length, 0, 'and no automation listener is left waiting');
+
+  // Any other refusal still reaches the server as an error frame, as before.
+  response = { success: false, errorCode: 'no_active_tab', error: 'No active tab available for automation' };
+  await client._handleMessage(JSON.stringify({ id: 'mcp-run-task-no-tab', type: 'mcp:start-automation', payload: { task: 'sign in' } }));
+  await flushMicrotasks();
+  const other = sent.find((entry) => entry.id === 'mcp-run-task-no-tab');
+  assertDeepEqual(other, { id: 'mcp-run-task-no-tab', type: 'mcp:error', payload: { success: false, error: 'No active tab available for automation' } },
+    'other start-automation failures are unchanged');
+}
+
 async function runBackgroundLifecycleBroadcasterSourceCase() {
   console.log('\n--- Phase 225-01: background lifecycle broadcaster ---');
 
@@ -1985,6 +2016,7 @@ async function run() {
   await runConnectedTransitionCase();
   await runAutomationRuntimeEventShapeCase();
   await runAutomationLifecycleBusCase();
+  await runRunTaskVaultSheetRefusalCase();
   await runBackgroundLifecycleBroadcasterSourceCase();
   await runVisualSessionRouteCase();
   await runTriggerMessageRouteCase();

@@ -145,6 +145,17 @@ async function run() {
     const text = mapFSBError({ success: false, errorCode: 'onepassword_timeout', error: 'Something odd happened' }).content[0].text;
     assert.ok(!/^Detected: FSB vault/.test(text) && !text.includes(NEVER_IN_CHAT), text);
   });
+  await check('run_task refused while the sheet asks (the result the extension sends) reads as vault_sheet_open', () => {
+    const text = mapFSBError({
+      success: false,
+      errorCode: 'vault_sheet_open',
+      error: 'FSB is asking the user something on this tab (its vault sheet); run_task waits until they answer',
+    }).content[0].text;
+    assert.match(text, /^Detected: FSB vault/);
+    assert.match(nextAction(text), /Wait for the user to answer FSB on the page/);
+    assert.ok(!/Page navigation|Refresh page state/.test(text) && nextAction(text).endsWith(NEVER_IN_CHAT), text);
+    assert.deepEqual(tail(text), { errorCode: 'vault_sheet_open' });
+  });
   await check('non-vault errors keep their old wording', () => {
     const text = mapFSBError({ success: false, error: 'Something odd happened' }).content[0].text;
     assert.match(text, /^Detected: Page navigation/);

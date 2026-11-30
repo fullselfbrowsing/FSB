@@ -20,7 +20,8 @@
  *      replacing ask; a step still working when the time runs out finishes
  *      and reports what it did, within 15 s, and one that never answers
  *      ends the ask then; a replaced ask fills nothing afterwards, even
- *      between the unlock and the fill.
+ *      between the unlock and the fill; a fill the page finishes after its
+ *      ask ended shows no pill state, saves nothing and starts no step.
  *   5. The frame: masked numeric PIN fields, digits only; a complete PIN is
  *      sent once (Enter afterwards sends nothing more); fields are cleared
  *      as soon as they are sent; the wrong-PIN and pause lines (the pause
@@ -441,6 +442,93 @@ async function checkEndings() {
     check(sheet.last().type === 'init' && sheet.last().mode === 'unlock', 'whose sheet still opens');
     await sheet.post({ type: 'cancel' });
     await second;
+  }
+  {
+    // Replaced after the PIN opened the vault, while the page is typing the
+    // login: the fill cannot be taken back, but it must not touch the pill,
+    // whose next state would take down the sheet of the ask that replaced it.
+    const h = await lockedVault();
+    await h.service.unlock(h.PIN);
+    await h.saveLogin('https://example.com', { username: USER, password: SECRET });
+    await h.service.lock();
+    const first = await asking(h);
+    const release = h.holdSend();
+    await first.sheet.post({ type: 'unlock', pin: h.PIN });
+    check(h.fills.length === 1 && h.phases().slice(-1)[0] === 'signing_vault', 'the unlocked login is being typed');
+    await h.service.lock();
+    const second = h.fillLogin();
+    await idle();
+    const firstResult = plain(await first.pending);
+    check(firstResult.reason === 'replaced', 'a new ask replaces it meanwhile');
+    const pillsBefore = h.pills.length;
+    release();
+    await idle();
+    check(h.pills.length === pillsBefore && h.phases().slice(-1)[0] === 'ask',
+      'the fill that finishes after its ask was replaced shows no pill state (no filled_vault)');
+    const sheet = h.openSheet();
+    await sheet.ready();
+    check(sheet.last().type === 'init' && sheet.last().mode === 'unlock' && h.fill.sheetOpenOn(h.TAB),
+      'so the replacing ask\'s sheet still opens');
+    await sheet.post({ type: 'cancel' });
+    const secondResult = plain(await second);
+    check(secondResult.reason === 'cancelled', 'and ends as its user chose');
+  }
+  {
+    // The page never finishes typing an unlocked login: the ask ends 15 s
+    // after its time, and the fill finishing later shows nothing.
+    const h = await lockedVault();
+    await h.service.unlock(h.PIN);
+    await h.saveLogin('https://example.com', { username: USER, password: SECRET });
+    await h.service.lock();
+    const { pending, sheet } = await asking(h);
+    const release = h.holdSend();
+    await sheet.post({ type: 'unlock', pin: h.PIN });
+    await h.advance(135000);
+    const result = plain(await pending);
+    check(result.reason === 'timeout' && sheet.closed && h.timers.size === 0, 'an unlocked fill the page is still typing ends the ask 15 s after its time');
+    const pillsBefore = h.pills.length;
+    release();
+    await idle();
+    check(h.pills.length === pillsBefore, 'and when the page finishes after that, no pill state follows');
+  }
+  {
+    // A typed login the page is still filling when the ask ends, with no
+    // vault yet: the save would have asked for a new PIN.
+    const h = makeHarness();
+    const { pending, sheet } = await asking(h);
+    const release = h.holdSend();
+    await sheet.post({ type: 'submit', username: USER, password: SECRET, save: true });
+    check(h.fills.length === 1, 'the typed login is being filled');
+    await h.advance(135000);
+    const result = plain(await pending);
+    check(result.errorCode === 'credential_not_provided' && result.reason === 'timeout' && sheet.closed,
+      'the ask ends 15 s after its time');
+    const pillsBefore = h.pills.length;
+    const messagesBefore = sheet.messages.length;
+    release();
+    await idle();
+    check(h.pills.length === pillsBefore && sheet.messages.length === messagesBefore,
+      'a typed fill that finishes after its ask ended shows no pill state and asks for no PIN');
+    check(h.timers.size === 0 && !h.fill.sheetOpenOn(h.TAB),
+      'no create step starts, so nothing keeps the typed values in the worker');
+    check(plain(await h.service.status()).state === 'none' && !h.vaultCalls.includes('setup'), 'and no vault is made');
+  }
+  {
+    // The same with an open vault: the late fill saves nothing.
+    const h = makeHarness();
+    await h.setupVault();
+    const { pending, sheet } = await asking(h);
+    const release = h.holdSend();
+    await sheet.post({ type: 'submit', username: USER, password: SECRET, save: true });
+    await h.advance(135000);
+    const result = plain(await pending);
+    check(result.reason === 'timeout' && sheet.closed, 'a typed login the page is still filling ends the ask 15 s after its time');
+    const pillsBefore = h.pills.length;
+    release();
+    await idle();
+    const logins = plain(await h.service.listLogins());
+    check(h.pills.length === pillsBefore && !h.vaultCalls.includes('saveLogin') && logins.logins.length === 0,
+      'and when the page finishes after that, the login is not saved and no pill state follows');
   }
   {
     // A vault call that never answers.

@@ -230,10 +230,23 @@ function makeHarness(options) {
     if (params.oneTimeCode) filled.push('one-time-code');
     return { success: true, filled, fieldsFound: { username: !!params.username, password: !!params.password, oneTimeCode: !!params.oneTimeCode } };
   }
+  // holdSend() makes the next fill wait, once the content script has it,
+  // until the returned release() runs.
+  let sendGate = null;
   async function send(tabId, message) {
     fills.push({ tabId, message: plain(message) });
+    if (sendGate) {
+      const gate = sendGate;
+      sendGate = null;
+      await gate;
+    }
     const reply = (opts.fillReply || defaultReply)(message.params, message.tool);
     return reply instanceof Error ? Promise.reject(reply) : reply;
+  }
+  function holdSend() {
+    let release;
+    sendGate = new Promise((resolve) => { release = resolve; });
+    return () => release();
   }
   const hooks = {
     async status(state) {
@@ -310,6 +323,7 @@ function makeHarness(options) {
     fill,
     vaultCalls,
     hold,
+    holdSend,
     tab,
     fills,
     pills,
