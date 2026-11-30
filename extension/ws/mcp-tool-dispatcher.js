@@ -4577,11 +4577,14 @@ const _PAGE_INJECTION_TIMEOUT_MS = 750;
 const _CHANGE_REPORT_QUIET_EXIT_MS = 150;
 // execute_js code that can change the page after it returns: a click or an
 // event a handler answers later, a request, a timer or promise, a navigation
-// or a scroll that loads more. Such a script keeps the full settle wait, so a
-// result rendered a few hundred ms later still reaches its change report.
+// or a scroll that loads more (scroll, scrollTo, scrollBy, scrollIntoView and
+// scrollIntoViewIfNeeded calls, and scrollTop / scrollLeft assignments). Such
+// a script keeps the full settle wait, so a result rendered a few hundred ms
+// later still reaches its change report.
 const _EXECUTE_JS_LATER_EFFECT_PATTERN = new RegExp([
-  '\\.(?:click|submit|requestSubmit|dispatchEvent|focus|scrollIntoView|postMessage)\\s*\\(',
-  '\\bscroll(?:To|By)\\s*\\(',
+  '\\.(?:click|submit|requestSubmit|dispatchEvent|focus|scrollIntoView(?:IfNeeded)?|postMessage)\\s*\\(',
+  '\\bscroll(?:To|By)?\\s*\\(',
+  '\\bscroll(?:Top|Left)\\s*[-+]?=(?!=)',
   '\\b(?:fetch|XMLHttpRequest|sendBeacon|setTimeout|setInterval|requestAnimationFrame|Promise|async|await)\\b',
   '\\.then\\s*\\(',
   '\\blocation(?:\\.href)?\\s*=(?!=)',

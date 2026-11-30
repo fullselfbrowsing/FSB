@@ -245,6 +245,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     'document.querySelector("#search").click(); return true',
     'document.querySelector("#q").dispatchEvent(new Event("input", { bubbles: true }));',
     'window.scrollTo(0, document.body.scrollHeight); return true;',
+    'window.scroll(0, document.body.scrollHeight); return true;',
+    'const feed = document.querySelector(".feed"); feed.scrollTop = feed.scrollHeight;',
+    'document.scrollingElement.scrollTop += 800;',
+    'document.querySelector("#more").scrollIntoViewIfNeeded();',
     'fetch("/api/rows").then(() => {});',
     'setTimeout(() => {}, 10);'
   ]) {
@@ -260,6 +264,17 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       `${code.slice(0, 40)}...: no early end (${elapsed} ms)`);
     check(cr && cr.nodes_added.some((n) => n.selector === '#loaded'),
       `${code.slice(0, 40)}...: a result rendered 250 ms later is in the report`);
+  }
+
+  console.log('\n--- execute_js: reading a scroll position still ends early ---');
+  for (const code of [
+    'return document.scrollingElement.scrollTop;',
+    'return document.querySelector(".feed").scrollTop === 0;'
+  ]) {
+    const env = setup();
+    const { elapsed } = await act(env, 'execute_js', async () => ({ success: true, result: '0', tool: 'execute_js' }), { code });
+    check(env.calls.includes('_fsbHarvestPeekInPage') && elapsed >= 140 && elapsed < 400,
+      `${code.slice(0, 40)}...: a read is not a scroll, so the wait ends early (${elapsed} ms)`);
   }
 
   console.log('\n--- execute_js: URL change or a loading tab keeps the old wait ---');
