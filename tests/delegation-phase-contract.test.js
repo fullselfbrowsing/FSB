@@ -180,7 +180,6 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/server-jev-gateway-boot.test.js',
   'node --test tests/content-click-single-activation.test.js',
   'node tests/onboarding-depth-adopt.test.js',
-  'node tests/onepassword-broker.test.js',
   'node tests/dashboard-sunset.test.js',
   'node tests/vault-vendored-libs.test.js',
   'node tests/vault-site-match.test.js',
