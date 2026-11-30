@@ -601,6 +601,16 @@ async function executeCapabilityToolForAutopilot(name, params, tabId, options = 
 
     let response;
     if (name === 'invoke_capability') {
+      // A capability that writes acts as the user on the tab; only one that
+      // reads may run while FSB's vault sheet asks there, as over MCP.
+      const sheetEntry = (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog
+        && typeof FsbCapabilityCatalog.resolve === 'function')
+        ? FsbCapabilityCatalog.resolve(finalParams.slug, origin)
+        : null;
+      const sheetRefusal = vaultSheetRefusal(tabId, name,
+        !!(sheetEntry && sheetEntry.descriptor && sheetEntry.descriptor.sideEffectClass === 'read'));
+      if (sheetRefusal) return sheetRefusal;
+
       // Capability-call overlay treatment: same pre/post sendSessionStatus
       // instrumentation as the MCP front door (extension/ws/mcp-tool-dispatcher.js
       // handleCapabilitiesInvokeMessageRoute) -- one engine, two thin front
@@ -835,6 +845,35 @@ async function executeVaultToolForAutopilot(tool, params, tabId, options = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// FSB's vault sheet
+// ---------------------------------------------------------------------------
+
+/**
+ * While FSB's vault sheet asks the user on tabId (a PIN, a login, a card
+ * to approve), autopilot may not click, type or take a screenshot there,
+ * just as MCP may not: otherwise a run could answer the sheet for the user,
+ * or see it. A refusal (errorCode vault_sheet_open) from
+ * vault/vault-fill.js sheetGuard, or null.
+ *
+ * @param {number} tabId
+ * @param {string} name - Tool name
+ * @param {boolean} readOnly - Whether the tool only reads the page
+ * @returns {Object|null} makeResult-shaped refusal, or null
+ */
+function vaultSheetRefusal(tabId, name, readOnly) {
+  const vaultFill = (typeof globalThis !== 'undefined') ? globalThis.fsbVaultFill : null;
+  if (!vaultFill || typeof vaultFill.sheetGuard !== 'function' || typeof tabId !== 'number') return null;
+  const refusal = vaultFill.sheetGuard(tabId, name, readOnly === true);
+  if (!refusal) return null;
+  return makeResult({
+    success: false,
+    hadEffect: false,
+    error: refusal.error || 'FSB is asking the user something on this tab; wait until they answer',
+    result: { errorCode: refusal.errorCode || 'vault_sheet_open' }
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
@@ -866,6 +905,8 @@ async function executeTool(name, params, tabId, options = {}) {
   // Autopilot vault tools: out of the registry too, so routed before it.
   const vaultTool = autopilotVaultTool(name);
   if (vaultTool) {
+    const sheetRefusal = vaultSheetRefusal(tabId, name, vaultTool._readOnly === true);
+    if (sheetRefusal) return sheetRefusal;
     return executeVaultToolForAutopilot(vaultTool, params, tabId, options);
   }
 
@@ -877,6 +918,9 @@ async function executeTool(name, params, tabId, options = {}) {
       error: `Unknown tool: ${name}`
     });
   }
+
+  const sheetRefusal = vaultSheetRefusal(tabId, tool.name, tool._readOnly === true);
+  if (sheetRefusal) return sheetRefusal;
 
   // Apply parameter transforms (e.g., fill_sheet csvData -> data)
   const transform = AUTOPILOT_PARAM_TRANSFORMS[name];

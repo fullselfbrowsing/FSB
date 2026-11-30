@@ -21,8 +21,9 @@
  *      or capture there are refused with vault_sheet_open
  *      (fsbVaultFill.sheetGuard): mcp-bridge-client.js's action path, judged
  *      by the tool a wire verb names, the capture_screenshot route, run_task
- *      and capabilities that write; read-only tools and other tabs are left
- *      alone, and the guard lifts once the ask ends.
+ *      and capabilities that write, and autopilot's own tools
+ *      (ai/tool-executor.js executeTool); read-only tools and other tabs are
+ *      left alone, and the guard lifts once the ask ends.
  *
  * Run: node tests/vault-read-guard.test.js
  */
@@ -535,6 +536,33 @@ async function checkSheetGuard() {
   check(reads.success === true && invokes === 1, 'a capability that only reads still runs');
   sideEffect = 'write';
 
+  // Autopilot: a run going on the tab, or started there before the sheet
+  // opened, goes through ai/tool-executor.js executeTool, as
+  // ai/agent-loop.js calls it. It may not click, type or capture there
+  // either, or a run could approve the sheet for the user.
+  const pageMessages = [];
+  const cdpCalls = [];
+  global.chrome.tabs.sendMessage = async (_tabId, message) => { pageMessages.push(message); return { success: true }; };
+  const { executeTool } = require('../extension/ai/tool-executor.js');
+  const autopilot = (name, args) => executeTool(name, args || {}, h.TAB, {
+    cdpHandler: async (verb) => { cdpCalls.push(verb); return { success: true }; },
+    dataHandler: async () => ({ success: true }),
+  }).then(plain);
+  for (const [name, args] of [['click_at', { x: 1184, y: 183 }], ['click', { selector: '#cardGo' }], ['type_text', { selector: '#pin', text: '1' }],
+    ['press_key', { key: 'Enter' }], ['execute_js', { code: '1' }], ['capture_screenshot', { include_fsb_overlays: true }]]) {
+    const out = await autopilot(name, args);
+    check(out.success === false && out.hadEffect === false && out.result && out.result.errorCode === 'vault_sheet_open',
+      `autopilot's ${name} is refused with vault_sheet_open`);
+  }
+  check(pageMessages.length === 0 && cdpCalls.length === 0, 'and none of them reached the page or the debugger');
+  const autopilotWrite = await autopilot('invoke_capability', { slug: 'example.post', params: {} });
+  check(autopilotWrite.result && autopilotWrite.result.errorCode === 'vault_sheet_open' && invokes === 1,
+    "autopilot's capability that writes is refused too");
+  const autopilotCard = await autopilot('fill_payment_method', { paymentMethodId: 'a'.repeat(32) });
+  check(autopilotCard.result && autopilotCard.result.errorCode === 'vault_sheet_open', "so is autopilot's card fill on that tab");
+  const autopilotRead = await autopilot('read_page', {});
+  check(autopilotRead.success === true && pageMessages.length === 1, 'autopilot can still read the page');
+
   const sheet = h.openSheet();
   await sheet.ready();
   const busy = h.hold('status');
@@ -551,6 +579,8 @@ async function checkSheetGuard() {
   const writesAfter = await invoke();
   check(taskAfter.success === true && automations === 1 && writesAfter.success === true && invokes === 2,
     'and so do run_task and capabilities that write');
+  const autopilotAfter = await autopilot('click_at', { x: 1184, y: 183 });
+  check(autopilotAfter.success === true && cdpCalls.length === 1, "and autopilot's clicks");
   Object.assign(global, savedGlobals);
 
   // The action path in mcp-bridge-client.js: refused after the tab is

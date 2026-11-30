@@ -53,7 +53,8 @@
  *
  * While a sheet asks on a tab, sheetGuard refuses tools that could click,
  * type or take a screenshot there (vault_sheet_open), so an agent can
- * neither answer the sheet for the user nor see it.
+ * neither answer the sheet for the user nor see it. MCP's routes and
+ * autopilot's executor (ai/tool-executor.js) both ask it.
  *
  * Cards. Saved cards are used only while Enable Saved Payment Methods is
  * on (payments_disabled otherwise), and are read and filled only on https.
