@@ -4576,17 +4576,24 @@ const _PAGE_INJECTION_TIMEOUT_MS = 750;
 // recorded ends the settle wait.
 const _CHANGE_REPORT_QUIET_EXIT_MS = 150;
 // execute_js code that can change the page after it returns: a click or an
-// event a handler answers later, a request, a timer or promise, a navigation
-// or a scroll that loads more (scroll, scrollTo, scrollBy, scrollIntoView and
+// event a handler answers later (native calls, jQuery .trigger and inline
+// on<event>() handlers included), a request (fetch, XMLHttpRequest, jQuery
+// and axios helpers), a timer or promise, a navigation or window.open, or a
+// scroll that loads more (scroll, scrollTo, scrollBy, scrollIntoView and
 // scrollIntoViewIfNeeded calls, and scrollTop / scrollLeft assignments). Such
 // a script keeps the full settle wait, so a result rendered a few hundred ms
-// later still reaches its change report.
+// later still reaches its change report. A false match only costs that wait.
 const _EXECUTE_JS_LATER_EFFECT_PATTERN = new RegExp([
-  '\\.(?:click|submit|requestSubmit|dispatchEvent|focus|scrollIntoView(?:IfNeeded)?|postMessage)\\s*\\(',
+  '\\.(?:click|submit|requestSubmit|dispatchEvent|focus|blur|trigger|triggerHandler|load|scrollIntoView(?:IfNeeded)?|postMessage)\\s*\\(',
+  '\\.on[a-z]+\\s*\\(',
   '\\bscroll(?:To|By)?\\s*\\(',
   '\\bscroll(?:Top|Left)\\s*[-+]?=(?!=)',
-  '\\b(?:fetch|XMLHttpRequest|sendBeacon|setTimeout|setInterval|requestAnimationFrame|Promise|async|await)\\b',
+  '\\b(?:fetch|XMLHttpRequest|sendBeacon|setTimeout|setInterval|requestAnimationFrame|requestIdleCallback|queueMicrotask|Promise|async|await)\\b',
+  '(?<![\\w$])(?:\\$|jQuery|axios)\\s*\\.\\s*(?:ajax|get|getJSON|getScript|post|put|patch|delete|request)\\s*\\(',
+  '\\baxios\\s*\\(',
   '\\.then\\s*\\(',
+  '\\bopen\\s*\\(',
+  '\\bnavigation\\.navigate\\s*\\(',
   '\\blocation(?:\\.href)?\\s*=(?!=)',
   '\\blocation\\.(?:assign|replace|reload)\\s*\\(',
   '\\bhistory\\.(?:pushState|replaceState|back|forward|go)\\s*\\('

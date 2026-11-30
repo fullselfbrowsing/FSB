@@ -250,7 +250,14 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     'document.scrollingElement.scrollTop += 800;',
     'document.querySelector("#more").scrollIntoViewIfNeeded();',
     'fetch("/api/rows").then(() => {});',
-    'setTimeout(() => {}, 10);'
+    'setTimeout(() => {}, 10);',
+    // Library and handler forms of the same later effects.
+    '$("#add-to-cart").trigger("click"); return true;',
+    '$.post("/cart", { id: 1 }); return true;',
+    'axios.post("/api/cart", { id: 1 }); return true;',
+    'document.querySelector("#q").blur();',
+    'document.querySelector("#more").onclick();',
+    'window.open("/next", "_self");'
   ]) {
     const env = setup();
     let lateTimer = null;
@@ -266,10 +273,13 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
       `${code.slice(0, 40)}...: a result rendered 250 ms later is in the report`);
   }
 
-  console.log('\n--- execute_js: reading a scroll position still ends early ---');
+  console.log('\n--- execute_js: reading a scroll position or the DOM still ends early ---');
   for (const code of [
     'return document.scrollingElement.scrollTop;',
-    'return document.querySelector(".feed").scrollTop === 0;'
+    'return document.querySelector(".feed").scrollTop === 0;',
+    // jQuery reads are not requests.
+    'return $(".price").text();',
+    'return $("li").get(0).id;'
   ]) {
     const env = setup();
     const { elapsed } = await act(env, 'execute_js', async () => ({ success: true, result: '0', tool: 'execute_js' }), { code });
