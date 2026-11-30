@@ -37,8 +37,9 @@
  *      "Your vault is locked" row.
  *   7. No PIN, password or typed value is in a runtime message, a chat row
  *      or a log line, nor left in the prompt once it closes.
- *   8. Autopilot's fill_credential and fill_payment_method use the FSB
- *      vault (fsbVaultFill), with the card switch and session rows kept.
+ *   8. The executor's fill_credential case uses the FSB vault
+ *      (fsbVaultFill). Autopilot's card tools have their own suite,
+ *      tests/vault-autopilot-cards.test.js.
  *   9. The content script's fills, where every other vault fill ends:
  *      values for another origin are refused before the page is read, and
  *      passwords and one-time codes go into the right fields.
@@ -376,7 +377,7 @@ function portCall(worker, name, sender, message) {
 
 const PANEL_FUNCTIONS = [
   'escapeHtml', 'escapeAttr', 'spExactKey', 'spSubsJson', 'spHtml', 'spAttr', 'spLine',
-  'vpPortCall', 'vpVaultCall', 'vpSend', 'vpChip', 'vpChips', 'showLoginPrompt', 'vaultRowSpec', 'addVaultRow',
+  'vpPortCall', 'vpVaultCall', 'vpSend', 'vpChip', 'vpChips', 'showLoginPrompt', 'removeLoginPrompt', 'vaultRowSpec', 'addVaultRow',
 ];
 const PANEL_CASES = between(PANEL, "    case 'loginDetected':", "    case 'paymentFillConfirmation':")
   + between(PANEL, "    case 'vaultResultRow':", "    case 'sessionStateEvent':");
@@ -507,8 +508,10 @@ async function sourceChecks() {
   check(/fsbLoginPromptWaiters\.delete\(sessionId\);/.test(namedFunction(BACKGROUND, 'cleanupSession')),
     'a session that ends drops its waiting prompt, so a late typed login finds nothing');
   const loop = read('extension/ai/agent-loop.js');
+  // The vault tools that post side-panel rows (autopilot's card tools) get
+  // the agent loop's options, session included.
   check(/dataHandler: handleDataTool,\s*\/\/[^\n]*\n\s*sessionId: sessionId\s*\}\);/.test(loop)
-      && EXECUTOR.includes('return executeBackgroundTool(tool, finalParams, tabId, options.dataHandler, options.sessionId);'),
+      && EXECUTOR.includes('return executeVaultToolForAutopilot(vaultTool, params, tabId, options);'),
     'the agent loop passes its session to the tools it runs');
   const rowCase = between(PANEL, "    case 'vaultResultRow':", "    case 'sessionStateEvent':");
   check(rowCase.includes('if (request.sessionId && request.sessionId === currentSessionId) addVaultRow(request.row);'),
@@ -890,6 +893,7 @@ async function senders() {
   await until(() => panel.rows().some((row) => row.includes('Your vault is locked')), 'the locked row');
   const lockedRow = panel.document.querySelectorAll('.sp-row').find((row) => panel.text(row).includes('Your vault is locked'));
   check(panel.text(lockedRow).includes('Unlock it to sign in or fill cards.'), 'the row says how to fix it');
+  check(!panel.prompt(), 'and the unlock step it gave up on is gone, so a PIN typed now opens nothing for nobody');
   lockedRow.querySelector('[data-vp-action]').click();
   check(panel.opened.includes('vault'), 'and opens Vault settings');
   const late = await portCall(worker, 'fsb-login-answer', sidePanelSender(worker), typed);
@@ -1061,28 +1065,22 @@ async function contentFill() {
 }
 
 async function executorCases() {
-  console.log('\n--- autopilot fill tools use the FSB vault ---');
+  console.log('\n--- the executor\'s fill_credential case uses the FSB vault ---');
   const makeResultSrc = EXECUTOR.slice(EXECUTOR.indexOf('function makeResult('), EXECUTOR.indexOf('function buildAutopilotTriggerParams('));
   const credStart = EXECUTOR.indexOf("      case 'fill_credential': {");
-  const cardStart = EXECUTOR.indexOf("      case 'fill_payment_method': {");
-  const cardEnd = EXECUTOR.indexOf('      default: {', cardStart);
-  check(credStart > 0 && cardStart > credStart && cardEnd > cardStart, 'both cases are found in tool-executor.js');
-  const run = (cases, vaultFill, stored) => {
-    const rows = [];
+  const credEnd = EXECUTOR.indexOf('      default: {', credStart);
+  check(credStart > 0 && credEnd > credStart, 'the case is found in tool-executor.js');
+  const run = (cases, vaultFill) => {
     const context = {
-      chrome: {
-        tabs: { sendMessage: async () => ({}) },
-        storage: { local: { get: async (key) => (Object.prototype.hasOwnProperty.call(stored || {}, key) ? { [key]: stored[key] } : {}) } },
-        runtime: { sendMessage: async (message) => { rows.push(JSON.parse(JSON.stringify(message))); } },
-      },
+      chrome: { tabs: { sendMessage: async () => ({}) } },
       fsbVaultFill: vaultFill,
     };
     context.globalThis = context;
     const fn = vm.runInNewContext(
-      `${makeResultSrc}\n(async function (tool, params, tabId, dataHandler, sessionId) { switch (tool.name) {\n${cases}\n} })`, context);
-    return { rows, call: (name, params, sessionId) => fn({ name }, params, 5, null, sessionId) };
+      `${makeResultSrc}\n(async function (tool, params, tabId, dataHandler) { switch (tool.name) {\n${cases}\n} })`, context);
+    return { call: (name, params) => fn({ name }, params, 5, null) };
   };
-  const credCase = EXECUTOR.slice(credStart, cardStart);
+  const credCase = EXECUTOR.slice(credStart, credEnd);
   const calls = [];
   const candidates = [{ id: 'a'.repeat(32), title: 'Personal', username: 'me', group: 'FSB' }, { id: 'b'.repeat(32), title: 'Work', username: 'me@work', group: 'Work' }];
   const cred = run(credCase, {
@@ -1102,24 +1100,6 @@ async function executorCases() {
     'credential_id picks one');
   const missing = await run(credCase, null).call('fill_credential', {});
   check(missing.success === false && /FSB vault/.test(missing.error), 'without the vault, it says the vault is not available');
-
-  const cardCase = EXECUTOR.slice(cardStart, cardEnd);
-  const fills = [];
-  const FILLED = { success: true, merchantDomain: 'shop.example', title: 'Visa', cardBrand: 'visa', last4: '4242', filled: ['cc-number'] };
-  const fillCard = (result) => ({ async fillCardInTab(tabId, itemId) { fills.push({ tabId, itemId }); return result; } });
-  for (const stored of [{}, { enableSavedPayments: false }]) {
-    const off = await run(cardCase, fillCard(FILLED), stored).call('fill_payment_method', { paymentMethodId: 'c'.repeat(32) }, SESSION);
-    check(off.success === false && off.result.errorCode === 'payments_disabled' && /Enable Saved Payment Methods/.test(off.error) && fills.length === 0,
-      'card fills stay off until Enable Saved Payment Methods is on (' + JSON.stringify(stored) + ')');
-  }
-  const on = run(cardCase, fillCard(FILLED), { enableSavedPayments: true });
-  const filled = await on.call('fill_payment_method', { paymentMethodId: 'c'.repeat(32) }, SESSION);
-  check(filled.success === true && JSON.stringify(fills) === JSON.stringify([{ tabId: 5, itemId: 'c'.repeat(32) }])
-      && on.rows.length === 1 && on.rows[0].sessionId === SESSION && on.rows[0].row.outcome === 'card_filled',
-    'with the switch on the card fills from the vault, and its row names the session');
-  const locked = run(cardCase, fillCard({ success: false, errorCode: 'vault_locked', error: 'The FSB vault is locked' }), { enableSavedPayments: true });
-  await locked.call('fill_payment_method', { paymentMethodId: 'c'.repeat(32) }, SESSION);
-  check(locked.rows.length === 1 && locked.rows[0].row.outcome === 'vault_locked', 'a locked vault gives the "Your vault is locked" row');
 }
 
 (async () => {

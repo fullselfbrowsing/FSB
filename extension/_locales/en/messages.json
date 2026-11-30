@@ -4607,31 +4607,14 @@
       }
     }
   },
-  "panel_5c0a336c67": {
-    "message": "Choose the vaults FSB may read. A vault used only by FSB is safest."
-  },
   "panel_0f5320398c": {
     "message": "Delete old vault"
-  },
-  "panel_5848961ce6": {
-    "message": "Choose the vaults FSB may use to finish setup."
-  },
-  "panel_5df84a7380": {
-    "message": "Not moved and kept in FSB: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "panel_ed17465290": {
     "message": "Old vault deleted"
   },
   "panel_f44f4aefa8": {
     "message": "Moving..."
-  },
-  "copy_751ac3de88": {
-    "message": "Enter your credentials to sign in. FSB uses them once and does not store them."
   },
   "entry_vault_signing_typed": {
     "message": "Signing in"
@@ -5634,5 +5617,14 @@
   },
   "copy_c03af41478": {
     "message": "Unlock it to sign in or fill cards."
+  },
+  "copy_291df759f3": {
+    "message": "Saved cards are off"
+  },
+  "copy_1f661ced6b": {
+    "message": "Turn on Enable Saved Payment Methods on the Vault page."
+  },
+  "copy_431e2053cd": {
+    "message": "Enter your vault PIN to fill it"
   }
 }

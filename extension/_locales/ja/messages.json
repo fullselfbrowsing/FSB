@@ -4607,31 +4607,14 @@
       }
     }
   },
-  "panel_5c0a336c67": {
-    "message": "FSB が読み取れる保管庫を選んでください。FSB 専用の保管庫が最も安全です。"
-  },
   "panel_0f5320398c": {
     "message": "古い保管庫を削除"
-  },
-  "panel_5848961ce6": {
-    "message": "設定を完了するには、FSB が使える保管庫を選んでください。"
-  },
-  "panel_5df84a7380": {
-    "message": "移動されず FSB に残した項目: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "panel_ed17465290": {
     "message": "古い保管庫を削除しました"
   },
   "panel_f44f4aefa8": {
     "message": "移動しています..."
-  },
-  "copy_751ac3de88": {
-    "message": "サインインするには認証情報を入力してください。FSB は一度だけ使用し、保存しません。"
   },
   "entry_vault_signing_typed": {
     "message": "サインイン中"
@@ -5634,5 +5617,14 @@
   },
   "copy_c03af41478": {
     "message": "サインインやカードの入力には、ロックを解除してください。"
+  },
+  "copy_291df759f3": {
+    "message": "保存したカードはオフです"
+  },
+  "copy_1f661ced6b": {
+    "message": "保管庫ページで「保存した支払い方法を有効にする」をオンにしてください。"
+  },
+  "copy_431e2053cd": {
+    "message": "カードを入力するには、保管庫の PIN を入力してください"
   }
 }

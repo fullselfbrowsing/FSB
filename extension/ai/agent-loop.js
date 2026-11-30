@@ -93,6 +93,9 @@ var _al_getGoalProgressOverrideThreshold = (typeof getGoalProgressOverrideThresh
 // Resolve references for both Chrome (globals) and Node (require)
 // Use var throughout to avoid const/let redeclaration errors in importScripts shared scope
 var _al_TOOL_REGISTRY = (typeof TOOL_REGISTRY !== 'undefined') ? TOOL_REGISTRY : (_al_toolDefs?.TOOL_REGISTRY || []);
+// Autopilot's saved-card tools, kept out of TOOL_REGISTRY so the MCP server
+// never registers them (tool-definitions.js AUTOPILOT_VAULT_TOOLS).
+var _al_AUTOPILOT_VAULT_TOOLS = (typeof AUTOPILOT_VAULT_TOOLS !== 'undefined') ? AUTOPILOT_VAULT_TOOLS : (_al_toolDefs?.AUTOPILOT_VAULT_TOOLS || []);
 var _formatToolsForProvider = (typeof formatToolsForProvider !== 'undefined') ? formatToolsForProvider : (_al_adapter?.formatToolsForProvider || (() => []));
 var _parseToolCalls = (typeof parseToolCalls !== 'undefined') ? parseToolCalls : (_al_adapter?.parseToolCalls || (() => []));
 var _formatToolResult = (typeof formatToolResult !== 'undefined') ? formatToolResult : (_al_adapter?.formatToolResult || (() => ({})));
@@ -693,13 +696,14 @@ function buildTurnMessages(session) {
 // ---------------------------------------------------------------------------
 
 /**
- * Get all tool definitions suitable for sending to the AI provider.
+ * Get all tool definitions suitable for sending to the AI provider: the
+ * shared TOOL_REGISTRY plus the autopilot-only AUTOPILOT_VAULT_TOOLS.
  * Strips internal routing metadata (_route, _readOnly, _contentVerb, _cdpVerb).
  *
  * @returns {Array<{name: string, description: string, inputSchema: Object}>}
  */
 function getPublicTools() {
-  return _al_TOOL_REGISTRY.map(t => ({
+  return _al_TOOL_REGISTRY.concat(_al_AUTOPILOT_VAULT_TOOLS).map(t => ({
     name: t.name,
     description: t.description,
     inputSchema: t.inputSchema
@@ -757,6 +761,7 @@ CRITICAL RULES:
 - For Google Sheets entry: use fill_sheet tool with startCell and csvData parameters.
 - When on Google Sheets, call fill_sheet directly. Do NOT interact with Tables sidebar or any overlays.
 - Two capability tools exist for authenticated first-party actions: search_capabilities (find catalog capabilities for the current tab's site, including readinessStatus) and invoke_capability (run a verified t1-ready slug, or return a typed pending/fallback reason for guarded/catalog-tail slugs). Prefer t1-ready capability hits over DOM tools for first-party authenticated actions on the current origin; fall back to the DOM tools (click, type_text, read_page, etc.) when no t1-ready capability matches. If invoke_capability returns a reason of RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING, or RECIPE_EXPIRED, do NOT report failure and do NOT abandon the task: complete the SAME task using the DOM tools (run_task, click, type_text, read_page, get_page_snapshot, get_site_guide) on the current origin instead.
+- Saved payment cards are reachable only through list_payment_methods and fill_payment_method, and the user approves every card fill in FSB's side panel. Never ask for a card number or security code, and never type a saved card's details yourself. If fill_payment_method fails with payment_not_approved, do not retry it or fill the card another way.
 - Execute autonomously. Do not ask the user questions.`;
 }
 
@@ -2662,6 +2667,11 @@ async function runAgentIteration(sessionId, options) {
             cdpHandler: executeCDPToolDirect
               ? function(verb, params, tabId) { return executeCDPToolDirect({ tool: verb, params: params }, tabId); }
               : null,
+            // A card fill the user approves after this run stopped does nothing.
+            stillRunning: function() {
+              var live = activeSessions.get(sessionId);
+              return !!live && live.status === 'running';
+            },
             dataHandler: handleDataTool,
             // Side-panel rows a tool posts (vault outcomes) name their session.
             sessionId: sessionId

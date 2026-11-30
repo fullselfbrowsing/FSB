@@ -4607,31 +4607,14 @@
       }
     }
   },
-  "panel_5c0a336c67": {
-    "message": "选择 FSB 可以读取的保险库。仅供 FSB 使用的保险库最安全。"
-  },
   "panel_0f5320398c": {
     "message": "删除旧保险库"
-  },
-  "panel_5848961ce6": {
-    "message": "请选择 FSB 可以使用的保险库以完成设置。"
-  },
-  "panel_5df84a7380": {
-    "message": "未迁移并保留在 FSB 中：$COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "panel_ed17465290": {
     "message": "旧保险库已删除"
   },
   "panel_f44f4aefa8": {
     "message": "正在迁移..."
-  },
-  "copy_751ac3de88": {
-    "message": "输入凭据以登录。FSB 只使用一次，不会存储。"
   },
   "entry_vault_signing_typed": {
     "message": "正在登录"
@@ -5634,5 +5617,14 @@
   },
   "copy_c03af41478": {
     "message": "解锁后即可登录或填写银行卡。"
+  },
+  "copy_291df759f3": {
+    "message": "已保存的银行卡已关闭"
+  },
+  "copy_1f661ced6b": {
+    "message": "请在保险库页面开启“启用已保存的付款方式”。"
+  },
+  "copy_431e2053cd": {
+    "message": "输入保险库 PIN 以填写银行卡"
   }
 }

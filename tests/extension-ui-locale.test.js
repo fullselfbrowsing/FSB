@@ -159,8 +159,11 @@ check(
   sha256('mcp/src/types.ts') === '6b5f312a5e9a9f3390c973a7f93ef7552db1c110aeeb116084c1f522e776770a',
   'mcp/src/types.ts is byte-stable'
 );
+// Rolled when AUTOPILOT_VAULT_TOOLS (autopilot's list_payment_methods and
+// fill_payment_method) was added outside TOOL_REGISTRY; the registry itself,
+// and so its hash in the parity tests, did not change.
 check(
-  sha256('extension/ai/tool-definitions.js') === '4fd0beeb8baca5e4c8fb502afd1fc412feaa242c3832e92aabca20b47639ebdd',
+  sha256('extension/ai/tool-definitions.js') === '1b835d848d276628c4f2ff299e04458c30425499fca75470cdfe84e7a3face9d',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

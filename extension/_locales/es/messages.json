@@ -4607,31 +4607,14 @@
       }
     }
   },
-  "panel_5c0a336c67": {
-    "message": "Elige las bóvedas que FSB puede leer. Lo más seguro es una bóveda que solo use FSB."
-  },
   "panel_0f5320398c": {
     "message": "Eliminar bóveda antigua"
-  },
-  "panel_5848961ce6": {
-    "message": "Elige las bóvedas que FSB puede usar para terminar la configuración."
-  },
-  "panel_5df84a7380": {
-    "message": "No movidos y conservados en FSB: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "panel_ed17465290": {
     "message": "Bóveda antigua eliminada"
   },
   "panel_f44f4aefa8": {
     "message": "Moviendo..."
-  },
-  "copy_751ac3de88": {
-    "message": "Introduce tus credenciales para iniciar sesión. FSB las usa una vez y no las guarda."
   },
   "entry_vault_signing_typed": {
     "message": "Iniciando sesión"
@@ -5634,5 +5617,14 @@
   },
   "copy_c03af41478": {
     "message": "Desbloquéala para iniciar sesión o rellenar tarjetas."
+  },
+  "copy_291df759f3": {
+    "message": "Las tarjetas guardadas están desactivadas"
+  },
+  "copy_1f661ced6b": {
+    "message": "Activa \"Activar métodos de pago guardados\" en la página Bóveda."
+  },
+  "copy_431e2053cd": {
+    "message": "Introduce el PIN de tu bóveda para rellenarla"
   }
 }

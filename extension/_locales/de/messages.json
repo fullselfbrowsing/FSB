@@ -4607,31 +4607,14 @@
       }
     }
   },
-  "panel_5c0a336c67": {
-    "message": "Wähle die Tresore, die FSB lesen darf. Am sichersten ist ein Tresor, den nur FSB nutzt."
-  },
   "panel_0f5320398c": {
     "message": "Alten Tresor löschen"
-  },
-  "panel_5848961ce6": {
-    "message": "Wähle die Tresore, die FSB nutzen darf, um die Einrichtung abzuschließen."
-  },
-  "panel_5df84a7380": {
-    "message": "Nicht verschoben und in FSB behalten: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
   },
   "panel_ed17465290": {
     "message": "Alter Tresor gelöscht"
   },
   "panel_f44f4aefa8": {
     "message": "Wird verschoben..."
-  },
-  "copy_751ac3de88": {
-    "message": "Gib deine Anmeldedaten ein, um dich anzumelden. FSB verwendet sie einmal und speichert sie nicht."
   },
   "entry_vault_signing_typed": {
     "message": "Anmeldung läuft"
@@ -5634,5 +5617,14 @@
   },
   "copy_c03af41478": {
     "message": "Entsperre ihn, um dich anzumelden oder Karten auszufüllen."
+  },
+  "copy_291df759f3": {
+    "message": "Gespeicherte Karten sind aus"
+  },
+  "copy_1f661ced6b": {
+    "message": "Schalte auf der Seite „Tresor“ die Option „Gespeicherte Zahlungsmethoden aktivieren“ ein."
+  },
+  "copy_431e2053cd": {
+    "message": "Gib den PIN deines Tresors ein, um sie auszufüllen"
   }
 }

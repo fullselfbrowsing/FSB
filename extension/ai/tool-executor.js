@@ -25,6 +25,11 @@ var _te_defs = (typeof TOOL_REGISTRY !== 'undefined')
   ? { TOOL_REGISTRY, getToolByName }
   : require('./tool-definitions.js');
 var _te_getToolByName = _te_defs.getToolByName;
+// Autopilot's saved-card tools, defined outside TOOL_REGISTRY (see
+// tool-definitions.js AUTOPILOT_VAULT_TOOLS).
+var _te_autopilotVaultTools = (typeof AUTOPILOT_VAULT_TOOLS !== 'undefined')
+  ? AUTOPILOT_VAULT_TOOLS
+  : (_te_defs.AUTOPILOT_VAULT_TOOLS || []);
 
 // ---------------------------------------------------------------------------
 // Structured result factory
@@ -219,7 +224,7 @@ async function executeCdpTool(tool, params, tabId, cdpHandler) {
  * @param {Function|undefined} dataHandler - Optional callback for data tools
  * @returns {Promise<Object>} Structured result
  */
-async function executeBackgroundTool(tool, params, tabId, dataHandler, sessionId) {
+async function executeBackgroundTool(tool, params, tabId, dataHandler) {
   try {
     switch (tool.name) {
       case 'navigate': {
@@ -450,7 +455,10 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler, sessionId
         // ignored) and an optional credential_id. Username, password, and
         // one-time code go background -> content only and never appear in
         // tool_use params or this result. Nothing is asked on the page: a
-        // locked vault answers vault_locked.
+        // locked vault answers vault_locked. The autopilot model is not
+        // offered this tool (it is in neither TOOL_REGISTRY nor
+        // AUTOPILOT_VAULT_TOOLS): autopilot signs in through the login
+        // detection hook in background.js.
         const vaultFill = (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
         if (!vaultFill) {
           return makeResult({ success: false, error: 'The FSB vault is not available' });
@@ -476,64 +484,6 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler, sessionId
             errorCode: fill.success ? undefined : fill.errorCode,
             // id, title, username only: pass one id back as credential_id.
             candidates: !fill.success && Array.isArray(fill.candidates) ? fill.candidates : undefined
-          }
-        });
-      }
-
-      case 'fill_payment_method': {
-        // A card from the FSB vault. The model sends only {paymentMethodId};
-        // the side panel confirms brand, last 4, and merchant before the card
-        // is read.
-        const pmId = params?.paymentMethodId;
-        if (!pmId) {
-          return makeResult({ success: false, error: 'fill_payment_method requires paymentMethodId parameter' });
-        }
-        // The Vault page's "Enable Saved Payment Methods" switch, off unless
-        // the user turned it on, the way "Enable Auto-Login" gates sign-ins.
-        const stored = await chrome.storage.local.get('enableSavedPayments');
-        if (!stored || stored.enableSavedPayments !== true) {
-          return makeResult({
-            success: false,
-            hadEffect: false,
-            error: 'Saved payment methods are turned off. Ask the user to turn on Enable Saved Payment Methods on FSB\'s Vault page.',
-            result: { errorCode: 'payments_disabled' }
-          });
-        }
-        const vaultFill = (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
-        if (!vaultFill) {
-          return makeResult({ success: false, error: 'The FSB vault is not available' });
-        }
-        const fill = await vaultFill.fillCardInTab(
-          tabId,
-          String(pmId),
-          (targetTabId, message) => chrome.tabs.sendMessage(targetTabId, message)
-        );
-        // One metadata-only row in the side panel chat for the outcome.
-        const cardRow = fill.success === true
-          ? { outcome: 'card_filled', domain: fill.merchantDomain || '', title: fill.title || '', brand: fill.cardBrand || '', last4: fill.last4 || '' }
-          : fill.reason === 'timeout' ? { outcome: 'card_timeout' }
-          : fill.errorCode === 'card_requires_https' ? { outcome: 'not_https', domain: fill.merchantDomain || '' }
-          : fill.errorCode === 'merchant_changed' ? { outcome: 'page_changed' }
-          : fill.errorCode === 'vault_locked' ? { outcome: 'vault_locked' }
-          : null;
-        if (cardRow) chrome.runtime.sendMessage({ action: 'vaultResultRow', sessionId: sessionId || null, row: cardRow }).catch(() => {});
-        if (fill.declined) {
-          return makeResult({
-            success: false,
-            hadEffect: false,
-            error: null,
-            result: { declined: true, reason: fill.reason || 'user_declined' }
-          });
-        }
-        return makeResult({
-          success: fill.success === true,
-          hadEffect: fill.success === true,
-          error: fill.success ? null : (fill.error || 'Payment fill failed'),
-          result: {
-            paymentMethodId: String(pmId),
-            merchantDomain: fill.merchantDomain || null,
-            filled: fill.filled || [],
-            totalFieldsDetected: fill.totalFieldsDetected || 0
           }
         });
       }
@@ -738,6 +688,140 @@ async function executeCapabilityToolForAutopilot(name, params, tabId, options = 
 }
 
 // ---------------------------------------------------------------------------
+// Autopilot vault tools (list_payment_methods, fill_payment_method)
+// ---------------------------------------------------------------------------
+
+// Like the capability tools, these are out of TOOL_REGISTRY, so executeTool()
+// routes them here before _te_getToolByName. They run against the FSB vault
+// (vault/vault-fill.js, self.fsbVaultFill): the model sends a card id at
+// most, and gets card metadata back, never a card number or security code.
+
+/** The autopilot vault tool named name, or null. */
+function autopilotVaultTool(name) {
+  return _te_autopilotVaultTools.find((tool) => tool && tool.name === name) || null;
+}
+
+// Every vault refusal tells the model this, as the MCP server's do.
+const VAULT_NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text.';
+
+function vaultToolFailure(fill, fallback) {
+  const extra = { errorCode: (fill && typeof fill.errorCode === 'string' && fill.errorCode) || 'vault_unavailable' };
+  if (fill && typeof fill.reason === 'string') extra.reason = fill.reason;
+  if (fill && fill.declined === true) extra.declined = true;
+  return makeResult({
+    success: false,
+    hadEffect: false,
+    error: ((fill && typeof fill.error === 'string' && fill.error) || fallback) + ' ' + VAULT_NEVER_IN_CHAT,
+    result: extra
+  });
+}
+
+/**
+ * The one side-panel chat row for a card tool's outcome, metadata only, or
+ * null. A declined prompt has none here: the side panel adds its own row
+ * when the user declines there.
+ */
+function vaultCardRow(fill) {
+  if (!fill) return null;
+  if (fill.success === true) {
+    return { outcome: 'card_filled', domain: fill.merchantDomain || '', title: fill.title || '', brand: fill.cardBrand || '', last4: fill.last4 || '' };
+  }
+  if (fill.errorCode === 'payments_disabled') return { outcome: 'payments_off' };
+  if (fill.reason === 'timeout') return { outcome: 'card_timeout' };
+  if (fill.errorCode === 'card_requires_https') return { outcome: 'not_https', domain: fill.merchantDomain || '' };
+  if (fill.errorCode === 'merchant_changed') return { outcome: 'page_changed' };
+  if (fill.errorCode === 'vault_locked') return { outcome: 'vault_locked' };
+  return null;
+}
+
+// Rows name the run they belong to, so only its conversation shows them.
+function postVaultRow(sessionId, row) {
+  if (!row) return;
+  try {
+    const sent = chrome.runtime.sendMessage({ action: 'vaultResultRow', sessionId: sessionId || null, row });
+    if (sent && typeof sent.catch === 'function') sent.catch(() => {});
+  } catch (_error) {
+    // No side panel is listening.
+  }
+}
+
+/**
+ * Runs an autopilot vault tool.
+ *
+ * list_payment_methods lists the saved cards as metadata. fill_payment_method
+ * fills one into the tab's checkout: https pages only, while Enable Saved
+ * Payment Methods is on, and only after the user approved it in the side
+ * panel, which also asks for the vault PIN when the vault is locked. Once
+ * options.stillRunning() answers false (the run stopped), nothing more is
+ * read or filled.
+ *
+ * @param {Object} tool - Definition from AUTOPILOT_VAULT_TOOLS
+ * @param {Object} params - Tool parameters
+ * @param {number} tabId - Chrome tab ID the autopilot is acting against
+ * @param {Object} [options={}] - sessionId and stillRunning from the agent loop
+ * @returns {Promise<Object>} makeResult-shaped result
+ */
+async function executeVaultToolForAutopilot(tool, params, tabId, options = {}) {
+  const vaultFill = (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
+  if (!vaultFill) {
+    return vaultToolFailure({ errorCode: 'vault_unavailable' }, 'The FSB vault is not available.');
+  }
+  const sessionId = typeof options.sessionId === 'string' ? options.sessionId : '';
+  const hooks = typeof options.stillRunning === 'function' ? { stillWanted: options.stillRunning } : null;
+  try {
+    if (tool.name === 'list_payment_methods') {
+      const listed = await vaultFill.listCards({ tabId, unlockInSidePanel: true, sessionId }, hooks);
+      if (!listed || listed.success !== true) {
+        postVaultRow(sessionId, vaultCardRow(listed));
+        return vaultToolFailure(listed, 'The FSB vault could not list its cards.');
+      }
+      return makeResult({
+        success: true,
+        hadEffect: false,
+        result: { paymentMethods: Array.isArray(listed.paymentMethods) ? listed.paymentMethods : [] }
+      });
+    }
+
+    // fill_payment_method
+    const given = params || {};
+    const rawId = typeof given.paymentMethodId === 'string' ? given.paymentMethodId
+      : (typeof given.payment_method_id === 'string' ? given.payment_method_id : '');
+    const paymentMethodId = rawId.trim();
+    if (!paymentMethodId || paymentMethodId.length > 140) {
+      return vaultToolFailure({ errorCode: 'invalid_request' },
+        'fill_payment_method needs paymentMethodId, a card id from list_payment_methods.');
+    }
+    const fill = await vaultFill.fillCardInTab(
+      tabId,
+      paymentMethodId,
+      (targetTabId, message) => chrome.tabs.sendMessage(targetTabId, message),
+      { unlockInSidePanel: true, sessionId },
+      hooks
+    );
+    postVaultRow(sessionId, vaultCardRow(fill));
+    if (!fill || fill.success !== true) {
+      return vaultToolFailure(fill, 'The card was not filled.');
+    }
+    return makeResult({
+      success: true,
+      hadEffect: true,
+      result: {
+        paymentMethodId,
+        title: fill.title || '',
+        cardBrand: fill.cardBrand || '',
+        last4: fill.last4 || '',
+        merchantDomain: fill.merchantDomain || null,
+        filled: Array.isArray(fill.filled) ? fill.filled : [],
+        totalFieldsDetected: fill.totalFieldsDetected || 0
+      }
+    });
+  } catch (_error) {
+    // The message of an error from the vault layer is never passed on.
+    return vaultToolFailure({ errorCode: 'vault_unavailable' }, 'The FSB vault did not answer.');
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
@@ -756,6 +840,8 @@ async function executeCapabilityToolForAutopilot(name, params, tabId, options = 
  * @param {boolean} [options.animateActionIcon=true] - Whether capability invokes may animate the toolbar icon
  * @param {Function} [options.cdpHandler] - (cdpVerb, params, tabId) => Promise<result>
  * @param {Function} [options.dataHandler] - (toolName, params, tabId) => Promise<result>
+ * @param {string} [options.sessionId] - The agent session, named in side-panel vault rows and prompts
+ * @param {Function} [options.stillRunning] - () => boolean; false once the session stopped
  * @returns {Promise<Object>} Structured result: {success, hadEffect, error, navigationTriggered, result}
  */
 async function executeTool(name, params, tabId, options = {}) {
@@ -763,6 +849,11 @@ async function executeTool(name, params, tabId, options = {}) {
   // so this guard MUST run BEFORE _te_getToolByName (else they die at "Unknown tool").
   if (CAPABILITY_TOOL_NAMES.has(name)) {
     return executeCapabilityToolForAutopilot(name, params, tabId, options);
+  }
+  // Autopilot vault tools: out of the registry too, so routed before it.
+  const vaultTool = autopilotVaultTool(name);
+  if (vaultTool) {
+    return executeVaultToolForAutopilot(vaultTool, params, tabId, options);
   }
 
   const tool = _te_getToolByName(name);
@@ -786,7 +877,7 @@ async function executeTool(name, params, tabId, options = {}) {
       return executeCdpTool(tool, finalParams, tabId, options.cdpHandler);
 
     case 'background':
-      return executeBackgroundTool(tool, finalParams, tabId, options.dataHandler, options.sessionId);
+      return executeBackgroundTool(tool, finalParams, tabId, options.dataHandler);
 
     default:
       return makeResult({
@@ -805,7 +896,7 @@ async function executeTool(name, params, tabId, options = {}) {
  * @returns {boolean} True if tool is read-only, false otherwise
  */
 function isReadOnly(name) {
-  const tool = _te_getToolByName(name);
+  const tool = _te_getToolByName(name) || autopilotVaultTool(name);
   return tool ? tool._readOnly === true : false;
 }
 
@@ -815,5 +906,5 @@ function isReadOnly(name) {
 
 // CommonJS for Chrome extension context and Node.js require()
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { executeTool, isReadOnly, executeCapabilityToolForAutopilot };
+  module.exports = { executeTool, isReadOnly, executeCapabilityToolForAutopilot, executeVaultToolForAutopilot };
 }

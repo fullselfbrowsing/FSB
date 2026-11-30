@@ -2,7 +2,8 @@
  * Fills from the FSB vault, as the service worker runs them: self.fsbVaultFill.
  *
  * MCP's fill_credential and use_payment_method (extension/ws/
- * mcp-bridge-client.js) come here, and so will autopilot's card fills.
+ * mcp-bridge-client.js) come here, and so do autopilot's card tools
+ * (extension/ai/tool-executor.js).
  * Secrets go one way only: from self.fsbVault (vault-service.js) to the
  * content script that types them into the page (`send`). No result, pill
  * state, sheet message or log line carries a password, a one-time code, a
@@ -52,7 +53,13 @@
  * on (payments_disabled otherwise). FSB asks the user to approve each
  * card fill in its side panel (requestPaymentConfirmation) before the
  * card is read: one prompt at a time, with its own request id, two
- * minutes at most, answered only by the side panel itself.
+ * minutes at most, answered only by the side panel itself. For autopilot
+ * (options.unlockInSidePanel), a locked vault is unlocked in the side
+ * panel too, in the same kind of prompt: the PIN goes from the side panel
+ * to the vault over the vault's own port, and the prompt only learns that
+ * the vault opened, which this worker then checks. hooks.stillWanted(),
+ * when given, is asked after each wait: once it answers false (the
+ * autopilot run stopped), nothing more is read or filled.
  *
  * Results: fills give { success, ... } with metadata only, as MCP and
  * autopilot report them; failures carry errorCode, error (English, for
@@ -136,6 +143,52 @@
       }).filter((candidate) => candidate.id);
     }
     return out;
+  }
+
+  // Whether the caller still wants the fill (see the file comment). A
+  // check that throws counts as no: a card is never filled on a guess.
+  function stillWanted(hooks) {
+    if (!hooks || typeof hooks.stillWanted !== 'function') return true;
+    try {
+      return hooks.stillWanted() !== false;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  // A card fill the user did not approve in the side panel, by reason.
+  function notApproved(reason) {
+    const why = reason || 'user_declined';
+    const texts = {
+      sidepanel_unavailable: 'Card fills are approved in the FSB side panel, which is not open; nothing was filled',
+      timeout: 'Nobody answered FSB\'s card prompt within 2 minutes; nothing was filled',
+      replaced: 'Another card fill replaced this one; nothing was filled',
+      cancelled: 'FSB stopped this card fill before it was filled; nothing was filled',
+    };
+    return {
+      success: false,
+      declined: true,
+      reason: why,
+      errorCode: 'payment_not_approved',
+      error: texts[why] || 'The user declined the card fill',
+    };
+  }
+
+  // The side panel's PIN step that did not open the vault, by reason.
+  function notUnlocked(reason) {
+    const why = reason || 'user_declined';
+    const texts = {
+      timeout: 'Nobody unlocked the FSB vault in time; nothing was read from it',
+      replaced: 'Another card request replaced this one; nothing was read from the FSB vault',
+      cancelled: 'FSB stopped this request; nothing was read from the FSB vault',
+    };
+    return {
+      success: false,
+      declined: true,
+      reason: why,
+      errorCode: 'payment_not_approved',
+      error: texts[why] || 'The user did not unlock the FSB vault; nothing was read from it',
+    };
   }
 
   function filledFields(reply) {
@@ -305,10 +358,30 @@
       return { success: true, credentials };
     }
 
-    /** list_payment_methods: { success, paymentMethods } with metadata only. */
-    async function listCards() {
+    /**
+     * list_payment_methods: { success, paymentMethods } with metadata only.
+     * options, for autopilot: unlockInSidePanel (a locked vault asks the
+     * side panel for its PIN first, naming the site of tabId), sessionId
+     * (the run the side-panel prompt belongs to). hooks: see the file
+     * comment.
+     */
+    async function listCards(options, hooks) {
+      const given = options || {};
       if (!(await paymentsEnabled())) return paymentsOff();
-      const result = await vaultCall('listCards');
+      let result = await vaultCall('listCards');
+      if (!result.ok && result.errorCode === 'vault_locked' && given.unlockInSidePanel === true) {
+        const status = await vaultCall('status');
+        if (status.ok && (status.state === 'locked' || status.state === 'blocked' || legacyPinWaiting(status))) {
+          const site = await tabSite(given.tabId);
+          const unlocked = await unlockInSidePanel(status, {
+            merchantDomain: site.error ? '' : site.label,
+            sessionId: given.sessionId,
+          }, failure('vault_locked', 'The FSB vault is locked; no cards were listed'));
+          if (!unlocked.ok) return unlocked;
+          if (!stillWanted(hooks)) return notUnlocked('cancelled');
+          result = await vaultCall('listCards');
+        }
+      }
       if (!result.ok) return toFillFailure(result, 'The FSB vault could not list its cards');
       const paymentMethods = (Array.isArray(result.cards) ? result.cards : []).map((card) => ({
         id: textOf(card && card.id),
@@ -518,8 +591,8 @@
     // resumeWaiting then ends the ask if nothing moved on; a step that has
     // not finished by then ends the ask anyway. Every step checks
     // entry.settled after each wait, so what it does later fills, saves and
-    // shows nothing, and keeps no typed value (only a fill the page was
-    // already typing when the ask ended cannot be taken back).
+    // shows nothing, and keeps no typed value (only a fill or a save already
+    // under way when the ask ended cannot be taken back).
     function startStepTimer(entry) {
       clearTimer(entry.timer);
       entry.expired = false;
@@ -940,18 +1013,40 @@
         && service.pageOfSender(sender, extensionId()) === 'side_panel');
     }
 
+    // The answers each kind of side-panel prompt takes, and what each means.
+    const PANEL_ANSWERS = Object.freeze({
+      approve: Object.freeze({
+        paymentFillApproved: Object.freeze({ approved: true }),
+        paymentFillDenied: Object.freeze({ approved: false, reason: 'user_declined' }),
+      }),
+      unlock: Object.freeze({
+        paymentVaultUnlocked: Object.freeze({ unlocked: true }),
+        paymentFillDenied: Object.freeze({ approved: false, reason: 'user_declined' }),
+      }),
+    });
+
     /**
-     * Asks the side panel to approve a card fill. Resolves { approved,
-     * reason }. Each prompt carries its own request id, which the answer
-     * must echo, and only one prompt is open at a time: one click can never
-     * approve two fills. The side panel answers the request with { shown:
-     * true } once the prompt is on screen; any other answer (another page,
-     * or none) settles at once as sidepanel_unavailable instead of waiting
-     * out the 2 minutes.
+     * Shows one prompt in the side panel (runtime message
+     * 'paymentFillConfirmation', metadata only) and resolves its answer:
+     * { approved: true }, { unlocked: true } or { approved: false, reason }.
+     * mode 'approve' names the card and the site and takes
+     * paymentFillApproved or paymentFillDenied; mode 'unlock' asks for the
+     * vault PIN, which the side panel sends to the vault on its own port,
+     * and takes paymentVaultUnlocked or paymentFillDenied. Each prompt
+     * carries its own request id, which the answer must echo, and only one
+     * prompt is open at a time: a new one settles the old as replaced, so
+     * one click can never answer two. The side panel answers the request
+     * with { shown: true } once the prompt is on screen; any other answer
+     * (another page, or none) settles at once as sidepanel_unavailable
+     * instead of waiting out the 2 minutes. details.sessionId names the
+     * autopilot run the prompt belongs to, so the side panel can take it
+     * away when that run ends.
      */
-    function requestPaymentConfirmation(details) {
+    function askSidePanel(mode, details) {
       if (pendingPayment) pendingPayment({ approved: false, reason: 'replaced' });
       const api = chromeApi();
+      const answers = PANEL_ANSWERS[mode];
+      const paymentMethodId = textOf(details.paymentMethodId);
       return new Promise((resolve) => {
         let settled = false;
         const requestId = randomToken(12);
@@ -965,27 +1060,36 @@
           resolve(value);
         }
         function handler(request, sender, sendResponse) {
-          if (!request || request.requestId !== requestId || request.paymentMethodId !== details.paymentMethodId) return;
-          if (request.action !== 'paymentFillApproved' && request.action !== 'paymentFillDenied') return;
+          if (!request || request.requestId !== requestId || textOf(request.paymentMethodId) !== paymentMethodId) return;
+          if (typeof request.action !== 'string' || !Object.prototype.hasOwnProperty.call(answers, request.action)) return;
           if (!fromSidePanel(sender)) return;
           sendResponse({ received: true });
-          settle(request.action === 'paymentFillApproved' ? { approved: true } : { approved: false, reason: 'user_declined' });
+          settle(Object.assign({}, answers[request.action]));
         }
         pendingPayment = settle;
         api.runtime.onMessage.addListener(handler);
+        const message = {
+          action: 'paymentFillConfirmation',
+          mode,
+          requestId,
+          paymentMethodId,
+          merchantDomain: textOf(details.merchantDomain),
+        };
+        if (mode === 'unlock') {
+          message.pinLength = Number.isFinite(details.pinLength) ? details.pinLength : null;
+          message.legacy = details.legacy === true;
+          message.retryAfterMs = Number(details.retryAfterMs) > 0 ? Number(details.retryAfterMs) : 0;
+        } else {
+          message.cardBrand = details.cardBrand || 'unknown';
+          message.last4 = details.last4 || '****';
+          message.title = details.title || '';
+          message.expiryMonth = details.expiryMonth || '';
+          message.expiryYearLast2 = details.expiryYearLast2 || '';
+        }
+        if (typeof details.sessionId === 'string' && details.sessionId) message.sessionId = details.sessionId;
         let sent;
         try {
-          sent = api.runtime.sendMessage({
-            action: 'paymentFillConfirmation',
-            requestId,
-            paymentMethodId: details.paymentMethodId,
-            cardBrand: details.cardBrand || 'unknown',
-            last4: details.last4 || '****',
-            title: details.title || '',
-            expiryMonth: details.expiryMonth || '',
-            expiryYearLast2: details.expiryYearLast2 || '',
-            merchantDomain: details.merchantDomain,
-          });
+          sent = api.runtime.sendMessage(message);
         } catch (_error) {
           sent = Promise.reject(new Error('no listener'));
         }
@@ -996,13 +1100,49 @@
     }
 
     /**
-     * use_payment_method: fills a card from the vault into the tab's
-     * checkout after the user approved it in FSB's side panel. options:
-     * askUser and vaultProtocol (a locked vault is unlocked on the page
-     * first, as for logins), client.
+     * Asks the side panel to approve a card fill (see askSidePanel).
+     * Resolves { approved, reason }.
+     */
+    function requestPaymentConfirmation(details) {
+      return askSidePanel('approve', details || {});
+    }
+
+    /**
+     * Asks the side panel for the vault PIN (see askSidePanel): { ok: true }
+     * once the vault is open, else a failure. Nothing here sees the PIN;
+     * the answer only says the vault opened, and the vault's own status
+     * must agree. With no side panel to ask, whenLocked is the answer.
+     */
+    async function unlockInSidePanel(status, details, whenLocked) {
+      const answer = await askSidePanel('unlock', {
+        paymentMethodId: details.paymentMethodId,
+        merchantDomain: details.merchantDomain,
+        sessionId: details.sessionId,
+        pinLength: status.pinLength,
+        legacy: legacyPinWaiting(status),
+        retryAfterMs: status.retryAfterMs,
+      });
+      if (answer.unlocked) {
+        const after = await vaultCall('status');
+        return after.ok && after.state === 'unlocked' ? { ok: true } : whenLocked;
+      }
+      if (answer.reason === 'sidepanel_unavailable') return whenLocked;
+      return notUnlocked(answer.reason);
+    }
+
+    /**
+     * use_payment_method and autopilot's fill_payment_method: fills a card
+     * from the vault into the tab's checkout after the user approved it in
+     * FSB's side panel. options: askUser and vaultProtocol (a locked vault
+     * is unlocked on the page first, as for logins), client;
+     * unlockInSidePanel (autopilot: a locked vault is unlocked in the side
+     * panel instead) and sessionId (the run the side-panel prompts belong
+     * to). hooks: status (the on-page pill) and stillWanted, see the file
+     * comment.
      */
     async function fillCardInTab(tabId, itemId, send, options, hooks) {
       const given = options || {};
+      const sessionId = typeof given.sessionId === 'string' ? given.sessionId : '';
       if (!(await paymentsEnabled())) return paymentsOff();
       const site = await tabSite(tabId);
       if (site.error) return toFillFailure(site.error, 'Tab unavailable');
@@ -1020,21 +1160,39 @@
         return broken;
       }
       if (status.state === 'locked' || status.state === 'blocked' || legacyPinWaiting(status)) {
-        const canAsk = waitsForSheet(given);
-        if (!canAsk) {
+        if (waitsForSheet(given)) {
+          const unlocked = await askInTab(tabId, site, send, hooks, {
+            purpose: 'card',
+            mode: 'unlock',
+            legacy: legacyPinWaiting(status),
+            pinLength: status.pinLength,
+            retryAfterMs: status.retryAfterMs,
+            client: typeof given.client === 'string' ? given.client : '',
+          });
+          if (!unlocked || unlocked.ok !== true) return unlocked;
+        } else if (given.unlockInSidePanel === true) {
+          const unlocked = await unlockInSidePanel(status, {
+            paymentMethodId: String(itemId || ''),
+            merchantDomain: site.label,
+            sessionId,
+          }, lockedFailure(site));
+          if (!unlocked.ok) {
+            pill(hooks, failurePhase(unlocked));
+            return unlocked;
+          }
+          if (!stillWanted(hooks)) return notUnlocked('cancelled');
+          // The user may have taken a while over the PIN.
+          if (!(await sameOrigin(tabId, site.origin))) {
+            const moved = failure('merchant_changed',
+              'The tab moved to another site while FSB asked for the vault PIN; nothing was read from the FSB vault');
+            pill(hooks, failurePhase(moved));
+            return moved;
+          }
+        } else {
           const locked = lockedFailure(site);
           pill(hooks, failurePhase(locked));
           return locked;
         }
-        const unlocked = await askInTab(tabId, site, send, hooks, {
-          purpose: 'card',
-          mode: 'unlock',
-          legacy: legacyPinWaiting(status),
-          pinLength: status.pinLength,
-          retryAfterMs: status.retryAfterMs,
-          client: typeof given.client === 'string' ? given.client : '',
-        });
-        if (!unlocked || unlocked.ok !== true) return unlocked;
         pill(hooks, { phase: 'checking', site: site.label });
       } else if (status.state !== 'unlocked') {
         const none = failure('payment_method_not_found', 'No cards are saved in the FSB vault');
@@ -1059,21 +1217,11 @@
         expiryMonth: card.expiryMonth,
         expiryYearLast2: card.expiryYearLast2,
         merchantDomain: site.label,
+        sessionId,
       });
-      if (!confirm.approved) {
-        const reason = confirm.reason || 'user_declined';
+      if (!confirm.approved || !stillWanted(hooks)) {
         pill(hooks, { phase: 'exit' });
-        return {
-          success: false,
-          declined: true,
-          reason,
-          errorCode: 'payment_not_approved',
-          error: reason === 'sidepanel_unavailable'
-            ? 'Card fills are approved in the FSB side panel, which is not open; nothing was filled'
-            : (reason === 'timeout'
-              ? 'Nobody answered FSB\'s card prompt within 2 minutes; nothing was filled'
-              : (reason === 'replaced' ? 'Another card fill replaced this one; nothing was filled' : 'The user declined the card fill')),
-        };
+        return notApproved(confirm.approved ? 'cancelled' : confirm.reason);
       }
       pill(hooks, { phase: 'filling_card', who });
 
