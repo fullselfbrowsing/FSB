@@ -67,6 +67,7 @@ const CARD = {
   country: 'US',
 };
 const MIXED = JSON.parse(read('tests/fixtures/legacy-vault/mixed-vault.json'));
+const V1 = JSON.parse(read('tests/fixtures/legacy-vault/v1-vault.json'));
 
 // A secret counts only where it stands on its own: random hex ids (request
 // ids, entry ids) may contain a short run of the same digits.
@@ -340,8 +341,24 @@ async function checkCards() {
   {
     const h = makeHarness({ tabUrl: 'https://shop.test/checkout' });
     const result = plain(await h.fillCard('a'.repeat(32)));
-    check(result.errorCode === 'payments_disabled' && h.pills.length === 0,
-      'with no vault, the switch being off is not shown on the page: turning it on would change nothing');
+    check(result.errorCode === 'payment_method_not_found' && result.reason === 'no_cards' && h.phases().every((phase) => phase === 'no_cards'),
+      'with no vault, the switch being off is not the answer (turning it on would change nothing): no cards are saved');
+  }
+  {
+    // FSB 0.9.95's vault that opens with a passphrase, a card in it: the
+    // card waits to move in on the Vault page, so "no cards saved" is wrong.
+    const h = makeHarness({ fixture: V1, local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout' });
+    const picked = plain(await h.fillCard(undefined));
+    const named = plain(await h.fillCard('a'.repeat(32), OLD_SERVER));
+    check(picked.errorCode === 'payment_method_not_found' && picked.reason === 'legacy_waiting'
+        && named.errorCode === 'payment_method_not_found' && named.reason === 'legacy_waiting'
+        && h.lastAsk() === null && h.prompts.length === 0 && /Vault page/.test(picked.error),
+    "an earlier vault's cards still waiting to move in: legacy_waiting, on the page and through the side panel, with no sheet");
+    const beside = makeHarness({ fixture: MIXED, local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout' });
+    await beside.service.setup('135790', { keepLegacy: true });
+    const empty = plain(await beside.fillCard(undefined));
+    check(empty.errorCode === 'payment_method_not_found' && empty.reason === 'legacy_waiting' && beside.lastAsk() === null,
+      'and so for an open vault set up beside it, with no cards of its own yet');
   }
   {
     const { h, id } = await cardVault();

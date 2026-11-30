@@ -224,6 +224,20 @@
     return failure('payment_method_not_found', 'No cards are saved in the FSB vault', { reason: 'no_cards' });
   }
 
+  // No card in the FSB vault to fill, as status tells it: reason
+  // legacy_waiting while FSB 0.9.95's vault still holds cards that have not
+  // moved in (it opens with a passphrase, or the vault was set up beside
+  // it), which the Vault page moves over; otherwise no_cards.
+  function noVaultCards(status) {
+    const legacy = status && status.legacy;
+    if (legacy && legacy.present === true && Number(legacy.cards) > 0) {
+      return failure('payment_method_not_found',
+        "No cards are in the FSB vault yet; the vault of an earlier FSB version still holds some, which move in on FSB's Vault page",
+        { reason: 'legacy_waiting' });
+    }
+    return noCardsSaved();
+  }
+
   function filledFields(reply) {
     return Array.isArray(reply && reply.filled)
       ? reply.filled.filter((field) => typeof field === 'string')
@@ -1275,10 +1289,16 @@
       const sessionId = typeof given.sessionId === 'string' ? given.sessionId : '';
       const cardId = typeof itemId === 'string' ? itemId : (itemId == null ? '' : String(itemId));
       if (!(await paymentsEnabled())) {
-        // The page says why nothing was filled, unless there is no vault for
-        // the switch to keep back (see listCards).
+        // With no vault there is no card for the switch to keep back (see
+        // listCards): turning it on would change nothing, so the answer is
+        // that no cards are saved.
         const status = await vaultCall('status');
-        if (!(status.ok && status.state === 'none')) pill(hooks, { phase: 'payments_off' });
+        if (status.ok && status.state === 'none') {
+          const none = noCardsSaved();
+          pill(hooks, failurePhase(none));
+          return none;
+        }
+        pill(hooks, { phase: 'payments_off' });
         return paymentsOff();
       }
       const onPage = waitsForSheet(given);
@@ -1332,7 +1352,7 @@
         }
         pill(hooks, { phase: 'checking', site: site.label });
       } else if (status.state !== 'unlocked') {
-        const none = failure('payment_method_not_found', 'No cards are saved in the FSB vault');
+        const none = noVaultCards(status);
         pill(hooks, failurePhase(none));
         return none;
       }
@@ -1389,7 +1409,7 @@
         }));
       }
       if (status.state !== 'unlocked') {
-        const none = noCardsSaved();
+        const none = noVaultCards(status);
         pill(hooks, failurePhase(none));
         return none;
       }
@@ -1411,7 +1431,7 @@
         }
         cards = (Array.isArray(listed.cards) ? listed.cards : []).filter((card) => card && textOf(card.id));
         if (!cards.length) {
-          const none = noCardsSaved();
+          const none = noVaultCards(status);
           pill(hooks, failurePhase(none));
           return none;
         }

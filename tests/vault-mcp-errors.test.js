@@ -37,7 +37,7 @@ async function check(name, fn) {
 // [code, the extension's text, the start of the advice]
 const CODES = [
   ['vault_locked', 'The FSB vault is locked; nothing was filled on example.com', /Ask the user to unlock the vault on FSB's Vault page, then retry once; do not retry in a loop/],
-  ['vault_not_configured', 'The FSB vault is not set up yet', /fill_credential still works: FSB lets the user sign in on the page/],
+  ['vault_not_configured', 'Credential vault is not configured', /older one that cannot ask the user on the page\. Tell the user to set up or unlock the vault in FSB, or to update the FSB extension/],
   ['vault_unavailable', 'FSB could not open its vault', /Vault page shows what is wrong\. Do not retry in a loop/],
   ['vault_storage_error', 'The vault file did not open', /Do not retry in a loop/],
   ['vault_unlock_throttled', 'Too many wrong PINs. Try again later', /^Next action: Do not retry now/],
@@ -100,6 +100,8 @@ async function run() {
   await check('list_credentials on a locked vault points at fill_credential, which asks on the page', () => {
     const text = mapFSBError({ success: false, errorCode: 'vault_locked', error: 'The FSB vault is locked' }, { vaultTool: 'list_credentials' }).content[0].text;
     assert.match(nextAction(text), /^Next action: Call fill_credential on the agent's tab instead: FSB asks the user for the vault PIN on the page\./);
+    // FSB 0.9.95 sends vault_locked too, and its fill_credential asks nothing.
+    assert.match(nextAction(text), /If fill_credential then says no credential was found, the FSB extension is an older one that does not ask: have the user unlock the vault in FSB first\./);
     assert.deepEqual(tail(text), { errorCode: 'vault_locked' }, 'the tool name stays out of the code line');
   });
   await check('list_payment_methods on a locked vault points at use_payment_method with no card id: FSB asks for the PIN and the card on the page', () => {
@@ -111,6 +113,11 @@ async function run() {
   await check('a card prompt with no side panel asks for the side panel', () => {
     const text = mapFSBError({ success: false, errorCode: 'payment_not_approved', reason: 'sidepanel_unavailable', error: 'Card fills are approved in the FSB side panel, which is not open; nothing was filled' }).content[0].text;
     assert.match(nextAction(text), /open FSB's side panel, then call use_payment_method once more/);
+  });
+  await check("FSB 0.9.95's own words for a closed side panel ask for the side panel too", () => {
+    const text = mapFSBError({ success: false, error: 'Payment confirmation requires the FSB sidepanel to be open' }).content[0].text;
+    assert.match(nextAction(text), /open FSB's side panel, then call use_payment_method once more/);
+    assert.deepEqual(tail(text), { errorCode: 'payment_not_approved' });
   });
   await check('a declined card fill says not to retry', () => {
     const text = mapFSBError({ success: false, errorCode: 'payment_not_approved', reason: 'user_declined', error: 'The user declined the card fill on shop.test; nothing was filled' }).content[0].text;
@@ -138,6 +145,12 @@ async function run() {
     assert.match(nextAction(text), /^Next action: Do not retry\. Tell the user no cards are saved in their FSB vault; they can add one, or import a KeePassXC file, on FSB's Vault page, or enter the card themselves\./);
     assert.ok(!/list_payment_methods/.test(nextAction(text)));
     assert.deepEqual(tail(text), { errorCode: 'payment_method_not_found', reason: 'no_cards' });
+  });
+  await check("cards still in an earlier FSB version's vault point at the Vault page, not at the list", () => {
+    const text = mapFSBError({ success: false, errorCode: 'payment_method_not_found', reason: 'legacy_waiting', error: 'No cards are in the FSB vault yet' }).content[0].text;
+    assert.match(nextAction(text), /^Next action: Do not retry now\. Tell the user their cards are still in the vault of an earlier FSB version; they can move them into the FSB vault on FSB's Vault page/);
+    assert.ok(!/list_payment_methods|no cards are saved/.test(nextAction(text)));
+    assert.deepEqual(tail(text), { errorCode: 'payment_method_not_found', reason: 'legacy_waiting' });
   });
   await check('an extension that needs the card id (FSB 0.9.95) gets the list named', () => {
     const text = mapFSBError({ success: false, error: 'paymentMethodId is required' }).content[0].text;

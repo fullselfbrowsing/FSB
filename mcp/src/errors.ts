@@ -436,7 +436,9 @@ function buildLayeredDetail(
       if (fsbResult?.reason === 'sheet_unavailable') {
         nextAction = 'FSB could not ask for the PIN on this page. Ask the user to unlock the vault on FSB\'s Vault page, then retry once.';
       } else if (vaultTool === 'list_credentials') {
-        nextAction = 'Call fill_credential on the agent\'s tab instead: FSB asks the user for the vault PIN on the page. Otherwise ask the user to unlock the vault on FSB\'s Vault page, then retry once; do not retry in a loop.';
+        // FSB 0.9.95 also sends this, and its fill_credential asks nothing:
+        // on a locked vault it answers "No credential found".
+        nextAction = 'Call fill_credential on the agent\'s tab instead: FSB asks the user for the vault PIN on the page. If fill_credential then says no credential was found, the FSB extension is an older one that does not ask: have the user unlock the vault in FSB first. Otherwise ask the user to unlock the vault on FSB\'s Vault page, then retry once; do not retry in a loop.';
       } else if (vaultTool === 'list_payment_methods') {
         nextAction = 'Call use_payment_method on the agent\'s tab instead, without payment_method_id: FSB asks the user for the vault PIN on the page and lets them choose the card. Otherwise ask the user to unlock the vault on FSB\'s Vault page, then call list_payment_methods once more; do not retry in a loop.';
       }
@@ -446,11 +448,13 @@ function buildLayeredDetail(
         nextAction,
       };
     }
+    // Only FSB 0.9.95 sends this (the current extension answers an empty
+    // list instead), and its fill tools ask nothing on the page.
     case 'vault_not_configured':
       return {
         detected: LAYER_LABELS.vault,
         why: errorMsg || 'No FSB vault is set up yet.',
-        nextAction: 'fill_credential still works: FSB lets the user sign in on the page and save the login. For cards, the user can add one, or import a KeePassXC file, on FSB\'s Vault page.',
+        nextAction: 'This FSB extension is an older one that cannot ask the user on the page. Tell the user to set up or unlock the vault in FSB, or to update the FSB extension, then retry once; do not retry in a loop.',
       };
     case 'vault_unavailable':
     case 'vault_storage_error':
@@ -514,7 +518,9 @@ function buildLayeredDetail(
       let nextAction = 'Do not retry the fill. Tell the user the card was not filled and ask how they want to continue.';
       if (fsbResult?.reason === 'sheet_unavailable') {
         nextAction = 'FSB approves card fills on the page and could not show its prompt on this one. Check that the checkout has loaded (read_page), then call use_payment_method once more; if it fails again, tell the user and do not retry.';
-      } else if (fsbResult?.reason === 'sidepanel_unavailable') {
+      } else if (fsbResult?.reason === 'sidepanel_unavailable'
+        || /^Payment confirmation requires the FSB sidepanel to be open$/.test(errorMsg)) {
+        // The second is FSB 0.9.95's text for the same refusal.
         nextAction = 'FSB approves card fills in its side panel, which is not open. Ask the user to open FSB\'s side panel, then call use_payment_method once more.';
       }
       return {
@@ -529,7 +535,9 @@ function buildLayeredDetail(
         why: errorMsg || 'That card is not in the FSB vault.',
         nextAction: fsbResult?.reason === 'no_cards'
           ? 'Do not retry. Tell the user no cards are saved in their FSB vault; they can add one, or import a KeePassXC file, on FSB\'s Vault page, or enter the card themselves.'
-          : 'Call list_payment_methods and pass one of its ids, or call use_payment_method without payment_method_id so the user chooses the card on the page.',
+          : fsbResult?.reason === 'legacy_waiting'
+            ? 'Do not retry now. Tell the user their cards are still in the vault of an earlier FSB version; they can move them into the FSB vault on FSB\'s Vault page, then ask you to try again.'
+            : 'Call list_payment_methods and pass one of its ids, or call use_payment_method without payment_method_id so the user chooses the card on the page.',
       };
     case 'invalid_request':
       return {

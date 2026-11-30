@@ -75,7 +75,7 @@ Every vault error carries its code and ends with a reminder never to ask for a s
 - `credential_domain_mismatch`: the `credential_id` you passed is not saved for this site. Call `list_credentials` and pass a matching id, or call `fill_credential` without one.
 - `payment_not_approved`: the user declined or did not answer FSB's card prompt. Do not retry the fill, and do not fill the card any other way; ask the user how to continue. With `reason: "sheet_unavailable"`, FSB could not show its prompt: check that the checkout has loaded (`read_page`), then try once more.
 - `payments_disabled`: saved cards are turned off in FSB. Do not retry; the user can turn on Enable Saved Payment Methods on the Vault page, or enter the card themselves.
-- `payment_method_not_found`: that card is not in the vault. Call `list_payment_methods`, or call `use_payment_method` without `payment_method_id` so the user chooses. With `reason: "no_cards"`, no card is saved at all.
+- `payment_method_not_found`: that card is not in the vault. Call `list_payment_methods`, or call `use_payment_method` without `payment_method_id` so the user chooses. With `reason: "no_cards"`, no card is saved at all. With `reason: "legacy_waiting"`, the user's cards are still in an earlier FSB version's vault: tell the user they can move them in on FSB's Vault page.
 - `card_requires_https`: cards fill only on https pages. Do not retry on this page.
 - `page_changed` or `merchant_changed`: the tab moved to another site before the fill, and nothing was filled. Check with `read_page`, and call again only if the tab is on the site the user meant.
 
