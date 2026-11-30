@@ -38,7 +38,7 @@ Setup notes:
 - AI-powered automation requires your own provider API key or a reachable local model endpoint such as LM Studio.
 - The extension stores configuration in Chrome storage.
 - API keys are encrypted in the extension's secure configuration.
-- Logins, one-time codes, and cards you save go into FSB's built-in vault, encrypted on your device in the KeePass (KDBX 4) format and unlocked with your PIN once per browser session. Nothing needs to be installed or set up; the first save asks for a PIN. FSB fills them into the page without showing them to the AI, asks you before every card fill, and never syncs the vault or sends it anywhere.
+- Logins, one-time codes, and cards you save go into FSB's built-in vault, encrypted on your device in the KeePass (KDBX 4) format and unlocked with your PIN once per browser session. Nothing needs to be installed or set up; the first save asks for a PIN. FSB fills them into the page without showing passwords, one-time codes, or card numbers to the AI, asks you before every card fill, and never syncs the vault or sends it anywhere.
 - FSB is not affiliated with KeePassXC or KeePass.
 - FSB asks for broad browser permissions because it needs to read and act on the pages you choose to automate.
 - Model requests are sent to the provider you configure.
