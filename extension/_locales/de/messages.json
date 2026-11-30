@@ -4607,40 +4607,14 @@
       }
     }
   },
-  "panel_88c976fabd": {
-    "message": "FSB meldet sich mit Anmeldedaten aus deinem 1Password an. FSB selbst speichert keine Passwörter."
-  },
   "panel_5c0a336c67": {
     "message": "Wähle die Tresore, die FSB lesen darf. Am sichersten ist ein Tresor, den nur FSB nutzt."
   },
   "panel_0f5320398c": {
     "message": "Alten Tresor löschen"
   },
-  "panel_c6e98715b7": {
-    "message": "FSB füllt Bezahlformulare mit Kreditkarten aus deinem 1Password aus, nachdem du jedes Ausfüllen bestätigt hast."
-  },
-  "panel_4875f94fbf": {
-    "message": "Verbinde 1Password unter Passwörter, um deine Karten zu nutzen."
-  },
-  "panel_6b033a4f5e": {
-    "message": "1Password ist über die Desktop-App verbunden ($ACCOUNT$).",
-    "placeholders": {
-      "account": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_881be2da38": {
-    "message": "1Password ist mit einem Dienstkonto verbunden."
-  },
-  "panel_d41e4d121e": {
-    "message": "1Password ist nicht verbunden."
-  },
   "panel_5848961ce6": {
     "message": "Wähle die Tresore, die FSB nutzen darf, um die Einrichtung abzuschließen."
-  },
-  "panel_a94d6f85db": {
-    "message": "Verbindung wird hergestellt... Bestätige FSB in der 1Password-App, falls du gefragt wirst."
   },
   "panel_5df84a7380": {
     "message": "Nicht verschoben und in FSB behalten: $COUNT$",
@@ -4656,14 +4630,8 @@
   "panel_f44f4aefa8": {
     "message": "Wird verschoben..."
   },
-  "copy_fd0873e284": {
-    "message": "Gib deine Anmeldedaten ein, um dich anzumelden. FSB kann sie für das nächste Mal in 1Password speichern."
-  },
   "copy_751ac3de88": {
     "message": "Gib deine Anmeldedaten ein, um dich anzumelden. FSB verwendet sie einmal und speichert sie nicht."
-  },
-  "copy_264681c742": {
-    "message": "In 1Password speichern"
   },
   "entry_vault_signing_typed": {
     "message": "Anmeldung läuft"
@@ -4792,9 +4760,6 @@
   "copy_2a347f1933": {
     "message": "E-Mail oder Benutzername"
   },
-  "copy_50eb1b1291": {
-    "message": "Mit 1Password angemeldet"
-  },
   "copy_edfed2d184": {
     "message": "Bei $DOMAIN$ angemeldet",
     "placeholders": {
@@ -4803,9 +4768,6 @@
         "example": "example.com"
       }
     }
-  },
-  "copy_bb4e80e140": {
-    "message": "In 1Password gespeichert"
   },
   "copy_22b3467c1b": {
     "message": "Nicht gespeichert"
@@ -4841,9 +4803,6 @@
   "copy_007b25d9d1": {
     "message": "Du hast das Ausfüllen der Karte abgelehnt"
   },
-  "copy_4c3bff7c9b": {
-    "message": "Aus 1Password wurde nichts gelesen."
-  },
   "copy_db8bc38f4b": {
     "message": "Zeit zum Ausfüllen der Karte abgelaufen"
   },
@@ -4873,12 +4832,6 @@
   },
   "copy_b41f042ed0": {
     "message": "Der Tab ist auf eine andere Website gewechselt."
-  },
-  "copy_99955bb437": {
-    "message": "1Password ist nicht verbunden"
-  },
-  "copy_fb57653d59": {
-    "message": "FSB kann noch keine Anmeldungen oder Karten ausfüllen."
   },
   "copy_5cbafe67aa": {
     "message": "Tresor-Einstellungen öffnen"
@@ -5666,5 +5619,20 @@
   },
   "entry_vault_unlock_in_fsb": {
     "message": "in FSB entsperren"
+  },
+  "copy_eb1f34734a": {
+    "message": "Mit deinem Tresor angemeldet"
+  },
+  "copy_f9e5257885": {
+    "message": "In deinem Tresor gespeichert"
+  },
+  "copy_612116595f": {
+    "message": "Aus deinem Tresor wurde nichts gelesen."
+  },
+  "copy_83e84fdf99": {
+    "message": "Dein Tresor ist gesperrt"
+  },
+  "copy_c03af41478": {
+    "message": "Entsperre ihn, um dich anzumelden oder Karten auszufüllen."
   }
 }

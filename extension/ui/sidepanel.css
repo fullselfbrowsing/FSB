@@ -1883,10 +1883,10 @@ body[data-sidepanel-view="history"] .author-footer {
 }
 
 /* ==========================================================================
-   1Password prompts in the side panel (autopilot): account chooser, typing a
-   login once, the card fill check, and the result rows. Rules follow the
-   "FSB 1Password vault" design handoff (SidePanel board); every element
-   carries .vp, which holds the design tokens for the light and dark themes.
+   Vault prompts in the side panel (autopilot): unlocking the FSB vault, the
+   account chooser, typing a login once and saving it, the card fill check,
+   and the result rows. Every element carries .vp, which holds the design
+   tokens for the light and dark themes.
    ========================================================================== */
 .vp {
   --bg: #f6f4f0; --card: #ffffff; --card-2: #f2f0eb; --sunk: #efece6;

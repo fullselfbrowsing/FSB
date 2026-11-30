@@ -6071,7 +6071,14 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         if (currentStatusMessage) {
           updateStatusMessage('Login page detected...');
         }
-        showLoginPrompt(request.domain, request.fields, request.canSave === true, request.candidates);
+        showLoginPrompt(request.domain, request.fields, request.canSave === true, request.candidates, {
+          locked: request.vaultLocked === true,
+          legacy: request.legacy === true,
+          pinLength: request.pinLength,
+          typeCanSave: request.typeCanSave === true,
+          create: request.createVault === true,
+          retryAfterMs: request.retryAfterMs
+        });
         sendResponse({ received: true });
       }
       return;
@@ -6150,10 +6157,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 });
 
-// ---- 1Password prompts and result rows (autopilot) -------------------------
-// Design: the "FSB 1Password vault" handoff, SidePanel board. Every element
-// carries .vp (the design tokens in sidepanel.css). Rows and prompts show
-// metadata only: titles, usernames, sites, card brand and last 4.
+// ---- Vault prompts and result rows (autopilot) -----------------------------
+// The sign-in prompt, the card fill check and one chat row per outcome. Every
+// element carries .vp (the design tokens in sidepanel.css). Rows and prompts
+// show metadata only: titles, usernames, sites, card brand and last 4. What
+// the user types here never travels on chrome.runtime.sendMessage, which
+// every extension page receives: a PIN goes to the FSB vault over the
+// 'fsb-vault' port (vault/vault-service.js servePort), and a typed login to
+// the worker over the 'fsb-login-answer' port (background.js
+// fsbServeLoginAnswerPort).
 const VP_SVG = {
   lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"></rect><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"></path></svg>',
   eye: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"></path><circle cx="12" cy="12" r="2.8"></circle></svg>',
@@ -6167,7 +6179,73 @@ const VP_SVG = {
   clock: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>'
 };
 
+// How long one port call may take: an unlock can also bring over FSB
+// 0.9.95's vault.
+const VP_PORT_TIMEOUT_MS = 120000;
+
+// Posts one message on a port of its own to the service worker and resolves
+// its one reply. A worker that cannot be reached, closes the port without
+// answering or takes longer than VP_PORT_TIMEOUT_MS gives { ok: false,
+// errorCode: 'vault_unavailable' }. Never rejects; nothing here is logged.
+function vpPortCall(name, message) {
+  return new Promise((resolve) => {
+    const unavailable = { ok: false, errorCode: 'vault_unavailable' };
+    let port = null;
+    let done = false;
+    let timer = null;
+    const finish = (reply) => {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      try {
+        if (port) port.disconnect();
+      } catch (_error) {
+        // Already closed.
+      }
+      resolve(reply);
+    };
+    try {
+      port = chrome.runtime.connect({ name });
+    } catch (_error) {
+      finish(unavailable);
+      return;
+    }
+    timer = setTimeout(() => finish(unavailable), VP_PORT_TIMEOUT_MS);
+    port.onMessage.addListener((reply) => {
+      finish(reply && typeof reply === 'object' && typeof reply.ok === 'boolean' ? reply : unavailable);
+    });
+    port.onDisconnect.addListener(() => {
+      // Reading lastError keeps Chrome from reporting it as unchecked.
+      void chrome.runtime.lastError;
+      finish(unavailable);
+    });
+    try {
+      port.postMessage(message);
+    } catch (_error) {
+      finish(unavailable);
+    }
+  });
+}
+
+// One call to the FSB vault. The side panel may read the status, unlock,
+// set up and lock; the vault refuses anything else from it.
+function vpVaultCall(op, args) {
+  return vpPortCall('fsb-vault', { op, args: args && typeof args === 'object' ? args : {} });
+}
+
+// A runtime message that carries no secret (a skip, a chosen login's id,
+// "the vault opened"). A worker that is gone is not an error here.
+function vpSend(message) {
+  try {
+    const sent = chrome.runtime.sendMessage(message);
+    if (sent && typeof sent.catch === 'function') sent.catch(() => {});
+  } catch (_error) {
+    // The worker is gone.
+  }
+}
+
 function vpChip(field) {
+
   if (field === 'username') return spHtml('Username');
   if (field === 'password') return spHtml('Password');
   if (field === 'one-time-code') return spHtml('Code');
@@ -6184,25 +6262,225 @@ function vpChips(fields) {
   return chips.length ? `<div class="sp-chips">${chips.map((chip) => `<span class="fv-chip ok">${chip}</span>`).join('')}</div>` : '';
 }
 
-// A login page in an autopilot run. Several matching 1Password logins: pick
-// one (nothing to type), each named with its username and vault. Nothing
-// saved: type it once, and save it to 1Password when FSB has a vault for new
-// logins.
-function showLoginPrompt(domain, fields, canSave, candidates) {
+// A login page in an autopilot run (the LOGIN DETECTION HOOK in
+// background.js). vault says what the FSB vault needs: { locked, legacy,
+// pinLength, typeCanSave, create, retryAfterMs }.
+// - Locked: its PIN first ("Use the PIN from your old FSB vault" when the
+//   PIN is FSB 0.9.95's). Once the vault opens, the worker looks the site
+//   up again. "Type it instead" signs in without it, and saves nothing
+//   unless typeCanSave (the vault is open, only FSB 0.9.95's vault waited).
+// - Several matching logins: pick one (nothing to type), each named with
+//   its username and group.
+// - Nothing saved: type it once, and save it to the vault. With no vault
+//   yet (create), saving first asks for a new 6-digit PIN, typed twice, and
+//   the worker makes the vault with it. A vault is never made for a user
+//   name alone.
+function showLoginPrompt(domain, fields, canSave, candidates, vault) {
   const existing = document.getElementById('login-prompt');
-  if (existing) existing.remove();
+  if (existing) {
+    if (typeof existing._vpClose === 'function') existing._vpClose();
+    existing.remove();
+  }
 
   const container = document.createElement('div');
   container.className = 'vp sp-card fv-in';
   container.id = 'login-prompt';
   const safeDomain = domain ? escapeHtml(domain) : spHtml('this site');
-  const allowSave = canSave === true;
+  const asked = vault && typeof vault === 'object' ? vault : {};
+  const askedLength = Number(asked.pinLength);
+  const pinLength = askedLength >= 4 && askedLength <= 8 ? Math.floor(askedLength) : 6;
+  const newPinLength = 6;
+  const allowSave = canSave === true || asked.create === true;
   const options = Array.isArray(candidates) ? candidates.filter((c) => c && typeof c.id === 'string' && c.id) : [];
   let chosen = options[0] || null;
+  // Typing while the vault stays locked: nothing can be saved.
+  let lockedTyping = false;
+  let closed = false;
+  let busy = false;
+  let countdown = null;
   chatMessages.appendChild(container);
 
+  const find = (id) => (typeof container.querySelector === 'function' ? container.querySelector('#' + id) : null);
+  const on = (id, type, listener) => {
+    const node = find(id);
+    if (node) node.addEventListener(type, listener);
+    return node;
+  };
+
+  function stopCountdown() {
+    if (countdown) clearInterval(countdown);
+    countdown = null;
+  }
+
+  function close() {
+    closed = true;
+    stopCountdown();
+  }
+  container._vpClose = close;
+
+  // The prompt is done: take it away and show what FSB does next.
+  function finish(statusText) {
+    close();
+    container.remove();
+    if (statusText) addStatusMessage(statusText);
+  }
+
+  function skip() {
+    vpSend({ action: 'loginSkipped', sessionId: currentSessionId });
+    finish('');
+    addVaultRow({ outcome: 'skipped' });
+    addStatusMessage('Continuing...');
+  }
+
+  // The typed login goes to the worker over its own port, with the PIN
+  // for a new vault when the user chose one. The prompt closes at once.
+  function sendTyped(username, password, save, newPin) {
+    const answer = { sessionId: currentSessionId, username, password, save: save === true };
+    if (newPin) answer.newPin = newPin;
+    finish('Signing in...');
+    vpPortCall('fsb-login-answer', answer).then((reply) => {
+      // Nothing waited for it any more (two minutes passed, or the run
+      // ended): FSB carried on without it.
+      if (!reply || reply.ok !== true) addVaultRow({ outcome: 'skipped' });
+    });
+  }
+
+  // Keeps only digits in a PIN field, up to its length.
+  function digitsOnly(input, length) {
+    if (!input) return;
+    input.addEventListener('input', () => {
+      const digits = String(input.value || '').replace(/\D/g, '').slice(0, length);
+      if (digits !== input.value) input.value = digits;
+    });
+  }
+
+  // The error line under a PIN field is an alert, read out as it changes;
+  // quiet keeps a change silent (the seconds of a pause, after the first).
+  function showError(line, html, quiet) {
+    if (!line) return;
+    if (quiet) line.setAttribute('aria-live', 'off');
+    else line.removeAttribute('aria-live');
+    line.innerHTML = `${VP_SVG.warn}<span>${html}</span>`;
+    line.hidden = false;
+  }
+
+  function hideError(line) {
+    if (!line) return;
+    line.hidden = true;
+    line.innerHTML = '';
+    line.removeAttribute('aria-live');
+  }
+
+  function renderUnlock() {
+    stopCountdown();
+    busy = false;
+    let blockedUntil = 0;
+    container.innerHTML = `
+      <p class="sp-t">${spHtml('Unlock your FSB vault')}</p>
+      <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
+      <p class="sp-loc"><span>${asked.legacy === true ? spHtml('Use the PIN from your old FSB vault') : spHtml('It stays unlocked until you close the browser.')}</span></p>
+      <div class="sp-field first"><div class="box" style="height: 44px;"><input type="password" id="loginPromptPin" inputmode="numeric" pattern="[0-9]*" maxlength="${pinLength}" autocomplete="off" autocapitalize="off" spellcheck="false" ${spAttr('Enter PIN', 'placeholder,aria-label')} aria-describedby="loginPromptPinError"></div></div>
+      <p class="sp-loc" id="loginPromptPinError" role="alert" style="color: var(--err);" hidden></p>
+      <div class="sp-acts row">
+        <button type="button" class="fv-btn ghost tall" id="loginPromptSkip">${spHtml('Skip')}</button>
+        <button type="button" class="fv-btn primary tall" id="loginPromptUnlock" disabled>${spHtml('Unlock')}</button>
+      </div>
+      <div class="sp-acts" style="margin-top: 8px;">
+        <button type="button" class="fv-btn quiet tall" id="loginPromptTypeInstead">${spHtml('Type it instead')}</button>
+      </div>`;
+    const pinInput = find('loginPromptPin');
+    const unlockBtn = find('loginPromptUnlock');
+    const errorLine = find('loginPromptPinError');
+    const others = [find('loginPromptSkip'), find('loginPromptTypeInstead')];
+
+    const refresh = () => {
+      const blocked = blockedUntil > Date.now();
+      if (pinInput) pinInput.disabled = busy || blocked;
+      if (unlockBtn) unlockBtn.disabled = busy || blocked || !pinInput || pinInput.value.length !== pinLength;
+      others.forEach((button) => { if (button) button.disabled = busy; });
+    };
+    const focusPin = () => { if (pinInput && !pinInput.disabled) pinInput.focus(); };
+
+    // Too many wrong PINs: the field waits, with the seconds left.
+    const startCountdown = (retryAfterMs) => {
+      stopCountdown();
+      blockedUntil = Date.now() + Math.max(0, Number(retryAfterMs) || 0);
+      let first = true;
+      const tick = () => {
+        const left = Math.ceil((blockedUntil - Date.now()) / 1000);
+        if (left <= 0) {
+          stopCountdown();
+          blockedUntil = 0;
+          hideError(errorLine);
+          refresh();
+          focusPin();
+          return;
+        }
+        showError(errorLine, spHtml('Too many tries · wait $SECONDS$ s', { seconds: String(left) }), !first);
+        first = false;
+        refresh();
+      };
+      tick();
+      if (blockedUntil > Date.now()) countdown = setInterval(tick, 1000);
+    };
+
+    const unlock = async () => {
+      if (busy || !unlockBtn || unlockBtn.disabled) return;
+      const pin = pinInput.value;
+      pinInput.value = '';
+      busy = true;
+      unlockBtn.innerHTML = spHtml('Unlocking...');
+      hideError(errorLine);
+      refresh();
+      const result = await vpVaultCall('unlock', { pin });
+      if (closed) return;
+      busy = false;
+      if (result.ok) {
+        // The answer only says the vault opened; the worker looks the site
+        // up again.
+        vpSend({ action: 'loginVaultUnlocked', sessionId: currentSessionId });
+        finish('Signing in...');
+        return;
+      }
+      unlockBtn.innerHTML = spHtml('Unlock');
+      const code = result.errorCode;
+      if (code === 'vault_unlock_throttled' || Number(result.retryAfterMs) > 0) {
+        startCountdown(result.retryAfterMs);
+      } else if (code === 'vault_bad_pin' && typeof result.attemptsLeft === 'number') {
+        showError(errorLine, spHtml('Wrong PIN · tries left: $COUNT$', { count: String(result.attemptsLeft) }));
+      } else if (code === 'vault_bad_pin' || code === 'invalid_request') {
+        showError(errorLine, spHtml('Incorrect PIN'));
+      } else {
+        showError(errorLine, spHtml('Can\'t open your FSB vault'));
+      }
+      refresh();
+      focusPin();
+    };
+
+    digitsOnly(pinInput, pinLength);
+    if (pinInput) {
+      pinInput.addEventListener('input', refresh);
+      pinInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          unlock();
+        }
+      });
+    }
+    if (unlockBtn) unlockBtn.addEventListener('click', unlock);
+    on('loginPromptSkip', 'click', () => { if (!busy) skip(); });
+    on('loginPromptTypeInstead', 'click', () => {
+      if (busy) return;
+      lockedTyping = asked.typeCanSave !== true;
+      renderTyping();
+    });
+    if (Number(asked.retryAfterMs) > 0) startCountdown(asked.retryAfterMs);
+    refresh();
+    setTimeout(focusPin, 100);
+  }
+
   function chooseLabel() {
-    const button = document.getElementById('loginPromptChoose');
+    const button = find('loginPromptChoose');
     if (!button || !chosen) return;
     button.innerHTML = `<span>${spHtml('Sign in as $NAME$', { name: chosen.username || chosen.title || '' })}</span>`;
   }
@@ -6214,142 +6492,182 @@ function showLoginPrompt(domain, fields, canSave, candidates) {
       <div style="margin-top: 6px;">${options.map((c, i) => `
         <button type="button" class="sp-opt${i === 0 ? ' on' : ''}" aria-pressed="${i === 0 ? 'true' : 'false'}" data-index="${i}">
           <span class="fv-tile">${escapeHtml((String(c.title || c.username || '?').trim()[0] || '?').toUpperCase())}</span>
-          <span class="t"><b>${escapeHtml(c.title || '')}</b><span>${escapeHtml([c.username, c.vault].filter(Boolean).join(' · '))}</span></span>
+          <span class="t"><b>${escapeHtml(c.title || '')}</b><span>${escapeHtml([c.username, c.group].filter(Boolean).join(' · '))}</span></span>
           <span class="sp-radio"></span>
         </button>`).join('')}</div>
       <div class="sp-acts">
         <button type="button" class="fv-btn primary tall" id="loginPromptChoose"><span>${spHtml('Sign in as $NAME$', { name: chosen.username || chosen.title || '' })}</span></button>
-        <button type="button" class="fv-btn quiet" id="loginPromptTypeInstead">${spHtml('Type it instead')}</button>
+        <button type="button" class="fv-btn quiet tall" id="loginPromptTypeInstead">${spHtml('Type it instead')}</button>
       </div>`;
-    container.querySelectorAll('.sp-opt').forEach((option) => {
+    const optionButtons = typeof container.querySelectorAll === 'function' ? container.querySelectorAll('.sp-opt') : [];
+    optionButtons.forEach((option) => {
       option.addEventListener('click', () => {
         chosen = options[Number(option.dataset.index)] || chosen;
-        container.querySelectorAll('.sp-opt').forEach((other) => {
-          const on = other === option;
-          other.classList.toggle('on', on);
-          other.setAttribute('aria-pressed', on ? 'true' : 'false');
+        optionButtons.forEach((other) => {
+          const picked = other === option;
+          other.classList.toggle('on', picked);
+          other.setAttribute('aria-pressed', picked ? 'true' : 'false');
         });
         chooseLabel();
       });
     });
-    const chooseBtn = document.getElementById('loginPromptChoose');
-    if (chooseBtn) {
-      chooseBtn.addEventListener('click', () => {
-        if (!chosen) return;
-        chrome.runtime.sendMessage({ action: 'loginAccountChosen', sessionId: currentSessionId, itemId: chosen.id });
-        container.remove();
-        addStatusMessage('Signing in...');
-      });
-    }
-    const typeBtn = document.getElementById('loginPromptTypeInstead');
-    if (typeBtn) typeBtn.addEventListener('click', renderTyping);
+    on('loginPromptChoose', 'click', () => {
+      if (!chosen) return;
+      vpSend({ action: 'loginAccountChosen', sessionId: currentSessionId, itemId: chosen.id });
+      finish('Signing in...');
+    });
+    on('loginPromptTypeInstead', 'click', renderTyping);
   }
 
   function renderTyping() {
+    stopCountdown();
+    const offerSave = allowSave && !lockedTyping;
     container.innerHTML = `
       <p class="sp-t">${spHtml('Sign in')}</p>
       <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
       <div class="sp-field first"><div class="box"><input type="text" id="loginPromptUsername" ${spAttr('Email or username', 'placeholder')} autocomplete="username"></div></div>
       <div class="sp-field"><div class="box"><input type="password" id="loginPromptPassword" ${spAttr('Password', 'placeholder')} autocomplete="current-password"><button type="button" class="fv-icon-btn" id="loginPromptTogglePw" ${spAttr('Show password', 'aria-label')}>${VP_SVG.eye}</button></div></div>
-      ${allowSave ? `<div class="sp-save"><span>${spHtml('Save to 1Password')}</span><button type="button" class="fv-switch on" id="loginPromptSave" aria-pressed="true" ${spAttr('Save to 1Password', 'aria-label')}></button></div>` : ''}
+      ${offerSave ? `<div class="sp-save"><span>${spHtml('Save to FSB vault')}</span><button type="button" class="fv-switch on" id="loginPromptSave" aria-pressed="true" ${spAttr('Save to FSB vault', 'aria-label')}></button></div>` : ''}
+      ${lockedTyping ? `<p class="sp-loc"><span>${spHtml('Not saved · your FSB vault is locked')}</span></p>` : ''}
       <div class="sp-acts row">
         <button type="button" class="fv-btn ghost tall" id="loginPromptSkip">${spHtml('Skip')}</button>
         <button type="button" class="fv-btn primary tall" id="loginPromptSubmit">${spHtml('Sign in')}</button>
-      </div>`;
+      </div>
+      ${lockedTyping ? `<div class="sp-acts" style="margin-top: 8px;"><button type="button" class="fv-btn quiet tall" id="loginPromptUnlockInstead">${spHtml('Unlock your FSB vault instead')}</button></div>` : ''}`;
 
     setTimeout(() => {
-      const usernameInput = document.getElementById('loginPromptUsername');
+      const usernameInput = find('loginPromptUsername');
       if (usernameInput) usernameInput.focus();
     }, 100);
 
-    const toggleBtn = document.getElementById('loginPromptTogglePw');
-    if (toggleBtn) {
-      toggleBtn.addEventListener('click', () => {
-        const pwField = document.getElementById('loginPromptPassword');
-        if (pwField) pwField.type = pwField.type === 'password' ? 'text' : 'password';
-      });
-    }
+    on('loginPromptTogglePw', 'click', () => {
+      const pwField = find('loginPromptPassword');
+      if (pwField) pwField.type = pwField.type === 'password' ? 'text' : 'password';
+    });
 
-    const saveSwitch = document.getElementById('loginPromptSave');
-    if (saveSwitch) {
-      saveSwitch.addEventListener('click', () => {
-        const on = !saveSwitch.classList.contains('on');
-        saveSwitch.classList.toggle('on', on);
-        saveSwitch.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
-    }
+    const saveSwitch = on('loginPromptSave', 'click', () => {
+      const turnedOn = !saveSwitch.classList.contains('on');
+      saveSwitch.classList.toggle('on', turnedOn);
+      saveSwitch.setAttribute('aria-pressed', turnedOn ? 'true' : 'false');
+    });
 
-    const submitBtn = document.getElementById('loginPromptSubmit');
-    if (submitBtn) {
-      submitBtn.addEventListener('click', () => {
-        const username = document.getElementById('loginPromptUsername')?.value?.trim();
-        const password = document.getElementById('loginPromptPassword')?.value;
-        const saveNode = document.getElementById('loginPromptSave');
-        const save = allowSave && !!(saveNode && saveNode.classList.contains('on'));
-        if (!username && !password) return;
-        chrome.runtime.sendMessage({
-          action: 'loginFormSubmitted',
-          sessionId: currentSessionId,
-          domain: domain,
-          credentials: { username, password },
-          save: save
-        });
-        container.remove();
-        addStatusMessage('Signing in...');
-      });
-    }
+    const submit = () => {
+      const usernameInput = find('loginPromptUsername');
+      const passwordInput = find('loginPromptPassword');
+      const username = String((usernameInput && usernameInput.value) || '').trim();
+      const password = String((passwordInput && passwordInput.value) || '');
+      if (!username && !password) return;
+      const save = offerSave && !!(saveSwitch && saveSwitch.classList.contains('on'));
+      // No vault yet: saving makes one, with a PIN chosen first.
+      if (save && asked.create === true && password) {
+        renderCreate(username, password);
+        return;
+      }
+      sendTyped(username, password, save && password !== '', '');
+    };
+    const submitBtn = on('loginPromptSubmit', 'click', submit);
 
-    const skipBtn = document.getElementById('loginPromptSkip');
-    if (skipBtn) {
-      skipBtn.addEventListener('click', () => {
-        chrome.runtime.sendMessage({ action: 'loginSkipped', sessionId: currentSessionId });
-        container.remove();
-        addVaultRow({ outcome: 'skipped' });
-        addStatusMessage('Continuing...');
-      });
-    }
+    on('loginPromptSkip', 'click', skip);
+    on('loginPromptUnlockInstead', 'click', () => {
+      lockedTyping = false;
+      renderUnlock();
+    });
 
-    const pwField = document.getElementById('loginPromptPassword');
+    const pwField = find('loginPromptPassword');
     if (pwField) {
       pwField.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
-          submitBtn?.click();
+          if (submitBtn) submitBtn.click();
         }
       });
     }
   }
 
-  if (options.length > 1) renderChooser();
+  // The first save makes the vault: a new PIN, typed twice. The typed login
+  // waits in this prompt only until Save or Not now.
+  function renderCreate(username, password) {
+    container.innerHTML = `
+      <p class="sp-t">${spHtml('Save this login?')}</p>
+      <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
+      <p class="sp-loc"><span>${spHtml('Choose a 6-digit PIN for your FSB vault. FSB asks for it once each time you open the browser.')}</span></p>
+      <div class="sp-field first"><div class="box" style="height: 44px;"><input type="password" id="loginPromptNewPin" inputmode="numeric" pattern="[0-9]*" maxlength="${newPinLength}" autocomplete="off" autocapitalize="off" spellcheck="false" ${spAttr('Choose a PIN', 'placeholder,aria-label')}></div></div>
+      <div class="sp-field"><div class="box" style="height: 44px;"><input type="password" id="loginPromptRepeatPin" inputmode="numeric" pattern="[0-9]*" maxlength="${newPinLength}" autocomplete="off" autocapitalize="off" spellcheck="false" ${spAttr('Confirm PIN', 'placeholder,aria-label')} aria-describedby="loginPromptCreateError"></div></div>
+      <p class="sp-loc" id="loginPromptCreateError" role="alert" style="color: var(--err);" hidden></p>
+      <div class="sp-acts row">
+        <button type="button" class="fv-btn ghost tall" id="loginPromptNotNow">${spHtml('Not now')}</button>
+        <button type="button" class="fv-btn primary tall" id="loginPromptSavePin" disabled>${spHtml('Save')}</button>
+      </div>`;
+    const newPin = find('loginPromptNewPin');
+    const repeatPin = find('loginPromptRepeatPin');
+    const saveBtn = find('loginPromptSavePin');
+    const errorLine = find('loginPromptCreateError');
+    const complete = (input) => !!input && input.value.length === newPinLength;
+    const refresh = () => { if (saveBtn) saveBtn.disabled = !complete(newPin) || !complete(repeatPin); };
+    const save = () => {
+      if (!saveBtn || saveBtn.disabled) return;
+      const pin = newPin.value;
+      const again = repeatPin.value;
+      newPin.value = '';
+      repeatPin.value = '';
+      if (pin !== again) {
+        showError(errorLine, spHtml('PINs do not match'));
+        refresh();
+        newPin.focus();
+        return;
+      }
+      sendTyped(username, password, true, pin);
+    };
+    [newPin, repeatPin].forEach((input) => {
+      digitsOnly(input, newPinLength);
+      if (!input) return;
+      input.addEventListener('input', () => {
+        hideError(errorLine);
+        refresh();
+      });
+      input.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        if (input === newPin && complete(newPin) && repeatPin) repeatPin.focus();
+        else save();
+      });
+    });
+    if (saveBtn) saveBtn.addEventListener('click', save);
+    on('loginPromptNotNow', 'click', () => sendTyped(username, password, false, ''));
+    setTimeout(() => { if (newPin) newPin.focus(); }, 100);
+  }
+
+  if (asked.locked === true) renderUnlock();
+  else if (options.length > 1) renderChooser();
   else renderTyping();
   scrollToBottom();
 }
 
-// One row in the chat per 1Password outcome, never a value.
+// One row in the chat per vault outcome, never a value.
 function vaultRowSpec(row) {
   const site = typeof row.domain === 'string' && row.domain ? row.domain : { english: 'this site' };
   switch (row.outcome) {
-    case 'signed_in_1p':
-      return { tone: 'ok', icon: VP_SVG.ok, title: spHtml('Signed in with 1Password'),
+    case 'signed_in_vault':
+      return { tone: 'ok', icon: VP_SVG.ok, title: spHtml('Signed in from your vault'),
         sub: escapeHtml([row.title, row.username].filter(Boolean).join(' · ')), chips: vpChips(row.chips) };
     case 'signed_in_typed':
       return { tone: 'ok', icon: VP_SVG.ok, title: spHtml('Signed in on $DOMAIN$', { domain: site }),
-        sub: row.saved === true ? spHtml('Saved to 1Password') : spHtml('Not saved') };
+        sub: row.saved === true ? spHtml('Saved to your vault') : spHtml('Not saved') };
     case 'skipped':
       return { tone: '', icon: VP_SVG.skip, title: spHtml('Skipped the sign-in'), sub: spHtml('FSB carries on without it.') };
     case 'card_filled':
       return { tone: 'vault', icon: VP_SVG.card, title: spHtml('Card filled on $DOMAIN$', { domain: site }),
         sub: spHtml('$CARD$ · $LAST4$. Review and pay.', { card: row.title || row.brand || '', last4: row.last4 || '' }) };
     case 'card_declined':
-      return { tone: 'err', icon: VP_SVG.err, title: spHtml('You declined the card fill'), sub: spHtml('Nothing was read from 1Password.') };
+      return { tone: 'err', icon: VP_SVG.err, title: spHtml('You declined the card fill'), sub: spHtml('Nothing was read from your vault.') };
     case 'card_timeout':
-      return { tone: 'err', icon: VP_SVG.err, title: spHtml('The card fill timed out'), sub: spHtml('Nothing was read from 1Password.') };
+      return { tone: 'err', icon: VP_SVG.err, title: spHtml('The card fill timed out'), sub: spHtml('Nothing was read from your vault.') };
     case 'not_https':
       return { tone: 'warn', icon: VP_SVG.warn, title: spHtml('Not filled on $DOMAIN$', { domain: site }), sub: spHtml('The page isn\'t https.') };
     case 'page_changed':
       return { tone: 'warn', icon: VP_SVG.moved, title: spHtml('Page changed, nothing filled'), sub: spHtml('The tab moved to another site.') };
-    case 'not_connected':
-      return { tone: 'err', icon: VP_SVG.key, title: spHtml('1Password isn\'t connected'), sub: spHtml('FSB can\'t sign in or fill cards yet.'),
+    case 'vault_locked':
+      return { tone: 'vault', icon: VP_SVG.key, title: spHtml('Your vault is locked'), sub: spHtml('Unlock it to sign in or fill cards.'),
         action: spHtml('Open Vault settings'), onAction: () => openControlPanelSection('vault') };
     default:
       return null;
@@ -7079,11 +7397,15 @@ function spHtml(english, subs) {
 }
 
 // An attribute for an HTML template, such as a tooltip or placeholder. The
-// data-i18n-attr key lets apply() rewrite it after a language change.
+// data-i18n-attr key lets apply() rewrite it after a language change. name
+// may list several attributes that show the same line, such as
+// 'placeholder,aria-label'.
 function spAttr(english, name) {
-  const attr = name + '="' + escapeAttr(spLine(english)) + '"';
+  const names = String(name).split(',');
+  const text = escapeAttr(spLine(english));
+  const attrs = names.map((one) => one + '="' + text + '"').join(' ');
   const key = spExactKey(english);
-  return key ? attr + ' data-i18n-attr="' + name + ':' + escapeAttr(key) + '"' : attr;
+  return key ? attrs + ' data-i18n-attr="' + names.map((one) => one + ':' + escapeAttr(key)).join(',') + '"' : attrs;
 }
 
 // Side panel copy from the exact maps (ui-locale.js and copy-exact.js).

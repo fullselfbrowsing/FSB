@@ -2663,7 +2663,7 @@ async function runAgentIteration(sessionId, options) {
               ? function(verb, params, tabId) { return executeCDPToolDirect({ tool: verb, params: params }, tabId); }
               : null,
             dataHandler: handleDataTool,
-            // Side-panel rows a tool posts (1Password outcomes) name their session.
+            // Side-panel rows a tool posts (vault outcomes) name their session.
             sessionId: sessionId
           });
         } finally {

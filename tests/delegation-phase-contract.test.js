@@ -181,8 +181,6 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node --test tests/content-click-single-activation.test.js',
   'node tests/onboarding-depth-adopt.test.js',
   'node tests/onepassword-broker.test.js',
-  'node tests/onepassword-client.test.js',
-  'node tests/onepassword-credential-sheet.test.js',
   'node tests/dashboard-sunset.test.js',
   'node tests/vault-vendored-libs.test.js',
   'node tests/vault-site-match.test.js',
@@ -196,6 +194,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/vault-fill.test.js',
   'node tests/vault-credential-sheet.test.js',
   'node tests/vault-read-guard.test.js',
+  'node tests/vault-autopilot-login.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

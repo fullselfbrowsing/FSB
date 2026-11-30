@@ -633,13 +633,14 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // (side-panel active tab handed to the delegated agent) adds one -> 333.
   // The retained debugger session manager adds one shared load -> 334.
   // Deleting the four commented-out background-agent loads drops it to 330.
-  // The 1Password client (utils/onepassword-client.js) adds one load, and
+  // A credential client that asked the FSB local server added one load, and
   // retiring the Live Dashboard removes the three relay loads (lz-string, the
   // stream protocol bundle and the relay client) plus one comment that named
   // the relay -> 327. The FSB vault (its three libraries and seven modules)
-  // loads in one call -> 328; deleting the 1Password client takes it back.
+  // loads in one call -> 328, and deleting that credential client, whose
+  // logins and cards the vault now holds, takes it back to 327.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 328, 'background.js importScripts count includes the retained debugger session manager');
+  passAssertEqual(importScriptsCount, 327, 'background.js importScripts count includes the retained debugger session manager');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -687,11 +688,11 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // shared model discovery add two more call sites -> 328. The delegation tab
   // seed is call site 329. The debugger session manager is call site 330.
   // Deleting the four commented-out background-agent loads drops it to 326.
-  // The 1Password client adds one call site, and retiring the Live Dashboard
+  // The credential client adds one call site, and retiring the Live Dashboard
   // removes the three relay loads -> 324. The FSB vault's single load is
-  // call site 325; deleting the 1Password client takes it back to 324.
+  // call site 325; deleting the credential client takes it back to 324.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  passAssertEqual(importScriptsCallSites, 325, 'background.js importScripts() call sites include the retained debugger session manager');
+  passAssertEqual(importScriptsCallSites, 324, 'background.js importScripts() call sites include the retained debugger session manager');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));

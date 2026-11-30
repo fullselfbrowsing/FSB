@@ -4607,40 +4607,14 @@
       }
     }
   },
-  "panel_88c976fabd": {
-    "message": "FSB は 1Password のログイン情報でサインインします。FSB 自体はパスワードを保存しません。"
-  },
   "panel_5c0a336c67": {
     "message": "FSB が読み取れる保管庫を選んでください。FSB 専用の保管庫が最も安全です。"
   },
   "panel_0f5320398c": {
     "message": "古い保管庫を削除"
   },
-  "panel_c6e98715b7": {
-    "message": "FSB は、入力のたびにあなたが承認した後で、1Password のクレジットカードで支払いフォームに入力します。"
-  },
-  "panel_4875f94fbf": {
-    "message": "カードを使うには、「パスワード」で 1Password を接続してください。"
-  },
-  "panel_6b033a4f5e": {
-    "message": "1Password はデスクトップアプリ経由で接続されています ($ACCOUNT$)。",
-    "placeholders": {
-      "account": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_881be2da38": {
-    "message": "1Password はサービスアカウントで接続されています。"
-  },
-  "panel_d41e4d121e": {
-    "message": "1Password は接続されていません。"
-  },
   "panel_5848961ce6": {
     "message": "設定を完了するには、FSB が使える保管庫を選んでください。"
-  },
-  "panel_a94d6f85db": {
-    "message": "接続しています... 求められたら 1Password アプリで FSB を承認してください。"
   },
   "panel_5df84a7380": {
     "message": "移動されず FSB に残した項目: $COUNT$",
@@ -4656,14 +4630,8 @@
   "panel_f44f4aefa8": {
     "message": "移動しています..."
   },
-  "copy_fd0873e284": {
-    "message": "サインインするには認証情報を入力してください。FSB は次回のために 1Password に保存できます。"
-  },
   "copy_751ac3de88": {
     "message": "サインインするには認証情報を入力してください。FSB は一度だけ使用し、保存しません。"
-  },
-  "copy_264681c742": {
-    "message": "1Password に保存"
   },
   "entry_vault_signing_typed": {
     "message": "サインイン中"
@@ -4792,9 +4760,6 @@
   "copy_2a347f1933": {
     "message": "メールアドレスまたはユーザー名"
   },
-  "copy_50eb1b1291": {
-    "message": "1Password でサインインしました"
-  },
   "copy_edfed2d184": {
     "message": "$DOMAIN$ にサインインしました",
     "placeholders": {
@@ -4803,9 +4768,6 @@
         "example": "example.com"
       }
     }
-  },
-  "copy_bb4e80e140": {
-    "message": "1Password に保存しました"
   },
   "copy_22b3467c1b": {
     "message": "保存していません"
@@ -4841,9 +4803,6 @@
   "copy_007b25d9d1": {
     "message": "カードの入力を拒否しました"
   },
-  "copy_4c3bff7c9b": {
-    "message": "1Password からは何も読み取っていません。"
-  },
   "copy_db8bc38f4b": {
     "message": "カードの入力がタイムアウトしました"
   },
@@ -4873,12 +4832,6 @@
   },
   "copy_b41f042ed0": {
     "message": "タブが別のサイトに移動しました。"
-  },
-  "copy_99955bb437": {
-    "message": "1Password が接続されていません"
-  },
-  "copy_fb57653d59": {
-    "message": "FSB はまだサインインやカードの入力ができません。"
   },
   "copy_5cbafe67aa": {
     "message": "保管庫の設定を開く"
@@ -5666,5 +5619,20 @@
   },
   "entry_vault_unlock_in_fsb": {
     "message": "FSB でロックを解除してください"
+  },
+  "copy_eb1f34734a": {
+    "message": "保管庫のログイン情報でサインインしました"
+  },
+  "copy_f9e5257885": {
+    "message": "保管庫に保存しました"
+  },
+  "copy_612116595f": {
+    "message": "保管庫からは何も読み取っていません。"
+  },
+  "copy_83e84fdf99": {
+    "message": "保管庫がロックされています"
+  },
+  "copy_c03af41478": {
+    "message": "サインインやカードの入力には、ロックを解除してください。"
   }
 }

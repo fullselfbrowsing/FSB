@@ -5,7 +5,8 @@
  * context: elements parsed from real HTML, with ids, classes, attributes,
  * dataset, hidden, value (clearing a file input empties its files),
  * checked (a radio button unchecks the others of its name), disabled,
- * text, focus, events that
+ * text, innerHTML (set: parsed like the page's HTML; get: the children
+ * written out again), focus, events that
  * bubble to the document, closest() and querySelectorAll() for simple
  * selectors (tag, #id, .class, [attr] and [attr="value"], comma lists).
  *
@@ -236,6 +237,14 @@ class Element extends Node {
 
   get children() { return this.childNodes.filter((child) => child.nodeType === 1); }
 
+  get innerHTML() { return this.childNodes.map(serialize).join(''); }
+
+  set innerHTML(html) {
+    for (const child of this.childNodes) child.parentNode = null;
+    this.childNodes = [];
+    parseInto(this.ownerDocument, this, String(html == null ? '' : html));
+  }
+
   get offsetParent() {
     for (let current = this; current && current.nodeType === 1; current = current.parentNode) {
       if (current.hidden || current.classList.contains('hidden')) return null;
@@ -344,6 +353,21 @@ function dispatch(target, event) {
     if (event.propagationStopped || event.bubbles === false) break;
   }
   return !event.defaultPrevented;
+}
+
+function escapeText(text) {
+  return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// A node written out as HTML: attributes in the order they were set.
+function serialize(node) {
+  if (node.nodeType === 3) return escapeText(node.textContent);
+  if (node.nodeType !== 1) return '';
+  const tag = node.tagName.toLowerCase();
+  const attrs = Array.from(node.attributes.entries())
+    .map(([name, value]) => ' ' + name + '="' + escapeText(value).replace(/"/g, '&quot;') + '"').join('');
+  if (VOID.has(tag)) return '<' + tag + attrs + '>';
+  return '<' + tag + attrs + '>' + node.childNodes.map(serialize).join('') + '</' + tag + '>';
 }
 
 // Tokenizes well-formed HTML into the element tree under parent.

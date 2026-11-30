@@ -4607,40 +4607,14 @@
       }
     }
   },
-  "panel_88c976fabd": {
-    "message": "FSB 使用你 1Password 中的登入資訊登入。FSB 本身不儲存任何密碼。"
-  },
   "panel_5c0a336c67": {
     "message": "選擇 FSB 可以讀取的保險庫。僅供 FSB 使用的保險庫最安全。"
   },
   "panel_0f5320398c": {
     "message": "刪除舊保險庫"
   },
-  "panel_c6e98715b7": {
-    "message": "每次填寫前經你核准後，FSB 會用你 1Password 中的信用卡填寫結帳表單。"
-  },
-  "panel_4875f94fbf": {
-    "message": "請在「密碼」中連接 1Password 以使用你的卡片。"
-  },
-  "panel_6b033a4f5e": {
-    "message": "1Password 已透過桌面應用程式連線（$ACCOUNT$）。",
-    "placeholders": {
-      "account": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_881be2da38": {
-    "message": "1Password 已透過服務帳號連線。"
-  },
-  "panel_d41e4d121e": {
-    "message": "1Password 尚未連線。"
-  },
   "panel_5848961ce6": {
     "message": "請選擇 FSB 可以使用的保險庫以完成設定。"
-  },
-  "panel_a94d6f85db": {
-    "message": "正在連線... 如有提示，請在 1Password 應用程式中核准 FSB。"
   },
   "panel_5df84a7380": {
     "message": "未移動並保留在 FSB 中：$COUNT$",
@@ -4656,14 +4630,8 @@
   "panel_f44f4aefa8": {
     "message": "正在移動..."
   },
-  "copy_fd0873e284": {
-    "message": "輸入憑證以登入。FSB 可以將其儲存至 1Password 供下次使用。"
-  },
   "copy_751ac3de88": {
     "message": "輸入憑證以登入。FSB 只使用一次，不會儲存。"
-  },
-  "copy_264681c742": {
-    "message": "儲存至 1Password"
   },
   "entry_vault_signing_typed": {
     "message": "正在登入"
@@ -4792,9 +4760,6 @@
   "copy_2a347f1933": {
     "message": "電子郵件或使用者名稱"
   },
-  "copy_50eb1b1291": {
-    "message": "已使用 1Password 登入"
-  },
   "copy_edfed2d184": {
     "message": "已登入 $DOMAIN$",
     "placeholders": {
@@ -4803,9 +4768,6 @@
         "example": "example.com"
       }
     }
-  },
-  "copy_bb4e80e140": {
-    "message": "已儲存至 1Password"
   },
   "copy_22b3467c1b": {
     "message": "未儲存"
@@ -4841,9 +4803,6 @@
   "copy_007b25d9d1": {
     "message": "你拒絕了填入卡片"
   },
-  "copy_4c3bff7c9b": {
-    "message": "未從 1Password 讀取任何內容。"
-  },
   "copy_db8bc38f4b": {
     "message": "填入卡片已逾時"
   },
@@ -4873,12 +4832,6 @@
   },
   "copy_b41f042ed0": {
     "message": "分頁已移到其他網站。"
-  },
-  "copy_99955bb437": {
-    "message": "1Password 未連線"
-  },
-  "copy_fb57653d59": {
-    "message": "FSB 暫時無法登入或填入卡片。"
   },
   "copy_5cbafe67aa": {
     "message": "開啟保險庫設定"
@@ -5666,5 +5619,20 @@
   },
   "entry_vault_unlock_in_fsb": {
     "message": "請在 FSB 中解除鎖定"
+  },
+  "copy_eb1f34734a": {
+    "message": "已使用你的保險庫登入"
+  },
+  "copy_f9e5257885": {
+    "message": "已儲存至你的保險庫"
+  },
+  "copy_612116595f": {
+    "message": "未從你的保險庫讀取任何內容。"
+  },
+  "copy_83e84fdf99": {
+    "message": "你的保險庫已鎖定"
+  },
+  "copy_c03af41478": {
+    "message": "解除鎖定後即可登入或填入卡片。"
   }
 }

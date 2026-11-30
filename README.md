@@ -450,7 +450,7 @@ graph TB
 - **AI layer** (`extension/ai/`): universal OpenAI-compatible request engine, provider settings, model discovery, tool definitions, transcripts, and action history.
 - **Memory** (`extension/lib/memory/`): stores episodic, semantic, and procedural records, then retrieves relevant prior context for later tasks.
 - **Visualization** (`extension/lib/visualization/`): D3/site graph views for guide and memory exploration.
-- **Secrets** (`extension/config/secure-config.js`, `extension/utils/onepassword-client.js`, `mcp/src/onepassword/`): encrypts API keys in Chrome storage; logins and cards come from the user's 1Password through the local MCP server.
+- **Secrets** (`extension/config/secure-config.js`, `extension/vault/`): encrypts API keys in Chrome storage; logins and cards live in the FSB vault, a KeePass (KDBX 4) database the extension keeps on this device.
 - **MCP package** (`mcp/`): TypeScript server that translates MCP calls into extension bridge messages.
 
 ### Automation Flow

@@ -445,19 +445,21 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler, sessionId
       }
 
       case 'fill_credential': {
-        // 1Password fill. The login is chosen from the tab's real URL (any
-        // `domain` the model passes is ignored) and an optional credential_id.
-        // Username, password, and one-time code go background -> content only
-        // and never appear in tool_use params or this result.
-        const onePassword = (typeof globalThis !== 'undefined' && globalThis.fsbOnePassword) || null;
-        if (!onePassword) {
-          return makeResult({ success: false, error: '1Password support is not available' });
+        // A login from the FSB vault (vault/vault-fill.js). The login is
+        // chosen from the tab's real URL (any `domain` the model passes is
+        // ignored) and an optional credential_id. Username, password, and
+        // one-time code go background -> content only and never appear in
+        // tool_use params or this result. Nothing is asked on the page: a
+        // locked vault answers vault_locked.
+        const vaultFill = (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
+        if (!vaultFill) {
+          return makeResult({ success: false, error: 'The FSB vault is not available' });
         }
         const itemId = typeof params?.credential_id === 'string' ? params.credential_id
           : (typeof params?.credentialId === 'string' ? params.credentialId : undefined);
         // Same contract as the MCP tool: several matching logins (personal and
         // work, say) fail with candidates instead of typing the newest one.
-        const fill = await onePassword.fillLoginInTab(
+        const fill = await vaultFill.fillLoginInTab(
           tabId,
           { itemId, requireUnique: true },
           (targetTabId, message) => chrome.tabs.sendMessage(targetTabId, message)
@@ -479,8 +481,9 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler, sessionId
       }
 
       case 'fill_payment_method': {
-        // 1Password card fill. The model sends only {paymentMethodId}; the side
-        // panel confirms brand, last 4, and merchant before the card is read.
+        // A card from the FSB vault. The model sends only {paymentMethodId};
+        // the side panel confirms brand, last 4, and merchant before the card
+        // is read.
         const pmId = params?.paymentMethodId;
         if (!pmId) {
           return makeResult({ success: false, error: 'fill_payment_method requires paymentMethodId parameter' });
@@ -496,11 +499,11 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler, sessionId
             result: { errorCode: 'payments_disabled' }
           });
         }
-        const onePassword = (typeof globalThis !== 'undefined' && globalThis.fsbOnePassword) || null;
-        if (!onePassword) {
-          return makeResult({ success: false, error: '1Password support is not available' });
+        const vaultFill = (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
+        if (!vaultFill) {
+          return makeResult({ success: false, error: 'The FSB vault is not available' });
         }
-        const fill = await onePassword.fillCardInTab(
+        const fill = await vaultFill.fillCardInTab(
           tabId,
           String(pmId),
           (targetTabId, message) => chrome.tabs.sendMessage(targetTabId, message)
@@ -511,7 +514,7 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler, sessionId
           : fill.reason === 'timeout' ? { outcome: 'card_timeout' }
           : fill.errorCode === 'card_requires_https' ? { outcome: 'not_https', domain: fill.merchantDomain || '' }
           : fill.errorCode === 'merchant_changed' ? { outcome: 'page_changed' }
-          : /^onepassword_(not_configured|no_vaults|bridge_offline|bridge_unpaired|server_outdated)$/.test(String(fill.errorCode || '')) ? { outcome: 'not_connected' }
+          : fill.errorCode === 'vault_locked' ? { outcome: 'vault_locked' }
           : null;
         if (cardRow) chrome.runtime.sendMessage({ action: 'vaultResultRow', sessionId: sessionId || null, row: cardRow }).catch(() => {});
         if (fill.declined) {

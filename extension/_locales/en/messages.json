@@ -4607,40 +4607,14 @@
       }
     }
   },
-  "panel_88c976fabd": {
-    "message": "FSB signs in with logins from your 1Password. FSB itself stores no passwords."
-  },
   "panel_5c0a336c67": {
     "message": "Choose the vaults FSB may read. A vault used only by FSB is safest."
   },
   "panel_0f5320398c": {
     "message": "Delete old vault"
   },
-  "panel_c6e98715b7": {
-    "message": "FSB fills checkout forms with credit cards from your 1Password, after you approve each fill."
-  },
-  "panel_4875f94fbf": {
-    "message": "Connect 1Password in Passwords to use your cards."
-  },
-  "panel_6b033a4f5e": {
-    "message": "1Password is connected through the desktop app ($ACCOUNT$).",
-    "placeholders": {
-      "account": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_881be2da38": {
-    "message": "1Password is connected with a service account."
-  },
-  "panel_d41e4d121e": {
-    "message": "1Password is not connected."
-  },
   "panel_5848961ce6": {
     "message": "Choose the vaults FSB may use to finish setup."
-  },
-  "panel_a94d6f85db": {
-    "message": "Connecting... Approve FSB in the 1Password app if asked."
   },
   "panel_5df84a7380": {
     "message": "Not moved and kept in FSB: $COUNT$",
@@ -4656,14 +4630,8 @@
   "panel_f44f4aefa8": {
     "message": "Moving..."
   },
-  "copy_fd0873e284": {
-    "message": "Enter your credentials to sign in. FSB can save them to 1Password for next time."
-  },
   "copy_751ac3de88": {
     "message": "Enter your credentials to sign in. FSB uses them once and does not store them."
-  },
-  "copy_264681c742": {
-    "message": "Save to 1Password"
   },
   "entry_vault_signing_typed": {
     "message": "Signing in"
@@ -4792,9 +4760,6 @@
   "copy_2a347f1933": {
     "message": "Email or username"
   },
-  "copy_50eb1b1291": {
-    "message": "Signed in with 1Password"
-  },
   "copy_edfed2d184": {
     "message": "Signed in on $DOMAIN$",
     "placeholders": {
@@ -4803,9 +4768,6 @@
         "example": "example.com"
       }
     }
-  },
-  "copy_bb4e80e140": {
-    "message": "Saved to 1Password"
   },
   "copy_22b3467c1b": {
     "message": "Not saved"
@@ -4841,9 +4803,6 @@
   "copy_007b25d9d1": {
     "message": "You declined the card fill"
   },
-  "copy_4c3bff7c9b": {
-    "message": "Nothing was read from 1Password."
-  },
   "copy_db8bc38f4b": {
     "message": "The card fill timed out"
   },
@@ -4873,12 +4832,6 @@
   },
   "copy_b41f042ed0": {
     "message": "The tab moved to another site."
-  },
-  "copy_99955bb437": {
-    "message": "1Password isn't connected"
-  },
-  "copy_fb57653d59": {
-    "message": "FSB can't sign in or fill cards yet."
   },
   "copy_5cbafe67aa": {
     "message": "Open Vault settings"
@@ -5666,5 +5619,20 @@
   },
   "entry_vault_unlock_in_fsb": {
     "message": "unlock it in FSB"
+  },
+  "copy_eb1f34734a": {
+    "message": "Signed in from your vault"
+  },
+  "copy_f9e5257885": {
+    "message": "Saved to your vault"
+  },
+  "copy_612116595f": {
+    "message": "Nothing was read from your vault."
+  },
+  "copy_83e84fdf99": {
+    "message": "Your vault is locked"
+  },
+  "copy_c03af41478": {
+    "message": "Unlock it to sign in or fill cards."
   }
 }

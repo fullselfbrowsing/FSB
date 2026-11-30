@@ -4607,40 +4607,14 @@
       }
     }
   },
-  "panel_88c976fabd": {
-    "message": "FSB 使用你 1Password 中的登录信息登录。FSB 本身不存储任何密码。"
-  },
   "panel_5c0a336c67": {
     "message": "选择 FSB 可以读取的保险库。仅供 FSB 使用的保险库最安全。"
   },
   "panel_0f5320398c": {
     "message": "删除旧保险库"
   },
-  "panel_c6e98715b7": {
-    "message": "每次填写前经你批准后，FSB 会用你 1Password 中的信用卡填写结账表单。"
-  },
-  "panel_4875f94fbf": {
-    "message": "请在“密码”中连接 1Password 以使用你的卡片。"
-  },
-  "panel_6b033a4f5e": {
-    "message": "1Password 已通过桌面应用连接（$ACCOUNT$）。",
-    "placeholders": {
-      "account": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_881be2da38": {
-    "message": "1Password 已通过服务账户连接。"
-  },
-  "panel_d41e4d121e": {
-    "message": "1Password 未连接。"
-  },
   "panel_5848961ce6": {
     "message": "请选择 FSB 可以使用的保险库以完成设置。"
-  },
-  "panel_a94d6f85db": {
-    "message": "正在连接... 如有提示，请在 1Password 应用中批准 FSB。"
   },
   "panel_5df84a7380": {
     "message": "未迁移并保留在 FSB 中：$COUNT$",
@@ -4656,14 +4630,8 @@
   "panel_f44f4aefa8": {
     "message": "正在迁移..."
   },
-  "copy_fd0873e284": {
-    "message": "输入凭据以登录。FSB 可以将其保存到 1Password 以便下次使用。"
-  },
   "copy_751ac3de88": {
     "message": "输入凭据以登录。FSB 只使用一次，不会存储。"
-  },
-  "copy_264681c742": {
-    "message": "保存到 1Password"
   },
   "entry_vault_signing_typed": {
     "message": "正在登录"
@@ -4792,9 +4760,6 @@
   "copy_2a347f1933": {
     "message": "邮箱或用户名"
   },
-  "copy_50eb1b1291": {
-    "message": "已使用 1Password 登录"
-  },
   "copy_edfed2d184": {
     "message": "已登录 $DOMAIN$",
     "placeholders": {
@@ -4803,9 +4768,6 @@
         "example": "example.com"
       }
     }
-  },
-  "copy_bb4e80e140": {
-    "message": "已保存到 1Password"
   },
   "copy_22b3467c1b": {
     "message": "未保存"
@@ -4841,9 +4803,6 @@
   "copy_007b25d9d1": {
     "message": "你拒绝了填写银行卡"
   },
-  "copy_4c3bff7c9b": {
-    "message": "未从 1Password 读取任何内容。"
-  },
   "copy_db8bc38f4b": {
     "message": "填写银行卡已超时"
   },
@@ -4873,12 +4832,6 @@
   },
   "copy_b41f042ed0": {
     "message": "标签页已转到其他网站。"
-  },
-  "copy_99955bb437": {
-    "message": "1Password 未连接"
-  },
-  "copy_fb57653d59": {
-    "message": "FSB 暂时无法登录或填写银行卡。"
   },
   "copy_5cbafe67aa": {
     "message": "打开保险库设置"
@@ -5666,5 +5619,20 @@
   },
   "entry_vault_unlock_in_fsb": {
     "message": "请在 FSB 中解锁"
+  },
+  "copy_eb1f34734a": {
+    "message": "已使用你的保险库登录"
+  },
+  "copy_f9e5257885": {
+    "message": "已保存到你的保险库"
+  },
+  "copy_612116595f": {
+    "message": "未从你的保险库读取任何内容。"
+  },
+  "copy_83e84fdf99": {
+    "message": "你的保险库已锁定"
+  },
+  "copy_c03af41478": {
+    "message": "解锁后即可登录或填写银行卡。"
   }
 }

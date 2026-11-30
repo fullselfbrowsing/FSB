@@ -122,9 +122,6 @@ try { importScripts('utils/action-icon.js'); } catch (e) { console.error('[FSB] 
 // MCP bridge client for local MCP server connection
 try { importScripts('ws/mcp-bridge-client.js'); } catch (e) { console.error('[FSB] Failed to load mcp-bridge-client.js:', e.message); }
 
-// 1Password client: logins and cards resolve through the FSB local server
-try { importScripts('utils/onepassword-client.js'); } catch (e) { console.error('[FSB] Failed to load onepassword-client.js:', e.message); }
-
 // The FSB vault: its libraries, then its modules, in one load. xmldom must
 // come before kdbxweb, which looks for it as it loads (the worker has no
 // DOMParser). vault-service.js sets self.fsbVault and vault-fill.js
@@ -4427,6 +4424,8 @@ async function cleanupSession(sessionId, options = {}) {
     if (session._loginHandler) {
       chrome.runtime.onMessage.removeListener(session._loginHandler.handler);
       clearTimeout(session._loginHandler.timeout);
+      // A typed login sent after this finds no prompt waiting for it.
+      fsbLoginPromptWaiters.delete(sessionId);
       session._loginHandler = null;
     }
 
@@ -5180,6 +5179,13 @@ chrome.runtime.onConnect.addListener((port) => {
     const vault = globalThis.fsbVault;
     if (vault && typeof vault.servePort === 'function') vault.servePort(port);
     else port.disconnect();
+    return;
+  }
+  // A login the user typed in the side panel's sign-in prompt, one answer
+  // per port, from the side panel only (fsbServeLoginAnswerPort). Never
+  // logged.
+  if (port.name === FSB_LOGIN_ANSWER_PORT) {
+    fsbServeLoginAnswerPort(port);
     return;
   }
   if (port.name === 'fsb-session-export-v2') {
@@ -14350,35 +14356,134 @@ function checkHarmfulRepetition(actions, repeatCount, session) {
 // Login Detection Helpers (Passwords Beta)
 // ==========================================
 
-// Wait for the user to respond to a login prompt (submit or skip)
+// The side panel answers a login prompt (loginDetected) in one of two ways.
+// Answers that carry no secret come as runtime messages: loginSkipped,
+// loginAccountChosen (a login's id) and loginVaultUnlocked (the vault was
+// unlocked in the panel, which sent the PIN to the vault itself over the
+// 'fsb-vault' port). A login the user typed comes over its own port,
+// FSB_LOGIN_ANSWER_PORT (fsbServeLoginAnswerPort), never on
+// chrome.runtime.sendMessage, which every extension page receives. Both
+// are taken from FSB's side panel only.
+const FSB_LOGIN_ANSWER_PORT = 'fsb-login-answer';
+const FSB_LOGIN_RUNTIME_ANSWERS = Object.freeze(['loginSkipped', 'loginAccountChosen', 'loginVaultUnlocked']);
+const FSB_LOGIN_MAX_TYPED_LENGTH = 2048;
+// Prompts waiting for an answer: sessionId -> settle(answer).
+const fsbLoginPromptWaiters = new Map();
+
+// Whether a message or port comes from FSB's side panel: this extension,
+// no tab, at ui/sidepanel.html (vault/vault-service.js pageOfSender). The
+// same rule is written out here for a vault that did not load, so a typed
+// sign-in can still be answered then.
+function fsbIsSidePanelSender(sender) {
+  const service = globalThis.FsbVaultService;
+  if (service && typeof service.pageOfSender === 'function') {
+    return service.pageOfSender(sender, chrome.runtime.id) === 'side_panel';
+  }
+  if (!sender || sender.id !== chrome.runtime.id || sender.tab) return false;
+  if (typeof sender.origin === 'string' && sender.origin !== 'chrome-extension://' + chrome.runtime.id) return false;
+  try {
+    const url = new URL(String(sender.url || ''));
+    return url.protocol === 'chrome-extension:' && url.hostname === chrome.runtime.id && url.pathname === '/ui/sidepanel.html';
+  } catch (_error) {
+    return false;
+  }
+}
+
+// Wait for the user to answer a login prompt. Resolves the answer:
+// { action: 'loginFormSubmitted', credentials, save, newPin },
+// { action: 'loginAccountChosen', itemId }, { action: 'loginVaultUnlocked' }
+// or { action: 'loginSkipped' } (reason 'timeout' after 2 minutes).
 function waitForLoginResponse(sessionId) {
   return new Promise((resolve) => {
-    // Set a timeout to auto-skip after 2 minutes
-    const timeout = setTimeout(() => {
+    let settled = false;
+    const settle = (answer) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
       chrome.runtime.onMessage.removeListener(handler);
-      resolve({ action: 'loginSkipped', sessionId, reason: 'timeout' });
-    }, 120000);
+      if (fsbLoginPromptWaiters.get(sessionId) === settle) fsbLoginPromptWaiters.delete(sessionId);
+      resolve(answer);
+    };
+    // Set a timeout to auto-skip after 2 minutes
+    const timeout = setTimeout(() => settle({ action: 'loginSkipped', sessionId, reason: 'timeout' }), 120000);
 
     const handler = (request, sender, sendResponse) => {
-      // The answer carries what the user typed, so only FSB's own pages may
-      // give it.
-      if (!fsbReplayIsTrustedUiSender(sender)) return;
-      if (request.sessionId === sessionId &&
-          (request.action === 'loginFormSubmitted' || request.action === 'loginSkipped'
-            || request.action === 'loginAccountChosen')) {
-        clearTimeout(timeout);
-        chrome.runtime.onMessage.removeListener(handler);
-        resolve(request);
-        sendResponse({ received: true });
-      }
+      if (!request || request.sessionId !== sessionId) return;
+      if (!FSB_LOGIN_RUNTIME_ANSWERS.includes(request.action)) return;
+      if (!fsbIsSidePanelSender(sender)) return;
+      sendResponse({ received: true });
+      // Only the fields each answer has; anything else a message carries
+      // is left behind.
+      settle(request.action === 'loginAccountChosen'
+        ? { action: request.action, sessionId, itemId: typeof request.itemId === 'string' ? request.itemId : '' }
+        : { action: request.action, sessionId });
     };
     chrome.runtime.onMessage.addListener(handler);
+    fsbLoginPromptWaiters.set(sessionId, settle);
 
     // Store reference for cleanup on session termination
     const session = activeSessions.get(sessionId);
     if (session) {
       session._loginHandler = { handler, timeout };
     }
+  });
+}
+
+// A typed login from the side panel, as the prompt takes it, or null when
+// the message is not one. newPin is the PIN the user chose for a vault
+// that does not exist yet (the panel's create step), and only that.
+function fsbTypedLoginAnswer(message) {
+  if (!message || typeof message !== 'object') return null;
+  const sessionId = typeof message.sessionId === 'string' ? message.sessionId : '';
+  const username = typeof message.username === 'string' ? message.username : '';
+  const password = typeof message.password === 'string' ? message.password : '';
+  if (!sessionId || (!username && !password)) return null;
+  if (username.length > FSB_LOGIN_MAX_TYPED_LENGTH || password.length > FSB_LOGIN_MAX_TYPED_LENGTH) return null;
+  const newPin = typeof message.newPin === 'string' && /^\d{6}$/.test(message.newPin) ? message.newPin : '';
+  return {
+    action: 'loginFormSubmitted',
+    sessionId,
+    credentials: { username, password },
+    save: message.save === true,
+    newPin
+  };
+}
+
+/**
+ * Serves one port named FSB_LOGIN_ANSWER_PORT: the side panel posts one
+ * typed login { sessionId, username, password, save, newPin }, which goes
+ * to that session's waiting prompt; the reply is { ok: true }, or
+ * { ok: false, errorCode } (untrusted_sender, invalid_request, or
+ * no_prompt when nothing waits for it any more), and the port closes.
+ * Nothing about the answer is logged.
+ */
+function fsbServeLoginAnswerPort(port) {
+  if (!port || typeof port.postMessage !== 'function' || !port.onMessage) return;
+  let done = false;
+  const finish = (reply) => {
+    if (done) return;
+    done = true;
+    try { port.postMessage(reply); } catch (_error) { /* the panel went away */ }
+    try { port.disconnect(); } catch (_error) { /* already closed */ }
+  };
+  if (!fsbIsSidePanelSender(port.sender)) {
+    finish({ ok: false, errorCode: 'untrusted_sender' });
+    return;
+  }
+  port.onMessage.addListener((message) => {
+    if (done) return;
+    const answer = fsbTypedLoginAnswer(message);
+    if (!answer) {
+      finish({ ok: false, errorCode: 'invalid_request' });
+      return;
+    }
+    const settle = fsbLoginPromptWaiters.get(answer.sessionId);
+    if (!settle) {
+      finish({ ok: false, errorCode: 'no_prompt' });
+      return;
+    }
+    settle(answer);
+    finish({ ok: true });
   });
 }
 
@@ -14478,39 +14583,117 @@ function extractLoginFields(domData) {
 }
 
 // ==========================================
-// 1Password (autopilot sign-in)
+// FSB vault (autopilot sign-in)
 // ==========================================
-// The autopilot login hook below still resolves logins through
-// fsbOnePassword (utils/onepassword-client.js), which asks the FSB local
-// server. Resolved secrets go only to the page-fill step. The Vault page no
-// longer reaches it: it calls the FSB vault over the 'fsb-vault' port.
+// The login hook below looks sites up in the FSB vault (self.fsbVault,
+// vault/vault-service.js). A resolved password goes only to the page-fill
+// step: no runtime message, chat row or log line carries it, nor the PIN
+// or a login the user typed (see waitForLoginResponse).
 
-function fsbOnePasswordClient() {
-  return (typeof fsbOnePassword !== 'undefined' && fsbOnePassword) ? fsbOnePassword : null;
+function fsbVaultApi() {
+  const vault = globalThis.fsbVault;
+  return vault && typeof vault === 'object' ? vault : null;
 }
 
-// Several 1Password logins matched an autopilot login page: the side panel
-// offers them by id, title, username, and the vault that holds each.
+// One vault call for the sign-in steps. A vault that did not load, or a
+// call that throws, answers vault_unavailable, so the user is asked
+// instead.
+async function fsbLoginVaultCall(method, ...args) {
+  const vault = fsbVaultApi();
+  if (!vault || typeof vault[method] !== 'function') return { ok: false, errorCode: 'vault_unavailable' };
+  try {
+    const result = await vault[method](...args);
+    return result && typeof result === 'object' ? result : { ok: false, errorCode: 'vault_unavailable' };
+  } catch (error) {
+    console.warn('[FSB] vault ' + method + ' failed:', (error && (error.code || error.name)) || typeof error);
+    return { ok: false, errorCode: 'vault_unavailable' };
+  }
+}
+
+// No vault yet, but FSB 0.9.95's vault holds entries that its PIN opens:
+// that PIN unlocks, and makes the vault from them.
+function fsbLegacyPinWaiting(status) {
+  const legacy = status && status.legacy;
+  return !!(status && status.ok && status.state === 'legacy' && legacy
+    && legacy.present && legacy.pinProtected && !legacy.passphrase);
+}
+
+// No vault yet, so a typed login saved from the side panel makes one, with
+// a PIN the user chooses there. FSB 0.9.95's logins kept without a PIN come
+// over with it; ones kept under a passphrase wait for the Vault page.
+function fsbLoginVaultCanCreate(status) {
+  return !!(status && status.ok
+    && (status.state === 'none' || (status.state === 'legacy' && !fsbLegacyPinWaiting(status))));
+}
+
+// Whether the side panel should ask for the vault's PIN before anything
+// else, and how: { pinLength, legacy (the PIN is FSB 0.9.95's), typeCanSave
+// (a login typed instead may still be saved), retryAfterMs } or null.
+// askedBefore: the user already had an unlock prompt for this page.
+function fsbLoginUnlockAsk(status, lookup, askedBefore) {
+  if (!status || !status.ok) return null;
+  const pinLength = Number(status.pinLength) > 0 ? Number(status.pinLength) : null;
+  const retryAfterMs = Number(status.retryAfterMs) > 0 ? Number(status.retryAfterMs) : 0;
+  if (status.state === 'locked' || status.state === 'blocked'
+      || (status.state === 'unlocked' && lookup && lookup.errorCode === 'vault_locked')) {
+    return { pinLength, legacy: false, typeCanSave: false, retryAfterMs };
+  }
+  if (fsbLegacyPinWaiting(status)) return { pinLength, legacy: true, typeCanSave: false, retryAfterMs };
+  // The vault is open and has nothing for this site, but FSB 0.9.95's vault
+  // may still hold it, after a conversion that stopped part-way: this
+  // vault's PIN, entered once more, brings over what it opens. Asked once
+  // per page, so a PIN that opens nothing more is not asked for again.
+  if (status.state === 'unlocked' && !askedBefore && lookup
+      && lookup.errorCode === 'credential_not_found' && lookup.legacy === true) {
+    return { pinLength, legacy: false, typeCanSave: true, retryAfterMs };
+  }
+  return null;
+}
+
+// Several saved logins matched an autopilot login page: the side panel
+// offers them by id, title, username, and the group that holds each.
 function fsbLoginCandidates(lookup) {
   if (!lookup || lookup.errorCode !== 'multiple_credentials' || !Array.isArray(lookup.candidates)) return [];
   return lookup.candidates.slice(0, 10).map((candidate) => ({
     id: String(candidate && candidate.id || ''),
     title: String(candidate && candidate.title || ''),
     username: String(candidate && candidate.username || ''),
-    vault: String(candidate && candidate.vault || '')
+    group: String(candidate && candidate.group || '')
   })).filter((candidate) => candidate.id);
 }
 
-// The login the user picked in the side panel. 1Password checks that it is
+// The login the user picked in the side panel. The vault checks that it is
 // still saved for the page's site.
 async function fsbResolveChosenLogin(url, itemId) {
-  const onePassword = fsbOnePasswordClient();
-  if (!onePassword || typeof itemId !== 'string' || !itemId) return null;
-  const resolved = await onePassword.resolveLogin(url, { itemId });
+  if (typeof itemId !== 'string' || !itemId) return null;
+  const resolved = await fsbLoginVaultCall('resolveLogin', url, { itemId });
   return resolved && resolved.ok && resolved.login ? resolved : null;
 }
 
-// A metadata-only row in the side panel chat for a 1Password outcome.
+// Saves a login the user typed in the side panel and asked to keep. An
+// open vault takes it. With no vault yet, newPin (chosen in the panel's
+// create step) makes one first. A locked vault saves nothing, and neither
+// does a login without a password. Resolves { saved, errorCode }.
+async function fsbSaveTypedLogin(url, credentials, newPin) {
+  const username = credentials && typeof credentials.username === 'string' ? credentials.username : '';
+  const password = credentials && typeof credentials.password === 'string' ? credentials.password : '';
+  if (!password) return { saved: false, errorCode: 'no_password' };
+  let status = await fsbLoginVaultCall('status');
+  if (status.ok && status.state !== 'unlocked' && fsbLoginVaultCanCreate(status) && newPin) {
+    const made = await fsbLoginVaultCall('setup', newPin, { keepLegacy: true });
+    // A vault made meanwhile (on the Vault page, say) takes the login if it
+    // is open.
+    if (!made.ok && made.errorCode !== 'vault_exists') return { saved: false, errorCode: made.errorCode || 'save_failed' };
+    status = made.ok ? made : await fsbLoginVaultCall('status');
+  }
+  if (!status.ok || status.state !== 'unlocked') {
+    return { saved: false, errorCode: status.ok && status.state !== 'unavailable' ? 'vault_locked' : 'vault_unavailable' };
+  }
+  const saved = await fsbLoginVaultCall('saveLogin', url, { username, password });
+  return saved.ok ? { saved: true } : { saved: false, errorCode: saved.errorCode || 'save_failed' };
+}
+
+// A metadata-only row in the side panel chat for a vault outcome.
 function fsbSendVaultRow(sessionId, row) {
   chrome.runtime.sendMessage({ action: 'vaultResultRow', sessionId, row }).catch(() => {});
 }
@@ -14520,15 +14703,16 @@ function fsbSignedInRow(login, fillResult) {
   if (fillResult && fillResult.filledUsername) chips.push('username');
   if (fillResult && fillResult.filledPassword) chips.push('password');
   return {
-    outcome: 'signed_in_1p',
+    outcome: 'signed_in_vault',
     title: String(login && login.title || ''),
     username: String(login && login.username || ''),
     chips
   };
 }
 
-// Fill a login resolved from 1Password into the page's detected login form.
-// expectedOrigin is the origin the login was looked up for.
+// Fill a login resolved from the vault into the page's detected login form.
+// expectedOrigin is the origin the login was looked up for. A login marked
+// BrowserSkipAutoSubmit in KeePassXC is filled but not submitted.
 async function fillCredentialsOnPage(tabId, login, domData, expectedOrigin) {
   if (!login || (!login.username && !login.password)) return { success: false, error: 'No credentials found' };
 
@@ -14538,7 +14722,7 @@ async function fillCredentialsOnPage(tabId, login, domData, expectedOrigin) {
     expectedOrigin,
     usernameSelector: fields.usernameSelector,
     passwordSelector: fields.passwordSelector,
-    submitSelector: fields.submitSelector,
+    submitSelector: login.skipAutoSubmit === true ? null : fields.submitSelector,
     username: login.username,
     password: login.password
   });
@@ -14549,7 +14733,7 @@ async function fillCredentialsOnPage(tabId, login, domData, expectedOrigin) {
 // Uses React-compatible native setter to work with frameworks that intercept value changes
 //
 // Credentials belong to the origin they were looked up or typed for
-// (expectedOrigin). The 1Password lookup or the user's answer can take long
+// (expectedOrigin). The vault lookup or the user's answer can take long
 // enough for the tab to navigate, so the tab is re-read here and the origin is
 // checked again inside the page before either value is used.
 async function fillCredentialsOnPageDirect(tabId, { expectedOrigin, usernameSelector, passwordSelector, submitSelector, username, password }) {
@@ -16651,7 +16835,7 @@ async function startAutomationLoop(sessionId) {
     if (enableLogin && hasPasswordField && !session._loginHandledForUrl?.includes(currentUrl)) {
       const loginDomain = secureConfig.normalizeDomain(currentUrl);
       // Credentials are only filled into this origin, even if the tab moves
-      // while 1Password or the user is answering.
+      // while the vault or the user is answering.
       const loginOrigin = fsbReplayOrigin(currentUrl);
       // A refused fill means this DOM snapshot is stale: read the new page
       // instead of handing the old one to the AI.
@@ -16667,26 +16851,39 @@ async function startAutomationLoop(sessionId) {
       // Track that we've handled login for this URL to avoid repeated prompts
       if (!session._loginHandledForUrl) session._loginHandledForUrl = [];
 
-      // Look the site up in 1Password (only the vaults the user allowed).
-      // Like fill_credential, this never guesses between several matching
-      // logins (personal and work, say): it gets multiple_credentials, and the
-      // user is asked below instead of the newest login being submitted.
-      const onePassword = fsbOnePasswordClient();
-      const lookup = onePassword ? await onePassword.resolveLogin(currentUrl, { requireUnique: true }) : null;
+      // Look the site up in the FSB vault (self.fsbVault, only what agents
+      // may use). Like fill_credential, this never guesses between several
+      // matching logins (personal and work, say): it gets
+      // multiple_credentials, and the user is asked below instead of the
+      // newest login being submitted. A vault that is not open is not read
+      // here: the side panel asks for its PIN first, or, with no vault yet,
+      // for the login itself.
+      const loginVault = fsbVaultApi();
+      const loginStatus = await fsbLoginVaultCall('status');
+      let lookup = null;
+      if (loginVault && loginStatus.ok && loginStatus.state === 'unlocked') {
+        try {
+          lookup = await loginVault.resolveLogin(currentUrl, { requireUnique: true });
+        } catch (_error) {
+          lookup = { ok: false, errorCode: 'vault_unavailable' };
+        }
+      }
       const savedCred = lookup && lookup.ok ? lookup.login : null;
       if (lookup && !lookup.ok && lookup.errorCode === 'multiple_credentials') {
-        automationLogger.info('Several 1Password logins match this site; asking the user instead of choosing one', {
+        automationLogger.info('Several saved logins match this site; asking the user instead of choosing one', {
           sessionId,
           domain: loginDomain,
           candidates: Array.isArray(lookup.candidates) ? lookup.candidates.length : 0
         });
       } else if (lookup && !lookup.ok && lookup.errorCode !== 'credential_not_found') {
-        automationLogger.info('1Password lookup unavailable on login page', { sessionId, domain: loginDomain, errorCode: lookup.errorCode });
+        automationLogger.info('Vault lookup unavailable on login page', { sessionId, domain: loginDomain, errorCode: lookup.errorCode });
+      } else if (!lookup) {
+        automationLogger.info('The FSB vault is not open on login page', { sessionId, domain: loginDomain, state: loginStatus.state || 'unavailable' });
       }
 
       if (savedCred && (savedCred.username || savedCred.password)) {
-        // SILENT AUTO-FILL: use the 1Password login
-        automationLogger.info('Auto-filling 1Password login', { sessionId, domain: loginDomain });
+        // SILENT AUTO-FILL: use the login saved in the vault
+        automationLogger.info('Auto-filling a login from the FSB vault', { sessionId, domain: loginDomain });
 
         sendSessionStatus(session.tabId, {
           phase: 'acting',
@@ -16710,7 +16907,6 @@ async function startAutomationLoop(sessionId) {
           console.warn('[FSB] statusUpdate sendMessage delivery failed', { sessionId, error: err && err.message });
         });
 
-        const loginFields = extractLoginFields(domResponse.structuredDOM);
         const fillResult = await fillCredentialsOnPage(session.tabId, savedCred, domResponse.structuredDOM, loginOrigin);
 
         automationLogger.debug('Auto-fill result', { sessionId, success: fillResult?.success, filledUsername: fillResult?.filledUsername, filledPassword: fillResult?.filledPassword ? '***' : false, usernameVerified: fillResult?.usernameVerified, passwordVerified: fillResult?.passwordVerified });
@@ -16750,7 +16946,7 @@ async function startAutomationLoop(sessionId) {
         automationLogger.info('Auto-fill failed, deferring to AI for login handling', { sessionId, domain: loginDomain });
         session._loginHandledForUrl.push(currentUrl); // Prevent re-triggering hook next iteration
       } else {
-        // NO 1PASSWORD LOGIN: interrupt sidepanel for credentials
+        // NO SAVED LOGIN TO FILL: interrupt sidepanel for credentials
         const loginFields = extractLoginFields(domResponse.structuredDOM);
         // An https login exists but this page is plain http: a refusal on
         // purpose, so FSB does not ask the user to type one here either.
@@ -16758,15 +16954,24 @@ async function startAutomationLoop(sessionId) {
           fsbSendVaultRow(sessionId, { outcome: 'not_https', domain: loginDomain });
           session._loginHandledForUrl.push(currentUrl);
         } else {
-          automationLogger.info('No 1Password login for site, requesting from user', { sessionId, domain: loginDomain });
-
-          // Offer "Save to 1Password" only when FSB has a vault to save into:
-          // effectiveSaveVaultId is set only while 1Password still lists it.
-          let canSaveToOnePassword = false;
-          if (onePassword && lookup && lookup.errorCode === 'credential_not_found') {
-            const opStatus = await onePassword.status();
-            canSaveToOnePassword = !!(opStatus && opStatus.ok && opStatus.status
-              && opStatus.status.configured && opStatus.status.effectiveSaveVaultId);
+          // The vault needs its PIN first (locked, or FSB 0.9.95's vault
+          // waits for its own): the side panel asks for it, then this hook
+          // looks the site up again.
+          const unlockAsk = fsbLoginUnlockAsk(loginStatus, lookup,
+            !!session._loginUnlockAskedForUrl?.includes(currentUrl));
+          // "Save to FSB vault" is offered when an open vault has nothing
+          // for this site, or when there is no vault yet (saving makes one,
+          // with a PIN chosen in the side panel). Never next to several
+          // matching logins, and never while the vault stays locked.
+          const canSave = !!(loginStatus.ok && loginStatus.state === 'unlocked'
+            && lookup && lookup.errorCode === 'credential_not_found');
+          const createVault = !unlockAsk && fsbLoginVaultCanCreate(loginStatus);
+          if (unlockAsk) {
+            automationLogger.info('The FSB vault is locked on login page; asking the user to unlock it', { sessionId, domain: loginDomain, legacy: unlockAsk.legacy });
+            if (!session._loginUnlockAskedForUrl) session._loginUnlockAskedForUrl = [];
+            session._loginUnlockAskedForUrl.push(currentUrl);
+          } else {
+            automationLogger.info('No saved login for site, requesting from user', { sessionId, domain: loginDomain });
           }
 
           chrome.runtime.sendMessage({
@@ -16774,7 +16979,13 @@ async function startAutomationLoop(sessionId) {
             sessionId,
             domain: loginDomain,
             fields: loginFields,
-            canSave: canSaveToOnePassword,
+            canSave,
+            createVault,
+            vaultLocked: !!unlockAsk,
+            legacy: !!(unlockAsk && unlockAsk.legacy),
+            pinLength: unlockAsk ? unlockAsk.pinLength : null,
+            typeCanSave: !!(unlockAsk && unlockAsk.typeCanSave),
+            retryAfterMs: unlockAsk ? unlockAsk.retryAfterMs : 0,
             // Several logins match: the side panel lets the user pick one.
             candidates: fsbLoginCandidates(lookup)
           }).catch((err) => {
@@ -16784,7 +16995,22 @@ async function startAutomationLoop(sessionId) {
           // PAUSE: wait for user response
           const userResponse = await waitForLoginResponse(sessionId);
 
-          if (userResponse.action === 'loginAccountChosen') {
+          if (userResponse.action === 'loginVaultUnlocked') {
+            // The PIN went from the side panel to the vault; the answer only
+            // says it opened. Look the site up again on a fresh read of the
+            // page.
+            const opened = await fsbLoginVaultCall('status');
+            if (opened.ok && opened.state === 'unlocked') {
+              automationLogger.info('The FSB vault was unlocked in the side panel; looking the site up again', { sessionId, domain: loginDomain });
+              loopResolve?.();
+              if (!isSessionTerminating(sessionId) && activeSessions.has(sessionId)) {
+                setTimeout(() => startAutomationLoop(sessionId), 500);
+              }
+              return;
+            }
+            automationLogger.info('The FSB vault is still not open, deferring to AI', { sessionId, domain: loginDomain });
+            session._loginHandledForUrl.push(currentUrl);
+          } else if (userResponse.action === 'loginAccountChosen') {
             // The user picked one of several matching logins.
             const chosen = await fsbResolveChosenLogin(currentUrl, userResponse.itemId);
             if (chosen && chosen.login) {
@@ -16803,26 +17029,9 @@ async function startAutomationLoop(sessionId) {
                 return;
               }
             }
-            automationLogger.info('Chosen 1Password login could not be filled, deferring to AI', { sessionId, domain: loginDomain });
+            automationLogger.info('Chosen login could not be filled, deferring to AI', { sessionId, domain: loginDomain });
             session._loginHandledForUrl.push(currentUrl);
           } else if (userResponse.action === 'loginFormSubmitted') {
-            // Save to 1Password if the user asked and FSB has a save vault
-            let savedToOnePassword = false;
-            if (userResponse.save && canSaveToOnePassword && onePassword) {
-              const saved = await onePassword.saveLogin(
-                currentUrl,
-                userResponse.credentials.username,
-                userResponse.credentials.password
-              );
-              savedToOnePassword = !!(saved && saved.ok);
-              automationLogger.info('Save login to 1Password', {
-                sessionId,
-                domain: loginDomain,
-                saved: savedToOnePassword,
-                errorCode: saved && !saved.ok ? saved.errorCode : undefined
-              });
-            }
-
             // Fill the form on page
             const directFillResult = await fillCredentialsOnPageDirect(session.tabId, {
               expectedOrigin: loginOrigin,
@@ -16839,7 +17048,20 @@ async function startAutomationLoop(sessionId) {
             }
 
             if (directFillResult?.success) {
-              fsbSendVaultRow(sessionId, { outcome: 'signed_in_typed', domain: loginDomain, saved: savedToOnePassword });
+              // Then save it, if the user asked and the prompt offered it.
+              let savedToVault = false;
+              if (userResponse.save === true && (canSave || createVault)) {
+                const saved = await fsbSaveTypedLogin(loginOrigin, userResponse.credentials,
+                  createVault ? userResponse.newPin : '');
+                savedToVault = saved.saved === true;
+                automationLogger.info('Save typed login to the FSB vault', {
+                  sessionId,
+                  domain: loginDomain,
+                  saved: savedToVault,
+                  errorCode: saved.saved ? undefined : saved.errorCode
+                });
+              }
+              fsbSendVaultRow(sessionId, { outcome: 'signed_in_typed', domain: loginDomain, saved: savedToVault });
               session._loginHandledForUrl.push(currentUrl);
 
               // Wait for page to settle
@@ -16869,6 +17091,10 @@ async function startAutomationLoop(sessionId) {
           } else {
             // User skipped - mark as handled so we don't prompt again
             session._loginHandledForUrl.push(currentUrl);
+            // An unlock nobody answered: the chat says the vault is locked.
+            if (unlockAsk && userResponse.reason === 'timeout') {
+              fsbSendVaultRow(sessionId, { outcome: 'vault_locked' });
+            }
             // Continue automation, AI will handle as it can
           }
         }

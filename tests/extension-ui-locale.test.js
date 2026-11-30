@@ -2763,13 +2763,43 @@ async function asyncChecks() {
     check(attrShows(login, 'de', 'placeholder', 'Email or username') && attrShows(login, 'de', 'placeholder', 'Password'),
       'a language change rewrites the login placeholders');
     check(login.html.includes('<span>Ready</span>'), 'a site name stays as sent, even when it matches FSB copy');
-    check(!login.html.includes('loginPromptSave'), 'without a 1Password save vault the login card offers no save switch');
+    check(!login.html.includes('loginPromptSave'), 'with nothing to save into the login card offers no save switch');
 
     shipped.setOverride('es');
     ctx.showLoginPrompt('Ready', { usernameType: 'email' }, true);
     const saving = parse(appended.innerHTML);
-    check(shows(saving, 'es', 'Save to 1Password') && saving.html.includes('id="loginPromptSave"'),
-      'with a 1Password save vault the login card offers Save to 1Password in the active language');
+    check(shows(saving, 'es', 'Save to FSB vault') && saving.html.includes('id="loginPromptSave"'),
+      'with an open vault the login card offers Save to FSB vault in the active language');
+
+    shipped.setOverride('es');
+    ctx.showLoginPrompt('Ready', { usernameType: 'email' }, false, [], { create: true });
+    const creating = parse(appended.innerHTML);
+    check(shows(creating, 'es', 'Save to FSB vault') && creating.html.includes('id="loginPromptSave"'),
+      'with no vault yet the login card offers Save to FSB vault too (saving makes the vault)');
+
+    // A field whose placeholder and accessible name show one line lists both
+    // in one data-i18n-attr ('placeholder:key,aria-label:key').
+    const listedAttrShows = (page, code, name, english) => page.attrs.some((node) =>
+      String(node.getAttribute('data-i18n-attr') || '').split(',').includes(name + ':' + key(english))
+        && node.getAttribute(name) === catalogText(code, english));
+    shipped.setOverride('es');
+    ctx.showLoginPrompt('Ready', {}, false, [], { locked: true, pinLength: 6 });
+    const unlocking = parse(appended.innerHTML);
+    check(['Unlock your FSB vault', 'It stays unlocked until you close the browser.', 'Unlock', 'Skip', 'Type it instead']
+      .every((english) => shows(unlocking, 'es', english)), 'a locked vault opens the unlock step in the active language');
+    check(listedAttrShows(unlocking, 'es', 'placeholder', 'Enter PIN') && unlocking.html.includes('type="password"')
+        && !unlocking.html.includes('loginPromptUsername'),
+      'the unlock step asks only for a masked PIN, with its placeholder in the active language');
+    switchTo('de', unlocking);
+    check(shows(unlocking, 'de', 'Unlock your FSB vault') && listedAttrShows(unlocking, 'de', 'placeholder', 'Enter PIN')
+        && listedAttrShows(unlocking, 'de', 'aria-label', 'Enter PIN'),
+      'a language change rewrites the unlock step, the PIN field\'s placeholder and its accessible name');
+
+    shipped.setOverride('es');
+    ctx.showLoginPrompt('Ready', {}, false, [], { locked: true, legacy: true, pinLength: 4 });
+    const legacyUnlock = parse(appended.innerHTML);
+    check(shows(legacyUnlock, 'es', 'Use the PIN from your old FSB vault') && legacyUnlock.html.includes('maxlength="4"'),
+      'FSB 0.9.95\'s vault asks for its own PIN, of its own length');
 
     shipped.setOverride('es');
     ctx.showLoginPrompt('', {});
