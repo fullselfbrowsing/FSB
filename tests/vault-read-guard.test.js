@@ -6,17 +6,23 @@
  *   1. extension/content/utils.js: fields FSB filled with a secret, and
  *      every password box, read as '[hidden]' in FSB's own reads; filled
  *      code, card-number and security-code fields are drawn as dots
- *      (-webkit-text-security), so a screenshot shows none of them.
+ *      (-webkit-text-security), so a screenshot shows none of them. Pages
+ *      that mirror what is typed into a field's value attribute (React
+ *      does, password boxes included) get that attribute, and any other
+ *      that holds the value, hidden in attributes and HTML FSB copies.
  *   2. extension/content/actions.js: the login and card fills mark what they
  *      filled (password, one-time code, card number, security code), and
  *      get_text and get_attribute('value') read them as '[hidden]'.
- *   3. extension/content/dom-analysis.js: the forms in the page context,
- *      the snapshot's "= value" and each element's value read the same way.
+ *   3. extension/content/dom-analysis.js: the forms in the page context
+ *      (their fields and HTML), the snapshot's "= value", each element's
+ *      value and attributes, and the HTML of the page's relevant elements
+ *      read the same way; so do triggers (content/trigger-observe.js).
  *   4. While FSB's vault sheet asks on a tab, tools that could click, type
  *      or capture there are refused with vault_sheet_open
- *      (fsbVaultFill.sheetGuard), in mcp-bridge-client.js's action path and
- *      in the capture_screenshot route; read-only tools and other tabs are
- *      left alone, and the guard lifts once the ask ends.
+ *      (fsbVaultFill.sheetGuard): mcp-bridge-client.js's action path, judged
+ *      by the tool a wire verb names, the capture_screenshot route, run_task
+ *      and capabilities that write; read-only tools and other tabs are left
+ *      alone, and the guard lifts once the ask ends.
  *
  * Run: node tests/vault-read-guard.test.js
  */
@@ -225,7 +231,7 @@ async function checkFills() {
     return ACTIONS.slice(start, end);
   };
   const env = makeContentContext();
-  const pass = env.input({ type: 'password', value: 'mirrored-secret' });
+  const pass = env.input({ type: 'password', value: 'mirrored-secret', 'data-value': 'hunter2' });
   pass.value = 'hunter2';
   pass.innerText = '';
   pass.textContent = '';
@@ -243,25 +249,211 @@ async function checkFills() {
       && readTools.getAttribute({ selector: '#name', attribute: 'value' }).value === 'Ann'
       && readTools.getAttribute({ selector: '#pass', attribute: 'type' }).value === 'password',
   'get_attribute hides a value a page mirrored into a secret field\'s attribute, and nothing else');
+  check(readTools.getAttribute({ selector: '#pass', attribute: 'data-value' }).value === '[hidden]',
+    'and any other attribute holding the secret field\'s value');
+}
+
+// ---- mirrored attributes and copied HTML ------------------------------------------
+
+// A small element tree that serialises as Chrome does: attributes in order,
+// values in double quotes with & and " escaped, inputs as void elements.
+class HtmlNode {
+  constructor(tagName, attrs, children) {
+    this.tagName = String(tagName).toUpperCase();
+    this.attributes = Object.entries(attrs || {}).map(([name, value]) => ({ name, value: String(value) }));
+    this.children = children || [];
+    this._value = undefined;
+  }
+  getAttribute(name) {
+    const found = this.attributes.find((attribute) => attribute.name === String(name).toLowerCase());
+    return found ? found.value : null;
+  }
+  setAttribute(name, value) {
+    const found = this.attributes.find((attribute) => attribute.name === String(name).toLowerCase());
+    if (found) found.value = String(value);
+    else this.attributes.push({ name: String(name).toLowerCase(), value: String(value) });
+  }
+  get value() { return this._value !== undefined ? this._value : (this.getAttribute('value') || ''); }
+  set value(next) { this._value = String(next); }
+  get type() { return (this.getAttribute('type') || 'text').toLowerCase(); }
+  querySelectorAll(selector) {
+    if (selector !== 'input') throw new Error('unexpected selector ' + selector);
+    const found = [];
+    const walk = (node) => node.children.forEach((child) => {
+      if (child.tagName === 'INPUT') found.push(child);
+      walk(child);
+    });
+    walk(this);
+    return found;
+  }
+  get outerHTML() {
+    const tag = this.tagName.toLowerCase();
+    const attrs = this.attributes.map((a) => ` ${a.name}="${a.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`).join('');
+    if (tag === 'input') return `<${tag}${attrs}>`;
+    return `<${tag}${attrs}>${this.children.map((child) => child.outerHTML).join('')}</${tag}>`;
+  }
+}
+
+function copyNode(node) {
+  const copy = new HtmlNode(node.tagName, {}, node.children.map(copyNode));
+  copy.attributes = node.attributes.map((attribute) => ({ name: attribute.name, value: attribute.value }));
+  copy._value = node._value;
+  return copy;
+}
+
+function makeHtmlContext(options) {
+  const imports = [];
+  const document = {
+    body: {},
+    documentElement: {},
+    querySelectorAll: () => [],
+    implementation: {
+      createHTMLDocument() {
+        return {
+          importNode(node, deep) {
+            imports.push(deep);
+            if (options && options.failImport) throw new Error('no copy');
+            return copyNode(node);
+          },
+        };
+      },
+    },
+  };
+  const env = makeContentContext({ document });
+  return Object.assign(env, { imports });
+}
+
+// A React-style login form: the value attribute follows what is typed.
+function reactLogin(FSB, password) {
+  const email = new HtmlNode('input', { type: 'email', name: 'email', value: 'ann@example.com' });
+  email.value = 'ann@example.com';
+  const pass = new HtmlNode('input', { type: 'password', name: 'password', value: password, 'data-value': password });
+  pass.value = password;
+  const button = new HtmlNode('button', { type: 'submit' }, []);
+  const form = new HtmlNode('form', { id: 'login' }, [new HtmlNode('div', {}, [email]), new HtmlNode('div', {}, [pass]), button]);
+  if (FSB) FSB.markFilledSecret(pass, { mask: false });
+  return { form, email, pass };
+}
+
+function checkMirroredAttributes() {
+  console.log('\n--- attributes and HTML a page mirrored a secret into ---');
+  const SECRET = 'Tr41l&"walnut';
+  {
+    const env = makeHtmlContext();
+    const { FSB, imports } = env;
+    const { form, email, pass } = reactLogin(FSB, SECRET);
+    check(FSB.readableAttribute(pass, 'value', SECRET) === '[hidden]' && FSB.readableAttribute(pass, 'VALUE', SECRET) === '[hidden]',
+      'a password box\'s mirrored value attribute reads as [hidden]');
+    check(FSB.readableAttribute(pass, 'data-value', SECRET) === '[hidden]' && FSB.readableAttribute(pass, 'name', 'password') === 'password',
+      'so does any attribute holding its value; others read as they are');
+    check(FSB.readableAttribute(email, 'value', 'ann@example.com') === 'ann@example.com', 'an ordinary field keeps its value attribute');
+    const html = FSB.secretSafeOuterHTML(form);
+    const escaped = SECRET.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    check(!html.includes(escaped) && !html.includes('walnut') && (html.match(/\svalue="\[hidden\]"/g) || []).length === 1
+        && html.includes('data-value="[hidden]"'), 'the form\'s HTML carries [hidden] in place of the mirrored password');
+    check(html.includes('value="ann@example.com"') && html.includes('name="password"') && html.startsWith('<form id="login">'),
+      'and everything else as it was');
+    check(pass.getAttribute('value') === SECRET && pass.getAttribute('data-value') === SECRET, 'the page\'s own field is left as it was');
+    check(imports.length === 1 && imports[0] === true, 'the copy is made in a document of its own');
+    check(FSB.secretSafeOuterHTML(pass) === '<input type="password" name="password" value="[hidden]" data-value="[hidden]">',
+      'the field\'s own HTML hides it too');
+    const plainForm = new HtmlNode('form', {}, [new HtmlNode('input', { type: 'text', value: 'hello' })]);
+    const before = imports.length;
+    check(FSB.secretSafeOuterHTML(plainForm) === plainForm.outerHTML && imports.length === before,
+      'HTML with no secret in it is returned as it is, with no copy made');
+  }
+  {
+    // A card number FSB filled into a text field that mirrors it.
+    const env = makeHtmlContext();
+    const card = new HtmlNode('input', { type: 'text', name: 'cardnumber', value: '4111111111111111' });
+    card.value = '4111111111111111';
+    const box = new HtmlNode('div', { class: 'pay' }, [card]);
+    check(env.FSB.secretSafeOuterHTML(box).includes('4111111111111111'), 'before a fill, a card field is an ordinary field');
+    env.FSB.markFilledSecret(card, { mask: true });
+    check(!env.FSB.secretSafeOuterHTML(box).includes('4111111111111111') && env.FSB.readableAttribute(card, 'value', '4111111111111111') === '[hidden]',
+      'once FSB filled it, its mirrored number is hidden');
+  }
+  {
+    const env = makeHtmlContext({ failImport: true });
+    const { form } = reactLogin(env.FSB, SECRET);
+    const html = env.FSB.secretSafeOuterHTML(form);
+    check(!html.includes('walnut') && !html.includes('ann@example.com') && html.includes('data-value="[hidden]"')
+        && html.includes(' name="password" value="[hidden]"'),
+      'if no copy can be made, every value attribute, and whatever else holds the secret, is hidden');
+  }
+
+  console.log('\n--- triggers ---');
+  {
+    const env = makeHtmlContext();
+    const { pass, email } = reactLogin(env.FSB, SECRET);
+    const sandbox = env.context;
+    sandbox.module = { exports: {} };
+    sandbox.MutationObserver = class { observe() {} disconnect() {} };
+    sandbox.window.addEventListener = () => {};
+    vm.runInNewContext(read('extension/content/trigger-observe.js'), sandbox, { filename: 'content/trigger-observe.js' });
+    const observe = sandbox.module.exports;
+    check(observe.readValue(pass, 'text').text === '[hidden]' && observe.readValue(pass, 'attribute', 'value').text === '[hidden]',
+      'a trigger on a secret field reports [hidden], for its value and its value attribute');
+    check(observe.readValue(email, 'text').text === 'ann@example.com', 'a trigger on an ordinary field reports its value');
+  }
 }
 
 // ---- 3. dom-analysis.js ------------------------------------------------------------
 
 function checkDomAnalysis() {
   console.log('\n--- FSB\'s page snapshots ---');
-  const start = DOM_ANALYSIS.indexOf('  function readableValue(element) {');
-  const end = DOM_ANALYSIS.indexOf('\n  }\n', start) + 4;
-  const helper = DOM_ANALYSIS.slice(start, end);
+  const fnSource = (name) => {
+    const start = DOM_ANALYSIS.indexOf(`  function ${name}(`);
+    const end = DOM_ANALYSIS.indexOf('\n  }\n', start) + 4;
+    return start >= 0 ? DOM_ANALYSIS.slice(start, end) : '';
+  };
+  const helperSources = ['readableValue', 'readableAttribute', 'secretSafeOuterHTML'].map(fnSource);
+  const helpers = helperSources.join('\n');
+  const loadHelpers = (context) => vm.runInNewContext(
+    `(function () { ${helpers}\n return { readableValue, readableAttribute, secretSafeOuterHTML }; })()`, context);
   const withGuard = makeContentContext();
   const secret = withGuard.input({ type: 'text' });
   secret.value = '4111111111111111';
   withGuard.FSB.markFilledSecret(secret, { mask: true });
-  const readable = vm.runInNewContext(`(function () { ${helper}\n return readableValue; })()`, withGuard.context);
-  check(readable(secret) === '[hidden]', 'the snapshot helper hides a field FSB filled');
-  const bare = { FSB: {} };
-  const fallback = vm.runInNewContext(`(function () { ${helper}\n return readableValue; })()`, bare);
-  check(fallback({ type: 'password', value: 'hunter2' }) === '[hidden]' && fallback({ type: 'text', value: 'a' }) === 'a',
+  check(loadHelpers(withGuard.context).readableValue(secret) === '[hidden]', 'the snapshot helper hides a field FSB filled');
+  const fallback = loadHelpers({ FSB: {} });
+  check(fallback.readableValue({ type: 'password', value: 'hunter2' }) === '[hidden]' && fallback.readableValue({ type: 'text', value: 'a' }) === 'a',
     'without the guard it still hides password boxes');
+  check(fallback.readableAttribute({ type: 'password' }, 'value', 'hunter2') === '[hidden]'
+      && fallback.secretSafeOuterHTML({ outerHTML: '<input type="password" value="hunter2">' }) === '<input type="password" value="[hidden]">',
+    'and their value attributes, in attributes and HTML');
+
+  // The snapshot code itself, run on a React-style form after a fill.
+  const env = makeHtmlContext();
+  const { form, pass, email } = reactLogin(env.FSB, 'hunter2-react');
+  const guard = loadHelpers(env.context);
+  const attributeStart = DOM_ANALYSIS.indexOf('        // Add attributes\n        if (includeAllAttributes) {');
+  const attributeBlock = DOM_ANALYSIS.slice(attributeStart, DOM_ANALYSIS.indexOf('        // Form relationships', attributeStart));
+  const copyAttributes = vm.runInNewContext(`(function (node, includeAllAttributes, readableAttribute) {
+    const elementData = { attributes: {}, dataAttributes: {} };
+    ${attributeBlock}
+    return elementData;
+  })`, {});
+  const listed = copyAttributes(pass, false, guard.readableAttribute);
+  const everything = copyAttributes(pass, true, guard.readableAttribute);
+  check(attributeStart > 0 && listed.attributes.value === '[hidden]' && listed.attributes.name === 'password',
+    'get_dom_snapshot\'s attributes show [hidden] for a mirrored password');
+  check(everything.attributes.value === '[hidden]' && everything.dataAttributes['data-value'] === '[hidden]'
+      && !JSON.stringify(everything).includes('hunter2-react'), 'with every attribute copied too, data-* included');
+  check(copyAttributes(email, false, guard.readableAttribute).attributes.value === 'ann@example.com', 'an ordinary field keeps its value attribute');
+
+  const formsStart = DOM_ANALYSIS.indexOf('(() => {\n          let html = secretSafeOuterHTML(form);');
+  const formsCode = DOM_ANALYSIS.slice(formsStart, DOM_ANALYSIS.indexOf('})()', formsStart) + 4);
+  const formHtml = vm.runInNewContext(`(function (form, secretSafeOuterHTML) { return ${formsCode}; })`, {})(form, guard.secretSafeOuterHTML);
+  check(formsStart > 0 && !formHtml.includes('hunter2-react') && formHtml.includes('value="[hidden]"'),
+    'the page context\'s form HTML shows [hidden] in place of the mirrored password');
+
+  const relevantStart = DOM_ANALYSIS.indexOf('          let elementHTML = secretSafeOuterHTML(element);');
+  const relevantCode = DOM_ANALYSIS.slice(relevantStart, DOM_ANALYSIS.indexOf('          // PERFORMANCE FIX', relevantStart));
+  const elementHtml = vm.runInNewContext(`(function (element, secretSafeOuterHTML) { ${relevantCode}\n return elementHTML; })`, {})(pass, guard.secretSafeOuterHTML);
+  check(relevantStart > 0 && elementHtml === '<input type="password" name="password" value="[hidden]">',
+    'so does the HTML of each relevant element (data-* stripped as before)');
+
   check(DOM_ANALYSIS.includes('          value: readableValue(field)')
       && /const shownValue = String\(readableValue\(node\)\);\n\s+const truncVal = shownValue\.length > 40/.test(DOM_ANALYSIS)
       && DOM_ANALYSIS.includes("          elementData.value = readableValue(node) || '';"),
@@ -269,6 +461,12 @@ function checkDomAnalysis() {
   check(!/field\.type === 'password' \? '\[hidden\]' : field\.value/.test(DOM_ANALYSIS)
       && !/const truncVal = node\.value\.length > 40/.test(DOM_ANALYSIS)
       && !/elementData\.value = node\.value \|\| ''/.test(DOM_ANALYSIS), 'no raw value read is left at those places');
+  const outsideHelpers = helperSources.reduce((source, helper) => source.replace(helper, ''), DOM_ANALYSIS);
+  check(!/\.outerHTML\b/.test(outsideHelpers) && (outsideHelpers.match(/secretSafeOuterHTML\((element|form|h)\)/g) || []).length === 3,
+    'every HTML copy (relevant elements, forms, headings) goes through secretSafeOuterHTML');
+  check(!/attributes\[[a-z.]+\] = (attr\.value|node\.getAttribute\(attr\))/.test(outsideHelpers)
+      && (DOM_ANALYSIS.match(/readableAttribute\(node, attr/g) || []).length === 3,
+    'every attribute copy (listed, all, overlay options) goes through readableAttribute');
 }
 
 // ---- 4. vault_sheet_open --------------------------------------------------------------
@@ -290,6 +488,14 @@ async function checkSheetGuard() {
   check(h.fill.sheetGuard(7, 'click', false) === null, 'other tabs are left alone');
   check(h.fill.sheetOpenOn(h.TAB) === true && !JSON.stringify(refused('click', false)).match(/example\.com|nonce|requestId/),
     'the refusal names no site, request or nonce');
+  // A wire verb is judged as the tool it names (the bridge passes the
+  // tool's own name and read-only flag).
+  const { getToolByNameOrVerb } = require('../extension/ai/tool-definitions.js');
+  const verbTool = getToolByNameOrVerb('cdpCaptureScreenshot');
+  check(verbTool && verbTool.name === 'capture_screenshot' && verbTool._readOnly === true
+      && refused(verbTool.name, verbTool._readOnly === true).errorCode === 'vault_sheet_open'
+      && /capture_screenshot waits until they answer/.test(refused(verbTool.name, true).error),
+  'cdpCaptureScreenshot is capture_screenshot to the guard, and refused by that name');
 
   // The capture_screenshot route in the dispatcher.
   const savedGlobals = { chrome: global.chrome, resolveAgentTabOrError: global.resolveAgentTabOrError, fsbVaultFill: global.fsbVaultFill, FsbScreenshotCapture: global.FsbScreenshotCapture };
@@ -305,6 +511,30 @@ async function checkSheetGuard() {
   const shot = plain(await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:capture-screenshot', payload: { agentId: 'agent-1' } }));
   check(shot.errorCode === 'vault_sheet_open' && captures === 0, 'the capture_screenshot route refuses the tab while the sheet asks');
 
+  // run_task: autopilot would click and type on the tab.
+  let automations = 0;
+  savedGlobals.handleStartAutomation = global.handleStartAutomation;
+  global.handleStartAutomation = (_request, _sender, respond) => { automations += 1; respond({ success: true, sessionId: 's1' }); };
+  const activeTabClient = { async _getActiveTab() { return { id: h.TAB, url: 'https://example.com/login' }; } };
+  const task = plain(await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:start-automation', payload: { task: 'sign in' }, client: activeTabClient }));
+  check(task.errorCode === 'vault_sheet_open' && automations === 0 && /run_task waits/.test(task.error),
+    'run_task on the tab is refused while the sheet asks');
+
+  // Capabilities: one that writes acts as the user; one that reads may run.
+  let invokes = 0;
+  let sideEffect = 'write';
+  savedGlobals.FsbCapabilityRouter = global.FsbCapabilityRouter;
+  savedGlobals.FsbCapabilityCatalog = global.FsbCapabilityCatalog;
+  global.FsbCapabilityRouter = { async invoke() { invokes += 1; return { success: true }; } };
+  global.FsbCapabilityCatalog = { resolve: () => ({ tier: 'T1a', descriptor: { sideEffectClass: sideEffect, service: 'example' } }) };
+  const invoke = () => dispatcher.dispatchMcpMessageRoute({ type: 'mcp:capabilities-invoke', payload: { slug: 'example.post', tab_id: h.TAB, params: {} } }).then(plain);
+  const writes = await invoke();
+  check(writes.errorCode === 'vault_sheet_open' && invokes === 0, 'a capability that writes is refused while the sheet asks');
+  sideEffect = 'read';
+  const reads = await invoke();
+  check(reads.success === true && invokes === 1, 'a capability that only reads still runs');
+  sideEffect = 'write';
+
   const sheet = h.openSheet();
   await sheet.ready();
   const busy = h.hold('status');
@@ -317,21 +547,26 @@ async function checkSheetGuard() {
   check(h.fill.sheetGuard(h.TAB, 'click', false) === null && h.fill.sheetOpenOn(h.TAB) === false, 'once the ask ends, the guard lifts');
   const after = plain(await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:capture-screenshot', payload: { agentId: 'agent-1' } }));
   check(after.success === true && captures === 1, 'and screenshots work again');
+  const taskAfter = plain(await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:start-automation', payload: { task: 'sign in' }, client: activeTabClient }));
+  const writesAfter = await invoke();
+  check(taskAfter.success === true && automations === 1 && writesAfter.success === true && invokes === 2,
+    'and so do run_task and capabilities that write');
   Object.assign(global, savedGlobals);
 
   // The action path in mcp-bridge-client.js: refused after the tab is
   // resolved, before the visual-session tick and before anything runs.
   const action = BRIDGE.slice(BRIDGE.indexOf('  async _handleExecuteAction(payload) {'));
-  const guardAt = action.indexOf('vaultFill.sheetGuard(tabId, toolName, !!(toolDef && toolDef._readOnly === true))');
+  const guardAt = action.indexOf('vaultFill.sheetGuard(tabId, toolDef.name, toolDef._readOnly === true)');
   check(guardAt > action.indexOf('const tab = { id: tabId };') && guardAt < action.indexOf('await this._recordVisualSessionTickIfPresent(tabId, agentId, payload);')
       && guardAt < action.indexOf('const rawExecuteFn = async () => {') && action.indexOf('if (sheetRefusal) return sheetRefusal;') > guardAt,
   'manual tools on the tab are refused right after the tab is resolved, before they run');
-  check(guardAt > 0 && /const vaultFill = typeof globalThis !== 'undefined' \? globalThis\.fsbVaultFill : null;/.test(action.slice(0, guardAt)),
-    'the guard is the fill layer\'s, told whether the tool only reads');
+  check(guardAt > 0 && /const vaultFill = typeof globalThis !== 'undefined' \? globalThis\.fsbVaultFill : null;/.test(action.slice(0, guardAt))
+      && !action.slice(0, action.indexOf('if (sheetRefusal) return sheetRefusal;')).includes('sheetGuard(tabId, toolName'),
+  'the guard is the fill layer\'s, told the tool\'s own name and whether it only reads');
   const route = DISPATCHER.slice(DISPATCHER.indexOf('async function handleCaptureScreenshotMessageRoute('));
-  check(route.indexOf("vaultFill.sheetGuard(resolved.tabId, 'capture_screenshot', true)") > 0
-      && route.indexOf("vaultFill.sheetGuard(resolved.tabId, 'capture_screenshot', true)") < route.indexOf('return engine.capture(payload, resolved.tabId);'),
-  'the screenshot route asks the guard before it captures');
+  const routeGuard = route.indexOf("vaultSheetRefusal(resolved.tabId, 'capture_screenshot', true)");
+  check(routeGuard > 0 && routeGuard < route.indexOf('return engine.capture(payload, resolved.tabId);'),
+    'the screenshot route asks the guard before it captures');
 }
 
 let finished = false;
@@ -344,6 +579,7 @@ process.on('exit', (code) => {
 async function run() {
   checkUtils();
   await checkFills();
+  checkMirroredAttributes();
   checkDomAnalysis();
   await checkSheetGuard();
   finished = true;

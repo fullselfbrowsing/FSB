@@ -173,20 +173,32 @@
     state.countdown = null;
   }
 
+  // The error line is an alert, read out as it changes; aria-live="off"
+  // keeps a change quiet (the seconds of a pause, after the first). An
+  // explicit aria-live wins over the one role="alert" implies.
+  function setAnnounced(announced) {
+    if (announced) els.unlockError.removeAttribute('aria-live');
+    else els.unlockError.setAttribute('aria-live', 'off');
+  }
+
   function hideUnlockError() {
     els.unlockError.hidden = true;
     els.unlockErrorText.textContent = '';
+    setAnnounced(true);
   }
 
-  function showUnlockError(key, english, subs) {
+  function showUnlockError(key, english, subs, quiet) {
+    setAnnounced(quiet !== true);
     show(els.unlockErrorText, key, english, subs);
     els.unlockError.hidden = false;
   }
 
-  // Too many wrong PINs: the field waits, with the seconds left.
+  // Too many wrong PINs: the field waits, with the seconds left. The pause
+  // is read out once; the seconds then change on screen only.
   function startCountdown(retryAfterMs) {
     stopCountdown();
     state.blockedUntil = Date.now() + Math.max(0, Number(retryAfterMs) || 0);
+    var first = true;
     var tick = function () {
       var left = Math.ceil((state.blockedUntil - Date.now()) / 1000);
       if (left <= 0) {
@@ -197,7 +209,8 @@
         focusFirst();
         return;
       }
-      showUnlockError('panel_498e96639e', 'Too many tries · wait $SECONDS$ s', { seconds: String(left) });
+      showUnlockError('panel_498e96639e', 'Too many tries · wait $SECONDS$ s', { seconds: String(left) }, !first);
+      first = false;
       refresh();
     };
     tick();
@@ -271,8 +284,33 @@
     focusFirst();
   }
 
+  // The page can post a hello too (it is this frame's parent window as
+  // much as the pill is), so a hello that arrives while another is being
+  // tried waits its turn, and a refused one makes way for the next. When
+  // none is left, the pill is asked to say hello again.
+  var MAX_WAITING_HELLOS = 8;
+  var waitingHellos = [];
+
+  function queueHello(requestId, nonce) {
+    var known = waitingHellos.some(function (hello) { return hello.requestId === requestId && hello.nonce === nonce; });
+    if (!known && waitingHellos.length < MAX_WAITING_HELLOS) waitingHellos.push({ requestId: requestId, nonce: nonce });
+  }
+
+  function tryNextHello() {
+    var next = waitingHellos.shift();
+    if (next) {
+      connect(next.requestId, next.nonce);
+    } else if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ fsbCredentialSheet: 'again' }, '*');
+    }
+  }
+
   function connect(requestId, nonce) {
-    if (state.ready || state.connecting) return;
+    if (state.ready) return;
+    if (state.connecting) {
+      queueHello(requestId, nonce);
+      return;
+    }
     var port;
     try {
       port = chrome.runtime.connect({ name: PORT_NAME });
@@ -280,18 +318,27 @@
       return;
     }
     state.connecting = true;
+    var tried = false;
+    // A hello that was not this frame's request: try the next one.
+    var dropped = function () {
+      if (tried) return;
+      tried = true;
+      state.connecting = false;
+      tryNextHello();
+    };
     port.onMessage.addListener(function (message) {
       if (!message) return;
       if (!state.ready) {
         if (message.type === 'init') {
+          tried = true;
           state.connecting = false;
           state.port = port;
           state.ready = true;
+          waitingHellos = [];
           enter(message);
         } else if (message.type === 'refused') {
-          // A forged hello from the page: drop it and wait for the real one.
-          state.connecting = false;
           try { port.disconnect(); } catch (_e) { /* gone */ }
+          dropped();
         }
         return;
       }
@@ -300,7 +347,7 @@
     });
     port.onDisconnect.addListener(function () {
       if (state.port === port) stop();
-      else state.connecting = false;
+      else dropped();
     });
     port.postMessage({ type: 'ready', requestId: requestId, nonce: nonce });
   }
@@ -310,6 +357,7 @@
     var data = event.data;
     if (!data || data.fsbCredentialSheet !== 'hello') return;
     if (typeof data.requestId !== 'string' || typeof data.nonce !== 'string') return;
+    if (data.requestId.length > 64 || data.nonce.length > 96) return;
     connect(data.requestId, data.nonce);
   });
 

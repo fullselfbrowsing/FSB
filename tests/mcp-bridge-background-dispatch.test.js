@@ -587,6 +587,10 @@ async function runFillCredentialRoutesThroughVaultCase() {
   await client._routeMessage('mcp:fill-credential', { agentId: 'agent-fill', domain: 'example.com' }, 'msg-old');
   assertEqual(fills[1].options.vaultProtocol, 1, 'a server that does not send vaultProtocol (0.11.5) gets no sheet');
   assertEqual(fills[1].options.itemId, undefined, 'no credential_id leaves the choice to the vault');
+  await client._routeMessage('mcp:fill-credential', { agentId: 'agent-fill', vaultProtocol: 3 }, 'msg-later');
+  assertEqual(fills[2].options.vaultProtocol, 3, 'a later server (vaultProtocol 3) still waits for the sheet');
+  await client._routeMessage('mcp:fill-credential', { agentId: 'agent-fill', vaultProtocol: '2' }, 'msg-text');
+  assertEqual(fills[3].options.vaultProtocol, 1, 'a vaultProtocol that is not a number counts as none');
 
   const rejected = buildClientHarness({
     resolveAgentTabOrError: async () => ({ success: false, code: 'TAB_NOT_OWNED' }),
@@ -594,6 +598,44 @@ async function runFillCredentialRoutesThroughVaultCase() {
   });
   const denied = await rejected.exports.mcpBridgeClient._routeMessage('mcp:fill-credential', { agentId: 'x' }, 'msg-deny');
   assertEqual(denied.code, 'TAB_NOT_OWNED', 'ownership rejection short-circuits before the vault');
+}
+
+async function runVaultSheetGuardVerbCase() {
+  console.log('\n--- A5c: the vault sheet guard judges a wire verb as the tool it names ---');
+
+  const { getToolByNameOrVerb } = require(path.join(__dirname, '..', 'extension', 'ai', 'tool-definitions.js'));
+  const guarded = [];
+  const routed = [];
+  const harness = buildClientHarness({
+    resolveAgentTabOrError: async () => ({ success: true, tabId: 41 }),
+    async dispatchMcpToolRoute(input) {
+      routed.push(input.tool);
+      return { success: true };
+    },
+    fsbVaultFill: {
+      // As vault-fill.js does while a sheet asks: refuse what is not
+      // read-only, and capture_screenshot.
+      sheetGuard(tabId, tool, readOnly) {
+        guarded.push({ tabId, tool, readOnly });
+        return readOnly === true && tool !== 'capture_screenshot'
+          ? null
+          : { success: false, errorCode: 'vault_sheet_open', error: 'FSB is asking the user something on this tab (its vault sheet); ' + tool + ' waits until they answer' };
+      }
+    }
+  });
+  harness.context.getToolByNameOrVerb = getToolByNameOrVerb;
+  const client = harness.exports.mcpBridgeClient;
+
+  const shot = await client._routeMessage('mcp:execute-action', { tool: 'cdpCaptureScreenshot', params: {}, agentId: 'agent-v' }, 'msg-verb-shot');
+  assertEqual(shot.errorCode, 'vault_sheet_open', 'cdpCaptureScreenshot is refused while the sheet asks');
+  assertDeepEqual(guarded[0], { tabId: 41, tool: 'capture_screenshot', readOnly: true }, 'the guard is given the tool\'s own name');
+  assert(/capture_screenshot waits/.test(shot.error), 'and the refusal names the tool, not the wire verb');
+
+  const verb = getToolByNameOrVerb('click_at')._cdpVerb || getToolByNameOrVerb('click_at')._contentVerb;
+  const click = await client._routeMessage('mcp:execute-action', { tool: verb, params: {}, agentId: 'agent-v' }, 'msg-verb-click');
+  assertEqual(click.errorCode, 'vault_sheet_open', `${verb} is refused while the sheet asks`);
+  assertDeepEqual(guarded[1], { tabId: 41, tool: 'click_at', readOnly: false }, 'as click_at, a tool that acts');
+  assertEqual(routed.length, 0, 'nothing refused reaches the dispatcher');
 }
 
 async function runAgentActionDeprecationCase() {
@@ -3693,6 +3735,7 @@ async function run() {
   await runRecordingLeaseDoesNotGateRoutingCase();
   await runListCredentialsSecretStripCase();
   await runFillCredentialRoutesThroughVaultCase();
+  await runVaultSheetGuardVerbCase();
   await runAgentActionDeprecationCase();
   await runDriftSettlementCases();
   await runTaskStatusRouteCase();

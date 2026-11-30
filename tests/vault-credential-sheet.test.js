@@ -18,11 +18,15 @@
  *      out keep the fill and save nothing.
  *   4. Endings: cancel, a closed frame, the time limit of each step, a
  *      replacing ask; a step still working when the time runs out finishes
- *      and reports what it did; a replaced ask fills nothing afterwards.
+ *      and reports what it did, within 15 s, and one that never answers
+ *      ends the ask then; a replaced ask fills nothing afterwards, even
+ *      between the unlock and the fill.
  *   5. The frame: masked numeric PIN fields, digits only; a complete PIN is
  *      sent once (Enter afterwards sends nothing more); fields are cleared
- *      as soon as they are sent; the wrong-PIN and pause lines; buttons off
- *      while the sheet is covered or paused; every key in the catalogs.
+ *      as soon as they are sent; the wrong-PIN and pause lines (the pause
+ *      read out once); hellos the page posts wait their turn; buttons off
+ *      while the sheet is covered or paused; 44px hit areas; every key in
+ *      the catalogs.
  *
  * Run: node tests/vault-credential-sheet.test.js
  */
@@ -411,6 +415,63 @@ async function checkEndings() {
     check(result.success === true && result.saved === false && result.saveErrorCode === 'closed',
       'the fill stands and the create step, with no frame left, saves nothing');
   }
+  {
+    // Replaced after the PIN opened the vault, while the tab is read again
+    // before the login is typed.
+    const h = await lockedVault();
+    await h.service.unlock(h.PIN);
+    await h.saveLogin('https://example.com', { username: USER, password: SECRET });
+    await h.service.lock();
+    const first = await asking(h);
+    let gateOpen;
+    h.tab.gateNext = new Promise((resolve) => { gateOpen = resolve; });
+    await first.sheet.post({ type: 'unlock', pin: h.PIN });
+    check(h.phases().slice(-1)[0] === 'signing_vault' && h.fills.length === 0, 'the unlocked fill waits on the tab');
+    await h.service.lock();
+    const second = h.fillLogin();
+    await idle();
+    const firstResult = plain(await first.pending);
+    gateOpen();
+    await idle();
+    check(firstResult.errorCode === 'credential_not_provided' && firstResult.reason === 'replaced' && h.fills.length === 0,
+      'an ask replaced between the unlock and the fill types nothing');
+    check(h.phases().slice(-1)[0] === 'ask', 'and leaves the pill to the ask that replaced it');
+    const sheet = h.openSheet();
+    await sheet.ready();
+    check(sheet.last().type === 'init' && sheet.last().mode === 'unlock', 'whose sheet still opens');
+    await sheet.post({ type: 'cancel' });
+    await second;
+  }
+  {
+    // A vault call that never answers.
+    const h = await lockedVault();
+    const { pending, sheet } = await asking(h);
+    const release = h.hold('unlock');
+    await sheet.post({ type: 'unlock', pin: h.PIN });
+    await h.advance(120000);
+    check(!sheet.closed && h.fill.sheetOpenOn(h.TAB), 'a step still working when the time runs out gets a little longer');
+    await h.advance(15000);
+    const result = plain(await pending);
+    check(result.errorCode === 'credential_not_provided' && result.reason === 'timeout' && sheet.closed,
+      'but one that never answers ends the ask 15 s later');
+    check(h.fill.sheetGuard(h.TAB, 'click', false) === null && h.timers.size === 0, 'so the tab is free again, with nothing left waiting');
+    release();
+    await idle();
+    check(h.fills.length === 0, 'and an unlock that answers after that fills nothing');
+  }
+  {
+    const h = makeHarness();
+    await h.setupVault();
+    const { pending, sheet } = await asking(h);
+    const release = h.hold('saveLogin');
+    await sheet.post({ type: 'submit', username: USER, password: SECRET, save: true });
+    await h.advance(135000);
+    const result = plain(await pending);
+    check(result.success === true && result.saved === false && result.saveErrorCode === 'timeout' && sheet.closed,
+      'a typed login whose save never answers keeps the fill and reports the save as timed out');
+    release();
+    await idle();
+  }
 }
 
 // ---- 5. The frame --------------------------------------------------------------------
@@ -540,6 +601,33 @@ function checkFrame() {
     'the pill\'s hello opens the sheet port and presents the request id and nonce');
     frame.worker({ type: 'refused', errorCode: 'untrusted_sender' });
     check(frame.port().disconnected && frame.el('sheet').hidden, 'a refused hello leaves nothing on screen');
+    check(frame.parentMessages.some((m) => m && m.fsbCredentialSheet === 'again'), 'and with no other hello waiting, asks the pill to say hello again');
+  }
+  {
+    // The page posts a hello first; the pill's comes while it is tried.
+    const frame = makeFrame();
+    frame.hello('j'.repeat(32), 'j'.repeat(48));
+    frame.hello('r'.repeat(32), 'n'.repeat(48));
+    frame.hello('r'.repeat(32), 'n'.repeat(48));
+    check(frame.ports.length === 1, 'a hello that comes while another is tried waits its turn');
+    frame.worker({ type: 'refused', errorCode: 'untrusted_sender' });
+    check(frame.ports.length === 2 && frame.posted()[0].requestId === 'r'.repeat(32) && frame.posted()[0].nonce === 'n'.repeat(48),
+      'once the page\'s hello is refused, the waiting one is tried');
+    frame.worker({ type: 'init', mode: 'unlock', site: 'example.com', client: 'Claude', pinLength: 6 });
+    check(!frame.el('sheet').hidden && frame.ports.length === 2, 'and the sheet opens, the same hello tried once only');
+    frame.hello('x'.repeat(32), 'x'.repeat(48));
+    check(frame.ports.length === 2, 'a connected sheet ignores later hellos');
+    check(!frame.parentMessages.some((m) => m && m.fsbCredentialSheet === 'again'), 'nothing is asked of the pill when a hello worked');
+  }
+  {
+    const frame = makeFrame();
+    for (let i = 0; i < 20; i += 1) frame.hello(String(i).padStart(32, '0'), 'n'.repeat(48));
+    let tried = 1;
+    for (let i = 0; i < 20 && frame.port() && !frame.port().disconnected; i += 1) {
+      frame.worker({ type: 'refused', errorCode: 'untrusted_sender' });
+      if (frame.ports.length > tried) tried = frame.ports.length;
+    }
+    check(frame.ports.length === 9, 'at most 8 hellos wait while one is tried');
   }
   {
     const frame = start('unlock', { pinLength: 6, legacy: true, canType: true });
@@ -558,12 +646,17 @@ function checkFrame() {
     frame.worker({ type: 'unlock_failed', errorCode: 'vault_bad_pin', attemptsLeft: 4 });
     check(frame.el('unlockErrorText').textContent === 'Wrong PIN · tries left: 4' && !pin.disabled && frame.el('unlockBtn').textContent === 'Unlock',
       'a wrong PIN says how many tries are left, and the field takes another');
+    check(frame.el('unlockError').getAttribute('role') === 'alert' && !frame.el('unlockError').hasAttribute('aria-live'),
+      'the wrong-PIN line is read out');
     frame.worker({ type: 'unlock_failed', errorCode: 'vault_unlock_throttled', retryAfterMs: 30000 });
     check(frame.el('unlockErrorText').textContent === 'Too many tries · wait 30 s' && pin.disabled, 'too many tries: the field waits, with the seconds left');
+    check(!frame.el('unlockError').hasAttribute('aria-live'), 'the pause is read out once');
     frame.tick(2000);
     check(frame.el('unlockErrorText').textContent === 'Too many tries · wait 28 s', 'the countdown follows the clock');
+    check(frame.el('unlockError').getAttribute('aria-live') === 'off', 'and its seconds change on screen only, not read out every second');
     frame.tick(29000);
-    check(!pin.disabled && frame.el('unlockError').hidden, 'after the pause the field takes a PIN again');
+    check(!pin.disabled && frame.el('unlockError').hidden && !frame.el('unlockError').hasAttribute('aria-live'),
+      'after the pause the field takes a PIN again, and the line is read out again next time');
     frame.el('forgotPin').click();
     check(frame.posted().slice(-1)[0].type === 'open_vault_page', '"Forgot PIN?" asks the worker to open the Vault page');
     frame.el('typeInstead').click();
@@ -651,10 +744,22 @@ function checkFrame() {
   {
     check(/\.os-btn \{[^}]*height: 44px;/.test(CSS) && /\.cx-in \{[^}]*height: 44px;/.test(CSS) && /\.cx-alt \{[^}]*min-height: 44px;/.test(CSS),
       'fields, buttons and links are 44px tall');
+    check(/\.cx-eye \{[^}]*position: relative;[^}]*width: 30px; height: 30px;/.test(CSS) && /\.cx-eye::before \{ content: ''; position: absolute; inset: -7px; \}/.test(CSS),
+      'the 30px eye button takes clicks over a 44px square');
+    check(/\.cx-tg \{[^}]*position: relative; width: 30px; height: 18px;/.test(CSS) && /\.cx-tg::before \{ content: ''; position: absolute; inset: -13px -7px; \}/.test(CSS)
+        && /\.cx-save \{[^}]*min-height: 44px;/.test(CSS), 'the 30 by 18 save switch too, in a row 44px tall');
     check(/\.os-btn:focus-visible \{ outline: 2px solid #ffb45c;/.test(CSS) && /\.cx-alt:focus-visible \{ outline: 2px solid #ffb45c;/.test(CSS),
       'buttons and links keep a visible focus ring');
     check(/@media \(prefers-reduced-motion: reduce\) \{ \.os-pad, \.cx-pause \{ animation: none; \} \}/.test(CSS), 'the sheet honours reduced motion');
     check(!/console\./.test(SHEET_JS) && !/localStorage|sessionStorage|chrome\.storage/.test(SHEET_JS), 'the frame logs and stores nothing');
+    const PILL = read('extension/content/vault-pill.js');
+    const listener = PILL.slice(PILL.indexOf("  window.addEventListener('message', function (event) {"));
+    check(/var MAX_HELLOS = 10;/.test(PILL) && /if \(ask\.hellos >= MAX_HELLOS\) return;\n\s+ask\.hellos \+= 1;/.test(PILL)
+        && /postMessage\(\{ fsbCredentialSheet: 'hello', requestId: ask\.requestId, nonce: ask\.nonce \}, ask\.origin\)/.test(PILL),
+    'the pill says hello again, to the frame\'s own origin, 10 times at most');
+    check(listener.indexOf('if (!frame || event.source !== frame.contentWindow) return;') >= 0
+        && listener.indexOf('if (!frame || event.source !== frame.contentWindow) return;') < listener.indexOf("data.fsbCredentialSheet === 'again'"),
+    'and only when its own frame asks');
   }
 }
 

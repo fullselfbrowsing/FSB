@@ -74,7 +74,7 @@ async function idle() {
  *   sidePanel     'open' (shows the card prompt and waits for answer()),
  *                 or 'closed' (no answer; the default);
  *   fillReply(params, tool)  the content script's answer to a fill;
- *   stepTimeoutMs, paymentTimeoutMs  the fill layer's limits.
+ *   stepTimeoutMs, paymentTimeoutMs, busyGraceMs  the fill layer's limits.
  */
 function makeHarness(options) {
   const opts = options || {};
@@ -208,6 +208,7 @@ function makeHarness(options) {
     now: () => clock.now,
     stepTimeoutMs: opts.stepTimeoutMs,
     paymentTimeoutMs: opts.paymentTimeoutMs,
+    busyGraceMs: opts.busyGraceMs,
   });
 
   // ---- the content script and the pill ----
@@ -304,6 +305,7 @@ function makeHarness(options) {
     clock,
     chrome,
     idb,
+    store,
     service,
     fill,
     vaultCalls,

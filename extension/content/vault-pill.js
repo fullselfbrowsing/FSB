@@ -380,16 +380,24 @@
     frame.className = 'op-frame';
     frame.setAttribute('title', 'FSB');
     frame.setAttribute('scrolling', 'no');
-    frameAsk = { requestId: String(state.requestId || ''), nonce: String(state.nonce || ''), origin: url.origin };
+    frameAsk = { requestId: String(state.requestId || ''), nonce: String(state.nonce || ''), origin: url.origin, hellos: 0 };
     var ask = frameAsk;
     var node = frame;
     // The nonce reaches the frame only through postMessage to its own origin.
-    frame.addEventListener('load', function () {
-      if (frame !== node || frameAsk !== ask || !node.contentWindow) return;
-      node.contentWindow.postMessage({ fsbCredentialSheet: 'hello', requestId: ask.requestId, nonce: ask.nonce }, ask.origin);
-    });
+    frame.addEventListener('load', function () { sayHello(node, ask); });
     frame.src = expected;
     return frame;
+  }
+
+  // A page can post the frame hellos of its own; the frame tries each and
+  // asks again ('again') when none was its request. The pill answers a few
+  // times only.
+  var MAX_HELLOS = 10;
+  function sayHello(node, ask) {
+    if (!ask || frame !== node || frameAsk !== ask || !node.contentWindow) return;
+    if (ask.hellos >= MAX_HELLOS) return;
+    ask.hellos += 1;
+    node.contentWindow.postMessage({ fsbCredentialSheet: 'hello', requestId: ask.requestId, nonce: ask.nonce }, ask.origin);
   }
 
   // The frame is attached exactly once: moving an iframe in the DOM reloads it,
@@ -512,10 +520,15 @@
     return { shown: true };
   }
 
-  // The frame reports its content height. Only that frame's window is heard.
+  // The frame reports its content height, and asks for the hello again.
+  // Only that frame's window is heard.
   window.addEventListener('message', function (event) {
     if (!frame || event.source !== frame.contentWindow) return;
     var data = event.data;
+    if (data && data.fsbCredentialSheet === 'again') {
+      sayHello(frame, frameAsk);
+      return;
+    }
     if (!data || data.fsbCredentialSheet !== 'size') return;
     var height = Number(data.height);
     if (!Number.isFinite(height)) return;

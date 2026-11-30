@@ -184,8 +184,9 @@
   // ---- Values FSB's own page reads hide -------------------------------------
   // Fields FSB filled from the vault with a secret (a password, a one-time
   // code, a card number, a security code), and every password box, read as
-  // HIDDEN_VALUE in what FSB reads off the page: its snapshots, get_text,
-  // get_attribute('value') and the forms in the page context. Filled code,
+  // HIDDEN_VALUE in what FSB reads off the page: its snapshots (values,
+  // attributes and the HTML they copy), get_text, get_attribute, triggers
+  // and the forms in the page context. Filled code,
   // card-number and security-code fields are also drawn as dots
   // (-webkit-text-security), so a screenshot shows none of them; a password
   // box already is. The page's own scripts can still read the values.
@@ -225,6 +226,110 @@
     return isSecretField(element) ? HIDDEN_VALUE : value;
   }
 
+  /**
+   * An attribute of element as FSB's reads may show it. Pages mirror what
+   * was typed into attributes (React keeps a controlled input's value
+   * attribute in step with what is typed, password boxes included), so on a
+   * secret field the value attribute, and any attribute that holds the
+   * field's current value, read as HIDDEN_VALUE.
+   * @param {Element} element
+   * @param {string} name
+   * @param {string|null} value  the attribute's value as read
+   */
+  function readableAttribute(element, name, value) {
+    if (value === undefined || value === null || value === '') return value;
+    if (!isSecretField(element)) return value;
+    if (String(name).toLowerCase() === 'value') return HIDDEN_VALUE;
+    const current = element.value;
+    return typeof current === 'string' && current !== '' && String(value) === current ? HIDDEN_VALUE : value;
+  }
+
+  // The <input> elements of a subtree, the root included, in document order.
+  function inputsOf(root) {
+    const found = [];
+    if (String(root.tagName || '').toUpperCase() === 'INPUT') found.push(root);
+    if (typeof root.querySelectorAll === 'function') {
+      const inner = root.querySelectorAll('input');
+      for (let i = 0; i < inner.length; i += 1) found.push(inner[i]);
+    }
+    return found;
+  }
+
+  // Whether a secret field shows anything in its attributes.
+  function attributesShowSecret(element) {
+    const attributes = element.attributes;
+    if (!attributes) return false;
+    for (let i = 0; i < attributes.length; i += 1) {
+      const attribute = attributes[i];
+      if (readableAttribute(element, attribute.name, attribute.value) !== attribute.value) return true;
+    }
+    return false;
+  }
+
+  /**
+   * element.outerHTML as FSB's reads may show it: every secret field in it
+   * (the element itself included) has its mirrored attributes replaced by
+   * HIDDEN_VALUE (readableAttribute). The copy that is changed is made in a
+   * document of its own, which runs no page script and loads nothing. If
+   * the copy cannot be made, every value attribute is hidden instead.
+   * @param {Element} element
+   * @returns {string}
+   */
+  function secretSafeOuterHTML(element) {
+    if (!element) return '';
+    const html = element.outerHTML;
+    if (typeof html !== 'string' || html === '') return '';
+    const fields = inputsOf(element);
+    const exposed = [];
+    for (let i = 0; i < fields.length; i += 1) {
+      if (isSecretField(fields[i]) && attributesShowSecret(fields[i])) exposed.push(i);
+    }
+    if (exposed.length === 0) return html;
+    try {
+      const inert = document.implementation.createHTMLDocument('');
+      const copy = inert.importNode(element, true);
+      const copies = inputsOf(copy);
+      if (copies.length !== fields.length) throw new Error('the copy differs');
+      exposed.forEach((index) => {
+        const original = fields[index];
+        const target = copies[index];
+        for (let i = 0; i < original.attributes.length; i += 1) {
+          const attribute = original.attributes[i];
+          const shown = readableAttribute(original, attribute.name, attribute.value);
+          if (shown !== attribute.value) target.setAttribute(attribute.name, shown);
+        }
+      });
+      return copy.outerHTML;
+    } catch (_error) {
+      return hideInHtml(html, fields, exposed);
+    }
+  }
+
+  // An attribute value as outerHTML writes it; newer Chrome escapes < and >
+  // too, so both forms are tried.
+  function serializedAttribute(value, angles) {
+    let out = String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/\u00a0/g, '&nbsp;');
+    if (angles) out = out.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return out;
+  }
+
+  // Without a copy: every value attribute, and every attribute value a
+  // secret field mirrored, is hidden in the text itself.
+  function hideInHtml(html, fields, exposed) {
+    let out = html.replace(/(\svalue=)("[^"]*"|'[^']*'|[^\s>]+)/gi, '$1"' + HIDDEN_VALUE + '"');
+    exposed.forEach((index) => {
+      const field = fields[index];
+      for (let i = 0; i < field.attributes.length; i += 1) {
+        const attribute = field.attributes[i];
+        if (readableAttribute(field, attribute.name, attribute.value) === attribute.value) continue;
+        [false, true].forEach((angles) => {
+          out = out.split('="' + serializedAttribute(attribute.value, angles) + '"').join('="' + HIDDEN_VALUE + '"');
+        });
+      }
+    });
+    return out;
+  }
+
   // Attach all exports to FSB namespace
   FSB.getClassName = getClassName;
   FSB.stripUnicodeControl = stripUnicodeControl;
@@ -239,6 +344,8 @@
   FSB.markFilledSecret = markFilledSecret;
   FSB.isSecretField = isSecretField;
   FSB.readableValue = readableValue;
+  FSB.readableAttribute = readableAttribute;
+  FSB.secretSafeOuterHTML = secretSafeOuterHTML;
 
   window.FSB._modules['utils'] = { loaded: true, timestamp: Date.now() };
 })();

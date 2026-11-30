@@ -35,7 +35,7 @@ async function check(name, fn) {
 
 // [code, the extension's text, the start of the advice]
 const CODES = [
-  ['vault_locked', 'The FSB vault is locked; nothing was filled on example.com', /Call fill_credential or use_payment_method on the agent's tab: FSB asks the user for the vault PIN on the page/],
+  ['vault_locked', 'The FSB vault is locked; nothing was filled on example.com', /Ask the user to unlock the vault on FSB's Vault page, then retry once; do not retry in a loop/],
   ['vault_not_configured', 'The FSB vault is not set up yet', /fill_credential still works: FSB lets the user sign in on the page/],
   ['vault_unavailable', 'FSB could not open its vault', /Vault page shows what is wrong\. Do not retry in a loop/],
   ['vault_storage_error', 'The vault file did not open', /Do not retry in a loop/],
@@ -92,9 +92,20 @@ async function run() {
   });
 
   console.log('\n--- advice that depends on why ---');
-  await check('a locked vault FSB could not ask about points at the side panel or Vault page', () => {
+  await check('a locked vault FSB could not ask about points at the Vault page', () => {
     const text = mapFSBError({ success: false, errorCode: 'vault_locked', reason: 'sheet_unavailable', error: 'The FSB vault is locked' }).content[0].text;
-    assert.match(nextAction(text), /^Next action: FSB could not ask for the PIN on this page\. Ask the user to unlock the vault in FSB's side panel or on its Vault page, then retry once\./);
+    assert.match(nextAction(text), /^Next action: FSB could not ask for the PIN on this page\. Ask the user to unlock the vault on FSB's Vault page, then retry once\./);
+  });
+  await check('list_credentials on a locked vault points at fill_credential, which asks on the page', () => {
+    const text = mapFSBError({ success: false, errorCode: 'vault_locked', error: 'The FSB vault is locked' }, { vaultTool: 'list_credentials' }).content[0].text;
+    assert.match(nextAction(text), /^Next action: Call fill_credential on the agent's tab instead: FSB asks the user for the vault PIN on the page\./);
+    assert.deepEqual(tail(text), { errorCode: 'vault_locked' }, 'the tool name stays out of the code line');
+  });
+  await check('list_payment_methods on a locked vault never sends the agent to a fill it has no id for', () => {
+    const text = mapFSBError({ success: false, errorCode: 'vault_locked', error: 'The FSB vault is locked' }, { vaultTool: 'list_payment_methods' }).content[0].text;
+    assert.match(nextAction(text), /If you already have a card id from an earlier list_payment_methods, call use_payment_method with it/);
+    assert.match(nextAction(text), /Otherwise ask the user to unlock the vault on FSB's Vault page, then call list_payment_methods once more/);
+    assert.ok(!/fill_credential/.test(nextAction(text)));
   });
   await check('a card prompt with no side panel asks for the side panel', () => {
     const text = mapFSBError({ success: false, errorCode: 'payment_not_approved', reason: 'sidepanel_unavailable', error: 'Card fills are approved in the FSB side panel, which is not open; nothing was filled' }).content[0].text;
@@ -224,6 +235,13 @@ async function run() {
     assert.deepEqual(lists.map((entry) => entry.message), [{ type: 'mcp:list-credentials', payload: {} }, { type: 'mcp:list-payments', payload: {} }]);
     assert.ok(lists.every((entry) => entry.options.timeout === 15000));
   });
+  await check('a locked vault gets advice for the list that was refused', async () => {
+    reply = { success: false, errorCode: 'vault_locked', error: 'The FSB vault is locked' };
+    const logins = (await tools.list_credentials.handler({})).content[0].text;
+    const cards = (await tools.list_payment_methods.handler({})).content[0].text;
+    assert.match(nextAction(logins), /Call fill_credential on the agent's tab instead/);
+    assert.match(nextAction(cards), /card id from an earlier list_payment_methods/);
+  });
   await check('several matches from fill_credential come back as candidates', async () => {
     reply = { success: false, errorCode: 'multiple_credentials', error: 'pick one', candidates: [{ id: 'a'.repeat(32), title: 'A', username: 'a', group: 'FSB' }] };
     const out = await tools.fill_credential.handler({});
@@ -238,6 +256,8 @@ async function run() {
     assert.match(tools.fill_credential.description, /Never ask for a password, PIN or code in chat/);
     assert.match(tools.use_payment_method.description, /FSB asks the user to approve the fill in its side panel first/);
     assert.match(tools.list_payment_methods.description, /payments_disabled/);
+    assert.match(tools.list_payment_methods.description, /vault_locked when the vault is locked: then call use_payment_method with a card id from an earlier list/);
+    assert.ok(!/use_payment_method then asks/.test(tools.list_payment_methods.description));
   });
   await check('the schemas take no secret, and ids stay at 140 characters at most', () => {
     const fill = tools.fill_credential.schema;

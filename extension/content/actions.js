@@ -5109,10 +5109,10 @@ const tools = {
     const element = FSB.querySelectorWithShadow(params.selector);
     if (element) {
       let value = element.getAttribute(params.attribute);
-      // A page may mirror a secret field's value into its attribute.
-      if (value && String(params.attribute).toLowerCase() === 'value'
-          && typeof FSB.isSecretField === 'function' && FSB.isSecretField(element)) {
-        value = FSB.HIDDEN_VALUE;
+      // A page may mirror a secret field's value into its attributes
+      // (content/utils.js readableAttribute).
+      if (value && typeof FSB.readableAttribute === 'function') {
+        value = FSB.readableAttribute(element, params.attribute, value);
       }
       return { success: true, attribute: params.attribute, value };
     }

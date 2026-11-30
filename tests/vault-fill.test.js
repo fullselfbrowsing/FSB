@@ -10,9 +10,10 @@
  *      candidates (with their group), https logins never fill http pages,
  *      and a tab that moves gets nothing.
  *   2. The sheet opens only for a server that waits for it (vaultProtocol
- *      2): with no vault or a locked one, and FSB 0.9.95's vault waiting;
- *      without it, every fill answers at once and asks nothing, as the
- *      shipped 0.11.5 server (15 s fill timeout) needs.
+ *      2 or higher): with no vault or a locked one, and FSB 0.9.95's vault
+ *      waiting (its PIN named only while there is no vault yet); without
+ *      it, every fill answers at once and asks nothing, as the shipped
+ *      0.11.5 server (15 s fill timeout) needs.
  *   3. Cards: Enable Saved Payment Methods gates both card tools; FSB asks
  *      for approval in its side panel before the card is read, answered
  *      only by the side panel, one prompt at a time; https only.
@@ -183,6 +184,19 @@ async function checkSheetGate() {
   {
     const h = await vaultWithLogin();
     await h.service.lock();
+    const text = plain(await h.fillLogin({ vaultProtocol: '2' }));
+    check(text.errorCode === 'vault_locked' && !h.phases().includes('ask'), 'a vaultProtocol that is not a number counts as none');
+    const pending = h.fillLogin({ vaultProtocol: 3 });
+    await idle();
+    check(h.phases().includes('ask'), 'a later server (vaultProtocol 3) waits for the sheet too');
+    const sheet = h.openSheet();
+    await sheet.ready();
+    await sheet.post({ type: 'unlock', pin: h.PIN });
+    check(plain(await pending).success === true, 'and gets the fill');
+  }
+  {
+    const h = await vaultWithLogin();
+    await h.service.lock();
     for (let i = 0; i < 5; i += 1) await h.service.unlock('000000');
     const blocked = plain(await h.service.status());
     const old = plain(await h.fillLogin({ vaultProtocol: undefined }));
@@ -213,6 +227,32 @@ async function checkSheetGate() {
       'no conversion report reaches the agent or the sheet');
     const status = plain(await h.service.status());
     check(status.state === 'unlocked' && status.pinLength === 4 && status.legacyPinKept === true, 'the vault now exists and keeps the old PIN');
+  }
+  {
+    // A conversion that stopped after the vault was made: the vault is
+    // unlocked and empty, and the old vault still holds the logins.
+    const h = makeHarness({ fixture: MIXED, tabUrl: 'https://example.com/login' });
+    const commit = h.store.commitKdbx;
+    h.store.commitKdbx = async () => {
+      h.store.commitKdbx = commit;
+      throw Object.assign(new Error('disk full'), { name: 'QuotaExceededError' });
+    };
+    const first = plain(await h.service.unlock(MIXED.secret));
+    const status = plain(await h.service.status());
+    check(first.ok && first.conversionError && status.state === 'unlocked' && status.legacy && status.legacy.present,
+      'a stopped conversion leaves the vault unlocked, with the old logins still waiting');
+    const pending = h.fillLogin();
+    await idle();
+    const sheet = h.openSheet();
+    await sheet.ready();
+    check(sheet.last().mode === 'unlock' && sheet.last().legacy === false && sheet.last().pinLength === 4,
+      'the sheet asks for this vault\'s own PIN, and does not mention the old vault\'s');
+    await sheet.post({ type: 'unlock', pin: '0000' });
+    check(sheet.last().errorCode === 'vault_bad_pin' && sheet.last().attemptsLeft === 4, 'a wrong PIN is checked against this vault, and counted');
+    await sheet.post({ type: 'unlock', pin: MIXED.secret });
+    const result = plain(await pending);
+    check(result.success === true && h.fills[0] && h.fills[0].message.params.username === 'ann@example.com',
+      'this vault\'s PIN brings the waiting logins over, and the login fills');
   }
   {
     const h = makeHarness();
@@ -390,6 +430,34 @@ async function checkCards() {
     const result = plain(await pending);
     check(result.errorCode === 'payment_not_approved' && result.reason === 'cancelled' && h.prompts.length === 0,
       'a cancelled card unlock reads nothing and asks nobody');
+  }
+  {
+    const { h, id } = await cardVault();
+    await h.service.lock();
+    const card = h.fillCard(id, { vaultProtocol: 3 });
+    await idle();
+    check(h.lastAsk() !== null, 'a later server (vaultProtocol 3) gets the card unlock on the page');
+    const login = h.fillLogin();
+    await idle();
+    const replaced = plain(await card);
+    check(replaced.errorCode === 'payment_not_approved' && replaced.reason === 'replaced'
+        && replaced.error === 'Another FSB request on this tab replaced this one; nothing was filled',
+    'a card unlock replaced by another request says so, not that the user declined');
+    const sheet = h.openSheet();
+    await sheet.ready();
+    await sheet.close();
+    const closed = plain(await login);
+    check(closed.reason === 'closed' && /closed before the user answered/.test(closed.error), 'a closed sheet says it closed');
+  }
+  {
+    const { h, id } = await cardVault({ busyGraceMs: 0 });
+    await h.service.lock();
+    const card = h.fillCard(id);
+    await idle();
+    await h.advance(120000);
+    const timedOut = plain(await card);
+    check(timedOut.reason === 'timeout' && timedOut.error === 'Nobody unlocked the FSB vault in time; nothing was filled'
+        && !/minute/.test(timedOut.error), 'a card unlock that times out names no fixed duration');
   }
 }
 

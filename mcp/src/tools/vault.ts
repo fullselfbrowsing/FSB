@@ -100,7 +100,7 @@ export function registerVaultTools(
         { type: 'mcp:list-credentials', payload: {} },
         { timeout: LIST_TIMEOUT_MS },
       );
-      return mapFSBError(result);
+      return mapFSBError(result, { vaultTool: 'list_credentials' });
     },
   );
 
@@ -135,7 +135,7 @@ export function registerVaultTools(
 
   server.tool(
     'list_payment_methods',
-    'List the payment cards saved in the user\'s FSB vault, the password vault built into the FSB extension. Returns id, title, card brand, last 4 digits, cardholder name, and expiry month/year -- full card numbers and security codes are never included. Fails with payments_disabled when the user has turned saved cards off, and with vault_locked when the vault is locked (use_payment_method then asks the user for their PIN on the page). Use use_payment_method to fill a checkout form.',
+    'List the payment cards saved in the user\'s FSB vault, the password vault built into the FSB extension. Returns id, title, card brand, last 4 digits, cardholder name, and expiry month/year -- full card numbers and security codes are never included. Fails with payments_disabled when the user has turned saved cards off, and with vault_locked when the vault is locked: then call use_payment_method with a card id from an earlier list (FSB asks the user for their vault PIN on the page), or ask the user to unlock the vault on FSB\'s Vault page and list again. Use use_payment_method to fill a checkout form.',
     {},
     async () => {
       if (!bridge.isConnected) {
@@ -145,7 +145,7 @@ export function registerVaultTools(
         { type: 'mcp:list-payments', payload: {} },
         { timeout: LIST_TIMEOUT_MS },
       );
-      return mapFSBError(result);
+      return mapFSBError(result, { vaultTool: 'list_payment_methods' });
     },
   );
 

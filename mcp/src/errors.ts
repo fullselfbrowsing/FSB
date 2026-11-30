@@ -428,14 +428,24 @@ function buildLayeredDetail(
           ? fsbResult.recoveryHint
           : 'Use list_sessions to see historical sessions, or get_task_status to check for an active session.',
       };
-    case 'vault_locked':
+    case 'vault_locked': {
+      // FSB asks for the PIN on the page only during a fill, so the advice
+      // depends on the tool that was refused (vaultTool, from tools/vault.ts).
+      const vaultTool = fsbResult?.vaultTool;
+      let nextAction = 'Ask the user to unlock the vault on FSB\'s Vault page, then retry once; do not retry in a loop.';
+      if (fsbResult?.reason === 'sheet_unavailable') {
+        nextAction = 'FSB could not ask for the PIN on this page. Ask the user to unlock the vault on FSB\'s Vault page, then retry once.';
+      } else if (vaultTool === 'list_credentials') {
+        nextAction = 'Call fill_credential on the agent\'s tab instead: FSB asks the user for the vault PIN on the page. Otherwise ask the user to unlock the vault on FSB\'s Vault page, then retry once; do not retry in a loop.';
+      } else if (vaultTool === 'list_payment_methods') {
+        nextAction = 'If you already have a card id from an earlier list_payment_methods, call use_payment_method with it: FSB asks the user for the vault PIN on the page. Otherwise ask the user to unlock the vault on FSB\'s Vault page, then call list_payment_methods once more; do not retry in a loop.';
+      }
       return {
         detected: LAYER_LABELS.vault,
         why: errorMsg || 'The FSB vault is locked.',
-        nextAction: fsbResult?.reason === 'sheet_unavailable'
-          ? 'FSB could not ask for the PIN on this page. Ask the user to unlock the vault in FSB\'s side panel or on its Vault page, then retry once.'
-          : 'Call fill_credential or use_payment_method on the agent\'s tab: FSB asks the user for the vault PIN on the page. Otherwise ask the user to unlock the vault in FSB\'s side panel or on its Vault page, then retry once; do not retry in a loop.',
+        nextAction,
       };
+    }
     case 'vault_not_configured':
       return {
         detected: LAYER_LABELS.vault,

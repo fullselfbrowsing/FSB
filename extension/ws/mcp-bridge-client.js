@@ -2127,10 +2127,11 @@ class MCPBridgeClient {
 
     // While FSB's vault sheet asks the user on this tab (a PIN, a login),
     // nothing may click, type or take a screenshot there
-    // (vault/vault-fill.js sheetGuard).
+    // (vault/vault-fill.js sheetGuard). The check takes the tool's own name,
+    // so a wire verb (cdpCaptureScreenshot, say) is judged as its tool.
     const vaultFill = typeof globalThis !== 'undefined' ? globalThis.fsbVaultFill : null;
     const sheetRefusal = vaultFill && typeof vaultFill.sheetGuard === 'function'
-      ? vaultFill.sheetGuard(tabId, toolName, !!(toolDef && toolDef._readOnly === true))
+      ? vaultFill.sheetGuard(tabId, toolDef.name, toolDef._readOnly === true)
       : null;
     if (sheetRefusal) return sheetRefusal;
 
@@ -3157,11 +3158,12 @@ class MCPBridgeClient {
   }
 
   // Servers that wait long enough for FSB to ask the user on the page send
-  // vaultProtocol 2; without it a fill answers at once and asks nothing.
+  // vaultProtocol 2 (a later server, a higher number); without it a fill
+  // answers at once and asks nothing.
   _vaultProtocolOf(payload) {
     const params = (payload && payload.params) || payload || {};
     const given = params.vaultProtocol !== undefined ? params.vaultProtocol : (payload && payload.vaultProtocol);
-    return given === 2 ? 2 : 1;
+    return typeof given === 'number' && Number.isFinite(given) && given >= 2 ? Math.floor(given) : 1;
   }
 
   async _resolveAgentTab(payload) {

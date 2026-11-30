@@ -186,6 +186,15 @@ function createMcpRouteError(tool, routeFamily, recoveryHint = MCP_ROUTE_RECOVER
   };
 }
 
+// While FSB's vault sheet asks the user on a tab (a PIN, a login), nothing
+// may click, type or take a screenshot there: the refusal
+// (vault_sheet_open) from vault/vault-fill.js sheetGuard, or null.
+function vaultSheetRefusal(tabId, tool, readOnly) {
+  const vaultFill = typeof globalThis !== 'undefined' ? globalThis.fsbVaultFill : null;
+  if (!vaultFill || typeof vaultFill.sheetGuard !== 'function' || !Number.isFinite(tabId)) return null;
+  return vaultFill.sheetGuard(tabId, tool, readOnly === true);
+}
+
 function createMcpInvalidParamsError(tool, error, extra = {}) {
   const routeFamily = extra.routeFamily || 'browser';
   const rest = { ...extra };
@@ -989,10 +998,7 @@ async function handleCaptureScreenshotMessageRoute({ payload = {}, client = null
   }
 
   // No picture of a tab where FSB's vault sheet is asking the user.
-  const vaultFill = typeof globalThis !== 'undefined' ? globalThis.fsbVaultFill : null;
-  const sheetRefusal = vaultFill && typeof vaultFill.sheetGuard === 'function'
-    ? vaultFill.sheetGuard(resolved.tabId, 'capture_screenshot', true)
-    : null;
+  const sheetRefusal = vaultSheetRefusal(resolved.tabId, 'capture_screenshot', true);
   if (sheetRefusal) return sheetRefusal;
 
   let tab;
@@ -2787,6 +2793,9 @@ async function handleStartAutomationRoute({ payload, client }) {
       error: 'No active tab available for automation'
     });
   }
+  // Autopilot clicks, types and takes screenshots on the tab.
+  const sheetRefusal = vaultSheetRefusal(tab.id, 'run_task', false);
+  if (sheetRefusal) return sheetRefusal;
 
   return callCallbackHandler(
     'handleStartAutomation',
@@ -3325,6 +3334,11 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
       reason: 'supplied origin does not match the target tab origin'
     });
   }
+  // A capability that writes acts as the user on the tab; only one that
+  // reads may run while FSB's vault sheet asks there.
+  const sheetRefusal = vaultSheetRefusal(tabId, 'invoke_capability',
+    replayCatalogEntry?.descriptor?.sideEffectClass === 'read');
+  if (sheetRefusal) return sheetRefusal;
   // Capability-call overlay treatment: emit a distinct "calling" status
   // before dispatch and a "guarded" status on a typed pending/blocked
   // result, so the on-page overlay shows something other than the generic

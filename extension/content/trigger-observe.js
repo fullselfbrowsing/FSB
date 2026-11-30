@@ -33,6 +33,11 @@
       if (typeof leaf.getAttribute === 'function') {
         rawAttr = leaf.getAttribute(attrName) || '';
       }
+      // A secret field (a password box, or one FSB filled from its vault)
+      // never reports what was typed into it (content/utils.js).
+      if (rawAttr && typeof FSB.readableAttribute === 'function') {
+        rawAttr = FSB.readableAttribute(leaf, attrName, rawAttr);
+      }
       var attrValue = String(rawAttr).trim();
       var attrs = {};
       attrs[attrName] = attrValue;
@@ -43,6 +48,7 @@
     var tag = leaf.tagName ? String(leaf.tagName).toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || tag === 'select') {
       raw = leaf.value == null ? '' : leaf.value;
+      if (raw !== '' && typeof FSB.readableValue === 'function') raw = FSB.readableValue(leaf);
     } else {
       raw = leaf.textContent == null ? '' : leaf.textContent;
     }

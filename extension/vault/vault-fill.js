@@ -32,16 +32,17 @@
  *           step ends.
  * Each step waits STEP_TIMEOUT_MS at most, and a whole ask ASK_LIFETIME_MS,
  * inside the 260 s the MCP server waits; a step already working when the
- * time runs out finishes and reports what it did. The frame talks to
+ * time runs out gets BUSY_GRACE_MS to finish and report what it did, and
+ * the ask ends then whatever it is doing. The frame talks to
  * this worker only over its own port (SHEET_PORT), which background.js
  * hands to serveSheetPort, and must present the request's nonce; the pill
  * gives the frame the nonce by postMessage, never in the frame URL, which
  * the page can read. One ask per tab: a new one replaces the old.
  *
  * The sheet opens only for a caller that can wait for it: MCP servers
- * that send vaultProtocol: 2 wait up to 260 s. An older server gives up
- * on fill_credential after 15 s, so without it every fill answers at once
- * (vault_locked, credential_not_found) and opens no sheet.
+ * that send vaultProtocol: 2 (or higher) wait up to 260 s. An older
+ * server gives up on fill_credential after 15 s, so without it every fill
+ * answers at once (vault_locked, credential_not_found) and opens no sheet.
  *
  * While a sheet asks on a tab, sheetGuard refuses tools that could click,
  * type or take a screenshot there (vault_sheet_open), so an agent can
@@ -62,7 +63,7 @@
  * createVaultFill(options) makes an instance; options replace what it
  * uses, for tests: vault (the fsbVault API), chrome (tabs, runtime,
  * storage), setTimeout, clearTimeout and now (a clock in ms),
- * stepTimeoutMs, askLifetimeMs and paymentTimeoutMs.
+ * stepTimeoutMs, askLifetimeMs, busyGraceMs and paymentTimeoutMs.
  *
  * Loads in the service worker only, after extension/vault/
  * vault-service.js (self.fsbVault, self.FsbVaultService). Sets
@@ -78,12 +79,18 @@
   // However often the user goes back and forth between steps, an ask ends
   // within this, before the MCP server (260 s) stops waiting for it.
   const ASK_LIFETIME_MS = 240000;
+  // A step still working when its time runs out gets this long to finish
+  // before the ask ends anyway, so a vault call that never answers cannot
+  // keep the sheet (and sheetGuard) up. Even then an ask ends within
+  // ASK_LIFETIME_MS plus this, before the MCP server stops waiting.
+  const BUSY_GRACE_MS = 15000;
   const PAYMENT_CONFIRM_TIMEOUT_MS = 120000;
   const MAX_TYPED_LENGTH = 2048;
   // New vaults made from the sheet take a 6-digit PIN; the Vault page also
   // offers 8.
   const NEW_PIN_LENGTH = 6;
-  // The MCP server that waits long enough for the sheet sends this.
+  // The MCP server that waits long enough for the sheet sends this, or a
+  // later server a higher number.
   const VAULT_PROTOCOL = 2;
   // Tools a sheet on the tab never blocks, besides read-only ones:
   // capture_screenshot is read-only but would show the sheet.
@@ -96,6 +103,13 @@
 
   function textOf(value) {
     return typeof value === 'string' ? value : '';
+  }
+
+  // Whether the caller waits for the sheet (see VAULT_PROTOCOL).
+  function waitsForSheet(given) {
+    const protocol = given ? given.vaultProtocol : undefined;
+    return !!given && given.askUser === true && typeof protocol === 'number'
+      && Number.isFinite(protocol) && protocol >= VAULT_PROTOCOL;
   }
 
   // What an agent may learn from a failure: the code, the English text and
@@ -169,6 +183,7 @@
     const stepTimeoutMs = Number.isFinite(opts.stepTimeoutMs) ? opts.stepTimeoutMs : STEP_TIMEOUT_MS;
     const paymentTimeoutMs = Number.isFinite(opts.paymentTimeoutMs) ? opts.paymentTimeoutMs : PAYMENT_CONFIRM_TIMEOUT_MS;
     const askLifetimeMs = Number.isFinite(opts.askLifetimeMs) ? opts.askLifetimeMs : ASK_LIFETIME_MS;
+    const busyGraceMs = Number.isFinite(opts.busyGraceMs) ? opts.busyGraceMs : BUSY_GRACE_MS;
     const now = () => (typeof opts.now === 'function' ? opts.now() : Date.now());
     const setTimer = (fn, ms) => (opts.setTimeout || setTimeout)(fn, ms);
     const clearTimer = (id) => (opts.clearTimeout || clearTimeout)(id);
@@ -343,9 +358,12 @@
         return { ask: { mode: 'unlock', pinLength: status.pinLength, typeCanSave: false } };
       }
       if (resolved.errorCode === 'credential_not_found') {
-        // FSB 0.9.95's vault may still hold this login: its PIN brings it over.
+        // FSB 0.9.95's vault may still hold this login, after a conversion
+        // that stopped part-way: this vault's PIN, entered again, brings
+        // over what it opens. The PIN asked for is this vault's own, so the
+        // sheet does not mention the old vault's.
         if (resolved.legacy === true && canAsk) {
-          return { ask: { mode: 'unlock', legacy: true, pinLength: status.pinLength, typeCanSave: true } };
+          return { ask: { mode: 'unlock', pinLength: status.pinLength, typeCanSave: true } };
         }
         if (canType) return { ask: { mode: 'type', canSave: true } };
       }
@@ -367,7 +385,7 @@
         itemId: typeof given.itemId === 'string' && given.itemId ? given.itemId : undefined,
         requireUnique: given.requireUnique === true,
         askUser: given.askUser === true,
-        canAsk: given.askUser === true && given.vaultProtocol === VAULT_PROTOCOL,
+        canAsk: waitsForSheet(given),
       });
       if (plan.login) return fillResolvedLogin(tabId, site, plan.login, send, hooks);
       if (plan.ask) {
@@ -381,11 +399,17 @@
       return plan.failure;
     }
 
-    // Types one login from the vault into the tab.
-    async function fillResolvedLogin(tabId, site, login, send, hooks) {
+    // Types one login from the vault into the tab. cancelled(), when given,
+    // says the ask this fill belongs to has ended meanwhile (replaced, or
+    // out of time): its caller was told nothing was filled, so nothing is,
+    // and the pill is left to whatever replaced it. Resolves null then.
+    async function fillResolvedLogin(tabId, site, login, send, hooks, cancelled) {
+      const ended = () => typeof cancelled === 'function' && cancelled() === true;
       const who = [login.title, login.username].filter(Boolean).join(' · ');
       pill(hooks, { phase: 'signing_vault', who });
-      if (!(await sameOrigin(tabId, site.origin))) {
+      const stillOnSite = await sameOrigin(tabId, site.origin);
+      if (ended()) return null;
+      if (!stillOnSite) {
         pill(hooks, { phase: 'page_changed' });
         return failure('page_changed', 'The page changed before the login was filled; nothing was filled');
       }
@@ -430,27 +454,22 @@
     const pendingAsks = Object.create(null);
     const asksByTab = Object.create(null);
 
+    const REPLACED_TEXT = 'Another FSB request on this tab replaced this one; nothing was filled';
+
     function notProvided(site, reason) {
-      return {
-        success: false,
-        errorCode: 'credential_not_provided',
-        reason,
-        error: reason === 'timeout'
-          ? 'Nobody answered FSB on ' + site.hostname + ' within 2 minutes; nothing was filled'
-          : 'The user did not sign in to ' + site.hostname + '; nothing was filled',
-      };
+      let error = 'The user did not sign in to ' + site.hostname + '; nothing was filled';
+      if (reason === 'timeout') error = 'Nobody answered FSB on ' + site.hostname + ' in time; nothing was filled';
+      else if (reason === 'replaced') error = REPLACED_TEXT;
+      else if (reason === 'closed') error = 'FSB\'s sheet on ' + site.hostname + ' closed before the user answered; nothing was filled';
+      return { success: false, errorCode: 'credential_not_provided', reason, error };
     }
 
     function cardNotApproved(reason) {
-      return {
-        success: false,
-        declined: true,
-        reason,
-        errorCode: 'payment_not_approved',
-        error: reason === 'timeout'
-          ? 'Nobody unlocked the FSB vault within 2 minutes; nothing was filled'
-          : 'The user did not unlock the FSB vault; nothing was filled',
-      };
+      let error = 'The user did not unlock the FSB vault; nothing was filled';
+      if (reason === 'timeout') error = 'Nobody unlocked the FSB vault in time; nothing was filled';
+      else if (reason === 'replaced') error = REPLACED_TEXT;
+      else if (reason === 'closed') error = 'FSB\'s sheet closed before the user unlocked the FSB vault; nothing was filled';
+      return { success: false, declined: true, reason, errorCode: 'payment_not_approved', error };
     }
 
     // How an ask ends when the user leaves it: cancelled, closed, timeout
@@ -490,18 +509,21 @@
     }
 
     // Each step gets its own time limit, cut short by the ask's own. A step
-    // under way when it runs out finishes; resumeWaiting then ends the ask
-    // if nothing moved on.
+    // under way when it runs out gets BUSY_GRACE_MS more to finish, and
+    // resumeWaiting then ends the ask if nothing moved on; a step that has
+    // not finished by then ends the ask anyway, and what it does later
+    // fills nothing (every step checks entry.settled after each wait).
     function startStepTimer(entry) {
       clearTimer(entry.timer);
       entry.expired = false;
       const left = Math.max(0, Math.min(stepTimeoutMs, entry.deadline - now()));
       entry.timer = setTimer(() => {
-        if (entry.busy) {
-          entry.expired = true;
+        if (!entry.busy) {
+          endAsk(entry, 'timeout');
           return;
         }
-        endAsk(entry, 'timeout');
+        entry.expired = true;
+        entry.timer = setTimer(() => endAsk(entry, 'timeout'), busyGraceMs);
       }, left);
     }
 
@@ -635,8 +657,9 @@
       if (entry.settled) return null;
       if (resolved.ok && resolved.login) {
         entry.busy = true;
-        const out = await fillResolvedLogin(entry.tabId, entry.site, resolved.login, entry.send, entry.hooks);
-        settleAsk(entry, out);
+        const out = await fillResolvedLogin(entry.tabId, entry.site, resolved.login, entry.send, entry.hooks,
+          () => entry.settled);
+        if (out) settleAsk(entry, out);
         return null;
       }
       if (resolved.errorCode === 'credential_not_found' && !entry.itemId) {
@@ -983,7 +1006,7 @@
         return broken;
       }
       if (status.state === 'locked' || status.state === 'blocked' || legacyPinWaiting(status)) {
-        const canAsk = given.askUser === true && given.vaultProtocol === VAULT_PROTOCOL;
+        const canAsk = waitsForSheet(given);
         if (!canAsk) {
           const locked = lockedFailure(site);
           pill(hooks, failurePhase(locked));
@@ -1123,6 +1146,7 @@
     SHEET_PORT,
     STEP_TIMEOUT_MS,
     ASK_LIFETIME_MS,
+    BUSY_GRACE_MS,
     NEW_PIN_LENGTH,
     VAULT_PROTOCOL,
     createVaultFill,
