@@ -10,8 +10,8 @@
  *
  * Covers: synchronous scripts keep their exact result shapes and are still
  * answered synchronously by the injected function; a returned Promise is
- * awaited and its value serialised the same way; a rejection takes the shape
- * of a thrown exception; a Promise that does not settle within 10 s comes
+ * awaited and its value serialised the same way; a rejection comes back as
+ * an unknown outcome that may have executed, with its reason; a Promise that does not settle within 10 s comes
  * back as an unknown outcome; a page that replaced window.Promise still gets
  * its Promise awaited.
  */
@@ -123,17 +123,29 @@ async function run() {
     check(isPromise(injected[0].returned), 'the injected function hands Chrome a native Promise to wait on');
   }
 
-  console.log('\n--- a rejection looks like a thrown exception ---');
+  console.log('\n--- a rejection is an unknown outcome that may have executed ---');
   {
+    // A rejection arrives after the script's code ran, often after a request
+    // it sent was accepted (a POST whose reply fails to parse), so a retry
+    // could repeat that write.
     const { run: exec } = loadHandler();
-    const thrown = await exec('throw new Error("nope")');
-    const rejected = await exec('return Promise.reject(new Error("nope"))');
-    check(same(rejected, thrown) && same(rejected, { success: false, error: 'nope' }),
-      'Promise.reject(new Error("nope")) matches throw new Error("nope")');
-    check(same(await exec('return Promise.reject("plain")'), await exec('throw "plain"')),
-      'a rejection with a string matches a thrown string');
-    check(same(await exec('return Promise.reject()'), { success: false, error: 'undefined' }),
+    const rejectedWith = (reason) => ({
+      success: false,
+      outcome: 'unknown',
+      mayHaveExecuted: true,
+      error: `The script's Promise rejected (${reason}). Work it started may already have run, so inspect the page before retrying.`,
+    });
+    check(same(await exec('return Promise.reject(new Error("nope"))'), rejectedWith('nope')),
+      'Promise.reject(new Error("nope")) -> unknown outcome, may have executed, reason kept');
+    check(same(await exec('return Promise.reject("plain")'), rejectedWith('plain')),
+      'a rejection with a string keeps the string as its reason');
+    check(same(await exec('return Promise.reject()'), rejectedWith('undefined')),
       'a rejection with no reason still reports an error');
+    check(same(await exec('return (async () => { await null; throw new Error("late"); })()'), rejectedWith('late')),
+      'an async function that throws after an await is a rejection');
+    // A synchronous throw keeps its plain failure shape.
+    check(same(await exec('throw new Error("nope")'), { success: false, error: 'nope' }),
+      'a synchronous throw is still {success:false, error}');
   }
 
   console.log('\n--- a Promise that never settles stops after 10 s ---');

@@ -2462,7 +2462,8 @@ class MCPBridgeClient {
           };
           // An async function always hands back a native Promise, even when
           // the page has replaced window.Promise, so executeScript waits for
-          // it. A rejection takes the same shape as a thrown exception.
+          // it. A rejection is marked: it comes after the script's own code
+          // ran and often after work it started (a request) took effect.
           const settle = async (thenable) => {
             let timer;
             const timedOut = {};
@@ -2479,7 +2480,7 @@ class MCPBridgeClient {
               }
               return serialize(value);
             } catch (rejection) {
-              return { error: (rejection && rejection.message) || String(rejection) };
+              return { error: (rejection && rejection.message) || String(rejection), rejected: true };
             } finally {
               clearTimeout(timer);
             }
@@ -2519,6 +2520,16 @@ class MCPBridgeClient {
           mayHaveExecuted: true,
           errorCode: 'ACTION_RESPONSE_TIMEOUT',
           error: resultValue.error,
+        };
+      }
+      if (resultValue && resultValue.rejected) {
+        // Unlike a throw, a rejection cannot stop the script before it acts:
+        // its code ran, and a request it sent may have been accepted.
+        return {
+          success: false,
+          outcome: 'unknown',
+          mayHaveExecuted: true,
+          error: `The script's Promise rejected (${resultValue.error}). Work it started may already have run, so inspect the page before retrying.`,
         };
       }
       if (resultValue && resultValue.error) {
