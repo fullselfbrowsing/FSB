@@ -5635,5 +5635,23 @@
   },
   "copy_c176a62719": {
     "message": "Puede que tu antigua bóveda de FSB aún guarde inicios de sesión de este sitio. Introduce el PIN de tu bóveda para moverlos a esta."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Elige una tarjeta"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "No hay tarjetas guardadas en tu bóveda de FSB."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Introduce el PIN de tu bóveda de FSB para rellenarla"
+  },
+  "entry_vault_declined": {
+    "message": "Rechazado · no se rellenó nada"
+  },
+  "entry_vault_payments_off": {
+    "message": "Sin rellenar · las tarjetas guardadas están desactivadas"
+  },
+  "entry_vault_no_cards": {
+    "message": "Sin rellenar · no hay tarjetas guardadas"
   }
 }

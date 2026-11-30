@@ -5635,5 +5635,23 @@
   },
   "copy_c176a62719": {
     "message": "Dein alter FSB-Tresor enthält vielleicht noch Anmeldedaten für diese Website. Gib den PIN deines Tresors ein, um sie in diesen Tresor zu verschieben."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Karte auswählen"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "In deinem FSB-Tresor sind keine Karten gespeichert."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Gib den PIN deines FSB-Tresors ein, um sie auszufüllen"
+  },
+  "entry_vault_declined": {
+    "message": "Abgelehnt · nichts ausgefüllt"
+  },
+  "entry_vault_payments_off": {
+    "message": "Nicht ausgefüllt · gespeicherte Karten sind aus"
+  },
+  "entry_vault_no_cards": {
+    "message": "Nicht ausgefüllt · keine Karten gespeichert"
   }
 }

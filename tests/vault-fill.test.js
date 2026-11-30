@@ -14,14 +14,28 @@
  *      waiting (its PIN named only while there is no vault yet); without
  *      it, every fill answers at once and asks nothing, as the shipped
  *      0.11.5 server (15 s fill timeout) needs.
- *   3. Cards: Enable Saved Payment Methods gates both card tools; FSB asks
- *      for approval in its side panel before the card is read, answered
- *      only by the side panel, one prompt at a time; https only.
- *   4. No result, pill state or sheet message carries a password, a code,
- *      a PIN, a card number or a security code.
+ *   3. Cards: Enable Saved Payment Methods gates both card tools (and the
+ *      page says so when a vault exists); https only. For an older server
+ *      (no vaultProtocol) the card must be named, and FSB asks for approval
+ *      in its side panel before the card is read, answered only by the side
+ *      panel, one prompt at a time.
+ *   4. Under vaultProtocol 2 FSB asks on the page, in the sheet's card
+ *      mode, before the card is read: the named card, or a list to choose
+ *      from (no card saved: answered at once, or said in the sheet after
+ *      the PIN); a locked vault's PIN in the same step (FSB 0.9.95's PIN
+ *      brings its cards over); Fill card refused in its first 700 ms;
+ *      Decline, the 2-minute limit, a closed sheet or a replacing ask fill
+ *      nothing; the tab is checked after the PIN, before the card is read
+ *      and after.
+ *   5. The bridge: use_payment_method needs a card id only from an older
+ *      server.
+ *   6. No result, pill state, sheet message or side-panel prompt carries a
+ *      password, a code, a PIN, a card number or a security code.
  *
  * Run: node tests/vault-fill.test.js
  */
+
+const vm = require('vm');
 
 const { makeHarness, plain, idle, read } = require('./helpers/vault-fill-harness');
 
@@ -288,7 +302,7 @@ async function checkSheetGate() {
   }
 }
 
-// ---- 3. Cards ----------------------------------------------------------------
+// ---- 3. Cards: the switch, and FSB's side panel for an older server -----------
 
 async function cardVault(options) {
   const h = makeHarness(Object.assign({ local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout', sidePanel: 'open' }, options || {}));
@@ -297,8 +311,13 @@ async function cardVault(options) {
   return { h, id: saved.id };
 }
 
+// use_payment_method from a server that does not wait for the sheet (no
+// vaultProtocol, as the shipped 0.11.5 server sends): FSB asks in its side
+// panel, and the card must be named.
+const OLD_SERVER = { vaultProtocol: undefined };
+
 async function checkCards() {
-  console.log('\n--- cards ---');
+  console.log('\n--- cards: the switch, and the side panel for an older server ---');
   {
     const h = makeHarness({ tabUrl: 'https://shop.test/checkout' });
     await h.setupVault();
@@ -307,34 +326,49 @@ async function checkCards() {
     const before = h.vaultCalls.length;
     const listed = plain(await h.fill.listCards());
     const used = plain(await h.fillCard(saved.id));
-    check(listed.errorCode === 'payments_disabled' && used.errorCode === 'payments_disabled'
-        && h.vaultCalls.slice(before).every((call) => call === 'status') && h.prompts.length === 0 && h.fills.length === 0,
-    'with Enable Saved Payment Methods off, neither card tool reads a card (the list checks only whether a vault exists) or asks anyone');
+    const picked = plain(await h.fillCard(undefined));
+    check(listed.errorCode === 'payments_disabled' && used.errorCode === 'payments_disabled' && picked.errorCode === 'payments_disabled'
+        && h.vaultCalls.slice(before).every((call) => call === 'status') && h.prompts.length === 0 && h.fills.length === 0 && h.lastAsk() === null,
+    'with Enable Saved Payment Methods off, neither card tool reads a card (only whether a vault exists) or asks anyone, on the page or in the side panel');
+    check(h.phases().filter((phase) => phase === 'payments_off').length === 2 && h.phases().every((phase) => phase === 'payments_off'),
+      'and the page says saved cards are off');
     await h.chrome.storage.local.set({ enableSavedPayments: true });
     const on = plain(await h.fill.listCards());
     check(on.success === true && on.paymentMethods.length === 1 && on.paymentMethods[0].last4 === '1111'
         && holdsNone(on, [CARD.cardNumber, CARD.cvv]), 'with it on, cards list as metadata only');
   }
   {
+    const h = makeHarness({ tabUrl: 'https://shop.test/checkout' });
+    const result = plain(await h.fillCard('a'.repeat(32)));
+    check(result.errorCode === 'payments_disabled' && h.pills.length === 0,
+      'with no vault, the switch being off is not shown on the page: turning it on would change nothing');
+  }
+  {
     const { h, id } = await cardVault();
-    const pending = h.fillCard(id);
+    const before = h.vaultCalls.length;
+    const result = plain(await h.fillCard(undefined, OLD_SERVER));
+    const blank = plain(await h.fillCard('', OLD_SERVER));
+    check(result.errorCode === 'invalid_request' && blank.errorCode === 'invalid_request' && /paymentMethodId/.test(result.error)
+        && h.vaultCalls.length === before && h.prompts.length === 0 && h.lastAsk() === null,
+    'an older server must name the card: without one nothing is read and nobody is asked');
+    const pending = h.fillCard(id, OLD_SERVER);
     await idle();
     const prompt = h.prompts[0];
     check(prompt && prompt.cardBrand === 'visa' && prompt.last4 === '1111' && prompt.merchantDomain === 'shop.test'
-        && typeof prompt.requestId === 'string' && holdsNone(prompt, [CARD.cardNumber, CARD.cvv]),
-    'FSB asks the side panel to approve, naming brand, last 4 and merchant only');
+        && typeof prompt.requestId === 'string' && holdsNone(prompt, [CARD.cardNumber, CARD.cvv]) && h.lastAsk() === null,
+    'with the card named, FSB asks its side panel to approve, naming brand, last 4 and merchant only, and opens no sheet');
     check(!h.vaultCalls.includes('resolveCard'), 'the card is not read before the approval');
     h.answer('paymentFillApproved');
-    const result = plain(await pending);
+    const filled = plain(await pending);
     const fill = h.fills[0] && h.fills[0].message.params;
-    check(result.success === true && fill.cardNumber === CARD.cardNumber && fill.cvv === CARD.cvv && fill.expectedOrigin === 'https://shop.test'
+    check(filled.success === true && fill.cardNumber === CARD.cardNumber && fill.cvv === CARD.cvv && fill.expectedOrigin === 'https://shop.test'
         && fill.billingAddress.city === 'Chicago', 'once approved, the card fills the checkout, pinned to its origin');
-    check(holdsNone(result, [CARD.cardNumber, CARD.cvv]) && result.last4 === '1111' && h.phases().slice(-1)[0] === 'card_filled',
+    check(holdsNone(filled, [CARD.cardNumber, CARD.cvv]) && filled.last4 === '1111' && filled.paymentMethodId === id && h.phases().slice(-1)[0] === 'card_filled',
       'the result names the card by last 4 only');
   }
   {
     const { h, id } = await cardVault();
-    const pending = h.fillCard(id);
+    const pending = h.fillCard(id, OLD_SERVER);
     await idle();
     h.answer('paymentFillDenied');
     const result = plain(await pending);
@@ -343,13 +377,13 @@ async function checkCards() {
   }
   {
     const { h, id } = await cardVault({ sidePanel: 'closed' });
-    const result = plain(await h.fillCard(id));
+    const result = plain(await h.fillCard(id, OLD_SERVER));
     check(result.errorCode === 'payment_not_approved' && result.reason === 'sidepanel_unavailable' && !h.vaultCalls.includes('resolveCard'),
       'no side panel to ask settles at once, and nothing is read');
   }
   {
     const { h, id } = await cardVault();
-    const pending = h.fillCard(id);
+    const pending = h.fillCard(id, OLD_SERVER);
     await idle();
     const vaultPage = { id: h.chrome.runtime.id, url: h.origin + '/ui/control_panel.html', origin: h.origin, tab: { id: 7 }, frameId: 0 };
     const embedded = { id: h.chrome.runtime.id, url: h.origin + '/ui/sidepanel.html', origin: h.origin, tab: { id: 41, url: 'https://shop.test/' }, frameId: 2 };
@@ -366,9 +400,9 @@ async function checkCards() {
   }
   {
     const { h, id } = await cardVault();
-    const first = h.fillCard(id);
+    const first = h.fillCard(id, OLD_SERVER);
     await idle();
-    const second = h.fillCard(id);
+    const second = h.fillCard(id, OLD_SERVER);
     await idle();
     const firstResult = plain(await first);
     h.answer('paymentFillApproved');
@@ -378,7 +412,7 @@ async function checkCards() {
   }
   {
     const { h, id } = await cardVault();
-    const pending = h.fillCard(id);
+    const pending = h.fillCard(id, OLD_SERVER);
     await idle();
     h.tab.url = 'https://evil.example/checkout';
     h.answer('paymentFillApproved');
@@ -389,79 +423,376 @@ async function checkCards() {
   {
     const { h, id } = await cardVault({ tabUrl: 'http://shop.test/checkout' });
     const result = plain(await h.fillCard(id));
-    check(result.errorCode === 'card_requires_https' && h.prompts.length === 0 && !h.vaultCalls.includes('describeCard'),
-      'cards are never read for an http page, and nobody is asked');
+    const old = plain(await h.fillCard(id, OLD_SERVER));
+    check(result.errorCode === 'card_requires_https' && old.errorCode === 'card_requires_https' && h.prompts.length === 0
+        && h.lastAsk() === null && !h.vaultCalls.includes('describeCard') && !h.vaultCalls.includes('listCards'),
+    'cards are never read for an http page, and nobody is asked, on the page or in the side panel');
   }
   {
     const { h, id } = await cardVault();
-    const missing = plain(await h.fillCard('f'.repeat(32)));
+    const missing = plain(await h.fillCard('f'.repeat(32), OLD_SERVER));
     check(missing.errorCode === 'payment_method_not_found' && h.prompts.length === 0, 'an unknown card id is refused before any prompt');
     await h.service.lock();
-    const old = plain(await h.fillCard(id, { vaultProtocol: undefined }));
-    check(old.errorCode === 'vault_locked' && h.prompts.length === 0, 'locked, without vaultProtocol: vault_locked at once');
-    const pending = h.fillCard(id);
-    await idle();
-    const sheet = h.openSheet();
-    await sheet.ready();
-    check(sheet.last().mode === 'unlock' && sheet.last().canType === false, 'locked, with it: the sheet asks for the PIN, with no typing');
-    await sheet.post({ type: 'type_instead' });
-    check(sheet.last().type === 'refused', 'a card unlock cannot switch to typing a login');
-    await sheet.post({ type: 'unlock', pin: h.PIN });
-    await idle();
-    check(sheet.closed && h.prompts.length === 1, 'once unlocked, the sheet closes and the side panel is asked');
-    h.answer('paymentFillApproved');
+    const old = plain(await h.fillCard(id, OLD_SERVER));
+    check(old.errorCode === 'vault_locked' && h.prompts.length === 0 && h.lastAsk() === null && h.timers.size === 0,
+      'locked, for an older server: vault_locked at once, with no sheet');
+  }
+}
+
+// ---- 4. Cards: FSB approves on the page (vaultProtocol 2) -----------------------
+
+const CARD_2 = {
+  nickname: 'Work card',
+  cardholderName: 'Ann Lee',
+  cardNumber: '5555555555554444',
+  expiryMonth: '11',
+  expiryYear: '2029',
+  cvv: '4821',
+};
+const CARD_KEYS = 'cardBrand,expiryMonth,expiryYearLast2,id,last4,title';
+
+// Starts a card fill that asks on the page, and connects the sheet.
+async function cardAsk(h, id, options) {
+  const pending = h.fillCard(id, options);
+  await idle();
+  const sheet = h.openSheet();
+  await sheet.ready();
+  return { pending, sheet };
+}
+
+function paymentFills(h) {
+  return h.fills.filter((entry) => entry.message.tool === 'fillPaymentFields');
+}
+
+async function checkCardSheet() {
+  console.log('\n--- cards: FSB approves on the page ---');
+  {
+    const { h, id } = await cardVault();
+    const { pending, sheet } = await cardAsk(h, id);
+    const init = sheet.last();
+    check(init.type === 'init' && init.mode === 'card' && init.site === 'shop.test' && init.locked === false && init.pick === false,
+      'a named card on an open vault: the sheet opens in card mode, naming the merchant');
+    check(Object.keys(init).sort().join() === 'cards,client,locked,mode,pick,site,type' && init.cards.length === 1
+        && Object.keys(init.cards[0]).sort().join() === CARD_KEYS && init.cards[0].id === id && init.cards[0].cardBrand === 'visa'
+        && init.cards[0].last4 === '1111' && init.cards[0].expiryMonth === '08' && init.cards[0].expiryYearLast2 === '31' && init.cards[0].title === 'Travel card',
+    'it gets the card\'s title, brand, last 4 and expiry, and nothing else');
+    check(h.prompts.length === 0 && !h.vaultCalls.includes('resolveCard') && h.fill.sheetOpenOn(h.TAB),
+      'the side panel is not asked, and the card is not read before the approval');
+    check(h.fill.sheetGuard(h.TAB, 'click', false) !== null && h.fill.sheetGuard(h.TAB, 'capture_screenshot', true) !== null
+        && h.fill.sheetGuard(h.TAB, 'read_page', true) === null, 'while it asks, the agent can neither click there nor see it');
+    await sheet.post({ type: 'fill', cardId: id });
+    check(sheet.last().type === 'refused' && sheet.last().errorCode === 'not_armed' && !h.vaultCalls.includes('resolveCard'),
+      'Fill card in its first 700 ms is refused, and nothing is read');
+    await h.advance(699);
+    await sheet.post({ type: 'fill', cardId: id });
+    check(sheet.last().errorCode === 'not_armed', 'still at 699 ms');
+    await h.advance(1);
+    await sheet.post({ type: 'fill', cardId: id });
     const result = plain(await pending);
-    check(result.success === true, 'then the card fills');
+    const fill = paymentFills(h)[0] && paymentFills(h)[0].message.params;
+    check(result.success === true && result.paymentMethodId === id && result.last4 === '1111' && result.merchantDomain === 'shop.test'
+        && fill && fill.cardNumber === CARD.cardNumber && fill.cvv === CARD.cvv && fill.expectedOrigin === 'https://shop.test' && fill.billingAddress.city === 'Chicago',
+    'from 700 ms on, Fill card fills the checkout with the card and its billing address, pinned to the origin');
+    check(sheet.closed && !h.fill.sheetOpenOn(h.TAB) && JSON.stringify(h.phases()) === '["checking","ask","filling_card","card_filled"]',
+      'the sheet closes, and the pill shows filling, then filled');
+    check(holdsNone(result, [CARD.cardNumber, CARD.cvv]) && holdsNone(sheet.messages, [CARD.cardNumber, CARD.cvv]) && holdsNone(h.pills, [CARD.cardNumber, CARD.cvv]),
+      'neither the result, the sheet nor the pill holds the card number or security code');
+  }
+  {
+    const { h, id } = await cardVault();
+    const second = await h.saveCard(CARD_2);
+    const { pending, sheet } = await cardAsk(h, undefined);
+    const init = sheet.last();
+    check(init.mode === 'card' && init.pick === true && init.cards.length === 2 && init.cards.every((card) => Object.keys(card).sort().join() === CARD_KEYS)
+        && init.cards.map((card) => card.last4).sort().join() === '1111,4444', 'no card named: the sheet lists the saved cards to choose from');
+    await h.advance(700);
+    await sheet.post({ type: 'fill' });
+    await sheet.post({ type: 'fill', cardId: 'f'.repeat(32) });
+    check(sheet.messages.slice(-2).every((m) => m.type === 'refused' && m.errorCode === 'invalid_request') && !h.vaultCalls.includes('resolveCard'),
+      'Fill card needs one of the listed cards');
+    await sheet.post({ type: 'fill', cardId: second.id });
+    const result = plain(await pending);
+    const fill = paymentFills(h)[0].message.params;
+    check(result.success === true && result.paymentMethodId === second.id && result.last4 === '4444' && fill.cardNumber === CARD_2.cardNumber
+        && paymentFills(h).length === 1 && id !== second.id, 'the card the user chose is the one filled, and the result names it');
+  }
+  {
+    const { h } = await cardVault();
+    const before = h.vaultCalls.length;
+    await h.service.deleteCard((await h.service.listCards()).cards[0].id);
+    const result = plain(await h.fillCard(undefined));
+    check(result.errorCode === 'payment_method_not_found' && result.reason === 'no_cards' && h.lastAsk() === null
+        && h.phases().slice(-1)[0] === 'no_cards' && h.vaultCalls.length > before, 'no card named and none saved: answered at once, no sheet; the page says none are saved');
   }
   {
     const h = makeHarness({ local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout', sidePanel: 'open' });
-    const result = plain(await h.fillCard('a'.repeat(32)));
-    check(result.errorCode === 'payment_method_not_found' && h.prompts.length === 0 && h.lastAsk() === null,
-      'no vault: no card to fill, and no sheet opens for it');
+    const named = plain(await h.fillCard('a'.repeat(32)));
+    const picked = plain(await h.fillCard(undefined));
+    check(named.errorCode === 'payment_method_not_found' && picked.errorCode === 'payment_method_not_found' && picked.reason === 'no_cards'
+        && h.prompts.length === 0 && h.lastAsk() === null, 'no vault: no card to fill, and no sheet opens for it');
+  }
+  {
+    const { h } = await cardVault();
+    const result = plain(await h.fillCard('f'.repeat(32)));
+    check(result.errorCode === 'payment_method_not_found' && result.reason !== 'no_cards' && h.lastAsk() === null && h.prompts.length === 0,
+      'an unknown card id is refused before any sheet');
   }
   {
     const { h, id } = await cardVault();
     await h.service.lock();
-    const pending = h.fillCard(id);
-    await idle();
-    const sheet = h.openSheet();
-    await sheet.ready();
+    const { pending, sheet } = await cardAsk(h, id);
+    const init = sheet.last();
+    check(init.mode === 'card' && init.locked === true && init.pinLength === 6 && init.legacy === false
+        && Object.keys(init).sort().join() === 'client,legacy,locked,mode,pinLength,site,type',
+    'locked: the card step asks for the vault PIN first, and names no card before the vault opens');
+    await sheet.post({ type: 'fill', cardId: id });
+    check(sheet.last().type === 'refused' && !h.vaultCalls.includes('describeCard'), 'Fill card cannot skip the PIN');
+    await sheet.post({ type: 'unlock', pin: '000000' });
+    check(sheet.last().type === 'unlock_failed' && sheet.last().errorCode === 'vault_bad_pin' && sheet.last().attemptsLeft === 4,
+      'a wrong PIN says how many tries are left');
+    await sheet.post({ type: 'unlock', pin: h.PIN });
+    const shown = sheet.last();
+    check(shown.type === 'mode' && shown.mode === 'card' && shown.locked === false && shown.cards.length === 1 && shown.cards[0].id === id
+        && !sheet.closed && !h.vaultCalls.includes('resolveCard'), 'the right PIN opens the vault, and the same step shows the card');
+    await sheet.post({ type: 'fill', cardId: id });
+    check(sheet.last().errorCode === 'not_armed', 'Fill card waits its 700 ms from when the card is shown');
+    await h.advance(700);
+    await sheet.post({ type: 'fill', cardId: id });
+    const result = plain(await pending);
+    check(result.success === true && paymentFills(h).length === 1 && h.prompts.length === 0, 'then the card fills, with no side panel involved');
+    check(holdsNone(sheet.messages, [h.PIN, CARD.cardNumber, CARD.cvv]), 'neither the PIN nor the card number goes back to the sheet');
+  }
+  {
+    const { h } = await cardVault();
+    const second = await h.saveCard(CARD_2);
+    await h.service.lock();
+    const { pending, sheet } = await cardAsk(h, '');
+    await sheet.post({ type: 'unlock', pin: h.PIN });
+    check(sheet.last().mode === 'card' && sheet.last().pick === true && sheet.last().cards.length === 2,
+      'locked with no card named: after the PIN, the same step lists the cards');
+    await h.advance(700);
+    await sheet.post({ type: 'fill', cardId: second.id });
+    const result = plain(await pending);
+    check(result.success === true && result.last4 === '4444', 'and fills the one chosen');
+  }
+  {
+    // FSB 0.9.95's vault waiting for its PIN, with cards in it.
+    const h = makeHarness({ fixture: MIXED, local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout' });
+    const { pending, sheet } = await cardAsk(h, undefined);
+    const init = sheet.last();
+    check(init.mode === 'card' && init.locked === true && init.legacy === true && init.pinLength === 4,
+      'FSB 0.9.95\'s vault waiting: the card step asks for its old 4-digit PIN, and says so');
+    await sheet.post({ type: 'unlock', pin: MIXED.secret });
+    const listed = sheet.last();
+    const expected = MIXED.expected.cards.map((card) => card.cardNumber.slice(-4)).sort().join();
+    check(listed.mode === 'card' && listed.pick === true && listed.cards.map((card) => card.last4).sort().join() === expected
+        && listed.cards.every((card) => Object.keys(card).sort().join() === CARD_KEYS),
+    'the old PIN brings the old vault over, and the same step lists its cards');
+    check(!/payment_method_|cred_|unreadable|converted/.test(JSON.stringify(sheet.messages)), 'no conversion report reaches the sheet');
+    await h.advance(700);
+    await sheet.post({ type: 'fill', cardId: listed.cards[0].id });
+    const result = plain(await pending);
+    check(result.success === true && !/payment_method_|cred_|unreadable|converted/.test(JSON.stringify(result))
+        && holdsNone(result, MIXED.expected.cards.map((card) => card.cardNumber)), 'and the chosen card fills, with no conversion report and no number in the result');
+  }
+  {
+    const h = makeHarness({ local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout' });
+    await h.setupVault();
+    await h.service.lock();
+    const { pending, sheet } = await cardAsk(h, undefined);
+    await sheet.post({ type: 'unlock', pin: h.PIN });
+    const empty = sheet.last();
+    check(empty.mode === 'card' && empty.locked === false && empty.cards.length === 0 && !sheet.closed,
+      'a vault with no cards: after the PIN, the sheet says none are saved');
+    await h.advance(700);
+    await sheet.post({ type: 'fill' });
+    check(sheet.last().type === 'refused', 'and there is nothing to fill');
     await sheet.post({ type: 'cancel' });
     const result = plain(await pending);
-    check(result.errorCode === 'payment_not_approved' && result.reason === 'cancelled' && h.prompts.length === 0,
-      'a cancelled card unlock reads nothing and asks nobody');
+    check(result.errorCode === 'payment_method_not_found' && result.reason === 'no_cards' && h.phases().slice(-1)[0] === 'exit',
+      'closing it reports that no cards are saved, not a declined fill');
+  }
+  {
+    const { h, id } = await cardVault();
+    const { pending, sheet } = await cardAsk(h, id);
+    await h.advance(700);
+    await sheet.post({ type: 'cancel' });
+    const result = plain(await pending);
+    check(result.errorCode === 'payment_not_approved' && result.reason === 'user_declined' && /declined/.test(result.error)
+        && !h.vaultCalls.includes('resolveCard') && h.fills.length === 0 && h.phases().slice(-1)[0] === 'declined' && sheet.closed,
+    'Decline: payment_not_approved (user_declined), nothing read or filled, and the page says it was declined');
   }
   {
     const { h, id } = await cardVault();
     await h.service.lock();
-    const card = h.fillCard(id, { vaultProtocol: 3 });
+    const { pending, sheet } = await cardAsk(h, id);
+    await sheet.post({ type: 'cancel' });
+    const result = plain(await pending);
+    check(result.reason === 'user_declined' && plain(await h.service.status()).state === 'locked' && !h.vaultCalls.includes('describeCard'),
+      'Decline at the PIN reads nothing and leaves the vault locked');
+  }
+  {
+    const { h, id } = await cardVault();
+    const { pending, sheet } = await cardAsk(h, id);
+    await h.advance(119000);
+    check(!sheet.closed, 'the card step waits up to 2 minutes');
+    await h.advance(1000);
+    const result = plain(await pending);
+    check(result.errorCode === 'payment_not_approved' && result.reason === 'timeout' && sheet.closed && h.fills.length === 0
+        && !/minute/.test(result.error) && h.timers.size === 0, 'then it times out, filling nothing, and its text names no fixed duration');
+  }
+  {
+    const { h, id } = await cardVault();
+    await h.service.lock();
+    const { pending, sheet } = await cardAsk(h, id);
+    await h.advance(100000);
+    await sheet.post({ type: 'unlock', pin: h.PIN });
+    await h.advance(100000);
+    check(!sheet.closed, 'after the PIN, the card gets its own 2 minutes');
+    await h.advance(20000);
+    const result = plain(await pending);
+    check(result.reason === 'timeout' && h.fills.length === 0, 'and then times out too');
+  }
+  {
+    const { h, id } = await cardVault();
+    const { pending, sheet } = await cardAsk(h, id);
+    await sheet.close();
+    const result = plain(await pending);
+    check(result.errorCode === 'payment_not_approved' && result.reason === 'closed' && /closed before the user answered/.test(result.error) && h.timers.size === 0,
+      'a closed sheet ends the card fill at once');
+  }
+  {
+    const { h, id } = await cardVault();
+    const card = h.fillCard(id);
     await idle();
-    check(h.lastAsk() !== null, 'a later server (vaultProtocol 3) gets the card unlock on the page');
     const login = h.fillLogin();
     await idle();
     const replaced = plain(await card);
     check(replaced.errorCode === 'payment_not_approved' && replaced.reason === 'replaced'
-        && replaced.error === 'Another FSB request on this tab replaced this one; nothing was filled',
-    'a card unlock replaced by another request says so, not that the user declined');
+        && replaced.error === 'Another FSB request on this tab replaced this one; nothing was filled', 'another ask on the tab replaces a card ask, and says so');
     const sheet = h.openSheet();
     await sheet.ready();
-    await sheet.close();
-    const closed = plain(await login);
-    check(closed.reason === 'closed' && /closed before the user answered/.test(closed.error), 'a closed sheet says it closed');
+    await sheet.post({ type: 'cancel' });
+    await login;
   }
   {
-    const { h, id } = await cardVault({ busyGraceMs: 0 });
+    const { h, id } = await cardVault();
+    const { pending, sheet } = await cardAsk(h, id);
+    await h.advance(700);
+    h.tab.url = 'https://evil.example/checkout';
+    await sheet.post({ type: 'fill', cardId: id });
+    const result = plain(await pending);
+    check(result.errorCode === 'merchant_changed' && !h.vaultCalls.includes('resolveCard') && h.fills.length === 0
+        && h.phases().slice(-1)[0] === 'page_changed', 'a tab that moved before the approval is refused before the card is read');
+  }
+  {
+    const { h, id } = await cardVault();
+    const { pending, sheet } = await cardAsk(h, id);
+    await h.advance(700);
+    const release = h.hold('resolveCard');
+    await sheet.post({ type: 'fill', cardId: id });
+    h.tab.url = 'https://evil.example/checkout';
+    release();
+    const result = plain(await pending);
+    check(result.errorCode === 'merchant_changed' && h.fills.length === 0, 'a tab that moved while the card was read gets nothing');
+  }
+  {
+    const { h, id } = await cardVault();
     await h.service.lock();
-    const card = h.fillCard(id);
+    const { pending, sheet } = await cardAsk(h, id);
+    h.tab.url = 'https://evil.example/checkout';
+    const callsBefore = h.vaultCalls.length;
+    await sheet.post({ type: 'unlock', pin: h.PIN });
+    const result = plain(await pending);
+    const after = h.vaultCalls.slice(callsBefore);
+    check(result.errorCode === 'merchant_changed' && !after.includes('describeCard') && !after.includes('listCards') && h.fills.length === 0,
+      'a tab that moved while the PIN was typed is told nothing about the card');
+  }
+  {
+    // A card read that never answers: the ask ends 15 s after its time, and
+    // the card is not filled when the read comes back.
+    const { h, id } = await cardVault();
+    const { pending, sheet } = await cardAsk(h, id);
+    await h.advance(700);
+    const release = h.hold('resolveCard');
+    await sheet.post({ type: 'fill', cardId: id });
+    await h.advance(135000);
+    const result = plain(await pending);
+    check(result.errorCode === 'payment_not_approved' && result.reason === 'timeout' && !h.fill.sheetOpenOn(h.TAB),
+      'a card read that never answers ends the ask 15 s after its time');
+    const pillsBefore = h.pills.length;
+    release();
     await idle();
-    await h.advance(120000);
-    const timedOut = plain(await card);
-    check(timedOut.reason === 'timeout' && timedOut.error === 'Nobody unlocked the FSB vault in time; nothing was filled'
-        && !/minute/.test(timedOut.error), 'a card unlock that times out names no fixed duration');
+    check(paymentFills(h).length === 0 && h.pills.length === pillsBefore, 'and when it comes back, nothing is filled and the pill stays as it was');
+  }
+  {
+    const { h, id } = await cardVault();
+    const { pending, sheet } = await cardAsk(h, id);
+    await h.advance(700);
+    const release = h.hold('resolveCard');
+    await sheet.post({ type: 'fill', cardId: id });
+    const login = h.fillLogin();
+    await idle();
+    const replaced = plain(await pending);
+    release();
+    await idle();
+    check(replaced.reason === 'replaced' && paymentFills(h).length === 0, 'an approved card ask replaced while the card is read fills nothing');
+    const next = h.openSheet();
+    await next.ready();
+    await next.post({ type: 'cancel' });
+    await login;
+  }
+  {
+    const { h, id } = await cardVault({ sheetShown: false });
+    const result = plain(await h.fillCard(id));
+    await h.service.lock();
+    const locked = plain(await h.fillCard(id));
+    check(result.errorCode === 'payment_not_approved' && result.reason === 'sheet_unavailable' && locked.reason === 'sheet_unavailable'
+        && h.timers.size === 0 && h.prompts.length === 0 && h.fills.length === 0, 'a page that cannot show the sheet answers at once, and fills nothing');
+  }
+  {
+    const { h, id } = await cardVault();
+    const { pending, sheet } = await cardAsk(h, id, { vaultProtocol: 3 });
+    check(sheet.last().mode === 'card', 'a later server (vaultProtocol 3) gets the card mode too');
+    await sheet.post({ type: 'cancel' });
+    await pending;
   }
 }
 
-// ---- 4. No secret anywhere ---------------------------------------------------
+// ---- 5. use_payment_method in the bridge ----------------------------------------
+
+async function checkBridge() {
+  console.log('\n--- use_payment_method in the bridge ---');
+  const source = read('extension/ws/mcp-bridge-client.js');
+  const method = (signature) => {
+    const start = source.indexOf(signature);
+    return source.slice(start, source.indexOf('\n  }\n', start) + 4);
+  };
+  const calls = [];
+  const resolverCalls = [];
+  const methods = vm.runInNewContext(`({${method('  async _handleUsePaymentMethod(payload) {')},\n${method('  _vaultProtocolOf(payload) {')}})`, {
+    resolveAgentTabOrError: async (agentId, params) => { resolverCalls.push({ agentId, params }); return { success: true, tabId: 41 }; },
+  });
+  const handler = methods._handleUsePaymentMethod;
+  const client = {
+    _vaultFill: () => ({ fillCardInTab: async (...args) => { calls.push(args); return { success: true }; } }),
+    _vaultMissing: () => ({ success: false, errorCode: 'vault_unavailable' }),
+    _vaultProtocolOf: methods._vaultProtocolOf,
+    _visualClientLabel: async () => 'Claude',
+    _sendToContentScript: async () => ({}),
+    _vaultPillHooks: () => ({}),
+  };
+  const old = await handler.call(client, { agentId: 'agent_1' });
+  check(old.errorCode === 'invalid_request' && old.error === 'paymentMethodId is required' && calls.length === 0 && resolverCalls.length === 0,
+    'an older server that names no card is refused before anything else');
+  await handler.call(client, { agentId: 'agent_1', vaultProtocol: 2 });
+  check(calls.length === 1 && calls[0][0] === 41 && calls[0][1] === '' && calls[0][3].vaultProtocol === 2 && calls[0][3].askUser === true
+      && resolverCalls[0].agentId === 'agent_1', 'under vaultProtocol 2 the card may be left to the user, on the agent\'s own tab');
+  await handler.call(client, { agentId: 'agent_1', paymentMethodId: 'b'.repeat(32) });
+  check(calls[1][1] === 'b'.repeat(32) && calls[1][3].vaultProtocol === 1, 'a named card from an older server goes to the side-panel path');
+}
+
+// ---- 6. No secret anywhere ---------------------------------------------------
 
 async function checkNoSecrets() {
   console.log('\n--- no secret in any result, pill state or sheet message ---');
@@ -482,11 +813,20 @@ async function checkNoSecrets() {
   outputs.push(plain(await h.fillLogin({ itemId: undefined })));
   outputs.push(plain(await h.fill.listLogins()));
   const card = await h.saveCard(CARD);
+  await h.saveCard(CARD_2);
   h.tab.url = 'https://shop.test/checkout';
-  const cardFill = h.fillCard(card.id);
+  const cardFill = h.fillCard(card.id, OLD_SERVER);
   await idle();
   h.answer('paymentFillApproved');
   outputs.push(plain(await cardFill));
+  const picked = h.fillCard(undefined);
+  await idle();
+  const cardSheet = h.openSheet();
+  sheets.push(cardSheet);
+  await cardSheet.ready();
+  await h.advance(700);
+  await cardSheet.post({ type: 'fill', cardId: card.id });
+  outputs.push(plain(await picked));
   outputs.push(plain(await h.fill.listCards()));
   await h.service.lock();
   h.tab.url = 'https://example.com/login';
@@ -498,7 +838,8 @@ async function checkNoSecrets() {
   await second.post({ type: 'unlock', pin: '000000' });
   await second.post({ type: 'unlock', pin: newPin });
   outputs.push(plain(await unlocking));
-  const secrets = [typed, SECRET, newPin, OTP_KEY, CARD.cardNumber, CARD.cvv, 'recovery 1234'];
+  const secrets = [typed, SECRET, newPin, OTP_KEY, CARD.cardNumber, CARD.cvv, CARD_2.cardNumber, CARD_2.cvv, 'recovery 1234'];
+  check(h.fills.filter((entry) => entry.message.tool === 'fillPaymentFields').length === 2, 'both card fills ran (side panel and page)');
   check(holdsNone(outputs, secrets), 'results: no password, PIN, code key, card number, security code or notes');
   check(holdsNone(h.pills, secrets) && holdsNone(h.prompts, secrets), 'pill states and side-panel prompts: none either');
   check(holdsNone(sheets.map((s) => s.messages), secrets), 'messages to the sheet: none either');
@@ -518,6 +859,8 @@ async function run() {
   await checkLogins();
   await checkSheetGate();
   await checkCards();
+  await checkCardSheet();
+  await checkBridge();
   await checkNoSecrets();
   finished = true;
   console.log(`\nvault-fill: ${passed} passed, ${failed} failed`);

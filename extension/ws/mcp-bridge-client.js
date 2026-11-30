@@ -3172,16 +3172,6 @@ class MCPBridgeClient {
     return typeof given === 'number' && Number.isFinite(given) && given >= 2 ? Math.floor(given) : 1;
   }
 
-  async _resolveAgentTab(payload) {
-    // Phase 246 D-13: credential tools are agent-scoped. The resolver picks the
-    // tab; the site is always derived from that tab's URL, never the payload.
-    const agentId = (payload && payload.agentId) || null;
-    const params = (payload && payload.params) || payload || {};
-    return (typeof globalThis !== 'undefined' && typeof globalThis.resolveAgentTabOrError === 'function'
-      ? globalThis.resolveAgentTabOrError(agentId, params, this)
-      : { success: false, code: 'AGENT_REGISTRY_UNAVAILABLE', agentId });
-  }
-
   async _handleListCredentials() {
     const vaultFill = this._vaultFill();
     if (!vaultFill) return this._vaultMissing();
@@ -3193,11 +3183,16 @@ class MCPBridgeClient {
   async _handleFillCredential(payload) {
     const vaultFill = this._vaultFill();
     if (!vaultFill) return this._vaultMissing();
-    const resolved = await this._resolveAgentTab(payload);
+    const params = (payload && payload.params) || payload || {};
+    // Credential tools are agent-scoped: the resolver picks the agent's own
+    // tab, and the site is always read from that tab's URL, never the payload.
+    const agentId = (payload && payload.agentId) || null;
+    const resolved = await (typeof globalThis !== 'undefined' && typeof globalThis.resolveAgentTabOrError === 'function'
+      ? globalThis.resolveAgentTabOrError(agentId, params, this)
+      : { success: false, code: 'AGENT_REGISTRY_UNAVAILABLE', agentId });
     if (resolved.success === false) {
       return resolved;
     }
-    const params = (payload && payload.params) || payload || {};
     const itemId = typeof params.credentialId === 'string' && params.credentialId ? params.credentialId : undefined;
     const tabId = resolved.tabId;
     const client = await this._visualClientLabel(tabId);
@@ -3247,23 +3242,37 @@ class MCPBridgeClient {
 
   async _handleUsePaymentMethod(payload) {
     const params = (payload && payload.params) || payload || {};
-    const paymentMethodId = params.paymentMethodId;
-    if (!paymentMethodId) return { success: false, errorCode: 'invalid_request', error: 'paymentMethodId is required' };
+    const given = params.paymentMethodId;
+    const paymentMethodId = typeof given === 'string' || typeof given === 'number' ? String(given) : '';
+    const vaultProtocol = this._vaultProtocolOf(payload);
+    // A server that waits for FSB's prompt on the page (vaultProtocol 2)
+    // may leave the card to the user; an older one must name it.
+    if (!paymentMethodId && vaultProtocol < 2) {
+      return { success: false, errorCode: 'invalid_request', error: 'paymentMethodId is required' };
+    }
     const vaultFill = this._vaultFill();
     if (!vaultFill) return this._vaultMissing();
-    const resolved = await this._resolveAgentTab(payload);
+    // The card tool is agent-scoped too: the resolver picks the agent's own
+    // tab, and the merchant is always read from that tab's URL, never the
+    // payload.
+    const agentId = (payload && payload.agentId) || null;
+    const resolved = await (typeof globalThis !== 'undefined' && typeof globalThis.resolveAgentTabOrError === 'function'
+      ? globalThis.resolveAgentTabOrError(agentId, params, this)
+      : { success: false, code: 'AGENT_REGISTRY_UNAVAILABLE', agentId });
     if (resolved.success === false) {
       return resolved;
     }
-    // FSB asks the user to approve the card fill in its side panel before
-    // the card is read; a locked vault is unlocked on the page first.
+    // FSB asks the user to approve the card fill before the card is read:
+    // on the page under vaultProtocol 2 (with the vault PIN in the same
+    // step when the vault is locked, and a choice of cards when none was
+    // named), and in its side panel for an older server.
     const tabId = resolved.tabId;
     const client = await this._visualClientLabel(tabId);
     return vaultFill.fillCardInTab(
       tabId,
-      String(paymentMethodId),
+      paymentMethodId,
       (target, message) => this._sendToContentScript(target, message),
-      { askUser: true, client, vaultProtocol: this._vaultProtocolOf(payload) },
+      { askUser: true, client, vaultProtocol },
       this._vaultPillHooks(tabId, client),
     );
   }

@@ -5635,5 +5635,23 @@
   },
   "copy_c176a62719": {
     "message": "이전 FSB 보관함에 이 사이트의 로그인이 아직 남아 있을 수 있습니다. 보관함 PIN을 입력하면 이 보관함으로 옮깁니다."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "카드 선택"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "FSB 보관함에 저장된 카드가 없습니다."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "카드를 입력하려면 FSB 보관함 PIN을 입력하세요"
+  },
+  "entry_vault_declined": {
+    "message": "거절됨 · 아무것도 입력하지 않음"
+  },
+  "entry_vault_payments_off": {
+    "message": "입력 안 함 · 저장된 카드가 꺼져 있음"
+  },
+  "entry_vault_no_cards": {
+    "message": "입력 안 함 · 저장된 카드 없음"
   }
 }

@@ -12,12 +12,14 @@ const LIST_TIMEOUT_MS = 15_000;
 // vault PIN, then a typed login (or a typed login, then a new PIN to save
 // it).
 const FILL_TIMEOUT_MS = 260_000;
-// A card fill may ask for the vault PIN on the page (up to 2 minutes), then
-// for FSB's approval in its side panel (up to 2 minutes).
+// A card fill asks the user on the page: for the vault PIN first when the
+// vault is locked, then to approve the card (or choose one), up to 2
+// minutes each.
 const PAYMENT_TIMEOUT_MS = 260_000;
 // Sent with fill_credential and use_payment_method: this server waits long
-// enough for FSB to ask the user on the page. An extension that does not
-// see it answers at once and asks nothing.
+// enough for FSB to ask the user on the page, and may leave the card to the
+// user. An extension that does not see it answers at once, asks nothing on
+// the page, and needs the card's id.
 const VAULT_PROTOCOL = 2;
 const MAX_CANDIDATES = 20;
 
@@ -135,7 +137,7 @@ export function registerVaultTools(
 
   server.tool(
     'list_payment_methods',
-    'List the payment cards saved in the user\'s FSB vault, the password vault built into the FSB extension. Returns id, title, card brand, last 4 digits, cardholder name, and expiry month/year -- full card numbers and security codes are never included. Fails with payments_disabled when the user has turned saved cards off, and with vault_locked when the vault is locked: then call use_payment_method with a card id from an earlier list (FSB asks the user for their vault PIN on the page), or ask the user to unlock the vault on FSB\'s Vault page and list again. Use use_payment_method to fill a checkout form.',
+    'List the payment cards saved in the user\'s FSB vault, the password vault built into the FSB extension. Returns id, title, card brand, last 4 digits, cardholder name, and expiry month/year -- full card numbers and security codes are never included. Fails with payments_disabled when the user has turned saved cards off, and with vault_locked when the vault is locked: then call use_payment_method without payment_method_id instead (FSB asks the user for their vault PIN on the page and lets them choose the card). Use use_payment_method to fill a checkout form.',
     {},
     async () => {
       if (!bridge.isConnected) {
@@ -150,13 +152,14 @@ export function registerVaultTools(
   );
 
   // Fill domain comes from chrome.tabs.get inside the extension, not from this
-  // request. FSB asks the user to approve every card fill itself, and fills
-  // only https pages and only while the tab stays on that site.
+  // request. FSB asks the user to approve every card fill itself, on the
+  // page, and fills only https pages and only while the tab stays on that
+  // site.
   server.tool(
     'use_payment_method',
-    'Fill the checkout form on the agent\'s tab with a card from the user\'s FSB vault. FSB asks the user to approve the fill in its side panel first, showing the card (title, brand, last 4) and the merchant, and asks for their vault PIN on the page if the vault is locked; each step waits up to 2 minutes, and the call fails with payment_not_approved if they decline or do not answer. Tell the user in this conversation which card and merchant you are about to use. FSB fills only https pages, and only while the tab stays on the site it was on (taken from the tab URL, not this request); the card number and security code never appear in the result. Never submits the payment. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED. Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    'Fill the checkout form on the agent\'s tab with a card from the user\'s FSB vault, the password vault built into the FSB extension. FSB asks the user to approve the fill on the page itself, showing the merchant and the card (title, brand, last 4, expiry), and asks for their vault PIN in the same prompt if the vault is locked; each step waits up to 2 minutes, and the call fails with payment_not_approved if they decline or do not answer. Omit payment_method_id to let the user choose the card in that prompt. FSB\'s prompt is the approval, so you do not need to ask for one in chat, but tell the user in this conversation which merchant you are filling a card for (and which card, if you picked one). Never ask for a card number, security code or PIN in chat. FSB fills only https pages, and only while the tab stays on the site it was on (taken from the tab URL, not this request); the card number and security code never appear in the result. Never submits the payment. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED. Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
     {
-      payment_method_id: z.string().max(140).describe('ID of the card to use (from list_payment_methods)'),
+      payment_method_id: z.string().max(140).optional().describe('Optional. ID of the card to use (from list_payment_methods). Omit it to let the user choose the card in FSB\'s prompt on the page.'),
       tab_id: z.coerce.number().int().positive().finite().optional().describe('Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple.'),
     },
     async ({ payment_method_id, tab_id }) => {
@@ -165,7 +168,8 @@ export function registerVaultTools(
       }
       return queue.enqueue('use_payment_method', async () => {
         const targetTabId = typeof tab_id === 'number' ? tab_id : null;
-        const payload: Record<string, unknown> = { paymentMethodId: payment_method_id, vaultProtocol: VAULT_PROTOCOL };
+        const payload: Record<string, unknown> = { vaultProtocol: VAULT_PROTOCOL };
+        if (payment_method_id) payload.paymentMethodId = payment_method_id;
         if (tab_id !== undefined) payload.tab_id = tab_id;
         const result = await sendAgentScopedBridgeMessage(
           bridge,

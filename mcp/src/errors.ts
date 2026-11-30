@@ -438,7 +438,7 @@ function buildLayeredDetail(
       } else if (vaultTool === 'list_credentials') {
         nextAction = 'Call fill_credential on the agent\'s tab instead: FSB asks the user for the vault PIN on the page. Otherwise ask the user to unlock the vault on FSB\'s Vault page, then retry once; do not retry in a loop.';
       } else if (vaultTool === 'list_payment_methods') {
-        nextAction = 'If you already have a card id from an earlier list_payment_methods, call use_payment_method with it: FSB asks the user for the vault PIN on the page. Otherwise ask the user to unlock the vault on FSB\'s Vault page, then call list_payment_methods once more; do not retry in a loop.';
+        nextAction = 'Call use_payment_method on the agent\'s tab instead, without payment_method_id: FSB asks the user for the vault PIN on the page and lets them choose the card. Otherwise ask the user to unlock the vault on FSB\'s Vault page, then call list_payment_methods once more; do not retry in a loop.';
       }
       return {
         detected: LAYER_LABELS.vault,
@@ -509,19 +509,36 @@ function buildLayeredDetail(
         why: errorMsg || 'Several saved logins match this site.',
         nextAction: 'Call list_credentials, then call fill_credential again with credential_id set to the id of the login to use.',
       };
-    case 'payment_not_approved':
+    case 'payment_not_approved': {
+      // How the card fill went unapproved decides whether a retry can help.
+      let nextAction = 'Do not retry the fill. Tell the user the card was not filled and ask how they want to continue.';
+      if (fsbResult?.reason === 'sheet_unavailable') {
+        nextAction = 'FSB approves card fills on the page and could not show its prompt on this one. Check that the checkout has loaded (read_page), then call use_payment_method once more; if it fails again, tell the user and do not retry.';
+      } else if (fsbResult?.reason === 'sidepanel_unavailable') {
+        nextAction = 'FSB approves card fills in its side panel, which is not open. Ask the user to open FSB\'s side panel, then call use_payment_method once more.';
+      }
       return {
         detected: LAYER_LABELS.vault,
         why: errorMsg || 'The card fill was not approved.',
-        nextAction: fsbResult?.reason === 'sidepanel_unavailable'
-          ? 'FSB approves card fills in its side panel, which is not open. Ask the user to open FSB\'s side panel, then call use_payment_method once more.'
-          : 'Do not retry the fill. Tell the user the card was not filled and ask how they want to continue.',
+        nextAction,
       };
+    }
     case 'payment_method_not_found':
       return {
         detected: LAYER_LABELS.vault,
         why: errorMsg || 'That card is not in the FSB vault.',
-        nextAction: 'Call list_payment_methods and pass one of its ids.',
+        nextAction: fsbResult?.reason === 'no_cards'
+          ? 'Do not retry. Tell the user no cards are saved in their FSB vault; they can add one, or import a KeePassXC file, on FSB\'s Vault page, or enter the card themselves.'
+          : 'Call list_payment_methods and pass one of its ids, or call use_payment_method without payment_method_id so the user chooses the card on the page.',
+      };
+    case 'invalid_request':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'FSB refused the request as malformed.',
+        // FSB 0.9.95 lets no one choose the card on the page.
+        nextAction: /^paymentMethodId is required$/.test(errorMsg)
+          ? 'This FSB extension needs payment_method_id: call list_payment_methods and pass one of its ids; do not retry in a loop.'
+          : 'Tell the user what happened and ask how to continue; do not retry in a loop.',
       };
     case 'card_requires_https':
       return {

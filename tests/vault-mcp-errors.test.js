@@ -7,7 +7,8 @@
 // the end, and is never filed as a page problem with a "retry" hint. The
 // codes FSB 0.9.95 sent (some only as text) read the same way. The tools
 // send vaultProtocol 2 with fill_credential and use_payment_method and wait
-// long enough for FSB to ask the user on the page.
+// long enough for FSB to ask the user on the page; use_payment_method may
+// leave the card to the user then.
 // Runs against the compiled build (npm --prefix mcp run build).
 
 const assert = require('node:assert/strict');
@@ -101,19 +102,48 @@ async function run() {
     assert.match(nextAction(text), /^Next action: Call fill_credential on the agent's tab instead: FSB asks the user for the vault PIN on the page\./);
     assert.deepEqual(tail(text), { errorCode: 'vault_locked' }, 'the tool name stays out of the code line');
   });
-  await check('list_payment_methods on a locked vault never sends the agent to a fill it has no id for', () => {
+  await check('list_payment_methods on a locked vault points at use_payment_method with no card id: FSB asks for the PIN and the card on the page', () => {
     const text = mapFSBError({ success: false, errorCode: 'vault_locked', error: 'The FSB vault is locked' }, { vaultTool: 'list_payment_methods' }).content[0].text;
-    assert.match(nextAction(text), /If you already have a card id from an earlier list_payment_methods, call use_payment_method with it/);
+    assert.match(nextAction(text), /^Next action: Call use_payment_method on the agent's tab instead, without payment_method_id: FSB asks the user for the vault PIN on the page and lets them choose the card\./);
     assert.match(nextAction(text), /Otherwise ask the user to unlock the vault on FSB's Vault page, then call list_payment_methods once more/);
-    assert.ok(!/fill_credential/.test(nextAction(text)));
+    assert.ok(!/fill_credential|card id from an earlier/.test(nextAction(text)));
   });
   await check('a card prompt with no side panel asks for the side panel', () => {
     const text = mapFSBError({ success: false, errorCode: 'payment_not_approved', reason: 'sidepanel_unavailable', error: 'Card fills are approved in the FSB side panel, which is not open; nothing was filled' }).content[0].text;
     assert.match(nextAction(text), /open FSB's side panel, then call use_payment_method once more/);
   });
   await check('a declined card fill says not to retry', () => {
-    const text = mapFSBError({ success: false, errorCode: 'payment_not_approved', reason: 'user_declined', error: 'The user declined the card fill' }).content[0].text;
+    const text = mapFSBError({ success: false, errorCode: 'payment_not_approved', reason: 'user_declined', error: 'The user declined the card fill on shop.test; nothing was filled' }).content[0].text;
     assert.match(nextAction(text), /^Next action: Do not retry the fill/);
+    assert.deepEqual(tail(text), { errorCode: 'payment_not_approved', reason: 'user_declined' });
+  });
+  for (const reason of ['timeout', 'closed', 'replaced']) {
+    await check(`a card prompt on the page that ended (${reason}) says not to retry`, () => {
+      const text = mapFSBError({ success: false, errorCode: 'payment_not_approved', reason, error: 'Nothing was filled' }).content[0].text;
+      assert.match(nextAction(text), /^Next action: Do not retry the fill/);
+    });
+  }
+  await check('a card prompt FSB could not show on the page allows one more try after checking the page', () => {
+    const text = mapFSBError({ success: false, errorCode: 'payment_not_approved', reason: 'sheet_unavailable', error: 'FSB could not show its card prompt on shop.test; nothing was filled' }).content[0].text;
+    assert.match(nextAction(text), /^Next action: FSB approves card fills on the page and could not show its prompt on this one\. Check that the checkout has loaded \(read_page\), then call use_payment_method once more; if it fails again, tell the user and do not retry\./);
+    assert.ok(nextAction(text).endsWith(NEVER_IN_CHAT));
+    assert.deepEqual(tail(text), { errorCode: 'payment_not_approved', reason: 'sheet_unavailable' });
+  });
+  await check('an unknown card id points at the list, or at letting the user choose', () => {
+    const text = mapFSBError({ success: false, errorCode: 'payment_method_not_found', error: 'That card is not in the FSB vault' }).content[0].text;
+    assert.match(nextAction(text), /^Next action: Call list_payment_methods and pass one of its ids, or call use_payment_method without payment_method_id so the user chooses the card on the page\./);
+  });
+  await check('no cards saved says so and not to retry', () => {
+    const text = mapFSBError({ success: false, errorCode: 'payment_method_not_found', reason: 'no_cards', error: 'No cards are saved in the FSB vault' }).content[0].text;
+    assert.match(nextAction(text), /^Next action: Do not retry\. Tell the user no cards are saved in their FSB vault; they can add one, or import a KeePassXC file, on FSB's Vault page, or enter the card themselves\./);
+    assert.ok(!/list_payment_methods/.test(nextAction(text)));
+    assert.deepEqual(tail(text), { errorCode: 'payment_method_not_found', reason: 'no_cards' });
+  });
+  await check('an extension that needs the card id (FSB 0.9.95) gets the list named', () => {
+    const text = mapFSBError({ success: false, error: 'paymentMethodId is required' }).content[0].text;
+    assert.match(nextAction(text), /^Next action: This FSB extension needs payment_method_id: call list_payment_methods and pass one of its ids; do not retry in a loop\./);
+    const other = mapFSBError({ success: false, errorCode: 'invalid_request', error: 'Something else was wrong' }).content[0].text;
+    assert.match(nextAction(other), /^Next action: Tell the user what happened and ask how to continue; do not retry in a loop\./);
   });
 
   console.log('\n--- what FSB 0.9.95 sent ---');
@@ -238,6 +268,16 @@ async function run() {
     assert.equal(last.options.timeout, 260000);
     assert.match(out.content[0].text, /^Detected: FSB vault/);
   });
+  await check('use_payment_method with no card id leaves the card to the user, and sends no id at all', async () => {
+    reply = { success: true, paymentMethodId: 'c'.repeat(32), title: 'Travel card', cardBrand: 'visa', last4: '1111', merchantDomain: 'shop.test', filled: ['cc-number'], totalFieldsDetected: 1 };
+    const out = await tools.use_payment_method.handler({});
+    const last = sent[sent.length - 1];
+    assert.equal(last.message.type, 'mcp:use-payment-method');
+    assert.equal(last.message.payload.vaultProtocol, 2);
+    assert.equal('paymentMethodId' in last.message.payload, false);
+    assert.equal(last.options.timeout, 260000);
+    assert.equal(JSON.parse(out.content[0].text).last4, '1111');
+  });
   await check('the lists wait 15 s and send nothing but their type', async () => {
     reply = { success: true, credentials: [] };
     await tools.list_credentials.handler({});
@@ -251,7 +291,7 @@ async function run() {
     const logins = (await tools.list_credentials.handler({})).content[0].text;
     const cards = (await tools.list_payment_methods.handler({})).content[0].text;
     assert.match(nextAction(logins), /Call fill_credential on the agent's tab instead/);
-    assert.match(nextAction(cards), /card id from an earlier list_payment_methods/);
+    assert.match(nextAction(cards), /Call use_payment_method on the agent's tab instead, without payment_method_id/);
   });
   await check('several matches from fill_credential come back as candidates', async () => {
     reply = { success: false, errorCode: 'multiple_credentials', error: 'pick one', candidates: [{ id: 'a'.repeat(32), title: 'A', username: 'a', group: 'FSB' }] };
@@ -265,10 +305,15 @@ async function run() {
     assert.match(tools.fill_credential.description, /If the vault is locked, FSB first asks the user for their vault PIN on the page/);
     assert.match(tools.fill_credential.description, /saved: true or false/);
     assert.match(tools.fill_credential.description, /Never ask for a password, PIN or code in chat/);
-    assert.match(tools.use_payment_method.description, /FSB asks the user to approve the fill in its side panel first/);
+    assert.match(tools.use_payment_method.description, /FSB asks the user to approve the fill on the page itself, showing the merchant and the card/);
+    assert.match(tools.use_payment_method.description, /asks for their vault PIN in the same prompt if the vault is locked/);
+    assert.match(tools.use_payment_method.description, /Omit payment_method_id to let the user choose the card in that prompt/);
+    assert.match(tools.use_payment_method.description, /you do not need to ask for one in chat, but tell the user in this conversation which merchant you are filling a card for/);
+    assert.match(tools.use_payment_method.description, /Never ask for a card number, security code or PIN in chat/);
+    assert.ok(!/side panel/.test(tools.use_payment_method.description), 'MCP card fills are approved on the page');
     assert.match(tools.list_payment_methods.description, /payments_disabled/);
-    assert.match(tools.list_payment_methods.description, /vault_locked when the vault is locked: then call use_payment_method with a card id from an earlier list/);
-    assert.ok(!/use_payment_method then asks/.test(tools.list_payment_methods.description));
+    assert.match(tools.list_payment_methods.description, /vault_locked when the vault is locked: then call use_payment_method without payment_method_id instead/);
+    assert.ok(!/card id from an earlier list/.test(tools.list_payment_methods.description));
   });
   await check('the schemas take no secret, and ids stay at 140 characters at most', () => {
     const fill = tools.fill_credential.schema;
@@ -277,7 +322,8 @@ async function run() {
     assert.deepEqual(Object.keys(pay).sort(), ['payment_method_id', 'tab_id']);
     assert.equal(fill.credential_id.safeParse('x'.repeat(141)).success, false);
     assert.equal(pay.payment_method_id.safeParse('x'.repeat(141)).success, false);
-    assert.equal(pay.payment_method_id.safeParse(undefined).success, false, 'payment_method_id stays required');
+    assert.equal(pay.payment_method_id.safeParse(undefined).success, true, 'payment_method_id is optional: the user can choose the card on the page');
+    assert.match(pay.payment_method_id.description, /^Optional\. ID of the card to use \(from list_payment_methods\)\. Omit it to let the user choose the card in FSB's prompt on the page\.$/);
   });
 
   console.log('\n--- the sources ---');

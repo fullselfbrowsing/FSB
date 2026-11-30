@@ -5635,5 +5635,23 @@
   },
   "copy_c176a62719": {
     "message": "你的舊 FSB 保險庫中可能仍有此網站的登入資訊。輸入保險庫 PIN 即可將它們移動到此保險庫。"
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "選擇一張卡片"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "你的 FSB 保險庫中沒有儲存卡片。"
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "輸入 FSB 保險庫 PIN 以填入卡片"
+  },
+  "entry_vault_declined": {
+    "message": "已拒絕 · 未填入任何內容"
+  },
+  "entry_vault_payments_off": {
+    "message": "未填入 · 已儲存的卡片已關閉"
+  },
+  "entry_vault_no_cards": {
+    "message": "未填入 · 沒有已儲存的卡片"
   }
 }

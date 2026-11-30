@@ -5635,5 +5635,23 @@
   },
   "copy_c176a62719": {
     "message": "В старом хранилище FSB ещё могут быть данные для входа на этот сайт. Введите PIN-код хранилища, чтобы перенести их в это хранилище."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Выберите карту"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "В хранилище FSB нет сохранённых карт."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Чтобы заполнить карту, введите PIN-код хранилища FSB"
+  },
+  "entry_vault_declined": {
+    "message": "Отклонено · ничего не заполнено"
+  },
+  "entry_vault_payments_off": {
+    "message": "Не заполнено · сохранённые карты отключены"
+  },
+  "entry_vault_no_cards": {
+    "message": "Не заполнено · нет сохранённых карт"
   }
 }

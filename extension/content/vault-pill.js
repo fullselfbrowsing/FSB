@@ -1,7 +1,7 @@
 // ============================================================================
 // VAULT PILL - on-page status for fills from the FSB vault driven over MCP,
 // and the sheet that asks the user (unlock the vault, type a login, choose a
-// PIN to save it).
+// PIN to save it, approve a card fill).
 // ============================================================================
 // The service worker (vault/vault-fill.js) sends { action: 'vaultPill',
 // state } (messaging.js routes it here). States carry no secret values.
@@ -130,6 +130,10 @@
         return { mode: 'text', tone: 'guard', text: ov('entry_vault_not_https', 'Not filled · page isn\'t https'), exitAfter: EXIT_AFTER.guard };
       case 'card_needs_https':
         return { mode: 'text', tone: 'guard', text: ov('entry_vault_card_needs_https', 'Not filled · cards need https'), exitAfter: EXIT_AFTER.guard };
+      case 'payments_off':
+        return { mode: 'text', tone: 'guard', text: ov('entry_vault_payments_off', 'Not filled · saved cards are off'), exitAfter: EXIT_AFTER.guard };
+      case 'no_cards':
+        return { mode: 'text', tone: 'guard', text: ov('entry_vault_no_cards', 'Not filled · no cards saved'), exitAfter: EXIT_AFTER.guard };
       case 'vault_locked':
         return { mode: 'vault', tone: 'guard', noTrack: true, text: ov('entry_vault_locked_vault', 'Your FSB vault is locked'), who: ov('entry_vault_unlock_in_fsb', 'unlock it in FSB'), exitAfter: EXIT_AFTER.guard };
       case 'vault_error':
@@ -165,6 +169,8 @@
         };
       case 'cancelled':
         return { mode: 'text', tone: '', text: ov('entry_vault_cancelled', 'Cancelled · nothing filled'), exitAfter: EXIT_AFTER.cancelled };
+      case 'declined':
+        return { mode: 'text', tone: '', text: ov('entry_vault_declined', 'Declined · nothing filled'), exitAfter: EXIT_AFTER.cancelled };
       case 'page_changed':
         return { mode: 'text', tone: 'guard', text: ov('entry_vault_page_changed', 'Page changed · nothing filled'), exitAfter: EXIT_AFTER.guard };
       case 'several':

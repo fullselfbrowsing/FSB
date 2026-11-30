@@ -5635,5 +5635,23 @@
   },
   "copy_c176a62719": {
     "message": "你的旧 FSB 保险库中可能仍有此网站的登录信息。输入保险库 PIN 即可将它们迁移到此保险库。"
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "选择一张银行卡"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "你的 FSB 保险库中没有保存银行卡。"
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "输入 FSB 保险库 PIN 以填写银行卡"
+  },
+  "entry_vault_declined": {
+    "message": "已拒绝 · 未填写任何内容"
+  },
+  "entry_vault_payments_off": {
+    "message": "未填写 · 已保存的银行卡已关闭"
+  },
+  "entry_vault_no_cards": {
+    "message": "未填写 · 没有已保存的银行卡"
   }
 }

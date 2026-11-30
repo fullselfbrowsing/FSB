@@ -5635,5 +5635,23 @@
   },
   "copy_c176a62719": {
     "message": "Your old FSB vault may still hold logins for this site. Enter your vault PIN to move them into this vault."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Choose a card"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "No cards are saved in your FSB vault."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Enter your FSB vault PIN to fill it"
+  },
+  "entry_vault_declined": {
+    "message": "Declined · nothing filled"
+  },
+  "entry_vault_payments_off": {
+    "message": "Not filled · saved cards are off"
+  },
+  "entry_vault_no_cards": {
+    "message": "Not filled · no cards saved"
   }
 }

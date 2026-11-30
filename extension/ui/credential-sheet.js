@@ -4,14 +4,20 @@
 // page's scripts. It learns its request from the pill's content script (a
 // postMessage "hello" carrying the request id and nonce), then talks only to
 // the service worker over the fsb-credential-sheet port
-// (extension/vault/vault-fill.js). It has three modes, which the worker
+// (extension/vault/vault-fill.js). It has four modes, which the worker
 // picks:
 //   unlock  one masked PIN field; the PIN is sent once it is complete (or on
 //           Unlock), and the field is cleared right away;
 //   type    a login typed here, sent once on Sign in, with "Save to FSB
 //           vault";
 //   create  after a typed login was filled, when there is no vault yet: a
-//           new 6-digit PIN, typed twice, then Save or Not now.
+//           new 6-digit PIN, typed twice, then Save or Not now;
+//   card    a card fill waiting for approval: the merchant, then the card
+//           (brand, title, last 4 and expiry), or a list to choose one
+//           from when the agent named none, or a line saying no cards are
+//           saved. A locked vault's PIN field comes first, in the same
+//           step. Fill card takes clicks only CARD_ARM_MS after the card is
+//           on screen, and again after the sheet was covered or paused.
 // What the user types is sent once and the fields are cleared at once.
 //
 // Every button that acts stays disabled while the sheet is covered by
@@ -21,13 +27,18 @@
   'use strict';
 
   var PORT_NAME = 'fsb-credential-sheet';
+  var CARD_ARM_MS = 700;
+  // Brand names and the short marks drawn for them, as the side panel shows
+  // them.
+  var BRAND_NAMES = { visa: 'Visa', mastercard: 'Mastercard', amex: 'AmEx', discover: 'Discover', diners: 'Diners', jcb: 'JCB' };
+  var BRAND_MARKS = { visa: 'VISA', mastercard: 'MC', amex: 'AMEX', discover: 'DISC', diners: 'DC', jcb: 'JCB' };
   var $ = function (id) { return document.getElementById(id); };
   var els = {
     sheet: $('sheet'),
-    modes: { unlock: $('modeUnlock'), type: $('modeType'), create: $('modeCreate') },
-    sites: [$('siteUnlock'), $('siteType'), $('siteCreate')],
-    siteRows: [$('siteUnlockRow'), $('siteTypeRow'), $('siteCreateRow')],
-    boxes: [$('unlockPinBox'), $('userBox'), $('pwBox'), $('newPinBox'), $('repeatPinBox')],
+    modes: { unlock: $('modeUnlock'), type: $('modeType'), create: $('modeCreate'), card: $('modeCard') },
+    sites: [$('siteUnlock'), $('siteType'), $('siteCreate'), $('siteCard')],
+    siteRows: [$('siteUnlockRow'), $('siteTypeRow'), $('siteCreateRow'), $('siteCardRow')],
+    boxes: [$('unlockPinBox'), $('userBox'), $('pwBox'), $('newPinBox'), $('repeatPinBox'), $('cardPinBox')],
     unlockPin: $('unlockPin'),
     unlockOldPin: $('unlockOldPin'),
     unlockError: $('unlockError'),
@@ -50,10 +61,27 @@
     createError: $('createError'),
     notNow: $('notNow'),
     savePin: $('savePin'),
+    cardPinStep: $('cardPinStep'),
+    cardPinNote: $('cardPinNote'),
+    cardOldPin: $('cardOldPin'),
+    cardPin: $('cardPin'),
+    cardOne: $('cardOne'),
+    cardOneBrand: $('cardOneBrand'),
+    cardOneTitle: $('cardOneTitle'),
+    cardOneLine: $('cardOneLine'),
+    cardPick: $('cardPick'),
+    cardList: $('cardList'),
+    cardNone: $('cardNone'),
+    cardError: $('cardError'),
+    cardErrorText: $('cardErrorText'),
+    declineCard: $('declineCard'),
+    cardGo: $('cardGo'),
+    cardLinks: $('cardLinks'),
+    forgotPinCard: $('forgotPinCard'),
     covered: $('covered'),
     pause: $('pause')
   };
-  var PIN_FIELDS = [els.unlockPin, els.newPin, els.repeatPin];
+  var PIN_FIELDS = [els.unlockPin, els.newPin, els.repeatPin, els.cardPin];
 
   var state = {
     port: null,
@@ -71,7 +99,12 @@
     countdown: null,
     covered: false,
     paused: false,
-    typing: false
+    typing: false,
+    cardLocked: false,
+    cards: [],
+    chosen: '',
+    armed: false,
+    armTimer: null
   };
 
   function locale() {
@@ -118,11 +151,16 @@
     var typed = els.user.value.length > 0 && els.pw.value.length > 0;
     var pinDone = els.unlockPin.value.length === state.pinLength;
     var newDone = els.newPin.value.length === state.newPinLength && els.repeatPin.value.length === state.newPinLength;
+    var cardReady = state.cardLocked
+      ? els.cardPin.value.length === state.pinLength && !blocked()
+      : state.armed && !!state.chosen;
     els.unlockBtn.disabled = !idle || !pinDone || blocked();
     els.unlockPin.disabled = !state.ready || state.busy || blocked();
+    els.cardPin.disabled = !state.ready || state.busy || blocked();
+    els.cardGo.disabled = !idle || !cardReady;
     els.signIn.disabled = !idle || !typed;
     els.savePin.disabled = !idle || !newDone;
-    [els.cancelUnlock, els.cancelType, els.notNow, els.typeInstead, els.unlockInstead].forEach(function (button) {
+    [els.cancelUnlock, els.cancelType, els.notNow, els.typeInstead, els.unlockInstead, els.declineCard].forEach(function (button) {
       button.disabled = !state.ready || state.busy;
     });
     els.newPin.disabled = !state.ready || state.busy;
@@ -132,6 +170,12 @@
     els.boxes.forEach(function (box) {
       var input = box.querySelector('input');
       box.classList.toggle('focus', !state.paused && !!input && document.activeElement === input);
+    });
+    // A card row is drawn as chosen, and as focused when its button is.
+    cardOptions().forEach(function (input) {
+      input.disabled = !state.ready || state.busy;
+      var row = input.closest('label');
+      if (row) row.classList.toggle('focus', !state.paused && (input.checked || document.activeElement === input));
     });
     els.saveToggle.classList.toggle('on', state.save);
     els.saveToggle.setAttribute('aria-pressed', state.save ? 'true' : 'false');
@@ -150,6 +194,7 @@
 
   function clearSecrets() {
     els.unlockPin.value = '';
+    els.cardPin.value = '';
     els.user.value = '';
     els.pw.value = '';
     els.newPin.value = '';
@@ -163,9 +208,162 @@
     els.siteRows.forEach(function (row) { row.classList.toggle('bad', insecure); });
   }
 
+  // Where the keyboard starts. In the card step that is Decline (or the
+  // PIN field while the vault is locked), so Enter never fills a card.
   function focusFirst() {
-    var target = state.mode === 'unlock' ? els.unlockPin : (state.mode === 'create' ? els.newPin : els.user);
+    var target = els.user;
+    if (state.mode === 'unlock') target = els.unlockPin;
+    else if (state.mode === 'create') target = els.newPin;
+    else if (state.mode === 'card') target = state.cardLocked ? els.cardPin : els.declineCard;
     try { target.focus(); } catch (_e) { /* focus needs a click on some pages */ }
+  }
+
+  // ---- card ----
+  function cardOptions() {
+    return Array.prototype.slice.call(els.cardList.querySelectorAll('input'));
+  }
+
+  function stopArm() {
+    if (state.armTimer) clearTimeout(state.armTimer);
+    state.armTimer = null;
+    state.armed = false;
+  }
+
+  // Fill card waits CARD_ARM_MS before it takes a click, so a click meant
+  // for the page underneath cannot land on it as it appears.
+  function arm() {
+    stopArm();
+    if (state.mode !== 'card' || state.cardLocked || !state.cards.length) return;
+    state.armTimer = setTimeout(function () {
+      state.armTimer = null;
+      state.armed = true;
+      refresh();
+    }, CARD_ARM_MS);
+  }
+
+  function cardTitle(card) {
+    return card.title || BRAND_NAMES[card.cardBrand] || '';
+  }
+
+  // "•••• 4242 · 08/28": the last 4 and the expiry, never more.
+  function cardLine(card) {
+    var line = '\u2022\u2022\u2022\u2022 ' + (card.last4 || '****');
+    if (card.expiryMonth && card.expiryYearLast2) line += ' \u00b7 ' + card.expiryMonth + '/' + card.expiryYearLast2;
+    return line;
+  }
+
+  // The title the user gave the card, else its brand, else "Card". A
+  // title is the user's own text, so a language change must not replace it
+  // with the catalog line this node may have shown for the card before.
+  function showCardTitle(node, card) {
+    var title = cardTitle(card);
+    if (title) {
+      ['data-i18n-live', 'data-i18n-en', 'data-i18n-subs', 'data-i18n-shown'].forEach(function (name) { node.removeAttribute(name); });
+      node.textContent = title;
+    } else {
+      show(node, 'panel_be3702e3f1', 'Card');
+    }
+  }
+
+  function cardRow(card) {
+    var row = document.createElement('label');
+    row.className = 'cx-in cx-card cx-pick';
+    var input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'card';
+    input.value = card.id;
+    input.checked = card.id === state.chosen;
+    var mark = document.createElement('span');
+    mark.className = 'cx-brand';
+    mark.setAttribute('translate', 'no');
+    mark.setAttribute('aria-hidden', 'true');
+    mark.textContent = BRAND_MARKS[card.cardBrand] || '';
+    mark.hidden = !mark.textContent;
+    var text = document.createElement('span');
+    text.className = 'cx-card-t';
+    var title = document.createElement('b');
+    title.setAttribute('translate', 'no');
+    showCardTitle(title, card);
+    var line = document.createElement('span');
+    line.setAttribute('translate', 'no');
+    line.textContent = cardLine(card);
+    text.appendChild(title);
+    text.appendChild(line);
+    row.appendChild(input);
+    row.appendChild(mark);
+    row.appendChild(text);
+    input.addEventListener('change', function () {
+      if (!input.checked) return;
+      state.chosen = card.id;
+      refresh();
+    });
+    input.addEventListener('focus', refresh);
+    input.addEventListener('blur', refresh);
+    return row;
+  }
+
+  // The cards the worker sent, as metadata the sheet can show.
+  function readCards(list) {
+    return (Array.isArray(list) ? list : []).filter(function (card) {
+      return card && typeof card.id === 'string' && card.id;
+    }).map(function (card) {
+      var text = function (value) { return typeof value === 'string' ? value : ''; };
+      return {
+        id: card.id,
+        title: text(card.title),
+        cardBrand: text(card.cardBrand),
+        last4: text(card.last4),
+        expiryMonth: text(card.expiryMonth),
+        expiryYearLast2: text(card.expiryYearLast2)
+      };
+    });
+  }
+
+  // The card step: the PIN while the vault is locked; then the card, the
+  // cards to choose from, or the line saying none are saved.
+  function showCardStep(message) {
+    stopArm();
+    state.cardLocked = message.locked === true;
+    state.cards = state.cardLocked ? [] : readCards(message.cards);
+    var pick = message.pick === true && state.cards.length > 0;
+    // With several cards nothing is chosen for the user; one is.
+    state.chosen = !state.cardLocked && state.cards.length === 1 ? state.cards[0].id : '';
+    els.cardPinStep.hidden = !state.cardLocked;
+    els.cardLinks.hidden = !state.cardLocked;
+    els.cardOne.hidden = state.cardLocked || pick || state.cards.length === 0;
+    els.cardPick.hidden = state.cardLocked || !pick;
+    els.cardNone.hidden = state.cardLocked || state.cards.length > 0;
+    els.cardGo.hidden = !state.cardLocked && state.cards.length === 0;
+    els.cardList.textContent = '';
+    if (state.cardLocked) {
+      var length = Number(message.pinLength);
+      state.pinLength = length >= 4 && length <= 8 ? length : 6;
+      els.cardPin.maxLength = state.pinLength;
+      els.cardOldPin.hidden = message.legacy !== true;
+      els.cardPinNote.hidden = message.legacy === true;
+      label(els.cardGo, 'entry_unlock', 'Unlock');
+      label(els.declineCard, 'copy_a2d285b352', 'Decline');
+      if (Number(message.retryAfterMs) > 0) startCountdown(message.retryAfterMs);
+      return;
+    }
+    // Nothing is typed in this part of the step, so the page taking focus
+    // does not pause it; the cover check still guards Fill card.
+    state.typing = false;
+    label(els.cardGo, 'copy_99fd8ff2d5', 'Fill card');
+    // With no card to fill, the step only closes.
+    if (state.cards.length === 0) label(els.declineCard, 'panel_7d9eb7acb1', 'Close');
+    else label(els.declineCard, 'copy_a2d285b352', 'Decline');
+    if (pick) {
+      state.cards.forEach(function (card) { els.cardList.appendChild(cardRow(card)); });
+    } else if (state.cards.length === 1) {
+      var card = state.cards[0];
+      els.cardOneBrand.textContent = BRAND_MARKS[card.cardBrand] || '';
+      // A brand FSB has no mark for shows none, not an empty box.
+      els.cardOneBrand.hidden = !els.cardOneBrand.textContent;
+      showCardTitle(els.cardOneTitle, card);
+      els.cardOneLine.textContent = cardLine(card);
+    }
+    arm();
   }
 
   function stopCountdown() {
@@ -173,24 +371,35 @@
     state.countdown = null;
   }
 
+  // The PIN's error line in the step on screen: the card step has its own.
+  function errorLine() {
+    return state.mode === 'card'
+      ? { box: els.cardError, text: els.cardErrorText }
+      : { box: els.unlockError, text: els.unlockErrorText };
+  }
+
   // The error line is an alert, read out as it changes; aria-live="off"
   // keeps a change quiet (the seconds of a pause, after the first). An
   // explicit aria-live wins over the one role="alert" implies.
   function setAnnounced(announced) {
-    if (announced) els.unlockError.removeAttribute('aria-live');
-    else els.unlockError.setAttribute('aria-live', 'off');
+    var line = errorLine();
+    if (announced) line.box.removeAttribute('aria-live');
+    else line.box.setAttribute('aria-live', 'off');
   }
 
   function hideUnlockError() {
-    els.unlockError.hidden = true;
-    els.unlockErrorText.textContent = '';
-    setAnnounced(true);
+    [{ box: els.unlockError, text: els.unlockErrorText }, { box: els.cardError, text: els.cardErrorText }].forEach(function (line) {
+      line.box.hidden = true;
+      line.text.textContent = '';
+      line.box.removeAttribute('aria-live');
+    });
   }
 
   function showUnlockError(key, english, subs, quiet) {
+    var line = errorLine();
     setAnnounced(quiet !== true);
-    show(els.unlockErrorText, key, english, subs);
-    els.unlockError.hidden = false;
+    show(line.text, key, english, subs);
+    line.box.hidden = false;
   }
 
   // Too many wrong PINs: the field waits, with the seconds left. The pause
@@ -251,7 +460,10 @@
       state.newPinLength = newLength >= 6 && newLength <= 8 ? newLength : 6;
       els.newPin.maxLength = state.newPinLength;
       els.repeatPin.maxLength = state.newPinLength;
+    } else if (mode === 'card') {
+      showCardStep(message);
     }
+    if (mode !== 'card') stopArm();
     els.sheet.hidden = false;
     refresh();
     focusFirst();
@@ -261,6 +473,7 @@
     state.ready = false;
     state.port = null;
     stopCountdown();
+    stopArm();
     clearSecrets();
     refresh();
   }
@@ -269,6 +482,11 @@
   function answer(message) {
     state.busy = false;
     label(els.unlockBtn, 'entry_unlock', 'Unlock');
+    if (state.mode === 'card') {
+      if (state.cardLocked) label(els.cardGo, 'entry_unlock', 'Unlock');
+      // The worker counts the wait too; a click it found early arms again.
+      if (message.type === 'refused' && message.errorCode === 'not_armed') arm();
+    }
     if (message.type === 'unlock_failed') {
       if (message.errorCode === 'vault_unlock_throttled' || Number(message.retryAfterMs) > 0) {
         startCountdown(message.retryAfterMs);
@@ -450,10 +668,38 @@
     step({ type: 'not_now' });
   });
 
+  // ---- card ----
+  // The PIN, while the vault is locked; then Fill card for the card shown
+  // or chosen.
+  function cardGo() {
+    if (els.cardGo.disabled) return;
+    if (state.cardLocked) {
+      var pin = els.cardPin.value;
+      els.cardPin.value = '';
+      hideUnlockError();
+      label(els.cardGo, 'entry_unlocking', 'Unlocking...');
+      step({ type: 'unlock', pin: pin });
+      return;
+    }
+    step({ type: 'fill', cardId: state.chosen });
+  }
+  els.cardGo.addEventListener('click', cardGo);
+  els.forgotPinCard.addEventListener('click', function () { send({ type: 'open_vault_page' }); });
+
   // ---- PIN fields: digits only; a complete field moves on ----
+  function pinMax(input) {
+    return input === els.unlockPin || input === els.cardPin ? state.pinLength : state.newPinLength;
+  }
+
+  function submitPin(input) {
+    if (input === els.unlockPin) unlock();
+    else if (input === els.cardPin) cardGo();
+    else savePin();
+  }
+
   PIN_FIELDS.forEach(function (input) {
     input.addEventListener('input', function () {
-      var max = input === els.unlockPin ? state.pinLength : state.newPinLength;
+      var max = pinMax(input);
       var digits = input.value.replace(/\D/g, '').slice(0, max);
       if (digits !== input.value) input.value = digits;
       if (input === els.newPin && digits.length === max) {
@@ -461,14 +707,12 @@
         try { els.repeatPin.focus(); } catch (_e) { /* no focus */ }
       }
       refresh();
-      if (digits.length === max && input === els.unlockPin) unlock();
-      else if (digits.length === max && input === els.repeatPin) savePin();
+      if (digits.length === max && input !== els.newPin) submitPin(input);
     });
     input.addEventListener('keydown', function (event) {
       if (event.key === 'Enter') {
         event.preventDefault();
-        if (input === els.unlockPin) unlock();
-        else savePin();
+        submitPin(input);
         return;
       }
       // Digits, and keys that edit or move (Tab, Backspace, the arrows).
@@ -483,8 +727,15 @@
   }
   els.cancelUnlock.addEventListener('click', cancel);
   els.cancelType.addEventListener('click', cancel);
+  els.declineCard.addEventListener('click', cancel);
+  // Escape declines a card fill, as in the side panel.
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape' || state.mode !== 'card') return;
+    event.preventDefault();
+    cancel();
+  });
 
-  [els.unlockPin, els.user, els.pw, els.newPin, els.repeatPin].forEach(function (input) {
+  [els.unlockPin, els.user, els.pw, els.newPin, els.repeatPin, els.cardPin].forEach(function (input) {
     input.addEventListener('input', refresh);
     input.addEventListener('focus', function () {
       state.typing = true;
@@ -501,6 +752,8 @@
   });
   els.pause.addEventListener('click', function () {
     state.paused = false;
+    // A card shown under the pause arms again once the sheet is back.
+    if (state.mode === 'card') arm();
     refresh();
     focusFirst();
   });
@@ -515,6 +768,12 @@
         var visible = typeof entry.isVisible === 'boolean' ? entry.isVisible : entry.isIntersecting;
         if (state.covered === !visible) return;
         state.covered = !visible;
+        // Fill card waits again after anything covered the sheet, so the page
+        // cannot uncover it just as the user clicks.
+        if (state.mode === 'card') {
+          if (state.covered) stopArm();
+          else arm();
+        }
         refresh();
       }, { trackVisibility: true, delay: 100, threshold: [0, 1] });
       observer.observe(els.sheet);

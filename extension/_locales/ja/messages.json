@@ -5635,5 +5635,23 @@
   },
   "copy_c176a62719": {
     "message": "以前の FSB 保管庫に、このサイトのログインがまだ残っている可能性があります。保管庫の PIN を入力すると、この保管庫に移します。"
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "カードを選択"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "FSB 保管庫にカードは保存されていません。"
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "カードを入力するには、FSB 保管庫の PIN を入力してください"
+  },
+  "entry_vault_declined": {
+    "message": "拒否しました · 何も入力していません"
+  },
+  "entry_vault_payments_off": {
+    "message": "入力していません · 保存したカードはオフです"
+  },
+  "entry_vault_no_cards": {
+    "message": "入力していません · 保存したカードがありません"
   }
 }

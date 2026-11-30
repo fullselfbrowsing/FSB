@@ -28,6 +28,13 @@
  *      read out once); hellos the page posts wait their turn; buttons off
  *      while the sheet is covered or paused; 44px hit areas; every key in
  *      the catalogs.
+ *   6. The frame's card mode: the merchant and the card row; "Choose a
+ *      card" with nothing chosen for the user; "No cards are saved" with
+ *      only Close; the PIN field first while the vault is locked; Fill card
+ *      armed 700 ms after the card shows, and again after the sheet was
+ *      covered or the worker found a click too early; Escape declines; the
+ *      frame sends a card id, never holds a card number, and adds no
+ *      colour. The worker side of card mode is in tests/vault-fill.test.js.
  *
  * Run: node tests/vault-credential-sheet.test.js
  */
@@ -576,6 +583,8 @@ function makeFrame() {
   const clock = { now: 1000 };
   const intervals = new Map();
   let intervalId = 0;
+  const timeouts = new Map();
+  let timeoutId = 0;
   const windowListeners = {};
   const parentMessages = [];
   const parent = { postMessage: (message) => parentMessages.push(message) };
@@ -588,6 +597,8 @@ function makeFrame() {
     Date: { now: () => clock.now },
     setInterval: (fn, ms) => { intervalId += 1; intervals.set(intervalId, { fn, ms, next: clock.now + ms }); return intervalId; },
     clearInterval: (id) => intervals.delete(id),
+    setTimeout: (fn, ms) => { timeoutId += 1; timeouts.set(timeoutId, { fn, at: clock.now + (Number(ms) || 0) }); return timeoutId; },
+    clearTimeout: (id) => timeouts.delete(id),
     IntersectionObserver: function (callback) { observer = { callback }; this.observe = () => {}; },
     chrome: {
       runtime: {
@@ -607,7 +618,13 @@ function makeFrame() {
         if (!EN[key] || EN[key].message !== english) missingKeys.push(key + ' = ' + english);
         return String(english).replace(/\$([A-Za-z0-9_]+)\$/g, (all, name) => (subs && subs[name.toLowerCase()] != null ? String(subs[name.toLowerCase()]) : all));
       },
-      fill(node, key, english, subs) { node.textContent = this.text(key, english, subs); },
+      // As extension/utils/ui-locale.js does: the node is marked for a
+      // language change to render again.
+      fill(node, key, english, subs) {
+        node.setAttribute('data-i18n-live', key);
+        node.setAttribute('data-i18n-en', english);
+        node.textContent = this.text(key, english, subs);
+      },
       boot: () => Promise.resolve(),
       apply() {},
       onChange() {},
@@ -617,6 +634,7 @@ function makeFrame() {
     parent,
     addEventListener: (type, fn) => { (windowListeners[type] = windowListeners[type] || []).push(fn); },
   };
+  document.addEventListener = (type, fn) => { (windowListeners['document:' + type] = windowListeners['document:' + type] || []).push(fn); };
   context.globalThis = context;
   vm.runInNewContext(SHEET_JS, context, { filename: 'ui/credential-sheet.js' });
   const el = (id) => document.getElementById(id);
@@ -652,15 +670,24 @@ function makeFrame() {
       }
     },
     key(id, key) { el(id).dispatchEvent(makeEvent('keydown', { key })); },
+    // A key the document hears (Escape), wherever focus is.
+    documentKey(key) {
+      const event = makeEvent('keydown', { key });
+      for (const fn of windowListeners['document:keydown'] || []) fn(event);
+      return event;
+    },
     tick(ms) {
       const target = clock.now + ms;
       for (;;) {
+        // The earliest interval or timeout due by the target time.
         let due = null;
-        for (const [id, timer] of intervals) if (timer.next <= target && (!due || timer.next < due[1].next)) due = [id, timer];
+        for (const [id, timer] of intervals) if (timer.next <= target && (!due || timer.next < due.at)) due = { at: timer.next, id, timer, interval: true };
+        for (const [id, timer] of timeouts) if (timer.at <= target && (!due || timer.at < due.at)) due = { at: timer.at, id, timer, interval: false };
         if (!due) break;
-        clock.now = due[1].next;
-        due[1].next += due[1].ms;
-        due[1].fn();
+        clock.now = due.at;
+        if (due.interval) due.timer.next += due.timer.ms;
+        else timeouts.delete(due.id);
+        due.timer.fn();
       }
       clock.now = target;
     },
@@ -851,6 +878,175 @@ function checkFrame() {
   }
 }
 
+// ---- the card step ----
+const CARD_META = { id: 'a'.repeat(32), title: 'Travel card', cardBrand: 'visa', last4: '1111', expiryMonth: '08', expiryYearLast2: '31' };
+const CARD_META_2 = { id: 'b'.repeat(32), title: '', cardBrand: 'mastercard', last4: '4444', expiryMonth: '11', expiryYearLast2: '29' };
+const CARD_NUMBER = '4111111111111111';
+
+function checkCardFrame() {
+  console.log('\n--- the frame: card mode ---');
+  {
+    const frame = start('card', { locked: false, pick: false, cards: [CARD_META] });
+    check(frame.visible('modeCard') && !frame.visible('modeUnlock') && !frame.visible('modeType') && !frame.visible('modeCreate'),
+      'card mode shows the card step only');
+    check(frame.el('siteCard').textContent === 'example.com' && frame.visible('cardOne') && !frame.visible('cardPick')
+        && !frame.visible('cardPinStep') && !frame.visible('cardNone') && !frame.visible('cardLinks'), 'it names the merchant and the one card');
+    check(frame.el('cardOneBrand').textContent === 'VISA' && frame.el('cardOneTitle').textContent === 'Travel card'
+        && frame.el('cardOneLine').textContent === '•••• 1111 · 08/31', 'the card row: brand mark, title, last 4 and expiry');
+    check(frame.el('cardGo').textContent === 'Fill card' && frame.el('cardGo').disabled && frame.el('declineCard').textContent === 'Decline',
+      'Decline and Fill card, which starts disabled');
+    check(frame.document.activeElement === frame.el('declineCard'), 'focus starts on Decline, so Enter never fills a card');
+    frame.tick(699);
+    frame.el('cardGo').click();
+    check(frame.el('cardGo').disabled && !frame.posted().some((m) => m.type === 'fill'), 'at 699 ms Fill card still takes no click');
+    frame.tick(1);
+    check(!frame.el('cardGo').disabled, 'it arms 700 ms after the card is on screen');
+    frame.cover(false);
+    check(frame.el('cardGo').disabled && frame.visible('covered'), 'something drawn over the sheet disables it');
+    frame.cover(true);
+    check(frame.el('cardGo').disabled, 'and once the sheet is clear again it waits another 700 ms');
+    frame.tick(700);
+    frame.blurWindow();
+    check(!frame.el('cardGo').disabled && !frame.visible('pause'), 'nothing is typed in this step, so the page taking focus does not pause it');
+    frame.el('cardGo').click();
+    const fills = frame.posted().filter((m) => m.type === 'fill');
+    check(fills.length === 1 && JSON.stringify(fills[0]) === JSON.stringify({ type: 'fill', cardId: CARD_META.id }),
+      'Fill card sends the card id once, and nothing else');
+    check(frame.el('cardGo').disabled && frame.el('declineCard').disabled, 'while the worker fills, both buttons wait');
+    frame.worker({ type: 'refused', errorCode: 'not_armed' });
+    check(frame.el('cardGo').disabled, 'a click the worker found too early arms the button again');
+    frame.tick(700);
+    check(!frame.el('cardGo').disabled, 'after another 700 ms');
+  }
+  {
+    const frame = start('card', { locked: false, pick: true, cards: [CARD_META, CARD_META_2] });
+    const list = frame.el('cardList');
+    const radios = list.querySelectorAll('input');
+    const rows = list.querySelectorAll('label');
+    check(frame.visible('cardPick') && !frame.visible('cardOne') && radios.length === 2
+        && radios.every((radio) => radio.type === 'radio' && radio.name === 'card' && !radio.checked),
+    'no card named: "Choose a card" lists the saved cards as radio buttons, none chosen for the user');
+    check(list.getAttribute('role') === 'radiogroup' && list.getAttribute('aria-labelledby') === 'cardPickLabel'
+        && frame.el('cardPickLabel').textContent === 'Choose a card', 'the list is a radio group named by its heading');
+    check(rows.every((row) => row.classList.contains('cx-in') && row.classList.contains('cx-pick'))
+        && rows[1].textContent.includes('Mastercard') && rows[1].textContent.includes('•••• 4444 · 11/29')
+        && rows[1].querySelector('.cx-brand').textContent === 'MC', 'each row is a 44px field showing brand, title (the brand when untitled), last 4 and expiry');
+    frame.tick(700);
+    check(frame.el('cardGo').disabled, 'Fill card waits for a choice');
+    radios[1].click();
+    check(!frame.el('cardGo').disabled && rows[1].classList.contains('focus') && !rows[0].classList.contains('focus'),
+      'choosing a card arms it, and marks the chosen row');
+    frame.el('cardGo').click();
+    check(frame.posted().filter((m) => m.type === 'fill')[0].cardId === CARD_META_2.id, 'the chosen card is the one sent');
+  }
+  {
+    const frame = start('card', { locked: false, pick: true, cards: [CARD_META] });
+    check(frame.el('cardList').querySelectorAll('input')[0].checked, 'a list of one card has it chosen');
+    frame.tick(700);
+    check(!frame.el('cardGo').disabled, 'so Fill card arms on its own');
+  }
+  {
+    const frame = start('card', { locked: false, pick: true, cards: [] });
+    check(frame.visible('cardNone') && frame.el('cardNone').textContent === 'No cards are saved in your FSB vault.'
+        && !frame.visible('cardGo') && !frame.visible('cardPick') && !frame.visible('cardOne') && frame.el('declineCard').textContent === 'Close',
+    'no cards saved: the step says so, with only Close');
+    frame.el('declineCard').click();
+    check(frame.posted().slice(-1)[0].type === 'cancel', 'Close ends the ask');
+  }
+  {
+    const frame = start('card', { locked: true, pinLength: 6, legacy: false });
+    const pin = frame.el('cardPin');
+    check(frame.visible('cardPinStep') && frame.visible('cardPinNote') && !frame.visible('cardOldPin') && !frame.visible('cardOne')
+        && !frame.visible('cardPick') && frame.visible('forgotPinCard') && frame.el('cardPinNote').textContent === 'Enter your FSB vault PIN to fill it',
+    'locked: the vault PIN comes first, in the card step');
+    check(pin.type === 'password' && pin.getAttribute('inputmode') === 'numeric' && pin.getAttribute('autocomplete') === 'off' && pin.maxLength === 6,
+      'one masked numeric field, as long as the PIN');
+    check(frame.el('cardGo').textContent === 'Unlock' && frame.document.activeElement === pin, 'its button says Unlock, and focus starts in the field');
+    frame.type('cardPin', '24a6810');
+    const sent = frame.posted().filter((m) => m.type === 'unlock');
+    check(sent.length === 1 && sent[0].pin === '246810' && pin.value === '' && frame.el('cardGo').textContent === 'Unlocking...',
+      'a complete PIN is sent once, digits only, and the field is cleared');
+    frame.key('cardPin', 'Enter');
+    check(frame.posted().filter((m) => m.type === 'unlock').length === 1, 'Enter afterwards sends nothing more');
+    frame.worker({ type: 'unlock_failed', errorCode: 'vault_bad_pin', attemptsLeft: 4 });
+    check(frame.el('cardErrorText').textContent === 'Wrong PIN · tries left: 4' && frame.visible('cardError') && !pin.disabled
+        && frame.el('cardGo').textContent === 'Unlock' && frame.el('unlockError').hidden, 'a wrong PIN shows its line in the card step');
+    frame.worker({ type: 'unlock_failed', errorCode: 'vault_unlock_throttled', retryAfterMs: 30000 });
+    check(frame.el('cardErrorText').textContent === 'Too many tries · wait 30 s' && pin.disabled, 'too many tries: the field waits, counting down');
+    frame.tick(31000);
+    check(!pin.disabled && frame.el('cardError').hidden, 'then takes a PIN again');
+    frame.el('forgotPinCard').click();
+    check(frame.posted().slice(-1)[0].type === 'open_vault_page', '"Forgot PIN?" opens the Vault page');
+    frame.worker({ type: 'mode', mode: 'card', site: 'example.com', locked: false, pick: false, cards: [CARD_META] });
+    check(!frame.visible('cardPinStep') && !frame.visible('cardLinks') && frame.visible('cardOne') && frame.el('cardGo').textContent === 'Fill card'
+        && frame.el('cardGo').disabled && pin.value === '', 'once the vault opens, the same step shows the card, Fill card not yet armed');
+    frame.tick(700);
+    check(!frame.el('cardGo').disabled, 'and arms 700 ms later');
+    frame.blurWindow();
+    check(!frame.visible('pause') && !frame.el('cardGo').disabled, 'with the PIN behind it, the page taking focus no longer pauses the step');
+  }
+  {
+    // Every phase the worker sends has a view in the pill; any other
+    // phase would take the pill away without a word.
+    const FILL = read('extension/vault/vault-fill.js');
+    const PILL = read('extension/content/vault-pill.js');
+    const sent = [...new Set([...FILL.matchAll(/phase: '([a-z_]+)'/g)].map((m) => m[1]))].filter((phase) => phase !== 'exit');
+    const missing = sent.filter((phase) => !PILL.includes(`case '${phase}':`));
+    check(sent.includes('declined') && sent.includes('payments_off') && sent.includes('no_cards') && missing.length === 0,
+      `every phase vault-fill.js sends has a view in the pill${missing.length ? ': missing ' + missing.join(', ') : ''}`);
+    check(/case 'declined':\n\s+return \{ mode: 'text', tone: '', text: ov\('entry_vault_declined', 'Declined · nothing filled'\)/.test(PILL)
+        && /case 'payments_off':\n\s+return \{ mode: 'text', tone: 'guard', text: ov\('entry_vault_payments_off', 'Not filled · saved cards are off'\)/.test(PILL)
+        && /case 'no_cards':\n\s+return \{ mode: 'text', tone: 'guard', text: ov\('entry_vault_no_cards', 'Not filled · no cards saved'\)/.test(PILL),
+    'a declined card says so, and the switch being off or no card saved shows as a refusal');
+    const missingKeys = ['entry_vault_declined', 'entry_vault_payments_off', 'entry_vault_no_cards']
+      .filter((key) => ['de', 'en', 'es', 'ja', 'ko', 'ru', 'zh_CN', 'zh_TW'].some((l) => !JSON.parse(read(`extension/_locales/${l}/messages.json`))[key]));
+    check(missingKeys.length === 0, 'their lines are in all 8 catalogs');
+  }
+  {
+    const frame = start('card', { locked: true, pinLength: 4, legacy: true, retryAfterMs: 5000 });
+    check(frame.visible('cardOldPin') && !frame.visible('cardPinNote') && frame.el('cardPin').maxLength === 4
+        && frame.el('cardPin').disabled && /wait 5 s/.test(frame.el('cardErrorText').textContent),
+    'FSB 0.9.95\'s PIN is named, and a pause already under way counts down');
+  }
+  {
+    const frame = start('card', { locked: false, pick: false, cards: [CARD_META] });
+    const event = frame.documentKey('Escape');
+    check(event.defaultPrevented && frame.posted().slice(-1)[0].type === 'cancel', 'Escape declines a card fill');
+    const typing = start('type', { canSave: true });
+    typing.documentKey('Escape');
+    check(!typing.posted().some((m) => m.type === 'cancel'), 'and only a card fill');
+  }
+  {
+    const frame = start('card', { locked: true, pinLength: 6 });
+    frame.worker({ type: 'unlock_failed', errorCode: 'vault_unavailable' });
+    frame.worker({ type: 'unlock_failed', errorCode: 'invalid_request' });
+    frame.worker({ type: 'mode', mode: 'card', locked: false, pick: true, cards: [CARD_META, CARD_META_2, { id: 'c'.repeat(32), cardBrand: 'unknown', last4: '0005' }] });
+    frame.worker({ type: 'mode', mode: 'card', locked: false, pick: true, cards: [] });
+    check(frame.missingKeys.length === 0, `every string the card step shows is an English catalog message${frame.missingKeys.length ? ': ' + frame.missingKeys.join('; ') : ''}`);
+    check(!JSON.stringify(frame.posted()).includes(CARD_NUMBER) && !frame.document.body.innerHTML.includes(CARD_NUMBER),
+      'the sheet never holds a card number: it is sent metadata only');
+  }
+  {
+    const frame = start('card', { locked: false, pick: true, cards: [{ id: 'c'.repeat(32), title: '', cardBrand: 'unknown', last4: '0005', expiryMonth: '', expiryYearLast2: '' }] });
+    const row = frame.el('cardList').querySelector('label');
+    check(row.querySelector('b').textContent === 'Card' && row.textContent.endsWith('•••• 0005') && row.querySelector('.cx-brand').hidden,
+      'a card with no title or known brand reads "Card", with no brand mark and no expiry it does not have');
+    const one = start('card', { locked: false, pick: false, cards: [{ id: 'c'.repeat(32), title: '', cardBrand: 'unknown', last4: '0005' }] });
+    check(one.el('cardOneTitle').textContent === 'Card' && one.el('cardOneTitle').getAttribute('data-i18n-live') === 'panel_be3702e3f1'
+        && one.el('cardOneBrand').hidden, '"Card" follows a language change');
+    one.worker({ type: 'mode', mode: 'card', locked: false, pick: false, cards: [CARD_META] });
+    check(one.el('cardOneTitle').textContent === 'Travel card' && !one.el('cardOneBrand').hidden && !one.el('cardOneTitle').hasAttribute('data-i18n-live')
+        && !one.el('cardOneTitle').hasAttribute('data-i18n-en'), 'a title shown in its place is the user\'s own text, which a language change leaves alone');
+  }
+  {
+    const cardRules = CSS.split('\n').filter((line) => /^\.cx-(card|brand|cards|pick)/.test(line));
+    check(cardRules.length === 8 && cardRules.every((line) => !/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(line)),
+      'the card rows add layout only, no colour of their own');
+    check(/\.cx-cards \{[^}]*max-height: 252px; overflow-y: auto;/.test(CSS) && /\.cx-pick \{[^}]*flex: none;/.test(CSS),
+      'a long list scrolls inside the sheet, each row keeping its 44px');
+  }
+}
+
 let finished = false;
 process.on('exit', (code) => {
   if (finished || code !== 0) return;
@@ -864,6 +1060,7 @@ async function run() {
   await checkTypeAndCreate();
   await checkEndings();
   checkFrame();
+  checkCardFrame();
   finished = true;
   console.log(`\nvault-credential-sheet: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
