@@ -20853,7 +20853,7 @@ async function clearRetiredDashboardData() {
   }
 }
 
-// FSB's 1Password connection was never released; the builds that had it
+// FSB's earlier password-manager sign-in was never released; the builds that had it
 // left three chrome.storage.local keys behind: the Vault page's signed-in
 // flag, the account name it filled in, and a pending disconnect. That
 // Vault page is gone, so they are removed on every install or update.
