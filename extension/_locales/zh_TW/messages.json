@@ -5280,66 +5280,6 @@
   "panel_99948a9441": {
     "message": "FSB 無法找回忘記的 PIN。如需備份，請保留一份匯出檔案。"
   },
-  "panel_3f265b354e": {
-    "message": "你的舊 FSB 保險庫中有 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片。輸入它的 PIN 即可將它們移到新保險庫。PIN 保持不變。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_b580a134c3": {
-    "message": "你的舊 FSB 保險庫中有 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片。輸入它的密碼短語即可將它們移到新保險庫，然後選擇一個 PIN。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9aeae0cd1a": {
-    "message": "你的舊 FSB 保險庫中有 $LOGINS$ 筆登入資訊。將它們移到新保險庫，然後選擇一個 PIN。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c7645e61e9": {
-    "message": "你的舊 FSB 保險庫中仍有 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片。輸入它的 PIN 即可將它們新增到此保險庫。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_f9fdf0aa1b": {
-    "message": "你的舊 FSB 保險庫中仍有 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片。輸入它的密碼短語即可將它們新增到此保險庫。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_c274c62ac9": {
-    "message": "你的舊 FSB 保險庫中仍有 $LOGINS$ 筆登入資訊。將它們新增到此保險庫。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_c32b7aeab4": {
     "message": "已移動 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片。舊保險庫已清除。",
     "placeholders": {
@@ -5358,17 +5298,6 @@
         "content": "$1"
       },
       "kept": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_51dc53283c": {
-    "message": "刪除舊 FSB 保險庫？其中的 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片將會遺失。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
         "content": "$2"
       }
     }
@@ -5540,17 +5469,6 @@
   "panel_cbb845d23e": {
     "message": "兩次輸入的密碼不一致"
   },
-  "panel_8bcf43df05": {
-    "message": "已儲存到下載項目，檔名為 $FILE$。其中的項目：$COUNT$ 個。",
-    "placeholders": {
-      "file": {
-        "content": "$1"
-      },
-      "count": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_2c42fa1a82": {
     "message": "在這裡新增，或從 KeePassXC 或其他 KeePass 應用程式匯入 .kdbx 檔案。"
   },
@@ -5631,5 +5549,122 @@
   },
   "panel_0ba4e86ad3": {
     "message": "儲存金鑰檔案（.keyx）"
+  },
+  "panel_5882d522d2": {
+    "message": "你的舊 FSB 保險庫中有 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片。輸入它的 PIN 即可將它們移到新保險庫。PIN 保持不變。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "你的舊 FSB 保險庫中有 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片。輸入它的密碼短語即可將它們移到新保險庫，然後選擇一個 PIN。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "你的舊 FSB 保險庫中有 $LOGINS$ 筆登入資訊。將它們移到新保險庫，然後選擇一個 PIN。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "你的舊 FSB 保險庫中仍有 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片。輸入它的 PIN 即可將它們新增到此保險庫。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "你的舊 FSB 保險庫中仍有 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片。輸入它的密碼短語即可將它們新增到此保險庫。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "你的舊 FSB 保險庫中仍有 $LOGINS$ 筆登入資訊。將它們新增到此保險庫。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "刪除舊 FSB 保險庫？其中的 $LOGINS$ 筆登入資訊和 $CARDS$ 張卡片將會遺失。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "請完全依照顯示的內容輸入，包括連字號。"
+  },
+  "panel_54b8ed6cae": {
+    "message": "沒有金鑰檔案就無法開啟 .kdbx 檔案。請先儲存金鑰檔案，或再次關閉以不儲存它直接離開。"
+  },
+  "panel_716c088ff5": {
+    "message": "此保險庫太大，FSB 無法將其匯出為一個檔案。"
+  },
+  "panel_6718ec8386": {
+    "message": "FSB 無法儲存這麼多已關閉的群組。請少關閉一些，然後再試一次。"
+  },
+  "panel_9223180779": {
+    "message": "此檔案包含的項目或群組超出了 FSB 可匯入的數量。"
+  },
+  "panel_f28662ac89": {
+    "message": "匯入會開啟自動登入和已儲存的付款方式。"
+  },
+  "panel_be22a6ce07": {
+    "message": "匯入會開啟自動登入。"
+  },
+  "panel_726abc1d2a": {
+    "message": "匯入會開啟已儲存的付款方式。"
+  },
+  "panel_93bcfc41b1": {
+    "message": "不在任何群組中（此檔案和你的保險庫）"
+  },
+  "panel_b4038dfdf8": {
+    "message": "項目：$COUNT$ 個",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "已儲存到下載項目：請尋找 $FILE$。其中的項目：$COUNT$ 個。",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

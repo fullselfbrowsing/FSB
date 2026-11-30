@@ -22,13 +22,16 @@
  *
  * Import (through fsbVaultIo, vault/vault-io-page.js): the person picks a
  * .kdbx file, types its password and picks a key file if it has one; the
- * file opens on this page, a preview lists what it holds and which of its
- * groups agents may use (all but the Recycle Bin at first; turning a group
- * off turns off the groups inside it), and Import sends the service worker
- * a transfer copy. Export: a password FSB suggests (shown so the person
- * can write it down, and never put in the clipboard) or their own of at
- * least MIN_EXPORT_PASSWORD characters, an optional key file, and the PIN
- * again; the service worker makes the file and the page saves it.
+ * file opens on this page, a preview lists what it holds, which settings
+ * importing turns on, and which of its groups agents may use (all but the
+ * Recycle Bin at first; turning a group off turns off the groups inside
+ * it), and Import sends the service worker a transfer copy. Export: a
+ * password FSB suggests (shown so the person can write it down, dashes
+ * included, and never put in the clipboard) or their own of at least
+ * MIN_EXPORT_PASSWORD characters, an optional key file, and the PIN
+ * again; the service worker makes the file and the page saves it. The
+ * export becomes the last backup only once every file it brought is
+ * saved (exportSaved); closing with its key file unsaved warns first.
  *
  * Secrets: PINs, passwords, one-time-code keys, notes, card numbers and
  * security codes are read from their fields only to send them, and the
@@ -72,18 +75,18 @@
     keptPin: 'Your PIN came from your old FSB vault, which may have left copies on this device. Choose a new one.',
     lastBackup: 'Last backup: $DATE$',
     noBackup: 'No backup yet',
-    legacyPin: 'Your old FSB vault holds logins: $LOGINS$, cards: $CARDS$. Enter its PIN to move them into the new vault. The PIN stays the same.',
-    legacyPassphrase: 'Your old FSB vault holds logins: $LOGINS$, cards: $CARDS$. Enter its passphrase to move them into the new vault, then choose a PIN.',
-    legacyPlain: 'Your old FSB vault holds logins: $LOGINS$. Move them into the new vault, then choose a PIN.',
-    legacyMergePin: 'Your old FSB vault still holds logins: $LOGINS$, cards: $CARDS$. Enter its PIN to add them to this vault.',
-    legacyMergePassphrase: 'Your old FSB vault still holds logins: $LOGINS$, cards: $CARDS$. Enter its passphrase to add them to this vault.',
-    legacyMergePlain: 'Your old FSB vault still holds logins: $LOGINS$. Add them to this vault.',
+    legacyPin: 'Logins in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its PIN to move them into the new vault. The PIN stays the same.',
+    legacyPassphrase: 'Logins in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its passphrase to move them into the new vault, then choose a PIN.',
+    legacyPlain: 'Logins in your old FSB vault: $LOGINS$. Move them into the new vault, then choose a PIN.',
+    legacyMergePin: 'Logins still in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its PIN to add them to this vault.',
+    legacyMergePassphrase: 'Logins still in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its passphrase to add them to this vault.',
+    legacyMergePlain: 'Logins still in your old FSB vault: $LOGINS$. Add them to this vault.',
     legacyMoved: 'Moved logins: $LOGINS$, cards: $CARDS$. The old vault is erased.',
     legacyPartly: 'Items moved: $MOVED$. Items that could not be read stay in the old vault: $KEPT$.',
     legacyFailed: 'Your old FSB vault could not be moved yet. Nothing was lost; try again.',
     legacyDamaged: "Your old FSB vault is damaged, so FSB can't read it.",
     legacyDeleteTitle: 'Delete old vault',
-    legacyDeleteBody: 'Delete the old FSB vault? Its logins and cards will be lost. Logins: $LOGINS$. Cards: $CARDS$.',
+    legacyDeleteBody: 'Delete the old FSB vault? Logins that will be lost: $LOGINS$. Cards: $CARDS$.',
     legacyDeleted: 'Old vault deleted',
     enterPassphrase: 'Enter the passphrase of your old FSB vault',
     moveThem: 'Move them',
@@ -163,6 +166,13 @@
     importBinSkipped: 'In the Recycle Bin: $COUNT$. FSB leaves them out.',
     importDone: 'Import done. Added: $ADDED$. Updated: $UPDATED$. Unchanged: $UNCHANGED$.',
     topLevel: 'Not in a group',
+    topLevelMerge: 'Not in a group, here or in your vault',
+    groupEntries: 'Entries: $COUNT$',
+    turnsOnBoth: 'Importing turns on Auto-Login and Saved Payment Methods.',
+    turnsOnLogin: 'Importing turns on Auto-Login.',
+    turnsOnCards: 'Importing turns on Saved Payment Methods.',
+    tooManyItems: 'This file holds more entries or groups than FSB can import.',
+    tooManyGroupsOff: "FSB can't keep this many groups turned off. Turn fewer off, then try again.",
     unnamedGroup: 'Unnamed group',
     groupsSaved: 'Groups saved',
     badKey: "Wrong password or key file. Databases that need a YubiKey can't be opened in FSB.",
@@ -177,7 +187,9 @@
     exportSaveFirst: 'Save the password first, then tick the box.',
     passwordTooShort: 'Use at least $COUNT$ characters',
     passwordsDiffer: 'The passwords do not match',
-    exportDone: 'Saved to your downloads as $FILE$. Entries in it: $COUNT$.',
+    exportDone: 'Saved to your downloads: look for $FILE$. Entries in it: $COUNT$.',
+    keyFileUnsaved: "The .kdbx file can't be opened without its key file. Save the key file first, or close again to leave without it.",
+    exportTooLarge: 'This vault is too large for FSB to export in one file.',
   });
 
   // How long Show keeps a value on the page.
@@ -328,15 +340,19 @@
         if (reason === 'pin') return [COPY.allDigits, { count: String(opts.pinLength || 6) }];
         if (reason === 'passphrase') return [COPY.enterPassphrase];
         if (reason === 'url') return [COPY.website];
+        if (reason === 'password' && opts.exportPassword) return [COPY.passwordTooShort, { count: String(MIN_EXPORT_PASSWORD) }];
         if (reason === 'password') return [COPY.enterPassword];
         if (reason === 'otp') return [COPY.badOtp];
         if (reason === 'cardNumber') return [COPY.badCardNumber];
         if (reason === 'expiry') return [COPY.badExpiry];
         if (reason === 'cvv') return [COPY.badCvv];
-        if (reason === 'password') return [COPY.passwordTooShort, { count: String(MIN_EXPORT_PASSWORD) }];
+        if (reason === 'groups') return [COPY.tooManyGroupsOff];
+        if (reason === 'entryIds' || reason === 'groupIds') return [COPY.tooManyItems];
         return [COPY.failed];
       case 'vault_import_unsupported':
         return [reason === 'too_large' ? COPY.tooLarge : COPY.notSaved, reason === 'too_large' ? { size: importSizeMb() } : undefined];
+      case 'vault_export_too_large':
+        return [COPY.exportTooLarge];
       case 'vault_locked':
         return [COPY.locked];
       case 'vault_conflict':
@@ -1130,8 +1146,18 @@
 
   // Escape, Cancel, the close button or the backdrop. An export on its
   // way keeps its dialog, which must be there to save the file it brings.
+  // A finished export whose key file is not saved yet says first that the
+  // .kdbx file never opens without it; closing again leaves without it.
   function requestClose() {
-    if (state.exportFlow && state.exportFlow.busy) return;
+    const flow = state.exportFlow;
+    if (flow && flow.busy) return;
+    if (flow && flow.stage === 'done' && flow.keyFile && !flow.keyFileSaved && !flow.warned) {
+      flow.warned = true;
+      showCopyError(el('vaultExportError'), COPY.keyFileUnsaved);
+      const save = el('vaultExportKeyFileSave');
+      if (save) save.focus();
+      return;
+    }
     closeModal();
   }
 
@@ -1626,15 +1652,22 @@
    * depth, parentId, entries }], the root first; on: a Map of id -> false
    * for a group agents may not use. A group turned off greys out the
    * groups inside it, which follow it; the root's row stands for the
-   * entries in no group, and covers only those. Returns { choices() ->
-   * [{ id, agents }] }, each group's own setting.
+   * entries in no group, and covers only those. options: { rootLabel (the
+   * root row's copy, COPY.topLevel by default), onChange() }. Returns {
+   * choices() -> [{ id, agents }], allowed(id) -> whether agents may use
+   * the entries directly in that group }. choices() names each group that
+   * is off, and each that was off and is on again; the service keeps the
+   * setting of a group it is not told about, so the list stays short in a
+   * file with many groups.
    */
-  function groupPicker(container, groups, on) {
+  function groupPicker(container, groups, on, options) {
+    const opts = options || {};
     if (container) container.textContent = '';
     const rootId = groups.length ? groups[0].id : '';
     const parents = new Map(groups.map((group) => [group.id, group.parentId]));
     const boxes = new Map();
     const open = (id) => on.get(id) !== false;
+    const wasOpen = new Map(groups.map((group) => [group.id, open(group.id)]));
     // Whether every group above id, the root aside, is open to agents.
     const reachable = (id) => {
       for (let parent = parents.get(id); parent && parent !== rootId; parent = parents.get(parent)) {
@@ -1660,24 +1693,35 @@
       box.addEventListener('change', () => {
         on.set(group.id, !!box.checked);
         sync();
+        if (typeof opts.onChange === 'function') opts.onChange();
       });
       row.appendChild(box);
       const name = make('span', 'vault-group-name');
-      if (group.id === rootId) say(name, COPY.topLevel);
+      if (group.id === rootId) say(name, opts.rootLabel || COPY.topLevel);
       else if (group.name) {
         writePlain(name, group.name);
         name.setAttribute('translate', 'no');
       } else say(name, COPY.unnamedGroup);
       row.appendChild(name);
+      // The number is for the eye; a screen reader hears "Entries: N".
       const entries = make('span', 'n');
       entries.setAttribute('translate', 'no');
+      entries.setAttribute('aria-hidden', 'true');
       entries.textContent = count(group.entries);
       row.appendChild(entries);
+      const spoken = make('span', 'visually-hidden');
+      say(spoken, COPY.groupEntries, { count: count(group.entries) });
+      row.appendChild(spoken);
       if (container) container.appendChild(row);
       boxes.set(group.id, box);
     }
     sync();
-    return { choices: () => groups.map((group) => ({ id: group.id, agents: open(group.id) })) };
+    return {
+      choices: () => groups
+        .filter((group) => !open(group.id) || !wasOpen.get(group.id))
+        .map((group) => ({ id: group.id, agents: open(group.id) })),
+      allowed: (id) => (id === rootId ? open(id) : open(id) && reachable(id)),
+    };
   }
 
   function firstBox(container) {
@@ -1754,6 +1798,11 @@
   function dropImport() {
     state.io = null;
     if (io()) io().discard();
+    // A file input keeps the File it was given until it is cleared.
+    for (const id of ['vaultImportFile', 'vaultImportKeyFileInput']) {
+      const input = el(id);
+      if (input) input.value = '';
+    }
   }
 
   // Import .kdbx: the file picker first. With no vault yet, Choose a PIN
@@ -1850,12 +1899,36 @@
     }
     // In a merge the file's top level lands in the vault's, and groups the
     // vault already has keep their setting until the person changes it.
+    // The top level's row then covers the vault's own top-level entries
+    // too, so it counts them and says so.
     const denied = new Set(adopt ? [] : flow.vault.denied || []);
     const on = new Map(preview.groups.map((group) => {
       const id = !adopt && group.id === preview.rootId && flow.vault.rootId ? flow.vault.rootId : group.id;
       return [group.id, !denied.has(id)];
     }));
-    flow.picker = groupPicker(el('vaultImportGroups'), preview.groups, on);
+    const groups = adopt ? preview.groups : preview.groups.map((group) => (group.id === preview.rootId
+      ? Object.assign({}, group, { entries: (Number(group.entries) || 0) + (Number(flow.vault.rootEntries) || 0) })
+      : group));
+    flow.picker = groupPicker(el('vaultImportGroups'), groups, on, {
+      rootLabel: adopt ? COPY.topLevel : COPY.topLevelMerge,
+      onChange: () => renderTurnsOn(flow),
+    });
+    renderTurnsOn(flow);
+  }
+
+  // Says which settings the import will turn on: those the service could
+  // still turn on, when agents may use a login (or a card) the file
+  // brings, given the groups ticked now.
+  function renderTurnsOn(flow) {
+    const node = el('vaultImportTurnsOn');
+    if (!node || !flow.preview || !flow.picker) return;
+    const could = new Set((flow.vault && flow.vault.turnsOn) || []);
+    const usable = (kind) => flow.preview.groups.some((group) => Number(group[kind]) > 0 && flow.picker.allowed(group.id));
+    const login = could.has('enableLogin') && usable('logins');
+    const cards = could.has('enableSavedPayments') && usable('cards');
+    if (login || cards) say(node, login && cards ? COPY.turnsOnBoth : login ? COPY.turnsOnLogin : COPY.turnsOnCards);
+    else writePlain(node, '');
+    show(node, login || cards);
   }
 
   async function submitImport() {
@@ -1890,7 +1963,8 @@
       if (keyBytes) keyBytes.fill(0);
     }
     let vault = null;
-    if (result && result.ok && viewState() === 'unlocked') {
+    const view = viewState();
+    if (result && result.ok && (view === 'unlocked' || view === 'none')) {
       const preview = result.preview;
       vault = await client().importPreview(preview.entryIds, preview.groups.map((group) => group.id));
     }
@@ -1913,7 +1987,7 @@
       return;
     }
     flow.preview = result.preview;
-    flow.vault = vault || { vaultEmpty: true, existing: 0, rootId: '', denied: [] };
+    flow.vault = vault || { vaultEmpty: true, existing: 0, rootId: '', rootEntries: 0, denied: [], turnsOn: [] };
     flow.stage = 'preview';
     renderImportPreview(flow);
     renderImport();
@@ -1987,7 +2061,16 @@
   function startExport(opener) {
     if (viewState() !== 'unlocked' || !io()) return;
     openModal(el('vaultExportModal'), opener);
-    state.exportFlow = { stage: 'form', busy: false, passphrase: io().generatePassphrase(), keyFile: null, keyFileName: '' };
+    state.exportFlow = {
+      stage: 'form',
+      busy: false,
+      passphrase: io().generatePassphrase(),
+      keyFile: null,
+      keyFileName: '',
+      keyFileSaved: false,
+      warned: false,
+      recorded: false,
+    };
     const generated = el('vaultExportModeGenerated');
     const own = el('vaultExportModeOwn');
     if (generated) generated.checked = true;
@@ -2083,7 +2166,7 @@
       flow.stage = 'form';
       renderExport();
       notePause(result);
-      showError(errorNode, result, { pinLength });
+      showError(errorNode, result, { pinLength, exportPassword: true });
       if (staleView(result)) refresh();
       else if (state.pins.export) state.pins.export.focus();
       return;
@@ -2098,19 +2181,37 @@
     flow.keyFile = typeof result.keyFile === 'string' ? result.keyFile : null;
     flow.keyFileName = io().exportFileName(when, 'keyx');
     flow.stage = 'done';
-    say(el('vaultExportDoneText'), COPY.exportDone, { file: fileName, count: count(result.entries) });
+    // A browser that already holds a file of that name adds " (1)" before
+    // the extension, so the line names the file without it.
+    say(el('vaultExportDoneText'), COPY.exportDone, { file: fileName.replace(/\.kdbx$/, ''), count: count(result.entries) });
     show(el('vaultExportKeyFileDone'), !!flow.keyFile);
-    state.backupNudge = false;
     renderExport();
     const next = el(flow.keyFile ? 'vaultExportKeyFileSave' : 'vaultExportCancel');
     if (next) next.focus();
-    refresh();
+    // Without a key file the export is a backup now; with one, once the
+    // key file is saved too.
+    if (!flow.keyFile) recordExport(flow);
   }
 
   function saveExportKeyFile() {
     const flow = state.exportFlow;
     if (!flow || flow.stage !== 'done' || !flow.keyFile) return;
     io().download(flow.keyFile, flow.keyFileName);
+    flow.keyFileSaved = true;
+    hideError(el('vaultExportError'));
+    const done = el('vaultExportCancel');
+    if (done) done.focus();
+    recordExport(flow);
+  }
+
+  // Tells the service the export's files are saved, so it counts as the
+  // last backup and the backup nudge gives way.
+  async function recordExport(flow) {
+    if (flow.recorded) return;
+    flow.recorded = true;
+    const result = await client().exportSaved();
+    if (result && result.ok && result.recorded) state.backupNudge = false;
+    await refresh();
   }
 
   // ---- Wiring -------------------------------------------------------------

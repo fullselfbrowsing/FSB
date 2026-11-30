@@ -476,7 +476,7 @@ async function checkPagePort() {
 
   const pageCalls = plain(serviceApi.PAGE_CALLS).slice().sort();
   check(sameJson(pageCalls, ['acknowledgeRestore', 'agentGroups', 'cardForEdit', 'changePin', 'convertLegacy', 'deleteCard', 'deleteLegacy',
-    'deleteLogin', 'exportVault', 'importPreview', 'importVault', 'listCards', 'listLogins', 'legacySummary', 'lock', 'loginForEdit', 'reset',
+    'deleteLogin', 'exportSaved', 'exportVault', 'importPreview', 'importVault', 'listCards', 'listLogins', 'legacySummary', 'lock', 'loginForEdit', 'reset',
     'reveal', 'saveCard', 'saveLogin', 'setAgentGroups', 'setIdleLock', 'setup', 'status', 'unlock', 'updateCard', 'updateLogin'].sort()),
   'the page calls are exactly these; fills are not among them');
 }
@@ -780,10 +780,15 @@ async function checkStore() {
   check(plain(await store.readMeta()).legacyPinKeptAt === 8, "meta keeps when the vault took the earlier vault's PIN");
   check(sameJson(plain(await store.readMeta()).agentDeniedGroups, [groupA, groupB]),
     'meta keeps the groups agents may not use, as distinct lowercase ids, and nothing else in that list');
+  await store.updateMeta((meta) => Object.assign(meta, { pendingExport: { at: 21, changes: 3.7, file: 'x' } }));
+  check(sameJson(plain(await store.readMeta()).pendingExport, { at: 21, changes: 3 }), 'meta keeps an export the page has not saved yet, and only its time and count');
+  await store.updateMeta((meta) => Object.assign(meta, { pendingExport: { changes: 2 } }));
+  check(plain(await store.readMeta()).pendingExport === null, 'one with no time reads as none');
+  await store.updateMeta((meta) => Object.assign(meta, { pendingExport: { at: 22, changes: 0 } }));
   await store.deleteVault();
   check(sameJson(idb.keys(DB, STORE), ['meta']) && sameJson(plain(await store.readMeta()), {
     id: 'meta', lastExportAt: 0, changesSinceExport: 0, autoEnabled: {}, idleLockMinutes: 15, restored: null, legacySettledAt: 0, legacyPinKeptAt: 0,
-    agentDeniedGroups: [],
+    agentDeniedGroups: [], pendingExport: null,
   }), 'deleting the vault removes it, its head and the throttle, and meta keeps only the idle lock');
   check((await store.readRev()) === null, 'with no head left');
 

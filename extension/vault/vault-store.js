@@ -26,9 +26,12 @@
  *       Wrong PINs in a row, and when the next try is allowed (ms).
  *   { id: 'meta', lastExportAt, changesSinceExport, autoEnabled,
  *     idleLockMinutes, restored, legacySettledAt, legacyPinKeptAt,
- *     agentDeniedGroups }
+ *     agentDeniedGroups, pendingExport }
  *       Bookkeeping that holds no secret: when the vault was last exported,
- *       how many saves since, which settings the first saves already
+ *       how many saves since, an export the Vault page has not saved yet
+ *       (pendingExport: null, or { at, changes }, changes being the count
+ *       of saves since the last export that the file holds; see
+ *       vault-service.js), which settings the first saves already
  *       turned on, the idle lock (0 is off), restored, when FSB's earlier
  *       vault last settled for this vault (see vault-service.js), when
  *       the vault was made with the earlier vault's own PIN (0 once the
@@ -180,6 +183,12 @@
     };
   }
 
+  // An export made and not yet saved by the page: { at, changes }, or null.
+  function pendingExportOf(value) {
+    if (!isPlainObject(value) || !nonNegative(value.at)) return null;
+    return { at: value.at, changes: Math.floor(nonNegative(value.changes)) };
+  }
+
   // A list of distinct group ids (32 lowercase hex characters), in the
   // order given; anything else is left out.
   function groupIdsOf(value) {
@@ -217,6 +226,7 @@
       legacySettledAt: nonNegative(value.legacySettledAt),
       legacyPinKeptAt: nonNegative(value.legacyPinKeptAt),
       agentDeniedGroups: groupIdsOf(value.agentDeniedGroups),
+      pendingExport: pendingExportOf(value.pendingExport),
     };
   }
 

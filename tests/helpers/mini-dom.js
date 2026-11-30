@@ -3,8 +3,9 @@
 /**
  * A small DOM for page tests that run real extension page scripts in a vm
  * context: elements parsed from real HTML, with ids, classes, attributes,
- * dataset, hidden, value, checked (a radio button unchecks the others of
- * its name), disabled, text, focus, events that
+ * dataset, hidden, value (clearing a file input empties its files),
+ * checked (a radio button unchecks the others of its name), disabled,
+ * text, focus, events that
  * bubble to the document, closest() and querySelectorAll() for simple
  * selectors (tag, #id, .class, [attr] and [attr="value"], comma lists).
  *
@@ -220,6 +221,11 @@ class Element extends Node {
     if (this.tagName === 'SELECT') {
       const known = this.querySelectorAll('option').some((option) => option.value === text);
       this._value = known ? text : '';
+      return;
+    }
+    // A page may only clear a file input, which drops the files it holds.
+    if (this.tagName === 'INPUT' && this.type === 'file') {
+      if (text === '') this.files = [];
       return;
     }
     this._value = text;

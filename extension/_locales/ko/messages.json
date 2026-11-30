@@ -5280,66 +5280,6 @@
   "panel_99948a9441": {
     "message": "FSB는 잊어버린 PIN을 복구할 수 없습니다. 백업이 필요하면 내보낸 파일을 보관하세요."
   },
-  "panel_3f265b354e": {
-    "message": "이전 FSB 보관함에 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 PIN을 입력하면 새 보관함으로 옮깁니다. PIN은 그대로 유지됩니다.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_b580a134c3": {
-    "message": "이전 FSB 보관함에 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 암호 문구를 입력해 새 보관함으로 옮긴 다음 PIN을 선택하세요.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9aeae0cd1a": {
-    "message": "이전 FSB 보관함에 로그인 $LOGINS$개가 있습니다. 새 보관함으로 옮긴 다음 PIN을 선택하세요.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c7645e61e9": {
-    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 PIN을 입력하면 이 보관함에 추가합니다.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_f9fdf0aa1b": {
-    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 암호 문구를 입력하면 이 보관함에 추가합니다.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_c274c62ac9": {
-    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개가 있습니다. 이 보관함에 추가하세요.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_c32b7aeab4": {
     "message": "로그인 $LOGINS$개와 카드 $CARDS$개를 옮겼습니다. 이전 보관함은 지워졌습니다.",
     "placeholders": {
@@ -5358,17 +5298,6 @@
         "content": "$1"
       },
       "kept": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_51dc53283c": {
-    "message": "이전 FSB 보관함을 삭제할까요? 로그인 $LOGINS$개와 카드 $CARDS$개가 사라집니다.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
         "content": "$2"
       }
     }
@@ -5540,17 +5469,6 @@
   "panel_cbb845d23e": {
     "message": "비밀번호가 일치하지 않습니다"
   },
-  "panel_8bcf43df05": {
-    "message": "다운로드에 $FILE$(으)로 저장했습니다. 포함된 항목: $COUNT$개.",
-    "placeholders": {
-      "file": {
-        "content": "$1"
-      },
-      "count": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_2c42fa1a82": {
     "message": "여기서 추가하거나 KeePassXC 또는 다른 KeePass 앱의 .kdbx 파일을 가져오세요."
   },
@@ -5631,5 +5549,122 @@
   },
   "panel_0ba4e86ad3": {
     "message": "키 파일(.keyx) 저장"
+  },
+  "panel_5882d522d2": {
+    "message": "이전 FSB 보관함에 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 PIN을 입력하면 새 보관함으로 옮깁니다. PIN은 그대로 유지됩니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "이전 FSB 보관함에 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 암호 문구를 입력해 새 보관함으로 옮긴 다음 PIN을 선택하세요.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "이전 FSB 보관함에 로그인 $LOGINS$개가 있습니다. 새 보관함으로 옮긴 다음 PIN을 선택하세요.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 PIN을 입력하면 이 보관함에 추가합니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 암호 문구를 입력하면 이 보관함에 추가합니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개가 있습니다. 이 보관함에 추가하세요.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "이전 FSB 보관함을 삭제할까요? 로그인 $LOGINS$개와 카드 $CARDS$개가 사라집니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "하이픈을 포함해 표시된 그대로 입력하세요."
+  },
+  "panel_54b8ed6cae": {
+    "message": ".kdbx 파일은 키 파일 없이 열 수 없습니다. 먼저 키 파일을 저장하거나, 키 파일 없이 나가려면 다시 닫으세요."
+  },
+  "panel_716c088ff5": {
+    "message": "이 보관함은 너무 커서 FSB가 하나의 파일로 내보낼 수 없습니다."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB는 이렇게 많은 그룹을 끈 상태로 저장할 수 없습니다. 끄는 그룹을 줄인 다음 다시 시도하세요."
+  },
+  "panel_9223180779": {
+    "message": "이 파일에는 FSB가 가져올 수 있는 것보다 많은 항목이나 그룹이 있습니다."
+  },
+  "panel_f28662ac89": {
+    "message": "가져오면 자동 로그인과 저장된 결제 수단이 켜집니다."
+  },
+  "panel_be22a6ce07": {
+    "message": "가져오면 자동 로그인이 켜집니다."
+  },
+  "panel_726abc1d2a": {
+    "message": "가져오면 저장된 결제 수단이 켜집니다."
+  },
+  "panel_93bcfc41b1": {
+    "message": "그룹에 없는 항목(이 파일과 보관함)"
+  },
+  "panel_b4038dfdf8": {
+    "message": "항목: $COUNT$개",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "다운로드에 저장했습니다. $FILE$ 파일을 찾으세요. 포함된 항목: $COUNT$개.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

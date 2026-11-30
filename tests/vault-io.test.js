@@ -27,16 +27,26 @@
  *      KDBX 4.0 Argon2d file with no deletion records and no FSB_* database
  *      data, with and without a .keyx, that opens again and imports into a
  *      fresh vault; only the encrypted bytes leave the service; the export
- *      is recorded; the real iteration count is timed.
+ *      becomes the last backup only when the page says its files are saved
+ *      (exportSaved), counting only the changes made after it; a reply
+ *      over the port's cap is refused with its own code; the real
+ *      iteration count is timed.
  *   7. Senders: the Vault page may import and export; the side panel (no
  *      tab), a page a website embeds, a framed Vault page, the popup and a
  *      content script may not.
  *   8. The page: import with a password (no vault yet: Choose a PIN after
  *      the preview), with a key file and Argon2 in the worker, the
- *      refusals shown as their own copy, the group picker, export with the
- *      suggested password or the person's own, the .keyx download, the
+ *      refusals shown as their own copy, the group picker (only groups
+ *      turned off, or back on, are sent; in a merge the top level's row
+ *      counts the vault's own top level too), the line saying which
+ *      settings importing turns on, following the ticked groups; export
+ *      with the suggested password or the person's own, the .keyx download,
+ *      a dialog that will not close quietly before the .keyx is saved, an
+ *      export recorded only once its files are saved (not when the person
+ *      leaves the section mid-export or closes without the key file), the
  *      groups dialog; no password left in the DOM, none on the port but
- *      where it belongs, nothing on runtime.sendMessage.
+ *      where it belongs, nothing on runtime.sendMessage, no file left in a
+ *      file input.
  *
  * KeePassXC itself reads FSB's exports in scripts/kdbx-interop-check.mjs
  * (keepassxc-cli ls and show -s), which also exports through this service.
@@ -360,6 +370,8 @@ async function checkAgentGroups() {
   const preview = plain(await h.service.importPreview({ entryIds: engine.entryIds(extra), groupIds: [extraRoot] }));
   check(preview.ok && preview.vaultEmpty === false && preview.existing === 0 && preview.rootId === vaultRoot && sameJson(preview.denied, [vaultRoot]),
     'the preview gives the vault root, already turned off: ' + JSON.stringify(preview));
+  check(preview.rootEntries === 1, 'and counts the vault\'s own top-level entry, which the file\'s top-level setting covers too');
+  check(sameJson(preview.turnsOn, ['enableSavedPayments']), 'Auto-Login was turned on by the first import; Saved Payment Methods could still be');
   const merged = plain(await h.service.importVault(Object.assign(await transferOf(extra), { groups: [{ id: extraRoot, agents: true }] })));
   check(merged.ok && merged.adopted === false && merged.added === 1, 'the merge adds the top-level login');
   check(sameJson(await agentTitles(h), ['extra', 'homer', 'mailer', 'top', 'worker']),
@@ -417,8 +429,17 @@ async function checkImportRefusals() {
   check(locked.errorCode === 'vault_locked', 'a locked vault takes no import');
   check(errorCode(await h.service.importPreview({ entryIds: [] })) === 'vault_locked', 'nor gives a preview');
   const none = makeService();
-  check(sameJson(plain(await none.service.importPreview({ entryIds: ['ab'.repeat(16)] })), { ok: true, vaultEmpty: true, existing: 0, rootId: '', denied: [] }),
-    'with no vault, the preview is an empty vault\'s');
+  check(sameJson(plain(await none.service.importPreview({ entryIds: ['ab'.repeat(16)] })),
+    { ok: true, vaultEmpty: true, existing: 0, rootId: '', rootEntries: 0, denied: [], turnsOn: ['enableLogin', 'enableSavedPayments'] }),
+  'with no vault, the preview is an empty vault\'s, and both settings could still turn on');
+  const switchedOn = makeService({ local: { enableLogin: true } });
+  check(sameJson(plain(await switchedOn.service.importPreview({})).turnsOn, ['enableSavedPayments']), 'a setting already on is not one the import turns on');
+  const tooMany = Array.from({ length: 200001 }, (_, i) => i.toString(16).padStart(32, '0'));
+  const refusedIds = plain(await none.service.importPreview({ entryIds: tooMany }));
+  check(refusedIds.errorCode === 'invalid_request' && refusedIds.reason === 'entryIds', 'more than 200,000 entry ids: invalid_request (entryIds), for its own copy');
+  const manyGroups = Array.from({ length: 10001 }, (_, i) => ({ id: i.toString(16).padStart(32, '0'), agents: false }));
+  const refusedGroups = plain(await h.service.setAgentGroups(manyGroups));
+  check(refusedGroups.errorCode === 'invalid_request' && refusedGroups.reason === 'groups', 'more groups turned off than meta keeps: invalid_request (groups)');
   check(errorCode(await none.service.importPreview({ entryIds: ['not-an-id'] })) === 'invalid_request', 'ids must be UUIDs');
 }
 
@@ -460,12 +481,28 @@ async function checkExport() {
   check(reopened.deletedObjects.length === 0, 'with no deletion records, so a KeePassXC merge never deletes anything');
   check(!Array.from(reopened.meta.customData.keys()).some((key) => key.startsWith('FSB_')), 'and no FSB_* database custom data');
   check(!!(await errorOf(engine.loadInternal(bytes, sessionKey(h)))), 'it is not the vault\'s own file: the vault key does not open it');
+  const exportedAt = clock.now;
   const status = plain(await h.service.status());
-  check(status.lastExportAt === clock.now && status.changesSinceExport === 0, 'the export is recorded, and the change count starts again');
+  check(status.lastExportAt === 0 && status.changesSinceExport === 4,
+    'the export is not a backup yet: the page has not saved its files');
+  check(sameJson(plain(await h.store.readMeta()).pendingExport, { at: exportedAt, changes: 4 }),
+    'meta holds it as an export waiting to be saved, with the changes the file holds');
+  clock.now += 60000;
+  await h.service.saveLogin('https://later.example.com', { username: 'lee', password: 'pw-later' });
+  const saved = plain(await h.service.exportSaved());
+  check(saved.ok && saved.recorded === true && saved.lastExportAt === exportedAt, 'exportSaved records it as the last backup, at the time it was made');
+  const afterSaved = plain(await h.service.status());
+  check(afterSaved.lastExportAt === exportedAt && afterSaved.changesSinceExport === 1,
+    'and counts only the change made after the export: ' + afterSaved.changesSinceExport);
+  check(plain(await h.store.readMeta()).pendingExport === null, 'nothing waits any more');
+  const twice = plain(await h.service.exportSaved());
+  check(twice.ok && twice.recorded === false && plain(await h.service.status()).changesSinceExport === 1,
+    'a second exportSaved records nothing');
   check(h.chrome.runtime.sent.slice(sent).every((message) => sameJson(Object.keys(message).sort(), ['action', 'rev'])),
-    'the change notice carries no data');
+    'the change notices carry no data');
 
   console.log('\n--- with a key file ---');
+  const current = await storedDb(h);
   const withKey = plain(await h.service.exportVault({ pin: PIN, password: EXPORT_PASSWORD, keyFile: true }));
   const keyFile = Buffer.from(withKey.keyFile, 'base64');
   check(withKey.ok && /<KeyFile>/.test(keyFile.toString('utf8')) && /<Version>2\.0<\/Version>/.test(keyFile.toString('utf8')),
@@ -473,7 +510,7 @@ async function checkExport() {
   const alone = await errorOf(engine.openFile(Buffer.from(withKey.file, 'base64'), { password: EXPORT_PASSWORD }));
   check(!!alone && alone.code === 'vault_import_bad_key', 'the password alone does not open it');
   const both = (await engine.openFile(Buffer.from(withKey.file, 'base64'), { password: EXPORT_PASSWORD, keyFile })).db;
-  check(sameJson(engine.entryIds(both), engine.entryIds(internal)), 'the password and the key file do');
+  check(sameJson(engine.entryIds(both), engine.entryIds(current)), 'the password and the key file do');
 
   console.log('\n--- an export imports into a fresh vault ---');
   const fresh = makeService();
@@ -485,6 +522,26 @@ async function checkExport() {
     'its login fills with the same id, password and one-time code');
   const details = plain(await fresh.service.resolveCard(card.id));
   check(details.ok && details.details.cardNumber === '4242424242424242' && details.details.cvv === '321', 'and its card with the same id');
+
+  console.log('\n--- exportSaved with no export, and a reply too large for the port ---');
+  const unsaved = makeService();
+  check(errorCode(await unsaved.service.exportSaved()) === 'vault_not_configured', 'with no vault, exportSaved is vault_not_configured');
+  await unsaved.service.setup(PIN);
+  await unsaved.service.saveLogin('https://unsaved.example.com', { username: 'una', password: 'pw-una' });
+  const nothing = plain(await unsaved.service.exportSaved());
+  check(nothing.ok && nothing.recorded === false && plain(await unsaved.service.status()).lastExportAt === 0,
+    'with no export waiting, exportSaved records nothing');
+  // A cap below the size of any file stands in for a vault of about 48 MB.
+  const small = makeService({ service: { maxExportReplyChars: 1024 } });
+  await small.service.setup(PIN);
+  await small.service.saveLogin('https://big.example.com', { username: 'bea', password: 'pw-big' });
+  const big = plain(await small.service.exportVault({ pin: PIN, password: EXPORT_PASSWORD }));
+  check(big.ok === false && big.errorCode === 'vault_export_too_large' && !('file' in big),
+    'an export over the port\'s cap is refused with its own code, and no file');
+  check(plain(await small.store.readMeta()).pendingExport === null && plain(await small.service.status()).attemptsLeft === 5,
+    'nothing waits to be recorded, and the right PIN still counted as right');
+  check(/const MAX_EXPORT_REPLY_CHARS = 64 \* 1024 \* 1024 - 64 \* 1024;/.test(read('extension/vault/vault-service.js')),
+    'the cap is Chrome\'s 64 MiB message limit less room for the rest of the reply');
 
   console.log('\n--- locked, and the real iteration count ---');
   await h.service.lock();
@@ -540,6 +597,7 @@ async function checkSenders() {
     importPreview: { entryIds: engine.entryIds(db), groupIds: [] },
     agentGroups: {},
     setAgentGroups: { groups: [] },
+    exportSaved: {},
   };
   const before = (await h.store.readVault()).rev;
   for (const [op, args] of Object.entries(calls)) {
@@ -553,6 +611,8 @@ async function checkSenders() {
   check((await h.store.readVault()).rev === before && plain(await h.service.status()).lastExportAt === 0, 'and none of those calls ran');
   const exported = await portCall(h.service, SENDERS.vaultPage, 'exportVault', calls.exportVault);
   check(exported.ok && typeof exported.file === 'string' && typeof exported.keyFile === 'string', 'the Vault page exports over the port');
+  const recorded = await portCall(h.service, SENDERS.vaultPage, 'exportSaved', {});
+  check(recorded.ok && recorded.recorded === true && plain(await h.service.status()).lastExportAt > 0, 'and records it once its files are saved');
   const imported = await portCall(h.service, SENDERS.vaultPage, 'importVault', handed);
   check(imported.ok && imported.added === WANT.summary.total - 1, 'and imports');
   const groups = await portCall(h.service, SENDERS.vaultPage, 'agentGroups', {});
@@ -689,6 +749,8 @@ function groupRows(page, listId) {
   return page.el(listId).querySelectorAll('label').map((row) => ({
     name: row.querySelector('.vault-group-name').textContent,
     box: row.querySelector('input'),
+    count: row.querySelector('.n'),
+    spoken: row.querySelector('.visually-hidden'),
   }));
 }
 
@@ -731,10 +793,16 @@ async function checkPageImport() {
   const rows = groupRows(page, 'vaultImportGroups');
   check(sameJson(rows.map((row) => [row.name, row.box.checked]), [['Not in a group', true], ['Web', true], ['Cards', true], ['Notes', true]]),
     'every group but the Recycle Bin is offered to agents, the root as the top level');
+  check(rows.every((row) => row.count.getAttribute('aria-hidden') === 'true' && row.spoken.textContent === 'Entries: ' + row.count.textContent),
+    'each count is read out as "Entries: N"');
   check(page.visible('vaultImportModal') && page.document.body.textContent.includes('Agents can see the title, site and username of every login you import.'),
     'with the warning about what agents see');
+  check(page.visible('vaultImportTurnsOn') && page.text('vaultImportTurnsOn') === 'Importing turns on Auto-Login and Saved Payment Methods.',
+    'and says, before Import, which settings importing turns on');
   await page.click(rows[2].box);
   check(rows[2].box.checked === false, 'Cards turned off');
+  check(page.text('vaultImportTurnsOn') === 'Importing turns on Auto-Login.', 'with Cards off, only Auto-Login would turn on');
+  const cardsGroupId = rows[2].box.dataset.groupId;
 
   await page.click('vaultImportSubmit');
   check(page.visible('vaultPinModal') && page.text('vaultPinModalTitle') === 'Choose a PIN' && !page.visible('vaultImportModal'),
@@ -752,6 +820,8 @@ async function checkPageImport() {
   const imports = portMessages(page, 'importVault');
   check(imports.length === 1 && typeof imports[0].args.transfer === 'string' && !JSON.stringify(page.portLog).includes(PASSWORD.password),
     'one importVault call carries the transfer copy; the database password never goes on the port');
+  check(sameJson(imports[0].args.groups, [{ id: cardsGroupId, agents: false }]), 'it names only the group turned off: ' + JSON.stringify(imports[0].args.groups));
+  check(page.el('vaultImportFile').files.length === 0, 'the file input no longer holds the file');
   check(!page.holds(PASSWORD.password) && !page.holds('canary-password-example') && page.sentMessages.length === 0,
     'no password is left in the DOM, and nothing went on runtime.sendMessage');
   check(file.reads === 2, 'the file was read once for each try');
@@ -771,11 +841,37 @@ async function checkPageImport() {
   check(page.workers.started.length === 1 && page.workers.started[0] === '../vault/argon2-worker.js' && page.workers.runs.includes('argon2d')
       && page.workers.terminated === 1, 'Argon2 ran in the worker, which stopped once the file was open');
   const merged = groupRows(page, 'vaultImportGroups');
+  const argonDb = (await engine.openFile(fixture('kdbxweb/Argon2.kdbx'), { password: 'demo', keyFile: fixture('kdbxweb/demo.key') })).db;
+  const argonIds = new Set(engine.entryIds(argonDb));
+  const vaultTop = (await storedDb(page)).getDefaultGroup().entries.filter((entry) => !argonIds.has(engine.idOf(entry))).length;
   check(merged.length >= 1 && merged.every((row) => row.box.checked), 'a merge offers the file\'s groups, all ticked');
+  check(merged[0].name === 'Not in a group, here or in your vault'
+      && Number(merged[0].count.textContent) === argonDb.getDefaultGroup().entries.length + vaultTop,
+  'the top level\'s row says it covers the vault\'s top level too, and counts both: ' + merged[0].count.textContent);
   await page.click('vaultImportSubmit');
   await waitFor(page, () => !page.visible('vaultImportModal'), 'the merge');
   check(/^Import done\. Added: \d+\. Updated: 0\. Unchanged: 0\.$/.test(page.lastToast()) && !page.visible('vaultPinModal'),
     'an unlocked vault imports at once: ' + page.lastToast());
+  check(sameJson(portMessages(page, 'importVault')[1].args.groups, []), 'with every group left as it was, no group is sent');
+  check(page.el('vaultImportKeyFileInput').files.length === 0, 'and the key-file input no longer holds the key file');
+
+  console.log('\n--- the page: the same file again, into the vault it filled ---');
+  await pickImportFile(page, 'vaultImportBtn', fakeFile('passwords.kdbx', fixture(PASSWORD.file)));
+  await page.type('vaultImportPassword', PASSWORD.password);
+  await openImport(page);
+  check(importLines(page).includes('Already in your vault: 11. FSB keeps the newer copy of each, and the older one in its history.'),
+    'every entry outside the file\'s Recycle Bin is already there; the binned one, which a merge leaves out, is not counted: '
+      + JSON.stringify(importLines(page)));
+  const again = groupRows(page, 'vaultImportGroups');
+  check(again[0].name === 'Not in a group, here or in your vault' && again[0].count.textContent === String(argonDb.getDefaultGroup().entries.length),
+    'this file has nothing at the top level, yet its row counts the entries the last import put at the vault\'s: ' + again[0].count.textContent);
+  const againCards = again.find((row) => row.name === 'Cards');
+  check(againCards && againCards.box.checked === false, 'Cards keeps the setting the vault has for it');
+  check(!page.visible('vaultImportTurnsOn'), 'Auto-Login was already turned on once, and no card is open to agents: nothing to say');
+  await page.click(againCards.box);
+  check(page.visible('vaultImportTurnsOn') && page.text('vaultImportTurnsOn') === 'Importing turns on Saved Payment Methods.',
+    'ticking Cards: importing would turn Saved Payment Methods on');
+  await page.click('vaultImportCancel');
 
   console.log('\n--- the page: an open that finishes after its file was dropped ---');
   const io = page.sandbox.fsbVaultIo;
@@ -859,6 +955,8 @@ async function checkPageExport(page) {
   const first = page.text('vaultExportPassphrase');
   check(page.visible('vaultExportModal') && PASSPHRASE.test(first) && page.visible('vaultExportGeneratedGroup') && !page.visible('vaultExportOwnGroup'),
     'the dialog suggests 24 symbols of Crockford base32 (120 bits): ' + first);
+  check(page.el('vaultExportGeneratedGroup').textContent.includes('Type it exactly as shown, dashes included.'),
+    'and says the dashes are part of it');
   check(page.sandbox.fsbVaultIo.PASSPHRASE_BITS >= 100, 'at least 100 bits');
   await page.click('vaultExportSuggest');
   const passphrase = page.text('vaultExportPassphrase');
@@ -883,10 +981,14 @@ async function checkPageExport(page) {
   const download = page.downloads[0];
   check(download.name === localName(page.clock.now, 'kdbx'), 'it downloads as ' + download.name);
   const opened = (await engine.openFile(download.bytes, { password: passphrase })).db;
-  check(engine.entryIds(opened).length > 0 && engine.inspectHeader(download.bytes).kdf.name === 'argon2d', 'the file opens with the suggested password');
-  check(page.visible('vaultExportDone') && page.text('vaultExportDoneText') === `Saved to your downloads as ${download.name}. Entries in it: ${engine.entryIds(opened).length}.`
-      && !page.visible('vaultExportKeyFileDone') && page.text('vaultExportCancel') === 'Done', 'the dialog says where it went');
+  check(engine.entryIds(opened).length > 0 && engine.inspectHeader(download.bytes).kdf.name === 'argon2d', 'the file opens with the suggested password, dashes included');
+  check(page.visible('vaultExportDone')
+      && page.text('vaultExportDoneText') === `Saved to your downloads: look for ${download.name.replace(/\.kdbx$/, '')}. Entries in it: ${engine.entryIds(opened).length}.`
+      && !page.visible('vaultExportKeyFileDone') && page.text('vaultExportCancel') === 'Done',
+  'the dialog says where it went, by a name a second copy of the day still starts with: ' + page.text('vaultExportDoneText'));
   check(!page.holds(passphrase), 'the suggested password is gone from the page');
+  check(portMessages(page, 'exportSaved').length === 1 && plain(await page.service.status()).lastExportAt > 0,
+    'with no key file, the saved .kdbx is the backup: the page records it');
   await page.click('vaultExportCancel');
   check(!page.visible('vaultBackupNudge') && /^Last backup: /.test(page.text('vaultBackupLine')), 'the backup nudge gives way to the date of the last backup');
 
@@ -908,9 +1010,20 @@ async function checkPageExport(page) {
   await page.type('vaultExportPinInput', PIN);
   await waitFor(page, () => page.downloads.length === 2, 'the second export');
   check(page.visible('vaultExportKeyFileDone') && page.downloads[1].name === localName(page.clock.now, 'kdbx'), 'the .kdbx downloads, and the key file waits for a click');
+  const recordedBefore = portMessages(page, 'exportSaved').length;
+  const lastBefore = plain(await page.service.status()).lastExportAt;
+  check(page.document.activeElement === page.el('vaultExportKeyFileSave') && recordedBefore === 1 && plain(await page.store.readMeta()).pendingExport !== null,
+    'Save the key file has the focus; the export is not recorded yet');
+  await page.click('vaultExportCancel');
+  check(page.visible('vaultExportModal') && page.visible('vaultExportError')
+      && page.text('vaultExportError') === "The .kdbx file can't be opened without its key file. Save the key file first, or close again to leave without it."
+      && page.document.activeElement === page.el('vaultExportKeyFileSave'), 'Done before the key file is saved warns, and keeps the dialog open');
   await page.click('vaultExportKeyFileSave');
   const keyx = page.downloads[2];
   check(!!keyx && keyx.name === localName(page.clock.now, 'keyx'), 'Save the key file downloads ' + (keyx && keyx.name));
+  check(!page.visible('vaultExportError') && page.document.activeElement === page.el('vaultExportCancel'), 'the warning goes, and Done has the focus');
+  check(portMessages(page, 'exportSaved').length === recordedBefore + 1 && plain(await page.service.status()).lastExportAt > lastBefore,
+    'with both files saved, the export is recorded');
   const alone = await errorOf(engine.openFile(page.downloads[1].bytes, { password: EXPORT_PASSWORD }));
   check(!!alone && alone.code === 'vault_import_bad_key', 'the file does not open with the password alone');
   const both = (await engine.openFile(page.downloads[1].bytes, { password: EXPORT_PASSWORD, keyFile: keyx.bytes })).db;
@@ -936,6 +1049,77 @@ async function checkPageExport(page) {
       && !plain(await page.service.listLogins()).logins.some((login) => login.group === 'Web'), 'and agents follow it');
 }
 
+// The export dialog as far as its done stage, with a key file.
+async function exportWithKeyFile(page) {
+  const downloads = page.downloads.length;
+  await page.click('vaultExportBtn');
+  await page.click('vaultExportSaved');
+  await page.click('vaultExportKeyFile');
+  await page.type('vaultExportPinInput', PIN);
+  await waitFor(page, () => page.downloads.length === downloads + 1, 'the export');
+  return page.visible('vaultExportDone') && page.visible('vaultExportKeyFileDone');
+}
+
+async function checkPageExportGuards() {
+  console.log('\n--- the page: an export with a key file that is never saved ---');
+  const page = makeIoPage();
+  await page.open();
+  await page.service.setup(PIN);
+  await page.service.saveLogin('https://guard.example.com', { username: 'gus', password: 'pw-guard' });
+  await page.vaultPage.refresh();
+  await page.idle();
+  check(page.visible('vaultBackupNudge'), 'a vault never exported suggests a backup');
+  check(await exportWithKeyFile(page), 'the export is done; its key file waits');
+  page.document.dispatchEvent(makeEvent('keydown', { key: 'Escape' }));
+  await page.idle();
+  check(page.visible('vaultExportModal') && page.text('vaultExportError').startsWith("The .kdbx file can't be opened without its key file."),
+    'Escape warns first');
+  page.document.dispatchEvent(makeEvent('keydown', { key: 'Escape' }));
+  await page.idle();
+  await page.advance(THINK_MS);
+  check(!page.visible('vaultExportModal'), 'Escape again closes it');
+  check(page.downloads.length === 1 && portMessages(page, 'exportSaved').length === 0 && plain(await page.service.status()).lastExportAt === 0,
+    'without the key file, nothing is recorded as a backup');
+  check(page.visible('vaultBackupNudge'), 'and "Save a backup now" stays');
+
+  check(await exportWithKeyFile(page), 'a second export with a key file');
+  await page.click(page.el('vaultExportModal').querySelector('.credential-modal-backdrop'));
+  check(page.visible('vaultExportModal') && page.visible('vaultExportError'), 'a click on the backdrop warns too');
+  await page.click('vaultExportClose');
+  check(!page.visible('vaultExportModal') && portMessages(page, 'exportSaved').length === 0 && page.visible('vaultBackupNudge'),
+    'and the close button then closes it, with nothing recorded');
+
+  console.log('\n--- the page: leaving the section while an export runs ---');
+  const downloads = page.downloads.length;
+  await page.click('vaultExportBtn');
+  await page.click('vaultExportSaved');
+  const pin = page.el('vaultExportPinInput');
+  pin.value = PIN;
+  pin.dispatchEvent(makeEvent('input'));
+  check(page.visible('vaultExportProgress'), 'the export is on its way');
+  page.vaultPage.leave();
+  await waitFor(page, () => page.portLog.some((entry) => entry.from === 'sw' && typeof entry.message.file === 'string' && !entry.message.keyFile)
+    && portMessages(page, 'exportVault').length === 3, 'the export reply');
+  await page.advance(1000);
+  check(!page.visible('vaultExportModal') && page.downloads.length === downloads, 'the dialog went with the section, and nothing downloads');
+  check(portMessages(page, 'exportSaved').length === 0 && plain(await page.service.status()).lastExportAt === 0,
+    'an export whose file was never saved is not recorded');
+
+  console.log('\n--- the page: a vault too large for one port message ---');
+  const big = makeIoPage({ service: { legacySummary: async () => null, exportIterations: 2, maxExportReplyChars: 1024 } });
+  await big.open();
+  await big.service.setup(PIN);
+  await big.service.saveLogin('https://big.example.com', { username: 'bea', password: 'pw-big' });
+  await big.vaultPage.refresh();
+  await big.idle();
+  await big.click('vaultExportBtn');
+  await big.click('vaultExportSaved');
+  await big.type('vaultExportPinInput', PIN);
+  await waitFor(big, () => big.visible('vaultExportError'), 'the refusal');
+  check(big.text('vaultExportError') === 'This vault is too large for FSB to export in one file.' && big.downloads.length === 0
+      && big.visible('vaultExportForm'), 'the page says so in its own words, and saves nothing');
+}
+
 async function checkPickerCascade() {
   console.log('\n--- the page: a group turned off takes the groups inside it ---');
   const page = makeIoPage();
@@ -955,7 +1139,20 @@ async function checkPickerCascade() {
   check(!named.Mail.disabled && named.Mail.checked, 'turning it on again gives Mail back its own setting');
   await page.click(named['Not in a group']);
   check(!named.Work.disabled && !named.Home.disabled, 'the top level covers only its own entries');
-  await page.click('vaultGroupsCancel');
+  await page.click(named['Not in a group']);
+  await page.click(named.Home);
+  await page.click('vaultGroupsSave');
+  const sent = portMessages(page, 'setAgentGroups');
+  const homeId = named.Home.dataset.groupId;
+  check(sent.length === 1 && sameJson(sent[0].args.groups, [{ id: homeId, agents: false }]),
+    'Save sends only the group turned off: ' + JSON.stringify(sent[0] && sent[0].args.groups));
+  await page.click('vaultGroupsBtn');
+  const reopened = Object.fromEntries(groupRows(page, 'vaultGroupsList').map((row) => [row.name, row.box]));
+  await page.click(reopened.Home);
+  await page.click('vaultGroupsSave');
+  const second = portMessages(page, 'setAgentGroups')[1];
+  check(second && sameJson(second.args.groups, [{ id: homeId, agents: true }]), 'and a group turned back on, which the service would otherwise keep off');
+  check(plain(await page.service.agentGroups()).groups.every((group) => group.agents), 'every group is open to agents again');
 }
 
 // ---- Run ----------------------------------------------------------------------
@@ -970,6 +1167,7 @@ async function checkPickerCascade() {
   await checkSenders();
   const page = await checkPageImport();
   await checkPageExport(page);
+  await checkPageExportGuards();
   await checkPickerCascade();
   console.log(`\nvault-io: ${passed} passed, ${failed} failed`);
   process.exit(failed ? 1 : 0);

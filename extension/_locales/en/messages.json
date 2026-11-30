@@ -5280,66 +5280,6 @@
   "panel_99948a9441": {
     "message": "FSB can't recover a forgotten PIN. Keep an export if you need a backup."
   },
-  "panel_3f265b354e": {
-    "message": "Your old FSB vault holds logins: $LOGINS$, cards: $CARDS$. Enter its PIN to move them into the new vault. The PIN stays the same.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_b580a134c3": {
-    "message": "Your old FSB vault holds logins: $LOGINS$, cards: $CARDS$. Enter its passphrase to move them into the new vault, then choose a PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9aeae0cd1a": {
-    "message": "Your old FSB vault holds logins: $LOGINS$. Move them into the new vault, then choose a PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c7645e61e9": {
-    "message": "Your old FSB vault still holds logins: $LOGINS$, cards: $CARDS$. Enter its PIN to add them to this vault.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_f9fdf0aa1b": {
-    "message": "Your old FSB vault still holds logins: $LOGINS$, cards: $CARDS$. Enter its passphrase to add them to this vault.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_c274c62ac9": {
-    "message": "Your old FSB vault still holds logins: $LOGINS$. Add them to this vault.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_c32b7aeab4": {
     "message": "Moved logins: $LOGINS$, cards: $CARDS$. The old vault is erased.",
     "placeholders": {
@@ -5358,17 +5298,6 @@
         "content": "$1"
       },
       "kept": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_51dc53283c": {
-    "message": "Delete the old FSB vault? Its logins and cards will be lost. Logins: $LOGINS$. Cards: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
         "content": "$2"
       }
     }
@@ -5540,17 +5469,6 @@
   "panel_cbb845d23e": {
     "message": "The passwords do not match"
   },
-  "panel_8bcf43df05": {
-    "message": "Saved to your downloads as $FILE$. Entries in it: $COUNT$.",
-    "placeholders": {
-      "file": {
-        "content": "$1"
-      },
-      "count": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_2c42fa1a82": {
     "message": "Add one here, or import a .kdbx file from KeePassXC or another KeePass app."
   },
@@ -5631,5 +5549,122 @@
   },
   "panel_0ba4e86ad3": {
     "message": "Save the key file (.keyx)"
+  },
+  "panel_5882d522d2": {
+    "message": "Logins in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its PIN to move them into the new vault. The PIN stays the same.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Logins in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its passphrase to move them into the new vault, then choose a PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Logins in your old FSB vault: $LOGINS$. Move them into the new vault, then choose a PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Logins still in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its PIN to add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Logins still in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its passphrase to add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Logins still in your old FSB vault: $LOGINS$. Add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "Delete the old FSB vault? Logins that will be lost: $LOGINS$. Cards: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Type it exactly as shown, dashes included."
+  },
+  "panel_54b8ed6cae": {
+    "message": "The .kdbx file can't be opened without its key file. Save the key file first, or close again to leave without it."
+  },
+  "panel_716c088ff5": {
+    "message": "This vault is too large for FSB to export in one file."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB can't keep this many groups turned off. Turn fewer off, then try again."
+  },
+  "panel_9223180779": {
+    "message": "This file holds more entries or groups than FSB can import."
+  },
+  "panel_f28662ac89": {
+    "message": "Importing turns on Auto-Login and Saved Payment Methods."
+  },
+  "panel_be22a6ce07": {
+    "message": "Importing turns on Auto-Login."
+  },
+  "panel_726abc1d2a": {
+    "message": "Importing turns on Saved Payment Methods."
+  },
+  "panel_93bcfc41b1": {
+    "message": "Not in a group, here or in your vault"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Entries: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "Saved to your downloads: look for $FILE$. Entries in it: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

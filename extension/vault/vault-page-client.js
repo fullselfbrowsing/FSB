@@ -123,5 +123,6 @@
     importPreview: (entryIds, groupIds) => call('importPreview', { entryIds, groupIds }),
     importVault: (transfer, key, groups) => call('importVault', { transfer, key, groups }),
     exportVault: (pin, password, keyFile) => call('exportVault', { pin, password, keyFile: keyFile === true }),
+    exportSaved: () => call('exportSaved'),
   });
 })(typeof globalThis !== 'undefined' ? globalThis : self);

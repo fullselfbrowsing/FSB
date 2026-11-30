@@ -64,15 +64,19 @@
  * before the vault is saved, so a failure on the way leaves them turned
  * off. The import turns on Enable Auto-Login and Enable Saved Payment
  * Methods once, as the first saves do, when agents can use a login or a
- * card after it.
+ * card after it; importPreview says which of the two it could still turn
+ * on, so the page can say so before the person presses Import.
  *
  * Export (exportVault): the PIN again (counted as an unlock try), then a
  * KeePassXC-ready copy (FsbKdbxEngine.exportCopy: Argon2d, KDBX 4.0, no
  * deletion records, no FSB_* database custom data, opened again before it
  * is returned) keyed with the person's export password and, if asked, a
  * new .keyx key file. Only those encrypted bytes, and the key file, leave
- * the service worker; meta records lastExportAt and clears
- * changesSinceExport.
+ * the service worker, and only when they fit in one port message. The
+ * export counts as a backup only once the page has saved every file it
+ * brought (the .keyx included, without which the file never opens): meta
+ * keeps it as pendingExport until the page calls exportSaved, which
+ * records lastExportAt and counts changesSinceExport from the export on.
  *
  * The first login saved turns on Enable Auto-Login (enableLogin in
  * chrome.storage.local) and the first card saved Enable Saved Payment
@@ -164,8 +168,9 @@
  * multiple_credentials (with candidates { id, title, username, group }),
  * payment_method_not_found and invalid_request. For the vault's own pages
  * also: vault_bad_pin (attemptsLeft, retryAfterMs),
- * vault_unlock_throttled (retryAfterMs), vault_exists, vault_conflict and
- * vault_new_pin_required (reason 'passphrase' or 'no_pin').
+ * vault_unlock_throttled (retryAfterMs), vault_exists, vault_conflict,
+ * vault_new_pin_required (reason 'passphrase' or 'no_pin') and
+ * vault_export_too_large.
  *
  * Secrets: resolveLogin and resolveCard return passwords, one-time codes
  * and card details so the service worker can fill them. Callers send them
@@ -192,8 +197,9 @@
  * Argon2), now (a clock in ms), legacy (the earlier vault's reader, in
  * place of self.secureConfig), legacySummary, listenForAlarms (false to
  * leave chrome.alarms.onAlarm alone), exportIterations (a fixed Argon2
- * iteration count for exports, in place of timing one), and engine, model,
- * keys and siteMatch.
+ * iteration count for exports, in place of timing one), maxExportReplyChars
+ * (a smaller cap on an export reply), and engine, model, keys and
+ * siteMatch.
  *
  * Loads in the service worker only, after the vault's libraries and
  * extension/vault/{site-match,totp,vault-model,kdbx-engine,vault-store,
@@ -237,6 +243,12 @@
 
   // The most entry or group ids an import preview asks about.
   const MAX_PREVIEW_IDS = 200000;
+
+  // The longest export reply, in characters of base64: Chrome caps a port
+  // message at 64 MiB of JSON, and the rest of the reply needs a little
+  // room. A larger vault is refused with vault_export_too_large rather than
+  // lost on the way to the page.
+  const MAX_EXPORT_REPLY_CHARS = 64 * 1024 * 1024 - 64 * 1024;
 
   // What reveal may show, by kind of entry.
   const REVEALABLE = Object.freeze({
@@ -402,6 +414,9 @@
     const opts = options || {};
     const now = typeof opts.now === 'function' ? opts.now : () => Date.now();
     const optsIterations = opts.exportIterations;
+    const maxExportReplyChars = Number.isInteger(opts.maxExportReplyChars) && opts.maxExportReplyChars > 0
+      ? opts.maxExportReplyChars
+      : MAX_EXPORT_REPLY_CHARS;
     let storeInstance = opts.store || null;
     let policy = null;
     let cache = null; // { db, rev, vaultKey, restored, damagedRevs }
@@ -1943,28 +1958,57 @@
       return ok({ turnedOff: meta.agentDeniedGroups.length });
     }
 
+    // Which of the two settings an import could still turn on (see
+    // turnOnOnce): those not turned on by FSB before for this vault, and
+    // not on already. meta is null when there is no vault yet.
+    async function settingsToTurnOn(meta) {
+      const settings = localSettings();
+      if (!settings) return [];
+      const out = [];
+      try {
+        for (const setting of [AUTO_ON.LOGIN, AUTO_ON.PAYMENTS]) {
+          if (meta && meta.autoEnabled[setting]) continue;
+          const stored = await settings.get(setting);
+          if (!stored || stored[setting] !== true) out.push(setting);
+        }
+      } catch (error) {
+        console.warn('[FSB vault] could not read the settings:', errorLabel(error));
+      }
+      return out;
+    }
+
     /**
      * What an import would meet, for its preview: given the file's entry
-     * and group ids, { vaultEmpty (the import would adopt the file whole),
-     * existing (how many of the entries the vault already holds), rootId
-     * (the vault root, where the file's top level lands in a merge),
-     * denied (those groups, and the vault root, that are turned off) }.
-     * With no vault yet, an empty vault's answer.
+     * ids (outside its Recycle Bin, which a merge leaves out) and group
+     * ids, { vaultEmpty (the import would adopt the file whole), existing
+     * (how many of the entries the vault already holds), rootId (the vault
+     * root, where the file's top level lands in a merge), rootEntries (the
+     * entries directly in the vault root that are not in the file: in a
+     * merge the file's top-level setting covers them too), denied (those
+     * groups, and the vault root, that are turned off), turnsOn (the
+     * settings the import turns on if agents can use a login, or a card,
+     * after it) }. With no vault yet, an empty vault's answer.
      */
     async function importPreview(input) {
       const entryIds = idListOf(input && input.entryIds, 'entryIds', MAX_PREVIEW_IDS);
       const groupIds = idListOf(input && input.groupIds, 'groupIds', MAX_PREVIEW_IDS);
       const open = await openOrNone();
-      if (!open) return ok({ vaultEmpty: true, existing: 0, rootId: '', denied: [] });
+      if (!open) {
+        return ok({ vaultEmpty: true, existing: 0, rootId: '', rootEntries: 0, denied: [], turnsOn: await settingsToTurnOn(null) });
+      }
       const held = new Set(engine().entryIds(open.db));
       const denied = await deniedGroups();
-      const rootId = engine().idOf(open.db.getDefaultGroup());
+      const root = open.db.getDefaultGroup();
+      const rootId = engine().idOf(root);
+      const inFile = new Set(entryIds);
       const asked = new Set(groupIds.concat([rootId]));
       return ok({
         vaultEmpty: held.size === 0,
         existing: entryIds.filter((id) => held.has(id)).length,
         rootId,
+        rootEntries: root.entries.filter((entry) => !inFile.has(engine().idOf(entry))).length,
         denied: Array.from(asked).filter((id) => denied.has(id)),
+        turnsOn: await settingsToTurnOn(await store().readMeta()),
       });
     }
 
@@ -2053,9 +2097,12 @@
      * password (the export's, at least
      * FsbKdbxEngine.MIN_EXPORT_PASSWORD_LENGTH characters), keyFile (true
      * for a new .keyx as well) }. Returns { file (the .kdbx, base64),
-     * keyFile (the .keyx, base64, or null), entries, version }. Records the
-     * export in meta. Secrets: the file is encrypted; the key file opens it
-     * with the password, so both go to FSB's Vault page only.
+     * keyFile (the .keyx, base64, or null), entries, version }, or
+     * vault_export_too_large when the two would not fit in one port
+     * message. Notes the export in meta as pendingExport; exportSaved
+     * records it once the page has saved the files. Secrets: the file is
+     * encrypted; the key file opens it with the password, so both go to
+     * FSB's Vault page only.
      */
     async function exportVault(input) {
       const opts = input || {};
@@ -2090,19 +2137,46 @@
         version: exported.version,
       };
       if (keyFile) keyFile.fill(0);
+      await noteActivity();
+      // A reply over Chrome's cap would never reach the page.
+      if (result.file.length + (result.keyFile ? result.keyFile.length : 0) > maxExportReplyChars) {
+        throw vaultError('vault_export_too_large', 'The vault is too large to export in one message');
+      }
       try {
+        // Kept until the page has saved the files (see exportSaved). The
+        // changes counted so far are in this file; later ones are not.
         await store().updateMeta((meta) => {
-          meta.lastExportAt = now() || 1;
-          meta.changesSinceExport = 0;
+          meta.pendingExport = { at: now() || 1, changes: meta.changesSinceExport };
           return meta;
         });
       } catch (error) {
-        // The file is good; only the date of this backup is not kept.
-        console.warn('[FSB vault] the export was not recorded:', errorLabel(error));
+        // The file is good; only the date of this backup will not be kept.
+        console.warn('[FSB vault] the export was not noted:', errorLabel(error));
       }
-      broadcast(record.rev);
-      await noteActivity();
       return ok(result);
+    }
+
+    /**
+     * The Vault page saved every file of the last export (the .kdbx, and
+     * the .keyx when it made one): records that export as the last backup.
+     * changesSinceExport keeps only the changes made after the export.
+     * Returns { recorded (false when no export was waiting), lastExportAt }.
+     */
+    async function exportSaved() {
+      const record = await store().readVault();
+      if (!record) throw await missingVault();
+      let recorded = false;
+      const meta = await store().updateMeta((next) => {
+        const pending = next.pendingExport;
+        if (!pending) return next;
+        next.lastExportAt = pending.at;
+        next.changesSinceExport = Math.max(0, next.changesSinceExport - pending.changes);
+        next.pendingExport = null;
+        recorded = true;
+        return next;
+      });
+      if (recorded) broadcast(record.rev);
+      return ok({ recorded, lastExportAt: meta.lastExportAt });
     }
 
     /** Sets the idle lock: minutes after the last use (1 to 1440), or 0 for off. */
@@ -2179,6 +2253,7 @@
       importPreview: (input) => operation(() => importPreview(input)),
       importVault: (input) => operation(() => importVault(input)),
       exportVault: (input) => operation(() => exportVault(input)),
+      exportSaved: () => operation(exportSaved),
       legacySummary: () => operation(async () => ok({ legacy: await legacySummary() })),
       convertLegacy: (secret, options) => operation(() => convertLegacy(secret, options)),
       deleteLegacy: (options) => operation(() => deleteLegacy(options)),
@@ -2255,6 +2330,7 @@
     importPreview: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.importPreview({ entryIds: args.entryIds, groupIds: args.groupIds }) },
     importVault: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.importVault({ transfer: args.transfer, key: args.key, groups: args.groups }) },
     exportVault: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.exportVault({ pin: args.pin, password: args.password, keyFile: args.keyFile === true }) },
+    exportSaved: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.exportSaved() },
     legacySummary: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.legacySummary() },
     convertLegacy: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.convertLegacy(args.secret, { newPin: args.newPin }) },
     deleteLegacy: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteLegacy({ confirm: args.confirm === true }) },

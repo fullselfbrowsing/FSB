@@ -15,7 +15,9 @@
  * most MAX_FILE_BYTES), its cipher and its key settings.
  *
  * openDatabase gives a preview: the counts (FsbVaultModel.summarize), the
- * entries' and groups' ids and the group tree, never an entry's values.
+ * ids of the entries outside the Recycle Bin (a merge leaves the bin out),
+ * and the group tree with how many logins and cards agents could use sit
+ * directly in each group, never an entry's values.
  * The opened database stays here until takeTransfer re-keys it with a
  * one-time key (FsbKdbxEngine.transferCopy) and hands back that copy and
  * its key as base64 for the 'fsb-vault' port, or discard drops it.
@@ -24,7 +26,9 @@
  * the page only receives the encrypted bytes and saves them with download,
  * through a Blob and an <a download>, which needs no downloads permission.
  * generatePassphrase makes the export password FSB suggests: 24 symbols of
- * Crockford's base32 (no I, L, O or U) in groups of four, 120 bits.
+ * Crockford's base32 (no I, L, O or U), 120 bits, in six groups of four
+ * joined by dashes. The dashes are part of the password, and the page
+ * says so: someone who types it as shown opens the file.
  *
  * Results are { ok: true, ... } or { ok: false, errorCode, reason }, with
  * the engine's codes: vault_import_bad_key (reason 'key_file' when the key
@@ -222,21 +226,45 @@
 
   // ---- Import ---------------------------------------------------------------
 
+  // The ids of the file's entries outside its Recycle Bin.
+  function idsOutsideBin(engine, db) {
+    const bin = engine.recycleBin(db);
+    if (!bin) return engine.entryIds(db);
+    const binned = new Set(Array.from(bin.allEntries(), (entry) => engine.idOf(entry)));
+    return engine.entryIds(db).filter((id) => !binned.has(id));
+  }
+
+  // Group id -> { logins, cards }: how many of each agents could use (not
+  // in the Recycle Bin, not BrowserHideEntry) sit directly in the group.
+  function usableByGroup(model, db) {
+    const counts = new Map();
+    for (const [kind, views] of [['logins', model.logins(db)], ['cards', model.cards(db)]]) {
+      for (const view of views) {
+        const row = counts.get(view.groupId) || { logins: 0, cards: 0 };
+        row[kind] += 1;
+        counts.set(view.groupId, row);
+      }
+    }
+    return counts;
+  }
+
   function previewOf(engine, model, db, info) {
+    const usable = usableByGroup(model, db);
     return {
       version: info && info.version,
       counts: model.summarize(db),
-      entryIds: engine.entryIds(db),
-      groups: model.groupTree(db),
+      entryIds: idsOutsideBin(engine, db),
+      groups: model.groupTree(db).map((group) => Object.assign(group, usable.get(group.id) || { logins: 0, cards: 0 })),
       rootId: engine.idOf(db.getDefaultGroup()),
     };
   }
 
   /**
    * Opens a .kdbx file's bytes with options { password, keyFile (bytes) }.
-   * Returns { ok: true, preview: { version, counts, entryIds, groups,
-   * rootId } } and keeps the database for takeTransfer, or a failure. The
-   * caller's key file bytes are not changed; the engine works on a copy.
+   * Returns { ok: true, preview: { version, counts, entryIds, groups
+   * ([{ id, name, depth, parentId, entries, logins, cards }]), rootId } }
+   * and keeps the database for takeTransfer, or a failure. The caller's
+   * key file bytes are not changed; the engine works on a copy.
    */
   async function openDatabase(fileBytes, options) {
     discard();

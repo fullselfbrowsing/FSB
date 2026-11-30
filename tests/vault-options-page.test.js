@@ -463,7 +463,7 @@ async function checkLegacy() {
   const legacy = JSON.parse(JSON.stringify(await page.service.status())).legacy;
   check(page.text('vaultStatusText') === 'Your old FSB vault is waiting' && page.visible('legacyVaultPanel') && !page.visible('vaultEmptyState'),
     'the earlier vault waits');
-  check(page.text('legacyVaultSummaryText') === `Your old FSB vault holds logins: ${legacy.logins}, cards: ${legacy.cards}. Enter its PIN to move them into the new vault. The PIN stays the same.`
+  check(page.text('legacyVaultSummaryText') === `Logins in your old FSB vault: ${legacy.logins}. Cards: ${legacy.cards}. Enter its PIN to move them into the new vault. The PIN stays the same.`
       && page.visible('legacyVaultPinGroup') && page.el('legacyVaultPinInput').maxLength === 4, 'its PIN field has its four digits');
   await page.type('legacyVaultPinInput', '0000');
   await page.click('legacyVaultMoveBtn');

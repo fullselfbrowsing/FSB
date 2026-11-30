@@ -5280,66 +5280,6 @@
   "panel_99948a9441": {
     "message": "FSB no puede recuperar un PIN olvidado. Guarda una exportación si necesitas una copia de seguridad."
   },
-  "panel_3f265b354e": {
-    "message": "Tu antigua bóveda de FSB tiene inicios de sesión: $LOGINS$, tarjetas: $CARDS$. Introduce su PIN para moverlos a la nueva bóveda. El PIN no cambia.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_b580a134c3": {
-    "message": "Tu antigua bóveda de FSB tiene inicios de sesión: $LOGINS$, tarjetas: $CARDS$. Introduce su frase de contraseña para moverlos a la nueva bóveda y luego elige un PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9aeae0cd1a": {
-    "message": "Tu antigua bóveda de FSB tiene inicios de sesión: $LOGINS$. Muévelos a la nueva bóveda y luego elige un PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c7645e61e9": {
-    "message": "Tu antigua bóveda de FSB aún tiene inicios de sesión: $LOGINS$, tarjetas: $CARDS$. Introduce su PIN para añadirlos a esta bóveda.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_f9fdf0aa1b": {
-    "message": "Tu antigua bóveda de FSB aún tiene inicios de sesión: $LOGINS$, tarjetas: $CARDS$. Introduce su frase de contraseña para añadirlos a esta bóveda.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_c274c62ac9": {
-    "message": "Tu antigua bóveda de FSB aún tiene inicios de sesión: $LOGINS$. Añádelos a esta bóveda.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_c32b7aeab4": {
     "message": "Movidos: inicios de sesión $LOGINS$, tarjetas $CARDS$. La bóveda antigua se borró.",
     "placeholders": {
@@ -5358,17 +5298,6 @@
         "content": "$1"
       },
       "kept": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_51dc53283c": {
-    "message": "¿Eliminar la antigua bóveda de FSB? Se perderán sus inicios de sesión y tarjetas. Inicios de sesión: $LOGINS$. Tarjetas: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
         "content": "$2"
       }
     }
@@ -5540,17 +5469,6 @@
   "panel_cbb845d23e": {
     "message": "Las contraseñas no coinciden"
   },
-  "panel_8bcf43df05": {
-    "message": "Guardado en tus descargas como $FILE$. Entradas que contiene: $COUNT$.",
-    "placeholders": {
-      "file": {
-        "content": "$1"
-      },
-      "count": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_2c42fa1a82": {
     "message": "Añade uno aquí o importa un archivo .kdbx de KeePassXC u otra aplicación de KeePass."
   },
@@ -5631,5 +5549,122 @@
   },
   "panel_0ba4e86ad3": {
     "message": "Guardar el archivo de clave (.keyx)"
+  },
+  "panel_5882d522d2": {
+    "message": "Inicios de sesión en tu antigua bóveda de FSB: $LOGINS$. Tarjetas: $CARDS$. Introduce el PIN de la bóveda antigua para moverlos a la nueva. El PIN no cambia.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Inicios de sesión en tu antigua bóveda de FSB: $LOGINS$. Tarjetas: $CARDS$. Introduce la frase de contraseña de la bóveda antigua para moverlos a la nueva y luego elige un PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Inicios de sesión en tu antigua bóveda de FSB: $LOGINS$. Muévelos a la nueva bóveda y luego elige un PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Inicios de sesión que aún quedan en tu antigua bóveda de FSB: $LOGINS$. Tarjetas: $CARDS$. Introduce el PIN de la bóveda antigua para añadirlos a esta.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Inicios de sesión que aún quedan en tu antigua bóveda de FSB: $LOGINS$. Tarjetas: $CARDS$. Introduce la frase de contraseña de la bóveda antigua para añadirlos a esta.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Inicios de sesión que aún quedan en tu antigua bóveda de FSB: $LOGINS$. Añádelos a esta bóveda.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "¿Eliminar la antigua bóveda de FSB? Inicios de sesión que se perderán: $LOGINS$. Tarjetas: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Escríbela exactamente como aparece, con los guiones."
+  },
+  "panel_54b8ed6cae": {
+    "message": "El archivo .kdbx no se puede abrir sin su archivo de clave. Guarda primero el archivo de clave, o vuelve a cerrar para salir sin él."
+  },
+  "panel_716c088ff5": {
+    "message": "Esta bóveda es demasiado grande para que FSB la exporte en un solo archivo."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB no puede guardar tantos grupos desactivados. Desactiva menos y vuelve a intentarlo."
+  },
+  "panel_9223180779": {
+    "message": "Este archivo contiene más entradas o grupos de los que FSB puede importar."
+  },
+  "panel_f28662ac89": {
+    "message": "Al importar se activan el inicio de sesión automático y los métodos de pago guardados."
+  },
+  "panel_be22a6ce07": {
+    "message": "Al importar se activa el inicio de sesión automático."
+  },
+  "panel_726abc1d2a": {
+    "message": "Al importar se activan los métodos de pago guardados."
+  },
+  "panel_93bcfc41b1": {
+    "message": "Fuera de cualquier grupo, aquí o en tu bóveda"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Entradas: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "Guardado en tus descargas: busca $FILE$. Entradas que contiene: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

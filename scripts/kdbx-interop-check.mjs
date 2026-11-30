@@ -32,18 +32,6 @@
  *      README) and must read as the committed copies do; and an FSB export
  *      that keepassxc-cli has edited, and so saved with its own writer,
  *      opens with FSB's entries and custom data intact.
- *   6. The Vault page's export. The vault service itself (vault-service.js
- *      over the test fakes) saves a login and a card, then exports with the
- *      PIN and a password the Vault page suggests (vault-io-page.js), with
- *      and without a .keyx, as the page asks it to. keepassxc-cli opens the
- *      files it hands back:
- *        keepassxc-cli ls -q -R -f FSB-vault.kdbx            (password on stdin)
- *        keepassxc-cli show -q -s -a UserName -a Password -a URL -a otp \
- *          FSB-vault.kdbx "FSB/Service login"
- *        keepassxc-cli show -q -s -a CardNumber -a CVV -a Expiry \
- *          FSB-vault.kdbx "FSB/Service Visa"
- *        keepassxc-cli ls -q -k FSB-vault.keyx FSB-vault-keyed.kdbx
- *      and the keyed file does not open with the password alone.
  *   5. KeePassXC's own key settings. A database keepassxc-cli makes with
  *      its one-second benchmark (db-create -t 1000) opens within FSB's
  *      limits, and a wrong password is vault_import_bad_key. The 2.8.0 CLI
@@ -51,6 +39,19 @@
  *      and Argon2id files with the defaults KeePassXC's app starts from
  *      (KEEPASSXC_ARGON2_DEFAULTS) are written here, saved again by
  *      keepassxc-cli with its own writer, and checked the same way.
+ *   6. The Vault page's export. The vault service itself (vault-service.js
+ *      over the test fakes) saves a login and a card, then exports with the
+ *      PIN and a password the Vault page suggests (vault-io-page.js), with
+ *      and without a .keyx, as the page asks it to. keepassxc-cli opens the
+ *      files it hands back:
+ *        keepassxc-cli ls -q -R -f FSB-vault.kdbx            (password on stdin)
+ *        keepassxc-cli show -q -s -a UserName -a Password -a URL \
+ *          FSB-vault.kdbx "FSB/Service login"
+ *        keepassxc-cli show -q -s -a otp FSB-vault.kdbx "FSB/Service login"
+ *        keepassxc-cli show -q -s -a CardNumber -a CVV -a Expiry \
+ *          FSB-vault.kdbx "FSB/Service Visa"
+ *        keepassxc-cli ls -q -k FSB-vault.keyx FSB-vault-keyed.kdbx
+ *      and the keyed file does not open with the password alone.
  * The committed KeePassXC fixtures are opened too.
  *
  * Usage:

@@ -5280,66 +5280,6 @@
   "panel_99948a9441": {
     "message": "FSB kann einen vergessenen PIN nicht wiederherstellen. Bewahre einen Export auf, wenn du eine Sicherung brauchst."
   },
-  "panel_3f265b354e": {
-    "message": "Dein alter FSB-Tresor enthält Anmeldedaten: $LOGINS$, Karten: $CARDS$. Gib seinen PIN ein, um sie in den neuen Tresor zu verschieben. Der PIN bleibt gleich.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_b580a134c3": {
-    "message": "Dein alter FSB-Tresor enthält Anmeldedaten: $LOGINS$, Karten: $CARDS$. Gib seine Passphrase ein, um sie in den neuen Tresor zu verschieben, und wähle dann einen PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9aeae0cd1a": {
-    "message": "Dein alter FSB-Tresor enthält Anmeldedaten: $LOGINS$. Verschiebe sie in den neuen Tresor und wähle dann einen PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c7645e61e9": {
-    "message": "Dein alter FSB-Tresor enthält noch Anmeldedaten: $LOGINS$, Karten: $CARDS$. Gib seinen PIN ein, um sie diesem Tresor hinzuzufügen.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_f9fdf0aa1b": {
-    "message": "Dein alter FSB-Tresor enthält noch Anmeldedaten: $LOGINS$, Karten: $CARDS$. Gib seine Passphrase ein, um sie diesem Tresor hinzuzufügen.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_c274c62ac9": {
-    "message": "Dein alter FSB-Tresor enthält noch Anmeldedaten: $LOGINS$. Füge sie diesem Tresor hinzu.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_c32b7aeab4": {
     "message": "Verschoben: Anmeldedaten $LOGINS$, Karten $CARDS$. Der alte Tresor ist gelöscht.",
     "placeholders": {
@@ -5358,17 +5298,6 @@
         "content": "$1"
       },
       "kept": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_51dc53283c": {
-    "message": "Den alten FSB-Tresor löschen? Seine Anmeldedaten und Karten gehen verloren. Anmeldedaten: $LOGINS$. Karten: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
         "content": "$2"
       }
     }
@@ -5540,17 +5469,6 @@
   "panel_cbb845d23e": {
     "message": "Die Passwörter stimmen nicht überein"
   },
-  "panel_8bcf43df05": {
-    "message": "In deinen Downloads als $FILE$ gespeichert. Enthaltene Einträge: $COUNT$.",
-    "placeholders": {
-      "file": {
-        "content": "$1"
-      },
-      "count": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_2c42fa1a82": {
     "message": "Füge hier einen hinzu oder importiere eine .kdbx-Datei aus KeePassXC oder einer anderen KeePass-App."
   },
@@ -5631,5 +5549,122 @@
   },
   "panel_0ba4e86ad3": {
     "message": "Schlüsseldatei (.keyx) speichern"
+  },
+  "panel_5882d522d2": {
+    "message": "Anmeldedaten in deinem alten FSB-Tresor: $LOGINS$. Karten: $CARDS$. Gib den PIN des alten Tresors ein, um sie in den neuen Tresor zu verschieben. Der PIN bleibt gleich.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Anmeldedaten in deinem alten FSB-Tresor: $LOGINS$. Karten: $CARDS$. Gib die Passphrase des alten Tresors ein, um sie in den neuen Tresor zu verschieben, und wähle dann einen PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Anmeldedaten in deinem alten FSB-Tresor: $LOGINS$. Verschiebe sie in den neuen Tresor und wähle dann einen PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Anmeldedaten, die noch in deinem alten FSB-Tresor sind: $LOGINS$. Karten: $CARDS$. Gib den PIN des alten Tresors ein, um sie diesem Tresor hinzuzufügen.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Anmeldedaten, die noch in deinem alten FSB-Tresor sind: $LOGINS$. Karten: $CARDS$. Gib die Passphrase des alten Tresors ein, um sie diesem Tresor hinzuzufügen.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Anmeldedaten, die noch in deinem alten FSB-Tresor sind: $LOGINS$. Füge sie diesem Tresor hinzu.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "Den alten FSB-Tresor löschen? Anmeldedaten, die verloren gehen: $LOGINS$. Karten: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Gib es genau so ein, wie es hier steht, mit den Bindestrichen."
+  },
+  "panel_54b8ed6cae": {
+    "message": "Ohne ihre Schlüsseldatei lässt sich die .kdbx-Datei nicht öffnen. Speichere zuerst die Schlüsseldatei oder schließe noch einmal, um ohne sie zu gehen."
+  },
+  "panel_716c088ff5": {
+    "message": "Dieser Tresor ist zu groß, als dass FSB ihn in eine Datei exportieren könnte."
+  },
+  "panel_6718ec8386": {
+    "message": "So viele ausgeschaltete Gruppen kann FSB nicht speichern. Schalte weniger aus und versuche es dann erneut."
+  },
+  "panel_9223180779": {
+    "message": "Diese Datei enthält mehr Einträge oder Gruppen, als FSB importieren kann."
+  },
+  "panel_f28662ac89": {
+    "message": "Der Import schaltet die automatische Anmeldung und gespeicherte Zahlungsmethoden ein."
+  },
+  "panel_be22a6ce07": {
+    "message": "Der Import schaltet die automatische Anmeldung ein."
+  },
+  "panel_726abc1d2a": {
+    "message": "Der Import schaltet gespeicherte Zahlungsmethoden ein."
+  },
+  "panel_93bcfc41b1": {
+    "message": "In keiner Gruppe, hier oder in deinem Tresor"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Einträge: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "In deinen Downloads gespeichert: Suche nach $FILE$. Enthaltene Einträge: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

@@ -5280,66 +5280,6 @@
   "panel_99948a9441": {
     "message": "FSB は忘れた PIN を復元できません。バックアップが必要な場合は、エクスポートしたファイルを保管してください。"
   },
-  "panel_3f265b354e": {
-    "message": "以前の FSB 保管庫にはログイン $LOGINS$ 件とカード $CARDS$ 枚があります。その PIN を入力すると新しい保管庫に移動します。PIN はそのままです。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_b580a134c3": {
-    "message": "以前の FSB 保管庫にはログイン $LOGINS$ 件とカード $CARDS$ 枚があります。そのパスフレーズを入力して新しい保管庫に移動し、PIN を選んでください。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9aeae0cd1a": {
-    "message": "以前の FSB 保管庫にはログインが $LOGINS$ 件あります。新しい保管庫に移動してから PIN を選んでください。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c7645e61e9": {
-    "message": "以前の FSB 保管庫にはまだログイン $LOGINS$ 件とカード $CARDS$ 枚があります。その PIN を入力すると、この保管庫に追加します。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_f9fdf0aa1b": {
-    "message": "以前の FSB 保管庫にはまだログイン $LOGINS$ 件とカード $CARDS$ 枚があります。そのパスフレーズを入力すると、この保管庫に追加します。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_c274c62ac9": {
-    "message": "以前の FSB 保管庫にはまだログインが $LOGINS$ 件あります。この保管庫に追加してください。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_c32b7aeab4": {
     "message": "ログイン $LOGINS$ 件とカード $CARDS$ 枚を移動しました。以前の保管庫は消去されました。",
     "placeholders": {
@@ -5358,17 +5298,6 @@
         "content": "$1"
       },
       "kept": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_51dc53283c": {
-    "message": "以前の FSB 保管庫を削除しますか？ログイン $LOGINS$ 件とカード $CARDS$ 枚が失われます。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
         "content": "$2"
       }
     }
@@ -5540,17 +5469,6 @@
   "panel_cbb845d23e": {
     "message": "パスワードが一致しません"
   },
-  "panel_8bcf43df05": {
-    "message": "ダウンロードに $FILE$ として保存しました。含まれる項目: $COUNT$ 件。",
-    "placeholders": {
-      "file": {
-        "content": "$1"
-      },
-      "count": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_2c42fa1a82": {
     "message": "ここで追加するか、KeePassXC などの KeePass アプリから .kdbx ファイルをインポートしてください。"
   },
@@ -5631,5 +5549,122 @@
   },
   "panel_0ba4e86ad3": {
     "message": "キーファイル (.keyx) を保存"
+  },
+  "panel_5882d522d2": {
+    "message": "以前の FSB 保管庫にはログイン $LOGINS$ 件とカード $CARDS$ 枚があります。その PIN を入力すると新しい保管庫に移動します。PIN はそのままです。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "以前の FSB 保管庫にはログイン $LOGINS$ 件とカード $CARDS$ 枚があります。そのパスフレーズを入力して新しい保管庫に移動し、PIN を選んでください。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "以前の FSB 保管庫にはログインが $LOGINS$ 件あります。新しい保管庫に移動してから PIN を選んでください。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "以前の FSB 保管庫にはまだログイン $LOGINS$ 件とカード $CARDS$ 枚があります。その PIN を入力すると、この保管庫に追加します。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "以前の FSB 保管庫にはまだログイン $LOGINS$ 件とカード $CARDS$ 枚があります。そのパスフレーズを入力すると、この保管庫に追加します。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "以前の FSB 保管庫にはまだログインが $LOGINS$ 件あります。この保管庫に追加してください。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "以前の FSB 保管庫を削除しますか？ログイン $LOGINS$ 件とカード $CARDS$ 枚が失われます。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "表示どおりに、ハイフンも含めて入力してください。"
+  },
+  "panel_54b8ed6cae": {
+    "message": ".kdbx ファイルはキーファイルがないと開けません。先にキーファイルを保存するか、もう一度閉じてキーファイルなしで終了してください。"
+  },
+  "panel_716c088ff5": {
+    "message": "この保管庫は大きすぎるため、FSB は 1 つのファイルにエクスポートできません。"
+  },
+  "panel_6718ec8386": {
+    "message": "オフにしたグループが多すぎるため、FSB は保存できません。オフにするグループを減らして、もう一度お試しください。"
+  },
+  "panel_9223180779": {
+    "message": "このファイルには、FSB がインポートできる数を超える項目またはグループがあります。"
+  },
+  "panel_f28662ac89": {
+    "message": "インポートすると、自動サインインと保存した支払い方法がオンになります。"
+  },
+  "panel_be22a6ce07": {
+    "message": "インポートすると、自動サインインがオンになります。"
+  },
+  "panel_726abc1d2a": {
+    "message": "インポートすると、保存した支払い方法がオンになります。"
+  },
+  "panel_93bcfc41b1": {
+    "message": "グループに入っていない項目 (このファイルと保管庫)"
+  },
+  "panel_b4038dfdf8": {
+    "message": "項目: $COUNT$ 件",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "ダウンロードに保存しました。$FILE$ を探してください。含まれる項目: $COUNT$ 件。",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }
