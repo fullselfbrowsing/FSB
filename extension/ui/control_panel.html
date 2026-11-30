@@ -1482,9 +1482,11 @@
                 </div>
 
                 <div class="vault-state" id="vaultEmptyState" hidden>
+                  <p class="credential-vault-helper" data-i18n="panel_2c42fa1a82">Add one here, or import a .kdbx file from KeePassXC or another KeePass app.</p>
                   <div class="vault-actions">
                     <button type="button" class="save-btn primary" id="vaultEmptyAddLoginBtn" data-i18n="panel_0e100ea6b0">Add login</button>
                     <button type="button" class="save-btn secondary" id="vaultEmptyAddCardBtn" data-i18n="panel_769c53b24e">Add card</button>
+                    <button type="button" class="save-btn secondary" id="vaultEmptyImportBtn" data-i18n="panel_f6cf7fe95c">Import .kdbx</button>
                   </div>
                 </div>
 
@@ -1510,8 +1512,14 @@
                       <h4 data-i18n="panel_f0f335620f">Save a backup now</h4>
                       <p data-i18n="panel_652f756737">FSB can't recover a forgotten PIN. Export your vault to a .kdbx file and keep it somewhere safe.</p>
                     </div>
+                    <button type="button" class="save-btn secondary" id="vaultBackupExportBtn" data-i18n="panel_d05d439eba">Export .kdbx</button>
                   </div>
                   <p class="credential-vault-helper vault-small" id="vaultBackupLine"></p>
+                  <div class="vault-actions">
+                    <button type="button" class="save-btn secondary" id="vaultImportBtn" data-i18n="panel_f6cf7fe95c">Import .kdbx</button>
+                    <button type="button" class="save-btn secondary" id="vaultExportBtn" data-i18n="panel_d05d439eba">Export .kdbx</button>
+                    <button type="button" class="save-btn secondary" id="vaultGroupsBtn" data-i18n="panel_a1ed5e292c">Groups agents can use</button>
+                  </div>
                   <div class="vault-actions">
                     <button type="button" class="save-btn secondary" id="vaultLockBtn" data-i18n="panel_db44b8db4f">Lock</button>
                     <button type="button" class="save-btn secondary" id="vaultChangePinBtn" data-i18n="panel_77374b2eb7">Change PIN</button>
@@ -1829,6 +1837,144 @@
               </div>
             </div>
           </div>
+
+          <input type="file" id="vaultImportFile" accept=".kdbx" hidden>
+          <input type="file" id="vaultImportKeyFileInput" hidden>
+
+          <div id="vaultImportModal" class="credential-modal hidden" role="dialog" aria-modal="true" aria-labelledby="vaultImportTitle">
+            <div class="credential-modal-backdrop" data-vault-close></div>
+            <div class="credential-modal-content vault-io-modal-content">
+              <div class="credential-modal-header">
+                <h3 id="vaultImportTitle" data-i18n="panel_a6bd365457">Import a KeePass database</h3>
+                <button type="button" class="credential-modal-close" id="vaultImportClose" data-vault-close aria-label="Close" data-i18n-attr="aria-label:panel_7d9eb7acb1"><i class="fas fa-times" aria-hidden="true"></i></button>
+              </div>
+              <div class="credential-modal-body">
+                <p class="vault-file-name" id="vaultImportFileName" translate="no"></p>
+                <div class="vault-io-stage" id="vaultImportOpenGroup">
+                  <div class="form-group">
+                    <label for="vaultImportPassword" data-i18n="panel_0b10185960">Database password</label>
+                    <input type="password" id="vaultImportPassword" class="form-input" autocomplete="off" spellcheck="false">
+                  </div>
+                  <div class="form-group">
+                    <p class="vault-field-label" id="vaultImportKeyFileLabel" data-i18n="panel_f88e601f3c">Key file (optional)</p>
+                    <div class="vault-file-row">
+                      <button type="button" class="save-btn secondary" id="vaultImportKeyFileBtn" aria-describedby="vaultImportKeyFileLabel" data-i18n="panel_b6b3749d73">Choose key file</button>
+                      <span class="vault-file-name" id="vaultImportKeyFileName" translate="no"></span>
+                      <button type="button" class="vault-link" id="vaultImportKeyFileClear" hidden data-i18n="panel_6f640f899b">Remove key file</button>
+                    </div>
+                    <div class="form-help" data-i18n="panel_8f70f8188e">Only if you use one with this database.</div>
+                  </div>
+                </div>
+                <div class="vault-io-stage" id="vaultImportPreview" hidden>
+                  <div class="vault-preview" id="vaultImportSummary"></div>
+                  <p class="form-help payment-method-security-note" data-i18n="panel_fbac192d47">Agents can see the title, site and username of every login you import.</p>
+                  <div class="vault-field">
+                    <p class="vault-field-label" id="vaultImportGroupsLabel" data-i18n="panel_a1ed5e292c">Groups agents can use</p>
+                    <p class="form-help" data-i18n="panel_4f5f70029d">Agents list and fill only the logins and cards in the groups you tick. You can change this later on this page.</p>
+                    <div class="vault-groups" id="vaultImportGroups" role="group" aria-labelledby="vaultImportGroupsLabel"></div>
+                  </div>
+                </div>
+                <p class="credential-vault-helper" id="vaultImportProgress" role="status" hidden></p>
+                <p class="vault-error" id="vaultImportError" role="alert" hidden></p>
+              </div>
+              <div class="credential-modal-footer">
+                <button type="button" class="save-btn secondary" id="vaultImportCancel" data-vault-close data-i18n="panel_19766ed6cc">Cancel</button>
+                <button type="button" class="save-btn primary" id="vaultImportSubmit" data-i18n="panel_ed077f3d81">Open</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="vaultExportModal" class="credential-modal hidden" role="dialog" aria-modal="true" aria-labelledby="vaultExportTitle">
+            <div class="credential-modal-backdrop" data-vault-close></div>
+            <div class="credential-modal-content vault-io-modal-content">
+              <div class="credential-modal-header">
+                <h3 id="vaultExportTitle" data-i18n="panel_ebac41bf6b">Export your vault</h3>
+                <button type="button" class="credential-modal-close" id="vaultExportClose" data-vault-close aria-label="Close" data-i18n-attr="aria-label:panel_7d9eb7acb1"><i class="fas fa-times" aria-hidden="true"></i></button>
+              </div>
+              <div class="credential-modal-body">
+                <div class="vault-io-stage" id="vaultExportForm">
+                  <p class="credential-vault-helper" data-i18n="panel_c2612c33ff">Creates a .kdbx file that KeePassXC and other KeePass apps can open. Anyone with the file and its password can read every login and card in it.</p>
+                  <div class="vault-field" role="radiogroup" aria-labelledby="vaultExportPasswordLabel">
+                    <p class="vault-field-label" id="vaultExportPasswordLabel" data-i18n="panel_4f6674bf9a">File password</p>
+                    <label class="credential-checkbox">
+                      <input type="radio" name="vaultExportMode" id="vaultExportModeGenerated" value="generated" checked>
+                      <span data-i18n="panel_cd561b966b">Use a generated password</span>
+                    </label>
+                    <div class="vault-io-sub" id="vaultExportGeneratedGroup">
+                      <div class="vault-file-row">
+                        <code class="vault-passphrase" id="vaultExportPassphrase" translate="no"></code>
+                        <button type="button" class="save-btn secondary" id="vaultExportSuggest" data-i18n="panel_5700d8c4d3">Suggest another</button>
+                      </div>
+                      <div class="form-help" data-i18n="panel_a4350baaf0">Write it down or keep it in another password manager. FSB does not keep it and cannot show it again.</div>
+                      <label class="credential-checkbox">
+                        <input type="checkbox" id="vaultExportSaved">
+                        <span data-i18n="panel_7db7db26d9">I have saved this password</span>
+                      </label>
+                    </div>
+                    <label class="credential-checkbox">
+                      <input type="radio" name="vaultExportMode" id="vaultExportModeOwn" value="own">
+                      <span data-i18n="panel_cb144cccd7">Use my own password</span>
+                    </label>
+                    <div class="vault-io-sub" id="vaultExportOwnGroup" hidden>
+                      <div class="form-group">
+                        <label for="vaultExportPassword" data-i18n="panel_4f6674bf9a">File password</label>
+                        <input type="password" id="vaultExportPassword" class="form-input" autocomplete="new-password" spellcheck="false">
+                      </div>
+                      <div class="form-group">
+                        <label for="vaultExportPasswordConfirm" data-i18n="panel_5ac265f396">Confirm password</label>
+                        <input type="password" id="vaultExportPasswordConfirm" class="form-input" autocomplete="new-password" spellcheck="false">
+                      </div>
+                      <div class="form-help" data-i18n="panel_695e82aa1e">At least 14 characters. Don't reuse your PIN.</div>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label class="credential-checkbox">
+                      <input type="checkbox" id="vaultExportKeyFile">
+                      <span data-i18n="panel_92ae8df4ff">Also create a key file (.keyx)</span>
+                    </label>
+                    <div class="form-help" data-i18n="panel_6c83280668">Keep it apart from the .kdbx file. Both are needed to open it.</div>
+                  </div>
+                  <p class="form-help" data-i18n="panel_230b4ed469">Deleted items are not marked as deleted in the file. Merging it into a KeePassXC database adds and updates entries; it never removes any.</p>
+                  <div class="vault-field">
+                    <label class="vault-field-label" for="vaultExportPinInput" data-i18n="panel_4b6e5f18c3">Enter your PIN to export</label>
+                    <div id="vaultExportPin"></div>
+                  </div>
+                </div>
+                <div class="vault-io-stage" id="vaultExportDone" hidden>
+                  <p class="credential-vault-helper" id="vaultExportDoneText" role="status"></p>
+                  <div class="vault-field" id="vaultExportKeyFileDone" hidden>
+                    <p class="form-help" data-i18n="panel_6c83280668">Keep it apart from the .kdbx file. Both are needed to open it.</p>
+                    <div><button type="button" class="save-btn secondary" id="vaultExportKeyFileSave" data-i18n="panel_0ba4e86ad3">Save the key file (.keyx)</button></div>
+                  </div>
+                </div>
+                <p class="credential-vault-helper" id="vaultExportProgress" role="status" hidden></p>
+                <p class="vault-error" id="vaultExportError" role="alert" hidden></p>
+              </div>
+              <div class="credential-modal-footer">
+                <button type="button" class="save-btn secondary" id="vaultExportCancel" data-vault-close data-i18n="panel_19766ed6cc">Cancel</button>
+                <button type="button" class="save-btn primary" id="vaultExportSubmit" data-i18n="panel_3664895579">Export</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="vaultGroupsModal" class="credential-modal hidden" role="dialog" aria-modal="true" aria-labelledby="vaultGroupsTitle">
+            <div class="credential-modal-backdrop" data-vault-close></div>
+            <div class="credential-modal-content vault-io-modal-content">
+              <div class="credential-modal-header">
+                <h3 id="vaultGroupsTitle" data-i18n="panel_a1ed5e292c">Groups agents can use</h3>
+                <button type="button" class="credential-modal-close" id="vaultGroupsClose" data-vault-close aria-label="Close" data-i18n-attr="aria-label:panel_7d9eb7acb1"><i class="fas fa-times" aria-hidden="true"></i></button>
+              </div>
+              <div class="credential-modal-body">
+                <p class="form-help" data-i18n="panel_4f5f70029d">Agents list and fill only the logins and cards in the groups you tick. You can change this later on this page.</p>
+                <div class="vault-groups" id="vaultGroupsList" role="group" aria-labelledby="vaultGroupsTitle"></div>
+                <p class="vault-error" id="vaultGroupsError" role="alert" hidden></p>
+              </div>
+              <div class="credential-modal-footer">
+                <button type="button" class="save-btn secondary" id="vaultGroupsCancel" data-vault-close data-i18n="panel_19766ed6cc">Cancel</button>
+                <button type="button" class="save-btn primary" id="vaultGroupsSave" data-i18n="panel_1509f561f2">Save</button>
+              </div>
+            </div>
+          </div>
         </section>
 
         <!-- Help Section -->
@@ -2060,9 +2206,10 @@
   <script src="../site-guides/productivity/airtable.js"></script>
   <!-- Site guides viewer (must be after all guide scripts) -->
   <script src="site-guides-viewer.js"></script>
-  <!-- The Vault page: its PIN field, its port to the vault, and the page itself. -->
+  <!-- The Vault page: its PIN field, its port to the vault, .kdbx import and export, and the page itself. -->
   <script src="pin-input.js"></script>
   <script src="../vault/vault-page-client.js"></script>
+  <script src="../vault/vault-io-page.js"></script>
   <script src="vault-page.js"></script>
   <script src="../utils/agent-cap-recommendation.js"></script>
   <!-- Phase 243 Plan 04 / UI-03: pure helpers for the cap counter + validation. Must load BEFORE options.js. -->

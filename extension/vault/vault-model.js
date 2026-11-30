@@ -43,7 +43,8 @@
  * still never hold a password, one-time-code key, card number, CVV or PIN.
  *
  * Which entries agents may use: everything outside the Recycle Bin that is
- * not marked BrowserHideEntry. An entry whose expiry time has passed is
+ * not marked BrowserHideEntry, and (inDeniedGroup) not in a group the
+ * person turned off for agents. An entry whose expiry time has passed is
  * not left out. A card's entry expires with the card, and a login's expiry
  * is usually a reminder to change the password, which still works.
  * (KeePassXC's browser integration hides expired entries unless "Allow
@@ -448,6 +449,47 @@
   /** Card views agents may use (not binned, not BrowserHideEntry). */
   function cards(db, options) {
     return visibleOfKind(db, KIND.CARD, options);
+  }
+
+  // ---- Groups -------------------------------------------------------------
+
+  /**
+   * The database's groups outside the Recycle Bin, the root first and each
+   * group before its subgroups: { id, name, depth (0 for the root),
+   * parentId ('' for the root), entries (how many sit directly in it) }.
+   * Names are what the person called them, clipped.
+   */
+  function groupTree(db) {
+    const bin = recycleBinOf(db);
+    const rows = [];
+    // Depth first without recursion, so a deeply nested file cannot
+    // exhaust the stack.
+    const stack = [{ group: db.getDefaultGroup(), depth: 0, parentId: '' }];
+    while (stack.length) {
+      const { group, depth, parentId } = stack.pop();
+      if (!group || (bin && group === bin)) continue;
+      const id = hexId(group);
+      rows.push({ id, name: clip(group.name, MAX_NAME_LENGTH), depth, parentId, entries: (group.entries || []).length });
+      const children = group.groups || [];
+      for (let i = children.length - 1; i >= 0; i -= 1) stack.push({ group: children[i], depth: depth + 1, parentId: id });
+    }
+    return rows;
+  }
+
+  /**
+   * Whether a view sits in a group agents may not use (denied, a Set of
+   * group ids): a group that is turned off, or any group inside one. The
+   * root's own setting covers only the entries directly in it, so turning
+   * it off leaves every group as it was.
+   */
+  function inDeniedGroup(view, denied) {
+    if (!denied || denied.size === 0) return false;
+    const ids = Array.isArray(view && view.groupIds) ? view.groupIds : [];
+    if (ids.length === 1) return denied.has(ids[0]);
+    for (let i = 1; i < ids.length; i += 1) {
+      if (denied.has(ids[i])) return true;
+    }
+    return false;
   }
 
   // ---- What agents see ----------------------------------------------------
@@ -930,6 +972,8 @@
     listLoginMetadata,
     listCardMetadata,
     summarize,
+    groupTree,
+    inDeniedGroup,
     skipsAutoSubmit,
     loginSecrets,
     oneTimeCode,

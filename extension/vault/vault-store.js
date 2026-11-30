@@ -25,13 +25,16 @@
  *   { id: 'throttle', failures, lockedUntil }
  *       Wrong PINs in a row, and when the next try is allowed (ms).
  *   { id: 'meta', lastExportAt, changesSinceExport, autoEnabled,
- *     idleLockMinutes, restored, legacySettledAt, legacyPinKeptAt }
+ *     idleLockMinutes, restored, legacySettledAt, legacyPinKeptAt,
+ *     agentDeniedGroups }
  *       Bookkeeping that holds no secret: when the vault was last exported,
  *       how many saves since, which settings the first saves already
  *       turned on, the idle lock (0 is off), restored, when FSB's earlier
- *       vault last settled for this vault (see vault-service.js), and when
+ *       vault last settled for this vault (see vault-service.js), when
  *       the vault was made with the earlier vault's own PIN (0 once the
- *       PIN has changed), so the Vault page can suggest a new one.
+ *       PIN has changed), so the Vault page can suggest a new one, and the
+ *       groups agents may not use (their UUIDs as 32 lowercase hex
+ *       characters; see vault-service.js).
  *       restored is null, or { rev, savedAt, detectedAt, acknowledgedAt,
  *       replacedAt } when the newest file did not open and an earlier one
  *       was used: the notice is kept until the person has seen it, and a
@@ -66,6 +69,9 @@
 
   // What a reset keeps: settings, not anything about the vault it removes.
   const META_PREFERENCES = Object.freeze(['idleLockMinutes']);
+
+  // The most group ids agentDeniedGroups keeps; more are dropped.
+  const MAX_AGENT_DENIED_GROUPS = 10000;
 
   // ---- Errors -------------------------------------------------------------
 
@@ -174,6 +180,21 @@
     };
   }
 
+  // A list of distinct group ids (32 lowercase hex characters), in the
+  // order given; anything else is left out.
+  function groupIdsOf(value) {
+    if (!Array.isArray(value)) return [];
+    const seen = new Set();
+    for (const item of value) {
+      if (typeof item !== 'string') continue;
+      const id = item.toLowerCase();
+      if (!/^[0-9a-f]{32}$/.test(id) || seen.has(id)) continue;
+      seen.add(id);
+      if (seen.size >= MAX_AGENT_DENIED_GROUPS) break;
+    }
+    return Array.from(seen);
+  }
+
   function headOf(rev) {
     return { id: IDS.HEAD, rev };
   }
@@ -195,6 +216,7 @@
       restored: restoredOf(value.restored),
       legacySettledAt: nonNegative(value.legacySettledAt),
       legacyPinKeptAt: nonNegative(value.legacyPinKeptAt),
+      agentDeniedGroups: groupIdsOf(value.agentDeniedGroups),
     };
   }
 
@@ -541,6 +563,7 @@
     IDS,
     FORMAT,
     MAX_PREVIOUS,
+    MAX_AGENT_DENIED_GROUPS,
     checkVaultRecord,
     createIndexedDbBackend,
     createMemoryBackend,

@@ -43,6 +43,37 @@
  * copy of it. Entries in a Recycle Bin an imported database brought along
  * are never listed, filled or edited.
  *
+ * Groups agents may use: every group, unless the person turned it off (on
+ * import, or later on the Vault page); meta.agentDeniedGroups lists the
+ * ones turned off. An entry in such a group, or in any group inside one,
+ * is never listed to agents, filled or matched for an update by a typed
+ * save, as if it were marked BrowserHideEntry; the Vault page still lists
+ * it, marked hiddenFromAgents. The root's own setting covers only the
+ * entries directly in it. A group a later import or save adds is open to
+ * agents until it is turned off, unless it sits inside a group that is.
+ *
+ * Import (importVault): an extension page opens the person's .kdbx file
+ * itself, with their password, and sends a transfer copy keyed with a
+ * one-time key (FsbKdbxEngine.transferCopy), so the password never reaches
+ * the service worker. A vault with no entry at all adopts the file whole
+ * (its root and every group, entry, history copy, attachment and custom
+ * data, the Recycle Bin included), keyed with the vault key; any other
+ * vault merges it in with UUIDs kept (FsbKdbxEngine.mergeInto: the newer
+ * copy of an entry wins and the older goes into its history; the file's
+ * Recycle Bin is left out). The groups the person turned off are recorded
+ * before the vault is saved, so a failure on the way leaves them turned
+ * off. The import turns on Enable Auto-Login and Enable Saved Payment
+ * Methods once, as the first saves do, when agents can use a login or a
+ * card after it.
+ *
+ * Export (exportVault): the PIN again (counted as an unlock try), then a
+ * KeePassXC-ready copy (FsbKdbxEngine.exportCopy: Argon2d, KDBX 4.0, no
+ * deletion records, no FSB_* database custom data, opened again before it
+ * is returned) keyed with the person's export password and, if asked, a
+ * new .keyx key file. Only those encrypted bytes, and the key file, leave
+ * the service worker; meta records lastExportAt and clears
+ * changesSinceExport.
+ *
  * The first login saved turns on Enable Auto-Login (enableLogin in
  * chrome.storage.local) and the first card saved Enable Saved Payment
  * Methods (enableSavedPayments), once per vault; saves say so in
@@ -160,8 +191,9 @@
  * runtime, alarms), kdf (FsbVaultKeys.kdfPolicy overrides, for a cheap
  * Argon2), now (a clock in ms), legacy (the earlier vault's reader, in
  * place of self.secureConfig), legacySummary, listenForAlarms (false to
- * leave chrome.alarms.onAlarm alone), and engine, model, keys and
- * siteMatch.
+ * leave chrome.alarms.onAlarm alone), exportIterations (a fixed Argon2
+ * iteration count for exports, in place of timing one), and engine, model,
+ * keys and siteMatch.
  *
  * Loads in the service worker only, after the vault's libraries and
  * extension/vault/{site-match,totp,vault-model,kdbx-engine,vault-store,
@@ -199,6 +231,12 @@
 
   // A saved website as the Vault page lists it, at most this long.
   const MAX_PAGE_SITE_LENGTH = 512;
+
+  // The longest export password taken, in characters.
+  const MAX_EXPORT_PASSWORD_LENGTH = 1024;
+
+  // The most entry or group ids an import preview asks about.
+  const MAX_PREVIEW_IDS = 200000;
 
   // What reveal may show, by kind of entry.
   const REVEALABLE = Object.freeze({
@@ -272,11 +310,98 @@
 
   function noop() {}
 
+  // ---- Base64, for the bytes pages send and receive ---------------------
+
+  function bytesToBase64(bytes) {
+    const view = ArrayBuffer.isView(bytes)
+      ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+      : new Uint8Array(bytes);
+    let binary = '';
+    for (let i = 0; i < view.length; i += 0x8000) {
+      binary += String.fromCharCode.apply(null, view.subarray(i, i + 0x8000));
+    }
+    return root.btoa(binary);
+  }
+
+  // Bytes from base64 text a page sent: at most maxBytes of them, else
+  // invalid_request with reason field.
+  function bytesFromBase64(text, maxBytes, field) {
+    if (typeof text !== 'string' || text.length === 0 || text.length > Math.ceil(maxBytes / 3) * 4) {
+      throw invalid('Expected the bytes as base64', field);
+    }
+    let binary;
+    try {
+      binary = root.atob(text);
+    } catch (_error) {
+      throw invalid('Expected the bytes as base64', field);
+    }
+    if (binary.length > maxBytes) throw invalid('Expected the bytes as base64', field);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  // ---- Groups agents may use ----------------------------------------------
+
+  const GROUP_ID = /^[0-9a-f]{32}$/;
+
+  function maxDeniedGroups() {
+    const storeApi = root.FsbVaultStore;
+    return (storeApi && storeApi.MAX_AGENT_DENIED_GROUPS) || 10000;
+  }
+
+  /**
+   * The person's choices for groups, [{ id, agents }], checked: ids of 32
+   * hex characters and agents true or false. Anything else is
+   * invalid_request with reason 'groups'.
+   */
+  function groupChoicesOf(value) {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value) || value.length > maxDeniedGroups()) throw invalid('Expected a list of groups', 'groups');
+    return value.map((choice) => {
+      const id = choice && typeof choice.id === 'string' ? choice.id.toLowerCase() : '';
+      if (!GROUP_ID.test(id) || typeof choice.agents !== 'boolean') throw invalid('Expected a list of groups', 'groups');
+      return { id, agents: choice.agents };
+    });
+  }
+
+  /**
+   * A list of entry or group ids a page sent, checked: at most max of
+   * them, each 32 hex characters (lowercased).
+   */
+  function idListOf(value, field, max) {
+    if (value === undefined || value === null) return [];
+    if (!Array.isArray(value) || value.length > max) throw invalid('Expected a list of ids', field);
+    return value.map((item) => {
+      const id = typeof item === 'string' ? item.toLowerCase() : '';
+      if (!GROUP_ID.test(id)) throw invalid('Expected a list of ids', field);
+      return id;
+    });
+  }
+
+  /**
+   * denied (a list of group ids) with choices applied, each id passed
+   * through rename first. Refused with invalid_request (reason 'groups')
+   * when the list would grow past what meta keeps, since dropping an id
+   * would open a group the person turned off.
+   */
+  function withChoices(denied, choices, rename) {
+    const next = new Set(denied);
+    for (const choice of choices) {
+      const id = rename ? rename(choice.id) : choice.id;
+      if (choice.agents) next.delete(id);
+      else next.add(id);
+    }
+    if (next.size > maxDeniedGroups()) throw invalid('Too many groups are turned off', 'groups');
+    return Array.from(next);
+  }
+
   // ---- The service --------------------------------------------------------
 
   function createVaultService(options) {
     const opts = options || {};
     const now = typeof opts.now === 'function' ? opts.now : () => Date.now();
+    const optsIterations = opts.exportIterations;
     let storeInstance = opts.store || null;
     let policy = null;
     let cache = null; // { db, rev, vaultKey, restored, damagedRevs }
@@ -1462,34 +1587,48 @@
 
     // ---- Entries ----------------------------------------------------------
 
-    function viewsOfKind(db, kind, includeHidden) {
-      return model().listEntries(db).filter((view) => view.kind === kind && !view.inRecycleBin
-        && (includeHidden || siteMatch().isAgentVisible(view)));
+    /** The groups agents may not use: a Set of group ids, from meta. */
+    async function deniedGroups() {
+      return new Set((await store().readMeta()).agentDeniedGroups);
     }
 
-    function findView(db, id, kind, includeHidden) {
+    // Whether agents may use a view: outside the Recycle Bin (checked by
+    // the callers), not BrowserHideEntry, and not in a group turned off.
+    function agentMayUse(view, denied) {
+      return siteMatch().isAgentVisible(view) && !model().inDeniedGroup(view, denied);
+    }
+
+    // Views of one kind outside the Recycle Bin: with includeHidden, all of
+    // them (the Vault page's own reads); otherwise only those agents may
+    // use, denied being the groups turned off.
+    function viewsOfKind(db, kind, includeHidden, denied) {
+      return model().listEntries(db).filter((view) => view.kind === kind && !view.inRecycleBin
+        && (includeHidden || agentMayUse(view, denied)));
+    }
+
+    function findView(db, id, kind, includeHidden, denied) {
       const wanted = typeof id === 'string' ? id.toLowerCase() : '';
       if (!/^[0-9a-f]{32}$/.test(wanted)) return null;
-      return viewsOfKind(db, kind, includeHidden).find((view) => view.id === wanted) || null;
+      return viewsOfKind(db, kind, includeHidden, denied).find((view) => view.id === wanted) || null;
     }
 
-    function pageExtras(view) {
+    function pageExtras(view, denied) {
       return {
-        hiddenFromAgents: siteMatch().isHiddenFromAgents(view.customData),
+        hiddenFromAgents: !agentMayUse(view, denied),
         modified: view.modified,
       };
     }
 
-    function pageLogin(view) {
-      return Object.assign(model().loginMetadata(view), pageExtras(view), {
+    function pageLogin(view, denied) {
+      return Object.assign(model().loginMetadata(view), pageExtras(view, denied), {
         exactOnly: siteMatch().isExactOnly(view.customData),
         // The saved websites as written, scheme and port included.
         sites: siteMatch().siteUrls(view.fields).map((url) => url.slice(0, MAX_PAGE_SITE_LENGTH)),
       });
     }
 
-    function pageCard(view) {
-      return Object.assign(model().cardMetadata(view), pageExtras(view));
+    function pageCard(view, denied) {
+      return Object.assign(model().cardMetadata(view), pageExtras(view, denied));
     }
 
     function checkExpected(view, input) {
@@ -1501,15 +1640,17 @@
     /**
      * Logins agents may use, as { id, title, domain, domains, username,
      * hasOneTimeCode, group }. With forVaultPage, entries hidden from
-     * agents too, each with hiddenFromAgents, exactOnly and modified; for
-     * the Vault page only. No vault: an empty list.
+     * agents too, each with hiddenFromAgents (BrowserHideEntry, or a group
+     * turned off), exactOnly and modified; for the Vault page only. No
+     * vault: an empty list.
      */
     async function listLogins(options) {
       const open = await openOrNone();
       if (!open) return ok({ logins: [], state: STATE.NONE });
       const forPage = !!(options && options.forVaultPage);
-      const logins = viewsOfKind(open.db, model().KIND.LOGIN, forPage)
-        .map((view) => (forPage ? pageLogin(view) : model().loginMetadata(view)));
+      const denied = await deniedGroups();
+      const logins = viewsOfKind(open.db, model().KIND.LOGIN, forPage, denied)
+        .map((view) => (forPage ? pageLogin(view, denied) : model().loginMetadata(view)));
       await noteActivity();
       return ok({ logins });
     }
@@ -1519,18 +1660,20 @@
       const open = await openOrNone();
       if (!open) return ok({ cards: [], state: STATE.NONE });
       const forPage = !!(options && options.forVaultPage);
-      const cards = viewsOfKind(open.db, model().KIND.CARD, forPage)
-        .map((view) => (forPage ? pageCard(view) : model().cardMetadata(view)));
+      const denied = await deniedGroups();
+      const cards = viewsOfKind(open.db, model().KIND.CARD, forPage, denied)
+        .map((view) => (forPage ? pageCard(view, denied) : model().cardMetadata(view)));
       await noteActivity();
       return ok({ cards });
     }
 
     // A login agents may use (outside the Recycle Bin, not
-    // BrowserHideEntry) saved for exactly this site with this user name, or
-    // null. A hidden one is never updated: it would still never fill.
-    function sameLogin(db, site, username) {
+    // BrowserHideEntry, not in a group turned off) saved for exactly this
+    // site with this user name, or null. A hidden one is never updated: it
+    // would still never fill.
+    function sameLogin(db, site, username, denied) {
       const name = String(username || '').trim();
-      return viewsOfKind(db, model().KIND.LOGIN, false).find((view) => {
+      return viewsOfKind(db, model().KIND.LOGIN, false, denied).find((view) => {
         if (model().fieldText(view.fields, 'UserName') !== name) return false;
         return siteMatch().siteUrls(view.fields).some((url) => siteMatch().siteUrlFor(url) === site);
       }) || null;
@@ -1542,8 +1685,9 @@
      * new login fills its own host only unless allowSubdomains is true. A
      * login agents may use, already saved for this site and user name, is
      * updated instead (its old values go to history), and keeps how it
-     * matches unless allowSubdomains is true. One marked BrowserHideEntry
-     * is left as it is, and a new login is saved beside it.
+     * matches unless allowSubdomains is true. One agents may not use
+     * (BrowserHideEntry, or in a group turned off) is left as it is, and a
+     * new login is saved beside it.
      * Returns { id, created, updated, login (metadata), turnedOn }.
      */
     async function saveLogin(origin, input) {
@@ -1553,7 +1697,7 @@
       if (typeof data.password !== 'string' || data.password === '') throw invalid('A password is required', 'password');
       data.url = site;
       const open = await requireOpen();
-      const existing = sameLogin(open.db, site, data.username);
+      const existing = sameLogin(open.db, site, data.username, await deniedGroups());
       let id = existing ? existing.id : '';
       await mutate(open, (db) => {
         if (existing) {
@@ -1657,7 +1801,8 @@
     async function resolveLogin(url, options) {
       const opts = options || {};
       const open = await requireOpen();
-      const result = siteMatch().resolveLogin(viewsOfKind(open.db, model().KIND.LOGIN, false), url, {
+      const denied = await deniedGroups();
+      const result = siteMatch().resolveLogin(viewsOfKind(open.db, model().KIND.LOGIN, false, denied), url, {
         id: typeof opts.itemId === 'string' ? opts.itemId.toLowerCase() : opts.itemId,
         requireUnique: opts.requireUnique === true,
       });
@@ -1687,7 +1832,7 @@
 
     async function agentCard(id) {
       const open = await requireOpen();
-      const view = findView(open.db, id, model().KIND.CARD, false);
+      const view = findView(open.db, id, model().KIND.CARD, false, await deniedGroups());
       if (!view) throw vaultError('payment_method_not_found', 'No saved card has that id');
       return view;
     }
@@ -1768,6 +1913,198 @@
       return ok({ id: view.id, field, value });
     }
 
+    // ---- Import, export and the groups agents may use --------------------
+
+    /**
+     * The groups of the vault for the Vault page, outside the Recycle Bin,
+     * root first: [{ id, name, depth, parentId, entries, agents }], agents
+     * false for a group turned off. For the Vault page only.
+     */
+    async function agentGroups() {
+      const open = await requireOpen();
+      const denied = await deniedGroups();
+      const groups = model().groupTree(open.db).map((group) => Object.assign(group, { agents: !denied.has(group.id) }));
+      return ok({ groups });
+    }
+
+    /**
+     * Turns groups on or off for agents: choices [{ id, agents }]. Groups
+     * not named keep their setting. Needs the vault unlocked.
+     */
+    async function setAgentGroups(choices) {
+      const checked = groupChoicesOf(choices);
+      await requireOpen();
+      const meta = await store().updateMeta((next) => {
+        next.agentDeniedGroups = withChoices(next.agentDeniedGroups, checked);
+        return next;
+      });
+      broadcast((await store().readRev()) || 0);
+      await noteActivity();
+      return ok({ turnedOff: meta.agentDeniedGroups.length });
+    }
+
+    /**
+     * What an import would meet, for its preview: given the file's entry
+     * and group ids, { vaultEmpty (the import would adopt the file whole),
+     * existing (how many of the entries the vault already holds), rootId
+     * (the vault root, where the file's top level lands in a merge),
+     * denied (those groups, and the vault root, that are turned off) }.
+     * With no vault yet, an empty vault's answer.
+     */
+    async function importPreview(input) {
+      const entryIds = idListOf(input && input.entryIds, 'entryIds', MAX_PREVIEW_IDS);
+      const groupIds = idListOf(input && input.groupIds, 'groupIds', MAX_PREVIEW_IDS);
+      const open = await openOrNone();
+      if (!open) return ok({ vaultEmpty: true, existing: 0, rootId: '', denied: [] });
+      const held = new Set(engine().entryIds(open.db));
+      const denied = await deniedGroups();
+      const rootId = engine().idOf(open.db.getDefaultGroup());
+      const asked = new Set(groupIds.concat([rootId]));
+      return ok({
+        vaultEmpty: held.size === 0,
+        existing: entryIds.filter((id) => held.has(id)).length,
+        rootId,
+        denied: Array.from(asked).filter((id) => denied.has(id)),
+      });
+    }
+
+    // An adoption's numbers, in the shape mergeInto reports.
+    function adoptionStats(db) {
+      const total = engine().entryIds(db).length;
+      const bin = engine().recycleBin(db);
+      return {
+        added: total,
+        updated: 0,
+        unchanged: 0,
+        moved: 0,
+        inRecycleBin: bin ? Array.from(bin.allEntries()).length : 0,
+        skippedRecycleBin: 0,
+        groupsAdded: Math.max(0, engine().groupIds(db).length - 1),
+        total,
+      };
+    }
+
+    /**
+     * Brings in a .kdbx file an extension page opened: input { transfer
+     * (the transfer copy, base64), key (its one-time key, base64), groups
+     * ([{ id, agents }] for the file's groups; the file's root stands for
+     * its top level) }. Adopts the file into a vault with no entry, else
+     * merges it (see the file comment). Returns { adopted, added, updated,
+     * unchanged, moved, inRecycleBin, skippedRecycleBin, groupsAdded,
+     * total, turnedOn }. Needs the vault unlocked.
+     */
+    async function importVault(input) {
+      const opts = input || {};
+      const choices = groupChoicesOf(opts.groups);
+      const bytes = bytesFromBase64(opts.transfer, engine().MAX_TRANSFER_BYTES, 'transfer');
+      const key = bytesFromBase64(opts.key, engine().VAULT_KEY_BYTES, 'key');
+      if (key.length !== engine().VAULT_KEY_BYTES) throw invalid('Expected the one-time key', 'key');
+      let open;
+      let imported;
+      try {
+        open = await requireOpen();
+        imported = await engine().openTransfer(bytes, key);
+      } finally {
+        key.fill(0);
+      }
+      const adopt = engine().entryIds(open.db).length === 0;
+      const rootId = engine().idOf(open.db.getDefaultGroup());
+      const importRootId = engine().idOf(imported.getDefaultGroup());
+      // In a merge, the file's top level lands in the vault's.
+      const rename = (id) => (!adopt && id === importRootId ? rootId : id);
+      const turnedOff = choices.filter((choice) => !choice.agents);
+      // Turned off first, so a failure past this point leaves them off.
+      if (turnedOff.length) {
+        await store().updateMeta((meta) => {
+          meta.agentDeniedGroups = withChoices(meta.agentDeniedGroups, turnedOff, rename);
+          return meta;
+        });
+      }
+      let stats;
+      if (adopt) {
+        stats = adoptionStats(imported);
+        engine().useVaultKey(imported, open.vaultKey);
+        await commit({ db: imported, rev: open.rev, vaultKey: open.vaultKey, restored: null, damagedRevs: open.damagedRevs });
+      } else {
+        await mutate(open, (db) => {
+          stats = engine().mergeInto(db, imported, { includeRecycleBin: false });
+        });
+      }
+      // Then exactly what the person chose. An adopted file replaces every
+      // group the vault had, so only its own choices are kept.
+      try {
+        await store().updateMeta((meta) => {
+          meta.agentDeniedGroups = withChoices(adopt ? [] : meta.agentDeniedGroups, choices, rename);
+          return meta;
+        });
+      } catch (error) {
+        console.warn('[FSB vault] the import\'s group choices were not all kept:', errorLabel(error));
+      }
+      const denied = await deniedGroups();
+      const turnedOn = [];
+      if (viewsOfKind(cache.db, model().KIND.LOGIN, false, denied).length > 0 && await turnOnOnce(AUTO_ON.LOGIN)) turnedOn.push(AUTO_ON.LOGIN);
+      if (viewsOfKind(cache.db, model().KIND.CARD, false, denied).length > 0 && await turnOnOnce(AUTO_ON.PAYMENTS)) turnedOn.push(AUTO_ON.PAYMENTS);
+      return ok(Object.assign({ adopted: adopt }, stats, { turnedOn }));
+    }
+
+    /**
+     * A KeePassXC-ready copy of the vault for the Vault page to download:
+     * input { pin (the vault's PIN, checked and counted as an unlock try),
+     * password (the export's, at least
+     * FsbKdbxEngine.MIN_EXPORT_PASSWORD_LENGTH characters), keyFile (true
+     * for a new .keyx as well) }. Returns { file (the .kdbx, base64),
+     * keyFile (the .keyx, base64, or null), entries, version }. Records the
+     * export in meta. Secrets: the file is encrypted; the key file opens it
+     * with the password, so both go to FSB's Vault page only.
+     */
+    async function exportVault(input) {
+      const opts = input || {};
+      const password = opts.password;
+      if (typeof password !== 'string' || password.length < engine().MIN_EXPORT_PASSWORD_LENGTH
+          || password.length > MAX_EXPORT_PASSWORD_LENGTH) {
+        throw invalid('The export password must be at least ' + engine().MIN_EXPORT_PASSWORD_LENGTH + ' characters', 'password');
+      }
+      const open = await requireOpen();
+      const record = await store().readVault();
+      if (!record) throw await missingVault();
+      const pinText = keys().checkUnlockPin(opts.pin, record.pinLength);
+      (await vaultKeyForPin(pinText, record)).fill(0);
+      // The open copy, which is the newest file that opens.
+      const internal = await engine().saveInternal(open.db);
+      const keyFile = opts.keyFile === true ? await engine().createKeyFile() : null;
+      let exported;
+      try {
+        exported = await engine().exportCopy(internal, open.vaultKey, {
+          password,
+          keyFile,
+          iterations: Number.isInteger(optsIterations) ? optsIterations : undefined,
+        });
+      } catch (error) {
+        if (keyFile) keyFile.fill(0);
+        throw error;
+      }
+      const result = {
+        file: bytesToBase64(exported.bytes),
+        keyFile: keyFile ? bytesToBase64(keyFile) : null,
+        entries: exported.entries,
+        version: exported.version,
+      };
+      if (keyFile) keyFile.fill(0);
+      try {
+        await store().updateMeta((meta) => {
+          meta.lastExportAt = now() || 1;
+          meta.changesSinceExport = 0;
+          return meta;
+        });
+      } catch (error) {
+        // The file is good; only the date of this backup is not kept.
+        console.warn('[FSB vault] the export was not recorded:', errorLabel(error));
+      }
+      broadcast(record.rev);
+      await noteActivity();
+      return ok(result);
+    }
+
     /** Sets the idle lock: minutes after the last use (1 to 1440), or 0 for off. */
     async function setIdleLock(minutes) {
       // A number, or the digits a <select> gives; nothing else reads as 0.
@@ -1837,6 +2174,11 @@
       cardForEdit: (id) => operation(() => cardForEdit(id)),
       reveal: (id, kind, field, pin) => operation(() => reveal(id, kind, field, pin)),
       setIdleLock: (minutes) => operation(() => setIdleLock(minutes)),
+      agentGroups: () => operation(agentGroups),
+      setAgentGroups: (choices) => operation(() => setAgentGroups(choices)),
+      importPreview: (input) => operation(() => importPreview(input)),
+      importVault: (input) => operation(() => importVault(input)),
+      exportVault: (input) => operation(() => exportVault(input)),
       legacySummary: () => operation(async () => ok({ legacy: await legacySummary() })),
       convertLegacy: (secret, options) => operation(() => convertLegacy(secret, options)),
       deleteLegacy: (options) => operation(() => deleteLegacy(options)),
@@ -1908,6 +2250,11 @@
     deleteCard: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteCard(args.id) },
     reveal: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.reveal(args.id, args.kind, args.field, args.pin) },
     setIdleLock: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.setIdleLock(args.minutes) },
+    agentGroups: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.agentGroups() },
+    setAgentGroups: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.setAgentGroups(args.groups) },
+    importPreview: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.importPreview({ entryIds: args.entryIds, groupIds: args.groupIds }) },
+    importVault: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.importVault({ transfer: args.transfer, key: args.key, groups: args.groups }) },
+    exportVault: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.exportVault({ pin: args.pin, password: args.password, keyFile: args.keyFile === true }) },
     legacySummary: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.legacySummary() },
     convertLegacy: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.convertLegacy(args.secret, { newPin: args.newPin }) },
     deleteLegacy: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteLegacy({ confirm: args.confirm === true }) },

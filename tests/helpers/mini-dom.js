@@ -3,7 +3,8 @@
 /**
  * A small DOM for page tests that run real extension page scripts in a vm
  * context: elements parsed from real HTML, with ids, classes, attributes,
- * dataset, hidden, value, checked, disabled, text, focus, events that
+ * dataset, hidden, value, checked (a radio button unchecks the others of
+ * its name), disabled, text, focus, events that
  * bubble to the document, closest() and querySelectorAll() for simple
  * selectors (tag, #id, .class, [attr] and [attr="value"], comma lists).
  *
@@ -109,6 +110,10 @@ class Node {
     if (index >= 0) this.childNodes.splice(index, 1);
     child.parentNode = null;
     return child;
+  }
+
+  remove() {
+    if (this.parentNode) this.parentNode.removeChild(this);
   }
 
   contains(node) {
@@ -249,11 +254,21 @@ class Element extends Node {
 
   click() {
     if (this.disabled) return false;
-    if (this.tagName === 'INPUT' && (this.type === 'checkbox' || this.type === 'radio')) {
-      this.checked = this.type === 'radio' ? true : !this.checked;
+    const toggles = this.tagName === 'INPUT' && (this.type === 'checkbox' || this.type === 'radio');
+    const before = toggles ? this.checked : null;
+    if (toggles && this.type === 'radio') {
+      // A radio button unchecks the others of its name.
+      const name = this.getAttribute('name');
+      if (name) {
+        Element.prototype.querySelectorAll.call(this.ownerDocument, 'input[name="' + name + '"]')
+          .forEach((other) => { if (other !== this) other.checked = false; });
+      }
+      this.checked = true;
+    } else if (toggles) {
+      this.checked = !this.checked;
     }
     const result = dispatch(this, makeEvent('click'));
-    if (this.tagName === 'INPUT' && this.type === 'checkbox') dispatch(this, makeEvent('change'));
+    if (toggles && this.checked !== before) dispatch(this, makeEvent('change'));
     return result;
   }
 

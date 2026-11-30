@@ -428,7 +428,8 @@ async function checkPagePort() {
   const sideStatus = await portCall(vault, SENDERS.sidePanel, 'status');
   check(sideStatus.reply.ok && sideStatus.reply.state === 'unlocked', 'the side panel reads the status');
   for (const op of ['reveal', 'listLogins', 'listCards', 'loginForEdit', 'saveLogin', 'updateLogin', 'deleteLogin', 'saveCard',
-    'reset', 'changePin', 'deleteLegacy', 'convertLegacy', 'acknowledgeRestore', 'setIdleLock']) {
+    'reset', 'changePin', 'deleteLegacy', 'convertLegacy', 'acknowledgeRestore', 'setIdleLock',
+    'exportVault', 'importVault', 'importPreview', 'agentGroups', 'setAgentGroups']) {
     const side = await portCall(vault, SENDERS.sidePanel, op, { id: saved.reply.id, kind: 'login', field: 'password', pin: '123456', confirm: true });
     check(side.reply.ok === false && side.reply.errorCode === 'invalid_request' && side.reply.reason === 'op' && hasNoSecret(side.reply),
       'the side panel may not call ' + op);
@@ -474,9 +475,10 @@ async function checkPagePort() {
   check(sideLock.reply.ok && sideLock.reply.state === 'locked', 'and locks');
 
   const pageCalls = plain(serviceApi.PAGE_CALLS).slice().sort();
-  check(sameJson(pageCalls, ['acknowledgeRestore', 'cardForEdit', 'changePin', 'convertLegacy', 'deleteCard', 'deleteLegacy', 'deleteLogin',
-    'listCards', 'listLogins', 'legacySummary', 'lock', 'loginForEdit', 'reset', 'reveal', 'saveCard', 'saveLogin', 'setIdleLock', 'setup',
-    'status', 'unlock', 'updateCard', 'updateLogin'].sort()), 'the page calls are exactly these; fills are not among them');
+  check(sameJson(pageCalls, ['acknowledgeRestore', 'agentGroups', 'cardForEdit', 'changePin', 'convertLegacy', 'deleteCard', 'deleteLegacy',
+    'deleteLogin', 'exportVault', 'importPreview', 'importVault', 'listCards', 'listLogins', 'legacySummary', 'lock', 'loginForEdit', 'reset',
+    'reveal', 'saveCard', 'saveLogin', 'setAgentGroups', 'setIdleLock', 'setup', 'status', 'unlock', 'updateCard', 'updateLogin'].sort()),
+  'the page calls are exactly these; fills are not among them');
 }
 
 // ---- 1. Production constants ---------------------------------------------
@@ -768,12 +770,20 @@ async function checkStore() {
   check(plain(await store.readMeta()).restored === null, 'the next new file clears a seen notice');
   await store.updateMeta((meta) => Object.assign(meta, { restored: { rev: 'x' } }));
   check(plain(await store.readMeta()).restored === null, 'a damaged restore notice reads as none');
-  await store.updateMeta((meta) => Object.assign(meta, { idleLockMinutes: 15, lastExportAt: 5, autoEnabled: { enableLogin: 9 }, restored: { rev: 4 }, legacySettledAt: 7, legacyPinKeptAt: 8 }));
+  const groupA = 'aa'.repeat(16);
+  const groupB = 'bb'.repeat(16);
+  await store.updateMeta((meta) => Object.assign(meta, {
+    idleLockMinutes: 15, lastExportAt: 5, autoEnabled: { enableLogin: 9 }, restored: { rev: 4 }, legacySettledAt: 7, legacyPinKeptAt: 8,
+    agentDeniedGroups: [groupA, groupA.toUpperCase(), 'not-a-group', 7, groupB],
+  }));
   check(plain(await store.readMeta()).legacySettledAt === 7, 'meta keeps when the earlier vault settled');
   check(plain(await store.readMeta()).legacyPinKeptAt === 8, "meta keeps when the vault took the earlier vault's PIN");
+  check(sameJson(plain(await store.readMeta()).agentDeniedGroups, [groupA, groupB]),
+    'meta keeps the groups agents may not use, as distinct lowercase ids, and nothing else in that list');
   await store.deleteVault();
   check(sameJson(idb.keys(DB, STORE), ['meta']) && sameJson(plain(await store.readMeta()), {
     id: 'meta', lastExportAt: 0, changesSinceExport: 0, autoEnabled: {}, idleLockMinutes: 15, restored: null, legacySettledAt: 0, legacyPinKeptAt: 0,
+    agentDeniedGroups: [],
   }), 'deleting the vault removes it, its head and the throttle, and meta keeps only the idle lock');
   check((await store.readRev()) === null, 'with no head left');
 

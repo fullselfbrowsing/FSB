@@ -5048,104 +5048,11 @@
   "panel_73db33085e": {
     "message": "아직 백업이 없습니다"
   },
-  "panel_1dd16b4036": {
-    "message": "이전 FSB 보관함에 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 PIN을 입력하면 새 보관함으로 옮깁니다. PIN은 그대로 유지됩니다.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_51ea35b2a0": {
-    "message": "이전 FSB 보관함에 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 암호 문구를 입력해 새 보관함으로 옮긴 다음 PIN을 선택하세요.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_7642815450": {
-    "message": "이전 FSB 보관함에 로그인 $LOGINS$개가 있습니다. 새 보관함으로 옮긴 다음 PIN을 선택하세요.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c62ce45c9f": {
-    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 PIN을 입력하면 이 보관함에 추가합니다.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_07dec83a1f": {
-    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 암호 문구를 입력하면 이 보관함에 추가합니다.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_0426d6d861": {
-    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개가 있습니다. 이 보관함에 추가하세요.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_00f9786ebf": {
-    "message": "로그인 $LOGINS$개와 카드 $CARDS$개를 옮겼습니다. 이전 보관함은 지워졌습니다.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_83be31d556": {
-    "message": "항목 $MOVED$개를 옮겼습니다. $KEPT$개는 읽을 수 없어 이전 보관함에 남아 있습니다.",
-    "placeholders": {
-      "moved": {
-        "content": "$1"
-      },
-      "kept": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_3bbc12a71a": {
     "message": "이전 FSB 보관함을 아직 옮기지 못했습니다. 잃어버린 것은 없습니다. 다시 시도하세요."
   },
   "panel_ad97d73457": {
     "message": "이전 FSB 보관함이 손상되어 FSB가 읽을 수 없습니다."
-  },
-  "panel_1270c64640": {
-    "message": "이전 FSB 보관함을 삭제할까요? 로그인 $LOGINS$개와 카드 $CARDS$개가 사라집니다.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_8f75f321f9": {
     "message": "이전 FSB 보관함의 암호 문구를 입력하세요"
@@ -5229,22 +5136,6 @@
       }
     }
   },
-  "panel_5206df3e7c": {
-    "message": "PIN이 올바르지 않습니다 · $COUNT$회 남음",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c983393b7b": {
-    "message": "암호 문구가 올바르지 않습니다 · $COUNT$회 남음",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_14821469e2": {
     "message": "보관함을 만들었습니다"
   },
@@ -5265,17 +5156,6 @@
   },
   "panel_9fd7de7619": {
     "message": "보관함 삭제"
-  },
-  "panel_4812730731": {
-    "message": "보관함을 삭제할까요? 로그인 $LOGINS$개와 카드 $CARDS$개가 이 브라우저에서 삭제됩니다. 보관하려면 먼저 .kdbx 파일로 내보내세요.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_fb68f37005": {
     "message": "보관함을 삭제했습니다"
@@ -5399,5 +5279,357 @@
   },
   "panel_99948a9441": {
     "message": "FSB는 잊어버린 PIN을 복구할 수 없습니다. 백업이 필요하면 내보낸 파일을 보관하세요."
+  },
+  "panel_3f265b354e": {
+    "message": "이전 FSB 보관함에 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 PIN을 입력하면 새 보관함으로 옮깁니다. PIN은 그대로 유지됩니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_b580a134c3": {
+    "message": "이전 FSB 보관함에 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 암호 문구를 입력해 새 보관함으로 옮긴 다음 PIN을 선택하세요.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_9aeae0cd1a": {
+    "message": "이전 FSB 보관함에 로그인 $LOGINS$개가 있습니다. 새 보관함으로 옮긴 다음 PIN을 선택하세요.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c7645e61e9": {
+    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 PIN을 입력하면 이 보관함에 추가합니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_f9fdf0aa1b": {
+    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 암호 문구를 입력하면 이 보관함에 추가합니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_c274c62ac9": {
+    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개가 있습니다. 이 보관함에 추가하세요.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c32b7aeab4": {
+    "message": "로그인 $LOGINS$개와 카드 $CARDS$개를 옮겼습니다. 이전 보관함은 지워졌습니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "항목 $MOVED$개를 옮겼습니다. $KEPT$개는 읽을 수 없어 이전 보관함에 남아 있습니다.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_51dc53283c": {
+    "message": "이전 FSB 보관함을 삭제할까요? 로그인 $LOGINS$개와 카드 $CARDS$개가 사라집니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "PIN이 올바르지 않습니다 · $COUNT$회 남음",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "암호 문구가 올바르지 않습니다 · $COUNT$회 남음",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "보관함을 삭제할까요? 이 브라우저에서 삭제될 항목: $COUNT$개. 보관하려면 먼저 .kdbx 파일로 내보내세요.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "열기"
+  },
+  "panel_ae5c1e556e": {
+    "message": "데이터베이스를 여는 중..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "가져오는 중..."
+  },
+  "panel_639e45361b": {
+    "message": "내보내는 중..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "로그인: $LOGINS$개. 카드: $CARDS$개. 일회용 코드: $CODES$개.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "메모 같은 기타 항목: $COUNT$개. FSB는 보관하지만 입력에는 쓰지 않습니다.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "이미 보관함에 있는 항목: $COUNT$개. FSB는 각 항목의 최신 사본을 유지하고 이전 사본은 기록에 남깁니다.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "웹사이트가 없는 항목: $COUNT$개. 웹사이트를 추가하면 FSB가 입력합니다.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "KeePassXC에서 브라우저 확장 프로그램에 숨긴 항목: $COUNT$개. FSB는 목록에 표시하거나 입력하지 않습니다.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "휴지통에 있는 항목: $COUNT$개. FSB는 보관하지만 목록에 표시하거나 입력하지 않습니다.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "휴지통에 있는 항목: $COUNT$개. FSB는 이 항목을 가져오지 않습니다.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "가져오기 완료. 추가됨: $ADDED$개. 업데이트됨: $UPDATED$개. 변경 없음: $UNCHANGED$개.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "그룹에 없는 항목"
+  },
+  "panel_212a830809": {
+    "message": "이름 없는 그룹"
+  },
+  "panel_e0423c2c36": {
+    "message": "그룹을 저장했습니다"
+  },
+  "panel_262ba1b152": {
+    "message": "비밀번호 또는 키 파일이 올바르지 않습니다. YubiKey가 필요한 데이터베이스는 FSB에서 열 수 없습니다."
+  },
+  "panel_0dcdfc9785": {
+    "message": "해당 키 파일을 읽을 수 없습니다."
+  },
+  "panel_ddd928f0a2": {
+    "message": "이 파일은 KeePass 데이터베이스가 아닙니다."
+  },
+  "panel_60ed64189b": {
+    "message": "이 데이터베이스는 FSB가 열 수 없는 Twofish 암호화를 사용합니다. KeePassXC에서 AES-256 또는 ChaCha20으로 바꾸고 저장한 다음 다시 시도하세요."
+  },
+  "panel_17cfc1ea55": {
+    "message": "이 데이터베이스는 FSB가 읽을 수 없는 설정을 사용합니다. KeePassXC에서 기본 암호화 설정으로 저장한 다음 다시 시도하세요."
+  },
+  "panel_0deb7964a5": {
+    "message": "이 데이터베이스의 키 설정은 FSB가 허용하는 것보다 많은 메모리나 시간이 필요합니다. KeePassXC의 데이터베이스 설정에서 낮춘 다음 다시 시도하세요."
+  },
+  "panel_8aa9589072": {
+    "message": "이 파일은 너무 큽니다. FSB는 최대 $SIZE$MB 파일을 가져옵니다.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "이 데이터베이스가 손상되어 FSB가 읽을 수 없습니다."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB가 이 페이지에서 데이터베이스를 열지 못했습니다. 페이지를 새로고침하고 다시 시도하세요."
+  },
+  "panel_e8670a5dfa": {
+    "message": "먼저 비밀번호를 저장한 다음 확인란을 선택하세요."
+  },
+  "panel_0f6dee62cb": {
+    "message": "$COUNT$자 이상 입력하세요",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "비밀번호가 일치하지 않습니다"
+  },
+  "panel_8bcf43df05": {
+    "message": "다운로드에 $FILE$(으)로 저장했습니다. 포함된 항목: $COUNT$개.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_2c42fa1a82": {
+    "message": "여기서 추가하거나 KeePassXC 또는 다른 KeePass 앱의 .kdbx 파일을 가져오세요."
+  },
+  "panel_f6cf7fe95c": {
+    "message": ".kdbx 가져오기"
+  },
+  "panel_d05d439eba": {
+    "message": ".kdbx 내보내기"
+  },
+  "panel_a1ed5e292c": {
+    "message": "에이전트가 사용할 수 있는 그룹"
+  },
+  "panel_a6bd365457": {
+    "message": "KeePass 데이터베이스 가져오기"
+  },
+  "panel_0b10185960": {
+    "message": "데이터베이스 비밀번호"
+  },
+  "panel_f88e601f3c": {
+    "message": "키 파일 (선택 사항)"
+  },
+  "panel_b6b3749d73": {
+    "message": "키 파일 선택"
+  },
+  "panel_6f640f899b": {
+    "message": "키 파일 제거"
+  },
+  "panel_8f70f8188e": {
+    "message": "이 데이터베이스에 키 파일을 쓰는 경우에만 선택하세요."
+  },
+  "panel_fbac192d47": {
+    "message": "가져온 모든 로그인의 제목, 사이트, 사용자 이름은 에이전트가 볼 수 있습니다."
+  },
+  "panel_4f5f70029d": {
+    "message": "에이전트는 선택한 그룹의 로그인과 카드만 목록에 표시하고 입력합니다. 나중에 이 페이지에서 바꿀 수 있습니다."
+  },
+  "panel_ebac41bf6b": {
+    "message": "보관함 내보내기"
+  },
+  "panel_c2612c33ff": {
+    "message": "KeePassXC 및 다른 KeePass 앱에서 열 수 있는 .kdbx 파일을 만듭니다. 파일과 비밀번호가 있으면 누구나 그 안의 모든 로그인과 카드를 읽을 수 있습니다."
+  },
+  "panel_4f6674bf9a": {
+    "message": "파일 비밀번호"
+  },
+  "panel_cd561b966b": {
+    "message": "생성된 비밀번호 사용"
+  },
+  "panel_5700d8c4d3": {
+    "message": "다른 비밀번호 제안"
+  },
+  "panel_a4350baaf0": {
+    "message": "적어 두거나 다른 비밀번호 관리자에 보관하세요. FSB는 저장하지 않으므로 다시 보여 줄 수 없습니다."
+  },
+  "panel_7db7db26d9": {
+    "message": "이 비밀번호를 저장했습니다"
+  },
+  "panel_cb144cccd7": {
+    "message": "내 비밀번호 사용"
+  },
+  "panel_5ac265f396": {
+    "message": "비밀번호 확인"
+  },
+  "panel_695e82aa1e": {
+    "message": "14자 이상. PIN을 재사용하지 마세요."
+  },
+  "panel_92ae8df4ff": {
+    "message": "키 파일(.keyx)도 만들기"
+  },
+  "panel_6c83280668": {
+    "message": ".kdbx 파일과 따로 보관하세요. 열려면 둘 다 필요합니다."
+  },
+  "panel_230b4ed469": {
+    "message": "삭제한 항목은 파일에서 삭제됨으로 표시되지 않습니다. KeePassXC 데이터베이스에 병합하면 항목이 추가되고 업데이트될 뿐, 제거되지는 않습니다."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "내보내려면 PIN을 입력하세요"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "키 파일(.keyx) 저장"
   }
 }

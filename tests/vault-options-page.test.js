@@ -11,8 +11,9 @@
  * with the real locale module, exact maps and catalogs. Their port calls
  * reach a real vault service (extension/vault/vault-service.js) in the
  * service-worker-shaped context, over the fake IndexedDB and chrome APIs,
- * through a port bridge that copies every message as JSON, as Chrome does.
- * The page's timers and Date.now follow one test clock.
+ * through a port bridge that copies every message as JSON, as Chrome does
+ * (tests/helpers/vault-page-harness.js). The page's timers and Date.now
+ * follow one test clock.
  *
  *   1. Wiring: the page loads pin-input.js once, then the client and the
  *      page, before options.js; every id the page uses is in the section;
@@ -48,16 +49,7 @@
  * Run: node tests/vault-options-page.test.js
  */
 
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
-
-const { createServiceWorkerContext, loadVaultLibs, loadVaultModules } = require('./helpers/vault-sw-context');
-const { createFakeChrome, createFakeIndexedDb } = require('./helpers/vault-fakes');
 const { createDocument, makeEvent } = require('./helpers/mini-dom');
-
-const ROOT = path.join(__dirname, '..');
-const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
 let passed = 0;
 let failed = 0;
@@ -72,317 +64,9 @@ function check(cond, msg) {
   }
 }
 
-// ---- The service side ------------------------------------------------------
-
-const swContext = loadVaultModules(loadVaultLibs(createServiceWorkerContext()));
-vm.runInContext(read('extension/config/secure-config.js'), swContext, { filename: 'extension/config/secure-config.js' });
-const serviceApi = swContext.FsbVaultService;
-const storeApi = swContext.FsbVaultStore;
-const SMALL_KDF = Object.freeze({ memKiB: 64, iterations: 2 });
-const EXT = 'fsb-vault-page-test';
-const ORIGIN = 'chrome-extension://' + EXT;
-const VAULT_PAGE_SENDER = { id: EXT, url: ORIGIN + '/ui/control_panel.html#vault', origin: ORIGIN, tab: { id: 9 }, frameId: 0 };
+const { HTML, SECTION, THINK_MS, choosePin, makePage, read } = require('./helpers/vault-page-harness');
 
 const MIXED = JSON.parse(read('tests/fixtures/legacy-vault/mixed-vault.json'));
-
-// ---- The page side ---------------------------------------------------------
-
-const HTML = read('extension/ui/control_panel.html');
-const SECTION = (() => {
-  const start = HTML.indexOf('<section class="content-section" id="vault">');
-  const end = HTML.indexOf('</section>', start);
-  return HTML.slice(start, end + '</section>'.length);
-})();
-const OPTIONS_HELPERS = (() => {
-  const source = read('extension/ui/options.js');
-  return source.slice(0, source.indexOf('// Default settings'));
-})();
-const CATALOGS = {};
-for (const [code, folder] of [['en', 'en'], ['es', 'es']]) {
-  const messages = JSON.parse(read(`extension/_locales/${folder}/messages.json`));
-  CATALOGS[code] = Object.fromEntries(Object.entries(messages).map(([key, value]) => [key, value.message]));
-}
-
-const PAGE_SCRIPTS = [
-  'extension/utils/ui-locale.js',
-  'extension/utils/panel-exact.js',
-  'extension/utils/copy-exact.js',
-  'extension/ui/pin-input.js',
-  'extension/vault/vault-page-client.js',
-  'extension/ui/vault-page.js',
-];
-
-// The time a person takes between steps; it lets the page's short timers
-// (a refresh after a change) run, as they do in a browser.
-const THINK_MS = 150;
-
-function nextTick() {
-  return new Promise((resolve) => setImmediate(resolve));
-}
-
-/**
- * A Vault page over a fresh vault worker. options: fixture (0.9.95 storage
- * to seed), local (chrome.storage.local), extensionId, locale ('en' or
- * 'es'), client (a stand-in for fsbVaultClient, for states the real service
- * cannot reach).
- */
-function makePage(options) {
-  const opts = options || {};
-  const clock = { now: Date.UTC(2026, 10, 30, 9, 0, 0) };
-  const fixture = opts.fixture || null;
-  const chrome = createFakeChrome({
-    local: Object.assign({}, fixture ? fixture.local : {}, opts.local || {}),
-    session: Object.assign({}, fixture ? fixture.session : {}),
-  });
-  chrome.runtime.id = fixture ? fixture.extensionId : (opts.extensionId || EXT);
-  const sender = Object.assign({}, VAULT_PAGE_SENDER, { id: chrome.runtime.id, url: 'chrome-extension://' + chrome.runtime.id + '/ui/control_panel.html#vault', origin: 'chrome-extension://' + chrome.runtime.id });
-  swContext.chrome = chrome;
-  const idb = createFakeIndexedDb();
-  const store = storeApi.createStore(storeApi.createIndexedDbBackend({ indexedDB: idb }));
-  const service = serviceApi.createVaultService({ store, chrome, kdf: SMALL_KDF, now: () => clock.now, listenForAlarms: false });
-
-  const document = createDocument(SECTION);
-  const toasts = [];
-  const sentMessages = [];
-  const portLog = [];
-  const runtimeListeners = [];
-  const storageListeners = [];
-  const bridge = { inflight: 0 };
-
-  // Timers that run only when the test clock moves.
-  const timers = new Map();
-  let timerId = 0;
-  const addTimer = (fn, ms, repeat) => {
-    timerId += 1;
-    timers.set(timerId, { fn, due: clock.now + Math.max(0, Number(ms) || 0), every: repeat ? Math.max(1, Number(ms) || 0) : 0 });
-    return timerId;
-  };
-  const advance = async (ms) => {
-    const target = clock.now + ms;
-    for (;;) {
-      let next = null;
-      for (const [id, timer] of timers) if (timer.due <= target && (!next || timer.due < next[1].due)) next = [id, timer];
-      if (!next) break;
-      const [id, timer] = next;
-      clock.now = Math.max(clock.now, timer.due);
-      if (timer.every) timer.due += timer.every;
-      else timers.delete(id);
-      timer.fn();
-      await idle();
-    }
-    clock.now = target;
-    await idle();
-  };
-
-  // One port: each side's messages reach the other as JSON copies, in order.
-  function connect(info) {
-    bridge.inflight += 1;
-    const queue = [];
-    const ends = {};
-    const deliver = (fn) => {
-      queue.push(fn);
-      setImmediate(() => queue.shift()());
-    };
-    const makeEnd = (name) => ({
-      name,
-      closed: false,
-      messageListeners: [],
-      disconnectListeners: [],
-    });
-    const pageEnd = makeEnd(info && info.name);
-    const swEnd = makeEnd(info && info.name);
-    ends.page = pageEnd;
-    ends.sw = swEnd;
-    const pagePort = {
-      name: pageEnd.name,
-      onMessage: { addListener: (fn) => pageEnd.messageListeners.push(fn) },
-      onDisconnect: { addListener: (fn) => pageEnd.disconnectListeners.push(fn) },
-      postMessage(message) {
-        if (pageEnd.closed) throw new Error('Attempting to use a disconnected port object');
-        const copy = JSON.parse(JSON.stringify(message));
-        portLog.push({ from: 'page', message: copy });
-        deliver(() => { if (!swEnd.closed) swEnd.messageListeners.forEach((fn) => fn(JSON.parse(JSON.stringify(copy)))); });
-      },
-      disconnect() {
-        if (pageEnd.closed) return;
-        pageEnd.closed = true;
-        bridge.inflight -= 1;
-        deliver(() => { if (!swEnd.closed) { swEnd.closed = true; swEnd.disconnectListeners.forEach((fn) => fn()); } });
-      },
-    };
-    const swPort = {
-      name: swEnd.name,
-      sender: JSON.parse(JSON.stringify(sender)),
-      onMessage: { addListener: (fn) => swEnd.messageListeners.push(fn) },
-      onDisconnect: { addListener: (fn) => swEnd.disconnectListeners.push(fn) },
-      postMessage(message) {
-        if (swEnd.closed) throw new Error('Attempting to use a disconnected port object');
-        const copy = JSON.parse(JSON.stringify(message));
-        portLog.push({ from: 'sw', message: copy });
-        deliver(() => { if (!pageEnd.closed) pageEnd.messageListeners.forEach((fn) => fn(JSON.parse(JSON.stringify(copy)))); });
-      },
-      disconnect() {
-        if (swEnd.closed) return;
-        swEnd.closed = true;
-        deliver(() => {
-          if (pageEnd.closed) return;
-          pageEnd.closed = true;
-          bridge.inflight -= 1;
-          pageEnd.disconnectListeners.forEach((fn) => fn());
-        });
-      },
-    };
-    if (pageEnd.name === 'fsb-vault') service.servePort(swPort);
-    return pagePort;
-  }
-
-  // The worker's broadcasts and setting writes reach the page.
-  const sendMessage = chrome.runtime.sendMessage;
-  chrome.runtime.sendMessage = (message) => {
-    const copy = JSON.parse(JSON.stringify(message));
-    setImmediate(() => runtimeListeners.forEach((fn) => fn(copy, { id: chrome.runtime.id })));
-    return sendMessage(message);
-  };
-  const localSet = chrome.storage.local.set;
-  chrome.storage.local.set = async (items) => {
-    const before = chrome.storage.local.snapshot();
-    await localSet(items);
-    const changes = {};
-    for (const [key, value] of Object.entries(items || {})) changes[key] = { oldValue: before[key], newValue: value };
-    setImmediate(() => storageListeners.forEach((fn) => fn(JSON.parse(JSON.stringify(changes)), 'local')));
-  };
-
-  const pageChrome = {
-    runtime: {
-      id: chrome.runtime.id,
-      lastError: undefined,
-      connect,
-      sendMessage(message) {
-        sentMessages.push(JSON.parse(JSON.stringify(message)));
-        return Promise.resolve();
-      },
-      onMessage: { addListener: (fn) => runtimeListeners.push(fn) },
-    },
-    storage: { onChanged: { addListener: (fn) => storageListeners.push(fn) } },
-  };
-
-  const sandbox = {
-    console,
-    document,
-    chrome: pageChrome,
-    showToast: (message, type) => toasts.push({ message, type }),
-    setTimeout: (fn, ms) => addTimer(fn, ms, false),
-    clearTimeout: (id) => timers.delete(id),
-    setInterval: (fn, ms) => addTimer(fn, ms, true),
-    clearInterval: (id) => timers.delete(id),
-    navigator: { languages: ['en-US'] },
-    __clock: clock,
-  };
-  sandbox.globalThis = sandbox;
-  sandbox.window = sandbox;
-  sandbox.self = sandbox;
-  vm.createContext(sandbox);
-  vm.runInContext('Date.now = function () { return __clock.now; };', sandbox);
-  vm.runInContext(OPTIONS_HELPERS, sandbox, { filename: 'extension/ui/options.js' });
-  for (const file of PAGE_SCRIPTS) {
-    vm.runInContext(read(file), sandbox, { filename: file });
-    if (file === 'extension/utils/copy-exact.js') {
-      for (const code of Object.keys(CATALOGS)) sandbox.fsbUiLocale.setCatalog(code, CATALOGS[code]);
-      if (opts.locale && opts.locale !== 'en') sandbox.fsbUiLocale.setOverride(opts.locale);
-    }
-  }
-  if (opts.client) sandbox.fsbVaultClient = opts.client;
-
-  async function idle() {
-    let quiet = 0;
-    for (let i = 0; i < 200000 && quiet < 4; i += 1) {
-      await nextTick();
-      quiet = bridge.inflight === 0 ? quiet + 1 : 0;
-    }
-  }
-
-  const el = (id) => document.getElementById(id);
-  const page = {
-    sandbox,
-    document,
-    service,
-    store,
-    idb,
-    chrome,
-    clock,
-    toasts,
-    sentMessages,
-    portLog,
-    storageListeners,
-    el,
-    idle,
-    advance,
-    vaultPage: sandbox.fsbVaultPage,
-    async open() {
-      sandbox.fsbVaultPage.init();
-      await sandbox.fsbVaultPage.open();
-      await idle();
-    },
-    async click(id) {
-      const node = typeof id === 'string' ? el(id) : id;
-      if (!node) throw new Error('no element ' + id);
-      node.click();
-      await idle();
-      await advance(THINK_MS);
-    },
-    // Types as a person does: up to maxLength, then an input event.
-    async type(id, text) {
-      const node = typeof id === 'string' ? el(id) : id;
-      if (!node) throw new Error('no element ' + id);
-      const max = Number(node.maxLength);
-      node.value = Number.isInteger(max) && max > 0 ? String(text).slice(0, max) : String(text);
-      node.dispatchEvent(makeEvent('input'));
-      await idle();
-      await advance(THINK_MS);
-    },
-    async select(id, value) {
-      const node = el(id);
-      node.value = value;
-      node.dispatchEvent(makeEvent('change'));
-      await idle();
-    },
-    async key(id, key) {
-      const node = typeof id === 'string' ? el(id) : id;
-      node.dispatchEvent(makeEvent('keydown', { key }));
-      await idle();
-    },
-    text: (id) => (el(id) ? el(id).textContent : null),
-    visible: (id) => {
-      const node = el(id);
-      return !!node && node.offsetParent !== null;
-    },
-    lastToast: () => (toasts.length ? toasts[toasts.length - 1].message : null),
-    // Every string the DOM holds: text, attribute values and field values.
-    domStrings() {
-      const out = [];
-      const walk = (node) => {
-        if (node.nodeType === 3) out.push(node.nodeValue);
-        if (node.nodeType !== 1) return;
-        for (const value of node.attributes.values()) out.push(value);
-        if (node._value !== null && node._value !== undefined) out.push(String(node._value));
-        node.childNodes.forEach(walk);
-      };
-      walk(document.body);
-      return out;
-    },
-    holds(secret) {
-      return page.domStrings().some((value) => value.includes(secret));
-    },
-  };
-  return page;
-}
-
-// Fills the new PIN twice; the dialog submits when the second is complete.
-async function choosePin(page, pin, length) {
-  if (length === 8) await page.click('vaultPinLength8');
-  await page.type('vaultPinNewInput', pin);
-  await page.type('vaultPinConfirmInput', pin);
-}
 
 async function addLogin(page, values) {
   await page.type('credModalDomain', values.site || '');
@@ -642,12 +326,16 @@ async function checkEditAndReveal(page) {
   check(page.visible('vaultPinModal') && page.text('vaultPinModalTitle') === 'Enter your PIN to show it'
       && page.visible('vaultPinCurrentGroup') && !page.visible('vaultPinNewGroup') && !page.visible('vaultPinLengthGroup')
       && page.text('vaultPinSubmit') === 'Show', 'Show asks for the PIN');
+  // The PIN dialog submits when the PIN is complete; Enter right after
+  // must not send it again (that would count a second wrong try).
+  const revealsBefore = page.portLog.filter((entry) => entry.from === 'page' && entry.message.op === 'reveal').length;
   await page.type('vaultPinCurrentInput', '000000');
-  await page.click('vaultPinSubmit');
-  check(page.text('vaultPinError') === 'Wrong PIN · 4 tries left' && !page.holds('pw-first-login'),
-    'a wrong PIN shows nothing and counts the try');
+  await page.key('vaultPinCurrentInput', 'Enter');
+  const reveals = page.portLog.filter((entry) => entry.from === 'page' && entry.message.op === 'reveal').length - revealsBefore;
+  check(page.text('vaultPinError') === 'Wrong PIN · tries left: 4' && !page.holds('pw-first-login') && reveals === 1
+      && (await page.service.status()).attemptsLeft === 4,
+  'a wrong PIN shows nothing and counts one try, however it is submitted');
   await page.type('vaultPinCurrentInput', '135790');
-  await page.click('vaultPinSubmit');
   const slot = rows(page, 'credentialsList')[0].querySelector('.vault-secret');
   check(!page.visible('vaultPinModal') && slot.textContent === 'pw-first-login' && slot.hidden === false,
     'the right PIN shows the password');
@@ -685,13 +373,17 @@ async function checkSearchDeleteLock(page) {
   check(page.visible('vaultSearchEmpty'), 'a search with no match says so');
   await page.type('credentialSearch', '');
   const shopRow = rows(page, 'credentialsList').find((row) => row.textContent.includes('bo'));
-  await page.click(shopRow.querySelectorAll('button')[2]);
+  const deleteButton = shopRow.querySelectorAll('button')[2];
+  await page.click(deleteButton);
   check(page.visible('vaultConfirmModal') && page.text('vaultConfirmBody').includes('shop.example.org')
       && page.document.activeElement === page.el('vaultConfirmCancel'), 'Delete asks first, with Cancel focused');
+  await page.click('vaultConfirmCancel');
+  check(!page.visible('vaultConfirmModal') && page.document.activeElement === deleteButton && rows(page, 'credentialsList').length === 2,
+    'Cancel closes the dialog, deletes nothing, and focus returns to the button that opened it');
+  await page.click(deleteButton);
   await page.click('vaultConfirmOk');
   check(!page.visible('vaultConfirmModal') && page.lastToast() === 'Credential deleted' && rows(page, 'credentialsList').length === 1,
     'the login is deleted');
-  check(page.document.activeElement !== null, 'focus returns after the dialog');
 
   console.log('\n--- idle lock ---');
   await page.select('vaultIdleLock', '15');
@@ -722,8 +414,20 @@ async function checkSearchDeleteLock(page) {
   check(page.text('vaultPinModalTitle') === 'Change PIN' && page.visible('vaultPinCurrentGroup') && page.visible('vaultPinNewGroup')
       && page.text('vaultPinCurrentLabel') === 'Current PIN' && page.text('vaultPinNewLabel') === 'New PIN', 'Change PIN asks for both');
   await page.type('vaultPinCurrentInput', '999999');
-  await choosePin(page, '24681357', 8);
-  check(page.text('vaultPinError') === 'Wrong PIN · 4 tries left', 'a wrong current PIN is refused');
+  check(page.document.activeElement === page.el('vaultPinNewInput'), 'a complete current PIN moves on to the new one');
+  const changesBefore = page.portLog.filter((entry) => entry.from === 'page' && entry.message.op === 'changePin').length;
+  await page.click('vaultPinLength8');
+  await page.type('vaultPinNewInput', '24681357');
+  // The last digit submits; an Enter at once, before the answer, must not.
+  const confirmField = page.el('vaultPinConfirmInput');
+  confirmField.value = '24681357';
+  confirmField.dispatchEvent(makeEvent('input'));
+  confirmField.dispatchEvent(makeEvent('keydown', { key: 'Enter' }));
+  await page.idle();
+  await page.advance(THINK_MS);
+  const changes = page.portLog.filter((entry) => entry.from === 'page' && entry.message.op === 'changePin').length - changesBefore;
+  check(page.text('vaultPinError') === 'Wrong PIN · tries left: 4' && changes === 1 && (await page.service.status()).attemptsLeft === 4,
+    'a wrong current PIN is refused, once, even with Enter pressed after the last digit');
   await page.type('vaultPinCurrentInput', '135790');
   await choosePin(page, '24681357', 8);
   check(!page.visible('vaultPinModal') && page.lastToast() === 'PIN changed' && (await page.service.status()).pinLength === 8,
@@ -736,8 +440,8 @@ async function checkSearchDeleteLock(page) {
   console.log('\n--- Delete vault and Forgot PIN ---');
   await page.click('vaultDeleteBtn');
   check(page.text('vaultConfirmTitle') === 'Delete vault'
-      && page.text('vaultConfirmBody') === 'Delete your vault? 1 logins and 1 cards will be deleted from this browser. Export a .kdbx file first if you want to keep them.',
-  'Delete vault names what goes');
+      && page.text('vaultConfirmBody') === 'Delete your vault? Entries that will be deleted from this browser: 2. Export a .kdbx file first if you want to keep them.',
+  'Delete vault names how many entries go');
   await page.click('vaultConfirmCancel');
   check(!page.visible('vaultConfirmModal') && page.text('vaultPillText') === 'Unlocked', 'Cancel keeps it');
   await page.click('vaultLockBtn');
@@ -759,16 +463,16 @@ async function checkLegacy() {
   const legacy = JSON.parse(JSON.stringify(await page.service.status())).legacy;
   check(page.text('vaultStatusText') === 'Your old FSB vault is waiting' && page.visible('legacyVaultPanel') && !page.visible('vaultEmptyState'),
     'the earlier vault waits');
-  check(page.text('legacyVaultSummaryText') === `Your old FSB vault holds ${legacy.logins} logins and ${legacy.cards} cards. Enter its PIN to move them into the new vault. The PIN stays the same.`
+  check(page.text('legacyVaultSummaryText') === `Your old FSB vault holds logins: ${legacy.logins}, cards: ${legacy.cards}. Enter its PIN to move them into the new vault. The PIN stays the same.`
       && page.visible('legacyVaultPinGroup') && page.el('legacyVaultPinInput').maxLength === 4, 'its PIN field has its four digits');
   await page.type('legacyVaultPinInput', '0000');
   await page.click('legacyVaultMoveBtn');
-  check(page.text('legacyVaultError') === 'Wrong PIN · 4 tries left', 'a wrong PIN is refused');
+  check(page.text('legacyVaultError') === 'Wrong PIN · tries left: 4', 'a wrong PIN is refused');
   await page.type('legacyVaultPinInput', MIXED.secret);
   await page.click('legacyVaultMoveBtn');
   const status = JSON.parse(JSON.stringify(await page.service.status()));
   check(status.state === 'unlocked' && status.pinLength === 4 && page.text('vaultPillText') === 'Unlocked', 'the old PIN unlocks the new vault');
-  check(page.visible('legacyVaultDoneRow') && /^(Moved \d+ logins and \d+ cards\. The old vault is erased\.|Moved \d+ items\. \d+ could not be read and stay in the old vault\.)$/.test(page.text('legacyVaultSummaryText')),
+  check(page.visible('legacyVaultDoneRow') && /^(Moved logins: \d+, cards: \d+\. The old vault is erased\.|Items moved: \d+\. Items that could not be read stay in the old vault: \d+\.)$/.test(page.text('legacyVaultSummaryText')),
     'the panel says what moved');
   check(page.visible('vaultPinNudge') && page.text('vaultPinNudgeText') === 'Your PIN has 4 digits, which is easy to guess. Choose a longer one.',
     'a four-digit PIN gets the nudge to choose a longer one');

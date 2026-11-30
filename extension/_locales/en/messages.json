@@ -5048,104 +5048,11 @@
   "panel_73db33085e": {
     "message": "No backup yet"
   },
-  "panel_1dd16b4036": {
-    "message": "Your old FSB vault holds $LOGINS$ logins and $CARDS$ cards. Enter its PIN to move them into the new vault. The PIN stays the same.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_51ea35b2a0": {
-    "message": "Your old FSB vault holds $LOGINS$ logins and $CARDS$ cards. Enter its passphrase to move them into the new vault, then choose a PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_7642815450": {
-    "message": "Your old FSB vault holds $LOGINS$ logins. Move them into the new vault, then choose a PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c62ce45c9f": {
-    "message": "Your old FSB vault still holds $LOGINS$ logins and $CARDS$ cards. Enter its PIN to add them to this vault.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_07dec83a1f": {
-    "message": "Your old FSB vault still holds $LOGINS$ logins and $CARDS$ cards. Enter its passphrase to add them to this vault.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_0426d6d861": {
-    "message": "Your old FSB vault still holds $LOGINS$ logins. Add them to this vault.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_00f9786ebf": {
-    "message": "Moved $LOGINS$ logins and $CARDS$ cards. The old vault is erased.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_83be31d556": {
-    "message": "Moved $MOVED$ items. $KEPT$ could not be read and stay in the old vault.",
-    "placeholders": {
-      "moved": {
-        "content": "$1"
-      },
-      "kept": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_3bbc12a71a": {
     "message": "Your old FSB vault could not be moved yet. Nothing was lost; try again."
   },
   "panel_ad97d73457": {
     "message": "Your old FSB vault is damaged, so FSB can't read it."
-  },
-  "panel_1270c64640": {
-    "message": "Delete the old FSB vault? Its $LOGINS$ logins and $CARDS$ cards will be lost.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_8f75f321f9": {
     "message": "Enter the passphrase of your old FSB vault"
@@ -5229,22 +5136,6 @@
       }
     }
   },
-  "panel_5206df3e7c": {
-    "message": "Wrong PIN · $COUNT$ tries left",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c983393b7b": {
-    "message": "Wrong passphrase · $COUNT$ tries left",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_14821469e2": {
     "message": "Vault created"
   },
@@ -5265,17 +5156,6 @@
   },
   "panel_9fd7de7619": {
     "message": "Delete vault"
-  },
-  "panel_4812730731": {
-    "message": "Delete your vault? $LOGINS$ logins and $CARDS$ cards will be deleted from this browser. Export a .kdbx file first if you want to keep them.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_fb68f37005": {
     "message": "Vault deleted"
@@ -5399,5 +5279,357 @@
   },
   "panel_99948a9441": {
     "message": "FSB can't recover a forgotten PIN. Keep an export if you need a backup."
+  },
+  "panel_3f265b354e": {
+    "message": "Your old FSB vault holds logins: $LOGINS$, cards: $CARDS$. Enter its PIN to move them into the new vault. The PIN stays the same.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_b580a134c3": {
+    "message": "Your old FSB vault holds logins: $LOGINS$, cards: $CARDS$. Enter its passphrase to move them into the new vault, then choose a PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_9aeae0cd1a": {
+    "message": "Your old FSB vault holds logins: $LOGINS$. Move them into the new vault, then choose a PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c7645e61e9": {
+    "message": "Your old FSB vault still holds logins: $LOGINS$, cards: $CARDS$. Enter its PIN to add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_f9fdf0aa1b": {
+    "message": "Your old FSB vault still holds logins: $LOGINS$, cards: $CARDS$. Enter its passphrase to add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_c274c62ac9": {
+    "message": "Your old FSB vault still holds logins: $LOGINS$. Add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c32b7aeab4": {
+    "message": "Moved logins: $LOGINS$, cards: $CARDS$. The old vault is erased.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Items moved: $MOVED$. Items that could not be read stay in the old vault: $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_51dc53283c": {
+    "message": "Delete the old FSB vault? Its logins and cards will be lost. Logins: $LOGINS$. Cards: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "Wrong PIN · tries left: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Wrong passphrase · tries left: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "Delete your vault? Entries that will be deleted from this browser: $COUNT$. Export a .kdbx file first if you want to keep them.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Open"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Opening the database..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "Importing..."
+  },
+  "panel_639e45361b": {
+    "message": "Exporting..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Logins: $LOGINS$. Cards: $CARDS$. One-time codes: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Other entries, such as notes: $COUNT$. FSB keeps them and never fills them.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Already in your vault: $COUNT$. FSB keeps the newer copy of each, and the older one in its history.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Without a website: $COUNT$. FSB fills them once you add one.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "Hidden from browser extensions in KeePassXC: $COUNT$. FSB never lists or fills them.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "In the Recycle Bin: $COUNT$. FSB keeps them and never lists or fills them.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "In the Recycle Bin: $COUNT$. FSB leaves them out.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Import done. Added: $ADDED$. Updated: $UPDATED$. Unchanged: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "Not in a group"
+  },
+  "panel_212a830809": {
+    "message": "Unnamed group"
+  },
+  "panel_e0423c2c36": {
+    "message": "Groups saved"
+  },
+  "panel_262ba1b152": {
+    "message": "Wrong password or key file. Databases that need a YubiKey can't be opened in FSB."
+  },
+  "panel_0dcdfc9785": {
+    "message": "That key file can't be read."
+  },
+  "panel_ddd928f0a2": {
+    "message": "This file is not a KeePass database."
+  },
+  "panel_60ed64189b": {
+    "message": "This database uses Twofish encryption, which FSB can't open. In KeePassXC, switch it to AES-256 or ChaCha20, save, and try again."
+  },
+  "panel_17cfc1ea55": {
+    "message": "This database uses settings FSB can't read. In KeePassXC, save it with the default encryption settings, then try again."
+  },
+  "panel_0deb7964a5": {
+    "message": "This database's key settings need more memory or time than FSB allows. In KeePassXC, lower them under Database Settings, then try again."
+  },
+  "panel_8aa9589072": {
+    "message": "This file is too large. FSB imports files up to $SIZE$ MB.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "This database is damaged, so FSB can't read it."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB could not open the database on this page. Reload the page and try again."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Save the password first, then tick the box."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Use at least $COUNT$ characters",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "The passwords do not match"
+  },
+  "panel_8bcf43df05": {
+    "message": "Saved to your downloads as $FILE$. Entries in it: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_2c42fa1a82": {
+    "message": "Add one here, or import a .kdbx file from KeePassXC or another KeePass app."
+  },
+  "panel_f6cf7fe95c": {
+    "message": "Import .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "Export .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Groups agents can use"
+  },
+  "panel_a6bd365457": {
+    "message": "Import a KeePass database"
+  },
+  "panel_0b10185960": {
+    "message": "Database password"
+  },
+  "panel_f88e601f3c": {
+    "message": "Key file (optional)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Choose key file"
+  },
+  "panel_6f640f899b": {
+    "message": "Remove key file"
+  },
+  "panel_8f70f8188e": {
+    "message": "Only if you use one with this database."
+  },
+  "panel_fbac192d47": {
+    "message": "Agents can see the title, site and username of every login you import."
+  },
+  "panel_4f5f70029d": {
+    "message": "Agents list and fill only the logins and cards in the groups you tick. You can change this later on this page."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Export your vault"
+  },
+  "panel_c2612c33ff": {
+    "message": "Creates a .kdbx file that KeePassXC and other KeePass apps can open. Anyone with the file and its password can read every login and card in it."
+  },
+  "panel_4f6674bf9a": {
+    "message": "File password"
+  },
+  "panel_cd561b966b": {
+    "message": "Use a generated password"
+  },
+  "panel_5700d8c4d3": {
+    "message": "Suggest another"
+  },
+  "panel_a4350baaf0": {
+    "message": "Write it down or keep it in another password manager. FSB does not keep it and cannot show it again."
+  },
+  "panel_7db7db26d9": {
+    "message": "I have saved this password"
+  },
+  "panel_cb144cccd7": {
+    "message": "Use my own password"
+  },
+  "panel_5ac265f396": {
+    "message": "Confirm password"
+  },
+  "panel_695e82aa1e": {
+    "message": "At least 14 characters. Don't reuse your PIN."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Also create a key file (.keyx)"
+  },
+  "panel_6c83280668": {
+    "message": "Keep it apart from the .kdbx file. Both are needed to open it."
+  },
+  "panel_230b4ed469": {
+    "message": "Deleted items are not marked as deleted in the file. Merging it into a KeePassXC database adds and updates entries; it never removes any."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Enter your PIN to export"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Save the key file (.keyx)"
   }
 }

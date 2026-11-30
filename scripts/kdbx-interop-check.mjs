@@ -32,6 +32,18 @@
  *      README) and must read as the committed copies do; and an FSB export
  *      that keepassxc-cli has edited, and so saved with its own writer,
  *      opens with FSB's entries and custom data intact.
+ *   6. The Vault page's export. The vault service itself (vault-service.js
+ *      over the test fakes) saves a login and a card, then exports with the
+ *      PIN and a password the Vault page suggests (vault-io-page.js), with
+ *      and without a .keyx, as the page asks it to. keepassxc-cli opens the
+ *      files it hands back:
+ *        keepassxc-cli ls -q -R -f FSB-vault.kdbx            (password on stdin)
+ *        keepassxc-cli show -q -s -a UserName -a Password -a URL -a otp \
+ *          FSB-vault.kdbx "FSB/Service login"
+ *        keepassxc-cli show -q -s -a CardNumber -a CVV -a Expiry \
+ *          FSB-vault.kdbx "FSB/Service Visa"
+ *        keepassxc-cli ls -q -k FSB-vault.keyx FSB-vault-keyed.kdbx
+ *      and the keyed file does not open with the password alone.
  *   5. KeePassXC's own key settings. A database keepassxc-cli makes with
  *      its one-second benchmark (db-create -t 1000) opens within FSB's
  *      limits, and a wrong password is vault_import_bad_key. The 2.8.0 CLI
@@ -60,6 +72,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 const require = createRequire(import.meta.url);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -68,6 +81,7 @@ const {
   loadVaultLibs,
   loadVaultModules,
 } = require('../tests/helpers/vault-sw-context.js');
+const { createFakeChrome, createFakeIndexedDb } = require('../tests/helpers/vault-fakes.js');
 const fixtures = require('../tests/helpers/kdbx-fixtures.js');
 const totp = require('../extension/vault/totp.js');
 
@@ -533,6 +547,61 @@ async function checkKeepassxcKeySettings(cli, vault, dir) {
   }
 }
 
+// The export the Vault page asks the vault service for, read by KeePassXC.
+async function checkServiceExport(cli, vault, dir) {
+  console.log("\n--- the Vault page's export, read by KeePassXC ---");
+  const { context, engine } = vault;
+  const pin = '135790';
+  const chrome = createFakeChrome({});
+  chrome.runtime.id = 'fsb-interop';
+  const storeApi = context.FsbVaultStore;
+  const service = context.FsbVaultService.createVaultService({
+    store: storeApi.createStore(storeApi.createIndexedDbBackend({ indexedDB: createFakeIndexedDb() })),
+    chrome,
+    kdf: { memKiB: 64, iterations: 2 },
+    listenForAlarms: false,
+    legacySummary: async () => null,
+    exportIterations: EXPORT_ITERATIONS,
+  });
+  await service.setup(pin);
+  const login = { title: 'Service login', username: 'svc@example.com', password: 'fsb-service-password', otp: OTP_SECRET };
+  await service.saveLogin('https://service.example.com/signin', login);
+  await service.saveCard({ nickname: 'Service Visa', cardNumber: '4242424242424242', expiryMonth: '05', expiryYear: '2032', cvv: '135', cardholderName: 'Sam Service' });
+
+  // The password the Vault page suggests: 24 symbols of Crockford base32.
+  const pageContext = createServiceWorkerContext({ allowWasm: false });
+  const ioFile = path.join(ROOT, 'extension', 'vault', 'vault-io-page.js');
+  vm.runInContext(fs.readFileSync(ioFile, 'utf8'), pageContext, { filename: ioFile });
+  const passphrase = pageContext.fsbVaultIo.generatePassphrase();
+  check(/^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){5}$/.test(passphrase), 'the Vault page suggests a 120-bit password');
+
+  const plainResult = JSON.parse(JSON.stringify(await service.exportVault({ pin, password: passphrase })));
+  const file = path.join(dir, 'FSB-vault.kdbx');
+  fs.writeFileSync(file, Buffer.from(plainResult.file, 'base64'));
+  const auth = { args: [], input: [passphrase] };
+  const ls = runCli(cli, ['ls', '-q', '-R', '-f', file], auth);
+  check(ls.status === 0 && listed(ls).includes('FSB/Service login') && listed(ls).includes('FSB/Service Visa'),
+    `${ls.shown}: the export lists the login and the card${ls.status ? ` (${ls.stderr.trim()})` : ''}`);
+  const shown = runCli(cli, ['show', '-q', '-s', '-a', 'UserName', '-a', 'Password', '-a', 'URL', file, 'FSB/Service login'], auth);
+  check(shown.status === 0 && shown.stdout === [login.username, login.password, 'https://service.example.com'].join('\n') + '\n',
+    `${shown.shown}: the login's fields read back`);
+  const otp = runCli(cli, ['show', '-q', '-s', '-a', 'otp', file, 'FSB/Service login'], auth);
+  check(otp.status === 0 && otp.stdout.includes(`secret=${OTP_SECRET}`), 'its one-time-code key reads back');
+  const card = runCli(cli, ['show', '-q', '-s', '-a', 'CardNumber', '-a', 'CVV', '-a', 'Expiry', file, 'FSB/Service Visa'], auth);
+  check(card.status === 0 && card.stdout === ['4242424242424242', '135', '05/2032'].join('\n') + '\n', `${card.shown}: the card reads back`);
+  check(kdbxVersion(file) === '4.0' && engine.inspectHeader(fs.readFileSync(file)).kdf.name === 'argon2d', 'the export is KDBX 4.0 with Argon2d');
+
+  const keyed = JSON.parse(JSON.stringify(await service.exportVault({ pin, password: passphrase, keyFile: true })));
+  const keyedFile = path.join(dir, 'FSB-vault-keyed.kdbx');
+  const keyFile = path.join(dir, 'FSB-vault.keyx');
+  fs.writeFileSync(keyedFile, Buffer.from(keyed.file, 'base64'));
+  fs.writeFileSync(keyFile, Buffer.from(keyed.keyFile, 'base64'));
+  const withKey = runCli(cli, ['ls', '-q', '-k', keyFile, keyedFile], auth);
+  check(withKey.status === 0 && listed(withKey).includes('FSB/'), `${withKey.shown}: the password and the .keyx open it`);
+  const alone = runCli(cli, ['ls', '-q', keyedFile], auth);
+  check(alone.status !== 0, 'the password alone does not');
+}
+
 async function checkCli({ path: cli, expectVersion }) {
   const version = runCli(cli, ['--version']);
   if (version.error || version.status !== 0) {
@@ -551,6 +620,7 @@ async function checkCli({ path: cli, expectVersion }) {
     if (made.ok) await checkMerge(cli, vault, made, dir);
     await checkSparseDatabase(cli, vault, dir);
     await checkKeepassxcKeySettings(cli, vault, dir);
+    await checkServiceExport(cli, vault, dir);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

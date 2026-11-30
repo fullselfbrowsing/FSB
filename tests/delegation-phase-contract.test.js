@@ -192,6 +192,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/vault-service.test.js',
   'node tests/vault-legacy-conversion.test.js',
   'node tests/vault-options-page.test.js',
+  'node tests/vault-io.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

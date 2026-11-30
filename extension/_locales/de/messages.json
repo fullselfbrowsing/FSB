@@ -5048,104 +5048,11 @@
   "panel_73db33085e": {
     "message": "Noch keine Sicherung"
   },
-  "panel_1dd16b4036": {
-    "message": "Dein alter FSB-Tresor enthält $LOGINS$ Anmeldedaten und $CARDS$ Karten. Gib seinen PIN ein, um sie in den neuen Tresor zu verschieben. Der PIN bleibt gleich.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_51ea35b2a0": {
-    "message": "Dein alter FSB-Tresor enthält $LOGINS$ Anmeldedaten und $CARDS$ Karten. Gib seine Passphrase ein, um sie in den neuen Tresor zu verschieben, und wähle dann einen PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_7642815450": {
-    "message": "Dein alter FSB-Tresor enthält $LOGINS$ Anmeldedaten. Verschiebe sie in den neuen Tresor und wähle dann einen PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c62ce45c9f": {
-    "message": "Dein alter FSB-Tresor enthält noch $LOGINS$ Anmeldedaten und $CARDS$ Karten. Gib seinen PIN ein, um sie diesem Tresor hinzuzufügen.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_07dec83a1f": {
-    "message": "Dein alter FSB-Tresor enthält noch $LOGINS$ Anmeldedaten und $CARDS$ Karten. Gib seine Passphrase ein, um sie diesem Tresor hinzuzufügen.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_0426d6d861": {
-    "message": "Dein alter FSB-Tresor enthält noch $LOGINS$ Anmeldedaten. Füge sie diesem Tresor hinzu.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_00f9786ebf": {
-    "message": "$LOGINS$ Anmeldedaten und $CARDS$ Karten verschoben. Der alte Tresor ist gelöscht.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_83be31d556": {
-    "message": "$MOVED$ Einträge verschoben. $KEPT$ konnten nicht gelesen werden und bleiben im alten Tresor.",
-    "placeholders": {
-      "moved": {
-        "content": "$1"
-      },
-      "kept": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_3bbc12a71a": {
     "message": "Dein alter FSB-Tresor konnte noch nicht verschoben werden. Nichts ging verloren; versuch es noch einmal."
   },
   "panel_ad97d73457": {
     "message": "Dein alter FSB-Tresor ist beschädigt, daher kann FSB ihn nicht lesen."
-  },
-  "panel_1270c64640": {
-    "message": "Den alten FSB-Tresor löschen? Seine $LOGINS$ Anmeldedaten und $CARDS$ Karten gehen verloren.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_8f75f321f9": {
     "message": "Gib die Passphrase deines alten FSB-Tresors ein"
@@ -5229,22 +5136,6 @@
       }
     }
   },
-  "panel_5206df3e7c": {
-    "message": "Falscher PIN · noch $COUNT$ Versuche",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c983393b7b": {
-    "message": "Falsche Passphrase · noch $COUNT$ Versuche",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_14821469e2": {
     "message": "Tresor erstellt"
   },
@@ -5265,17 +5156,6 @@
   },
   "panel_9fd7de7619": {
     "message": "Tresor löschen"
-  },
-  "panel_4812730731": {
-    "message": "Tresor löschen? $LOGINS$ Anmeldedaten und $CARDS$ Karten werden aus diesem Browser gelöscht. Exportiere zuerst eine .kdbx-Datei, wenn du sie behalten möchtest.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_fb68f37005": {
     "message": "Tresor gelöscht"
@@ -5399,5 +5279,357 @@
   },
   "panel_99948a9441": {
     "message": "FSB kann einen vergessenen PIN nicht wiederherstellen. Bewahre einen Export auf, wenn du eine Sicherung brauchst."
+  },
+  "panel_3f265b354e": {
+    "message": "Dein alter FSB-Tresor enthält Anmeldedaten: $LOGINS$, Karten: $CARDS$. Gib seinen PIN ein, um sie in den neuen Tresor zu verschieben. Der PIN bleibt gleich.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_b580a134c3": {
+    "message": "Dein alter FSB-Tresor enthält Anmeldedaten: $LOGINS$, Karten: $CARDS$. Gib seine Passphrase ein, um sie in den neuen Tresor zu verschieben, und wähle dann einen PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_9aeae0cd1a": {
+    "message": "Dein alter FSB-Tresor enthält Anmeldedaten: $LOGINS$. Verschiebe sie in den neuen Tresor und wähle dann einen PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c7645e61e9": {
+    "message": "Dein alter FSB-Tresor enthält noch Anmeldedaten: $LOGINS$, Karten: $CARDS$. Gib seinen PIN ein, um sie diesem Tresor hinzuzufügen.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_f9fdf0aa1b": {
+    "message": "Dein alter FSB-Tresor enthält noch Anmeldedaten: $LOGINS$, Karten: $CARDS$. Gib seine Passphrase ein, um sie diesem Tresor hinzuzufügen.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_c274c62ac9": {
+    "message": "Dein alter FSB-Tresor enthält noch Anmeldedaten: $LOGINS$. Füge sie diesem Tresor hinzu.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c32b7aeab4": {
+    "message": "Verschoben: Anmeldedaten $LOGINS$, Karten $CARDS$. Der alte Tresor ist gelöscht.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Verschobene Einträge: $MOVED$. Nicht lesbare Einträge bleiben im alten Tresor: $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_51dc53283c": {
+    "message": "Den alten FSB-Tresor löschen? Seine Anmeldedaten und Karten gehen verloren. Anmeldedaten: $LOGINS$. Karten: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "Falscher PIN · verbleibende Versuche: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Falsche Passphrase · verbleibende Versuche: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "Tresor löschen? Einträge, die aus diesem Browser gelöscht werden: $COUNT$. Exportiere zuerst eine .kdbx-Datei, wenn du sie behalten möchtest.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Öffnen"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Datenbank wird geöffnet..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "Wird importiert..."
+  },
+  "panel_639e45361b": {
+    "message": "Wird exportiert..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Anmeldedaten: $LOGINS$. Karten: $CARDS$. Einmalcodes: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Andere Einträge, etwa Notizen: $COUNT$. FSB behält sie und füllt sie nie aus.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Schon in deinem Tresor: $COUNT$. FSB behält jeweils die neuere Fassung und die ältere im Verlauf.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Ohne Website: $COUNT$. FSB füllt sie aus, sobald du eine hinzufügst.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "In KeePassXC vor Browsererweiterungen verborgen: $COUNT$. FSB zeigt sie nie an und füllt sie nie aus.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "Im Papierkorb: $COUNT$. FSB behält sie, zeigt sie aber nie an und füllt sie nie aus.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "Im Papierkorb: $COUNT$. FSB lässt sie weg.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Import abgeschlossen. Hinzugefügt: $ADDED$. Aktualisiert: $UPDATED$. Unverändert: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "In keiner Gruppe"
+  },
+  "panel_212a830809": {
+    "message": "Gruppe ohne Namen"
+  },
+  "panel_e0423c2c36": {
+    "message": "Gruppen gespeichert"
+  },
+  "panel_262ba1b152": {
+    "message": "Falsches Passwort oder falsche Schlüsseldatei. Datenbanken, die einen YubiKey brauchen, kann FSB nicht öffnen."
+  },
+  "panel_0dcdfc9785": {
+    "message": "Diese Schlüsseldatei kann nicht gelesen werden."
+  },
+  "panel_ddd928f0a2": {
+    "message": "Diese Datei ist keine KeePass-Datenbank."
+  },
+  "panel_60ed64189b": {
+    "message": "Diese Datenbank nutzt Twofish-Verschlüsselung, die FSB nicht öffnen kann. Stelle sie in KeePassXC auf AES-256 oder ChaCha20 um, speichere und versuche es erneut."
+  },
+  "panel_17cfc1ea55": {
+    "message": "Diese Datenbank nutzt Einstellungen, die FSB nicht lesen kann. Speichere sie in KeePassXC mit den Standard-Verschlüsselungseinstellungen und versuche es dann erneut."
+  },
+  "panel_0deb7964a5": {
+    "message": "Die Schlüsseleinstellungen dieser Datenbank brauchen mehr Speicher oder Zeit, als FSB erlaubt. Senke sie in KeePassXC unter Datenbankeinstellungen und versuche es dann erneut."
+  },
+  "panel_8aa9589072": {
+    "message": "Diese Datei ist zu groß. FSB importiert Dateien bis $SIZE$ MB.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "Diese Datenbank ist beschädigt, daher kann FSB sie nicht lesen."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB konnte die Datenbank auf dieser Seite nicht öffnen. Lade die Seite neu und versuche es erneut."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Speichere zuerst das Passwort und setze dann das Häkchen."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Verwende mindestens $COUNT$ Zeichen",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "Die Passwörter stimmen nicht überein"
+  },
+  "panel_8bcf43df05": {
+    "message": "In deinen Downloads als $FILE$ gespeichert. Enthaltene Einträge: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_2c42fa1a82": {
+    "message": "Füge hier einen hinzu oder importiere eine .kdbx-Datei aus KeePassXC oder einer anderen KeePass-App."
+  },
+  "panel_f6cf7fe95c": {
+    "message": ".kdbx importieren"
+  },
+  "panel_d05d439eba": {
+    "message": ".kdbx exportieren"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Gruppen, die Agenten nutzen dürfen"
+  },
+  "panel_a6bd365457": {
+    "message": "KeePass-Datenbank importieren"
+  },
+  "panel_0b10185960": {
+    "message": "Datenbank-Passwort"
+  },
+  "panel_f88e601f3c": {
+    "message": "Schlüsseldatei (optional)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Schlüsseldatei wählen"
+  },
+  "panel_6f640f899b": {
+    "message": "Schlüsseldatei entfernen"
+  },
+  "panel_8f70f8188e": {
+    "message": "Nur wenn du eine mit dieser Datenbank verwendest."
+  },
+  "panel_fbac192d47": {
+    "message": "Agenten sehen Titel, Website und Benutzernamen aller Anmeldedaten, die du importierst."
+  },
+  "panel_4f5f70029d": {
+    "message": "Agenten zeigen und füllen nur die Anmeldedaten und Karten in den Gruppen, die du ankreuzt. Du kannst das später auf dieser Seite ändern."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Tresor exportieren"
+  },
+  "panel_c2612c33ff": {
+    "message": "Erstellt eine .kdbx-Datei, die KeePassXC und andere KeePass-Apps öffnen können. Wer die Datei und ihr Passwort hat, kann alle Anmeldedaten und Karten darin lesen."
+  },
+  "panel_4f6674bf9a": {
+    "message": "Datei-Passwort"
+  },
+  "panel_cd561b966b": {
+    "message": "Erzeugtes Passwort verwenden"
+  },
+  "panel_5700d8c4d3": {
+    "message": "Anderes vorschlagen"
+  },
+  "panel_a4350baaf0": {
+    "message": "Schreib es auf oder bewahre es in einem anderen Passwortmanager auf. FSB speichert es nicht und kann es nicht erneut anzeigen."
+  },
+  "panel_7db7db26d9": {
+    "message": "Ich habe dieses Passwort gespeichert"
+  },
+  "panel_cb144cccd7": {
+    "message": "Eigenes Passwort verwenden"
+  },
+  "panel_5ac265f396": {
+    "message": "Passwort bestätigen"
+  },
+  "panel_695e82aa1e": {
+    "message": "Mindestens 14 Zeichen. Verwende nicht deinen PIN."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Auch eine Schlüsseldatei (.keyx) erstellen"
+  },
+  "panel_6c83280668": {
+    "message": "Bewahre sie getrennt von der .kdbx-Datei auf. Zum Öffnen werden beide gebraucht."
+  },
+  "panel_230b4ed469": {
+    "message": "Gelöschte Einträge sind in der Datei nicht als gelöscht markiert. Beim Zusammenführen mit einer KeePassXC-Datenbank werden Einträge hinzugefügt und aktualisiert, aber nie entfernt."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Gib zum Exportieren deinen PIN ein"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Schlüsseldatei (.keyx) speichern"
   }
 }

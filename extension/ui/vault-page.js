@@ -8,22 +8,36 @@
  *   checking     before the first answer;
  *   none         nothing to set up: Add login or Add card asks for a PIN
  *                first (Choose a PIN, 6 or 8 digits), then opens the form;
+ *                Import .kdbx asks for it once the file is open;
  *   legacy       FSB's earlier vault waits: its PIN (or its passphrase, or
  *                nothing for logins saved before it had a PIN) moves the
  *                entries into a new vault;
  *   locked       one masked PIN field, Unlock, and Forgot PIN (a reset);
- *   unlocked     Lock, Change PIN, Delete vault, the idle lock, and the
+ *   unlocked     Lock, Change PIN, Delete vault, the idle lock, Import
+ *                .kdbx, Export .kdbx, the groups agents may use, and the
  *                logins and cards with search, Add, Edit, Delete and Show;
  *   blocked      too many wrong PINs: a countdown, then locked again;
  *   unavailable  the vault cannot be reached or read: Try again, and a
  *                reset when its file cannot be opened.
  *
- * Secrets: PINs, passwords, one-time-code keys, card numbers and security
- * codes are read from their fields only to send them, and the fields are
- * cleared when a call ends or a form closes. Edit forms start with those
- * fields empty, and an empty field keeps what is saved. Show asks for the
- * PIN again and puts the value on the page for SHOW_MS, as text (never in
- * an attribute), with no copy to the clipboard.
+ * Import (through fsbVaultIo, vault/vault-io-page.js): the person picks a
+ * .kdbx file, types its password and picks a key file if it has one; the
+ * file opens on this page, a preview lists what it holds and which of its
+ * groups agents may use (all but the Recycle Bin at first; turning a group
+ * off turns off the groups inside it), and Import sends the service worker
+ * a transfer copy. Export: a password FSB suggests (shown so the person
+ * can write it down, and never put in the clipboard) or their own of at
+ * least MIN_EXPORT_PASSWORD characters, an optional key file, and the PIN
+ * again; the service worker makes the file and the page saves it.
+ *
+ * Secrets: PINs, passwords, one-time-code keys, notes, card numbers and
+ * security codes are read from their fields only to send them, and the
+ * fields are cleared when a call ends or a form closes. Edit forms start
+ * with the secret fields empty, and an empty field keeps what is saved.
+ * Show asks for the PIN again and puts the value on the page for SHOW_MS,
+ * as text (never in an attribute), with no copy to the clipboard. An
+ * import's database password is cleared once the file is opened, and the
+ * suggested export password when the dialog closes.
  *
  * Copy: every English string is in COPY and resolves to a catalog key
  * through the control panel's exact maps. Text is written with fsbUiSet,
@@ -32,9 +46,9 @@
  * reason, never from the service's English error text.
  *
  * Uses options.js's fsbUiLine, fsbUiSet, fsbUiExactKey and showToast,
- * createPinInput (pin-input.js) and fsbVaultClient. options.js calls
- * init() once, open() when the Vault section is shown and leave() when
- * another one is.
+ * createPinInput (pin-input.js), fsbVaultClient and fsbVaultIo. options.js
+ * calls init() once, open() when the Vault section is shown and leave()
+ * when another one is.
  */
 (function initFsbVaultPage(root) {
   'use strict';
@@ -58,18 +72,18 @@
     keptPin: 'Your PIN came from your old FSB vault, which may have left copies on this device. Choose a new one.',
     lastBackup: 'Last backup: $DATE$',
     noBackup: 'No backup yet',
-    legacyPin: 'Your old FSB vault holds $LOGINS$ logins and $CARDS$ cards. Enter its PIN to move them into the new vault. The PIN stays the same.',
-    legacyPassphrase: 'Your old FSB vault holds $LOGINS$ logins and $CARDS$ cards. Enter its passphrase to move them into the new vault, then choose a PIN.',
-    legacyPlain: 'Your old FSB vault holds $LOGINS$ logins. Move them into the new vault, then choose a PIN.',
-    legacyMergePin: 'Your old FSB vault still holds $LOGINS$ logins and $CARDS$ cards. Enter its PIN to add them to this vault.',
-    legacyMergePassphrase: 'Your old FSB vault still holds $LOGINS$ logins and $CARDS$ cards. Enter its passphrase to add them to this vault.',
-    legacyMergePlain: 'Your old FSB vault still holds $LOGINS$ logins. Add them to this vault.',
-    legacyMoved: 'Moved $LOGINS$ logins and $CARDS$ cards. The old vault is erased.',
-    legacyPartly: 'Moved $MOVED$ items. $KEPT$ could not be read and stay in the old vault.',
+    legacyPin: 'Your old FSB vault holds logins: $LOGINS$, cards: $CARDS$. Enter its PIN to move them into the new vault. The PIN stays the same.',
+    legacyPassphrase: 'Your old FSB vault holds logins: $LOGINS$, cards: $CARDS$. Enter its passphrase to move them into the new vault, then choose a PIN.',
+    legacyPlain: 'Your old FSB vault holds logins: $LOGINS$. Move them into the new vault, then choose a PIN.',
+    legacyMergePin: 'Your old FSB vault still holds logins: $LOGINS$, cards: $CARDS$. Enter its PIN to add them to this vault.',
+    legacyMergePassphrase: 'Your old FSB vault still holds logins: $LOGINS$, cards: $CARDS$. Enter its passphrase to add them to this vault.',
+    legacyMergePlain: 'Your old FSB vault still holds logins: $LOGINS$. Add them to this vault.',
+    legacyMoved: 'Moved logins: $LOGINS$, cards: $CARDS$. The old vault is erased.',
+    legacyPartly: 'Items moved: $MOVED$. Items that could not be read stay in the old vault: $KEPT$.',
     legacyFailed: 'Your old FSB vault could not be moved yet. Nothing was lost; try again.',
     legacyDamaged: "Your old FSB vault is damaged, so FSB can't read it.",
     legacyDeleteTitle: 'Delete old vault',
-    legacyDeleteBody: 'Delete the old FSB vault? Its $LOGINS$ logins and $CARDS$ cards will be lost.',
+    legacyDeleteBody: 'Delete the old FSB vault? Its logins and cards will be lost. Logins: $LOGINS$. Cards: $CARDS$.',
     legacyDeleted: 'Old vault deleted',
     enterPassphrase: 'Enter the passphrase of your old FSB vault',
     moveThem: 'Move them',
@@ -118,8 +132,8 @@
     show: 'Show',
     allDigits: 'Enter all $COUNT$ digits',
     pinsDiffer: 'PINs do not match',
-    wrongPin: 'Wrong PIN · $COUNT$ tries left',
-    wrongPassphrase: 'Wrong passphrase · $COUNT$ tries left',
+    wrongPin: 'Wrong PIN · tries left: $COUNT$',
+    wrongPassphrase: 'Wrong passphrase · tries left: $COUNT$',
     vaultCreated: 'Vault created',
     pinChanged: 'PIN changed',
     resetTitle: 'Reset your vault?',
@@ -127,12 +141,43 @@
     resetConfirm: 'Delete everything and reset',
     vaultReset: 'Vault reset',
     deleteVault: 'Delete vault',
-    deleteVaultBody: 'Delete your vault? $LOGINS$ logins and $CARDS$ cards will be deleted from this browser. Export a .kdbx file first if you want to keep them.',
+    deleteVaultBody: 'Delete your vault? Entries that will be deleted from this browser: $COUNT$. Export a .kdbx file first if you want to keep them.',
     vaultDeleted: 'Vault deleted',
     conflict: 'This item changed since you opened it. Open it again.',
     gone: 'That item is no longer in your vault.',
     notSaved: 'FSB could not save that. Nothing changed.',
     failed: 'Something went wrong. Nothing changed.',
+    done: 'Done',
+    cancel: 'Cancel',
+    open: 'Open',
+    importIt: 'Import',
+    opening: 'Opening the database...',
+    importing: 'Importing...',
+    exporting: 'Exporting...',
+    importCounts: 'Logins: $LOGINS$. Cards: $CARDS$. One-time codes: $CODES$.',
+    importOther: 'Other entries, such as notes: $COUNT$. FSB keeps them and never fills them.',
+    importExisting: 'Already in your vault: $COUNT$. FSB keeps the newer copy of each, and the older one in its history.',
+    importNoWebsite: 'Without a website: $COUNT$. FSB fills them once you add one.',
+    importHidden: 'Hidden from browser extensions in KeePassXC: $COUNT$. FSB never lists or fills them.',
+    importBinKept: 'In the Recycle Bin: $COUNT$. FSB keeps them and never lists or fills them.',
+    importBinSkipped: 'In the Recycle Bin: $COUNT$. FSB leaves them out.',
+    importDone: 'Import done. Added: $ADDED$. Updated: $UPDATED$. Unchanged: $UNCHANGED$.',
+    topLevel: 'Not in a group',
+    unnamedGroup: 'Unnamed group',
+    groupsSaved: 'Groups saved',
+    badKey: "Wrong password or key file. Databases that need a YubiKey can't be opened in FSB.",
+    badKeyFile: "That key file can't be read.",
+    notKdbx: 'This file is not a KeePass database.',
+    twofish: "This database uses Twofish encryption, which FSB can't open. In KeePassXC, switch it to AES-256 or ChaCha20, save, and try again.",
+    unsupported: "This database uses settings FSB can't read. In KeePassXC, save it with the default encryption settings, then try again.",
+    kdfLimits: "This database's key settings need more memory or time than FSB allows. In KeePassXC, lower them under Database Settings, then try again.",
+    tooLarge: 'This file is too large. FSB imports files up to $SIZE$ MB.',
+    damaged: "This database is damaged, so FSB can't read it.",
+    cantOpenHere: 'FSB could not open the database on this page. Reload the page and try again.',
+    exportSaveFirst: 'Save the password first, then tick the box.',
+    passwordTooShort: 'Use at least $COUNT$ characters',
+    passwordsDiffer: 'The passwords do not match',
+    exportDone: 'Saved to your downloads as $FILE$. Entries in it: $COUNT$.',
   });
 
   // How long Show keeps a value on the page.
@@ -147,7 +192,19 @@
     visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', discover: 'Discover', diners: 'Diners Club', jcb: 'JCB',
   });
   const AUTO_ON_SETTINGS = Object.freeze(['enableLogin', 'enableSavedPayments']);
-  const SECRET_FIELDS = Object.freeze(['credModalPassword', 'credModalOtp', 'paymentMethodCardNumber', 'paymentMethodCvv', 'legacyVaultPassphrase']);
+  // Cleared whenever a dialog closes (the old vault's passphrase is cleared
+  // with that panel, by clearLegacyFields).
+  const SECRET_FIELDS = Object.freeze([
+    'credModalPassword', 'credModalOtp', 'credModalNotes', 'paymentMethodCardNumber', 'paymentMethodCvv',
+    'vaultImportPassword', 'vaultExportPassword', 'vaultExportPasswordConfirm',
+  ]);
+  // The shortest export password a person may choose:
+  // FsbKdbxEngine.MIN_EXPORT_PASSWORD_LENGTH.
+  const MIN_EXPORT_PASSWORD = 14;
+  // Deeper groups are drawn at this indent.
+  const MAX_GROUP_INDENT = 6;
+  const MODALS = Object.freeze(['credentialModal', 'paymentMethodModal', 'vaultPinModal', 'vaultConfirmModal',
+    'vaultImportModal', 'vaultExportModal', 'vaultGroupsModal']);
   const LIVE_ATTRIBUTES = Object.freeze(['data-i18n-live', 'data-i18n-en', 'data-i18n-subs', 'data-i18n-shown']);
 
   const state = {
@@ -176,6 +233,10 @@
     refreshAgain: false,
     changeTimer: null,
     pins: {},
+    importOpener: null,
+    io: null,
+    exportFlow: null,
+    groupsEdit: null,
   };
 
   // ---- Small helpers --------------------------------------------------------
@@ -272,7 +333,10 @@
         if (reason === 'cardNumber') return [COPY.badCardNumber];
         if (reason === 'expiry') return [COPY.badExpiry];
         if (reason === 'cvv') return [COPY.badCvv];
+        if (reason === 'password') return [COPY.passwordTooShort, { count: String(MIN_EXPORT_PASSWORD) }];
         return [COPY.failed];
+      case 'vault_import_unsupported':
+        return [reason === 'too_large' ? COPY.tooLarge : COPY.notSaved, reason === 'too_large' ? { size: importSizeMb() } : undefined];
       case 'vault_locked':
         return [COPY.locked];
       case 'vault_conflict':
@@ -337,17 +401,19 @@
     return legacy && legacy.present ? legacy : null;
   }
 
-  function vaultCounts() {
-    const counts = state.status && state.status.counts;
-    return { logins: count(counts && counts.logins), cards: count(counts && counts.cards) };
+  // Every entry the vault holds: logins, cards, notes and anything an
+  // imported file brought, its Recycle Bin included.
+  function entryCount() {
+    const counts = (state.status && state.status.counts) || {};
+    const total = Number(counts.total);
+    return Number.isFinite(total) && total > 0 ? Math.floor(total) : (Number(counts.logins) || 0) + (Number(counts.cards) || 0);
   }
 
   function needsBackup() {
     const status = state.status;
     if (!status || status.state !== 'unlocked') return false;
     if (state.backupNudge) return true;
-    const counts = status.counts || {};
-    const items = (Number(counts.logins) || 0) + (Number(counts.cards) || 0);
+    const items = entryCount();
     if (!status.lastExportAt) return items > 0;
     const changes = Number(status.changesSinceExport) || 0;
     return changes >= BACKUP_AFTER_CHANGES || (changes > 0 && Date.now() - status.lastExportAt > BACKUP_AFTER_MS);
@@ -439,6 +505,9 @@
 
   function renderStatusLine(view) {
     const node = el('vaultStatusText');
+    // The countdown rewrites this line every second; screen readers hear
+    // the pause once, from the error under the PIN field.
+    if (node) node.setAttribute('aria-live', view === 'blocked' ? 'off' : 'polite');
     switch (view) {
       case 'none': say(node, COPY.nothingToSetUp); break;
       case 'legacy': say(node, COPY.oldWaiting); break;
@@ -492,8 +561,11 @@
     }
   }
 
+  // Counts a wrong-PIN pause down: in the status line while the vault is
+  // paused, or in the old-vault panel's error line while that panel waits.
   function runCountdown(view) {
-    if (view !== 'blocked') {
+    const legacy = legacyPaused(view);
+    if (view !== 'blocked' && !legacy) {
       if (state.countdown) clearInterval(state.countdown);
       state.countdown = null;
       return;
@@ -504,10 +576,12 @@
         clearInterval(state.countdown);
         state.countdown = null;
         state.blockedUntil = 0;
+        if (legacy) hideError(el('legacyVaultError'));
         refresh();
         return;
       }
-      renderStatusLine('blocked');
+      if (legacy) showCopyError(el('legacyVaultError'), COPY.wait, { seconds: seconds(state.blockedUntil - Date.now()) });
+      else renderStatusLine('blocked');
     }, 1000);
   }
 
@@ -547,6 +621,16 @@
     show(el('legacyVaultPinGroup'), usesPin && stage === 'ask');
     show(el('legacyVaultPassphraseGroup'), legacy.pinProtected && legacy.passphrase && stage === 'ask');
     if (usesPin && state.pins.legacy) state.pins.legacy.setDigitCount(legacy.pinLength || 6);
+    // A wrong-PIN pause holds the old vault's PIN too: nothing to press
+    // until it ends.
+    const paused = legacy.pinProtected && legacyPaused(view);
+    setBusy(el('legacyVaultMoveBtn'), paused);
+    setBusy(el('legacyVaultPassphrase'), paused);
+    if (state.pins.legacy) state.pins.legacy.setDisabled(paused);
+  }
+
+  function legacyPaused(view) {
+    return view === 'legacy' && state.blockedUntil > Date.now();
   }
 
   function clearLegacyFields() {
@@ -686,17 +770,18 @@
   async function lock() {
     hideSecret();
     closeModal();
+    state.legacyStage = 'ask';
+    state.legacyResult = null;
     await client().lock();
     await refresh();
   }
 
   function resetVault(options) {
     const unlocked = viewState() === 'unlocked';
-    const counts = vaultCounts();
     confirmThen({
       title: unlocked ? COPY.deleteVault : COPY.resetTitle,
       body: unlocked ? COPY.deleteVaultBody : COPY.resetBody,
-      subs: unlocked ? counts : undefined,
+      subs: unlocked ? { count: count(entryCount()) } : undefined,
       confirm: unlocked ? COPY.deleteVault : COPY.resetConfirm,
       opener: options && options.opener,
       run: () => client().reset(),
@@ -704,6 +789,8 @@
         hideSecret();
         state.backupNudge = false;
         state.blockedUntil = 0;
+        state.legacyStage = 'ask';
+        state.legacyResult = null;
         hideError(el('vaultUnlockError'));
         toast(unlocked ? COPY.vaultDeleted : COPY.vaultReset);
       },
@@ -996,9 +1083,10 @@
   function clearSecretFields() {
     for (const id of SECRET_FIELDS) {
       const field = el(id);
-      if (field && id !== 'legacyVaultPassphrase') field.value = '';
+      if (field) field.value = '';
     }
-    for (const name of ['current', 'next', 'confirm']) {
+    writePlain(el('vaultExportPassphrase'), '');
+    for (const name of ['current', 'next', 'confirm', 'export']) {
       if (state.pins[name]) state.pins[name].clear();
     }
   }
@@ -1014,6 +1102,10 @@
     state.confirm = null;
     state.loginEdit = null;
     state.cardEdit = null;
+    state.exportFlow = null;
+    state.groupsEdit = null;
+    // An import handed to the Choose a PIN step keeps its opened file.
+    if (state.io && !state.io.handoff) dropImport();
     if (pinModal && typeof pinModal.closed === 'function') pinModal.closed();
     if (modal.opener && typeof modal.opener.focus === 'function') modal.opener.focus();
   }
@@ -1036,11 +1128,18 @@
     }
   }
 
+  // Escape, Cancel, the close button or the backdrop. An export on its
+  // way keeps its dialog, which must be there to save the file it brings.
+  function requestClose() {
+    if (state.exportFlow && state.exportFlow.busy) return;
+    closeModal();
+  }
+
   function onKeydown(event) {
     if (!state.modal) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      closeModal();
+      requestClose();
       return;
     }
     trapFocus(event);
@@ -1123,9 +1222,17 @@
     if (state.pins.confirm) state.pins.confirm.setDigitCount(state.newPinLength);
   }
 
+  function setPinsDisabled(disabled) {
+    for (const name of ['current', 'next', 'confirm']) {
+      if (state.pins[name]) state.pins[name].setDisabled(disabled);
+    }
+  }
+
   async function submitPinModal() {
     const config = state.pinModal;
-    if (!config || !state.modal) return;
+    // One call at a time: Enter on a field that just completed the PIN
+    // must not send it again.
+    if (!config || !state.modal || config.busy) return;
     const errorNode = el('vaultPinError');
     const mode = config.mode;
     const pinLength = (state.status && state.status.pinLength) || 6;
@@ -1148,12 +1255,17 @@
       }
     }
     const button = el('vaultPinSubmit');
+    config.busy = true;
     setBusy(button, true);
+    setPinsDisabled(true);
     const result = await config.run({ current, next });
+    config.busy = false;
+    setPinsDisabled(false);
     for (const name of ['current', 'next', 'confirm']) {
       if (state.pins[name]) state.pins[name].clear();
     }
     setBusy(button, false);
+    if (state.pinModal !== config) return;
     if (!result || !result.ok) {
       notePause(result);
       showError(errorNode, result, Object.assign({ pinLength: mode === 'create' ? state.newPinLength : pinLength }, config.context || {}));
@@ -1162,6 +1274,7 @@
       if (staleView(result)) refresh();
       return;
     }
+    config.succeeded = true;
     closeModal();
     if (typeof config.done === 'function') config.done(result);
     if (config.keep !== true) await refresh();
@@ -1506,6 +1619,500 @@
     await refresh();
   }
 
+  // ---- The groups agents may use --------------------------------------------
+
+  /**
+   * Draws a checklist of groups into container. groups: [{ id, name,
+   * depth, parentId, entries }], the root first; on: a Map of id -> false
+   * for a group agents may not use. A group turned off greys out the
+   * groups inside it, which follow it; the root's row stands for the
+   * entries in no group, and covers only those. Returns { choices() ->
+   * [{ id, agents }] }, each group's own setting.
+   */
+  function groupPicker(container, groups, on) {
+    if (container) container.textContent = '';
+    const rootId = groups.length ? groups[0].id : '';
+    const parents = new Map(groups.map((group) => [group.id, group.parentId]));
+    const boxes = new Map();
+    const open = (id) => on.get(id) !== false;
+    // Whether every group above id, the root aside, is open to agents.
+    const reachable = (id) => {
+      for (let parent = parents.get(id); parent && parent !== rootId; parent = parents.get(parent)) {
+        if (!open(parent)) return false;
+      }
+      return true;
+    };
+    const sync = () => {
+      for (const [id, box] of boxes) {
+        const allowed = reachable(id);
+        box.disabled = !allowed;
+        box.checked = allowed && open(id);
+      }
+    };
+    for (const group of groups) {
+      const row = make('label', 'credential-checkbox vault-group-row');
+      if (row.style && typeof row.style.setProperty === 'function') {
+        row.style.setProperty('--vault-depth', String(Math.min(Math.max(0, Number(group.depth) || 0), MAX_GROUP_INDENT)));
+      }
+      const box = make('input');
+      box.type = 'checkbox';
+      box.dataset.groupId = group.id;
+      box.addEventListener('change', () => {
+        on.set(group.id, !!box.checked);
+        sync();
+      });
+      row.appendChild(box);
+      const name = make('span', 'vault-group-name');
+      if (group.id === rootId) say(name, COPY.topLevel);
+      else if (group.name) {
+        writePlain(name, group.name);
+        name.setAttribute('translate', 'no');
+      } else say(name, COPY.unnamedGroup);
+      row.appendChild(name);
+      const entries = make('span', 'n');
+      entries.setAttribute('translate', 'no');
+      entries.textContent = count(group.entries);
+      row.appendChild(entries);
+      if (container) container.appendChild(row);
+      boxes.set(group.id, box);
+    }
+    sync();
+    return { choices: () => groups.map((group) => ({ id: group.id, agents: open(group.id) })) };
+  }
+
+  function firstBox(container) {
+    const box = container && typeof container.querySelector === 'function' ? container.querySelector('input') : null;
+    if (box) box.focus();
+  }
+
+  async function openGroups(opener) {
+    if (viewState() !== 'unlocked') return;
+    const result = await client().agentGroups();
+    if (!result || !result.ok || !Array.isArray(result.groups)) {
+      const [english, subs] = errorCopy(result);
+      toast(fsbUiLine(english, subs), 'error');
+      if (staleView(result)) refresh();
+      return;
+    }
+    openModal(el('vaultGroupsModal'), opener);
+    const on = new Map(result.groups.map((group) => [group.id, group.agents !== false]));
+    state.groupsEdit = { picker: groupPicker(el('vaultGroupsList'), result.groups, on), busy: false };
+    hideError(el('vaultGroupsError'));
+    firstBox(el('vaultGroupsList'));
+  }
+
+  async function saveGroups() {
+    const edit = state.groupsEdit;
+    if (!edit || edit.busy || !state.modal || state.modal.node !== el('vaultGroupsModal')) return;
+    const button = el('vaultGroupsSave');
+    edit.busy = true;
+    setBusy(button, true);
+    const result = await client().setAgentGroups(edit.picker.choices());
+    edit.busy = false;
+    setBusy(button, false);
+    if (state.groupsEdit !== edit) return;
+    if (!result || !result.ok) {
+      showError(el('vaultGroupsError'), result);
+      if (staleView(result)) refresh();
+      return;
+    }
+    closeModal();
+    toast(COPY.groupsSaved);
+    await refresh();
+  }
+
+  // ---- Import -------------------------------------------------------------
+
+  function io() {
+    return root.fsbVaultIo;
+  }
+
+  function importSizeMb() {
+    const tools = io();
+    return String(Math.floor(((tools && tools.MAX_FILE_BYTES) || 25 * 1024 * 1024) / (1024 * 1024)));
+  }
+
+  // The copy for a file that did not open: [english, subs].
+  function openErrorCopy(result) {
+    const code = result && result.errorCode;
+    const reason = result && result.reason;
+    if (code === 'vault_import_bad_key') return [reason === 'key_file' ? COPY.badKeyFile : COPY.badKey];
+    if (code === 'vault_import_unsupported') {
+      switch (reason) {
+        case 'not_kdbx': return [COPY.notKdbx];
+        case 'cipher': return [result.cipher === 'twofish' ? COPY.twofish : COPY.unsupported];
+        case 'kdf_limits': return [COPY.kdfLimits];
+        case 'too_large': return [COPY.tooLarge, { size: importSizeMb() }];
+        case 'corrupt': return [COPY.damaged];
+        default: return [COPY.unsupported];
+      }
+    }
+    if (code === 'vault_unavailable') return [COPY.cantOpenHere];
+    return [COPY.failed];
+  }
+
+  function dropImport() {
+    state.io = null;
+    if (io()) io().discard();
+  }
+
+  // Import .kdbx: the file picker first. With no vault yet, Choose a PIN
+  // comes once the file is open and the person presses Import.
+  function startImport(opener) {
+    const view = viewState();
+    const input = el('vaultImportFile');
+    if ((view !== 'none' && view !== 'unlocked') || !input || !io()) return;
+    state.importOpener = opener || null;
+    input.value = '';
+    input.click();
+  }
+
+  function onImportFile() {
+    const input = el('vaultImportFile');
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    openImportModal(file, state.importOpener);
+  }
+
+  function setKeyFile(file) {
+    if (state.io) state.io.keyFile = file || null;
+    writePlain(el('vaultImportKeyFileName'), file ? String(file.name || '') : '');
+    show(el('vaultImportKeyFileClear'), !!file);
+  }
+
+  function chooseKeyFile() {
+    const input = el('vaultImportKeyFileInput');
+    if (!state.io || state.io.busy || !input) return;
+    input.value = '';
+    input.click();
+  }
+
+  function onKeyFile() {
+    const input = el('vaultImportKeyFileInput');
+    const file = input && input.files && input.files[0];
+    if (file && state.io) setKeyFile(file);
+  }
+
+  function openImportModal(file, opener) {
+    openModal(el('vaultImportModal'), opener);
+    if (io()) io().discard();
+    state.io = { stage: 'open', file, keyFile: null, preview: null, vault: null, picker: null, busy: false, handoff: false, created: false };
+    writePlain(el('vaultImportFileName'), String(file.name || ''));
+    setValue('vaultImportPassword', '');
+    setKeyFile(null);
+    hideError(el('vaultImportError'));
+    renderImport();
+    if (Number(file.size) > io().MAX_FILE_BYTES) showCopyError(el('vaultImportError'), COPY.tooLarge, { size: importSizeMb() });
+    const field = el('vaultImportPassword');
+    if (field) field.focus();
+  }
+
+  function renderImport() {
+    const flow = state.io;
+    if (!flow) return;
+    const opening = flow.stage === 'open' || flow.stage === 'opening';
+    show(el('vaultImportOpenGroup'), opening);
+    show(el('vaultImportPreview'), !opening);
+    const progress = el('vaultImportProgress');
+    const working = flow.stage === 'opening' || flow.stage === 'importing';
+    show(progress, working);
+    if (working) say(progress, flow.stage === 'opening' ? COPY.opening : COPY.importing);
+    say(el('vaultImportSubmit'), opening ? COPY.open : COPY.importIt);
+    setBusy(el('vaultImportSubmit'), working);
+    for (const id of ['vaultImportPassword', 'vaultImportKeyFileBtn', 'vaultImportKeyFileClear']) setBusy(el(id), working);
+    const list = el('vaultImportGroups');
+    if (list && typeof list.querySelectorAll === 'function') {
+      for (const box of list.querySelectorAll('input')) {
+        if (working) box.disabled = true;
+      }
+    }
+  }
+
+  function previewLine(parent, english, subs) {
+    const line = make('p', 'credential-vault-helper');
+    say(line, english, subs);
+    parent.appendChild(line);
+  }
+
+  function renderImportPreview(flow) {
+    const summary = el('vaultImportSummary');
+    const preview = flow.preview;
+    const counts = preview.counts || {};
+    const adopt = flow.vault.vaultEmpty === true;
+    if (summary) {
+      summary.textContent = '';
+      previewLine(summary, COPY.importCounts, { logins: count(counts.logins), cards: count(counts.cards), codes: count(counts.oneTimeCodes) });
+      if (counts.other > 0) previewLine(summary, COPY.importOther, { count: count(counts.other) });
+      if (!adopt && flow.vault.existing > 0) previewLine(summary, COPY.importExisting, { count: count(flow.vault.existing) });
+      if (counts.noWebsite > 0) previewLine(summary, COPY.importNoWebsite, { count: count(counts.noWebsite) });
+      if (counts.hidden > 0) previewLine(summary, COPY.importHidden, { count: count(counts.hidden) });
+      if (counts.recycleBin > 0) previewLine(summary, adopt ? COPY.importBinKept : COPY.importBinSkipped, { count: count(counts.recycleBin) });
+    }
+    // In a merge the file's top level lands in the vault's, and groups the
+    // vault already has keep their setting until the person changes it.
+    const denied = new Set(adopt ? [] : flow.vault.denied || []);
+    const on = new Map(preview.groups.map((group) => {
+      const id = !adopt && group.id === preview.rootId && flow.vault.rootId ? flow.vault.rootId : group.id;
+      return [group.id, !denied.has(id)];
+    }));
+    flow.picker = groupPicker(el('vaultImportGroups'), preview.groups, on);
+  }
+
+  async function submitImport() {
+    const flow = state.io;
+    if (!flow || flow.busy || !state.modal || state.modal.node !== el('vaultImportModal')) return undefined;
+    if (flow.stage === 'open') return openImportFile(flow);
+    if (flow.stage === 'preview') return commitImport(flow);
+    return undefined;
+  }
+
+  async function openImportFile(flow) {
+    const errorNode = el('vaultImportError');
+    hideError(errorNode);
+    if (Number(flow.file.size) > io().MAX_FILE_BYTES) {
+      showCopyError(errorNode, COPY.tooLarge, { size: importSizeMb() });
+      return;
+    }
+    const password = value('vaultImportPassword');
+    setValue('vaultImportPassword', '');
+    flow.busy = true;
+    flow.stage = 'opening';
+    renderImport();
+    let keyBytes = null;
+    let result;
+    try {
+      const bytes = await flow.file.arrayBuffer();
+      if (flow.keyFile) keyBytes = new Uint8Array(await flow.keyFile.arrayBuffer());
+      result = await io().openDatabase(bytes, { password, keyFile: keyBytes });
+    } catch (_error) {
+      result = { ok: false, errorCode: 'vault_unavailable' };
+    } finally {
+      if (keyBytes) keyBytes.fill(0);
+    }
+    let vault = null;
+    if (result && result.ok && viewState() === 'unlocked') {
+      const preview = result.preview;
+      vault = await client().importPreview(preview.entryIds, preview.groups.map((group) => group.id));
+    }
+    // Closed meanwhile: the file it opened was dropped with the dialog.
+    if (state.io !== flow) return;
+    flow.busy = false;
+    if (!result || !result.ok || (vault && !vault.ok)) {
+      if (io().hasPending()) io().discard();
+      flow.stage = 'open';
+      renderImport();
+      if (vault && !vault.ok) {
+        showError(errorNode, vault);
+        if (staleView(vault)) refresh();
+      } else {
+        const [english, subs] = openErrorCopy(result);
+        showCopyError(errorNode, english, subs);
+      }
+      const field = el('vaultImportPassword');
+      if (field) field.focus();
+      return;
+    }
+    flow.preview = result.preview;
+    flow.vault = vault || { vaultEmpty: true, existing: 0, rootId: '', denied: [] };
+    flow.stage = 'preview';
+    renderImportPreview(flow);
+    renderImport();
+    firstBox(el('vaultImportGroups'));
+  }
+
+  function commitImport(flow) {
+    const choices = flow.picker ? flow.picker.choices() : [];
+    if (viewState() !== 'none') return runImport(flow, choices);
+    // No vault yet: Choose a PIN, then import into the new vault.
+    flow.handoff = true;
+    const pinConfig = {
+      mode: 'create',
+      opener: state.modal && state.modal.opener,
+      keep: true,
+      run: (pins) => client().setup(pins.next),
+      done: () => {
+        state.backupNudge = true;
+        toast(COPY.vaultCreated);
+        if (state.io !== flow) return;
+        flow.handoff = false;
+        flow.created = true;
+        openModal(el('vaultImportModal'), pinConfig.opener);
+        runImport(flow, choices);
+      },
+      closed: () => {
+        if (!pinConfig.succeeded && state.io === flow) dropImport();
+      },
+    };
+    return openPinModal(pinConfig);
+  }
+
+  async function runImport(flow, choices) {
+    const errorNode = el('vaultImportError');
+    hideError(errorNode);
+    flow.busy = true;
+    flow.stage = 'importing';
+    renderImport();
+    const transfer = await io().takeTransfer();
+    const result = transfer && transfer.ok ? await client().importVault(transfer.transfer, transfer.key, choices) : transfer;
+    if (state.io !== flow) {
+      refresh();
+      return;
+    }
+    flow.busy = false;
+    if (!result || !result.ok) {
+      // The opened file went with the transfer copy: open it again to retry.
+      flow.stage = 'open';
+      flow.preview = null;
+      renderImport();
+      showError(errorNode, result);
+      if (staleView(result)) refresh();
+      const field = el('vaultImportPassword');
+      if (field) field.focus();
+      return;
+    }
+    closeModal();
+    toast(fsbUiLine(COPY.importDone, { added: count(result.added), updated: count(result.updated), unchanged: count(result.unchanged) }));
+    noteTurnedOn(result.turnedOn);
+    if (flow.created) state.backupNudge = true;
+    await refresh();
+  }
+
+  // ---- Export -------------------------------------------------------------
+
+  function exportOwn() {
+    const own = el('vaultExportModeOwn');
+    return !!own && own.checked === true;
+  }
+
+  function startExport(opener) {
+    if (viewState() !== 'unlocked' || !io()) return;
+    openModal(el('vaultExportModal'), opener);
+    state.exportFlow = { stage: 'form', busy: false, passphrase: io().generatePassphrase(), keyFile: null, keyFileName: '' };
+    const generated = el('vaultExportModeGenerated');
+    const own = el('vaultExportModeOwn');
+    if (generated) generated.checked = true;
+    if (own) own.checked = false;
+    for (const id of ['vaultExportSaved', 'vaultExportKeyFile']) {
+      const box = el(id);
+      if (box) box.checked = false;
+    }
+    setValue('vaultExportPassword', '');
+    setValue('vaultExportPasswordConfirm', '');
+    writePlain(el('vaultExportPassphrase'), state.exportFlow.passphrase);
+    if (state.pins.export) {
+      state.pins.export.clear();
+      state.pins.export.setDigitCount((state.status && state.status.pinLength) || 6);
+    }
+    hideError(el('vaultExportError'));
+    renderExport();
+    if (generated) generated.focus();
+  }
+
+  function suggestPassphrase() {
+    const flow = state.exportFlow;
+    if (!flow || flow.busy || flow.stage !== 'form') return;
+    flow.passphrase = io().generatePassphrase();
+    writePlain(el('vaultExportPassphrase'), flow.passphrase);
+    const saved = el('vaultExportSaved');
+    if (saved) saved.checked = false;
+  }
+
+  function renderExport() {
+    const flow = state.exportFlow;
+    if (!flow) return;
+    const done = flow.stage === 'done';
+    const working = flow.stage === 'exporting';
+    const own = exportOwn();
+    show(el('vaultExportForm'), !done);
+    show(el('vaultExportDone'), done);
+    show(el('vaultExportGeneratedGroup'), !own);
+    show(el('vaultExportOwnGroup'), own);
+    const progress = el('vaultExportProgress');
+    show(progress, working);
+    if (working) say(progress, COPY.exporting);
+    show(el('vaultExportSubmit'), !done);
+    setBusy(el('vaultExportSubmit'), working);
+    setBusy(el('vaultExportCancel'), working);
+    setBusy(el('vaultExportClose'), working);
+    say(el('vaultExportCancel'), done ? COPY.done : COPY.cancel);
+    for (const id of ['vaultExportModeGenerated', 'vaultExportModeOwn', 'vaultExportSuggest', 'vaultExportSaved',
+      'vaultExportPassword', 'vaultExportPasswordConfirm', 'vaultExportKeyFile']) setBusy(el(id), working);
+    if (state.pins.export) state.pins.export.setDisabled(working);
+  }
+
+  async function submitExport() {
+    const flow = state.exportFlow;
+    if (!flow || flow.busy || flow.stage !== 'form' || !state.modal || state.modal.node !== el('vaultExportModal')) return;
+    const errorNode = el('vaultExportError');
+    let password;
+    if (exportOwn()) {
+      password = value('vaultExportPassword');
+      if (password.length < MIN_EXPORT_PASSWORD) {
+        showCopyError(errorNode, COPY.passwordTooShort, { count: String(MIN_EXPORT_PASSWORD) });
+        return;
+      }
+      if (password !== value('vaultExportPasswordConfirm')) {
+        setValue('vaultExportPasswordConfirm', '');
+        showCopyError(errorNode, COPY.passwordsDiffer);
+        return;
+      }
+    } else {
+      const saved = el('vaultExportSaved');
+      if (!saved || !saved.checked) {
+        showCopyError(errorNode, COPY.exportSaveFirst);
+        return;
+      }
+      password = flow.passphrase;
+    }
+    const pinLength = (state.status && state.status.pinLength) || 6;
+    const pin = state.pins.export ? state.pins.export.getValue() : '';
+    if (pin.length !== pinLength) {
+      showCopyError(errorNode, COPY.allDigits, { count: String(pinLength) });
+      return;
+    }
+    const keyBox = el('vaultExportKeyFile');
+    hideError(errorNode);
+    flow.busy = true;
+    flow.stage = 'exporting';
+    renderExport();
+    const result = await client().exportVault(pin, password, !!keyBox && keyBox.checked === true);
+    if (state.pins.export) state.pins.export.clear();
+    if (state.exportFlow !== flow) return;
+    flow.busy = false;
+    if (!result || !result.ok || typeof result.file !== 'string') {
+      flow.stage = 'form';
+      renderExport();
+      notePause(result);
+      showError(errorNode, result, { pinLength });
+      if (staleView(result)) refresh();
+      else if (state.pins.export) state.pins.export.focus();
+      return;
+    }
+    setValue('vaultExportPassword', '');
+    setValue('vaultExportPasswordConfirm', '');
+    writePlain(el('vaultExportPassphrase'), '');
+    flow.passphrase = '';
+    const when = new Date(Date.now());
+    const fileName = io().exportFileName(when, 'kdbx');
+    io().download(result.file, fileName);
+    flow.keyFile = typeof result.keyFile === 'string' ? result.keyFile : null;
+    flow.keyFileName = io().exportFileName(when, 'keyx');
+    flow.stage = 'done';
+    say(el('vaultExportDoneText'), COPY.exportDone, { file: fileName, count: count(result.entries) });
+    show(el('vaultExportKeyFileDone'), !!flow.keyFile);
+    state.backupNudge = false;
+    renderExport();
+    const next = el(flow.keyFile ? 'vaultExportKeyFileSave' : 'vaultExportCancel');
+    if (next) next.focus();
+    refresh();
+  }
+
+  function saveExportKeyFile() {
+    const flow = state.exportFlow;
+    if (!flow || flow.stage !== 'done' || !flow.keyFile) return;
+    io().download(flow.keyFile, flow.keyFileName);
+  }
+
   // ---- Wiring -------------------------------------------------------------
 
   function on(id, type, handler) {
@@ -1521,9 +2128,18 @@
     };
     state.pins.unlock = make('vaultUnlockPin', 'vaultUnlockPinInput', 6, () => unlock());
     state.pins.legacy = make('legacyVaultPin', 'legacyVaultPinInput', 6, null);
-    state.pins.current = make('vaultPinCurrent', 'vaultPinCurrentInput', 6, null);
-    state.pins.next = make('vaultPinNew', 'vaultPinNewInput', 6, null);
+    // A complete PIN, or Enter on one, moves on to the next field, or
+    // submits the dialog from its last field.
+    state.pins.current = make('vaultPinCurrent', 'vaultPinCurrentInput', 6, () => {
+      const config = state.pinModal;
+      if (config && config.mode === 'change' && state.pins.next) state.pins.next.focus();
+      else submitPinModal();
+    });
+    state.pins.next = make('vaultPinNew', 'vaultPinNewInput', 6, () => {
+      if (state.pins.confirm) state.pins.confirm.focus();
+    });
     state.pins.confirm = make('vaultPinConfirm', 'vaultPinConfirmInput', 6, () => submitPinModal());
+    state.pins.export = make('vaultExportPin', 'vaultExportPinInput', 6, () => submitExport());
   }
 
   /** Wires the page once; options.js calls it after the DOM is ready. */
@@ -1572,19 +2188,38 @@
     on('vaultPinSubmit', 'click', () => submitPinModal());
     for (const length of NEW_PIN_LENGTHS) on('vaultPinLength' + length, 'click', () => choosePinLength(length));
     on('vaultConfirmOk', 'click', () => runConfirm());
-    for (const id of ['credentialModal', 'paymentMethodModal', 'vaultPinModal', 'vaultConfirmModal']) {
+    on('vaultEmptyImportBtn', 'click', (event) => startImport(event.currentTarget));
+    on('vaultImportBtn', 'click', (event) => startImport(event.currentTarget));
+    on('vaultImportFile', 'change', () => onImportFile());
+    on('vaultImportKeyFileBtn', 'click', () => chooseKeyFile());
+    on('vaultImportKeyFileInput', 'change', () => onKeyFile());
+    on('vaultImportKeyFileClear', 'click', () => setKeyFile(null));
+    on('vaultImportSubmit', 'click', () => submitImport());
+    on('vaultImportPassword', 'keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        submitImport();
+      }
+    });
+    on('vaultExportBtn', 'click', (event) => startExport(event.currentTarget));
+    on('vaultBackupExportBtn', 'click', (event) => startExport(event.currentTarget));
+    on('vaultExportModeGenerated', 'change', () => renderExport());
+    on('vaultExportModeOwn', 'change', () => renderExport());
+    on('vaultExportSuggest', 'click', () => suggestPassphrase());
+    on('vaultExportSubmit', 'click', () => submitExport());
+    on('vaultExportKeyFileSave', 'click', () => saveExportKeyFile());
+    on('vaultGroupsBtn', 'click', (event) => openGroups(event.currentTarget));
+    on('vaultGroupsSave', 'click', () => saveGroups());
+    for (const id of MODALS) {
       const node = el(id);
       if (!node) continue;
       node.addEventListener('click', (event) => {
         const target = event.target;
-        if (target && typeof target.closest === 'function' && target.closest('[data-vault-close]')) closeModal();
+        if (target && typeof target.closest === 'function' && target.closest('[data-vault-close]')) requestClose();
       });
     }
     document.addEventListener('keydown', onKeydown);
-    if (root.addEventListener) root.addEventListener('pagehide', () => {
-      hideSecret();
-      closeModal();
-    });
+    if (root.addEventListener) root.addEventListener('pagehide', () => leave());
     const vault = client();
     if (vault && typeof vault.onChange === 'function') vault.onChange(() => refreshSoon());
     const chromeApi = root.chrome;
@@ -1603,6 +2238,8 @@
   function leave() {
     hideSecret();
     closeModal();
+    clearLegacyFields();
+    if (state.pins.unlock) state.pins.unlock.clear();
   }
 
   root.fsbVaultPage = Object.freeze({

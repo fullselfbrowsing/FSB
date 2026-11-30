@@ -5048,104 +5048,11 @@
   "panel_73db33085e": {
     "message": "Aún no hay copia de seguridad"
   },
-  "panel_1dd16b4036": {
-    "message": "Tu antigua bóveda de FSB tiene $LOGINS$ inicios de sesión y $CARDS$ tarjetas. Introduce su PIN para moverlos a la nueva bóveda. El PIN no cambia.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_51ea35b2a0": {
-    "message": "Tu antigua bóveda de FSB tiene $LOGINS$ inicios de sesión y $CARDS$ tarjetas. Introduce su frase de contraseña para moverlos a la nueva bóveda y luego elige un PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_7642815450": {
-    "message": "Tu antigua bóveda de FSB tiene $LOGINS$ inicios de sesión. Muévelos a la nueva bóveda y luego elige un PIN.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c62ce45c9f": {
-    "message": "Tu antigua bóveda de FSB aún tiene $LOGINS$ inicios de sesión y $CARDS$ tarjetas. Introduce su PIN para añadirlos a esta bóveda.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_07dec83a1f": {
-    "message": "Tu antigua bóveda de FSB aún tiene $LOGINS$ inicios de sesión y $CARDS$ tarjetas. Introduce su frase de contraseña para añadirlos a esta bóveda.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_0426d6d861": {
-    "message": "Tu antigua bóveda de FSB aún tiene $LOGINS$ inicios de sesión. Añádelos a esta bóveda.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_00f9786ebf": {
-    "message": "Se movieron $LOGINS$ inicios de sesión y $CARDS$ tarjetas. La bóveda antigua se borró.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_83be31d556": {
-    "message": "Se movieron $MOVED$ elementos. $KEPT$ no se pudieron leer y siguen en la bóveda antigua.",
-    "placeholders": {
-      "moved": {
-        "content": "$1"
-      },
-      "kept": {
-        "content": "$2"
-      }
-    }
-  },
   "panel_3bbc12a71a": {
     "message": "Aún no se pudo mover tu antigua bóveda de FSB. No se perdió nada; inténtalo de nuevo."
   },
   "panel_ad97d73457": {
     "message": "Tu antigua bóveda de FSB está dañada, así que FSB no puede leerla."
-  },
-  "panel_1270c64640": {
-    "message": "¿Eliminar la antigua bóveda de FSB? Se perderán sus $LOGINS$ inicios de sesión y $CARDS$ tarjetas.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_8f75f321f9": {
     "message": "Introduce la frase de contraseña de tu antigua bóveda de FSB"
@@ -5229,22 +5136,6 @@
       }
     }
   },
-  "panel_5206df3e7c": {
-    "message": "PIN incorrecto · quedan $COUNT$ intentos",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_c983393b7b": {
-    "message": "Frase de contraseña incorrecta · quedan $COUNT$ intentos",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_14821469e2": {
     "message": "Bóveda creada"
   },
@@ -5265,17 +5156,6 @@
   },
   "panel_9fd7de7619": {
     "message": "Eliminar bóveda"
-  },
-  "panel_4812730731": {
-    "message": "¿Eliminar tu bóveda? Se eliminarán de este navegador $LOGINS$ inicios de sesión y $CARDS$ tarjetas. Exporta primero un archivo .kdbx si quieres conservarlos.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_fb68f37005": {
     "message": "Bóveda eliminada"
@@ -5399,5 +5279,357 @@
   },
   "panel_99948a9441": {
     "message": "FSB no puede recuperar un PIN olvidado. Guarda una exportación si necesitas una copia de seguridad."
+  },
+  "panel_3f265b354e": {
+    "message": "Tu antigua bóveda de FSB tiene inicios de sesión: $LOGINS$, tarjetas: $CARDS$. Introduce su PIN para moverlos a la nueva bóveda. El PIN no cambia.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_b580a134c3": {
+    "message": "Tu antigua bóveda de FSB tiene inicios de sesión: $LOGINS$, tarjetas: $CARDS$. Introduce su frase de contraseña para moverlos a la nueva bóveda y luego elige un PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_9aeae0cd1a": {
+    "message": "Tu antigua bóveda de FSB tiene inicios de sesión: $LOGINS$. Muévelos a la nueva bóveda y luego elige un PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c7645e61e9": {
+    "message": "Tu antigua bóveda de FSB aún tiene inicios de sesión: $LOGINS$, tarjetas: $CARDS$. Introduce su PIN para añadirlos a esta bóveda.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_f9fdf0aa1b": {
+    "message": "Tu antigua bóveda de FSB aún tiene inicios de sesión: $LOGINS$, tarjetas: $CARDS$. Introduce su frase de contraseña para añadirlos a esta bóveda.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_c274c62ac9": {
+    "message": "Tu antigua bóveda de FSB aún tiene inicios de sesión: $LOGINS$. Añádelos a esta bóveda.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c32b7aeab4": {
+    "message": "Movidos: inicios de sesión $LOGINS$, tarjetas $CARDS$. La bóveda antigua se borró.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Elementos movidos: $MOVED$. Los elementos que no se pudieron leer siguen en la bóveda antigua: $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_51dc53283c": {
+    "message": "¿Eliminar la antigua bóveda de FSB? Se perderán sus inicios de sesión y tarjetas. Inicios de sesión: $LOGINS$. Tarjetas: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "PIN incorrecto · intentos restantes: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Frase de contraseña incorrecta · intentos restantes: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "¿Eliminar tu bóveda? Entradas que se eliminarán de este navegador: $COUNT$. Exporta primero un archivo .kdbx si quieres conservarlas.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Abrir"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Abriendo la base de datos..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "Importando..."
+  },
+  "panel_639e45361b": {
+    "message": "Exportando..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Inicios de sesión: $LOGINS$. Tarjetas: $CARDS$. Códigos de un solo uso: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Otras entradas, como notas: $COUNT$. FSB las conserva y nunca las rellena.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Ya están en tu bóveda: $COUNT$. FSB conserva la copia más reciente de cada una, y la anterior en su historial.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Sin sitio web: $COUNT$. FSB las rellenará cuando añadas uno.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "Ocultas a las extensiones del navegador en KeePassXC: $COUNT$. FSB nunca las muestra ni las rellena.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "En la papelera de reciclaje: $COUNT$. FSB las conserva, pero nunca las muestra ni las rellena.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "En la papelera de reciclaje: $COUNT$. FSB no las importa.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Importación completada. Añadidas: $ADDED$. Actualizadas: $UPDATED$. Sin cambios: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "Fuera de cualquier grupo"
+  },
+  "panel_212a830809": {
+    "message": "Grupo sin nombre"
+  },
+  "panel_e0423c2c36": {
+    "message": "Grupos guardados"
+  },
+  "panel_262ba1b152": {
+    "message": "Contraseña o archivo de clave incorrectos. FSB no puede abrir bases de datos que necesitan una YubiKey."
+  },
+  "panel_0dcdfc9785": {
+    "message": "No se puede leer ese archivo de clave."
+  },
+  "panel_ddd928f0a2": {
+    "message": "Este archivo no es una base de datos de KeePass."
+  },
+  "panel_60ed64189b": {
+    "message": "Esta base de datos usa cifrado Twofish, que FSB no puede abrir. En KeePassXC, cámbiala a AES-256 o ChaCha20, guárdala y vuelve a intentarlo."
+  },
+  "panel_17cfc1ea55": {
+    "message": "Esta base de datos usa una configuración que FSB no puede leer. En KeePassXC, guárdala con la configuración de cifrado predeterminada y vuelve a intentarlo."
+  },
+  "panel_0deb7964a5": {
+    "message": "La configuración de clave de esta base de datos necesita más memoria o tiempo del que FSB permite. En KeePassXC, redúcela en Configuración de la base de datos y vuelve a intentarlo."
+  },
+  "panel_8aa9589072": {
+    "message": "Este archivo es demasiado grande. FSB importa archivos de hasta $SIZE$ MB.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "Esta base de datos está dañada, así que FSB no puede leerla."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB no pudo abrir la base de datos en esta página. Vuelve a cargar la página e inténtalo de nuevo."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Guarda primero la contraseña y luego marca la casilla."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Usa al menos $COUNT$ caracteres",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "Las contraseñas no coinciden"
+  },
+  "panel_8bcf43df05": {
+    "message": "Guardado en tus descargas como $FILE$. Entradas que contiene: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_2c42fa1a82": {
+    "message": "Añade uno aquí o importa un archivo .kdbx de KeePassXC u otra aplicación de KeePass."
+  },
+  "panel_f6cf7fe95c": {
+    "message": "Importar .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "Exportar .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Grupos que pueden usar los agentes"
+  },
+  "panel_a6bd365457": {
+    "message": "Importar una base de datos de KeePass"
+  },
+  "panel_0b10185960": {
+    "message": "Contraseña de la base de datos"
+  },
+  "panel_f88e601f3c": {
+    "message": "Archivo de clave (opcional)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Elegir archivo de clave"
+  },
+  "panel_6f640f899b": {
+    "message": "Quitar archivo de clave"
+  },
+  "panel_8f70f8188e": {
+    "message": "Solo si usas uno con esta base de datos."
+  },
+  "panel_fbac192d47": {
+    "message": "Los agentes pueden ver el título, el sitio y el nombre de usuario de cada inicio de sesión que importes."
+  },
+  "panel_4f5f70029d": {
+    "message": "Los agentes solo muestran y rellenan los inicios de sesión y las tarjetas de los grupos que marques. Puedes cambiarlo más tarde en esta página."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Exportar tu bóveda"
+  },
+  "panel_c2612c33ff": {
+    "message": "Crea un archivo .kdbx que KeePassXC y otras aplicaciones de KeePass pueden abrir. Cualquiera con el archivo y su contraseña puede leer todos los inicios de sesión y tarjetas que contiene."
+  },
+  "panel_4f6674bf9a": {
+    "message": "Contraseña del archivo"
+  },
+  "panel_cd561b966b": {
+    "message": "Usar una contraseña generada"
+  },
+  "panel_5700d8c4d3": {
+    "message": "Sugerir otra"
+  },
+  "panel_a4350baaf0": {
+    "message": "Anótala o guárdala en otro gestor de contraseñas. FSB no la guarda y no puede volver a mostrarla."
+  },
+  "panel_7db7db26d9": {
+    "message": "He guardado esta contraseña"
+  },
+  "panel_cb144cccd7": {
+    "message": "Usar mi propia contraseña"
+  },
+  "panel_5ac265f396": {
+    "message": "Confirmar contraseña"
+  },
+  "panel_695e82aa1e": {
+    "message": "Al menos 14 caracteres. No reutilices tu PIN."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Crear también un archivo de clave (.keyx)"
+  },
+  "panel_6c83280668": {
+    "message": "Guárdalo separado del archivo .kdbx. Se necesitan los dos para abrirlo."
+  },
+  "panel_230b4ed469": {
+    "message": "Los elementos eliminados no aparecen marcados como eliminados en el archivo. Al combinarlo con una base de datos de KeePassXC se añaden y actualizan entradas, pero nunca se quita ninguna."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Introduce tu PIN para exportar"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Guardar el archivo de clave (.keyx)"
   }
 }

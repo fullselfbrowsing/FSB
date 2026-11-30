@@ -2758,7 +2758,7 @@ textarea.form-input {
 #vault :is(.save-btn, .test-btn, .detail-btn, .pin-length-btn, .vault-link) { min-height: 44px; }
 #vault :is(.credential-action-btn, .credential-modal-close, .input-btn) { min-width: 44px; min-height: 44px; }
 #vault .credential-checkbox { min-height: 44px; }
-#vault button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+#vault :is(button, input[type="checkbox"], input[type="radio"]):focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .vault-body { display: flex; flex-direction: column; gap: var(--space-lg); }
 .vault-state { display: flex; flex-direction: column; gap: var(--space-md); }
 .vault-state h4, .vault-notice h4 { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--text-primary); }
@@ -2789,19 +2789,37 @@ textarea.form-input {
 .vault-tools { display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap; margin-bottom: var(--space-sm); }
 .vault-tools .credentials-toolbar { flex: 1 1 auto; margin: 0; }
 .vault-tools .site-graph-detail-toggle { flex: none; }
-.vault-tools .detail-btn .n { margin-left: 6px; opacity: 0.75; }
+.vault-tools .detail-btn .n { margin-left: var(--space-sm); opacity: 0.75; }
 .vault-tools .detail-btn .n:empty { display: none; }
 #vault .credential-card-info { flex: 1 1 auto; min-width: 0; }
 #vault .credential-card:focus-within .credential-card-actions { opacity: 1; }
 #vault .vault-card-icon { width: auto; min-width: 72px; background: transparent; }
-.vault-chips { flex: none; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.vault-chip { flex: none; padding: 3px 9px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border-color); }
+.vault-chips { flex: none; display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+.vault-chip { flex: none; padding: var(--space-xs) var(--space-sm); border-radius: 999px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border-color); }
 .vault-chip.acc { background: var(--primary-light); color: var(--primary-color); border-color: transparent; }
 .vault-chip.warn { background: color-mix(in srgb, var(--fsb-warning) 14%, transparent); color: var(--text-primary); border-color: transparent; }
 #vault .vault-secret { margin-top: var(--space-xs); text-align: left; word-break: break-all; color: var(--text-primary); user-select: none; }
 
 /* the PIN dialog and the confirm dialog */
 .vault-pin-modal-content { max-width: 440px; }
+
+/* import and export (ui/vault-page.js, through vault/vault-io-page.js) */
+.vault-io-modal-content { max-width: 560px; }
+.vault-io-stage { display: flex; flex-direction: column; gap: var(--space-md); }
+.vault-io-sub { display: flex; flex-direction: column; gap: var(--space-sm); padding-left: var(--space-lg); }
+.vault-file-row { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+.vault-file-name { margin: 0; font-size: 0.85rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.vault-file-name:empty { display: none; }
+.vault-preview { display: flex; flex-direction: column; gap: var(--space-xs); }
+.vault-preview p { margin: 0; }
+.vault-groups { display: flex; flex-direction: column; max-height: 288px; overflow-y: auto; padding: var(--space-xs) var(--space-sm); border: 1px solid var(--border-color); border-radius: var(--radius-md); }
+.vault-groups:empty { display: none; }
+.vault-group-row { padding-left: calc(var(--vault-depth, 0) * var(--space-lg)); }
+.vault-group-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.vault-group-row .n { flex: none; font-size: 0.8rem; color: var(--text-secondary); }
+.vault-group-row input:disabled + .vault-group-name { color: var(--text-secondary); }
+/* The suggested export password: text to write down, selected whole in one click. */
+.vault-passphrase { flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; padding: var(--space-sm) var(--space-md); font-family: var(--fsb-font-mono); font-size: 1rem; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); }
 #vault .credential-modal-body textarea.form-input { resize: vertical; min-height: 88px; font-family: inherit; }
 
 /* PIN input: one masked numeric field (ui/pin-input.js) */

@@ -34,7 +34,7 @@ const PROTECTED = [
   'Grok Build', 'LM Studio', 'Claude Code', 'Claude Routines', 'OpenClaw', 'OpenRouter', 'OpenAI', 'Google AI Studio',
   '1Password',
   // The vault's file format and the apps that read it.
-  'KeePassXC', 'KeePass', '.kdbx'
+  'KeePassXC', 'KeePass', 'KDBX', '.kdbx', '.keyx'
 ];
 
 function arg(name, fallback) {

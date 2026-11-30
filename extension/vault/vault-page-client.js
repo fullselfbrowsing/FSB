@@ -3,10 +3,11 @@
  *
  * Each call opens one port named 'fsb-vault' to the service worker, posts
  * { op, args } once, and resolves with the one reply, after which the port
- * closes (see servePort in extension/vault/vault-service.js). PINs and the
- * values a person types travel only this way, never on
- * chrome.runtime.sendMessage, which every extension page receives, and
- * nothing here logs them.
+ * closes (see servePort in extension/vault/vault-service.js). PINs, the
+ * values a person types, an import's transfer copy and an export's file
+ * travel only this way, never on chrome.runtime.sendMessage, which every
+ * extension page receives, and nothing here logs them. Bytes travel as
+ * base64, since port messages are JSON.
  *
  * Results are the service's: { ok: true, ... } or { ok: false, errorCode,
  * error, ... }. A worker that cannot be reached, that closes the port
@@ -117,5 +118,10 @@
     legacySummary: () => call('legacySummary'),
     convertLegacy: (secret, newPin) => call('convertLegacy', { secret, newPin }),
     deleteLegacy: () => call('deleteLegacy', { confirm: true }),
+    agentGroups: () => call('agentGroups'),
+    setAgentGroups: (groups) => call('setAgentGroups', { groups }),
+    importPreview: (entryIds, groupIds) => call('importPreview', { entryIds, groupIds }),
+    importVault: (transfer, key, groups) => call('importVault', { transfer, key, groups }),
+    exportVault: (pin, password, keyFile) => call('exportVault', { pin, password, keyFile: keyFile === true }),
   });
 })(typeof globalThis !== 'undefined' ? globalThis : self);
