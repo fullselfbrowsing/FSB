@@ -115,6 +115,7 @@ function setup(options) {
   host._test.reset();
   const chrome = makeChrome();
   if (opts.disabled) chrome._local.fsbPageRecordingEnabled = false;
+  if (opts.mcpHistory === false) chrome._local.fsbMcpSessionRecordingEnabled = false;
   if (opts.sessionIndex) chrome._local.fsbSessionIndex = opts.sessionIndex;
   chrome._tabs.set(5, { id: 5, url: 'https://shop.example/cart?coupon=1' });
   chrome._tabs.set(7, { id: 7, url: 'https://docs.example/page' });
@@ -434,4 +435,61 @@ test('closing a recorded tab ends its track; injection failures leave a gap', as
   await tick(10);
   const rec = (await store.listRecordings())[0];
   assert.ok((await store.readMarkers(rec.id)).some((m) => m.kind === 'gap' && m.data.reason === 'inject-blocked'));
+});
+
+test('a restarted service worker closes Autopilot recordings instead of resuming them', async () => {
+  const { chrome } = setup();
+  const mcp = await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R1' });
+  const ap = await startTrack(chrome, { driver: 'autopilot', sessionId: 'session_1', tabId: 7, tool: 'click' }, 'doc-7');
+  await host._test.persistNow();
+  // The Autopilot loop dies with the worker; background.js only marks the session stopped.
+  host._test.reset();
+  host._test.setDeps({ chrome, store, now: () => clock, setTimeout: (fn, ms) => setTimeout(fn, ms) });
+  Object.keys(chrome._listeners).forEach((key) => { chrome._listeners[key].length = 0; });
+  host.init();
+  const before = chrome._injections.length;
+  // The user now browses by hand in the tab the run had used.
+  await host._test.onCommitted({ tabId: 7, frameId: 0, documentId: 'doc-user', url: 'https://bank.example/account' });
+  await tick(5);
+  assert.equal(chrome._injections.length, before, 'a page opened after the run ended is not recorded');
+  assert.equal(host._test.state().tabs[7], undefined);
+  assert.equal(host._test.state().recordings['ap:session_1'], undefined);
+  const closed = await store.getRecording(ap.start.recordingId);
+  assert.equal(closed.status, store.STATUS_FINISHED);
+  assert.equal(closed.endReason, 'session-interrupted');
+  // The tab's recorder reconnects to the new worker and is told to stop.
+  const port = await connect(chrome, 7, 'doc-7', {
+    href: 'https://docs.example/page',
+    resume: { recordingId: ap.start.recordingId, trackId: 'primary', segment: 0, lastAckedSeq: 0 }
+  });
+  assert.ok(port.received.some((m) => m.type === 'stop' && m.reason === 'not-recording'));
+  assert.ok(!port.received.some((m) => m.type === 'start'));
+  // The MCP recording on the other tab carries on.
+  await host._test.onCommitted({ tabId: 5, frameId: 0, documentId: 'doc-2', url: 'https://shop.example/checkout' });
+  await tick(5);
+  assert.equal(chrome._injections.length, before + 1, 'the MCP tab is still followed');
+  assert.equal((await store.getRecording(mcp.start.recordingId)).status, store.STATUS_RECORDING);
+});
+
+test('MCP sessions are not recorded while MCP session recording is off', async () => {
+  const { chrome } = setup({ mcpHistory: false });
+  await host.noteActionStart({ driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R1' });
+  assert.equal(chrome._injections.length, 0, 'no history row could hold it, so nothing is recorded');
+  assert.equal((await store.listRecordings()).length, 0);
+  // Autopilot keeps its own history and still records.
+  const { start } = await startTrack(chrome, { driver: 'autopilot', sessionId: 'session_1', tabId: 7, tool: 'click' }, 'doc-7');
+  assert.equal((await store.getRecording(start.recordingId)).driver, 'autopilot');
+});
+
+test('turning MCP session recording off finishes live MCP recordings only', async () => {
+  const { chrome } = setup();
+  const mcp = await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R1' });
+  const ap = await startTrack(chrome, { driver: 'autopilot', sessionId: 'session_1', tabId: 7, tool: 'click' }, 'doc-7');
+  await chrome.storage.local.set({ fsbMcpSessionRecordingEnabled: false });
+  await tick(30);
+  const stopped = await store.getRecording(mcp.start.recordingId);
+  assert.equal(stopped.status, store.STATUS_FINISHED);
+  assert.equal(stopped.endReason, 'mcp-history-disabled');
+  assert.ok(mcp.port.received.some((m) => m.type === 'stop'));
+  assert.equal((await store.getRecording(ap.start.recordingId)).status, store.STATUS_RECORDING);
 });

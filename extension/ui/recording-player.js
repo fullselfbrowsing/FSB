@@ -480,6 +480,8 @@
   function onKeyDown(event) {
     var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+    // Space presses a focused button (a tab chip, a step button) as usual.
+    if (tag === 'button' && event.key === ' ') return;
     if (event.key === ' ' || event.key === 'k') {
       event.preventDefault();
       togglePlay();

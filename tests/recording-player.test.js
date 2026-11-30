@@ -108,3 +108,12 @@ test('the history list re-renders only when the set of recorded sessions changes
   assert.equal(ids(undefined), '');
   assert.match(sidepanelJs, /if \(recordedSessionIds\(change\.oldValue\) === recordedSessionIds\(change\.newValue\)\) return;/);
 });
+
+test('Space on a focused button presses that button, not play', () => {
+  const start = pageJs.indexOf('function onKeyDown(');
+  assert.ok(start !== -1, 'onKeyDown is defined');
+  const handler = pageJs.slice(start, pageJs.indexOf('\n  }\n', start));
+  // The shortcut's preventDefault would otherwise cancel Space on the tab chips and step buttons.
+  assert.match(handler, /if \(tag === 'button' && event\.key === ' '\) return;/);
+  assert.ok(handler.indexOf("tag === 'button'") < handler.indexOf('togglePlay()'), 'buttons are let through before the shortcut runs');
+});

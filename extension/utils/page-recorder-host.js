@@ -23,6 +23,9 @@
   var STATE_KEY = 'fsbPageRecorderState';
   var INDEX_KEY = 'fsbPageRecordingIndex';
   var ENABLED_KEY = 'fsbPageRecordingEnabled';
+  // The MCP session recording switch: with it off an MCP session gets no
+  // history row, and a recording is only ever watched from its history row.
+  var MCP_HISTORY_KEY = 'fsbMcpSessionRecordingEnabled';
   var RETENTION_DAYS_KEY = 'fsbMcpSessionRetentionDays';
   var SESSION_INDEX_KEY = 'fsbSessionIndex';
   var FINALIZE_ALARM_PREFIX = 'fsbPageRecording:finalize:';
@@ -40,6 +43,7 @@
   // after that; the action never waits on a stalled injection or database.
   var START_BUDGET_MS = 1500;
   var ROLLED_OVER = 'history-rolled-over';
+  var INTERRUPTED = 'session-interrupted';
 
   var _deps = {
     chrome: null,
@@ -63,6 +67,7 @@
   var _firstBatchWaiters = new Map(); // tabId -> [resolve]
   var _creating = new Map(); // correlation -> in-flight ensureRecording
   var _enabled = true;
+  var _mcpHistory = true;
   var _restorePromise = null;
   var _persistTimer = null;
   var _indexTimer = null;
@@ -99,11 +104,13 @@
           if (saved && typeof saved === 'object') {
             _state.recordings = saved.recordings && typeof saved.recordings === 'object' ? saved.recordings : {};
             _state.tabs = saved.tabs && typeof saved.tabs === 'object' ? saved.tabs : {};
+            closeInterruptedAutopilot();
           }
         }
         if (api && api.storage && api.storage.local) {
-          var settings = await api.storage.local.get(ENABLED_KEY);
+          var settings = await api.storage.local.get([ENABLED_KEY, MCP_HISTORY_KEY]);
           _enabled = !(settings && settings[ENABLED_KEY] === false);
+          _mcpHistory = !(settings && settings[MCP_HISTORY_KEY] === false);
         }
       } catch (error) {
         warn('state restore failed', error);
@@ -152,6 +159,33 @@
       warn('index write failed', error);
       return null;
     }
+  }
+
+  // An Autopilot run never outlives the worker that ran it: a restarted worker
+  // marks the session stopped without finishing it here. Saved state is read
+  // once per worker, so an Autopilot recording found in it belongs to a run
+  // that has ended. Close it at once, or its tab would go on recording the
+  // pages the user opens there afterwards. MCP recordings carry on: their
+  // tracks end with the visual session, whose alarms outlive the worker.
+  function closeInterruptedAutopilot() {
+    var closed = [];
+    Object.keys(_state.recordings).forEach(function (correlation) {
+      var rec = _state.recordings[correlation];
+      if (!rec || rec.driver !== 'autopilot') return;
+      Object.keys(_state.tabs).forEach(function (tabId) {
+        if (_state.tabs[tabId] && _state.tabs[tabId].correlation === correlation) delete _state.tabs[tabId];
+      });
+      delete _state.recordings[correlation];
+      closed.push(rec.recordingId);
+    });
+    if (!closed.length) return;
+    persistSoon();
+    // Not awaited: the end of an Autopilot run waits on restored(), and a slow
+    // database must not hold it. The state above is already settled.
+    Promise.all(closed.map(function (recordingId) {
+      return store().finishRecording(recordingId, now(), INTERRUPTED)
+        .catch(function (error) { warn('interrupted finish failed', error); });
+    })).then(indexSoon);
   }
 
   // ---------------------------------------------------------------------------
@@ -649,6 +683,8 @@
     try {
       await restored();
       if (!_enabled || !Number.isFinite(info.tabId)) return;
+      // Without MCP session recording there is no history row to watch from.
+      if (info.driver !== 'autopilot' && !_mcpHistory) return;
       var rec = await ensureRecording(info);
       if (!rec) return;
       var result = await ensureTrack(rec, info.tabId, info.logicalTab);
@@ -817,6 +853,18 @@
     }
   }
 
+  // Turning MCP session recording off stops live MCP recordings. Each is linked
+  // first, so a run whose history row already exists stays watchable.
+  async function setMcpHistory(enabled) {
+    _mcpHistory = enabled !== false;
+    if (_mcpHistory) return;
+    var keys = Object.keys(_state.recordings);
+    for (var i = 0; i < keys.length; i++) {
+      var rec = _state.recordings[keys[i]];
+      if (rec && rec.driver === 'mcp') await finalizeRecording(rec, 'mcp-history-disabled');
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Chrome event wiring
   // ---------------------------------------------------------------------------
@@ -865,6 +913,11 @@
     if (area !== 'local' || !changes) return;
     if (changes[ENABLED_KEY]) {
       restored().then(function () { return setEnabled(changes[ENABLED_KEY].newValue !== false); });
+    }
+    if (changes[MCP_HISTORY_KEY]) {
+      var mcpHistoryChange = changes[MCP_HISTORY_KEY];
+      restored().then(function () { return setMcpHistory(mcpHistoryChange.newValue !== false); })
+        .catch(function (error) { warn('MCP recording switch follow failed', error); });
     }
     if (changes[SESSION_INDEX_KEY]) {
       var change = changes[SESSION_INDEX_KEY];
@@ -940,6 +993,7 @@
         _firstBatchWaiters.clear();
         _creating.clear();
         _enabled = true;
+        _mcpHistory = true;
         _restorePromise = null;
         _persistTimer = null;
         _indexTimer = null;

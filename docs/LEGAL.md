@@ -271,7 +271,9 @@ Recordings stay on the device, in the extension's IndexedDB
 (`fsb-page-recordings`); nothing is uploaded. Each recording is deleted with its
 session-history row and follows the MCP replay retention period. One recording
 is capped at 64 MB and all recordings at 1 GB, oldest first. The "Record pages
-for video playback" switch in the control panel stops new recordings.
+for video playback" switch in the control panel stops new recordings. MCP
+sessions are recorded only while MCP session recording is also on, since a
+recording is kept with its history row.
 
 ### Playback
 
