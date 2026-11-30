@@ -344,6 +344,56 @@ test('an unconfirmed click whose navigation never commits is given up on after t
   assert.equal(listenerCount(b), 0);
 });
 
+// Runs one action whose sender reports the send through watchDispatch.
+// `beforeSend` runs during delivery, `afterSend` once the message is out.
+async function runDispatched(b, { beforeSend = null, afterSend = null, closes = false } = {}) {
+  const given = closes ? { ...UNKNOWN_OUTCOME } : { ...UNCONFIRMED_CLICK };
+  let onDispatch = null;
+  let closed = false;
+  const result = await dispatcher.runActionAcrossNavigation({
+    toolName: 'click',
+    tabId: 7,
+    execute: async () => {
+      await new Promise((resolve) => setImmediate(resolve));
+      if (beforeSend) beforeSend();
+      if (onDispatch) onDispatch();
+      if (afterSend) afterSend();
+      closed = closes;
+      return given;
+    },
+    connectionClosed: () => closed,
+    watchDispatch: (callback) => { onDispatch = callback; },
+  });
+  return { result, given };
+}
+
+test('a navigation the page commits on its own before the action is sent is not the action\'s', async () => {
+  // A redirect or a login bounce lands while delivery waits for the tab; the
+  // click then reaches the new page and changes nothing.
+  for (const closes of [false, true]) {
+    const b = freshBrowser();
+    const { result, given } = await runDispatched(b, { beforeSend: () => b.navigate(ORDER), closes });
+    assert.equal(result, given, `${closes ? 'a closed connection' : 'an unconfirmed answer'} keeps its unknown outcome`);
+    assert.equal(listenerCount(b), 0);
+  }
+
+  // A navigation the click itself starts on that new page is still its answer.
+  const REFUND = 'https://shop.example/orders/42/refund';
+  const b = freshBrowser();
+  const { result } = await runDispatched(b, {
+    beforeSend: () => b.navigate(ORDER),
+    afterSend: () => b.navigate(REFUND, { documentId: 'doc-refund', title: 'Refund - Shop' }),
+  });
+  assert.equal(result.success, true);
+  assert.equal(result.navigationTriggered, true);
+  assert.equal(result.url, REFUND);
+
+  // A sender without watchDispatch is read as before.
+  const plainSender = freshBrowser();
+  const before = await runAnswered(plainSender, () => plainSender.navigate(ORDER));
+  assert.equal(before.result.navigationTriggered, true);
+});
+
 test('only a click or an Enter is looked at again after an answer, and never a tab that was already navigating', async () => {
   // Typing answered "unknown": the URL moving is not taken as its result.
   const typed = freshBrowser();
@@ -596,6 +646,23 @@ test('an action the page answered is sent on as the page answered it', async () 
   bridge.delivery.answer = async () => { b.navigate(ORDER); return { success: false, error: 'Element not found' }; };
   assert.deepEqual(await bridge.call('click', { selector: '#gone' }), { success: false, error: 'Element not found' });
   assert.equal(b.calls.builds, 0);
+  assert.equal(listenerCount(b), 0);
+});
+
+test('a page that navigates on its own while the action waits to be sent keeps the unknown outcome', async () => {
+  // The health check before the send is where delivery waits on a loading tab.
+  const b = freshBrowser();
+  const bridge = loadBridge(b);
+  let healthChecks = 0;
+  bridge.context.checkContentScriptHealth = async () => {
+    if (healthChecks++ === 0) b.navigate(ORDER);
+    return true;
+  };
+  bridge.delivery.answer = () => portClosed();
+  const payload = await bridge.call('click', { selector: '#checkout' });
+  assert.deepEqual(payload, UNKNOWN_OUTCOME);
+  assert.equal(b.calls.builds, 0, 'no view is read');
+  assert.deepEqual(b.calls.sent, [{ tabId: 7, tool: 'click', source: 'mcp-manual' }]);
   assert.equal(listenerCount(b), 0);
 });
 

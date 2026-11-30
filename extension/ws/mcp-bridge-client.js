@@ -1389,7 +1389,8 @@ class MCPBridgeClient {
    * whose connection closed because the page navigated is answered with that
    * navigation instead of an unknown outcome (runActionAcrossNavigation in
    * mcp-tool-dispatcher.js holds every condition). Replays keep the unknown
-   * outcome. `delivery` is the object _sendToContentScript reports on.
+   * outcome. `delivery` is the object _sendToContentScript reports on; its
+   * onDispatch runs just before each attempt to send the message.
    */
   _sendAcrossNavigation(payload, tabId, send, delivery) {
     if (!payload || payload[MCP_BRIDGE_LIVE_ACTION] !== true || typeof runActionAcrossNavigation !== 'function') {
@@ -1399,7 +1400,8 @@ class MCPBridgeClient {
       toolName: payload.tool,
       tabId,
       execute: send,
-      connectionClosed: () => delivery.connectionClosed === true
+      connectionClosed: () => delivery.connectionClosed === true,
+      watchDispatch: (callback) => { delivery.onDispatch = callback; }
     });
   }
 
@@ -1684,7 +1686,8 @@ class MCPBridgeClient {
    * This ensures content scripts are injected before sending, handling the
    * MV3 content script lifecycle properly. A caller that passes `delivery`
    * finds connectionClosed set on it when the message was sent and its
-   * connection closed before an answer came.
+   * connection closed before an answer came, and has delivery.onDispatch
+   * called just before each attempt to send.
    */
   async _sendToContentScript(tabId, message, delivery) {
     const deliveryDeadline = Date.now() + 12000;
@@ -1727,6 +1730,9 @@ class MCPBridgeClient {
         return;
       }
       dispatched = state === 'dispatching';
+      if (dispatched && delivery && typeof delivery.onDispatch === 'function') {
+        try { delivery.onDispatch(); } catch (_) { /* the send goes ahead */ }
+      }
       // An undelivered attempt may retry only within the original delivery
       // window. A sheet that was dispatched gets its own execution budget.
       if (!dispatched) armWait(Math.max(0, deliveryDeadline - Date.now()));

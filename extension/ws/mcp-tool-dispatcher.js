@@ -5610,6 +5610,11 @@ function _watchPageViewCommits(tabId, newDocumentsOnly) {
       const list = boundTab === null ? null : byTab.get(boundTab);
       return list && list.length > 0 ? list[list.length - 1].seq : 0;
     },
+    // The last commit recorded for the bound tab ({seq, url}), or null.
+    last() {
+      const list = boundTab === null ? null : byTab.get(boundTab);
+      return list && list.length > 0 ? list[list.length - 1] : null;
+    },
     // The first commit after afterSeq that accept() takes, or null at the deadline.
     async waitFor(accept, deadline, afterSeq) {
       for (;;) {
@@ -5951,6 +5956,8 @@ async function _refreshNavigatedActionResult(response, tabId) {
  * @param {Function} ctx.connectionClosed - () => true once the action was sent
  *   and its connection closed before an answer. A click or an Enter that was
  *   answered with an unknown outcome is checked for a navigation as well.
+ * @param {Function} [ctx.watchDispatch] - (callback) => void; the sender calls
+ *   callback synchronously just before each attempt to send the message.
  * @returns {Promise<Object>} the response, or a success that names the navigation
  */
 async function runActionAcrossNavigation(ctx) {
@@ -5967,10 +5974,21 @@ async function runActionAcrossNavigation(ctx) {
     // Read before the action is sent. A click can start, and even commit, its
     // navigation within a few milliseconds, so a read made alongside the send
     // would already show the new page and hide the navigation.
-    const sentFrom = await _readTabDocument(tabId).then(
+    let sentFrom = await _readTabDocument(tabId).then(
       (doc) => (doc ? { ...doc, commits: watcher ? watcher.lastSeq() : 0 } : null),
       () => null
     );
+    // Delivery can take seconds (injection waits while a tab loads). When the
+    // page commits a new document in that time, the action reaches that
+    // document, so its commit is where the action started: a navigation the
+    // page made on its own before the send is not the action's.
+    if (typeof ctx.watchDispatch === 'function' && watcher) {
+      ctx.watchDispatch(() => {
+        const last = watcher.last();
+        if (!sentFrom || !last || last.seq <= sentFrom.commits) return;
+        sentFrom = { ...sentFrom, url: last.url, pending: false, documentId: null, commits: last.seq };
+      });
+    }
     const response = await execute();
     if (!response || typeof response !== 'object' || response.success === true || response.mayHaveExecuted !== true) {
       return response;
