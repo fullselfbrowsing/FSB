@@ -426,6 +426,17 @@ async function checkSearchDeleteLock(page) {
   check(/^Too many tries · wait (19|20) s$/.test(page.text('vaultStatusText')), 'the countdown runs');
   await page.advance(21000);
   check(page.text('vaultPillText') === 'Locked' && !page.el('vaultUnlockPinInput').disabled, 'then unlocking is open again');
+  // A wrong PIN typed elsewhere (the on-page sheet, the side panel) goes to
+  // the vault directly. After five, the next one pauses for 60 s, and the
+  // open page shows it without a try of its own or a reload.
+  check(JSON.parse(JSON.stringify(await page.service.unlock('222222'))).retryAfterMs === 60000, 'a wrong PIN typed elsewhere starts a 60 s pause');
+  await page.idle();
+  await page.advance(200);
+  check(page.text('vaultPillText') === 'Paused' && /^Too many tries · wait (59|60) s$/.test(page.text('vaultStatusText'))
+      && page.el('vaultUnlockPinInput').disabled && page.el('vaultUnlockBtn').disabled,
+    'the open page shows that pause at once, with its countdown');
+  await page.advance(61000);
+  check(page.text('vaultPillText') === 'Locked' && !page.el('vaultUnlockPinInput').disabled, 'and opens again when it ends');
   await page.type('vaultUnlockPinInput', '135790');
   check(page.text('vaultPillText') === 'Unlocked' && rows(page, 'credentialsList').length === 1, 'the full PIN unlocks on its own');
   check(page.el('vaultUnlockPinInput').value === '', 'the PIN field is cleared');

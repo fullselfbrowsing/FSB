@@ -118,7 +118,7 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
 | `none` | `disconnected`, "Not set up" | "Nothing to set up · the first save asks for a PIN" | Add login, Add card, Import .kdbx |
 | `legacy` | `disconnected`, "Not set up" | "Your old FSB vault is waiting" | the old vault's PIN, passphrase, or Move them |
 | `locked` | `connecting`, "Locked" | "Vault is locked." | PIN field, Unlock, Forgot PIN |
-| `blocked` | `disconnected`, "Paused" | "Too many tries · wait $SECONDS$ s", counting down | PIN field and Unlock off; then locked again |
+| `blocked` | `disconnected`, "Paused" | "Too many tries · wait $SECONDS$ s", counting down | PIN field and Unlock off; then locked again. Every wrong PIN, typed on the page, in the sheet or in the side panel, sends `vaultChanged`, so an open page shows a pause started elsewhere at once |
 | `unlocked` | `connected`, "Unlocked" | "Vault unlocked for this session." | Lock, Change PIN, Delete vault, the idle lock, Import, Export, Groups agents can use, the items |
 | `unavailable` | `disconnected`, "Unavailable" | "Unable to reach vault service", or "FSB can't open the vault on this device." | Try again; Reset only when the file cannot be opened |
 

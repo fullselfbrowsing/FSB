@@ -968,10 +968,16 @@ async function checkThrottle() {
     argon2.onRun = null;
     duringDerivation = storedRecord(harness, 'throttle');
   };
+  const sentBefore = messages(harness).length;
   for (let i = 1; i <= 4; i += 1) {
     const result = plain(await vault.unlock('000000'));
     check(result.errorCode === 'vault_bad_pin' && result.attemptsLeft === 5 - i && result.retryAfterMs === 0, `wrong PIN ${i}: no wait`);
   }
+  // Open Vault pages hear of every wrong PIN, wherever it was typed, so
+  // they show the tries left and a pause without a try of their own.
+  check(messages(harness).length === sentBefore + 4
+      && messages(harness).slice(sentBefore).every((message) => message.action === 'vaultChanged' && message.rev === storedVault(harness).rev),
+    'each wrong PIN sends vaultChanged, with the unchanged rev');
   check(duringDerivation && duringDerivation.failures === 1, 'the first wrong PIN was counted in storage while its key was being derived');
   const fifth = plain(await vault.unlock('000000'));
   check(fifth.errorCode === 'vault_bad_pin' && fifth.attemptsLeft === 0 && fifth.retryAfterMs === 30000, 'the 5th wrong PIN: wait 30 s');

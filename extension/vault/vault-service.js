@@ -902,6 +902,10 @@
       } catch (error) {
         if (error && error.code === 'vault_bad_pin') {
           const after = waitOf(counted, legacyCounted);
+          // A wrong PIN typed anywhere (the on-page sheet, the side panel)
+          // changes the count every Vault page shows: an open one reads
+          // status again and shows a pause it started, at once.
+          await announceCountChange();
           throw vaultError('vault_bad_pin', error.message || 'Wrong PIN', {
             attemptsLeft: after.attemptsLeft,
             retryAfterMs: after.retryAfterMs,
@@ -912,6 +916,16 @@
       }
       await store().writeThrottle(keys().CLEAR_THROTTLE, legacyTry ? keys().CLEAR_THROTTLE : null);
       return result;
+    }
+
+    async function announceCountChange() {
+      let rev = 0;
+      try {
+        rev = (await store().readRev()) || 0;
+      } catch (_error) {
+        rev = 0; // the store did not answer; the page reads status anyway
+      }
+      broadcast(rev);
     }
 
     /** The vault key for a PIN, counted by the wrong-PIN throttle. */
