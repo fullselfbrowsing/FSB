@@ -427,12 +427,6 @@
   "panel_703390318b": {
     "message": "测试版"
   },
-  "panel_be146b37a0": {
-    "message": "密码"
-  },
-  "panel_632e1c5839": {
-    "message": "付款"
-  },
   "panel_22d4f6088b": {
     "message": "高级设置"
   },
@@ -2872,9 +2866,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "输入你的 PIN"
-  },
   "copy_d8689df745": {
     "message": "锁定保险库出错：$ERROR$",
     "placeholders": {
@@ -4366,9 +4357,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "在此页面上"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ 已不能用于自动驾驶。开始新任务前，请选择并保存其他提供方。",
     "placeholders": {
@@ -4622,47 +4610,17 @@
   "panel_88c976fabd": {
     "message": "FSB 使用你 1Password 中的登录信息登录。FSB 本身不存储任何密码。"
   },
-  "panel_8b70975df7": {
-    "message": "启用后，FSB 会识别登录页面，并使用匹配的 1Password 登录信息登录。"
-  },
-  "panel_818962bda5": {
-    "message": "正在检查 1Password 连接..."
-  },
   "panel_5c0a336c67": {
     "message": "选择 FSB 可以读取的保险库。仅供 FSB 使用的保险库最安全。"
   },
-  "panel_161c79f605": {
-    "message": "新登录信息保存到"
-  },
-  "panel_cc6d7a8340": {
-    "message": "不保存"
-  },
-  "panel_5d4b7e9caa": {
-    "message": "保存保险库访问权限"
-  },
-  "panel_5ab21b8830": {
-    "message": "将旧的 FSB 保险库迁移到 1Password"
-  },
-  "panel_911c744cd5": {
-    "message": "输入旧 FSB 保险库的 PIN。已迁移到 1Password 的项目会从 FSB 中清除。"
-  },
-  "panel_3f6118f701": {
-    "message": "迁移到 1Password"
-  },
   "panel_0f5320398c": {
     "message": "删除旧保险库"
-  },
-  "panel_00f3328a04": {
-    "message": "FSB 可用的保险库中没有登录信息。请在 1Password 中添加或编辑登录信息。"
   },
   "panel_c6e98715b7": {
     "message": "每次填写前经你批准后，FSB 会用你 1Password 中的信用卡填写结账表单。"
   },
   "panel_4875f94fbf": {
     "message": "请在“密码”中连接 1Password 以使用你的卡片。"
-  },
-  "panel_b9675cca57": {
-    "message": "FSB 可用的保险库中没有信用卡。请在 1Password 中添加或编辑卡片。"
   },
   "panel_6b033a4f5e": {
     "message": "1Password 已通过桌面应用连接（$ACCOUNT$）。",
@@ -4681,45 +4639,8 @@
   "panel_5848961ce6": {
     "message": "请选择 FSB 可以使用的保险库以完成设置。"
   },
-  "panel_216dcfd214": {
-    "message": "请输入你的 1Password 账户名称"
-  },
   "panel_a94d6f85db": {
     "message": "正在连接... 如有提示，请在 1Password 应用中批准 FSB。"
-  },
-  "panel_616c3a2010": {
-    "message": "1Password 已连接"
-  },
-  "panel_e520e3cf11": {
-    "message": "请至少选择一个保险库"
-  },
-  "panel_cc541e4c1e": {
-    "message": "保险库访问权限已保存"
-  },
-  "panel_5c78004e58": {
-    "message": "1Password 已断开连接"
-  },
-  "panel_e95f94cbda": {
-    "message": "旧的 FSB 保险库中仍有 FSB 不再使用的项目。登录信息：$LOGINS$。卡片：$CARDS$。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9c26cd899e": {
-    "message": "已迁移到 1Password。登录信息：$LOGINS$。卡片：$CARDS$。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_5df84a7380": {
     "message": "未迁移并保留在 FSB 中：$COUNT$",
@@ -4729,30 +4650,11 @@
       }
     }
   },
-  "panel_777fa3f904": {
-    "message": "要删除旧的 FSB 保险库吗？所有未迁移到 1Password 的内容都将丢失。"
-  },
   "panel_ed17465290": {
     "message": "旧保险库已删除"
   },
-  "panel_3d763a56b2": {
-    "message": "项目：$COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_f44f4aefa8": {
     "message": "正在迁移..."
-  },
-  "panel_498fd066bf": {
-    "message": "无法连接 1Password：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_fd0873e284": {
     "message": "输入凭据以登录。FSB 可以将其保存到 1Password 以便下次使用。"
@@ -5029,35 +4931,11 @@
   "panel_5d55c415e3": {
     "message": "保险库"
   },
-  "panel_c82d7338de": {
-    "message": "FSB 使用你 1Password 中的项目登录并填写结账信息。FSB 本身不存储任何密码或银行卡。"
-  },
-  "panel_a55fac2bfd": {
-    "message": "FSB 使用你 1Password 中的银行卡填写结账表单。"
-  },
-  "panel_caf0111717": {
-    "message": "本地服务器"
-  },
-  "panel_101f4d9537": {
-    "message": "此浏览器"
-  },
-  "panel_87bdac40eb": {
-    "message": "FSB 扩展程序"
-  },
   "panel_ec5ba0abb7": {
     "message": "访问权限"
   },
-  "panel_22894e363f": {
-    "message": "FSB 可以读取的保险库"
-  },
-  "panel_5e05243ee1": {
-    "message": "仅供 FSB 使用的保险库最安全。"
-  },
   "panel_07ce99bab0": {
     "message": "登录规则"
-  },
-  "panel_be0dc4e4f5": {
-    "message": "取自每个 1Password 项目"
   },
   "panel_7f70ddcd8e": {
     "message": "仅限登录信息中保存的网站。"
@@ -5068,12 +4946,6 @@
   "panel_059151ea45": {
     "message": "填写银行卡"
   },
-  "panel_42e70101ec": {
-    "message": "你的代理会先询问你"
-  },
-  "panel_949603eecc": {
-    "message": "通过 MCP 时在代理自己的应用中询问，自动驾驶时在侧边栏中询问。"
-  },
   "panel_33e5a068d8": {
     "message": "仅限 https 页面。"
   },
@@ -5083,17 +4955,11 @@
   "panel_107fa062ba": {
     "message": "通过 MCP 和自动驾驶"
   },
-  "panel_c53616b513": {
-    "message": "标题、用户名、网站、后四位数字。"
-  },
   "panel_ed87d52230": {
     "message": "绝不会看到密码、验证码或卡号。"
   },
   "panel_fb8e7a1a3c": {
     "message": "项目"
-  },
-  "panel_f5b53d4968": {
-    "message": "连接之后"
   },
   "panel_543eb6e59b": {
     "message": "登录信息"
@@ -5104,158 +4970,11 @@
   "panel_3304ef1777": {
     "message": "搜索标题、用户名和网站"
   },
-  "panel_5a80aae52c": {
-    "message": "只读。请在 1Password 中编辑登录信息。"
-  },
-  "panel_547ca35987": {
-    "message": "仅在填写时为标签页中的网站从 1Password 读取。"
-  },
-  "panel_2fdf0b746a": {
-    "message": "至少选择一个保险库后，登录信息和银行卡会显示在这里。"
-  },
-  "panel_10c5739b95": {
-    "message": "等待批准"
-  },
   "panel_a424e33d90": {
     "message": "已锁定"
   },
-  "panel_5ad99230df": {
-    "message": "无法连接"
-  },
-  "panel_dce083a2c4": {
-    "message": "已拒绝"
-  },
-  "panel_67a926f700": {
-    "message": "未找到"
-  },
-  "panel_1d09faf925": {
-    "message": "需要更新"
-  },
-  "panel_53f15ea2f2": {
-    "message": "未配对"
-  },
-  "panel_a06130a5a2": {
-    "message": "请求过多"
-  },
-  "panel_9f760ab207": {
-    "message": "等你操作"
-  },
-  "panel_8985693566": {
-    "message": "尚未连接"
-  },
-  "panel_8a3ff2cbe7": {
-    "message": "正在连接 $ACCOUNT$",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_65c448bae4": {
-    "message": "已通过服务账号连接"
-  },
-  "panel_4435385a73": {
-    "message": "FSB 本地服务器未运行"
-  },
-  "panel_feb9d3f2ef": {
-    "message": "未找到 1Password 应用"
-  },
-  "panel_9d094cbe0c": {
-    "message": "请更新本地服务器"
-  },
-  "panel_b0545ee348": {
-    "message": "重新配对"
-  },
-  "panel_a904382fc7": {
-    "message": "请放慢速度"
-  },
-  "panel_12e12023d2": {
-    "message": "无法连接到 1Password"
-  },
-  "panel_a5ae6c601d": {
-    "message": "请在 1Password 应用中批准 FSB。"
-  },
-  "panel_f83ab4c57f": {
-    "message": "选择 FSB 可以读取的保险库。"
-  },
-  "panel_b33cf191b9": {
-    "message": "通过终端设置。断开连接会删除已保存的令牌，因此会先询问你。"
-  },
-  "panel_8ba387915f": {
-    "message": "解锁 1Password 以继续。你的设置会保留。"
-  },
-  "panel_041a40019f": {
-    "message": "请安装 FSB 本地服务器，然后重试。"
-  },
-  "panel_40647b20fa": {
-    "message": "在你允许之前，FSB 无法读取任何内容。请重试，然后在 1Password 中允许 FSB。"
-  },
-  "panel_0233589be3": {
-    "message": "此 fsb-mcp-server 版本过旧，无法用于 1Password，或无法加载其 SDK。"
-  },
-  "panel_01ddad80a6": {
-    "message": "服务器正在运行，但不再信任此浏览器。重新配对即可解决。"
-  },
-  "panel_1c3eb3d073": {
-    "message": "短时间内请求过多。你的账号没有问题。请一分钟后重试。"
-  },
-  "panel_89857dc659": {
-    "message": "1Password 正在询问是否允许 FSB 使用它。FSB 最多等待 75 秒。"
-  },
-  "panel_979a9a05cd": {
-    "message": "桌面应用"
-  },
-  "panel_69ce0728e7": {
-    "message": "正在询问你"
-  },
   "panel_14493f5f54": {
     "message": "已锁定"
-  },
-  "panel_d7da083898": {
-    "message": "服务账号"
-  },
-  "panel_b2ee901616": {
-    "message": "1Password，然后是 FSB 本地服务器，再到此浏览器"
-  },
-  "panel_c79b3dcef9": {
-    "message": "1Password，然后是本地服务器（此浏览器无法连接）"
-  },
-  "panel_845f928640": {
-    "message": "个人"
-  },
-  "panel_535c99f759": {
-    "message": "仅 FSB"
-  },
-  "panel_e3c4b39d6d": {
-    "message": "共享"
-  },
-  "panel_4a9d7b37d0": {
-    "message": "你的个人保险库。全部 $COUNT$ 个项目都会对代理可用。",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "412"
-      }
-    }
-  },
-  "panel_a856394f27": {
-    "message": "与他人共享。全部 $COUNT$ 个项目都会对代理可用。",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "31"
-      }
-    }
-  },
-  "panel_98c8b495b1": {
-    "message": "此保险库中的全部 $COUNT$ 个项目都会对代理可用。",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "88"
-      }
-    }
   },
   "panel_ed4e942124": {
     "message": "整个网站"
@@ -5275,146 +4994,410 @@
   "panel_1b774f3cfe": {
     "message": "一次性验证码"
   },
-  "panel_c68b5649c4": {
-    "message": "卡上有账单地址"
+  "panel_1c5e0ec55f": {
+    "message": "无需设置 · 第一次保存时会要求设置 PIN"
   },
-  "panel_6b3ab0a8ac": {
-    "message": "未保存账单地址"
+  "panel_32eeaf8b37": {
+    "message": "你的旧 FSB 保险库正在等待迁移"
   },
-  "panel_fdee246866": {
-    "message": "按每批 10 个移动。1Password 确认后，每一批都会从 FSB 中删除。"
-  },
-  "panel_72fe828489": {
-    "message": "已移到 1Password。登录信息：$LOGINS$。银行卡：$CARDS$。旧保险库已删除。",
+  "panel_498e96639e": {
+    "message": "尝试次数过多 · 请等待 $SECONDS$ 秒",
     "placeholders": {
-      "logins": {
-        "content": "$1",
-        "example": "14"
-      },
-      "cards": {
-        "content": "$2",
-        "example": "2"
-      }
-    }
-  },
-  "panel_e907c1655f": {
-    "message": "中途停止：已移动 $MOVED$ 个，$KEPT$ 个保留在 FSB 中。",
-    "placeholders": {
-      "moved": {
-        "content": "$1",
-        "example": "12"
-      },
-      "kept": {
-        "content": "$2",
-        "example": "4"
-      }
-    }
-  },
-  "panel_dddfcb82ce": {
-    "message": "断开 1Password？FSB 会忘记其 1Password 设置。"
-  },
-  "panel_91fa9fd3cf": {
-    "message": "断开 1Password？FSB 会忘记其 1Password 设置，并删除已保存的服务账号令牌。重新连接需要再次使用终端。"
-  },
-  "panel_a2e8f0dbf3": {
-    "message": "登录 1Password"
-  },
-  "panel_26639e7832": {
-    "message": "更换账户"
-  },
-  "panel_61a5454aac": {
-    "message": "账户名称 — 显示在 1Password 侧边栏顶部"
-  },
-  "panel_24f92b0c67": {
-    "message": "使用 1Password 桌面应用。需要打开 Settings > Developer > Integrate with 1Password SDKs（如果未打开，FSB 会为你打开该页面），之后 1Password 会请你批准 FSB。"
-  },
-  "panel_0db703c375": {
-    "message": "安装 1Password"
-  },
-  "panel_887ff0e04c": {
-    "message": "打开 1Password 设置"
-  },
-  "panel_af67e786b5": {
-    "message": "尚未选择保存用的保险库。请选择一个，以便 FSB 将新登录信息保存到 1Password。"
-  },
-  "panel_9f088dbebd": {
-    "message": "高级"
-  },
-  "panel_1a6cfc8a7f": {
-    "message": "将 FSB 限制在这些保险库"
-  },
-  "panel_104a4be90f": {
-    "message": "使用所有保险库"
-  },
-  "panel_65f5a87194": {
-    "message": "1Password 中的 Settings > Developer"
-  },
-  "panel_f287bb0de3": {
-    "message": "请在 1Password 中打开 Integrate with 1Password SDKs，然后回到这里。FSB 会持续检查 2 分钟。"
-  },
-  "panel_0f6adb6e71": {
-    "message": "Integrate with 1Password SDKs 仍未打开"
-  },
-  "panel_3facf5a8dc": {
-    "message": "使用的是受管理的设备？请联系你的管理员。"
-  },
-  "panel_8677bc43ad": {
-    "message": "Integrate with 1Password SDKs 未打开"
-  },
-  "panel_e5dab5535e": {
-    "message": "请在 1Password 中打开 Integrate with 1Password SDKs，然后回到这里。"
-  },
-  "panel_55a8cd8239": {
-    "message": "已登录"
-  },
-  "panel_06e7541e0b": {
-    "message": "已登录 · $ACCOUNT$",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_bdba1e1a34": {
-    "message": "闲置 10 分钟、锁定或本地服务器重启后，1Password 可能会再次请你批准 FSB。"
-  },
-  "panel_41a0e0aead": {
-    "message": "无法登录 1Password"
-  },
-  "panel_f24552b4b3": {
-    "message": "请检查账户名称，然后重试。"
-  },
-  "panel_bf74b77b3d": {
-    "message": "请检查账户名称，然后重试。详细信息：$ERROR$",
-    "placeholders": {
-      "error": {
+      "seconds": {
         "content": "$1"
       }
     }
   },
-  "panel_dcaa9bd319": {
-    "message": "请安装 1Password 应用并登录，然后重试。"
+  "panel_9921268d4e": {
+    "message": "FSB 无法打开此设备上的保险库。"
   },
-  "panel_e745c8fafe": {
-    "message": "1Password 账户：$ACCOUNT$",
+  "panel_94b768af74": {
+    "message": "未设置"
+  },
+  "panel_531c7b28ab": {
+    "message": "已解锁"
+  },
+  "panel_e159b06187": {
+    "message": "已暂停"
+  },
+  "panel_ca18449697": {
+    "message": "不可用"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB 已恢复你在 $DATE$ 保存的保险库副本。之后的更改已丢失。",
     "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
+      "date": {
+        "content": "$1"
       }
     }
   },
-  "panel_bfc0f038ef": {
-    "message": "你的 1Password 账户中的所有保险库"
+  "panel_21e26e6131": {
+    "message": "你的 PIN 只有 4 位，很容易被猜到。请选择更长的 PIN。"
   },
-  "panel_7a9e047a27": {
-    "message": "仅限在“高级”中打开的保险库"
+  "panel_1d2aacfa5f": {
+    "message": "你的 PIN 来自旧 FSB 保险库，它可能在此设备上留下了副本。请选择新的 PIN。"
   },
-  "panel_fec6b9e93d": {
-    "message": "忘记已保存的登录"
+  "panel_cd53d565b0": {
+    "message": "上次备份：$DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
   },
-  "panel_bf1eb6a9fc": {
-    "message": "已在此浏览器中退出登录。本地服务器仍保留 1Password 登录，FSB 会在下次可以时将其删除。"
+  "panel_73db33085e": {
+    "message": "还没有备份"
+  },
+  "panel_1dd16b4036": {
+    "message": "你的旧 FSB 保险库中有 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡。输入它的 PIN 即可将它们移到新保险库。PIN 保持不变。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_51ea35b2a0": {
+    "message": "你的旧 FSB 保险库中有 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡。输入它的密码短语即可将它们移到新保险库，然后选择一个 PIN。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7642815450": {
+    "message": "你的旧 FSB 保险库中有 $LOGINS$ 个登录信息。将它们移到新保险库，然后选择一个 PIN。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c62ce45c9f": {
+    "message": "你的旧 FSB 保险库中仍有 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡。输入它的 PIN 即可将它们添加到此保险库。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_07dec83a1f": {
+    "message": "你的旧 FSB 保险库中仍有 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡。输入它的密码短语即可将它们添加到此保险库。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0426d6d861": {
+    "message": "你的旧 FSB 保险库中仍有 $LOGINS$ 个登录信息。将它们添加到此保险库。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_00f9786ebf": {
+    "message": "已迁移 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡。旧保险库已清除。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_83be31d556": {
+    "message": "已迁移 $MOVED$ 项。另有 $KEPT$ 项无法读取，仍保留在旧保险库中。",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_3bbc12a71a": {
+    "message": "暂时无法迁移你的旧 FSB 保险库。没有丢失任何内容，请重试。"
+  },
+  "panel_ad97d73457": {
+    "message": "你的旧 FSB 保险库已损坏，FSB 无法读取。"
+  },
+  "panel_1270c64640": {
+    "message": "删除旧 FSB 保险库？其中的 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡将会丢失。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_8f75f321f9": {
+    "message": "输入旧 FSB 保险库的密码短语"
+  },
+  "panel_77000c6cee": {
+    "message": "迁移"
+  },
+  "panel_313d6ef989": {
+    "message": "对代理隐藏"
+  },
+  "panel_a60a56c584": {
+    "message": "隐藏密码"
+  },
+  "panel_7205b68eb3": {
+    "message": "显示卡号"
+  },
+  "panel_0e100ea6b0": {
+    "message": "添加登录信息"
+  },
+  "panel_f10daaf20d": {
+    "message": "编辑登录信息"
+  },
+  "panel_769c53b24e": {
+    "message": "添加银行卡"
+  },
+  "panel_42eb1e3f72": {
+    "message": "编辑银行卡"
+  },
+  "panel_adb2b9d886": {
+    "message": "请输入网站，例如 example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "请输入密码"
+  },
+  "panel_c1ac3029f1": {
+    "message": "该一次性验证码密钥无效"
+  },
+  "panel_66d2ed1b21": {
+    "message": "请输入卡号、有效期和持卡人姓名"
+  },
+  "panel_f39a3cebfb": {
+    "message": "安全码必须是 3 位或 4 位数字"
+  },
+  "panel_080a86a52e": {
+    "message": "已保存的卡号以 $LAST4$ 结尾。留空即可保留。",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "留空以保留已保存的安全码"
+  },
+  "panel_d8282aa98e": {
+    "message": "选择 PIN"
+  },
+  "panel_77374b2eb7": {
+    "message": "更改 PIN"
+  },
+  "panel_e40a6ea62b": {
+    "message": "输入 PIN 以显示"
+  },
+  "panel_61182a643d": {
+    "message": "当前 PIN"
+  },
+  "panel_6d8849e882": {
+    "message": "新 PIN"
+  },
+  "panel_c8c4425356": {
+    "message": "创建保险库"
+  },
+  "panel_0df6f1cad3": {
+    "message": "显示"
+  },
+  "panel_f743ac476d": {
+    "message": "请输入全部 $COUNT$ 位数字",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5206df3e7c": {
+    "message": "PIN 不正确 · 还剩 $COUNT$ 次",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c983393b7b": {
+    "message": "密码短语不正确 · 还剩 $COUNT$ 次",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "保险库已创建"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN 已更改"
+  },
+  "panel_50cabe301d": {
+    "message": "重置保险库？"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB 无法找回忘记的 PIN。重置会删除此保险库中的所有登录信息、银行卡和一次性验证码。如果你导出过 .kdbx 文件，之后可以将其导入。"
+  },
+  "panel_dbdcc3015e": {
+    "message": "全部删除并重置"
+  },
+  "panel_15a93d44a5": {
+    "message": "保险库已重置"
+  },
+  "panel_9fd7de7619": {
+    "message": "删除保险库"
+  },
+  "panel_4812730731": {
+    "message": "删除保险库？$LOGINS$ 个登录信息和 $CARDS$ 张银行卡将从此浏览器中删除。如果想保留，请先导出 .kdbx 文件。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_fb68f37005": {
+    "message": "保险库已删除"
+  },
+  "panel_dde7984006": {
+    "message": "此项目在你打开后已被更改。请重新打开。"
+  },
+  "panel_1084c1b61e": {
+    "message": "该项目已不在你的保险库中。"
+  },
+  "panel_85268e2be3": {
+    "message": "FSB 无法保存。未做任何更改。"
+  },
+  "panel_c00deb9a12": {
+    "message": "出了点问题。未做任何更改。"
+  },
+  "panel_fcf22d31ea": {
+    "message": "FSB 可以替你填写的登录信息、一次性验证码和银行卡。以 KeePass 格式在此设备上加密保存。"
+  },
+  "panel_67904face6": {
+    "message": "自动登录已开启。FSB 会使用你保存的登录信息登录。"
+  },
+  "panel_163648dbb2": {
+    "message": "已保存的银行卡已开启。每次填写前 FSB 都会先询问你。"
+  },
+  "panel_1d490739ac": {
+    "message": "FSB 保险库"
+  },
+  "panel_5ad3dbd124": {
+    "message": "知道了"
+  },
+  "panel_9c7eb27959": {
+    "message": "忘记 PIN？"
+  },
+  "panel_a2dd00b608": {
+    "message": "关闭浏览器、更新 FSB 或点按“锁定”后，FSB 会再次要求输入 PIN。"
+  },
+  "panel_f0f335620f": {
+    "message": "立即保存备份"
+  },
+  "panel_652f756737": {
+    "message": "FSB 无法找回忘记的 PIN。请将保险库导出为 .kdbx 文件并妥善保存。"
+  },
+  "panel_db44b8db4f": {
+    "message": "锁定"
+  },
+  "panel_583a21df96": {
+    "message": "闲置时锁定"
+  },
+  "panel_6300ef800b": {
+    "message": "从不"
+  },
+  "panel_2584b3eb33": {
+    "message": "5 分钟后"
+  },
+  "panel_a93357ee35": {
+    "message": "15 分钟后"
+  },
+  "panel_57cc7b5eba": {
+    "message": "1 小时后"
+  },
+  "panel_114660e41e": {
+    "message": "4 小时后"
+  },
+  "panel_fb51785b98": {
+    "message": "重置保险库"
+  },
+  "panel_8ad381a6d1": {
+    "message": "迁移你的旧 FSB 保险库"
+  },
+  "panel_f3e9d9876a": {
+    "message": "使用旧 FSB 保险库的 PIN"
+  },
+  "panel_5162da150a": {
+    "message": "FSB 如何使用"
+  },
+  "panel_6341c63d34": {
+    "message": "依据每条登录信息的网站"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB 会先询问你"
+  },
+  "panel_8c80cec19a": {
+    "message": "在页面上或侧边栏中询问，并注明银行卡和商家。"
+  },
+  "panel_b7f21c81e8": {
+    "message": "标题、用户名、网站；银行卡品牌、后四位、姓名和有效期。"
+  },
+  "panel_c02f91d9d2": {
+    "message": "还没有已保存的银行卡。在这里添加后，FSB 可在结账时提供。"
+  },
+  "panel_61ddfc9809": {
+    "message": "没有符合搜索条件的项目"
+  },
+  "panel_8280fbd6bc": {
+    "message": "标题（可选）"
+  },
+  "panel_f6bb20e950": {
+    "message": "留空以保留已保存的密码"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "一次性验证码密钥（可选）"
+  },
+  "panel_a0843de8df": {
+    "message": "开启双重验证登录时，网站显示的设置密钥或 otpauth:// 链接。"
+  },
+  "panel_f93af325a4": {
+    "message": "留空以保留已保存的密钥"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "移除已保存的一次性验证码密钥"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "安全码（可选）"
+  },
+  "panel_be7e07dc2b": {
+    "message": "PIN 用于锁定此保险库。每次打开浏览器时，FSB 会要求输入一次。"
+  },
+  "panel_6956733824": {
+    "message": "8 位"
+  },
+  "panel_99948a9441": {
+    "message": "FSB 无法找回忘记的 PIN。如需备份，请保留一份导出文件。"
   }
 }

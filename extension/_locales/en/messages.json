@@ -427,12 +427,6 @@
   "panel_703390318b": {
     "message": "Beta"
   },
-  "panel_be146b37a0": {
-    "message": "Passwords"
-  },
-  "panel_632e1c5839": {
-    "message": "Payments"
-  },
   "panel_22d4f6088b": {
     "message": "Advanced Settings"
   },
@@ -2872,9 +2866,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "Enter your PIN"
-  },
   "copy_d8689df745": {
     "message": "Error locking vault: $ERROR$",
     "placeholders": {
@@ -4366,9 +4357,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "on this page"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ is no longer available for Autopilot. Select and save another provider before starting a new task.",
     "placeholders": {
@@ -4622,47 +4610,17 @@
   "panel_88c976fabd": {
     "message": "FSB signs in with logins from your 1Password. FSB itself stores no passwords."
   },
-  "panel_8b70975df7": {
-    "message": "When enabled, FSB detects login pages and signs in with the matching 1Password login."
-  },
-  "panel_818962bda5": {
-    "message": "Checking 1Password connection..."
-  },
   "panel_5c0a336c67": {
     "message": "Choose the vaults FSB may read. A vault used only by FSB is safest."
   },
-  "panel_161c79f605": {
-    "message": "Save new logins to"
-  },
-  "panel_cc6d7a8340": {
-    "message": "Do not save"
-  },
-  "panel_5d4b7e9caa": {
-    "message": "Save vault access"
-  },
-  "panel_5ab21b8830": {
-    "message": "Move your old FSB vault to 1Password"
-  },
-  "panel_911c744cd5": {
-    "message": "Enter the PIN of your old FSB vault. Items moved to 1Password are erased from FSB."
-  },
-  "panel_3f6118f701": {
-    "message": "Move to 1Password"
-  },
   "panel_0f5320398c": {
     "message": "Delete old vault"
-  },
-  "panel_00f3328a04": {
-    "message": "No logins in the vaults FSB can use. Add or edit logins in 1Password."
   },
   "panel_c6e98715b7": {
     "message": "FSB fills checkout forms with credit cards from your 1Password, after you approve each fill."
   },
   "panel_4875f94fbf": {
     "message": "Connect 1Password in Passwords to use your cards."
-  },
-  "panel_b9675cca57": {
-    "message": "No credit cards in the vaults FSB can use. Add or edit cards in 1Password."
   },
   "panel_6b033a4f5e": {
     "message": "1Password is connected through the desktop app ($ACCOUNT$).",
@@ -4681,45 +4639,8 @@
   "panel_5848961ce6": {
     "message": "Choose the vaults FSB may use to finish setup."
   },
-  "panel_216dcfd214": {
-    "message": "Enter your 1Password account name"
-  },
   "panel_a94d6f85db": {
     "message": "Connecting... Approve FSB in the 1Password app if asked."
-  },
-  "panel_616c3a2010": {
-    "message": "1Password connected"
-  },
-  "panel_e520e3cf11": {
-    "message": "Choose at least one vault"
-  },
-  "panel_cc541e4c1e": {
-    "message": "Vault access saved"
-  },
-  "panel_5c78004e58": {
-    "message": "1Password disconnected"
-  },
-  "panel_e95f94cbda": {
-    "message": "FSB's old vault still holds items FSB no longer uses. Logins: $LOGINS$. Cards: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9c26cd899e": {
-    "message": "Moved to 1Password. Logins: $LOGINS$. Cards: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_5df84a7380": {
     "message": "Not moved and kept in FSB: $COUNT$",
@@ -4729,30 +4650,11 @@
       }
     }
   },
-  "panel_777fa3f904": {
-    "message": "Delete the old FSB vault? Anything not moved to 1Password will be lost."
-  },
   "panel_ed17465290": {
     "message": "Old vault deleted"
   },
-  "panel_3d763a56b2": {
-    "message": "Items: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_f44f4aefa8": {
     "message": "Moving..."
-  },
-  "panel_498fd066bf": {
-    "message": "Could not reach 1Password: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_fd0873e284": {
     "message": "Enter your credentials to sign in. FSB can save them to 1Password for next time."
@@ -5029,35 +4931,11 @@
   "panel_5d55c415e3": {
     "message": "Vault"
   },
-  "panel_c82d7338de": {
-    "message": "FSB signs in and fills checkouts with items from your 1Password. FSB itself stores no passwords or cards."
-  },
-  "panel_a55fac2bfd": {
-    "message": "FSB fills checkout forms with cards from your 1Password."
-  },
-  "panel_caf0111717": {
-    "message": "Local server"
-  },
-  "panel_101f4d9537": {
-    "message": "This browser"
-  },
-  "panel_87bdac40eb": {
-    "message": "FSB extension"
-  },
   "panel_ec5ba0abb7": {
     "message": "Access"
   },
-  "panel_22894e363f": {
-    "message": "Vaults FSB may read"
-  },
-  "panel_5e05243ee1": {
-    "message": "A vault used only by FSB is safest."
-  },
   "panel_07ce99bab0": {
     "message": "Sign-in rules"
-  },
-  "panel_be0dc4e4f5": {
-    "message": "Taken from each 1Password item"
   },
   "panel_7f70ddcd8e": {
     "message": "Only on the sites saved in a login."
@@ -5068,12 +4946,6 @@
   "panel_059151ea45": {
     "message": "Card fills"
   },
-  "panel_42e70101ec": {
-    "message": "Your agent asks you first"
-  },
-  "panel_949603eecc": {
-    "message": "Over MCP in its own app. In autopilot, in the side panel."
-  },
   "panel_33e5a068d8": {
     "message": "https pages only."
   },
@@ -5083,17 +4955,11 @@
   "panel_107fa062ba": {
     "message": "Over MCP and in autopilot"
   },
-  "panel_c53616b513": {
-    "message": "Titles, usernames, sites, last four digits."
-  },
   "panel_ed87d52230": {
     "message": "Never a password, code or card number."
   },
   "panel_fb8e7a1a3c": {
     "message": "Items"
-  },
-  "panel_f5b53d4968": {
-    "message": "Once connected"
   },
   "panel_543eb6e59b": {
     "message": "Logins"
@@ -5104,158 +4970,11 @@
   "panel_3304ef1777": {
     "message": "Search titles, usernames and sites"
   },
-  "panel_5a80aae52c": {
-    "message": "Read only. Edit logins in 1Password."
-  },
-  "panel_547ca35987": {
-    "message": "Read from 1Password only at fill time, for the site in the tab."
-  },
-  "panel_2fdf0b746a": {
-    "message": "Logins and cards appear here after you choose at least one vault."
-  },
-  "panel_10c5739b95": {
-    "message": "Waiting for approval"
-  },
   "panel_a424e33d90": {
     "message": "Locked"
   },
-  "panel_5ad99230df": {
-    "message": "Not reachable"
-  },
-  "panel_dce083a2c4": {
-    "message": "Declined"
-  },
-  "panel_67a926f700": {
-    "message": "Not available"
-  },
-  "panel_1d09faf925": {
-    "message": "Update needed"
-  },
-  "panel_53f15ea2f2": {
-    "message": "Not paired"
-  },
-  "panel_a06130a5a2": {
-    "message": "Rate limited"
-  },
-  "panel_9f760ab207": {
-    "message": "Waiting for you"
-  },
-  "panel_8985693566": {
-    "message": "Not connected yet"
-  },
-  "panel_8a3ff2cbe7": {
-    "message": "Connecting to $ACCOUNT$",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_65c448bae4": {
-    "message": "Connected with a service account"
-  },
-  "panel_4435385a73": {
-    "message": "The FSB local server is not running"
-  },
-  "panel_feb9d3f2ef": {
-    "message": "1Password app not found"
-  },
-  "panel_9d094cbe0c": {
-    "message": "Update the local server"
-  },
-  "panel_b0545ee348": {
-    "message": "Pair again"
-  },
-  "panel_a904382fc7": {
-    "message": "Slow down"
-  },
-  "panel_12e12023d2": {
-    "message": "Could not reach 1Password"
-  },
-  "panel_a5ae6c601d": {
-    "message": "Approve FSB in the 1Password app."
-  },
-  "panel_f83ab4c57f": {
-    "message": "Choose the vaults FSB may read."
-  },
-  "panel_b33cf191b9": {
-    "message": "Set up from the terminal. Disconnecting deletes the saved token, so it asks first."
-  },
-  "panel_8ba387915f": {
-    "message": "Unlock 1Password to continue. Your settings are kept."
-  },
-  "panel_041a40019f": {
-    "message": "Install the FSB local server, then try again."
-  },
-  "panel_40647b20fa": {
-    "message": "FSB can't read anything until you allow it. Try again, then allow FSB in 1Password."
-  },
-  "panel_0233589be3": {
-    "message": "This fsb-mcp-server is too old for 1Password, or can't load its SDK."
-  },
-  "panel_01ddad80a6": {
-    "message": "The server is running but no longer trusts this browser. Pairing again fixes it."
-  },
-  "panel_1c3eb3d073": {
-    "message": "Too many requests in a short time. Nothing is wrong with your account. Try again in a minute."
-  },
-  "panel_89857dc659": {
-    "message": "1Password is asking whether FSB may use it. FSB waits up to 75 seconds."
-  },
-  "panel_979a9a05cd": {
-    "message": "desktop app"
-  },
-  "panel_69ce0728e7": {
-    "message": "asking you"
-  },
   "panel_14493f5f54": {
     "message": "locked"
-  },
-  "panel_d7da083898": {
-    "message": "service account"
-  },
-  "panel_b2ee901616": {
-    "message": "1Password, then the FSB local server, then this browser"
-  },
-  "panel_c79b3dcef9": {
-    "message": "1Password, then the local server, which this browser cannot reach"
-  },
-  "panel_845f928640": {
-    "message": "Personal"
-  },
-  "panel_535c99f759": {
-    "message": "Only FSB"
-  },
-  "panel_e3c4b39d6d": {
-    "message": "Shared"
-  },
-  "panel_4a9d7b37d0": {
-    "message": "Your personal vault. All $COUNT$ items become available to agents.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "412"
-      }
-    }
-  },
-  "panel_a856394f27": {
-    "message": "Shared with others. All $COUNT$ items become available to agents.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "31"
-      }
-    }
-  },
-  "panel_98c8b495b1": {
-    "message": "All $COUNT$ items in this vault become available to agents.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "88"
-      }
-    }
   },
   "panel_ed4e942124": {
     "message": "Anywhere on site"
@@ -5275,146 +4994,410 @@
   "panel_1b774f3cfe": {
     "message": "One-time code"
   },
-  "panel_c68b5649c4": {
-    "message": "billing address on the card"
+  "panel_1c5e0ec55f": {
+    "message": "Nothing to set up · the first save asks for a PIN"
   },
-  "panel_6b3ab0a8ac": {
-    "message": "no billing address saved"
+  "panel_32eeaf8b37": {
+    "message": "Your old FSB vault is waiting"
   },
-  "panel_fdee246866": {
-    "message": "Moving in batches of 10. Each batch is erased from FSB once 1Password confirms it."
-  },
-  "panel_72fe828489": {
-    "message": "Moved to 1Password. Logins: $LOGINS$. Cards: $CARDS$. The old vault is erased.",
+  "panel_498e96639e": {
+    "message": "Too many tries · wait $SECONDS$ s",
     "placeholders": {
-      "logins": {
-        "content": "$1",
-        "example": "14"
-      },
-      "cards": {
-        "content": "$2",
-        "example": "2"
-      }
-    }
-  },
-  "panel_e907c1655f": {
-    "message": "Stopped partway: $MOVED$ moved, $KEPT$ kept in FSB.",
-    "placeholders": {
-      "moved": {
-        "content": "$1",
-        "example": "12"
-      },
-      "kept": {
-        "content": "$2",
-        "example": "4"
-      }
-    }
-  },
-  "panel_dddfcb82ce": {
-    "message": "Disconnect 1Password? FSB forgets its 1Password settings."
-  },
-  "panel_91fa9fd3cf": {
-    "message": "Disconnect 1Password? FSB forgets its 1Password settings and deletes the saved service account token. Reconnecting needs the terminal again."
-  },
-  "panel_a2e8f0dbf3": {
-    "message": "Log in to 1Password"
-  },
-  "panel_26639e7832": {
-    "message": "Change account"
-  },
-  "panel_61a5454aac": {
-    "message": "Account name — shown at the top of the 1Password sidebar"
-  },
-  "panel_24f92b0c67": {
-    "message": "Uses the 1Password desktop app. It needs Settings > Developer > Integrate with 1Password SDKs turned on (FSB opens that page if it is off), then asks you to approve FSB."
-  },
-  "panel_0db703c375": {
-    "message": "Install 1Password"
-  },
-  "panel_887ff0e04c": {
-    "message": "Open 1Password settings"
-  },
-  "panel_af67e786b5": {
-    "message": "No save vault yet. Choose one so FSB can save new logins to 1Password."
-  },
-  "panel_9f088dbebd": {
-    "message": "Advanced"
-  },
-  "panel_1a6cfc8a7f": {
-    "message": "Limit FSB to these vaults"
-  },
-  "panel_104a4be90f": {
-    "message": "Use all vaults"
-  },
-  "panel_65f5a87194": {
-    "message": "Settings > Developer in 1Password"
-  },
-  "panel_f287bb0de3": {
-    "message": "Turn on Integrate with 1Password SDKs in 1Password, then come back. FSB keeps checking for 2 minutes."
-  },
-  "panel_0f6adb6e71": {
-    "message": "Integrate with 1Password SDKs is still off"
-  },
-  "panel_3facf5a8dc": {
-    "message": "On a managed device? Ask your admin."
-  },
-  "panel_8677bc43ad": {
-    "message": "Integrate with 1Password SDKs is off"
-  },
-  "panel_e5dab5535e": {
-    "message": "Turn on Integrate with 1Password SDKs in 1Password, then come back."
-  },
-  "panel_55a8cd8239": {
-    "message": "Logged in"
-  },
-  "panel_06e7541e0b": {
-    "message": "Logged in · $ACCOUNT$",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_bdba1e1a34": {
-    "message": "1Password may ask you to approve FSB again after 10 idle minutes, a lock, or a local-server restart."
-  },
-  "panel_41a0e0aead": {
-    "message": "Could not log in to 1Password"
-  },
-  "panel_f24552b4b3": {
-    "message": "Check the account name, then try again."
-  },
-  "panel_bf74b77b3d": {
-    "message": "Check the account name, then try again. Details: $ERROR$",
-    "placeholders": {
-      "error": {
+      "seconds": {
         "content": "$1"
       }
     }
   },
-  "panel_dcaa9bd319": {
-    "message": "Install the 1Password app and sign in, then try again."
+  "panel_9921268d4e": {
+    "message": "FSB can't open the vault on this device."
   },
-  "panel_e745c8fafe": {
-    "message": "1Password account: $ACCOUNT$",
+  "panel_94b768af74": {
+    "message": "Not set up"
+  },
+  "panel_531c7b28ab": {
+    "message": "Unlocked"
+  },
+  "panel_e159b06187": {
+    "message": "Paused"
+  },
+  "panel_ca18449697": {
+    "message": "Unavailable"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB restored the copy of your vault saved on $DATE$. Changes made after it were lost.",
     "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
+      "date": {
+        "content": "$1"
       }
     }
   },
-  "panel_bfc0f038ef": {
-    "message": "All vaults in your 1Password account"
+  "panel_21e26e6131": {
+    "message": "Your PIN has 4 digits, which is easy to guess. Choose a longer one."
   },
-  "panel_7a9e047a27": {
-    "message": "Only the vaults turned on under Advanced"
+  "panel_1d2aacfa5f": {
+    "message": "Your PIN came from your old FSB vault, which may have left copies on this device. Choose a new one."
   },
-  "panel_fec6b9e93d": {
-    "message": "Forget saved sign-in"
+  "panel_cd53d565b0": {
+    "message": "Last backup: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
   },
-  "panel_bf1eb6a9fc": {
-    "message": "Logged out in this browser. The local server still has the 1Password sign-in, and FSB removes it there the next time it can."
+  "panel_73db33085e": {
+    "message": "No backup yet"
+  },
+  "panel_1dd16b4036": {
+    "message": "Your old FSB vault holds $LOGINS$ logins and $CARDS$ cards. Enter its PIN to move them into the new vault. The PIN stays the same.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_51ea35b2a0": {
+    "message": "Your old FSB vault holds $LOGINS$ logins and $CARDS$ cards. Enter its passphrase to move them into the new vault, then choose a PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7642815450": {
+    "message": "Your old FSB vault holds $LOGINS$ logins. Move them into the new vault, then choose a PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c62ce45c9f": {
+    "message": "Your old FSB vault still holds $LOGINS$ logins and $CARDS$ cards. Enter its PIN to add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_07dec83a1f": {
+    "message": "Your old FSB vault still holds $LOGINS$ logins and $CARDS$ cards. Enter its passphrase to add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0426d6d861": {
+    "message": "Your old FSB vault still holds $LOGINS$ logins. Add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_00f9786ebf": {
+    "message": "Moved $LOGINS$ logins and $CARDS$ cards. The old vault is erased.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_83be31d556": {
+    "message": "Moved $MOVED$ items. $KEPT$ could not be read and stay in the old vault.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_3bbc12a71a": {
+    "message": "Your old FSB vault could not be moved yet. Nothing was lost; try again."
+  },
+  "panel_ad97d73457": {
+    "message": "Your old FSB vault is damaged, so FSB can't read it."
+  },
+  "panel_1270c64640": {
+    "message": "Delete the old FSB vault? Its $LOGINS$ logins and $CARDS$ cards will be lost.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_8f75f321f9": {
+    "message": "Enter the passphrase of your old FSB vault"
+  },
+  "panel_77000c6cee": {
+    "message": "Move them"
+  },
+  "panel_313d6ef989": {
+    "message": "Hidden from agents"
+  },
+  "panel_a60a56c584": {
+    "message": "Hide password"
+  },
+  "panel_7205b68eb3": {
+    "message": "Show card number"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Add login"
+  },
+  "panel_f10daaf20d": {
+    "message": "Edit login"
+  },
+  "panel_769c53b24e": {
+    "message": "Add card"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Edit card"
+  },
+  "panel_adb2b9d886": {
+    "message": "Enter a website, such as example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Enter a password"
+  },
+  "panel_c1ac3029f1": {
+    "message": "That one-time code key is not valid"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Enter the card number, expiry and cardholder name"
+  },
+  "panel_f39a3cebfb": {
+    "message": "The security code must be 3 or 4 digits"
+  },
+  "panel_080a86a52e": {
+    "message": "Saved number ends in $LAST4$. Leave blank to keep it.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "Leave blank to keep the saved code"
+  },
+  "panel_d8282aa98e": {
+    "message": "Choose a PIN"
+  },
+  "panel_77374b2eb7": {
+    "message": "Change PIN"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Enter your PIN to show it"
+  },
+  "panel_61182a643d": {
+    "message": "Current PIN"
+  },
+  "panel_6d8849e882": {
+    "message": "New PIN"
+  },
+  "panel_c8c4425356": {
+    "message": "Create vault"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Show"
+  },
+  "panel_f743ac476d": {
+    "message": "Enter all $COUNT$ digits",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5206df3e7c": {
+    "message": "Wrong PIN · $COUNT$ tries left",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c983393b7b": {
+    "message": "Wrong passphrase · $COUNT$ tries left",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Vault created"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN changed"
+  },
+  "panel_50cabe301d": {
+    "message": "Reset your vault?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB can't recover a forgotten PIN. Resetting deletes every login, card and one-time code in this vault. If you exported a .kdbx file, you can import it afterwards."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Delete everything and reset"
+  },
+  "panel_15a93d44a5": {
+    "message": "Vault reset"
+  },
+  "panel_9fd7de7619": {
+    "message": "Delete vault"
+  },
+  "panel_4812730731": {
+    "message": "Delete your vault? $LOGINS$ logins and $CARDS$ cards will be deleted from this browser. Export a .kdbx file first if you want to keep them.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_fb68f37005": {
+    "message": "Vault deleted"
+  },
+  "panel_dde7984006": {
+    "message": "This item changed since you opened it. Open it again."
+  },
+  "panel_1084c1b61e": {
+    "message": "That item is no longer in your vault."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB could not save that. Nothing changed."
+  },
+  "panel_c00deb9a12": {
+    "message": "Something went wrong. Nothing changed."
+  },
+  "panel_fcf22d31ea": {
+    "message": "Logins, one-time codes and cards FSB can fill for you. Encrypted on this device, in the KeePass format."
+  },
+  "panel_67904face6": {
+    "message": "Auto-Login is on. FSB signs in with the logins you save."
+  },
+  "panel_163648dbb2": {
+    "message": "Saved cards are on. FSB asks you before each fill."
+  },
+  "panel_1d490739ac": {
+    "message": "FSB vault"
+  },
+  "panel_5ad3dbd124": {
+    "message": "Got it"
+  },
+  "panel_9c7eb27959": {
+    "message": "Forgot PIN?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB asks for your PIN again after you close the browser, update FSB, or press Lock."
+  },
+  "panel_f0f335620f": {
+    "message": "Save a backup now"
+  },
+  "panel_652f756737": {
+    "message": "FSB can't recover a forgotten PIN. Export your vault to a .kdbx file and keep it somewhere safe."
+  },
+  "panel_db44b8db4f": {
+    "message": "Lock"
+  },
+  "panel_583a21df96": {
+    "message": "Lock when not used"
+  },
+  "panel_6300ef800b": {
+    "message": "Never"
+  },
+  "panel_2584b3eb33": {
+    "message": "After 5 minutes"
+  },
+  "panel_a93357ee35": {
+    "message": "After 15 minutes"
+  },
+  "panel_57cc7b5eba": {
+    "message": "After 1 hour"
+  },
+  "panel_114660e41e": {
+    "message": "After 4 hours"
+  },
+  "panel_fb51785b98": {
+    "message": "Reset the vault"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Bring over your old FSB vault"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Use the PIN from your old FSB vault"
+  },
+  "panel_5162da150a": {
+    "message": "How FSB uses it"
+  },
+  "panel_6341c63d34": {
+    "message": "From each login's website"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB asks you first"
+  },
+  "panel_8c80cec19a": {
+    "message": "On the page or in the side panel, naming the card and the shop."
+  },
+  "panel_b7f21c81e8": {
+    "message": "Titles, usernames, sites; card brand, last four, name and expiry."
+  },
+  "panel_c02f91d9d2": {
+    "message": "No saved cards yet. Add one here so FSB can offer it at checkout."
+  },
+  "panel_61ddfc9809": {
+    "message": "Nothing matches your search"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Title (optional)"
+  },
+  "panel_f6bb20e950": {
+    "message": "Leave blank to keep the saved password"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "One-time code key (optional)"
+  },
+  "panel_a0843de8df": {
+    "message": "The setup key or otpauth:// link a site shows when you turn on two-factor sign-in."
+  },
+  "panel_f93af325a4": {
+    "message": "Leave blank to keep the saved key"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Remove the saved one-time code key"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Security code (optional)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "Your PIN locks this vault. FSB asks for it once each time you open the browser."
+  },
+  "panel_6956733824": {
+    "message": "8 digits"
+  },
+  "panel_99948a9441": {
+    "message": "FSB can't recover a forgotten PIN. Keep an export if you need a backup."
   }
 }

@@ -2747,216 +2747,100 @@ textarea.form-input {
   line-height: 1.6;
 }
 
-/* 1Password connection */
-.onepassword-vault-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-}
-
-.onepassword-vault-option {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-secondary);
-  cursor: pointer;
-}
-
-.onepassword-vault-option input {
-  margin: 0;
-}
-
-.onepassword-vault-title {
-  flex: 1;
-  color: var(--text-primary);
-}
-
-.onepassword-vault-count {
-  color: var(--text-secondary);
-  font-size: 0.85em;
-}
-
-.onepassword-command {
-  display: block;
-  padding: var(--space-sm) var(--space-md);
-  border-radius: var(--radius-md);
-  background: var(--bg-secondary);
-  font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-  font-size: 0.85em;
-  user-select: all;
-  overflow-x: auto;
-}
-
-.legacy-vault-actions {
-  display: flex;
-  gap: var(--space-sm);
-  flex-wrap: wrap;
-}
-
 /* ==========================================
-   Vault page (1Password): from the "FSB 1Password vault" design handoff,
-   Main and VaultStates boards. Built only from the panel's own tokens.
+   Vault page (ui/vault-page.js). Built from the panel's own tokens and its
+   .settings-card, .credential-*, .payment-* and .pin-* parts.
    ========================================== */
 #vault [hidden] { display: none !important; }
 #vault .save-btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; transform: none; }
 #vault .settings-card-header .sync-status-pill { margin-left: auto; flex: none; }
-.vx-group { display: contents; }
-.vx-legacy { grid-column: 1 / -1; margin-bottom: 0; }
-.vx-legacy .credential-vault-header { margin-bottom: var(--space-md); }
-.vx-items { grid-column: 1 / -1; }
-.vx-small { font-size: 0.85rem; }
-.vx-cmd { margin-top: var(--space-md); }
-
-/* where a secret goes: 1Password, the local server, this browser */
-.vx-path { display: flex; align-items: flex-start; }
-.vx-node { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 112px; text-align: center; }
-.vx-node-ic { position: relative; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-bottom: 4px; border-radius: var(--radius-md); background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--primary-color); font-size: 1.05rem; }
-.vx-node-ic.dim { opacity: 0.45; }
-.vx-node-ic.err { border-color: var(--error-color); color: var(--error-color); }
-.vx-node b { font-size: 0.82rem; font-weight: 600; color: var(--text-primary); }
-.vx-node span { font-family: var(--fsb-font-mono); font-size: 0.66rem; color: var(--text-muted); }
-.vx-node-ic .ping { position: absolute; inset: -1px; border-radius: var(--radius-md); border: 2px solid var(--primary-color); animation: vxPing 1.6s ease-out infinite; }
-.vx-node-ic .lk { position: absolute; right: -6px; top: -6px; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--warning-color); color: #fff; font-size: 0.55rem; border: 2px solid var(--bg-primary); }
-.vx-node-ic .ping[hidden], .vx-node-ic .lk[hidden], .vx-link b[hidden] { display: none; }
-.vx-link { position: relative; flex: none; width: 40px; height: 44px; }
-.vx-link::before { content: ''; position: absolute; left: -10px; right: -10px; top: 21px; height: 2px; border-radius: 1px; background: var(--border-hover); }
-.vx-link i { display: none; }
-.vx-link.ok::before { background: color-mix(in srgb, var(--primary-color) 45%, transparent); }
-.vx-link.ok i { display: block; position: absolute; left: -10px; top: 19px; width: 6px; height: 6px; border-radius: 50%; background: var(--primary-color); --run: 56px; animation: vxFlow 1.6s linear infinite; }
-.vx-link.ok i + i { animation-delay: 0.8s; }
-.vx-link.wait::before { background: repeating-linear-gradient(90deg, var(--border-hover) 0 4px, transparent 4px 8px); }
-.vx-link.bad::before { background: repeating-linear-gradient(90deg, var(--error-color) 0 5px, transparent 5px 9px); }
-.vx-link.bad b { position: absolute; left: 11px; top: 13px; display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--bg-primary); color: var(--error-color); font-size: 0.7rem; }
-.vx-conn { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 32px; }
-.vx-conn .credential-vault-helper { max-width: 560px; }
-.vx-acts { display: flex; align-items: center; gap: var(--space-sm); margin-top: var(--space-lg); flex-wrap: wrap; }
-.vx-linkbtn { border: 0; background: none; padding: 0 4px; color: var(--primary-color); font-weight: 600; font-size: 0.85rem; cursor: pointer; }
-/* the Install 1Password link is styled as a button */
-#vault a.save-btn { display: inline-flex; align-items: center; font-size: 0.85rem; line-height: normal; text-decoration: none; }
-/* Log in: one button, then the account name field when FSB needs one */
-.vx-setup { max-width: 560px; }
-.vx-login { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-md); }
-.vx-login > .credential-vault-helper { margin: 0; }
-.vx-account { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-md); align-items: end; width: 100%; }
-.vx-account .form-group { margin: 0; }
-.vx-account label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.88rem; color: var(--text-primary); }
-.vx-account .save-btn { height: 46px; }
-.vx-setup[hidden], .vx-conn[hidden] { display: none; }
-@media (max-width: 900px) {
-  .vx-conn, .vx-account { grid-template-columns: minmax(0, 1fr); }
-}
-
-/* vault access rows: the panel's own .onepassword-vault-option, with its toggle in place of the checkbox and a plain-language tag */
-.vx-opt { gap: var(--space-md); transition: border-color var(--transition-fast); }
-.vx-opt:hover { border-color: var(--border-hover); }
-.vx-opt.on { border-color: color-mix(in srgb, var(--primary-color) 40%, transparent); }
-.vx-opt input { display: none; }
-.vx-opt input:checked + .toggle-track { background: var(--primary-color); }
-.vx-opt input:checked + .toggle-track .toggle-thumb { transform: translateX(20px); }
-.vx-opt .onepassword-vault-count { min-width: 72px; text-align: right; }
-.vx-tag { flex: none; padding: 3px 9px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: var(--bg-tertiary); color: var(--text-secondary); }
-.vx-tag.ok { background: rgba(16, 185, 129, 0.12); color: #047857; }
-.vx-tag.warn { background: rgba(245, 158, 11, 0.14); color: #b45309; }
-[data-theme="dark"] .vx-tag.ok { color: #34d399; }
-[data-theme="dark"] .vx-tag.warn { color: #fbbf24; }
-.vx-warn { display: flex; align-items: flex-start; gap: 8px; margin: 8px 4px 2px; font-size: 0.8rem; line-height: 1.45; color: #b45309; }
-.vx-warn i { margin-top: 3px; }
-[data-theme="dark"] .vx-warn { color: #fbbf24; }
-.vx-save { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-md); align-items: end; margin-top: var(--space-lg); }
-.vx-save .form-group { margin: 0; }
-.vx-save label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.88rem; color: var(--text-primary); }
-.vx-save .save-btn { height: 46px; }
-.vx-save-one { grid-template-columns: minmax(0, 420px); margin-top: 0; }
-/* Advanced: limit FSB to chosen vaults */
-.vx-adv { margin-top: var(--space-lg); border-top: 1px solid var(--border-color); padding-top: var(--space-md); }
-.vx-adv summary { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; font-weight: 600; font-size: 0.88rem; color: var(--text-secondary); }
-.vx-adv summary::-webkit-details-marker { display: none; }
-.vx-adv summary i { font-size: 0.7rem; transition: transform var(--transition-fast); }
-.vx-adv[open] summary i { transform: rotate(90deg); }
-.vx-adv summary:hover { color: var(--text-primary); }
-.vx-adv-body { margin-top: var(--space-md); }
-.vx-adv-body h4 { margin: 0 0 4px; font-size: 0.92rem; font-weight: 600; color: var(--text-primary); }
-.vx-adv-body > .credential-vault-helper { margin: 0 0 var(--space-md); }
-.vx-adv-body .vx-acts { margin-top: var(--space-md); }
-.vx-card-focus { border-color: color-mix(in srgb, var(--primary-color) 55%, transparent) !important; box-shadow: var(--shadow-glow); }
+/* Every control on the page is at least 44px square. */
+#vault :is(.save-btn, .test-btn, .detail-btn, .pin-length-btn, .vault-link) { min-height: 44px; }
+#vault :is(.credential-action-btn, .credential-modal-close, .input-btn) { min-width: 44px; min-height: 44px; }
+#vault .credential-checkbox { min-height: 44px; }
+#vault button:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+.vault-body { display: flex; flex-direction: column; gap: var(--space-lg); }
+.vault-state { display: flex; flex-direction: column; gap: var(--space-md); }
+.vault-state h4, .vault-notice h4 { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--text-primary); }
+/* The old-vault panel is set apart only from a state shown above it. */
+.vault-body > :not([hidden]) ~ .vault-legacy { padding-top: var(--space-lg); border-top: 1px solid var(--border-color); }
+.vault-field { display: flex; flex-direction: column; gap: var(--space-xs); }
+.vault-field-label { margin: 0; font-weight: 600; font-size: 0.88rem; color: var(--text-primary); }
+.vault-pin-row { display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap; }
+.vault-actions { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
+.vault-small { font-size: 0.85rem; }
+.vault-link { align-self: flex-start; border: 0; background: none; padding: 0 var(--space-xs); color: var(--primary-color); font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+.vault-link:hover { text-decoration: underline; }
+.vault-error { margin: 0; font-size: 0.875rem; font-weight: 500; color: var(--error-color); }
+.vault-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md); border-radius: var(--radius-md); background: color-mix(in srgb, var(--fsb-warning) 8%, transparent); border: 1px solid color-mix(in srgb, var(--fsb-warning) 18%, transparent); }
+.vault-notice p { margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.vault-idle { max-width: 320px; margin: 0; }
+.vault-idle label { display: block; margin-bottom: var(--space-xs); font-weight: 600; font-size: 0.88rem; color: var(--text-primary); }
+#vault .save-btn.vault-danger { background: transparent; color: var(--fsb-danger); border-color: var(--fsb-danger); }
+#vault .save-btn.vault-danger:hover { background: color-mix(in srgb, var(--fsb-danger) 10%, transparent); }
+.vault-auto-on { color: var(--success-color); font-weight: 500; }
 
 /* rule cards */
-.vx-rule { margin: 0; font-size: 0.85rem; line-height: 1.55; color: var(--text-secondary); }
-.vx-rule + .vx-rule { margin-top: var(--space-sm); }
+.vault-rule { margin: 0; font-size: 0.85rem; line-height: 1.55; color: var(--text-secondary); }
+.vault-rule + .vault-rule { margin-top: var(--space-sm); }
 
 /* items */
-.vx-tools { display: flex; align-items: center; gap: var(--space-md); margin-bottom: var(--space-md); }
-.vx-tools[hidden] { display: none; }
-.vx-tools .credentials-toolbar { flex: 1 1 auto; margin: 0; }
-.vx-tools .site-graph-detail-toggle { flex: none; }
-.vx-tools .detail-btn { padding: 8px 14px; font-size: 0.8rem; }
-.vx-tools .detail-btn .n { margin-left: 6px; opacity: 0.75; }
-.vx-tools .detail-btn .n:empty { display: none; }
-.vx-list { display: flex; flex-direction: column; gap: var(--space-sm); }
-.vx-list[hidden], .vx-ro[hidden], #vault .credentials-empty-state[hidden] { display: none; }
-.vx-list .credential-card-info { flex: 1 1 auto; min-width: 0; }
-.vx-meta { flex: none; display: flex; align-items: center; gap: 6px; }
-.vx-chip { flex: none; padding: 3px 9px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border-color); }
-.vx-chip.acc { background: var(--primary-light); color: var(--primary-color); border-color: transparent; }
-.vx-chip.warn { background: rgba(245, 158, 11, 0.14); color: #b45309; border-color: transparent; }
-[data-theme="dark"] .vx-chip.warn { color: #fbbf24; }
-.vx-vault { flex: none; width: 56px; text-align: right; font-size: 0.75rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vx-ro { display: flex; align-items: center; gap: 8px; margin: 0 0 var(--space-md); font-size: 0.8rem; color: var(--text-muted); }
-.vx-cards .credential-card-icon { width: auto; min-width: 72px; background: transparent; }
-.vx-prog { display: flex; flex-direction: column; gap: 6px; }
-.vx-prog[hidden] { display: none; }
-.vx-bar { height: 6px; border-radius: 3px; background: var(--bg-tertiary); overflow: hidden; }
-.vx-bar i { display: block; height: 100%; border-radius: 3px; background: var(--primary-color); }
-.vx-bar-busy i { width: 34%; animation: vxBusy 1.4s ease-in-out infinite; }
-#vault .pin-input-container { justify-content: flex-start; margin: 4px 0 8px; }
-#vault .pin-digit { width: 44px; height: 52px; font-size: 22px; }
-@keyframes vxPing { from { transform: scale(0.7); opacity: 0.7; } to { transform: scale(1.9); opacity: 0; } }
-@keyframes vxFlow { from { transform: translateX(-12px); opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } to { transform: translateX(var(--run)); opacity: 0; } }
-@keyframes vxBusy { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
-@media (prefers-reduced-motion: reduce) {
-  .vx-node-ic .ping, .vx-link.ok i, .vx-bar-busy i { animation: none; }
-}
+.vault-items { grid-column: 1 / -1; display: flex; flex-direction: column; gap: var(--space-sm); }
+.vault-tools { display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap; margin-bottom: var(--space-sm); }
+.vault-tools .credentials-toolbar { flex: 1 1 auto; margin: 0; }
+.vault-tools .site-graph-detail-toggle { flex: none; }
+.vault-tools .detail-btn .n { margin-left: 6px; opacity: 0.75; }
+.vault-tools .detail-btn .n:empty { display: none; }
+#vault .credential-card-info { flex: 1 1 auto; min-width: 0; }
+#vault .credential-card:focus-within .credential-card-actions { opacity: 1; }
+#vault .vault-card-icon { width: auto; min-width: 72px; background: transparent; }
+.vault-chips { flex: none; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vault-chip { flex: none; padding: 3px 9px; border-radius: 999px; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border-color); }
+.vault-chip.acc { background: var(--primary-light); color: var(--primary-color); border-color: transparent; }
+.vault-chip.warn { background: color-mix(in srgb, var(--fsb-warning) 14%, transparent); color: var(--text-primary); border-color: transparent; }
+#vault .vault-secret { margin-top: var(--space-xs); text-align: left; word-break: break-all; color: var(--text-primary); user-select: none; }
 
-/* PIN Input */
+/* the PIN dialog and the confirm dialog */
+.vault-pin-modal-content { max-width: 440px; }
+#vault .credential-modal-body textarea.form-input { resize: vertical; min-height: 88px; font-family: inherit; }
+
+/* PIN input: one masked numeric field (ui/pin-input.js) */
 .pin-input-container {
   display: flex;
-  gap: 8px;
-  justify-content: center;
-  margin: 16px 0;
+  justify-content: flex-start;
 }
 
-.pin-digit {
-  width: 48px;
-  height: 56px;
-  text-align: center;
-  font-size: 24px;
+.pin-field {
+  box-sizing: border-box;
+  width: calc(var(--pin-digits, 6) * 1.6ch + 2 * var(--space-md));
+  min-width: 44px;
+  height: 44px;
+  padding: 0 var(--space-md);
   font-family: var(--fsb-font-mono);
+  font-size: 1.25rem;
+  letter-spacing: 0.3em;
   border: 2px solid var(--border-color);
   border-radius: var(--radius-md);
   background: var(--bg-secondary);
   color: var(--text-primary);
   transition: border-color var(--transition-fast);
-  -webkit-text-security: disc;
 }
 
-.pin-digit:focus {
+.pin-field:focus,
+.pin-field:focus-visible {
   outline: none;
   border-color: var(--primary-color);
   box-shadow: var(--fsb-focus-ring);
 }
 
-.pin-digit.filled {
-  border-color: var(--primary-color);
+.pin-field:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .pin-length-toggle {
   display: flex;
   gap: 8px;
-  justify-content: center;
-  margin-bottom: 4px;
 }
 
 .pin-length-btn {
@@ -2976,11 +2860,8 @@ textarea.form-input {
   border-color: var(--primary-color);
 }
 
-.pin-label {
-  text-align: center;
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
-  margin-bottom: 4px;
+@media (prefers-reduced-motion: reduce) {
+  .pin-field, .pin-length-btn { transition: none; }
 }
 
 .credentials-toolbar {
@@ -5978,7 +5859,7 @@ textarea.form-input {
   }
 }
 
-/* Status pill: the Vault page's 1Password state, and the Pending Requests count */
+/* Status pill: the Vault page's state, and the Pending Requests count */
 .sync-status-pill {
   display: inline-flex;
   align-items: center;

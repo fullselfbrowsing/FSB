@@ -125,6 +125,27 @@ try { importScripts('ws/mcp-bridge-client.js'); } catch (e) { console.error('[FS
 // 1Password client: logins and cards resolve through the FSB local server
 try { importScripts('utils/onepassword-client.js'); } catch (e) { console.error('[FSB] Failed to load onepassword-client.js:', e.message); }
 
+// The FSB vault: its libraries, then its modules, in one load. xmldom must
+// come before kdbxweb, which looks for it as it loads (the worker has no
+// DOMParser). vault-service.js sets self.fsbVault; if anything here fails,
+// fsbVault is missing and every vault call answers vault_unavailable.
+try {
+  importScripts(
+    'lib/xmldom.min.js',
+    'lib/kdbxweb.min.js',
+    'lib/argon2.min.js',
+    'vault/site-match.js',
+    'vault/totp.js',
+    'vault/vault-model.js',
+    'vault/kdbx-engine.js',
+    'vault/vault-store.js',
+    'vault/vault-keys.js',
+    'vault/vault-service.js'
+  );
+} catch (e) {
+  console.error('[FSB] Failed to load the vault:', e.message);
+}
+
 // Native registration detection is advisory only. The helper installs its
 // native-port listeners synchronously, sends no message, and closes on its own
 // short timer. This promise is deliberately independent from SW bootstrap.
@@ -5145,6 +5166,16 @@ chrome.runtime.onConnect.addListener((port) => {
   if (port.name === 'fsb-credential-sheet') {
     const onePassword = globalThis.fsbOnePassword;
     if (onePassword && typeof onePassword.serveSheetPort === 'function') onePassword.serveSheetPort(port);
+    else port.disconnect();
+    return;
+  }
+  // FSB's own pages calling the vault (vault/vault-page-client.js), one call
+  // per port. fsbVault.servePort serves only the side panel and the Vault
+  // page; every other sender is refused there. PINs and typed values travel
+  // here, so nothing about these ports is logged.
+  if (port.name === 'fsb-vault') {
+    const vault = globalThis.fsbVault;
+    if (vault && typeof vault.servePort === 'function') vault.servePort(port);
     else port.disconnect();
     return;
   }
@@ -12527,26 +12558,6 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       })();
       return true; // Will respond asynchronously
 
-    // 1Password settings (Passwords / Payments sections). These carry no
-    // secret values: logins and cards are only ever resolved for a page fill.
-    case 'onePasswordStatus':
-    case 'onePasswordConfigure':
-    case 'onePasswordListVaults':
-    case 'onePasswordListLogins':
-    case 'onePasswordListCards':
-    case 'onePasswordDisconnect':
-    case 'legacyVaultImport':
-    case 'legacyVaultDelete':
-      if (!fsbReplayIsTrustedUiSender(sender)) {
-        sendResponse({ success: false, errorCode: 'untrusted_sender', error: 'Unauthorized sender' });
-        return false;
-      }
-      fsbHandleOnePasswordUiAction(request).then(
-        (result) => sendResponse(result),
-        (error) => sendResponse({ success: false, errorCode: 'onepassword_request_failed', error: (error && error.message) || '1Password request failed' })
-      );
-      return true;
-
     // SM-22: Site map retrieval for AI context injection
     case 'getSiteMap':
       (async () => {
@@ -14464,211 +14475,15 @@ function extractLoginFields(domData) {
 }
 
 // ==========================================
-// 1Password (logins and cards)
+// 1Password (autopilot sign-in)
 // ==========================================
-// FSB keeps no passwords or cards of its own. fsbOnePassword (utils/
-// onepassword-client.js) asks the FSB local server, which reads the user's
-// 1Password vaults. Resolved secrets go only to the page-fill step.
+// The autopilot login hook below still resolves logins through
+// fsbOnePassword (utils/onepassword-client.js), which asks the FSB local
+// server. Resolved secrets go only to the page-fill step. The Vault page no
+// longer reaches it: it calls the FSB vault over the 'fsb-vault' port.
 
 function fsbOnePasswordClient() {
   return (typeof fsbOnePassword !== 'undefined' && fsbOnePassword) ? fsbOnePassword : null;
-}
-
-function fsbOnePasswordFailure(result, fallback) {
-  const out = {
-    success: false,
-    errorCode: (result && result.errorCode) || 'onepassword_request_failed',
-    error: (result && result.error) || fallback || '1Password request failed'
-  };
-  // Why a sign-in failed (locked, declined, app_missing): the Vault page names it.
-  if (result && typeof result.reason === 'string') out.reason = result.reason;
-  return out;
-}
-
-function fsbProjectLoginSummary(login) {
-  const websites = Array.isArray(login && login.websites) ? login.websites : [];
-  return {
-    id: String(login && login.id || ''),
-    title: String(login && login.title || ''),
-    domains: Array.isArray(login && login.domains) ? login.domains.map(String) : [],
-    websites: websites.slice(0, 20).map((site) => ({
-      host: String(site && site.host || ''),
-      rule: site && site.rule === 'exact' ? 'exact' : 'site',
-      protocol: site && (site.protocol === 'http' || site.protocol === 'https') ? site.protocol : ''
-    })).filter((site) => site.host),
-    username: String(login && login.username || ''),
-    hasOneTimeCode: !!(login && login.hasOneTimeCode === true),
-    vaultId: String(login && login.vaultId || '')
-  };
-}
-
-function fsbProjectCardSummary(card) {
-  return {
-    id: String(card && card.id || ''),
-    title: String(card && card.title || ''),
-    cardBrand: String(card && card.cardBrand || 'unknown'),
-    last4: String(card && card.last4 || ''),
-    cardholderName: String(card && card.cardholderName || ''),
-    expiryMonth: String(card && card.expiryMonth || ''),
-    expiryYearLast2: String(card && card.expiryYearLast2 || ''),
-    hasBillingAddress: !!(card && card.hasBillingAddress === true),
-    vaultId: String(card && card.vaultId || '')
-  };
-}
-
-async function fsbLegacyVaultSummary() {
-  try {
-    return await secureConfig.getLegacyVaultSummary();
-  } catch (_error) {
-    return null;
-  }
-}
-
-// The move goes to 1Password in small batches, and each batch is erased from
-// the old vault as soon as 1Password confirms it. A reply that never arrives
-// (a timeout, or a worker or server restart) then leaves at most one batch
-// unaccounted for, instead of the whole vault being created again next time.
-const FSB_LEGACY_IMPORT_BATCH = 10;
-// No new batch starts after this, so one click stays well inside the service
-// worker's per-request limit. Whatever is left moves on the next click.
-const FSB_LEGACY_IMPORT_CALL_BUDGET_MS = 120000;
-
-function fsbLegacyCount(value, max) {
-  const count = Number(value);
-  return Number.isFinite(count) ? Math.max(0, Math.min(max, Math.floor(count))) : 0;
-}
-
-// Move the old FSB vault into 1Password, then erase exactly the entries
-// 1Password confirmed it saved. Decrypted values stay in this worker.
-async function fsbImportLegacyVault(pin) {
-  const op = fsbOnePasswordClient();
-  if (!op) return { success: false, errorCode: 'onepassword_unavailable', error: '1Password support did not load' };
-  const read = await secureConfig.readLegacyVault(pin);
-  if (!read || !read.success) {
-    return { success: false, errorCode: (read && read.errorCode) || 'legacy_read_failed', error: (read && read.error) || 'Could not read the old FSB vault' };
-  }
-  if (read.logins.length === 0 && read.cards.length === 0) {
-    return { success: true, imported: { logins: 0, cards: 0 }, failed: { logins: 0, cards: 0 }, notAttempted: { logins: 0, cards: 0 }, unreadable: read.unreadable, legacy: await fsbLegacyVaultSummary() };
-  }
-
-  // Sign in before anything is written, so a 1Password approval prompt waits
-  // here and not inside a batch that has a deadline.
-  const ready = await op.listVaults();
-  if (!ready || !ready.ok) return fsbOnePasswordFailure(ready, 'Could not reach 1Password');
-
-  const imported = { logins: 0, cards: 0 };
-  const failed = { logins: 0, cards: 0 };
-  // Entries inside a batch that 1Password ended early, never sent.
-  const unreached = { logins: 0, cards: 0 };
-  const deadline = Date.now() + FSB_LEGACY_IMPORT_CALL_BUDGET_MS;
-  let nextLogin = 0;
-  let nextCard = 0;
-
-  while ((nextLogin < read.logins.length || nextCard < read.cards.length) && Date.now() < deadline) {
-    const loginBatch = read.logins.slice(nextLogin, nextLogin + FSB_LEGACY_IMPORT_BATCH);
-    const cardBatch = read.cards.slice(nextCard, nextCard + FSB_LEGACY_IMPORT_BATCH - loginBatch.length);
-    const response = await op.importLegacy(
-      loginBatch.map(({ storageKey, ...rest }) => rest),
-      cardBatch.map(({ storageKey, ...rest }) => rest)
-    );
-    if (!response || !response.ok) {
-      // Nothing in this batch is confirmed, so none of it is erased.
-      if (imported.logins + imported.cards === 0) return fsbOnePasswordFailure(response, 'Import to 1Password failed');
-      break;
-    }
-    const result = response.result || {};
-    const importedDomains = new Set(Array.isArray(result.importedLoginDomains) ? result.importedLoginDomains : []);
-    const confirmedKeys = loginBatch.filter((login) => importedDomains.has(login.domain)).map((login) => login.storageKey);
-    for (const index of Array.isArray(result.importedCardIndexes) ? result.importedCardIndexes : []) {
-      if (cardBatch[index]) confirmedKeys.push(cardBatch[index].storageKey);
-    }
-    if (confirmedKeys.length > 0) await secureConfig.purgeLegacyVault(confirmedKeys);
-    imported.logins += fsbLegacyCount(result.logins?.imported, loginBatch.length);
-    imported.cards += fsbLegacyCount(result.cards?.imported, cardBatch.length);
-    failed.logins += fsbLegacyCount(result.logins?.failed, loginBatch.length);
-    failed.cards += fsbLegacyCount(result.cards?.failed, cardBatch.length);
-    nextLogin += loginBatch.length;
-    nextCard += cardBatch.length;
-    if (result.stopped) {
-      // 1Password ended this batch early (rate limit, expired session, or the
-      // server's time limit). What it never reached stays for the next attempt.
-      const left = result.stopped.notAttempted || {};
-      unreached.logins = fsbLegacyCount(left.logins, loginBatch.length);
-      unreached.cards = fsbLegacyCount(left.cards, cardBatch.length);
-      if (imported.logins + imported.cards === 0) {
-        return fsbOnePasswordFailure({ errorCode: result.stopped.code }, '1Password stopped before anything was moved. Try again.');
-      }
-      break;
-    }
-  }
-
-  return {
-    success: true,
-    imported,
-    failed,
-    notAttempted: {
-      logins: read.logins.length - nextLogin + unreached.logins,
-      cards: read.cards.length - nextCard + unreached.cards
-    },
-    unreadable: read.unreadable,
-    legacy: await fsbLegacyVaultSummary()
-  };
-}
-
-async function fsbHandleOnePasswordUiAction(request) {
-  const op = fsbOnePasswordClient();
-  if (!op) return { success: false, errorCode: 'onepassword_unavailable', error: '1Password support did not load' };
-  switch (request.action) {
-    case 'onePasswordStatus': {
-      // pair: false comes from a passive settings load, which must not
-      // reconnect the bridge just to read the status.
-      const [result, legacy] = await Promise.all([op.status({ pair: request.pair !== false }), fsbLegacyVaultSummary()]);
-      if (!result || !result.ok) return { ...fsbOnePasswordFailure(result), legacy };
-      return { success: true, status: result.status, legacy };
-    }
-    case 'onePasswordConfigure': {
-      const settings = {};
-      for (const key of ['authKind', 'accountName', 'vaultIds', 'saveVaultId', 'vaultScope']) {
-        if (Object.prototype.hasOwnProperty.call(request, key)) settings[key] = request[key];
-      }
-      const result = await op.configure(settings);
-      return result && result.ok ? { success: true, status: result.status } : fsbOnePasswordFailure(result);
-    }
-    case 'onePasswordListVaults': {
-      const result = await op.listVaults();
-      return result && result.ok
-        ? { success: true, vaults: (result.vaults || []).map((vault) => ({
-          id: String(vault && vault.id || ''),
-          title: String(vault && vault.title || ''),
-          itemCount: Number(vault && vault.itemCount) || 0,
-          vaultType: String(vault && vault.vaultType || '')
-        })) }
-        : fsbOnePasswordFailure(result);
-    }
-    case 'onePasswordListLogins': {
-      const result = await op.listLogins();
-      return result && result.ok
-        ? { success: true, logins: (result.logins || []).map(fsbProjectLoginSummary) }
-        : fsbOnePasswordFailure(result);
-    }
-    case 'onePasswordListCards': {
-      const result = await op.listCards();
-      return result && result.ok
-        ? { success: true, cards: (result.cards || []).map(fsbProjectCardSummary) }
-        : fsbOnePasswordFailure(result);
-    }
-    case 'onePasswordDisconnect': {
-      const result = await op.disconnect(request.forget === true);
-      return result && result.ok ? { success: true, status: result.status } : fsbOnePasswordFailure(result);
-    }
-    case 'legacyVaultImport':
-      return fsbImportLegacyVault(request.pin);
-    case 'legacyVaultDelete':
-      await secureConfig.purgeLegacyVault(null);
-      return { success: true, legacy: await fsbLegacyVaultSummary() };
-    default:
-      return { success: false, errorCode: 'invalid_request', error: 'Unknown 1Password action' };
-  }
 }
 
 // Several 1Password logins matched an autopilot login page: the side panel
@@ -20809,6 +20624,20 @@ async function clearRetiredDashboardData() {
   }
 }
 
+// FSB's 1Password connection was never released; the builds that had it
+// left three chrome.storage.local keys behind: the Vault page's signed-in
+// flag, the account name it filled in, and a pending disconnect. Removed on
+// every install or update; nothing reads them any more.
+const RETIRED_SIGN_IN_STORAGE_KEYS = ['fsbOnePasswordLoggedIn', 'fsbOnePasswordAccountName', 'fsbOnePasswordDisconnectPending'];
+
+async function clearRetiredSignInKeys() {
+  try {
+    await chrome.storage.local.remove(RETIRED_SIGN_IN_STORAGE_KEYS);
+  } catch (error) {
+    console.warn('[FSB BG] Retired sign-in storage cleanup failed:', error && error.message);
+  }
+}
+
 // Set up side panel behavior
 chrome.runtime.onInstalled.addListener(async (details) => {
   automationLogger.logInit('extension', 'installed', { version: chrome.runtime.getManifest().version });
@@ -20882,6 +20711,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     await clearRetiredBackgroundAgentData();
     await clearRetiredDashboardData();
   }
+  await clearRetiredSignInKeys();
 
   // Connect to local MCP bridge (auto-reconnects if server not running yet)
   armMcpBridge('runtime.onInstalled');

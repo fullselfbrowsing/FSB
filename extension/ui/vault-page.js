@@ -1,0 +1,1618 @@
+/**
+ * The Vault page of FSB's control panel (#vault in ui/control_panel.html):
+ * window.fsbVaultPage.
+ *
+ * It shows the vault's state and runs every vault action through
+ * fsbVaultClient (vault/vault-page-client.js), one port call each. The
+ * states follow status().state:
+ *   checking     before the first answer;
+ *   none         nothing to set up: Add login or Add card asks for a PIN
+ *                first (Choose a PIN, 6 or 8 digits), then opens the form;
+ *   legacy       FSB's earlier vault waits: its PIN (or its passphrase, or
+ *                nothing for logins saved before it had a PIN) moves the
+ *                entries into a new vault;
+ *   locked       one masked PIN field, Unlock, and Forgot PIN (a reset);
+ *   unlocked     Lock, Change PIN, Delete vault, the idle lock, and the
+ *                logins and cards with search, Add, Edit, Delete and Show;
+ *   blocked      too many wrong PINs: a countdown, then locked again;
+ *   unavailable  the vault cannot be reached or read: Try again, and a
+ *                reset when its file cannot be opened.
+ *
+ * Secrets: PINs, passwords, one-time-code keys, card numbers and security
+ * codes are read from their fields only to send them, and the fields are
+ * cleared when a call ends or a form closes. Edit forms start with those
+ * fields empty, and an empty field keeps what is saved. Show asks for the
+ * PIN again and puts the value on the page for SHOW_MS, as text (never in
+ * an attribute), with no copy to the clipboard.
+ *
+ * Copy: every English string is in COPY and resolves to a catalog key
+ * through the control panel's exact maps. Text is written with fsbUiSet,
+ * so a language change rewrites it; what people saved (titles, user
+ * names, sites) is written as it is. Errors are shown from errorCode and
+ * reason, never from the service's English error text.
+ *
+ * Uses options.js's fsbUiLine, fsbUiSet, fsbUiExactKey and showToast,
+ * createPinInput (pin-input.js) and fsbVaultClient. options.js calls
+ * init() once, open() when the Vault section is shown and leave() when
+ * another one is.
+ */
+(function initFsbVaultPage(root) {
+  'use strict';
+
+  const COPY = Object.freeze({
+    checking: 'Checking vault status...',
+    nothingToSetUp: 'Nothing to set up · the first save asks for a PIN',
+    oldWaiting: 'Your old FSB vault is waiting',
+    locked: 'Vault is locked.',
+    unlocked: 'Vault unlocked for this session.',
+    wait: 'Too many tries · wait $SECONDS$ s',
+    unreachable: 'Unable to reach vault service',
+    cantOpen: "FSB can't open the vault on this device.",
+    pillNotSetUp: 'Not set up',
+    pillLocked: 'Locked',
+    pillUnlocked: 'Unlocked',
+    pillPaused: 'Paused',
+    pillUnavailable: 'Unavailable',
+    restored: 'FSB restored the copy of your vault saved on $DATE$. Changes made after it were lost.',
+    shortPin: 'Your PIN has 4 digits, which is easy to guess. Choose a longer one.',
+    keptPin: 'Your PIN came from your old FSB vault, which may have left copies on this device. Choose a new one.',
+    lastBackup: 'Last backup: $DATE$',
+    noBackup: 'No backup yet',
+    legacyPin: 'Your old FSB vault holds $LOGINS$ logins and $CARDS$ cards. Enter its PIN to move them into the new vault. The PIN stays the same.',
+    legacyPassphrase: 'Your old FSB vault holds $LOGINS$ logins and $CARDS$ cards. Enter its passphrase to move them into the new vault, then choose a PIN.',
+    legacyPlain: 'Your old FSB vault holds $LOGINS$ logins. Move them into the new vault, then choose a PIN.',
+    legacyMergePin: 'Your old FSB vault still holds $LOGINS$ logins and $CARDS$ cards. Enter its PIN to add them to this vault.',
+    legacyMergePassphrase: 'Your old FSB vault still holds $LOGINS$ logins and $CARDS$ cards. Enter its passphrase to add them to this vault.',
+    legacyMergePlain: 'Your old FSB vault still holds $LOGINS$ logins. Add them to this vault.',
+    legacyMoved: 'Moved $LOGINS$ logins and $CARDS$ cards. The old vault is erased.',
+    legacyPartly: 'Moved $MOVED$ items. $KEPT$ could not be read and stay in the old vault.',
+    legacyFailed: 'Your old FSB vault could not be moved yet. Nothing was lost; try again.',
+    legacyDamaged: "Your old FSB vault is damaged, so FSB can't read it.",
+    legacyDeleteTitle: 'Delete old vault',
+    legacyDeleteBody: 'Delete the old FSB vault? Its $LOGINS$ logins and $CARDS$ cards will be lost.',
+    legacyDeleted: 'Old vault deleted',
+    enterPassphrase: 'Enter the passphrase of your old FSB vault',
+    moveThem: 'Move them',
+    noUsername: 'No username',
+    exactDomain: 'Exact domain',
+    anywhereOnSite: 'Anywhere on site',
+    sharedSite: '$COUNT$ for this site',
+    oneTimeCode: 'One-time code',
+    hiddenFromAgents: 'Hidden from agents',
+    showPassword: 'Show password',
+    hidePassword: 'Hide password',
+    showCardNumber: 'Show card number',
+    edit: 'Edit',
+    remove: 'Delete',
+    card: 'Card',
+    expiry: 'Exp $MONTH$/$YEAR$',
+    unknownBrand: 'Unknown',
+    addLogin: 'Add login',
+    editLogin: 'Edit login',
+    addCard: 'Add card',
+    editCard: 'Edit card',
+    website: 'Enter a website, such as example.com',
+    enterPassword: 'Enter a password',
+    badOtp: 'That one-time code key is not valid',
+    loginSaved: 'Credential saved',
+    loginUpdated: 'Credential updated',
+    loginDeleted: 'Credential deleted',
+    loginDeleteBody: 'Delete saved credential for "$DOMAIN$"? This cannot be undone.',
+    cardRequired: 'Enter the card number, expiry and cardholder name',
+    badCardNumber: 'Invalid card number',
+    badExpiry: 'Card is expired or expiry is invalid',
+    badCvv: 'The security code must be 3 or 4 digits',
+    numberKept: 'Saved number ends in $LAST4$. Leave blank to keep it.',
+    cvvKept: 'Leave blank to keep the saved code',
+    cardSaved: 'Payment method saved',
+    cardUpdated: 'Payment method updated',
+    cardDeleted: 'Payment method deleted',
+    cardDeleteBody: 'Delete this payment method? This cannot be undone.',
+    choosePin: 'Choose a PIN',
+    changePin: 'Change PIN',
+    showWithPin: 'Enter your PIN to show it',
+    enterPin: 'Enter PIN',
+    currentPin: 'Current PIN',
+    newPin: 'New PIN',
+    createVault: 'Create vault',
+    show: 'Show',
+    allDigits: 'Enter all $COUNT$ digits',
+    pinsDiffer: 'PINs do not match',
+    wrongPin: 'Wrong PIN · $COUNT$ tries left',
+    wrongPassphrase: 'Wrong passphrase · $COUNT$ tries left',
+    vaultCreated: 'Vault created',
+    pinChanged: 'PIN changed',
+    resetTitle: 'Reset your vault?',
+    resetBody: "FSB can't recover a forgotten PIN. Resetting deletes every login, card and one-time code in this vault. If you exported a .kdbx file, you can import it afterwards.",
+    resetConfirm: 'Delete everything and reset',
+    vaultReset: 'Vault reset',
+    deleteVault: 'Delete vault',
+    deleteVaultBody: 'Delete your vault? $LOGINS$ logins and $CARDS$ cards will be deleted from this browser. Export a .kdbx file first if you want to keep them.',
+    vaultDeleted: 'Vault deleted',
+    conflict: 'This item changed since you opened it. Open it again.',
+    gone: 'That item is no longer in your vault.',
+    notSaved: 'FSB could not save that. Nothing changed.',
+    failed: 'Something went wrong. Nothing changed.',
+  });
+
+  // How long Show keeps a value on the page.
+  const SHOW_MS = 10000;
+  // The backup nudge returns after this many changes, or this long after
+  // the last export once anything changed.
+  const BACKUP_AFTER_CHANGES = 10;
+  const BACKUP_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
+  const NEW_PIN_LENGTHS = Object.freeze([6, 8]);
+  const IDLE_LOCK_CHOICES = Object.freeze(['0', '5', '15', '60', '240']);
+  const BRAND_NAMES = Object.freeze({
+    visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', discover: 'Discover', diners: 'Diners Club', jcb: 'JCB',
+  });
+  const AUTO_ON_SETTINGS = Object.freeze(['enableLogin', 'enableSavedPayments']);
+  const SECRET_FIELDS = Object.freeze(['credModalPassword', 'credModalOtp', 'paymentMethodCardNumber', 'paymentMethodCvv', 'legacyVaultPassphrase']);
+  const LIVE_ATTRIBUTES = Object.freeze(['data-i18n-live', 'data-i18n-en', 'data-i18n-subs', 'data-i18n-shown']);
+
+  const state = {
+    initialized: false,
+    status: null,
+    reachable: true,
+    logins: [],
+    cards: [],
+    listed: false,
+    tab: 'logins',
+    query: '',
+    blockedUntil: 0,
+    countdown: null,
+    backupNudge: false,
+    legacyStage: 'ask',
+    legacyResult: null,
+    shown: null,
+    secretSlots: new Map(),
+    modal: null,
+    pinModal: null,
+    newPinLength: 6,
+    loginEdit: null,
+    cardEdit: null,
+    confirm: null,
+    refreshing: null,
+    refreshAgain: false,
+    changeTimer: null,
+    pins: {},
+  };
+
+  // ---- Small helpers --------------------------------------------------------
+
+  function client() {
+    return root.fsbVaultClient;
+  }
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function show(node, visible) {
+    if (node) node.hidden = !visible;
+  }
+
+  // FSB's own copy, rewritten on a language change.
+  function say(node, english, subs) {
+    if (node) fsbUiSet(node, english, subs);
+  }
+
+  // Text that is not FSB's copy (a title, a user name, a brand), shown as
+  // it is even when it reads like a catalog string.
+  function writePlain(node, text) {
+    if (!node) return;
+    for (const name of LIVE_ATTRIBUTES) node.removeAttribute(name);
+    node.textContent = text;
+  }
+
+  // An attribute holding FSB's copy, with the key apply() follows.
+  function sayAttr(node, attr, english) {
+    if (!node) return;
+    node.setAttribute(attr, fsbUiLine(english));
+    const key = typeof fsbUiExactKey === 'function' ? fsbUiExactKey(english) : null;
+    if (key) node.setAttribute('data-i18n-attr', attr + ':' + key);
+    else node.removeAttribute('data-i18n-attr');
+  }
+
+  function toast(english, type) {
+    if (typeof showToast === 'function') showToast(english, type || 'success');
+  }
+
+  function make(tag, className) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    return node;
+  }
+
+  function seconds(ms) {
+    return String(Math.max(1, Math.ceil((Number(ms) || 0) / 1000)));
+  }
+
+  function count(value) {
+    const number = Number(value);
+    return String(Number.isFinite(number) && number > 0 ? Math.floor(number) : 0);
+  }
+
+  function formatDate(ms) {
+    const lang = (document.documentElement && document.documentElement.lang) || undefined;
+    try {
+      return new Date(ms).toLocaleString(lang, { dateStyle: 'medium', timeStyle: 'short' });
+    } catch (_error) {
+      return new Date(ms).toISOString();
+    }
+  }
+
+  function setBusy(node, busy) {
+    if (node) node.disabled = !!busy;
+  }
+
+  function syncSelect(select) {
+    if (select && typeof select._fsbSyncLabel === 'function') select._fsbSyncLabel();
+  }
+
+  // ---- Errors -------------------------------------------------------------
+
+  // The copy for a failed call: [english, subs].
+  function errorCopy(result, context) {
+    const code = result && result.errorCode;
+    const reason = result && result.reason;
+    const opts = context || {};
+    switch (code) {
+      case 'vault_bad_pin':
+        if (result.attemptsLeft > 0) return [opts.passphrase ? COPY.wrongPassphrase : COPY.wrongPin, { count: count(result.attemptsLeft) }];
+        return [COPY.wait, { seconds: seconds(result.retryAfterMs) }];
+      case 'vault_unlock_throttled':
+        return [COPY.wait, { seconds: seconds(result.retryAfterMs) }];
+      case 'invalid_request':
+        if (reason === 'pin') return [COPY.allDigits, { count: String(opts.pinLength || 6) }];
+        if (reason === 'passphrase') return [COPY.enterPassphrase];
+        if (reason === 'url') return [COPY.website];
+        if (reason === 'password') return [COPY.enterPassword];
+        if (reason === 'otp') return [COPY.badOtp];
+        if (reason === 'cardNumber') return [COPY.badCardNumber];
+        if (reason === 'expiry') return [COPY.badExpiry];
+        if (reason === 'cvv') return [COPY.badCvv];
+        return [COPY.failed];
+      case 'vault_locked':
+        return [COPY.locked];
+      case 'vault_conflict':
+        return [COPY.conflict];
+      case 'credential_not_found':
+      case 'payment_method_not_found':
+        return [COPY.gone];
+      case 'vault_storage_error':
+        return [reason === 'legacy_damaged' ? COPY.legacyDamaged : COPY.notSaved];
+      case 'vault_unavailable':
+      case 'untrusted_sender':
+        return [COPY.unreachable];
+      default:
+        return [COPY.failed];
+    }
+  }
+
+  function showError(node, result, context) {
+    const [english, subs] = errorCopy(result, context);
+    say(node, english, subs);
+    show(node, true);
+  }
+
+  function showCopyError(node, english, subs) {
+    say(node, english, subs);
+    show(node, true);
+  }
+
+  function hideError(node) {
+    if (!node) return;
+    show(node, false);
+    writePlain(node, '');
+  }
+
+  // A failed call that means the page shows an old state: the vault was
+  // locked, made, deleted or paused somewhere else meanwhile.
+  function staleView(result) {
+    const code = result && result.errorCode;
+    return code === 'vault_locked' || code === 'vault_exists' || code === 'vault_not_configured'
+      || code === 'vault_new_pin_required' || (result && result.retryAfterMs > 0);
+  }
+
+  // A failed call stopped by a wrong-PIN pause: remember when it ends.
+  function notePause(result) {
+    if (result && result.retryAfterMs > 0 && (result.errorCode === 'vault_bad_pin' || result.errorCode === 'vault_unlock_throttled')) {
+      state.blockedUntil = Date.now() + result.retryAfterMs;
+    }
+  }
+
+  // ---- State --------------------------------------------------------------
+
+  function viewState() {
+    const status = state.status;
+    if (!status) return state.reachable ? 'checking' : 'unavailable';
+    if (status.state === 'blocked') return 'blocked';
+    if (status.state === 'locked' && state.blockedUntil > Date.now()) return 'blocked';
+    return status.state;
+  }
+
+  function legacyInfo() {
+    const legacy = state.status && state.status.legacy;
+    return legacy && legacy.present ? legacy : null;
+  }
+
+  function vaultCounts() {
+    const counts = state.status && state.status.counts;
+    return { logins: count(counts && counts.logins), cards: count(counts && counts.cards) };
+  }
+
+  function needsBackup() {
+    const status = state.status;
+    if (!status || status.state !== 'unlocked') return false;
+    if (state.backupNudge) return true;
+    const counts = status.counts || {};
+    const items = (Number(counts.logins) || 0) + (Number(counts.cards) || 0);
+    if (!status.lastExportAt) return items > 0;
+    const changes = Number(status.changesSinceExport) || 0;
+    return changes >= BACKUP_AFTER_CHANGES || (changes > 0 && Date.now() - status.lastExportAt > BACKUP_AFTER_MS);
+  }
+
+  // ---- Refresh ------------------------------------------------------------
+
+  /** Reads the status (and the lists when unlocked), then renders. */
+  function refresh() {
+    if (state.refreshing) {
+      state.refreshAgain = true;
+      return state.refreshing;
+    }
+    state.refreshing = (async () => {
+      do {
+        state.refreshAgain = false;
+        const vault = client();
+        const status = vault ? await vault.status() : null;
+        if (status && status.ok) {
+          state.status = status;
+          state.reachable = true;
+          if (status.state === 'blocked') state.blockedUntil = Date.now() + (Number(status.retryAfterMs) || 0);
+          else if (status.state !== 'locked') state.blockedUntil = 0;
+        } else {
+          state.status = null;
+          state.reachable = false;
+        }
+        if (vault && state.status && state.status.state === 'unlocked') {
+          const [logins, cards] = await Promise.all([vault.listLogins(), vault.listCards()]);
+          state.logins = logins && logins.ok && Array.isArray(logins.logins) ? logins.logins : [];
+          state.cards = cards && cards.ok && Array.isArray(cards.cards) ? cards.cards : [];
+          state.listed = !!(logins && logins.ok && cards && cards.ok);
+        } else {
+          state.logins = [];
+          state.cards = [];
+          state.listed = false;
+        }
+        render();
+      } while (state.refreshAgain);
+    })().finally(() => {
+      state.refreshing = null;
+    });
+    return state.refreshing;
+  }
+
+  function refreshSoon() {
+    if (state.changeTimer) clearTimeout(state.changeTimer);
+    state.changeTimer = setTimeout(() => {
+      state.changeTimer = null;
+      refresh();
+    }, 100);
+  }
+
+  // ---- Rendering ----------------------------------------------------------
+
+  const PILLS = Object.freeze({
+    checking: ['connecting', ''],
+    none: ['disconnected', COPY.pillNotSetUp],
+    legacy: ['disconnected', COPY.pillNotSetUp],
+    locked: ['connecting', COPY.pillLocked],
+    blocked: ['disconnected', COPY.pillPaused],
+    unlocked: ['connected', COPY.pillUnlocked],
+    unavailable: ['disconnected', COPY.pillUnavailable],
+  });
+
+  function render() {
+    const view = viewState();
+    const pill = PILLS[view] || PILLS.checking;
+    const pillNode = el('vaultPill');
+    if (pillNode) pillNode.setAttribute('data-state', pill[0]);
+    say(el('vaultPillText'), pill[1]);
+    renderStatusLine(view);
+    show(el('vaultEmptyState'), view === 'none');
+    show(el('vaultLockedState'), view === 'locked' || view === 'blocked');
+    show(el('vaultUnlockedState'), view === 'unlocked');
+    show(el('vaultUnavailableState'), view === 'unavailable');
+    renderRestoreNotice();
+    renderLocked(view);
+    renderUnlocked(view);
+    renderLegacy(view);
+    renderItems(view);
+    runCountdown(view);
+  }
+
+  function storageBroken() {
+    const error = state.status && state.status.storageError;
+    return !!(state.status && state.status.state === 'unavailable' && error && error.recoverable !== true);
+  }
+
+  function renderStatusLine(view) {
+    const node = el('vaultStatusText');
+    switch (view) {
+      case 'none': say(node, COPY.nothingToSetUp); break;
+      case 'legacy': say(node, COPY.oldWaiting); break;
+      case 'locked': say(node, COPY.locked); break;
+      case 'blocked': say(node, COPY.wait, { seconds: seconds(state.blockedUntil - Date.now()) }); break;
+      case 'unlocked': say(node, COPY.unlocked); break;
+      case 'unavailable': say(node, storageBroken() ? COPY.cantOpen : COPY.unreachable); break;
+      default: say(node, COPY.checking);
+    }
+    show(el('vaultResetBrokenBtn'), view === 'unavailable' && storageBroken());
+  }
+
+  function renderRestoreNotice() {
+    const error = state.status && state.status.storageError;
+    const visible = !!(error && error.recoverable === true);
+    show(el('vaultRestoreNotice'), visible);
+    if (visible) say(el('vaultRestoreText'), COPY.restored, { date: formatDate(error.restoredAt || 0) });
+  }
+
+  function renderLocked(view) {
+    const pin = state.pins.unlock;
+    if (!pin || (view !== 'locked' && view !== 'blocked')) return;
+    const length = (state.status && state.status.pinLength) || 6;
+    pin.setDigitCount(length);
+    pin.setDisabled(view === 'blocked');
+    setBusy(el('vaultUnlockBtn'), view === 'blocked');
+  }
+
+  function renderUnlocked(view) {
+    if (view !== 'unlocked') return;
+    const status = state.status;
+    const nudge = el('vaultPinNudge');
+    if (status.pinLength === 4) {
+      say(el('vaultPinNudgeText'), COPY.shortPin);
+      show(nudge, true);
+    } else if (status.legacyPinKept === true) {
+      say(el('vaultPinNudgeText'), COPY.keptPin);
+      show(nudge, true);
+    } else {
+      show(nudge, false);
+    }
+    show(el('vaultBackupNudge'), needsBackup());
+    const line = el('vaultBackupLine');
+    if (status.lastExportAt) say(line, COPY.lastBackup, { date: formatDate(status.lastExportAt) });
+    else say(line, COPY.noBackup);
+    const idle = el('vaultIdleLock');
+    if (idle) {
+      const value = String(Number(status.idleLockMinutes) || 0);
+      idle.value = IDLE_LOCK_CHOICES.indexOf(value) >= 0 ? value : '0';
+      syncSelect(idle);
+    }
+  }
+
+  function runCountdown(view) {
+    if (view !== 'blocked') {
+      if (state.countdown) clearInterval(state.countdown);
+      state.countdown = null;
+      return;
+    }
+    if (state.countdown) return;
+    state.countdown = setInterval(() => {
+      if (state.blockedUntil - Date.now() <= 0) {
+        clearInterval(state.countdown);
+        state.countdown = null;
+        state.blockedUntil = 0;
+        refresh();
+        return;
+      }
+      renderStatusLine('blocked');
+    }, 1000);
+  }
+
+  // ---- The earlier vault --------------------------------------------------
+
+  function renderLegacy(view) {
+    const panel = el('legacyVaultPanel');
+    const legacy = legacyInfo();
+    const stage = state.legacyStage;
+    const visible = stage === 'done' || (!!legacy && (view === 'legacy' || view === 'unlocked'));
+    show(panel, visible);
+    if (!visible) return;
+    show(el('legacyVaultActions'), stage === 'ask');
+    show(el('legacyVaultProgress'), stage === 'moving');
+    show(el('legacyVaultDoneRow'), stage === 'done');
+    const summary = el('legacyVaultSummaryText');
+    if (stage === 'done') {
+      show(el('legacyVaultPinGroup'), false);
+      show(el('legacyVaultPassphraseGroup'), false);
+      const result = state.legacyResult || {};
+      const converted = result.converted || {};
+      const kept = (Number(result.unreadable) || 0) + (Number(result.notConverted) || 0);
+      if (kept > 0) {
+        say(summary, COPY.legacyPartly, { moved: count((converted.logins || 0) + (converted.cards || 0)), kept: count(kept) });
+      } else {
+        say(summary, COPY.legacyMoved, { logins: count(converted.logins), cards: count(converted.cards) });
+      }
+      return;
+    }
+    if (!legacy) return;
+    const merge = view === 'unlocked';
+    const subs = { logins: count(legacy.logins), cards: count(legacy.cards) };
+    if (!legacy.pinProtected) say(summary, merge ? COPY.legacyMergePlain : COPY.legacyPlain, subs);
+    else if (legacy.passphrase) say(summary, merge ? COPY.legacyMergePassphrase : COPY.legacyPassphrase, subs);
+    else say(summary, merge ? COPY.legacyMergePin : COPY.legacyPin, subs);
+    const usesPin = legacy.pinProtected && !legacy.passphrase;
+    show(el('legacyVaultPinGroup'), usesPin && stage === 'ask');
+    show(el('legacyVaultPassphraseGroup'), legacy.pinProtected && legacy.passphrase && stage === 'ask');
+    if (usesPin && state.pins.legacy) state.pins.legacy.setDigitCount(legacy.pinLength || 6);
+  }
+
+  function clearLegacyFields() {
+    if (state.pins.legacy) state.pins.legacy.clear();
+    const passphrase = el('legacyVaultPassphrase');
+    if (passphrase) passphrase.value = '';
+  }
+
+  // The result of a conversion, shown in the old-vault panel.
+  function afterConversion(result) {
+    if (!result || !result.ok) return;
+    noteTurnedOn(result.turnedOn);
+    if (result.created) state.backupNudge = true;
+    if (result.conversionError) {
+      state.legacyStage = 'ask';
+      showCopyError(el('legacyVaultError'), COPY.legacyFailed);
+      return;
+    }
+    const converted = result.converted;
+    if (converted && (converted.logins > 0 || converted.cards > 0 || result.unreadable > 0 || result.notConverted > 0)) {
+      state.legacyStage = 'done';
+      state.legacyResult = result;
+      state.backupNudge = true;
+      hideError(el('legacyVaultError'));
+    }
+  }
+
+  async function runLegacyCall(call, context) {
+    state.legacyStage = 'moving';
+    hideError(el('legacyVaultError'));
+    render();
+    const result = await call();
+    clearLegacyFields();
+    state.legacyStage = 'ask';
+    if (!result || !result.ok) {
+      notePause(result);
+      showError(el('legacyVaultError'), result, context);
+      await refresh();
+      return result;
+    }
+    afterConversion(result);
+    await refresh();
+    return result;
+  }
+
+  function moveLegacy() {
+    const legacy = legacyInfo();
+    if (!legacy || state.legacyStage !== 'ask') return;
+    hideError(el('legacyVaultError'));
+    const merge = viewState() === 'unlocked';
+    const vault = client();
+    if (!legacy.pinProtected) {
+      if (merge) return runLegacyCall(() => vault.convertLegacy(''));
+      return openPinModal({
+        mode: 'create',
+        submitLabel: COPY.moveThem,
+        run: (pins) => vault.convertLegacy('', pins.next),
+        done: (result) => afterConversion(result),
+      });
+    }
+    if (legacy.passphrase) {
+      const field = el('legacyVaultPassphrase');
+      const passphrase = field ? field.value : '';
+      if (!passphrase) {
+        showCopyError(el('legacyVaultError'), COPY.enterPassphrase);
+        return undefined;
+      }
+      if (merge) return runLegacyCall(() => vault.convertLegacy(passphrase), { passphrase: true });
+      return openPinModal({
+        mode: 'create',
+        submitLabel: COPY.moveThem,
+        context: { passphrase: true },
+        run: (pins) => vault.unlock(passphrase, pins.next),
+        done: (result) => {
+          clearLegacyFields();
+          afterConversion(result);
+        },
+        closed: () => clearLegacyFields(),
+      });
+    }
+    const pin = state.pins.legacy ? state.pins.legacy.getValue() : '';
+    const length = legacy.pinLength || 6;
+    if (pin.length !== length) {
+      showCopyError(el('legacyVaultError'), COPY.allDigits, { count: String(length) });
+      return undefined;
+    }
+    return runLegacyCall(() => (merge ? vault.convertLegacy(pin) : vault.unlock(pin)), { pinLength: length });
+  }
+
+  function deleteLegacy() {
+    const legacy = legacyInfo();
+    if (!legacy) return;
+    confirmThen({
+      title: COPY.legacyDeleteTitle,
+      body: COPY.legacyDeleteBody,
+      subs: { logins: count(legacy.logins), cards: count(legacy.cards) },
+      confirm: COPY.legacyDeleteTitle,
+      run: () => client().deleteLegacy(),
+      done: () => {
+        clearLegacyFields();
+        toast(COPY.legacyDeleted);
+      },
+    });
+  }
+
+  // ---- Unlock, lock, reset ------------------------------------------------
+
+  async function unlock() {
+    const status = state.status;
+    const pin = state.pins.unlock;
+    if (!status || !pin || viewState() !== 'locked') return;
+    const length = status.pinLength || 6;
+    const value = pin.getValue();
+    const errorNode = el('vaultUnlockError');
+    if (value.length !== length) {
+      showCopyError(errorNode, COPY.allDigits, { count: String(length) });
+      return;
+    }
+    const button = el('vaultUnlockBtn');
+    setBusy(button, true);
+    pin.setDisabled(true);
+    const result = await client().unlock(value);
+    pin.clear();
+    pin.setDisabled(false);
+    setBusy(button, false);
+    if (!result || !result.ok) {
+      notePause(result);
+      showError(errorNode, result, { pinLength: length });
+      await refresh();
+      return;
+    }
+    hideError(errorNode);
+    afterConversion(result);
+    await refresh();
+  }
+
+  async function lock() {
+    hideSecret();
+    closeModal();
+    await client().lock();
+    await refresh();
+  }
+
+  function resetVault(options) {
+    const unlocked = viewState() === 'unlocked';
+    const counts = vaultCounts();
+    confirmThen({
+      title: unlocked ? COPY.deleteVault : COPY.resetTitle,
+      body: unlocked ? COPY.deleteVaultBody : COPY.resetBody,
+      subs: unlocked ? counts : undefined,
+      confirm: unlocked ? COPY.deleteVault : COPY.resetConfirm,
+      opener: options && options.opener,
+      run: () => client().reset(),
+      done: () => {
+        hideSecret();
+        state.backupNudge = false;
+        state.blockedUntil = 0;
+        hideError(el('vaultUnlockError'));
+        toast(unlocked ? COPY.vaultDeleted : COPY.vaultReset);
+      },
+    });
+  }
+
+  async function acknowledgeRestore() {
+    await client().acknowledgeRestore();
+    await refresh();
+  }
+
+  async function setIdleLock() {
+    const select = el('vaultIdleLock');
+    if (!select) return;
+    const result = await client().setIdleLock(Number(select.value) || 0);
+    if (!result || !result.ok) {
+      const [english, subs] = errorCopy(result);
+      toast(fsbUiLine(english, subs), 'error');
+    }
+    await refresh();
+  }
+
+  // ---- The settings the first saves turn on ---------------------------------
+
+  function noteTurnedOn(list) {
+    for (const setting of Array.isArray(list) ? list : []) {
+      if (AUTO_ON_SETTINGS.indexOf(setting) < 0) continue;
+      const box = el(setting);
+      if (box) box.checked = true;
+      show(el(setting + 'AutoOn'), true);
+    }
+  }
+
+  function onStorageChange(changes, area) {
+    if (area !== 'local' || !changes) return;
+    for (const setting of AUTO_ON_SETTINGS) {
+      const change = changes[setting];
+      if (!change || change.newValue !== true || change.oldValue === true) continue;
+      const box = el(setting);
+      if (box) box.checked = true;
+    }
+  }
+
+  // ---- Items --------------------------------------------------------------
+
+  function hostOf(site) {
+    const match = /^[a-z][a-z0-9+.-]*:\/\/([^/?#]+)/i.exec(String(site || ''));
+    return (match ? match[1] : String(site || '')).toLowerCase();
+  }
+
+  function siteCounts(logins) {
+    const counts = new Map();
+    for (const login of logins) {
+      const hosts = new Set((login.sites || []).map(hostOf).filter(Boolean));
+      hosts.forEach((host) => counts.set(host, (counts.get(host) || 0) + 1));
+    }
+    return counts;
+  }
+
+  function chip(parent, english, subs, tone) {
+    const node = make('span', 'vault-chip' + (tone ? ' ' + tone : ''));
+    say(node, english, subs);
+    parent.appendChild(node);
+  }
+
+  function plainChip(parent, text) {
+    const node = make('span', 'vault-chip');
+    node.setAttribute('translate', 'no');
+    node.textContent = text;
+    parent.appendChild(node);
+  }
+
+  function actionButton(parent, icon, english, onClick, extraClass) {
+    const button = make('button', 'credential-action-btn' + (extraClass ? ' ' + extraClass : ''));
+    button.type = 'button';
+    sayAttr(button, 'aria-label', english);
+    sayAttr(button, 'title', english);
+    const glyph = make('i', 'fas ' + icon);
+    glyph.setAttribute('aria-hidden', 'true');
+    button.appendChild(glyph);
+    button.addEventListener('click', () => onClick(button));
+    parent.appendChild(button);
+    return button;
+  }
+
+  function secretSlot(info, id) {
+    const slot = make('div', 'credential-card-password vault-secret');
+    slot.hidden = true;
+    slot.setAttribute('translate', 'no');
+    slot.setAttribute('aria-live', 'polite');
+    info.appendChild(slot);
+    state.secretSlots.set(id, slot);
+  }
+
+  function loginRow(login, counts) {
+    const sites = Array.isArray(login.sites) ? login.sites : [];
+    const label = login.title || login.domain || sites[0] || '?';
+    const row = make('div', 'credential-card');
+    row.dataset.id = login.id;
+    row.dataset.search = [login.title, login.username, sites.join(' '), login.group].filter(Boolean).join(' ').toLowerCase();
+    const icon = make('div', 'credential-card-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = label.charAt(0).toUpperCase();
+    row.appendChild(icon);
+    const info = make('div', 'credential-card-info');
+    const title = make('div', 'credential-card-domain');
+    title.textContent = label;
+    info.appendChild(title);
+    const user = make('div', 'credential-card-username');
+    if (login.username) user.textContent = login.username;
+    else say(user, COPY.noUsername);
+    info.appendChild(user);
+    if (sites.length) {
+      const scope = make('div', 'credential-card-scope');
+      scope.setAttribute('translate', 'no');
+      scope.textContent = sites.join(', ');
+      info.appendChild(scope);
+    }
+    secretSlot(info, login.id);
+    row.appendChild(info);
+    const chips = make('div', 'vault-chips');
+    if (sites.length) chip(chips, login.exactOnly ? COPY.exactDomain : COPY.anywhereOnSite);
+    const shared = Math.max(0, ...sites.map((site) => counts.get(hostOf(site)) || 0));
+    if (shared > 1) chip(chips, COPY.sharedSite, { count: String(shared) }, 'warn');
+    if (login.hasOneTimeCode) chip(chips, COPY.oneTimeCode, undefined, 'acc');
+    if (sites.some((site) => /^http:\/\//i.test(site))) plainChip(chips, 'http');
+    if (login.hiddenFromAgents) chip(chips, COPY.hiddenFromAgents, undefined, 'warn');
+    if (login.group) plainChip(chips, login.group);
+    row.appendChild(chips);
+    const actions = make('div', 'credential-card-actions');
+    actionButton(actions, 'fa-eye', COPY.showPassword, (button) => revealEntry('login', login.id, 'password', button));
+    actionButton(actions, 'fa-pen', COPY.edit, (button) => openLoginModal(login.id, button));
+    actionButton(actions, 'fa-trash', COPY.remove, (button) => deleteEntry('login', login, button), 'delete');
+    row.appendChild(actions);
+    return row;
+  }
+
+  function cardRow(card) {
+    const row = make('div', 'credential-card payment-card');
+    row.dataset.id = card.id;
+    const brand = BRAND_NAMES[card.cardBrand] || '';
+    row.dataset.search = [card.title, card.cardholderName, brand, card.last4].filter(Boolean).join(' ').toLowerCase();
+    const icon = make('div', 'credential-card-icon vault-card-icon');
+    const badge = make('span', 'payment-card-brand ' + (BRAND_NAMES[card.cardBrand] ? card.cardBrand : 'unknown'));
+    if (brand) {
+      badge.setAttribute('translate', 'no');
+      badge.textContent = brand;
+    } else {
+      say(badge, COPY.card);
+    }
+    icon.appendChild(badge);
+    row.appendChild(icon);
+    const info = make('div', 'credential-card-info');
+    const title = make('div', 'credential-card-domain');
+    if (card.title) title.textContent = card.title;
+    else say(title, COPY.card);
+    info.appendChild(title);
+    const number = make('div', 'credential-card-username');
+    const masked = make('span');
+    masked.setAttribute('translate', 'no');
+    masked.textContent = '•••• ' + (card.last4 || '');
+    number.appendChild(masked);
+    if (card.expiryMonth && card.expiryYearLast2) {
+      const dot = make('span');
+      dot.textContent = ' · ';
+      number.appendChild(dot);
+      const expiry = make('span');
+      say(expiry, COPY.expiry, { month: card.expiryMonth, year: card.expiryYearLast2 });
+      number.appendChild(expiry);
+    }
+    info.appendChild(number);
+    if (card.cardholderName) {
+      const holder = make('div', 'credential-card-scope');
+      holder.textContent = card.cardholderName;
+      info.appendChild(holder);
+    }
+    secretSlot(info, card.id);
+    row.appendChild(info);
+    const chips = make('div', 'vault-chips');
+    if (card.hiddenFromAgents) chip(chips, COPY.hiddenFromAgents, undefined, 'warn');
+    row.appendChild(chips);
+    const actions = make('div', 'credential-card-actions');
+    actionButton(actions, 'fa-eye', COPY.showCardNumber, (button) => revealEntry('card', card.id, 'cardNumber', button));
+    actionButton(actions, 'fa-pen', COPY.edit, (button) => openCardModal(card.id, button));
+    actionButton(actions, 'fa-trash', COPY.remove, (button) => deleteEntry('card', card, button), 'delete');
+    row.appendChild(actions);
+    return row;
+  }
+
+  function renderItems(view) {
+    const unlocked = view === 'unlocked';
+    show(el('vaultItemsGroup'), unlocked);
+    hideSecret();
+    state.secretSlots = new Map();
+    const loginsList = el('credentialsList');
+    const cardsList = el('paymentMethodsList');
+    if (loginsList) loginsList.textContent = '';
+    if (cardsList) cardsList.textContent = '';
+    if (!unlocked) return;
+    const tab = state.tab;
+    for (const [id, name] of [['vaultTabLogins', 'logins'], ['vaultTabCards', 'cards']]) {
+      const button = el(id);
+      if (!button) continue;
+      button.classList.toggle('active', tab === name);
+      button.setAttribute('aria-selected', tab === name ? 'true' : 'false');
+    }
+    const loginCount = el('vaultLoginCount');
+    const cardCount = el('vaultCardCount');
+    if (loginCount) loginCount.textContent = state.listed ? String(state.logins.length) : '';
+    if (cardCount) cardCount.textContent = state.listed ? String(state.cards.length) : '';
+    const counts = siteCounts(state.logins);
+    if (loginsList) state.logins.forEach((login) => loginsList.appendChild(loginRow(login, counts)));
+    if (cardsList) state.cards.forEach((card) => cardsList.appendChild(cardRow(card)));
+    show(loginsList, tab === 'logins');
+    show(cardsList, tab === 'cards');
+    show(el('vaultAddLoginBtn'), tab === 'logins');
+    show(el('vaultAddCardBtn'), tab === 'cards');
+    show(el('credentialsEmpty'), state.listed && tab === 'logins' && state.logins.length === 0);
+    show(el('paymentMethodsEmpty'), state.listed && tab === 'cards' && state.cards.length === 0);
+    filterItems();
+  }
+
+  function filterItems() {
+    const query = state.query.trim().toLowerCase();
+    const list = el(state.tab === 'cards' ? 'paymentMethodsList' : 'credentialsList');
+    let shown = 0;
+    let total = 0;
+    for (const row of list ? Array.from(list.children) : []) {
+      total += 1;
+      const match = !query || String(row.dataset.search || '').includes(query);
+      row.hidden = !match;
+      if (match) shown += 1;
+    }
+    show(el('vaultSearchEmpty'), !!query && total > 0 && shown === 0);
+  }
+
+  function deleteEntry(kind, item, opener) {
+    const login = kind === 'login';
+    confirmThen({
+      title: COPY.remove,
+      body: login ? COPY.loginDeleteBody : COPY.cardDeleteBody,
+      // The title is what the person saved: shown as it is.
+      subs: login ? { domain: item.title || item.domain || '' } : undefined,
+      confirm: COPY.remove,
+      opener,
+      run: () => (login ? client().deleteLogin(item.id) : client().deleteCard(item.id)),
+      done: () => toast(login ? COPY.loginDeleted : COPY.cardDeleted),
+    });
+  }
+
+  // ---- Show a secret ------------------------------------------------------
+
+  function revealEntry(kind, id, field, opener) {
+    openPinModal({
+      mode: 'reveal',
+      opener,
+      keep: true,
+      run: (pins) => client().reveal(id, kind, field, pins.current),
+      done: (result) => showSecret(id, result.value),
+    });
+  }
+
+  function showSecret(id, value) {
+    hideSecret();
+    const slot = state.secretSlots.get(id);
+    if (!slot || typeof value !== 'string') return;
+    slot.textContent = value;
+    slot.hidden = false;
+    state.shown = { slot, timer: setTimeout(hideSecret, SHOW_MS) };
+  }
+
+  function hideSecret() {
+    const shown = state.shown;
+    if (!shown) return;
+    state.shown = null;
+    clearTimeout(shown.timer);
+    shown.slot.textContent = '';
+    shown.slot.hidden = true;
+  }
+
+  // ---- Modals -------------------------------------------------------------
+
+  function openModal(node, opener) {
+    closeModal();
+    if (!node) return;
+    state.modal = { node, opener: opener || document.activeElement || null };
+    node.classList.remove('hidden');
+  }
+
+  function clearSecretFields() {
+    for (const id of SECRET_FIELDS) {
+      const field = el(id);
+      if (field && id !== 'legacyVaultPassphrase') field.value = '';
+    }
+    for (const name of ['current', 'next', 'confirm']) {
+      if (state.pins[name]) state.pins[name].clear();
+    }
+  }
+
+  function closeModal() {
+    const modal = state.modal;
+    if (!modal) return;
+    state.modal = null;
+    modal.node.classList.add('hidden');
+    clearSecretFields();
+    const pinModal = state.pinModal;
+    state.pinModal = null;
+    state.confirm = null;
+    state.loginEdit = null;
+    state.cardEdit = null;
+    if (pinModal && typeof pinModal.closed === 'function') pinModal.closed();
+    if (modal.opener && typeof modal.opener.focus === 'function') modal.opener.focus();
+  }
+
+  // Tab stays inside an open dialog.
+  function trapFocus(event) {
+    const modal = state.modal;
+    if (!modal || event.key !== 'Tab' || typeof modal.node.querySelectorAll !== 'function') return;
+    const focusable = Array.from(modal.node.querySelectorAll('button, input, select, textarea'))
+      .filter((node) => !node.disabled && node.offsetParent !== null);
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function onKeydown(event) {
+    if (!state.modal) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeModal();
+      return;
+    }
+    trapFocus(event);
+  }
+
+  // A confirm step in the page's own dialog, then run(); done() after it
+  // worked. options: { title, body, subs, confirm, opener, run, done }.
+  function confirmThen(options) {
+    const node = el('vaultConfirmModal');
+    say(el('vaultConfirmTitle'), options.title);
+    say(el('vaultConfirmBody'), options.body, options.subs);
+    say(el('vaultConfirmOk'), options.confirm);
+    hideError(el('vaultConfirmError'));
+    openModal(node, options.opener);
+    state.confirm = options;
+    const cancel = el('vaultConfirmCancel');
+    if (cancel) cancel.focus();
+  }
+
+  async function runConfirm() {
+    const options = state.confirm;
+    if (!options || !state.modal) return;
+    const button = el('vaultConfirmOk');
+    setBusy(button, true);
+    const result = await options.run();
+    setBusy(button, false);
+    if (!result || !result.ok) {
+      showError(el('vaultConfirmError'), result);
+      if (staleView(result)) refresh();
+      return;
+    }
+    closeModal();
+    if (typeof options.done === 'function') options.done(result);
+    await refresh();
+  }
+
+  // ---- The PIN dialog -----------------------------------------------------
+
+  /**
+   * Opens the PIN dialog. config: { mode: 'create' (choose a new PIN),
+   * 'change' (current and new) or 'reveal' (the PIN again), run(pins) ->
+   * a call's promise, pins being { current, next }; done(result) after it
+   * worked; closed() when the dialog closes either way; submitLabel;
+   * context for its errors; opener to focus again after; keep: true to
+   * leave the page as it is after done(), which a refresh would redraw }.
+   */
+  function openPinModal(config) {
+    const mode = config.mode;
+    const choosing = mode === 'create' || mode === 'change';
+    const pinLength = (state.status && state.status.pinLength) || 6;
+    say(el('vaultPinModalTitle'), mode === 'change' ? COPY.changePin : mode === 'reveal' ? COPY.showWithPin : COPY.choosePin);
+    show(el('vaultPinModalIntro'), mode === 'create');
+    show(el('vaultPinCurrentGroup'), !choosing || mode === 'change');
+    say(el('vaultPinCurrentLabel'), mode === 'change' ? COPY.currentPin : COPY.enterPin);
+    show(el('vaultPinLengthGroup'), choosing);
+    show(el('vaultPinNewGroup'), choosing);
+    say(el('vaultPinNewLabel'), mode === 'change' ? COPY.newPin : COPY.enterPin);
+    show(el('vaultPinConfirmGroup'), choosing);
+    show(el('vaultPinWarning'), choosing);
+    say(el('vaultPinSubmit'), config.submitLabel || (mode === 'change' ? COPY.changePin : mode === 'reveal' ? COPY.show : COPY.createVault));
+    hideError(el('vaultPinError'));
+    setBusy(el('vaultPinSubmit'), false);
+    if (state.pins.current) state.pins.current.setDigitCount(pinLength);
+    choosePinLength(6);
+    openModal(el('vaultPinModal'), config.opener);
+    state.pinModal = config;
+    const first = mode === 'create' ? state.pins.next : state.pins.current;
+    if (first) first.focus();
+  }
+
+  function choosePinLength(length) {
+    state.newPinLength = NEW_PIN_LENGTHS.indexOf(length) >= 0 ? length : 6;
+    for (const option of NEW_PIN_LENGTHS) {
+      const button = el('vaultPinLength' + option);
+      if (!button) continue;
+      button.classList.toggle('active', option === state.newPinLength);
+      button.setAttribute('aria-pressed', option === state.newPinLength ? 'true' : 'false');
+    }
+    if (state.pins.next) state.pins.next.setDigitCount(state.newPinLength);
+    if (state.pins.confirm) state.pins.confirm.setDigitCount(state.newPinLength);
+  }
+
+  async function submitPinModal() {
+    const config = state.pinModal;
+    if (!config || !state.modal) return;
+    const errorNode = el('vaultPinError');
+    const mode = config.mode;
+    const pinLength = (state.status && state.status.pinLength) || 6;
+    const current = state.pins.current ? state.pins.current.getValue() : '';
+    const next = state.pins.next ? state.pins.next.getValue() : '';
+    const repeat = state.pins.confirm ? state.pins.confirm.getValue() : '';
+    if ((mode === 'change' || mode === 'reveal') && current.length !== pinLength) {
+      showCopyError(errorNode, COPY.allDigits, { count: String(pinLength) });
+      return;
+    }
+    if (mode === 'create' || mode === 'change') {
+      if (next.length !== state.newPinLength) {
+        showCopyError(errorNode, COPY.allDigits, { count: String(state.newPinLength) });
+        return;
+      }
+      if (next !== repeat) {
+        if (state.pins.confirm) state.pins.confirm.clear();
+        showCopyError(errorNode, COPY.pinsDiffer);
+        return;
+      }
+    }
+    const button = el('vaultPinSubmit');
+    setBusy(button, true);
+    const result = await config.run({ current, next });
+    for (const name of ['current', 'next', 'confirm']) {
+      if (state.pins[name]) state.pins[name].clear();
+    }
+    setBusy(button, false);
+    if (!result || !result.ok) {
+      notePause(result);
+      showError(errorNode, result, Object.assign({ pinLength: mode === 'create' ? state.newPinLength : pinLength }, config.context || {}));
+      const first = mode === 'create' ? state.pins.next : state.pins.current;
+      if (first) first.focus();
+      if (staleView(result)) refresh();
+      return;
+    }
+    closeModal();
+    if (typeof config.done === 'function') config.done(result);
+    if (config.keep !== true) await refresh();
+  }
+
+  function changePin(opener) {
+    openPinModal({
+      mode: 'change',
+      opener,
+      run: (pins) => client().changePin(pins.current, pins.next),
+      done: () => toast(COPY.pinChanged),
+    });
+  }
+
+  // Add login and Add card: with no vault yet, Choose a PIN comes first.
+  function withVault(then, opener) {
+    const view = viewState();
+    if (view === 'unlocked') return then();
+    if (view !== 'none') return undefined;
+    return openPinModal({
+      mode: 'create',
+      opener,
+      run: (pins) => client().setup(pins.next),
+      done: () => {
+        state.backupNudge = true;
+        toast(COPY.vaultCreated);
+        refresh().then(() => then());
+      },
+    });
+  }
+
+  // ---- The login form -----------------------------------------------------
+
+  function value(id) {
+    const node = el(id);
+    return node && typeof node.value === 'string' ? node.value : '';
+  }
+
+  function setValue(id, text) {
+    const node = el(id);
+    if (node) node.value = text == null ? '' : String(text);
+  }
+
+  function setPasswordShown(shown) {
+    const field = el('credModalPassword');
+    const toggle = el('toggleCredModalPassword');
+    if (field) field.type = shown ? 'text' : 'password';
+    if (toggle) {
+      toggle.setAttribute('aria-pressed', shown ? 'true' : 'false');
+      sayAttr(toggle, 'aria-label', shown ? COPY.hidePassword : COPY.showPassword);
+      sayAttr(toggle, 'title', shown ? COPY.hidePassword : COPY.showPassword);
+    }
+  }
+
+  async function openLoginModal(id, opener) {
+    let form = null;
+    let modified;
+    if (id) {
+      const result = await client().loginForEdit(id);
+      if (!result || !result.ok) {
+        const [english, subs] = errorCopy(result);
+        toast(fsbUiLine(english, subs), 'error');
+        refresh();
+        return;
+      }
+      form = result.login;
+      modified = result.modified;
+    }
+    for (const field of ['credModalTitle', 'credModalDomain', 'credModalUsername', 'credModalPassword', 'credModalOtp', 'credModalNotes']) setValue(field, '');
+    const allow = el('credModalAllowSubdomains');
+    const removeOtp = el('credModalOtpRemove');
+    if (removeOtp) removeOtp.checked = false;
+    setPasswordShown(false);
+    hideError(el('credModalError'));
+    say(el('credentialModalTitle'), form ? COPY.editLogin : COPY.addLogin);
+    if (form) {
+      setValue('credModalTitle', form.title);
+      setValue('credModalDomain', form.url);
+      setValue('credModalUsername', form.username);
+      setValue('credModalNotes', form.notes);
+      if (allow) allow.checked = form.allowSubdomains === true;
+    } else if (allow) {
+      allow.checked = false;
+    }
+    show(el('credModalPasswordKeep'), !!form && form.hasPassword);
+    show(el('credModalOtpKeep'), !!form && form.hasOneTimeCode);
+    show(el('credModalOtpRemoveRow'), !!form && form.hasOneTimeCode);
+    openModal(el('credentialModal'), opener);
+    state.loginEdit = form ? { id, modified, form } : null;
+    const first = el(form ? 'credModalTitle' : 'credModalDomain');
+    if (first) first.focus();
+  }
+
+  async function saveLoginModal() {
+    if (!state.modal || state.modal.node !== el('credentialModal')) return;
+    const edit = state.loginEdit;
+    const errorNode = el('credModalError');
+    const entered = {
+      title: value('credModalTitle'),
+      url: value('credModalDomain').trim(),
+      username: value('credModalUsername').trim(),
+      password: value('credModalPassword'),
+      otp: value('credModalOtp'),
+      notes: value('credModalNotes'),
+      allowSubdomains: !!(el('credModalAllowSubdomains') && el('credModalAllowSubdomains').checked),
+      removeOtp: !!(el('credModalOtpRemove') && el('credModalOtpRemove').checked),
+    };
+    // A website is needed to save a login, and an edit cannot clear one. An
+    // imported login that never had one can still be edited without it.
+    if (!entered.url && (!edit || edit.form.url)) {
+      showCopyError(errorNode, COPY.website);
+      return;
+    }
+    if (!edit && !entered.password) {
+      showCopyError(errorNode, COPY.enterPassword);
+      return;
+    }
+    const button = el('credentialModalSave');
+    setBusy(button, true);
+    let result;
+    if (!edit) {
+      const login = { username: entered.username, password: entered.password, allowSubdomains: entered.allowSubdomains };
+      if (entered.title.trim()) login.title = entered.title;
+      if (entered.otp.trim()) login.otp = entered.otp;
+      if (entered.notes) login.notes = entered.notes;
+      result = await client().saveLogin(entered.url, login);
+    } else {
+      // Only what changed is sent; empty secret fields keep what is saved.
+      const form = edit.form;
+      const change = { expectedModified: edit.modified };
+      if (entered.title !== form.title) change.title = entered.title;
+      if (entered.url !== form.url) change.url = entered.url;
+      if (entered.username !== form.username) change.username = entered.username;
+      if (entered.notes !== form.notes) change.notes = entered.notes;
+      if (entered.allowSubdomains !== form.allowSubdomains) change.allowSubdomains = entered.allowSubdomains;
+      if (entered.password) change.password = entered.password;
+      if (entered.removeOtp) change.otp = '';
+      else if (entered.otp.trim()) change.otp = entered.otp;
+      result = await client().updateLogin(edit.id, change);
+    }
+    setValue('credModalPassword', '');
+    setValue('credModalOtp', '');
+    setBusy(button, false);
+    if (!result || !result.ok) {
+      showError(errorNode, result);
+      if (staleView(result)) refresh();
+      return;
+    }
+    closeModal();
+    toast(edit || result.updated ? COPY.loginUpdated : COPY.loginSaved);
+    noteTurnedOn(result.turnedOn);
+    state.tab = 'logins';
+    await refresh();
+  }
+
+  // ---- The card form ------------------------------------------------------
+
+  const CARD_TEXT_FIELDS = Object.freeze([
+    ['nickname', 'paymentMethodNickname'],
+    ['cardholderName', 'paymentMethodCardholderName'],
+    ['billingName', 'paymentMethodBillingName'],
+    ['addressLine1', 'paymentMethodAddressLine1'],
+    ['addressLine2', 'paymentMethodAddressLine2'],
+    ['city', 'paymentMethodCity'],
+    ['stateRegion', 'paymentMethodStateRegion'],
+    ['postalCode', 'paymentMethodPostalCode'],
+    ['country', 'paymentMethodCountry'],
+  ]);
+
+  function cardDigits(text) {
+    return String(text || '').replace(/[\s-]/g, '');
+  }
+
+  // Luhn's check over 12 to 19 digits.
+  function isCardNumber(text) {
+    const digits = cardDigits(text);
+    if (!/^\d{12,19}$/.test(digits)) return false;
+    let sum = 0;
+    let double = false;
+    for (let i = digits.length - 1; i >= 0; i -= 1) {
+      let digit = Number(digits[i]);
+      if (double) {
+        digit *= 2;
+        if (digit > 9) digit -= 9;
+      }
+      sum += digit;
+      double = !double;
+    }
+    return sum % 10 === 0;
+  }
+
+  // A month 1 to 12 and a year (2 or 4 digits) that have not passed.
+  function isFutureExpiry(month, year, now) {
+    const m = Number(month);
+    const text = String(year || '').trim();
+    if (!/^\d{2}(\d{2})?$/.test(text) || !Number.isInteger(m) || m < 1 || m > 12) return false;
+    const y = text.length === 2 ? 2000 + Number(text) : Number(text);
+    const today = now || new Date();
+    if (y < today.getFullYear()) return false;
+    return !(y === today.getFullYear() && m < today.getMonth() + 1);
+  }
+
+  function brandOf(text) {
+    const digits = cardDigits(text);
+    if (/^4/.test(digits)) return 'visa';
+    if (/^(5[1-5]|2[2-7])/.test(digits)) return 'mastercard';
+    if (/^3[47]/.test(digits)) return 'amex';
+    if (/^(6011|65|64[4-9])/.test(digits)) return 'discover';
+    if (/^3(0[0-5]|[689])/.test(digits)) return 'diners';
+    if (/^35/.test(digits)) return 'jcb';
+    return 'unknown';
+  }
+
+  function showBrand(brand) {
+    const badge = el('paymentMethodCardBrand');
+    if (!badge) return;
+    const known = BRAND_NAMES[brand] ? brand : 'unknown';
+    badge.className = 'payment-card-brand ' + known;
+    if (BRAND_NAMES[brand]) {
+      badge.setAttribute('translate', 'no');
+      writePlain(badge, BRAND_NAMES[brand]);
+    } else {
+      badge.removeAttribute('translate');
+      say(badge, COPY.unknownBrand);
+    }
+  }
+
+  async function openCardModal(id, opener) {
+    let form = null;
+    let modified;
+    if (id) {
+      const result = await client().cardForEdit(id);
+      if (!result || !result.ok) {
+        const [english, subs] = errorCopy(result);
+        toast(fsbUiLine(english, subs), 'error');
+        refresh();
+        return;
+      }
+      form = result.card;
+      modified = result.modified;
+    }
+    for (const [, field] of CARD_TEXT_FIELDS) setValue(field, '');
+    for (const field of ['paymentMethodCardNumber', 'paymentMethodCvv', 'paymentMethodExpiryYear', 'paymentMethodExpiryMonth']) setValue(field, '');
+    hideError(el('paymentMethodModalError'));
+    say(el('paymentMethodModalTitle'), form ? COPY.editCard : COPY.addCard);
+    const numberHelp = el('paymentMethodNumberKept');
+    const cvv = el('paymentMethodCvv');
+    if (form) {
+      for (const [name, field] of CARD_TEXT_FIELDS) setValue(field, form[name]);
+      setValue('paymentMethodExpiryMonth', form.expiryMonth);
+      setValue('paymentMethodExpiryYear', form.expiryYear);
+      showBrand(form.cardBrand);
+      if (form.last4) say(numberHelp, COPY.numberKept, { last4: form.last4 });
+      show(numberHelp, !!form.last4);
+    } else {
+      showBrand('unknown');
+      show(numberHelp, false);
+    }
+    if (cvv) {
+      if (form && form.hasCvv) sayAttr(cvv, 'placeholder', COPY.cvvKept);
+      else {
+        cvv.removeAttribute('data-i18n-attr');
+        cvv.setAttribute('placeholder', '123');
+      }
+    }
+    syncSelect(el('paymentMethodExpiryMonth'));
+    openModal(el('paymentMethodModal'), opener);
+    state.cardEdit = form ? { id, modified, form } : null;
+    const first = el(form ? 'paymentMethodNickname' : 'paymentMethodCardNumber');
+    if (first) first.focus();
+  }
+
+  async function saveCardModal() {
+    if (!state.modal || state.modal.node !== el('paymentMethodModal')) return;
+    const edit = state.cardEdit;
+    const errorNode = el('paymentMethodModalError');
+    const entered = {};
+    for (const [name, field] of CARD_TEXT_FIELDS) entered[name] = value(field).trim();
+    const number = value('paymentMethodCardNumber').trim();
+    const cvv = value('paymentMethodCvv').trim();
+    const month = value('paymentMethodExpiryMonth');
+    const year = value('paymentMethodExpiryYear').trim();
+    const expiryChanged = !edit || month !== edit.form.expiryMonth || year !== edit.form.expiryYear;
+    // A new card needs its number, expiry and holder. An edit cannot clear
+    // the expiry or holder a card has; an imported card that never had them
+    // can still be edited without them.
+    const needsHolder = !edit || !!edit.form.cardholderName;
+    const needsExpiry = !edit || !!(edit.form.expiryMonth || edit.form.expiryYear) || !!(month || year);
+    if ((!edit && !number) || (needsHolder && !entered.cardholderName) || (needsExpiry && (!month || !year))) {
+      showCopyError(errorNode, COPY.cardRequired);
+      return;
+    }
+    if (number && !isCardNumber(number)) {
+      showCopyError(errorNode, COPY.badCardNumber);
+      return;
+    }
+    // A saved card past its expiry can still have its billing edited.
+    if (expiryChanged && needsExpiry && !isFutureExpiry(month, year)) {
+      showCopyError(errorNode, COPY.badExpiry);
+      return;
+    }
+    if (cvv && !/^\d{3,4}$/.test(cvv)) {
+      showCopyError(errorNode, COPY.badCvv);
+      return;
+    }
+    const button = el('paymentMethodModalSave');
+    setBusy(button, true);
+    let result;
+    if (!edit) {
+      const card = { cardNumber: number, expiryMonth: month, expiryYear: year };
+      if (cvv) card.cvv = cvv;
+      for (const [name] of CARD_TEXT_FIELDS) {
+        if (entered[name]) card[name] = entered[name];
+      }
+      result = await client().saveCard(card);
+    } else {
+      const form = edit.form;
+      const change = { expectedModified: edit.modified };
+      for (const [name] of CARD_TEXT_FIELDS) {
+        if (entered[name] !== form[name]) change[name] = entered[name];
+      }
+      if (expiryChanged && needsExpiry) {
+        change.expiryMonth = month;
+        change.expiryYear = year;
+      }
+      if (number) change.cardNumber = number;
+      if (cvv) change.cvv = cvv;
+      result = await client().updateCard(edit.id, change);
+    }
+    setValue('paymentMethodCardNumber', '');
+    setValue('paymentMethodCvv', '');
+    setBusy(button, false);
+    if (!result || !result.ok) {
+      showError(errorNode, result);
+      if (staleView(result)) refresh();
+      return;
+    }
+    closeModal();
+    toast(edit ? COPY.cardUpdated : COPY.cardSaved);
+    noteTurnedOn(result.turnedOn);
+    state.tab = 'cards';
+    await refresh();
+  }
+
+  // ---- Wiring -------------------------------------------------------------
+
+  function on(id, type, handler) {
+    const node = el(id);
+    if (node) node.addEventListener(type, handler);
+  }
+
+  function makePins() {
+    if (typeof createPinInput !== 'function') return;
+    const make = (containerId, inputId, length, onComplete) => {
+      const container = el(containerId);
+      return container ? createPinInput(container, length, { id: inputId, onComplete }) : null;
+    };
+    state.pins.unlock = make('vaultUnlockPin', 'vaultUnlockPinInput', 6, () => unlock());
+    state.pins.legacy = make('legacyVaultPin', 'legacyVaultPinInput', 6, null);
+    state.pins.current = make('vaultPinCurrent', 'vaultPinCurrentInput', 6, null);
+    state.pins.next = make('vaultPinNew', 'vaultPinNewInput', 6, null);
+    state.pins.confirm = make('vaultPinConfirm', 'vaultPinConfirmInput', 6, () => submitPinModal());
+  }
+
+  /** Wires the page once; options.js calls it after the DOM is ready. */
+  function init() {
+    if (state.initialized) return;
+    state.initialized = true;
+    makePins();
+    on('vaultUnlockBtn', 'click', () => unlock());
+    on('vaultForgotPinBtn', 'click', (event) => resetVault({ opener: event.currentTarget }));
+    on('vaultResetBrokenBtn', 'click', (event) => resetVault({ opener: event.currentTarget }));
+    on('vaultRetryBtn', 'click', () => refresh());
+    on('vaultLockBtn', 'click', () => lock());
+    on('vaultChangePinBtn', 'click', (event) => changePin(event.currentTarget));
+    on('vaultPinNudgeBtn', 'click', (event) => changePin(event.currentTarget));
+    on('vaultDeleteBtn', 'click', (event) => resetVault({ opener: event.currentTarget }));
+    on('vaultRestoreAckBtn', 'click', () => acknowledgeRestore());
+    on('vaultIdleLock', 'change', () => setIdleLock());
+    on('vaultEmptyAddLoginBtn', 'click', (event) => withVault(() => openLoginModal(null), event.currentTarget));
+    on('vaultEmptyAddCardBtn', 'click', (event) => withVault(() => openCardModal(null), event.currentTarget));
+    on('vaultAddLoginBtn', 'click', (event) => withVault(() => openLoginModal(null, event.currentTarget), event.currentTarget));
+    on('vaultAddCardBtn', 'click', (event) => withVault(() => openCardModal(null, event.currentTarget), event.currentTarget));
+    on('legacyVaultMoveBtn', 'click', () => moveLegacy());
+    on('legacyVaultDeleteBtn', 'click', () => deleteLegacy());
+    on('legacyVaultDoneBtn', 'click', () => {
+      state.legacyStage = 'ask';
+      state.legacyResult = null;
+      render();
+    });
+    for (const [id, tab] of [['vaultTabLogins', 'logins'], ['vaultTabCards', 'cards']]) {
+      on(id, 'click', () => {
+        state.tab = tab;
+        render();
+      });
+    }
+    on('credentialSearch', 'input', (event) => {
+      state.query = String(event.target.value || '');
+      filterItems();
+    });
+    on('credentialModalSave', 'click', () => saveLoginModal());
+    on('toggleCredModalPassword', 'click', () => {
+      const field = el('credModalPassword');
+      setPasswordShown(!!field && field.type === 'password');
+    });
+    on('paymentMethodModalSave', 'click', () => saveCardModal());
+    on('paymentMethodCardNumber', 'input', (event) => showBrand(brandOf(event.target.value)));
+    on('vaultPinSubmit', 'click', () => submitPinModal());
+    for (const length of NEW_PIN_LENGTHS) on('vaultPinLength' + length, 'click', () => choosePinLength(length));
+    on('vaultConfirmOk', 'click', () => runConfirm());
+    for (const id of ['credentialModal', 'paymentMethodModal', 'vaultPinModal', 'vaultConfirmModal']) {
+      const node = el(id);
+      if (!node) continue;
+      node.addEventListener('click', (event) => {
+        const target = event.target;
+        if (target && typeof target.closest === 'function' && target.closest('[data-vault-close]')) closeModal();
+      });
+    }
+    document.addEventListener('keydown', onKeydown);
+    if (root.addEventListener) root.addEventListener('pagehide', () => {
+      hideSecret();
+      closeModal();
+    });
+    const vault = client();
+    if (vault && typeof vault.onChange === 'function') vault.onChange(() => refreshSoon());
+    const chromeApi = root.chrome;
+    if (chromeApi && chromeApi.storage && chromeApi.storage.onChanged && typeof chromeApi.storage.onChanged.addListener === 'function') {
+      chromeApi.storage.onChanged.addListener(onStorageChange);
+    }
+  }
+
+  /** The Vault section was shown: read the vault again. */
+  function open() {
+    if (!state.initialized) init();
+    return refresh();
+  }
+
+  /** Another section was shown: nothing secret stays on the page. */
+  function leave() {
+    hideSecret();
+    closeModal();
+  }
+
+  root.fsbVaultPage = Object.freeze({
+    COPY,
+    SHOW_MS,
+    init,
+    open,
+    leave,
+    refresh,
+    isCardNumber,
+    isFutureExpiry,
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);

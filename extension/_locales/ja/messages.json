@@ -427,12 +427,6 @@
   "panel_703390318b": {
     "message": "ベータ"
   },
-  "panel_be146b37a0": {
-    "message": "パスワード"
-  },
-  "panel_632e1c5839": {
-    "message": "支払い"
-  },
   "panel_22d4f6088b": {
     "message": "詳細設定"
   },
@@ -2872,9 +2866,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "PIN を入力してください"
-  },
   "copy_d8689df745": {
     "message": "保管庫のロックエラー: $ERROR$",
     "placeholders": {
@@ -4366,9 +4357,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "このページで"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ はオートパイロットでは使えません。新しいタスクの前に、別のプロバイダーを選んで保存してください。",
     "placeholders": {
@@ -4622,47 +4610,17 @@
   "panel_88c976fabd": {
     "message": "FSB は 1Password のログイン情報でサインインします。FSB 自体はパスワードを保存しません。"
   },
-  "panel_8b70975df7": {
-    "message": "有効にすると、FSB はログインページを検出し、一致する 1Password のログイン情報でサインインします。"
-  },
-  "panel_818962bda5": {
-    "message": "1Password との接続を確認しています..."
-  },
   "panel_5c0a336c67": {
     "message": "FSB が読み取れる保管庫を選んでください。FSB 専用の保管庫が最も安全です。"
   },
-  "panel_161c79f605": {
-    "message": "新しいログイン情報の保存先"
-  },
-  "panel_cc6d7a8340": {
-    "message": "保存しない"
-  },
-  "panel_5d4b7e9caa": {
-    "message": "保管庫へのアクセスを保存"
-  },
-  "panel_5ab21b8830": {
-    "message": "古い FSB 保管庫を 1Password に移動"
-  },
-  "panel_911c744cd5": {
-    "message": "古い FSB 保管庫の PIN を入力してください。1Password に移動した項目は FSB から消去されます。"
-  },
-  "panel_3f6118f701": {
-    "message": "1Password に移動"
-  },
   "panel_0f5320398c": {
     "message": "古い保管庫を削除"
-  },
-  "panel_00f3328a04": {
-    "message": "FSB が使える保管庫にログイン情報がありません。ログイン情報の追加や編集は 1Password で行ってください。"
   },
   "panel_c6e98715b7": {
     "message": "FSB は、入力のたびにあなたが承認した後で、1Password のクレジットカードで支払いフォームに入力します。"
   },
   "panel_4875f94fbf": {
     "message": "カードを使うには、「パスワード」で 1Password を接続してください。"
-  },
-  "panel_b9675cca57": {
-    "message": "FSB が使える保管庫にクレジットカードがありません。カードの追加や編集は 1Password で行ってください。"
   },
   "panel_6b033a4f5e": {
     "message": "1Password はデスクトップアプリ経由で接続されています ($ACCOUNT$)。",
@@ -4681,45 +4639,8 @@
   "panel_5848961ce6": {
     "message": "設定を完了するには、FSB が使える保管庫を選んでください。"
   },
-  "panel_216dcfd214": {
-    "message": "1Password のアカウント名を入力してください"
-  },
   "panel_a94d6f85db": {
     "message": "接続しています... 求められたら 1Password アプリで FSB を承認してください。"
-  },
-  "panel_616c3a2010": {
-    "message": "1Password を接続しました"
-  },
-  "panel_e520e3cf11": {
-    "message": "保管庫を 1 つ以上選んでください"
-  },
-  "panel_cc541e4c1e": {
-    "message": "保管庫へのアクセスを保存しました"
-  },
-  "panel_5c78004e58": {
-    "message": "1Password の接続を解除しました"
-  },
-  "panel_e95f94cbda": {
-    "message": "古い FSB 保管庫には、FSB がもう使わない項目が残っています。ログイン情報: $LOGINS$。カード: $CARDS$。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9c26cd899e": {
-    "message": "1Password に移動しました。ログイン情報: $LOGINS$。カード: $CARDS$。",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_5df84a7380": {
     "message": "移動されず FSB に残した項目: $COUNT$",
@@ -4729,30 +4650,11 @@
       }
     }
   },
-  "panel_777fa3f904": {
-    "message": "古い FSB 保管庫を削除しますか? 1Password に移動していないものはすべて失われます。"
-  },
   "panel_ed17465290": {
     "message": "古い保管庫を削除しました"
   },
-  "panel_3d763a56b2": {
-    "message": "項目数: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_f44f4aefa8": {
     "message": "移動しています..."
-  },
-  "panel_498fd066bf": {
-    "message": "1Password に接続できませんでした: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_fd0873e284": {
     "message": "サインインするには認証情報を入力してください。FSB は次回のために 1Password に保存できます。"
@@ -5029,35 +4931,11 @@
   "panel_5d55c415e3": {
     "message": "保管庫"
   },
-  "panel_c82d7338de": {
-    "message": "FSB は 1Password の項目を使ってサインインと支払いフォームの入力を行います。FSB 自体はパスワードやカードを保存しません。"
-  },
-  "panel_a55fac2bfd": {
-    "message": "FSB は 1Password のカードで支払いフォームを入力します。"
-  },
-  "panel_caf0111717": {
-    "message": "ローカルサーバー"
-  },
-  "panel_101f4d9537": {
-    "message": "このブラウザ"
-  },
-  "panel_87bdac40eb": {
-    "message": "FSB 拡張機能"
-  },
   "panel_ec5ba0abb7": {
     "message": "アクセス"
   },
-  "panel_22894e363f": {
-    "message": "FSB が読み取れる保管庫"
-  },
-  "panel_5e05243ee1": {
-    "message": "FSB 専用の保管庫が最も安全です。"
-  },
   "panel_07ce99bab0": {
     "message": "サインインのルール"
-  },
-  "panel_be0dc4e4f5": {
-    "message": "各 1Password 項目から取得"
   },
   "panel_7f70ddcd8e": {
     "message": "ログイン情報に保存されたサイトでのみ。"
@@ -5068,12 +4946,6 @@
   "panel_059151ea45": {
     "message": "カードの入力"
   },
-  "panel_42e70101ec": {
-    "message": "エージェントが先に確認します"
-  },
-  "panel_949603eecc": {
-    "message": "MCP 経由ではエージェント自身のアプリで、オートパイロットではサイドパネルで確認します。"
-  },
   "panel_33e5a068d8": {
     "message": "https のページのみ。"
   },
@@ -5083,17 +4955,11 @@
   "panel_107fa062ba": {
     "message": "MCP 経由とオートパイロット"
   },
-  "panel_c53616b513": {
-    "message": "タイトル、ユーザー名、サイト、末尾 4 桁。"
-  },
   "panel_ed87d52230": {
     "message": "パスワード、コード、カード番号は決して見えません。"
   },
   "panel_fb8e7a1a3c": {
     "message": "項目"
-  },
-  "panel_f5b53d4968": {
-    "message": "接続後"
   },
   "panel_543eb6e59b": {
     "message": "ログイン"
@@ -5104,158 +4970,11 @@
   "panel_3304ef1777": {
     "message": "タイトル、ユーザー名、サイトを検索"
   },
-  "panel_5a80aae52c": {
-    "message": "読み取り専用です。ログイン情報は 1Password で編集してください。"
-  },
-  "panel_547ca35987": {
-    "message": "入力するときにのみ、タブのサイト向けに 1Password から読み取ります。"
-  },
-  "panel_2fdf0b746a": {
-    "message": "保管庫を 1 つ以上選ぶと、ここにログイン情報とカードが表示されます。"
-  },
-  "panel_10c5739b95": {
-    "message": "承認待ち"
-  },
   "panel_a424e33d90": {
     "message": "ロック中"
   },
-  "panel_5ad99230df": {
-    "message": "接続できません"
-  },
-  "panel_dce083a2c4": {
-    "message": "拒否されました"
-  },
-  "panel_67a926f700": {
-    "message": "見つかりません"
-  },
-  "panel_1d09faf925": {
-    "message": "更新が必要"
-  },
-  "panel_53f15ea2f2": {
-    "message": "未ペアリング"
-  },
-  "panel_a06130a5a2": {
-    "message": "リクエスト過多"
-  },
-  "panel_9f760ab207": {
-    "message": "あなたの操作待ち"
-  },
-  "panel_8985693566": {
-    "message": "まだ接続されていません"
-  },
-  "panel_8a3ff2cbe7": {
-    "message": "$ACCOUNT$ に接続中",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_65c448bae4": {
-    "message": "サービスアカウントで接続"
-  },
-  "panel_4435385a73": {
-    "message": "FSB ローカルサーバーが動いていません"
-  },
-  "panel_feb9d3f2ef": {
-    "message": "1Password アプリが見つかりません"
-  },
-  "panel_9d094cbe0c": {
-    "message": "ローカルサーバーを更新してください"
-  },
-  "panel_b0545ee348": {
-    "message": "もう一度ペアリング"
-  },
-  "panel_a904382fc7": {
-    "message": "少し待ってください"
-  },
-  "panel_12e12023d2": {
-    "message": "1Password に接続できませんでした"
-  },
-  "panel_a5ae6c601d": {
-    "message": "1Password アプリで FSB を許可してください。"
-  },
-  "panel_f83ab4c57f": {
-    "message": "FSB が読み取れる保管庫を選んでください。"
-  },
-  "panel_b33cf191b9": {
-    "message": "ターミナルから設定されています。切断すると保存済みのトークンが削除されるため、先に確認します。"
-  },
-  "panel_8ba387915f": {
-    "message": "続行するには 1Password のロックを解除してください。設定は保持されます。"
-  },
-  "panel_041a40019f": {
-    "message": "FSB ローカルサーバーをインストールしてから、もう一度お試しください。"
-  },
-  "panel_40647b20fa": {
-    "message": "許可するまで FSB は何も読み取れません。もう一度試して、1Password で FSB を許可してください。"
-  },
-  "panel_0233589be3": {
-    "message": "この fsb-mcp-server は 1Password には古すぎるか、SDK を読み込めません。"
-  },
-  "panel_01ddad80a6": {
-    "message": "サーバーは動いていますが、このブラウザを信頼しなくなりました。もう一度ペアリングすると直ります。"
-  },
-  "panel_1c3eb3d073": {
-    "message": "短時間にリクエストが多すぎます。アカウントに問題はありません。1 分後にもう一度お試しください。"
-  },
-  "panel_89857dc659": {
-    "message": "1Password が FSB の使用を許可するか確認しています。FSB は最大 75 秒待ちます。"
-  },
-  "panel_979a9a05cd": {
-    "message": "デスクトップアプリ"
-  },
-  "panel_69ce0728e7": {
-    "message": "確認中"
-  },
   "panel_14493f5f54": {
     "message": "ロック中"
-  },
-  "panel_d7da083898": {
-    "message": "サービスアカウント"
-  },
-  "panel_b2ee901616": {
-    "message": "1Password、次に FSB ローカルサーバー、次にこのブラウザ"
-  },
-  "panel_c79b3dcef9": {
-    "message": "1Password、次にローカルサーバー（このブラウザから接続できません）"
-  },
-  "panel_845f928640": {
-    "message": "個人"
-  },
-  "panel_535c99f759": {
-    "message": "FSB 専用"
-  },
-  "panel_e3c4b39d6d": {
-    "message": "共有"
-  },
-  "panel_4a9d7b37d0": {
-    "message": "あなたの個人用保管庫です。$COUNT$ 件すべての項目がエージェントから使えるようになります。",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "412"
-      }
-    }
-  },
-  "panel_a856394f27": {
-    "message": "他の人と共有されています。$COUNT$ 件すべての項目がエージェントから使えるようになります。",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "31"
-      }
-    }
-  },
-  "panel_98c8b495b1": {
-    "message": "この保管庫の $COUNT$ 件すべての項目がエージェントから使えるようになります。",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "88"
-      }
-    }
   },
   "panel_ed4e942124": {
     "message": "サイト全体"
@@ -5275,146 +4994,410 @@
   "panel_1b774f3cfe": {
     "message": "ワンタイムコード"
   },
-  "panel_c68b5649c4": {
-    "message": "請求先住所あり"
+  "panel_1c5e0ec55f": {
+    "message": "設定は不要です · 最初の保存時に PIN を求めます"
   },
-  "panel_6b3ab0a8ac": {
-    "message": "請求先住所なし"
+  "panel_32eeaf8b37": {
+    "message": "以前の FSB 保管庫が移行を待っています"
   },
-  "panel_fdee246866": {
-    "message": "10 件ずつ移動します。1Password が確認したまとまりから FSB から消去されます。"
-  },
-  "panel_72fe828489": {
-    "message": "1Password に移動しました。ログイン情報: $LOGINS$。カード: $CARDS$。古い保管庫は消去されました。",
+  "panel_498e96639e": {
+    "message": "試行回数が多すぎます · $SECONDS$ 秒お待ちください",
     "placeholders": {
-      "logins": {
-        "content": "$1",
-        "example": "14"
-      },
-      "cards": {
-        "content": "$2",
-        "example": "2"
-      }
-    }
-  },
-  "panel_e907c1655f": {
-    "message": "途中で停止しました: $MOVED$ 件を移動、$KEPT$ 件は FSB に残っています。",
-    "placeholders": {
-      "moved": {
-        "content": "$1",
-        "example": "12"
-      },
-      "kept": {
-        "content": "$2",
-        "example": "4"
-      }
-    }
-  },
-  "panel_dddfcb82ce": {
-    "message": "1Password を切断しますか？FSB は 1Password の設定を忘れます。"
-  },
-  "panel_91fa9fd3cf": {
-    "message": "1Password を切断しますか？FSB は 1Password の設定を忘れ、保存済みのサービスアカウントのトークンを削除します。再接続にはもう一度ターミナルが必要です。"
-  },
-  "panel_a2e8f0dbf3": {
-    "message": "1Password にログイン"
-  },
-  "panel_26639e7832": {
-    "message": "アカウントを変更"
-  },
-  "panel_61a5454aac": {
-    "message": "アカウント名 — 1Password のサイドバー上部に表示されます"
-  },
-  "panel_24f92b0c67": {
-    "message": "1Password デスクトップアプリを使います。Settings > Developer > Integrate with 1Password SDKs をオンにする必要があり (オフの場合は FSB がそのページを開きます)、その後 FSB の許可を求められます。"
-  },
-  "panel_0db703c375": {
-    "message": "1Password をインストール"
-  },
-  "panel_887ff0e04c": {
-    "message": "1Password の設定を開く"
-  },
-  "panel_af67e786b5": {
-    "message": "保存先の保管庫がまだありません。FSB が新しいログイン情報を 1Password に保存できるよう、1 つ選んでください。"
-  },
-  "panel_9f088dbebd": {
-    "message": "詳細設定"
-  },
-  "panel_1a6cfc8a7f": {
-    "message": "FSB をこれらの保管庫に限定"
-  },
-  "panel_104a4be90f": {
-    "message": "すべての保管庫を使用"
-  },
-  "panel_65f5a87194": {
-    "message": "1Password の Settings > Developer"
-  },
-  "panel_f287bb0de3": {
-    "message": "1Password で Integrate with 1Password SDKs をオンにしてから、ここに戻ってください。FSB は 2 分間確認を続けます。"
-  },
-  "panel_0f6adb6e71": {
-    "message": "Integrate with 1Password SDKs はまだオフです"
-  },
-  "panel_3facf5a8dc": {
-    "message": "管理対象のデバイスですか？管理者に問い合わせてください。"
-  },
-  "panel_8677bc43ad": {
-    "message": "Integrate with 1Password SDKs がオフです"
-  },
-  "panel_e5dab5535e": {
-    "message": "1Password で Integrate with 1Password SDKs をオンにしてから、ここに戻ってください。"
-  },
-  "panel_55a8cd8239": {
-    "message": "ログイン済み"
-  },
-  "panel_06e7541e0b": {
-    "message": "ログイン済み · $ACCOUNT$",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_bdba1e1a34": {
-    "message": "10 分間操作がなかったとき、ロックされたとき、またはローカルサーバーが再起動したときは、1Password から再び FSB の許可を求められることがあります。"
-  },
-  "panel_41a0e0aead": {
-    "message": "1Password にログインできませんでした"
-  },
-  "panel_f24552b4b3": {
-    "message": "アカウント名を確認してから、もう一度お試しください。"
-  },
-  "panel_bf74b77b3d": {
-    "message": "アカウント名を確認してから、もう一度お試しください。詳細: $ERROR$",
-    "placeholders": {
-      "error": {
+      "seconds": {
         "content": "$1"
       }
     }
   },
-  "panel_dcaa9bd319": {
-    "message": "1Password アプリをインストールしてサインインしてから、もう一度お試しください。"
+  "panel_9921268d4e": {
+    "message": "FSB はこのデバイスの保管庫を開けません。"
   },
-  "panel_e745c8fafe": {
-    "message": "1Password アカウント: $ACCOUNT$",
+  "panel_94b768af74": {
+    "message": "未設定"
+  },
+  "panel_531c7b28ab": {
+    "message": "ロック解除済み"
+  },
+  "panel_e159b06187": {
+    "message": "一時停止中"
+  },
+  "panel_ca18449697": {
+    "message": "利用できません"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB は $DATE$ に保存された保管庫のコピーを復元しました。それ以降の変更は失われました。",
     "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
+      "date": {
+        "content": "$1"
       }
     }
   },
-  "panel_bfc0f038ef": {
-    "message": "1Password アカウント内のすべての保管庫"
+  "panel_21e26e6131": {
+    "message": "PIN が 4 桁なので推測されやすくなっています。もっと長い PIN を選んでください。"
   },
-  "panel_7a9e047a27": {
-    "message": "詳細設定でオンにした保管庫のみ"
+  "panel_1d2aacfa5f": {
+    "message": "この PIN は以前の FSB 保管庫のもので、このデバイスにコピーが残っている可能性があります。新しい PIN を選んでください。"
   },
-  "panel_fec6b9e93d": {
-    "message": "保存したサインインを削除"
+  "panel_cd53d565b0": {
+    "message": "前回のバックアップ: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
   },
-  "panel_bf1eb6a9fc": {
-    "message": "このブラウザーではログアウトしました。ローカルサーバーにはまだ 1Password のサインインが残っています。FSB は次に可能になったときにそれを削除します。"
+  "panel_73db33085e": {
+    "message": "まだバックアップがありません"
+  },
+  "panel_1dd16b4036": {
+    "message": "以前の FSB 保管庫にはログイン $LOGINS$ 件とカード $CARDS$ 枚があります。その PIN を入力すると新しい保管庫に移動します。PIN はそのままです。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_51ea35b2a0": {
+    "message": "以前の FSB 保管庫にはログイン $LOGINS$ 件とカード $CARDS$ 枚があります。そのパスフレーズを入力して新しい保管庫に移動し、PIN を選んでください。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7642815450": {
+    "message": "以前の FSB 保管庫にはログインが $LOGINS$ 件あります。新しい保管庫に移動してから PIN を選んでください。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c62ce45c9f": {
+    "message": "以前の FSB 保管庫にはまだログイン $LOGINS$ 件とカード $CARDS$ 枚があります。その PIN を入力すると、この保管庫に追加します。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_07dec83a1f": {
+    "message": "以前の FSB 保管庫にはまだログイン $LOGINS$ 件とカード $CARDS$ 枚があります。そのパスフレーズを入力すると、この保管庫に追加します。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0426d6d861": {
+    "message": "以前の FSB 保管庫にはまだログインが $LOGINS$ 件あります。この保管庫に追加してください。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_00f9786ebf": {
+    "message": "ログイン $LOGINS$ 件とカード $CARDS$ 枚を移動しました。以前の保管庫は消去されました。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_83be31d556": {
+    "message": "$MOVED$ 件を移動しました。$KEPT$ 件は読み取れなかったため、以前の保管庫に残っています。",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_3bbc12a71a": {
+    "message": "以前の FSB 保管庫はまだ移動できませんでした。何も失われていません。もう一度お試しください。"
+  },
+  "panel_ad97d73457": {
+    "message": "以前の FSB 保管庫が破損しているため、FSB は読み取れません。"
+  },
+  "panel_1270c64640": {
+    "message": "以前の FSB 保管庫を削除しますか？ログイン $LOGINS$ 件とカード $CARDS$ 枚が失われます。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_8f75f321f9": {
+    "message": "以前の FSB 保管庫のパスフレーズを入力"
+  },
+  "panel_77000c6cee": {
+    "message": "移動する"
+  },
+  "panel_313d6ef989": {
+    "message": "エージェントには非表示"
+  },
+  "panel_a60a56c584": {
+    "message": "パスワードを隠す"
+  },
+  "panel_7205b68eb3": {
+    "message": "カード番号を表示"
+  },
+  "panel_0e100ea6b0": {
+    "message": "ログインを追加"
+  },
+  "panel_f10daaf20d": {
+    "message": "ログインを編集"
+  },
+  "panel_769c53b24e": {
+    "message": "カードを追加"
+  },
+  "panel_42eb1e3f72": {
+    "message": "カードを編集"
+  },
+  "panel_adb2b9d886": {
+    "message": "example.com のようなウェブサイトを入力してください"
+  },
+  "panel_7c94417a84": {
+    "message": "パスワードを入力してください"
+  },
+  "panel_c1ac3029f1": {
+    "message": "このワンタイムコードのキーは無効です"
+  },
+  "panel_66d2ed1b21": {
+    "message": "カード番号、有効期限、カード名義人を入力してください"
+  },
+  "panel_f39a3cebfb": {
+    "message": "セキュリティコードは 3 桁または 4 桁で入力してください"
+  },
+  "panel_080a86a52e": {
+    "message": "保存済みの番号の末尾は $LAST4$ です。そのまま残すには空欄にしてください。",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "保存済みのコードを残すには空欄のまま"
+  },
+  "panel_d8282aa98e": {
+    "message": "PIN を選ぶ"
+  },
+  "panel_77374b2eb7": {
+    "message": "PIN を変更"
+  },
+  "panel_e40a6ea62b": {
+    "message": "表示するには PIN を入力"
+  },
+  "panel_61182a643d": {
+    "message": "現在の PIN"
+  },
+  "panel_6d8849e882": {
+    "message": "新しい PIN"
+  },
+  "panel_c8c4425356": {
+    "message": "保管庫を作成"
+  },
+  "panel_0df6f1cad3": {
+    "message": "表示"
+  },
+  "panel_f743ac476d": {
+    "message": "$COUNT$ 桁すべてを入力してください",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5206df3e7c": {
+    "message": "PIN が違います · 残り $COUNT$ 回",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c983393b7b": {
+    "message": "パスフレーズが違います · 残り $COUNT$ 回",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "保管庫を作成しました"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN を変更しました"
+  },
+  "panel_50cabe301d": {
+    "message": "保管庫をリセットしますか？"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB は忘れた PIN を復元できません。リセットすると、この保管庫のログイン、カード、ワンタイムコードがすべて削除されます。.kdbx ファイルをエクスポートしていれば、後でインポートできます。"
+  },
+  "panel_dbdcc3015e": {
+    "message": "すべて削除してリセット"
+  },
+  "panel_15a93d44a5": {
+    "message": "保管庫をリセットしました"
+  },
+  "panel_9fd7de7619": {
+    "message": "保管庫を削除"
+  },
+  "panel_4812730731": {
+    "message": "保管庫を削除しますか？ログイン $LOGINS$ 件とカード $CARDS$ 枚がこのブラウザーから削除されます。残したい場合は、先に .kdbx ファイルをエクスポートしてください。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_fb68f37005": {
+    "message": "保管庫を削除しました"
+  },
+  "panel_dde7984006": {
+    "message": "この項目は開いた後に変更されました。もう一度開いてください。"
+  },
+  "panel_1084c1b61e": {
+    "message": "その項目はもう保管庫にありません。"
+  },
+  "panel_85268e2be3": {
+    "message": "FSB は保存できませんでした。何も変更されていません。"
+  },
+  "panel_c00deb9a12": {
+    "message": "問題が発生しました。何も変更されていません。"
+  },
+  "panel_fcf22d31ea": {
+    "message": "FSB が代わりに入力できるログイン、ワンタイムコード、カード。このデバイス上で KeePass 形式で暗号化されます。"
+  },
+  "panel_67904face6": {
+    "message": "自動サインインがオンになりました。保存したログインで FSB がサインインします。"
+  },
+  "panel_163648dbb2": {
+    "message": "保存したカードがオンになりました。入力のたびに FSB が確認します。"
+  },
+  "panel_1d490739ac": {
+    "message": "FSB 保管庫"
+  },
+  "panel_5ad3dbd124": {
+    "message": "了解"
+  },
+  "panel_9c7eb27959": {
+    "message": "PIN を忘れた場合"
+  },
+  "panel_a2dd00b608": {
+    "message": "ブラウザーを閉じる、FSB を更新する、または［ロック］を押すと、FSB は再び PIN を求めます。"
+  },
+  "panel_f0f335620f": {
+    "message": "今すぐバックアップを保存"
+  },
+  "panel_652f756737": {
+    "message": "FSB は忘れた PIN を復元できません。保管庫を .kdbx ファイルにエクスポートし、安全な場所に保管してください。"
+  },
+  "panel_db44b8db4f": {
+    "message": "ロック"
+  },
+  "panel_583a21df96": {
+    "message": "使用していないときにロック"
+  },
+  "panel_6300ef800b": {
+    "message": "しない"
+  },
+  "panel_2584b3eb33": {
+    "message": "5 分後"
+  },
+  "panel_a93357ee35": {
+    "message": "15 分後"
+  },
+  "panel_57cc7b5eba": {
+    "message": "1 時間後"
+  },
+  "panel_114660e41e": {
+    "message": "4 時間後"
+  },
+  "panel_fb51785b98": {
+    "message": "保管庫をリセット"
+  },
+  "panel_8ad381a6d1": {
+    "message": "以前の FSB 保管庫を移行"
+  },
+  "panel_f3e9d9876a": {
+    "message": "以前の FSB 保管庫の PIN を使用"
+  },
+  "panel_5162da150a": {
+    "message": "FSB の使い方"
+  },
+  "panel_6341c63d34": {
+    "message": "各ログインのウェブサイトに基づく"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB が先に確認します"
+  },
+  "panel_8c80cec19a": {
+    "message": "ページ上またはサイドパネルで、カードとショップを示して確認します。"
+  },
+  "panel_b7f21c81e8": {
+    "message": "タイトル、ユーザー名、サイト。カードのブランド、下 4 桁、名義、有効期限。"
+  },
+  "panel_c02f91d9d2": {
+    "message": "保存したカードはまだありません。ここで追加すると、FSB が支払い時に提案できます。"
+  },
+  "panel_61ddfc9809": {
+    "message": "検索に一致する項目はありません"
+  },
+  "panel_8280fbd6bc": {
+    "message": "タイトル（任意）"
+  },
+  "panel_f6bb20e950": {
+    "message": "保存済みのパスワードを残すには空欄のまま"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "ワンタイムコードのキー（任意）"
+  },
+  "panel_a0843de8df": {
+    "message": "2 段階認証をオンにするときにサイトが表示するセットアップキーまたは otpauth:// リンク。"
+  },
+  "panel_f93af325a4": {
+    "message": "保存済みのキーを残すには空欄のまま"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "保存済みのワンタイムコードのキーを削除"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "セキュリティコード（任意）"
+  },
+  "panel_be7e07dc2b": {
+    "message": "PIN でこの保管庫をロックします。FSB はブラウザーを開くたびに 1 回だけ PIN を求めます。"
+  },
+  "panel_6956733824": {
+    "message": "8 桁"
+  },
+  "panel_99948a9441": {
+    "message": "FSB は忘れた PIN を復元できません。バックアップが必要な場合は、エクスポートしたファイルを保管してください。"
   }
 }

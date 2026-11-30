@@ -38,6 +38,10 @@
  * in a row of the card's own number) is replaced by the brand and last four
  * digits, or left empty, so a number kept there does not leak.
  *
+ * What FSB's own Vault page reads to edit an entry: loginForm and
+ * cardForm. They add notes and billing details, for that page only, and
+ * still never hold a password, one-time-code key, card number, CVV or PIN.
+ *
  * Which entries agents may use: everything outside the Recycle Bin that is
  * not marked BrowserHideEntry. An entry whose expiry time has passed is
  * not left out. A card's entry expires with the card, and a login's expiry
@@ -590,6 +594,61 @@
     };
   }
 
+  // ---- What FSB's Vault page edits ----------------------------------------
+
+  /**
+   * A login's values for the Vault page's edit form: { title, username,
+   * url, notes, allowSubdomains, hasPassword, hasOneTimeCode }, text as it
+   * is stored (notes keep their line breaks). Never the password or the
+   * one-time-code key: hasPassword and hasOneTimeCode only say whether one
+   * is saved, so the form can leave them blank to keep them.
+   */
+  function loginForm(view) {
+    const fields = view.fields;
+    return {
+      title: textOf(rawField(fields, FIELDS.TITLE)),
+      username: textOf(rawField(fields, FIELDS.USERNAME)),
+      url: textOf(rawField(fields, FIELDS.URL)),
+      notes: textOf(rawField(fields, FIELDS.NOTES)),
+      allowSubdomains: !siteMatch().isExactOnly(view.customData),
+      hasPassword: hasFieldValue(fields, FIELDS.PASSWORD),
+      hasOneTimeCode: totp().hasOneTimeCode(fields),
+    };
+  }
+
+  /**
+   * A card's values for the Vault page's edit form: { nickname,
+   * cardholderName, expiryMonth (MM), expiryYear (YYYY), billingName,
+   * addressLine1, addressLine2, city, stateRegion, postalCode, country,
+   * cardBrand, last4, hasCvv, hasPin }, with the names applyCard takes.
+   * Never the number, security code or PIN. A title or holder name that
+   * could hold a card number reads as empty, as it does for agents.
+   */
+  function cardForm(view) {
+    const fields = view.fields;
+    const number = cardNumberOf(fields, true);
+    const title = fieldText(fields, FIELDS.TITLE);
+    const holder = firstText(fields, CARD_ALIASES.holder);
+    const expiry = expiryOf(fields, view.times);
+    return {
+      nickname: title && !holdsCardNumber(title, number) ? title : '',
+      cardholderName: holdsCardNumber(holder, number) ? '' : holder,
+      expiryMonth: expiry ? pad2(expiry.month) : '',
+      expiryYear: expiry ? String(expiry.year) : '',
+      billingName: firstText(fields, CARD_ALIASES.billingName),
+      addressLine1: firstText(fields, CARD_ALIASES.billingLine1),
+      addressLine2: firstText(fields, CARD_ALIASES.billingLine2),
+      city: firstText(fields, CARD_ALIASES.billingCity),
+      stateRegion: firstText(fields, CARD_ALIASES.billingState),
+      postalCode: firstText(fields, CARD_ALIASES.billingPostalCode),
+      country: firstText(fields, CARD_ALIASES.billingCountry),
+      cardBrand: brandOf(fields, number),
+      last4: number.length >= 12 ? number.slice(-4) : '',
+      hasCvv: CARD_ALIASES.cvv.some((name) => hasFieldValue(fields, name)),
+      hasPin: CARD_ALIASES.pin.some((name) => hasFieldValue(fields, name)),
+    };
+  }
+
   // ---- Writing ------------------------------------------------------------
 
   function protect(text) {
@@ -875,6 +934,8 @@
     loginSecrets,
     oneTimeCode,
     cardDetails,
+    loginForm,
+    cardForm,
     applyLogin,
     applyCard,
     saveGroup,

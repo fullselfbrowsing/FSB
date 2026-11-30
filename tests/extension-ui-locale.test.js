@@ -307,24 +307,14 @@ for (const [file, exactMap, texts] of [
   ['extension/ui/options.js', controlPanelMap, [
     'Model Required', 'Models Required', 'API Key Required', 'Connection Failed', 'Connection Error', 'Test failed',
     'Provide an API key before saving this provider', 'Load an available model from this provider before saving',
-    'Changes discarded', 'Logs cleared', 'Session deleted', '1Password connected', 'Vault access saved',
-    '1Password disconnected', 'Old vault deleted', 'Choose at least one vault', 'Access granted', 'Request denied', 'Memory deleted', 'Memories exported',
+    'Changes discarded', 'Logs cleared', 'Session deleted', 'Access granted', 'Request denied', 'Memory deleted', 'Memories exported',
     '$NAME$ is no longer available for Autopilot. Select and save another provider before starting a new task.',
     '$NAME$ connection', 'FSB uses $NAME$\'s existing local sign-in. Test Connection sends one small no-tools validation request.',
     'FSB uses a separate private Grok profile. Connect SuperGrok with browser OAuth; no API key or model selection is used.',
     '$ACTIVE$ of $CAP$ active', 'Step $CURRENT$ of $TOTAL$', 'Load next 500 events',
     'Not connected', 'Sign-in failed', 'Sign-in cancelled', 'Connected with browser OAuth',
-    'Sign-in status unavailable', 'Opening Grok sign-in...', 'Waiting for browser sign-in...', 'Enter your 1Password account name',
-    'Not connected yet', 'Choose the vaults FSB may read.', 'No models match search', 'No models available',
-    'Logged in', 'Logged in · $ACCOUNT$', '1Password account: $ACCOUNT$',
-    '1Password may ask you to approve FSB again after 10 idle minutes, a lock, or a local-server restart.',
-    'Settings > Developer in 1Password', 'Integrate with 1Password SDKs is off', 'Integrate with 1Password SDKs is still off',
-    'Turn on Integrate with 1Password SDKs in 1Password, then come back.',
-    'Turn on Integrate with 1Password SDKs in 1Password, then come back. FSB keeps checking for 2 minutes.',
-    'On a managed device? Ask your admin.', 'Install the 1Password app and sign in, then try again.',
-    'Could not log in to 1Password', 'Check the account name, then try again.',
-    'Check the account name, then try again. Details: $ERROR$',
-    'All vaults in your 1Password account', 'Only the vaults turned on under Advanced',
+    'Sign-in status unavailable', 'Opening Grok sign-in...', 'Waiting for browser sign-in...',
+    'No models match search', 'No models available',
     '$COUNT$ pending', '$NAME$ is not installed or is not on PATH.', '$NAME$ must be updated to a supported version.',
     '$NAME$ was found at a supported version, but its isolation or protocol profile could not be verified.',
     '$NAME$ could not start the required strict sandbox. Resolve the local sandbox environment problem and try again.',
@@ -349,6 +339,24 @@ for (const [file, exactMap, texts] of [
   const unresolved = texts.filter((text) => !Object.prototype.hasOwnProperty.call(exactMap, text));
   check(missing.length === 0 && unresolved.length === 0,
     `${file} status and delegation copy resolves on its page${missing.length ? '; not in source: ' + missing.join(' | ') : ''}${unresolved.length ? '; unresolved: ' + unresolved.join(' | ') : ''}`);
+}
+
+// The Vault page (vault-page.js) keeps all its copy in one COPY table and
+// writes it through fsbUiSet, so every entry must resolve on the control
+// panel. Its substitutions are counts, dates and saved text, never FSB copy.
+{
+  const vaultPageSource = fs.readFileSync(path.join(root, 'extension/ui/vault-page.js'), 'utf8');
+  const copyBlock = /const COPY = Object\.freeze\((\{[\s\S]*?\n  \})\);/.exec(vaultPageSource);
+  const vaultCopy = copyBlock ? vm.runInNewContext('(' + copyBlock[1] + ')') : {};
+  const vaultTexts = Object.values(vaultCopy);
+  const unresolved = vaultTexts.filter((text) => !Object.prototype.hasOwnProperty.call(controlPanelMap, text));
+  check(vaultTexts.length >= 90 && unresolved.length === 0,
+    `extension/ui/vault-page.js copy resolves on the control panel${unresolved.length ? ': ' + unresolved.join(' | ') : ''}`);
+  const loose = [...vaultPageSource.matchAll(/\b(?:say|showCopyError|toast|sayAttr)\([^)\n]*?(['"])([A-Z][^'"\n]{3,})\1/g)].map((m) => m[2]);
+  check(loose.length === 0, `extension/ui/vault-page.js writes copy only from COPY${loose.length ? ': ' + loose.join(' | ') : ''}`);
+  const es = JSON.parse(fs.readFileSync(path.join(root, 'extension/_locales/es/messages.json'), 'utf8'));
+  const untranslated = vaultTexts.filter((text) => { const entry = es[controlPanelMap[text]]; return !entry || entry.message === text; });
+  check(untranslated.length === 0, `extension/ui/vault-page.js copy is translated${untranslated.length ? ': ' + untranslated.join(' | ') : ''}`);
 }
 
 // MV3's default CSP blocks inline scripts on extension pages, so a boot call
@@ -1899,7 +1907,6 @@ function sidepanelMessageContext(api) {
     [name, fs.readFileSync(path.join(root, `extension/ui/${name}.js`), 'utf8')]));
   const occurrences = (source, text) => source.split(text).length - 1;
   for (const [file, text, count] of [
-    ['options', "'Could not reach 1Password: $ERROR$', { error: (response && response.error) || { english: 'Unknown error' } }", 2],
     ['options', "'Failed to start explorer: $ERROR$', { error: response?.error || { english: 'Unknown error' } }", 1],
     ['options', "'Failed to load more session events: $ERROR$', { error: { english: error.message } }", 1],
     ['sidepanel', "var providerSubs = { name: provider ? provider.label : { english: 'Selected provider' } };", 1],

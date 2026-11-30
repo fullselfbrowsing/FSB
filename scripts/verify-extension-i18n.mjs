@@ -32,7 +32,9 @@ const PROTECTED = [
   'FSB', 'Full Self-Browsing', 'Chrome', 'Chrome Web Store',
   // Provider and product names stay in English in every locale.
   'Grok Build', 'LM Studio', 'Claude Code', 'Claude Routines', 'OpenClaw', 'OpenRouter', 'OpenAI', 'Google AI Studio',
-  '1Password'
+  '1Password',
+  // The vault's file format and the apps that read it.
+  'KeePassXC', 'KeePass', '.kdbx'
 ];
 
 function arg(name, fallback) {

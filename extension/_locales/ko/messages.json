@@ -427,12 +427,6 @@
   "panel_703390318b": {
     "message": "베타"
   },
-  "panel_be146b37a0": {
-    "message": "비밀번호"
-  },
-  "panel_632e1c5839": {
-    "message": "결제"
-  },
   "panel_22d4f6088b": {
     "message": "고급 설정"
   },
@@ -2872,9 +2866,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "PIN을 입력하세요"
-  },
   "copy_d8689df745": {
     "message": "금고 잠금 오류: $ERROR$",
     "placeholders": {
@@ -4366,9 +4357,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "이 페이지에서"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ 공급자는 오토파일럿에서 더 이상 사용할 수 없습니다. 새 작업을 시작하기 전에 다른 공급자를 선택하고 저장하세요.",
     "placeholders": {
@@ -4622,47 +4610,17 @@
   "panel_88c976fabd": {
     "message": "FSB는 1Password의 로그인 정보로 로그인합니다. FSB 자체는 비밀번호를 저장하지 않습니다."
   },
-  "panel_8b70975df7": {
-    "message": "사용하면 FSB가 로그인 페이지를 감지하고 일치하는 1Password 로그인 정보로 로그인합니다."
-  },
-  "panel_818962bda5": {
-    "message": "1Password 연결을 확인하는 중..."
-  },
   "panel_5c0a336c67": {
     "message": "FSB가 읽을 수 있는 보관함을 선택하세요. FSB 전용 보관함이 가장 안전합니다."
   },
-  "panel_161c79f605": {
-    "message": "새 로그인 정보 저장 위치"
-  },
-  "panel_cc6d7a8340": {
-    "message": "저장 안 함"
-  },
-  "panel_5d4b7e9caa": {
-    "message": "보관함 접근 저장"
-  },
-  "panel_5ab21b8830": {
-    "message": "이전 FSB 보관함을 1Password로 옮기기"
-  },
-  "panel_911c744cd5": {
-    "message": "이전 FSB 보관함의 PIN을 입력하세요. 1Password로 옮긴 항목은 FSB에서 지워집니다."
-  },
-  "panel_3f6118f701": {
-    "message": "1Password로 옮기기"
-  },
   "panel_0f5320398c": {
     "message": "이전 보관함 삭제"
-  },
-  "panel_00f3328a04": {
-    "message": "FSB가 사용할 수 있는 보관함에 로그인 정보가 없습니다. 로그인 정보는 1Password에서 추가하거나 편집하세요."
   },
   "panel_c6e98715b7": {
     "message": "FSB는 입력할 때마다 승인을 받은 뒤 1Password의 신용카드로 결제 양식을 채웁니다."
   },
   "panel_4875f94fbf": {
     "message": "카드를 사용하려면 비밀번호에서 1Password를 연결하세요."
-  },
-  "panel_b9675cca57": {
-    "message": "FSB가 사용할 수 있는 보관함에 신용카드가 없습니다. 카드는 1Password에서 추가하거나 편집하세요."
   },
   "panel_6b033a4f5e": {
     "message": "1Password가 데스크톱 앱으로 연결되었습니다 ($ACCOUNT$).",
@@ -4681,45 +4639,8 @@
   "panel_5848961ce6": {
     "message": "설정을 마치려면 FSB가 사용할 수 있는 보관함을 선택하세요."
   },
-  "panel_216dcfd214": {
-    "message": "1Password 계정 이름을 입력하세요"
-  },
   "panel_a94d6f85db": {
     "message": "연결하는 중... 요청이 표시되면 1Password 앱에서 FSB를 승인하세요."
-  },
-  "panel_616c3a2010": {
-    "message": "1Password가 연결되었습니다"
-  },
-  "panel_e520e3cf11": {
-    "message": "보관함을 하나 이상 선택하세요"
-  },
-  "panel_cc541e4c1e": {
-    "message": "보관함 접근이 저장되었습니다"
-  },
-  "panel_5c78004e58": {
-    "message": "1Password 연결이 해제되었습니다"
-  },
-  "panel_e95f94cbda": {
-    "message": "이전 FSB 보관함에 FSB가 더 이상 사용하지 않는 항목이 남아 있습니다. 로그인: $LOGINS$. 카드: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9c26cd899e": {
-    "message": "1Password로 옮겼습니다. 로그인: $LOGINS$. 카드: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_5df84a7380": {
     "message": "옮기지 못해 FSB에 남긴 항목: $COUNT$",
@@ -4729,30 +4650,11 @@
       }
     }
   },
-  "panel_777fa3f904": {
-    "message": "이전 FSB 보관함을 삭제할까요? 1Password로 옮기지 않은 항목은 모두 사라집니다."
-  },
   "panel_ed17465290": {
     "message": "이전 보관함이 삭제되었습니다"
   },
-  "panel_3d763a56b2": {
-    "message": "항목: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_f44f4aefa8": {
     "message": "옮기는 중..."
-  },
-  "panel_498fd066bf": {
-    "message": "1Password에 연결할 수 없습니다: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_fd0873e284": {
     "message": "로그인하려면 자격 증명을 입력하세요. FSB가 다음을 위해 1Password에 저장할 수 있습니다."
@@ -5029,35 +4931,11 @@
   "panel_5d55c415e3": {
     "message": "보관함"
   },
-  "panel_c82d7338de": {
-    "message": "FSB는 1Password의 항목으로 로그인하고 결제 양식을 채웁니다. FSB는 비밀번호나 카드를 저장하지 않습니다."
-  },
-  "panel_a55fac2bfd": {
-    "message": "FSB는 1Password의 카드로 결제 양식을 채웁니다."
-  },
-  "panel_caf0111717": {
-    "message": "로컬 서버"
-  },
-  "panel_101f4d9537": {
-    "message": "이 브라우저"
-  },
-  "panel_87bdac40eb": {
-    "message": "FSB 확장 프로그램"
-  },
   "panel_ec5ba0abb7": {
     "message": "접근"
   },
-  "panel_22894e363f": {
-    "message": "FSB가 읽을 수 있는 보관함"
-  },
-  "panel_5e05243ee1": {
-    "message": "FSB 전용 보관함이 가장 안전합니다."
-  },
   "panel_07ce99bab0": {
     "message": "로그인 규칙"
-  },
-  "panel_be0dc4e4f5": {
-    "message": "각 1Password 항목에서 가져옴"
   },
   "panel_7f70ddcd8e": {
     "message": "로그인 정보에 저장된 사이트에서만."
@@ -5068,12 +4946,6 @@
   "panel_059151ea45": {
     "message": "카드 입력"
   },
-  "panel_42e70101ec": {
-    "message": "에이전트가 먼저 물어봅니다"
-  },
-  "panel_949603eecc": {
-    "message": "MCP에서는 에이전트 앱에서, 오토파일럿에서는 사이드 패널에서 확인합니다."
-  },
   "panel_33e5a068d8": {
     "message": "https 페이지에서만."
   },
@@ -5083,17 +4955,11 @@
   "panel_107fa062ba": {
     "message": "MCP와 오토파일럿에서"
   },
-  "panel_c53616b513": {
-    "message": "제목, 사용자 이름, 사이트, 끝 네 자리."
-  },
   "panel_ed87d52230": {
     "message": "비밀번호, 코드, 카드 번호는 절대 보지 못합니다."
   },
   "panel_fb8e7a1a3c": {
     "message": "항목"
-  },
-  "panel_f5b53d4968": {
-    "message": "연결한 후"
   },
   "panel_543eb6e59b": {
     "message": "로그인"
@@ -5104,158 +4970,11 @@
   "panel_3304ef1777": {
     "message": "제목, 사용자 이름, 사이트 검색"
   },
-  "panel_5a80aae52c": {
-    "message": "읽기 전용입니다. 로그인 정보는 1Password에서 편집하세요."
-  },
-  "panel_547ca35987": {
-    "message": "입력할 때만 탭의 사이트에 맞춰 1Password에서 읽습니다."
-  },
-  "panel_2fdf0b746a": {
-    "message": "보관함을 하나 이상 선택하면 여기에 로그인 정보와 카드가 표시됩니다."
-  },
-  "panel_10c5739b95": {
-    "message": "승인 대기 중"
-  },
   "panel_a424e33d90": {
     "message": "잠김"
   },
-  "panel_5ad99230df": {
-    "message": "연결할 수 없음"
-  },
-  "panel_dce083a2c4": {
-    "message": "거절됨"
-  },
-  "panel_67a926f700": {
-    "message": "찾을 수 없음"
-  },
-  "panel_1d09faf925": {
-    "message": "업데이트 필요"
-  },
-  "panel_53f15ea2f2": {
-    "message": "페어링 안 됨"
-  },
-  "panel_a06130a5a2": {
-    "message": "요청 한도 초과"
-  },
-  "panel_9f760ab207": {
-    "message": "사용자 대기 중"
-  },
-  "panel_8985693566": {
-    "message": "아직 연결되지 않음"
-  },
-  "panel_8a3ff2cbe7": {
-    "message": "$ACCOUNT$에 연결 중",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_65c448bae4": {
-    "message": "서비스 계정으로 연결됨"
-  },
-  "panel_4435385a73": {
-    "message": "FSB 로컬 서버가 실행되고 있지 않음"
-  },
-  "panel_feb9d3f2ef": {
-    "message": "1Password 앱을 찾을 수 없음"
-  },
-  "panel_9d094cbe0c": {
-    "message": "로컬 서버를 업데이트하세요"
-  },
-  "panel_b0545ee348": {
-    "message": "다시 페어링"
-  },
-  "panel_a904382fc7": {
-    "message": "잠시 기다리세요"
-  },
-  "panel_12e12023d2": {
-    "message": "1Password에 연결하지 못함"
-  },
-  "panel_a5ae6c601d": {
-    "message": "1Password 앱에서 FSB를 허용하세요."
-  },
-  "panel_f83ab4c57f": {
-    "message": "FSB가 읽을 수 있는 보관함을 선택하세요."
-  },
-  "panel_b33cf191b9": {
-    "message": "터미널에서 설정했습니다. 연결을 끊으면 저장된 토큰이 삭제되므로 먼저 확인합니다."
-  },
-  "panel_8ba387915f": {
-    "message": "계속하려면 1Password 잠금을 해제하세요. 설정은 유지됩니다."
-  },
-  "panel_041a40019f": {
-    "message": "FSB 로컬 서버를 설치한 다음 다시 시도하세요."
-  },
-  "panel_40647b20fa": {
-    "message": "허용하기 전까지 FSB는 아무것도 읽을 수 없습니다. 다시 시도한 다음 1Password에서 FSB를 허용하세요."
-  },
-  "panel_0233589be3": {
-    "message": "이 fsb-mcp-server는 1Password를 쓰기에 너무 오래되었거나 SDK를 불러올 수 없습니다."
-  },
-  "panel_01ddad80a6": {
-    "message": "서버는 실행 중이지만 더 이상 이 브라우저를 신뢰하지 않습니다. 다시 페어링하면 해결됩니다."
-  },
-  "panel_1c3eb3d073": {
-    "message": "짧은 시간에 요청이 너무 많았습니다. 계정에는 문제가 없습니다. 1분 후에 다시 시도하세요."
-  },
-  "panel_89857dc659": {
-    "message": "1Password가 FSB 사용을 허용할지 묻고 있습니다. FSB는 최대 75초 동안 기다립니다."
-  },
-  "panel_979a9a05cd": {
-    "message": "데스크톱 앱"
-  },
-  "panel_69ce0728e7": {
-    "message": "확인 요청 중"
-  },
   "panel_14493f5f54": {
     "message": "잠김"
-  },
-  "panel_d7da083898": {
-    "message": "서비스 계정"
-  },
-  "panel_b2ee901616": {
-    "message": "1Password, FSB 로컬 서버, 이 브라우저 순서"
-  },
-  "panel_c79b3dcef9": {
-    "message": "1Password, 로컬 서버(이 브라우저에서 연결할 수 없음)"
-  },
-  "panel_845f928640": {
-    "message": "개인"
-  },
-  "panel_535c99f759": {
-    "message": "FSB 전용"
-  },
-  "panel_e3c4b39d6d": {
-    "message": "공유"
-  },
-  "panel_4a9d7b37d0": {
-    "message": "개인 보관함입니다. 항목 $COUNT$개 모두 에이전트가 사용할 수 있게 됩니다.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "412"
-      }
-    }
-  },
-  "panel_a856394f27": {
-    "message": "다른 사람과 공유된 보관함입니다. 항목 $COUNT$개 모두 에이전트가 사용할 수 있게 됩니다.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "31"
-      }
-    }
-  },
-  "panel_98c8b495b1": {
-    "message": "이 보관함의 항목 $COUNT$개 모두 에이전트가 사용할 수 있게 됩니다.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "88"
-      }
-    }
   },
   "panel_ed4e942124": {
     "message": "사이트 전체"
@@ -5275,146 +4994,410 @@
   "panel_1b774f3cfe": {
     "message": "일회용 코드"
   },
-  "panel_c68b5649c4": {
-    "message": "청구지 주소 있음"
+  "panel_1c5e0ec55f": {
+    "message": "설정할 것이 없습니다 · 처음 저장할 때 PIN을 묻습니다"
   },
-  "panel_6b3ab0a8ac": {
-    "message": "청구지 주소 없음"
+  "panel_32eeaf8b37": {
+    "message": "이전 FSB 보관함이 기다리고 있습니다"
   },
-  "panel_fdee246866": {
-    "message": "10개씩 옮깁니다. 1Password가 확인한 묶음부터 FSB에서 지웁니다."
-  },
-  "panel_72fe828489": {
-    "message": "1Password로 옮겼습니다. 로그인 정보: $LOGINS$. 카드: $CARDS$. 이전 보관함은 지워졌습니다.",
+  "panel_498e96639e": {
+    "message": "시도 횟수가 너무 많습니다 · $SECONDS$초 기다리세요",
     "placeholders": {
-      "logins": {
-        "content": "$1",
-        "example": "14"
-      },
-      "cards": {
-        "content": "$2",
-        "example": "2"
-      }
-    }
-  },
-  "panel_e907c1655f": {
-    "message": "중간에 멈춤: $MOVED$개 옮김, $KEPT$개는 FSB에 남음.",
-    "placeholders": {
-      "moved": {
-        "content": "$1",
-        "example": "12"
-      },
-      "kept": {
-        "content": "$2",
-        "example": "4"
-      }
-    }
-  },
-  "panel_dddfcb82ce": {
-    "message": "1Password 연결을 끊을까요? FSB가 1Password 설정을 잊습니다."
-  },
-  "panel_91fa9fd3cf": {
-    "message": "1Password 연결을 끊을까요? FSB가 1Password 설정을 잊고 저장된 서비스 계정 토큰을 삭제합니다. 다시 연결하려면 터미널이 필요합니다."
-  },
-  "panel_a2e8f0dbf3": {
-    "message": "1Password에 로그인"
-  },
-  "panel_26639e7832": {
-    "message": "계정 변경"
-  },
-  "panel_61a5454aac": {
-    "message": "계정 이름 — 1Password 사이드바 상단에 표시됩니다"
-  },
-  "panel_24f92b0c67": {
-    "message": "1Password 데스크톱 앱을 사용합니다. Settings > Developer > Integrate with 1Password SDKs가 켜져 있어야 하며(꺼져 있으면 FSB가 해당 페이지를 엽니다), 그다음 FSB를 허용하라는 요청이 표시됩니다."
-  },
-  "panel_0db703c375": {
-    "message": "1Password 설치"
-  },
-  "panel_887ff0e04c": {
-    "message": "1Password 설정 열기"
-  },
-  "panel_af67e786b5": {
-    "message": "아직 저장할 보관함이 없습니다. FSB가 새 로그인 정보를 1Password에 저장할 수 있도록 하나를 선택하세요."
-  },
-  "panel_9f088dbebd": {
-    "message": "고급"
-  },
-  "panel_1a6cfc8a7f": {
-    "message": "FSB를 이 보관함으로 제한"
-  },
-  "panel_104a4be90f": {
-    "message": "모든 보관함 사용"
-  },
-  "panel_65f5a87194": {
-    "message": "1Password의 Settings > Developer"
-  },
-  "panel_f287bb0de3": {
-    "message": "1Password에서 Integrate with 1Password SDKs를 켠 다음 돌아오세요. FSB가 2분 동안 계속 확인합니다."
-  },
-  "panel_0f6adb6e71": {
-    "message": "Integrate with 1Password SDKs가 아직 꺼져 있습니다"
-  },
-  "panel_3facf5a8dc": {
-    "message": "관리되는 기기인가요? 관리자에게 문의하세요."
-  },
-  "panel_8677bc43ad": {
-    "message": "Integrate with 1Password SDKs가 꺼져 있습니다"
-  },
-  "panel_e5dab5535e": {
-    "message": "1Password에서 Integrate with 1Password SDKs를 켠 다음 돌아오세요."
-  },
-  "panel_55a8cd8239": {
-    "message": "로그인됨"
-  },
-  "panel_06e7541e0b": {
-    "message": "로그인됨 · $ACCOUNT$",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_bdba1e1a34": {
-    "message": "10분 동안 사용하지 않거나, 잠기거나, 로컬 서버가 다시 시작되면 1Password가 FSB 허용을 다시 요청할 수 있습니다."
-  },
-  "panel_41a0e0aead": {
-    "message": "1Password에 로그인할 수 없습니다"
-  },
-  "panel_f24552b4b3": {
-    "message": "계정 이름을 확인한 다음 다시 시도하세요."
-  },
-  "panel_bf74b77b3d": {
-    "message": "계정 이름을 확인한 다음 다시 시도하세요. 세부 정보: $ERROR$",
-    "placeholders": {
-      "error": {
+      "seconds": {
         "content": "$1"
       }
     }
   },
-  "panel_dcaa9bd319": {
-    "message": "1Password 앱을 설치하고 로그인한 다음 다시 시도하세요."
+  "panel_9921268d4e": {
+    "message": "FSB가 이 기기의 보관함을 열 수 없습니다."
   },
-  "panel_e745c8fafe": {
-    "message": "1Password 계정: $ACCOUNT$",
+  "panel_94b768af74": {
+    "message": "설정 안 됨"
+  },
+  "panel_531c7b28ab": {
+    "message": "잠금 해제됨"
+  },
+  "panel_e159b06187": {
+    "message": "일시 중지됨"
+  },
+  "panel_ca18449697": {
+    "message": "사용할 수 없음"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB가 $DATE$에 저장된 보관함 사본을 복원했습니다. 그 이후의 변경 사항은 사라졌습니다.",
     "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
+      "date": {
+        "content": "$1"
       }
     }
   },
-  "panel_bfc0f038ef": {
-    "message": "1Password 계정의 모든 보관함"
+  "panel_21e26e6131": {
+    "message": "PIN이 4자리라서 추측하기 쉽습니다. 더 긴 PIN을 선택하세요."
   },
-  "panel_7a9e047a27": {
-    "message": "고급에서 켠 보관함만"
+  "panel_1d2aacfa5f": {
+    "message": "이 PIN은 이전 FSB 보관함에서 가져온 것이며, 이 기기에 사본이 남아 있을 수 있습니다. 새 PIN을 선택하세요."
   },
-  "panel_fec6b9e93d": {
-    "message": "저장된 로그인 삭제"
+  "panel_cd53d565b0": {
+    "message": "마지막 백업: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
   },
-  "panel_bf1eb6a9fc": {
-    "message": "이 브라우저에서 로그아웃했습니다. 로컬 서버에 아직 1Password 로그인이 남아 있으며, FSB가 다음에 가능할 때 그곳에서 삭제합니다."
+  "panel_73db33085e": {
+    "message": "아직 백업이 없습니다"
+  },
+  "panel_1dd16b4036": {
+    "message": "이전 FSB 보관함에 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 PIN을 입력하면 새 보관함으로 옮깁니다. PIN은 그대로 유지됩니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_51ea35b2a0": {
+    "message": "이전 FSB 보관함에 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 암호 문구를 입력해 새 보관함으로 옮긴 다음 PIN을 선택하세요.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7642815450": {
+    "message": "이전 FSB 보관함에 로그인 $LOGINS$개가 있습니다. 새 보관함으로 옮긴 다음 PIN을 선택하세요.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c62ce45c9f": {
+    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 PIN을 입력하면 이 보관함에 추가합니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_07dec83a1f": {
+    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개와 카드 $CARDS$개가 있습니다. 해당 암호 문구를 입력하면 이 보관함에 추가합니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0426d6d861": {
+    "message": "이전 FSB 보관함에 아직 로그인 $LOGINS$개가 있습니다. 이 보관함에 추가하세요.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_00f9786ebf": {
+    "message": "로그인 $LOGINS$개와 카드 $CARDS$개를 옮겼습니다. 이전 보관함은 지워졌습니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_83be31d556": {
+    "message": "항목 $MOVED$개를 옮겼습니다. $KEPT$개는 읽을 수 없어 이전 보관함에 남아 있습니다.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_3bbc12a71a": {
+    "message": "이전 FSB 보관함을 아직 옮기지 못했습니다. 잃어버린 것은 없습니다. 다시 시도하세요."
+  },
+  "panel_ad97d73457": {
+    "message": "이전 FSB 보관함이 손상되어 FSB가 읽을 수 없습니다."
+  },
+  "panel_1270c64640": {
+    "message": "이전 FSB 보관함을 삭제할까요? 로그인 $LOGINS$개와 카드 $CARDS$개가 사라집니다.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_8f75f321f9": {
+    "message": "이전 FSB 보관함의 암호 문구를 입력하세요"
+  },
+  "panel_77000c6cee": {
+    "message": "옮기기"
+  },
+  "panel_313d6ef989": {
+    "message": "에이전트에 숨김"
+  },
+  "panel_a60a56c584": {
+    "message": "비밀번호 숨기기"
+  },
+  "panel_7205b68eb3": {
+    "message": "카드 번호 표시"
+  },
+  "panel_0e100ea6b0": {
+    "message": "로그인 추가"
+  },
+  "panel_f10daaf20d": {
+    "message": "로그인 편집"
+  },
+  "panel_769c53b24e": {
+    "message": "카드 추가"
+  },
+  "panel_42eb1e3f72": {
+    "message": "카드 편집"
+  },
+  "panel_adb2b9d886": {
+    "message": "example.com과 같은 웹사이트를 입력하세요"
+  },
+  "panel_7c94417a84": {
+    "message": "비밀번호를 입력하세요"
+  },
+  "panel_c1ac3029f1": {
+    "message": "이 일회용 코드 키가 올바르지 않습니다"
+  },
+  "panel_66d2ed1b21": {
+    "message": "카드 번호, 만료일, 카드 소유자 이름을 입력하세요"
+  },
+  "panel_f39a3cebfb": {
+    "message": "보안 코드는 3자리 또는 4자리여야 합니다"
+  },
+  "panel_080a86a52e": {
+    "message": "저장된 번호는 $LAST4$(으)로 끝납니다. 유지하려면 비워 두세요.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "저장된 코드를 유지하려면 비워 두세요"
+  },
+  "panel_d8282aa98e": {
+    "message": "PIN 선택"
+  },
+  "panel_77374b2eb7": {
+    "message": "PIN 변경"
+  },
+  "panel_e40a6ea62b": {
+    "message": "표시하려면 PIN을 입력하세요"
+  },
+  "panel_61182a643d": {
+    "message": "현재 PIN"
+  },
+  "panel_6d8849e882": {
+    "message": "새 PIN"
+  },
+  "panel_c8c4425356": {
+    "message": "보관함 만들기"
+  },
+  "panel_0df6f1cad3": {
+    "message": "표시"
+  },
+  "panel_f743ac476d": {
+    "message": "$COUNT$자리를 모두 입력하세요",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5206df3e7c": {
+    "message": "PIN이 올바르지 않습니다 · $COUNT$회 남음",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c983393b7b": {
+    "message": "암호 문구가 올바르지 않습니다 · $COUNT$회 남음",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "보관함을 만들었습니다"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN을 변경했습니다"
+  },
+  "panel_50cabe301d": {
+    "message": "보관함을 초기화할까요?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB는 잊어버린 PIN을 복구할 수 없습니다. 초기화하면 이 보관함의 모든 로그인, 카드, 일회용 코드가 삭제됩니다. .kdbx 파일을 내보냈다면 나중에 가져올 수 있습니다."
+  },
+  "panel_dbdcc3015e": {
+    "message": "모두 삭제하고 초기화"
+  },
+  "panel_15a93d44a5": {
+    "message": "보관함을 초기화했습니다"
+  },
+  "panel_9fd7de7619": {
+    "message": "보관함 삭제"
+  },
+  "panel_4812730731": {
+    "message": "보관함을 삭제할까요? 로그인 $LOGINS$개와 카드 $CARDS$개가 이 브라우저에서 삭제됩니다. 보관하려면 먼저 .kdbx 파일로 내보내세요.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_fb68f37005": {
+    "message": "보관함을 삭제했습니다"
+  },
+  "panel_dde7984006": {
+    "message": "이 항목은 연 이후에 변경되었습니다. 다시 여세요."
+  },
+  "panel_1084c1b61e": {
+    "message": "해당 항목이 더 이상 보관함에 없습니다."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB가 저장하지 못했습니다. 변경된 내용은 없습니다."
+  },
+  "panel_c00deb9a12": {
+    "message": "문제가 발생했습니다. 변경된 내용은 없습니다."
+  },
+  "panel_fcf22d31ea": {
+    "message": "FSB가 대신 입력할 수 있는 로그인, 일회용 코드, 카드입니다. 이 기기에서 KeePass 형식으로 암호화됩니다."
+  },
+  "panel_67904face6": {
+    "message": "자동 로그인이 켜졌습니다. FSB가 저장한 로그인으로 로그인합니다."
+  },
+  "panel_163648dbb2": {
+    "message": "저장된 카드가 켜졌습니다. FSB가 입력할 때마다 먼저 묻습니다."
+  },
+  "panel_1d490739ac": {
+    "message": "FSB 보관함"
+  },
+  "panel_5ad3dbd124": {
+    "message": "확인"
+  },
+  "panel_9c7eb27959": {
+    "message": "PIN을 잊으셨나요?"
+  },
+  "panel_a2dd00b608": {
+    "message": "브라우저를 닫거나 FSB를 업데이트하거나 잠금을 누르면 FSB가 PIN을 다시 묻습니다."
+  },
+  "panel_f0f335620f": {
+    "message": "지금 백업을 저장하세요"
+  },
+  "panel_652f756737": {
+    "message": "FSB는 잊어버린 PIN을 복구할 수 없습니다. 보관함을 .kdbx 파일로 내보내 안전한 곳에 보관하세요."
+  },
+  "panel_db44b8db4f": {
+    "message": "잠금"
+  },
+  "panel_583a21df96": {
+    "message": "사용하지 않을 때 잠금"
+  },
+  "panel_6300ef800b": {
+    "message": "안 함"
+  },
+  "panel_2584b3eb33": {
+    "message": "5분 후"
+  },
+  "panel_a93357ee35": {
+    "message": "15분 후"
+  },
+  "panel_57cc7b5eba": {
+    "message": "1시간 후"
+  },
+  "panel_114660e41e": {
+    "message": "4시간 후"
+  },
+  "panel_fb51785b98": {
+    "message": "보관함 초기화"
+  },
+  "panel_8ad381a6d1": {
+    "message": "이전 FSB 보관함 가져오기"
+  },
+  "panel_f3e9d9876a": {
+    "message": "이전 FSB 보관함의 PIN을 사용하세요"
+  },
+  "panel_5162da150a": {
+    "message": "FSB의 사용 방식"
+  },
+  "panel_6341c63d34": {
+    "message": "각 로그인의 웹사이트 기준"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB가 먼저 묻습니다"
+  },
+  "panel_8c80cec19a": {
+    "message": "페이지나 사이드 패널에서 카드와 상점을 알려 줍니다."
+  },
+  "panel_b7f21c81e8": {
+    "message": "제목, 사용자 이름, 사이트, 카드 브랜드, 마지막 네 자리, 이름, 만료일."
+  },
+  "panel_c02f91d9d2": {
+    "message": "저장된 카드가 아직 없습니다. 여기서 추가하면 FSB가 결제할 때 제안할 수 있습니다."
+  },
+  "panel_61ddfc9809": {
+    "message": "검색과 일치하는 항목이 없습니다"
+  },
+  "panel_8280fbd6bc": {
+    "message": "제목 (선택)"
+  },
+  "panel_f6bb20e950": {
+    "message": "저장된 비밀번호를 유지하려면 비워 두세요"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "일회용 코드 키 (선택)"
+  },
+  "panel_a0843de8df": {
+    "message": "2단계 로그인을 켤 때 사이트가 보여 주는 설정 키 또는 otpauth:// 링크입니다."
+  },
+  "panel_f93af325a4": {
+    "message": "저장된 키를 유지하려면 비워 두세요"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "저장된 일회용 코드 키 삭제"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "보안 코드 (선택)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "PIN으로 이 보관함을 잠급니다. FSB는 브라우저를 열 때마다 한 번 PIN을 묻습니다."
+  },
+  "panel_6956733824": {
+    "message": "8자리"
+  },
+  "panel_99948a9441": {
+    "message": "FSB는 잊어버린 PIN을 복구할 수 없습니다. 백업이 필요하면 내보낸 파일을 보관하세요."
   }
 }

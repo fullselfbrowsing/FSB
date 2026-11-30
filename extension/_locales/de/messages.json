@@ -427,12 +427,6 @@
   "panel_703390318b": {
     "message": "Betaversion"
   },
-  "panel_be146b37a0": {
-    "message": "Passwörter"
-  },
-  "panel_632e1c5839": {
-    "message": "Zahlungen"
-  },
   "panel_22d4f6088b": {
     "message": "Erweiterte Einstellungen"
   },
@@ -2872,9 +2866,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "Gib deinen PIN ein"
-  },
   "copy_d8689df745": {
     "message": "Fehler beim Sperren des Tresors: $ERROR$",
     "placeholders": {
@@ -4366,9 +4357,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "auf dieser Seite"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ ist für die Automatik nicht mehr verfügbar. Wähle und speichere einen anderen Anbieter, bevor du eine neue Aufgabe startest.",
     "placeholders": {
@@ -4622,47 +4610,17 @@
   "panel_88c976fabd": {
     "message": "FSB meldet sich mit Anmeldedaten aus deinem 1Password an. FSB selbst speichert keine Passwörter."
   },
-  "panel_8b70975df7": {
-    "message": "Wenn aktiviert, erkennt FSB Anmeldeseiten und meldet sich mit den passenden Anmeldedaten aus 1Password an."
-  },
-  "panel_818962bda5": {
-    "message": "1Password-Verbindung wird geprüft..."
-  },
   "panel_5c0a336c67": {
     "message": "Wähle die Tresore, die FSB lesen darf. Am sichersten ist ein Tresor, den nur FSB nutzt."
   },
-  "panel_161c79f605": {
-    "message": "Neue Anmeldedaten speichern in"
-  },
-  "panel_cc6d7a8340": {
-    "message": "Nicht speichern"
-  },
-  "panel_5d4b7e9caa": {
-    "message": "Tresorzugriff speichern"
-  },
-  "panel_5ab21b8830": {
-    "message": "Alten FSB-Tresor nach 1Password verschieben"
-  },
-  "panel_911c744cd5": {
-    "message": "Gib die PIN deines alten FSB-Tresors ein. Nach 1Password verschobene Einträge werden aus FSB gelöscht."
-  },
-  "panel_3f6118f701": {
-    "message": "Nach 1Password verschieben"
-  },
   "panel_0f5320398c": {
     "message": "Alten Tresor löschen"
-  },
-  "panel_00f3328a04": {
-    "message": "In den Tresoren, die FSB nutzen darf, gibt es keine Anmeldedaten. Füge sie in 1Password hinzu oder bearbeite sie dort."
   },
   "panel_c6e98715b7": {
     "message": "FSB füllt Bezahlformulare mit Kreditkarten aus deinem 1Password aus, nachdem du jedes Ausfüllen bestätigt hast."
   },
   "panel_4875f94fbf": {
     "message": "Verbinde 1Password unter Passwörter, um deine Karten zu nutzen."
-  },
-  "panel_b9675cca57": {
-    "message": "In den Tresoren, die FSB nutzen darf, gibt es keine Kreditkarten. Füge Karten in 1Password hinzu oder bearbeite sie dort."
   },
   "panel_6b033a4f5e": {
     "message": "1Password ist über die Desktop-App verbunden ($ACCOUNT$).",
@@ -4681,45 +4639,8 @@
   "panel_5848961ce6": {
     "message": "Wähle die Tresore, die FSB nutzen darf, um die Einrichtung abzuschließen."
   },
-  "panel_216dcfd214": {
-    "message": "Gib den Namen deines 1Password-Kontos ein"
-  },
   "panel_a94d6f85db": {
     "message": "Verbindung wird hergestellt... Bestätige FSB in der 1Password-App, falls du gefragt wirst."
-  },
-  "panel_616c3a2010": {
-    "message": "1Password verbunden"
-  },
-  "panel_e520e3cf11": {
-    "message": "Wähle mindestens einen Tresor"
-  },
-  "panel_cc541e4c1e": {
-    "message": "Tresorzugriff gespeichert"
-  },
-  "panel_5c78004e58": {
-    "message": "1Password getrennt"
-  },
-  "panel_e95f94cbda": {
-    "message": "Der alte FSB-Tresor enthält noch Einträge, die FSB nicht mehr nutzt. Anmeldedaten: $LOGINS$. Karten: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9c26cd899e": {
-    "message": "Nach 1Password verschoben. Anmeldedaten: $LOGINS$. Karten: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_5df84a7380": {
     "message": "Nicht verschoben und in FSB behalten: $COUNT$",
@@ -4729,30 +4650,11 @@
       }
     }
   },
-  "panel_777fa3f904": {
-    "message": "Alten FSB-Tresor löschen? Alles, was nicht nach 1Password verschoben wurde, geht verloren."
-  },
   "panel_ed17465290": {
     "message": "Alter Tresor gelöscht"
   },
-  "panel_3d763a56b2": {
-    "message": "Einträge: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_f44f4aefa8": {
     "message": "Wird verschoben..."
-  },
-  "panel_498fd066bf": {
-    "message": "1Password ist nicht erreichbar: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_fd0873e284": {
     "message": "Gib deine Anmeldedaten ein, um dich anzumelden. FSB kann sie für das nächste Mal in 1Password speichern."
@@ -5029,35 +4931,11 @@
   "panel_5d55c415e3": {
     "message": "Tresor"
   },
-  "panel_c82d7338de": {
-    "message": "FSB meldet sich an und füllt Kassen mit Einträgen aus deinem 1Password aus. FSB selbst speichert keine Passwörter oder Karten."
-  },
-  "panel_a55fac2bfd": {
-    "message": "FSB füllt Kassenformulare mit Karten aus deinem 1Password aus."
-  },
-  "panel_caf0111717": {
-    "message": "Lokaler Server"
-  },
-  "panel_101f4d9537": {
-    "message": "Dieser Browser"
-  },
-  "panel_87bdac40eb": {
-    "message": "FSB-Erweiterung"
-  },
   "panel_ec5ba0abb7": {
     "message": "Zugriff"
   },
-  "panel_22894e363f": {
-    "message": "Tresore, die FSB lesen darf"
-  },
-  "panel_5e05243ee1": {
-    "message": "Am sichersten ist ein Tresor, den nur FSB nutzt."
-  },
   "panel_07ce99bab0": {
     "message": "Anmelderegeln"
-  },
-  "panel_be0dc4e4f5": {
-    "message": "Aus jedem 1Password-Eintrag übernommen"
   },
   "panel_7f70ddcd8e": {
     "message": "Nur auf den Websites, die in Anmeldedaten gespeichert sind."
@@ -5068,12 +4946,6 @@
   "panel_059151ea45": {
     "message": "Karten ausfüllen"
   },
-  "panel_42e70101ec": {
-    "message": "Dein Agent fragt dich zuerst"
-  },
-  "panel_949603eecc": {
-    "message": "Über MCP in seiner eigenen App. Im Autopiloten in der Seitenleiste."
-  },
   "panel_33e5a068d8": {
     "message": "Nur auf https-Seiten."
   },
@@ -5083,17 +4955,11 @@
   "panel_107fa062ba": {
     "message": "Über MCP und im Autopiloten"
   },
-  "panel_c53616b513": {
-    "message": "Titel, Benutzernamen, Websites, letzte vier Ziffern."
-  },
   "panel_ed87d52230": {
     "message": "Nie ein Passwort, Code oder eine Kartennummer."
   },
   "panel_fb8e7a1a3c": {
     "message": "Einträge"
-  },
-  "panel_f5b53d4968": {
-    "message": "Nach dem Verbinden"
   },
   "panel_543eb6e59b": {
     "message": "Anmeldedaten"
@@ -5104,158 +4970,11 @@
   "panel_3304ef1777": {
     "message": "Titel, Benutzernamen und Websites suchen"
   },
-  "panel_5a80aae52c": {
-    "message": "Nur lesen. Anmeldedaten bearbeitest du in 1Password."
-  },
-  "panel_547ca35987": {
-    "message": "Wird erst beim Ausfüllen aus 1Password gelesen, für die Website im Tab."
-  },
-  "panel_2fdf0b746a": {
-    "message": "Anmeldedaten und Karten erscheinen hier, sobald du mindestens einen Tresor auswählst."
-  },
-  "panel_10c5739b95": {
-    "message": "Wartet auf Freigabe"
-  },
   "panel_a424e33d90": {
     "message": "Gesperrt"
   },
-  "panel_5ad99230df": {
-    "message": "Nicht erreichbar"
-  },
-  "panel_dce083a2c4": {
-    "message": "Abgelehnt"
-  },
-  "panel_67a926f700": {
-    "message": "Nicht verfügbar"
-  },
-  "panel_1d09faf925": {
-    "message": "Update nötig"
-  },
-  "panel_53f15ea2f2": {
-    "message": "Nicht gekoppelt"
-  },
-  "panel_a06130a5a2": {
-    "message": "Zu viele Anfragen"
-  },
-  "panel_9f760ab207": {
-    "message": "Wartet auf dich"
-  },
-  "panel_8985693566": {
-    "message": "Noch nicht verbunden"
-  },
-  "panel_8a3ff2cbe7": {
-    "message": "Verbindung zu $ACCOUNT$",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_65c448bae4": {
-    "message": "Mit einem Dienstkonto verbunden"
-  },
-  "panel_4435385a73": {
-    "message": "Der lokale FSB-Server läuft nicht"
-  },
-  "panel_feb9d3f2ef": {
-    "message": "1Password-App nicht gefunden"
-  },
-  "panel_9d094cbe0c": {
-    "message": "Lokalen Server aktualisieren"
-  },
-  "panel_b0545ee348": {
-    "message": "Erneut koppeln"
-  },
-  "panel_a904382fc7": {
-    "message": "Etwas langsamer"
-  },
-  "panel_12e12023d2": {
-    "message": "1Password nicht erreicht"
-  },
-  "panel_a5ae6c601d": {
-    "message": "Erlaube FSB in der 1Password-App."
-  },
-  "panel_f83ab4c57f": {
-    "message": "Wähle die Tresore, die FSB lesen darf."
-  },
-  "panel_b33cf191b9": {
-    "message": "Im Terminal eingerichtet. Beim Trennen wird das gespeicherte Token gelöscht, deshalb fragt FSB vorher."
-  },
-  "panel_8ba387915f": {
-    "message": "Entsperre 1Password, um fortzufahren. Deine Einstellungen bleiben erhalten."
-  },
-  "panel_041a40019f": {
-    "message": "Installiere den lokalen FSB-Server und versuche es dann erneut."
-  },
-  "panel_40647b20fa": {
-    "message": "FSB kann nichts lesen, bis du es erlaubst. Versuche es erneut und erlaube FSB dann in 1Password."
-  },
-  "panel_0233589be3": {
-    "message": "Dieser fsb-mcp-server ist für 1Password zu alt oder kann sein SDK nicht laden."
-  },
-  "panel_01ddad80a6": {
-    "message": "Der Server läuft, vertraut diesem Browser aber nicht mehr. Erneutes Koppeln behebt das."
-  },
-  "panel_1c3eb3d073": {
-    "message": "Zu viele Anfragen in kurzer Zeit. Mit deinem Konto ist alles in Ordnung. Versuche es in einer Minute erneut."
-  },
-  "panel_89857dc659": {
-    "message": "1Password fragt, ob FSB es verwenden darf. FSB wartet bis zu 75 Sekunden."
-  },
-  "panel_979a9a05cd": {
-    "message": "Desktop-App"
-  },
-  "panel_69ce0728e7": {
-    "message": "fragt dich"
-  },
   "panel_14493f5f54": {
     "message": "gesperrt"
-  },
-  "panel_d7da083898": {
-    "message": "Dienstkonto"
-  },
-  "panel_b2ee901616": {
-    "message": "1Password, dann der lokale FSB-Server, dann dieser Browser"
-  },
-  "panel_c79b3dcef9": {
-    "message": "1Password, dann der lokale Server, den dieser Browser nicht erreicht"
-  },
-  "panel_845f928640": {
-    "message": "Persönlich"
-  },
-  "panel_535c99f759": {
-    "message": "Nur FSB"
-  },
-  "panel_e3c4b39d6d": {
-    "message": "Geteilt"
-  },
-  "panel_4a9d7b37d0": {
-    "message": "Dein persönlicher Tresor. Alle $COUNT$ Einträge werden für Agenten verfügbar.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "412"
-      }
-    }
-  },
-  "panel_a856394f27": {
-    "message": "Mit anderen geteilt. Alle $COUNT$ Einträge werden für Agenten verfügbar.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "31"
-      }
-    }
-  },
-  "panel_98c8b495b1": {
-    "message": "Alle $COUNT$ Einträge in diesem Tresor werden für Agenten verfügbar.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "88"
-      }
-    }
   },
   "panel_ed4e942124": {
     "message": "Überall auf der Website"
@@ -5275,146 +4994,410 @@
   "panel_1b774f3cfe": {
     "message": "Einmalcode"
   },
-  "panel_c68b5649c4": {
-    "message": "Rechnungsadresse auf der Karte"
+  "panel_1c5e0ec55f": {
+    "message": "Nichts einzurichten · beim ersten Speichern fragt FSB nach einem PIN"
   },
-  "panel_6b3ab0a8ac": {
-    "message": "keine Rechnungsadresse gespeichert"
+  "panel_32eeaf8b37": {
+    "message": "Dein alter FSB-Tresor wartet"
   },
-  "panel_fdee246866": {
-    "message": "Wird in Gruppen zu 10 übertragen. Jede Gruppe wird aus FSB gelöscht, sobald 1Password sie bestätigt."
-  },
-  "panel_72fe828489": {
-    "message": "In 1Password übertragen. Anmeldedaten: $LOGINS$. Karten: $CARDS$. Der alte Tresor ist gelöscht.",
+  "panel_498e96639e": {
+    "message": "Zu viele Versuche · warte $SECONDS$ s",
     "placeholders": {
-      "logins": {
-        "content": "$1",
-        "example": "14"
-      },
-      "cards": {
-        "content": "$2",
-        "example": "2"
-      }
-    }
-  },
-  "panel_e907c1655f": {
-    "message": "Unterwegs gestoppt: $MOVED$ übertragen, $KEPT$ in FSB behalten.",
-    "placeholders": {
-      "moved": {
-        "content": "$1",
-        "example": "12"
-      },
-      "kept": {
-        "content": "$2",
-        "example": "4"
-      }
-    }
-  },
-  "panel_dddfcb82ce": {
-    "message": "1Password trennen? FSB vergisst seine 1Password-Einstellungen."
-  },
-  "panel_91fa9fd3cf": {
-    "message": "1Password trennen? FSB vergisst seine 1Password-Einstellungen und löscht das gespeicherte Dienstkonto-Token. Zum erneuten Verbinden brauchst du wieder das Terminal."
-  },
-  "panel_a2e8f0dbf3": {
-    "message": "Bei 1Password anmelden"
-  },
-  "panel_26639e7832": {
-    "message": "Konto ändern"
-  },
-  "panel_61a5454aac": {
-    "message": "Kontoname – steht oben in der Seitenleiste von 1Password"
-  },
-  "panel_24f92b0c67": {
-    "message": "Nutzt die 1Password-Desktop-App. Dort muss Settings > Developer > Integrate with 1Password SDKs aktiviert sein (FSB öffnet die Seite, falls nicht). Danach bittet 1Password dich, FSB zu erlauben."
-  },
-  "panel_0db703c375": {
-    "message": "1Password installieren"
-  },
-  "panel_887ff0e04c": {
-    "message": "1Password-Einstellungen öffnen"
-  },
-  "panel_af67e786b5": {
-    "message": "Noch kein Tresor zum Speichern. Wähle einen, damit FSB neue Anmeldedaten in 1Password speichern kann."
-  },
-  "panel_9f088dbebd": {
-    "message": "Erweitert"
-  },
-  "panel_1a6cfc8a7f": {
-    "message": "FSB auf diese Tresore beschränken"
-  },
-  "panel_104a4be90f": {
-    "message": "Alle Tresore verwenden"
-  },
-  "panel_65f5a87194": {
-    "message": "In 1Password: Settings > Developer"
-  },
-  "panel_f287bb0de3": {
-    "message": "Aktiviere Integrate with 1Password SDKs in 1Password und komm dann zurück. FSB prüft 2 Minuten lang weiter."
-  },
-  "panel_0f6adb6e71": {
-    "message": "Integrate with 1Password SDKs ist noch aus"
-  },
-  "panel_3facf5a8dc": {
-    "message": "Wird dein Gerät verwaltet? Frag deinen Admin."
-  },
-  "panel_8677bc43ad": {
-    "message": "Integrate with 1Password SDKs ist aus"
-  },
-  "panel_e5dab5535e": {
-    "message": "Aktiviere Integrate with 1Password SDKs in 1Password und komm dann zurück."
-  },
-  "panel_55a8cd8239": {
-    "message": "Angemeldet"
-  },
-  "panel_06e7541e0b": {
-    "message": "Angemeldet · $ACCOUNT$",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_bdba1e1a34": {
-    "message": "1Password fragt nach 10 Minuten Inaktivität, einer Sperre oder einem Neustart des lokalen Servers eventuell erneut, ob FSB zugreifen darf."
-  },
-  "panel_41a0e0aead": {
-    "message": "Anmeldung bei 1Password fehlgeschlagen"
-  },
-  "panel_f24552b4b3": {
-    "message": "Prüfe den Kontonamen und versuche es dann erneut."
-  },
-  "panel_bf74b77b3d": {
-    "message": "Prüfe den Kontonamen und versuche es dann erneut. Details: $ERROR$",
-    "placeholders": {
-      "error": {
+      "seconds": {
         "content": "$1"
       }
     }
   },
-  "panel_dcaa9bd319": {
-    "message": "Installiere die 1Password-App, melde dich an und versuche es dann erneut."
+  "panel_9921268d4e": {
+    "message": "FSB kann den Tresor auf diesem Gerät nicht öffnen."
   },
-  "panel_e745c8fafe": {
-    "message": "1Password-Konto: $ACCOUNT$",
+  "panel_94b768af74": {
+    "message": "Nicht eingerichtet"
+  },
+  "panel_531c7b28ab": {
+    "message": "Entsperrt"
+  },
+  "panel_e159b06187": {
+    "message": "Pausiert"
+  },
+  "panel_ca18449697": {
+    "message": "Nicht verfügbar"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB hat die am $DATE$ gespeicherte Kopie deines Tresors wiederhergestellt. Spätere Änderungen sind verloren.",
     "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
+      "date": {
+        "content": "$1"
       }
     }
   },
-  "panel_bfc0f038ef": {
-    "message": "Alle Tresore in deinem 1Password-Konto"
+  "panel_21e26e6131": {
+    "message": "Dein PIN hat nur 4 Ziffern und ist leicht zu erraten. Wähle einen längeren."
   },
-  "panel_7a9e047a27": {
-    "message": "Nur die unter „Erweitert“ aktivierten Tresore"
+  "panel_1d2aacfa5f": {
+    "message": "Dein PIN stammt aus deinem alten FSB-Tresor, der Kopien auf diesem Gerät hinterlassen haben kann. Wähle einen neuen."
   },
-  "panel_fec6b9e93d": {
-    "message": "Gespeicherte Anmeldung entfernen"
+  "panel_cd53d565b0": {
+    "message": "Letzte Sicherung: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
   },
-  "panel_bf1eb6a9fc": {
-    "message": "In diesem Browser abgemeldet. Der lokale Server hat die 1Password-Anmeldung noch, und FSB entfernt sie dort, sobald es kann."
+  "panel_73db33085e": {
+    "message": "Noch keine Sicherung"
+  },
+  "panel_1dd16b4036": {
+    "message": "Dein alter FSB-Tresor enthält $LOGINS$ Anmeldedaten und $CARDS$ Karten. Gib seinen PIN ein, um sie in den neuen Tresor zu verschieben. Der PIN bleibt gleich.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_51ea35b2a0": {
+    "message": "Dein alter FSB-Tresor enthält $LOGINS$ Anmeldedaten und $CARDS$ Karten. Gib seine Passphrase ein, um sie in den neuen Tresor zu verschieben, und wähle dann einen PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7642815450": {
+    "message": "Dein alter FSB-Tresor enthält $LOGINS$ Anmeldedaten. Verschiebe sie in den neuen Tresor und wähle dann einen PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c62ce45c9f": {
+    "message": "Dein alter FSB-Tresor enthält noch $LOGINS$ Anmeldedaten und $CARDS$ Karten. Gib seinen PIN ein, um sie diesem Tresor hinzuzufügen.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_07dec83a1f": {
+    "message": "Dein alter FSB-Tresor enthält noch $LOGINS$ Anmeldedaten und $CARDS$ Karten. Gib seine Passphrase ein, um sie diesem Tresor hinzuzufügen.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0426d6d861": {
+    "message": "Dein alter FSB-Tresor enthält noch $LOGINS$ Anmeldedaten. Füge sie diesem Tresor hinzu.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_00f9786ebf": {
+    "message": "$LOGINS$ Anmeldedaten und $CARDS$ Karten verschoben. Der alte Tresor ist gelöscht.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_83be31d556": {
+    "message": "$MOVED$ Einträge verschoben. $KEPT$ konnten nicht gelesen werden und bleiben im alten Tresor.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_3bbc12a71a": {
+    "message": "Dein alter FSB-Tresor konnte noch nicht verschoben werden. Nichts ging verloren; versuch es noch einmal."
+  },
+  "panel_ad97d73457": {
+    "message": "Dein alter FSB-Tresor ist beschädigt, daher kann FSB ihn nicht lesen."
+  },
+  "panel_1270c64640": {
+    "message": "Den alten FSB-Tresor löschen? Seine $LOGINS$ Anmeldedaten und $CARDS$ Karten gehen verloren.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_8f75f321f9": {
+    "message": "Gib die Passphrase deines alten FSB-Tresors ein"
+  },
+  "panel_77000c6cee": {
+    "message": "Verschieben"
+  },
+  "panel_313d6ef989": {
+    "message": "Für Agenten ausgeblendet"
+  },
+  "panel_a60a56c584": {
+    "message": "Passwort verbergen"
+  },
+  "panel_7205b68eb3": {
+    "message": "Kartennummer anzeigen"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Anmeldedaten hinzufügen"
+  },
+  "panel_f10daaf20d": {
+    "message": "Anmeldedaten bearbeiten"
+  },
+  "panel_769c53b24e": {
+    "message": "Karte hinzufügen"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Karte bearbeiten"
+  },
+  "panel_adb2b9d886": {
+    "message": "Gib eine Website ein, z. B. example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Gib ein Passwort ein"
+  },
+  "panel_c1ac3029f1": {
+    "message": "Dieser Schlüssel für Einmalcodes ist ungültig"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Gib Kartennummer, Ablaufdatum und Namen des Karteninhabers ein"
+  },
+  "panel_f39a3cebfb": {
+    "message": "Der Sicherheitscode muss 3 oder 4 Ziffern haben"
+  },
+  "panel_080a86a52e": {
+    "message": "Die gespeicherte Nummer endet auf $LAST4$. Leer lassen, um sie zu behalten.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "Leer lassen, um den gespeicherten Code zu behalten"
+  },
+  "panel_d8282aa98e": {
+    "message": "PIN wählen"
+  },
+  "panel_77374b2eb7": {
+    "message": "PIN ändern"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Gib deinen PIN ein, um es anzuzeigen"
+  },
+  "panel_61182a643d": {
+    "message": "Aktueller PIN"
+  },
+  "panel_6d8849e882": {
+    "message": "Neuer PIN"
+  },
+  "panel_c8c4425356": {
+    "message": "Tresor erstellen"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Anzeigen"
+  },
+  "panel_f743ac476d": {
+    "message": "Gib alle $COUNT$ Ziffern ein",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5206df3e7c": {
+    "message": "Falscher PIN · noch $COUNT$ Versuche",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c983393b7b": {
+    "message": "Falsche Passphrase · noch $COUNT$ Versuche",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Tresor erstellt"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN geändert"
+  },
+  "panel_50cabe301d": {
+    "message": "Tresor zurücksetzen?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB kann einen vergessenen PIN nicht wiederherstellen. Beim Zurücksetzen werden alle Anmeldedaten, Karten und Einmalcodes in diesem Tresor gelöscht. Wenn du eine .kdbx-Datei exportiert hast, kannst du sie danach importieren."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Alles löschen und zurücksetzen"
+  },
+  "panel_15a93d44a5": {
+    "message": "Tresor zurückgesetzt"
+  },
+  "panel_9fd7de7619": {
+    "message": "Tresor löschen"
+  },
+  "panel_4812730731": {
+    "message": "Tresor löschen? $LOGINS$ Anmeldedaten und $CARDS$ Karten werden aus diesem Browser gelöscht. Exportiere zuerst eine .kdbx-Datei, wenn du sie behalten möchtest.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_fb68f37005": {
+    "message": "Tresor gelöscht"
+  },
+  "panel_dde7984006": {
+    "message": "Dieser Eintrag hat sich geändert, seit du ihn geöffnet hast. Öffne ihn erneut."
+  },
+  "panel_1084c1b61e": {
+    "message": "Dieser Eintrag ist nicht mehr in deinem Tresor."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB konnte das nicht speichern. Es wurde nichts geändert."
+  },
+  "panel_c00deb9a12": {
+    "message": "Etwas ist schiefgelaufen. Es wurde nichts geändert."
+  },
+  "panel_fcf22d31ea": {
+    "message": "Anmeldedaten, Einmalcodes und Karten, die FSB für dich ausfüllen kann. Verschlüsselt auf diesem Gerät, im KeePass-Format."
+  },
+  "panel_67904face6": {
+    "message": "Die automatische Anmeldung ist an. FSB meldet sich mit den Anmeldedaten an, die du speicherst."
+  },
+  "panel_163648dbb2": {
+    "message": "Gespeicherte Karten sind an. FSB fragt dich vor jedem Ausfüllen."
+  },
+  "panel_1d490739ac": {
+    "message": "FSB-Tresor"
+  },
+  "panel_5ad3dbd124": {
+    "message": "Verstanden"
+  },
+  "panel_9c7eb27959": {
+    "message": "PIN vergessen?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB fragt erneut nach deinem PIN, wenn du den Browser schließt, FSB aktualisierst oder auf Sperren klickst."
+  },
+  "panel_f0f335620f": {
+    "message": "Jetzt eine Sicherung speichern"
+  },
+  "panel_652f756737": {
+    "message": "FSB kann einen vergessenen PIN nicht wiederherstellen. Exportiere deinen Tresor als .kdbx-Datei und bewahre sie sicher auf."
+  },
+  "panel_db44b8db4f": {
+    "message": "Sperren"
+  },
+  "panel_583a21df96": {
+    "message": "Sperren, wenn nicht benutzt"
+  },
+  "panel_6300ef800b": {
+    "message": "Nie"
+  },
+  "panel_2584b3eb33": {
+    "message": "Nach 5 Minuten"
+  },
+  "panel_a93357ee35": {
+    "message": "Nach 15 Minuten"
+  },
+  "panel_57cc7b5eba": {
+    "message": "Nach 1 Stunde"
+  },
+  "panel_114660e41e": {
+    "message": "Nach 4 Stunden"
+  },
+  "panel_fb51785b98": {
+    "message": "Tresor zurücksetzen"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Alten FSB-Tresor übernehmen"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Nutze den PIN deines alten FSB-Tresors"
+  },
+  "panel_5162da150a": {
+    "message": "So nutzt FSB ihn"
+  },
+  "panel_6341c63d34": {
+    "message": "Von der Website jedes Eintrags"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB fragt dich zuerst"
+  },
+  "panel_8c80cec19a": {
+    "message": "Auf der Seite oder im Seitenpanel, mit Karte und Shop."
+  },
+  "panel_b7f21c81e8": {
+    "message": "Titel, Benutzernamen, Websites; Kartenmarke, letzte vier Ziffern, Name und Ablaufdatum."
+  },
+  "panel_c02f91d9d2": {
+    "message": "Noch keine gespeicherten Karten. Füge hier eine hinzu, damit FSB sie beim Bezahlen anbieten kann."
+  },
+  "panel_61ddfc9809": {
+    "message": "Nichts entspricht deiner Suche"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Titel (optional)"
+  },
+  "panel_f6bb20e950": {
+    "message": "Leer lassen, um das gespeicherte Passwort zu behalten"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "Schlüssel für Einmalcodes (optional)"
+  },
+  "panel_a0843de8df": {
+    "message": "Der Einrichtungsschlüssel oder otpauth://-Link, den eine Website beim Einschalten der Zwei-Faktor-Anmeldung zeigt."
+  },
+  "panel_f93af325a4": {
+    "message": "Leer lassen, um den gespeicherten Schlüssel zu behalten"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Gespeicherten Schlüssel für Einmalcodes entfernen"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Sicherheitscode (optional)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "Dein PIN sperrt diesen Tresor. FSB fragt jedes Mal einmal danach, wenn du den Browser öffnest."
+  },
+  "panel_6956733824": {
+    "message": "8 Ziffern"
+  },
+  "panel_99948a9441": {
+    "message": "FSB kann einen vergessenen PIN nicht wiederherstellen. Bewahre einen Export auf, wenn du eine Sicherung brauchst."
   }
 }

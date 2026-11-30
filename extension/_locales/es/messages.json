@@ -427,12 +427,6 @@
   "panel_703390318b": {
     "message": "Versión beta"
   },
-  "panel_be146b37a0": {
-    "message": "Contraseñas"
-  },
-  "panel_632e1c5839": {
-    "message": "Pagos"
-  },
   "panel_22d4f6088b": {
     "message": "Ajustes avanzados"
   },
@@ -2872,9 +2866,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "Introduce tu PIN"
-  },
   "copy_d8689df745": {
     "message": "Error al bloquear la bóveda: $ERROR$",
     "placeholders": {
@@ -4366,9 +4357,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "en esta página"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ ya no está disponible para el piloto automático. Selecciona y guarda otro proveedor antes de empezar una tarea nueva.",
     "placeholders": {
@@ -4622,47 +4610,17 @@
   "panel_88c976fabd": {
     "message": "FSB inicia sesión con los inicios de sesión de tu 1Password. FSB no guarda ninguna contraseña."
   },
-  "panel_8b70975df7": {
-    "message": "Si está activado, FSB detecta las páginas de inicio de sesión e inicia sesión con el inicio de sesión de 1Password correspondiente."
-  },
-  "panel_818962bda5": {
-    "message": "Comprobando la conexión con 1Password..."
-  },
   "panel_5c0a336c67": {
     "message": "Elige las bóvedas que FSB puede leer. Lo más seguro es una bóveda que solo use FSB."
   },
-  "panel_161c79f605": {
-    "message": "Guardar nuevos inicios de sesión en"
-  },
-  "panel_cc6d7a8340": {
-    "message": "No guardar"
-  },
-  "panel_5d4b7e9caa": {
-    "message": "Guardar acceso a bóvedas"
-  },
-  "panel_5ab21b8830": {
-    "message": "Mueve tu antigua bóveda de FSB a 1Password"
-  },
-  "panel_911c744cd5": {
-    "message": "Introduce el PIN de tu antigua bóveda de FSB. Los elementos movidos a 1Password se borran de FSB."
-  },
-  "panel_3f6118f701": {
-    "message": "Mover a 1Password"
-  },
   "panel_0f5320398c": {
     "message": "Eliminar bóveda antigua"
-  },
-  "panel_00f3328a04": {
-    "message": "No hay inicios de sesión en las bóvedas que FSB puede usar. Añade o edita inicios de sesión en 1Password."
   },
   "panel_c6e98715b7": {
     "message": "FSB rellena los formularios de pago con tarjetas de crédito de tu 1Password, después de que apruebes cada uso."
   },
   "panel_4875f94fbf": {
     "message": "Conecta 1Password en Contraseñas para usar tus tarjetas."
-  },
-  "panel_b9675cca57": {
-    "message": "No hay tarjetas de crédito en las bóvedas que FSB puede usar. Añade o edita tarjetas en 1Password."
   },
   "panel_6b033a4f5e": {
     "message": "1Password está conectado a través de la app de escritorio ($ACCOUNT$).",
@@ -4681,45 +4639,8 @@
   "panel_5848961ce6": {
     "message": "Elige las bóvedas que FSB puede usar para terminar la configuración."
   },
-  "panel_216dcfd214": {
-    "message": "Introduce el nombre de tu cuenta de 1Password"
-  },
   "panel_a94d6f85db": {
     "message": "Conectando... Si se te pide, aprueba FSB en la app de 1Password."
-  },
-  "panel_616c3a2010": {
-    "message": "1Password conectado"
-  },
-  "panel_e520e3cf11": {
-    "message": "Elige al menos una bóveda"
-  },
-  "panel_cc541e4c1e": {
-    "message": "Acceso a bóvedas guardado"
-  },
-  "panel_5c78004e58": {
-    "message": "1Password desconectado"
-  },
-  "panel_e95f94cbda": {
-    "message": "La antigua bóveda de FSB aún contiene elementos que FSB ya no usa. Inicios de sesión: $LOGINS$. Tarjetas: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_9c26cd899e": {
-    "message": "Movido a 1Password. Inicios de sesión: $LOGINS$. Tarjetas: $CARDS$.",
-    "placeholders": {
-      "logins": {
-        "content": "$1"
-      },
-      "cards": {
-        "content": "$2"
-      }
-    }
   },
   "panel_5df84a7380": {
     "message": "No movidos y conservados en FSB: $COUNT$",
@@ -4729,30 +4650,11 @@
       }
     }
   },
-  "panel_777fa3f904": {
-    "message": "¿Eliminar la antigua bóveda de FSB? Se perderá todo lo que no se haya movido a 1Password."
-  },
   "panel_ed17465290": {
     "message": "Bóveda antigua eliminada"
   },
-  "panel_3d763a56b2": {
-    "message": "Elementos: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_f44f4aefa8": {
     "message": "Moviendo..."
-  },
-  "panel_498fd066bf": {
-    "message": "No se pudo acceder a 1Password: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_fd0873e284": {
     "message": "Introduce tus credenciales para iniciar sesión. FSB puede guardarlas en 1Password para la próxima vez."
@@ -5029,35 +4931,11 @@
   "panel_5d55c415e3": {
     "message": "Bóveda"
   },
-  "panel_c82d7338de": {
-    "message": "FSB inicia sesión y rellena los pagos con elementos de tu 1Password. FSB no guarda contraseñas ni tarjetas."
-  },
-  "panel_a55fac2bfd": {
-    "message": "FSB rellena los formularios de pago con tarjetas de tu 1Password."
-  },
-  "panel_caf0111717": {
-    "message": "Servidor local"
-  },
-  "panel_101f4d9537": {
-    "message": "Este navegador"
-  },
-  "panel_87bdac40eb": {
-    "message": "Extensión FSB"
-  },
   "panel_ec5ba0abb7": {
     "message": "Acceso"
   },
-  "panel_22894e363f": {
-    "message": "Bóvedas que FSB puede leer"
-  },
-  "panel_5e05243ee1": {
-    "message": "Lo más seguro es una bóveda que solo use FSB."
-  },
   "panel_07ce99bab0": {
     "message": "Reglas de inicio de sesión"
-  },
-  "panel_be0dc4e4f5": {
-    "message": "Tomadas de cada elemento de 1Password"
   },
   "panel_7f70ddcd8e": {
     "message": "Solo en los sitios guardados en un inicio de sesión."
@@ -5068,12 +4946,6 @@
   "panel_059151ea45": {
     "message": "Relleno de tarjetas"
   },
-  "panel_42e70101ec": {
-    "message": "Tu agente te pregunta primero"
-  },
-  "panel_949603eecc": {
-    "message": "Por MCP, en su propia app. En el piloto automático, en el panel lateral."
-  },
   "panel_33e5a068d8": {
     "message": "Solo en páginas https."
   },
@@ -5083,17 +4955,11 @@
   "panel_107fa062ba": {
     "message": "Por MCP y en el piloto automático"
   },
-  "panel_c53616b513": {
-    "message": "Títulos, usuarios, sitios y los cuatro últimos dígitos."
-  },
   "panel_ed87d52230": {
     "message": "Nunca una contraseña, un código ni un número de tarjeta."
   },
   "panel_fb8e7a1a3c": {
     "message": "Elementos"
-  },
-  "panel_f5b53d4968": {
-    "message": "Cuando esté conectado"
   },
   "panel_543eb6e59b": {
     "message": "Inicios de sesión"
@@ -5104,158 +4970,11 @@
   "panel_3304ef1777": {
     "message": "Buscar títulos, usuarios y sitios"
   },
-  "panel_5a80aae52c": {
-    "message": "Solo lectura. Edita los inicios de sesión en 1Password."
-  },
-  "panel_547ca35987": {
-    "message": "Se lee de 1Password solo al rellenar, para el sitio de la pestaña."
-  },
-  "panel_2fdf0b746a": {
-    "message": "Los inicios de sesión y las tarjetas aparecen aquí cuando eliges al menos una bóveda."
-  },
-  "panel_10c5739b95": {
-    "message": "Esperando aprobación"
-  },
   "panel_a424e33d90": {
     "message": "Bloqueado"
   },
-  "panel_5ad99230df": {
-    "message": "No disponible"
-  },
-  "panel_dce083a2c4": {
-    "message": "Rechazado"
-  },
-  "panel_67a926f700": {
-    "message": "No encontrado"
-  },
-  "panel_1d09faf925": {
-    "message": "Hay que actualizar"
-  },
-  "panel_53f15ea2f2": {
-    "message": "Sin vincular"
-  },
-  "panel_a06130a5a2": {
-    "message": "Demasiadas solicitudes"
-  },
-  "panel_9f760ab207": {
-    "message": "Esperándote"
-  },
-  "panel_8985693566": {
-    "message": "Aún no conectado"
-  },
-  "panel_8a3ff2cbe7": {
-    "message": "Conectando con $ACCOUNT$",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_65c448bae4": {
-    "message": "Conectado con una cuenta de servicio"
-  },
-  "panel_4435385a73": {
-    "message": "El servidor local de FSB no está en marcha"
-  },
-  "panel_feb9d3f2ef": {
-    "message": "No se encontró la app de 1Password"
-  },
-  "panel_9d094cbe0c": {
-    "message": "Actualiza el servidor local"
-  },
-  "panel_b0545ee348": {
-    "message": "Vincular de nuevo"
-  },
-  "panel_a904382fc7": {
-    "message": "Más despacio"
-  },
-  "panel_12e12023d2": {
-    "message": "No se pudo acceder a 1Password"
-  },
-  "panel_a5ae6c601d": {
-    "message": "Aprueba FSB en la app de 1Password."
-  },
-  "panel_f83ab4c57f": {
-    "message": "Elige las bóvedas que FSB puede leer."
-  },
-  "panel_b33cf191b9": {
-    "message": "Configurada desde el terminal. Al desconectar se borra el token guardado, así que se pide confirmación."
-  },
-  "panel_8ba387915f": {
-    "message": "Desbloquea 1Password para continuar. Tus ajustes se conservan."
-  },
-  "panel_041a40019f": {
-    "message": "Instala el servidor local de FSB y vuelve a intentarlo."
-  },
-  "panel_40647b20fa": {
-    "message": "FSB no puede leer nada hasta que lo permitas. Vuelve a intentarlo y permite FSB en 1Password."
-  },
-  "panel_0233589be3": {
-    "message": "Este fsb-mcp-server es demasiado antiguo para 1Password o no puede cargar su SDK."
-  },
-  "panel_01ddad80a6": {
-    "message": "El servidor está en marcha, pero ya no confía en este navegador. Vincularlo de nuevo lo soluciona."
-  },
-  "panel_1c3eb3d073": {
-    "message": "Demasiadas solicitudes en poco tiempo. Tu cuenta no tiene ningún problema. Vuelve a intentarlo en un minuto."
-  },
-  "panel_89857dc659": {
-    "message": "1Password pregunta si FSB puede usarlo. FSB espera hasta 75 segundos."
-  },
-  "panel_979a9a05cd": {
-    "message": "app de escritorio"
-  },
-  "panel_69ce0728e7": {
-    "message": "preguntándote"
-  },
   "panel_14493f5f54": {
     "message": "bloqueado"
-  },
-  "panel_d7da083898": {
-    "message": "cuenta de servicio"
-  },
-  "panel_b2ee901616": {
-    "message": "1Password, luego el servidor local de FSB y luego este navegador"
-  },
-  "panel_c79b3dcef9": {
-    "message": "1Password y luego el servidor local, al que este navegador no llega"
-  },
-  "panel_845f928640": {
-    "message": "Privada"
-  },
-  "panel_535c99f759": {
-    "message": "Solo FSB"
-  },
-  "panel_e3c4b39d6d": {
-    "message": "Compartida"
-  },
-  "panel_4a9d7b37d0": {
-    "message": "Tu bóveda personal. Los $COUNT$ elementos quedarán disponibles para los agentes.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "412"
-      }
-    }
-  },
-  "panel_a856394f27": {
-    "message": "Compartida con otras personas. Los $COUNT$ elementos quedarán disponibles para los agentes.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "31"
-      }
-    }
-  },
-  "panel_98c8b495b1": {
-    "message": "Los $COUNT$ elementos de esta bóveda quedarán disponibles para los agentes.",
-    "placeholders": {
-      "count": {
-        "content": "$1",
-        "example": "88"
-      }
-    }
   },
   "panel_ed4e942124": {
     "message": "En todo el sitio"
@@ -5275,146 +4994,410 @@
   "panel_1b774f3cfe": {
     "message": "Código de un solo uso"
   },
-  "panel_c68b5649c4": {
-    "message": "dirección de facturación en la tarjeta"
+  "panel_1c5e0ec55f": {
+    "message": "No hay nada que configurar · al guardar por primera vez se pide un PIN"
   },
-  "panel_6b3ab0a8ac": {
-    "message": "sin dirección de facturación"
+  "panel_32eeaf8b37": {
+    "message": "Tu antigua bóveda de FSB está esperando"
   },
-  "panel_fdee246866": {
-    "message": "Se mueve en lotes de 10. Cada lote se borra de FSB cuando 1Password lo confirma."
-  },
-  "panel_72fe828489": {
-    "message": "Movido a 1Password. Inicios de sesión: $LOGINS$. Tarjetas: $CARDS$. La bóveda antigua se ha borrado.",
+  "panel_498e96639e": {
+    "message": "Demasiados intentos · espera $SECONDS$ s",
     "placeholders": {
-      "logins": {
-        "content": "$1",
-        "example": "14"
-      },
-      "cards": {
-        "content": "$2",
-        "example": "2"
-      }
-    }
-  },
-  "panel_e907c1655f": {
-    "message": "Se detuvo a medias: $MOVED$ movidos, $KEPT$ conservados en FSB.",
-    "placeholders": {
-      "moved": {
-        "content": "$1",
-        "example": "12"
-      },
-      "kept": {
-        "content": "$2",
-        "example": "4"
-      }
-    }
-  },
-  "panel_dddfcb82ce": {
-    "message": "¿Desconectar 1Password? FSB olvidará sus ajustes de 1Password."
-  },
-  "panel_91fa9fd3cf": {
-    "message": "¿Desconectar 1Password? FSB olvidará sus ajustes de 1Password y borrará el token de la cuenta de servicio. Para volver a conectar necesitarás de nuevo el terminal."
-  },
-  "panel_a2e8f0dbf3": {
-    "message": "Iniciar sesión en 1Password"
-  },
-  "panel_26639e7832": {
-    "message": "Cambiar de cuenta"
-  },
-  "panel_61a5454aac": {
-    "message": "Nombre de la cuenta — aparece en la parte superior de la barra lateral de 1Password"
-  },
-  "panel_24f92b0c67": {
-    "message": "Usa la app de escritorio de 1Password. Necesita Settings > Developer > Integrate with 1Password SDKs activado (FSB abre esa página si está desactivado) y después te pide que apruebes FSB."
-  },
-  "panel_0db703c375": {
-    "message": "Instalar 1Password"
-  },
-  "panel_887ff0e04c": {
-    "message": "Abrir los ajustes de 1Password"
-  },
-  "panel_af67e786b5": {
-    "message": "Aún no hay bóveda para guardar. Elige una para que FSB pueda guardar nuevos inicios de sesión en 1Password."
-  },
-  "panel_9f088dbebd": {
-    "message": "Avanzado"
-  },
-  "panel_1a6cfc8a7f": {
-    "message": "Limitar FSB a estas bóvedas"
-  },
-  "panel_104a4be90f": {
-    "message": "Usar todas las bóvedas"
-  },
-  "panel_65f5a87194": {
-    "message": "Settings > Developer en 1Password"
-  },
-  "panel_f287bb0de3": {
-    "message": "Activa Integrate with 1Password SDKs en 1Password y vuelve aquí. FSB lo seguirá comprobando durante 2 minutos."
-  },
-  "panel_0f6adb6e71": {
-    "message": "Integrate with 1Password SDKs sigue desactivado"
-  },
-  "panel_3facf5a8dc": {
-    "message": "¿Usas un dispositivo administrado? Pregunta a tu administrador."
-  },
-  "panel_8677bc43ad": {
-    "message": "Integrate with 1Password SDKs está desactivado"
-  },
-  "panel_e5dab5535e": {
-    "message": "Activa Integrate with 1Password SDKs en 1Password y vuelve aquí."
-  },
-  "panel_55a8cd8239": {
-    "message": "Sesión iniciada"
-  },
-  "panel_06e7541e0b": {
-    "message": "Sesión iniciada · $ACCOUNT$",
-    "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
-      }
-    }
-  },
-  "panel_bdba1e1a34": {
-    "message": "1Password puede volver a pedirte que apruebes FSB tras 10 minutos de inactividad, un bloqueo o un reinicio del servidor local."
-  },
-  "panel_41a0e0aead": {
-    "message": "No se pudo iniciar sesión en 1Password"
-  },
-  "panel_f24552b4b3": {
-    "message": "Comprueba el nombre de la cuenta y vuelve a intentarlo."
-  },
-  "panel_bf74b77b3d": {
-    "message": "Comprueba el nombre de la cuenta y vuelve a intentarlo. Detalles: $ERROR$",
-    "placeholders": {
-      "error": {
+      "seconds": {
         "content": "$1"
       }
     }
   },
-  "panel_dcaa9bd319": {
-    "message": "Instala la app de 1Password e inicia sesión; después vuelve a intentarlo."
+  "panel_9921268d4e": {
+    "message": "FSB no puede abrir la bóveda en este dispositivo."
   },
-  "panel_e745c8fafe": {
-    "message": "Cuenta de 1Password: $ACCOUNT$",
+  "panel_94b768af74": {
+    "message": "Sin configurar"
+  },
+  "panel_531c7b28ab": {
+    "message": "Desbloqueado"
+  },
+  "panel_e159b06187": {
+    "message": "En pausa"
+  },
+  "panel_ca18449697": {
+    "message": "No disponible"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB restauró la copia de tu bóveda guardada el $DATE$. Se perdieron los cambios posteriores.",
     "placeholders": {
-      "account": {
-        "content": "$1",
-        "example": "my.1password.com"
+      "date": {
+        "content": "$1"
       }
     }
   },
-  "panel_bfc0f038ef": {
-    "message": "Todas las bóvedas de tu cuenta de 1Password"
+  "panel_21e26e6131": {
+    "message": "Tu PIN tiene 4 dígitos y es fácil de adivinar. Elige uno más largo."
   },
-  "panel_7a9e047a27": {
-    "message": "Solo las bóvedas activadas en Avanzado"
+  "panel_1d2aacfa5f": {
+    "message": "Tu PIN viene de tu antigua bóveda de FSB, que puede haber dejado copias en este dispositivo. Elige uno nuevo."
   },
-  "panel_fec6b9e93d": {
-    "message": "Olvidar el inicio de sesión guardado"
+  "panel_cd53d565b0": {
+    "message": "Última copia de seguridad: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
   },
-  "panel_bf1eb6a9fc": {
-    "message": "Sesión cerrada en este navegador. El servidor local aún conserva el inicio de sesión de 1Password, y FSB lo eliminará allí en cuanto pueda."
+  "panel_73db33085e": {
+    "message": "Aún no hay copia de seguridad"
+  },
+  "panel_1dd16b4036": {
+    "message": "Tu antigua bóveda de FSB tiene $LOGINS$ inicios de sesión y $CARDS$ tarjetas. Introduce su PIN para moverlos a la nueva bóveda. El PIN no cambia.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_51ea35b2a0": {
+    "message": "Tu antigua bóveda de FSB tiene $LOGINS$ inicios de sesión y $CARDS$ tarjetas. Introduce su frase de contraseña para moverlos a la nueva bóveda y luego elige un PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7642815450": {
+    "message": "Tu antigua bóveda de FSB tiene $LOGINS$ inicios de sesión. Muévelos a la nueva bóveda y luego elige un PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c62ce45c9f": {
+    "message": "Tu antigua bóveda de FSB aún tiene $LOGINS$ inicios de sesión y $CARDS$ tarjetas. Introduce su PIN para añadirlos a esta bóveda.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_07dec83a1f": {
+    "message": "Tu antigua bóveda de FSB aún tiene $LOGINS$ inicios de sesión y $CARDS$ tarjetas. Introduce su frase de contraseña para añadirlos a esta bóveda.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0426d6d861": {
+    "message": "Tu antigua bóveda de FSB aún tiene $LOGINS$ inicios de sesión. Añádelos a esta bóveda.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_00f9786ebf": {
+    "message": "Se movieron $LOGINS$ inicios de sesión y $CARDS$ tarjetas. La bóveda antigua se borró.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_83be31d556": {
+    "message": "Se movieron $MOVED$ elementos. $KEPT$ no se pudieron leer y siguen en la bóveda antigua.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_3bbc12a71a": {
+    "message": "Aún no se pudo mover tu antigua bóveda de FSB. No se perdió nada; inténtalo de nuevo."
+  },
+  "panel_ad97d73457": {
+    "message": "Tu antigua bóveda de FSB está dañada, así que FSB no puede leerla."
+  },
+  "panel_1270c64640": {
+    "message": "¿Eliminar la antigua bóveda de FSB? Se perderán sus $LOGINS$ inicios de sesión y $CARDS$ tarjetas.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_8f75f321f9": {
+    "message": "Introduce la frase de contraseña de tu antigua bóveda de FSB"
+  },
+  "panel_77000c6cee": {
+    "message": "Moverlos"
+  },
+  "panel_313d6ef989": {
+    "message": "Oculto para los agentes"
+  },
+  "panel_a60a56c584": {
+    "message": "Ocultar contraseña"
+  },
+  "panel_7205b68eb3": {
+    "message": "Mostrar número de tarjeta"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Añadir inicio de sesión"
+  },
+  "panel_f10daaf20d": {
+    "message": "Editar inicio de sesión"
+  },
+  "panel_769c53b24e": {
+    "message": "Añadir tarjeta"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Editar tarjeta"
+  },
+  "panel_adb2b9d886": {
+    "message": "Introduce un sitio web, como example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Introduce una contraseña"
+  },
+  "panel_c1ac3029f1": {
+    "message": "Esa clave de código de un solo uso no es válida"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Introduce el número de tarjeta, la fecha de caducidad y el nombre del titular"
+  },
+  "panel_f39a3cebfb": {
+    "message": "El código de seguridad debe tener 3 o 4 dígitos"
+  },
+  "panel_080a86a52e": {
+    "message": "El número guardado termina en $LAST4$. Déjalo en blanco para conservarlo.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "Déjalo en blanco para conservar el código guardado"
+  },
+  "panel_d8282aa98e": {
+    "message": "Elige un PIN"
+  },
+  "panel_77374b2eb7": {
+    "message": "Cambiar PIN"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Introduce tu PIN para mostrarlo"
+  },
+  "panel_61182a643d": {
+    "message": "PIN actual"
+  },
+  "panel_6d8849e882": {
+    "message": "PIN nuevo"
+  },
+  "panel_c8c4425356": {
+    "message": "Crear bóveda"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Mostrar"
+  },
+  "panel_f743ac476d": {
+    "message": "Introduce los $COUNT$ dígitos",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5206df3e7c": {
+    "message": "PIN incorrecto · quedan $COUNT$ intentos",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c983393b7b": {
+    "message": "Frase de contraseña incorrecta · quedan $COUNT$ intentos",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Bóveda creada"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN cambiado"
+  },
+  "panel_50cabe301d": {
+    "message": "¿Restablecer tu bóveda?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB no puede recuperar un PIN olvidado. Al restablecer se eliminan todos los inicios de sesión, tarjetas y códigos de un solo uso de esta bóveda. Si exportaste un archivo .kdbx, puedes importarlo después."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Eliminar todo y restablecer"
+  },
+  "panel_15a93d44a5": {
+    "message": "Bóveda restablecida"
+  },
+  "panel_9fd7de7619": {
+    "message": "Eliminar bóveda"
+  },
+  "panel_4812730731": {
+    "message": "¿Eliminar tu bóveda? Se eliminarán de este navegador $LOGINS$ inicios de sesión y $CARDS$ tarjetas. Exporta primero un archivo .kdbx si quieres conservarlos.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_fb68f37005": {
+    "message": "Bóveda eliminada"
+  },
+  "panel_dde7984006": {
+    "message": "Este elemento cambió desde que lo abriste. Ábrelo de nuevo."
+  },
+  "panel_1084c1b61e": {
+    "message": "Ese elemento ya no está en tu bóveda."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB no pudo guardarlo. No cambió nada."
+  },
+  "panel_c00deb9a12": {
+    "message": "Algo salió mal. No cambió nada."
+  },
+  "panel_fcf22d31ea": {
+    "message": "Inicios de sesión, códigos de un solo uso y tarjetas que FSB puede rellenar por ti. Cifrados en este dispositivo, en formato KeePass."
+  },
+  "panel_67904face6": {
+    "message": "El inicio de sesión automático está activado. FSB inicia sesión con los datos que guardes."
+  },
+  "panel_163648dbb2": {
+    "message": "Las tarjetas guardadas están activadas. FSB te pregunta antes de cada relleno."
+  },
+  "panel_1d490739ac": {
+    "message": "Bóveda de FSB"
+  },
+  "panel_5ad3dbd124": {
+    "message": "Entendido"
+  },
+  "panel_9c7eb27959": {
+    "message": "¿Olvidaste el PIN?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB vuelve a pedir tu PIN después de cerrar el navegador, actualizar FSB o pulsar Bloquear."
+  },
+  "panel_f0f335620f": {
+    "message": "Guarda una copia de seguridad ahora"
+  },
+  "panel_652f756737": {
+    "message": "FSB no puede recuperar un PIN olvidado. Exporta tu bóveda a un archivo .kdbx y guárdalo en un lugar seguro."
+  },
+  "panel_db44b8db4f": {
+    "message": "Bloquear"
+  },
+  "panel_583a21df96": {
+    "message": "Bloquear si no se usa"
+  },
+  "panel_6300ef800b": {
+    "message": "Nunca"
+  },
+  "panel_2584b3eb33": {
+    "message": "Después de 5 minutos"
+  },
+  "panel_a93357ee35": {
+    "message": "Después de 15 minutos"
+  },
+  "panel_57cc7b5eba": {
+    "message": "Después de 1 hora"
+  },
+  "panel_114660e41e": {
+    "message": "Después de 4 horas"
+  },
+  "panel_fb51785b98": {
+    "message": "Restablecer la bóveda"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Trae tu antigua bóveda de FSB"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Usa el PIN de tu antigua bóveda de FSB"
+  },
+  "panel_5162da150a": {
+    "message": "Cómo lo usa FSB"
+  },
+  "panel_6341c63d34": {
+    "message": "Según el sitio web de cada inicio de sesión"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB te pregunta primero"
+  },
+  "panel_8c80cec19a": {
+    "message": "En la página o en el panel lateral, indicando la tarjeta y la tienda."
+  },
+  "panel_b7f21c81e8": {
+    "message": "Títulos, nombres de usuario y sitios; marca de la tarjeta, últimos cuatro dígitos, nombre y caducidad."
+  },
+  "panel_c02f91d9d2": {
+    "message": "Aún no hay tarjetas guardadas. Añade una aquí para que FSB pueda ofrecerla al pagar."
+  },
+  "panel_61ddfc9809": {
+    "message": "Nada coincide con tu búsqueda"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Título (opcional)"
+  },
+  "panel_f6bb20e950": {
+    "message": "Déjalo en blanco para conservar la contraseña guardada"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "Clave de código de un solo uso (opcional)"
+  },
+  "panel_a0843de8df": {
+    "message": "La clave de configuración o el enlace otpauth:// que muestra un sitio al activar el inicio de sesión en dos pasos."
+  },
+  "panel_f93af325a4": {
+    "message": "Déjalo en blanco para conservar la clave guardada"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Quitar la clave de código de un solo uso guardada"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Código de seguridad (opcional)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "Tu PIN bloquea esta bóveda. FSB lo pide una vez cada vez que abres el navegador."
+  },
+  "panel_6956733824": {
+    "message": "8 dígitos"
+  },
+  "panel_99948a9441": {
+    "message": "FSB no puede recuperar un PIN olvidado. Guarda una exportación si necesitas una copia de seguridad."
   }
 }

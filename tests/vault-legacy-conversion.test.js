@@ -45,7 +45,10 @@
  *   8. Entries FSB cannot store stay, listed; deleteLegacy erases all after
  *      a confirmation; reset keeps the wrong-PIN count while an earlier
  *      vault waits behind a PIN.
- *   9. Across every run: vaultChanged messages are { action, rev } alone,
+ *   9. status() says whether the vault keeps the earlier vault's PIN, until
+ *      Change PIN; over the 'fsb-vault' page port a conversion report has
+ *      counts in place of the storage keys, which name hosts and card ids.
+ *  10. Across every run: vaultChanged messages are { action, rev } alone,
  *      no result holds a secret, and session storage ends with fsbVaultKey
  *      alone.
  *
@@ -383,7 +386,51 @@ async function checkMixedConversion() {
   const status = await call(vault.status());
   check(status.state === 'unlocked' && status.pinLength === 4 && status.legacy.present && status.legacy.logins === 2,
     'status: unlocked with the 4-digit PIN, the unreadable entries still waiting');
+  check(status.legacyPinKept === true, "status: the vault keeps the earlier vault's PIN, so the Vault page can suggest a new one");
   check((await call(vault.changePin(MIXED.secret, '13579024'))).pinLength === 8, 'the old PIN can be changed for a longer one');
+  check((await call(vault.status())).legacyPinKept === false, 'after which the vault no longer keeps it');
+}
+
+// ---- The page port carries counts, never storage keys ---------------------
+
+async function checkPortReports() {
+  console.log('\n--- over the page port a conversion report carries counts, not storage keys ---');
+  const harness = makeHarness(MIXED);
+  const vault = harness.service;
+  const extension = harness.chrome.runtime.id;
+  const origin = 'chrome-extension://' + extension;
+  const senders = {
+    vaultPage: { id: extension, url: origin + '/ui/control_panel.html#vault', origin, tab: { id: 4 }, frameId: 0 },
+    sidePanel: { id: extension, url: origin + '/ui/sidepanel.html', origin },
+  };
+  const portCall = async (sender, op, args) => {
+    const posted = [];
+    const listeners = [];
+    vault.servePort({
+      name: 'fsb-vault', sender,
+      postMessage: (message) => posted.push(JSON.parse(JSON.stringify(message))),
+      disconnect() {},
+      onMessage: { addListener: (fn) => listeners.push(fn) },
+      onDisconnect: { addListener() {} },
+    });
+    listeners.forEach((fn) => fn({ op, args }));
+    for (let i = 0; i < 4000 && posted.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 1));
+    return posted[0];
+  };
+  const unlocked = await portCall(senders.sidePanel, 'unlock', { pin: MIXED.secret });
+  const keys = MIXED.expected.unreadableKeys;
+  check(unlocked.ok && unlocked.created === true && sameJson(unlocked.converted, { logins: 6, cards: 2 }),
+    'the side panel unlock converts the earlier vault');
+  check(unlocked.unreadable === keys.length && unlocked.notConverted === 0,
+    'and is told how many entries did not open, as a count');
+  const text = JSON.stringify(unlocked);
+  const storageKeys = keys.concat(Object.keys(MIXED.local).filter((key) => /^(cred_|payment_method_)/.test(key)));
+  check(storageKeys.length > 0 && storageKeys.every((key) => !text.includes(key)), 'no storage key (a host or card id) is in the reply');
+  const again = await portCall(senders.vaultPage, 'convertLegacy', { secret: MIXED.secret });
+  check(again.ok && again.unreadable === keys.length && storageKeys.every((key) => !JSON.stringify(again).includes(key)),
+    'convertLegacy for the Vault page: counts too');
+  const status = await portCall(senders.vaultPage, 'status');
+  check(status.legacyPinKept === true && status.pinLength === 4, 'status over the port says the PIN came from the earlier vault');
 }
 
 // ---- 3. A wrong old PIN ---------------------------------------------------
@@ -809,6 +856,7 @@ async function checkPassphraseVault() {
   await call(harness.service.lock());
   check(errorCode(await call(harness.service.unlock(PASSPHRASE.secret))) === 'invalid_request', 'the passphrase no longer unlocks anything');
   check((await call(harness.service.unlock('135790'))).ok, 'the new PIN does');
+  check((await call(harness.service.status())).legacyPinKept === false, 'a vault made with a new PIN keeps no earlier PIN');
 
   // A PIN check FSB did not write (its salt is damaged) cannot be read.
   const broken = makeHarness(MIXED, { local: { credentialVaultConfig: Object.assign({}, MIXED.local.credentialVaultConfig, { salt: 'not base64!' }) } });
@@ -958,6 +1006,7 @@ async function main() {
   await checkPreVault();
   await checkExistingVault();
   await checkLeftovers();
+  await checkPortReports();
   checkAcrossRuns();
 
   console.log(`\nvault-legacy-conversion: ${passed} passed, ${failed} failed`);

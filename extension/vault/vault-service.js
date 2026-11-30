@@ -60,7 +60,8 @@
  *     earlier vault opened by a passphrase instead needs the new PIN:
  *     unlock(passphrase, { newPin }), and vault_new_pin_required without
  *     it. setup(pin) does the same for logins saved before the earlier
- *     vault had a PIN.
+ *     vault had a PIN. While the vault keeps the earlier vault's own PIN,
+ *     status().legacyPinKept is true, until Change PIN sets another.
  *   - unlock(pin) of an existing vault also brings over what the earlier
  *     vault still holds when the same PIN opens it. convertLegacy(secret)
  *     does it on request, into an unlocked vault, with the earlier vault's
@@ -138,7 +139,21 @@
  * Secrets: resolveLogin and resolveCard return passwords, one-time codes
  * and card details so the service worker can fill them. Callers send them
  * only to the page being filled, never in a reply to an agent or a page.
- * PINs reach this module only from FSB's own pages.
+ * reveal returns one password, card number or security code to FSB's
+ * Vault page alone, after the PIN is typed again (counted as an unlock
+ * try), so the page can show it for a few seconds. PINs reach this module
+ * only from FSB's own pages.
+ *
+ * FSB's pages call the vault over a port named 'fsb-vault' (servePort),
+ * one call per port: the page posts { op, args } once and gets the result
+ * back. Only two senders are served: the side panel (no tab, at
+ * ui/sidepanel.html) and the Vault page (a top frame of a tab, at
+ * ui/control_panel.html). Every other sender (a content script, a page a
+ * website embeds, another extension page) gets untrusted_sender. The side
+ * panel may read the status, unlock, set up and lock; everything else is
+ * for the Vault page. Over the port, a conversion report's unreadable and
+ * notConverted lists become counts, so no storage key leaves the service
+ * worker.
  *
  * createVaultService(options) makes an instance; options replace what it
  * uses, for tests: store (FsbVaultStore.createStore), chrome (storage,
@@ -181,6 +196,15 @@
 
   // The earlier vault's passphrases, as its reader takes them.
   const MAX_LEGACY_PASSPHRASE_LENGTH = 1024;
+
+  // A saved website as the Vault page lists it, at most this long.
+  const MAX_PAGE_SITE_LENGTH = 512;
+
+  // What reveal may show, by kind of entry.
+  const REVEALABLE = Object.freeze({
+    login: Object.freeze(['password']),
+    card: Object.freeze(['cardNumber', 'cvv']),
+  });
 
   // Error properties a failure result carries over.
   const ERROR_DETAILS = Object.freeze([
@@ -1114,7 +1138,22 @@
       const read = await readLegacyCounted(oldSecret, legacy);
       const open = await createVault(vaultPin);
       const rev = open.rev;
+      if (!chosen) await notePinKept(true);
       return createdResult(vaultPin.length, rev, await convertIntoNew(open, read));
+    }
+
+    // Records whether the vault is locked with the earlier vault's own PIN,
+    // which copies of that vault left on disk could give away. Failing to
+    // record it only changes what the Vault page suggests.
+    async function notePinKept(kept) {
+      try {
+        await store().updateMeta((meta) => {
+          meta.legacyPinKeptAt = kept ? (now() || 1) : 0;
+          return meta;
+        });
+      } catch (error) {
+        console.warn('[FSB vault] the PIN note was not kept:', errorLabel(error));
+      }
     }
 
     /**
@@ -1201,6 +1240,7 @@
         updatedAt: record.updatedAt,
         lastExportAt: meta.lastExportAt,
         changesSinceExport: meta.changesSinceExport,
+        legacyPinKept: meta.legacyPinKeptAt > 0,
       });
       let open;
       try {
@@ -1354,6 +1394,7 @@
       try {
         const changed = await rewrap(nextPin, vaultKey, record, wrapOptions(record));
         await keys().saveSessionKey(session(), vaultKey);
+        if (nextPin !== pinText) await notePinKept(false);
         broadcast(changed.rev);
         await noteActivity();
         return ok({ state: STATE.UNLOCKED, pinLength: changed.pinLength, rev: changed.rev });
@@ -1442,6 +1483,8 @@
     function pageLogin(view) {
       return Object.assign(model().loginMetadata(view), pageExtras(view), {
         exactOnly: siteMatch().isExactOnly(view.customData),
+        // The saved websites as written, scheme and port included.
+        sites: siteMatch().siteUrls(view.fields).map((url) => url.slice(0, MAX_PAGE_SITE_LENGTH)),
       });
     }
 
@@ -1666,6 +1709,65 @@
       return ok({ card: model().cardMetadata(view), details: model().cardDetails(view) });
     }
 
+    // ---- The Vault page's own reads ---------------------------------------
+
+    function pageView(db, id, kind) {
+      const view = findView(db, id, kind, true);
+      if (view) return view;
+      throw kind === model().KIND.CARD
+        ? vaultError('payment_method_not_found', 'No saved card has that id')
+        : vaultError('credential_not_found', 'No saved login has that id');
+    }
+
+    /**
+     * A login's values for the Vault page's edit form: { id, modified,
+     * login: FsbVaultModel.loginForm }. No password or one-time-code key.
+     */
+    async function loginForEdit(id) {
+      const open = await requireOpen();
+      const view = pageView(open.db, id, model().KIND.LOGIN);
+      return ok({ id: view.id, modified: view.modified, login: model().loginForm(view) });
+    }
+
+    /**
+     * A card's values for the Vault page's edit form: { id, modified, card:
+     * FsbVaultModel.cardForm }. No number, security code or PIN.
+     */
+    async function cardForEdit(id) {
+      const open = await requireOpen();
+      const view = pageView(open.db, id, model().KIND.CARD);
+      return ok({ id: view.id, modified: view.modified, card: model().cardForm(view) });
+    }
+
+    /**
+     * One saved secret for the Vault page to show: a login's 'password', or
+     * a card's 'cardNumber' or 'cvv'. The vault must be unlocked, and pin
+     * must be its PIN, checked and counted as an unlock try is, so showing
+     * secrets is no way around the wrong-PIN pauses. Returns { id, field,
+     * value }. Secrets: for FSB's Vault page only.
+     */
+    async function reveal(id, kind, field, pin) {
+      const shown = hasOwn(REVEALABLE, kind) ? REVEALABLE[kind] : null;
+      if (!shown || shown.indexOf(field) < 0) {
+        throw invalid('FSB shows only a password, card number or security code', 'field');
+      }
+      const open = await requireOpen();
+      const view = pageView(open.db, id, kind === 'card' ? model().KIND.CARD : model().KIND.LOGIN);
+      const record = await store().readVault();
+      if (!record) throw await missingVault();
+      const pinText = keys().checkUnlockPin(pin, record.pinLength);
+      (await vaultKeyForPin(pinText, record)).fill(0);
+      await noteActivity();
+      let value;
+      if (kind === 'login') {
+        value = model().loginSecrets(view).password;
+      } else {
+        const details = model().cardDetails(view);
+        value = field === 'cvv' ? details.cvv : details.cardNumber;
+      }
+      return ok({ id: view.id, field, value });
+    }
+
     /** Sets the idle lock: minutes after the last use (1 to 1440), or 0 for off. */
     async function setIdleLock(minutes) {
       // A number, or the digits a <select> gives; nothing else reads as 0.
@@ -1712,7 +1814,7 @@
       });
     }
 
-    return Object.freeze({
+    const instance = {
       status: () => operation(status),
       setup: (pin, options) => operation(() => setup(pin, options)),
       unlock: (pin, options) => operation(() => unlock(pin, options)),
@@ -1731,11 +1833,145 @@
       resolveLogin: (url, options) => operation(() => resolveLogin(url, options)),
       describeCard: (id) => operation(() => describeCard(id)),
       resolveCard: (id) => operation(() => resolveCard(id)),
+      loginForEdit: (id) => operation(() => loginForEdit(id)),
+      cardForEdit: (id) => operation(() => cardForEdit(id)),
+      reveal: (id, kind, field, pin) => operation(() => reveal(id, kind, field, pin)),
       setIdleLock: (minutes) => operation(() => setIdleLock(minutes)),
       legacySummary: () => operation(async () => ok({ legacy: await legacySummary() })),
       convertLegacy: (secret, options) => operation(() => convertLegacy(secret, options)),
       deleteLegacy: (options) => operation(() => deleteLegacy(options)),
       handleAlarm,
+    };
+    instance.servePort = (port) => servePagePort(port, instance, chromeApi());
+    return Object.freeze(instance);
+  }
+
+  // ---- FSB's pages: the 'fsb-vault' port ----------------------------------
+
+  const PORT_NAME = 'fsb-vault';
+  const PAGES = Object.freeze({ VAULT_PAGE: 'vault_page', SIDE_PANEL: 'side_panel' });
+  const PAGE_PATHS = Object.freeze({
+    vault_page: '/ui/control_panel.html',
+    side_panel: '/ui/sidepanel.html',
+  });
+
+  /**
+   * Which of FSB's own pages a port came from, or null for any other
+   * sender: 'side_panel' for ui/sidepanel.html with no tab (Chrome gives a
+   * side panel none), 'vault_page' for ui/control_panel.html in the top
+   * frame of a tab. Both must be this extension's own pages. A page a
+   * website embeds (ui/credential-sheet.html, the offscreen host) or a
+   * content script matches neither.
+   */
+  function pageOfSender(sender, extensionId) {
+    if (!sender || typeof sender !== 'object' || typeof extensionId !== 'string' || !extensionId) return null;
+    if (sender.id !== extensionId) return null;
+    let url;
+    try {
+      url = new URL(String(sender.url || ''));
+    } catch (_error) {
+      return null;
+    }
+    if (url.protocol !== 'chrome-extension:' || url.hostname !== extensionId) return null;
+    if (typeof sender.origin === 'string' && sender.origin !== 'chrome-extension://' + extensionId) return null;
+    if (!sender.tab && url.pathname === PAGE_PATHS.side_panel) return PAGES.SIDE_PANEL;
+    if (sender.tab && sender.frameId === 0 && url.pathname === PAGE_PATHS.vault_page) return PAGES.VAULT_PAGE;
+    return null;
+  }
+
+  const BOTH_PAGES = Object.freeze([PAGES.VAULT_PAGE, PAGES.SIDE_PANEL]);
+  const VAULT_PAGE_ONLY = Object.freeze([PAGES.VAULT_PAGE]);
+
+  function refusedUnconfirmed() {
+    return fail('invalid_request', 'Confirm this first', { reason: 'confirm' });
+  }
+
+  // The calls a page may make, who may make them, and how each one's
+  // arguments reach the service. Arguments are checked by the service.
+  const PAGE_CALLS = Object.freeze({
+    status: { pages: BOTH_PAGES, run: (vault) => vault.status() },
+    unlock: { pages: BOTH_PAGES, run: (vault, args) => vault.unlock(args.pin, { newPin: args.newPin }) },
+    setup: { pages: BOTH_PAGES, run: (vault, args) => vault.setup(args.pin, { keepLegacy: args.keepLegacy === true }) },
+    lock: { pages: BOTH_PAGES, run: (vault) => vault.lock() },
+    changePin: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.changePin(args.currentPin, args.newPin) },
+    reset: { pages: VAULT_PAGE_ONLY, run: (vault, args) => (args.confirm === true ? vault.reset() : refusedUnconfirmed()) },
+    acknowledgeRestore: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.acknowledgeRestore() },
+    listLogins: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.listLogins({ forVaultPage: true }) },
+    listCards: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.listCards({ forVaultPage: true }) },
+    loginForEdit: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.loginForEdit(args.id) },
+    cardForEdit: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.cardForEdit(args.id) },
+    saveLogin: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.saveLogin(args.site, args.login) },
+    updateLogin: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.updateLogin(args.id, args.login) },
+    deleteLogin: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteLogin(args.id) },
+    saveCard: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.saveCard(args.card) },
+    updateCard: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.updateCard(args.id, args.card) },
+    deleteCard: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteCard(args.id) },
+    reveal: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.reveal(args.id, args.kind, args.field, args.pin) },
+    setIdleLock: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.setIdleLock(args.minutes) },
+    legacySummary: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.legacySummary() },
+    convertLegacy: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.convertLegacy(args.secret, { newPin: args.newPin }) },
+    deleteLegacy: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteLegacy({ confirm: args.confirm === true }) },
+  });
+
+  // What a page receives: the result, with a conversion report's lists of
+  // storage keys (they name hosts and card ids) replaced by their counts.
+  function forPage(result) {
+    if (!result || typeof result !== 'object') return result;
+    const out = Object.assign({}, result);
+    for (const name of ['unreadable', 'notConverted']) {
+      if (Array.isArray(out[name])) out[name] = out[name].length;
+    }
+    return out;
+  }
+
+  /**
+   * Serves one call on a port named 'fsb-vault' (see the file comment):
+   * checks the sender, waits for { op, args }, runs it, posts the result
+   * and closes the port. Nothing about the call is logged.
+   */
+  function servePagePort(port, vault, chromeApi) {
+    if (!port || typeof port.postMessage !== 'function' || !port.onMessage) return;
+    const runtime = chromeApi && chromeApi.runtime;
+    const page = pageOfSender(port.sender, runtime && runtime.id);
+    let settled = false;
+    const finish = (reply) => {
+      if (settled) return;
+      settled = true;
+      try {
+        port.postMessage(reply);
+      } catch (_error) {
+        // The page went away.
+      }
+      try {
+        port.disconnect();
+      } catch (_error) {
+        // Already closed.
+      }
+    };
+    if (!page) {
+      finish(fail('untrusted_sender', "Vault calls come only from FSB's own pages"));
+      return;
+    }
+    if (port.onDisconnect && typeof port.onDisconnect.addListener === 'function') {
+      port.onDisconnect.addListener(() => {
+        settled = true;
+      });
+    }
+    let started = false;
+    port.onMessage.addListener((message) => {
+      if (started) return;
+      started = true;
+      const op = message && typeof message === 'object' && typeof message.op === 'string' ? message.op : '';
+      const call = hasOwn(PAGE_CALLS, op) ? PAGE_CALLS[op] : null;
+      if (!call || call.pages.indexOf(page) < 0) {
+        finish(fail('invalid_request', 'That is not a vault call this page can make', { reason: 'op' }));
+        return;
+      }
+      const given = message.args;
+      const args = given && typeof given === 'object' && !Array.isArray(given) ? given : {};
+      Promise.resolve()
+        .then(() => call.run(vault, args))
+        .then((result) => finish(forPage(result)), (error) => finish(failureFrom(error)));
     });
   }
 
@@ -1745,6 +1981,10 @@
     IDLE_LOCK_ALARM,
     MAX_IDLE_LOCK_MINUTES,
     AUTO_ON,
+    PORT_NAME,
+    PAGES,
+    PAGE_CALLS: Object.freeze(Object.keys(PAGE_CALLS)),
+    pageOfSender,
     createVaultService,
   });
 

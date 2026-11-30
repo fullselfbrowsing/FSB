@@ -32,9 +32,9 @@
       "tokenForks": 0
     },
     "extension/ui/options.css": {
-      "colors": 55,
+      "colors": 43,
       "zIndex": 1,
-      "fontFamily": 4,
+      "fontFamily": 3,
       "tokenForks": 3
     },
     "extension/ui/popup.css": {

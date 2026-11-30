@@ -8,7 +8,7 @@ FSB keeps no passwords or cards of its own. Logins and credit cards stay in the 
 
 | Surface | Where | Palette | Shown |
 |---|---|---|---|
-| Vault page | `#vault` in `extension/ui/control_panel.html`; `.vx-*` in `options.css`; `VAULT_VIEWS` in `options.js` | product | in the control panel |
+| Vault page | `#vault` in `extension/ui/control_panel.html`; `extension/ui/vault-page.js`; `.vault-*`, `.credential-*`, `.payment-*` and `.pin-*` in `options.css` | product | in the control panel |
 | Side panel prompts | `showLoginPrompt`, the card check sheet and `vaultRowSpec` in `extension/ui/sidepanel.js`; `.vp` in `sidepanel.css` | product | autopilot only |
 | Vault pill | `extension/content/vault-pill.js` (`.op-*`) | overlay | 1Password work over MCP |
 | Credential sheet | `extension/ui/credential-sheet.html`, `.css`, `.js` (`.os-*`, `.cx-*`) | overlay black | over MCP, when nothing is saved for the site |
@@ -66,13 +66,14 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
 - **Credential sheet.** `#sheet` stays hidden until the worker sends `init`, so a page that embeds the frame itself sees nothing.
   - Type mode: "Sign in"; the site row (lock and host); two 38px fields, "Email or username" and "Password" with an eye button; the "Save to 1Password" switch, or "Not saved · no vault set for new logins"; Cancel and Sign in, 36px; "Use 1Password instead".
   - Add mode: "Add it in 1Password"; the site row; "Save a login for this site in 1Password, then continue."; Cancel and Continue; "Type it here instead".
-- **Vault page** (`#vault`, in place of Passwords and Payments):
-  - The two existing switches, Enable Auto-Login and Enable Saved Payment Methods.
-  - The 1Password card, `#onePasswordPanel`: "Log in to 1Password", an account-name field when needed, and `.vx-path`, a drawing of 1Password, the local server and this browser.
-  - "Move your old FSB vault to 1Password": the old PIN, then batches.
-  - Access: "Vaults FSB may read", "Save new logins to", and under Advanced, "Limit FSB to these vaults".
+- **Vault page** (`#vault`, run by `vault-page.js`, which calls FSB's own vault over the `fsb-vault` port through `vault/vault-page-client.js`):
+  - The two switches, Enable Auto-Login and Enable Saved Payment Methods. Each shows a line when the first saved login or card turned it on.
+  - The status card `#vaultPanel`, in seven states: checking; nothing to set up (Add login, Add card; the first save asks for a PIN); the old FSB vault waiting; locked (one masked PIN field, Forgot PIN, which resets); unlocked (Lock, Change PIN, Delete vault, and the idle lock, off by default); paused (a countdown); unavailable (Try again, and Reset only when the vault file cannot be opened). It also holds the restore notice with Got it, a nudge to replace a 4-digit PIN or one kept from the old vault, and "Save a backup now".
+  - "Bring over your old FSB vault": the old PIN, or its passphrase and then a new PIN, moves the entries in.
   - Three rule cards: Sign-in rules, Card fills, What agents see.
-  - Items: Logins and Cards tabs with counts, search, Refresh, read-only lists. The canvas's Activity log is not built.
+  - Items: Logins and Cards tabs with counts and search; Add, Edit, Delete and Show. Show asks for the PIN again and shows the value as text for 10 seconds, with no copy to the clipboard.
+  - Dialogs: the login and card forms, whose edits start with the secret fields empty and keep what is saved; Choose a PIN (6 or 8 digits, typed twice); Change PIN; a confirm step for deletes and resets.
+  - Every PIN is typed in one masked numeric field, 44px tall (`createPinInput` in `pin-input.js`).
 - **Side panel** (autopilot): "Which account?" when several logins match, a typed "Sign in" form, the "Fill your card?" sheet, and one result row per outcome.
 
 ## States

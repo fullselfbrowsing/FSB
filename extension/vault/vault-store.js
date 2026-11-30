@@ -25,11 +25,13 @@
  *   { id: 'throttle', failures, lockedUntil }
  *       Wrong PINs in a row, and when the next try is allowed (ms).
  *   { id: 'meta', lastExportAt, changesSinceExport, autoEnabled,
- *     idleLockMinutes, restored, legacySettledAt }
+ *     idleLockMinutes, restored, legacySettledAt, legacyPinKeptAt }
  *       Bookkeeping that holds no secret: when the vault was last exported,
  *       how many saves since, which settings the first saves already
- *       turned on, the idle lock (0 is off), restored, and when FSB's
- *       earlier vault last settled for this vault (see vault-service.js).
+ *       turned on, the idle lock (0 is off), restored, when FSB's earlier
+ *       vault last settled for this vault (see vault-service.js), and when
+ *       the vault was made with the earlier vault's own PIN (0 once the
+ *       PIN has changed), so the Vault page can suggest a new one.
  *       restored is null, or { rev, savedAt, detectedAt, acknowledgedAt,
  *       replacedAt } when the newest file did not open and an earlier one
  *       was used: the notice is kept until the person has seen it, and a
@@ -192,6 +194,7 @@
       idleLockMinutes: Math.floor(nonNegative(value.idleLockMinutes)),
       restored: restoredOf(value.restored),
       legacySettledAt: nonNegative(value.legacySettledAt),
+      legacyPinKeptAt: nonNegative(value.legacyPinKeptAt),
     };
   }
 

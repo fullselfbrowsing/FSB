@@ -24,6 +24,7 @@ const SCOPE = [
   'extension/ui/popup.html',
   'extension/ui/popup.js',
   'extension/ui/options.js',
+  'extension/ui/vault-page.js',
   'extension/ui/control_panel.html',
   'extension/ui/onboarding.html',
   'extension/ui/onboarding.js',

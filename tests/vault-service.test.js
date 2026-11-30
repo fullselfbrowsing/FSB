@@ -44,7 +44,15 @@
  *      first saves turn on, the idle lock (and session keys wiped after a
  *      look), raising the PIN key's cost, saves right after a PIN change
  *      or cost raise, and the default instance.
- *   5. Across every run: each vaultChanged message is { action, rev } and
+ *   5. FSB's Vault page: the edit forms (stored text, no secret, a card
+ *      title holding the number read as empty), showing a password, card
+ *      number or security code only with the PIN again (counted and
+ *      paused as unlocking is), and the 'fsb-vault' port: the side panel
+ *      and the Vault page are the only senders served (not a framed copy,
+ *      a page a website embeds, a content script or another extension),
+ *      the side panel's calls are limited, one call per port, reset and
+ *      deleteLegacy need confirm.
+ *   6. Across every run: each vaultChanged message is { action, rev } and
  *      nothing else, and session storage holds fsbVaultKey alone.
  *
  * Run: node tests/vault-service.test.js
@@ -234,6 +242,241 @@ function totpCode(base32, time) {
   const offset = mac[mac.length - 1] & 0x0f;
   const value = (mac.readUInt32BE(offset) & 0x7fffffff) % 1000000;
   return String(value).padStart(6, '0');
+}
+
+// ---- The Vault page's reads, reveal and the page port ---------------------
+
+const EXT = 'fsb-vault-test-extension';
+const ORIGIN = 'chrome-extension://' + EXT;
+const SENDERS = Object.freeze({
+  sidePanel: { id: EXT, url: ORIGIN + '/ui/sidepanel.html', origin: ORIGIN },
+  vaultPage: { id: EXT, url: ORIGIN + '/ui/control_panel.html#vault', origin: ORIGIN, tab: { id: 7 }, frameId: 0 },
+});
+
+function fakePort(sender) {
+  const port = { name: 'fsb-vault', sender, posted: [], disconnected: false, listeners: [], onGone: [] };
+  port.postMessage = (message) => {
+    if (port.disconnected) throw new Error('Attempting to use a disconnected port object');
+    port.posted.push(JSON.parse(JSON.stringify(message)));
+  };
+  port.disconnect = () => {
+    port.disconnected = true;
+  };
+  port.onMessage = { addListener: (fn) => port.listeners.push(fn) };
+  port.onDisconnect = { addListener: (fn) => port.onGone.push(fn) };
+  port.send = (message) => port.listeners.slice().forEach((fn) => fn(message));
+  return port;
+}
+
+async function settled(port) {
+  for (let i = 0; i < 2000 && port.posted.length === 0; i += 1) await new Promise((resolve) => setTimeout(resolve, 1));
+  return port.posted[0];
+}
+
+// One call over the page port, as vault-page-client.js makes it.
+async function portCall(vault, sender, op, args) {
+  const port = fakePort(sender);
+  vault.servePort(port);
+  port.send({ op, args });
+  const reply = await settled(port);
+  return { reply, port };
+}
+
+async function checkPageReads() {
+  console.log("\n--- the Vault page's edit forms ---");
+  const harness = makeHarness();
+  const vault = harness.service;
+  await vault.setup('123456');
+  const login = plain(await vault.saveLogin('https://example.com:8443/login', {
+    username: 'ann', password: 'pw-ann', title: 'Example', notes: 'line one\nline two  ', otp: 'JBSWY3DPEHPK3PXP',
+  }));
+  const form = plain(await vault.loginForEdit(login.id));
+  check(form.ok && form.id === login.id && typeof form.modified === 'number' && sameJson(sortedKeys(form.login),
+    ['allowSubdomains', 'hasOneTimeCode', 'hasPassword', 'notes', 'title', 'url', 'username']),
+  'loginForEdit: the edit form fields');
+  check(form.login.title === 'Example' && form.login.username === 'ann' && form.login.url === 'https://example.com:8443'
+      && form.login.notes === 'line one\nline two  ' && form.login.allowSubdomains === false
+      && form.login.hasPassword === true && form.login.hasOneTimeCode === true,
+  'the stored text as it is (notes keep their line breaks), this host only, a password and a key saved');
+  check(hasNoSecret(form), 'loginForEdit holds no password and no one-time-code key');
+  check(errorCode(await vault.loginForEdit('0'.repeat(32))) === 'credential_not_found'
+      && errorCode(await vault.loginForEdit('nope')) === 'credential_not_found', 'an unknown login is credential_not_found');
+
+  const listed = plain(await vault.listLogins({ forVaultPage: true }));
+  check(sameJson(listed.logins[0].sites, ['https://example.com:8443']) && listed.logins[0].exactOnly === true,
+    'the Vault page list carries each saved website with its scheme and port');
+  check(plain(await vault.listLogins()).logins.every((item) => !('sites' in item) && !('exactOnly' in item)),
+    'the agent list does not');
+
+  const card = plain(await vault.saveCard({
+    nickname: 'Travel', cardholderName: 'Ann Example', cardNumber: '4242424242424242', expiryMonth: '7', expiryYear: '2031',
+    cvv: '123', billingName: 'Ann E', addressLine1: '1 Main St', city: 'Springfield', stateRegion: 'IL', postalCode: '12345', country: 'US',
+  }));
+  const cardForm = plain(await vault.cardForEdit(card.id));
+  check(cardForm.ok && sameJson(cardForm.card, {
+    nickname: 'Travel', cardholderName: 'Ann Example', expiryMonth: '07', expiryYear: '2031', billingName: 'Ann E',
+    addressLine1: '1 Main St', addressLine2: '', city: 'Springfield', stateRegion: 'IL', postalCode: '12345', country: 'US',
+    cardBrand: 'visa', last4: '4242', hasCvv: true, hasPin: false,
+  }), 'cardForEdit: every value the card modal edits, the brand and last four, and whether a security code is saved');
+  check(hasNoSecret(cardForm) && !JSON.stringify(cardForm).includes('"123"'), 'cardForEdit holds no number and no security code');
+  const hidden = plain(await vault.saveCard({ nickname: '4242 4242 4242 4242', cardholderName: '4242-4242-4242-4242', cardNumber: '4242424242424242', expiryMonth: '1', expiryYear: '2030' }));
+  const scrubbed = plain(await vault.cardForEdit(hidden.id)).card;
+  check(scrubbed.nickname === '' && scrubbed.cardholderName === '' && scrubbed.hasCvv === false,
+    'a title or holder that holds the card number reads as empty, so it never shows without the PIN');
+  check(errorCode(await vault.cardForEdit(login.id)) === 'payment_method_not_found'
+      && errorCode(await vault.loginForEdit(card.id)) === 'credential_not_found', 'logins and cards are never mixed up');
+  await vault.lock();
+  check(errorCode(await vault.loginForEdit(login.id)) === 'vault_locked' && errorCode(await vault.cardForEdit(card.id)) === 'vault_locked',
+    'locked: vault_locked');
+}
+
+async function checkReveal() {
+  console.log('\n--- showing a saved secret needs the PIN again ---');
+  const harness = makeHarness();
+  const vault = harness.service;
+  await vault.setup('123456');
+  const login = plain(await vault.saveLogin('https://example.com', { username: 'ann', password: 'pw-ann' }));
+  const card = plain(await vault.saveCard({ cardNumber: '4242424242424242', expiryMonth: '7', expiryYear: '2031', cvv: '737' }));
+
+  const shown = plain(await vault.reveal(login.id, 'login', 'password', '123456'));
+  check(shown.ok && sameJson(shown, { ok: true, id: login.id, field: 'password', value: 'pw-ann' }), 'the right PIN shows the password');
+  check(plain(await vault.reveal(card.id, 'card', 'cardNumber', '123456')).value === '4242424242424242'
+      && plain(await vault.reveal(card.id, 'card', 'cvv', '123456')).value === '737', 'and the card number and security code');
+
+  const runs = argon2.runs;
+  for (const [kind, field] of [['login', 'notes'], ['login', 'otp'], ['card', 'pin'], ['card', 'password'], ['note', 'password'], [undefined, undefined]]) {
+    check(plain(await vault.reveal(login.id, kind, field, '123456')).reason === 'field', 'nothing else is shown: ' + kind + '/' + field);
+  }
+  check(errorCode(await vault.reveal('0'.repeat(32), 'login', 'password', '123456')) === 'credential_not_found'
+      && errorCode(await vault.reveal(login.id, 'card', 'cvv', '123456')) === 'payment_method_not_found',
+  'an unknown entry is not found');
+  check(plain(await vault.reveal(login.id, 'login', 'password', '12345')).reason === 'pin', 'a PIN of the wrong length is refused');
+  check(argon2.runs === runs && (await vault.status()).attemptsLeft === 5, 'and none of these ran Argon2 or counted a try');
+
+  const wrong = plain(await vault.reveal(login.id, 'login', 'password', '654321'));
+  check(wrong.errorCode === 'vault_bad_pin' && wrong.attemptsLeft === 4 && !('value' in wrong) && hasNoSecret(wrong),
+    'a wrong PIN shows nothing and counts as an unlock try');
+  for (let i = 0; i < 4; i += 1) await vault.reveal(login.id, 'login', 'password', '654321');
+  const paused = plain(await vault.reveal(login.id, 'login', 'password', '123456'));
+  check(paused.errorCode === 'vault_unlock_throttled' && paused.retryAfterMs > 0 && !('value' in paused),
+    'after five wrong PINs even the right one waits, as unlocking does');
+  check((await vault.status()).state === 'unlocked', 'and the vault stays unlocked meanwhile');
+  clock.now += paused.retryAfterMs;
+  check(plain(await vault.reveal(login.id, 'login', 'password', '123456')).value === 'pw-ann'
+      && (await vault.status()).attemptsLeft === 5, 'the right PIN after the wait shows it and clears the count');
+
+  await vault.lock();
+  const runsLocked = argon2.runs;
+  check(errorCode(await vault.reveal(login.id, 'login', 'password', '123456')) === 'vault_locked' && argon2.runs === runsLocked,
+    'locked: vault_locked, before any PIN check');
+}
+
+async function checkPagePort() {
+  console.log('\n--- the page port: who may call, and what ---');
+  const sample = {
+    sidePanel: SENDERS.sidePanel,
+    vaultPage: SENDERS.vaultPage,
+    vaultPageAtRoot: { id: EXT, url: ORIGIN + '/ui/control_panel.html', tab: { id: 7 }, frameId: 0 },
+  };
+  for (const [label, sender, expected] of [
+    ['the side panel', sample.sidePanel, 'side_panel'],
+    ['the Vault page', sample.vaultPage, 'vault_page'],
+    ['the Vault page with no hash or origin', sample.vaultPageAtRoot, 'vault_page'],
+    ['the side panel opened in a tab', { id: EXT, url: ORIGIN + '/ui/sidepanel.html', tab: { id: 7 }, frameId: 0 }, null],
+    ['the Vault page in a frame', Object.assign({}, sample.vaultPage, { frameId: 2 }), null],
+    ['the Vault page without a tab', { id: EXT, url: ORIGIN + '/ui/control_panel.html', origin: ORIGIN }, null],
+    ['the Vault page with no frame id', { id: EXT, url: ORIGIN + '/ui/control_panel.html', tab: { id: 7 } }, null],
+    ['the credential sheet a website embeds', { id: EXT, url: ORIGIN + '/ui/credential-sheet.html', origin: ORIGIN, tab: { id: 7, url: 'https://evil.example/' }, frameId: 3 }, null],
+    ['the credential sheet opened as a tab', { id: EXT, url: ORIGIN + '/ui/credential-sheet.html', tab: { id: 7 }, frameId: 0 }, null],
+    ['the offscreen host', { id: EXT, url: ORIGIN + '/offscreen/lattice-host.html', origin: ORIGIN }, null],
+    ['the popup', { id: EXT, url: ORIGIN + '/ui/popup.html', origin: ORIGIN }, null],
+    ['a content script', { id: EXT, url: 'https://example.com/login', origin: 'https://example.com', tab: { id: 7 }, frameId: 0 }, null],
+    ['another extension', { id: 'other-extension', url: 'chrome-extension://other-extension/ui/control_panel.html', tab: { id: 7 }, frameId: 0 }, null],
+    ['an extension page of another id with ours as sender id', { id: EXT, url: 'chrome-extension://other-extension/ui/sidepanel.html' }, null],
+    ['a mismatched origin', Object.assign({}, sample.sidePanel, { origin: 'https://evil.example' }), null],
+    ['a look-alike path', { id: EXT, url: ORIGIN + '/ui/sidepanel.html.evil' }, null],
+    ['a path one level down', { id: EXT, url: ORIGIN + '/x/ui/sidepanel.html' }, null],
+    ['no url', { id: EXT }, null],
+    ['no sender', undefined, null],
+  ]) {
+    check(serviceApi.pageOfSender(sender, EXT) === expected, label + ' -> ' + expected);
+  }
+  check(serviceApi.pageOfSender(sample.sidePanel, '') === null && serviceApi.pageOfSender(sample.sidePanel, undefined) === null,
+    'with no extension id nothing is trusted');
+
+  const harness = makeHarness();
+  const vault = harness.service;
+  check(serviceApi.PORT_NAME === 'fsb-vault', "the port is named 'fsb-vault'");
+
+  const refused = fakePort({ id: EXT, url: 'https://example.com/', tab: { id: 7 }, frameId: 0 });
+  vault.servePort(refused);
+  check(refused.disconnected && refused.posted.length === 1 && refused.posted[0].errorCode === 'untrusted_sender'
+      && refused.listeners.length === 0, 'an untrusted sender gets untrusted_sender, the port is closed and no call is read');
+
+  const fresh = await portCall(vault, SENDERS.vaultPage, 'status');
+  check(fresh.reply.ok && fresh.reply.state === 'none' && fresh.port.disconnected, 'one call per port: the reply, then the port closes');
+  const made = await portCall(vault, SENDERS.vaultPage, 'setup', { pin: '123456' });
+  check(made.reply.ok && made.reply.created === true, 'the Vault page sets up the vault over the port');
+  const saved = await portCall(vault, SENDERS.vaultPage, 'saveLogin', { site: 'https://example.com', login: { username: 'ann', password: 'pw-ann', ignored: 'x' } });
+  check(saved.reply.ok && saved.reply.created && hasNoSecret(saved.reply), 'saveLogin over the port answers with metadata only');
+  const list = await portCall(vault, SENDERS.vaultPage, 'listLogins');
+  check(list.reply.ok && list.reply.logins.length === 1 && typeof list.reply.logins[0].modified === 'number' && hasNoSecret(list.reply),
+    'listLogins over the port is the Vault page list');
+  const shown = await portCall(vault, SENDERS.vaultPage, 'reveal', { id: saved.reply.id, kind: 'login', field: 'password', pin: '123456' });
+  check(shown.reply.value === 'pw-ann', 'reveal answers the Vault page');
+
+  const sideStatus = await portCall(vault, SENDERS.sidePanel, 'status');
+  check(sideStatus.reply.ok && sideStatus.reply.state === 'unlocked', 'the side panel reads the status');
+  for (const op of ['reveal', 'listLogins', 'listCards', 'loginForEdit', 'saveLogin', 'updateLogin', 'deleteLogin', 'saveCard',
+    'reset', 'changePin', 'deleteLegacy', 'convertLegacy', 'acknowledgeRestore', 'setIdleLock']) {
+    const side = await portCall(vault, SENDERS.sidePanel, op, { id: saved.reply.id, kind: 'login', field: 'password', pin: '123456', confirm: true });
+    check(side.reply.ok === false && side.reply.errorCode === 'invalid_request' && side.reply.reason === 'op' && hasNoSecret(side.reply),
+      'the side panel may not call ' + op);
+  }
+  check((await vault.listLogins()).logins.length === 1 && (await vault.status()).state === 'unlocked', 'and none of those calls ran');
+  for (const message of [{ op: 'nope' }, { op: 'constructor' }, { op: '__proto__' }, { op: 'servePort' }, { op: 'resolveLogin', args: { url: 'https://example.com' } },
+    { op: 'resolveCard' }, { op: 'describeCard' }, { op: 'handleAlarm' }, null, 'status', { args: {} }]) {
+    const port = fakePort(SENDERS.vaultPage);
+    vault.servePort(port);
+    port.send(message);
+    const reply = await settled(port);
+    check(reply.errorCode === 'invalid_request' && hasNoSecret(reply), 'not a page call: ' + JSON.stringify(message));
+  }
+
+  const notConfirmed = await portCall(vault, SENDERS.vaultPage, 'reset', {});
+  check(notConfirmed.reply.reason === 'confirm' && (await vault.status()).state === 'unlocked', 'reset needs confirm: true');
+  const deleteLegacy = await portCall(vault, SENDERS.vaultPage, 'deleteLegacy', { confirm: 'yes' });
+  check(deleteLegacy.reply.reason === 'confirm', 'so does deleteLegacy');
+
+  // A second message on the same port runs nothing.
+  const twice = fakePort(SENDERS.vaultPage);
+  vault.servePort(twice);
+  twice.send({ op: 'status' });
+  twice.send({ op: 'reset', args: { confirm: true } });
+  await settled(twice);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  check(twice.posted.length === 1 && (await vault.status()).state === 'unlocked', 'a port serves its first call only');
+
+  // A page that closes before the answer: the call finishes, nothing is posted.
+  const gone = fakePort(SENDERS.vaultPage);
+  vault.servePort(gone);
+  gone.send({ op: 'lock' });
+  gone.disconnected = true;
+  gone.onGone.forEach((fn) => fn());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  check(gone.posted.length === 0 && (await vault.status()).state === 'locked', 'a page that left gets nothing posted, and the call still ran');
+
+  const lockedReveal = await portCall(vault, SENDERS.vaultPage, 'reveal', { id: saved.reply.id, kind: 'login', field: 'password', pin: '123456' });
+  check(lockedReveal.reply.errorCode === 'vault_locked', 'reveal of a locked vault: vault_locked');
+  const sideUnlock = await portCall(vault, SENDERS.sidePanel, 'unlock', { pin: '123456' });
+  check(sideUnlock.reply.ok && sideUnlock.reply.state === 'unlocked', 'the side panel unlocks');
+  const sideLock = await portCall(vault, SENDERS.sidePanel, 'lock');
+  check(sideLock.reply.ok && sideLock.reply.state === 'locked', 'and locks');
+
+  const pageCalls = plain(serviceApi.PAGE_CALLS).slice().sort();
+  check(sameJson(pageCalls, ['acknowledgeRestore', 'cardForEdit', 'changePin', 'convertLegacy', 'deleteCard', 'deleteLegacy', 'deleteLogin',
+    'listCards', 'listLogins', 'legacySummary', 'lock', 'loginForEdit', 'reset', 'reveal', 'saveCard', 'saveLogin', 'setIdleLock', 'setup',
+    'status', 'unlock', 'updateCard', 'updateLogin'].sort()), 'the page calls are exactly these; fills are not among them');
 }
 
 // ---- 1. Production constants ---------------------------------------------
@@ -525,11 +768,12 @@ async function checkStore() {
   check(plain(await store.readMeta()).restored === null, 'the next new file clears a seen notice');
   await store.updateMeta((meta) => Object.assign(meta, { restored: { rev: 'x' } }));
   check(plain(await store.readMeta()).restored === null, 'a damaged restore notice reads as none');
-  await store.updateMeta((meta) => Object.assign(meta, { idleLockMinutes: 15, lastExportAt: 5, autoEnabled: { enableLogin: 9 }, restored: { rev: 4 }, legacySettledAt: 7 }));
+  await store.updateMeta((meta) => Object.assign(meta, { idleLockMinutes: 15, lastExportAt: 5, autoEnabled: { enableLogin: 9 }, restored: { rev: 4 }, legacySettledAt: 7, legacyPinKeptAt: 8 }));
   check(plain(await store.readMeta()).legacySettledAt === 7, 'meta keeps when the earlier vault settled');
+  check(plain(await store.readMeta()).legacyPinKeptAt === 8, "meta keeps when the vault took the earlier vault's PIN");
   await store.deleteVault();
   check(sameJson(idb.keys(DB, STORE), ['meta']) && sameJson(plain(await store.readMeta()), {
-    id: 'meta', lastExportAt: 0, changesSinceExport: 0, autoEnabled: {}, idleLockMinutes: 15, restored: null, legacySettledAt: 0,
+    id: 'meta', lastExportAt: 0, changesSinceExport: 0, autoEnabled: {}, idleLockMinutes: 15, restored: null, legacySettledAt: 0, legacyPinKeptAt: 0,
   }), 'deleting the vault removes it, its head and the throttle, and meta keeps only the idle lock');
   check((await store.readRev()) === null, 'with no head left');
 
@@ -1521,6 +1765,9 @@ async function main() {
   await checkIdleLock();
   await checkKdfUpgrade();
   await checkDefaultInstance();
+  await checkPageReads();
+  await checkReveal();
+  await checkPagePort();
   checkAcrossRuns();
 
   console.log(`\nvault-service: ${passed} passed, ${failed} failed`);
