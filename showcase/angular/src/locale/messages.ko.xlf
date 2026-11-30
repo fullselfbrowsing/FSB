@@ -8483,8 +8483,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.4" datatype="html">
-        <source>The vault stays on this device. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> does not sync it or back it up anywhere, and sends no part of it to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s servers. The only vault details that leave the extension are the ones agents see, listed under Saved Logins and Saved Payment Cards below, and only when an agent asks for them</source>
-        <target state="translated">보관함은 이 기기에 머뭅니다. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>는 보관함을 동기화하거나 어디에도 백업하지 않으며, 그 어떤 부분도 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 서버로 보내지 않습니다. 확장 프로그램 밖으로 나가는 보관함 정보는 에이전트가 볼 수 있는 정보뿐이며, 이는 아래 '저장된 로그인 정보'와 '저장된 결제 카드'에 나와 있고 에이전트가 요청할 때만 전달됩니다</target>
+        <source>The vault stays on this device. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> does not sync it or back it up anywhere, and sends no part of it to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s servers. Apart from the values <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> fills into pages and the files you export, the only vault details that leave the extension are the ones agents see, listed under Saved Logins and Saved Payment Cards below</source>
+        <target state="translated">보관함은 이 기기에 머뭅니다. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>는 보관함을 동기화하거나 어디에도 백업하지 않으며, 그 어떤 부분도 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 서버로 보내지 않습니다. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>가 페이지에 입력하는 값과 사용자가 내보내는 파일을 제외하면, 확장 프로그램 밖으로 나가는 보관함 정보는 에이전트가 볼 수 있는 정보뿐이며, 이는 아래 '저장된 로그인 정보'와 '저장된 결제 카드'에 나와 있습니다</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">143,144</context>
@@ -8507,8 +8507,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.7" datatype="html">
-        <source>On the Vault page, showing a saved password, card number or security code asks for your PIN again. The value is shown for about 10 seconds and is never copied to the clipboard</source>
-        <target state="translated">'보관함' 페이지에서 저장된 비밀번호, 카드 번호 또는 보안 코드를 표시하려면 PIN을 다시 입력해야 합니다. 값은 약 10초 동안 표시되며 클립보드에는 절대 복사되지 않습니다</target>
+        <source>On the Vault page, showing a saved password or card number asks for your PIN again. The value is shown for about 10 seconds and is never copied to the clipboard</source>
+        <target state="translated">'보관함' 페이지에서 저장된 비밀번호나 카드 번호를 표시하려면 PIN을 다시 입력해야 합니다. 값은 약 10초 동안 표시되며 클립보드에는 절대 복사되지 않습니다</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">146,147</context>
@@ -8523,8 +8523,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.9" datatype="html">
-        <source>If you used the vault in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or earlier, its logins and cards move into the new vault on this device when you enter the old vault&apos;s PIN or passphrase, and a vault converted with a PIN keeps that PIN unless you choose another. The old entries in <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> are erased only after the new vault is read back and holds every one of them; entries that cannot be read stay where they were until you delete the old vault</source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 이하 버전의 보관함을 사용했다면, 이전 보관함의 PIN이나 암호 문구를 입력할 때 그 로그인 정보와 카드가 이 기기에서 새 보관함으로 옮겨지며, PIN으로 변환된 보관함은 다른 PIN을 고르지 않는 한 그 PIN을 그대로 씁니다. <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>에 있는 이전 항목은 새 보관함을 다시 읽어 모든 항목이 들어 있음을 확인한 후에만 지워지며, 읽을 수 없는 항목은 이전 보관함을 삭제할 때까지 그대로 남습니다</target>
+        <source>If you used the vault in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or earlier, its logins and cards move into the new vault on this device when you enter the old vault&apos;s PIN or passphrase, or, if the old vault had no PIN, when you set up the new one, and a vault converted with a PIN keeps that PIN unless you choose another. The old entries in <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> are erased only after the new vault is read back and holds every one of them; entries that cannot be read stay where they were until you delete the old vault</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 이하 버전의 보관함을 사용했다면, 이전 보관함의 PIN이나 암호 문구를 입력할 때(이전 보관함에 PIN이 없었다면 새 보관함을 설정할 때) 그 로그인 정보와 카드가 이 기기에서 새 보관함으로 옮겨지며, PIN으로 변환된 보관함은 다른 PIN을 고르지 않는 한 그 PIN을 그대로 씁니다. <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>에 있는 이전 항목은 새 보관함을 다시 읽어 모든 항목이 들어 있음을 확인한 후에만 지워지며, 읽을 수 없는 항목은 이전 보관함을 삭제할 때까지 그대로 남습니다</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">148,149</context>
@@ -8611,8 +8611,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.autoPasswords.li.8" datatype="html">
-        <source>Saving your first login turns on Enable Auto-Login, so autopilot can sign in with the logins you save. It turns on only once for each vault: if you turn it off on the Vault page, it stays off</source>
-        <target state="translated">첫 로그인 정보를 저장하면 '자동 로그인 사용'이 켜져, 오토파일럿이 저장한 로그인 정보로 로그인할 수 있습니다. 보관함마다 한 번만 켜지므로 '보관함' 페이지에서 끄면 꺼진 상태로 유지됩니다</target>
+        <source>Saving or importing your first login, or moving one over from the old vault, turns on Enable Auto-Login, so autopilot can sign in with the logins you save. It turns on only once for each vault: if you turn it off on the Vault page, it stays off</source>
+        <target state="translated">첫 로그인 정보를 저장하거나 가져오거나 이전 보관함에서 옮기면 '자동 로그인 사용'이 켜져, 오토파일럿이 저장한 로그인 정보로 로그인할 수 있습니다. 보관함마다 한 번만 켜지므로 '보관함' 페이지에서 끄면 꺼진 상태로 유지됩니다</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">163,166</context>
@@ -8683,8 +8683,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.paymentMethods.li.7" datatype="html">
-        <source>Saving your first card turns on Enable Saved Payment Methods, once for each vault. While it is off, no saved card is listed or filled</source>
-        <target state="translated">첫 카드를 저장하면 '저장된 결제 수단 사용'이 보관함마다 한 번 켜집니다. 꺼져 있는 동안에는 저장된 카드가 목록에 표시되거나 입력되지 않습니다</target>
+        <source>Saving or importing your first card, or moving one over from the old vault, turns on Enable Saved Payment Methods, once for each vault. While it is off, no saved card is listed or filled</source>
+        <target state="translated">첫 카드를 저장하거나 가져오거나 이전 보관함에서 옮기면 '저장된 결제 수단 사용'이 보관함마다 한 번 켜집니다. 꺼져 있는 동안에는 저장된 카드가 목록에 표시되거나 입력되지 않습니다</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">176,179</context>

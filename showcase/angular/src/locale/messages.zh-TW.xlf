@@ -8483,8 +8483,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.4" datatype="html">
-        <source>The vault stays on this device. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> does not sync it or back it up anywhere, and sends no part of it to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s servers. The only vault details that leave the extension are the ones agents see, listed under Saved Logins and Saved Payment Cards below, and only when an agent asks for them</source>
-        <target state="translated">保險庫留在此裝置上。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 不會同步它或在任何地方備份它，也不會把它的任何部分傳送到 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 的伺服器。離開擴充套件的保險庫資訊只有代理能看到的那些內容（見下方「已儲存的登入資訊」與「已儲存的付款卡片」），而且只在代理要求時才會傳送</target>
+        <source>The vault stays on this device. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> does not sync it or back it up anywhere, and sends no part of it to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s servers. Apart from the values <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> fills into pages and the files you export, the only vault details that leave the extension are the ones agents see, listed under Saved Logins and Saved Payment Cards below</source>
+        <target state="translated">保險庫留在此裝置上。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 不會同步它或在任何地方備份它，也不會把它的任何部分傳送到 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 的伺服器。除了 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 填入頁面的值和你匯出的檔案之外，離開擴充套件的保險庫資訊只有代理能看到的那些內容（見下方「已儲存的登入資訊」與「已儲存的付款卡片」）</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">143,144</context>
@@ -8507,8 +8507,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.7" datatype="html">
-        <source>On the Vault page, showing a saved password, card number or security code asks for your PIN again. The value is shown for about 10 seconds and is never copied to the clipboard</source>
-        <target state="translated">在「保險庫」頁面顯示已儲存的密碼、卡號或安全碼時，需要再次輸入你的 PIN。該值會顯示約 10 秒，且絕不會被複製到剪貼簿</target>
+        <source>On the Vault page, showing a saved password or card number asks for your PIN again. The value is shown for about 10 seconds and is never copied to the clipboard</source>
+        <target state="translated">在「保險庫」頁面顯示已儲存的密碼或卡號時，需要再次輸入你的 PIN。該值會顯示約 10 秒，且絕不會被複製到剪貼簿</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">146,147</context>
@@ -8523,8 +8523,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.9" datatype="html">
-        <source>If you used the vault in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or earlier, its logins and cards move into the new vault on this device when you enter the old vault&apos;s PIN or passphrase, and a vault converted with a PIN keeps that PIN unless you choose another. The old entries in <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> are erased only after the new vault is read back and holds every one of them; entries that cannot be read stay where they were until you delete the old vault</source>
-        <target state="translated">如果你在 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 或更早版本中使用過保險庫，當你輸入舊保險庫的 PIN 或密碼片語時，其中的登入資訊和卡片會在此裝置上移至新保險庫；以 PIN 轉換的保險庫會繼續使用該 PIN，除非你另選一組。<x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 中的舊項目只有在重新讀取新保險庫並確認其中包含每一筆之後才會被清除；無法讀取的項目會留在原處，直到你刪除舊保險庫</target>
+        <source>If you used the vault in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or earlier, its logins and cards move into the new vault on this device when you enter the old vault&apos;s PIN or passphrase, or, if the old vault had no PIN, when you set up the new one, and a vault converted with a PIN keeps that PIN unless you choose another. The old entries in <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> are erased only after the new vault is read back and holds every one of them; entries that cannot be read stay where they were until you delete the old vault</source>
+        <target state="translated">如果你在 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 或更早版本中使用過保險庫，當你輸入舊保險庫的 PIN 或密碼片語時（如果舊保險庫沒有 PIN，則在你設定新保險庫時），其中的登入資訊和卡片會在此裝置上移至新保險庫；以 PIN 轉換的保險庫會繼續使用該 PIN，除非你另選一組。<x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 中的舊項目只有在重新讀取新保險庫並確認其中包含每一筆之後才會被清除；無法讀取的項目會留在原處，直到你刪除舊保險庫</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">148,149</context>
@@ -8611,8 +8611,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.autoPasswords.li.8" datatype="html">
-        <source>Saving your first login turns on Enable Auto-Login, so autopilot can sign in with the logins you save. It turns on only once for each vault: if you turn it off on the Vault page, it stays off</source>
-        <target state="translated">儲存第一筆登入資訊時會開啟「啟用自動登入」，讓自動駕駛模式可以使用你儲存的登入資訊登入。每個保險庫只會自動開啟一次：如果你在「保險庫」頁面將其關閉，它會保持關閉</target>
+        <source>Saving or importing your first login, or moving one over from the old vault, turns on Enable Auto-Login, so autopilot can sign in with the logins you save. It turns on only once for each vault: if you turn it off on the Vault page, it stays off</source>
+        <target state="translated">儲存或匯入第一筆登入資訊，或從舊保險庫移入登入資訊時會開啟「啟用自動登入」，讓自動駕駛模式可以使用你儲存的登入資訊登入。每個保險庫只會自動開啟一次：如果你在「保險庫」頁面將其關閉，它會保持關閉</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">163,166</context>
@@ -8683,8 +8683,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.paymentMethods.li.7" datatype="html">
-        <source>Saving your first card turns on Enable Saved Payment Methods, once for each vault. While it is off, no saved card is listed or filled</source>
-        <target state="translated">儲存第一張卡片時會開啟「啟用已儲存的付款方式」，每個保險庫只開啟一次。該設定關閉期間，不會列出或填入任何已儲存的卡片</target>
+        <source>Saving or importing your first card, or moving one over from the old vault, turns on Enable Saved Payment Methods, once for each vault. While it is off, no saved card is listed or filled</source>
+        <target state="translated">儲存或匯入第一張卡片，或從舊保險庫移入卡片時會開啟「啟用已儲存的付款方式」，每個保險庫只開啟一次。該設定關閉期間，不會列出或填入任何已儲存的卡片</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">176,179</context>

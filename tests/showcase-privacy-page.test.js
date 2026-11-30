@@ -395,10 +395,15 @@ check('the September 29 archive carries no nested i18n markers',
       li3.includes('copies your browser profile') && li3.includes('never wiped'),
     'vault.li.3 must say what a PIN does not protect against');
   const li4 = unit('vault.li.4');
+  // Filled values reach the page and exports leave as files, so the
+  // sentence names both before what agents see (no "only when an agent
+  // asks": autopilot's sign-in fills without one asking).
   check('the vault does not sync and nothing of it goes to FSB servers',
     li4.includes('stays on this device') && li4.includes('does not sync') &&
-      li4.includes("sends no part of it to FSB's servers") && li4.includes('only when an agent asks'),
-    'vault.li.4 must say the vault is never synced or sent, apart from what agents see');
+      li4.includes("sends no part of it to FSB's servers") &&
+      li4.includes('Apart from the values FSB fills into pages and the files you export') &&
+      li4.includes('the only vault details that leave the extension are the ones agents see') && !li4.includes('only when an agent asks'),
+    'vault.li.4 must say the vault is never synced or sent, apart from fills, exports and what agents see');
   const li5 = unit('vault.li.5');
   check('an export is a .kdbx file with its own password, made after the PIN, and FSB keeps neither',
     li5.includes('.kdbx') && li5.includes('password of its own') && li5.includes('at least 14 characters') &&
@@ -410,8 +415,11 @@ check('the September 29 archive carries no nested i18n markers',
       li6.includes('keeps neither the password nor the file itself') && li6.includes('which of its groups agents may use'),
     'vault.li.6 must describe what an import stores and who can use it');
   const li7 = unit('vault.li.7');
+  // The Vault page shows a password or a card number; it has no Show
+  // button for a security code.
   check('showing a saved secret needs the PIN again and never copies it',
-    li7.includes('asks for your PIN again') && li7.includes('about 10 seconds') && li7.includes('never copied to the clipboard'),
+    li7.includes('showing a saved password or card number') && !li7.includes('security code') &&
+      li7.includes('asks for your PIN again') && li7.includes('about 10 seconds') && li7.includes('never copied to the clipboard'),
     'vault.li.7 must describe the Vault page reveal');
   const li8 = unit('vault.li.8');
   check('FSB cannot recover a forgotten PIN, and deletes reach the earlier versions after two saves',
@@ -421,6 +429,7 @@ check('the September 29 archive carries no nested i18n markers',
   const conversion = unit('vault.li.9');
   check('the old vault converts with its PIN kept, and its entries are erased only once the new vault holds them',
     conversion.includes('v0.9.95 or earlier') && conversion.includes('keeps that PIN') &&
+      conversion.includes('if the old vault had no PIN, when you set up the new one') &&
       conversion.includes('chrome.storage.local') && conversion.includes('holds every one of them') &&
       conversion.includes('cannot be read stay where they were'),
     'vault.li.9 must describe the conversion of the old vault');
@@ -457,7 +466,8 @@ check('the September 29 archive carries no nested i18n markers',
       guard.includes('does not yet check'),
     'autoPasswords.li.7 must say what the read guard covers and what it does not');
   check('the first saved login turns on Enable Auto-Login once',
-    unit('autoPasswords.li.8').includes('turns on Enable Auto-Login') && unit('autoPasswords.li.8').includes('only once for each vault'),
+    unit('autoPasswords.li.8').includes('turns on Enable Auto-Login') && unit('autoPasswords.li.8').includes('only once for each vault') &&
+      unit('autoPasswords.li.8').includes('Saving or importing your first login, or moving one over from the old vault'),
     'the logins section must disclose the switch the first save turns on');
 
   check('the cards section is Saved Payment Cards',
@@ -480,7 +490,8 @@ check('the September 29 archive carries no nested i18n markers',
     unit('paymentMethods.li.6').includes('is optional') && unit('paymentMethods.li.6').includes('encrypted in the vault'),
     'the cards section must say the CVV is optional');
   check('the first saved card turns on Enable Saved Payment Methods once',
-    unit('paymentMethods.li.7').includes('turns on Enable Saved Payment Methods') && unit('paymentMethods.li.7').includes('no saved card is listed or filled'),
+    unit('paymentMethods.li.7').includes('turns on Enable Saved Payment Methods') && unit('paymentMethods.li.7').includes('no saved card is listed or filled') &&
+      unit('paymentMethods.li.7').includes('Saving or importing your first card, or moving one over from the old vault'),
     'the cards section must disclose the switch the first card turns on');
 
   check('the External Services list no longer has the password manager bullet',

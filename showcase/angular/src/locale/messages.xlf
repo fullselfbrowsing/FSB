@@ -7448,7 +7448,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.4" datatype="html">
-        <source>The vault stays on this device. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> does not sync it or back it up anywhere, and sends no part of it to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s servers. The only vault details that leave the extension are the ones agents see, listed under Saved Logins and Saved Payment Cards below, and only when an agent asks for them</source>
+        <source>The vault stays on this device. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> does not sync it or back it up anywhere, and sends no part of it to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s servers. Apart from the values <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> fills into pages and the files you export, the only vault details that leave the extension are the ones agents see, listed under Saved Logins and Saved Payment Cards below</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">143,144</context>
@@ -7469,7 +7469,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.7" datatype="html">
-        <source>On the Vault page, showing a saved password, card number or security code asks for your PIN again. The value is shown for about 10 seconds and is never copied to the clipboard</source>
+        <source>On the Vault page, showing a saved password or card number asks for your PIN again. The value is shown for about 10 seconds and is never copied to the clipboard</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">146,147</context>
@@ -7483,7 +7483,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.9" datatype="html">
-        <source>If you used the vault in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or earlier, its logins and cards move into the new vault on this device when you enter the old vault&apos;s PIN or passphrase, and a vault converted with a PIN keeps that PIN unless you choose another. The old entries in <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> are erased only after the new vault is read back and holds every one of them; entries that cannot be read stay where they were until you delete the old vault</source>
+        <source>If you used the vault in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or earlier, its logins and cards move into the new vault on this device when you enter the old vault&apos;s PIN or passphrase, or, if the old vault had no PIN, when you set up the new one, and a vault converted with a PIN keeps that PIN unless you choose another. The old entries in <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> are erased only after the new vault is read back and holds every one of them; entries that cannot be read stay where they were until you delete the old vault</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">148,149</context>
@@ -7560,7 +7560,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.autoPasswords.li.8" datatype="html">
-        <source>Saving your first login turns on Enable Auto-Login, so autopilot can sign in with the logins you save. It turns on only once for each vault: if you turn it off on the Vault page, it stays off</source>
+        <source>Saving or importing your first login, or moving one over from the old vault, turns on Enable Auto-Login, so autopilot can sign in with the logins you save. It turns on only once for each vault: if you turn it off on the Vault page, it stays off</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">163,166</context>
@@ -7623,7 +7623,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.paymentMethods.li.7" datatype="html">
-        <source>Saving your first card turns on Enable Saved Payment Methods, once for each vault. While it is off, no saved card is listed or filled</source>
+        <source>Saving or importing your first card, or moving one over from the old vault, turns on Enable Saved Payment Methods, once for each vault. While it is off, no saved card is listed or filled</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">176,179</context>

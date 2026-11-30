@@ -8483,8 +8483,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.4" datatype="html">
-        <source>The vault stays on this device. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> does not sync it or back it up anywhere, and sends no part of it to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s servers. The only vault details that leave the extension are the ones agents see, listed under Saved Logins and Saved Payment Cards below, and only when an agent asks for them</source>
-        <target state="translated">保管庫はこのデバイスから出ません。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> は保管庫を同期せず、どこにもバックアップせず、そのどの部分も <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> のサーバーへ送信しません。拡張機能の外に出る保管庫の情報は、エージェントが見られる情報（下の「保存したログイン情報」と「保存した支払いカード」に記載）だけで、それもエージェントが求めたときに限られます</target>
+        <source>The vault stays on this device. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> does not sync it or back it up anywhere, and sends no part of it to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s servers. Apart from the values <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> fills into pages and the files you export, the only vault details that leave the extension are the ones agents see, listed under Saved Logins and Saved Payment Cards below</source>
+        <target state="translated">保管庫はこのデバイスから出ません。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> は保管庫を同期せず、どこにもバックアップせず、そのどの部分も <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> のサーバーへ送信しません。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> がページに入力する値と、あなたがエクスポートするファイルを除けば、拡張機能の外に出る保管庫の情報は、エージェントが見られる情報（下の「保存したログイン情報」と「保存した支払いカード」に記載）だけです</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">143,144</context>
@@ -8507,8 +8507,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.7" datatype="html">
-        <source>On the Vault page, showing a saved password, card number or security code asks for your PIN again. The value is shown for about 10 seconds and is never copied to the clipboard</source>
-        <target state="translated">「保管庫」ページで保存済みのパスワード、カード番号、セキュリティコードを表示するには、PIN を再度入力する必要があります。値は約 10 秒間表示され、クリップボードにコピーされることはありません</target>
+        <source>On the Vault page, showing a saved password or card number asks for your PIN again. The value is shown for about 10 seconds and is never copied to the clipboard</source>
+        <target state="translated">「保管庫」ページで保存済みのパスワードやカード番号を表示するには、PIN を再度入力する必要があります。値は約 10 秒間表示され、クリップボードにコピーされることはありません</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">146,147</context>
@@ -8523,8 +8523,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.vault.li.9" datatype="html">
-        <source>If you used the vault in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or earlier, its logins and cards move into the new vault on this device when you enter the old vault&apos;s PIN or passphrase, and a vault converted with a PIN keeps that PIN unless you choose another. The old entries in <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> are erased only after the new vault is read back and holds every one of them; entries that cannot be read stay where they were until you delete the old vault</source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 以前の保管庫を使っていた場合、古い保管庫の PIN またはパスフレーズを入力すると、そのログイン情報とカードがこのデバイス上で新しい保管庫に移されます。PIN で変換された保管庫は、別の PIN を選ばない限りその PIN を使い続けます。<x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 内の古いエントリは、新しい保管庫を読み直してすべてが含まれていることを確認した後でのみ消去されます。読み取れないエントリは、古い保管庫を削除するまで元の場所に残ります</target>
+        <source>If you used the vault in <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> or earlier, its logins and cards move into the new vault on this device when you enter the old vault&apos;s PIN or passphrase, or, if the old vault had no PIN, when you set up the new one, and a vault converted with a PIN keeps that PIN unless you choose another. The old entries in <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> are erased only after the new vault is read back and holds every one of them; entries that cannot be read stay where they were until you delete the old vault</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.95<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 以前の保管庫を使っていた場合、古い保管庫の PIN またはパスフレーズを入力すると（古い保管庫に PIN がなかった場合は、新しい保管庫を設定すると）、そのログイン情報とカードがこのデバイス上で新しい保管庫に移されます。PIN で変換された保管庫は、別の PIN を選ばない限りその PIN を使い続けます。<x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>chrome.storage.local<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 内の古いエントリは、新しい保管庫を読み直してすべてが含まれていることを確認した後でのみ消去されます。読み取れないエントリは、古い保管庫を削除するまで元の場所に残ります</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">148,149</context>
@@ -8611,8 +8611,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.autoPasswords.li.8" datatype="html">
-        <source>Saving your first login turns on Enable Auto-Login, so autopilot can sign in with the logins you save. It turns on only once for each vault: if you turn it off on the Vault page, it stays off</source>
-        <target state="translated">最初のログイン情報を保存すると「自動サインインを有効にする」がオンになり、自動操縦が保存したログイン情報でサインインできるようになります。オンになるのは保管庫ごとに 1 回だけなので、「保管庫」ページでオフにすればオフのままです</target>
+        <source>Saving or importing your first login, or moving one over from the old vault, turns on Enable Auto-Login, so autopilot can sign in with the logins you save. It turns on only once for each vault: if you turn it off on the Vault page, it stays off</source>
+        <target state="translated">最初のログイン情報を保存またはインポートするか、古い保管庫から移すと「自動サインインを有効にする」がオンになり、自動操縦が保存したログイン情報でサインインできるようになります。オンになるのは保管庫ごとに 1 回だけなので、「保管庫」ページでオフにすればオフのままです</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">163,166</context>
@@ -8683,8 +8683,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.section.paymentMethods.li.7" datatype="html">
-        <source>Saving your first card turns on Enable Saved Payment Methods, once for each vault. While it is off, no saved card is listed or filled</source>
-        <target state="translated">最初のカードを保存すると「保存した支払い方法を有効にする」がオンになります（保管庫ごとに 1 回）。オフの間は、保存したカードが一覧に出ることも入力されることもありません</target>
+        <source>Saving or importing your first card, or moving one over from the old vault, turns on Enable Saved Payment Methods, once for each vault. While it is off, no saved card is listed or filled</source>
+        <target state="translated">最初のカードを保存またはインポートするか、古い保管庫から移すと「保存した支払い方法を有効にする」がオンになります（保管庫ごとに 1 回）。オフの間は、保存したカードが一覧に出ることも入力されることもありません</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">176,179</context>
