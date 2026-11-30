@@ -31,7 +31,9 @@
  *      cards are off; a PIN asked only to list cards says so; a tab that
  *      moves after the approval, even while the card is read, gets nothing;
  *      every refusal reads as whole sentences.
- *  10. The content script's fill, with FSB's own field classifier, puts
+ *  10. The fill reaches FSB's content script on a page autopilot has not
+ *      read yet: it is injected first, and only the main frame is asked.
+ *  11. The content script's fill, with FSB's own field classifier, puts
  *      each billing value in its own field, the city and region included,
  *      whether autocomplete tokens or field names say which is which.
  *
@@ -671,6 +673,48 @@ async function approvalBeforeRead() {
   exposures.push(exposure(world));
 }
 
+// FSB injects its content script on demand, so a page autopilot has not
+// read since it loaded has none, and a bare chrome.tabs.sendMessage failed
+// there with "Receiving end does not exist". The fill goes through
+// background.js sendMessageWithRetry, which injects it first, as MCP's
+// fills do; without that helper it injects, then sends to the main frame.
+async function contentScriptFirst() {
+  console.log('\n--- a card fill makes sure FSB\'s content script is on the page ---');
+  const approveAndFill = async (world, id) => {
+    const pending = world.run('fill_payment_method', { paymentMethodId: id });
+    await until(() => world.panel.q('[data-vp-fill]'), 'the card sheet');
+    world.panel.clock.advance(700);
+    world.panel.q('[data-vp-fill]').click();
+    return pending;
+  };
+  {
+    const { world, id } = await cardWorld();
+    const viaRetry = [];
+    let bare = 0;
+    const tabsSend = world.exec.chrome.tabs.sendMessage;
+    world.exec.chrome.tabs.sendMessage = (...args) => { bare += 1; return tabsSend(...args); };
+    world.exec.sendMessageWithRetry = (tabId, message) => {
+      viaRetry.push(tabId + ':' + message.tool);
+      return world.h.send(tabId, message);
+    };
+    const result = await approveAndFill(world, id);
+    check(result.success === true && viaRetry.join() === world.h.TAB + ':fillPaymentFields' && bare === 0,
+      'the fill goes through sendMessageWithRetry, which injects the content script when it is missing');
+  }
+  {
+    const { world, id } = await cardWorld();
+    const order = [];
+    world.exec.ensureContentScriptInjected = async (tabId) => { order.push('inject ' + tabId); return true; };
+    world.exec.chrome.tabs.sendMessage = (tabId, message, options) => {
+      order.push('send ' + message.tool + ' ' + JSON.stringify(options || null));
+      return world.h.send(tabId, message);
+    };
+    const result = await approveAndFill(world, id);
+    check(result.success === true && order.join(', ') === `inject ${world.h.TAB}, send fillPaymentFields {"frameId":0}`,
+      'without it, the fill injects the content script first and sends to the main frame only: ' + order.join(', '));
+  }
+}
+
 async function declineAndTimeout() {
   console.log('\n--- declined, timed out, unanswered ---');
   {
@@ -1125,7 +1169,7 @@ process.on('exit', () => {
 });
 
 (async () => {
-  const sections = [registryBoundary, paymentsGate, listing, approvalBeforeRead, declineAndTimeout, httpsOnly, lockedVault,
+  const sections = [registryBoundary, paymentsGate, listing, approvalBeforeRead, contentScriptFirst, declineAndTimeout, httpsOnly, lockedVault,
     runStops, tabMovesAfterApproval, refusalsAsSentences, inputsAndFailures, translated, billingFields, noSecrets];
   for (const section of sections) {
     try {

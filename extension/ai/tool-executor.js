@@ -470,7 +470,7 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         const fill = await vaultFill.fillLoginInTab(
           tabId,
           { itemId, requireUnique: true },
-          (targetTabId, message) => chrome.tabs.sendMessage(targetTabId, message)
+          sendVaultFillMessage
         );
         return makeResult({
           success: fill.success === true,
@@ -757,6 +757,22 @@ function vaultCardRow(fill, listing) {
   return null;
 }
 
+/**
+ * Sends a vault fill's message to the tab's main-frame content script.
+ * FSB injects its content script on demand, so a page autopilot has not
+ * read since it loaded has none yet, and a bare chrome.tabs.sendMessage
+ * fails there with "Receiving end does not exist". background.js
+ * sendMessageWithRetry (the same worker scope) injects it first, as MCP's
+ * fills do through mcp-bridge-client.js _sendToContentScript.
+ */
+function sendVaultFillMessage(targetTabId, message) {
+  if (typeof sendMessageWithRetry === 'function') return sendMessageWithRetry(targetTabId, message);
+  const injected = typeof ensureContentScriptInjected === 'function'
+    ? Promise.resolve(ensureContentScriptInjected(targetTabId)).catch(() => false)
+    : Promise.resolve(true);
+  return injected.then(() => chrome.tabs.sendMessage(targetTabId, message, { frameId: 0 }));
+}
+
 // Rows name the run they belong to, so only its conversation shows them.
 function postVaultRow(sessionId, row) {
   if (!row) return;
@@ -817,7 +833,7 @@ async function executeVaultToolForAutopilot(tool, params, tabId, options = {}) {
     const fill = await vaultFill.fillCardInTab(
       tabId,
       paymentMethodId,
-      (targetTabId, message) => chrome.tabs.sendMessage(targetTabId, message),
+      sendVaultFillMessage,
       { unlockInSidePanel: true, sessionId },
       hooks
     );

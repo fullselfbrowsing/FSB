@@ -1119,6 +1119,8 @@ async function contentFill() {
 async function executorCases() {
   console.log('\n--- the executor\'s fill_credential case uses the FSB vault ---');
   const makeResultSrc = EXECUTOR.slice(EXECUTOR.indexOf('function makeResult('), EXECUTOR.indexOf('function buildAutopilotTriggerParams('));
+  const senderStart = EXECUTOR.indexOf('function sendVaultFillMessage(');
+  const senderSrc = EXECUTOR.slice(senderStart, EXECUTOR.indexOf('\n}\n', senderStart) + 3);
   const credStart = EXECUTOR.indexOf("      case 'fill_credential': {");
   const credEnd = EXECUTOR.indexOf('      default: {', credStart);
   check(credStart > 0 && credEnd > credStart, 'the case is found in tool-executor.js');
@@ -1129,15 +1131,15 @@ async function executorCases() {
     };
     context.globalThis = context;
     const fn = vm.runInNewContext(
-      `${makeResultSrc}\n(async function (tool, params, tabId, dataHandler) { switch (tool.name) {\n${cases}\n} })`, context);
+      `${makeResultSrc}\n${senderSrc}\n(async function (tool, params, tabId, dataHandler) { switch (tool.name) {\n${cases}\n} })`, context);
     return { call: (name, params) => fn({ name }, params, 5, null) };
   };
   const credCase = EXECUTOR.slice(credStart, credEnd);
   const calls = [];
   const candidates = [{ id: 'a'.repeat(32), title: 'Personal', username: 'me', group: 'FSB' }, { id: 'b'.repeat(32), title: 'Work', username: 'me@work', group: 'Work' }];
   const cred = run(credCase, {
-    async fillLoginInTab(tabId, options) {
-      calls.push({ tabId, options: JSON.parse(JSON.stringify(options)) });
+    async fillLoginInTab(tabId, options, send) {
+      calls.push({ tabId, options: JSON.parse(JSON.stringify(options)), sender: send && send.name });
       return options.itemId ? { success: true, credentialId: options.itemId, site: 'example.com', filled: ['password'] }
         : { success: false, errorCode: 'multiple_credentials', error: 'pick one', candidates };
     },
@@ -1147,6 +1149,8 @@ async function executorCases() {
       && ambiguous.success === false && ambiguous.result.errorCode === 'multiple_credentials'
       && JSON.stringify(ambiguous.result.candidates) === JSON.stringify(candidates),
     'fill_credential asks the vault for a unique login, asks nothing on the page, and returns candidates');
+  check(senderStart > 0 && calls[0].sender === 'sendVaultFillMessage',
+    'its fill reaches the page through sendVaultFillMessage, which injects FSB\'s content script first');
   const picked = await cred.call('fill_credential', { credential_id: 'b'.repeat(32) });
   check(calls[1].options.itemId === 'b'.repeat(32) && picked.success === true && picked.result.candidates === undefined,
     'credential_id picks one');
