@@ -62,6 +62,27 @@
     selection.addRange(range);
   }
 
+  // The selector handed to the page's main world, where editor libraries
+  // (Monaco, CodeMirror, Ace) are reached. That world shares the DOM but not
+  // FSB's ref map, so a snapshot ref such as "e12" names nothing there. A ref
+  // becomes a CSS selector that matches this element alone, or null when none
+  // does; the main world then uses the focused element, which the type tool
+  // has already confirmed is this one. Any other selector is passed on as is.
+  function selectorForMainWorld(element, selector) {
+    if (typeof selector !== 'string' || !/^e\d+$/.test(selector.trim())) return selector;
+    if (!element || typeof FSB.generateSelectors !== 'function') return null;
+    try {
+      for (const candidate of FSB.generateSelectors(element) || []) {
+        const css = typeof candidate === 'string' ? candidate : candidate && candidate.selector;
+        if (typeof css !== 'string' || !css || css.startsWith('//')) continue;
+        try {
+          if (document.querySelector(css) === element) return css;
+        } catch (_e) { /* not a CSS selector; try the next one */ }
+      }
+    } catch (_e) { /* no selector; the main world uses the focused element */ }
+    return null;
+  }
+
 // =============================================================================
 // COORDINATE FALLBACK UTILITIES
 // Used when all selectors fail and stored coordinates are available
@@ -3441,7 +3462,7 @@ const tools = {
                 action: 'monacoEditorInsert',
                 text: params.text,
                 clearFirst,
-                selector: currentSelector
+                selector: selectorForMainWorld(element, currentSelector)
               }, (response) => {
                 if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
                 else if (response?.success) resolve(response);
