@@ -891,8 +891,10 @@ function checkCardFrame() {
       'card mode shows the card step only');
     check(frame.el('siteCard').textContent === 'example.com' && frame.visible('cardOne') && !frame.visible('cardPick')
         && !frame.visible('cardPinStep') && !frame.visible('cardNone') && !frame.visible('cardLinks'), 'it names the merchant and the one card');
+    const forReaders = frame.el('cardOneLine').querySelector('.cx-sr');
     check(frame.el('cardOneBrand').textContent === 'VISA' && frame.el('cardOneTitle').textContent === 'Travel card'
-        && frame.el('cardOneLine').textContent === '•••• 1111 · 08/31', 'the card row: brand mark, title, last 4 and expiry');
+        && frame.el('cardOneLine').textContent === 'Visa •••• 1111 · 08/31' && forReaders && forReaders.textContent === 'Visa ',
+    'the card row: brand mark, title, last 4 and expiry; under a title of its own, the brand is named for screen readers, as the mark is hidden from them');
     check(frame.el('cardGo').textContent === 'Fill card' && frame.el('cardGo').disabled && frame.el('declineCard').textContent === 'Decline',
       'Decline and Fill card, which starts disabled');
     check(frame.document.activeElement === frame.el('declineCard'), 'focus starts on Decline, so Enter never fills a card');
@@ -930,12 +932,16 @@ function checkCardFrame() {
         && frame.el('cardPickLabel').textContent === 'Choose a card', 'the list is a radio group named by its heading');
     check(rows.every((row) => row.classList.contains('cx-in') && row.classList.contains('cx-pick'))
         && rows[1].textContent.includes('Mastercard') && rows[1].textContent.includes('•••• 4444 · 11/29')
-        && rows[1].querySelector('.cx-brand').textContent === 'MC', 'each row is a 44px field showing brand, title (the brand when untitled), last 4 and expiry');
+        && rows[1].querySelector('.cx-brand').textContent === 'MC' && !rows[1].querySelector('.cx-sr'),
+    'each row is a 44px field showing brand, title (the brand when untitled, so nothing more is read), last 4 and expiry');
     frame.tick(700);
     check(frame.el('cardGo').disabled, 'Fill card waits for a choice');
     radios[1].click();
-    check(!frame.el('cardGo').disabled && rows[1].classList.contains('focus') && !rows[0].classList.contains('focus'),
+    check(!frame.el('cardGo').disabled && rows[1].classList.contains('chosen') && !rows[0].classList.contains('chosen'),
       'choosing a card arms it, and marks the chosen row');
+    check(!rows[1].classList.contains('focus') && /\.cx-in\.focus, \.cx-in\.chosen \{/.test(CSS)
+        && /\.cx-pick:has\(input:focus-visible\) \{ outline: 2px solid #ffb45c;/.test(CSS),
+    'the chosen row is tinted, and keyboard focus on a row draws a ring of its own, so the two are told apart');
     frame.el('cardGo').click();
     check(frame.posted().filter((m) => m.type === 'fill')[0].cardId === CARD_META_2.id, 'the chosen card is the one sent');
   }

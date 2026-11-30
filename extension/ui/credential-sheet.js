@@ -171,11 +171,13 @@
       var input = box.querySelector('input');
       box.classList.toggle('focus', !state.paused && !!input && document.activeElement === input);
     });
-    // A card row is drawn as chosen, and as focused when its button is.
+    // A chosen card row takes the field tint; keyboard focus on its radio
+    // draws a ring of its own (credential-sheet.css), so the two stay
+    // apart once focus moves on to Decline or Fill card.
     cardOptions().forEach(function (input) {
       input.disabled = !state.ready || state.busy;
       var row = input.closest('label');
-      if (row) row.classList.toggle('focus', !state.paused && (input.checked || document.activeElement === input));
+      if (row) row.classList.toggle('chosen', !state.paused && input.checked);
     });
     els.saveToggle.classList.toggle('on', state.save);
     els.saveToggle.setAttribute('aria-pressed', state.save ? 'true' : 'false');
@@ -245,6 +247,18 @@
     return card.title || BRAND_NAMES[card.cardBrand] || '';
   }
 
+  // The brand mark is drawn for the eye only (aria-hidden). A card shown
+  // under a title of its own would then be read with no brand, so its
+  // line starts with the brand's name for screen readers alone.
+  function addBrandForReaders(line, card) {
+    var name = card.title ? BRAND_NAMES[card.cardBrand] : '';
+    if (!name) return;
+    var hidden = document.createElement('span');
+    hidden.className = 'cx-sr';
+    hidden.textContent = name + ' ';
+    line.insertBefore(hidden, line.firstChild);
+  }
+
   // "•••• 4242 · 08/28": the last 4 and the expiry, never more.
   function cardLine(card) {
     var line = '\u2022\u2022\u2022\u2022 ' + (card.last4 || '****');
@@ -287,6 +301,7 @@
     var line = document.createElement('span');
     line.setAttribute('translate', 'no');
     line.textContent = cardLine(card);
+    addBrandForReaders(line, card);
     text.appendChild(title);
     text.appendChild(line);
     row.appendChild(input);
@@ -362,6 +377,7 @@
       els.cardOneBrand.hidden = !els.cardOneBrand.textContent;
       showCardTitle(els.cardOneTitle, card);
       els.cardOneLine.textContent = cardLine(card);
+      addBrandForReaders(els.cardOneLine, card);
     }
     arm();
   }
