@@ -78,7 +78,7 @@ async function run() {
       assert.equal(out.isError, true);
       const text = out.content[0].text;
       assert.match(text, /^Detected: FSB vault/);
-      assert.ok(!/Page navigation|Refresh page state|1Password/.test(text), text);
+      assert.ok(!/Page navigation|Refresh page state/.test(text), text);
       assert.ok(text.includes(error), 'keeps the extension\'s reason');
       assert.match(code === 'vault_unlock_throttled' || code === 'vault_bad_pin' || code === 'payments_disabled' || code === 'payment_not_approved'
         ? nextAction(text) : text, advice);
@@ -171,8 +171,8 @@ async function run() {
     const text = mapFSBError({ success: false, errorCode: 'vault_status_unavailable', error: 'Credential vault status unavailable' }).content[0].text;
     assert.match(nextAction(text), /Do not retry in a loop/);
   });
-  await check('codes of the retired 1Password tools are no longer vault codes', () => {
-    const text = mapFSBError({ success: false, errorCode: 'onepassword_timeout', error: 'Something odd happened' }).content[0].text;
+  await check('a code outside the vault\'s families is not read as a vault code', () => {
+    const text = mapFSBError({ success: false, errorCode: 'unknown_timeout', error: 'Something odd happened' }).content[0].text;
     assert.ok(!/^Detected: FSB vault/.test(text) && !text.includes(NEVER_IN_CHAT), text);
   });
   await check('run_task refused while the sheet asks (the result the extension sends) reads as vault_sheet_open', () => {
@@ -234,7 +234,6 @@ async function run() {
     const result = JSON.parse(out.content[0].text);
     assert.equal(result.by, 'you');
     assert.equal(result.saved, true);
-    assert.equal('savedTo1Password' in result, false);
   });
 
   console.log('\n--- what the tools send and how long they wait ---');
@@ -298,9 +297,7 @@ async function run() {
     const out = await tools.fill_credential.handler({});
     assert.match(out.content[0].text, /^Detected: Several saved logins match this site/);
   });
-  await check('the descriptions name the FSB vault, the PIN on the page and FSB\'s card approval, never 1Password', () => {
-    const all = Object.values(tools).map((tool) => tool.description).join('\n');
-    assert.ok(!/1Password/i.test(all));
+  await check('the descriptions name the FSB vault, the PIN on the page and FSB\'s card approval', () => {
     assert.match(tools.list_credentials.description, /FSB vault, the password vault built into the FSB extension \(KeePassXC-compatible\)/);
     assert.match(tools.fill_credential.description, /If the vault is locked, FSB first asks the user for their vault PIN on the page/);
     assert.match(tools.fill_credential.description, /saved: true or false/);
@@ -327,16 +324,16 @@ async function run() {
   });
 
   console.log('\n--- the sources ---');
-  await check('errors.ts appends the never-in-chat line in one place and keeps no 1Password advice', () => {
+  await check('errors.ts appends the never-in-chat line in one place and has no sign-in failure advice left', () => {
     const source = read('mcp/src/errors.ts');
     assert.equal((source.match(/\$\{NEVER_IN_CHAT\}/g) || []).length, 1);
-    assert.ok(!/onepassword_|authFailedNextAction|1Password/.test(source));
+    assert.ok(!/authFailedNextAction/.test(source));
     assert.match(source, /vault: 'FSB vault',/);
   });
-  await check('vault.ts uses the shared line and names no 1Password', () => {
+  await check('vault.ts uses the shared line, and candidates carry a group, not a vault', () => {
     const source = read('mcp/src/tools/vault.ts');
     assert.ok(source.includes("import { mapFSBError, NEVER_IN_CHAT } from '../errors.js';"));
-    assert.ok(!/1Password|savedTo1Password|candidate\.vault/.test(source));
+    assert.ok(!/candidate\.vault/.test(source));
     assert.match(source, /const VAULT_PROTOCOL = 2;/);
   });
 

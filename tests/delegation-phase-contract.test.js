@@ -195,6 +195,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/vault-read-guard.test.js',
   'node tests/vault-autopilot-login.test.js',
   'node tests/vault-autopilot-cards.test.js',
+  'node tests/vault-no-onepassword.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

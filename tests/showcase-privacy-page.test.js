@@ -349,7 +349,8 @@ check('the September 29 archive carries no nested i18n markers',
 //    (only the metadata agents see), how export, import and the conversion
 //    of the old vault work, what the read guard covers and what it does not,
 //    and that FSB approves every card fill. Nothing may still describe the
-//    1Password connection this vault replaced.
+//    password manager connection this vault replaced; its name is kept out
+//    of the page and of every catalog by tests/vault-no-onepassword.test.js.
 // =============================================================================
 {
   const unit = (id) => ((html.match(new RegExp(`i18n="@@privacy\\.section\\.${id.replace(/\./g, '\\.')}">([\\s\\S]*?)</(?:li|p|h2)>`)) || [])[1] || '')
@@ -482,23 +483,18 @@ check('the September 29 archive carries no nested i18n markers',
     unit('paymentMethods.li.7').includes('turns on Enable Saved Payment Methods') && unit('paymentMethods.li.7').includes('no saved card is listed or filled'),
     'the cards section must disclose the switch the first card turns on');
 
-  check('the External Services list no longer has the 1Password bullet',
+  check('the External Services list no longer has the password manager bullet',
     !html.includes('@@privacy.section.external.li.6'),
-    'external.li.6 described the 1Password connection');
+    'external.li.6 described the password manager connection the vault replaced');
   check('the local service records no longer mention a vault settings file',
     !/settings file/.test(unit('localService.li.5')),
     'localService.li.5 must list only the operational records');
-  for (const removed of ['1Password', 'onepassword', 'onepassword.json', 'service account', 'service-account',
+  for (const removed of ['service account', 'service-account',
     'credential manager', 'payment-method vault', 'vault-derived key', 'PBKDF2', 'shows no prompt of its own']) {
     check(`the current policy says nothing of "${removed}"`,
       !html.toLowerCase().includes(removed.toLowerCase()),
       `"${removed}" describes a vault FSB no longer has`);
   }
-  const localeDir = path.join(ROOT, 'showcase/angular/src/locale');
-  const catalogs = fs.readdirSync(localeDir).filter((name) => /^messages(\.[A-Za-z-]+)?\.xlf$/.test(name));
-  check('no locale catalog still carries 1Password text',
-    catalogs.length === 8 && catalogs.every((name) => !/1password|onepassword/i.test(fs.readFileSync(path.join(localeDir, name), 'utf8'))),
-    `catalogs checked: ${catalogs.join(', ')}`);
 }
 
 // Policy History: the newest entry keeps the text the latest update replaced, so

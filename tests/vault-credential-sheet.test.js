@@ -852,7 +852,7 @@ function checkFrame() {
       .concat(attrKeys.filter((key) => !EN[key]))
       .concat([...keyed.map(([k]) => k), ...attrKeys].filter((key) => catalogs.some((cat) => !cat[key])));
     check(missing.length === 0, `every key in the sheet is in all 8 catalogs with its English${missing.length ? ': ' + missing.join(', ') : ''}`);
-    check(!/1Password|toAdd|modeAdd|continueAdd|stillMissing/.test(HTML + SHEET_JS + CSS), 'nothing of the old 1Password mode is left');
+    check(!/toAdd|modeAdd|continueAdd|stillMissing/.test(HTML + SHEET_JS + CSS), 'nothing of the sheet\'s old add-and-retry mode is left');
     const sha = (s) => 'copy_' + crypto.createHash('sha256').update(s).digest('hex').slice(0, 10);
     check(HTML.includes('data-i18n="' + sha('Save to FSB vault') + '"'), 'the save switch reads "Save to FSB vault"');
   }

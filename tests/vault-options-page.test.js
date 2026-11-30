@@ -18,8 +18,10 @@
  *   1. Wiring: the page loads pin-input.js once, then the client and the
  *      page, before options.js; every id the page uses is in the section;
  *      background.js loads the vault in one importScripts call, after
- *      secure-config.js, and serves the 'fsb-vault' port; the old
- *      1Password page actions and its storage keys are gone.
+ *      secure-config.js, and serves the 'fsb-vault' port; the old Vault
+ *      page's actions are gone, and the keys it stored are removed on
+ *      install and update. The name of the service that page connected
+ *      to is checked repo-wide by tests/vault-no-onepassword.test.js.
  *   2. The states: checking, nothing to set up, the earlier vault waiting,
  *      locked, unlocked, paused (a countdown, then locked again) and
  *      unavailable (Try again, and a reset only when the file cannot be
@@ -114,17 +116,16 @@ function checkWiring() {
   const sectionIds = [...SECTION.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
   const twice = sectionIds.filter((id, i) => sectionIds.indexOf(id) !== i);
   check(twice.length === 0 && HTML.split('id="vault"').length === 2, 'ids in the section are unique');
-  check(!/onepassword|1password|vx-|onePassword/i.test(SECTION), 'nothing in the section names the old 1Password page');
+  check(!/vx-/.test(SECTION), 'the section keeps none of the old Vault page\'s vx- classes');
   check(!/type="tel"/.test(SECTION) && !/'pin-digit'|\.pin-digit\b/.test(read('extension/ui/pin-input.js') + read('extension/ui/options.css')),
     'no PIN digit boxes are left');
 
   const options = read('extension/ui/options.js');
-  check(!/VAULT_VIEWS|ONEPASSWORD_|fsbOnePassword|onePassword[A-Z]\w*\(|loadOnePasswordStatus|vx-path/.test(options),
-    'options.js holds none of the old 1Password page');
+  check(!/VAULT_VIEWS|vx-path/.test(options), 'options.js holds none of the old Vault page');
   check(/vaultPage\.open\(\)/.test(options) && /vaultPage\.leave\(\)/.test(options) && /vaultPage\.init\(\)/.test(options),
     'options.js opens, leaves and starts the Vault page');
   const css = read('extension/ui/options.css');
-  check(!/\.onepassword-|\.vx-/.test(css), 'options.css has no .onepassword-* or .vx-* rules');
+  check(!/\.vx-/.test(css), 'options.css has no .vx-* rules left from the old Vault page');
   check(/#vault :is\(\.save-btn, \.test-btn, \.detail-btn, \.pin-length-btn, \.vault-link\) \{ min-height: 44px; \}/.test(css)
       && /\.pin-field \{[^}]*height: 44px;/.test(css), 'controls and the PIN field are at least 44px');
   check(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pin-field, \.pin-length-btn \{ transition: none; \}/.test(css),
@@ -144,10 +145,13 @@ function checkWiring() {
   const branch = background.match(/if \(port\.name === 'fsb-vault'\) \{[\s\S]*?\n  \}/);
   check(!!branch && /vault\.servePort\(port\)/.test(branch[0]) && /port\.disconnect\(\)/.test(branch[0]) && !/console\./.test(branch[0]),
     "background.js hands 'fsb-vault' ports to the vault and logs nothing about them");
-  check(!/fsbHandleOnePasswordUiAction|fsbImportLegacyVault|FSB_LEGACY_IMPORT_|case 'onePassword(Status|Configure|ListVaults|ListLogins|ListCards|Disconnect)'|case 'legacyVault(Import|Delete)'/.test(background),
+  check(!/fsbImportLegacyVault|FSB_LEGACY_IMPORT_|case 'legacyVault(Import|Delete)'/.test(background),
     'the old Vault page actions are gone from background.js');
-  check(/'fsbOnePasswordLoggedIn', 'fsbOnePasswordAccountName', 'fsbOnePasswordDisconnectPending'/.test(background)
-      && /await clearRetiredSignInKeys\(\);/.test(background), 'the 1Password page keys are removed on install and update');
+  // The three key names themselves are pinned by the allowlist in
+  // tests/vault-no-onepassword.test.js.
+  check(/const RETIRED_SIGN_IN_STORAGE_KEYS = \['fsb\w+', 'fsb\w+', 'fsb\w+'\];/.test(background)
+      && /chrome\.storage\.local\.remove\(RETIRED_SIGN_IN_STORAGE_KEYS\)/.test(background)
+      && /await clearRetiredSignInKeys\(\);/.test(background), 'the old Vault page\'s three storage keys are removed on install and update');
 }
 
 // ---- 2-4. States, the PIN field, the first save ------------------------------
