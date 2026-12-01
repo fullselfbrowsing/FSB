@@ -232,10 +232,18 @@
   // Values shorter than this are not followed into other fields: one box
   // of a split one-time code holds a single digit.
   const MIN_FOLLOWED_LENGTH = 3;
-  // A number needs this many digits to be followed. A security code, a
-  // short PIN or a quantity would too often match an unrelated field on
-  // the page; a security code field has no Show button anyway.
+  // A number needs this many digits to be followed into any field. A
+  // security code, a short PIN or a quantity would too often match an
+  // unrelated field on the page, so a shorter number is followed only into
+  // a field that takes the place of the field holding it (takesPlaceOf).
   const MIN_FOLLOWED_DIGITS = 6;
+  // The fields that hold a shorter number, newest last: { field, parent,
+  // id, name, key, keys }, field and parent held weakly. A swap-type Show
+  // password button takes the old field out of the page as it puts the
+  // new one in, under the same id or name, or in the same parent.
+  const shortHolders = [];
+  const shortHolderOf = new WeakMap();
+  const MAX_SHORT_HOLDERS = 32;
   // The masked fields, held weakly, so the dots can be drawn again.
   const maskedFields = [];
   const maskedSet = new WeakSet();
@@ -266,6 +274,55 @@
     return digits.length >= MIN_FOLLOWED_DIGITS ? '#' + digits : null;
   }
 
+  // The key of a number too short for followKey, or null.
+  function shortNumberKey(value) {
+    if (typeof value !== 'string' || value.length < MIN_FOLLOWED_LENGTH) return null;
+    const digits = digitsOf(value);
+    return digits !== null && digits.length >= MIN_FOLLOWED_LENGTH && digits.length < MIN_FOLLOWED_DIGITS
+      ? '#' + digits : null;
+  }
+
+  function forgetShortHolder(record) {
+    const at = shortHolders.indexOf(record);
+    if (at >= 0) shortHolders.splice(at, 1);
+    const field = record.field.deref();
+    if (field && shortHolderOf.get(field) === record) shortHolderOf.delete(field);
+  }
+
+  // Keeps where a followed field holding a short number sits.
+  function followShortNumber(element, keys) {
+    const key = shortNumberKey(element.value);
+    const record = shortHolderOf.get(element);
+    if (key === null) {
+      if (record) forgetShortHolder(record);
+      return;
+    }
+    if (record) {
+      record.key = key;
+      record.keys = keys;
+    } else {
+      if (typeof WeakRef !== 'function') return;
+      const parent = element.parentNode || null;
+      const next = {
+        field: new WeakRef(element),
+        parent: parent && typeof parent === 'object' ? new WeakRef(parent) : null,
+        id: String(element.id || ''),
+        name: String(element.name || ''),
+        key,
+        keys
+      };
+      shortHolderOf.set(element, next);
+      shortHolders.push(next);
+      if (shortHolders.length > MAX_SHORT_HOLDERS) forgetShortHolder(shortHolders[0]);
+    }
+    if (keys === filledKeys) watchFilledValues();
+  }
+
+  // Whether FSB has filled a value on this page that it still follows.
+  function followsFilledValues() {
+    return filledKeys.size > 0 || shortHolders.some((record) => record.keys === filledKeys);
+  }
+
   function dropKey(keys, key) {
     const count = keys.get(key);
     if (count === undefined || count === Infinity) return;
@@ -277,6 +334,7 @@
   // before, so a field that takes over an edited value is still followed,
   // and the values typed on the way to it are not kept.
   function followLatest(element, keys) {
+    followShortNumber(element, keys);
     const key = followKey(element.value);
     const previous = latestKeyOf.get(element);
     if (previous && previous.keys === keys && previous.key === key) return;
@@ -296,6 +354,27 @@
     if (keys.size === 0 || !isValueField(element)) return false;
     const key = followKey(element.value);
     return key !== null && keys.has(key);
+  }
+
+  // Whether a field the page gave a short number takes the place of a
+  // field in keys that held it and has left the page: it has that field's
+  // id, its name or its parent.
+  function takesPlaceOf(element, keys) {
+    if (shortHolders.length === 0) return false;
+    const key = shortNumberKey(element.value);
+    if (key === null) return false;
+    const id = String(element.id || '');
+    const name = String(element.name || '');
+    const parent = element.parentNode || null;
+    for (let i = shortHolders.length - 1; i >= 0; i -= 1) {
+      const record = shortHolders[i];
+      if (record.keys !== keys || record.key !== key) continue;
+      const holder = record.field.deref();
+      if (holder === element || (holder && holder.isConnected !== false)) continue;
+      if ((id && id === record.id) || (name && name === record.name)
+          || (parent && record.parent && record.parent.deref() === parent)) return true;
+    }
+    return false;
   }
 
   // From the moment this script loads, every edit to a filled field or a
@@ -394,7 +473,8 @@
       return true;
     }
     if (!isValueField(element)) return false;
-    if (holdsKey(element, filledKeys) || (element.value && wearsFsbDots(element))) {
+    if (holdsKey(element, filledKeys) || takesPlaceOf(element, filledKeys)
+        || (element.value && wearsFsbDots(element))) {
       adoptFilledField(element);
       return true;
     }
@@ -411,7 +491,8 @@
     if (!element || typeof element !== 'object') return false;
     if (isFilledSecret(element)) return true;
     if (!isValueField(element)) return false;
-    if (isPasswordBox(element) || seenPasswordBoxes.has(element) || holdsKey(element, seenKeys)) {
+    if (isPasswordBox(element) || seenPasswordBoxes.has(element) || holdsKey(element, seenKeys)
+        || takesPlaceOf(element, seenKeys)) {
       seenPasswordBoxes.add(element);
       followLatest(element, seenKeys);
       return true;
@@ -437,7 +518,7 @@
   let filledValueObserver = null;
   const RECHECK_MS = 150;
   function watchFilledValues() {
-    if (filledValueObserver || filledKeys.size === 0 || typeof MutationObserver !== 'function'
+    if (filledValueObserver || !followsFilledValues() || typeof MutationObserver !== 'function'
         || typeof document === 'undefined' || !document || !document.documentElement) return;
     filledValueObserver = new MutationObserver((records) => {
       const fresh = [];
@@ -498,7 +579,7 @@
         masked += 1;
       }
     }
-    if (filledKeys.size > 0 && typeof document !== 'undefined' && document) {
+    if (followsFilledValues() && typeof document !== 'undefined' && document) {
       eachField(document, (field) => {
         if (!filledSecrets.has(field) && isFilledSecret(field)) masked += 1;
       }, 0);

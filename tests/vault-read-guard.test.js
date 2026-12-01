@@ -34,12 +34,13 @@
  *      before a screenshot every frame draws the dots again
  *      (maskFilledSecrets, utils/screenshot-capture.js). What a filled
  *      field holds now is followed, so an edit (the user's typing or
- *      FSB's own) does not shake it off; a number needs 6 digits to be
- *      followed, so a field that happens to hold the security code's
- *      digits is left alone. A password box FSB has seen, the change
- *      report included, stays secret after the page makes it a text
- *      field, and what it holds now is followed into a field that
- *      replaces it, under a new id too.
+ *      FSB's own) does not shake it off; a number of fewer than 6 digits
+ *      is followed only into a field that takes its field's place (same
+ *      id, name or parent, once the old one left the page), so a field
+ *      elsewhere that holds the security code's digits is left alone. A
+ *      password box FSB has seen, the change report included, stays
+ *      secret after the page makes it a text field, and what it holds now
+ *      is followed into a field that replaces it, under a new id too.
  *   3. extension/content/dom-analysis.js: the forms in the page context
  *      (their fields and HTML), the snapshot's "= value", each element's
  *      value and attributes, and the HTML of the page's relevant elements
@@ -104,6 +105,7 @@ class FakeElement {
       },
     };
   }
+  get parentNode() { return this.parentElement; }
   // HTML attribute names are case-insensitive.
   getAttribute(name) {
     const key = String(name).toLowerCase();
@@ -159,7 +161,15 @@ function makeContentContext(extra) {
     listeners.filter((entry) => entry.type === 'input')
       .forEach((entry) => entry.listener({ type: 'input', target: field, composedPath: () => [field] }));
   };
-  return { context, FSB, input, form, wrapper: (parent) => new FakeElement({}, parent || form), HTMLInputElement, edit, listeners };
+  // The page takes a field out of the document (a swap-type Show password
+  // button does, as it adds the new field).
+  const remove = (field) => {
+    const at = inputs.indexOf(field);
+    if (at >= 0) inputs.splice(at, 1);
+    field.isConnected = false;
+    field.parentElement = null;
+  };
+  return { context, FSB, input, form, wrapper: (parent) => new FakeElement({}, parent || form), HTMLInputElement, edit, remove, listeners };
 }
 
 // ---- 1. utils.js ------------------------------------------------------------------
@@ -924,6 +934,131 @@ async function checkEditedValues() {
   }
 }
 
+// ---- short numbers ---------------------------------------------------------------
+
+// Read as [hidden], drawn as dots, and set_attribute refused.
+function treatedAsFilledField(FSB, field) {
+  return FSB.readableValue(field) === '[hidden]'
+    && field.styleProps['-webkit-text-security'] === 'disc !important'
+    && ['type', 'style', 'value'].every((name) => {
+      const refusal = FSB.attributeWriteRefusal(field, name);
+      return refusal && refusal.errorCode === 'vault_field_protected';
+    });
+}
+
+// Neither hidden, nor drawn as dots, nor kept from set_attribute.
+function leftAlone(FSB, field, value) {
+  return FSB.readableValue(field) === value && !field.styleProps['-webkit-text-security']
+    && FSB.attributeWriteRefusal(field, 'value') === null;
+}
+
+// A login filled over the field model; the password box sits in a label of
+// its own, as Vue's v-if renders it.
+async function filledLogin(username, password, extra) {
+  const env = makeContentContext(extra);
+  const purposes = new Map();
+  const user = env.input({ type: 'text', name: 'username', id: 'user' });
+  const label = env.wrapper();
+  const pw = env.input({ type: 'password', name: 'password', id: 'pw' }, null, label);
+  purposes.set(user, { role: 'credential-input', intent: 'username' });
+  purposes.set(pw, { role: 'credential-input', intent: 'password' });
+  const result = await loadFills(env, purposes).fillCredentialFields({ username, password, expectedOrigin: 'https://example.com' });
+  return { env, user, pw, label, filled: result.success === true };
+}
+
+// A swap-type Show password button: the old field leaves the document and
+// a script gives a new one, in the old one's place unless told otherwise,
+// its value.
+function swapField(env, old, attrs, value, parent) {
+  const place = old.parentElement;
+  env.remove(old);
+  const fresh = env.input(Object.assign({ type: 'text', id: old.id, name: old.name }, attrs || {}), null, parent || place);
+  fresh.value = value === undefined ? old.value : value;
+  return fresh;
+}
+
+// A number of fewer than 6 digits (a short numeric password, a PIN, a
+// security code) is too short to tell from other numbers on the page, so
+// it is followed only into a field that takes the place of the field
+// holding it: with its id, its name or its parent, once that field has
+// left the document.
+async function checkShortNumbers() {
+  console.log('\n--- a short number is followed into the field that takes its field\'s place ---');
+  for (const pin of ['48213', '7302']) {
+    const { env, user, pw, filled } = await filledLogin('ann', pin);
+    const shown = swapField(env, pw);
+    check(filled && treatedAsFilledField(env.FSB, shown) && env.FSB.readableValue(user) === 'ann',
+      `a ${pin.length}-digit filled password is followed into the field a Show password button renders in its place: [hidden], dots, set_attribute refused`);
+  }
+  {
+    const { env, pw } = await filledLogin('ann', '48213');
+    const shown = swapField(env, pw);
+    env.FSB.readableValue(shown);
+    env.edit(shown, '482139');
+    env.edit(shown, '4821');
+    const hidden = swapField(env, shown, { type: 'password' });
+    const again = swapField(env, hidden);
+    check(treatedAsFilledField(env.FSB, again), 'Show, an edit, hide and Show again: the last field, holding the edited number, is treated as filled');
+  }
+  {
+    const { env, pw, label } = await filledLogin('ann', '48213');
+    const renamed = swapField(env, pw, { id: 'pwshown', name: 'password_shown' });
+    check(treatedAsFilledField(env.FSB, renamed), 'a field put in the same place under a new id and name is followed too');
+    const elsewhere = env.input({ type: 'text', id: 'zip', name: 'zip' }, null, env.wrapper());
+    elsewhere.value = '48213';
+    check(leftAlone(env.FSB, elsewhere, '48213') && label.contains(renamed),
+      'a field elsewhere holding the same digits, with another id and name, is left alone');
+  }
+  {
+    const { env, pw } = await filledLogin('ann', '48213');
+    const zip = env.input({ type: 'text', id: 'zip', name: 'zip' });
+    zip.value = '48213';
+    check(leftAlone(env.FSB, zip, '48213') && env.FSB.readableValue(pw) === '[hidden]',
+      'while the filled field is still on the page, no other field holding its digits is taken for it');
+  }
+  {
+    const { env, fields } = await filledCheckout();
+    const tip = env.input({ type: 'text', id: 'tip', name: 'tip' }, null, env.wrapper());
+    tip.value = '737';
+    const csc = swapField(env, fields['cc-csc']);
+    check(treatedAsFilledField(env.FSB, csc) && leftAlone(env.FSB, tip, '737'),
+      'a security code field the page renders again holding the code is treated as filled; a tip of the same digits elsewhere is not');
+  }
+  {
+    const env = makeContentContext();
+    const box = env.input({ type: 'password', id: 'pin', name: 'pin' }, null, env.wrapper());
+    env.edit(box, '7302');
+    const shown = swapField(env, box);
+    const other = env.input({ type: 'text', id: 'qty', name: 'qty' }, null, env.wrapper());
+    other.value = '7302';
+    check(env.FSB.readableValue(shown) === '[hidden]' && !shown.styleProps['-webkit-text-security']
+        && env.FSB.attributeWriteRefusal(shown, 'type') === null && leftAlone(env.FSB, other, '7302'),
+    'a short PIN the user typed into a password box is followed into the field that replaces the box, without dots or refusal; a quantity elsewhere is not');
+  }
+  {
+    // Only a short number was filled: the page is still watched, and the
+    // dots go on before a screenshot.
+    const observers = [];
+    const { env, pw } = await filledLogin('ann', '48213', {
+      MutationObserver: class {
+        constructor(callback) { this.callback = callback; observers.push(this); }
+        observe(target, options) { this.target = target; this.options = options; }
+        disconnect() {}
+      },
+      setTimeout: () => 0,
+    });
+    const shown = swapField(env, pw);
+    shown.nodeType = 1;
+    if (observers[0]) observers[0].callback([{ type: 'childList', addedNodes: [shown] }]);
+    check(observers.length === 1 && shown.styleProps['-webkit-text-security'] === 'disc !important',
+      'after a fill of only a short number the page is watched, and the field put in its place is drawn as dots at once');
+    const { env: unwatched, pw: pw2 } = await filledLogin('ann', '7302');
+    const unmet = swapField(unwatched, pw2);
+    check(unwatched.FSB.maskFilledSecrets() >= 1 && unmet.styleProps['-webkit-text-security'] === 'disc !important',
+      'before a screenshot, a field put in its place that FSB never met is drawn as dots');
+  }
+}
+
 // Fields the page adds after a fill are checked as they appear, and again a
 // moment later; before a screenshot the dots are drawn again.
 async function checkFilledValueWatch() {
@@ -1507,6 +1642,7 @@ async function run() {
   await checkChangeReportAfterUnmasking();
   await checkReplacementFields();
   await checkEditedValues();
+  await checkShortNumbers();
   await checkFilledValueWatch();
   checkHiddenOnBothSides();
   checkTypedPasswordSwapReport();
