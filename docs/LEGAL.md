@@ -264,10 +264,14 @@ token or other secret are masked with the same patterns the MCP session
 recorder uses. A password, one-time code, card number, security code or card
 PIN that FSB filled from its vault is also hidden where the recorded page
 shows it, by matching the value itself, by the rules FSB's tools follow (a
-security code or short PIN where it stands alone). Quoted text is removed from
-captions, so typed values never appear there. FSB's own overlays,
-including the vault's sheet, are left out, and pages FSB cannot script
-(browser pages, the Chrome Web Store, PDFs) are recorded only as a gap.
+security code or short PIN where it stands alone). That matching looks at one
+field, attribute or piece of text at a time, so a value a page shows spread
+over several elements, such as a card preview with one element per group of
+four digits, is recorded as the page shows it, and so is a security code or
+short PIN that a snapshot of the page holds as an element's text. Quoted text
+is removed from captions, so typed values never appear there. FSB's own
+overlays, including the vault's sheet, are left out, and pages FSB cannot
+script (browser pages, the Chrome Web Store, PDFs) are recorded only as a gap.
 
 ### Storage and retention
 
