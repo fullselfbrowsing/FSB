@@ -858,6 +858,46 @@ test('the visibility rule is unchanged for everything that is not a native check
     'neither hidden control is listed through its label');
 });
 
+test('check_box on a switch built from ARIA changes nothing and says to click it', async () => {
+  const ctx = loadContentScripts();
+  const notify = ctx.el('div', { id: 'notify', role: 'switch', 'aria-checked': 'false', tabindex: '0' }, ['Notifications']);
+  ctx.append(notify);
+
+  const byName = await ctx.execute('toggleCheckbox', { selector: 'text=Notifications' });
+  assert.equal(byName.refused, null, 'the name still binds the switch');
+  assert.equal(idOf(byName.target), 'notify');
+  const ref = byName.target && byName.result.selector;
+  assert.match(ref, /^e\d+$/);
+  assert.equal(byName.result.success, false);
+  assert.equal(byName.result.outcome, 'failed');
+  assert.equal(byName.result.mayHaveExecuted, false);
+  assert.equal(byName.result.error,
+    `${ref} is a switch built with role="switch" rather than a native checkbox or radio input, so check_box cannot set it and nothing was changed. `
+      + `It shows aria-checked="false". To change it, click ${ref}, then confirm its aria-checked state.`);
+  assert.doesNotMatch(byName.result.error, /not found|timeout|no tab/i, 'the MCP server shows it as written');
+  assert.deepEqual(notify.events, [], 'nothing is dispatched on the switch');
+  assert.equal(notify.getAttribute('aria-checked'), 'false');
+
+  const already = (await ctx.execute('toggleCheckbox', { selector: '#notify', checked: false })).result;
+  assert.equal(already.success, true);
+  assert.equal(already.alreadyInState, true);
+  assert.equal(already.checked, false);
+
+  const wanted = (await ctx.execute('toggleCheckbox', { selector: '#notify', checked: true })).result;
+  assert.equal(wanted.success, false);
+  assert.match(wanted.error, /^#notify is a switch built with role="switch"/);
+  assert.deepEqual(notify.events, []);
+
+  // A later selector that reaches a native input is still used.
+  const box = ctx.el('input', { id: 'native-box', type: 'checkbox' });
+  box.rect = { left: 10, top: 60, width: 16, height: 16 };
+  ctx.append(box);
+  const fallback = (await ctx.execute('toggleCheckbox', { selector: '#notify', selectors: ['#notify', '#native-box'] })).result;
+  assert.equal(fallback.success, true, JSON.stringify(fallback));
+  assert.equal(box.checked, true);
+  assert.deepEqual(notify.events, []);
+});
+
 test('a disabled styled control is refused before its label is clicked', async () => {
   const ctx = loadContentScripts();
   const locked = hiddenToggle(ctx, 'locked', 'opacity', { disabled: true });

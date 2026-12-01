@@ -1495,6 +1495,21 @@ async function waitForPageStability(options = {}) {
 // =============================================================================
 
 /**
+ * The role of a checkbox, radio button or switch built without a native
+ * input: an element other than <input type=checkbox|radio> whose explicit
+ * role is checkbox, radio or switch. Name binding can address such a control
+ * for check_box, which sets only native inputs.
+ * @param {Element|null} element - The element a selector reached
+ * @returns {string|null} 'checkbox', 'radio' or 'switch', else null
+ */
+function ariaToggleRole(element) {
+  if (!element || element.type === 'checkbox' || element.type === 'radio') return null;
+  const raw = typeof element.getAttribute === 'function' ? element.getAttribute('role') : null;
+  const role = String(raw || '').trim().split(/\s+/)[0].toLowerCase();
+  return role === 'checkbox' || role === 'radio' || role === 'switch' ? role : null;
+}
+
+/**
  * Generic ARIA binary state pre-check.
  * Checks whether an element is already in the target state (checked, expanded, etc.)
  * to prevent unnecessary toggles (double-toggling).
@@ -5306,12 +5321,17 @@ const tools = {
     const selectors = params.selectors || [params.selector];
     let lastAttemptError = null;
     let lastVerification = null;
+    // The first checkbox, radio button or switch built from ARIA that a
+    // selector reached, and whether any selector reached a native input.
+    let ariaControl = null;
+    let reachedNative = false;
 
     for (let selectorIndex = 0; selectorIndex < selectors.length; selectorIndex++) {
       const currentSelector = selectors[selectorIndex];
       try {
         let element = FSB.querySelectorWithShadow(currentSelector);
-        if (!element || (element.type !== 'checkbox' && element.type !== 'radio')) { lastAttemptError = `Checkbox/radio element not found with selector: ${currentSelector}`; continue; }
+        const ariaRole = ariaToggleRole(element);
+        if (!element || (element.type !== 'checkbox' && element.type !== 'radio' && !ariaRole)) { lastAttemptError = `Checkbox/radio element not found with selector: ${currentSelector}`; continue; }
 
         // Binary state pre-check: skip if already in target state
         if (params.checked !== undefined) {
@@ -5322,12 +5342,21 @@ const tools = {
               success: true,
               action: 'toggleCheckbox',
               alreadyInState: true,
-              checked: element.checked,
+              checked: ariaRole ? stateCheck.currentState === 'true' : element.checked,
               message: `Already ${targetIntent}ed (${stateCheck.attribute}=${stateCheck.currentState})`,
               selector: currentSelector
             };
           }
         }
+
+        // check_box sets only native inputs. A control built from ARIA is
+        // left untouched; unless a later selector reaches a native input, the
+        // reply names it and its state and says to click it.
+        if (ariaRole) {
+          if (!ariaControl) ariaControl = { element, role: ariaRole, selector: currentSelector };
+          continue;
+        }
+        reachedNative = true;
 
         // A styled checkbox or radio hides the native input and draws the
         // control with its label. The label is clicked in the input's place,
@@ -5375,6 +5404,15 @@ const tools = {
         actionRecorder.record(null, 'toggleCheckbox', params, { selectorTried: selectors[0], selectorUsed: currentSelector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, verification: verification, duration: Date.now() - startTime });
         return { success: true, checked: element.checked, selector: currentSelector, selectorIndex, usedFallback: selectorIndex > 0, hadEffect: true, verification: { verified: verification.verified, reason: verification.reason, changes: verification.changes } };
       } catch (error) { lastAttemptError = error.message; }
+    }
+
+    if (ariaControl && !reachedNative) {
+      const { element, role, selector } = ariaControl;
+      const state = element.getAttribute('aria-checked');
+      const error = `${selector} is a ${role} built with role="${role}" rather than a native checkbox or radio input, so check_box cannot set it and nothing was changed. `
+        + `It shows ${state === null ? 'no aria-checked state' : `aria-checked="${state}"`}. To change it, click ${selector}, then confirm its aria-checked state.`;
+      actionRecorder.record(null, 'toggleCheckbox', params, { selectorTried: selectors[0], selectorUsed: selector, elementFound: true, elementDetails: captureElementDetails(element), success: false, error, duration: Date.now() - startTime });
+      return { success: false, outcome: 'failed', mayHaveExecuted: false, action: 'toggleCheckbox', selector, error };
     }
 
     actionRecorder.record(null, 'toggleCheckbox', params, { selectorTried: selectors[0], selectorUsed: null, elementFound: false, success: false, error: lastAttemptError || 'Toggle had no effect with any available selector', diagnostic: generateDiagnostic('noEffect', { selector: selectors[0] }), duration: Date.now() - startTime });
