@@ -158,11 +158,19 @@ var _al_normalizeProviderBaseUrl = (typeof normalizeProviderBaseUrl !== 'undefin
 // The secret values FSB filled into a tab (a password, a one-time code, a
 // card number or security code; vault/secret-registry.js) are left out of
 // what reaches the model: each tool result as scrubbed for the tab it ran
-// on, before it joins the conversation (and its stored copy), and the whole
-// request once more, with every live value, as it leaves.
+// on, before it joins the conversation (and its stored copy), and the
+// request's conversation once more, with every live value, as it leaves
+// (_al_scrubRequest: tool schemas, roles, ids and tool names stay as they
+// are).
 function _al_scrubSecrets(tabId, value) {
   var registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
   return registry && typeof registry.scrub === 'function' ? registry.scrub(tabId, value) : value;
+}
+
+function _al_scrubRequest(body) {
+  var registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
+  if (registry && typeof registry.scrubRequest === 'function') return registry.scrubRequest(body);
+  return _al_scrubSecrets(null, body);
 }
 
 // Phase 156-158 module references
@@ -1133,7 +1141,7 @@ async function callProviderWithTools(providerInstance, model, apiKey, messages, 
   }
 
   requestBody = _al_normalizeProviderChatRequest(providerKey, model, requestBody);
-  requestBody = _al_scrubSecrets(null, requestBody);
+  requestBody = _al_scrubRequest(requestBody);
 
   // Phase 7 (FINT-09): Lattice provider bridge is the UNCONDITIONAL
   // provider call path. The Phase 6 feature flag has been removed; the

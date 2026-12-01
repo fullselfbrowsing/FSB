@@ -15,6 +15,9 @@
   // A hung page never settles an injected script or a CDP command. Give up
   // before the 20s lease watchdog and the MCP call timeout do.
   const CAPTURE_DEADLINE_MS = 15000;
+  // Pictures taken in all when a page keeps putting a value FSB filled into
+  // fields without dots; past this, no screenshot.
+  const SECRET_CAPTURE_ATTEMPTS = 3;
   const VALID_MODES = new Set(['viewport', 'full_page', 'region', 'element']);
   const VALID_COORDINATE_SPACES = new Set(['viewport', 'page']);
   const VALID_DEVICE_MODES = new Set(['current', 'desktop', 'mobile']);
@@ -544,9 +547,12 @@
       }
 
       // Every field holding a value FSB filled is drawn as dots, here and
-      // again just before the capture (a field the page puts in meanwhile),
-      // and put back exactly as it was once the capture is done. A page
-      // that cannot be reached for this gets no screenshot.
+      // again just before the capture, and until the capture is done the
+      // page call dots a field the page puts in or restyles as it appears.
+      // After the picture the page is checked again; a field holding one
+      // without dots means the picture is taken again. Each field is put
+      // back exactly as it was once the capture is done. A page that
+      // cannot be reached for this gets no screenshot.
       const maskFilledValues = async () => {
         if (!secrets || typeof secrets.maskForCapture !== 'function') return;
         try {
@@ -557,6 +563,17 @@
           fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not hide the values it filled on this page, so it took no screenshot.',
             { retryable: true, cause: error });
         }
+      };
+      const filledValuesSlipped = async () => {
+        if (!maskToken || typeof secrets.recheckAfterCapture !== 'function') return false;
+        try {
+          return (await bounded(secrets.recheckAfterCapture(targetTabId, maskToken, scripting))) > 0;
+        } catch (error) {
+          if (error === expiredError) throw error;
+          fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not check that the values it filled stayed hidden, so it returned no screenshot.',
+            { retryable: true, cause: error });
+        }
+        return false;
       };
       await maskFilledValues();
 
@@ -598,12 +615,21 @@
       }
       assertSize(Math.ceil(rect.width * scaleFactor), Math.ceil(rect.height * scaleFactor));
 
-      const captured = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.captureScreenshot', {
-        format: 'png',
-        fromSurface: true,
-        captureBeyondViewport: params.mode !== 'viewport',
-        clip: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, scale: 1 }
-      }));
+      let captured = null;
+      for (let attempt = 1; ; attempt += 1) {
+        captured = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.captureScreenshot', {
+          format: 'png',
+          fromSurface: true,
+          captureBeyondViewport: params.mode !== 'viewport',
+          clip: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, scale: 1 }
+        }));
+        if (!(await filledValuesSlipped())) break;
+        if (attempt >= SECRET_CAPTURE_ATTEMPTS) {
+          fail('SCREENSHOT_CAPTURE_FAILED', 'The page kept showing a value FSB filled in fields it could not hide in time, so FSB returned no screenshot.',
+            { retryable: true });
+        }
+        await maskFilledValues();
+      }
       const imageData = captured && captured.data;
       const bytes = decodeBase64(imageData);
       const output = pngDimensions(bytes);

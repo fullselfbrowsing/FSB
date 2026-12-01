@@ -507,9 +507,10 @@ class UniversalProvider {
   async sendRequest(requestBody, options = {}) {
     requestBody = normalizeProviderChatRequest(this.provider, this.model, requestBody);
     // The secret values FSB filled into a tab (vault/secret-registry.js) are
-    // left out of what reaches the model, every live value counting.
+    // left out of the conversation that reaches the model, every live value
+    // counting; tool schemas, roles and ids stay as they are.
     const secretRegistry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
-    if (secretRegistry && typeof secretRegistry.scrub === 'function') requestBody = secretRegistry.scrub(null, requestBody);
+    if (secretRegistry && typeof secretRegistry.scrubRequest === 'function') requestBody = secretRegistry.scrubRequest(requestBody);
 
     // Use adaptive timeout based on request size and retry attempt if no explicit timeout provided
     const attempt = options.attempt || 0;

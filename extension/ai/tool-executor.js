@@ -384,13 +384,26 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         if (!code) {
           return makeResult({ success: false, error: 'execute_js requires code parameter' });
         }
+        // An array or a plain object comes back as JSON, as MCP's execute_js
+        // returns it, so each value in it stands in its own quotes and the
+        // worker's scrub of filled values (vault/secret-registry.js) can
+        // tell a short one from the digits of a price.
         const results = await chrome.scripting.executeScript({
           target: { tabId },
           world: 'MAIN',
           func: (jsCode) => {
             try {
               const result = eval(jsCode);
-              return { success: true, result: result !== undefined ? String(result).substring(0, 5000) : null };
+              if (result === undefined) return { success: true, result: null };
+              let text = null;
+              if (result !== null && typeof result === 'object') {
+                const proto = Object.getPrototypeOf(result);
+                if (Array.isArray(result) || proto === Object.prototype || proto === null) {
+                  try { text = JSON.stringify(result); } catch (_jsonError) { text = null; }
+                }
+              }
+              if (typeof text !== 'string') text = String(result);
+              return { success: true, result: text.substring(0, 5000) };
             } catch (e) {
               return { success: false, error: e.message };
             }

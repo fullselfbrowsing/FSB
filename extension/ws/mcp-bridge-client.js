@@ -1311,9 +1311,11 @@ class MCPBridgeClient {
   // a card number or security code) is left out of what goes back to the
   // MCP server, whichever field or node holds it by then
   // (vault/secret-registry.js). An MCP frame is not tied to one tab, so
-  // every live value counts.
+  // every live value counts; the frame's own id, type and method are left
+  // as they are (scrubFrame).
   _scrubSecrets(value) {
     const registry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    if (registry && typeof registry.scrubFrame === 'function') return registry.scrubFrame(value);
     return registry && typeof registry.scrub === 'function' ? registry.scrub(null, value) : value;
   }
 
