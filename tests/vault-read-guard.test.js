@@ -460,7 +460,26 @@ async function checkEgressPaths() {
   Object.assign(global, saved);
   if (saved.fsbSecretRegistry === undefined) delete global.fsbSecretRegistry;
 
-  // Autopilot: each tool result, and the request as it leaves.
+  // Autopilot: each tool result as the executor returns it, again as it
+  // joins the conversation, and the request as it leaves.
+  {
+    const savedExec = { fsbSecretRegistry: global.fsbSecretRegistry, chrome: global.chrome };
+    global.fsbSecretRegistry = registry;
+    global.chrome = { tabs: { async sendMessage() { return { success: true, text: PASSWORD, value: CVV }; } } };
+    const { executeTool } = require('../extension/ai/tool-executor.js');
+    const fromExecutor = await executeTool('get_text', { selector: '#pw' }, 41, {});
+    const otherTab = await executeTool('get_text', { selector: '#pw' }, 7, {});
+    global.chrome = savedExec.chrome;
+    if (savedExec.fsbSecretRegistry === undefined) delete global.fsbSecretRegistry; else global.fsbSecretRegistry = savedExec.fsbSecretRegistry;
+    check(fromExecutor.result.text === '[hidden]' && fromExecutor.result.value === '[hidden]' && !leaks(fromExecutor),
+      'autopilot: the executor scrubs what a tool returns before any caller holds it');
+    check(otherTab.result.text === '[hidden]' && otherTab.result.value === CVV,
+      'with the tool\'s tab deciding which short values count');
+    const EXECUTOR = read('extension/ai/tool-executor.js');
+    check((EXECUTOR.match(/return autopilotScrubbedResult\(tabId, await execute(Content|Cdp|Background)Tool\(/g) || []).length === 3
+        && EXECUTOR.includes('return autopilotScrubbedResult(tabId, await executeCapabilityToolForAutopilot('),
+    'every route out of the executor goes through it (content, CDP, background, capabilities)');
+  }
   const LOOP = read('extension/ai/agent-loop.js');
   const pushAt = LOOP.indexOf('      result = _al_scrubSecrets(callTabId, result);\n      toolResults.push({ callId: call.id, name: call.name, result: result });');
   check(pushAt > 0 && LOOP.indexOf('var callTabId = session.tabId;') < pushAt

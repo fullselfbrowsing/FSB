@@ -897,6 +897,23 @@ function autopilotSheetRefusal(tabId, name, readOnly) {
 }
 
 /**
+ * A result as it leaves the executor: every secret value FSB filled into a
+ * tab left out (vault/secret-registry.js), short ones as counted on tabId,
+ * so whatever runs autopilot's tools (the agent loop, or anything else in
+ * the worker) never holds one.
+ *
+ * @param {number} tabId
+ * @param {Object} result - makeResult-shaped result
+ * @returns {Object}
+ */
+function autopilotScrubbedResult(tabId, result) {
+  const registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
+  return registry && typeof registry.scrub === 'function'
+    ? registry.scrub(typeof tabId === 'number' ? tabId : null, result)
+    : result;
+}
+
+/**
  * set_attribute may not change the type, style or value attribute of a
  * field holding a value FSB filled from the vault, whatever node holds it
  * now, just as MCP's may not: the refusal (vault_field_protected) from
@@ -948,7 +965,7 @@ async function executeTool(name, params, tabId, options = {}) {
   // Capability front door (CAT-04): the two capability tools are out-of-registry,
   // so this guard MUST run BEFORE _te_getToolByName (else they die at "Unknown tool").
   if (CAPABILITY_TOOL_NAMES.has(name)) {
-    return executeCapabilityToolForAutopilot(name, params, tabId, options);
+    return autopilotScrubbedResult(tabId, await executeCapabilityToolForAutopilot(name, params, tabId, options));
   }
   // Autopilot vault tools: out of the registry too, so routed before it.
   const vaultTool = autopilotVaultTool(name);
@@ -982,13 +999,13 @@ async function executeTool(name, params, tabId, options = {}) {
 
   switch (tool._route) {
     case 'content':
-      return executeContentTool(tool, finalParams, tabId);
+      return autopilotScrubbedResult(tabId, await executeContentTool(tool, finalParams, tabId));
 
     case 'cdp':
-      return executeCdpTool(tool, finalParams, tabId, options.cdpHandler);
+      return autopilotScrubbedResult(tabId, await executeCdpTool(tool, finalParams, tabId, options.cdpHandler));
 
     case 'background':
-      return executeBackgroundTool(tool, finalParams, tabId, options.dataHandler);
+      return autopilotScrubbedResult(tabId, await executeBackgroundTool(tool, finalParams, tabId, options.dataHandler));
 
     default:
       return makeResult({
