@@ -1406,6 +1406,22 @@
     flex-basis: auto;
   }
 
+  /* Tighter value labels keep the rightmost one clear of the gap column. */
+  .bgb-gap-val,
+  .bgb-spread-val {
+    font-size: 0.7rem;
+  }
+
+  .bgb-gap-val.is-left,
+  .bgb-spread-val.is-left {
+    right: calc(100% - var(--bgb-at) + 11px);
+  }
+
+  .bgb-gap-val.is-right,
+  .bgb-spread-val.is-right {
+    left: calc(var(--bgb-at) + 11px);
+  }
+
   .bgb-axis-row:not(.bgb-axis-row-spread):not(.bgb-axis-row-pass) {
     grid-template-columns: minmax(0, 1fr) var(--bgb-end-col);
     gap: 0 12px;
