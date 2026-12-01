@@ -1739,6 +1739,11 @@
   "byLocale": {
     "es": [
       {
+        "id": "shell.footer.col.pages.blog",
+        "sourceSha256": "8c6bc099534a0251b576f6b88bd2db124ae9497c64bd9242e92a6aec23e6a73a",
+        "reason": "Blog is the standard Spanish name for this page section."
+      },
+      {
         "id": "about.memory.graph.selectorCountOne",
         "sourceSha256": "83708e301f5eea7ec1f6673e36dbd5274df474c1d294fe88139306e609eaf77a",
         "reason": "identical term in Spanish"
@@ -1765,6 +1770,11 @@
       }
     ],
     "de": [
+      {
+        "id": "shell.footer.col.pages.blog",
+        "sourceSha256": "8c6bc099534a0251b576f6b88bd2db124ae9497c64bd9242e92a6aec23e6a73a",
+        "reason": "Blog is the standard German name for this page section."
+      },
       {
         "id": "about.memory.category.design",
         "sourceSha256": "5ed5105680207b4de7fda499d5a5c202b21424b4ee0465603ba99218a6c22891",

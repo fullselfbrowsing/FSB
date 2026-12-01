@@ -91,11 +91,31 @@
         <target state="translated">サポート</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">27,30</context>
+          <context context-type="linenumber">27,28</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">103,105</context>
+          <context context-type="linenumber">103,104</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="shell.footer.col.pages.blog" datatype="html">
+        <source>Blog</source>
+        <target state="translated">ブログ</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
+          <context context-type="linenumber">28,30</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">105,106</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">4,5</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">4,5</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.project.title" datatype="html">
@@ -103,28 +123,16 @@
         <target state="translated">プロジェクト</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">34,35</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">106,107</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="shell.footer.project.github" datatype="html">
-        <source>GitHub</source>
-        <target state="translated">GitHub</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">37</context>
+          <context context-type="linenumber">35,36</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
           <context context-type="linenumber">107,108</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="shell.footer.project.issues" datatype="html">
-        <source>Issues</source>
-        <target state="translated">課題</target>
+      <trans-unit id="shell.footer.project.github" datatype="html">
+        <source>GitHub</source>
+        <target state="translated">GitHub</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
           <context context-type="linenumber">38</context>
@@ -134,16 +142,28 @@
           <context context-type="linenumber">108,109</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="shell.footer.project.issues" datatype="html">
+        <source>Issues</source>
+        <target state="translated">課題</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
+          <context context-type="linenumber">39</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">109,110</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="shell.footer.project.releaseNotes" datatype="html">
         <source>Release notes</source>
         <target state="translated">リリースノート</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">39,40</context>
+          <context context-type="linenumber">40,41</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">109,110</context>
+          <context context-type="linenumber">110,111</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.project.license" datatype="html">
@@ -151,11 +171,11 @@
         <target state="translated">MIT ライセンス</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">40</context>
+          <context context-type="linenumber">41</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">110,111</context>
+          <context context-type="linenumber">111,112</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.project.stats" datatype="html">
@@ -163,11 +183,11 @@
         <target state="translated">統計</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">41,43</context>
+          <context context-type="linenumber">42,44</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">111,113</context>
+          <context context-type="linenumber">112,114</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.research.title" datatype="html">
@@ -175,28 +195,16 @@
         <target state="translated">研究</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">48,49</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">114,115</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="shell.footer.research.lattice" datatype="html">
-        <source>Lattice</source>
-        <target state="translated">Lattice</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">51,52</context>
+          <context context-type="linenumber">49,50</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
           <context context-type="linenumber">115,116</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="shell.footer.research.concierge" datatype="html">
-        <source>Concierge</source>
-        <target state="translated">Concierge</target>
+      <trans-unit id="shell.footer.research.lattice" datatype="html">
+        <source>Lattice</source>
+        <target state="translated">Lattice</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
           <context context-type="linenumber">52,53</context>
@@ -206,9 +214,9 @@
           <context context-type="linenumber">116,117</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="shell.footer.research.phantomStream" datatype="html">
-        <source>PhantomStream</source>
-        <target state="translated">PhantomStream</target>
+      <trans-unit id="shell.footer.research.concierge" datatype="html">
+        <source>Concierge</source>
+        <target state="translated">Concierge</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
           <context context-type="linenumber">53,54</context>
@@ -218,16 +226,28 @@
           <context context-type="linenumber">117,118</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="shell.footer.research.phantomStream" datatype="html">
+        <source>PhantomStream</source>
+        <target state="translated">PhantomStream</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
+          <context context-type="linenumber">54,55</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">118,119</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="shell.footer.research.prometheus" datatype="html">
         <source>Prometheus</source>
         <target state="translated">Prometheus</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">54,57</context>
+          <context context-type="linenumber">55,58</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">118,120</context>
+          <context context-type="linenumber">119,121</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.community.title" datatype="html">
@@ -235,11 +255,11 @@
         <target state="translated">コミュニティ</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">61,62</context>
+          <context context-type="linenumber">62,63</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">121,122</context>
+          <context context-type="linenumber">122,123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.community.x" datatype="html">
@@ -247,11 +267,11 @@
         <target state="translated">X</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">64</context>
+          <context context-type="linenumber">65</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">123</context>
+          <context context-type="linenumber">124</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.community.discord" datatype="html">
@@ -259,11 +279,11 @@
         <target state="translated">Discord</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">65</context>
+          <context context-type="linenumber">66</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">123,124</context>
+          <context context-type="linenumber">124,125</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.community.sitemaps" datatype="html">
@@ -271,11 +291,11 @@
         <target state="translated">サイトマップ</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">66,69</context>
+          <context context-type="linenumber">67,70</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">124,127</context>
+          <context context-type="linenumber">125,128</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.bottom.version" datatype="html">
@@ -283,11 +303,11 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;version-tag&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>▽<x id="INTERPOLATION" equiv-text="{{ appVersion }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">73,74</context>
+          <context context-type="linenumber">74,75</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">129,130</context>
+          <context context-type="linenumber">130,131</context>
         </context-group>
       </trans-unit>
       <trans-unit id="depth.rail.goTo" datatype="html">
@@ -1256,6 +1276,14 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/agents/agents-page.component.ts</context>
           <context context-type="linenumber">15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">24</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
+          <context context-type="linenumber">14</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
@@ -2664,6 +2692,1070 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/agents/agents-page.component.ts</context>
           <context context-type="linenumber">447</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.kicker" datatype="html">
+        <source>Benchmark</source>
+        <target state="translated">ベンチマーク</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">5,6</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">12,13</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.title" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> benchmarked <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> against its own browser</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> が <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> を自身のブラウザと比べたベンチマーク</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">6,7</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">16,17</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.dek" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> can browse two ways: through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, or with its own screenshot, mouse, and keyboard browser. It ran both on the same <x id="INTERPOLATION" equiv-text="{{ view.tasksLabel }}"/> tasks, <x id="INTERPOLATION_1" equiv-text="{{ view.trialsLabel }}"/> times each, and published every number with its caveats.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> がブラウザを使う方法は 2 つあります。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> を経由する方法と、スクリーンショット、マウス、キーボードで操作する自身のブラウザを使う方法です。同じ <x id="INTERPOLATION" equiv-text="{{ view.tasksLabel }}"/> 件のタスクで両方をそれぞれ <x id="INTERPOLATION_1" equiv-text="{{ view.trialsLabel }}"/> 回ずつ実行し、すべての数値を注意点とともに公開しました。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">7,8</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">17,18</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.published" datatype="html">
+        <source>Published <x id="INTERPOLATION" equiv-text="{{ view.publishedLabel }}"/></source>
+        <target state="translated">公開 <x id="INTERPOLATION" equiv-text="{{ view.publishedLabel }}"/></target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">9,10</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">13,14</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.ran" datatype="html">
+        <source>Benchmark run <x id="INTERPOLATION" equiv-text="{{ view.benchmarkDateLabel }}"/></source>
+        <target state="translated">ベンチマーク実施 <x id="INTERPOLATION" equiv-text="{{ view.benchmarkDateLabel }}"/></target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">10,11</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.readTime" datatype="html">
+        <source><x id="INTERPOLATION" equiv-text="{{ view.readMinutes }}"/> min read</source>
+        <target state="translated"><x id="INTERPOLATION" equiv-text="{{ view.readMinutes }}"/> 分で読めます</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">11,12</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">14,15</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.sourceChip" datatype="html">
+        <source>Source: Discussion <x id="INTERPOLATION" equiv-text="{{ view.discussionNumber }}"/></source>
+        <target state="translated">出典：ディスカッション <x id="INTERPOLATION" equiv-text="{{ view.discussionNumber }}"/></target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">14,15</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.score.title" datatype="html">
+        <source>The result at a glance</source>
+        <target state="translated">ひと目でわかる結果</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">22,23</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.arm.fsb.desc" datatype="html">
+        <source>reads the page structure</source>
+        <target state="translated">ページの構造を読む</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">27,29</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.arm.native" datatype="html">
+        <source>Native</source>
+        <target state="translated">ネイティブ側</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">31,32</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">51</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">104,106</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">173,175</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">184</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">208,210</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">228,230</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">265,267</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">33,34</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.arm.native.desc" datatype="html">
+        <source>looks at screenshots</source>
+        <target state="translated">スクリーンショットを見る</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">32,35</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.stat.completed" datatype="html">
+        <source>Successful runs</source>
+        <target state="translated">成功した実行</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">41,42</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">24,25</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.stat.meanTime" datatype="html">
+        <source>Mean time per run</source>
+        <target state="translated">実行あたりの平均時間</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">42,43</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">25,27</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.stat.meanActions" datatype="html">
+        <source>Mean actions per run</source>
+        <target state="translated">実行あたりの平均アクション数</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">43,45</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.toc.title" datatype="html">
+        <source>On this page</source>
+        <target state="translated">このページの内容</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">60,62</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.short.title" datatype="html">
+        <source>The short version</source>
+        <target state="translated">要点</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">62,63</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">78,79</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.setup.title" datatype="html">
+        <source>Two ways to drive a browser</source>
+        <target state="translated">ブラウザを操作する 2 つの方法</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">63,64</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">96,97</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.method.title" datatype="html">
+        <source>How it was scored</source>
+        <target state="translated">採点の方法</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">64,65</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">128,129</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.chart.outcomes" datatype="html">
+        <source>Who won each task</source>
+        <target state="translated">各タスクの勝者</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">65,66</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">134,135</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.chart.time" datatype="html">
+        <source>Time by category</source>
+        <target state="translated">カテゴリ別の時間</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">66,67</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">162,163</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.chart.spread" datatype="html">
+        <source>Typical runs and slow runs</source>
+        <target state="translated">典型的な実行と遅い実行</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">67,68</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">216,217</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.actions.title" datatype="html">
+        <source>Fewer steps, less waiting</source>
+        <target state="translated">ステップが減れば、待ち時間も減る</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">68,69</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">255,256</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.nativeWin.title" datatype="html">
+        <source>Where the native browser won</source>
+        <target state="translated">ネイティブ側のブラウザが勝った箇所</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">69,70</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">294,295</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveats.title" datatype="html">
+        <source>Caveats</source>
+        <target state="translated">注意点</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">70,71</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">300,301</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.other.title" datatype="html">
+        <source>Other evaluations</source>
+        <target state="translated">その他の評価</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">71,72</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">341,342</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.try.title" datatype="html">
+        <source>Try it</source>
+        <target state="translated">試してみる</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">72,74</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">372,373</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.short.completed" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> succeeded on all <x id="INTERPOLATION" equiv-text="{{ view.fsbRuns }}"/> of its runs. The native browser succeeded on <x id="INTERPOLATION_1" equiv-text="{{ view.nativeRuns }}"/>, missing <x id="INTERPOLATION_2" equiv-text="{{ view.extractionMissed }}"/> on extraction and <x id="INTERPOLATION_3" equiv-text="{{ view.dynamicMissed }}"/> on dynamic pages.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> は <x id="INTERPOLATION" equiv-text="{{ view.fsbRuns }}"/> 回の実行すべてで成功しました。ネイティブ側のブラウザが成功したのは <x id="INTERPOLATION_1" equiv-text="{{ view.nativeRuns }}"/> 回で、抽出で <x id="INTERPOLATION_2" equiv-text="{{ view.extractionMissed }}"/> 回、動的なページで <x id="INTERPOLATION_3" equiv-text="{{ view.dynamicMissed }}"/> 回失敗しています。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">82,83</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.short.time" datatype="html">
+        <source>On average <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> took <x id="INTERPOLATION" equiv-text="{{ view.timeSaved }}"/> less time per run, <x id="INTERPOLATION_1" equiv-text="{{ view.fsbMean }}"/> against <x id="INTERPOLATION_2" equiv-text="{{ view.nativeMean }}"/>, and <x id="INTERPOLATION_3" equiv-text="{{ view.fewerActions }}"/> fewer actions.</source>
+        <target state="translated">平均すると、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> は 1 回の実行にかかる時間が <x id="INTERPOLATION" equiv-text="{{ view.timeSaved }}"/> 短く、<x id="INTERPOLATION_1" equiv-text="{{ view.fsbMean }}"/> 対 <x id="INTERPOLATION_2" equiv-text="{{ view.nativeMean }}"/> でした。アクション数も <x id="INTERPOLATION_3" equiv-text="{{ view.fewerActions }}"/> 少なくなっています。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">86,87</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.short.native" datatype="html">
+        <source>The native browser was faster on signed-in pages and won one task outright. Both results are below, next to the caveats <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> published.</source>
+        <target state="translated">ネイティブ側のブラウザは、ログイン済みのページでより速く、1 つのタスクでは明確に勝ちました。どちらの結果も、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> が公開した注意点とあわせて以下に掲載しています。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">90,91</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.setup.native" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> already runs <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> on its own computer, connected over <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. It also has a native browser that works the way most computer-use agents do: take a screenshot, pick a point, click or type, then take another screenshot to see what happened.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> は、すでに自身のコンピューター上で <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> を動かしており、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> で接続しています。さらに、多くのコンピューター操作型エージェントと同じ仕組みで動くネイティブのブラウザも備えています。スクリーンショットを撮り、位置を選び、クリックまたは入力し、もう一度スクリーンショットを撮って何が起きたかを確かめる、という流れです。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">97,98</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.setup.fsb" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> works from the page itself. It reads the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, meaning the elements, roles, labels, and form state, including controls that are off screen, and acts on those elements directly. The agent is the same in both arms. What changes is how it sees the page and how it acts on it.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> はページそのものを起点に動作します。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>、つまり要素、ロール、ラベル、フォームの状態を、画面外のコントロールも含めて読み取り、それらの要素を直接操作します。エージェントはどちらの側でも同じです。変わるのは、ページをどう見て、どう操作するかです。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">98,99</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.loops.title" datatype="html">
+        <source>One step in each arm</source>
+        <target state="translated">それぞれの側の 1 ステップ</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">100,101</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.loop.native.capture" datatype="html">
+        <source>Capture the viewport as an image</source>
+        <target state="translated">表示領域を画像としてキャプチャする</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">107,108</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.loop.native.point" datatype="html">
+        <source>Pick a point in that image</source>
+        <target state="translated">その画像の中で位置を選ぶ</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">108,109</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.loop.native.act" datatype="html">
+        <source>Click or type at that point</source>
+        <target state="translated">その位置でクリックまたは入力する</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">109,110</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.loop.native.look" datatype="html">
+        <source>Capture again to see what changed</source>
+        <target state="translated">もう一度キャプチャして変化を確かめる</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">110,112</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.loop.fsb.read" datatype="html">
+        <source>Read the page structure, on screen or off</source>
+        <target state="translated">画面の内外を問わず、ページの構造を読む</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">119,120</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.loop.fsb.act" datatype="html">
+        <source>Act on the element itself</source>
+        <target state="translated">要素そのものを操作する</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">120,121</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.loop.fsb.report" datatype="html">
+        <source>Read the report of what changed</source>
+        <target state="translated">何が変わったかの報告を読む</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">121,123</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.method.tasks" datatype="html">
+        <source>The <x id="INTERPOLATION" equiv-text="{{ view.tasksLabel }}"/> tasks fall into <x id="INTERPOLATION_1" equiv-text="{{ view.categoryCountLabel }}"/> categories of <x id="INTERPOLATION_2" equiv-text="{{ view.perCategoryLabel }}"/>: extraction, navigation, forms, dynamic pages, and signed-in pages. Each task ran <x id="INTERPOLATION_3" equiv-text="{{ view.trialsLabel }}"/> times on each arm, <x id="INTERPOLATION_4" equiv-text="{{ view.runsLabel }}"/> runs in all. Answers were checked against known correct answers, so a note from the agent that claims success does not count unless the answer is right.</source>
+        <target state="translated"><x id="INTERPOLATION" equiv-text="{{ view.tasksLabel }}"/> 件のタスクは、<x id="INTERPOLATION_1" equiv-text="{{ view.categoryCountLabel }}"/> つのカテゴリに <x id="INTERPOLATION_2" equiv-text="{{ view.perCategoryLabel }}"/> 件ずつ分かれています。抽出、遷移、フォーム、動的なページ、ログイン済みのページです。各タスクはそれぞれの側で <x id="INTERPOLATION_3" equiv-text="{{ view.trialsLabel }}"/> 回ずつ実行し、合計 <x id="INTERPOLATION_4" equiv-text="{{ view.runsLabel }}"/> 回の実行になりました。回答は既知の正解と照合したため、エージェントのメモが成功を主張していても、回答が正しくなければ成功とは数えません。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">129,130</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.method.rule" datatype="html">
+        <source>A task, a category, or the whole set goes to an arm when its success rate is at least <x id="INTERPOLATION" equiv-text="{{ view.gapLabel }}"/> percentage points higher. When success is equal, it goes to the arm that took at least <x id="INTERPOLATION_1" equiv-text="{{ view.fasterLabel }}"/> less time. Anything closer is a tie.</source>
+        <target state="translated">タスク、カテゴリ、または全体は、成功率が <x id="INTERPOLATION" equiv-text="{{ view.gapLabel }}"/> パーセントポイント以上高い側の勝ちとなります。成功率が同じ場合は、かかった時間が <x id="INTERPOLATION_1" equiv-text="{{ view.fasterLabel }}"/> 以上短い側の勝ちです。それより差が小さければ引き分けです。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">130,131</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.outcomes.sub" datatype="html">
+        <source>One square per task, grouped by result.</source>
+        <target state="translated">1 マスが 1 タスクを表し、結果ごとにまとめています。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">136,137</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.outcomes.fsb" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> won <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ group.countLabel }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の勝ち <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ group.countLabel }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">150,151</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.outcomes.tie" datatype="html">
+        <source>Tie <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ group.countLabel }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></source>
+        <target state="translated">引き分け <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ group.countLabel }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">151,152</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.outcomes.native" datatype="html">
+        <source>Native won <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ group.countLabel }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></source>
+        <target state="translated">ネイティブ側の勝ち <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ group.countLabel }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">152,153</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.outcomes.caption" datatype="html">
+        <source><x id="INTERPOLATION" equiv-text="{{ view.fsbWins }}"/> tasks went to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="INTERPOLATION_1" equiv-text="{{ view.tieWins }}"/> were ties, and <x id="INTERPOLATION_2" equiv-text="{{ view.nativeWins }}"/> went to the native browser. The overall result, by the same rule, goes to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</source>
+        <target state="translated"><x id="INTERPOLATION" equiv-text="{{ view.fsbWins }}"/> 件のタスクは <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の勝ち、<x id="INTERPOLATION_1" equiv-text="{{ view.tieWins }}"/> 件は引き分け、<x id="INTERPOLATION_2" equiv-text="{{ view.nativeWins }}"/> 件はネイティブ側のブラウザの勝ちでした。同じルールで判定すると、全体の結果は <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の勝ちです。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">157,158</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.time.sub" datatype="html">
+        <source>Mean seconds per run. On the right, how much less time the faster arm took.</source>
+        <target state="translated">実行あたりの平均秒数です。右側は、速かった側がどれだけ時間を短縮したかを示します。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">164,165</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.winner.tie" datatype="html">
+        <source>Tie</source>
+        <target state="translated">引き分け</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">172,173</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.gap.fsb" datatype="html">
+        <source>less time, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> が短縮</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">189,190</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.gap.native" datatype="html">
+        <source>less time, native</source>
+        <target state="translated">ネイティブ側が短縮</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">191,193</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.time.extraction" datatype="html">
+        <source>Extraction is the widest gap. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> averaged <x id="INTERPOLATION" equiv-text="{{ view.extractionFsbMean }}"/> there and the native browser <x id="INTERPOLATION_1" equiv-text="{{ view.extractionNativeMean }}"/>, and the native browser missed <x id="INTERPOLATION_2" equiv-text="{{ view.extractionMissed }}"/> of <x id="INTERPOLATION_3" equiv-text="{{ view.extractionTrials }}"/> runs. On <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION_4" equiv-text="{{ t01 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, its notes say titles were cut off in the listing, some were completed from the model&apos;s own knowledge, and prices were read from screenshots at <x id="INTERPOLATION_5" equiv-text="{{ view.extractionZoom }}"/> zoom.</source>
+        <target state="translated">差が最も大きいのは抽出です。抽出での平均は <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> が <x id="INTERPOLATION" equiv-text="{{ view.extractionFsbMean }}"/>、ネイティブ側のブラウザが <x id="INTERPOLATION_1" equiv-text="{{ view.extractionNativeMean }}"/> でした。ネイティブ側は <x id="INTERPOLATION_2" equiv-text="{{ view.extractionMissed }}"/> 回の実行で失敗しています（全 <x id="INTERPOLATION_3" equiv-text="{{ view.extractionTrials }}"/> 回中）。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION_4" equiv-text="{{ t01 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> では、ネイティブ側のメモによると、一覧のタイトルが途中で切れており、一部はモデル自身の知識で補われ、価格は <x id="INTERPOLATION_5" equiv-text="{{ view.extractionZoom }}"/> のズームでスクリーンショットから読み取られました。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">211,212</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.time.rest" datatype="html">
+        <source>Forms and dynamic pages follow the same pattern with smaller margins. Navigation was faster on <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> too, but by less than the <x id="INTERPOLATION" equiv-text="{{ view.fasterLabel }}"/> the rule asks for, so it counts as a tie.</source>
+        <target state="translated">フォームと動的なページも、差は小さいものの同じ傾向です。遷移も <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の方が速かったものの、その差はルールが求める <x id="INTERPOLATION" equiv-text="{{ view.fasterLabel }}"/> に届かないため、引き分けとなります。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">212,213</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.key.median" datatype="html">
+        <source>Median, the typical run</source>
+        <target state="translated">中央値（典型的な実行）</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">219,220</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.key.mean" datatype="html">
+        <source>Mean, pulled up by slow runs</source>
+        <target state="translated">平均（遅い実行に引き上げられる）</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">220,222</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.key.medianShort" datatype="html">
+        <source>Median</source>
+        <target state="translated">中央値</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">234,235</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.key.meanShort" datatype="html">
+        <source>Mean</source>
+        <target state="translated">平均</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">235,236</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.spread.body" datatype="html">
+        <source>A typical <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> run took <x id="INTERPOLATION" equiv-text="{{ view.fsbMedian }}"/> and a typical native run <x id="INTERPOLATION_1" equiv-text="{{ view.nativeMedian }}"/>. The native mean sits <x id="INTERPOLATION_2" equiv-text="{{ view.nativeSkew }}"/> above its median, against <x id="INTERPOLATION_3" equiv-text="{{ view.fsbSkew }}"/> for <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, so the native browser had more runs that dragged on.</source>
+        <target state="translated">典型的な <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の実行は <x id="INTERPOLATION" equiv-text="{{ view.fsbMedian }}"/>、典型的なネイティブ側の実行は <x id="INTERPOLATION_1" equiv-text="{{ view.nativeMedian }}"/> でした。ネイティブ側の平均は中央値を <x id="INTERPOLATION_2" equiv-text="{{ view.nativeSkew }}"/> 上回っています。<x id="INTERPOLATION_3" equiv-text="{{ view.fsbSkew }}"/> にとどまる <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> と比べると、ネイティブ側のブラウザでは長引いた実行が多かったことになります。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">251,252</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.actions.body" datatype="html">
+        <source>A screenshot loop spends actions on looking: scroll, capture, read the image, look again. A <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> read returns the structure of the page in one step, including what is below the fold. Across the benchmark, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> averaged <x id="INTERPOLATION" equiv-text="{{ view.fsbActions }}"/> actions per run and the native browser <x id="INTERPOLATION_1" equiv-text="{{ view.nativeActions }}"/>.</source>
+        <target state="translated">スクリーンショットのループは、見ることにアクションを費やします。スクロールし、キャプチャし、画像を読み、また見る、という具合です。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の読み取りなら、スクロールしないと見えない部分も含め、ページの構造を 1 ステップで返します。ベンチマーク全体で、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> は実行あたり平均 <x id="INTERPOLATION" equiv-text="{{ view.fsbActions }}"/> アクション、ネイティブ側のブラウザは <x id="INTERPOLATION_1" equiv-text="{{ view.nativeActions }}"/> アクションでした。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">256,257</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.chart.steps" datatype="html">
+        <source>Actions per run, one mark per action</source>
+        <target state="translated">実行あたりのアクション数（印 1 つが 1 アクション）</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">258,259</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.actions.split" datatype="html">
+        <source>Each action is also a turn for the model. In a separate timing of <x id="INTERPOLATION" equiv-text="{{ view.splitRuns }}"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> runs on unfamiliar sites that week, about <x id="INTERPOLATION_1" equiv-text="{{ view.modelShare }}"/> of the wall clock was the host model thinking, <x id="INTERPOLATION_2" equiv-text="{{ view.toolsShare }}"/> was browser tools, and <x id="INTERPOLATION_3" equiv-text="{{ view.otherShare }}"/> was everything else. A step that never happens is mostly a model turn that never happens. That timing is <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s own and is not part of <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s comparison.</source>
+        <target state="translated">アクションは、それぞれモデルの 1 ターンでもあります。その週に、初見のサイトで行った <x id="INTERPOLATION" equiv-text="{{ view.splitRuns }}"/> 回の <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の実行を別に計測したところ、経過時間の約 <x id="INTERPOLATION_1" equiv-text="{{ view.modelShare }}"/> はホストモデルの思考、<x id="INTERPOLATION_2" equiv-text="{{ view.toolsShare }}"/> はブラウザツール、<x id="INTERPOLATION_3" equiv-text="{{ view.otherShare }}"/> はその他でした。ステップを 1 つ省けば、それは主にモデルのターンを 1 回省くことになります。この計測は <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 独自のもので、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の比較には含まれません。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">277,278</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.chart.split" datatype="html">
+        <source>Where the wall time went</source>
+        <target state="translated">経過時間の内訳</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">279,280</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.split.model" datatype="html">
+        <source>Host model <x id="INTERPOLATION" equiv-text="{{ view.modelShare }}"/></source>
+        <target state="translated">ホストモデル <x id="INTERPOLATION" equiv-text="{{ view.modelShare }}"/></target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">286,287</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.split.tools" datatype="html">
+        <source>Browser tools <x id="INTERPOLATION" equiv-text="{{ view.toolsShare }}"/></source>
+        <target state="translated">ブラウザツール <x id="INTERPOLATION" equiv-text="{{ view.toolsShare }}"/></target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">287,288</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.split.other" datatype="html">
+        <source>Other <x id="INTERPOLATION" equiv-text="{{ view.otherShare }}"/></source>
+        <target state="translated">その他 <x id="INTERPOLATION" equiv-text="{{ view.otherShare }}"/></target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">288,289</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.nativeWin.signedIn" datatype="html">
+        <source>Signed-in pages went the other way. Both arms succeeded on every run there, and the native browser was faster: <x id="INTERPOLATION" equiv-text="{{ view.signedInNativeMean }}"/> against <x id="INTERPOLATION_1" equiv-text="{{ view.signedInFsbMean }}"/> for <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. That is <x id="INTERPOLATION_2" equiv-text="{{ view.signedInSaved }}"/> less time, short of the <x id="INTERPOLATION_3" equiv-text="{{ view.fasterLabel }}"/> the rule needs, so the category is a tie.</source>
+        <target state="translated">ログイン済みのページでは逆の結果になりました。ここではどちらの側もすべての実行で成功し、ネイティブ側のブラウザは <x id="INTERPOLATION" equiv-text="{{ view.signedInNativeMean }}"/> で、<x id="INTERPOLATION_1" equiv-text="{{ view.signedInFsbMean }}"/> かかった <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> より速く終えました。短縮は <x id="INTERPOLATION_2" equiv-text="{{ view.signedInSaved }}"/> で、ルールが求める <x id="INTERPOLATION_3" equiv-text="{{ view.fasterLabel }}"/> に届かないため、このカテゴリは引き分けです。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">295,296</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.nativeWin.task" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t19 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> is the one task the native browser won outright, <x id="INTERPOLATION_1" equiv-text="{{ view.nativeWinNativeMean }}"/> against <x id="INTERPOLATION_2" equiv-text="{{ view.nativeWinFsbMean }}"/>. It was a signed-in task that used <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> notifications in place of <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Gmail<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, which was not signed in. The discussion records the result without a cause, and so does this page.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t19 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> は、ネイティブ側のブラウザが明確に勝った唯一のタスクで、<x id="INTERPOLATION_1" equiv-text="{{ view.nativeWinNativeMean }}"/> 対 <x id="INTERPOLATION_2" equiv-text="{{ view.nativeWinFsbMean }}"/> でした。これは <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の通知を、ログイン済みではなかった <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Gmail<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の代わりに使ったログイン済みのタスクです。ディスカッションは原因を挙げずに結果だけを記録しており、このページも同様です。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">296,297</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveats.lead" datatype="html">
+        <source>These come from the discussion and are part of the result. Read them before quoting a number.</source>
+        <target state="translated">以下はディスカッションに記載されている内容で、結果の一部です。数値を引用する前にお読みください。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">302,303</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.leaderboard.title" datatype="html">
+        <source>Self-run, not a leaderboard</source>
+        <target state="translated">自ら実施した比較であり、リーダーボードではない</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">305,306</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.leaderboard" datatype="html">
+        <source>This comparison is internal and self-run. It is not an official leaderboard.</source>
+        <target state="translated">この比較は、内部で自ら実施したものです。リーダーボードの公式順位ではありません。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">306,308</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.answers.title" datatype="html">
+        <source>Identical native answer files</source>
+        <target state="translated">同一だったネイティブ側の回答ファイル</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">309,310</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.answers" datatype="html">
+        <source>For every native task, the <x id="INTERPOLATION" equiv-text="{{ view.answerFiles }}"/> saved answer files are byte-identical. The <x id="INTERPOLATION" equiv-text="{{ view.answerFiles }}"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> answer files for the same task are not. Times and action counts still differ by trial, so each run was timed on its own, but a later native trial may have reused the first trial&apos;s answer file. Treat the per-trial native answers as not independently written.</source>
+        <target state="translated">ネイティブ側のどのタスクでも、保存された回答ファイル <x id="INTERPOLATION" equiv-text="{{ view.answerFiles }}"/> 件はバイト単位で同一です。同じタスクの <x id="INTERPOLATION" equiv-text="{{ view.answerFiles }}"/> 件の <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の回答ファイルは同一ではありません。時間とアクション数は試行ごとに異なるため、各実行の時間は個別に測りました。ただし、後から行ったネイティブ側の試行が、最初の試行の回答ファイルを再利用した可能性があります。試行ごとのネイティブ側の回答は、それぞれ独立に書かれたものとは扱わないでください。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">310,311</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.t01.title" datatype="html">
+        <source>Native notes on <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t01 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t01 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> でのネイティブ側のメモ</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">313,314</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.t01" datatype="html">
+        <source>On <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t01 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, the native notes say titles were truncated in the listing, some title suffixes were filled from knowledge, and prices were read from screenshots at <x id="INTERPOLATION_1" equiv-text="{{ view.extractionZoom }}"/> zoom. All <x id="INTERPOLATION_2" equiv-text="{{ view.failureTrials }}"/> trials scored unsuccessful. Partial credit was <x id="INTERPOLATION_3" equiv-text="{{ view.t01Partial }}"/>.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t01 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> では、ネイティブ側のメモによると、一覧のタイトルは途中まで切れており、タイトルの接尾辞の一部は知識から補われ、価格は <x id="INTERPOLATION_1" equiv-text="{{ view.extractionZoom }}"/> のズームでスクリーンショットから読み取ったとあります。試行 <x id="INTERPOLATION_2" equiv-text="{{ view.failureTrials }}"/> 件はすべて失敗と採点されました。部分点は <x id="INTERPOLATION_3" equiv-text="{{ view.t01Partial }}"/> でした。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">314,315</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.t13.title" datatype="html">
+        <source>Native notes on <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t13 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t13 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> でのネイティブ側のメモ</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">317,318</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.t13" datatype="html">
+        <source>On <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t13 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, the native notes claim <x id="INTERPOLATION_1" equiv-text="{{ view.t13Pages }}"/> pages were read. In <x id="INTERPOLATION_2" equiv-text="{{ view.t13Noted }}"/> of the trials the notes say there were no failures. The scorer marked all <x id="INTERPOLATION_3" equiv-text="{{ view.failureTrials }}"/> trials unsuccessful. Partial credit was <x id="INTERPOLATION_4" equiv-text="{{ view.t13Partial }}"/>. The no-failures line in the notes is not the result.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t13 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> では、ネイティブ側のメモは <x id="INTERPOLATION_1" equiv-text="{{ view.t13Pages }}"/> ページを読んだと述べています。試行のうち <x id="INTERPOLATION_2" equiv-text="{{ view.t13Noted }}"/> 件では、メモに失敗はなかったとあります。採点では、<x id="INTERPOLATION_3" equiv-text="{{ view.failureTrials }}"/> 件の試行すべてを失敗としました。部分点は <x id="INTERPOLATION_4" equiv-text="{{ view.t13Partial }}"/> でした。メモにある、失敗はなかったという一行は、結果ではありません。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">318,319</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.shared.title" datatype="html">
+        <source>A shared browser</source>
+        <target state="translated">共有のブラウザ</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">321,322</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.shared" datatype="html">
+        <source>The native arm ran in a shared <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> that <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> was also using. Notes from that run include a banner saying that <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> started debugging this browser, and tabs that changed on their own. Later prompts told the native arm to ignore that banner and to confirm the active tab. Parallel <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>computer-use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> calls were forbidden after a form received garbled input.</source>
+        <target state="translated">ネイティブ側は、共有の <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> で実行しました。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> も、そのブラウザを使っていました。その実行のメモには、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> がこのブラウザのデバッグを開始したというバナーと、勝手に変わったタブが含まれています。その後のプロンプトでは、ネイティブ側に、そのバナーを無視して操作中のタブを確認するよう伝えました。並列の <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>computer-use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の呼び出しは、フォームに文字化けした入力が入った後、禁止しました。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">322,323</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.tasks.title" datatype="html">
+        <source>Substitutions and counts</source>
+        <target state="translated">代替と数え方</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">325,326</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.tasks" datatype="html">
+        <source>On <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t16 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, the notes say no cookie banner was visible. On <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION_1" equiv-text="{{ t18 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, the action count is taken from the actions column, <x id="INTERPOLATION_2" equiv-text="{{ view.t18Actions }}"/> per trial, even where the notes mention extra screenshots. On <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION_3" equiv-text="{{ t19 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, the task used a <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> notifications substitute because <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Gmail<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> was not signed in.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t16 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> では、メモによると、クッキーのバナーは見えていませんでした。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION_1" equiv-text="{{ t18 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> では、アクション数はアクションの列から取り、試行あたり <x id="INTERPOLATION_2" equiv-text="{{ view.t18Actions }}"/> としています。メモが追加のスクリーンショットに触れている箇所でも同様です。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION_3" equiv-text="{{ t19 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> では、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の通知を代わりに使いました。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Gmail<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> がログイン済みではなかったためです。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">326,327</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.flights.title" datatype="html">
+        <source>A price tolerance on <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t08 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t08 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の価格の許容範囲</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">329,330</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.flights" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t08 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> is a <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Flights<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> search from <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>SFO<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LAX<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. A price counted as correct when it was within <x id="INTERPOLATION_1" equiv-text="{{ view.t08Dollars }}"/> or <x id="INTERPOLATION_2" equiv-text="{{ view.t08Percent }}"/> of the same-day median. That rule is part of the score.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t08 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> は <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Flights<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> で、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>SFO<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> から <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LAX<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> への検索です。同じ日の中央値から <x id="INTERPOLATION_1" equiv-text="{{ view.t08Dollars }}"/> または <x id="INTERPOLATION_2" equiv-text="{{ view.t08Percent }}"/> 以内であれば、その価格を正解としました。このルールは得点の一部です。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">330,331</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.keep.title" datatype="html">
+        <source>The native wins stay in</source>
+        <target state="translated">ネイティブ側の勝ちもそのまま掲載</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">333,334</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.caveat.keep" datatype="html">
+        <source>The native browser was faster on signed-in pages, and <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t19 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> is its task win. Both stay in the sections above.</source>
+        <target state="translated">ネイティブ側のブラウザは、ログイン済みのページでより速かったです。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t19 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> は、ネイティブ側が勝ったタスクです。どちらも、上の節に残しています。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">334,335</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.other.body" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s run compares two ways of browsing with one agent. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Online-Mind2Web<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> is a public benchmark of <x id="INTERPOLATION" equiv-text="{{ view.m2wTasks }}"/> tasks on live websites, and it is where <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s other published result comes from.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の実行は、1 つのエージェントで 2 つのブラウザの使い方を比べたものです。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Online-Mind2Web<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> は、実際に稼働しているウェブサイト上の <x id="INTERPOLATION" equiv-text="{{ view.m2wTasks }}"/> 件のタスクからなる公開ベンチマークで、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> のもう 1 つの公開結果はこのベンチマークによるものです。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">342,343</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.m2w.title" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Online-Mind2Web<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> tasks passed, by difficulty</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Online-Mind2Web<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の難易度別の合格タスク数</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">344,345</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.m2w.note" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;mind2webUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>AI-reviewed result (277/300)<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Evaluation methods differ, so this is not an official leaderboard ranking.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;mind2webUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>AI によるレビュー結果（277/300）<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>。評価方法はそれぞれ異なるため、リーダーボードの公式順位ではありません。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">364,365</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.m2w.home" datatype="html">
+        <source>The full chart, with other agents, is on the <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/&quot;&gt;"/>home page<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated">他のエージェントを含む全体のグラフは、<x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/&quot;&gt;"/>ホームページ<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>にあります。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">365,366</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.knownAnswer" datatype="html">
+        <source>An outside tester also graded <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>&apos;s built-in autopilot against a server log instead of the page text. That known-answer check, and the bugs it turned up, are in <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;knownAnswerUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Discussion <x id="INTERPOLATION" equiv-text="{{ view.knownAnswerNumber }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated">また、外部のテスターが、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> に組み込まれた自動操縦を、ページのテキストではなくサーバーログに照らして採点しました。この既知の答えによる確認と、そこで見つかったバグは、<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;knownAnswerUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>ディスカッション <x id="INTERPOLATION" equiv-text="{{ view.knownAnswerNumber }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> にあります。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">368,369</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.try.body" datatype="html">
+        <source>Install the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> server for the client you already use, then add the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> extension to <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Your agent does the thinking, and <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> works in the browser you are signed in to.</source>
+        <target state="translated">すでにお使いのクライアント向けに <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> サーバーをインストールし、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 拡張機能を <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> に追加してください。考えるのはお使いのエージェントで、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> はあなたがログインしているブラウザの中で動作します。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">373,374</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.copied" datatype="html">
+        <source>Copied</source>
+        <target state="translated">コピーしました</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">378,379</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.copy" datatype="html">
+        <source>Copy</source>
+        <target state="translated">コピー</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">380,382</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.cta.github" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> on <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> を <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> で見る</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">385,386</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.cta.discussion" datatype="html">
+        <source>Read Discussion <x id="INTERPOLATION" equiv-text="{{ view.discussionNumber }}"/></source>
+        <target state="translated">ディスカッション <x id="INTERPOLATION" equiv-text="{{ view.discussionNumber }}"/> を読む</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">386</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.backToBlog" datatype="html">
+        <source>All posts</source>
+        <target state="translated">すべての記事</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">388,390</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.og.imageAlt" datatype="html">
+        <source>FSB Full Self-Browsing logo</source>
+        <target state="translated">FSB Full Self-Browsing のロゴ</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">23</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.meta.title" datatype="html">
+        <source>Grok Bot benchmarked FSB against its own browser | FSB</source>
+        <target state="translated">Grok Bot が FSB を自身のブラウザと比べたベンチマーク | FSB</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">226</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.meta.description" datatype="html">
+        <source>Grok Bot ran FSB and its own screenshot browser on the same tasks and published every number, caveats included. Results by category, with charts.</source>
+        <target state="translated">Grok Bot は、同じタスクで FSB と自身のスクリーンショット方式のブラウザを実行し、注意点も含めてすべての数値を公開しました。カテゴリ別の結果をグラフとともに紹介します。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">227</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.category.extraction" datatype="html">
+        <source>Extraction</source>
+        <target state="translated">抽出</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">340</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.category.navigation" datatype="html">
+        <source>Navigation</source>
+        <target state="translated">遷移</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">341</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.category.forms" datatype="html">
+        <source>Forms</source>
+        <target state="translated">フォーム</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">342</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.category.dynamic" datatype="html">
+        <source>Dynamic</source>
+        <target state="translated">動的表示</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">343</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.category.signedIn" datatype="html">
+        <source>Signed-in</source>
+        <target state="translated">ログイン済み</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">344</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.category.all" datatype="html">
+        <source>All tasks</source>
+        <target state="translated">すべてのタスク</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">345</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.difficulty.easy" datatype="html">
+        <source>Easy</source>
+        <target state="translated">簡単</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">346</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.difficulty.medium" datatype="html">
+        <source>Medium</source>
+        <target state="translated">中程度</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">347</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.difficulty.hard" datatype="html">
+        <source>Hard</source>
+        <target state="translated">難しい</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">348</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.unit.seconds" datatype="html">
+        <source><x id="amount" equiv-text="amount"/> s</source>
+        <target state="translated"><x id="amount" equiv-text="amount"/> 秒</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">419</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
+          <context context-type="linenumber">106</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.unit.actions" datatype="html">
+        <source><x id="amount" equiv-text="amount"/> actions</source>
+        <target state="translated"><x id="amount" equiv-text="amount"/> アクション</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">424</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.unit.ratio" datatype="html">
+        <source><x id="success" equiv-text="done"/>/<x id="runs" equiv-text="total"/></source>
+        <target state="translated"><x id="success" equiv-text="done"/>/<x id="runs" equiv-text="total"/> 件</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">430</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
+          <context context-type="linenumber">112</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.time.missed" datatype="html">
+        <source>Native missed <x id="missed" equiv-text="missed"/> of <x id="trials" equiv-text="trials"/></source>
+        <target state="translated">ネイティブ側は <x id="missed" equiv-text="missed"/> 回失敗（<x id="trials" equiv-text="trials"/> 回中）</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">491</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.delta.missed" datatype="html">
+        <source>Native missed <x id="missed" equiv-text="missedRuns"/></source>
+        <target state="translated">ネイティブ側は <x id="missed" equiv-text="missedRuns"/> 回失敗</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">519</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.delta.time" datatype="html">
+        <source><x id="pct" equiv-text="timeSaved"/> less time</source>
+        <target state="translated">時間を <x id="pct" equiv-text="timeSaved"/> 短縮</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">527</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.delta.actions" datatype="html">
+        <source><x id="pct" equiv-text="fewerActions"/> fewer actions</source>
+        <target state="translated">アクションを <x id="pct" equiv-text="fewerActions"/> 削減</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">535</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.index.intro" datatype="html">
+        <source>Notes on how <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> is measured. The first post is a comparison <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ran against its own browser, caveats included.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> の測り方についてのメモです。最初の記事は、<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> による、自身のブラウザとの比較で、注意点も含みます。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">5,6</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.index.readPost" datatype="html">
+        <source>Read the post</source>
+        <target state="translated">記事を読む</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">18</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.index.og.imageAlt" datatype="html">
+        <source>FSB Full Self-Browsing logo</source>
+        <target state="translated">FSB Full Self-Browsing のロゴ</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
+          <context context-type="linenumber">13</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.index.meta.title" datatype="html">
+        <source>Blog | FSB</source>
+        <target state="translated">FSB ブログ</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
+          <context context-type="linenumber">38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.index.meta.description" datatype="html">
+        <source>Notes on how FSB is measured, starting with Grok Bot&apos;s comparison of FSB and its own browser.</source>
+        <target state="translated">FSB の測り方についてのメモで、Grok Bot が FSB と自身のブラウザを比べた結果から始まります。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
+          <context context-type="linenumber">39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.index.postTitle" datatype="html">
+        <source>Grok Bot benchmarked FSB against its own browser</source>
+        <target state="translated">Grok Bot が FSB を自身のブラウザと比べたベンチマーク</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
+          <context context-type="linenumber">40</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.screen.label" datatype="html">

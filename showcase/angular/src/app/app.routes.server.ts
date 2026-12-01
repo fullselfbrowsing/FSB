@@ -26,6 +26,8 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'phantom-stream', renderMode: RenderMode.Prerender },
   { path: 'prometheus', renderMode: RenderMode.Prerender },
   { path: 'sitemaps', renderMode: RenderMode.Prerender },
+  { path: 'blog', renderMode: RenderMode.Prerender },
+  { path: 'blog/grok-bot-benchmark', renderMode: RenderMode.Prerender },
   { path: 'dashboard', renderMode: RenderMode.Client },
   { path: 'stats', renderMode: RenderMode.Client },
   { path: 'legal', renderMode: RenderMode.Client },

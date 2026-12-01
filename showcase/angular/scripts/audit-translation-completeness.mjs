@@ -76,6 +76,8 @@ const ROUTE_TABLE = [
   { path: 'prometheus', componentDir: 'pages/prometheus', shellless: true, outOfScope: null },
   { path: 'sitemaps', componentDir: 'pages/sitemaps', shellless: false, outOfScope: null },
   { path: 'legal', componentDir: 'pages/legal', shellless: false, outOfScope: null },
+  { path: 'blog', componentDir: 'pages/blog', shellless: false, outOfScope: null },
+  { path: 'blog/grok-bot-benchmark', componentDir: 'pages/blog-grok-bot-benchmark', shellless: false, outOfScope: null },
 ];
 
 function displayName(routePath) {

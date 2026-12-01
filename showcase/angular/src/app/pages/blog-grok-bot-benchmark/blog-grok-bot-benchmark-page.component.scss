@@ -1,0 +1,1475 @@
+/* Blog article: a wide hero and scoreboard, then a sticky contents rail beside one
+   reading column. Charts are HTML and CSS, drawn at their final state.
+   Orange always means FSB, slate always means the native browser. FSB bars use the
+   home leaderboard's gradient (#e04e12 to #f26a1b) and native bars its slate; no
+   other colour literals. */
+
+.bgb-page {
+  --bgb-fsb: var(--primary);
+  --bgb-fsb-fill: linear-gradient(90deg, #e04e12, #f26a1b);
+  --bgb-native: var(--text-muted);
+  --bgb-native-bar: rgba(148, 163, 184, 0.38);
+  --bgb-track: var(--border-color);
+  --bgb-name-col: 9.5rem;
+  --bgb-end-col: 5.75rem;
+  padding: calc(var(--nav-height) + 48px) 0 96px;
+  color: var(--text-primary);
+}
+
+:host-context([data-theme="light"]) .bgb-page {
+  /* The brand orange is 2.84:1 on white; the leaderboard's darker orange passes AA. */
+  --bgb-fsb: #e04e12;
+}
+
+.bgb-article {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+/* One grouped declaration for the chart numerals that are not in a .mono element. */
+.bgb-tick,
+.bgb-gap-val,
+.bgb-gap-pct,
+.bgb-spread-val,
+.bgb-spread-gap,
+.bgb-caveats li::before,
+.bgb-loop-steps li::before,
+.bgb-install code {
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.bgb-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Hero ---------- */
+
+.bgb-hero {
+  max-width: 880px;
+}
+
+.bgb-back a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.bgb-back a:hover {
+  color: var(--text-primary);
+}
+
+.bgb-back i {
+  font-size: 0.75rem;
+  transition: transform var(--transition-fast);
+}
+
+.bgb-back a:hover i {
+  transform: translateX(-2px);
+}
+
+.bgb-kicker {
+  margin: 32px 0 14px;
+  color: var(--bgb-fsb);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.bgb-hero h1 {
+  max-width: 21ch;
+  font-size: clamp(2.25rem, 5.4vw, 3.75rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.bgb-dek {
+  max-width: 62ch;
+  margin-top: 22px;
+  color: var(--text-secondary);
+  font-size: clamp(1.05rem, 1.6vw, 1.2rem);
+  line-height: 1.6;
+}
+
+.bgb-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 22px;
+  margin-top: 28px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.bgb-byline-time {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.bgb-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-hover);
+  border-radius: 999px;
+  color: var(--text-primary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.bgb-source:hover {
+  border-color: var(--bgb-fsb);
+}
+
+.bgb-source .bgb-ext {
+  color: var(--text-muted);
+  font-size: 0.65rem;
+}
+
+/* ---------- Scoreboard ---------- */
+
+.bgb-score {
+  margin-top: 44px;
+  padding: 26px clamp(20px, 3vw, 36px) 30px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+}
+
+.bgb-score-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.bgb-armkey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  list-style: none;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.bgb-armkey-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bgb-armkey-item strong {
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.bgb-armkey-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.bgb-armkey-dot-fsb {
+  background: var(--bgb-fsb-fill);
+}
+
+.bgb-armkey-dot-native {
+  background: var(--bgb-native);
+}
+
+.bgb-score-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 26px;
+  list-style: none;
+}
+
+.bgb-score-cell {
+  min-width: 0;
+  padding: 2px 28px 0;
+  border-left: 1px solid var(--border-color);
+}
+
+.bgb-score-cell:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.bgb-score-cell:last-child {
+  padding-right: 0;
+}
+
+.bgb-score-label {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.bgb-score-value {
+  margin-top: 10px;
+  color: var(--bgb-fsb);
+  font-size: clamp(2.1rem, 4.2vw, 3rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+
+.bgb-score-bars {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+}
+
+.bgb-score-bar {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.bgb-score-bar-fsb {
+  background: var(--bgb-fsb-fill) no-repeat 0 0 / var(--bgb-w) 100%, var(--bgb-track);
+}
+
+.bgb-score-bar-native {
+  background: linear-gradient(var(--bgb-native-bar), var(--bgb-native-bar)) no-repeat 0 0 / var(--bgb-w) 100%, var(--bgb-track);
+}
+
+.bgb-score-vs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin-top: 12px;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.bgb-score-vs .mono {
+  color: var(--text-primary);
+}
+
+.bgb-delta {
+  display: inline-flex;
+  margin-top: 14px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--fsb-primary-soft);
+  color: var(--bgb-fsb);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* ---------- Body: rail and reading column ---------- */
+
+.bgb-body {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 0 72px;
+  margin-top: 72px;
+}
+
+.bgb-rail {
+  position: sticky;
+  top: calc(var(--nav-height) + 32px);
+  align-self: start;
+  max-height: calc(100vh - var(--nav-height) - 64px);
+  overflow-y: auto;
+}
+
+.bgb-rail-title {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.bgb-toc {
+  margin-top: 14px;
+  border-left: 1px solid var(--border-color);
+  list-style: none;
+}
+
+.bgb-toc a {
+  display: block;
+  margin-left: -1px;
+  padding: 6px 0 6px 16px;
+  border-left: 2px solid transparent;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  text-decoration: none;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.bgb-toc a:hover {
+  color: var(--text-primary);
+}
+
+.bgb-toc a.is-active {
+  border-left-color: var(--bgb-fsb);
+  color: var(--text-primary);
+}
+
+.bgb-toc a:focus-visible,
+.bgb-page a:focus-visible,
+.bgb-copy:focus-visible {
+  border-radius: 4px;
+  box-shadow: var(--fsb-focus-ring);
+  outline: none;
+}
+
+.bgb-main {
+  min-width: 0;
+  max-width: 720px;
+}
+
+.bgb-section {
+  scroll-margin-top: calc(var(--nav-height) + 24px);
+}
+
+.bgb-section + .bgb-section {
+  margin-top: 64px;
+}
+
+.bgb-section > h2 {
+  margin-bottom: 16px;
+  color: var(--text-primary);
+  font-size: clamp(1.4rem, 2.4vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.bgb-section > p {
+  color: var(--text-secondary);
+  font-size: 1.0625rem;
+  line-height: 1.8;
+}
+
+.bgb-section > p + p,
+.bgb-section > .bgb-fig + p {
+  margin-top: 18px;
+}
+
+.bgb-section > p + .bgb-fig {
+  margin-top: 28px;
+}
+
+.bgb-fig-note-lines > span {
+  display: block;
+}
+
+.bgb-fig-note-lines > span + span {
+  margin-top: 4px;
+}
+
+.bgb-section p a,
+.bgb-fig-note a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-hover);
+  text-underline-offset: 3px;
+  transition: text-decoration-color var(--transition-fast);
+}
+
+.bgb-section p a:hover,
+.bgb-fig-note a:hover {
+  text-decoration-color: var(--bgb-fsb);
+}
+
+/* ---------- The short version ---------- */
+
+.bgb-short {
+  padding-left: 24px;
+  border-left: 3px solid var(--bgb-fsb);
+}
+
+.bgb-short > h2 {
+  margin-bottom: 14px;
+  font-size: 1.15rem;
+}
+
+.bgb-takeaways {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+}
+
+.bgb-takeaways li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.bgb-takeaways i {
+  margin-top: 6px;
+  color: var(--bgb-fsb);
+  font-size: 0.85rem;
+}
+
+.bgb-takeaways .fa-circle-info {
+  color: var(--text-muted);
+}
+
+.bgb-takeaways p {
+  color: var(--text-primary);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+}
+
+/* ---------- Two loops ---------- */
+
+.bgb-loops {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.bgb-loop {
+  padding: 20px 22px 22px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+.bgb-loop-fsb {
+  border-color: var(--fsb-border-accent);
+}
+
+.bgb-loop-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-primary);
+  font-size: 1rem;
+}
+
+.bgb-loop-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  place-items: center;
+}
+
+.bgb-loop-fsb .bgb-loop-icon {
+  background: var(--fsb-primary-soft);
+  color: var(--bgb-fsb);
+}
+
+.bgb-loop-steps {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+  counter-reset: bgb-step;
+  list-style: none;
+}
+
+.bgb-loop-steps li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  counter-increment: bgb-step;
+}
+
+.bgb-loop-steps li::before {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 1px solid var(--border-hover);
+  border-radius: 50%;
+  color: var(--text-muted);
+  content: counter(bgb-step);
+  font-size: 0.68rem;
+  place-items: center;
+}
+
+.bgb-loop-fsb .bgb-loop-steps li::before {
+  border-color: var(--fsb-border-accent);
+  color: var(--bgb-fsb);
+}
+
+/* ---------- Figures ---------- */
+
+.bgb-fig {
+  margin: 0;
+  padding: 24px clamp(18px, 3vw, 28px) 22px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+.bgb-fig-title {
+  color: var(--text-primary);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.bgb-fig-title-sm {
+  font-size: 0.95rem;
+}
+
+.bgb-fig-sub {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.bgb-fig-note {
+  margin-top: 18px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.6;
+}
+
+.bgb-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 14px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  list-style: none;
+}
+
+.bgb-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bgb-key-top {
+  margin: 10px 0 2px;
+}
+
+.bgb-key-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.bgb-key-dot-fsb {
+  background: var(--bgb-fsb);
+}
+
+.bgb-key-dot-native {
+  background: var(--bgb-native);
+}
+
+.bgb-key-ring,
+.bgb-key-solid {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--text-secondary);
+  border-radius: 50%;
+}
+
+.bgb-key-solid {
+  background: var(--text-secondary);
+}
+
+.bgb-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.bgb-swatch-model {
+  background: var(--bgb-native-bar);
+}
+
+.bgb-swatch-tools {
+  background: var(--bgb-fsb-fill);
+}
+
+.bgb-swatch-other,
+.bgb-stack-other {
+  background: repeating-linear-gradient(45deg, var(--border-hover) 0 2px, transparent 2px 5px);
+  box-shadow: inset 0 0 0 1px var(--border-hover);
+}
+
+.bgb-axis-row {
+  display: grid;
+  grid-template-columns: var(--bgb-name-col) minmax(0, 1fr) var(--bgb-end-col);
+  gap: 0 18px;
+  margin-top: 2px;
+}
+
+.bgb-axis {
+  position: relative;
+  height: 18px;
+}
+
+.bgb-tick {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  transform: translateX(-50%);
+}
+
+.bgb-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--border-hover);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.bgb-chip-fsb {
+  border-color: var(--fsb-border-accent);
+  background: var(--fsb-primary-soft);
+  color: var(--bgb-fsb);
+}
+
+/* Gridlines every --bgb-grid, with the closing line drawn by the inset shadow. */
+.bgb-gap-track,
+.bgb-spread-track,
+.bgb-pass-track {
+  position: relative;
+  background-image: linear-gradient(to right, var(--bgb-track) 1px, transparent 1px);
+  background-size: var(--bgb-grid) 100%;
+  box-shadow: inset -1px 0 0 var(--bgb-track);
+}
+
+/* ---------- Task outcomes strip ---------- */
+
+.bgb-strip {
+  display: flex;
+  gap: 4px;
+  margin-top: 22px;
+}
+
+.bgb-strip-group {
+  display: contents;
+}
+
+.bgb-strip-cell {
+  flex: 1 1 0;
+  min-width: 0;
+  aspect-ratio: 1;
+  border-radius: 5px;
+}
+
+.bgb-strip-group + .bgb-strip-group .bgb-strip-cell:first-child {
+  margin-left: 8px;
+}
+
+.bgb-strip-fsb .bgb-strip-cell {
+  background: var(--bgb-fsb-fill);
+}
+
+.bgb-strip-tie .bgb-strip-cell {
+  box-shadow: inset 0 0 0 1.5px var(--border-hover);
+}
+
+.bgb-strip-native .bgb-strip-cell {
+  background: var(--bgb-native);
+}
+
+.bgb-strip-key {
+  display: flex;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 0.85rem;
+  list-style: none;
+}
+
+.bgb-strip-label {
+  display: flex;
+  flex: var(--bgb-n) 1 0;
+  min-width: 0;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.bgb-strip-label strong {
+  color: var(--text-primary);
+}
+
+.bgb-strip-label-fsb {
+  color: var(--bgb-fsb);
+}
+
+/* A one-task group is narrower than its label; let the label run back to the left. */
+.bgb-strip-label-native {
+  justify-content: flex-end;
+}
+
+/* ---------- Time by category ---------- */
+
+.bgb-gaps {
+  display: grid;
+  gap: 4px;
+  margin-top: 22px;
+  list-style: none;
+}
+
+.bgb-gap {
+  display: grid;
+  grid-template-columns: var(--bgb-name-col) minmax(0, 1fr) var(--bgb-end-col);
+  align-items: center;
+  gap: 0 18px;
+  padding: 8px 0;
+}
+
+.bgb-gap.is-overall {
+  margin-bottom: 6px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.bgb-gap-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.bgb-gap-label {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.is-overall .bgb-gap-label {
+  font-weight: 800;
+}
+
+.bgb-gap-missed {
+  display: inline-flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.bgb-gap-missed i {
+  font-size: 0.65rem;
+}
+
+.bgb-gap-track {
+  height: 42px;
+}
+
+.bgb-gap-line,
+.bgb-spread-line {
+  position: absolute;
+  top: 50%;
+  left: var(--bgb-lo);
+  width: calc(var(--bgb-hi) - var(--bgb-lo));
+  height: 4px;
+  border-radius: 2px;
+  transform: translateY(-50%);
+}
+
+.bgb-gap-line {
+  background: var(--bgb-fsb-fill);
+  opacity: 0.5;
+}
+
+.is-native-faster .bgb-gap-line {
+  background: var(--bgb-native);
+}
+
+.bgb-gap-dot,
+.bgb-spread-dot {
+  position: absolute;
+  top: 50%;
+  left: var(--bgb-at);
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--bg-card);
+  transform: translate(-50%, -50%);
+}
+
+.bgb-gap-dot-fsb {
+  z-index: 1;
+  background: var(--bgb-fsb);
+}
+
+.bgb-gap-dot-native {
+  background: var(--bgb-native);
+}
+
+.bgb-gap-val,
+.bgb-spread-val {
+  position: absolute;
+  top: 50%;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.bgb-gap-val.is-left,
+.bgb-spread-val.is-left {
+  right: calc(100% - var(--bgb-at) + 14px);
+}
+
+.bgb-gap-val.is-right,
+.bgb-spread-val.is-right {
+  left: calc(var(--bgb-at) + 14px);
+}
+
+.bgb-gap-val-fsb {
+  color: var(--bgb-fsb);
+  font-weight: 700;
+}
+
+.bgb-gap-diff {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+
+.bgb-gap-pct {
+  color: var(--bgb-fsb);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.bgb-gap-diff.is-native .bgb-gap-pct {
+  color: var(--text-secondary);
+}
+
+.bgb-gap-who {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  line-height: 1.35;
+  /* CJK labels would otherwise break mid-word in this narrow column. */
+  word-break: keep-all;
+}
+
+/* Arm and row names never break inside a word ("Встроенный" is the longest). */
+.bgb-spread-arm,
+.bgb-steps-arm,
+.bgb-pass-label,
+.bgb-gap-label {
+  word-break: keep-all;
+  overflow-wrap: normal;
+}
+
+/* ---------- Typical and slow runs ---------- */
+
+.bgb-spread {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  list-style: none;
+}
+
+.bgb-spread-row {
+  display: grid;
+  grid-template-columns: var(--bgb-name-col) minmax(0, 1fr) var(--bgb-end-col);
+  align-items: center;
+  gap: 0 18px;
+}
+
+.bgb-spread-arm {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.bgb-spread-track {
+  height: 52px;
+}
+
+.bgb-spread-fsb .bgb-spread-track {
+  color: var(--bgb-fsb);
+}
+
+.bgb-spread-native .bgb-spread-track {
+  color: var(--bgb-native);
+}
+
+.bgb-spread-line {
+  background: currentColor;
+  opacity: 0.55;
+}
+
+.bgb-spread-median {
+  border: 2.5px solid currentColor;
+  background: var(--bg-card);
+}
+
+.bgb-spread-mean {
+  background: currentColor;
+}
+
+.bgb-spread-fsb .bgb-spread-val {
+  color: var(--bgb-fsb);
+  font-weight: 700;
+}
+
+.bgb-spread-gap {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+.bgb-spread-fsb .bgb-spread-gap {
+  color: var(--bgb-fsb);
+}
+
+/* ---------- Steps ---------- */
+
+.bgb-steps {
+  display: grid;
+  gap: 14px;
+  margin-top: 18px;
+  list-style: none;
+}
+
+.bgb-steps-row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr) 7rem;
+  align-items: center;
+  gap: 0 18px;
+}
+
+.bgb-steps-fsb {
+  --bgb-c: var(--bgb-fsb);
+}
+
+.bgb-steps-native {
+  --bgb-c: var(--bgb-native);
+}
+
+.bgb-steps-arm {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.bgb-steps-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A whole action is a filled mark; the last mark fills by the fraction left over. */
+.bgb-step {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--bgb-c) calc(var(--bgb-f) * 100%), transparent 0);
+  box-shadow: inset 0 0 0 1.5px var(--bgb-c);
+}
+
+.bgb-steps-val {
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.bgb-steps-fsb .bgb-steps-val {
+  color: var(--bgb-fsb);
+  font-weight: 700;
+}
+
+/* ---------- Wall time split ---------- */
+
+.bgb-stack {
+  display: flex;
+  gap: 2px;
+  height: 30px;
+  margin-top: 16px;
+  overflow: hidden;
+  border-radius: 8px;
+}
+
+.bgb-stack-seg {
+  flex: 0 1 var(--bgb-w);
+  min-width: 0;
+}
+
+.bgb-stack-model {
+  background: var(--bgb-native-bar);
+}
+
+.bgb-stack-tools {
+  background: var(--bgb-fsb-fill);
+}
+
+/* ---------- Online-Mind2Web ---------- */
+
+.bgb-passes {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+  list-style: none;
+  --bgb-grid: 20%;
+}
+
+.bgb-pass {
+  display: grid;
+  grid-template-columns: var(--bgb-name-col) minmax(0, 1fr) 7.5rem;
+  align-items: center;
+  gap: 0 18px;
+}
+
+.bgb-pass.is-overall {
+  margin-bottom: 4px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.bgb-pass-label {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.is-overall .bgb-pass-label {
+  font-weight: 800;
+}
+
+.bgb-pass-track {
+  height: 14px;
+}
+
+.bgb-pass-bar {
+  display: block;
+  width: var(--bgb-w);
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--bgb-fsb-fill);
+}
+
+.bgb-pass-val {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.bgb-pass-val strong {
+  color: var(--bgb-fsb);
+  font-size: 0.9rem;
+}
+
+.bgb-pass-val span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.bgb-axis-row-pass {
+  grid-template-columns: var(--bgb-name-col) minmax(0, 1fr) 7.5rem;
+}
+
+/* ---------- Caveats ---------- */
+
+.bgb-callout {
+  padding: 22px clamp(18px, 3vw, 28px) 8px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+}
+
+.bgb-callout-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.bgb-callout-head i {
+  margin-top: 4px;
+  color: var(--bgb-fsb);
+  font-size: 0.85rem;
+}
+
+.bgb-caveats {
+  margin-top: 16px;
+  counter-reset: bgb-caveat;
+  list-style: none;
+}
+
+.bgb-caveats li {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  padding: 16px 0;
+  border-top: 1px solid var(--border-color);
+  counter-increment: bgb-caveat;
+}
+
+.bgb-caveats li::before {
+  grid-row: span 2;
+  padding-top: 3px;
+  color: var(--text-muted);
+  content: counter(bgb-caveat, decimal-leading-zero);
+  font-size: 0.75rem;
+}
+
+.bgb-caveats h3 {
+  margin-bottom: 4px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.bgb-caveats p {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.7;
+}
+
+/* ---------- Try it ---------- */
+
+.bgb-install {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 10px 10px 10px 18px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+}
+
+.bgb-install code {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.bgb-install-prompt {
+  margin-right: 10px;
+  color: var(--bgb-fsb);
+  user-select: none;
+}
+
+.bgb-copy {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-hover);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  transition: border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.bgb-copy:hover {
+  border-color: var(--bgb-fsb);
+}
+
+.bgb-copy.is-copied {
+  color: var(--bgb-fsb);
+}
+
+.bgb-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.bgb-ctas .btn i {
+  font-size: 0.8em;
+}
+
+.bgb-endnote {
+  margin-top: 56px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-color);
+}
+
+.bgb-section .bgb-endnote a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.bgb-section .bgb-endnote a:hover {
+  color: var(--text-primary);
+}
+
+/* ---------- Reveal on scroll ---------- */
+
+/* Only charts that start below the fold get .bgb-pending, and only when motion is allowed.
+   The revealed inset is negative so labels beside the plot are never clipped. */
+.bgb-reveal {
+  transition: clip-path var(--transition-slow);
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+.bgb-pending .bgb-reveal {
+  clip-path: inset(-24px 100% -24px -24px);
+}
+
+.bgb-pending.is-in .bgb-reveal {
+  clip-path: inset(-24px -24px -24px -24px);
+}
+
+.bgb-gap .bgb-reveal,
+.bgb-spread-row .bgb-reveal,
+.bgb-steps-row .bgb-reveal,
+.bgb-pass .bgb-reveal {
+  transition-delay: calc(var(--i, 0) * 70ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bgb-reveal,
+  .bgb-back i {
+    transition: none;
+  }
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1100px) {
+  .bgb-article {
+    max-width: 768px;
+  }
+
+  .bgb-body {
+    display: block;
+    margin-top: 56px;
+  }
+
+  .bgb-rail {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .bgb-score-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bgb-score-cell,
+  .bgb-score-cell:first-child,
+  .bgb-score-cell:last-child {
+    padding: 20px 0 0;
+    border-top: 1px solid var(--border-color);
+    border-left: 0;
+  }
+
+  .bgb-score-cell:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .bgb-score-cell + .bgb-score-cell {
+    margin-top: 20px;
+  }
+
+  .bgb-loops {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .bgb-article {
+    padding: 0 16px;
+  }
+
+  .bgb-page {
+    --bgb-name-col: 6rem;
+    --bgb-end-col: 4.75rem;
+    padding-top: calc(var(--nav-height) + 32px);
+  }
+
+  .bgb-section + .bgb-section {
+    margin-top: 52px;
+  }
+
+  .bgb-section > p {
+    font-size: 1rem;
+  }
+
+  .bgb-short {
+    padding-left: 18px;
+  }
+
+  .bgb-strip,
+  .bgb-strip-key {
+    gap: 3px;
+  }
+
+  .bgb-strip-cell {
+    border-radius: 3px;
+  }
+
+  .bgb-strip-group + .bgb-strip-group .bgb-strip-cell:first-child {
+    margin-left: 6px;
+  }
+
+  /* Too narrow to sit under their groups: the labels become a wrapping legend. */
+  .bgb-strip-key {
+    flex-wrap: wrap;
+    gap: 6px 16px;
+    font-size: 0.78rem;
+  }
+
+  .bgb-strip-label,
+  .bgb-strip-label-native {
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+
+  .bgb-strip-label::before {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    content: '';
+  }
+
+  .bgb-strip-label-fsb::before {
+    background: var(--bgb-fsb-fill);
+  }
+
+  .bgb-strip-label-tie::before {
+    box-shadow: inset 0 0 0 1.5px var(--border-hover);
+  }
+
+  .bgb-strip-label-native::before {
+    background: var(--bgb-native);
+  }
+
+  /* Category names move above their plot; the plot and the gap share the row below. */
+  .bgb-gap {
+    grid-template-columns: minmax(0, 1fr) var(--bgb-end-col);
+    gap: 4px 12px;
+  }
+
+  .bgb-gap-name {
+    grid-column: 1 / -1;
+  }
+
+  .bgb-gap-missed {
+    flex-basis: auto;
+  }
+
+  .bgb-axis-row:not(.bgb-axis-row-spread):not(.bgb-axis-row-pass) {
+    grid-template-columns: minmax(0, 1fr) var(--bgb-end-col);
+    gap: 0 12px;
+  }
+
+  .bgb-axis-row:not(.bgb-axis-row-spread):not(.bgb-axis-row-pass) > span:first-child {
+    display: none;
+  }
+
+  /* The prose states both gaps, so the plot takes the gap column's width. */
+  .bgb-spread-row,
+  .bgb-axis-row-spread {
+    grid-template-columns: var(--bgb-name-col) minmax(0, 1fr);
+    gap: 0 12px;
+  }
+
+  .bgb-spread-gap,
+  .bgb-axis-row-spread > span:last-child {
+    display: none;
+  }
+
+  .bgb-steps-row {
+    grid-template-columns: var(--bgb-name-col) minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+
+  .bgb-spread-arm,
+  .bgb-steps-arm,
+  .bgb-pass-label {
+    font-size: 0.875rem;
+  }
+
+  .bgb-steps-val {
+    grid-column: 2;
+    text-align: left;
+  }
+
+  /* Ten marks plus the fraction still fit one line at 360px. */
+  .bgb-step {
+    width: 14px;
+    height: 14px;
+  }
+
+  .bgb-steps-dots {
+    gap: 5px;
+  }
+
+  .bgb-pass,
+  .bgb-axis-row-pass {
+    grid-template-columns: var(--bgb-name-col) minmax(0, 1fr) 4.25rem;
+    gap: 0 12px;
+  }
+
+  .bgb-pass-val {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0;
+  }
+
+  .bgb-install {
+    flex-wrap: wrap;
+  }
+
+  .bgb-install code {
+    flex-basis: 100%;
+  }
+}

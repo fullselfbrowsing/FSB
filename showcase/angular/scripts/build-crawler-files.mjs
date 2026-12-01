@@ -48,6 +48,8 @@ const ROUTES = [
   { path: '/phantom-stream', changefreq: 'weekly',  priority: '0.8' },
   { path: '/prometheus',     changefreq: 'weekly',  priority: '0.8' },
   { path: '/sitemaps',       changefreq: 'monthly', priority: '0.6' },
+  { path: '/blog',           changefreq: 'monthly', priority: '0.7' },
+  { path: '/blog/grok-bot-benchmark', changefreq: 'monthly', priority: '0.8' },
 ];
 const MAX_LLMS_BYTES = 64000;
 const MAX_LLMS_FULL_BYTES = 256000;

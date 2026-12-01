@@ -16,5 +16,7 @@ export const routes: Routes = [
   { path: 'prometheus', loadComponent: () => import('./pages/prometheus/prometheus-page.component').then(m => m.PrometheusPageComponent), data: { shellless: true } },
   { path: 'sitemaps', loadComponent: () => import('./pages/sitemaps/sitemaps-page.component').then(m => m.SiteMapsPageComponent) },
   { path: 'legal', loadComponent: () => import('./pages/legal/legal-page.component').then(m => m.LegalPageComponent) },
+  { path: 'blog', loadComponent: () => import('./pages/blog/blog-index-page.component').then(m => m.BlogIndexPageComponent) },
+  { path: 'blog/grok-bot-benchmark', loadComponent: () => import('./pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component').then(m => m.BlogGrokBotBenchmarkPageComponent) },
   { path: '**', redirectTo: '' },
 ];

@@ -1,0 +1,223 @@
+/* Blog index. The post card carries a small preview chart drawn from the article's
+   data, in the article's colours: FSB bars use the home leaderboard gradient and
+   native bars its slate. */
+
+.bix-page {
+  --bix-fsb: var(--primary);
+  --bix-fsb-fill: linear-gradient(90deg, #e04e12, #f26a1b);
+  --bix-native-bar: rgba(148, 163, 184, 0.38);
+  padding: calc(var(--nav-height) + 64px) 0 96px;
+  color: var(--text-primary);
+}
+
+:host-context([data-theme="light"]) .bix-page {
+  --bix-fsb: #e04e12;
+}
+
+.bix-wrap {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.bix-header {
+  max-width: 720px;
+  margin-bottom: 40px;
+}
+
+.bix-header h1 {
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+
+.bix-intro {
+  max-width: 40rem;
+  margin-top: 14px;
+  color: var(--text-secondary);
+  font-size: 1.1rem;
+  line-height: 1.7;
+}
+
+.bix-list {
+  list-style: none;
+}
+
+.bix-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  padding: 32px clamp(20px, 3vw, 40px);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base);
+}
+
+.bix-card:hover {
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-4px);
+}
+
+.bix-card:focus-visible {
+  outline: none;
+  box-shadow: var(--fsb-focus-ring);
+}
+
+.bix-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.bix-kicker {
+  color: var(--bix-fsb);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.bix-card h2 {
+  margin-top: 16px;
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+
+.bix-dek {
+  margin-top: 14px;
+  color: var(--text-secondary);
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.bix-read {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 22px;
+  color: var(--bix-fsb);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.bix-read i {
+  font-size: 0.8rem;
+  transition: transform var(--transition-fast);
+}
+
+.bix-card:hover .bix-read i {
+  transform: translateX(3px);
+}
+
+.bix-thumb {
+  display: grid;
+  gap: 22px;
+  padding: 22px 22px 24px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-body);
+}
+
+.bix-metric-label {
+  margin-bottom: 10px;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.bix-bar-row {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr) 4rem;
+  align-items: center;
+  gap: 10px;
+}
+
+.bix-bar-row + .bix-bar-row {
+  margin-top: 8px;
+}
+
+.bix-arm {
+  overflow-wrap: normal;
+  word-break: keep-all;
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.bix-track {
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--border-color);
+}
+
+.bix-bar {
+  display: block;
+  width: var(--bix-w);
+  height: 100%;
+  border-radius: 5px;
+}
+
+.bix-bar-fsb .bix-bar {
+  background: var(--bix-fsb-fill);
+}
+
+.bix-bar-native .bix-bar {
+  background: var(--bix-native-bar);
+}
+
+.bix-val {
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  text-align: right;
+}
+
+.bix-bar-fsb .bix-val {
+  color: var(--bix-fsb);
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bix-card,
+  .bix-read i {
+    transition: none;
+  }
+
+  .bix-card:hover {
+    transform: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .bix-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+}
+
+@media (max-width: 600px) {
+  .bix-wrap {
+    padding: 0 16px;
+  }
+
+  .bix-page {
+    padding: calc(var(--nav-height) + 40px) 0 64px;
+  }
+
+  .bix-card {
+    padding: 22px 18px;
+  }
+}

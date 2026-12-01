@@ -1,4 +1,4 @@
-<!-- generated 2026-11-15 by build-crawler-files.mjs; edit llms-full.source.md -->
+<!-- generated 2026-12-01 by build-crawler-files.mjs; edit llms-full.source.md -->
 # FSB (Full Self-Browsing)
 
 The About page embeds the public 33-second FSB trailer (uploaded September 6, 2026), with a visible synopsis and YouTube link. FSB can run from natural-language instructions with a chosen model, through an agent CLI, or as an MCP browser connection for a calling agent. Chrome 116 or a compatible desktop Chromium browser is required; Firefox is not currently supported. The extension is free and MIT licensed; hosted model usage is billed by the chosen provider. MCP agents can work across tabs using agent identity and tab ownership. Setup, costs, privacy, and troubleshooting answers are at https://full-selfbrowsing.com/support.
@@ -213,6 +213,8 @@ Operator is OpenAI's agentic browser product (2025). Overlap with FSB: end-user-
 - Prometheus: https://full-selfbrowsing.com/prometheus
 - Site Maps: https://full-selfbrowsing.com/sitemaps
 - Legal: https://full-selfbrowsing.com/legal (public, non-indexed legal reference; intentionally absent from sitemap)
+- Blog: https://full-selfbrowsing.com/blog
+- Grok Bot benchmark: https://full-selfbrowsing.com/blog/grok-bot-benchmark (Grok Bot compared FSB with its own screenshot browser; the caveats stay in the article)
 - Chrome Web Store: https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk
 - GitHub: https://github.com/fullselfbrowsing/FSB
 - YouTube channel: https://www.youtube.com/@parzival5707

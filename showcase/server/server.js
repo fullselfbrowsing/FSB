@@ -233,7 +233,9 @@ const marketingRoutes = new Set([
   '/concierge',
   '/phantom-stream',
   '/prometheus',
-  '/sitemaps'
+  '/sitemaps',
+  '/blog',
+  '/blog/grok-bot-benchmark'
 ]);
 const clientShellRoutes = new Set([
   '/dashboard',

@@ -62,6 +62,8 @@ const MARKETING_ASSERTIONS = [
   { path: '/phantom-stream', titleSubstr: 'PhantomStream',      canonical: `${PROD_HOST}/phantom-stream` },
   { path: '/prometheus',     titleSubstr: 'Prometheus',         canonical: `${PROD_HOST}/prometheus` },
   { path: '/sitemaps',       titleSubstr: 'Site Maps',          canonical: `${PROD_HOST}/sitemaps` },
+  { path: '/blog',           titleSubstr: 'Blog',               canonical: `${PROD_HOST}/blog` },
+  { path: '/blog/grok-bot-benchmark', titleSubstr: 'Grok Bot benchmarked', canonical: `${PROD_HOST}/blog/grok-bot-benchmark` },
 ];
 
 // The sitemap declares every locale variant of every marketing route, so the

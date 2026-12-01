@@ -1,0 +1,393 @@
+<main class="bgb-page">
+  <article class="bgb-article">
+    <header class="bgb-hero">
+      <p class="bgb-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@shell.footer.col.pages.blog">Blog</span></a></p>
+      <p class="bgb-kicker" i18n="@@blog.grok.kicker">Benchmark</p>
+      <h1 i18n="@@blog.grok.title"><span [attr.translate]="'no'">Grok Bot</span> benchmarked <span [attr.translate]="'no'">FSB</span> against its own browser</h1>
+      <p class="bgb-dek" i18n="@@blog.grok.dek"><span [attr.translate]="'no'">Grok Bot</span> can browse two ways: through <span [attr.translate]="'no'">FSB</span>, or with its own screenshot, mouse, and keyboard browser. It ran both on the same {{ view.tasksLabel }} tasks, {{ view.trialsLabel }} times each, and published every number with its caveats.</p>
+      <div class="bgb-byline">
+        <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
+        <span class="mono" i18n="@@blog.grok.ran">Benchmark run {{ view.benchmarkDateLabel }}</span>
+        <span class="mono bgb-byline-time"><i class="fa-solid fa-clock" aria-hidden="true"></i><span i18n="@@blog.grok.readTime">{{ view.readMinutes }} min read</span></span>
+        <a class="bgb-source" [href]="sourceUrl" target="_blank" rel="noopener">
+          <i class="fa-brands fa-github" aria-hidden="true"></i>
+          <span i18n="@@blog.grok.sourceChip">Source: Discussion {{ view.discussionNumber }}</span>
+          <i class="fa-solid fa-arrow-up-right-from-square bgb-ext" aria-hidden="true"></i>
+        </a>
+      </div>
+    </header>
+
+    <section class="bgb-score" aria-labelledby="bgb-score-title">
+      <div class="bgb-score-head">
+        <h2 id="bgb-score-title" class="bgb-fig-title" i18n="@@blog.grok.score.title">The result at a glance</h2>
+        <ul class="bgb-armkey">
+          <li class="bgb-armkey-item">
+            <span class="bgb-armkey-dot bgb-armkey-dot-fsb" aria-hidden="true"></span>
+            <strong [attr.translate]="'no'">{{ fsbName }}</strong>
+            <span i18n="@@blog.grok.arm.fsb.desc">reads the page structure</span>
+          </li>
+          <li class="bgb-armkey-item">
+            <span class="bgb-armkey-dot bgb-armkey-dot-native" aria-hidden="true"></span>
+            <strong i18n="@@blog.grok.arm.native">Native</strong>
+            <span i18n="@@blog.grok.arm.native.desc">looks at screenshots</span>
+          </li>
+        </ul>
+      </div>
+      <ul class="bgb-score-grid">
+        @for (stat of view.score; track stat.id) {
+          <li class="bgb-score-cell">
+            <h3 class="bgb-score-label">
+              @switch (stat.id) {
+                @case ('completed') { <span i18n="@@blog.grok.stat.completed">Successful runs</span> }
+                @case ('time') { <span i18n="@@blog.grok.stat.meanTime">Mean time per run</span> }
+                @case ('actions') { <span i18n="@@blog.grok.stat.meanActions">Mean actions per run</span> }
+              }
+            </h3>
+            <p class="bgb-score-value"><span class="bgb-sr" [attr.translate]="'no'">{{ fsbName }}</span>{{ stat.fsbValue }}</p>
+            <div class="bgb-score-bars" aria-hidden="true">
+              <span class="bgb-score-bar bgb-score-bar-fsb" [style.--bgb-w]="stat.fsbWidth"></span>
+              <span class="bgb-score-bar bgb-score-bar-native" [style.--bgb-w]="stat.nativeWidth"></span>
+            </div>
+            <p class="bgb-score-vs"><span i18n="@@blog.grok.arm.native">Native</span><span class="mono">{{ stat.nativeValue }}</span></p>
+            <p class="bgb-delta">{{ stat.delta }}</p>
+          </li>
+        }
+      </ul>
+    </section>
+
+    <div class="bgb-body">
+      <aside class="bgb-rail" aria-labelledby="bgb-toc-title">
+        <p id="bgb-toc-title" class="bgb-rail-title" i18n="@@blog.grok.toc.title">On this page</p>
+        <ol class="bgb-toc">
+          <li><a [href]="sectionHref('bgb-short')" (click)="jump($event, 'bgb-short')" [class.is-active]="active() === 'bgb-short'" i18n="@@blog.grok.short.title">The short version</a></li>
+          <li><a [href]="sectionHref('bgb-setup')" (click)="jump($event, 'bgb-setup')" [class.is-active]="active() === 'bgb-setup'" i18n="@@blog.grok.setup.title">Two ways to drive a browser</a></li>
+          <li><a [href]="sectionHref('bgb-scoring')" (click)="jump($event, 'bgb-scoring')" [class.is-active]="active() === 'bgb-scoring'" i18n="@@blog.grok.method.title">How it was scored</a></li>
+          <li><a [href]="sectionHref('bgb-outcomes')" (click)="jump($event, 'bgb-outcomes')" [class.is-active]="active() === 'bgb-outcomes'" i18n="@@blog.grok.chart.outcomes">Who won each task</a></li>
+          <li><a [href]="sectionHref('bgb-time')" (click)="jump($event, 'bgb-time')" [class.is-active]="active() === 'bgb-time'" i18n="@@blog.grok.chart.time">Time by category</a></li>
+          <li><a [href]="sectionHref('bgb-spread')" (click)="jump($event, 'bgb-spread')" [class.is-active]="active() === 'bgb-spread'" i18n="@@blog.grok.chart.spread">Typical runs and slow runs</a></li>
+          <li><a [href]="sectionHref('bgb-steps')" (click)="jump($event, 'bgb-steps')" [class.is-active]="active() === 'bgb-steps'" i18n="@@blog.grok.actions.title">Fewer steps, less waiting</a></li>
+          <li><a [href]="sectionHref('bgb-native')" (click)="jump($event, 'bgb-native')" [class.is-active]="active() === 'bgb-native'" i18n="@@blog.grok.nativeWin.title">Where the native browser won</a></li>
+          <li><a [href]="sectionHref('bgb-caveats')" (click)="jump($event, 'bgb-caveats')" [class.is-active]="active() === 'bgb-caveats'" i18n="@@blog.grok.caveats.title">Caveats</a></li>
+          <li><a [href]="sectionHref('bgb-context')" (click)="jump($event, 'bgb-context')" [class.is-active]="active() === 'bgb-context'" i18n="@@blog.grok.other.title">Other evaluations</a></li>
+          <li><a [href]="sectionHref('bgb-try')" (click)="jump($event, 'bgb-try')" [class.is-active]="active() === 'bgb-try'" i18n="@@blog.grok.try.title">Try it</a></li>
+        </ol>
+      </aside>
+
+      <div class="bgb-main">
+        <section id="bgb-short" class="bgb-section bgb-short" aria-labelledby="bgb-short-title">
+          <h2 id="bgb-short-title" i18n="@@blog.grok.short.title">The short version</h2>
+          <ul class="bgb-takeaways">
+            <li>
+              <i class="fa-solid fa-check" aria-hidden="true"></i>
+              <p i18n="@@blog.grok.short.completed"><span [attr.translate]="'no'">FSB</span> succeeded on all {{ view.fsbRuns }} of its runs. The native browser succeeded on {{ view.nativeRuns }}, missing {{ view.extractionMissed }} on extraction and {{ view.dynamicMissed }} on dynamic pages.</p>
+            </li>
+            <li>
+              <i class="fa-solid fa-check" aria-hidden="true"></i>
+              <p i18n="@@blog.grok.short.time">On average <span [attr.translate]="'no'">FSB</span> took {{ view.timeSaved }} less time per run, {{ view.fsbMean }} against {{ view.nativeMean }}, and {{ view.fewerActions }} fewer actions.</p>
+            </li>
+            <li>
+              <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+              <p i18n="@@blog.grok.short.native">The native browser was faster on signed-in pages and won one task outright. Both results are below, next to the caveats <span [attr.translate]="'no'">Grok Bot</span> published.</p>
+            </li>
+          </ul>
+        </section>
+
+        <section id="bgb-setup" class="bgb-section" aria-labelledby="bgb-setup-title">
+          <h2 id="bgb-setup-title" i18n="@@blog.grok.setup.title">Two ways to drive a browser</h2>
+          <p i18n="@@blog.grok.setup.native"><span [attr.translate]="'no'">Grok Bot</span> already runs <span [attr.translate]="'no'">FSB</span> on its own computer, connected over <span [attr.translate]="'no'">MCP</span>. It also has a native browser that works the way most computer-use agents do: take a screenshot, pick a point, click or type, then take another screenshot to see what happened.</p>
+          <p i18n="@@blog.grok.setup.fsb"><span [attr.translate]="'no'">FSB</span> works from the page itself. It reads the <span [attr.translate]="'no'">DOM</span>, meaning the elements, roles, labels, and form state, including controls that are off screen, and acts on those elements directly. The agent is the same in both arms. What changes is how it sees the page and how it acts on it.</p>
+          <figure class="bgb-loops" aria-labelledby="bgb-loops-title">
+            <figcaption id="bgb-loops-title" class="bgb-sr" i18n="@@blog.grok.loops.title">One step in each arm</figcaption>
+            <div class="bgb-loop bgb-loop-native">
+              <p class="bgb-loop-head">
+                <span class="bgb-loop-icon" aria-hidden="true"><i class="fa-solid fa-camera"></i></span>
+                <strong i18n="@@blog.grok.arm.native">Native</strong>
+              </p>
+              <ol class="bgb-loop-steps">
+                <li i18n="@@blog.grok.loop.native.capture">Capture the viewport as an image</li>
+                <li i18n="@@blog.grok.loop.native.point">Pick a point in that image</li>
+                <li i18n="@@blog.grok.loop.native.act">Click or type at that point</li>
+                <li i18n="@@blog.grok.loop.native.look">Capture again to see what changed</li>
+              </ol>
+            </div>
+            <div class="bgb-loop bgb-loop-fsb">
+              <p class="bgb-loop-head">
+                <span class="bgb-loop-icon" aria-hidden="true"><i class="fa-solid fa-sitemap"></i></span>
+                <strong [attr.translate]="'no'">{{ fsbName }}</strong>
+              </p>
+              <ol class="bgb-loop-steps">
+                <li i18n="@@blog.grok.loop.fsb.read">Read the page structure, on screen or off</li>
+                <li i18n="@@blog.grok.loop.fsb.act">Act on the element itself</li>
+                <li i18n="@@blog.grok.loop.fsb.report">Read the report of what changed</li>
+              </ol>
+            </div>
+          </figure>
+        </section>
+
+        <section id="bgb-scoring" class="bgb-section" aria-labelledby="bgb-scoring-title">
+          <h2 id="bgb-scoring-title" i18n="@@blog.grok.method.title">How it was scored</h2>
+          <p i18n="@@blog.grok.method.tasks">The {{ view.tasksLabel }} tasks fall into {{ view.categoryCountLabel }} categories of {{ view.perCategoryLabel }}: extraction, navigation, forms, dynamic pages, and signed-in pages. Each task ran {{ view.trialsLabel }} times on each arm, {{ view.runsLabel }} runs in all. Answers were checked against known correct answers, so a note from the agent that claims success does not count unless the answer is right.</p>
+          <p i18n="@@blog.grok.method.rule">A task, a category, or the whole set goes to an arm when its success rate is at least {{ view.gapLabel }} percentage points higher. When success is equal, it goes to the arm that took at least {{ view.fasterLabel }} less time. Anything closer is a tie.</p>
+        </section>
+
+        <section id="bgb-outcomes" class="bgb-section" aria-labelledby="bgb-outcomes-title">
+          <h2 id="bgb-outcomes-title" i18n="@@blog.grok.chart.outcomes">Who won each task</h2>
+          <figure class="bgb-fig" data-bgb-chart>
+            <p class="bgb-fig-sub" i18n="@@blog.grok.outcomes.sub">One square per task, grouped by result.</p>
+            <div class="bgb-strip bgb-reveal" aria-hidden="true">
+              @for (group of view.outcomes; track group.winner) {
+                <span class="bgb-strip-group" [class]="'bgb-strip-' + group.winner" [style.--bgb-n]="group.count">
+                  @for (cell of group.cells; track cell) {
+                    <span class="bgb-strip-cell"></span>
+                  }
+                </span>
+              }
+            </div>
+            <ul class="bgb-strip-key">
+              @for (group of view.outcomes; track group.winner) {
+                <li class="bgb-strip-label" [class]="'bgb-strip-label bgb-strip-label-' + group.winner" [style.--bgb-n]="group.count">
+                  @switch (group.winner) {
+                    @case ('fsb') { <span i18n="@@blog.grok.outcomes.fsb"><span [attr.translate]="'no'">FSB</span> won <strong>{{ group.countLabel }}</strong></span> }
+                    @case ('tie') { <span i18n="@@blog.grok.outcomes.tie">Tie <strong>{{ group.countLabel }}</strong></span> }
+                    @case ('native') { <span i18n="@@blog.grok.outcomes.native">Native won <strong>{{ group.countLabel }}</strong></span> }
+                  }
+                </li>
+              }
+            </ul>
+            <figcaption class="bgb-fig-note" i18n="@@blog.grok.outcomes.caption">{{ view.fsbWins }} tasks went to <span [attr.translate]="'no'">FSB</span>, {{ view.tieWins }} were ties, and {{ view.nativeWins }} went to the native browser. The overall result, by the same rule, goes to <span [attr.translate]="'no'">FSB</span>.</figcaption>
+          </figure>
+        </section>
+
+        <section id="bgb-time" class="bgb-section" aria-labelledby="bgb-time-title">
+          <h2 id="bgb-time-title" i18n="@@blog.grok.chart.time">Time by category</h2>
+          <figure class="bgb-fig" data-bgb-chart>
+            <p class="bgb-fig-sub" i18n="@@blog.grok.time.sub">Mean seconds per run. On the right, how much less time the faster arm took.</p>
+            <ol class="bgb-gaps" [style.--bgb-grid]="view.timeGrid">
+              @for (row of view.gaps; track row.id; let i = $index) {
+                <li class="bgb-gap" [class.is-overall]="row.overall" [attr.data-category]="row.id" [style.--i]="i">
+                  <div class="bgb-gap-name">
+                    <span class="bgb-gap-label">{{ row.label }}</span>
+                    @switch (row.winner) {
+                      @case ('fsb') { <span class="bgb-chip bgb-chip-fsb" [attr.translate]="'no'">{{ fsbName }}</span> }
+                      @case ('tie') { <span class="bgb-chip bgb-chip-tie" i18n="@@blog.grok.winner.tie">Tie</span> }
+                      @case ('native') { <span class="bgb-chip bgb-chip-native" i18n="@@blog.grok.arm.native">Native</span> }
+                    }
+                    @if (row.nativeMissed > 0) {
+                      <span class="bgb-gap-missed"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>{{ row.missedLabel }}</span>
+                    }
+                  </div>
+                  <div class="bgb-gap-track bgb-reveal" [class.is-native-faster]="!row.fsbFaster" [style.--bgb-lo]="row.lo" [style.--bgb-hi]="row.hi">
+                    <span class="bgb-gap-line" aria-hidden="true"></span>
+                    <span class="bgb-gap-dot bgb-gap-dot-native" [style.--bgb-at]="row.nativeAt" aria-hidden="true"></span>
+                    <span class="bgb-gap-dot bgb-gap-dot-fsb" [style.--bgb-at]="row.fsbAt" aria-hidden="true"></span>
+                    <span class="bgb-gap-val bgb-gap-val-fsb" [class.is-left]="row.fsbFaster" [class.is-right]="!row.fsbFaster" [style.--bgb-at]="row.fsbAt"><span class="bgb-sr" [attr.translate]="'no'">{{ fsbName }}</span>{{ row.fsbValue }}</span>
+                    <span class="bgb-gap-val bgb-gap-val-native" [class.is-left]="!row.fsbFaster" [class.is-right]="row.fsbFaster" [style.--bgb-at]="row.nativeAt"><span class="bgb-sr" i18n="@@blog.grok.arm.native">Native</span>{{ row.nativeValue }}</span>
+                  </div>
+                  <div class="bgb-gap-diff" [class.is-native]="!row.fsbFaster">
+                    <span class="bgb-gap-pct">{{ row.gapPct }}</span>
+                    @if (row.fsbFaster) {
+                      <span class="bgb-gap-who" i18n="@@blog.grok.gap.fsb">less time, <span [attr.translate]="'no'">FSB</span></span>
+                    } @else {
+                      <span class="bgb-gap-who" i18n="@@blog.grok.gap.native">less time, native</span>
+                    }
+                  </div>
+                </li>
+              }
+            </ol>
+            <div class="bgb-axis-row" aria-hidden="true">
+              <span></span>
+              <span class="bgb-axis">
+                @for (tick of view.timeTicks; track tick.at) {
+                  <span class="bgb-tick" [style.left.%]="tick.at">{{ tick.label }}</span>
+                }
+              </span>
+              <span></span>
+            </div>
+            <ul class="bgb-key">
+              <li><span class="bgb-key-dot bgb-key-dot-fsb" aria-hidden="true"></span><span [attr.translate]="'no'">{{ fsbName }}</span></li>
+              <li><span class="bgb-key-dot bgb-key-dot-native" aria-hidden="true"></span><span i18n="@@blog.grok.arm.native">Native</span></li>
+            </ul>
+          </figure>
+          <p i18n="@@blog.grok.time.extraction">Extraction is the widest gap. <span [attr.translate]="'no'">FSB</span> averaged {{ view.extractionFsbMean }} there and the native browser {{ view.extractionNativeMean }}, and the native browser missed {{ view.extractionMissed }} of {{ view.extractionTrials }} runs. On <span [attr.translate]="'no'">{{ t01 }}</span>, its notes say titles were cut off in the listing, some were completed from the model's own knowledge, and prices were read from screenshots at {{ view.extractionZoom }} zoom.</p>
+          <p i18n="@@blog.grok.time.rest">Forms and dynamic pages follow the same pattern with smaller margins. Navigation was faster on <span [attr.translate]="'no'">FSB</span> too, but by less than the {{ view.fasterLabel }} the rule asks for, so it counts as a tie.</p>
+        </section>
+
+        <section id="bgb-spread" class="bgb-section" aria-labelledby="bgb-spread-title">
+          <h2 id="bgb-spread-title" i18n="@@blog.grok.chart.spread">Typical runs and slow runs</h2>
+          <figure class="bgb-fig" data-bgb-chart>
+            <ul class="bgb-key bgb-key-top">
+              <li><span class="bgb-key-ring" aria-hidden="true"></span><span i18n="@@blog.grok.key.median">Median, the typical run</span></li>
+              <li><span class="bgb-key-solid" aria-hidden="true"></span><span i18n="@@blog.grok.key.mean">Mean, pulled up by slow runs</span></li>
+            </ul>
+            <ol class="bgb-spread" [style.--bgb-grid]="view.spreadGrid">
+              @for (row of view.spread; track row.arm; let i = $index) {
+                <li class="bgb-spread-row" [class]="'bgb-spread-row bgb-spread-' + row.arm" [style.--i]="i">
+                  @if (row.arm === 'fsb') {
+                    <span class="bgb-spread-arm" [attr.translate]="'no'">{{ fsbName }}</span>
+                  } @else {
+                    <span class="bgb-spread-arm" i18n="@@blog.grok.arm.native">Native</span>
+                  }
+                  <span class="bgb-spread-track bgb-reveal" [style.--bgb-lo]="row.medianAt" [style.--bgb-hi]="row.meanAt">
+                    <span class="bgb-spread-line" aria-hidden="true"></span>
+                    <span class="bgb-spread-dot bgb-spread-median" [style.--bgb-at]="row.medianAt" aria-hidden="true"></span>
+                    <span class="bgb-spread-dot bgb-spread-mean" [style.--bgb-at]="row.meanAt" aria-hidden="true"></span>
+                    <span class="bgb-spread-val is-left" [style.--bgb-at]="row.medianAt"><span class="bgb-sr" i18n="@@blog.grok.key.medianShort">Median</span>{{ row.median }}</span>
+                    <span class="bgb-spread-val is-right" [style.--bgb-at]="row.meanAt"><span class="bgb-sr" i18n="@@blog.grok.key.meanShort">Mean</span>{{ row.mean }}</span>
+                  </span>
+                  <span class="bgb-spread-gap mono">{{ row.gap }}</span>
+                </li>
+              }
+            </ol>
+            <div class="bgb-axis-row bgb-axis-row-spread" aria-hidden="true">
+              <span></span>
+              <span class="bgb-axis">
+                @for (tick of view.spreadTicks; track tick.at) {
+                  <span class="bgb-tick" [style.left.%]="tick.at">{{ tick.label }}</span>
+                }
+              </span>
+              <span></span>
+            </div>
+          </figure>
+          <p i18n="@@blog.grok.spread.body">A typical <span [attr.translate]="'no'">FSB</span> run took {{ view.fsbMedian }} and a typical native run {{ view.nativeMedian }}. The native mean sits {{ view.nativeSkew }} above its median, against {{ view.fsbSkew }} for <span [attr.translate]="'no'">FSB</span>, so the native browser had more runs that dragged on.</p>
+        </section>
+
+        <section id="bgb-steps" class="bgb-section" aria-labelledby="bgb-steps-title">
+          <h2 id="bgb-steps-title" i18n="@@blog.grok.actions.title">Fewer steps, less waiting</h2>
+          <p i18n="@@blog.grok.actions.body">A screenshot loop spends actions on looking: scroll, capture, read the image, look again. A <span [attr.translate]="'no'">DOM</span> read returns the structure of the page in one step, including what is below the fold. Across the benchmark, <span [attr.translate]="'no'">FSB</span> averaged {{ view.fsbActions }} actions per run and the native browser {{ view.nativeActions }}.</p>
+          <figure class="bgb-fig" data-bgb-chart aria-labelledby="bgb-steps-fig">
+            <p id="bgb-steps-fig" class="bgb-fig-title bgb-fig-title-sm" i18n="@@blog.grok.chart.steps">Actions per run, one mark per action</p>
+            <ol class="bgb-steps">
+              @for (row of view.steps; track row.arm; let i = $index) {
+                <li class="bgb-steps-row" [class]="'bgb-steps-row bgb-steps-' + row.arm" [style.--i]="i">
+                  @if (row.arm === 'fsb') {
+                    <span class="bgb-steps-arm" [attr.translate]="'no'">{{ fsbName }}</span>
+                  } @else {
+                    <span class="bgb-steps-arm" i18n="@@blog.grok.arm.native">Native</span>
+                  }
+                  <span class="bgb-steps-dots bgb-reveal" aria-hidden="true">
+                    @for (dot of row.dots; track $index) {
+                      <span class="bgb-step" [style.--bgb-f]="dot"></span>
+                    }
+                  </span>
+                  <span class="bgb-steps-val mono">{{ row.value }}</span>
+                </li>
+              }
+            </ol>
+          </figure>
+          <p i18n="@@blog.grok.actions.split">Each action is also a turn for the model. In a separate timing of {{ view.splitRuns }} <span [attr.translate]="'no'">FSB</span> runs on unfamiliar sites that week, about {{ view.modelShare }} of the wall clock was the host model thinking, {{ view.toolsShare }} was browser tools, and {{ view.otherShare }} was everything else. A step that never happens is mostly a model turn that never happens. That timing is <span [attr.translate]="'no'">FSB</span>'s own and is not part of <span [attr.translate]="'no'">Grok Bot</span>'s comparison.</p>
+          <figure class="bgb-fig" data-bgb-chart aria-labelledby="bgb-split-fig">
+            <p id="bgb-split-fig" class="bgb-fig-title bgb-fig-title-sm" i18n="@@blog.grok.chart.split">Where the wall time went</p>
+            <div class="bgb-stack bgb-reveal" aria-hidden="true">
+              <span class="bgb-stack-seg bgb-stack-model" [style.--bgb-w]="view.modelWidth"></span>
+              <span class="bgb-stack-seg bgb-stack-tools" [style.--bgb-w]="view.toolsWidth"></span>
+              <span class="bgb-stack-seg bgb-stack-other" [style.--bgb-w]="view.otherWidth"></span>
+            </div>
+            <ul class="bgb-key">
+              <li><span class="bgb-swatch bgb-swatch-model" aria-hidden="true"></span><span i18n="@@blog.grok.split.model">Host model {{ view.modelShare }}</span></li>
+              <li><span class="bgb-swatch bgb-swatch-tools" aria-hidden="true"></span><span i18n="@@blog.grok.split.tools">Browser tools {{ view.toolsShare }}</span></li>
+              <li><span class="bgb-swatch bgb-swatch-other" aria-hidden="true"></span><span i18n="@@blog.grok.split.other">Other {{ view.otherShare }}</span></li>
+            </ul>
+          </figure>
+        </section>
+
+        <section id="bgb-native" class="bgb-section" aria-labelledby="bgb-native-title">
+          <h2 id="bgb-native-title" i18n="@@blog.grok.nativeWin.title">Where the native browser won</h2>
+          <p i18n="@@blog.grok.nativeWin.signedIn">Signed-in pages went the other way. Both arms succeeded on every run there, and the native browser was faster: {{ view.signedInNativeMean }} against {{ view.signedInFsbMean }} for <span [attr.translate]="'no'">FSB</span>. That is {{ view.signedInSaved }} less time, short of the {{ view.fasterLabel }} the rule needs, so the category is a tie.</p>
+          <p i18n="@@blog.grok.nativeWin.task"><span [attr.translate]="'no'">{{ t19 }}</span> is the one task the native browser won outright, {{ view.nativeWinNativeMean }} against {{ view.nativeWinFsbMean }}. It was a signed-in task that used <span [attr.translate]="'no'">GitHub</span> notifications in place of <span [attr.translate]="'no'">Gmail</span>, which was not signed in. The discussion records the result without a cause, and so does this page.</p>
+        </section>
+
+        <section id="bgb-caveats" class="bgb-section" aria-labelledby="bgb-caveats-title">
+          <h2 id="bgb-caveats-title" i18n="@@blog.grok.caveats.title">Caveats</h2>
+          <div class="bgb-callout">
+            <p class="bgb-callout-head"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><span i18n="@@blog.grok.caveats.lead">These come from the discussion and are part of the result. Read them before quoting a number.</span></p>
+            <ol class="bgb-caveats">
+              <li>
+                <h3 i18n="@@blog.grok.caveat.leaderboard.title">Self-run, not a leaderboard</h3>
+                <p i18n="@@blog.grok.caveat.leaderboard">This comparison is internal and self-run. It is not an official leaderboard.</p>
+              </li>
+              <li>
+                <h3 i18n="@@blog.grok.caveat.answers.title">Identical native answer files</h3>
+                <p i18n="@@blog.grok.caveat.answers">For every native task, the {{ view.answerFiles }} saved answer files are byte-identical. The {{ view.answerFiles }} <span [attr.translate]="'no'">FSB</span> answer files for the same task are not. Times and action counts still differ by trial, so each run was timed on its own, but a later native trial may have reused the first trial's answer file. Treat the per-trial native answers as not independently written.</p>
+              </li>
+              <li>
+                <h3 i18n="@@blog.grok.caveat.t01.title">Native notes on <span [attr.translate]="'no'">{{ t01 }}</span></h3>
+                <p i18n="@@blog.grok.caveat.t01">On <span [attr.translate]="'no'">{{ t01 }}</span>, the native notes say titles were truncated in the listing, some title suffixes were filled from knowledge, and prices were read from screenshots at {{ view.extractionZoom }} zoom. All {{ view.failureTrials }} trials scored unsuccessful. Partial credit was {{ view.t01Partial }}.</p>
+              </li>
+              <li>
+                <h3 i18n="@@blog.grok.caveat.t13.title">Native notes on <span [attr.translate]="'no'">{{ t13 }}</span></h3>
+                <p i18n="@@blog.grok.caveat.t13">On <span [attr.translate]="'no'">{{ t13 }}</span>, the native notes claim {{ view.t13Pages }} pages were read. In {{ view.t13Noted }} of the trials the notes say there were no failures. The scorer marked all {{ view.failureTrials }} trials unsuccessful. Partial credit was {{ view.t13Partial }}. The no-failures line in the notes is not the result.</p>
+              </li>
+              <li>
+                <h3 i18n="@@blog.grok.caveat.shared.title">A shared browser</h3>
+                <p i18n="@@blog.grok.caveat.shared">The native arm ran in a shared <span [attr.translate]="'no'">Chrome</span> that <span [attr.translate]="'no'">FSB</span> was also using. Notes from that run include a banner saying that <span [attr.translate]="'no'">FSB</span> started debugging this browser, and tabs that changed on their own. Later prompts told the native arm to ignore that banner and to confirm the active tab. Parallel <span [attr.translate]="'no'">computer-use</span> calls were forbidden after a form received garbled input.</p>
+              </li>
+              <li>
+                <h3 i18n="@@blog.grok.caveat.tasks.title">Substitutions and counts</h3>
+                <p i18n="@@blog.grok.caveat.tasks">On <span [attr.translate]="'no'">{{ t16 }}</span>, the notes say no cookie banner was visible. On <span [attr.translate]="'no'">{{ t18 }}</span>, the action count is taken from the actions column, {{ view.t18Actions }} per trial, even where the notes mention extra screenshots. On <span [attr.translate]="'no'">{{ t19 }}</span>, the task used a <span [attr.translate]="'no'">GitHub</span> notifications substitute because <span [attr.translate]="'no'">Gmail</span> was not signed in.</p>
+              </li>
+              <li>
+                <h3 i18n="@@blog.grok.caveat.flights.title">A price tolerance on <span [attr.translate]="'no'">{{ t08 }}</span></h3>
+                <p i18n="@@blog.grok.caveat.flights"><span [attr.translate]="'no'">{{ t08 }}</span> is a <span [attr.translate]="'no'">Google Flights</span> search from <span [attr.translate]="'no'">SFO</span> to <span [attr.translate]="'no'">LAX</span>. A price counted as correct when it was within {{ view.t08Dollars }} or {{ view.t08Percent }} of the same-day median. That rule is part of the score.</p>
+              </li>
+              <li>
+                <h3 i18n="@@blog.grok.caveat.keep.title">The native wins stay in</h3>
+                <p i18n="@@blog.grok.caveat.keep">The native browser was faster on signed-in pages, and <span [attr.translate]="'no'">{{ t19 }}</span> is its task win. Both stay in the sections above.</p>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        <section id="bgb-context" class="bgb-section" aria-labelledby="bgb-context-title">
+          <h2 id="bgb-context-title" i18n="@@blog.grok.other.title">Other evaluations</h2>
+          <p i18n="@@blog.grok.other.body"><span [attr.translate]="'no'">Grok Bot</span>'s run compares two ways of browsing with one agent. <span [attr.translate]="'no'">Online-Mind2Web</span> is a public benchmark of {{ view.m2wTasks }} tasks on live websites, and it is where <span [attr.translate]="'no'">FSB</span>'s other published result comes from.</p>
+          <figure class="bgb-fig" data-bgb-chart aria-labelledby="bgb-m2w-fig">
+            <p id="bgb-m2w-fig" class="bgb-fig-title bgb-fig-title-sm" i18n="@@blog.grok.m2w.title"><span [attr.translate]="'no'">Online-Mind2Web</span> tasks passed, by difficulty</p>
+            <ol class="bgb-passes">
+              @for (row of view.passes; track row.id; let i = $index) {
+                <li class="bgb-pass" [class.is-overall]="row.overall" [attr.data-difficulty]="row.id" [style.--i]="i">
+                  <span class="bgb-pass-label">{{ row.label }}</span>
+                  <span class="bgb-pass-track bgb-reveal" aria-hidden="true"><span class="bgb-pass-bar" [style.--bgb-w]="row.width"></span></span>
+                  <span class="bgb-pass-val"><strong class="mono">{{ row.pct }}</strong><span class="mono">{{ row.ratio }}</span></span>
+                </li>
+              }
+            </ol>
+            <div class="bgb-axis-row bgb-axis-row-pass" aria-hidden="true">
+              <span></span>
+              <span class="bgb-axis">
+                @for (tick of view.passTicks; track tick.at) {
+                  <span class="bgb-tick" [style.left.%]="tick.at">{{ tick.label }}</span>
+                }
+              </span>
+              <span></span>
+            </div>
+            <figcaption class="bgb-fig-note bgb-fig-note-lines">
+              <span i18n="@@blog.grok.m2w.note"><span [attr.translate]="'no'">FSB</span>: <a [href]="mind2webUrl" target="_blank" rel="noopener">AI-reviewed result (277/300)</a>. Evaluation methods differ, so this is not an official leaderboard ranking.</span>
+              <span i18n="@@blog.grok.m2w.home">The full chart, with other agents, is on the <a routerLink="/">home page</a>.</span>
+            </figcaption>
+          </figure>
+          <p i18n="@@blog.grok.knownAnswer">An outside tester also graded <span [attr.translate]="'no'">FSB</span>'s built-in autopilot against a server log instead of the page text. That known-answer check, and the bugs it turned up, are in <a [href]="knownAnswerUrl" target="_blank" rel="noopener">Discussion {{ view.knownAnswerNumber }}</a>.</p>
+        </section>
+
+        <section id="bgb-try" class="bgb-section bgb-try" aria-labelledby="bgb-try-title">
+          <h2 id="bgb-try-title" i18n="@@blog.grok.try.title">Try it</h2>
+          <p i18n="@@blog.grok.try.body">Install the <span [attr.translate]="'no'">MCP</span> server for the client you already use, then add the <span [attr.translate]="'no'">FSB</span> extension to <span [attr.translate]="'no'">Chrome</span>. Your agent does the thinking, and <span [attr.translate]="'no'">FSB</span> works in the browser you are signed in to.</p>
+          <div class="bgb-install">
+            <code [attr.translate]="'no'"><span class="bgb-install-prompt" aria-hidden="true">$</span>{{ installCommand }}</code>
+            <button type="button" class="bgb-copy" [class.is-copied]="copied()" (click)="copyInstall()">
+              @if (copied()) {
+                <i class="fa-solid fa-check" aria-hidden="true"></i><span i18n="@@blog.grok.copied">Copied</span>
+              } @else {
+                <i class="fa-regular fa-copy" aria-hidden="true"></i><span i18n="@@blog.grok.copy">Copy</span>
+              }
+            </button>
+          </div>
+          <div class="bgb-ctas">
+            <a class="btn btn-github" [href]="githubUrl" target="_blank" rel="noopener"><i class="fa-brands fa-github" aria-hidden="true"></i><span i18n="@@blog.grok.cta.github"><span [attr.translate]="'no'">FSB</span> on <span [attr.translate]="'no'">GitHub</span></span></a>
+            <a class="btn btn-outline" [href]="sourceUrl" target="_blank" rel="noopener"><span i18n="@@blog.grok.cta.discussion">Read Discussion {{ view.discussionNumber }}</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+          </div>
+          <p class="bgb-endnote"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@blog.grok.backToBlog">All posts</span></a></p>
+        </section>
+      </div>
+    </div>
+  </article>
+</main>

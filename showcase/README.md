@@ -53,6 +53,8 @@ Static prerender currently covers:
 - `/about`
 - `/privacy`
 - `/support`
+- `/blog`
+- `/blog/grok-bot-benchmark`
 
 Research product pages also prerender:
 

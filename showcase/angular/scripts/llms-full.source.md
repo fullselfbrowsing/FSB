@@ -212,6 +212,8 @@ Operator is OpenAI's agentic browser product (2025). Overlap with FSB: end-user-
 - Prometheus: https://full-selfbrowsing.com/prometheus
 - Site Maps: https://full-selfbrowsing.com/sitemaps
 - Legal: https://full-selfbrowsing.com/legal (public, non-indexed legal reference; intentionally absent from sitemap)
+- Blog: https://full-selfbrowsing.com/blog
+- Grok Bot benchmark: https://full-selfbrowsing.com/blog/grok-bot-benchmark (Grok Bot compared FSB with its own screenshot browser; the caveats stay in the article)
 - Chrome Web Store: https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk
 - GitHub: https://github.com/fullselfbrowsing/FSB
 - YouTube channel: https://www.youtube.com/@parzival5707

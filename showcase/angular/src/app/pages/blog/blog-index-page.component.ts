@@ -1,0 +1,146 @@
+import { DOCUMENT } from '@angular/common';
+import { Component, LOCALE_ID, OnDestroy, OnInit, Renderer2, inject } from '@angular/core';
+import { Meta, Title } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
+
+import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
+import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
+import BENCH from '../blog-grok-bot-benchmark/grok-bot-benchmark-2026-11-24.json';
+
+const ROUTE_PATH = '/blog';
+const POST_PATH = '/blog/grok-bot-benchmark';
+const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
+const OG_IMAGE_ALT = $localize`:@@blog.index.og.imageAlt:FSB Full Self-Browsing logo`;
+const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
+const JSON_LD_KEY = 'blog-index';
+
+@Component({
+  selector: 'app-blog-index-page',
+  standalone: true,
+  imports: [RouterLink],
+  templateUrl: './blog-index-page.component.html',
+  styleUrl: './blog-index-page.component.scss',
+})
+export class BlogIndexPageComponent implements OnInit, OnDestroy {
+  private readonly title = inject(Title);
+  private readonly meta = inject(Meta);
+  private readonly renderer = inject(Renderer2);
+  private readonly doc = inject(DOCUMENT);
+  private readonly localeId = inject(LOCALE_ID);
+  private readonly pageJsonLd = inject(PageJsonLdService);
+
+  readonly fsbName = 'FSB';
+  readonly view = buildIndexView(this.localeId);
+
+  ngOnInit(): void {
+    const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
+    const postUrl = buildLocaleUrl(this.localeId, POST_PATH);
+    const t = $localize`:@@blog.index.meta.title:Blog | FSB`;
+    const d = $localize`:@@blog.index.meta.description:Notes on how FSB is measured, starting with Grok Bot's comparison of FSB and its own browser.`;
+    const postTitle = $localize`:@@blog.index.postTitle:Grok Bot benchmarked FSB against its own browser`;
+    this.title.setTitle(t);
+    this.meta.updateTag({ name: 'description', content: d });
+    this.meta.updateTag({ property: 'og:title', content: t });
+    this.meta.updateTag({ property: 'og:description', content: d });
+    this.meta.updateTag({ property: 'og:url', content: url });
+    this.meta.updateTag({ property: 'og:type', content: 'website' });
+    this.meta.updateTag({ property: 'og:image', content: OG_IMAGE });
+    this.meta.updateTag({ property: 'og:image:width', content: '1000' });
+    this.meta.updateTag({ property: 'og:image:height', content: '1000' });
+    this.meta.updateTag({ property: 'og:image:alt', content: OG_IMAGE_ALT });
+    this.meta.updateTag({ property: 'og:site_name', content: SITE_NAME });
+    this.meta.updateTag({ name: 'twitter:card', content: 'summary' });
+    this.meta.updateTag({ name: 'twitter:title', content: t });
+    this.meta.updateTag({ name: 'twitter:description', content: d });
+    this.meta.updateTag({ name: 'twitter:image', content: OG_IMAGE });
+    this.meta.updateTag({ name: 'twitter:image:alt', content: OG_IMAGE_ALT });
+    emitLocaleHead(this.renderer, this.doc, this.localeId, ROUTE_PATH);
+    this.pageJsonLd.set(JSON_LD_KEY, {
+      '@context': 'https://schema.org',
+      '@type': 'Blog',
+      '@id': `${url}#blog`,
+      url,
+      name: t,
+      description: d,
+      inLanguage: this.localeId,
+      publisher: { '@id': `${HOST}/#org` },
+      blogPost: [{
+        '@type': 'BlogPosting',
+        headline: postTitle,
+        datePublished: BENCH.published,
+        url: postUrl,
+        inLanguage: this.localeId,
+      }],
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.pageJsonLd.remove(JSON_LD_KEY);
+  }
+}
+
+function formatInt(locale: string, value: number): string {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value);
+}
+
+function formatDate(locale: string, iso: string): string {
+  const [year, month, day] = iso.split('-').map((part) => Number(part));
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
+interface ThumbMetric {
+  readonly id: 'completed' | 'time';
+  readonly fsbValue: string;
+  readonly nativeValue: string;
+  readonly fsbWidth: string;
+  readonly nativeWidth: string;
+}
+
+function formatSeconds(locale: string, value: number): string {
+  const amount = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
+  return $localize`:@@blog.grok.unit.seconds:${amount}:amount: s`;
+}
+
+function formatRatio(locale: string, success: number, runs: number): string {
+  const done = formatInt(locale, success);
+  const total = formatInt(locale, runs);
+  return $localize`:@@blog.grok.unit.ratio:${done}:success:/${total}:runs:`;
+}
+
+function widthOf(value: number, axis: number): string {
+  return `${Number(Math.max(0, Math.min(100, (value / axis) * 100)).toFixed(3))}%`;
+}
+
+function buildIndexView(locale: string) {
+  const fsb = BENCH.arms.fsb;
+  const native = BENCH.arms.native;
+  const maxSeconds = Math.max(fsb.meanSeconds, native.meanSeconds);
+  const thumb: ThumbMetric[] = [
+    {
+      id: 'time',
+      fsbValue: formatSeconds(locale, fsb.meanSeconds),
+      nativeValue: formatSeconds(locale, native.meanSeconds),
+      fsbWidth: widthOf(fsb.meanSeconds, maxSeconds),
+      nativeWidth: widthOf(native.meanSeconds, maxSeconds),
+    },
+    {
+      id: 'completed',
+      fsbValue: formatRatio(locale, fsb.success, fsb.runs),
+      nativeValue: formatRatio(locale, native.success, native.runs),
+      fsbWidth: widthOf(fsb.success, fsb.runs),
+      nativeWidth: widthOf(native.success, native.runs),
+    },
+  ];
+  return {
+    tasksLabel: formatInt(locale, BENCH.tasks),
+    trialsLabel: formatInt(locale, BENCH.trialsPerTask),
+    publishedLabel: formatDate(locale, BENCH.published),
+    readMinutes: formatInt(locale, BENCH.readingMinutes),
+    thumb,
+  };
+}

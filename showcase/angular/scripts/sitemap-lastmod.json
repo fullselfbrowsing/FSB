@@ -1,7 +1,7 @@
 {
   "/": {
-    "hash": "4bebe20762c0a85aed0eb8203711b5481594eceff6228a63072fd0f51e1ab7d5",
-    "lastmod": "2026-11-15"
+    "hash": "f58bfcaf0ea7188939149b9ec456fb8222ea0dcdae8fb7335b47b9547c831a95",
+    "lastmod": "2026-12-01"
   },
   "/about": {
     "hash": "9939afcc1b38683b36be73366342f37683cdae1445271d95f5505d8538562e65",
@@ -12,8 +12,8 @@
     "lastmod": "2026-11-15"
   },
   "/support": {
-    "hash": "ee7d7fb0ff64725a8adeb202df6a33a7715d2e06ba7208f9eed6a4307cba81bc",
-    "lastmod": "2026-11-15"
+    "hash": "704f7f51a16bef5cbefe382de9a458256aa440aee7189a403fa6ab1dab935eeb",
+    "lastmod": "2026-12-01"
   },
   "/privacy": {
     "hash": "5d83013b6607fb8727eadb7e0aed859e35886ed9d510a234860591ab04e3f242",
@@ -42,5 +42,13 @@
   "/sitemaps": {
     "hash": "3e14976c06d0fb1d81d3cd0d0de5156094ce1c8072b6f41aae135fae3177e0dd",
     "lastmod": "2026-10-22"
+  },
+  "/blog": {
+    "hash": "52a8f6da732de5f7e419a5db41a56492d43f27c660de97001e967065920f5c27",
+    "lastmod": "2026-12-01"
+  },
+  "/blog/grok-bot-benchmark": {
+    "hash": "7cd9b42ef24b5725a1f29393091b162515d953886a5716914d289be7e3f16cf5",
+    "lastmod": "2026-12-01"
   }
 }
