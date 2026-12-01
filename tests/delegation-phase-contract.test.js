@@ -190,6 +190,11 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/page-recorder-host.test.js',
   'node tests/page-recorder-wiring.test.js',
   'node tests/recording-player.test.js',
+  'node tests/settings-schema.test.js',
+  'node tests/settings-panel-sync.test.js',
+  'node tests/mcp-settings-route.test.js',
+  'node tests/mcp-settings-tool-contract.test.js',
+  'node tests/mcp-extension-page-guard.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

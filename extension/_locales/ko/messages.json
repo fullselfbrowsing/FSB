@@ -1651,7 +1651,7 @@
     "message": "17개 범주에 걸쳐 있습니다"
   },
   "entry_feat_tools": {
-    "message": "MCP 도구 69개"
+    "message": "MCP 도구 70개"
   },
   "entry_feat_tools_sub": {
     "message": "에이전트에서"
@@ -1726,7 +1726,7 @@
     "message": "FSB가 에이전트의 MCP 구성에 자신을 기록합니다."
   },
   "entry_mcp_2b": {
-    "message": "도구 69개"
+    "message": "도구 70개"
   },
   "entry_mcp_2c": {
     "message": ", 수동 JSON은 없습니다."
@@ -1848,7 +1848,7 @@
     "message": "도구"
   },
   "entry_sum_68": {
-    "message": "69개 사용 가능"
+    "message": "70개 사용 가능"
   },
   "entry_sum_access": {
     "message": "접근"
@@ -5518,5 +5518,11 @@
   },
   "panel_7ee9d4b56e": {
     "message": "MCP 에이전트나 Autopilot이 작업한 페이지를 이 기기에만 기록하여 나중에 세션을 다시 실행하지 않고도 볼 수 있게 합니다. 비밀번호와 비밀 정보로 보이는 필드는 가려집니다. 기록은 해당 세션과 함께 삭제됩니다."
+  },
+  "panel_36fc19ad69": {
+    "message": "익명 사용 데이터를 보내지 않습니다. 클릭하여 다시 켜세요."
+  },
+  "panel_01003693b8": {
+    "message": "이 패널 밖에서 공급자가 변경되었습니다. 모델을 새로고침하면 더 많은 모델이 표시됩니다."
   }
 }

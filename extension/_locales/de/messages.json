@@ -1651,7 +1651,7 @@
     "message": "In 17 Kategorien"
   },
   "entry_feat_tools": {
-    "message": "69 MCP-Werkzeuge"
+    "message": "70 MCP-Werkzeuge"
   },
   "entry_feat_tools_sub": {
     "message": "Von deinem Agenten"
@@ -1726,7 +1726,7 @@
     "message": "FSB schreibt sich selbst in die MCP-Konfiguration deines Agenten."
   },
   "entry_mcp_2b": {
-    "message": "69 Werkzeuge"
+    "message": "70 Werkzeuge"
   },
   "entry_mcp_2c": {
     "message": ", kein manuelles JSON."
@@ -1848,7 +1848,7 @@
     "message": "Werkzeuge"
   },
   "entry_sum_68": {
-    "message": "69 verfügbar"
+    "message": "70 verfügbar"
   },
   "entry_sum_access": {
     "message": "Zugriff"
@@ -5518,5 +5518,11 @@
   },
   "panel_7ee9d4b56e": {
     "message": "Zeichnet die Seiten, auf denen ein MCP-Agent oder Autopilot handelt, nur auf diesem Gerät auf, damit Sie eine Sitzung später ansehen können, ohne sie erneut auszuführen. Passwörter und Felder, die nach Geheimnissen aussehen, werden maskiert. Eine Aufzeichnung wird mit ihrer Sitzung gelöscht."
+  },
+  "panel_36fc19ad69": {
+    "message": "Anonyme Nutzungsdaten werden NICHT gesendet. Klicken, um sie wieder zu aktivieren."
+  },
+  "panel_01003693b8": {
+    "message": "Der Anbieter wurde außerhalb dieses Bereichs geändert. Aktualisiere die Modelle, um weitere aufzulisten."
   }
 }

@@ -1651,7 +1651,7 @@
     "message": "涵蓋 17 個類別"
   },
   "entry_feat_tools": {
-    "message": "69 個 MCP 工具"
+    "message": "70 個 MCP 工具"
   },
   "entry_feat_tools_sub": {
     "message": "來自你的代理"
@@ -1726,7 +1726,7 @@
     "message": "FSB 會把自己寫入代理的 MCP 設定。"
   },
   "entry_mcp_2b": {
-    "message": "69 個工具"
+    "message": "70 個工具"
   },
   "entry_mcp_2c": {
     "message": "，無需手寫 JSON。"
@@ -1848,7 +1848,7 @@
     "message": "工具"
   },
   "entry_sum_68": {
-    "message": "69 個可用"
+    "message": "70 個可用"
   },
   "entry_sum_access": {
     "message": "存取"
@@ -5518,5 +5518,11 @@
   },
   "panel_7ee9d4b56e": {
     "message": "僅在此裝置上錄製 MCP 代理程式或 Autopilot 操作過的網頁，讓你之後不必重新執行就能觀看工作階段。密碼和看似機密資訊的欄位會被遮蔽。錄製內容會隨其工作階段一起刪除。"
+  },
+  "panel_36fc19ad69": {
+    "message": "未傳送匿名使用資料。點選以重新啟用。"
+  },
+  "panel_01003693b8": {
+    "message": "提供者已在此面板之外變更。重新整理模型以列出更多。"
   }
 }
