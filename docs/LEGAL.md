@@ -261,8 +261,12 @@ status text) and navigations (origin and path only).
 Password fields are always masked. Fields whose name, label, placeholder or
 autocomplete hint looks like a one-time code, card number, security code, PIN,
 token or other secret are masked with the same patterns the MCP session
-recorder uses. Quoted text is removed from captions, so typed values never
-appear there. FSB's own overlays are left out, and pages FSB cannot script
+recorder uses. A password, one-time code, card number, security code or card
+PIN that FSB filled from its vault is also hidden where the recorded page
+shows it, by matching the value itself, by the rules FSB's tools follow (a
+security code or short PIN where it stands alone). Quoted text is removed from
+captions, so typed values never appear there. FSB's own overlays,
+including the vault's sheet, are left out, and pages FSB cannot script
 (browser pages, the Chrome Web Store, PDFs) are recorded only as a gap.
 
 ### Storage and retention
