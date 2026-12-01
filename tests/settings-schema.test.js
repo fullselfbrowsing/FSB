@@ -1390,8 +1390,11 @@ function extractSaveSettingsKeys(sourceText) {
 // reasoned exclusion. A writer whose argument is a variable must be mapped
 // below, and every other `.storage` token must be a read, a listener, a guard
 // or a storage-area alias, so a write the scan cannot see fails loudly.
-// Writes the service worker makes on the panel's behalf (1Password set-up,
-// delegation trust) are out of scope by design: they are not panel settings.
+// Writes the service worker makes on the panel's behalf (the vault's own
+// records, delegation trust) are out of scope by design: they are not panel
+// settings. The vault turning enableLogin or enableSavedPayments on at its
+// first save is a service-worker write too; the Vault page's own switches
+// are the panel's writers of those keys.
 // ---------------------------------------------------------------------------
 function stripJsComments(source) {
   return source
@@ -1538,21 +1541,6 @@ const VARIABLE_WRITERS = {
     why: 'saveSettings writes its whole settings object',
     keys: (ctx) => ({ keys: extractSaveSettingsKeys(ctx.source('extension/ui/options.js')) || [], unresolved: [] }),
   },
-  'extension/ui/options.js|values': {
-    why: 'writeOnePasswordLocal(values) stores what its callers pass',
-    keys: (ctx) => {
-      const src = ctx.source('extension/ui/options.js');
-      const keys = [];
-      const unresolved = [];
-      for (const m of src.matchAll(/\bwriteOnePasswordLocal\s*\(/g)) {
-        const args = balancedFrom(src, m.index + m[0].length - 1);
-        if (args === null || /^\s*values\s*$/.test(args)) continue;
-        const out = literalKeys(splitTopLevel(args)[0] || '', 'extension/ui/options.js', ctx.constants);
-        keys.push(...out.keys); unresolved.push(...out.unresolved);
-      }
-      return { keys: [...new Set(keys)], unresolved };
-    },
-  },
   'extension/config/config.js|newConfig': {
     why: 'Config.save writes what it is given, and no control-panel script calls config.save or config.update',
     keys: (ctx) => {
@@ -1566,12 +1554,22 @@ const VARIABLE_WRITERS = {
   'extension/utils/automation-logger.js|nextStorage': { why: 'session persistence fills nextStorage key by key', keys: 'assigned' },
 };
 
+// Computed keys, `{ [name]: value }`, whose name is a variable, and how the
+// keys it can hold are found. A computed name not listed here stays unresolved.
+const COMPUTED_KEY_WRITERS = {
+  'extension/ui/vault-page.js|setting': {
+    why: 'saveSwitch saves the Vault page switch that changed, one of AUTO_ON_SETTINGS',
+    keys: (ctx) => {
+      const rel = 'extension/ui/vault-page.js';
+      const m = ctx.source(rel).match(/\bconst AUTO_ON_SETTINGS = Object\.freeze\((\[[^\]]*\])\);/);
+      return m ? literalKeys(m[1], rel, ctx.constants) : { keys: [], unresolved: ['AUTO_ON_SETTINGS not found'] };
+    },
+  },
+};
+
 // Keys the control panel's scripts write that are deliberately not settings.
 const WRITER_EXCLUSIONS = {
   fsbThemePreference: 'a mirror of each page’s localStorage theme for the toolbar icon; every page copies its own value back on load',
-  fsbOnePasswordLoggedIn: '1Password sign-in state, which onepassword-client.js treats as the user’s login',
-  fsbOnePasswordAccountName: '1Password account the user signed in with',
-  fsbOnePasswordDisconnectPending: '1Password sign-out bookkeeping',
   fsbConsentPolicies: 'capability consent: an agent must never grant itself consent',
   fsbAuditLog: 'the capability audit trail',
   fsbDiscoveryCache: 'model discovery results; writing it would let a client add model ids modelName then accepts',
@@ -1634,6 +1632,12 @@ function scanStorageWriters(fileEntries) {
         }
       } else {
         out = literalKeys(first, rel, constants);
+        const named = out.unresolved.filter((piece) => hasOwnKey(COMPUTED_KEY_WRITERS, `${rel}|${piece}`));
+        for (const piece of named) {
+          usedVariables.add(`${rel}|${piece}`);
+          const mapped = COMPUTED_KEY_WRITERS[`${rel}|${piece}`].keys(ctx);
+          out = { keys: [...out.keys, ...mapped.keys], unresolved: [...out.unresolved.filter((other) => other !== piece), ...mapped.unresolved] };
+        }
       }
       sites.push({ where, area: call.area, op: call.op, keys: out.keys, unresolved: out.unresolved });
     }
@@ -1652,7 +1656,7 @@ function scanStorageWriters(fileEntries) {
       strays.push(`${rel}:${lineAt(src, m.index)} ${src.slice(Math.max(0, m.index - 30), m.index + m[0].length + 20).replace(/\s+/g, ' ')}`);
     }
   }
-  const unusedVariables = Object.keys(VARIABLE_WRITERS).filter((key) => {
+  const unusedVariables = [...Object.keys(VARIABLE_WRITERS), ...Object.keys(COMPUTED_KEY_WRITERS)].filter((key) => {
     const [rel] = key.split('|');
     return files.some(([r]) => r === rel) && !usedVariables.has(key);
   });
@@ -1693,8 +1697,10 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const scan = scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML));
   const report = coverageReport(scan);
   const writerFiles = new Set(scan.sites.map((site) => site.where.split(':')[0]));
-  check(scan.sites.length === 33 && writerFiles.size === 11,
-    `the panel's scripts hold 33 storage writes in 11 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // 33 writes in 12 files: options.js no longer stores the old sign-in keys,
+  // and ui/vault-page.js saves the Vault page's two switches as they change.
+  check(scan.sites.length === 33 && writerFiles.size === 12,
+    `the panel's scripts hold 33 storage writes in 12 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);
@@ -1706,12 +1712,18 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   checkDeep([...(report.written.get('fsbUiLocale') || [])].map((where) => where.split(':')[0]),
     ['extension/utils/ui-locale.js', 'extension/utils/ui-locale.js'], 'fsbUiLocale is found through the ui-locale.js storage alias (set and remove)');
   check((report.written.get('fsbTelemetryOptOut') || []).length === 2, 'fsbTelemetryOptOut is found in install-identity.js and install-identity-ui.js');
-  check((report.written.get('enableSavedPayments') || []).some((where) => where.startsWith('extension/ui/options.js:')),
-    'enableSavedPayments is found in the saveSettings object');
+  for (const key of ['enableLogin', 'enableSavedPayments']) {
+    checkDeep((report.written.get(key) || []).map((where) => where.split(':')[0]), ['extension/ui/vault-page.js'],
+      `${key} is found only in the Vault page's saveSwitch, through its computed key`);
+  }
 
   const saveKeys = extractSaveSettingsKeys(OPTIONS_SOURCE);
   check(Array.isArray(saveKeys), 'extractSaveSettingsKeys finds the saveSettings settings object');
-  check((saveKeys || []).length === 32, `saveSettings writes 32 keys (got ${(saveKeys || []).length})`);
+  // 30 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
+  // as they change, so a Save cannot undo one the vault turned on meanwhile.
+  check((saveKeys || []).length === 30, `saveSettings writes 30 keys (got ${(saveKeys || []).length})`);
+  check(!(saveKeys || []).includes('enableLogin') && !(saveKeys || []).includes('enableSavedPayments'),
+    'saveSettings leaves the Vault page switches to ui/vault-page.js');
   check(new Set(saveKeys || []).size === (saveKeys || []).length, 'saveSettings lists each key once');
   check((saveKeys || []).includes('fsbTriggerCap') && (saveKeys || []).includes('fsbMcpSessionRetentionDays'),
     'the extractor reads past the nested IIFEs to the last keys');
@@ -1730,6 +1742,14 @@ runSection('writer coverage: every control-panel storage write is a setting or a
     'a storage area handed to another function is reported as a stray');
   check(withExtra('\nchrome.storage.local.clear();\n').unresolved.some((line) => line.includes('clear()')),
     'clearing a whole storage area is reported');
+  check(withExtra('\nfunction probe(name) { chrome.storage.local.set({ [name]: true }); }\n').unresolved.some((line) => line.endsWith(' name')),
+    'a computed key whose name is not mapped is reported as unresolved');
+  const vaultRel = 'extension/ui/vault-page.js';
+  const vaultSource = readRepo(vaultRel);
+  const widened = vaultSource.replace("Object.freeze(['enableLogin', 'enableSavedPayments'])", "Object.freeze(['enableLogin', 'enableSavedPayments', 'fsbVaultProbe'])");
+  check(widened !== vaultSource
+      && coverageReport(scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML, { [vaultRel]: widened }))).unclassified.includes('fsbVaultProbe'),
+    'a key added to the Vault page switches without a schema entry is reported');
   const marker = 'const settings = {\n';
   const objectAt = OPTIONS_SOURCE.indexOf(marker, OPTIONS_SOURCE.indexOf('function saveSettings() {'));
   check(objectAt !== -1, 'the probe finds the saveSettings settings object');
