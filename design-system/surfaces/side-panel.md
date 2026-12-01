@@ -125,7 +125,7 @@ See [accessibility.md](../foundations/accessibility.md).
   - `.input-wrapper:focus-within` shows `--fsb-focus-ring`.
   - Delegated controls (`.delegation-action:focus-visible` and the summaries) add a 2px `--fsb-primary` outline to the ring.
   - The header and composer buttons use `:focus` with a literal `outline: 2px solid #ff6b35`.
-- **Targets.** `.delegation-action` has `min-height: 44px` and `.stop-btn[data-delegation-action="stop"]` is 44px square. At 350px and narrower, delegated actions stack full width. The 32px `.icon-btn` and the 36px composer buttons are smaller.
+- **Targets.** `.delegation-action` has `min-height: 44px` and `.stop-btn[data-delegation-action="stop"]` is 44px square. At 350px and narrower, delegated actions stack full width. The history Watch button (`.history-watch-btn`) draws a 30px box like its Replay and Delete neighbours, and a transparent `::before` makes its target 44px square. The 32px `.icon-btn`, the 36px composer buttons and the 30px history Replay and Delete buttons are smaller.
 - **Live regions.** `#delegationAnnouncer` is `role="status"` and `aria-live="polite"`, and `#delegationRun` toggles `aria-busy`. `showAutomationRunner()` flips `#automationRunner` to `aria-hidden="false"`, which exposes its `.sr-only` label; the runner itself is `aria-live="off"`.
 - **Names.** Icon-only buttons are named by their `title`.
 - **Forced colours.** `@media (forced-colors: active)` maps the wake card and spinner to `CanvasText`.
@@ -152,7 +152,7 @@ The design checks also hold this surface. [`check-style-literals.mjs`](../../scr
 
 - **Dark mode follows the core.** Since [0017](../decisions/0017-side-panel-uses-core-dark-surfaces.md) the input field, status pill and history rows sit at `#0d0d0d` and `#141414` with 8% hairlines, while the forced near-black rule keeps the large regions at `#050505`. Status colours soften in dark mode ([0015](../decisions/0015-status-colours-soften-in-dark-mode.md)), so the recording mic uses dark ink there. sidepanel.css is hash-pinned, so any edit recomputes the pin.
 - **markdown.css uses no tokens.** Its `[data-theme="dark"] .message.system`, `.message.ai`, `.message.error` and `.message.action` rules load after sidepanel.css with equal specificity. In dark mode they replace the page's tones with literals: `.message.system` becomes `#303030`, `.message.error` `#451a1a` and `.message.action` `#1a2e1a`. Its links are blue (`#1a73e8`) and its inline code pink (`#e83e8c`).
-- **44px only for delegated controls.** The header and composer buttons stay under 44px, and a test pins the composer at 36px.
+- **44px only for delegated controls and the Watch target.** The header, composer and history Replay and Delete buttons stay under 44px, and a test pins the composer at 36px.
 - **Off-brand colours.**
   - `--text-tertiary` is undeclared and falls back to `#666`.
   - The 1Password prompts bring their own palette in `.vp` (see [vault.md](vault.md), known issue 8).

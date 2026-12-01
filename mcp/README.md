@@ -46,7 +46,7 @@ Use this package when you want your AI client to drive the browser directly whil
 - Uninstalling FSB from its last client removes a helper that `install` set up, unless the extension has run a delegated agent through it. After `uninstall --all` or `uninstall --native-host`, the helper stays off until the next `install`.
 - One helper can serve several browsers, and `uninstall --native-host --browser <name>` removes only that browser's registration.
 - The hub answers the extension's 1Password requests, so logins and cards come from the user's 1Password, and `fsb-mcp-server onepassword` configures the connection from a terminal. See [1Password for logins and cards](#1password-for-logins-and-cards).
-- A new `settings` tool reads and changes the FSB Control Panel's settings in one call each, with API keys and endpoints read-only and five safety switches that move one way only. See [Settings](#settings-1).
+- A new `settings` tool reads and changes the FSB Control Panel's settings in one call each, with API keys and endpoints read-only and six safety switches that move one way only. See [Settings](#settings-1).
 - **Compatibility:** `fsb-mcp-server` 0.95.0 requires FSB extension 0.9.99 or newer for `mcp:task-status`. Upgrade the extension and restart the MCP host together.
 
 ### What's New In v0.11.5
@@ -700,7 +700,7 @@ These tools read the user's 1Password once it is connected, usually with **Log i
 |------|---------|
 | `settings` | Read or change the FSB Control Panel settings. No arguments lists every setting; `key` shows one with its type and allowed values; `key` and `value` change it. |
 
-Writes use the same storage keys and rules as the Control Panel, so autopilot, `run_task` and an open Control Panel see the new value at once. API keys are shown only as set or empty, endpoints only as their origin, and neither can be changed over MCP. Five safety switches move only one way: auto sign-in and saved payments can be turned off but not on, session recording can be turned on but not off, the session retention can only be raised, and telemetry can only be opted out of. Delegated autopilot runs can read settings but not change them. Every change is written to the FSB logs with the client that made it.
+Writes use the same storage keys and rules as the Control Panel, so autopilot, `run_task` and an open Control Panel see the new value at once. API keys are shown only as set or empty, endpoints only as their origin, and neither can be changed over MCP. Six safety switches move only one way: auto sign-in and saved payments can be turned off but not on, session recording and page recording can be turned on but not off, the session retention can only be raised, and telemetry can only be opted out of. Delegated autopilot runs can read settings but not change them. Every change is written to the FSB logs with the client that made it.
 
 ### Tool Count Contract
 

@@ -155,7 +155,7 @@ function buildRegistry() {
     'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
     'showSidepanelProgress', 'enableLogin', 'captchaSolverEnabled', 'sttProvider',
     'voiceInputEnabled', 'autoRefineSiteMaps', 'fsbChangeReportsEnabled',
-    'fsbMcpSessionRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut'
+    'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut'
   ]) {
     const el = reg(makeEl('input', id));
     el.type = 'checkbox';
