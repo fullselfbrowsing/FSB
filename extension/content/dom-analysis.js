@@ -11,8 +11,8 @@
   const getClassName = FSB.getClassName;
   const stripUnicodeControl = FSB.stripUnicodeControl;
   const isFsbElement = FSB.isFsbElement;
-  // A secret field (a password box, or one FSB filled from the vault) reads
-  // as '[hidden]' in everything this file reads off the page (utils.js).
+  // A secret field (a password box, or one the page draws as dots) reads as
+  // '[hidden]' in everything this file reads off the page (utils.js).
   function readableValue(element) {
     if (typeof FSB.readableValue === 'function') return FSB.readableValue(element);
     return element && element.type === 'password' && element.value ? '[hidden]' : element.value;

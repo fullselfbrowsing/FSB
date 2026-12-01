@@ -659,11 +659,15 @@ async function approvalBeforeRead() {
   'once approved, the card fills and the result names it by last 4');
   check(fill && fill.cardNumber === CARD.cardNumber && fill.cvv === CARD.cvv && fill.expectedOrigin === 'https://shop.test'
       && world.h.fills[0].message.tool === 'fillPaymentFields', 'the content script gets the card, pinned to the site\'s origin');
-  // The content tool every card fill ends in draws the number and security
-  // code as dots and hides them from FSB's reads (tests/vault-read-guard.test.js).
-  const actions = read('extension/content/actions.js');
-  check(actions.includes("guardFilled(fieldMap['cc-number'], true);") && actions.includes("guardFilled(fieldMap['cc-csc'], true);"),
-    'and fillPaymentFields masks the filled number and security code');
+  // Every card fill notes the number and security code with the record of
+  // filled values before it sends them, so FSB's tool results and
+  // screenshots leave them out by value (vault/secret-registry.js,
+  // tests/vault-read-guard.test.js). This pin followed the fill tool's own
+  // dots until that node tracking was retired.
+  const fillSource = read('extension/vault/vault-fill.js');
+  const noteAt = fillSource.indexOf('noteSecrets(tabId, [details.cardNumber, details.cvv, details.pin]);');
+  check(noteAt > 0 && noteAt < fillSource.indexOf("tool: 'fillPaymentFields'", noteAt),
+    'and the card fill notes the number and security code before it sends them');
   check(world.h.vaultCalls.indexOf('resolveCard') > world.h.vaultCalls.indexOf('describeCard') && !world.panel.sheet(),
     'the card was read after the approval, and the sheet is gone');
   const rows = world.panel.rows();

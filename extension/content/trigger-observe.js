@@ -33,7 +33,7 @@
       if (typeof leaf.getAttribute === 'function') {
         rawAttr = leaf.getAttribute(attrName) || '';
       }
-      // A secret field (a password box, or one FSB filled from its vault)
+      // A secret field (a password box, or one the page draws as dots)
       // never reports what was typed into it (content/utils.js).
       if (rawAttr && typeof FSB.readableAttribute === 'function') {
         rawAttr = FSB.readableAttribute(leaf, attrName, rawAttr);

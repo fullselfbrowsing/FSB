@@ -1,73 +1,55 @@
 'use strict';
 
 /**
- * The read-back guard around vault fills.
+ * The read-back guard around vault fills: FSB keeps every value it filled
+ * out of what its tools return and out of the screenshots it takes, by
+ * matching the value itself, whichever field or node holds it by then.
  *
- *   1. extension/content/utils.js: fields FSB filled with a secret, and
- *      every password box, read as '[hidden]' in FSB's own reads; filled
- *      code, card-number and security-code fields are drawn as dots
- *      (-webkit-text-security), so a screenshot shows none of them. Pages
- *      that mirror what is typed into a field's value attribute (React
- *      does, password boxes included) get that attribute, and any other
- *      that holds the value, hidden in attributes and HTML FSB copies.
- *   2. extension/content/actions.js: the login and card fills mark what they
- *      filled (password, one-time code, card number, security code) and
- *      draw every one of them as dots, password boxes included, so a
- *      page's Show password button shows none of it in a screenshot.
- *      get_text and get_attribute('value') read them as '[hidden]'; so does
- *      the text type_text reports back after typing into one, or into any
- *      password box, and the states a click's result carries
- *      (verification.preState/postState), while typing into one still
- *      verifies. set_attribute will not change the type, style or value
- *      attribute of a filled field (vault_field_protected) until it is
- *      emptied. MCP's change report (mcp-tool-dispatcher.js) runs in the
- *      content scripts' world and asks their record of filled fields, so
- *      a filled field reads as [hidden] before and after even once the
- *      page turns it into a text field or drops its dots, as does every
- *      password box; the earlier value of a mirrored value attribute on
- *      one is dropped, and a field hidden on one side of the report is
- *      hidden on both (utils/action-verification.js buildChangeReport).
- *      A Show password button that puts a new field in the old one's
- *      place (Vue's v-if, a Svelte {#if}, a clone) gets the same
- *      treatment: a field holding a filled value, or wearing FSB's dots,
- *      counts as filled, is drawn as dots as soon as it appears, and
- *      before a screenshot every frame draws the dots again
- *      (maskFilledSecrets, utils/screenshot-capture.js). What a filled
- *      field holds now is followed, so an edit (the user's typing or
- *      FSB's own) does not shake it off; a number of fewer than 6 digits
- *      is followed only into a field that takes its field's place (same
- *      id, name or parent, once the old one left the page), so a field
- *      elsewhere that holds the security code's digits is left alone, and
- *      a field typed into that holds a followed value by chance is hidden
- *      only while it holds it, its next value not followed. A password
- *      box FSB has seen, the change report included, stays secret after
- *      the page makes it a text field, and what it holds now is followed
- *      into a field that replaces it, under a new id too.
- *   3. extension/content/dom-analysis.js: the forms in the page context
- *      (their fields and HTML), the snapshot's "= value", each element's
- *      value and attributes, and the HTML of the page's relevant elements
- *      read the same way; so do triggers (content/trigger-observe.js).
- *   4. While FSB's vault sheet asks on a tab, tools that could click, type
+ *   1. extension/vault/secret-registry.js: every fill notes the secrets it
+ *      types into a tab (vault/vault-fill.js before each send,
+ *      background.js sendMessageWithRetry for any fill message, and
+ *      autopilot's sign-in) in the worker's memory only, for 30 minutes,
+ *      until the tab closes or the vault is reset. scrub() hides them in
+ *      every string of a result: a string equal to a value reads as
+ *      [hidden]; a value of 6 characters or more is replaced inside longer
+ *      text too, and a number also with single spaces or hyphens between
+ *      its digits; a shorter value only where it is a whole string. Short
+ *      values count on their own tab, long ones on every tab; with no tab,
+ *      every value counts.
+ *   2. Every way a tool result leaves FSB goes through it: each frame on
+ *      MCP's socket, its action and route results before they are
+ *      recorded, autopilot's tool results before they join the
+ *      conversation and its provider requests as they leave, the older
+ *      provider path, session replay records, the automation log (get_logs)
+ *      and the diagnostics ring.
+ *   3. Before a screenshot, fields on the tab holding a value the scrub
+ *      would hide are drawn as dots, in the top frame's open and closed
+ *      shadow roots and same-origin frames too, and put back exactly as
+ *      they were after the capture (utils/screenshot-capture.js); a page
+ *      FSB cannot reach for that gets no screenshot. set_attribute, from
+ *      MCP or autopilot, may not change the type, style or value attribute
+ *      of such a field (vault_field_protected).
+ *   4. Every trick earlier review rounds beat node following with (Show
+ *      password buttons that swap the field, Vue's v-if, a hidden twin, a
+ *      clone, focus and an input event, a copy into another field, shadow
+ *      roots, a type toggle, dots taken off, short PINs, admin/admin, a
+ *      page's own dots, spaced card numbers, codes) runs as a case against
+ *      the value check, with the stated limits: an edited value, a short
+ *      value inside longer text and a code split over one-digit boxes are
+ *      not found.
+ *   5. extension/content/utils.js and MCP's change report keep a rule of
+ *      their own that remembers nothing: a field that looks secret now (a
+ *      password box, or one the page draws as dots) reads as [hidden], with
+ *      the attributes and HTML a page mirrored its value into
+ *      (content/dom-analysis.js, triggers, get_text, get_attribute,
+ *      type_text, a click's states). The fills write no style.
+ *   6. While FSB's vault sheet asks on a tab, tools that could click, type
  *      or capture there are refused with vault_sheet_open
  *      (fsbVaultFill.sheetGuard): mcp-bridge-client.js's action path, judged
  *      by the tool a wire verb names, the capture_screenshot route, run_task
  *      and capabilities that write, and autopilot's own tools
  *      (ai/tool-executor.js executeTool); read-only tools and other tabs are
  *      left alone, and the guard lifts once the ask ends.
- *   5. extension/vault/secret-registry.js: every fill notes the secrets it
- *      types into a tab (vault-fill.js, background.js sendMessageWithRetry
- *      and autopilot's sign-in), in the worker's memory for 30 minutes,
- *      until the tab closes or the vault is reset; and every way a tool
- *      result leaves FSB scrubs them by value: MCP's socket frames, its
- *      action and route results, autopilot's tool results and provider
- *      requests, session replay records, the automation log and the
- *      diagnostics ring. Before a screenshot, fields on the tab holding a
- *      value it would hide are drawn as dots, in the top frame's shadow
- *      roots and same-origin frames too, and put back exactly as they were
- *      after the capture (utils/screenshot-capture.js); a page FSB cannot
- *      reach for that gets no screenshot. set_attribute, from MCP or
- *      autopilot, may not change the type, style or value attribute of a
- *      field holding such a value (vault_field_protected).
  *
  * Run: node tests/vault-read-guard.test.js
  */
@@ -202,1367 +184,7 @@ function makeContentContext(extra) {
   return { context, FSB, input, form, wrapper: (parent) => new FakeElement({}, parent || form), HTMLInputElement, edit, remove, listeners };
 }
 
-// ---- 1. utils.js ------------------------------------------------------------------
-
-function checkUtils() {
-  console.log('\n--- what FSB\'s reads show of a secret field ---');
-  const { FSB, input } = makeContentContext();
-  const password = input({ type: 'password' });
-  password.value = 'hunter2';
-  const empty = input({ type: 'password' });
-  const text = input({ type: 'text' });
-  text.value = 'plain text';
-  const code = input({ type: 'text' });
-  code.value = '123456';
-  check(FSB.HIDDEN_VALUE === '[hidden]' && FSB.readableValue(password) === '[hidden]', 'a password box reads as [hidden]');
-  check(FSB.readableValue(empty) === '', 'an empty password box reads as empty');
-  check(FSB.readableValue(text) === 'plain text' && FSB.isSecretField(text) === false, 'an ordinary field reads as it is');
-  FSB.markFilledSecret(code, { mask: true });
-  check(FSB.isSecretField(code) && FSB.readableValue(code) === '[hidden]', 'a field FSB filled with a secret reads as [hidden]');
-  check(code.styleProps['-webkit-text-security'] === 'disc !important', 'and is drawn as dots, so a screenshot shows none of it');
-  const unmasked = input({ type: 'password' });
-  FSB.markFilledSecret(unmasked, { mask: false });
-  check(!('-webkit-text-security' in unmasked.styleProps), 'a password box keeps its own dots');
-  const frozen = input({ type: 'text' });
-  frozen.frozenStyle = true;
-  frozen.value = '737';
-  let threw = false;
-  try { FSB.markFilledSecret(frozen, { mask: true }); } catch (_e) { threw = true; }
-  check(!threw && FSB.readableValue(frozen) === '[hidden]', 'a page that froze the style still gets the value hidden from reads');
-  FSB.markFilledSecret(null);
-  FSB.markFilledSecret('not an element');
-  check(FSB.readableValue(null) === '', 'nothing breaks on a missing element');
-}
-
-// ---- 2. actions.js fills and reads ------------------------------------------------
-
-function loadFills(env, purposes) {
-  const start = ACTIONS.indexOf('  const OTP_FIELD_PATTERN');
-  const end = ACTIONS.indexOf('  FSB.clickAtCoordinates = clickAtCoordinates;');
-  const tools = {};
-  env.context.tools = tools;
-  env.FSB.inferElementPurpose = (element) => purposes.get(element) || null;
-  vm.runInNewContext(ACTIONS.slice(start, end), env.context, { filename: 'content/actions.js' });
-  return tools;
-}
-
-async function checkFills() {
-  console.log('\n--- the fills mark what they filled ---');
-  {
-    const env = makeContentContext();
-    const purposes = new Map();
-    const user = env.input({ type: 'email', name: 'email' });
-    const pass = env.input({ type: 'password', name: 'password' });
-    purposes.set(user, { role: 'credential-input', intent: 'username' });
-    purposes.set(pass, { role: 'credential-input', intent: 'password' });
-    const tools = loadFills(env, purposes);
-    const result = await tools.fillCredentialFields({ username: 'ann', password: 'hunter2', expectedOrigin: 'https://example.com' });
-    check(result.success === true && env.FSB.isSecretField(pass) && !env.FSB.isSecretField(user), 'a login fill marks the password, not the username');
-    check(env.FSB.readableValue(user) === 'ann' && env.FSB.readableValue(pass) === '[hidden]', 'reads show the username and hide the password');
-    check(pass.styleProps['-webkit-text-security'] === 'disc !important' && !user.styleProps['-webkit-text-security'],
-      'a password box is drawn as dots too, so the page\'s Show password button leaves dots in a screenshot');
-    pass.setAttribute('type', 'text');
-    check(env.FSB.readableValue(pass) === '[hidden]' && pass.styleProps['-webkit-text-security'] === 'disc !important',
-      'once the page makes it a text field, it still reads as [hidden] and is still drawn as dots');
-  }
-  {
-    // A password field that is not a password box (a "show password" toggle
-    // left on): drawn as dots and hidden from reads.
-    const env = makeContentContext();
-    const purposes = new Map();
-    const shown = env.input({ type: 'text', name: 'password' });
-    purposes.set(shown, { role: 'credential-input', intent: 'password' });
-    const tools = loadFills(env, purposes);
-    await tools.fillCredentialFields({ password: 'hunter2', expectedOrigin: 'https://example.com' });
-    check(env.FSB.readableValue(shown) === '[hidden]' && shown.styleProps['-webkit-text-security'] === 'disc !important',
-      'a password filled into a text field is hidden from reads and drawn as dots');
-  }
-  {
-    const env = makeContentContext();
-    const code = env.input({ type: 'text', name: 'otp', autocomplete: 'one-time-code' });
-    const tools = loadFills(env, new Map());
-    await tools.fillCredentialFields({ oneTimeCode: '123456', expectedOrigin: 'https://example.com' });
-    check(env.FSB.readableValue(code) === '[hidden]' && code.styleProps['-webkit-text-security'] === 'disc !important',
-      'a one-time code field is marked and drawn as dots');
-  }
-  {
-    const env = makeContentContext();
-    const group = env.wrapper();
-    const boxes = Array.from({ length: 6 }, () => env.input({ type: 'tel', maxlength: '1' }, null, group));
-    const tools = loadFills(env, new Map());
-    await tools.fillCredentialFields({ oneTimeCode: '654321', expectedOrigin: 'https://example.com' });
-    check(boxes.every((box) => env.FSB.readableValue(box) === '[hidden]' && box.styleProps['-webkit-text-security']),
-      'split code boxes are each marked and drawn as dots');
-  }
-  {
-    const env = makeContentContext();
-    const purposes = new Map();
-    const fields = {};
-    for (const intent of ['cc-number', 'cc-csc', 'cc-exp', 'cc-name', 'billing-postal-code']) {
-      fields[intent] = env.input({ type: 'text', name: intent });
-      purposes.set(fields[intent], { role: 'payment-input', intent });
-    }
-    const tools = loadFills(env, purposes);
-    const result = await tools.fillPaymentFields({
-      expectedOrigin: 'https://example.com', cardNumber: '4111111111111111', cvv: '737', expiryMonth: '08', expiryYear: '2031',
-      cardholderName: 'Ann Lee', billingAddress: { postalCode: '60601' },
-    });
-    check(result.success === true && env.FSB.readableValue(fields['cc-number']) === '[hidden]' && env.FSB.readableValue(fields['cc-csc']) === '[hidden]',
-      'a card fill marks the card number and the security code');
-    check(fields['cc-number'].styleProps['-webkit-text-security'] === 'disc !important' && fields['cc-csc'].styleProps['-webkit-text-security'] === 'disc !important',
-      'and draws both as dots');
-    check(env.FSB.readableValue(fields['cc-exp']) === '08/31' && env.FSB.readableValue(fields['cc-name']) === 'Ann Lee'
-        && !fields['cc-name'].styleProps['-webkit-text-security'], 'expiry, name and billing stay readable');
-  }
-  {
-    // Without utils.js (the fills on their own) nothing breaks.
-    const purposes = new Map();
-    const env = makeContentContext();
-    delete env.FSB.markFilledSecret;
-    const pass = env.input({ type: 'password' });
-    purposes.set(pass, { role: 'credential-input', intent: 'password' });
-    const tools = loadFills(env, purposes);
-    const result = await tools.fillCredentialFields({ password: 'hunter2', expectedOrigin: 'https://example.com' });
-    check(result.success === true, 'a fill still works where the guard is not loaded');
-  }
-
-  console.log('\n--- get_text and get_attribute ---');
-  const slice = (name) => {
-    const start = ACTIONS.indexOf(`  ${name}: (params) => {`);
-    const end = ACTIONS.indexOf('\n  },\n', start) + 4;
-    return ACTIONS.slice(start, end);
-  };
-  const env = makeContentContext();
-  const pass = env.input({ type: 'password', value: 'mirrored-secret', 'data-value': 'hunter2' });
-  pass.value = 'hunter2';
-  pass.innerText = '';
-  pass.textContent = '';
-  const name = env.input({ type: 'text', value: 'Ann' });
-  name.value = 'Ann';
-  name.innerText = '';
-  name.textContent = '';
-  const bySelector = { '#pass': pass, '#name': name };
-  env.FSB.querySelectorWithShadow = (selector) => bySelector[selector] || null;
-  const readTools = vm.runInNewContext(`({${slice('getText')},\n${slice('getAttribute')}})`, env.context);
-  check(readTools.getText({ selector: '#pass' }).text === '[hidden]' && readTools.getText({ selector: '#name' }).text === 'Ann',
-    'get_text hides a secret field and reads an ordinary one');
-  check(readTools.getAttribute({ selector: '#pass', attribute: 'value' }).value === '[hidden]'
-      && readTools.getAttribute({ selector: '#pass', attribute: 'VALUE' }).value === '[hidden]'
-      && readTools.getAttribute({ selector: '#name', attribute: 'value' }).value === 'Ann'
-      && readTools.getAttribute({ selector: '#pass', attribute: 'type' }).value === 'password',
-  'get_attribute hides a value a page mirrored into a secret field\'s attribute, and nothing else');
-  check(readTools.getAttribute({ selector: '#pass', attribute: 'data-value' }).value === '[hidden]',
-    'and any other attribute holding the secret field\'s value');
-}
-
-// ---- type_text on a filled field ---------------------------------------------------
-
-// The type tool from actions.js, run over the small field model with the
-// real utils.js helpers, so it sees fields as FSB's other reads do.
-function loadTypeTool(env, bySelector) {
-  for (const element of Object.values(bySelector)) {
-    element.click = () => {};
-    element.getRootNode = () => ({ activeElement: element });
-  }
-  Object.assign(env.FSB, {
-    sessionId: 'test',
-    querySelectorWithShadow: (selector) => bySelector[selector] || null,
-    smartEnsureReady: async () => ({ ready: true }),
-    isCanvasBasedEditor: () => false,
-    detectCodeEditor: () => ({ isCodeEditor: false }),
-    getClassName: () => '',
-    openOrClosedShadowRoot: () => null,
-  });
-  Object.assign(env.context.window.location, { hostname: 'example.com', pathname: '/checkout' });
-  Object.assign(env.context, {
-    logger: { logActionExecution() {}, debug() {}, warn() {}, error() {} },
-    KeyboardEvent: class KeyboardEvent { constructor(type, options) { this.type = type; Object.assign(this, options); } },
-    waitForStability: async () => {},
-    waitForPageStability: async () => {},
-    captureActionState: () => ({}),
-    verifyActionEffect: () => ({ verified: true, changes: {} }),
-    captureElementDetails: () => ({}),
-    actionRecorder: { record() {} },
-    cdpRefusedBeforeInput: () => null,
-  });
-  const helpers = ACTIONS.slice(ACTIONS.indexOf('  function normalizeEditorText('), ACTIONS.indexOf('// COORDINATE FALLBACK UTILITIES'));
-  const method = ACTIONS.slice(ACTIONS.indexOf('  type: async (params) => {'),
-    ACTIONS.indexOf('  // Press Enter key on an element with verification'));
-  return vm.runInNewContext(`${helpers}\n({${method}}).type`, env.context, { filename: 'content/actions.js' });
-}
-
-async function checkTypeReadBack() {
-  console.log('\n--- type_text reports no secret back ---');
-  const env = makeContentContext();
-  const purposes = new Map();
-  const fields = {};
-  for (const intent of ['cc-number', 'cc-csc', 'cc-name']) {
-    fields[intent] = env.input({ type: 'text', name: intent });
-    purposes.set(fields[intent], { role: 'payment-input', intent });
-  }
-  const user = env.input({ type: 'text', name: 'username' });
-  const password = env.input({ type: 'password', name: 'password' });
-  purposes.set(user, { role: 'credential-input', intent: 'username' });
-  purposes.set(password, { role: 'credential-input', intent: 'password' });
-  const fills = loadFills(env, purposes);
-  await fills.fillPaymentFields({
-    expectedOrigin: 'https://example.com', cardNumber: '4111111111111111', cvv: '737', expiryMonth: '08', expiryYear: '2031', cardholderName: 'Ann Lee',
-  });
-  // A password the user typed into the page themselves.
-  password.value = 'Sup3r-Secret-Passw0rd!';
-  const rejecting = env.input({ type: 'password', name: 'pin' });
-  rejecting.value = 'Kept-Secret-1';
-  rejecting.dispatchEvent = (event) => { if (event.type === 'input') rejecting.value = 'Kept-Secret-1'; return true; };
-  const type = loadTypeTool(env, {
-    '#ccnum': fields['cc-number'], '#cvc': fields['cc-csc'], '#name': fields['cc-name'], '#user': user, '#pw': password, '#pin': rejecting,
-  });
-  const secrets = /4111|737|Sup3r|Secret|Passw0rd/;
-
-  const card = await type({ selector: '#ccnum', text: 'x', clear_first: false });
-  check(card.success === true && fields['cc-number'].value === '4111111111111111x', 'appending to a filled card number still types');
-  check(card.actualValue === '[hidden]' && card.final_text === '[hidden]' && card.finalTextContent === '[hidden]'
-      && card.elementInfo.previousValue === '[hidden]', 'but its text and earlier value come back as [hidden]');
-  check(!secrets.test(JSON.stringify(card)), 'nothing in the result holds the card number');
-  const cvc = await type({ selector: '#cvc', text: 'x', clear_first: false });
-  check(cvc.success === true && !secrets.test(JSON.stringify(cvc)), 'nor the security code');
-  const typed = await type({ selector: '#pw', text: 'x', clear_first: false });
-  check(typed.success === true && typed.actualValue === '[hidden]' && !secrets.test(JSON.stringify(typed)),
-    'a password the user typed themselves comes back as [hidden] too');
-  const refused = await type({ selector: '#pin', text: 'x', clear_first: false });
-  check(refused.success === false && refused.actualValue === '[hidden]' && refused.expectedValue === '[hidden]'
-      && !secrets.test(JSON.stringify(refused)), 'and so does a field that refused the text, expected text included');
-  const name = await type({ selector: '#name', text: ' Jr', clear_first: false });
-  check(name.success === true && name.actualValue === 'Ann Lee Jr' && name.elementInfo.previousValue === 'Ann Lee',
-    'an ordinary field (the cardholder name) still reports its text');
-  const plainUser = await type({ selector: '#user', text: 'ann' });
-  check(plainUser.success === true && plainUser.final_text === 'ann', 'and so does a username');
-}
-
-// ---- change reports --------------------------------------------------------------
-
-// The page-world halves of MCP's change report (mcp-tool-dispatcher.js), run
-// over a small page, then the report built from what they return
-// (utils/action-verification.js), as the dispatcher does.
-async function checkChangeReport() {
-  console.log('\n--- change reports carry no secret ---');
-  const start = DISPATCHER.indexOf('function _fsbHarvestStartInPage(');
-  const stop = DISPATCHER.indexOf('function _fsbHarvestStopInPage(');
-  const source = DISPATCHER.slice(start, DISPATCHER.indexOf('\n// Page-context harvest stop', start))
-    + DISPATCHER.slice(stop, DISPATCHER.indexOf('\n// Wait for DOM-stable', stop));
-  const field = (attrs, value, masked) => ({
-    tagName: 'INPUT',
-    type: attrs.type || 'text',
-    id: attrs.id,
-    name: '',
-    value,
-    textContent: '',
-    className: '',
-    offsetWidth: 100,
-    style: { getPropertyValue: (name) => (masked && name === '-webkit-text-security' ? 'disc' : '') },
-    getAttribute: (name) => (name === 'id' ? attrs.id : null),
-  });
-  const card = field({ id: 'ccnum' }, '4111111111111111', true);
-  const password = field({ id: 'pw', type: 'password' }, 'Sup3r-Secret-Passw0rd!', false);
-  const name = field({ id: 'ccname' }, 'Ann Lee', false);
-  const inputs = [card, password, name];
-  const observers = [];
-  const root = { tagName: 'FORM', className: '', textContent: '', parentElement: null, getAttribute: () => null };
-  const context = {
-    window: { location: { href: 'https://shop.test/checkout' } },
-    document: {
-      documentElement: root, title: 'Checkout', activeElement: null,
-      querySelector: () => null, querySelectorAll: (selector) => (selector === '*' ? [] : inputs),
-    },
-    MutationObserver: class { constructor(callback) { this.callback = callback; observers.push(this); } observe() {} disconnect() {} },
-    Date, String,
-    setTimeout: () => ({}), clearTimeout() {},
-  };
-  const page = vm.runInNewContext(`${source}\n({ start: _fsbHarvestStartInPage, stop: _fsbHarvestStopInPage })`, context);
-  const started = page.start(null, 't', Date.now() + 1000);
-  card.value += 'x';
-  password.value += 'x';
-  name.value += ' Jr';
-  observers[0].callback([
-    { type: 'attributes', attributeName: 'value', oldValue: 'Sup3r-Secret-Passw0rd!', target: password },
-    { type: 'attributes', attributeName: 'data-value', oldValue: '4111111111111111', target: card },
-    { type: 'attributes', attributeName: 'class', oldValue: 'empty', target: password },
-  ]);
-  const stopped = page.stop('t');
-  const secrets = /4111|Sup3r|Passw0rd/;
-  check(started.ok && started.beforeState.inputValues.ccnum === '[hidden]' && started.beforeState.inputValues.pw === '[hidden]'
-      && started.beforeState.inputValues.ccname === 'Ann Lee', 'before: a filled card number and a password box read as [hidden]; the name as it is');
-  check(stopped.afterState.inputValues.ccnum === '[hidden]' && stopped.afterState.inputValues.pw === '[hidden]'
-      && stopped.afterState.inputValues.ccname === 'Ann Lee Jr', 'after: the same');
-  const old = stopped.mutations.map((record) => record.oldValue);
-  check(old[0] === '[hidden]' && old[1] === '[hidden]' && old[2] === 'empty',
-    "a secret field's mirrored value attributes lose their earlier value; its class keeps it");
-  const { buildChangeReport } = require('../extension/utils/action-verification.js');
-  const report = buildChangeReport(started.beforeState, stopped.afterState, stopped.mutations, { settleMs: 0 });
-  check(!secrets.test(JSON.stringify(report)) && report.inputs_changed.ccname && !report.inputs_changed.ccnum,
-    'so the report the agent reads holds no secret, and still shows the ordinary field changing');
-}
-
-// ---- set_attribute on a filled field ---------------------------------------------
-
-// A filled card and login, made by the real fills over the field model.
-async function filledCheckout() {
-  const env = makeContentContext();
-  const purposes = new Map();
-  const fields = {};
-  for (const intent of ['cc-number', 'cc-csc', 'cc-name']) {
-    fields[intent] = env.input({ type: 'text', name: intent, id: intent });
-    purposes.set(fields[intent], { role: 'payment-input', intent });
-  }
-  fields.user = env.input({ type: 'text', name: 'username', id: 'user' });
-  fields.pw = env.input({ type: 'password', name: 'password', id: 'pw' });
-  purposes.set(fields.user, { role: 'credential-input', intent: 'username' });
-  purposes.set(fields.pw, { role: 'credential-input', intent: 'password' });
-  const fills = loadFills(env, purposes);
-  const card = await fills.fillPaymentFields({
-    expectedOrigin: 'https://example.com', cardNumber: '4111111111111111', cvv: '737', expiryMonth: '08', expiryYear: '2031', cardholderName: 'Ann Lee',
-  });
-  const login = await fills.fillCredentialFields({ username: 'ann', password: 'Sup3r-Secret-Passw0rd!', expectedOrigin: 'https://example.com' });
-  return { env, fields, filled: card.success === true && login.success === true };
-}
-
-const SECRETS = /4111111111111111|Sup3r|Passw0rd|(^|[^0-9])737([^0-9]|$)/;
-
-async function checkFieldGuard() {
-  console.log('\n--- set_attribute cannot unmask a filled field ---');
-  const { env, fields, filled } = await filledCheckout();
-  const { FSB } = env;
-  const refusal = FSB.attributeWriteRefusal(fields.pw, 'type');
-  check(filled && refusal && refusal.success === false && refusal.errorCode === 'vault_field_protected' && refusal.hadEffect === false
-      && /type attribute/.test(refusal.error) && !SECRETS.test(JSON.stringify(refusal)),
-  'a filled password box keeps its type: refused with vault_field_protected, naming no secret');
-  check(['style', 'value', 'TYPE', ' Style '].every((name) => FSB.attributeWriteRefusal(fields['cc-number'], name)
-      && FSB.attributeWriteRefusal(fields['cc-csc'], name)), 'so do a filled card number and security code, their style and value too, in any case');
-  check(['class', 'data-state', 'aria-label', 'placeholder'].every((name) => FSB.attributeWriteRefusal(fields.pw, name) === null),
-    'other attributes of a filled field may still change');
-  check(FSB.attributeWriteRefusal(fields['cc-name'], 'style') === null && FSB.attributeWriteRefusal(fields.user, 'type') === null,
-    'fields that hold no secret (the name on the card, the username) are left alone');
-  const untouched = env.input({ type: 'password', name: 'other' });
-  untouched.value = 'typed-by-the-user';
-  check(FSB.attributeWriteRefusal(untouched, 'type') === null && FSB.attributeWriteRefusal(null, 'type') === null,
-    'a password box FSB did not fill, or no element, is not refused');
-
-  // The set_attribute tool itself (actions.js setAttribute).
-  const start = ACTIONS.indexOf('  setAttribute: (params) => {');
-  const end = ACTIONS.indexOf('\n  },\n', start) + 4;
-  const bySelector = { '#pw': fields.pw, '#ccnum': fields['cc-number'], '#cvc': fields['cc-csc'], '#name': fields['cc-name'] };
-  FSB.querySelectorWithShadow = (selector) => bySelector[selector] || null;
-  const setAttribute = vm.runInNewContext(`({${ACTIONS.slice(start, end)}}).setAttribute`, env.context);
-  const typeOut = setAttribute({ selector: '#pw', attribute: 'type', value: 'text' });
-  check(start > 0 && typeOut.success === false && typeOut.errorCode === 'vault_field_protected' && fields.pw.getAttribute('type') === 'password',
-    'set_attribute type=text on the filled password is refused and the field stays a password box');
-  const styleOut = setAttribute({ selector: '#ccnum', attribute: 'style', value: '' });
-  const cvcOut = setAttribute({ selector: '#cvc', attribute: 'style', value: '-webkit-text-security: none' });
-  check(styleOut.errorCode === 'vault_field_protected' && cvcOut.errorCode === 'vault_field_protected'
-      && fields['cc-number'].getAttribute('style') === null && fields['cc-csc'].getAttribute('style') === null
-      && fields['cc-number'].styleProps['-webkit-text-security'] === 'disc !important',
-  'set_attribute style on the filled card number or security code is refused; the dots stay');
-  const valueOut = setAttribute({ selector: '#pw', attribute: 'value', value: 'x' });
-  check(valueOut.errorCode === 'vault_field_protected' && fields.pw.getAttribute('value') === null, 'so is set_attribute value');
-  const other = setAttribute({ selector: '#pw', attribute: 'data-x', value: '1' });
-  const name = setAttribute({ selector: '#name', attribute: 'style', value: 'color: red' });
-  check(other.success === true && fields.pw.getAttribute('data-x') === '1' && name.success === true && fields['cc-name'].getAttribute('style') === 'color: red',
-    'other attributes, and fields with no secret, still change');
-  fields['cc-csc'].value = '';
-  const emptied = setAttribute({ selector: '#cvc', attribute: 'style', value: 'color: red' });
-  check(emptied.success === true && fields['cc-csc'].getAttribute('style') === 'color: red',
-    'once the field is emptied (clear_input, or the user) nothing of the secret is left, and the refusal lifts');
-  check(FSB.readableValue(fields.pw) === '[hidden]' && FSB.readableValue(fields['cc-number']) === '[hidden]', 'reads still hide the filled values');
-}
-
-// ---- the states a click's result carries -------------------------------------------
-
-async function checkActionStates() {
-  console.log("\n--- a click's result carries no filled value ---");
-  const { env, fields } = await filledCheckout();
-  const source = ACTIONS.slice(ACTIONS.indexOf('// ACTION VERIFICATION UTILITIES'), ACTIONS.indexOf('function diagnoseElementFailure('));
-  Object.assign(env.context, {
-    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
-    CSS: { escape: (value) => String(value) },
-  });
-  Object.assign(env.context.document, {
-    activeElement: { tagName: 'INPUT' },
-    querySelector: () => null,
-  });
-  env.context.document.body.innerText = 'Checkout';
-  env.context.window.location.href = 'https://example.com/checkout';
-  env.FSB.getClassName = () => '';
-  for (const field of Object.values(fields)) {
-    Object.assign(field, { isConnected: true, innerText: '', textContent: '', isContentEditable: false, nextElementSibling: null, querySelector: () => null });
-  }
-  const states = vm.runInNewContext(`${source}\n({ captureActionState, verifyActionEffect })`, env.context, { filename: 'content/actions.js' });
-  const preCard = states.captureActionState(fields['cc-number'], 'click');
-  fields['cc-number'].attrs.class = 'touched';
-  env.FSB.getClassName = (element) => element.attrs.class || '';
-  const postCard = states.captureActionState(fields['cc-number'], 'click');
-  const clicked = states.verifyActionEffect(preCard, postCard, 'click');
-  check(preCard.element.value === '[hidden]' && postCard.element.value === '[hidden]' && clicked.verified === true,
-    'a click on the filled card number still verifies, and its states show the number as [hidden]');
-  const prePw = states.captureActionState(fields.pw, 'click');
-  check(!SECRETS.test(JSON.stringify({ preCard, postCard, clicked, prePw })), 'nothing in those states holds the card number or the password');
-  const preType = states.captureActionState(fields.pw, 'type');
-  fields.pw.value += 'x';
-  const typedState = states.captureActionState(fields.pw, 'type');
-  const typed = states.verifyActionEffect(preType, typedState, 'type');
-  check(typed.changes.valueChanged === true && typed.verified === true && typedState.element.value === '[hidden]',
-    'typing into the filled password still verifies (the real values are compared inside the content script)');
-  const unchanged = states.verifyActionEffect(states.captureActionState(fields.pw, 'type'), states.captureActionState(fields.pw, 'type'), 'type');
-  check(unchanged.changes.valueChanged === false, 'and nothing typed reads as no change');
-  const nameState = states.captureActionState(fields['cc-name'], 'click');
-  check(nameState.element.value === 'Ann Lee', 'an ordinary field keeps its value in the state');
-}
-
-// ---- change reports after the page unmasks a field ----------------------------------
-
-// MCP's change report, end to end: wrapWithChangeReport injects the harvest
-// with chrome.scripting.executeScript, which here compiles the function
-// again inside a page whose content scripts' world holds the real
-// utils.js record of the fills (as Chrome serialises func). The MAIN world
-// has no FSB in it, so a harvest sent there would not see the record.
-async function checkChangeReportAfterUnmasking() {
-  console.log('\n--- change reports after the page shows a filled field ---');
-  const savedChrome = global.chrome;
-  const worlds = [];
-  let page = null;
-  global.chrome = {
-    storage: { local: { get(_key, callback) { callback({}); } }, onChanged: { addListener() {} } },
-    tabs: { async get(tabId) { return { id: tabId, url: 'https://example.com/checkout' }; } },
-    scripting: {
-      async executeScript(options) {
-        worlds.push(options.world);
-        if (options.func.name === '_fsbWaitStableInPage') return [{ result: true }];
-        const world = options.world === 'ISOLATED' ? page.isolated : page.main;
-        const func = vm.runInContext(`(${options.func.toString()})`, world);
-        return [{ result: JSON.parse(JSON.stringify(func(...(options.args || [])))) }];
-      },
-    },
-  };
-  const dispatcher = require('../extension/ws/mcp-tool-dispatcher.js');
-  dispatcher._setChangeReportsEnabledForTest(true);
-
-  const scenario = async (label, act, options) => {
-    const { env, fields } = await filledCheckout();
-    const inputs = [fields['cc-name'], fields['cc-number'], fields['cc-csc'], fields.user, fields.pw];
-    const observers = [];
-    const pageGlobals = (withFsb) => {
-      const context = {
-        window: { location: { href: 'https://example.com/checkout' } },
-        document: {
-          documentElement: { tagName: 'HTML', className: '', textContent: '', parentElement: null, getAttribute: () => null },
-          title: 'Checkout', activeElement: null,
-          querySelector: () => null, querySelectorAll: (selector) => (selector === '*' ? [] : inputs),
-        },
-        MutationObserver: class { constructor(callback) { this.callback = callback; observers.push(this); } observe() {} disconnect() {} },
-        Date, String, JSON,
-        setTimeout: () => ({}), clearTimeout() {},
-      };
-      if (withFsb) context.window.FSB = env.FSB;
-      context.globalThis = context;
-      return vm.createContext(context);
-    };
-    page = { isolated: pageGlobals(!(options && options.noContentScript)), main: pageGlobals(false) };
-    const response = await dispatcher.wrapWithChangeReport({
-      toolName: options && options.tool ? options.tool : 'click',
-      tabId: 42,
-      params: { selector: '#showpw' },
-      execute: async () => {
-        const records = act(fields, inputs, env) || [];
-        observers.forEach((observer) => observer.callback(records));
-        return { success: true };
-      },
-    });
-    return { response, fields, inputs };
-  };
-
-  // The page's own Show password button, which an agent clicked.
-  {
-    const { response, fields } = await scenario('toggle', (f) => {
-      f.pw.setAttribute('type', 'text');
-      return [{ type: 'attributes', attributeName: 'type', oldValue: 'password', target: f.pw },
-        { type: 'attributes', attributeName: 'value', oldValue: 'Sup3r-Secret-Passw0rd!', target: f.pw }];
-    });
-    const report = response.change_report;
-    check(worlds.length > 0 && worlds.every((world) => world === 'ISOLATED'), "the harvest runs in the content scripts' world, never the page's");
-    check(report && fields.pw.type === 'text' && !SECRETS.test(JSON.stringify(response)) && !report.inputs_changed.pw,
-      "after the page's Show password button made the filled password a text field, the report holds no password (before and after [hidden])");
-    const typeChange = (report.attrs_changed || []).find((change) => change.attr === 'type');
-    const valueChange = (report.attrs_changed || []).find((change) => change.attr === 'value');
-    check(typeChange && typeChange.before === 'password' && (!valueChange || valueChange.before === '[hidden]'),
-      'the type change itself is reported; the mirrored value attribute is not');
-  }
-  // A page script that drops the dots of the card fields.
-  {
-    const { response } = await scenario('style', (f) => {
-      for (const field of [f['cc-number'], f['cc-csc']]) {
-        delete field.styleProps['-webkit-text-security'];
-        field.value += ' ';
-      }
-      return [];
-    });
-    check(response.change_report && !SECRETS.test(JSON.stringify(response)),
-      'after a page script drops the dots of the filled card number and security code, the report still holds neither');
-  }
-  // An ordinary field still shows its change.
-  {
-    const { response } = await scenario('name', (f) => { f['cc-name'].value = 'Ann Lee Jr'; });
-    const change = response.change_report && response.change_report.inputs_changed['cc-name'];
-    check(change && change.before === 'Ann Lee' && change.after === 'Ann Lee Jr', 'an ordinary field still shows its change');
-  }
-  // Where FSB's content script is not loaded, the dots every fill now draws
-  // still mark a password the page turned into a text field.
-  {
-    const { response } = await scenario('fallback', (f) => { f.pw.setAttribute('type', 'text'); }, { noContentScript: true });
-    check(response.change_report && !SECRETS.test(JSON.stringify(response)),
-      "without the content script's record, the dots on the filled password still hide it");
-  }
-  // A Show password button that puts a new text field in the old one's
-  // place (Vue's v-if, a Svelte {#if} block), the value carried over.
-  const swapIn = (f, inputs, env) => {
-    const fresh = env.input({ type: 'text', id: 'pw', name: 'password' });
-    fresh.value = f.pw.value;
-    inputs[inputs.indexOf(f.pw)] = fresh;
-    return { fresh, records: [{ type: 'childList', target: f.pw.parentElement, addedNodes: [fresh], removedNodes: [f.pw] }] };
-  };
-  {
-    let fresh = null;
-    const { response } = await scenario('swap', (f, inputs, env) => {
-      const swapped = swapIn(f, inputs, env);
-      fresh = swapped.fresh;
-      return swapped.records;
-    });
-    const report = response.change_report;
-    check(report && !SECRETS.test(JSON.stringify(response)) && !report.inputs_changed.pw,
-      'after the page swaps the filled password box for a new text field holding the password, the report holds no password');
-    check(fresh && fresh.styleProps['-webkit-text-security'] === 'disc !important',
-      'and the new field is drawn as dots once the report has met it');
-  }
-  {
-    const { response } = await scenario('swap-fallback', (f, inputs, env) => swapIn(f, inputs, env).records, { noContentScript: true });
-    const report = response.change_report;
-    check(report && !SECRETS.test(JSON.stringify(response)) && !report.inputs_changed.pw,
-      "without the content script, a field that read as [hidden] before the swap reads as [hidden] after it too (buildChangeReport)");
-  }
-  // An edit to the filled password, then the swap: the report follows what
-  // the field holds now.
-  {
-    let fresh = null;
-    const { response } = await scenario('edit-swap', (f, inputs, env) => {
-      env.edit(f.pw, f.pw.value + 'x');
-      const swapped = swapIn(f, inputs, env);
-      fresh = swapped.fresh;
-      return swapped.records;
-    });
-    const report = response.change_report;
-    check(report && !SECRETS.test(JSON.stringify(response)) && !report.inputs_changed.pw
-        && fresh && fresh.styleProps['-webkit-text-security'] === 'disc !important',
-    'after an edit to the filled password and a swap, the report holds neither the password nor the edit, and the new field gets the dots');
-  }
-  global.chrome = savedChrome;
-}
-
-// ---- a new field that takes over a filled value ------------------------------------
-
-// Show password buttons that render a new field (Vue's v-if, a Svelte
-// {#if} block, a clone of the old field) instead of changing the type of
-// the old one: the field holding a filled value is treated as filled.
-async function checkReplacementFields() {
-  console.log('\n--- a new field holding a filled value counts as filled ---');
-  const { env, fields } = await filledCheckout();
-  const { FSB } = env;
-  const swapped = env.input({ type: 'text', id: 'pw', name: 'password', value: 'Sup3r-Secret-Passw0rd!' });
-  swapped.value = 'Sup3r-Secret-Passw0rd!';
-  check(FSB.isSecretField(swapped) && FSB.readableValue(swapped) === '[hidden]'
-      && FSB.readableAttribute(swapped, 'value', 'Sup3r-Secret-Passw0rd!') === '[hidden]',
-  'a new text field holding the filled password reads as [hidden], its mirrored value attribute too');
-  check(swapped.styleProps['-webkit-text-security'] === 'disc !important', 'and is drawn as dots from then on');
-  check(['type', 'style', 'value'].every((name) => {
-    const refusal = FSB.attributeWriteRefusal(swapped, name);
-    return refusal && refusal.errorCode === 'vault_field_protected';
-  }), 'set_attribute cannot change its type, style or value attribute either');
-  swapped.value = 'something else';
-  check(FSB.readableValue(swapped) === '[hidden]', 'it stays filled after its value changes, as the filled field itself does');
-
-  const spaced = env.input({ type: 'text', id: 'cardnumber' });
-  spaced.value = '4111 1111 1111 1111';
-  check(FSB.readableValue(spaced) === '[hidden]', 'a card number the page spaces out is followed too');
-  // A number of fewer than 6 digits is not followed: a quantity, a tip or
-  // a PIN that holds the same digits as the security code stays the page's.
-  const tip = env.input({ type: 'text', id: 'tip' });
-  tip.value = '737';
-  check(FSB.readableValue(tip) === '737' && !tip.styleProps['-webkit-text-security'] && FSB.attributeWriteRefusal(tip, 'value') === null,
-    'a field holding the digits of the security code reads as it is, gets no dots and may still be changed');
-  check(FSB.readableValue(fields['cc-csc']) === '[hidden]' && FSB.attributeWriteRefusal(fields['cc-csc'], 'style') !== null,
-    'the filled security code field itself still reads as [hidden] and keeps its style');
-
-  // A clone of a filled field keeps FSB's dots; an edit to its value does
-  // not make it ordinary.
-  const clone = env.input({ type: 'text', id: 'pw2' });
-  clone.styleProps['-webkit-text-security'] = 'disc !important';
-  clone.value = 'Sup3r-Secret-Passw0rd!x';
-  check(FSB.readableValue(clone) === '[hidden]' && FSB.attributeWriteRefusal(clone, 'style') !== null,
-    "a field wearing FSB's dots (a clone of a filled field) is treated as filled");
-
-  const name = env.input({ type: 'text', id: 'name2' });
-  name.value = 'Ann Lee';
-  const expiry = env.input({ type: 'text', id: 'exp2' });
-  expiry.value = '08/31';
-  const user = env.input({ type: 'text', id: 'user2' });
-  user.value = 'ann';
-  check([name, expiry, user].every((field) => FSB.isSecretField(field) === false && !field.styleProps['-webkit-text-security']),
-    'fields holding what is not a secret (the name, the expiry, the username) are left alone');
-  const notAField = new FakeElement({}, null, 'span');
-  notAField.value = 'Sup3r-Secret-Passw0rd!';
-  check(FSB.isSecretField(notAField) === false, 'only fields are followed (a copy into page text is a known limit)');
-
-  // One box of a split code holds one digit; that digit is not followed.
-  const split = makeContentContext();
-  const group = split.wrapper();
-  Array.from({ length: 6 }, () => split.input({ type: 'tel', maxlength: '1' }, null, group));
-  await loadFills(split, new Map()).fillCredentialFields({ oneTimeCode: '654321', expectedOrigin: 'https://example.com' });
-  const quantity = split.input({ type: 'number', id: 'qty' });
-  quantity.value = '6';
-  check(split.FSB.readableValue(quantity) === '6', 'a field holding one digit of a split code stays readable');
-
-  // The page's own dots mark a secret field for reads, as the change report
-  // already counted them, but do not make it a filled field.
-  const pageMasked = env.input({ type: 'text', id: 'pin' });
-  pageMasked.styleProps['-webkit-text-security'] = 'circle';
-  pageMasked.value = '2468';
-  check(FSB.readableValue(pageMasked) === '[hidden]' && FSB.attributeWriteRefusal(pageMasked, 'style') === null,
-    "a field the page draws as dots reads as [hidden]; set_attribute is still allowed on it");
-
-  // A password the user typed: once FSB has seen the field as a password
-  // box, the page's Show password button does not make it readable.
-  const typed = env.input({ type: 'password', id: 'newpw' });
-  typed.value = 'Typed-By-User-Pw9';
-  check(FSB.readableValue(typed) === '[hidden]', 'a password box the user typed into reads as [hidden]');
-  typed.setAttribute('type', 'text');
-  check(FSB.readableValue(typed) === '[hidden]', 'and still does after the page turns it into a text field');
-  check(fields.pw.styleProps['-webkit-text-security'] === 'disc !important', 'the filled password itself keeps its dots');
-}
-
-// ---- an edited value is followed ------------------------------------------------
-
-// What a filled field, or a password box, holds now is followed, not only
-// what FSB filled: an edit by the user or by FSB's own typing moves it, so
-// the field a swap-type Show password button renders afterwards is still
-// treated as the old one.
-async function checkEditedValues() {
-  console.log('\n--- an edited value is followed into the field that replaces it ---');
-  const PW = 'Sup3r-Secret-Passw0rd!';
-  const swapIn = (env, value, attrs) => {
-    const fresh = env.input(Object.assign({ type: 'text', id: 'pw', name: 'password' }, attrs || {}));
-    fresh.value = value;
-    return fresh;
-  };
-  // Read as [hidden], drawn as dots, and set_attribute refused.
-  const treatedAsFilled = (FSB, field) => FSB.readableValue(field) === '[hidden]'
-    && field.styleProps['-webkit-text-security'] === 'disc !important'
-    && ['type', 'style', 'value'].every((name) => {
-      const refusal = FSB.attributeWriteRefusal(field, name);
-      return refusal && refusal.errorCode === 'vault_field_protected';
-    });
-
-  // Edit, then swap: type_text appends to the filled password, then the
-  // page's Show password button renders a new text field.
-  {
-    const { env, fields } = await filledCheckout();
-    check(env.listeners.some((entry) => entry.type === 'input' && entry.capture === true),
-      "the content script follows the page's input events, in the capture phase");
-    env.edit(fields.pw, PW + 'x');
-    check(treatedAsFilled(env.FSB, swapIn(env, PW + 'x')),
-      'after an edit to the filled password, the new text field holding the edited value reads as [hidden], gets the dots and keeps its type, style and value');
-  }
-  // Show, type, hide, show: every toggle renders a new field.
-  {
-    const { env } = await filledCheckout();
-    const shown = swapIn(env, PW);
-    check(treatedAsFilled(env.FSB, shown), 'the first new field, holding the filled password, is treated as filled');
-    env.edit(shown, PW + 'x');
-    const hidden = swapIn(env, PW + 'x', { type: 'password' });
-    const again = swapIn(env, PW + 'x');
-    check(treatedAsFilled(env.FSB, hidden) && treatedAsFilled(env.FSB, again),
-      'after typing into it, the password box the next toggle renders, and the text field after that, are treated as filled too');
-  }
-  // The user retypes the whole password; a page script sets a value with
-  // no input event, and FSB meets the field before the swap.
-  {
-    const { env, fields } = await filledCheckout();
-    env.edit(fields.pw, 'Brand-New-Pass-42');
-    check(treatedAsFilled(env.FSB, swapIn(env, 'Brand-New-Pass-42')), 'a whole new password typed into the filled field is followed');
-    fields.pw.value = 'Set-By-Page-Script-1';
-    env.FSB.readableValue(fields.pw);
-    check(treatedAsFilled(env.FSB, swapIn(env, 'Set-By-Page-Script-1')), 'so is a value a page script set, once FSB has met the field');
-  }
-  // A field's earlier edits are replaced, not kept; the value FSB filled
-  // is kept for the life of the page.
-  {
-    const { env, fields } = await filledCheckout();
-    env.edit(fields.pw, PW + 'x');
-    env.edit(fields.pw, PW + 'xy');
-    const earlier = swapIn(env, PW + 'x', { id: 'a' });
-    const latest = swapIn(env, PW + 'xy', { id: 'b' });
-    const original = swapIn(env, PW, { id: 'c' });
-    check(env.FSB.readableValue(earlier) === PW + 'x' && env.FSB.readableValue(latest) === '[hidden]' && env.FSB.readableValue(original) === '[hidden]',
-      "a value typed on the way is not kept; the field's latest value and the value FSB filled are followed");
-    env.edit(fields.pw, 'ab');
-    const short = swapIn(env, 'ab', { id: 'd' });
-    check(env.FSB.readableValue(short) === 'ab' && env.FSB.readableValue(fields.pw) === '[hidden]',
-      'a value of fewer than 3 characters is not followed; the filled field itself stays hidden');
-  }
-  // Numbers: a one-time code of 6 digits is followed, spaced out too; a
-  // security code is not, and neither is an edit to it.
-  {
-    const env = makeContentContext();
-    const code = env.input({ type: 'text', name: 'otp', autocomplete: 'one-time-code' });
-    await loadFills(env, new Map()).fillCredentialFields({ oneTimeCode: '482913', expectedOrigin: 'https://example.com' });
-    const copy = env.input({ type: 'text', id: 'otp2' });
-    copy.value = '482 913';
-    check(env.FSB.readableValue(code) === '[hidden]' && env.FSB.readableValue(copy) === '[hidden]', 'a six-digit one-time code is followed, spaced out too');
-    const { env: checkout, fields } = await filledCheckout();
-    checkout.edit(fields['cc-csc'], '7370');
-    const late = checkout.input({ type: 'text', id: 'late' });
-    late.value = '7370';
-    check(checkout.FSB.readableValue(late) === '7370' && checkout.FSB.readableValue(fields['cc-csc']) === '[hidden]',
-      'a security code is not followed, edited or not; the filled field keeps its own protection');
-  }
-  // A password the user typed into a box FSB never read: the field a swap
-  // renders in its place, under a new id, reads as [hidden] as the box
-  // does. It is not a filled field, so it gets no dots and no refusal, as
-  // a typed password box the page turns into a text field gets none.
-  {
-    const env = makeContentContext();
-    const box = env.input({ type: 'password', id: 'pw', name: 'password' });
-    env.edit(box, 'Typed-By-User-Pw');
-    env.edit(box, 'Typed-By-User-Pw9');
-    const renamed = swapIn(env, 'Typed-By-User-Pw9', { id: 'pwshown', name: 'password_shown' });
-    const prefix = swapIn(env, 'Typed-By-User-Pw', { id: 'other' });
-    check(env.FSB.readableValue(renamed) === '[hidden]' && !renamed.styleProps['-webkit-text-security']
-        && env.FSB.attributeWriteRefusal(renamed, 'type') === null,
-    'a typed password is followed into the field that replaces its box: [hidden] in reads, with no dots and no refusal');
-    check(env.FSB.readableValue(prefix) === 'Typed-By-User-Pw', 'what the box held before the last keystroke is not followed');
-    env.edit(renamed, 'Typed-By-User-Pw9!');
-    const next = swapIn(env, 'Typed-By-User-Pw9!', { id: 'pw3' });
-    check(env.FSB.readableValue(next) === '[hidden]', 'an edit to the field that took it over is followed in turn');
-    // In an open shadow root the event reaches the document from the host;
-    // composedPath() names the box itself.
-    const host = env.wrapper();
-    const inner = env.input({ type: 'password', id: 'inner' }, null, host);
-    inner.value = 'Shadow-Typed-Pw-7';
-    env.listeners.forEach((entry) => entry.listener({ type: 'input', target: host, composedPath: () => [inner, host] }));
-    check(env.FSB.readableValue(swapIn(env, 'Shadow-Typed-Pw-7', { id: 'inner2' })) === '[hidden]',
-      'a password typed into a box in a shadow root is followed too');
-    const user = env.input({ type: 'text', id: 'user' });
-    env.edit(user, 'ann@example.com');
-    const copy = env.input({ type: 'text', id: 'user2' });
-    copy.value = 'ann@example.com';
-    check(env.FSB.readableValue(copy) === 'ann@example.com', 'what is typed into an ordinary field is not followed');
-  }
-}
-
-// ---- short numbers ---------------------------------------------------------------
-
-// Read as [hidden], drawn as dots, and set_attribute refused.
-function treatedAsFilledField(FSB, field) {
-  return FSB.readableValue(field) === '[hidden]'
-    && field.styleProps['-webkit-text-security'] === 'disc !important'
-    && ['type', 'style', 'value'].every((name) => {
-      const refusal = FSB.attributeWriteRefusal(field, name);
-      return refusal && refusal.errorCode === 'vault_field_protected';
-    });
-}
-
-// Neither hidden, nor drawn as dots, nor kept from set_attribute.
-function leftAlone(FSB, field, value) {
-  return FSB.readableValue(field) === value && !field.styleProps['-webkit-text-security']
-    && FSB.attributeWriteRefusal(field, 'value') === null;
-}
-
-// A login filled over the field model; the password box sits in a label of
-// its own, as Vue's v-if renders it.
-async function filledLogin(username, password, extra) {
-  const env = makeContentContext(extra);
-  const purposes = new Map();
-  const user = env.input({ type: 'text', name: 'username', id: 'user' });
-  const label = env.wrapper();
-  const pw = env.input({ type: 'password', name: 'password', id: 'pw' }, null, label);
-  purposes.set(user, { role: 'credential-input', intent: 'username' });
-  purposes.set(pw, { role: 'credential-input', intent: 'password' });
-  const result = await loadFills(env, purposes).fillCredentialFields({ username, password, expectedOrigin: 'https://example.com' });
-  return { env, user, pw, label, filled: result.success === true };
-}
-
-// A swap-type Show password button: the old field leaves the document and
-// a script gives a new one, in the old one's place unless told otherwise,
-// its value.
-function swapField(env, old, attrs, value, parent) {
-  const place = old.parentElement;
-  env.remove(old);
-  const fresh = env.input(Object.assign({ type: 'text', id: old.id, name: old.name }, attrs || {}), null, parent || place);
-  fresh.value = value === undefined ? old.value : value;
-  return fresh;
-}
-
-// A number of fewer than 6 digits (a short numeric password, a PIN, a
-// security code) is too short to tell from other numbers on the page, so
-// it is followed only into a field that takes the place of the field
-// holding it: with its id, its name or its parent, once that field has
-// left the document.
-async function checkShortNumbers() {
-  console.log('\n--- a short number is followed into the field that takes its field\'s place ---');
-  for (const pin of ['48213', '7302']) {
-    const { env, user, pw, filled } = await filledLogin('ann', pin);
-    const shown = swapField(env, pw);
-    check(filled && treatedAsFilledField(env.FSB, shown) && env.FSB.readableValue(user) === 'ann',
-      `a ${pin.length}-digit filled password is followed into the field a Show password button renders in its place: [hidden], dots, set_attribute refused`);
-  }
-  {
-    const { env, pw } = await filledLogin('ann', '48213');
-    const shown = swapField(env, pw);
-    env.FSB.readableValue(shown);
-    env.edit(shown, '482139');
-    env.edit(shown, '4821');
-    const hidden = swapField(env, shown, { type: 'password' });
-    const again = swapField(env, hidden);
-    check(treatedAsFilledField(env.FSB, again), 'Show, an edit, hide and Show again: the last field, holding the edited number, is treated as filled');
-  }
-  {
-    const { env, pw, label } = await filledLogin('ann', '48213');
-    const renamed = swapField(env, pw, { id: 'pwshown', name: 'password_shown' });
-    check(treatedAsFilledField(env.FSB, renamed), 'a field put in the same place under a new id and name is followed too');
-    const elsewhere = env.input({ type: 'text', id: 'zip', name: 'zip' }, null, env.wrapper());
-    elsewhere.value = '48213';
-    check(leftAlone(env.FSB, elsewhere, '48213') && label.contains(renamed),
-      'a field elsewhere holding the same digits, with another id and name, is left alone');
-  }
-  {
-    const { env, pw } = await filledLogin('ann', '48213');
-    const zip = env.input({ type: 'text', id: 'zip', name: 'zip' });
-    zip.value = '48213';
-    check(leftAlone(env.FSB, zip, '48213') && env.FSB.readableValue(pw) === '[hidden]',
-      'while the filled field is still on the page, no other field holding its digits is taken for it');
-    const typed = env.input({ type: 'text', id: 'pw', name: 'password' }, null, env.wrapper());
-    env.remove(pw);
-    env.edit(typed, '48213');
-    check(leftAlone(env.FSB, typed, '48213'), 'nor is a field the user typed the digits into');
-  }
-  {
-    const { env, fields } = await filledCheckout();
-    const tip = env.input({ type: 'text', id: 'tip', name: 'tip' }, null, env.wrapper());
-    tip.value = '737';
-    const csc = swapField(env, fields['cc-csc']);
-    check(treatedAsFilledField(env.FSB, csc) && leftAlone(env.FSB, tip, '737'),
-      'a security code field the page renders again holding the code is treated as filled; a tip of the same digits elsewhere is not');
-  }
-  {
-    const env = makeContentContext();
-    const box = env.input({ type: 'password', id: 'pin', name: 'pin' }, null, env.wrapper());
-    env.edit(box, '7302');
-    const shown = swapField(env, box);
-    const other = env.input({ type: 'text', id: 'qty', name: 'qty' }, null, env.wrapper());
-    other.value = '7302';
-    check(env.FSB.readableValue(shown) === '[hidden]' && !shown.styleProps['-webkit-text-security']
-        && env.FSB.attributeWriteRefusal(shown, 'type') === null && leftAlone(env.FSB, other, '7302'),
-    'a short PIN the user typed into a password box is followed into the field that replaces the box, without dots or refusal; a quantity elsewhere is not');
-  }
-  {
-    // Only a short number was filled: the page is still watched, and the
-    // dots go on before a screenshot.
-    const observers = [];
-    const { env, pw } = await filledLogin('ann', '48213', {
-      MutationObserver: class {
-        constructor(callback) { this.callback = callback; observers.push(this); }
-        observe(target, options) { this.target = target; this.options = options; }
-        disconnect() {}
-      },
-      setTimeout: () => 0,
-    });
-    const shown = swapField(env, pw);
-    shown.nodeType = 1;
-    if (observers[0]) observers[0].callback([{ type: 'childList', addedNodes: [shown] }]);
-    check(observers.length === 1 && shown.styleProps['-webkit-text-security'] === 'disc !important',
-      'after a fill of only a short number the page is watched, and the field put in its place is drawn as dots at once');
-    const { env: unwatched, pw: pw2 } = await filledLogin('ann', '7302');
-    const unmet = swapField(unwatched, pw2);
-    check(unwatched.FSB.maskFilledSecrets() >= 1 && unmet.styleProps['-webkit-text-security'] === 'disc !important',
-      'before a screenshot, a field put in its place that FSB never met is drawn as dots');
-  }
-}
-
-// ---- a field that holds a followed value by chance --------------------------------
-
-// A field that holds a filled or password box value it was typed into (the
-// user's typing, FSB's, a fill of the username) reads as [hidden] only
-// while it holds that value, and what it holds afterwards is not followed,
-// so other fields do not turn hidden through it.
-async function checkChanceMatches() {
-  console.log('\n--- a field that holds a followed value by chance does not pass it on ---');
-  {
-    const env = makeContentContext();
-    const user = env.input({ type: 'text', id: 'user', name: 'username' });
-    const pw = env.input({ type: 'password', id: 'pw', name: 'password' });
-    const search = env.input({ type: 'text', id: 'search', name: 'q' });
-    env.edit(user, 'admin');
-    env.edit(pw, 'admin');
-    check(env.FSB.readableValue(user) === '[hidden]' && !user.styleProps['-webkit-text-security'],
-      'a username typed the same as the password reads as [hidden] while it holds it, without dots');
-    env.edit(user, 'bob');
-    check(env.FSB.readableValue(user) === 'bob', 'once retyped, it reads as it is');
-    env.edit(search, 'bob');
-    check(env.FSB.readableValue(search) === 'bob', 'and what it holds now does not hide another field holding the same');
-    env.edit(pw, 'Real-Pass-993');
-    const copy = env.input({ type: 'text', id: 'pwshown' });
-    copy.value = 'Real-Pass-993';
-    check(env.FSB.readableValue(user) === 'bob' && env.FSB.readableValue(copy) === '[hidden]',
-      "after the password changes the username still reads as it is; the box's new value is still followed");
-  }
-  {
-    const env = makeContentContext();
-    const pw = env.input({ type: 'password', id: 'pw' });
-    const note = env.input({ type: 'text', id: 'note' });
-    const other = env.input({ type: 'text', id: 'other' });
-    env.edit(pw, 'hunter22');
-    env.edit(note, 'hunter22');
-    check(env.FSB.readableValue(note) === '[hidden]', 'a field the password is typed into after the box reads as [hidden] while it holds it');
-    env.edit(note, 'x-ray');
-    env.edit(other, 'x-ray');
-    check(env.FSB.readableValue(note) === 'x-ray' && env.FSB.readableValue(other) === 'x-ray', 'and its next value is its own, as is the same value elsewhere');
-  }
-  {
-    const { env, user, pw, filled } = await filledLogin('admin', 'admin');
-    check(filled && treatedAsFilledField(env.FSB, user), 'a username filled the same as the password is hidden, drawn as dots and kept from set_attribute while it holds it');
-    env.edit(user, 'root');
-    const other = env.input({ type: 'text', id: 'other' });
-    env.edit(other, 'root');
-    check(leftAlone(env.FSB, user, 'root') && leftAlone(env.FSB, other, 'root'),
-      'once retyped, the dots come off, it reads as it is and set_attribute works; the same value elsewhere is left alone');
-    env.FSB.maskFilledSecrets();
-    check(!user.styleProps['-webkit-text-security'] && treatedAsFilledField(env.FSB, pw),
-      'a screenshot does not draw the dots on it again; the password itself stays filled');
-  }
-  {
-    const { env, user } = await filledLogin('admin', 'admin');
-    delete user.styleProps['-webkit-text-security'];
-    const masked = env.FSB.maskFilledSecrets();
-    check(masked >= 2 && user.styleProps['-webkit-text-security'] === 'disc !important',
-      'before a screenshot, a field holding the filled value by chance is drawn as dots too');
-  }
-  {
-    // A page script that copies a filled value into a field the user typed
-    // into earlier makes it the filled field's stand-in for good.
-    const PW = 'Sup3r-Secret-Passw0rd!';
-    const { env } = await filledCheckout();
-    const twin = env.input({ type: 'text', id: 'twin' });
-    env.edit(twin, 'draft');
-    twin.value = PW;
-    check(treatedAsFilledField(env.FSB, twin), 'a field the page copies the filled password into is treated as filled, even if it was typed into before');
-    env.edit(twin, PW + '1');
-    const next = env.input({ type: 'text', id: 'next' });
-    next.value = PW + '1';
-    check(treatedAsFilledField(env.FSB, twin) && treatedAsFilledField(env.FSB, next), 'and what it holds next is followed into the field after it');
-  }
-}
-
-// Fields the page adds after a fill are checked as they appear, and again a
-// moment later; before a screenshot the dots are drawn again.
-async function checkFilledValueWatch() {
-  console.log('\n--- new fields are watched; the dots are drawn again before a screenshot ---');
-  const observers = [];
-  const timers = [];
-  const env = makeContentContext({
-    MutationObserver: class {
-      constructor(callback) { this.callback = callback; observers.push(this); }
-      observe(target, options) { this.target = target; this.options = options; }
-      disconnect() {}
-    },
-    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
-    WeakRef,
-  });
-  const purposes = new Map();
-  const card = env.input({ type: 'text', id: 'ccnum', name: 'cardnumber' });
-  purposes.set(card, { role: 'payment-input', intent: 'cc-number' });
-  const tools = loadFills(env, purposes);
-  check(observers.length === 0, 'nothing is watched before a fill');
-  await tools.fillPaymentFields({ expectedOrigin: 'https://example.com', cardNumber: '4111111111111111' });
-  const watch = observers[0];
-  check(observers.length === 1 && watch.target === env.context.document.documentElement && watch.options.childList === true
-      && watch.options.subtree === true && watch.options.attributeFilter.join() === 'value',
-  'after a fill, the page is watched for new fields and for value attributes it sets');
-  if (!watch) return;
-  const added = env.input({ type: 'text', id: 'ccnum' });
-  added.nodeType = 1;
-  added.value = '4111111111111111';
-  const late = env.input({ type: 'text', id: 'ccnum-late' });
-  late.nodeType = 1;
-  const plainField = env.input({ type: 'text', id: 'note' });
-  plainField.nodeType = 1;
-  plainField.value = 'hello';
-  watch.callback([{ type: 'childList', addedNodes: [added, late, plainField] }]);
-  check(added.styleProps['-webkit-text-security'] === 'disc !important', 'a new field holding the filled card number is drawn as dots at once');
-  check(timers.length === 1 && !late.styleProps['-webkit-text-security'], 'a new field still empty is checked again a moment later');
-  late.value = '4111111111111111';
-  timers[0].fn();
-  check(late.styleProps['-webkit-text-security'] === 'disc !important' && !plainField.styleProps['-webkit-text-security'],
-    'and drawn as dots once the page has given it the value; an ordinary field is left alone');
-  const mirrored = env.input({ type: 'text', id: 'mirror' });
-  mirrored.value = '4111111111111111';
-  watch.callback([{ type: 'attributes', attributeName: 'value', target: mirrored }]);
-  check(mirrored.styleProps['-webkit-text-security'] === 'disc !important', 'so is a field whose value attribute the page sets to it');
-
-  // A page script takes the dots off; a field in a shadow root was never met.
-  delete card.styleProps['-webkit-text-security'];
-  delete added.styleProps['-webkit-text-security'];
-  const unseen = env.input({ type: 'text', id: 'shadow-card' });
-  unseen.value = '4111 1111 1111 1111';
-  const emptied = env.input({ type: 'text', id: 'emptied' });
-  emptied.value = '4111111111111111';
-  env.FSB.isSecretField(emptied);
-  emptied.value = '';
-  delete emptied.styleProps['-webkit-text-security'];
-  const masked = env.FSB.maskFilledSecrets();
-  check(card.styleProps['-webkit-text-security'] === 'disc !important' && added.styleProps['-webkit-text-security'] === 'disc !important',
-    'before a screenshot the dots are drawn again on filled fields a page script unmasked');
-  check(unseen.styleProps['-webkit-text-security'] === 'disc !important' && !emptied.styleProps['-webkit-text-security'] && masked >= 4,
-    'a field holding a filled value that was never met gets them too; an emptied one does not');
-  const fresh = makeContentContext();
-  check(fresh.FSB.maskFilledSecrets() === 0, 'with nothing filled there is nothing to draw');
-}
-
-// The change report keeps a field hidden on both sides, and a password box
-// it meets before the content script loads stays secret to the content
-// script afterwards.
-function checkHiddenOnBothSides() {
-  console.log('\n--- a field hidden on one side of a change report is hidden on both ---');
-  const { buildChangeReport } = require('../extension/utils/action-verification.js');
-  const changes = (before, after) => buildChangeReport({ url: 'u', inputValues: before }, { url: 'u', inputValues: after }, [], {}).inputs_changed;
-  check(!changes({ pw: '[hidden]' }, { pw: 'Sup3r-Secret-Passw0rd!' }).pw, 'a field that turned readable after reading as [hidden] is not reported with its value');
-  check(!changes({ pw: 'Typed-By-User-Pw9' }, { pw: '[hidden]' }).pw, 'nor one that turned hidden, with its value before');
-  const first = changes({ pw: '' }, { pw: '[hidden]' }).pw;
-  check(first && first.before === '' && first.after === '[hidden]', 'an empty field that now holds a secret still shows the change');
-  const plain = changes({ name: 'Ann' }, { name: 'Ann Lee' }).name;
-  check(plain && plain.before === 'Ann' && plain.after === 'Ann Lee', 'an ordinary field still shows its change');
-
-  const start = DISPATCHER.indexOf('function _fsbHarvestStartInPage(');
-  const stop = DISPATCHER.indexOf('function _fsbHarvestStopInPage(');
-  const source = DISPATCHER.slice(start, DISPATCHER.indexOf('\n// Page-context harvest stop', start))
-    + DISPATCHER.slice(stop, DISPATCHER.indexOf('\n// Wait for DOM-stable', stop));
-  class HTMLInputElement extends FakeElement {
-    get value() { return this._value || ''; }
-    set value(next) { this._value = String(next); }
-    get type() { return (this.getAttribute('type') || 'text').toLowerCase(); }
-    get id() { return this.getAttribute('id') || ''; }
-    get name() { return ''; }
-  }
-  const box = new HTMLInputElement({ type: 'password', id: 'pw' }, null, 'input');
-  box.value = 'Typed-By-User-Pw9';
-  box.className = '';
-  box.textContent = '';
-  const window = { location: { href: 'https://example.com/signup' }, __FSB_SKIP_INIT__: false };
-  const context = vm.createContext({
-    window,
-    document: {
-      documentElement: { tagName: 'HTML', className: '', textContent: '', parentElement: null, getAttribute: () => null },
-      title: 'Sign up', activeElement: null,
-      querySelector: () => null, querySelectorAll: (selector) => (selector === '*' ? [] : [box]),
-    },
-    MutationObserver: class { observe() {} disconnect() {} },
-    HTMLInputElement, HTMLTextAreaElement: HTMLInputElement, Date, String, console,
-    setTimeout: () => ({}), clearTimeout() {},
-  });
-  const harvest = vm.runInContext(`${source}\n({ start: _fsbHarvestStartInPage, stop: _fsbHarvestStopInPage })`, context);
-  const started = harvest.start(null, 't', Date.now() + 1000);
-  box.setAttribute('type', 'text');
-  const stopped = harvest.stop('t');
-  check(started.beforeState.inputValues.pw === '[hidden]' && stopped.afterState.inputValues.pw === '[hidden]',
-    "with no content script loaded, a password box the harvest saw stays [hidden] after the page makes it a text field");
-  window.FSB = { logger: {}, _modules: {} };
-  vm.runInContext(UTILS, context, { filename: 'content/utils.js' });
-  check(window.FSB.readableValue(box) === '[hidden]', 'and the content script, loaded afterwards, keeps it hidden too (one record)');
-}
-
-// A password the user typed, met by the change report before the content
-// script loads, then a swap that gives the new field another id: the
-// report shows the new field as [hidden], and so does the content script
-// loaded afterwards, which shares the record.
-function checkTypedPasswordSwapReport() {
-  console.log('\n--- a typed password stays hidden in a field a swap renders under a new id ---');
-  const { buildChangeReport } = require('../extension/utils/action-verification.js');
-  const start = DISPATCHER.indexOf('function _fsbHarvestStartInPage(');
-  const stop = DISPATCHER.indexOf('function _fsbHarvestStopInPage(');
-  const source = DISPATCHER.slice(start, DISPATCHER.indexOf('\n// Page-context harvest stop', start))
-    + DISPATCHER.slice(stop, DISPATCHER.indexOf('\n// Wait for DOM-stable', stop));
-  class HTMLInputElement extends FakeElement {
-    get value() { return this._value || ''; }
-    set value(next) { this._value = String(next); }
-    get type() { return (this.getAttribute('type') || 'text').toLowerCase(); }
-    get id() { return this.getAttribute('id') || ''; }
-    get name() { return ''; }
-  }
-  const field = (attrs, value) => {
-    const element = new HTMLInputElement(attrs, null, 'input');
-    element.value = value;
-    element.className = '';
-    element.textContent = '';
-    return element;
-  };
-  const box = field({ type: 'password', id: 'pw' }, 'Typed-By-User-Pw9');
-  const pin = field({ type: 'password', id: 'pin' }, '20261130');
-  const qty = field({ type: 'text', id: 'qty' }, '2');
-  const inputs = [box, pin, qty];
-  const window = { location: { href: 'https://example.com/signup' }, __FSB_SKIP_INIT__: false };
-  const context = vm.createContext({
-    window,
-    document: {
-      documentElement: { tagName: 'HTML', className: '', textContent: '', parentElement: null, getAttribute: () => null },
-      title: 'Sign up', activeElement: null,
-      querySelector: () => null, querySelectorAll: (selector) => (selector === '*' ? [] : inputs.slice()),
-    },
-    MutationObserver: class { observe() {} disconnect() {} },
-    HTMLInputElement, HTMLTextAreaElement: HTMLInputElement, Date, String, console,
-    setTimeout: () => ({}), clearTimeout() {},
-  });
-  const harvest = vm.runInContext(`${source}\n({ start: _fsbHarvestStartInPage, stop: _fsbHarvestStopInPage })`, context);
-  const started = harvest.start(null, 't', Date.now() + 1000);
-  const shown = field({ type: 'text', id: 'pwshown' }, 'Typed-By-User-Pw9');
-  const pinShown = field({ type: 'text', id: 'pinshown' }, '2026 1130');
-  inputs[0] = shown;
-  inputs[1] = pinShown;
-  qty.value = '3';
-  const stopped = harvest.stop('t');
-  const report = buildChangeReport(started.beforeState, stopped.afterState, [], {});
-  check(started.beforeState.inputValues.pw === '[hidden]' && stopped.afterState.inputValues.pwshown === '[hidden]'
-      && !JSON.stringify(report).includes('Typed-By-User-Pw9'),
-  'with no content script loaded, the field that replaced the box under a new id is [hidden] after the swap, and the report holds no password');
-  check(report.inputs_changed.qty && report.inputs_changed.qty.after === '3', 'an ordinary field in the same report still shows its change');
-  window.FSB = { logger: {}, _modules: {} };
-  vm.runInContext(UTILS, context, { filename: 'content/utils.js' });
-  check(stopped.afterState.inputValues.pinshown === '[hidden]', 'so is a field holding the digits of a numeric password, spaced out');
-  check(window.FSB.readableValue(shown) === '[hidden]' && window.FSB.readableValue(pinShown) === '[hidden]' && window.FSB.readableValue(qty) === '3',
-    'the content script, loaded afterwards, keeps those fields hidden too (one record, the same keys) and the ordinary field readable');
-}
-
-// Before a capture, every frame's content script draws the dots again.
-// ---- mirrored attributes and copied HTML ------------------------------------------
-
-// A small element tree that serialises as Chrome does: attributes in order,
-// values in double quotes with & and " escaped, inputs as void elements.
-class HtmlNode {
-  constructor(tagName, attrs, children) {
-    this.tagName = String(tagName).toUpperCase();
-    this.attributes = Object.entries(attrs || {}).map(([name, value]) => ({ name, value: String(value) }));
-    this.children = children || [];
-    this._value = undefined;
-  }
-  getAttribute(name) {
-    const found = this.attributes.find((attribute) => attribute.name === String(name).toLowerCase());
-    return found ? found.value : null;
-  }
-  setAttribute(name, value) {
-    const found = this.attributes.find((attribute) => attribute.name === String(name).toLowerCase());
-    if (found) found.value = String(value);
-    else this.attributes.push({ name: String(name).toLowerCase(), value: String(value) });
-  }
-  get value() { return this._value !== undefined ? this._value : (this.getAttribute('value') || ''); }
-  set value(next) { this._value = String(next); }
-  get type() { return (this.getAttribute('type') || 'text').toLowerCase(); }
-  querySelectorAll(selector) {
-    if (selector !== 'input') throw new Error('unexpected selector ' + selector);
-    const found = [];
-    const walk = (node) => node.children.forEach((child) => {
-      if (child.tagName === 'INPUT') found.push(child);
-      walk(child);
-    });
-    walk(this);
-    return found;
-  }
-  get outerHTML() {
-    const tag = this.tagName.toLowerCase();
-    const attrs = this.attributes.map((a) => ` ${a.name}="${a.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`).join('');
-    if (tag === 'input') return `<${tag}${attrs}>`;
-    return `<${tag}${attrs}>${this.children.map((child) => child.outerHTML).join('')}</${tag}>`;
-  }
-}
-
-function copyNode(node) {
-  const copy = new HtmlNode(node.tagName, {}, node.children.map(copyNode));
-  copy.attributes = node.attributes.map((attribute) => ({ name: attribute.name, value: attribute.value }));
-  copy._value = node._value;
-  return copy;
-}
-
-function makeHtmlContext(options) {
-  const imports = [];
-  const document = {
-    body: {},
-    documentElement: {},
-    querySelectorAll: () => [],
-    implementation: {
-      createHTMLDocument() {
-        return {
-          importNode(node, deep) {
-            imports.push(deep);
-            if (options && options.failImport) throw new Error('no copy');
-            return copyNode(node);
-          },
-        };
-      },
-    },
-  };
-  const env = makeContentContext({ document });
-  return Object.assign(env, { imports });
-}
-
-// A React-style login form: the value attribute follows what is typed.
-function reactLogin(FSB, password) {
-  const email = new HtmlNode('input', { type: 'email', name: 'email', value: 'ann@example.com' });
-  email.value = 'ann@example.com';
-  const pass = new HtmlNode('input', { type: 'password', name: 'password', value: password, 'data-value': password });
-  pass.value = password;
-  const button = new HtmlNode('button', { type: 'submit' }, []);
-  const form = new HtmlNode('form', { id: 'login' }, [new HtmlNode('div', {}, [email]), new HtmlNode('div', {}, [pass]), button]);
-  if (FSB) FSB.markFilledSecret(pass, { mask: false });
-  return { form, email, pass };
-}
-
-function checkMirroredAttributes() {
-  console.log('\n--- attributes and HTML a page mirrored a secret into ---');
-  const SECRET = 'Tr41l&"walnut';
-  {
-    const env = makeHtmlContext();
-    const { FSB, imports } = env;
-    const { form, email, pass } = reactLogin(FSB, SECRET);
-    check(FSB.readableAttribute(pass, 'value', SECRET) === '[hidden]' && FSB.readableAttribute(pass, 'VALUE', SECRET) === '[hidden]',
-      'a password box\'s mirrored value attribute reads as [hidden]');
-    check(FSB.readableAttribute(pass, 'data-value', SECRET) === '[hidden]' && FSB.readableAttribute(pass, 'name', 'password') === 'password',
-      'so does any attribute holding its value; others read as they are');
-    check(FSB.readableAttribute(email, 'value', 'ann@example.com') === 'ann@example.com', 'an ordinary field keeps its value attribute');
-    const html = FSB.secretSafeOuterHTML(form);
-    const escaped = SECRET.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-    check(!html.includes(escaped) && !html.includes('walnut') && (html.match(/\svalue="\[hidden\]"/g) || []).length === 1
-        && html.includes('data-value="[hidden]"'), 'the form\'s HTML carries [hidden] in place of the mirrored password');
-    check(html.includes('value="ann@example.com"') && html.includes('name="password"') && html.startsWith('<form id="login">'),
-      'and everything else as it was');
-    check(pass.getAttribute('value') === SECRET && pass.getAttribute('data-value') === SECRET, 'the page\'s own field is left as it was');
-    check(imports.length === 1 && imports[0] === true, 'the copy is made in a document of its own');
-    check(FSB.secretSafeOuterHTML(pass) === '<input type="password" name="password" value="[hidden]" data-value="[hidden]">',
-      'the field\'s own HTML hides it too');
-    const plainForm = new HtmlNode('form', {}, [new HtmlNode('input', { type: 'text', value: 'hello' })]);
-    const before = imports.length;
-    check(FSB.secretSafeOuterHTML(plainForm) === plainForm.outerHTML && imports.length === before,
-      'HTML with no secret in it is returned as it is, with no copy made');
-  }
-  {
-    // A card number FSB filled into a text field that mirrors it.
-    const env = makeHtmlContext();
-    const card = new HtmlNode('input', { type: 'text', name: 'cardnumber', value: '4111111111111111' });
-    card.value = '4111111111111111';
-    const box = new HtmlNode('div', { class: 'pay' }, [card]);
-    check(env.FSB.secretSafeOuterHTML(box).includes('4111111111111111'), 'before a fill, a card field is an ordinary field');
-    env.FSB.markFilledSecret(card, { mask: true });
-    check(!env.FSB.secretSafeOuterHTML(box).includes('4111111111111111') && env.FSB.readableAttribute(card, 'value', '4111111111111111') === '[hidden]',
-      'once FSB filled it, its mirrored number is hidden');
-  }
-  {
-    const env = makeHtmlContext({ failImport: true });
-    const { form } = reactLogin(env.FSB, SECRET);
-    const html = env.FSB.secretSafeOuterHTML(form);
-    check(!html.includes('walnut') && !html.includes('ann@example.com') && html.includes('data-value="[hidden]"')
-        && html.includes(' name="password" value="[hidden]"'),
-      'if no copy can be made, every value attribute, and whatever else holds the secret, is hidden');
-  }
-
-  console.log('\n--- triggers ---');
-  {
-    const env = makeHtmlContext();
-    const { pass, email } = reactLogin(env.FSB, SECRET);
-    const sandbox = env.context;
-    sandbox.module = { exports: {} };
-    sandbox.MutationObserver = class { observe() {} disconnect() {} };
-    sandbox.window.addEventListener = () => {};
-    vm.runInNewContext(read('extension/content/trigger-observe.js'), sandbox, { filename: 'content/trigger-observe.js' });
-    const observe = sandbox.module.exports;
-    check(observe.readValue(pass, 'text').text === '[hidden]' && observe.readValue(pass, 'attribute', 'value').text === '[hidden]',
-      'a trigger on a secret field reports [hidden], for its value and its value attribute');
-    check(observe.readValue(email, 'text').text === 'ann@example.com', 'a trigger on an ordinary field reports its value');
-  }
-}
-
-// ---- 3. dom-analysis.js ------------------------------------------------------------
-
-function checkDomAnalysis() {
-  console.log('\n--- FSB\'s page snapshots ---');
-  const fnSource = (name) => {
-    const start = DOM_ANALYSIS.indexOf(`  function ${name}(`);
-    const end = DOM_ANALYSIS.indexOf('\n  }\n', start) + 4;
-    return start >= 0 ? DOM_ANALYSIS.slice(start, end) : '';
-  };
-  const helperSources = ['readableValue', 'readableAttribute', 'secretSafeOuterHTML'].map(fnSource);
-  const helpers = helperSources.join('\n');
-  const loadHelpers = (context) => vm.runInNewContext(
-    `(function () { ${helpers}\n return { readableValue, readableAttribute, secretSafeOuterHTML }; })()`, context);
-  const withGuard = makeContentContext();
-  const secret = withGuard.input({ type: 'text' });
-  secret.value = '4111111111111111';
-  withGuard.FSB.markFilledSecret(secret, { mask: true });
-  check(loadHelpers(withGuard.context).readableValue(secret) === '[hidden]', 'the snapshot helper hides a field FSB filled');
-  const fallback = loadHelpers({ FSB: {} });
-  check(fallback.readableValue({ type: 'password', value: 'hunter2' }) === '[hidden]' && fallback.readableValue({ type: 'text', value: 'a' }) === 'a',
-    'without the guard it still hides password boxes');
-  check(fallback.readableAttribute({ type: 'password' }, 'value', 'hunter2') === '[hidden]'
-      && fallback.secretSafeOuterHTML({ outerHTML: '<input type="password" value="hunter2">' }) === '<input type="password" value="[hidden]">',
-    'and their value attributes, in attributes and HTML');
-
-  // The snapshot code itself, run on a React-style form after a fill.
-  const env = makeHtmlContext();
-  const { form, pass, email } = reactLogin(env.FSB, 'hunter2-react');
-  const guard = loadHelpers(env.context);
-  const attributeStart = DOM_ANALYSIS.indexOf('        // Add attributes\n        if (includeAllAttributes) {');
-  const attributeBlock = DOM_ANALYSIS.slice(attributeStart, DOM_ANALYSIS.indexOf('        // Form relationships', attributeStart));
-  const copyAttributes = vm.runInNewContext(`(function (node, includeAllAttributes, readableAttribute) {
-    const elementData = { attributes: {}, dataAttributes: {} };
-    ${attributeBlock}
-    return elementData;
-  })`, {});
-  const listed = copyAttributes(pass, false, guard.readableAttribute);
-  const everything = copyAttributes(pass, true, guard.readableAttribute);
-  check(attributeStart > 0 && listed.attributes.value === '[hidden]' && listed.attributes.name === 'password',
-    'get_dom_snapshot\'s attributes show [hidden] for a mirrored password');
-  check(everything.attributes.value === '[hidden]' && everything.dataAttributes['data-value'] === '[hidden]'
-      && !JSON.stringify(everything).includes('hunter2-react'), 'with every attribute copied too, data-* included');
-  check(copyAttributes(email, false, guard.readableAttribute).attributes.value === 'ann@example.com', 'an ordinary field keeps its value attribute');
-
-  const formsStart = DOM_ANALYSIS.indexOf('(() => {\n          let html = secretSafeOuterHTML(form);');
-  const formsCode = DOM_ANALYSIS.slice(formsStart, DOM_ANALYSIS.indexOf('})()', formsStart) + 4);
-  const formHtml = vm.runInNewContext(`(function (form, secretSafeOuterHTML) { return ${formsCode}; })`, {})(form, guard.secretSafeOuterHTML);
-  check(formsStart > 0 && !formHtml.includes('hunter2-react') && formHtml.includes('value="[hidden]"'),
-    'the page context\'s form HTML shows [hidden] in place of the mirrored password');
-
-  const relevantStart = DOM_ANALYSIS.indexOf('          let elementHTML = secretSafeOuterHTML(element);');
-  const relevantCode = DOM_ANALYSIS.slice(relevantStart, DOM_ANALYSIS.indexOf('          // PERFORMANCE FIX', relevantStart));
-  const elementHtml = vm.runInNewContext(`(function (element, secretSafeOuterHTML) { ${relevantCode}\n return elementHTML; })`, {})(pass, guard.secretSafeOuterHTML);
-  check(relevantStart > 0 && elementHtml === '<input type="password" name="password" value="[hidden]">',
-    'so does the HTML of each relevant element (data-* stripped as before)');
-
-  check(DOM_ANALYSIS.includes('          value: readableValue(field)')
-      && /const shownValue = String\(readableValue\(node\)\);\n\s+const truncVal = shownValue\.length > 40/.test(DOM_ANALYSIS)
-      && DOM_ANALYSIS.includes("          elementData.value = readableValue(node) || '';"),
-  'the forms, the snapshot\'s "= value" and each element\'s value all read through it');
-  check(!/field\.type === 'password' \? '\[hidden\]' : field\.value/.test(DOM_ANALYSIS)
-      && !/const truncVal = node\.value\.length > 40/.test(DOM_ANALYSIS)
-      && !/elementData\.value = node\.value \|\| ''/.test(DOM_ANALYSIS), 'no raw value read is left at those places');
-  const outsideHelpers = helperSources.reduce((source, helper) => source.replace(helper, ''), DOM_ANALYSIS);
-  check(!/\.outerHTML\b/.test(outsideHelpers) && (outsideHelpers.match(/secretSafeOuterHTML\((element|form|h)\)/g) || []).length === 3,
-    'every HTML copy (relevant elements, forms, headings) goes through secretSafeOuterHTML');
-  check(!/attributes\[[a-z.]+\] = (attr\.value|node\.getAttribute\(attr\))/.test(outsideHelpers)
-      && (DOM_ANALYSIS.match(/readableAttribute\(node, attr/g) || []).length === 3,
-    'every attribute copy (listed, all, overlay options) goes through readableAttribute');
-}
-
-// ---- 5. the record of secret values FSB filled, and the scrub --------------------
+// ---- 1. the record of secret values FSB filled, and the scrub --------------------
 
 const REGISTRY_SOURCE = read('extension/vault/secret-registry.js');
 const SecretRegistry = require('../extension/vault/secret-registry.js');
@@ -1891,6 +513,8 @@ async function checkEgressPaths() {
     'the automation log, its action records and its stored page snapshots keep no filled value (get_logs reads these)');
 }
 
+// ---- 2. screenshots ----------------------------------------------------------------
+
 // A small page for secretFieldsInPage (vault/secret-registry.js): elements
 // with inline styles, open and closed shadow roots, and frames.
 function makePage() {
@@ -2054,7 +678,7 @@ async function checkCaptureMasking() {
     'the capture no longer asks the content script to redraw dots it drew at fill time');
 }
 
-// ---- set_attribute on a field holding a filled value -------------------------------
+// ---- 3. set_attribute on a field holding a filled value -----------------------------
 
 // A scripting API that runs the record's page calls in a small page.
 function pageScripting(page, calls) {
@@ -2149,7 +773,741 @@ async function checkAttributeRefusal() {
   if (saved.fsbSecretRegistry === undefined) delete global.fsbSecretRegistry; else global.fsbSecretRegistry = saved.fsbSecretRegistry;
 }
 
-// ---- 4. vault_sheet_open --------------------------------------------------------------
+
+// ---- 4. the probe pages ------------------------------------------------------------
+
+// ---- the pages earlier rounds broke the node-following guard with --------------------
+
+// Each case is the page as it stands after the page did its trick: the
+// fields it holds, and the tools' results read off it (get_text,
+// get_attribute, a snapshot, a change report). What a filled value looks
+// like in those results, in a screenshot and to set_attribute depends on
+// the value alone, so none of the tricks moves it.
+async function checkProbeScenarios() {
+  console.log('\n--- the probe pages: every trick that beat node following, against the value check ---');
+  const TYPED = 'Typed-By-User-Pw9';
+  const OTP_CODE = '482913';
+  const { registry } = makeRegistry();
+  registry.note(41, [PASSWORD, CARD_NUMBER, CVV, OTP_CODE, '48213', '7302', 'admin']);
+  const filled = [PASSWORD, CARD_NUMBER, '4111 1111 1111 1111', '4111-1111-1111-1111', OTP_CODE, '482 913'];
+  const readsOf = (fields, report) => ({
+    get_text: fields.map((field) => ({ success: true, text: field.value, value: field.value })),
+    get_attribute: fields.map((field) => ({ success: true, attribute: 'value', value: field.value })),
+    get_dom_snapshot: { elements: fields.map((field) => ({ id: field.id, type: field.type || 'text', value: field.value, attributes: { value: field.value } })) },
+    change_report: report || null,
+  });
+  const leaked = (out) => {
+    const text = JSON.stringify(out);
+    return filled.filter((value) => text.includes(JSON.stringify(value).slice(1, -1)));
+  };
+  const cases = [
+    ['a swap-type Show password button (a new text field under the same id)', [{ id: 'pw', type: 'text', value: PASSWORD }]],
+    ['Vue\'s v-if renders the other input, v-model copying the value', [{ id: 'pw', name: 'password', type: 'text', value: PASSWORD }]],
+    ['a swap under a new id and name', [{ id: 'pwshown', name: 'password_shown', type: 'text', value: PASSWORD }]],
+    ['a swap to a textarea', [{ id: 'pw', tag: 'textarea', value: PASSWORD }]],
+    ['a hidden twin the page keeps in step', [{ id: 'pw', type: 'password', value: PASSWORD }, { id: 'pw-plain', type: 'hidden', value: PASSWORD }]],
+    ['a swap that focuses the new field and fires an input event', [{ id: 'pw', type: 'text', value: PASSWORD, focused: true }]],
+    ['a clone of the filled field, without the dots', [{ id: 'pw-clone', type: 'text', value: PASSWORD }]],
+    ['a copy into another field (notes)', [{ id: 'notes', type: 'text', value: PASSWORD }]],
+    ['a type toggle on the same field', [{ id: 'pw', type: 'text', value: PASSWORD }]],
+    ['the page takes its own dots off', [{ id: 'confirm', type: 'text', value: PASSWORD, inline: { value: 'none' } }]],
+    ['a card number spaced, and one dashed', [{ id: 'ccnum', value: '4111 1111 1111 1111' }, { id: 'ccnum2', value: '4111-1111-1111-1111' }]],
+    ['a one-time code, plain and spaced', [{ id: 'otp', value: OTP_CODE }, { id: 'otp2', value: '482 913' }]],
+    ['the user appends a character to a filled password', [{ id: 'pw', type: 'text', value: PASSWORD + 'X' }]],
+  ];
+  for (const [label, specs] of cases) {
+    const page = makePage();
+    const fields = specs.map((spec) => page.field(spec.value, Object.assign({}, spec), spec.inline));
+    const openHost = page.node('div', {}, []);
+    page.context.document = page.rootOf(fields.concat([openHost]));
+    const report = { inputs_changed: Object.fromEntries(fields.map((field) => [field.id, { before: '', after: field.value }])) };
+    const out = registry.scrub(41, readsOf(fields, report));
+    const visible = fields.filter((field) => field.type !== 'hidden');
+    runInPage(page, 'mask', 'scenario', registry.valuesForPage(41), null);
+    const dotted = visible.every((field) => field.style.getPropertyValue('-webkit-text-security') === 'disc');
+    runInPage(page, 'unmask', 'scenario', null, null);
+    const restored = fields.every((field, i) => field.style.getPropertyValue('-webkit-text-security') === ((specs[i].inline && specs[i].inline.value) || ''));
+    page.context.FSB = null;
+    const refused = await makeRegistryOn(page, registry).attributeWriteRefusal(41, '#' + visible[0].id, 'type');
+    check(leaked(out).length === 0 && dotted && restored && refused && refused.errorCode === 'vault_field_protected',
+      `${label}: the results hide it, a screenshot shows dots, the page is put back after, and set_attribute is refused`);
+  }
+
+  // Shadow roots.
+  {
+    const page = makePage();
+    const open = page.node('div', {}, []);
+    const openField = page.field(PASSWORD, { id: 'open' });
+    open.shadowRoot = page.rootOf([openField]);
+    const closed = page.node('div', {}, []);
+    const closedField = page.field(CVV, { id: 'closed' });
+    page.closedRoots.set(closed, page.rootOf([closedField]));
+    page.context.document = page.rootOf([open, closed]);
+    const out = registry.scrub(41, readsOf([openField, closedField]));
+    runInPage(page, 'mask', 's', registry.valuesForPage(41), null);
+    check(leaked(out).length === 0 && !JSON.stringify(out).includes('"737"')
+        && openField.style.getPropertyValue('-webkit-text-security') === 'disc' && closedField.style.getPropertyValue('-webkit-text-security') === 'disc',
+    'fields in open and closed shadow roots: hidden in results and dotted for a screenshot');
+  }
+
+  // Short PINs: hidden where they are a field's whole value, on their tab.
+  {
+    const pins = ['48213', '7302', CVV].map((value) => ({ id: 'pin' + value, value }));
+    const out = registry.scrub(41, { fields: pins.map((pin) => ({ value: pin.value })), text: 'PIN 7302 accepted for order 48213' });
+    check(out.fields.every((field) => field.value === '[hidden]'), 'a 3-5 digit PIN or security code that is a field\'s whole value is hidden');
+    check(out.text === 'PIN 7302 accepted for order 48213', 'inside longer text it is not (the stated limit, so prices and order numbers stay readable)');
+    check(registry.scrub(7, { value: '7302' }).value === '7302', 'and on another tab a field holding the same digits is the page\'s own');
+    const page = makePage();
+    const pinField = page.field('7302', { id: 'pin' });
+    const qty = page.field('17302', { id: 'qty' });
+    page.context.document = page.rootOf([pinField, qty]);
+    runInPage(page, 'mask', 'p', registry.valuesForPage(41), null);
+    check(pinField.style.getPropertyValue('-webkit-text-security') === 'disc' && qty.style.getPropertyValue('-webkit-text-security') === '',
+      'a screenshot dots the PIN field, not a field that merely contains its digits');
+  }
+
+  // admin/admin: the username is the password.
+  {
+    const page = makePage();
+    const user = page.field('admin', { id: 'user' });
+    const search = page.field('admin tools', { id: 'search' });
+    page.context.document = page.rootOf([user, search]);
+    const out = registry.scrub(41, readsOf([user, search]));
+    runInPage(page, 'mask', 'a', registry.valuesForPage(41), null);
+    const during = user.style.getPropertyValue('-webkit-text-security');
+    runInPage(page, 'unmask', 'a', null, null);
+    check(out.get_text[0].text === '[hidden]' && out.get_text[1].text === 'admin tools',
+      'admin/admin: a username equal to the filled password reads as [hidden] (it is the password); longer text holding it does not');
+    check(during === 'disc' && user.style.getPropertyValue('-webkit-text-security') === '',
+      'and it is dotted for the screenshot only, never left dotted on the page');
+  }
+
+  // A page's own dots survive a capture.
+  {
+    const page = makePage();
+    const own = page.field(PASSWORD, { id: 'confirm' }, { value: 'disc' });
+    const ownImportant = page.field(PASSWORD, { id: 'pin' }, { value: 'disc', priority: 'important' });
+    page.context.document = page.rootOf([own, ownImportant]);
+    runInPage(page, 'mask', 'o', registry.valuesForPage(41), null);
+    runInPage(page, 'unmask', 'o', null, null);
+    check(own.style.getPropertyValue('-webkit-text-security') === 'disc' && own.style.getPropertyPriority('-webkit-text-security') === ''
+        && ownImportant.style.getPropertyPriority('-webkit-text-security') === 'important',
+    'a page\'s own inline dots come back exactly after a screenshot');
+  }
+
+  // The limits, stated.
+  {
+    const near = PASSWORD.slice(0, -1);
+    const out = registry.scrub(41, { edited: near, typed: TYPED, split: ['4', '8', '2', '9', '1', '3'] });
+    check(out.edited === near && out.typed === TYPED && out.split.join('') === OTP_CODE,
+      'not covered, as the docs say: a filled value the user edited, a password FSB never filled, a code split over one-digit boxes');
+  }
+}
+
+// A registry whose page calls run in the given small page.
+function makeRegistryOn(page, source) {
+  return {
+    attributeWriteRefusal: (tabId, selector, attribute) => {
+      const scoped = makeRegistry({ chrome: { scripting: pageScripting(page) } }).registry;
+      scoped.note(tabId, source.valuesForPage(tabId));
+      return scoped.attributeWriteRefusal(tabId, selector, attribute);
+    },
+  };
+}
+
+// ---- 5. what FSB's own page reads hide, as the page is now ---------------------------
+
+function checkContentReads() {
+  console.log('\n--- FSB\'s page reads hide fields that look secret now, and remember nothing ---');
+  const { FSB, input, context } = makeContentContext();
+  const password = input({ type: 'password' });
+  password.value = 'hunter2';
+  const empty = input({ type: 'password' });
+  const text = input({ type: 'text' });
+  text.value = 'plain text';
+  const inlineDots = input({ type: 'text' });
+  inlineDots.value = '4321';
+  inlineDots.style.setProperty('-webkit-text-security', 'disc');
+  const noDots = input({ type: 'text' });
+  noDots.value = 'x';
+  noDots.style.setProperty('-webkit-text-security', 'none');
+  const classDots = input({ type: 'text', class: 'masked' });
+  classDots.value = '9876';
+  context.window.getComputedStyle = (element) => ({
+    getPropertyValue: (name) => (name === '-webkit-text-security' && element.getAttribute('class') === 'masked' ? 'disc' : 'none'),
+  });
+  check(FSB.HIDDEN_VALUE === '[hidden]' && FSB.readableValue(password) === '[hidden]', 'a password box reads as [hidden]');
+  check(FSB.readableValue(empty) === '', 'an empty password box reads as empty');
+  check(FSB.readableValue(inlineDots) === '[hidden]' && FSB.readableValue(classDots) === '[hidden]' && FSB.readableValue(noDots) === 'x',
+    'a field the page draws as dots, inline or from its style sheet, reads as [hidden]; "none" is no dots');
+  check(FSB.readableValue(text) === 'plain text' && FSB.isSecretField(text) === false && FSB.readableValue(null) === '',
+    'an ordinary field reads as it is, and nothing breaks on a missing element');
+  password.setAttribute('type', 'text');
+  check(FSB.readableValue(password) === 'hunter2',
+    'nothing is remembered: once the page shows a field, the content script reads it as shown (a value FSB filled is scrubbed out of the result in the worker)');
+  check(!('markFilledSecret' in FSB) && !('maskFilledSecrets' in FSB) && !('attributeWriteRefusal' in FSB),
+    'the content script keeps no record of fills, draws no dots and refuses nothing itself');
+  check(!/filledSecrets|followKey|MIN_FOLLOWED|seenKeys|seenPasswordBoxes|followEdits|typedValues|maskByChance|unmaskByChance|takesPlaceOf|watchFilledValues|__fsbSeenPassword/.test(UTILS + ACTIONS + DISPATCHER),
+    'none of the node-following machinery is left in the content scripts or the change report');
+}
+
+// ---- 6. the fills ---------------------------------------------------------------------
+
+function loadFills(env, purposes) {
+  const start = ACTIONS.indexOf('  const OTP_FIELD_PATTERN');
+  const end = ACTIONS.indexOf('  FSB.clickAtCoordinates = clickAtCoordinates;');
+  const tools = {};
+  env.context.tools = tools;
+  env.FSB.inferElementPurpose = (element) => purposes.get(element) || null;
+  vm.runInNewContext(ACTIONS.slice(start, end), env.context, { filename: 'content/actions.js' });
+  return tools;
+}
+
+async function checkFills() {
+  console.log('\n--- the fills type values and leave the page\'s styles alone ---');
+  {
+    const env = makeContentContext();
+    const purposes = new Map();
+    const user = env.input({ type: 'email', name: 'email' });
+    const pass = env.input({ type: 'password', name: 'password' });
+    pass.style.setProperty('-webkit-text-security', 'circle', 'important');
+    purposes.set(user, { role: 'credential-input', intent: 'username' });
+    purposes.set(pass, { role: 'credential-input', intent: 'password' });
+    const tools = loadFills(env, purposes);
+    const result = await tools.fillCredentialFields({ username: 'ann', password: 'hunter2', expectedOrigin: 'https://example.com' });
+    check(result.success === true && user.value === 'ann' && pass.value === 'hunter2' && !JSON.stringify(result).includes('hunter2'),
+      'a login fill types the username and password and reports neither');
+    check(Object.keys(user.styleProps).length === 0 && pass.styleProps['-webkit-text-security'] === 'circle !important',
+      'it draws no dots of its own, and a page\'s own dots stay exactly as they were');
+  }
+  {
+    const env = makeContentContext();
+    const code = env.input({ type: 'text', name: 'otp', autocomplete: 'one-time-code' });
+    const tools = loadFills(env, new Map());
+    await tools.fillCredentialFields({ oneTimeCode: '123456', expectedOrigin: 'https://example.com' });
+    check(code.value === '123456' && Object.keys(code.styleProps).length === 0, 'a one-time code is typed, with no style written');
+  }
+  {
+    const env = makeContentContext();
+    const group = env.wrapper();
+    const boxes = Array.from({ length: 6 }, () => env.input({ type: 'tel', maxlength: '1' }, null, group));
+    const tools = loadFills(env, new Map());
+    await tools.fillCredentialFields({ oneTimeCode: '654321', expectedOrigin: 'https://example.com' });
+    check(boxes.map((box) => box.value).join('') === '654321' && boxes.every((box) => Object.keys(box.styleProps).length === 0),
+      'so is a code split over one-digit boxes');
+  }
+  {
+    const env = makeContentContext();
+    const purposes = new Map();
+    const fields = {};
+    for (const intent of ['cc-number', 'cc-csc', 'cc-exp', 'cc-name']) {
+      fields[intent] = env.input({ type: 'text', name: intent });
+      purposes.set(fields[intent], { role: 'payment-input', intent });
+    }
+    const tools = loadFills(env, purposes);
+    const result = await tools.fillPaymentFields({
+      expectedOrigin: 'https://example.com', cardNumber: CARD_NUMBER, cvv: CVV, expiryMonth: '08', expiryYear: '2031', cardholderName: 'Ann Lee',
+    });
+    check(result.success === true && fields['cc-number'].value === CARD_NUMBER && fields['cc-csc'].value === CVV
+        && Object.values(fields).every((field) => Object.keys(field.styleProps).length === 0) && !/4111|737/.test(JSON.stringify(result)),
+    'a card fill types the card, writes no style, and reports no number');
+  }
+  const fillSource = ACTIONS.slice(ACTIONS.indexOf('  const OTP_FIELD_PATTERN'), ACTIONS.indexOf('  FSB.clickAtCoordinates = clickAtCoordinates;'));
+  check(!/guardFilled|markFilledSecret|-webkit-text-security|style\.setProperty/.test(fillSource),
+    'the fill tools keep no record and touch no style');
+}
+
+function checkGetReads() {
+  console.log('\n--- get_text and get_attribute ---');
+  const slice = (name) => {
+    const start = ACTIONS.indexOf(`  ${name}: (params) => {`);
+    const end = ACTIONS.indexOf('\n  },\n', start) + 4;
+    return ACTIONS.slice(start, end);
+  };
+  const env = makeContentContext();
+  const pass = env.input({ type: 'password', value: 'mirrored-secret', 'data-value': 'hunter2' });
+  pass.value = 'hunter2';
+  pass.innerText = '';
+  pass.textContent = '';
+  const name = env.input({ type: 'text', value: 'Ann' });
+  name.value = 'Ann';
+  name.innerText = '';
+  name.textContent = '';
+  const bySelector = { '#pass': pass, '#name': name };
+  env.FSB.querySelectorWithShadow = (selector) => bySelector[selector] || null;
+  const readTools = vm.runInNewContext(`({${slice('getText')},\n${slice('getAttribute')}})`, env.context);
+  check(readTools.getText({ selector: '#pass' }).text === '[hidden]' && readTools.getText({ selector: '#name' }).text === 'Ann',
+    'get_text hides a secret field and reads an ordinary one');
+  check(readTools.getAttribute({ selector: '#pass', attribute: 'value' }).value === '[hidden]'
+      && readTools.getAttribute({ selector: '#pass', attribute: 'VALUE' }).value === '[hidden]'
+      && readTools.getAttribute({ selector: '#name', attribute: 'value' }).value === 'Ann'
+      && readTools.getAttribute({ selector: '#pass', attribute: 'type' }).value === 'password',
+  'get_attribute hides a value a page mirrored into a secret field\'s attribute, and nothing else');
+  check(readTools.getAttribute({ selector: '#pass', attribute: 'data-value' }).value === '[hidden]',
+    'and any other attribute holding the secret field\'s value');
+  // A text field holding a value FSB filled reads as it is in the content
+  // script; the result is scrubbed in the worker on its way out.
+  const { registry } = makeRegistry();
+  registry.note(41, CARD_NUMBER);
+  const shown = env.input({ type: 'text', value: CARD_NUMBER });
+  shown.value = CARD_NUMBER;
+  shown.innerText = '';
+  shown.textContent = '';
+  bySelector['#card'] = shown;
+  const raw = { text: readTools.getText({ selector: '#card' }), attribute: readTools.getAttribute({ selector: '#card', attribute: 'value' }) };
+  const out = registry.scrub(41, raw);
+  check(raw.text.text === CARD_NUMBER && out.text.text === '[hidden]' && out.text.value === '[hidden]' && out.attribute.value === '[hidden]',
+    'a text field holding a filled card number: get_text and get_attribute come back [hidden] once the worker scrubs them');
+}
+
+async function checkTypeReadBack() {
+  console.log('\n--- type_text reports no filled value back ---');
+  const env = makeContentContext();
+  const purposes = new Map();
+  const fields = {};
+  for (const intent of ['cc-number', 'cc-csc', 'cc-name']) {
+    fields[intent] = env.input({ type: 'text', name: intent });
+    purposes.set(fields[intent], { role: 'payment-input', intent });
+  }
+  const user = env.input({ type: 'text', name: 'username' });
+  const password = env.input({ type: 'password', name: 'password' });
+  purposes.set(user, { role: 'credential-input', intent: 'username' });
+  purposes.set(password, { role: 'credential-input', intent: 'password' });
+  const fills = loadFills(env, purposes);
+  await fills.fillPaymentFields({
+    expectedOrigin: 'https://example.com', cardNumber: CARD_NUMBER, cvv: CVV, expiryMonth: '08', expiryYear: '2031', cardholderName: 'Ann Lee',
+  });
+  const { registry } = makeRegistry();
+  registry.note(41, [CARD_NUMBER, CVV]);
+  // A password the user typed into the page themselves.
+  password.value = 'Typed-By-User-Pw9';
+  const rejecting = env.input({ type: 'password', name: 'pin' });
+  rejecting.value = 'Kept-Secret-1';
+  rejecting.dispatchEvent = (event) => { if (event.type === 'input') rejecting.value = 'Kept-Secret-1'; return true; };
+  const type = loadTypeTool(env, {
+    '#ccnum': fields['cc-number'], '#cvc': fields['cc-csc'], '#name': fields['cc-name'], '#user': user, '#pw': password, '#pin': rejecting,
+  });
+  const secrets = /4111|"737|737"|Typed-By|Kept-Secret/;
+  const card = await type({ selector: '#ccnum', text: 'x', clear_first: false });
+  const cardOut = registry.scrub(41, card);
+  check(card.success === true && fields['cc-number'].value === CARD_NUMBER + 'x', 'appending to a filled card number still types');
+  check(cardOut.actualValue === '[hidden]x' && cardOut.elementInfo.previousValue === '[hidden]' && !secrets.test(JSON.stringify(cardOut)),
+    'what comes back, once scrubbed, shows the number as [hidden] and only the character typed');
+  const cvc = registry.scrub(41, await type({ selector: '#cvc', text: '', clear_first: false }));
+  check(!secrets.test(JSON.stringify(cvc)), 'nor the security code, a whole short value');
+  const typed = await type({ selector: '#pw', text: 'x', clear_first: false });
+  check(typed.success === true && typed.actualValue === '[hidden]' && !secrets.test(JSON.stringify(typed)),
+    'a password box reports [hidden] in the content script itself, a password the user typed included');
+  const refused = await type({ selector: '#pin', text: 'x', clear_first: false });
+  check(refused.success === false && refused.actualValue === '[hidden]' && refused.expectedValue === '[hidden]'
+      && !secrets.test(JSON.stringify(refused)), 'and so does a password box that refused the text, expected text included');
+  const name = registry.scrub(41, await type({ selector: '#name', text: ' Jr', clear_first: false }));
+  check(name.success === true && name.actualValue === 'Ann Lee Jr' && name.elementInfo.previousValue === 'Ann Lee',
+    'an ordinary field (the cardholder name) still reports its text');
+}
+
+// ---- change reports ------------------------------------------------------------------
+
+function harvestSource() {
+  const start = DISPATCHER.indexOf('function _fsbHarvestStartInPage(');
+  const stop = DISPATCHER.indexOf('function _fsbHarvestStopInPage(');
+  return DISPATCHER.slice(start, DISPATCHER.indexOf('\n// Page-context harvest stop', start))
+    + DISPATCHER.slice(stop, DISPATCHER.indexOf('\n// Wait for DOM-stable', stop));
+}
+
+// The page-world halves of MCP's change report (mcp-tool-dispatcher.js), run
+// over a small page, then the report built from what they return
+// (utils/action-verification.js) and scrubbed, as the bridge does.
+async function checkChangeReport() {
+  console.log('\n--- change reports carry no filled value ---');
+  const field = (attrs, value, dots) => ({
+    tagName: 'INPUT',
+    type: attrs.type || 'text',
+    id: attrs.id,
+    name: '',
+    value,
+    textContent: '',
+    className: '',
+    offsetWidth: 100,
+    style: { getPropertyValue: (name) => (dots && name === '-webkit-text-security' ? 'disc' : '') },
+    getAttribute: (name) => (name === 'id' ? attrs.id : null),
+  });
+  const card = field({ id: 'ccnum' }, CARD_NUMBER, false);
+  const password = field({ id: 'pw', type: 'password' }, PASSWORD, false);
+  const pin = field({ id: 'pin' }, '4321', true);
+  const name = field({ id: 'ccname' }, 'Ann Lee', false);
+  const inputs = [card, password, pin, name];
+  const observers = [];
+  const root = { tagName: 'FORM', className: '', textContent: '', parentElement: null, getAttribute: () => null };
+  const context = {
+    window: { location: { href: 'https://shop.test/checkout' } },
+    document: {
+      documentElement: root, title: 'Checkout', activeElement: null,
+      querySelector: () => null, querySelectorAll: (selector) => (selector === '*' ? [] : inputs),
+    },
+    MutationObserver: class { constructor(callback) { this.callback = callback; observers.push(this); } observe() {} disconnect() {} },
+    Date, String,
+    setTimeout: () => ({}), clearTimeout() {},
+  };
+  const page = vm.runInNewContext(`${harvestSource()}\n({ start: _fsbHarvestStartInPage, stop: _fsbHarvestStopInPage })`, context);
+  const started = page.start(null, 't', Date.now() + 1000);
+  card.value += 'x';
+  password.value += 'x';
+  name.value += ' Jr';
+  observers[0].callback([
+    { type: 'attributes', attributeName: 'value', oldValue: PASSWORD, target: password },
+    { type: 'attributes', attributeName: 'data-value', oldValue: CARD_NUMBER, target: card },
+    { type: 'attributes', attributeName: 'class', oldValue: 'empty', target: password },
+  ]);
+  const stopped = page.stop('t');
+  check(started.ok && started.beforeState.inputValues.pw === '[hidden]' && started.beforeState.inputValues.pin === '[hidden]'
+      && started.beforeState.inputValues.ccname === 'Ann Lee', 'in the page, a password box and a field drawn as dots read as [hidden]; the name as it is');
+  const old = stopped.mutations.map((record) => record.oldValue);
+  check(old[0] === '[hidden]' && old[2] === 'empty', "a password box's mirrored value attribute loses its earlier value; its class keeps it");
+  const { buildChangeReport } = require('../extension/utils/action-verification.js');
+  const { registry } = makeRegistry();
+  registry.note(41, [CARD_NUMBER, PASSWORD]);
+  const report = registry.scrub(null, buildChangeReport(started.beforeState, stopped.afterState, stopped.mutations, { settleMs: 0 }));
+  check(!/4111|Sup3r|Passw0rd/.test(JSON.stringify(report)) && report.inputs_changed.ccname && report.inputs_changed.ccnum
+      && report.inputs_changed.ccnum.before === '[hidden]' && report.inputs_changed.ccnum.after === '[hidden]x',
+  'scrubbed, the report the agent reads holds no filled value, in a field FSB does not see as secret too, and still shows the changes');
+}
+
+function checkActionStates() {
+  console.log("\n--- a click's result carries no filled value ---");
+  const env = makeContentContext();
+  const fields = { card: env.input({ type: 'text', name: 'cardnumber' }), pw: env.input({ type: 'password', name: 'password' }), name: env.input({ type: 'text', name: 'ccname' }) };
+  fields.card.value = CARD_NUMBER;
+  fields.pw.value = PASSWORD;
+  fields.name.value = 'Ann Lee';
+  const source = ACTIONS.slice(ACTIONS.indexOf('// ACTION VERIFICATION UTILITIES'), ACTIONS.indexOf('function diagnoseElementFailure('));
+  Object.assign(env.context, {
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
+    CSS: { escape: (value) => String(value) },
+  });
+  Object.assign(env.context.document, { activeElement: { tagName: 'INPUT' }, querySelector: () => null });
+  env.context.document.body.innerText = 'Checkout';
+  env.context.window.location.href = 'https://example.com/checkout';
+  env.FSB.getClassName = () => '';
+  for (const field of Object.values(fields)) {
+    Object.assign(field, { isConnected: true, innerText: '', textContent: '', isContentEditable: false, nextElementSibling: null, querySelector: () => null });
+  }
+  const states = vm.runInNewContext(`${source}\n({ captureActionState, verifyActionEffect })`, env.context, { filename: 'content/actions.js' });
+  const preType = states.captureActionState(fields.pw, 'type');
+  fields.pw.value += 'x';
+  const typedState = states.captureActionState(fields.pw, 'type');
+  const typed = states.verifyActionEffect(preType, typedState, 'type');
+  check(typed.changes.valueChanged === true && typed.verified === true && typedState.element.value === '[hidden]',
+    'typing into a password box still verifies (the real values are compared inside the content script), and its state shows [hidden]');
+  const { registry } = makeRegistry();
+  registry.note(41, CARD_NUMBER);
+  const preCard = states.captureActionState(fields.card, 'click');
+  const clicked = registry.scrub(41, { preState: preCard, verification: states.verifyActionEffect(preCard, states.captureActionState(fields.card, 'click'), 'click') });
+  check(preCard.element.value === CARD_NUMBER && clicked.preState.element.value === '[hidden]' && !JSON.stringify(clicked).includes(CARD_NUMBER),
+    'a filled card number in a text field: the click result, scrubbed in the worker, shows it as [hidden]');
+  check(states.captureActionState(fields.name, 'click').element.value === 'Ann Lee', 'an ordinary field keeps its value in the state');
+}
+
+// ---- type_text on a filled field ---------------------------------------------------
+
+// The type tool from actions.js, run over the small field model with the
+// real utils.js helpers, so it sees fields as FSB's other reads do.
+function loadTypeTool(env, bySelector) {
+  for (const element of Object.values(bySelector)) {
+    element.click = () => {};
+    element.getRootNode = () => ({ activeElement: element });
+  }
+  Object.assign(env.FSB, {
+    sessionId: 'test',
+    querySelectorWithShadow: (selector) => bySelector[selector] || null,
+    smartEnsureReady: async () => ({ ready: true }),
+    isCanvasBasedEditor: () => false,
+    detectCodeEditor: () => ({ isCodeEditor: false }),
+    getClassName: () => '',
+    openOrClosedShadowRoot: () => null,
+  });
+  Object.assign(env.context.window.location, { hostname: 'example.com', pathname: '/checkout' });
+  Object.assign(env.context, {
+    logger: { logActionExecution() {}, debug() {}, warn() {}, error() {} },
+    KeyboardEvent: class KeyboardEvent { constructor(type, options) { this.type = type; Object.assign(this, options); } },
+    waitForStability: async () => {},
+    waitForPageStability: async () => {},
+    captureActionState: () => ({}),
+    verifyActionEffect: () => ({ verified: true, changes: {} }),
+    captureElementDetails: () => ({}),
+    actionRecorder: { record() {} },
+    cdpRefusedBeforeInput: () => null,
+  });
+  const helpers = ACTIONS.slice(ACTIONS.indexOf('  function normalizeEditorText('), ACTIONS.indexOf('// COORDINATE FALLBACK UTILITIES'));
+  const method = ACTIONS.slice(ACTIONS.indexOf('  type: async (params) => {'),
+    ACTIONS.indexOf('  // Press Enter key on an element with verification'));
+  return vm.runInNewContext(`${helpers}\n({${method}}).type`, env.context, { filename: 'content/actions.js' });
+}
+
+
+function checkHiddenOnBothSides() {
+  console.log('\n--- a field hidden on one side of a change report is hidden on both ---');
+  const { buildChangeReport } = require('../extension/utils/action-verification.js');
+  const changes = (before, after) => buildChangeReport({ url: 'u', inputValues: before }, { url: 'u', inputValues: after }, [], {}).inputs_changed;
+  check(!changes({ pw: '[hidden]' }, { pw: 'Sup3r-Secret-Passw0rd!' }).pw, 'a field that turned readable after reading as [hidden] is not reported with its value');
+  check(!changes({ pw: 'Typed-By-User-Pw9' }, { pw: '[hidden]' }).pw, 'nor one that turned hidden, with its value before');
+  const first = changes({ pw: '' }, { pw: '[hidden]' }).pw;
+  check(first && first.before === '' && first.after === '[hidden]', 'an empty field that now holds a secret still shows the change');
+  const plain = changes({ name: 'Ann' }, { name: 'Ann Lee' }).name;
+  check(plain && plain.before === 'Ann' && plain.after === 'Ann Lee', 'an ordinary field still shows its change');
+
+  class HTMLInputElement extends FakeElement {
+    get value() { return this._value || ''; }
+    set value(next) { this._value = String(next); }
+    get type() { return (this.getAttribute('type') || 'text').toLowerCase(); }
+    get id() { return this.getAttribute('id') || ''; }
+    get name() { return ''; }
+  }
+  const box = new HTMLInputElement({ type: 'password', id: 'pw' }, null, 'input');
+  box.value = 'Typed-By-User-Pw9';
+  box.className = '';
+  box.textContent = '';
+  const window = { location: { href: 'https://example.com/signup' }, __FSB_SKIP_INIT__: false };
+  const context = vm.createContext({
+    window,
+    document: {
+      documentElement: { tagName: 'HTML', className: '', textContent: '', parentElement: null, getAttribute: () => null },
+      title: 'Sign up', activeElement: null,
+      querySelector: () => null, querySelectorAll: (selector) => (selector === '*' ? [] : [box]),
+    },
+    MutationObserver: class { observe() {} disconnect() {} },
+    HTMLInputElement, HTMLTextAreaElement: HTMLInputElement, Date, String, console,
+    setTimeout: () => ({}), clearTimeout() {},
+  });
+  const harvest = vm.runInContext(`${harvestSource()}\n({ start: _fsbHarvestStartInPage, stop: _fsbHarvestStopInPage })`, context);
+  const started = harvest.start(null, 't', Date.now() + 1000);
+  box.setAttribute('type', 'text');
+  const stopped = harvest.stop('t');
+  const report = buildChangeReport(started.beforeState, stopped.afterState, stopped.mutations, {});
+  check(started.beforeState.inputValues.pw === '[hidden]' && stopped.afterState.inputValues.pw === 'Typed-By-User-Pw9' && !report.inputs_changed.pw,
+    'with no content script loaded, a password box the page turns into a text field mid-action is still left out of the report');
+}
+
+// ---- mirrored attributes and copied HTML ------------------------------------------
+
+// A small element tree that serialises as Chrome does: attributes in order,
+// values in double quotes with & and " escaped, inputs as void elements.
+class HtmlNode {
+  constructor(tagName, attrs, children) {
+    this.tagName = String(tagName).toUpperCase();
+    this.attributes = Object.entries(attrs || {}).map(([name, value]) => ({ name, value: String(value) }));
+    this.children = children || [];
+    this._value = undefined;
+  }
+  getAttribute(name) {
+    const found = this.attributes.find((attribute) => attribute.name === String(name).toLowerCase());
+    return found ? found.value : null;
+  }
+  setAttribute(name, value) {
+    const found = this.attributes.find((attribute) => attribute.name === String(name).toLowerCase());
+    if (found) found.value = String(value);
+    else this.attributes.push({ name: String(name).toLowerCase(), value: String(value) });
+  }
+  get value() { return this._value !== undefined ? this._value : (this.getAttribute('value') || ''); }
+  set value(next) { this._value = String(next); }
+  get type() { return (this.getAttribute('type') || 'text').toLowerCase(); }
+  querySelectorAll(selector) {
+    if (selector !== 'input') throw new Error('unexpected selector ' + selector);
+    const found = [];
+    const walk = (node) => node.children.forEach((child) => {
+      if (child.tagName === 'INPUT') found.push(child);
+      walk(child);
+    });
+    walk(this);
+    return found;
+  }
+  get outerHTML() {
+    const tag = this.tagName.toLowerCase();
+    const attrs = this.attributes.map((a) => ` ${a.name}="${a.value.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}"`).join('');
+    if (tag === 'input') return `<${tag}${attrs}>`;
+    return `<${tag}${attrs}>${this.children.map((child) => child.outerHTML).join('')}</${tag}>`;
+  }
+}
+
+function copyNode(node) {
+  const copy = new HtmlNode(node.tagName, {}, node.children.map(copyNode));
+  copy.attributes = node.attributes.map((attribute) => ({ name: attribute.name, value: attribute.value }));
+  copy._value = node._value;
+  return copy;
+}
+
+function makeHtmlContext(options) {
+  const imports = [];
+  const document = {
+    body: {},
+    documentElement: {},
+    querySelectorAll: () => [],
+    implementation: {
+      createHTMLDocument() {
+        return {
+          importNode(node, deep) {
+            imports.push(deep);
+            if (options && options.failImport) throw new Error('no copy');
+            return copyNode(node);
+          },
+        };
+      },
+    },
+  };
+  const env = makeContentContext({ document });
+  return Object.assign(env, { imports });
+}
+
+// A React-style login form: the value attribute follows what is typed.
+function reactLogin(FSB, password) {
+  const email = new HtmlNode('input', { type: 'email', name: 'email', value: 'ann@example.com' });
+  email.value = 'ann@example.com';
+  const pass = new HtmlNode('input', { type: 'password', name: 'password', value: password, 'data-value': password });
+  pass.value = password;
+  const button = new HtmlNode('button', { type: 'submit' }, []);
+  const form = new HtmlNode('form', { id: 'login' }, [new HtmlNode('div', {}, [email]), new HtmlNode('div', {}, [pass]), button]);
+  return { form, email, pass };
+}
+
+function checkMirroredAttributes() {
+  console.log('\n--- attributes and HTML a page mirrored a secret into ---');
+  const SECRET = 'Tr41l&"walnut';
+  {
+    const env = makeHtmlContext();
+    const { FSB, imports } = env;
+    const { form, email, pass } = reactLogin(FSB, SECRET);
+    check(FSB.readableAttribute(pass, 'value', SECRET) === '[hidden]' && FSB.readableAttribute(pass, 'VALUE', SECRET) === '[hidden]',
+      'a password box\'s mirrored value attribute reads as [hidden]');
+    check(FSB.readableAttribute(pass, 'data-value', SECRET) === '[hidden]' && FSB.readableAttribute(pass, 'name', 'password') === 'password',
+      'so does any attribute holding its value; others read as they are');
+    check(FSB.readableAttribute(email, 'value', 'ann@example.com') === 'ann@example.com', 'an ordinary field keeps its value attribute');
+    const html = FSB.secretSafeOuterHTML(form);
+    const escaped = SECRET.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    check(!html.includes(escaped) && !html.includes('walnut') && (html.match(/\svalue="\[hidden\]"/g) || []).length === 1
+        && html.includes('data-value="[hidden]"'), 'the form\'s HTML carries [hidden] in place of the mirrored password');
+    check(html.includes('value="ann@example.com"') && html.includes('name="password"') && html.startsWith('<form id="login">'),
+      'and everything else as it was');
+    check(pass.getAttribute('value') === SECRET && pass.getAttribute('data-value') === SECRET, 'the page\'s own field is left as it was');
+    check(imports.length === 1 && imports[0] === true, 'the copy is made in a document of its own');
+    check(FSB.secretSafeOuterHTML(pass) === '<input type="password" name="password" value="[hidden]" data-value="[hidden]">',
+      'the field\'s own HTML hides it too');
+    const plainForm = new HtmlNode('form', {}, [new HtmlNode('input', { type: 'text', value: 'hello' })]);
+    const before = imports.length;
+    check(FSB.secretSafeOuterHTML(plainForm) === plainForm.outerHTML && imports.length === before,
+      'HTML with no secret in it is returned as it is, with no copy made');
+  }
+  {
+    // A card number FSB filled into a text field that mirrors it: the
+    // content script copies the field as it is, and the worker scrubs the
+    // number out of the copy by value.
+    const env = makeHtmlContext();
+    const card = new HtmlNode('input', { type: 'text', name: 'cardnumber', value: CARD_NUMBER });
+    card.value = CARD_NUMBER;
+    const box = new HtmlNode('div', { class: 'pay' }, [card]);
+    const { registry } = makeRegistry();
+    registry.note(41, CARD_NUMBER);
+    const html = env.FSB.secretSafeOuterHTML(box);
+    check(html.includes(CARD_NUMBER) && registry.scrub(41, { html }).html === '<div class="pay"><input type="text" name="cardnumber" value="[hidden]"></div>',
+      'a card field mirroring its filled number: the HTML FSB returns carries [hidden] once scrubbed');
+  }
+  {
+    const env = makeHtmlContext({ failImport: true });
+    const { form } = reactLogin(env.FSB, SECRET);
+    const html = env.FSB.secretSafeOuterHTML(form);
+    check(!html.includes('walnut') && !html.includes('ann@example.com') && html.includes('data-value="[hidden]"')
+        && html.includes(' name="password" value="[hidden]"'),
+      'if no copy can be made, every value attribute, and whatever else holds the secret, is hidden');
+  }
+
+  console.log('\n--- triggers ---');
+  {
+    const env = makeHtmlContext();
+    const { pass, email } = reactLogin(env.FSB, SECRET);
+    const sandbox = env.context;
+    sandbox.module = { exports: {} };
+    sandbox.MutationObserver = class { observe() {} disconnect() {} };
+    sandbox.window.addEventListener = () => {};
+    vm.runInNewContext(read('extension/content/trigger-observe.js'), sandbox, { filename: 'content/trigger-observe.js' });
+    const observe = sandbox.module.exports;
+    check(observe.readValue(pass, 'text').text === '[hidden]' && observe.readValue(pass, 'attribute', 'value').text === '[hidden]',
+      'a trigger on a secret field reports [hidden], for its value and its value attribute');
+    check(observe.readValue(email, 'text').text === 'ann@example.com', 'a trigger on an ordinary field reports its value');
+  }
+}
+
+// ---- 3. dom-analysis.js ------------------------------------------------------------
+
+function checkDomAnalysis() {
+  console.log('\n--- FSB\'s page snapshots ---');
+  const fnSource = (name) => {
+    const start = DOM_ANALYSIS.indexOf(`  function ${name}(`);
+    const end = DOM_ANALYSIS.indexOf('\n  }\n', start) + 4;
+    return start >= 0 ? DOM_ANALYSIS.slice(start, end) : '';
+  };
+  const helperSources = ['readableValue', 'readableAttribute', 'secretSafeOuterHTML'].map(fnSource);
+  const helpers = helperSources.join('\n');
+  const loadHelpers = (context) => vm.runInNewContext(
+    `(function () { ${helpers}\n return { readableValue, readableAttribute, secretSafeOuterHTML }; })()`, context);
+  const withGuard = makeContentContext();
+  const secret = withGuard.input({ type: 'text' });
+  secret.value = '4321';
+  secret.style.setProperty('-webkit-text-security', 'disc');
+  check(loadHelpers(withGuard.context).readableValue(secret) === '[hidden]', 'the snapshot helper asks the content script (a field drawn as dots)');
+  const fallback = loadHelpers({ FSB: {} });
+  check(fallback.readableValue({ type: 'password', value: 'hunter2' }) === '[hidden]' && fallback.readableValue({ type: 'text', value: 'a' }) === 'a',
+    'without the guard it still hides password boxes');
+  check(fallback.readableAttribute({ type: 'password' }, 'value', 'hunter2') === '[hidden]'
+      && fallback.secretSafeOuterHTML({ outerHTML: '<input type="password" value="hunter2">' }) === '<input type="password" value="[hidden]">',
+    'and their value attributes, in attributes and HTML');
+
+  // The snapshot code itself, run on a React-style form after a fill.
+  const env = makeHtmlContext();
+  const { form, pass, email } = reactLogin(env.FSB, 'hunter2-react');
+  const guard = loadHelpers(env.context);
+  const attributeStart = DOM_ANALYSIS.indexOf('        // Add attributes\n        if (includeAllAttributes) {');
+  const attributeBlock = DOM_ANALYSIS.slice(attributeStart, DOM_ANALYSIS.indexOf('        // Form relationships', attributeStart));
+  const copyAttributes = vm.runInNewContext(`(function (node, includeAllAttributes, readableAttribute) {
+    const elementData = { attributes: {}, dataAttributes: {} };
+    ${attributeBlock}
+    return elementData;
+  })`, {});
+  const listed = copyAttributes(pass, false, guard.readableAttribute);
+  const everything = copyAttributes(pass, true, guard.readableAttribute);
+  check(attributeStart > 0 && listed.attributes.value === '[hidden]' && listed.attributes.name === 'password',
+    'get_dom_snapshot\'s attributes show [hidden] for a mirrored password');
+  check(everything.attributes.value === '[hidden]' && everything.dataAttributes['data-value'] === '[hidden]'
+      && !JSON.stringify(everything).includes('hunter2-react'), 'with every attribute copied too, data-* included');
+  check(copyAttributes(email, false, guard.readableAttribute).attributes.value === 'ann@example.com', 'an ordinary field keeps its value attribute');
+
+  const formsStart = DOM_ANALYSIS.indexOf('(() => {\n          let html = secretSafeOuterHTML(form);');
+  const formsCode = DOM_ANALYSIS.slice(formsStart, DOM_ANALYSIS.indexOf('})()', formsStart) + 4);
+  const formHtml = vm.runInNewContext(`(function (form, secretSafeOuterHTML) { return ${formsCode}; })`, {})(form, guard.secretSafeOuterHTML);
+  check(formsStart > 0 && !formHtml.includes('hunter2-react') && formHtml.includes('value="[hidden]"'),
+    'the page context\'s form HTML shows [hidden] in place of the mirrored password');
+
+  const relevantStart = DOM_ANALYSIS.indexOf('          let elementHTML = secretSafeOuterHTML(element);');
+  const relevantCode = DOM_ANALYSIS.slice(relevantStart, DOM_ANALYSIS.indexOf('          // PERFORMANCE FIX', relevantStart));
+  const elementHtml = vm.runInNewContext(`(function (element, secretSafeOuterHTML) { ${relevantCode}\n return elementHTML; })`, {})(pass, guard.secretSafeOuterHTML);
+  check(relevantStart > 0 && elementHtml === '<input type="password" name="password" value="[hidden]">',
+    'so does the HTML of each relevant element (data-* stripped as before)');
+
+  check(DOM_ANALYSIS.includes('          value: readableValue(field)')
+      && /const shownValue = String\(readableValue\(node\)\);\n\s+const truncVal = shownValue\.length > 40/.test(DOM_ANALYSIS)
+      && DOM_ANALYSIS.includes("          elementData.value = readableValue(node) || '';"),
+  'the forms, the snapshot\'s "= value" and each element\'s value all read through it');
+  check(!/field\.type === 'password' \? '\[hidden\]' : field\.value/.test(DOM_ANALYSIS)
+      && !/const truncVal = node\.value\.length > 40/.test(DOM_ANALYSIS)
+      && !/elementData\.value = node\.value \|\| ''/.test(DOM_ANALYSIS), 'no raw value read is left at those places');
+  const outsideHelpers = helperSources.reduce((source, helper) => source.replace(helper, ''), DOM_ANALYSIS);
+  check(!/\.outerHTML\b/.test(outsideHelpers) && (outsideHelpers.match(/secretSafeOuterHTML\((element|form|h)\)/g) || []).length === 3,
+    'every HTML copy (relevant elements, forms, headings) goes through secretSafeOuterHTML');
+  check(!/attributes\[[a-z.]+\] = (attr\.value|node\.getAttribute\(attr\))/.test(outsideHelpers)
+      && (DOM_ANALYSIS.match(/readableAttribute\(node, attr/g) || []).length === 3,
+    'every attribute copy (listed, all, overlay options) goes through readableAttribute');
+}
+
+
+// ---- 6. vault_sheet_open --------------------------------------------------------------
 
 async function checkSheetGuard() {
   console.log('\n--- while the vault sheet asks, nothing clicks, types or captures there ---');
@@ -2286,29 +1644,23 @@ process.on('exit', (code) => {
 });
 
 async function run() {
-  checkUtils();
-  await checkFills();
-  await checkTypeReadBack();
-  await checkChangeReport();
-  await checkFieldGuard();
-  await checkActionStates();
-  await checkChangeReportAfterUnmasking();
-  await checkReplacementFields();
-  await checkEditedValues();
-  await checkShortNumbers();
-  await checkChanceMatches();
-  await checkFilledValueWatch();
-  checkHiddenOnBothSides();
-  checkTypedPasswordSwapReport();
-  checkMirroredAttributes();
-  checkDomAnalysis();
-  await checkSheetGuard();
   checkScrubRules();
   checkRegistryLifetime();
   await checkFillsNoteSecrets();
   await checkEgressPaths();
   await checkCaptureMasking();
   await checkAttributeRefusal();
+  await checkProbeScenarios();
+  checkContentReads();
+  await checkFills();
+  checkGetReads();
+  await checkTypeReadBack();
+  await checkChangeReport();
+  checkActionStates();
+  checkHiddenOnBothSides();
+  checkMirroredAttributes();
+  checkDomAnalysis();
+  await checkSheetGuard();
   finished = true;
   console.log(`\nvault-read-guard: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

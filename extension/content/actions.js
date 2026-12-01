@@ -321,7 +321,7 @@ function describeToggleState(el) {
 
 // Action results carry these states back (a click's verification.preState
 // and postState), so a field whose value FSB's reads hide (content/utils.js
-// isSecretField: a field FSB filled from the vault, any password box) shows
+// isSecretField: a password box, a field the page draws as dots) shows
 // its value as [hidden] in them. detectChanges compares the real values,
 // which stay here and never leave the content script.
 const secretStateValues = new WeakMap();
@@ -2951,10 +2951,10 @@ const tools = {
       // Capture pre-state for verification
       const preState = captureActionState(element, 'type');
       mutationAttempted = true;
-      // A field FSB filled from the vault with a secret, or a password box:
-      // the text this tool reports back shows it no more than FSB's other
-      // reads do (content/utils.js readableValue), so typing into a filled
-      // field cannot read the secret back.
+      // A password box, or a field the page draws as dots: the text this
+      // tool reports back shows it no more than FSB's other reads do
+      // (content/utils.js readableValue). A value FSB filled from the vault
+      // is left out of the result wherever it shows (vault/secret-registry.js).
       const secretField = typeof FSB.isSecretField === 'function' && FSB.isSecretField(element);
       const reportedText = (text) => (secretField && typeof text === 'string' && text !== ''
         ? (FSB.HIDDEN_VALUE || '[hidden]') : text);
@@ -5143,10 +5143,9 @@ const tools = {
   setAttribute: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
     if (element) {
-      // A field FSB filled from the vault keeps the type, style and value
-      // attribute that hide its value (content/utils.js attributeWriteRefusal).
-      const refusal = typeof FSB.attributeWriteRefusal === 'function' ? FSB.attributeWriteRefusal(element, params.attribute) : null;
-      if (refusal) return refusal;
+      // The service worker refuses this first on a field holding a value
+      // FSB filled from the vault (vault/secret-registry.js
+      // attributeWriteRefusal).
       element.setAttribute(params.attribute, params.value);
       return { success: true, attribute: params.attribute, value: params.value };
     }
@@ -6098,14 +6097,6 @@ const tools = {
     return element.value === value;
   }
 
-  // FSB's own reads hide what a fill typed into a secret field, and every
-  // such field is drawn as dots too (FSB.markFilledSecret, content/utils.js).
-  function guardFilled(element, mask) {
-    if (typeof FSB !== 'undefined' && FSB && typeof FSB.markFilledSecret === 'function') {
-      FSB.markFilledSecret(element, { mask: mask === true });
-    }
-  }
-
   function isOneTimeCodeInput(input) {
     const type = (input.getAttribute('type') || 'text').toLowerCase();
     if (!['text', 'tel', 'number', 'password', ''].includes(type)) return false;
@@ -6194,10 +6185,6 @@ const tools = {
 
     if (passwordField && password) {
       credentialSetValue(passwordField, password);
-      // Drawn as dots even in a password box, so a page's Show password
-      // button, which makes it a text field, puts no password in a
-      // screenshot.
-      guardFilled(passwordField, true);
       filled.push('password');
     }
 
@@ -6207,12 +6194,10 @@ const tools = {
     }
     if (oneTimeCode && codeField) {
       credentialSetValue(codeField, oneTimeCode);
-      guardFilled(codeField, true);
       filled.push('one-time-code');
     } else if (oneTimeCode && splitCode) {
       splitCode.forEach((input, index) => {
         credentialSetValue(input, oneTimeCode[index]);
-        guardFilled(input, true);
       });
       filled.push('one-time-code');
     }
@@ -6280,16 +6265,10 @@ const tools = {
     }
 
     // Fill card number
-    if (fillField(fieldMap['cc-number'], cardNumber)) {
-      guardFilled(fieldMap['cc-number'], true);
-      filled.push('cc-number');
-    }
+    if (fillField(fieldMap['cc-number'], cardNumber)) filled.push('cc-number');
 
     // Fill CVV/CVC
-    if (fillField(fieldMap['cc-csc'], cvv)) {
-      guardFilled(fieldMap['cc-csc'], true);
-      filled.push('cc-csc');
-    }
+    if (fillField(fieldMap['cc-csc'], cvv)) filled.push('cc-csc');
 
     // Fill expiry -- handle combined and split fields
     if (fieldMap['cc-exp'] && expiryMonth && expiryYear) {
