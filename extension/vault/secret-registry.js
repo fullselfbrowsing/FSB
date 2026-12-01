@@ -29,6 +29,14 @@
  *     across fields, cut short).
  * A short value counts on the tab it was filled on, a long one on every
  * tab; with no tab given (null), every value counts.
+ *
+ * Screenshots: just before a capture, every field on the tab whose value
+ * the scrub would hide, in open and closed shadow roots and same-origin
+ * frames too, is drawn as dots, and put back exactly as it was afterwards
+ * (maskForCapture, unmaskAfterCapture, utils/screenshot-capture.js).
+ * Nothing on the page stays changed. The values reach only the tab's own
+ * top frame, in the content scripts' world, for the length of that one
+ * call.
  */
 (function initSecretRegistry(root) {
   'use strict';
@@ -143,6 +151,122 @@
     return copy || value;
   }
 
+  /**
+   * Runs in a tab's top frame, in the content scripts' world (chrome.
+   * scripting), so it holds nothing it does not get. operation:
+   *   'mask'      draws every field whose value holds one of values as
+   *               dots (-webkit-text-security: disc !important, inline),
+   *               remembering the inline value and priority it had, under
+   *               token; returns how many it drew;
+   *   'unmask'    puts back what 'mask' changed under token, on every field
+   *               that still wears those dots (a page that set its own
+   *               meanwhile keeps them); returns how many.
+   * A field holds a value as scrub would find it: the whole value, or a
+   * long one inside it, digits apart from spaces and hyphens included.
+   * Open and closed shadow roots and same-origin frames are searched too.
+   */
+  function secretFieldsInPage(operation, token, values, selector) {
+    const STATE_KEY = '__fsbSecretCaptureMasks';
+    const PROPERTY = '-webkit-text-security';
+    const list = Array.isArray(values) ? values.filter((value) => typeof value === 'string' && value.length >= 3) : [];
+    function holds(text) {
+      if (typeof text !== 'string' || text.length < 3) return false;
+      const trimmed = text.trim();
+      let digits = null;
+      for (let i = 0; i < list.length; i += 1) {
+        const value = list[i];
+        if (text === value || trimmed === value) return true;
+        if (value.length < 6) continue;
+        if (text.indexOf(value) >= 0) return true;
+        if (/^\d+$/.test(value)) {
+          if (digits === null) digits = text.replace(/[\s-]/g, '');
+          if (digits.indexOf(value) >= 0) return true;
+        }
+      }
+      return false;
+    }
+    function isField(node) {
+      const tag = node && typeof node.tagName === 'string' ? node.tagName.toUpperCase() : '';
+      return tag === 'INPUT' || tag === 'TEXTAREA';
+    }
+    function shadowOf(node) {
+      try {
+        const api = globalThis.chrome && globalThis.chrome.dom;
+        const shadow = api && typeof api.openOrClosedShadowRoot === 'function' ? api.openOrClosedShadowRoot(node) : null;
+        if (shadow) return shadow;
+      } catch (_error) { /* chrome.dom takes HTML elements only */ }
+      return node.shadowRoot || null;
+    }
+    function eachField(rootNode, visit, depth) {
+      if (!rootNode || typeof rootNode.querySelectorAll !== 'function' || depth > 12) return;
+      const all = rootNode.querySelectorAll('*');
+      for (let i = 0; i < all.length; i += 1) {
+        const node = all[i];
+        if (isField(node)) visit(node);
+        const shadow = shadowOf(node);
+        if (shadow) eachField(shadow, visit, depth + 1);
+        const tag = String(node.tagName || '').toUpperCase();
+        if (tag === 'IFRAME' || tag === 'FRAME') {
+          let inner = null;
+          try { inner = node.contentDocument; } catch (_error) { inner = null; }
+          if (inner) eachField(inner, visit, depth + 1);
+        }
+      }
+    }
+    function wearsMask(field) {
+      try {
+        return field.style.getPropertyValue(PROPERTY) === 'disc' && field.style.getPropertyPriority(PROPERTY) === 'important';
+      } catch (_error) {
+        return false;
+      }
+    }
+    const states = globalThis[STATE_KEY] instanceof Map ? globalThis[STATE_KEY] : (globalThis[STATE_KEY] = new Map());
+    function unmask(key) {
+      const state = states.get(key);
+      if (!state) return 0;
+      states.delete(key);
+      clearTimeout(state.timer);
+      let restored = 0;
+      state.entries.forEach((prior, field) => {
+        if (!wearsMask(field)) return;
+        try {
+          if (prior.value) field.style.setProperty(PROPERTY, prior.value, prior.priority);
+          else field.style.removeProperty(PROPERTY);
+          restored += 1;
+        } catch (_error) { /* the page froze the field's style */ }
+      });
+      return restored;
+    }
+    if (operation === 'unmask') return unmask(token);
+    if (operation !== 'mask' || list.length === 0) return 0;
+    let state = states.get(token);
+    if (!state) {
+      // The dots come off on their own after 15 s, should the capture
+      // never ask.
+      state = { entries: new Map(), timer: setTimeout(() => unmask(token), 15000) };
+      states.set(token, state);
+    }
+    eachField(document, (field) => {
+      if (!holds(field.value) || !field.style || typeof field.style.setProperty !== 'function') return;
+      if (!state.entries.has(field)) {
+        state.entries.set(field, {
+          value: field.style.getPropertyValue(PROPERTY),
+          priority: field.style.getPropertyPriority(PROPERTY),
+        });
+      }
+      try {
+        field.style.setProperty(PROPERTY, 'disc', 'important');
+      } catch (_error) { /* the page froze the field's style */ }
+    }, 0);
+    return state.entries.size;
+  }
+
+  // Chrome refuses scripts on its own pages and the Web Store; FSB never
+  // filled anything there.
+  function isRestrictedPageError(error) {
+    return /cannot access|cannot be scripted|no tab with id/i.test(String((error && error.message) || error || ''));
+  }
+
   function createSecretRegistry(options) {
     const opts = options || {};
     const ttlMs = Number.isFinite(opts.ttlMs) && opts.ttlMs > 0 ? opts.ttlMs : TTL_MS;
@@ -155,6 +279,7 @@
     const tabs = new Map();
     let expiryTimer = null;
     let awakeTimer = null;
+    let maskCount = 0;
 
     function chromeApi() {
       return opts.chrome || root.chrome || null;
@@ -292,9 +417,62 @@
       return scrubDeep(value, matcherOf(exact, inner), new Map(), 0);
     }
 
+    function scripting(api) {
+      if (api && typeof api.executeScript === 'function') return api;
+      const chrome = chromeApi();
+      return chrome && chrome.scripting && typeof chrome.scripting.executeScript === 'function' ? chrome.scripting : null;
+    }
+
+    function inTopFrame(scriptingApi, tabId, args) {
+      return scriptingApi.executeScript({
+        target: { tabId, frameIds: [0] },
+        world: 'ISOLATED',
+        func: secretFieldsInPage,
+        args,
+      }).then((results) => (Array.isArray(results) && results[0] ? results[0].result : null));
+    }
+
     /**
-     * The values that count on tabId, for this file's tests; nothing else
-     * reads them.
+     * Before a screenshot of tabId: draws every field holding a value that
+     * counts there as dots. Resolves a token for unmaskAfterCapture (token,
+     * when given, from an earlier pass of the same capture), or null when
+     * there is nothing to hide. Rejects when the page could not be reached
+     * for any reason but being one Chrome keeps scripts off, so the capture
+     * can be refused instead of showing a value.
+     */
+    async function maskForCapture(tabId, scriptingApi, token) {
+      if (!Number.isInteger(tabId) || tabs.size === 0) return token || null;
+      const values = liveValues(tabId)[0];
+      const api = scripting(scriptingApi);
+      if (values.length === 0) return token || null;
+      if (!api) throw new Error('FSB could not reach the page to hide the values it filled');
+      if (!token) {
+        maskCount += 1;
+        token = 'fsb-secret-mask-' + now().toString(36) + '-' + maskCount;
+      }
+      try {
+        await inTopFrame(api, tabId, ['mask', token, values, null]);
+      } catch (error) {
+        if (isRestrictedPageError(error)) return null;
+        throw error;
+      }
+      return token;
+    }
+
+    /** Puts back what maskForCapture changed; never rejects. */
+    async function unmaskAfterCapture(tabId, token, scriptingApi) {
+      const api = scripting(scriptingApi);
+      if (!token || !api || !Number.isInteger(tabId)) return 0;
+      try {
+        return Number(await inTopFrame(api, tabId, ['unmask', token, null, null])) || 0;
+      } catch (_error) {
+        return 0;
+      }
+    }
+
+    /**
+     * The values that count on tabId, for this file's own page calls and
+     * its tests; nothing else reads them.
      */
     function valuesForPage(tabId) {
       return liveValues(tabId)[0];
@@ -307,6 +485,8 @@
       clear,
       hasAny,
       scrub,
+      maskForCapture,
+      unmaskAfterCapture,
       valuesForPage,
     });
   }
@@ -318,6 +498,7 @@
     MIN_INNER_LENGTH,
     FILL_SECRET_PARAMS,
     createSecretRegistry,
+    secretFieldsInPage,
   });
 
   root.FsbSecretRegistry = api;

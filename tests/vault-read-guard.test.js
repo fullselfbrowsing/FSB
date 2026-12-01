@@ -61,7 +61,11 @@
  *      result leaves FSB scrubs them by value: MCP's socket frames, its
  *      action and route results, autopilot's tool results and provider
  *      requests, session replay records, the automation log and the
- *      diagnostics ring.
+ *      diagnostics ring. Before a screenshot, fields on the tab holding a
+ *      value it would hide are drawn as dots, in the top frame's shadow
+ *      roots and same-origin frames too, and put back exactly as they were
+ *      after the capture (utils/screenshot-capture.js); a page FSB cannot
+ *      reach for that gets no screenshot.
  *
  * Run: node tests/vault-read-guard.test.js
  */
@@ -1340,48 +1344,6 @@ function checkTypedPasswordSwapReport() {
 }
 
 // Before a capture, every frame's content script draws the dots again.
-async function checkScreenshotMask() {
-  console.log('\n--- capture_screenshot draws the dots again first ---');
-  const engine = require('../extension/utils/screenshot-capture.js');
-  const calls = [];
-  const png = Buffer.alloc(24);
-  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(png, 0);
-  png.writeUInt32BE(800, 16);
-  png.writeUInt32BE(600, 20);
-  const result = await engine.capture({}, 7, {
-    skipLease: true,
-    debugger: {
-      async attach() {}, async detach() {},
-      async sendCommand(_target, method) {
-        calls.push(method);
-        if (method === 'Page.getLayoutMetrics') {
-          const viewport = { pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600 };
-          return { cssVisualViewport: viewport, cssLayoutViewport: viewport, cssContentSize: { width: 800, height: 600 } };
-        }
-        if (method === 'Runtime.evaluate') return { result: { value: 1 } };
-        if (method === 'Page.captureScreenshot') return { data: png.toString('base64') };
-        return {};
-      },
-    },
-    scripting: { async executeScript(request) { calls.push({ name: request.func.name, allFrames: request.target.allFrames === true }); return [{ result: true }]; } },
-    tabs: { get: async () => ({ id: 7, url: 'https://example.com/checkout' }) },
-    crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000001', subtle: { digest: async () => new Uint8Array(32).buffer } },
-  });
-  const maskAt = calls.findIndex((call) => call && call.name === 'secretMaskScript');
-  check(result.success === true && maskAt >= 0 && calls[maskAt].allFrames === true && maskAt < calls.indexOf('Page.captureScreenshot')
-      && maskAt < calls.findIndex((call) => call && call.name === 'settleScript'),
-  'the capture runs the mask script in every frame before the page settles and the picture is taken');
-  const savedFsb = global.FSB;
-  global.FSB = { maskFilledSecrets: () => 2 };
-  const drawn = engine._test.secretMaskScript();
-  global.FSB = { maskFilledSecrets: () => { throw new Error('boom'); } };
-  const failed = engine._test.secretMaskScript();
-  delete global.FSB;
-  const none = engine._test.secretMaskScript();
-  if (savedFsb !== undefined) global.FSB = savedFsb;
-  check(drawn === 2 && failed === 0 && none === 0, "it asks the content script's maskFilledSecrets, and a frame without one is no error");
-}
-
 // ---- mirrored attributes and copied HTML ------------------------------------------
 
 // A small element tree that serialises as Chrome does: attributes in order,
@@ -1927,6 +1889,169 @@ async function checkEgressPaths() {
     'the automation log, its action records and its stored page snapshots keep no filled value (get_logs reads these)');
 }
 
+// A small page for secretFieldsInPage (vault/secret-registry.js): elements
+// with inline styles, open and closed shadow roots, and frames.
+function makePage() {
+  const timers = [];
+  const closedRoots = new WeakMap();
+  class Style {
+    constructor(value, priority) { this.props = {}; if (value) this.props['-webkit-text-security'] = { value, priority: priority || '' }; this.frozen = false; }
+    getPropertyValue(name) { return this.props[name] ? this.props[name].value : ''; }
+    getPropertyPriority(name) { return this.props[name] ? this.props[name].priority : ''; }
+    setProperty(name, value, priority) { if (this.frozen) throw new Error('frozen'); this.props[name] = { value, priority: priority || '' }; }
+    removeProperty(name) { delete this.props[name]; }
+  }
+  const node = (tag, attrs, children) => {
+    const element = Object.assign({ tagName: tag.toUpperCase(), children: children || [], style: new Style(), shadowRoot: null }, attrs || {});
+    return element;
+  };
+  const field = (value, attrs, inline) => {
+    const element = node((attrs && attrs.tag) || 'input', Object.assign({ value }, attrs || {}));
+    if (inline) element.style = new Style(inline.value, inline.priority);
+    return element;
+  };
+  const rootOf = (children) => ({
+    children,
+    querySelectorAll(selector) {
+      const out = [];
+      const walk = (list) => list.forEach((child) => { out.push(child); walk(child.children || []); });
+      walk(this.children);
+      return selector === '*' ? out : out.filter((element) => element.tagName === 'INPUT' || element.tagName === 'TEXTAREA');
+    },
+    querySelector(selector) { return this.querySelectorAll('*').find((element) => '#' + element.id === selector) || null; },
+  });
+  const context = {
+    setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+    clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].cleared = true; },
+    chrome: { dom: { openOrClosedShadowRoot: (element) => closedRoots.get(element) || element.shadowRoot || null } },
+  };
+  context.globalThis = context;
+  return { context, timers, field, node, rootOf, closedRoots, Style };
+}
+
+function runInPage(page, ...args) {
+  return vm.runInNewContext(`(${SecretRegistry.secretFieldsInPage.toString()})(...args)`, Object.assign(page.context, { args }));
+}
+
+async function checkCaptureMasking() {
+  console.log('\n--- screenshots: fields holding a filled value are dots for the capture only ---');
+  const page = makePage();
+  const values = [PASSWORD, CARD_NUMBER, CVV, 'admin'];
+  const swapped = page.field(PASSWORD, { id: 'pw', type: 'text' });
+  const edited = page.field(PASSWORD + 'X', { id: 'pw2', type: 'text' });
+  const card = page.field('4111 1111 1111 1111', { id: 'ccnum' });
+  const cvv = page.field(CVV, { id: 'cvc' });
+  const quantity = page.field('1737', { id: 'qty' });
+  const notes = page.field('hello', { id: 'notes', tag: 'textarea' });
+  const user = page.field('admin', { id: 'user' });
+  const pageDots = page.field(PASSWORD, { id: 'confirm' }, { value: 'disc' });
+  const pageCircle = page.field(CVV, { id: 'pin' }, { value: 'circle', priority: 'important' });
+  const openHost = page.node('div', {}, []);
+  const openField = page.field(PASSWORD, { id: 'open' });
+  openHost.shadowRoot = page.rootOf([openField]);
+  const closedHost = page.node('div', {}, []);
+  const closedField = page.field(CARD_NUMBER, { id: 'closed' });
+  page.closedRoots.set(closedHost, page.rootOf([closedField]));
+  const frameField = page.field(PASSWORD, { id: 'inframe' });
+  const frame = page.node('iframe', { contentDocument: page.rootOf([frameField]) });
+  const foreign = page.node('iframe', {});
+  Object.defineProperty(foreign, 'contentDocument', { get() { throw new Error('cross-origin'); } });
+  const frozen = page.field(PASSWORD, { id: 'frozen' });
+  frozen.style.frozen = true;
+  page.context.document = page.rootOf([swapped, edited, card, cvv, quantity, notes, user, pageDots, pageCircle, openHost, closedHost, frame, foreign, frozen]);
+  const dots = (element) => element.style.getPropertyValue('-webkit-text-security') === 'disc' && element.style.getPropertyPriority('-webkit-text-security') === 'important';
+
+  const count = runInPage(page, 'mask', 'tok-1', values, null);
+  check(dots(swapped) && dots(edited) && dots(card) && dots(cvv) && dots(user),
+    'a field holding a filled value is drawn as dots, whatever node it is now (a swapped-in text field, an edited copy, a spaced card number, a short code as a whole value)');
+  check(!dots(quantity) && !dots(notes), 'other fields are left alone, a quantity holding the code\'s digits included');
+  check(dots(openField) && dots(closedField) && dots(frameField), 'in open and closed shadow roots and same-origin frames too; a cross-origin frame is no error');
+  check(dots(pageDots) && dots(pageCircle), 'fields the page already draws as dots get FSB\'s for the capture as well');
+  check(count === 11 && page.timers.length === 1 && page.timers[0].ms === 15000, 'and the dots come off on their own after 15 s, should the capture never ask');
+  const late = page.field(CVV, { id: 'late' });
+  page.context.document.children.push(late);
+  runInPage(page, 'mask', 'tok-1', values, null);
+  check(dots(late) && page.timers.length === 1, 'a second pass before the capture picks up a field the page put in meanwhile');
+  pageCircle.style.setProperty('-webkit-text-security', 'none', '');
+  const restored = runInPage(page, 'unmask', 'tok-1', null, null);
+  check(!dots(swapped) && swapped.style.getPropertyValue('-webkit-text-security') === '' && !dots(user) && !dots(card) && !dots(late),
+    'after the capture every field is put back: nothing on the page stays dotted (admin/admin keeps a readable username)');
+  check(pageDots.style.getPropertyValue('-webkit-text-security') === 'disc' && pageDots.style.getPropertyPriority('-webkit-text-security') === '',
+    'a page\'s own inline dots come back exactly, value and priority');
+  check(pageCircle.style.getPropertyValue('-webkit-text-security') === 'none' && restored === 10,
+    'a style the page set during the capture is the page\'s and stays');
+  check(runInPage(page, 'unmask', 'tok-1', null, null) === 0 && page.timers[0].cleared === true, 'putting back twice does nothing, and the fallback timer is cleared');
+  check(runInPage(page, 'mask', 'tok-2', [], null) === 0 && !dots(swapped), 'with no values, nothing is drawn');
+
+  // The capture engine asks the record for the tab, in the top frame only.
+  const engine = require('../extension/utils/screenshot-capture.js');
+  const png = Buffer.alloc(24);
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(png, 0);
+  png.writeUInt32BE(800, 16);
+  png.writeUInt32BE(600, 20);
+  const capture = async (secrets, extra) => {
+    const calls = [];
+    const options = Object.assign({
+      skipLease: true,
+      secrets,
+      debugger: {
+        async attach() {}, async detach() {},
+        async sendCommand(_target, method) {
+          calls.push(method);
+          if (extra && extra.failMethod === method) throw new Error('failed ' + method);
+          if (method === 'Page.getLayoutMetrics') {
+            const viewport = { pageX: 0, pageY: 0, clientWidth: 800, clientHeight: 600 };
+            return { cssVisualViewport: viewport, cssLayoutViewport: viewport, cssContentSize: { width: 800, height: 600 } };
+          }
+          if (method === 'Runtime.evaluate') return { result: { value: 1 } };
+          if (method === 'Page.captureScreenshot') return { data: png.toString('base64') };
+          return {};
+        },
+      },
+      scripting: {
+        async executeScript(request) {
+          calls.push({ name: request.func.name, args: request.args, target: request.target, world: request.world });
+          if (extra && extra.maskError && request.func.name === 'secretFieldsInPage' && request.args[0] === 'mask') throw new Error(extra.maskError);
+          return [{ result: 1 }];
+        },
+      },
+      tabs: { get: async () => ({ id: 7, url: 'https://example.com/checkout' }) },
+      crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000001', subtle: { digest: async () => new Uint8Array(32).buffer } },
+    }, (extra && extra.options) || {});
+    const result = await engine.capture({}, 7, options);
+    return { result, calls };
+  };
+  const masked = makeRegistry().registry;
+  masked.note(7, [PASSWORD, CVV]);
+  const run = await capture(masked);
+  const pageCalls = run.calls.filter((call) => call && call.name === 'secretFieldsInPage');
+  const masks = pageCalls.filter((call) => call.args[0] === 'mask');
+  const unmasks = pageCalls.filter((call) => call.args[0] === 'unmask');
+  const shotAt = run.calls.indexOf('Page.captureScreenshot');
+  check(run.result.success === true && masks.length === 2 && unmasks.length === 1, 'a capture draws the dots twice and puts them back once');
+  check(masks.every((call) => call.target.tabId === 7 && JSON.stringify(call.target.frameIds) === '[0]' && call.target.allFrames !== true && call.world === 'ISOLATED')
+      && masks[0].args[1] === masks[1].args[1] && unmasks[0].args[1] === masks[0].args[1],
+  'in the tab\'s top frame only, in the content scripts\' world, under one token');
+  check(run.calls.indexOf(masks[0]) < run.calls.findIndex((call) => call && call.name === 'settleScript')
+      && run.calls.indexOf(masks[1]) < run.calls.indexOf('Page.getLayoutMetrics') && run.calls.indexOf(unmasks[0]) > shotAt,
+  'once before the page settles, once just before the picture, and the dots come off after it');
+  check(masks[0].args[2].includes(PASSWORD) && masks[0].args[2].includes(CVV) && !JSON.stringify(run.result).includes(PASSWORD),
+    'the values go to the page for this call only, and none comes back in the result');
+  const failedShot = await capture(masked, { failMethod: 'Page.captureScreenshot' });
+  check(failedShot.result.success === false && failedShot.calls.some((call) => call && call.name === 'secretFieldsInPage' && call.args[0] === 'unmask'),
+    'a capture that fails still puts the fields back');
+  const empty = await capture(makeRegistry().registry);
+  check(empty.result.success === true && !empty.calls.some((call) => call && call.name === 'secretFieldsInPage'),
+    'with nothing filled on the tab, the page is not touched');
+  const unreachable = await capture(masked, { maskError: 'Frame with ID 0 was removed.' });
+  check(unreachable.result.success === false && unreachable.result.code === 'SCREENSHOT_CAPTURE_FAILED' && !unreachable.calls.includes('Page.captureScreenshot'),
+    'a page FSB cannot reach to draw the dots gets no screenshot');
+  const restricted = await capture(masked, { maskError: 'Cannot access a chrome:// URL' });
+  check(restricted.result.success === true, 'a page Chrome keeps scripts off (where FSB filled nothing) is captured as before');
+  check(!/maskFilledSecrets|allFrames: true, func: secret/.test(read('extension/utils/screenshot-capture.js')),
+    'the capture no longer asks the content script to redraw dots it drew at fill time');
+}
+
 // ---- 4. vault_sheet_open --------------------------------------------------------------
 
 async function checkSheetGuard() {
@@ -2078,7 +2203,6 @@ async function run() {
   await checkFilledValueWatch();
   checkHiddenOnBothSides();
   checkTypedPasswordSwapReport();
-  await checkScreenshotMask();
   checkMirroredAttributes();
   checkDomAnalysis();
   await checkSheetGuard();
@@ -2086,6 +2210,7 @@ async function run() {
   checkRegistryLifetime();
   await checkFillsNoteSecrets();
   await checkEgressPaths();
+  await checkCaptureMasking();
   finished = true;
   console.log(`\nvault-read-guard: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

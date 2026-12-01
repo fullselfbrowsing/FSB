@@ -233,20 +233,6 @@
     return true;
   }
 
-  // Fields holding a secret FSB filled from the vault are drawn as dots.
-  // A page script may have taken the dots off, or a field holding a filled
-  // value may not have been met yet (one in a shadow root), so every
-  // frame's content script draws them again before a capture
-  // (content/utils.js maskFilledSecrets). Runs in the content scripts'
-  // world; frames without FSB's content script have nothing to draw.
-  function secretMaskScript() {
-    try {
-      const fsb = globalThis.FSB;
-      if (fsb && typeof fsb.maskFilledSecrets === 'function') return fsb.maskFilledSecrets();
-    } catch (_error) { /* the capture goes on */ }
-    return 0;
-  }
-
   async function settleScript(waitMs) {
     if (document.fonts && document.fonts.ready) {
       await Promise.race([
@@ -452,12 +438,16 @@
     const releaseOwnedDebugger = options.releaseOwnedDebugger || root.FsbReleaseOwnedDebuggerForTab;
     const cryptoApi = options.crypto || root.crypto;
     const targetTabId = tabId || params.tab_id;
+    // The record of the secret values FSB filled (vault/secret-registry.js):
+    // fields holding one are drawn as dots for the capture only.
+    const secrets = options.secrets || root.fsbSecretRegistry || null;
     const warnings = [];
     let lease = null;
     let attached = false;
     let metricsApplied = false;
     let touchApplied = false;
     let overlayStyleId = null;
+    let maskToken = null;
     let expiry = null;
     let expiredError = null;
     let deadlineTimer = null;
@@ -553,11 +543,22 @@
         await bounded(executeScript(scripting, targetTabId, overlayInstallScript, [overlayStyleId]));
       }
 
-      try {
-        await bounded(scripting.executeScript({ target: { tabId: targetTabId, allFrames: true }, func: secretMaskScript, args: [] }));
-      } catch (error) {
-        if (error === expiredError) throw error;
-      }
+      // Every field holding a value FSB filled is drawn as dots, here and
+      // again just before the capture (a field the page puts in meanwhile),
+      // and put back exactly as it was once the capture is done. A page
+      // that cannot be reached for this gets no screenshot.
+      const maskFilledValues = async () => {
+        if (!secrets || typeof secrets.maskForCapture !== 'function') return;
+        try {
+          const token = await bounded(secrets.maskForCapture(targetTabId, scripting, maskToken));
+          if (token) maskToken = token;
+        } catch (error) {
+          if (error === expiredError) throw error;
+          fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not hide the values it filled on this page, so it took no screenshot.',
+            { retryable: true, cause: error });
+        }
+      };
+      await maskFilledValues();
 
       try {
         await bounded(executeScript(scripting, targetTabId, settleScript, [params.wait_ms]));
@@ -569,6 +570,7 @@
       if (overlayStyleId) {
         await bounded(executeScript(scripting, targetTabId, overlayInstallScript, [overlayStyleId]));
       }
+      await maskFilledValues();
 
       const metrics = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.getLayoutMetrics'));
       let elementRect = null;
@@ -646,6 +648,12 @@
       return errorResult(expiredError || error);
     } finally {
       clearTimeout(deadlineTimer);
+      if (maskToken) {
+        // Like the overlay restore below; the page also takes the dots off
+        // on its own if this never reaches it.
+        const unmask = Promise.resolve(secrets.unmaskAfterCapture(targetTabId, maskToken, scripting)).catch(() => {});
+        if (!expiredError) await unmask;
+      }
       if (overlayStyleId) {
         // A hung page holds the restore until it answers again, so past the
         // deadline it runs on its own instead of pinning the tab.
@@ -683,7 +691,7 @@
   root.FsbScreenshotCapture = api;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = Object.assign({}, api, {
-      _test: { overlayInstallScript, overlayRemoveScript, elementRectScript, secretMaskScript }
+      _test: { overlayInstallScript, overlayRemoveScript, elementRectScript }
     });
   }
 })(typeof globalThis !== 'undefined' ? globalThis : self);
