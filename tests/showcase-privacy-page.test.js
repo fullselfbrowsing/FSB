@@ -460,24 +460,27 @@ check('the September 29 archive carries no nested i18n markers',
       unit('autoPasswords.li.6').includes('the key stays in the vault'),
     'the logins section must say where one-time codes are made');
   const guard = unit('autoPasswords.li.7');
-  check('the read guard is described as built: masking, redacted reads, the sheet guard, and execute_js not yet checked',
-    guard.includes('[hidden]') && guard.includes('drawn as dots') && guard.includes('get_attribute') &&
-      guard.includes('cannot click, type or take screenshots') && guard.includes('execute_js') &&
-      guard.includes('does not yet check'),
-    'autoPasswords.li.7 must say what the read guard covers and what it does not');
-  // A page's Show password button turns a password box into a text field;
-  // the change report and screenshots must not show the value then, and
-  // set_attribute must not do the same.
-  check('the read guard holds after the page shows the field: change report, dots on password boxes, no attribute writes',
-    guard.includes('the change report an MCP tool returns') && guard.includes('even once the page shows the field as plain text') &&
-      guard.includes('password boxes included') && guard.includes('Show password button') &&
-      guard.includes('cannot change their type, style or value attribute until the field is emptied or another page loads'),
-    'autoPasswords.li.7 must say a filled field stays hidden after the page unmasks it');
-  check('the read guard names what it cannot stop: page scripts, execute_js, and copies the page makes',
-    guard.includes('can still read a filled value or remove the dots') &&
-      guard.includes('a value the page copies somewhere else on the page is not hidden there') &&
-      !guard.includes('as password boxes already are'),
-    'autoPasswords.li.7 must name the limits that remain');
+  // The read guard decides by value: FSB removes what it filled from every
+  // tool result and screenshot, whichever field holds it, so a page that
+  // swaps or unmasks the field changes nothing. These pins followed the
+  // earlier node-tracking wording until that guard was retired.
+  check('the read guard is described as built: removal by value from results and screenshots, the short-PIN limit, and [hidden]',
+    guard.includes('removes every value it filled from what its tools return and from screenshots it takes, by matching the value itself') &&
+      guard.includes("(a short PIN only where it is a field's whole value)") && guard.includes('[hidden]') &&
+      guard.includes('get_attribute') && guard.includes('execute_js results') && guard.includes('the change report an MCP tool returns') &&
+      guard.includes('whichever field holds the value by then'),
+    'autoPasswords.li.7 must say what the read guard covers');
+  check('screenshots dot those fields for the capture only, attribute writes are refused, the values stay in memory, and the sheet guard holds',
+    guard.includes('drawn as dots and put back right after') &&
+      guard.includes('cannot change the type, style or value attribute of such a field') &&
+      guard.includes('kept only in memory, for 30 minutes or until the tab closes') &&
+      guard.includes('cannot click, type or take screenshots'),
+    'autoPasswords.li.7 must describe screenshots, attribute writes, how long the values are kept, and the sheet guard');
+  check('the read guard names what it cannot stop: the page and its scripts, and transformed values',
+    guard.includes('The page and its scripts can still read what is typed into it') &&
+      guard.includes('a script could transform a value before returning it') &&
+      !guard.includes('does not yet check') && !guard.includes('until the field is emptied or another page loads'),
+    'autoPasswords.li.7 must name the limits that remain, and no longer call execute_js unchecked');
   check('the first saved login turns on Enable Auto-Login once',
     unit('autoPasswords.li.8').includes('turns on Enable Auto-Login') && unit('autoPasswords.li.8').includes('only once for each vault') &&
       unit('autoPasswords.li.8').includes('Saving or importing your first login, or moving one over from the old vault'),
