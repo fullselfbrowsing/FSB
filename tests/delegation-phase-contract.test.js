@@ -215,6 +215,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/about-knowledge-categories-parity.test.js',
   'node tests/showcase-depth-ghost-parity.test.js',
   'node tests/icon-fonts-parity.test.js',
+  'node tests/server-ip-geo-binary.test.js',
+  'node tests/server-telemetry-ip-hash-compact.test.js',
   'node tests/content-script-known-empty.test.js',
   'node tests/mcp-read-tool-content-params.test.js',
   'node tests/mcp-execute-js-promise.test.js',
