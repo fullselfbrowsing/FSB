@@ -1699,9 +1699,12 @@ function quoteSelectOptions(entries, withValues = false) {
  * Finds the option a select_option request names, without changing the select.
  *
  * A value is tried as an option value, then as the option's visible text,
- * then as text or label with letter case ignored. That last, loosest step
- * counts only when exactly one option matches. A text request skips the value
- * step, and an index must be the position of an existing option.
+ * then as text or label with letter case ignored. Each text step counts only
+ * when it names one option: several matches count as one when they share a
+ * value, since the select submits the same either way (a list that repeats an
+ * entry, such as a country shown again at the top); matches with different
+ * values are refused. A text request skips the value step, and an index must
+ * be the position of an existing option.
  *
  * @param {HTMLSelectElement} select - The select to search
  * @param {Object} params - Tool parameters; value, index or text names the option
@@ -1739,14 +1742,23 @@ function resolveSelectOption(select, params) {
     if (byValue) return { choice: byValue, requestedBy, matchedBy: 'value' };
   }
 
-  const byText = entries.find(entry => entry.text === wanted);
-  if (byText) return { choice: byText, requestedBy, matchedBy: 'text' };
+  // The option several matches name when they all share one value, else null.
+  const sameValue = (matches) => (matches.every(entry => entry.value === matches[0].value) ? matches[0] : null);
+
+  const byText = entries.filter(entry => entry.text === wanted);
+  if (byText.length > 0) {
+    const choice = sameValue(byText);
+    if (choice) return { choice, requestedBy, matchedBy: 'text' };
+    return refusal('OPTION_AMBIGUOUS',
+      `"${requested}" matches ${byText.length} options with different values: ${quoteSelectOptions(byText, true)}. Nothing was changed. Retry with the value of the option you want.`);
+  }
 
   const folded = wanted.toLowerCase();
   const loose = folded
     ? entries.filter(entry => entry.text.toLowerCase() === folded || entry.label.toLowerCase() === folded)
     : [];
-  if (loose.length === 1) return { choice: loose[0], requestedBy, matchedBy: 'text-ignoring-case' };
+  const looseChoice = loose.length > 0 ? sameValue(loose) : null;
+  if (looseChoice) return { choice: looseChoice, requestedBy, matchedBy: 'text-ignoring-case' };
   if (loose.length > 1) {
     return refusal('OPTION_AMBIGUOUS',
       `"${requested}" matches ${loose.length} options when letter case is ignored: ${quoteSelectOptions(loose, true)}. Nothing was changed. Retry with the exact text or the value of the option you want.`);

@@ -12,7 +12,8 @@
 // real selectOption tool from extension/content/actions.js into a vm context
 // with a stand-in select, and checks that:
 //   - a request resolves by option value, then visible text, then text or
-//     label with letter case ignored, the last only when one option matches;
+//     label with letter case ignored, each text step only when it names one
+//     option (several that share a value count as one);
 //   - a request that names no single option changes nothing, sends no event
 //     and lists what the select offers;
 //   - success is reported only when the select holds the chosen option after
@@ -251,6 +252,52 @@ test('a letter-case match on several options is refused and changes nothing', as
   assert.equal(select.selectedIndex, 2);
 });
 
+test('an exact text that several options with different values share is refused and changes nothing', async () => {
+  const cities = [{ value: '', text: 'City' }, { value: 'il-springfield', text: 'Springfield' }, { value: 'mo-springfield', text: 'Springfield' }];
+  const select = makeSelect(cities);
+  const { selectOption, calls } = load({ page: { '#city': select } });
+  const result = await selectOption({ selector: '#city', value: 'Springfield' });
+  assert.equal(result.success, false);
+  assert.equal(result.errorCode, 'OPTION_AMBIGUOUS');
+  assert.equal(result.outcome, 'failed');
+  assert.equal(result.mayHaveExecuted, false);
+  assert.match(result.error, /^"Springfield" matches 2 options with different values: /);
+  assert.match(result.error, /"Springfield" \(value "il-springfield"\), "Springfield" \(value "mo-springfield"\)/);
+  assert.match(result.error, /Nothing was changed\. Retry with the value of the option you want\./);
+  assertUntouched(select, 0);
+  assert.equal(calls.readiness, 0, 'the page is not scrolled for a refused request');
+
+  // The text parameter is held to the same rule.
+  const byTextParam = makeSelect(cities);
+  const refused = await load({ page: { '#city': byTextParam } }).selectOption({ selector: '#city', text: 'Springfield' });
+  assert.equal(refused.errorCode, 'OPTION_AMBIGUOUS');
+  assertUntouched(byTextParam, 0);
+
+  // A value names one of them.
+  const byValue = await selectOption({ selector: '#city', value: 'mo-springfield' });
+  assert.equal(byValue.success, true, byValue.error);
+  assert.equal(select.selectedIndex, 2);
+});
+
+test('options that repeat one text and one value count as one option', async () => {
+  // A country list that shows its most common entries again at the top.
+  const countries = [{ value: '', text: 'Country' }, { value: 'US', text: 'United States' }, { value: 'AF', text: 'Afghanistan' }, { value: 'US', text: 'United States' }];
+  const select = makeSelect(countries);
+  const { selectOption } = load({ page: { '#country': select } });
+  const result = await selectOption({ selector: '#country', value: 'United States' });
+  assert.equal(result.success, true, result.error);
+  assert.equal(result.matchedBy, 'text');
+  assert.equal(result.selectedValue, 'US');
+  assert.equal(select.selectedIndex, 1, 'the first of the repeated entries is selected');
+
+  // With letter case ignored as well.
+  const lower = makeSelect(countries);
+  const folded = await load({ page: { '#country': lower } }).selectOption({ selector: '#country', value: 'united states' });
+  assert.equal(folded.success, true, folded.error);
+  assert.equal(folded.matchedBy, 'text-ignoring-case');
+  assert.equal(lower.selectedIndex, 1);
+});
+
 test('a request no option matches is refused, lists the options and leaves the select alone', async () => {
   const { select, selectOption, calls } = ageForm({ selectedIndex: 2 });
   const result = await selectOption({ selector: '#select-menu', value: '5 to 9' });
@@ -418,6 +465,11 @@ test('select_option refusals reach the host under their own heading, not as a na
   const ambiguous = mapFSBError(await selectOption({ selector: '#size', value: 'small' })).content[0].text;
   assert.match(ambiguous, /^Detected: Option matched more than one choice\n/);
   assert.equal(ambiguous.includes('Page navigation'), false);
+
+  const cities = makeSelect([{ value: 'il', text: 'Springfield' }, { value: 'mo', text: 'Springfield' }]);
+  const shared = mapFSBError(await load({ page: { '#city': cities } }).selectOption({ selector: '#city', value: 'Springfield' })).content[0].text;
+  assert.match(shared, /^Detected: Option matched more than one choice\n/);
+  assert.match(shared, /\(value "il"\), "Springfield" \(value "mo"\)/, 'the values to retry with are in the text');
 
   const reset = makeSelect(AGE_OPTIONS);
   const notKept = load({ page: { '#select-menu': reset }, afterChange: () => { reset.selectedIndex = 0; } });
