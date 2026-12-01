@@ -33,7 +33,7 @@ import { CommonModule, DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Title, Meta } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-
+import { CLIENT_BRANDS, logoMaskUrl, POPULAR_LEGEND_SIZE, popularClientColours } from '../../core/stats/client-brand';
 import { APP_VERSION } from '../../core/seo/version';
 import { GitHubStatsService } from '../../core/stats/github-stats.service';
 import {
@@ -1050,14 +1050,17 @@ export class StatsPageComponent implements OnInit, OnDestroy {
               {
                 label: $localize`:@@SHOWCASE_STATS_FSB_CHART_POPULAR_MCP_LEGEND:Popular MCP clients`,
                 data: list.map((x) => x.uniq),
-                // One opaque colour per client; see doughnutColor at the end of the file.
-                backgroundColor: list.map((_, index) =>
-                  doughnutColor(tokens, index),
-                ),
+                // Brand colours; black-and-white brands get theme greys (client-brand.ts).
+                backgroundColor: popularClientColours(list.map((x) => x.label), tokens),
               },
             ],
           },
-          options: doughnutOpts,
+          // The legend is the logo chip row in the template, top clients only;
+          // every slice still names itself in the tooltip.
+          options: {
+            ...doughnutOpts,
+            plugins: { legend: { display: false }, tooltip: { enabled: true, displayColors: false } },
+          },
         };
       }
       default:
@@ -1065,6 +1068,55 @@ export class StatsPageComponent implements OnInit, OnDestroy {
         return null;
     }
   }
+
+  // Declared at the end of the class: messages.xlf pins a line number for every
+  // $localize call, and members added here move only the two at the file tail.
+  private popularLegendCache: { list: unknown; theme: string | null; items: readonly PopularLegendItem[] } | null = null;
+
+  /** The top clients named beside the doughnut; the rest appear only on hover. */
+  get popularLegend(): readonly PopularLegendItem[] {
+    const list = this.latestFsbHeadline?.popular_mcp_clients ?? [];
+    const theme = typeof document === 'undefined'
+      ? null
+      : document.documentElement.getAttribute('data-theme');
+    const cached = this.popularLegendCache;
+    if (cached && cached.list === list && cached.theme === theme) return cached.items;
+    const colours = popularClientColours(list.map((x) => x.label), readChartTokens());
+    const items = list.slice(0, POPULAR_LEGEND_SIZE).map((item, index) => {
+      const logo = CLIENT_BRANDS[item.label]?.logo ?? null;
+      return {
+        index,
+        label: this.displayLabel(item.label),
+        initial: this.displayLabel(item.label).charAt(0),
+        value: this.fmtNum(item.uniq),
+        color: colours[index],
+        mask: logo ? logoMaskUrl(logo) : null,
+      };
+    });
+    this.popularLegendCache = { list, theme, items };
+    return items;
+  }
+
+  /** Light up one doughnut slice and its tooltip, or clear with null. */
+  highlightSlice(index: number | null): void {
+    const chart = this.chartInstance;
+    if (!chart || this.selectedView !== 'fsb-popular-mcp') return;
+    try {
+      const active = index === null ? [] : [{ datasetIndex: 0, index }];
+      chart.setActiveElements(active);
+      chart.tooltip?.setActiveElements(active, { x: 0, y: 0 });
+      chart.update();
+    } catch { /* a chart torn down mid-hover has nothing to highlight */ }
+  }
+}
+
+interface PopularLegendItem {
+  readonly index: number;
+  readonly label: string;
+  readonly initial: string;
+  readonly value: string;
+  readonly color: string;
+  readonly mask: string | null;
 }
 
 interface ChartTokens {
@@ -1073,6 +1125,7 @@ interface ChartTokens {
   text: string;
   muted: string;
   border: string;
+  surface: string;
 }
 
 function readChartTokens(): ChartTokens {
@@ -1085,6 +1138,7 @@ function readChartTokens(): ChartTokens {
       text: '#f1f5f9',
       muted: '#94a3b8',
       border: 'rgba(255, 255, 255, 0.08)',
+      surface: '#0a0a0a',
     };
   }
   const style = getComputedStyle(document.documentElement);
@@ -1094,6 +1148,7 @@ function readChartTokens(): ChartTokens {
     text: (style.getPropertyValue('--text-primary') || '#f1f5f9').trim(),
     muted: (style.getPropertyValue('--text-secondary') || '#94a3b8').trim(),
     border: (style.getPropertyValue('--border-color') || 'rgba(255,255,255,0.08)').trim(),
+    surface: (style.getPropertyValue('--bg-card') || '#0a0a0a').trim(),
   };
 }
 
@@ -1105,15 +1160,3 @@ function readChartTokens(): ChartTokens {
 const CHART_LIBRARY_ERROR = $localize`:@@stats.error.chartLibrary:Could not load chart library.`;
 const CHART_RENDER_ERROR = $localize`:@@stats.error.chartRender:Could not render the selected chart.`;
 const PRELOCALIZED_ERRORS: ReadonlySet<string> = new Set([CHART_LIBRARY_ERROR, CHART_RENDER_ERROR]);
-
-/* The client doughnut can hold every allowlisted MCP client, so each slice gets
-   an opaque colour of its own. The theme's primary leads; the fixed hues read on
-   both the dark and light themes, and the palette repeats only past its end. */
-const DOUGHNUT_HUES: readonly string[] = [
-  '#a78bfa', '#34d399', '#60a5fa', '#fbbf24', '#f472b6', '#22d3ee', '#a3e635', '#f87171',
-];
-
-function doughnutColor(tokens: ChartTokens, index: number): string {
-  const palette = [tokens.primary, ...DOUGHNUT_HUES, tokens.muted];
-  return palette[index % palette.length];
-}

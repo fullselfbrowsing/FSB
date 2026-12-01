@@ -3,6 +3,7 @@ import { provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 
 import { GlobeVisualizationService } from '../../core/globe/globe-visualization.service';
+import { popularClientColours } from '../../core/stats/client-brand';
 import { FSBTelemetryService } from '../../core/stats/fsb-telemetry.service';
 import {
   DatasetState as FSBDatasetState,
@@ -158,6 +159,9 @@ describe('StatsPageComponent visualization lifecycle', () => {
 
   class FakeChart {
     readonly destroy = jasmine.createSpy('chartDestroy');
+    readonly setActiveElements = jasmine.createSpy('chartSetActiveElements');
+    readonly update = jasmine.createSpy('chartUpdate');
+    readonly tooltip = { setActiveElements: jasmine.createSpy('tooltipSetActiveElements') };
 
     constructor(
       readonly canvas: HTMLCanvasElement,
@@ -317,29 +321,65 @@ describe('StatsPageComponent visualization lifecycle', () => {
     expect(fixture.componentInstance.hasPlottableRegions).toBeFalse();
   });
 
-  it('gives every Popular client an opaque colour of its own and names the 7-day window', async () => {
+  it('colours Popular slices by brand and names only the top five beside the doughnut', async () => {
     const fixture = await createFixture('fsb-popular-mcp');
     chartLoader.resolve({ default: FakeChart });
     await settle(fixture);
 
-    const labels = [
-      'Claude', 'Codex', 'Grok', 'Cursor', 'Grok Bot',
-      'OpenCode', 'OpenClaw', 'Hermes', 'Antigravity', 'Gemini',
+    const clients = [
+      { label: 'Claude', uniq: 12 }, { label: 'Codex', uniq: 5 }, { label: 'Cursor', uniq: 3 },
+      { label: 'Grok', uniq: 3 }, { label: 'Grok Bot', uniq: 2 }, { label: 'Antigravity', uniq: 1 },
+      { label: 'Hermes', uniq: 1 }, { label: 'OpenClaw', uniq: 1 }, { label: 'OpenCode', uniq: 1 },
     ];
-    fsb.headline$.next(readyState(fsbHeadline({
-      popular_mcp_clients: labels.map((label, index) => ({ label, uniq: labels.length - index })),
-    })));
+    fsb.headline$.next(readyState(fsbHeadline({ popular_mcp_clients: clients })));
     await settle(fixture);
 
     const config = chartInstances[chartInstances.length - 1].config;
     const colours: string[] = config.data.datasets[0].backgroundColor;
     expect(config.type).toBe('doughnut');
-    expect(config.data.labels).toEqual(labels);
-    expect(colours).toHaveSize(labels.length);
-    expect(new Set(colours).size).toBe(labels.length);
-    // Translucent theme tokens (primary-soft, border) made slices invisible.
-    expect(colours.filter((colour) => /^rgba\(/.test(colour))).toEqual([]);
-    expect(fixture.componentInstance.tabMetrics[0]).toEqual({ label: 'clients (7d)', value: '10' });
+    expect(config.data.labels).toEqual(clients.map((c) => c.label));
+    const style = getComputedStyle(document.documentElement);
+    const token = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+    expect(colours).toEqual(popularClientColours(clients.map((c) => c.label), {
+      text: token('--text-primary', '#f1f5f9'),
+      surface: token('--bg-card', '#0a0a0a'),
+      muted: token('--text-secondary', '#94a3b8'),
+    }));
+    expect(colours[0]).toBe('#d97757');
+    expect(colours[5]).toBe('#4285f4');
+    expect(new Set(colours).size).toBe(clients.length);
+    expect(colours.every((colour) => /^#[0-9a-f]{6}$/.test(colour))).toBeTrue();
+    // The canvas legend's colour boxes are replaced by the chip row; every
+    // slice still names itself in the tooltip.
+    expect(config.options.plugins.legend.display).toBeFalse();
+    expect(config.options.plugins.tooltip.enabled).toBeTrue();
+
+    const legend = fixture.componentInstance.popularLegend;
+    expect(legend.map((item) => item.label)).toEqual(['Claude', 'Codex', 'Cursor', 'Grok', 'Grok Bot']);
+    expect(legend.map((item) => item.color)).toEqual(colours.slice(0, 5));
+    expect(legend[0].mask).toBe('url("/assets/providers/claude.svg")');
+    expect(legend[4].mask).toBe('url("/assets/providers/grok-bot.png")');
+    expect(legend[1].value).toBe('5');
+    expect(fixture.componentInstance.tabMetrics[0]).toEqual({ label: 'clients (7d)', value: '9' });
+  });
+
+  it('lights up the matching slice while a legend chip is hovered', async () => {
+    const fixture = await createFixture('fsb-popular-mcp');
+    chartLoader.resolve({ default: FakeChart });
+    await settle(fixture);
+    fsb.headline$.next(readyState(fsbHeadline({
+      popular_mcp_clients: [{ label: 'Claude', uniq: 3 }, { label: 'Codex', uniq: 2 }],
+    })));
+    await settle(fixture);
+    const chart = chartInstances[chartInstances.length - 1];
+
+    fixture.componentInstance.highlightSlice(1);
+    expect(chart.setActiveElements).toHaveBeenCalledWith([{ datasetIndex: 0, index: 1 }]);
+    expect(chart.tooltip.setActiveElements).toHaveBeenCalledWith([{ datasetIndex: 0, index: 1 }], { x: 0, y: 0 });
+    expect(chart.update).toHaveBeenCalled();
+
+    fixture.componentInstance.highlightSlice(null);
+    expect(chart.setActiveElements).toHaveBeenCalledWith([]);
   });
 
   it('does not mount a chart when the loader resolves after destruction', async () => {
