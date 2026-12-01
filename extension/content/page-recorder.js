@@ -53,6 +53,20 @@
     maxErrors: 3
   };
 
+  // The page's monotonic clock stops while the computer sleeps, so on a page
+  // left open across a sleep it reads behind Date.now(), the clock the host
+  // stamps its markers with. Events run on that clock plus this offset, which
+  // is set at load and only ever moves forward, so time never runs backwards.
+  var CLOCK_RESYNC_MS = 1000;
+  var clockOffset = (function () {
+    try {
+      var offset = Date.now() - (performance.timeOrigin + performance.now());
+      return Number.isFinite(offset) ? offset : 0;
+    } catch (_error) {
+      return 0;
+    }
+  })();
+
   var state = {
     port: null,
     connected: false,
@@ -87,11 +101,17 @@
   };
 
   function perfNow() {
+    var raw;
     try {
-      return performance.timeOrigin + performance.now();
+      raw = performance.timeOrigin + performance.now();
     } catch (_error) {
       return Date.now();
     }
+    if (!Number.isFinite(raw)) return Date.now();
+    // A sleep during the session leaves the page clock behind again.
+    var behind = Date.now() - (raw + clockOffset);
+    if (behind > CLOCK_RESYNC_MS) clockOffset += behind;
+    return raw + clockOffset;
   }
 
   function extensionAlive() {

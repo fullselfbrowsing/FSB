@@ -324,3 +324,24 @@ test('samples the agent highlight by node id and the status without typed text',
   assert.ok(log.overlays.some((o) => o.glow && o.glow.nid === '42'));
   assert.ok(log.marks.some((m) => m.kind === 'action-start'));
 });
+
+test('stamps events on the wall clock when the page clock lags it', async () => {
+  // Chrome's monotonic clock stops while the computer sleeps, so a page left
+  // open across a sleep reads hours behind Date.now(), which host markers use.
+  const opts = { clockSkew: -3_600_000 };
+  const { log } = createSandbox(opts);
+  const near = (t) => Math.abs(t - Date.now()) < 1000;
+  assert.ok(near(log.ports[0].posted[0].perfNow), 'the hello reports wall-clock time');
+  log.ports[0].deliver(startConfig());
+  await tick(20);
+  const first = log.ports[0].posted.find((m) => m.type === 'batch');
+  assert.ok(near(first.chunks[0].events[0].t), 'the first snapshot is on the wall clock');
+  // A sleep during the session: the page clock falls another hour behind.
+  opts.clockSkew -= 3_600_000;
+  log.capture.emitMutations([{ op: 'text', nid: '3', text: 'after sleep' }]);
+  log.recorder.flush();
+  await tick(20);
+  const later = log.ports[0].posted.filter((m) => m.type === 'batch').pop();
+  const event = later.chunks[0].events.find((e) => e.type === 'ext:dom-mutations');
+  assert.ok(event && near(event.t), 'events after the sleep stay on the wall clock');
+});

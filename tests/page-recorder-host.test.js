@@ -493,3 +493,34 @@ test('turning MCP session recording off finishes live MCP recordings only', asyn
   assert.ok(mcp.port.received.some((m) => m.type === 'stop'));
   assert.equal((await store.getRecording(ap.start.recordingId)).status, store.STATUS_RECORDING);
 });
+
+test('a recording at its size limit injects and starts no new documents', async () => {
+  // Tab 9 only: earlier tests leave hello-fallback timers running for tab 5.
+  const { chrome } = setup();
+  store.configure({ maxRecordingBytes: 60 });
+  const { port, start } = await startTrack(chrome, { driver: 'mcp', tabId: 9, agentId: 'A', recordingRunId: 'R1' }, 'full-doc-1');
+  // A navigation just before the limit: injected, its hello not yet seen.
+  await host._test.onCommitted({ tabId: 9, frameId: 0, documentId: 'full-doc-2', url: 'https://shop.example/next' });
+  await tick(5);
+  await port.send({ type: 'batch', seq: 1, recordingId: start.recordingId, chunks: [keyframeChunk(1, clock + 1)], bytes: 40 });
+  assert.ok(port.received.some((m) => m.type === 'stop' && m.reason === 'recording-full'));
+  assert.equal(host._test.state().recordings['mcp:A:R1'].truncated, true, 'the limit is remembered');
+  const before = chrome._injections.length;
+  // A later navigation on the recorded tab is not injected.
+  await host._test.onCommitted({ tabId: 9, frameId: 0, documentId: 'full-doc-3', url: 'https://shop.example/checkout' });
+  await tick(5);
+  assert.equal(chrome._injections.length, before, 'no recorder for a page that cannot be stored');
+  // A document injected before the limit is stopped before any snapshot.
+  const late = await connect(chrome, 9, 'full-doc-4');
+  assert.ok(late.received.some((m) => m.type === 'stop' && m.reason === 'recording-full'));
+  assert.ok(!late.received.some((m) => m.type === 'start'));
+  // A new tab joins the timeline without an injection or a first-batch wait.
+  await host.noteActionStart({ driver: 'mcp', tabId: 7, agentId: 'A', recordingRunId: 'R1' });
+  assert.equal(chrome._injections.length, before);
+  // The hello fallback for the navigation before the limit does not inject again.
+  await tick(1100);
+  assert.equal(chrome._injections.length, before, 'the fallback re-checks the limit');
+  const gaps = (await store.readMarkers(start.recordingId)).filter((m) => m.kind === 'gap' && m.data.reason === 'recording-full');
+  assert.ok(gaps.some((m) => m.trackId === 'tab-2'), 'the new tab shows why it is blank');
+  assert.ok(gaps.length >= 3);
+});

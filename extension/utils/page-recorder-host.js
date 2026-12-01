@@ -514,12 +514,17 @@
   }
 
   async function attachTab(tabId) {
+    var found = recordingForTab(tabId);
+    // A recording at its size limit keeps its timeline but takes no new page.
+    if (found && found.rec.truncated) {
+      appendMarker(found.rec, found.track, 'gap', { reason: 'recording-full' });
+      return false;
+    }
     var tab = null;
     try { tab = await chromeApi().tabs.get(tabId); } catch (_error) { tab = null; }
     if (!tab) return false;
     var verdict = recordableUrl(tab.url || tab.pendingUrl);
     if (!verdict.ok) {
-      var found = recordingForTab(tabId);
       if (found) appendMarker(found.rec, found.track, 'gap', { reason: verdict.reason, origin: verdict.origin });
       return false;
     }
@@ -599,6 +604,12 @@
     }
     var rec = found.rec;
     var track = found.track;
+    // Stopped before start, so a full recording costs this page no snapshot.
+    if (rec.truncated) {
+      appendMarker(rec, track, 'gap', { reason: 'recording-full' });
+      sendToTab(entry.tabId, { type: 'stop', reason: 'recording-full' });
+      return;
+    }
     var contentType = String(m.contentType || '');
     if (contentType && !/^(text\/html|application\/xhtml\+xml)/i.test(contentType)) {
       appendMarker(rec, track, 'gap', { reason: 'not-html' });
@@ -647,6 +658,12 @@
     sendToTab(entry.tabId, { type: 'ack', seq: m.seq });
     releaseFirstBatchWaiters(entry.tabId);
     if (result && result.truncated) {
+      // Remembered so later documents are neither injected nor started.
+      var full = recordingById(entry.recordingId);
+      if (full && !full.truncated) {
+        full.truncated = true;
+        persistSoon();
+      }
       var found = recordingForTab(entry.tabId);
       if (found) appendMarker(found.rec, found.track, 'gap', { reason: 'recording-full' });
       sendToTab(entry.tabId, { type: 'stop', reason: 'recording-full' });
@@ -876,6 +893,10 @@
     return restored().then(function () {
       var found = recordingForTab(details.tabId);
       if (!found || !found.track.live) return;
+      if (found.rec.truncated) {
+        appendMarker(found.rec, found.track, 'gap', { reason: 'recording-full' });
+        return;
+      }
       var verdict = recordableUrl(details.url);
       if (!verdict.ok) {
         appendMarker(found.rec, found.track, 'gap', { reason: verdict.reason, origin: verdict.origin });
@@ -885,7 +906,8 @@
       if (details.documentId) {
         var documentId = details.documentId;
         _deps.setTimeout(function () {
-          if (!_helloSeen.has(documentId) && recordingForTab(details.tabId)) {
+          var still = recordingForTab(details.tabId);
+          if (!_helloSeen.has(documentId) && still && still.track.live && !still.rec.truncated) {
             _injecting.delete(details.tabId + ':' + documentId);
             inject(details.tabId, documentId);
           }
