@@ -16,6 +16,7 @@ import { RouterLink } from '@angular/router';
 
 import { APP_VERSION } from '../../core/seo/version';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
+import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
 
 type PhantomSection = 'overview' | 'problem' | 'whydom' | 'architecture' | 'features' | 'security' | 'quickstart' | 'docs';
@@ -156,6 +157,7 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
   readonly viewerCodeHtml = VIEWER_CODE_HTML;
   readonly relayCodeHtml = RELAY_CODE_HTML;
   readonly appVersion = APP_VERSION;
+  readonly footerPosts = FOOTER_POSTS;
 
   activeSection: PhantomSection = 'overview';
   copied: CopyTarget | null = null;

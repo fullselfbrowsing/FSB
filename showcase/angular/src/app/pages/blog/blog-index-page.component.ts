@@ -3,6 +3,7 @@ import { Component, LOCALE_ID, OnDestroy, OnInit, Renderer2, inject } from '@ang
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
+import { BrandMarkComponent } from '../../layout/brand-mark/brand-mark.component';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import BENCH from '../blog-grok-bot-benchmark/grok-bot-benchmark-2026-11-24.json';
@@ -17,7 +18,7 @@ const JSON_LD_KEY = 'blog-index';
 @Component({
   selector: 'app-blog-index-page',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, BrandMarkComponent],
   templateUrl: './blog-index-page.component.html',
   styleUrl: './blog-index-page.component.scss',
 })
@@ -29,14 +30,14 @@ export class BlogIndexPageComponent implements OnInit, OnDestroy {
   private readonly localeId = inject(LOCALE_ID);
   private readonly pageJsonLd = inject(PageJsonLdService);
 
-  readonly fsbName = 'FSB';
+  readonly grokName = 'Grok Bot';
   readonly view = buildIndexView(this.localeId);
 
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
     const postUrl = buildLocaleUrl(this.localeId, POST_PATH);
     const t = $localize`:@@blog.index.meta.title:Blog | FSB`;
-    const d = $localize`:@@blog.index.meta.description:Notes on how FSB is measured, starting with Grok Bot's comparison of FSB and its own browser.`;
+    const d = $localize`:@@blog.index.meta.description:Writing from the FSB project on benchmarks, research, and how things work, starting with Grok Bot's comparison of FSB and its own browser.`;
     const postTitle = $localize`:@@blog.index.postTitle:Grok Bot benchmarked FSB against its own browser`;
     this.title.setTitle(t);
     this.meta.updateTag({ name: 'description', content: d });

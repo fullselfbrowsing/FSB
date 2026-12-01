@@ -16,6 +16,7 @@ import { Router, RouterLink, Scroll } from '@angular/router';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import ONLINE_MIND2WEB from '../../core/seo/online-mind2web.json';
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
+import { BrandMarkComponent } from '../../layout/brand-mark/brand-mark.component';
 import BENCH from './grok-bot-benchmark-2026-11-24.json';
 
 const ROUTE_PATH = '/blog/grok-bot-benchmark';
@@ -178,7 +179,7 @@ export interface BenchmarkView {
 @Component({
   selector: 'app-blog-grok-bot-benchmark-page',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, BrandMarkComponent],
   templateUrl: './blog-grok-bot-benchmark-page.component.html',
   styleUrl: './blog-grok-bot-benchmark-page.component.scss',
 })
@@ -197,6 +198,7 @@ export class BlogGrokBotBenchmarkPageComponent implements OnInit, OnDestroy {
   private copiedTimer?: ReturnType<typeof setTimeout>;
 
   readonly fsbName = 'FSB';
+  readonly grokName = 'Grok Bot';
   readonly installCommand = BENCH.installCommand;
   readonly sourceUrl = BENCH.sourceUrl;
   readonly knownAnswerUrl = BENCH.knownAnswerUrl;

@@ -69,6 +69,28 @@
   box-shadow: var(--fsb-focus-ring);
 }
 
+/* FSB x Grok Bot: both marks in the text colour, so the card's orange stays the FSB data colour. */
+.bix-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  color: var(--text-primary);
+  font-size: 1.35rem;
+}
+
+.bix-lockup-x {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.bix-lockup-name {
+  margin-left: -4px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
 .bix-meta {
   display: flex;
   flex-wrap: wrap;
@@ -139,7 +161,8 @@
 
 .bix-bar-row {
   display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr) 4rem;
+  /* Room for the Grok Bot mark plus the longest native label (ja "ネイティブ側"). */
+  grid-template-columns: 6.5rem minmax(0, 1fr) 4rem;
   align-items: center;
   gap: 10px;
 }
@@ -149,11 +172,19 @@
 }
 
 .bix-arm {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   overflow-wrap: normal;
   word-break: keep-all;
   color: var(--text-secondary);
   font-size: 0.78rem;
   font-weight: 600;
+}
+
+.bix-bar-fsb .bix-arm {
+  color: var(--text-primary);
+  font-size: 1rem;
 }
 
 .bix-track {

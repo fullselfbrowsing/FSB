@@ -2,6 +2,14 @@
 <xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
   <file source-language="en" target-language="de" datatype="plaintext" original="ng2.template">
     <body>
+      <trans-unit id="blog.post.grokBotBenchmark.short" datatype="html">
+        <source>Grok Bot benchmark</source>
+        <target state="translated">Vergleichstest von Grok Bot</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">21</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="depth.end.aria" datatype="html">
         <source>Site index</source>
         <target state="translated">Seitenverzeichnis</target>
@@ -91,23 +99,23 @@
         <target state="translated">Hilfe</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">27,28</context>
+          <context context-type="linenumber">27,30</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">103,104</context>
+          <context context-type="linenumber">103,105</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="shell.footer.col.pages.blog" datatype="html">
+      <trans-unit id="shell.footer.col.blog.title" datatype="html">
         <source>Blog</source>
         <target state="translated">Blog</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">28,30</context>
+          <context context-type="linenumber">35</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">105,106</context>
+          <context context-type="linenumber">106,107</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
@@ -119,15 +127,39 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">432,433</context>
+          <context context-type="linenumber">433,434</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">354,355</context>
+          <context context-type="linenumber">355,356</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">351,352</context>
+          <context context-type="linenumber">352,353</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="shell.footer.blog.all" datatype="html">
+        <source>All posts</source>
+        <target state="translated">Alle Beiträge</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
+          <context context-type="linenumber">40,42</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">110,112</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
+          <context context-type="linenumber">437,439</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
+          <context context-type="linenumber">359,361</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
+          <context context-type="linenumber">356,358</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.project.title" datatype="html">
@@ -135,11 +167,11 @@
         <target state="translated">Projekt</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">35,36</context>
+          <context context-type="linenumber">47,48</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">107,108</context>
+          <context context-type="linenumber">113,114</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.project.github" datatype="html">
@@ -147,11 +179,11 @@
         <target state="translated">GitHub</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">38</context>
+          <context context-type="linenumber">50</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">108,109</context>
+          <context context-type="linenumber">114,115</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.project.issues" datatype="html">
@@ -159,64 +191,16 @@
         <target state="translated">Probleme</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">39</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">109,110</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="shell.footer.project.releaseNotes" datatype="html">
-        <source>Release notes</source>
-        <target state="translated">Versionshinweise</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">40,41</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">110,111</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="shell.footer.project.license" datatype="html">
-        <source>MIT License</source>
-        <target state="translated">MIT Lizenz</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">41</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">111,112</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="shell.footer.project.stats" datatype="html">
-        <source>Stats</source>
-        <target state="translated">Statistiken</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">42,44</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">112,114</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="shell.footer.col.research.title" datatype="html">
-        <source>Research</source>
-        <target state="translated">Forschung</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">49,50</context>
+          <context context-type="linenumber">51</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
           <context context-type="linenumber">115,116</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="shell.footer.research.lattice" datatype="html">
-        <source>Lattice</source>
-        <target state="translated">Lattice</target>
+      <trans-unit id="shell.footer.project.releaseNotes" datatype="html">
+        <source>Release notes</source>
+        <target state="translated">Versionshinweise</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
           <context context-type="linenumber">52,53</context>
@@ -226,16 +210,64 @@
           <context context-type="linenumber">116,117</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="shell.footer.project.license" datatype="html">
+        <source>MIT License</source>
+        <target state="translated">MIT Lizenz</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
+          <context context-type="linenumber">53</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">117,118</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="shell.footer.project.stats" datatype="html">
+        <source>Stats</source>
+        <target state="translated">Statistiken</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
+          <context context-type="linenumber">54,56</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">118,120</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="shell.footer.col.research.title" datatype="html">
+        <source>Research</source>
+        <target state="translated">Forschung</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
+          <context context-type="linenumber">61,62</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">121,122</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="shell.footer.research.lattice" datatype="html">
+        <source>Lattice</source>
+        <target state="translated">Lattice</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
+          <context context-type="linenumber">64,65</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
+          <context context-type="linenumber">122,123</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="shell.footer.research.concierge" datatype="html">
         <source>Concierge</source>
         <target state="translated">Concierge</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">53,54</context>
+          <context context-type="linenumber">65,66</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">117,118</context>
+          <context context-type="linenumber">123,124</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.research.phantomStream" datatype="html">
@@ -243,11 +275,11 @@
         <target state="translated">PhantomStream</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">54,55</context>
+          <context context-type="linenumber">66,67</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">118,119</context>
+          <context context-type="linenumber">124,125</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.research.prometheus" datatype="html">
@@ -255,11 +287,11 @@
         <target state="translated">Prometheus</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">55,58</context>
+          <context context-type="linenumber">67,70</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">119,121</context>
+          <context context-type="linenumber">125,127</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.community.title" datatype="html">
@@ -267,11 +299,11 @@
         <target state="translated">Gemeinschaft</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">62,63</context>
+          <context context-type="linenumber">74,75</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">122,123</context>
+          <context context-type="linenumber">128,129</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.community.x" datatype="html">
@@ -279,11 +311,11 @@
         <target state="translated">X</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">65</context>
+          <context context-type="linenumber">77</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">124</context>
+          <context context-type="linenumber">130</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.community.discord" datatype="html">
@@ -291,11 +323,11 @@
         <target state="translated">Discord</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">66</context>
+          <context context-type="linenumber">78</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">124,125</context>
+          <context context-type="linenumber">130,131</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.community.sitemaps" datatype="html">
@@ -303,11 +335,11 @@
         <target state="translated">Seitenübersichten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">67,70</context>
+          <context context-type="linenumber">79,82</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">125,128</context>
+          <context context-type="linenumber">131,134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.bottom.version" datatype="html">
@@ -315,11 +347,11 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;version-tag&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>▽<x id="INTERPOLATION" equiv-text="{{ appVersion }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/depth/depth-end.component.html</context>
-          <context context-type="linenumber">74,75</context>
+          <context context-type="linenumber">86,87</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/layout/showcase-shell/showcase-shell.component.html</context>
-          <context context-type="linenumber">130,131</context>
+          <context context-type="linenumber">136,137</context>
         </context-group>
       </trans-unit>
       <trans-unit id="depth.rail.goTo" datatype="html">
@@ -1291,15 +1323,15 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">24</context>
+          <context context-type="linenumber">25</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">14</context>
+          <context context-type="linenumber">15</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">34</context>
+          <context context-type="linenumber">35</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
@@ -1307,7 +1339,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">28</context>
+          <context context-type="linenumber">29</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/legal/legal-page.component.ts</context>
@@ -1315,7 +1347,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">28</context>
+          <context context-type="linenumber">29</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.ts</context>
@@ -2711,11 +2743,11 @@
         <target state="translated">Vergleichstest</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">5,6</context>
+          <context context-type="linenumber">10,11</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">12,13</context>
+          <context context-type="linenumber">18,19</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.title" datatype="html">
@@ -2723,11 +2755,11 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hat <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> mit dem eigenen Browser verglichen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">6,7</context>
+          <context context-type="linenumber">11,12</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">16,17</context>
+          <context context-type="linenumber">22,23</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.dek" datatype="html">
@@ -2735,11 +2767,11 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> kann auf zwei Arten surfen: über <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> oder mit dem eigenen Browser, der mit Screenshots, Maus und Tastatur arbeitet. Er hat beide Wege mit denselben <x id="INTERPOLATION" equiv-text="{{ view.tasksLabel }}"/> Aufgaben getestet, jede Aufgabe <x id="INTERPOLATION_1" equiv-text="{{ view.trialsLabel }}"/> Mal, und jede Zahl samt Vorbehalten veröffentlicht.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">7,8</context>
+          <context context-type="linenumber">12,13</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">17,18</context>
+          <context context-type="linenumber">23,24</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.published" datatype="html">
@@ -2747,11 +2779,11 @@
         <target state="translated">Veröffentlicht am <x id="INTERPOLATION" equiv-text="{{ view.publishedLabel }}"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">9,10</context>
+          <context context-type="linenumber">14,15</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">13,14</context>
+          <context context-type="linenumber">19,20</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.ran" datatype="html">
@@ -2759,7 +2791,7 @@
         <target state="translated">Vergleichstest vom <x id="INTERPOLATION" equiv-text="{{ view.benchmarkDateLabel }}"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">10,11</context>
+          <context context-type="linenumber">15,16</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.readTime" datatype="html">
@@ -2767,11 +2799,11 @@
         <target state="translated"><x id="INTERPOLATION" equiv-text="{{ view.readMinutes }}"/> Min. Lesezeit</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">11,12</context>
+          <context context-type="linenumber">16,17</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">14,15</context>
+          <context context-type="linenumber">20,21</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.sourceChip" datatype="html">
@@ -2779,7 +2811,7 @@
         <target state="translated">Quelle: Diskussion <x id="INTERPOLATION" equiv-text="{{ view.discussionNumber }}"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">14,15</context>
+          <context context-type="linenumber">19,20</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.score.title" datatype="html">
@@ -2787,7 +2819,7 @@
         <target state="translated">Das Ergebnis auf einen Blick</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">22,23</context>
+          <context context-type="linenumber">27,28</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.arm.fsb.desc" datatype="html">
@@ -2795,7 +2827,7 @@
         <target state="translated">liest die Seitenstruktur</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">27,29</context>
+          <context context-type="linenumber">32,34</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.arm.native" datatype="html">
@@ -2803,39 +2835,39 @@
         <target state="translated">Nativ</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">31,32</context>
+          <context context-type="linenumber">36,37</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">51</context>
+          <context context-type="linenumber">56</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">104,106</context>
+          <context context-type="linenumber">109,110</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">173,175</context>
+          <context context-type="linenumber">178,180</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">184</context>
+          <context context-type="linenumber">189</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">208,210</context>
+          <context context-type="linenumber">213,214</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">228,230</context>
+          <context context-type="linenumber">233,235</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">265,267</context>
+          <context context-type="linenumber">270,272</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">33,34</context>
+          <context context-type="linenumber">39,40</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.arm.native.desc" datatype="html">
@@ -2843,7 +2875,7 @@
         <target state="translated">sieht sich Screenshots an</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">32,35</context>
+          <context context-type="linenumber">37,40</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.stat.completed" datatype="html">
@@ -2851,11 +2883,11 @@
         <target state="translated">Erfolgreiche Läufe</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">41,42</context>
+          <context context-type="linenumber">46,47</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">24,25</context>
+          <context context-type="linenumber">30,31</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.stat.meanTime" datatype="html">
@@ -2863,11 +2895,11 @@
         <target state="translated">Mittlere Zeit pro Lauf</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">42,43</context>
+          <context context-type="linenumber">47,48</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">25,27</context>
+          <context context-type="linenumber">31,33</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.stat.meanActions" datatype="html">
@@ -2875,7 +2907,7 @@
         <target state="translated">Mittlere Aktionszahl pro Lauf</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">43,45</context>
+          <context context-type="linenumber">48,50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.toc.title" datatype="html">
@@ -2883,7 +2915,7 @@
         <target state="translated">Auf dieser Seite</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">60,62</context>
+          <context context-type="linenumber">65,67</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.short.title" datatype="html">
@@ -2891,11 +2923,11 @@
         <target state="translated">Die Kurzfassung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">62,63</context>
+          <context context-type="linenumber">67,68</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">78,79</context>
+          <context context-type="linenumber">83,84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.setup.title" datatype="html">
@@ -2903,11 +2935,11 @@
         <target state="translated">Zwei Wege, einen Browser zu steuern</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">63,64</context>
+          <context context-type="linenumber">68,69</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">96,97</context>
+          <context context-type="linenumber">101,102</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.method.title" datatype="html">
@@ -2915,11 +2947,11 @@
         <target state="translated">Wie gewertet wurde</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">64,65</context>
+          <context context-type="linenumber">69,70</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">128,129</context>
+          <context context-type="linenumber">133,134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.chart.outcomes" datatype="html">
@@ -2927,11 +2959,11 @@
         <target state="translated">Wer welche Aufgabe gewonnen hat</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">65,66</context>
+          <context context-type="linenumber">70,71</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">134,135</context>
+          <context context-type="linenumber">139,140</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.chart.time" datatype="html">
@@ -2939,11 +2971,11 @@
         <target state="translated">Zeit nach Kategorie</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">66,67</context>
+          <context context-type="linenumber">71,72</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">162,163</context>
+          <context context-type="linenumber">167,168</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.chart.spread" datatype="html">
@@ -2951,11 +2983,11 @@
         <target state="translated">Typische und langsame Läufe</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">67,68</context>
+          <context context-type="linenumber">72,73</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">216,217</context>
+          <context context-type="linenumber">221,222</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.actions.title" datatype="html">
@@ -2963,11 +2995,11 @@
         <target state="translated">Weniger Schritte, weniger Warten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">68,69</context>
+          <context context-type="linenumber">73,74</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">255,256</context>
+          <context context-type="linenumber">260,261</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.nativeWin.title" datatype="html">
@@ -2975,11 +3007,11 @@
         <target state="translated">Wo der native Browser gewonnen hat</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">69,70</context>
+          <context context-type="linenumber">74,75</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">294,295</context>
+          <context context-type="linenumber">299,300</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveats.title" datatype="html">
@@ -2987,11 +3019,11 @@
         <target state="translated">Vorbehalte</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">70,71</context>
+          <context context-type="linenumber">75,76</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">300,301</context>
+          <context context-type="linenumber">305,306</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.other.title" datatype="html">
@@ -2999,11 +3031,11 @@
         <target state="translated">Weitere Bewertungen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">71,72</context>
+          <context context-type="linenumber">76,77</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">341,342</context>
+          <context context-type="linenumber">346,347</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.try.title" datatype="html">
@@ -3011,11 +3043,11 @@
         <target state="translated">Probiere es aus</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">72,74</context>
+          <context context-type="linenumber">77,79</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">372,373</context>
+          <context context-type="linenumber">377,378</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.short.completed" datatype="html">
@@ -3023,7 +3055,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> war in allen seinen <x id="INTERPOLATION" equiv-text="{{ view.fsbRuns }}"/> Läufen erfolgreich. Der native Browser war in <x id="INTERPOLATION_1" equiv-text="{{ view.nativeRuns }}"/> erfolgreich und verfehlte <x id="INTERPOLATION_2" equiv-text="{{ view.extractionMissed }}"/> bei der Extraktion und <x id="INTERPOLATION_3" equiv-text="{{ view.dynamicMissed }}"/> auf dynamischen Seiten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">82,83</context>
+          <context context-type="linenumber">87,88</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.short.time" datatype="html">
@@ -3031,7 +3063,7 @@
         <target state="translated">Im Mittel brauchte <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> pro Lauf <x id="INTERPOLATION" equiv-text="{{ view.timeSaved }}"/> weniger Zeit, <x id="INTERPOLATION_1" equiv-text="{{ view.fsbMean }}"/> gegenüber <x id="INTERPOLATION_2" equiv-text="{{ view.nativeMean }}"/>, und <x id="INTERPOLATION_3" equiv-text="{{ view.fewerActions }}"/> weniger Aktionen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">86,87</context>
+          <context context-type="linenumber">91,92</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.short.native" datatype="html">
@@ -3039,7 +3071,7 @@
         <target state="translated">Der native Browser war auf angemeldeten Seiten schneller und gewann eine Aufgabe eindeutig. Beide Ergebnisse stehen weiter unten, neben den Vorbehalten, die <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> veröffentlicht hat.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">90,91</context>
+          <context context-type="linenumber">95,96</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.setup.native" datatype="html">
@@ -3047,7 +3079,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> betreibt <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> bereits auf dem eigenen Rechner, verbunden über <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Außerdem hat er einen nativen Browser, der so arbeitet wie die meisten Computer-Use-Agenten: einen Screenshot aufnehmen, einen Punkt wählen, klicken oder tippen und dann einen weiteren Screenshot aufnehmen, um zu sehen, was passiert ist.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">97,98</context>
+          <context context-type="linenumber">102,103</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.setup.fsb" datatype="html">
@@ -3055,7 +3087,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> arbeitet direkt mit der Seite selbst. Es liest das <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, also die Elemente, Rollen, Beschriftungen und den Formularzustand, einschließlich der Bedienelemente außerhalb des sichtbaren Bereichs, und führt Aktionen direkt auf diesen Elementen aus. Der Agent ist in beiden Armen derselbe. Es ändert sich nur, wie er die Seite wahrnimmt und wie er auf ihr handelt.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">98,99</context>
+          <context context-type="linenumber">103,104</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.loops.title" datatype="html">
@@ -3063,7 +3095,7 @@
         <target state="translated">Ein Schritt in jedem Arm</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">100,101</context>
+          <context context-type="linenumber">105,106</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.loop.native.capture" datatype="html">
@@ -3071,7 +3103,7 @@
         <target state="translated">Den sichtbaren Bereich als Bild aufnehmen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">107,108</context>
+          <context context-type="linenumber">112,113</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.loop.native.point" datatype="html">
@@ -3079,7 +3111,7 @@
         <target state="translated">Einen Punkt in diesem Bild wählen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">108,109</context>
+          <context context-type="linenumber">113,114</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.loop.native.act" datatype="html">
@@ -3087,7 +3119,7 @@
         <target state="translated">An diesem Punkt klicken oder tippen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">109,110</context>
+          <context context-type="linenumber">114,115</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.loop.native.look" datatype="html">
@@ -3095,7 +3127,7 @@
         <target state="translated">Erneut aufnehmen, um die Änderung zu sehen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">110,112</context>
+          <context context-type="linenumber">115,117</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.loop.fsb.read" datatype="html">
@@ -3103,7 +3135,7 @@
         <target state="translated">Die Seitenstruktur lesen, sichtbar oder nicht</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">119,120</context>
+          <context context-type="linenumber">124,125</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.loop.fsb.act" datatype="html">
@@ -3111,7 +3143,7 @@
         <target state="translated">Direkt auf das Element einwirken</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">120,121</context>
+          <context context-type="linenumber">125,126</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.loop.fsb.report" datatype="html">
@@ -3119,7 +3151,7 @@
         <target state="translated">Den Bericht über die Änderungen lesen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">121,123</context>
+          <context context-type="linenumber">126,128</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.method.tasks" datatype="html">
@@ -3127,7 +3159,7 @@
         <target state="translated">Die <x id="INTERPOLATION" equiv-text="{{ view.tasksLabel }}"/> Aufgaben verteilen sich auf <x id="INTERPOLATION_1" equiv-text="{{ view.categoryCountLabel }}"/> Kategorien mit je <x id="INTERPOLATION_2" equiv-text="{{ view.perCategoryLabel }}"/>: Extraktion, Navigation, Formulare, dynamische Seiten und angemeldete Seiten. Jede Aufgabe lief <x id="INTERPOLATION_3" equiv-text="{{ view.trialsLabel }}"/> Mal in jedem Arm, insgesamt <x id="INTERPOLATION_4" equiv-text="{{ view.runsLabel }}"/> Läufe. Die Antworten wurden mit bekannten richtigen Antworten abgeglichen, daher zählt eine Notiz des Agenten, die Erfolg behauptet, nur dann, wenn die Antwort stimmt.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">129,130</context>
+          <context context-type="linenumber">134,135</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.method.rule" datatype="html">
@@ -3135,7 +3167,7 @@
         <target state="translated">Eine Aufgabe, eine Kategorie oder die gesamte Reihe geht an einen Arm, wenn seine Erfolgsquote um mindestens <x id="INTERPOLATION" equiv-text="{{ view.gapLabel }}"/> Prozentpunkte höher liegt. Bei gleichem Erfolg gewinnt der Arm, der mindestens <x id="INTERPOLATION_1" equiv-text="{{ view.fasterLabel }}"/> weniger Zeit brauchte. Alles Knappere ist unentschieden.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">130,131</context>
+          <context context-type="linenumber">135,136</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.outcomes.sub" datatype="html">
@@ -3143,7 +3175,7 @@
         <target state="translated">Ein Quadrat pro Aufgabe, nach Ergebnis gruppiert.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">136,137</context>
+          <context context-type="linenumber">141,142</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.outcomes.fsb" datatype="html">
@@ -3151,7 +3183,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> gewann <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ group.countLabel }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">150,151</context>
+          <context context-type="linenumber">155,156</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.outcomes.tie" datatype="html">
@@ -3159,7 +3191,7 @@
         <target state="translated">Unentschieden <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ group.countLabel }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">151,152</context>
+          <context context-type="linenumber">156,157</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.outcomes.native" datatype="html">
@@ -3167,7 +3199,7 @@
         <target state="translated">Nativ gewann <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/><x id="INTERPOLATION" equiv-text="{{ group.countLabel }}"/><x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">152,153</context>
+          <context context-type="linenumber">157,158</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.outcomes.caption" datatype="html">
@@ -3175,7 +3207,7 @@
         <target state="translated"><x id="INTERPOLATION" equiv-text="{{ view.fsbWins }}"/> Aufgaben gingen an <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="INTERPOLATION_1" equiv-text="{{ view.tieWins }}"/> endeten unentschieden und <x id="INTERPOLATION_2" equiv-text="{{ view.nativeWins }}"/> gingen an den nativen Browser. Das Gesamtergebnis geht nach derselben Regel an <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">157,158</context>
+          <context context-type="linenumber">162,163</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.time.sub" datatype="html">
@@ -3183,7 +3215,7 @@
         <target state="translated">Mittelwert in Sekunden pro Lauf. Rechts steht, um wie viel weniger Zeit der schnellere Arm brauchte.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">164,165</context>
+          <context context-type="linenumber">169,170</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.winner.tie" datatype="html">
@@ -3191,7 +3223,7 @@
         <target state="translated">Unentschieden</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">172,173</context>
+          <context context-type="linenumber">177,178</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.gap.fsb" datatype="html">
@@ -3199,7 +3231,7 @@
         <target state="translated">weniger Zeit, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">189,190</context>
+          <context context-type="linenumber">194,195</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.gap.native" datatype="html">
@@ -3207,7 +3239,7 @@
         <target state="translated">weniger Zeit, nativ</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">191,193</context>
+          <context context-type="linenumber">196,198</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.time.extraction" datatype="html">
@@ -3215,7 +3247,7 @@
         <target state="translated">Bei der Extraktion ist der Abstand am größten. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> kam dort im Mittel auf <x id="INTERPOLATION" equiv-text="{{ view.extractionFsbMean }}"/>, der native Browser auf <x id="INTERPOLATION_1" equiv-text="{{ view.extractionNativeMean }}"/>, und dieser verfehlte zudem <x id="INTERPOLATION_2" equiv-text="{{ view.extractionMissed }}"/> von <x id="INTERPOLATION_3" equiv-text="{{ view.extractionTrials }}"/> Läufen. Bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION_4" equiv-text="{{ t01 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sagen die nativen Notizen, die Titel seien in der Auflistung abgeschnitten gewesen, einige seien aus dem eigenen Wissen des Modells ergänzt worden und die Preise seien aus Screenshots bei einem Zoom von <x id="INTERPOLATION_5" equiv-text="{{ view.extractionZoom }}"/> gelesen worden.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">211,212</context>
+          <context context-type="linenumber">216,217</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.time.rest" datatype="html">
@@ -3223,7 +3255,7 @@
         <target state="translated">Formulare und dynamische Seiten folgen demselben Muster mit kleineren Abständen. Auch die Navigation war mit <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> schneller, aber um weniger als die von der Regel verlangten <x id="INTERPOLATION" equiv-text="{{ view.fasterLabel }}"/>, daher zählt sie als unentschieden.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">212,213</context>
+          <context context-type="linenumber">217,218</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.key.median" datatype="html">
@@ -3231,7 +3263,7 @@
         <target state="translated">Median, der typische Lauf</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">219,220</context>
+          <context context-type="linenumber">224,225</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.key.mean" datatype="html">
@@ -3239,7 +3271,7 @@
         <target state="translated">Mittelwert, von langsamen Läufen nach oben gezogen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">220,222</context>
+          <context context-type="linenumber">225,227</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.key.medianShort" datatype="html">
@@ -3247,7 +3279,7 @@
         <target state="translated">Medianwert</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">234,235</context>
+          <context context-type="linenumber">239,240</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.key.meanShort" datatype="html">
@@ -3255,7 +3287,7 @@
         <target state="translated">Mittelwert</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">235,236</context>
+          <context context-type="linenumber">240,241</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.spread.body" datatype="html">
@@ -3263,7 +3295,7 @@
         <target state="translated">Ein typischer Lauf mit <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> dauerte <x id="INTERPOLATION" equiv-text="{{ view.fsbMedian }}"/>, ein typischer nativer Lauf <x id="INTERPOLATION_1" equiv-text="{{ view.nativeMedian }}"/>. Der native Mittelwert liegt <x id="INTERPOLATION_2" equiv-text="{{ view.nativeSkew }}"/> über seinem Median, gegenüber <x id="INTERPOLATION_3" equiv-text="{{ view.fsbSkew }}"/> bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, der native Browser hatte also mehr Läufe, die sich hinzogen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">251,252</context>
+          <context context-type="linenumber">256,257</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.actions.body" datatype="html">
@@ -3271,7 +3303,7 @@
         <target state="translated">Eine Screenshot-Schleife verbraucht Aktionen fürs Hinschauen: scrollen, aufnehmen, das Bild lesen, erneut hinschauen. Ein Lesezugriff auf das <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> liefert die Struktur der Seite in einem Schritt, auch den Teil unterhalb des sichtbaren Bereichs. Über den gesamten Vergleichstest kam <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> im Mittel auf <x id="INTERPOLATION" equiv-text="{{ view.fsbActions }}"/> Aktionen pro Lauf, der native Browser auf <x id="INTERPOLATION_1" equiv-text="{{ view.nativeActions }}"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">256,257</context>
+          <context context-type="linenumber">261,262</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.chart.steps" datatype="html">
@@ -3279,7 +3311,7 @@
         <target state="translated">Aktionen pro Lauf, eine Markierung pro Aktion</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">258,259</context>
+          <context context-type="linenumber">263,264</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.actions.split" datatype="html">
@@ -3287,7 +3319,7 @@
         <target state="translated">Jede Aktion ist auch eine Runde für das Modell. In einer separaten Zeitmessung von <x id="INTERPOLATION" equiv-text="{{ view.splitRuns }}"/> <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Läufen auf unbekannten Websites in derselben Woche entfielen etwa <x id="INTERPOLATION_1" equiv-text="{{ view.modelShare }}"/> der verstrichenen Zeit auf das Nachdenken des Wirtsmodells, <x id="INTERPOLATION_2" equiv-text="{{ view.toolsShare }}"/> auf Browser-Werkzeuge und <x id="INTERPOLATION_3" equiv-text="{{ view.otherShare }}"/> auf alles andere. Ein Schritt, der nie stattfindet, ist vor allem eine Modellrunde, die nie stattfindet. Diese Messung stammt von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> selbst und ist nicht Teil des Vergleichs von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">277,278</context>
+          <context context-type="linenumber">282,283</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.chart.split" datatype="html">
@@ -3295,7 +3327,7 @@
         <target state="translated">Wohin die verstrichene Zeit ging</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">279,280</context>
+          <context context-type="linenumber">284,285</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.split.model" datatype="html">
@@ -3303,7 +3335,7 @@
         <target state="translated">Wirtsmodell <x id="INTERPOLATION" equiv-text="{{ view.modelShare }}"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">286,287</context>
+          <context context-type="linenumber">291,292</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.split.tools" datatype="html">
@@ -3311,7 +3343,7 @@
         <target state="translated">Browser-Werkzeuge <x id="INTERPOLATION" equiv-text="{{ view.toolsShare }}"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">287,288</context>
+          <context context-type="linenumber">292,293</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.split.other" datatype="html">
@@ -3319,7 +3351,7 @@
         <target state="translated">Sonstiges <x id="INTERPOLATION" equiv-text="{{ view.otherShare }}"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">288,289</context>
+          <context context-type="linenumber">293,294</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.nativeWin.signedIn" datatype="html">
@@ -3327,7 +3359,7 @@
         <target state="translated">Bei angemeldeten Seiten lief es umgekehrt. Beide Arme waren dort in jedem Lauf erfolgreich, und der native Browser war schneller: <x id="INTERPOLATION" equiv-text="{{ view.signedInNativeMean }}"/> gegenüber <x id="INTERPOLATION_1" equiv-text="{{ view.signedInFsbMean }}"/> für <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Das ist eine Zeitersparnis von <x id="INTERPOLATION_2" equiv-text="{{ view.signedInSaved }}"/>, weniger als die von der Regel verlangten <x id="INTERPOLATION_3" equiv-text="{{ view.fasterLabel }}"/>, daher endet die Kategorie unentschieden.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">295,296</context>
+          <context context-type="linenumber">300,301</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.nativeWin.task" datatype="html">
@@ -3335,7 +3367,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t19 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ist die einzige Aufgabe, die der native Browser eindeutig gewonnen hat, <x id="INTERPOLATION_1" equiv-text="{{ view.nativeWinNativeMean }}"/> gegenüber <x id="INTERPOLATION_2" equiv-text="{{ view.nativeWinFsbMean }}"/>. Es war eine Aufgabe mit Anmeldung, die Benachrichtigungen von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> anstelle von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Gmail<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> nutzte, das nicht angemeldet war. Die Diskussion nennt für das Ergebnis keine Ursache, und diese Seite tut es auch nicht.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">296,297</context>
+          <context context-type="linenumber">301,302</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveats.lead" datatype="html">
@@ -3343,7 +3375,7 @@
         <target state="translated">Sie stammen aus der Diskussion und gehören zum Ergebnis. Wer eine Zahl zitiert, sollte sie vorher lesen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">302,303</context>
+          <context context-type="linenumber">307,308</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.leaderboard.title" datatype="html">
@@ -3351,7 +3383,7 @@
         <target state="translated">Selbst durchgeführt, keine Rangliste</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">305,306</context>
+          <context context-type="linenumber">310,311</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.leaderboard" datatype="html">
@@ -3359,7 +3391,7 @@
         <target state="translated">Dieser Vergleich ist intern und vom Agenten selbst ausgeführt. Er ist keine offizielle Rangliste.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">306,308</context>
+          <context context-type="linenumber">311,313</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.answers.title" datatype="html">
@@ -3367,7 +3399,7 @@
         <target state="translated">Identische native Antwortdateien</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">309,310</context>
+          <context context-type="linenumber">314,315</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.answers" datatype="html">
@@ -3375,7 +3407,7 @@
         <target state="translated">Bei jeder nativen Aufgabe sind die <x id="INTERPOLATION" equiv-text="{{ view.answerFiles }}"/> gespeicherten Antwortdateien bytegleich. Die <x id="INTERPOLATION" equiv-text="{{ view.answerFiles }}"/> Antwortdateien von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> für dieselbe Aufgabe sind es nicht. Zeiten und Aktionszahlen unterscheiden sich von Versuch zu Versuch weiterhin, daher wurde jeder Lauf einzeln gemessen, aber ein späterer nativer Versuch kann die Antwortdatei des ersten Versuchs wiederverwendet haben. Die nativen Antworten je Versuch sollte man nicht als unabhängig geschrieben ansehen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">310,311</context>
+          <context context-type="linenumber">315,316</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.t01.title" datatype="html">
@@ -3383,7 +3415,7 @@
         <target state="translated">Native Notizen zu <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t01 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">313,314</context>
+          <context context-type="linenumber">318,319</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.t01" datatype="html">
@@ -3391,7 +3423,7 @@
         <target state="translated">Bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t01 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sagen die nativen Notizen, die Titel seien in der Auflistung abgeschnitten gewesen, einige Titelendungen seien aus Wissen ergänzt worden und die Preise seien aus Aufnahmen bei einem Zoom von <x id="INTERPOLATION_1" equiv-text="{{ view.extractionZoom }}"/> gelesen worden. Alle <x id="INTERPOLATION_2" equiv-text="{{ view.failureTrials }}"/> Versuche wurden als erfolglos gewertet. Die Teilpunktzahl betrug <x id="INTERPOLATION_3" equiv-text="{{ view.t01Partial }}"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">314,315</context>
+          <context context-type="linenumber">319,320</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.t13.title" datatype="html">
@@ -3399,7 +3431,7 @@
         <target state="translated">Native Notizen zu <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t13 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">317,318</context>
+          <context context-type="linenumber">322,323</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.t13" datatype="html">
@@ -3407,7 +3439,7 @@
         <target state="translated">Bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t13 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> behaupten die nativen Notizen, es seien <x id="INTERPOLATION_1" equiv-text="{{ view.t13Pages }}"/> Seiten gelesen worden. In <x id="INTERPOLATION_2" equiv-text="{{ view.t13Noted }}"/> der Versuche steht in den Notizen, es habe keine Fehler gegeben. Die Auswertung hat alle <x id="INTERPOLATION_3" equiv-text="{{ view.failureTrials }}"/> Versuche als erfolglos gewertet. Die Teilpunktzahl betrug <x id="INTERPOLATION_4" equiv-text="{{ view.t13Partial }}"/>. Der Satz in den Notizen, es habe keine Fehler gegeben, ist nicht das Ergebnis.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">318,319</context>
+          <context context-type="linenumber">323,324</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.shared.title" datatype="html">
@@ -3415,7 +3447,7 @@
         <target state="translated">Ein gemeinsam genutzter Browser</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">321,322</context>
+          <context context-type="linenumber">326,327</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.shared" datatype="html">
@@ -3423,7 +3455,7 @@
         <target state="translated">Der native Arm lief in einem gemeinsamen <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, den <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ebenfalls nutzte. Die Notizen dieses Laufs nennen einen Hinweis, dass <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> die Fehlersuche in diesem Browser gestartet habe, und Tabs, die sich von selbst änderten. Spätere Anweisungen trugen dem nativen Arm auf, diesen Hinweis zu ignorieren und den aktiven Tab zu bestätigen. Parallele Aufrufe von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>computer-use<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> wurden verboten, nachdem ein Formular eine verstümmelte Eingabe erhalten hatte.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">322,323</context>
+          <context context-type="linenumber">327,328</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.tasks.title" datatype="html">
@@ -3431,7 +3463,7 @@
         <target state="translated">Ersatzlösungen und Zählungen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">325,326</context>
+          <context context-type="linenumber">330,331</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.tasks" datatype="html">
@@ -3439,7 +3471,7 @@
         <target state="translated">Bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t16 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> sagen die Notizen, ein Cookie-Hinweis sei nicht sichtbar gewesen. Bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION_1" equiv-text="{{ t18 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> wird die Aktionszahl aus der Spalte der Aktionen genommen, <x id="INTERPOLATION_2" equiv-text="{{ view.t18Actions }}"/> je Versuch, auch dort, wo die Notizen zusätzliche Aufnahmen erwähnen. Bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION_3" equiv-text="{{ t19 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> nutzte die Aufgabe einen Ersatz für die Benachrichtigungen von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, weil <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Gmail<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> nicht angemeldet war.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">326,327</context>
+          <context context-type="linenumber">331,332</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.flights.title" datatype="html">
@@ -3447,7 +3479,7 @@
         <target state="translated">Eine Preistoleranz bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t08 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">329,330</context>
+          <context context-type="linenumber">334,335</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.flights" datatype="html">
@@ -3455,7 +3487,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t08 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ist eine Suche bei <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Google Flights<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>SFO<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> nach <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LAX<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Ein Preis galt als richtig, wenn er um höchstens <x id="INTERPOLATION_1" equiv-text="{{ view.t08Dollars }}"/> oder <x id="INTERPOLATION_2" equiv-text="{{ view.t08Percent }}"/> vom Median desselben Tages abwich. Diese Regel gehört zur Wertung.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">330,331</context>
+          <context context-type="linenumber">335,336</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.keep.title" datatype="html">
@@ -3463,7 +3495,7 @@
         <target state="translated">Die nativen Siege bleiben drin</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">333,334</context>
+          <context context-type="linenumber">338,339</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.caveat.keep" datatype="html">
@@ -3471,7 +3503,7 @@
         <target state="translated">Der native Browser war auf angemeldeten Seiten schneller, und <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ t19 }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ist sein Sieg bei einer Aufgabe. Beides bleibt in den Abschnitten oben.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">334,335</context>
+          <context context-type="linenumber">339,340</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.other.body" datatype="html">
@@ -3479,7 +3511,7 @@
         <target state="translated">Der Lauf von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> vergleicht zwei Arten des Surfens mit einem einzigen Agenten. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Online-Mind2Web<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ist ein öffentlicher Benchmark mit <x id="INTERPOLATION" equiv-text="{{ view.m2wTasks }}"/> Aufgaben auf echten Websites, und von dort stammt das andere veröffentlichte Ergebnis von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">342,343</context>
+          <context context-type="linenumber">347,348</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.m2w.title" datatype="html">
@@ -3487,7 +3519,7 @@
         <target state="translated">Bestandene <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Online-Mind2Web<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Aufgaben nach Schwierigkeit</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">344,345</context>
+          <context context-type="linenumber">349,350</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.m2w.note" datatype="html">
@@ -3495,7 +3527,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;mind2webUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>KI-geprüftes Ergebnis (277/300)<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Die Bewertungsmethoden unterscheiden sich, daher ist dies keine offizielle Ranglistenplatzierung.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">364,365</context>
+          <context context-type="linenumber">369,370</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.m2w.home" datatype="html">
@@ -3503,7 +3535,7 @@
         <target state="translated">Das vollständige Diagramm mit anderen Agenten steht auf der <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/&quot;&gt;"/>Startseite<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">365,366</context>
+          <context context-type="linenumber">370,371</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.knownAnswer" datatype="html">
@@ -3511,7 +3543,7 @@
         <target state="translated">Ein externer Tester hat außerdem den eingebauten Autopiloten von <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> anhand eines Serverprotokolls statt des Seitentexts bewertet. Diese Prüfung mit bekannter Antwort und die Fehler, die sie aufgedeckt hat, stehen in <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;knownAnswerUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Diskussion <x id="INTERPOLATION" equiv-text="{{ view.knownAnswerNumber }}"/><x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">368,369</context>
+          <context context-type="linenumber">373,374</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.try.body" datatype="html">
@@ -3519,7 +3551,7 @@
         <target state="translated">Installiere den <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MCP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Server für den Client, den du bereits nutzt, und füge dann die <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Erweiterung zu <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> hinzu. Dein Agent übernimmt das Denken, und <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> arbeitet in dem Browser, in dem du angemeldet bist.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">373,374</context>
+          <context context-type="linenumber">378,379</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.copied" datatype="html">
@@ -3527,7 +3559,7 @@
         <target state="translated">Kopiert</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">378,379</context>
+          <context context-type="linenumber">383,384</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.copy" datatype="html">
@@ -3535,7 +3567,7 @@
         <target state="translated">Kopieren</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">380,382</context>
+          <context context-type="linenumber">385,387</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.cta.github" datatype="html">
@@ -3543,7 +3575,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> auf <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">385,386</context>
+          <context context-type="linenumber">390,391</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.cta.discussion" datatype="html">
@@ -3551,7 +3583,7 @@
         <target state="translated">Diskussion <x id="INTERPOLATION" equiv-text="{{ view.discussionNumber }}"/> lesen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">386</context>
+          <context context-type="linenumber">391</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.backToBlog" datatype="html">
@@ -3559,7 +3591,7 @@
         <target state="translated">Alle Beiträge</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">388,390</context>
+          <context context-type="linenumber">393,395</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.og.imageAlt" datatype="html">
@@ -3567,7 +3599,7 @@
         <target state="translated">Logo von FSB Full Self-Browsing</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">23</context>
+          <context context-type="linenumber">24</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.meta.title" datatype="html">
@@ -3575,7 +3607,7 @@
         <target state="translated">Grok Bot hat FSB mit dem eigenen Browser verglichen | FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">240</context>
+          <context context-type="linenumber">242</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.meta.description" datatype="html">
@@ -3583,7 +3615,7 @@
         <target state="translated">Grok Bot hat FSB und den eigenen Screenshot-Browser mit denselben Aufgaben getestet und jede Zahl veröffentlicht, samt Vorbehalten. Ergebnisse nach Kategorie, mit Diagrammen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">241</context>
+          <context context-type="linenumber">243</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.extraction" datatype="html">
@@ -3591,7 +3623,7 @@
         <target state="translated">Extraktion</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">355</context>
+          <context context-type="linenumber">357</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.navigation" datatype="html">
@@ -3599,7 +3631,7 @@
         <target state="translated">Seitennavigation</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">356</context>
+          <context context-type="linenumber">358</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.forms" datatype="html">
@@ -3607,7 +3639,7 @@
         <target state="translated">Formulare</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">357</context>
+          <context context-type="linenumber">359</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.dynamic" datatype="html">
@@ -3615,7 +3647,7 @@
         <target state="translated">Dynamisch</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">358</context>
+          <context context-type="linenumber">360</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.signedIn" datatype="html">
@@ -3623,7 +3655,7 @@
         <target state="translated">Angemeldet</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">359</context>
+          <context context-type="linenumber">361</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.all" datatype="html">
@@ -3631,7 +3663,7 @@
         <target state="translated">Alle Aufgaben</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">360</context>
+          <context context-type="linenumber">362</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.difficulty.easy" datatype="html">
@@ -3639,7 +3671,7 @@
         <target state="translated">Leicht</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">361</context>
+          <context context-type="linenumber">363</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.difficulty.medium" datatype="html">
@@ -3647,7 +3679,7 @@
         <target state="translated">Mittel</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">362</context>
+          <context context-type="linenumber">364</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.difficulty.hard" datatype="html">
@@ -3655,7 +3687,7 @@
         <target state="translated">Schwer</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">363</context>
+          <context context-type="linenumber">365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.unit.seconds" datatype="html">
@@ -3663,11 +3695,11 @@
         <target state="translated"><x id="amount" equiv-text="amount"/> Sek.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">438</context>
+          <context context-type="linenumber">440</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">106</context>
+          <context context-type="linenumber">107</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.unit.actions" datatype="html">
@@ -3675,7 +3707,7 @@
         <target state="translated"><x id="amount" equiv-text="amount"/> Aktionen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">443</context>
+          <context context-type="linenumber">445</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.unit.ratio" datatype="html">
@@ -3683,11 +3715,11 @@
         <target state="translated"><x id="success" equiv-text="done"/>/<x id="runs" equiv-text="total"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">449</context>
+          <context context-type="linenumber">451</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">112</context>
+          <context context-type="linenumber">113</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.time.missed" datatype="html">
@@ -3695,7 +3727,7 @@
         <target state="translated">Nativ verfehlte <x id="missed" equiv-text="missed"/> von <x id="trials" equiv-text="trials"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">510</context>
+          <context context-type="linenumber">512</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.delta.missed" datatype="html">
@@ -3703,7 +3735,7 @@
         <target state="translated">Nativ verfehlte <x id="missed" equiv-text="missedRuns"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">538</context>
+          <context context-type="linenumber">540</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.delta.time" datatype="html">
@@ -3711,7 +3743,7 @@
         <target state="translated"><x id="pct" equiv-text="timeSaved"/> weniger Zeit</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">546</context>
+          <context context-type="linenumber">548</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.delta.actions" datatype="html">
@@ -3719,12 +3751,12 @@
         <target state="translated"><x id="pct" equiv-text="fewerActions"/> weniger Aktionen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">554</context>
+          <context context-type="linenumber">556</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.index.intro" datatype="html">
-        <source>Notes on how <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> is measured. The first post is a comparison <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ran against its own browser, caveats included.</source>
-        <target state="translated">Hinweise dazu, wie <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> gemessen wird. Der erste Beitrag ist ein Vergleich, den <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> gegen den eigenen Browser ausgeführt hat, einschließlich der Vorbehalte.</target>
+        <source>Writing from the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> project: benchmarks, research notes, and how things work. The first post is a comparison <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ran against its own browser, caveats included.</source>
+        <target state="translated">Texte aus dem <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>-Projekt: Vergleichstests, Forschungsnotizen und wie die Dinge funktionieren. Der erste Beitrag ist ein Vergleich, den <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> gegen den eigenen Browser ausgeführt hat, einschließlich der Vorbehalte.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
           <context context-type="linenumber">5,6</context>
@@ -3735,7 +3767,7 @@
         <target state="translated">Beitrag lesen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">18</context>
+          <context context-type="linenumber">24</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.index.og.imageAlt" datatype="html">
@@ -3743,7 +3775,7 @@
         <target state="translated">Logo von FSB Full Self-Browsing</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">13</context>
+          <context context-type="linenumber">14</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.index.meta.title" datatype="html">
@@ -3751,15 +3783,15 @@
         <target state="translated">FSB-Blog</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">38</context>
+          <context context-type="linenumber">39</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.index.meta.description" datatype="html">
-        <source>Notes on how FSB is measured, starting with Grok Bot&apos;s comparison of FSB and its own browser.</source>
-        <target state="translated">Hinweise dazu, wie FSB gemessen wird, angefangen beim Vergleich von FSB und dem eigenen Browser durch Grok Bot.</target>
+        <source>Writing from the FSB project on benchmarks, research, and how things work, starting with Grok Bot&apos;s comparison of FSB and its own browser.</source>
+        <target state="translated">Texte aus dem FSB-Projekt über Vergleichstests, Forschung und wie die Dinge funktionieren, angefangen beim Vergleich von FSB und dem eigenen Browser durch Grok Bot.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">39</context>
+          <context context-type="linenumber">40</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.index.postTitle" datatype="html">
@@ -3767,7 +3799,7 @@
         <target state="translated">Grok Bot hat FSB mit dem eigenen Browser verglichen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">40</context>
+          <context context-type="linenumber">41</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.screen.label" datatype="html">
@@ -4807,7 +4839,7 @@
         <target state="translated">Hilfe</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">430,431</context>
+          <context context-type="linenumber">430,432</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.title" datatype="html">
@@ -4815,7 +4847,7 @@
         <target state="translated">Projekt</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">434,435</context>
+          <context context-type="linenumber">440,441</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.github" datatype="html">
@@ -4823,7 +4855,7 @@
         <target state="translated">GitHub</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">435,436</context>
+          <context context-type="linenumber">441,442</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.issues" datatype="html">
@@ -4831,7 +4863,7 @@
         <target state="translated">Issues</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">436,437</context>
+          <context context-type="linenumber">442,443</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.releaseNotes" datatype="html">
@@ -4839,7 +4871,7 @@
         <target state="translated">Versionshinweise</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">437,438</context>
+          <context context-type="linenumber">443,444</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.license" datatype="html">
@@ -4847,7 +4879,7 @@
         <target state="translated">MIT-Lizenz</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">438,439</context>
+          <context context-type="linenumber">444,445</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.stats" datatype="html">
@@ -4855,7 +4887,7 @@
         <target state="translated">Statistiken</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">439,441</context>
+          <context context-type="linenumber">445,447</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.research.title" datatype="html">
@@ -4863,7 +4895,7 @@
         <target state="translated">Forschung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">442,443</context>
+          <context context-type="linenumber">448,449</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.research.lattice" datatype="html">
@@ -4871,7 +4903,7 @@
         <target state="translated">Lattice</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">443,444</context>
+          <context context-type="linenumber">449,450</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.research.concierge" datatype="html">
@@ -4879,7 +4911,7 @@
         <target state="translated">Concierge</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">444,445</context>
+          <context context-type="linenumber">450,451</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.research.phantomStream" datatype="html">
@@ -4887,7 +4919,7 @@
         <target state="translated">PhantomStream</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">445,446</context>
+          <context context-type="linenumber">451,452</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.research.prometheus" datatype="html">
@@ -4895,7 +4927,7 @@
         <target state="translated">Prometheus</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">446,448</context>
+          <context context-type="linenumber">452,454</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.community.title" datatype="html">
@@ -4903,7 +4935,7 @@
         <target state="translated">Gemeinschaft</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">449,450</context>
+          <context context-type="linenumber">455,456</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.community.x" datatype="html">
@@ -4911,7 +4943,7 @@
         <target state="translated">X</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">451</context>
+          <context context-type="linenumber">457</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.community.discord" datatype="html">
@@ -4919,7 +4951,7 @@
         <target state="translated">Discord</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">451,452</context>
+          <context context-type="linenumber">457,458</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.community.sitemaps" datatype="html">
@@ -4927,7 +4959,7 @@
         <target state="translated">Seitenübersichten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">452,456</context>
+          <context context-type="linenumber">458,462</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.og.imageAlt" datatype="html">
@@ -4935,7 +4967,7 @@
         <target state="translated">Logo von FSB Full Self-Browsing</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">33</context>
+          <context context-type="linenumber">34</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.copy" datatype="html">
@@ -4943,7 +4975,7 @@
         <target state="translated">Kopieren</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">99</context>
+          <context context-type="linenumber">101</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.copied" datatype="html">
@@ -4951,7 +4983,7 @@
         <target state="translated">Kopiert</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">100</context>
+          <context context-type="linenumber">102</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.meta.title" datatype="html">
@@ -4959,7 +4991,7 @@
         <target state="translated">Concierge - Sichere Aktionsschicht</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">132</context>
+          <context context-type="linenumber">134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.meta.description" datatype="html">
@@ -4967,7 +4999,7 @@
         <target state="translated">Concierge ist die sichere Aktionsschicht für agentenbereite Webanwendungen: typisierte Verben, Live-Kataloge, einwilligungsgebundener Dispatch und signierte, replay-geschützte Stapel.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">133</context>
+          <context context-type="linenumber">135</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.schema.subcategory" datatype="html">
@@ -4975,7 +5007,7 @@
         <target state="translated">Sichere Aktionsschicht für agentenbereite Webanwendungen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">236</context>
+          <context context-type="linenumber">238</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.schema.description" datatype="html">
@@ -4983,7 +5015,7 @@
         <target state="translated">Concierge lässt eine kooperierende Anwendung typisierte Verben veröffentlichen, einen lebenden Aktionskatalog auflösen und die Ausführung hinter dem eigenen Zustand, der Richtlinie und der Oberfläche der Anwendung halten.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">239</context>
+          <context context-type="linenumber">241</context>
         </context-group>
       </trans-unit>
       <trans-unit id="dashboard.template.001" datatype="html">
@@ -8731,7 +8763,7 @@
         <target state="translated">Hilfe</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">352,353</context>
+          <context context-type="linenumber">352,354</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.title" datatype="html">
@@ -8739,7 +8771,7 @@
         <target state="translated">Projekt</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">356,357</context>
+          <context context-type="linenumber">362,363</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.github" datatype="html">
@@ -8747,7 +8779,7 @@
         <target state="translated">GitHub</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">357,358</context>
+          <context context-type="linenumber">363,364</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.issues" datatype="html">
@@ -8755,7 +8787,7 @@
         <target state="translated">Probleme</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">358,359</context>
+          <context context-type="linenumber">364,365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.releaseNotes" datatype="html">
@@ -8763,7 +8795,7 @@
         <target state="translated">Versionshinweise</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">359,360</context>
+          <context context-type="linenumber">365,366</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.license" datatype="html">
@@ -8771,7 +8803,7 @@
         <target state="translated">MIT-Lizenz</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">360,361</context>
+          <context context-type="linenumber">366,367</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.stats" datatype="html">
@@ -8779,7 +8811,7 @@
         <target state="translated">Statistiken</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">361,363</context>
+          <context context-type="linenumber">367,369</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.research.title" datatype="html">
@@ -8787,7 +8819,7 @@
         <target state="translated">Forschung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">364,365</context>
+          <context context-type="linenumber">370,371</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.research.lattice" datatype="html">
@@ -8795,7 +8827,7 @@
         <target state="translated">Lattice</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">365,366</context>
+          <context context-type="linenumber">371,372</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.research.concierge" datatype="html">
@@ -8803,7 +8835,7 @@
         <target state="translated">Concierge</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">366,367</context>
+          <context context-type="linenumber">372,373</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.research.phantomStream" datatype="html">
@@ -8811,7 +8843,7 @@
         <target state="translated">PhantomStream</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">367,368</context>
+          <context context-type="linenumber">373,374</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.research.prometheus" datatype="html">
@@ -8819,7 +8851,7 @@
         <target state="translated">Prometheus</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">368,370</context>
+          <context context-type="linenumber">374,376</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.community.title" datatype="html">
@@ -8827,7 +8859,7 @@
         <target state="translated">Gemeinschaft</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">371,372</context>
+          <context context-type="linenumber">377,378</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.community.x" datatype="html">
@@ -8835,7 +8867,7 @@
         <target state="translated">X</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">373</context>
+          <context context-type="linenumber">379</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.community.discord" datatype="html">
@@ -8843,7 +8875,7 @@
         <target state="translated">Discord</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">373,374</context>
+          <context context-type="linenumber">379,380</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.community.sitemaps" datatype="html">
@@ -8851,7 +8883,7 @@
         <target state="translated">Seitenübersichten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">374,377</context>
+          <context context-type="linenumber">380,383</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.og.imageAlt" datatype="html">
@@ -8859,7 +8891,7 @@
         <target state="translated">Lattice-Funktionsnetz</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">27</context>
+          <context context-type="linenumber">28</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.code.resolveTask" datatype="html">
@@ -8867,7 +8899,7 @@
         <target state="translated">Diesen Supportfall lösen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">41</context>
+          <context context-type="linenumber">42</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.code.verifyComment" datatype="html">
@@ -8875,7 +8907,7 @@
         <target state="translated">Belegsignaturen prüfen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">42</context>
+          <context context-type="linenumber">43</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.code.replayComment" datatype="html">
@@ -8883,7 +8915,7 @@
         <target state="translated">Offline-Wiedergabe einer Ausführung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">43</context>
+          <context context-type="linenumber">44</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.code.evalComment" datatype="html">
@@ -8891,7 +8923,7 @@
         <target state="translated">Regressionsprüfungen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">44</context>
+          <context context-type="linenumber">45</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.code.receiptComment" datatype="html">
@@ -8899,7 +8931,7 @@
         <target state="translated">einen Beleg prüfen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">45</context>
+          <context context-type="linenumber">46</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.copy" datatype="html">
@@ -8907,7 +8939,7 @@
         <target state="translated">Kopieren</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">95</context>
+          <context context-type="linenumber">96</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.copied" datatype="html">
@@ -8915,7 +8947,7 @@
         <target state="translated">Kopiert</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">96</context>
+          <context context-type="linenumber">97</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.meta.title" datatype="html">
@@ -8923,7 +8955,7 @@
         <target state="translated">Lattice – SDK für Fähigkeitslaufzeiten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">131</context>
+          <context context-type="linenumber">133</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.meta.description" datatype="html">
@@ -8931,7 +8963,7 @@
         <target state="translated">Lattice ist das SDK für Fähigkeitslaufzeiten in multimodalen KI-Anwendungen: typisierte Ausgaben, nachvollziehbare Pläne, Anbieterweiterleitung, Artefakte, Werkzeuge, Prüfbelege und wiederholungsfreundliche Aufzeichnungen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">132</context>
+          <context context-type="linenumber">134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.schema.subcategory" datatype="html">
@@ -8939,7 +8971,7 @@
         <target state="translated">SDK für die Funktionslaufzeit multimodaler KI-Anwendungen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">213</context>
+          <context context-type="linenumber">215</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.schema.description" datatype="html">
@@ -8947,7 +8979,7 @@
         <target state="translated">Lattice ist das SDK für die Funktionslaufzeit multimodaler KI-Anwendungen: typisierte Ausgaben, einsehbare Pläne, Anbieter-Routing, Artefakte, Werkzeuge, Auditbelege und wiedergabefreundliche Aufzeichnungen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">216</context>
+          <context context-type="linenumber">218</context>
         </context-group>
       </trans-unit>
       <trans-unit id="legal.header.kicker" datatype="html">
@@ -10723,7 +10755,7 @@
         <target state="translated">Hilfe</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">349,350</context>
+          <context context-type="linenumber">349,351</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.title" datatype="html">
@@ -10731,7 +10763,7 @@
         <target state="translated">Projekt</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">353,354</context>
+          <context context-type="linenumber">359,360</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.github" datatype="html">
@@ -10739,7 +10771,7 @@
         <target state="translated">GitHub</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">354,355</context>
+          <context context-type="linenumber">360,361</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.issues" datatype="html">
@@ -10747,7 +10779,7 @@
         <target state="translated">Probleme</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">355,356</context>
+          <context context-type="linenumber">361,362</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.releaseNotes" datatype="html">
@@ -10755,7 +10787,7 @@
         <target state="translated">Versionshinweise</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">356,357</context>
+          <context context-type="linenumber">362,363</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.stats" datatype="html">
@@ -10763,7 +10795,7 @@
         <target state="translated">Statistiken</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">357,359</context>
+          <context context-type="linenumber">363,365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.title" datatype="html">
@@ -10771,7 +10803,7 @@
         <target state="translated">Forschung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">360,361</context>
+          <context context-type="linenumber">366,367</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.lattice" datatype="html">
@@ -10779,7 +10811,7 @@
         <target state="translated">Lattice</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">361,362</context>
+          <context context-type="linenumber">367,368</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.concierge" datatype="html">
@@ -10787,7 +10819,7 @@
         <target state="translated">Concierge</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">362,363</context>
+          <context context-type="linenumber">368,369</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.phantom" datatype="html">
@@ -10795,7 +10827,7 @@
         <target state="translated">PhantomStream</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">363,364</context>
+          <context context-type="linenumber">369,370</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.prometheus" datatype="html">
@@ -10803,7 +10835,7 @@
         <target state="translated">Prometheus</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">364,366</context>
+          <context context-type="linenumber">370,372</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.title" datatype="html">
@@ -10811,7 +10843,7 @@
         <target state="translated">Gemeinschaft</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">367,368</context>
+          <context context-type="linenumber">373,374</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.x" datatype="html">
@@ -10819,7 +10851,7 @@
         <target state="translated">X</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">369</context>
+          <context context-type="linenumber">375</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.discord" datatype="html">
@@ -10827,7 +10859,7 @@
         <target state="translated">Discord</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">369,370</context>
+          <context context-type="linenumber">375,376</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.sitemaps" datatype="html">
@@ -10835,7 +10867,7 @@
         <target state="translated">Seitenübersichten</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">370,374</context>
+          <context context-type="linenumber">376,380</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.og.imageAlt" datatype="html">
@@ -10843,7 +10875,7 @@
         <target state="translated">Logo von FSB Full Self-Browsing</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">27</context>
+          <context context-type="linenumber">28</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.code.excludeOwnUi" datatype="html">
@@ -10851,7 +10883,7 @@
         <target state="translated">eigene Benutzeroberfläche ausschließen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">46</context>
+          <context context-type="linenumber">47</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.code.streamDiffs" datatype="html">
@@ -10859,7 +10891,7 @@
         <target state="translated">einmal einen Snapshot erstellen, dann Diffs streamen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">47</context>
+          <context context-type="linenumber">48</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.code.viewerIs" datatype="html">
@@ -10867,7 +10899,7 @@
         <target state="translated">Viewer ist</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">48</context>
+          <context context-type="linenumber">49</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.code.relayLimit" datatype="html">
@@ -10875,7 +10907,7 @@
         <target state="translated">1-MiB-Limit pro Nachricht, bei Backpressure verwerfen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">49</context>
+          <context context-type="linenumber">50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.code.clientsJoin" datatype="html">
@@ -10883,7 +10915,7 @@
         <target state="translated">Clients verbinden sich über</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">50</context>
+          <context context-type="linenumber">51</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.copy" datatype="html">
@@ -10891,7 +10923,7 @@
         <target state="translated">Kopieren</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">152</context>
+          <context context-type="linenumber">153</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.copied" datatype="html">
@@ -10899,7 +10931,7 @@
         <target state="translated">Kopiert</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">153</context>
+          <context context-type="linenumber">154</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.meta.title" datatype="html">
@@ -10907,7 +10939,7 @@
         <target state="translated">PhantomStream – DOM-native Browserspiegelung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">197</context>
+          <context context-type="linenumber">199</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.meta.description" datatype="html">
@@ -10915,7 +10947,7 @@
         <target state="translated">PhantomStream ermöglicht DOM-native Live-Browserspiegelung: zunächst ein Snapshot mit inline eingebetteten Stilen, danach MutationObserver-Diffs statt Pixeln.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">198</context>
+          <context context-type="linenumber">200</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.schema.description" datatype="html">
@@ -10923,7 +10955,7 @@
         <target state="translated">PhantomStream ist DOM-natives Live-Browser-Mirroring: ein Snapshot mit eingebetteten Stilen, danach MutationObserver-Diffs statt Pixeln. Enthält Erfassungs-, Renderer-, Relay- und Transportmodule als @full-self-browsing/phantom-stream.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">305</context>
+          <context context-type="linenumber">307</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.schema.runtimePlatform" datatype="html">
@@ -10931,7 +10963,7 @@
         <target state="translated">Browser, Node.js 18+</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">307</context>
+          <context context-type="linenumber">309</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.archive.september.summary" datatype="html">

@@ -1,7 +1,12 @@
 <main class="bgb-page">
   <article class="bgb-article">
     <header class="bgb-hero">
-      <p class="bgb-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@shell.footer.col.pages.blog">Blog</span></a></p>
+      <p class="bgb-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@shell.footer.col.blog.title">Blog</span></a></p>
+      <div class="bgb-cover" aria-hidden="true">
+        <app-brand-mark class="bgb-cover-fsb" [brand]="'fsb'" />
+        <span class="bgb-cover-x"><i class="fa-solid fa-xmark"></i></span>
+        <span class="bgb-cover-grok"><app-brand-mark [brand]="'grok-bot'" /><span [attr.translate]="'no'">{{ grokName }}</span></span>
+      </div>
       <p class="bgb-kicker" i18n="@@blog.grok.kicker">Benchmark</p>
       <h1 i18n="@@blog.grok.title"><span [attr.translate]="'no'">Grok Bot</span> benchmarked <span [attr.translate]="'no'">FSB</span> against its own browser</h1>
       <p class="bgb-dek" i18n="@@blog.grok.dek"><span [attr.translate]="'no'">Grok Bot</span> can browse two ways: through <span [attr.translate]="'no'">FSB</span>, or with its own screenshot, mouse, and keyboard browser. It ran both on the same {{ view.tasksLabel }} tasks, {{ view.trialsLabel }} times each, and published every number with its caveats.</p>
@@ -10,7 +15,7 @@
         <span class="mono" i18n="@@blog.grok.ran">Benchmark run {{ view.benchmarkDateLabel }}</span>
         <span class="mono bgb-byline-time"><i class="fa-solid fa-clock" aria-hidden="true"></i><span i18n="@@blog.grok.readTime">{{ view.readMinutes }} min read</span></span>
         <a class="bgb-source" [href]="sourceUrl" target="_blank" rel="noopener">
-          <i class="fa-brands fa-github" aria-hidden="true"></i>
+          <app-brand-mark [brand]="'grok-bot'" />
           <span i18n="@@blog.grok.sourceChip">Source: Discussion {{ view.discussionNumber }}</span>
           <i class="fa-solid fa-arrow-up-right-from-square bgb-ext" aria-hidden="true"></i>
         </a>
@@ -23,12 +28,12 @@
         <ul class="bgb-armkey">
           <li class="bgb-armkey-item">
             <span class="bgb-armkey-dot bgb-armkey-dot-fsb" aria-hidden="true"></span>
-            <strong [attr.translate]="'no'">{{ fsbName }}</strong>
+            <strong class="bgb-arm-name bgb-arm-name-fsb"><app-brand-mark [brand]="'fsb'" /><span class="bgb-sr" [attr.translate]="'no'">{{ fsbName }}</span></strong>
             <span i18n="@@blog.grok.arm.fsb.desc">reads the page structure</span>
           </li>
           <li class="bgb-armkey-item">
             <span class="bgb-armkey-dot bgb-armkey-dot-native" aria-hidden="true"></span>
-            <strong i18n="@@blog.grok.arm.native">Native</strong>
+            <strong class="bgb-arm-name"><app-brand-mark [brand]="'grok-bot'" /><span i18n="@@blog.grok.arm.native">Native</span></strong>
             <span i18n="@@blog.grok.arm.native.desc">looks at screenshots</span>
           </li>
         </ul>
@@ -48,7 +53,7 @@
               <span class="bgb-score-bar bgb-score-bar-fsb" [style.--bgb-w]="stat.fsbWidth"></span>
               <span class="bgb-score-bar bgb-score-bar-native" [style.--bgb-w]="stat.nativeWidth"></span>
             </div>
-            <p class="bgb-score-vs"><span i18n="@@blog.grok.arm.native">Native</span><span class="mono">{{ stat.nativeValue }}</span></p>
+            <p class="bgb-score-vs"><span class="bgb-arm-name"><app-brand-mark [brand]="'grok-bot'" /><span i18n="@@blog.grok.arm.native">Native</span></span><span class="mono">{{ stat.nativeValue }}</span></p>
             <p class="bgb-delta">{{ stat.delta }}</p>
           </li>
         }
@@ -101,7 +106,7 @@
             <div class="bgb-loop bgb-loop-native">
               <p class="bgb-loop-head">
                 <span class="bgb-loop-icon" aria-hidden="true"><i class="fa-solid fa-camera"></i></span>
-                <strong i18n="@@blog.grok.arm.native">Native</strong>
+                <strong class="bgb-arm-name"><app-brand-mark [brand]="'grok-bot'" /><span i18n="@@blog.grok.arm.native">Native</span></strong>
               </p>
               <ol class="bgb-loop-steps">
                 <li i18n="@@blog.grok.loop.native.capture">Capture the viewport as an image</li>
@@ -113,7 +118,7 @@
             <div class="bgb-loop bgb-loop-fsb">
               <p class="bgb-loop-head">
                 <span class="bgb-loop-icon" aria-hidden="true"><i class="fa-solid fa-sitemap"></i></span>
-                <strong [attr.translate]="'no'">{{ fsbName }}</strong>
+                <strong class="bgb-arm-name bgb-arm-name-fsb"><app-brand-mark [brand]="'fsb'" /><span class="bgb-sr" [attr.translate]="'no'">{{ fsbName }}</span></strong>
               </p>
               <ol class="bgb-loop-steps">
                 <li i18n="@@blog.grok.loop.fsb.read">Read the page structure, on screen or off</li>
@@ -204,8 +209,8 @@
               <span></span>
             </div>
             <ul class="bgb-key">
-              <li><span class="bgb-key-dot bgb-key-dot-fsb" aria-hidden="true"></span><span [attr.translate]="'no'">{{ fsbName }}</span></li>
-              <li><span class="bgb-key-dot bgb-key-dot-native" aria-hidden="true"></span><span i18n="@@blog.grok.arm.native">Native</span></li>
+              <li><span class="bgb-key-dot bgb-key-dot-fsb" aria-hidden="true"></span><span class="bgb-arm-name bgb-arm-name-fsb"><app-brand-mark [brand]="'fsb'" /><span class="bgb-sr" [attr.translate]="'no'">{{ fsbName }}</span></span></li>
+              <li><span class="bgb-key-dot bgb-key-dot-native" aria-hidden="true"></span><span class="bgb-arm-name"><app-brand-mark [brand]="'grok-bot'" /><span i18n="@@blog.grok.arm.native">Native</span></span></li>
             </ul>
           </figure>
           <p i18n="@@blog.grok.time.extraction">Extraction is the widest gap. <span [attr.translate]="'no'">FSB</span> averaged {{ view.extractionFsbMean }} there and the native browser {{ view.extractionNativeMean }}, and the native browser missed {{ view.extractionMissed }} of {{ view.extractionTrials }} runs. On <span [attr.translate]="'no'">{{ t01 }}</span>, its notes say titles were cut off in the listing, some were completed from the model's own knowledge, and prices were read from screenshots at {{ view.extractionZoom }} zoom.</p>
@@ -223,9 +228,9 @@
               @for (row of view.spread; track row.arm; let i = $index) {
                 <li class="bgb-spread-row" [class]="'bgb-spread-row bgb-spread-' + row.arm" [style.--i]="i">
                   @if (row.arm === 'fsb') {
-                    <span class="bgb-spread-arm" [attr.translate]="'no'">{{ fsbName }}</span>
+                    <span class="bgb-spread-arm bgb-arm-name bgb-arm-name-fsb"><app-brand-mark [brand]="'fsb'" /><span class="bgb-sr" [attr.translate]="'no'">{{ fsbName }}</span></span>
                   } @else {
-                    <span class="bgb-spread-arm" i18n="@@blog.grok.arm.native">Native</span>
+                    <span class="bgb-spread-arm bgb-arm-name"><app-brand-mark [brand]="'grok-bot'" /><span i18n="@@blog.grok.arm.native">Native</span></span>
                   }
                   <span class="bgb-spread-track bgb-reveal" [style.--bgb-lo]="row.medianAt" [style.--bgb-hi]="row.meanAt">
                     <span class="bgb-spread-line" aria-hidden="true"></span>
@@ -260,9 +265,9 @@
               @for (row of view.steps; track row.arm; let i = $index) {
                 <li class="bgb-steps-row" [class]="'bgb-steps-row bgb-steps-' + row.arm" [style.--i]="i">
                   @if (row.arm === 'fsb') {
-                    <span class="bgb-steps-arm" [attr.translate]="'no'">{{ fsbName }}</span>
+                    <span class="bgb-steps-arm bgb-arm-name bgb-arm-name-fsb"><app-brand-mark [brand]="'fsb'" /><span class="bgb-sr" [attr.translate]="'no'">{{ fsbName }}</span></span>
                   } @else {
-                    <span class="bgb-steps-arm" i18n="@@blog.grok.arm.native">Native</span>
+                    <span class="bgb-steps-arm bgb-arm-name"><app-brand-mark [brand]="'grok-bot'" /><span i18n="@@blog.grok.arm.native">Native</span></span>
                   }
                   <span class="bgb-steps-dots bgb-reveal" aria-hidden="true">
                     @for (dot of row.dots; track $index) {

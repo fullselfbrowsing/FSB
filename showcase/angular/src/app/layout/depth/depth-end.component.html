@@ -25,12 +25,24 @@
           <li><a routerLink="/agents" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.footer.col.pages.agents">Agents</span></a></li>
           <li><a routerLink="/privacy" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.footer.col.pages.privacy">Privacy</span></a></li>
           <li><a routerLink="/support" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.footer.col.pages.support">Support</span></a></li>
-          <li><a routerLink="/blog" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.footer.col.pages.blog">Blog</span></a></li>
         </ul>
       </div>
     </div>
 
-    <div class="fsb-end-group" data-di="0.2">
+    <div class="fsb-end-group fsb-end-group-blog" data-di="0.18">
+      <div class="fsb-end-float" style="--d: 22">
+        <p class="fsb-end-label" id="fsb-end-blog" i18n="@@shell.footer.col.blog.title">Blog</p>
+        <span class="fsb-end-line" aria-hidden="true"></span>
+        <ul class="fsb-end-list" aria-labelledby="fsb-end-blog">
+          @for (post of footerPosts; track post.path) {
+            <li><a [routerLink]="post.path" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span>{{ post.shortLabel() }}</span></a></li>
+          }
+          <li><a routerLink="/blog" routerLinkActive="is-current" [routerLinkActiveOptions]="{exact: true}" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.footer.blog.all">All posts</span></a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="fsb-end-group" data-di="0.26">
       <div class="fsb-end-float" style="--d: 26">
         <p class="fsb-end-label" id="fsb-end-project" i18n="@@shell.footer.col.project.title">Project</p>
         <span class="fsb-end-line" aria-hidden="true"></span>
@@ -44,7 +56,7 @@
       </div>
     </div>
 
-    <div class="fsb-end-group" data-di="0.3">
+    <div class="fsb-end-group" data-di="0.34">
       <div class="fsb-end-float" style="--d: 20">
         <p class="fsb-end-label" id="fsb-end-research" i18n="@@shell.footer.col.research.title">Research</p>
         <span class="fsb-end-line" aria-hidden="true"></span>
@@ -57,7 +69,7 @@
       </div>
     </div>
 
-    <div class="fsb-end-group" data-di="0.4">
+    <div class="fsb-end-group" data-di="0.42">
       <div class="fsb-end-float" style="--d: 30">
         <p class="fsb-end-label" id="fsb-end-community" i18n="@@shell.footer.col.community.title">Community</p>
         <span class="fsb-end-line" aria-hidden="true"></span>

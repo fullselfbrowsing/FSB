@@ -120,6 +120,23 @@ describe('BlogGrokBotBenchmarkPageComponent', () => {
     }
   });
 
+  it('names both arms by their logos and keeps a text name for screen readers', () => {
+    const arms = Array.from(root.querySelectorAll<HTMLElement>('.bgb-arm-name'));
+    for (const arm of arms) {
+      const mark = arm.querySelector('app-brand-mark');
+      expect(mark?.getAttribute('aria-hidden')).withContext(arm.outerHTML).toBe('true');
+      expect((arm.textContent || '').trim()).withContext(arm.outerHTML).toMatch(/^(FSB|Native)$/);
+    }
+    // Arm key, loop head, time key, spread row, step row; the native arm also labels each score cell.
+    expect(root.querySelectorAll('.bgb-arm-name app-brand-mark.is-fsb').length).toBe(5);
+    expect(root.querySelectorAll('.bgb-arm-name app-brand-mark.is-grok-bot').length).toBe(5 + root.querySelectorAll('.bgb-score-cell').length);
+
+    const grokMark = root.querySelector<HTMLElement>('app-brand-mark.is-grok-bot');
+    expect(grokMark?.style.getPropertyValue('--brand-mark-mask')).toContain('/assets/providers/grok-bot.png');
+    expect(root.querySelector('.bgb-cover')?.getAttribute('aria-hidden')).toBe('true');
+    expect(root.querySelectorAll('.bgb-cover app-brand-mark').length).toBe(2);
+  });
+
   it('states the figures and keeps the site wording for Online-Mind2Web', () => {
     const text = root.textContent || '';
     expect(text).toContain('60/60');

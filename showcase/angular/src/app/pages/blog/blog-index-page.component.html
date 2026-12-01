@@ -1,13 +1,19 @@
 <main class="bix-page">
   <div class="bix-wrap">
     <header class="bix-header">
-      <h1 i18n="@@shell.footer.col.pages.blog">Blog</h1>
-      <p class="bix-intro" i18n="@@blog.index.intro">Notes on how <span [attr.translate]="'no'">FSB</span> is measured. The first post is a comparison <span [attr.translate]="'no'">Grok Bot</span> ran against its own browser, caveats included.</p>
+      <h1 i18n="@@shell.footer.col.blog.title">Blog</h1>
+      <p class="bix-intro" i18n="@@blog.index.intro">Writing from the <span [attr.translate]="'no'">FSB</span> project: benchmarks, research notes, and how things work. The first post is a comparison <span [attr.translate]="'no'">Grok Bot</span> ran against its own browser, caveats included.</p>
     </header>
     <ul class="bix-list">
       <li>
         <a class="bix-card" routerLink="/blog/grok-bot-benchmark">
           <div class="bix-copy">
+            <p class="bix-lockup" aria-hidden="true">
+              <app-brand-mark [brand]="'fsb'" />
+              <i class="fa-solid fa-xmark bix-lockup-x"></i>
+              <app-brand-mark [brand]="'grok-bot'" />
+              <span class="bix-lockup-name" [attr.translate]="'no'">{{ grokName }}</span>
+            </p>
             <p class="bix-meta">
               <span class="bix-kicker" i18n="@@blog.grok.kicker">Benchmark</span>
               <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
@@ -25,12 +31,12 @@
                   @case ('time') { <p class="bix-metric-label" i18n="@@blog.grok.stat.meanTime">Mean time per run</p> }
                 }
                 <div class="bix-bar-row bix-bar-fsb">
-                  <span class="bix-arm" [attr.translate]="'no'">{{ fsbName }}</span>
+                  <span class="bix-arm"><app-brand-mark [brand]="'fsb'" /></span>
                   <span class="bix-track"><span class="bix-bar" [style.--bix-w]="metric.fsbWidth"></span></span>
                   <span class="bix-val mono">{{ metric.fsbValue }}</span>
                 </div>
                 <div class="bix-bar-row bix-bar-native">
-                  <span class="bix-arm" i18n="@@blog.grok.arm.native">Native</span>
+                  <span class="bix-arm"><app-brand-mark [brand]="'grok-bot'" /><span i18n="@@blog.grok.arm.native">Native</span></span>
                   <span class="bix-track"><span class="bix-bar" [style.--bix-w]="metric.nativeWidth"></span></span>
                   <span class="bix-val mono">{{ metric.nativeValue }}</span>
                 </div>

@@ -1739,7 +1739,7 @@
   "byLocale": {
     "es": [
       {
-        "id": "shell.footer.col.pages.blog",
+        "id": "shell.footer.col.blog.title",
         "sourceSha256": "8c6bc099534a0251b576f6b88bd2db124ae9497c64bd9242e92a6aec23e6a73a",
         "reason": "Blog is the standard Spanish name for this page section."
       },
@@ -1771,7 +1771,7 @@
     ],
     "de": [
       {
-        "id": "shell.footer.col.pages.blog",
+        "id": "shell.footer.col.blog.title",
         "sourceSha256": "8c6bc099534a0251b576f6b88bd2db124ae9497c64bd9242e92a6aec23e6a73a",
         "reason": "Blog is the standard German name for this page section."
       },

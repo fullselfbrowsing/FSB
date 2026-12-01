@@ -15,6 +15,7 @@ import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
+import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
 
 type PackageManager = 'pnpm' | 'npm';
@@ -95,6 +96,7 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
   private readonly localeId = inject(LOCALE_ID);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly browser = isPlatformBrowser(this.platformId);
+  readonly footerPosts = FOOTER_POSTS;
 
   readonly copyLabel = $localize`:@@concierge.copy:Copy`;
   readonly copiedLabel = $localize`:@@concierge.copied:Copied`;

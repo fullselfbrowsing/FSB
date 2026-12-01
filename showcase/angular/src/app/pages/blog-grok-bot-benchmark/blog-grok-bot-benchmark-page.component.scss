@@ -54,8 +54,75 @@
 
 /* ---------- Hero ---------- */
 
+/* Text on the left, the FSB x Grok Bot logo panel on the right. Narrow screens stack them
+   and shrink the panel to one line under the back link. */
 .bgb-hero {
-  max-width: 880px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 248px;
+  align-items: start;
+  column-gap: 56px;
+}
+
+.bgb-hero > * {
+  grid-column: 1;
+}
+
+.bgb-hero > .bgb-cover {
+  grid-column: 2;
+  grid-row: 1 / span 5;
+  align-self: center;
+}
+
+/* Both logos are in the text colour; orange stays the FSB data colour. */
+.bgb-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  aspect-ratio: 1;
+  padding: 28px 20px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.bgb-cover-fsb {
+  font-size: 3.4rem;
+}
+
+.bgb-cover-x {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.bgb-cover-grok {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.bgb-cover-grok app-brand-mark {
+  font-size: 1.75rem;
+}
+
+/* An arm name drawn as its logo: the FSB wordmark, or the Grok Bot mark beside "Native"
+   (the native arm is Grok Bot's own browser). */
+.bgb-arm-name {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  /* One word per locale; a narrow key would otherwise split "Встроенный" mid-word. */
+  white-space: nowrap;
+}
+
+.bgb-arm-name app-brand-mark.is-fsb {
+  font-size: 1.25em;
 }
 
 .bgb-back a {
@@ -1279,6 +1346,45 @@
 }
 
 /* ---------- Responsive ---------- */
+
+/* The article narrows to one 768px column here, too tight for the logo panel beside the title. */
+@media (max-width: 1100px) {
+  .bgb-hero {
+    display: block;
+  }
+
+  .bgb-cover {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    aspect-ratio: auto;
+    margin-top: 28px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  .bgb-cover-fsb {
+    font-size: 1.6rem;
+  }
+
+  .bgb-cover-x {
+    font-size: 0.7rem;
+  }
+
+  .bgb-cover-grok {
+    gap: 8px;
+    font-size: 0.95rem;
+  }
+
+  .bgb-cover-grok app-brand-mark {
+    font-size: 1.2rem;
+  }
+
+  .bgb-kicker {
+    margin-top: 18px;
+  }
+}
 
 @media (max-width: 1100px) {
   .bgb-article {
