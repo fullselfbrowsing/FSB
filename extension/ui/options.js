@@ -7616,8 +7616,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Controls that save their key the moment they change, outside Save. They
   // never hold an unsaved edit, so an edit there marks nothing touched and the
-  // control keeps following writes made outside the panel.
-  const IMMEDIATE_WRITE_IDS = Object.freeze(['autoAnalyzeToggle', 'fsbTelemetryOptOut']);
+  // control keeps following writes made outside the panel. The Vault page's
+  // two switches are saved by ui/vault-page.js as they change.
+  const IMMEDIATE_WRITE_IDS = Object.freeze(['autoAnalyzeToggle', 'fsbTelemetryOptOut', 'enableLogin', 'enableSavedPayments']);
 
   // Buttons that change a value on click without an input or change event.
   const CLICK_EDIT_SELECTOR = '#fsbAgentCapReset, #fsbTriggerCapReset';
@@ -7937,8 +7938,9 @@ document.addEventListener('DOMContentLoaded', () => {
     prioritizeViewport: (value, deps) => setControlChecked(deps, 'prioritizeViewport', value !== false),
     animatedActionHighlights: (value, deps) => setControlChecked(deps, 'animatedActionHighlights', value !== false),
     showSidepanelProgress: (value, deps) => setControlChecked(deps, 'showSidepanelProgress', value === true),
-    // The login list follows the 1Password connection, not this switch, so a
-    // refresh only moves the checkbox (no 1Password status request).
+    // The Vault page's lists follow the vault, not these switches, so a
+    // refresh only moves the checkbox; ui/vault-page.js follows the same
+    // change and hides its "turned on by FSB" note when one goes off.
     enableLogin: (value, deps) => setControlChecked(deps, 'enableLogin', value === true),
     enableSavedPayments: (value, deps) => setControlChecked(deps, 'enableSavedPayments', value === true),
     captchaSolverEnabled: (value, deps) => {

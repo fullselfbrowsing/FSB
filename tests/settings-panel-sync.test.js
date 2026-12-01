@@ -153,7 +153,7 @@ function buildRegistry() {
   ]) reg(makeEl('input', id));
   for (const id of [
     'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
-    'showSidepanelProgress', 'enableLogin', 'captchaSolverEnabled', 'sttProvider',
+    'showSidepanelProgress', 'enableLogin', 'enableSavedPayments', 'captchaSolverEnabled', 'sttProvider',
     'voiceInputEnabled', 'autoRefineSiteMaps', 'fsbChangeReportsEnabled',
     'fsbMcpSessionRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut'
   ]) {
@@ -1020,6 +1020,22 @@ fireStorage({ fsbTelemetryOptOut: { oldValue: true, newValue: false } });
 check(sync.inspect().touched.indexOf('fsbTelemetryOptOut') === -1, 'a change on the telemetry toggle marks nothing touched');
 fireStorage({ fsbTelemetryOptOut: { oldValue: false, newValue: true } });
 check(registry.get('fsbTelemetryOptOut').checked === false, 'after a click the telemetry toggle still shows an outside opt-out');
+// The Vault page's two switches save on change as well (ui/vault-page.js
+// writes them at once, never through Save). After the person turns one on,
+// an MCP settings write that turns it off, the only direction the oneway
+// class allows, still reaches the switch without a Save.
+for (const id of ['enableLogin', 'enableSavedPayments']) {
+  sync.reset({ [id]: false });
+  registry.get(id).checked = true;
+  fireDocument('change', registry.get(id));
+  fireStorage({ [id]: { oldValue: false, newValue: true } });
+  check(sync.inspect().touched.indexOf(id) === -1, `a change on #${id} marks nothing touched`);
+  fireStorage({ [id]: { oldValue: true, newValue: false } });
+  check(registry.get(id).checked === false, `after a click #${id} still follows an outside write that turns it off`);
+  const toSave = fullSettings({ [id]: true });
+  sync.filterForSave(toSave);
+  check(!Object.prototype.hasOwnProperty.call(toSave, id), `a Save holding ${id} would leave it out, not undo that outside write`);
+}
 sync.reset({});
 
 // WR-06: typing in the model filter box leaves the provider group untouched,
