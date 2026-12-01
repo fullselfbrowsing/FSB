@@ -193,11 +193,15 @@
   // Some Show password buttons put a new field in the old one's place
   // instead (Vue's v-if, a Svelte {#if} block, a clone of the field), and
   // the page copies the value into it. So the values FSB filled on this
-  // page are kept here too, and any field that holds one counts as filled
-  // from the moment FSB meets it (carriesFilledValue). The page holds those
-  // values anyway; they go with this document.
+  // page are kept here too, with the value each filled field holds now
+  // (an edit, the user's or FSB's own typing, replaces the field's earlier
+  // one), and any field that holds one counts as filled from the moment
+  // FSB meets it (holdsKey). The page holds those values anyway; they go
+  // with this document.
   // A password box FSB has seen stays secret after the page makes it a text
-  // field, so a password the user typed is not read back either.
+  // field, so a password the user typed is not read back either, and the
+  // value it holds now is followed the same way, into a field that only
+  // reads as hidden, as the box does.
   // Every filled secret field is also drawn as dots (-webkit-text-security),
   // password boxes included, and so is a field that takes over a filled
   // value, as soon as it appears (watchFilledValues); before a screenshot
@@ -214,11 +218,24 @@
   const seenPasswordBoxes = window.__fsbSeenPasswordBoxes instanceof WeakSet
     ? window.__fsbSeenPasswordBoxes
     : (window.__fsbSeenPasswordBoxes = new WeakSet());
+  // The values followed into other fields, by followKey: those of filled
+  // fields, and those of password boxes FSB has seen (shared with the
+  // change report, as the boxes are). Each counts the fields whose latest
+  // value it is; a value FSB filled is kept for the life of the document
+  // (Infinity).
+  const filledKeys = new Map();
+  const seenKeys = window.__fsbSeenPasswordValues instanceof Map
+    ? window.__fsbSeenPasswordValues
+    : (window.__fsbSeenPasswordValues = new Map());
+  // Each followed field's latest value: { keys, key }.
+  const latestKeyOf = new WeakMap();
   // Values shorter than this are not followed into other fields: one box
   // of a split one-time code holds a single digit.
   const MIN_FOLLOWED_LENGTH = 3;
-  const filledValues = new Set();
-  const filledDigits = new Set();
+  // A number needs this many digits to be followed. A security code, a
+  // short PIN or a quantity would too often match an unrelated field on
+  // the page; a security code field has no Show button anyway.
+  const MIN_FOLLOWED_DIGITS = 6;
   // The masked fields, held weakly, so the dots can be drawn again.
   const maskedFields = [];
   const maskedSet = new WeakSet();
@@ -234,21 +251,74 @@
     return /^[\d\s-]+$/.test(value) ? value.replace(/[\s-]/g, '') : null;
   }
 
-  function followFilledValue(value) {
-    if (typeof value !== 'string' || value.length < MIN_FOLLOWED_LENGTH) return;
-    filledValues.add(value);
-    const digits = digitsOf(value);
-    if (digits && digits.length >= MIN_FOLLOWED_LENGTH) filledDigits.add(digits);
+  function isPasswordBox(element) {
+    return String(element.tagName || '').toUpperCase() === 'INPUT'
+      && String(element.type || '').toLowerCase() === 'password';
   }
 
-  /** Whether a field holds a value FSB filled on this page. */
-  function carriesFilledValue(element) {
-    if (filledValues.size === 0 || !isValueField(element)) return false;
-    const value = element.value;
-    if (typeof value !== 'string' || value.length < MIN_FOLLOWED_LENGTH) return false;
-    if (filledValues.has(value)) return true;
+  // The key a value is followed by, or null for one too short to follow. A
+  // number goes by its digits alone, so a card number the page spaces out
+  // still matches.
+  function followKey(value) {
+    if (typeof value !== 'string' || value.length < MIN_FOLLOWED_LENGTH) return null;
     const digits = digitsOf(value);
-    return !!digits && filledDigits.has(digits);
+    if (digits === null) return '=' + value;
+    return digits.length >= MIN_FOLLOWED_DIGITS ? '#' + digits : null;
+  }
+
+  function dropKey(keys, key) {
+    const count = keys.get(key);
+    if (count === undefined || count === Infinity) return;
+    if (count <= 1) keys.delete(key);
+    else keys.set(key, count - 1);
+  }
+
+  // Follows the value a field holds now in place of the one followed for it
+  // before, so a field that takes over an edited value is still followed,
+  // and the values typed on the way to it are not kept.
+  function followLatest(element, keys) {
+    const key = followKey(element.value);
+    const previous = latestKeyOf.get(element);
+    if (previous && previous.keys === keys && previous.key === key) return;
+    if (previous) dropKey(previous.keys, previous.key);
+    if (key === null) {
+      latestKeyOf.delete(element);
+      return;
+    }
+    latestKeyOf.set(element, { keys, key });
+    const count = keys.get(key) || 0;
+    if (count !== Infinity) keys.set(key, count + 1);
+    if (keys === filledKeys) watchFilledValues();
+  }
+
+  /** Whether a field holds one of the values in keys. */
+  function holdsKey(element, keys) {
+    if (keys.size === 0 || !isValueField(element)) return false;
+    const key = followKey(element.value);
+    return key !== null && keys.has(key);
+  }
+
+  // From the moment this script loads, every edit to a filled field or a
+  // password box (the user's typing, FSB's own, a paste) moves the value
+  // followed for that field, so a password typed after FSB last read the
+  // page is followed too. Input events cross shadow roots; composedPath()
+  // names the field itself in an open one.
+  let followingEdits = false;
+  function followEdits() {
+    if (followingEdits || typeof document === 'undefined' || !document
+        || typeof document.addEventListener !== 'function') return;
+    followingEdits = true;
+    document.addEventListener('input', (event) => {
+      let field = event.target;
+      if (field && !isValueField(field) && typeof event.composedPath === 'function') field = event.composedPath()[0];
+      if (!field || typeof field !== 'object' || !isValueField(field)) return;
+      if (filledSecrets.has(field)) {
+        followLatest(field, filledKeys);
+      } else if (seenPasswordBoxes.has(field) || isPasswordBox(field)) {
+        seenPasswordBoxes.add(field);
+        followLatest(field, seenKeys);
+      }
+    }, true);
   }
 
   // FSB's own dots: -webkit-text-security: disc !important, inline.
@@ -302,8 +372,9 @@
     if (!element || typeof element !== 'object') return;
     filledSecrets.add(element);
     if (options && options.mask) keepMasked(element);
-    followFilledValue(element.value);
-    watchFilledValues();
+    const key = followKey(element.value);
+    if (key !== null) filledKeys.set(key, Infinity);
+    followLatest(element, filledKeys);
   }
 
   // A field that holds a filled value, or wears FSB's dots (a clone of a
@@ -311,14 +382,19 @@
   function adoptFilledField(element) {
     filledSecrets.add(element);
     keepMasked(element);
+    followLatest(element, filledKeys);
   }
 
   /** Whether a field holds a secret FSB filled from the vault. */
   function isFilledSecret(element) {
     if (!element || typeof element !== 'object') return false;
-    if (filledSecrets.has(element)) return true;
+    if (filledSecrets.has(element)) {
+      // A page script may have set its value without an input event.
+      if (isValueField(element)) followLatest(element, filledKeys);
+      return true;
+    }
     if (!isValueField(element)) return false;
-    if (carriesFilledValue(element) || (element.value && wearsFsbDots(element))) {
+    if (holdsKey(element, filledKeys) || (element.value && wearsFsbDots(element))) {
       adoptFilledField(element);
       return true;
     }
@@ -327,18 +403,31 @@
 
   /**
    * Whether FSB's reads hide the field's value: a filled field, a password
-   * box (or one that was a password box when FSB saw it), or a field the
-   * page draws as dots inline, as MCP's change report counts them too.
+   * box (or one that was a password box when FSB saw it, or that took over
+   * the value of one), or a field the page draws as dots inline, as MCP's
+   * change report counts them too.
    */
   function isSecretField(element) {
     if (!element || typeof element !== 'object') return false;
     if (isFilledSecret(element)) return true;
     if (!isValueField(element)) return false;
-    if (String(element.tagName || '').toUpperCase() === 'INPUT' && String(element.type || '').toLowerCase() === 'password') {
+    if (isPasswordBox(element) || seenPasswordBoxes.has(element) || holdsKey(element, seenKeys)) {
       seenPasswordBoxes.add(element);
+      followLatest(element, seenKeys);
       return true;
     }
-    return seenPasswordBoxes.has(element) || hasInlineDots(element);
+    return hasInlineDots(element);
+  }
+
+  // The fields of a subtree, the root included.
+  function fieldsOf(root) {
+    const found = [];
+    if (isValueField(root)) found.push(root);
+    if (typeof root.querySelectorAll === 'function') {
+      const inner = root.querySelectorAll('input, textarea');
+      for (let i = 0; i < inner.length; i += 1) found.push(inner[i]);
+    }
+    return found;
   }
 
   // Once FSB has filled a secret on this page, fields the page adds (or
@@ -348,7 +437,7 @@
   let filledValueObserver = null;
   const RECHECK_MS = 150;
   function watchFilledValues() {
-    if (filledValueObserver || filledValues.size === 0 || typeof MutationObserver !== 'function'
+    if (filledValueObserver || filledKeys.size === 0 || typeof MutationObserver !== 'function'
         || typeof document === 'undefined' || !document || !document.documentElement) return;
     filledValueObserver = new MutationObserver((records) => {
       const fresh = [];
@@ -360,7 +449,7 @@
         }
         const added = record.addedNodes || [];
         for (let j = 0; j < added.length; j += 1) {
-          if (added[j] && added[j].nodeType === 1) fresh.push(...inputsOf(added[j]));
+          if (added[j] && added[j].nodeType === 1) fresh.push(...fieldsOf(added[j]));
         }
       }
       const pending = fresh.filter((field) => !isFilledSecret(field));
@@ -401,12 +490,15 @@
       const field = maskedFields[i].deref();
       if (!field) {
         maskedFields.splice(i, 1);
-      } else if (field.value) {
+        continue;
+      }
+      followLatest(field, filledKeys);
+      if (field.value) {
         drawDots(field);
         masked += 1;
       }
     }
-    if (filledValues.size > 0 && typeof document !== 'undefined' && document) {
+    if (filledKeys.size > 0 && typeof document !== 'undefined' && document) {
       eachField(document, (field) => {
         if (!filledSecrets.has(field) && isFilledSecret(field)) masked += 1;
       }, 0);
@@ -558,6 +650,8 @@
     });
     return out;
   }
+
+  followEdits();
 
   // Attach all exports to FSB namespace
   FSB.getClassName = getClassName;
