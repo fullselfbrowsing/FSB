@@ -663,11 +663,13 @@ async function approvalBeforeRead() {
   // filled values before it sends them, so FSB's tool results and
   // screenshots leave them out by value (vault/secret-registry.js,
   // tests/vault-read-guard.test.js). This pin followed the fill tool's own
-  // dots until that node tracking was retired.
+  // dots until that node tracking was retired, and gained the site's origin
+  // when the record began to send values only into pages of the origin they
+  // were filled on.
   const fillSource = read('extension/vault/vault-fill.js');
-  const noteAt = fillSource.indexOf('noteSecrets(tabId, [details.cardNumber, details.cvv, details.pin]);');
+  const noteAt = fillSource.indexOf('noteSecrets(tabId, [details.cardNumber, details.cvv, details.pin], site.origin);');
   check(noteAt > 0 && noteAt < fillSource.indexOf("tool: 'fillPaymentFields'", noteAt),
-    'and the card fill notes the number and security code before it sends them');
+    'and the card fill notes the number and security code, with the site\'s origin, before it sends them');
   check(world.h.vaultCalls.indexOf('resolveCard') > world.h.vaultCalls.indexOf('describeCard') && !world.panel.sheet(),
     'the card was read after the approval, and the sheet is gone');
   const rows = world.panel.rows();

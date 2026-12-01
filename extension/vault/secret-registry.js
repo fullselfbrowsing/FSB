@@ -3,23 +3,21 @@
  * them: self.fsbSecretRegistry.
  *
  * Every fill that types a password, a one-time code, a card number, a
- * card security code or a card PIN into a tab notes those values here
- * (note, noteFillMessage): vault/vault-fill.js before each fill it sends
- * (MCP's fills, the typed sheet, autopilot's card tools), background.js
- * sendMessageWithRetry, for any fill message it delivers, and autopilot's
- * own sign-in (background.js fillCredentialsOnPageDirect). They live in
- * this worker's memory only, never in storage, a log or a reply, for as
- * long as the tab still shows them. TTL_MS after a value's fill, or after
- * the scrub last found it in a result from its tab, the tab's top frame is
- * checked (its open and closed shadow roots and same-origin frames too):
- * a value a field or the page's text still holds counts for TTL_MS more,
- * and the rest are forgotten. Until the check answers, the value counts; a
- * check that cannot be made is tried again after RECHECK_MS, and a page
- * Chrome keeps scripts off holds nothing. A value noted with no tab, or
- * where no page can be checked, goes at TTL_MS. A closed tab and a vault
- * reset forget their values at once. The worker is kept awake while it
- * holds any, so they are not lost to an idle stop meanwhile; a stop for
- * any other reason (an update, Chrome closing) forgets them.
+ * card security code or a card PIN into a tab notes those values here,
+ * with the origin of the page it fills (note, noteFillMessage):
+ * vault/vault-fill.js before each fill it sends (MCP's fills, the typed
+ * sheet, autopilot's card tools), background.js sendMessageWithRetry, for
+ * any fill message it delivers, and autopilot's own sign-in (background.js
+ * fillCredentialsOnPageDirect). They live in this worker's memory only,
+ * never in storage, a log or a reply, until the tab closes or the vault is
+ * reset, whatever the tab shows meanwhile: a page can take a value away
+ * and show it again (Back to a page Chrome kept, a checkout step that
+ * redraws its fields, a field that shows the last four until it is
+ * focused), so whether a page shows a value now says nothing about later.
+ * A tab Chrome replaces with another hands its values on. A value noted
+ * with no tab goes TTL_MS after its note. The worker is kept awake while
+ * it holds any, so they are not lost to an idle stop; a stop for any other
+ * reason (an update, Chrome closing) forgets them.
  *
  * What FSB's tools return is scrubbed of them at the boundary (scrub), by
  * the value itself, whichever field or node holds it by then. A value is
@@ -53,7 +51,8 @@
  * frame's own id, type and method alone; scrubRequest scrubs only the
  * conversation in a provider request, leaving its tools, roles, block
  * types, ids and tool names alone (a tool's output or arguments held as
- * an object in it are scrubbed all through).
+ * an object in it are scrubbed all through). Each pass is linear in the
+ * size of what it scrubs.
  *
  * Page recordings (utils/page-recorder-host.js) keep every chunk and
  * marker a recorded tab sends only as scrubRecording leaves it: the same
@@ -70,24 +69,26 @@
  * without dots means the picture is taken again. Then every element is put
  * back exactly as it was, or as the page restyled it meanwhile
  * (unmaskAfterCapture; utils/screenshot-capture.js). Nothing on the page
- * stays changed. set_attribute may not change the
- * type, style or value attribute of such a field (attributeWriteRefusal:
- * vault_field_protected). The values reach only the tab's own top frame,
- * in the content scripts' world, for the length of that one call.
+ * stays changed. set_attribute may not change the type, style or value
+ * attribute of such a field (attributeWriteRefusal: vault_field_protected).
+ *
+ * A page call carries values into a page only where FSB filled them: the
+ * values filled into that tab on the origin its top frame shows now, and
+ * the long values filled into another tab on that same origin. A page of
+ * any other origin is sent none, so it is not called at all. The call
+ * goes to the very document Chrome names as the tab's top frame
+ * (webNavigation.getFrame's documentId), in the content scripts' world,
+ * for the length of that one call, and does nothing in a page of another
+ * origin. The scrub itself, in this worker, uses every live value.
  */
 (function initSecretRegistry(root) {
   'use strict';
 
   const HIDDEN = '[hidden]';
   const CIRCULAR = '[circular]';
-  // How long a value counts after its fill, or after it was last found on
-  // its tab, before the tab is checked for it again.
+  // How long a value noted with no tab counts. A tab's values count until
+  // the tab closes.
   const TTL_MS = 30 * 60 * 1000;
-  // A check of the tab that could not be made is tried again this much
-  // later, and one that has not answered in CHECK_TIMEOUT_MS counts as not
-  // made.
-  const RECHECK_MS = 60 * 1000;
-  const CHECK_TIMEOUT_MS = 10 * 1000;
   // Shorter values are never kept: one box of a split code holds a digit.
   const MIN_LENGTH = 3;
   // Values this long are found inside longer strings as well, and cut
@@ -131,8 +132,11 @@
   const RECORDING_PROTOCOL = new Set(['nid', 'parentNid', 'beforeNid', 'nodeIds', 'bodyNid', 'htmlNid',
     'hostNid', 'frameNid', 'snapshotId', 'streamSessionId', 'sourceId']);
   // An opening quote a short value stands in, closed by the same quote:
-  // plain, backslash-escaped (inside a JSON string), or an HTML entity.
-  const QUOTE_SOURCE = /\\*["'`]|&quot;|&#0*3[49];|&#[xX]0*2[27];|&apos;/.source;
+  // plain, backslash-escaped (inside a JSON string), or an HTML entity. A
+  // run of backslashes is taken whole only from its start, and from inside
+  // it only by its last three, so each place in a string costs the same
+  // however long a run of backslashes is.
+  const QUOTE_SOURCE = /(?<!\\)\\+["'`]|\\{0,3}["'`]|&quot;|&#0*3[49];|&#[xX]0*2[27];|&apos;/.source;
 
   function escapeRegExp(text) {
     return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -184,14 +188,11 @@
   function matcherOf(exactValues, innerValues, tabScoped) {
     const innerSet = new Set(innerValues);
     const exact = new Set();
-    // form -> the value it writes, so a hit can be told back to the record.
-    const valueOf = new Map();
     const innerForms = new Set();
     const shortForms = new Set();
     exactValues.forEach((value) => {
       formsOf(value).forEach((form) => {
         exact.add(form);
-        if (!valueOf.has(form)) valueOf.set(form, value);
         (innerSet.has(value) ? innerForms : shortForms).add(form);
       });
     });
@@ -206,9 +207,6 @@
     const shortDigits = exactValues.filter((value) => !innerSet.has(value) && /^\d+$/.test(value)).sort(byLength);
     return {
       exact,
-      valueOf,
-      // The values this matcher hid, for the record (refresh).
-      found: new Set(),
       inner,
       // Long values cut short: card numbers are walked with their
       // separators, everything else as it is.
@@ -216,6 +214,7 @@
       digits: cards,
       spaced: cards.map(spacedDigits),
       codes: new Set(codes),
+      longestCode: codes.reduce((most, code) => Math.max(most, code.length), 0),
       quoted: standAlone.length > 0
         ? new RegExp('(' + QUOTE_SOURCE + ')(' + standAlone.join('|') + ')\\1', 'g')
         : null,
@@ -224,13 +223,6 @@
         : null,
       shortNumbers: tabScoped === true,
     };
-  }
-
-  // Tells the record which value a hidden form (or a code written with
-  // separators) was.
-  function noteHit(matcher, form) {
-    const value = matcher.valueOf.get(form) || matcher.valueOf.get(String(form).replace(/[\s-]/g, ''));
-    if (value) matcher.found.add(value);
   }
 
   // Where the start of form (its digits, single spaces or hyphens between
@@ -284,58 +276,53 @@
     let out = part;
     for (let i = 0; i < matcher.inner.length; i += 1) {
       const form = matcher.inner[i];
-      if (out.indexOf(form) >= 0) {
-        out = out.split(form).join(HIDDEN);
-        noteHit(matcher, form);
-      }
+      if (out.indexOf(form) >= 0) out = out.split(form).join(HIDDEN);
     }
-    for (let i = 0; i < matcher.spaced.length; i += 1) {
-      const card = matcher.digits[i];
-      out = out.replace(matcher.spaced[i], () => {
-        noteHit(matcher, card);
-        return HIDDEN;
-      });
-    }
-    for (let i = 0; i < matcher.cutForms.length; i += 1) {
-      const next = hideCut(out, matcher.cutForms[i], false, atEnd);
-      if (next !== out) noteHit(matcher, matcher.cutForms[i]);
-      out = next;
-    }
-    for (let i = 0; i < matcher.digits.length; i += 1) {
-      const next = hideCut(out, matcher.digits[i], true, atEnd);
-      if (next !== out) noteHit(matcher, matcher.digits[i]);
-      out = next;
-    }
-    if (matcher.quoted) {
-      out = out.replace(matcher.quoted, (_match, quote, form) => {
-        noteHit(matcher, form);
-        return quote + HIDDEN + quote;
-      });
-    }
+    for (let i = 0; i < matcher.spaced.length; i += 1) out = out.replace(matcher.spaced[i], HIDDEN);
+    for (let i = 0; i < matcher.cutForms.length; i += 1) out = hideCut(out, matcher.cutForms[i], false, atEnd);
+    for (let i = 0; i < matcher.digits.length; i += 1) out = hideCut(out, matcher.digits[i], true, atEnd);
+    if (matcher.quoted) out = out.replace(matcher.quoted, (_match, quote) => quote + HIDDEN + quote);
     if (jsonLike && matcher.jsonNumber) {
-      out = out.replace(matcher.jsonNumber, (_match, lead, digits, at, whole) => {
-        noteHit(matcher, digits);
-        const quote = jsonQuoteAt(whole, at);
+      const quoteAt = jsonQuotes(out);
+      out = out.replace(matcher.jsonNumber, (_match, lead, _digits, at) => {
+        const quote = quoteAt(at);
         return lead + quote + HIDDEN + quote;
       });
     }
     return out;
   }
 
-  // The quote a JSON string standing at `at` in text would open with: the
-  // nearest quote before it, escaped as deep as that one is (JSON written
-  // inside a JSON string, once or twice over), a plain one otherwise.
-  function jsonQuoteAt(text, at) {
-    const before = text.lastIndexOf('"', at);
-    let slashes = 0;
-    while (before - slashes > 0 && text[before - slashes - 1] === '\\') slashes += 1;
-    return (slashes === 1 || slashes === 3 ? '\\'.repeat(slashes) : '') + '"';
+  // For places in text asked in order, the quote a JSON string standing
+  // there would open with: the nearest quote before it, escaped as deep as
+  // that one is (JSON written inside a JSON string, once or twice over), a
+  // plain one otherwise. One walk forward over text in all, however many
+  // places are asked, so a long array of numbers costs no more than its
+  // length.
+  function jsonQuotes(text) {
+    let next = text.indexOf('"');
+    let last = -1;
+    let quote = '"';
+    return (at) => {
+      if (next >= 0 && next <= at) {
+        while (next >= 0 && next <= at) {
+          last = next;
+          next = text.indexOf('"', next + 1);
+        }
+        // Counted to four at most: only one or three escape it.
+        let slashes = 0;
+        while (slashes < 4 && last - slashes > 0 && text[last - slashes - 1] === '\\') slashes += 1;
+        quote = (slashes === 1 || slashes === 3 ? '\\'.repeat(slashes) : '') + '"';
+      }
+      return last < 0 ? '"' : quote;
+    };
   }
 
   // A code written whole with single spaces or hyphens between its digits
-  // ("482 913"), as a page's own formatting of a code field writes it.
+  // ("482 913"), as a page's own formatting of a code field writes it: at
+  // most twice as long as the longest code, which is checked first.
   function spacedCodeOf(trimmed, matcher) {
-    if (matcher.codes.size === 0 || !/^\d(?:[ -]?\d)+$/.test(trimmed)) return null;
+    if (matcher.codes.size === 0 || trimmed.length > 2 * matcher.longestCode
+        || !/^\d(?:[ -]?\d)+$/.test(trimmed)) return null;
     const digits = trimmed.replace(/[ -]/g, '');
     return matcher.codes.has(digits) ? digits : null;
   }
@@ -343,15 +330,7 @@
   function scrubText(text, matcher) {
     if (text.length < MIN_LENGTH) return text;
     const trimmed = text.trim();
-    if (matcher.exact.has(text) || matcher.exact.has(trimmed)) {
-      noteHit(matcher, matcher.exact.has(text) ? text : trimmed);
-      return HIDDEN;
-    }
-    const code = spacedCodeOf(trimmed, matcher);
-    if (code) {
-      noteHit(matcher, code);
-      return HIDDEN;
-    }
+    if (matcher.exact.has(text) || matcher.exact.has(trimmed) || spacedCodeOf(trimmed, matcher)) return HIDDEN;
     const jsonLike = trimmed[0] === '[' || trimmed[0] === '{';
     // A value is not looked for across a HIDDEN already there, so a
     // result scrubbed twice reads the same.
@@ -379,7 +358,6 @@
     const text = String(value);
     if (text.length < MIN_LENGTH || !matcher.exact.has(text)) return value;
     if (text.length < MIN_INNER_LENGTH && !matcher.shortNumbers) return value;
-    noteHit(matcher, text);
     return HIDDEN;
   }
 
@@ -464,9 +442,9 @@
    *               element that still wears those dots (a page that set its
    *               own meanwhile keeps them), taking off a style attribute
    *               that was not there before; returns how many;
-   *   'holds'     the indexes in values of those a field or the page's
-   *               text still shows;
    *   'protects'  whether the field selector names holds one of values.
+   * origin, when given, is the origin the worker sent values for: in a
+   * page of any other origin the call does nothing (0, or false).
    * A field or a text node holds a value as scrub would find it: the whole
    * value (a code also with spaces or hyphens between its digits), or a
    * long one inside it (a card number also with those between its digits).
@@ -475,38 +453,39 @@
    * their parent), a short one when a text node is that value whole.
    * Open and closed shadow roots and same-origin frames are searched too.
    */
-  function secretFieldsInPage(operation, token, values, selector) {
+  function secretFieldsInPage(operation, token, values, selector, origin) {
     const STATE_KEY = '__fsbSecretCaptureMasks';
     const PROPERTY = '-webkit-text-security';
     // Elements whose text is never drawn as text, or is a field's own.
     const SILENT = /^(HEAD|SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TITLE|TEXTAREA|INPUT|SELECT|OPTION)$/;
-    const list = Array.isArray(values) ? values.filter((value) => typeof value === 'string' && value.length >= 3) : [];
+    let here = null;
+    try {
+      here = globalThis.location ? globalThis.location.origin : null;
+    } catch (_error) {
+      here = null;
+    }
+    const elsewhere = typeof origin === 'string' && origin !== '' && typeof here === 'string' && here !== origin;
+    const list = Array.isArray(values) && !elsewhere ? values.filter((value) => typeof value === 'string' && value.length >= 3) : [];
     const isNumber = (value) => /^\d+$/.test(value);
     function whole(text, value) {
       if (typeof text !== 'string') return false;
       const trimmed = text.trim();
       if (text === value || trimmed === value) return true;
-      return value.length >= 6 && isNumber(value) && /^\d(?:[ -]?\d)+$/.test(trimmed) && trimmed.replace(/[ -]/g, '') === value;
+      return value.length >= 6 && isNumber(value) && trimmed.length <= 2 * value.length
+        && /^\d(?:[ -]?\d)+$/.test(trimmed) && trimmed.replace(/[ -]/g, '') === value;
     }
     function inside(text, value, digits) {
       if (value.length < 6) return false;
       if (text.indexOf(value) >= 0) return true;
       return value.length >= 12 && isNumber(value) && digits().indexOf(value) >= 0;
     }
-    // The indexes in list of the values text holds, whole or (wholeOnly
-    // false) inside it.
-    function heldIn(text, wholeOnly) {
-      const found = [];
-      if (typeof text !== 'string' || text.length < 3) return found;
+    // Whether text holds one of the values, whole or inside it.
+    function holds(text) {
+      if (typeof text !== 'string' || text.length < 3) return false;
       let stripped = null;
       const digits = () => (stripped === null ? (stripped = text.replace(/[\s-]/g, '')) : stripped);
-      for (let i = 0; i < list.length; i += 1) {
-        if (whole(text, list[i]) || (!wholeOnly && inside(text, list[i], digits))) found.push(i);
-      }
-      return found;
-    }
-    function holds(text) {
-      return heldIn(text, false).length > 0;
+      for (let i = 0; i < list.length; i += 1) if (whole(text, list[i]) || inside(text, list[i], digits)) return true;
+      return false;
     }
     function holdsInside(text) {
       if (typeof text !== 'string' || text.length < 6) return false;
@@ -592,7 +571,7 @@
       }
     }
     // Every text node under start that is a value whole: visit(its
-    // element, its text).
+    // element).
     function wholeTexts(start, visit) {
       const doc = start && (start.nodeType === 9 ? start : start.ownerDocument);
       if (!doc || typeof doc.createTreeWalker !== 'function') return;
@@ -609,7 +588,7 @@
         const parent = node.parentNode;
         if (!parent || SILENT.test(tagOf(parent)) || !list.some((value) => whole(trimmed, value))) continue;
         const element = elementOf(parent);
-        if (element) visit(element, data);
+        if (element) visit(element);
       }
     }
     // Every element under rootNode (a document or a shadow root) whose text
@@ -666,6 +645,7 @@
     }
     if (operation === 'unmask') return unmask(token);
     if (operation === 'protects') {
+      if (list.length === 0) return false;
       let field = null;
       try {
         const fsb = globalThis.FSB;
@@ -675,21 +655,6 @@
         field = null;
       }
       return !!field && isField(field) && holds(field.value);
-    }
-    if (operation === 'holds') {
-      const held = new Set();
-      const roots = [];
-      eachField(document, (field) => heldIn(field.value, false).forEach((i) => held.add(i)), 0, (rootNode) => roots.push(rootNode));
-      roots.forEach((rootNode) => {
-        const start = textStart(rootNode);
-        if (!start) return;
-        const text = textOf(start);
-        let stripped = null;
-        const digits = () => (stripped === null ? (stripped = text.replace(/[\s-]/g, '')) : stripped);
-        list.forEach((value, i) => { if (inside(text, value, digits)) held.add(i); });
-        wholeTexts(start, (_element, data) => heldIn(data, true).forEach((i) => held.add(i)));
-      });
-      return Array.from(held).sort((a, b) => a - b).map((i) => values.indexOf(list[i]));
     }
     if ((operation !== 'mask' && operation !== 'verify') || list.length === 0) return 0;
     let state = states.get(token) || null;
@@ -857,6 +822,17 @@
     return /no tab with id/i.test(String((error && error.message) || error || ''));
   }
 
+  // The origin of an http(s) URL or origin, or null.
+  function originOf(url) {
+    if (typeof url !== 'string' || url === '') return null;
+    try {
+      const parsed = new URL(url);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.origin : null;
+    } catch (_error) {
+      return null;
+    }
+  }
+
   function createSecretRegistry(options) {
     const opts = options || {};
     const ttlMs = Number.isFinite(opts.ttlMs) && opts.ttlMs > 0 ? opts.ttlMs : TTL_MS;
@@ -865,10 +841,10 @@
     const clearTimer = opts.clearTimeout || clearTimeout;
     const setRepeat = opts.setInterval || setInterval;
     const clearRepeat = opts.clearInterval || clearInterval;
-    // tab -> Map(value -> when the tab is next checked for it)
+    // tab -> Map(value -> { origins, anyOrigin, until }): the origins of the
+    // pages it was filled into (anyOrigin when a note named none), and when
+    // it goes (Infinity for a tab's: they go with the tab).
     const tabs = new Map();
-    // The tabs being checked now.
-    const checking = new Set();
     let expiryTimer = null;
     let awakeTimer = null;
     let maskCount = 0;
@@ -895,75 +871,29 @@
       }
     }
 
-    // Values whose time is up: a tab's are checked against its page (they
-    // count until it answers); those noted with no tab, or where no page
-    // can be checked, go now.
+    // Values noted with no tab whose time is up go now. A tab's values are
+    // never forgotten by time or by what the page shows.
     function prune() {
+      const values = tabs.get(NO_TAB);
+      if (!values) return;
       const at = now();
-      const api = scripting(null);
       let dropped = false;
-      tabs.forEach((values, key) => {
-        if (checking.has(key)) return;
-        const due = [];
-        values.forEach((checkAt, value) => { if (checkAt <= at) due.push(value); });
-        if (due.length === 0) return;
-        if (key === NO_TAB || !api) {
-          due.forEach((value) => values.delete(value));
-          if (values.size === 0) tabs.delete(key);
+      values.forEach((entry, value) => {
+        if (entry.until <= at) {
+          values.delete(value);
           dropped = true;
-          return;
         }
-        checkTab(api, key, due, at);
       });
+      if (values.size === 0) tabs.delete(NO_TAB);
       if (dropped) schedule();
-    }
-
-    // Asks tabId's page which of due it still shows: those count for ttlMs
-    // more, the rest are forgotten. A closed tab forgets everything; a page
-    // Chrome keeps scripts off shows nothing; no answer (an error, or none
-    // within CHECK_TIMEOUT_MS) asks again after RECHECK_MS. A value noted
-    // again meanwhile keeps its new time.
-    function checkTab(api, tabId, due, startedAt) {
-      checking.add(tabId);
-      let timer = null;
-      const late = new Promise((resolve) => {
-        timer = unref(setTimer(() => resolve({ unknown: true }), CHECK_TIMEOUT_MS));
-      });
-      const asked = Promise.resolve()
-        .then(() => inTopFrame(api, tabId, ['holds', null, due, null]))
-        .then((held) => (Array.isArray(held) ? { held } : { unknown: true }), (error) => {
-          if (isGoneTabError(error)) return { gone: true };
-          return isRestrictedPageError(error) ? { held: [] } : { unknown: true };
-        });
-      return Promise.race([asked, late]).then((outcome) => {
-        clearTimer(timer);
-        checking.delete(tabId);
-        const values = tabs.get(tabId);
-        if (values && outcome.gone) {
-          tabs.delete(tabId);
-        } else if (values) {
-          const shown = new Set(outcome.held || []);
-          const at = now();
-          due.forEach((value, index) => {
-            if (!values.has(value) || values.get(value) > startedAt) return;
-            if (outcome.unknown) values.set(value, at + RECHECK_MS);
-            else if (shown.has(index)) values.set(value, at + ttlMs);
-            else values.delete(value);
-          });
-          if (values.size === 0) tabs.delete(tabId);
-        }
-        schedule();
-      });
     }
 
     function schedule() {
       if (expiryTimer !== null) clearTimer(expiryTimer);
       expiryTimer = null;
       let next = Infinity;
-      tabs.forEach((values, key) => {
-        if (checking.has(key)) return;
-        values.forEach((checkAt) => { if (checkAt < next) next = checkAt; });
-      });
+      const loose = tabs.get(NO_TAB);
+      if (loose) loose.forEach((entry) => { if (entry.until < next) next = entry.until; });
       if (next !== Infinity) {
         expiryTimer = unref(setTimer(() => {
           expiryTimer = null;
@@ -979,37 +909,35 @@
       }
     }
 
-    // Values the scrub found in a result from tabId still show there: they
-    // count for ttlMs more there (with no tab, on every tab that has them).
-    function refresh(tabId, found) {
-      if (!found || found.size === 0) return;
-      const later = now() + ttlMs;
-      const keys = Number.isInteger(tabId) ? [tabId] : Array.from(tabs.keys());
-      keys.forEach((key) => {
-        const values = tabs.get(key);
-        if (!values) return;
-        found.forEach((value) => {
-          if (values.has(value) && values.get(value) < later) values.set(value, later);
-        });
-      });
-    }
-
     function tabKey(tabId) {
       return Number.isInteger(tabId) ? tabId : NO_TAB;
     }
 
+    function addEntry(values, value, origins, anyOrigin, until) {
+      const entry = values.get(value) || { origins: new Set(), anyOrigin: false, until: 0 };
+      origins.forEach((site) => entry.origins.add(site));
+      if (anyOrigin) entry.anyOrigin = true;
+      if (until > entry.until) entry.until = until;
+      values.set(value, entry);
+    }
+
     /**
-     * Keeps the secret values a fill typed into tabId, counting for TTL_MS
-     * from now, then for as long as the tab still shows them.
-     * Values that are not strings, or shorter than MIN_LENGTH, are left
-     * out; a number written with spaces or hyphens is kept as its digits
-     * too.
+     * Keeps the secret values a fill typed into tabId, on a page of origin
+     * (the fill's expectedOrigin), until the tab closes or the vault is
+     * reset (TTL_MS from now with no tab). Values that are not strings, or
+     * shorter than MIN_LENGTH, are left out; a number written with spaces
+     * or hyphens is kept as its digits too. A note that names no origin (no
+     * caller in FSB) lets its own tab's page calls carry the values into a
+     * page of any origin.
      * @param {number} tabId
      * @param {Array<string>|string} values
+     * @param {string} [origin]
      */
-    function note(tabId, values) {
+    function note(tabId, values, origin) {
       const list = Array.isArray(values) ? values : [values];
-      const expiry = now() + ttlMs;
+      const key = tabKey(tabId);
+      const site = originOf(origin);
+      const until = key === NO_TAB ? now() + ttlMs : Infinity;
       let added = false;
       list.forEach((raw) => {
         if (typeof raw !== 'string' && typeof raw !== 'number') return;
@@ -1018,9 +946,8 @@
         if (/^[\d\s-]+$/.test(value)) forms.push(value.replace(/[\s-]/g, ''));
         forms.forEach((form) => {
           if (form.length < MIN_LENGTH) return;
-          const key = tabKey(tabId);
           if (!tabs.has(key)) tabs.set(key, new Map());
-          tabs.get(key).set(form, expiry);
+          addEntry(tabs.get(key), form, site ? [site] : [], !site, until);
           added = true;
         });
       });
@@ -1030,18 +957,34 @@
     /**
      * Notes the secrets of a fill message on its way to tabId's content
      * script ({ action: 'executeAction', tool: 'fillCredentialFields' or
-     * 'fillPaymentFields', params }); any other message is left alone.
+     * 'fillPaymentFields', params }), on the origin it fills
+     * (params.expectedOrigin); any other message is left alone.
      */
     function noteFillMessage(tabId, message) {
       if (!message || typeof message !== 'object' || message.action !== 'executeAction') return;
       const names = Object.prototype.hasOwnProperty.call(FILL_SECRET_PARAMS, message.tool) ? FILL_SECRET_PARAMS[message.tool] : null;
       const params = message.params;
       if (!names || !params || typeof params !== 'object') return;
-      note(tabId, names.map((name) => params[name]));
+      note(tabId, names.map((name) => params[name]), params.expectedOrigin);
     }
 
     function forgetTab(tabId) {
       if (tabs.delete(tabKey(tabId))) schedule();
+    }
+
+    // Chrome put the tab addedTabId in the place of removedTabId: the
+    // values go with it.
+    function replaceTab(addedTabId, removedTabId) {
+      const values = Number.isInteger(removedTabId) ? tabs.get(removedTabId) : null;
+      if (!values || !Number.isInteger(addedTabId)) {
+        forgetTab(removedTabId);
+        return;
+      }
+      tabs.delete(removedTabId);
+      if (!tabs.has(addedTabId)) tabs.set(addedTabId, new Map());
+      const into = tabs.get(addedTabId);
+      values.forEach((entry, value) => addEntry(into, value, entry.origins, entry.anyOrigin, entry.until));
+      schedule();
     }
 
     function clear() {
@@ -1059,14 +1002,14 @@
       prune();
       const all = new Set();
       const inner = new Set();
-      tabs.forEach((values) => values.forEach((_expiry, value) => {
+      tabs.forEach((values) => values.forEach((_entry, value) => {
         all.add(value);
         if (value.length >= MIN_INNER_LENGTH) inner.add(value);
       }));
       if (!Number.isInteger(tabId)) return [Array.from(all), Array.from(inner)];
       const exact = new Set(inner);
       [tabs.get(tabId), tabs.get(NO_TAB)].forEach((values) => {
-        if (values) values.forEach((_expiry, value) => exact.add(value));
+        if (values) values.forEach((_entry, value) => exact.add(value));
       });
       return [Array.from(exact), Array.from(inner)];
     }
@@ -1081,14 +1024,11 @@
      * value with every secret FSB filled hidden in each string and number
      * in it (see the top of this file): a copy where anything changed,
      * value itself otherwise. tabId is the tab the result came from, or
-     * null. A value it hid counts for TTL_MS more (refresh).
+     * null.
      */
     function scrub(tabId, value) {
       const matcher = matcherFor(tabId);
-      if (!matcher) return value;
-      const out = scrubDeep(value, matcher, new Map(), 0, '', null, null);
-      refresh(tabId, matcher.found);
-      return out;
+      return matcher ? scrubDeep(value, matcher, new Map(), 0, '', null, null) : value;
     }
 
     /**
@@ -1099,16 +1039,14 @@
      * ids, which are strings, and snapshot and stream ids) and its numbers
      * (times, sizes, scroll offsets) are left as they are, so one equal to
      * a short PIN or security code neither gives the value away by its
-     * place among the ids nor breaks playback, and does not keep the value
-     * alive (refresh) as a hit would.
+     * place among the ids nor breaks playback. Scrubbing changes nothing
+     * in the record: a value counts until its tab closes, as with scrub.
      */
     function scrubRecording(tabId, value) {
       const matcher = matcherFor(tabId);
       if (!matcher) return value;
       matcher.keepNumbers = true;
-      const out = scrubDeep(value, matcher, new Map(), 0, '', null, RECORDING_PROTOCOL);
-      refresh(tabId, matcher.found);
-      return out;
+      return scrubDeep(value, matcher, new Map(), 0, '', null, RECORDING_PROTOCOL);
     }
 
     // The fields of object that wanted() names, scrubbed; protocol fields
@@ -1135,9 +1073,7 @@
       if (!frame || typeof frame !== 'object' || Array.isArray(frame)) return scrub(null, frame);
       const matcher = matcherFor(null);
       if (!matcher) return frame;
-      const out = scrubFields(frame, (key) => !FRAME_ENVELOPE.has(key), matcher, null);
-      refresh(null, matcher.found);
-      return out;
+      return scrubFields(frame, (key) => !FRAME_ENVELOPE.has(key), matcher, null);
     }
 
     /**
@@ -1153,9 +1089,7 @@
       if (!matcher) return body;
       const content = REQUEST_CONTENT.filter((key) => Object.prototype.hasOwnProperty.call(body, key));
       const wanted = content.length > 0 ? (key) => content.indexOf(key) >= 0 : (key) => !REQUEST_PROTOCOL.has(key);
-      const out = scrubFields(body, wanted, matcher, REQUEST_PROTOCOL);
-      refresh(null, matcher.found);
-      return out;
+      return scrubFields(body, wanted, matcher, REQUEST_PROTOCOL);
     }
 
     function scripting(api) {
@@ -1164,9 +1098,82 @@
       return chrome && chrome.scripting && typeof chrome.scripting.executeScript === 'function' ? chrome.scripting : null;
     }
 
-    function inTopFrame(scriptingApi, tabId, args) {
+    // Whether any value could count on a page of tabId: its own, or a long
+    // one filled into another tab.
+    function mayHoldFor(tabId) {
+      prune();
+      let any = false;
+      tabs.forEach((values, key) => {
+        if (any) return;
+        if (key === tabId || key === NO_TAB) any = values.size > 0;
+        else values.forEach((_entry, value) => { if (value.length >= MIN_INNER_LENGTH) any = true; });
+      });
+      return any;
+    }
+
+    // The values a page call may carry into tabId's top frame while it
+    // shows a page of origin: those filled into this tab on that origin (or
+    // noted with none), and those of MIN_INNER_LENGTH or more filled into
+    // another tab on that origin.
+    function pageValues(tabId, origin) {
+      prune();
+      const out = [];
+      tabs.forEach((values, key) => values.forEach((entry, value) => {
+        const onOrigin = origin !== null && entry.origins.has(origin);
+        const counts = key === tabId
+          ? onOrigin || entry.anyOrigin
+          : onOrigin && (key === NO_TAB || value.length >= MIN_INNER_LENGTH);
+        if (counts && out.indexOf(value) < 0) out.push(value);
+      }));
+      return out;
+    }
+
+    // The page tabId's top frame shows now: its origin (null for one that
+    // is not http(s)) and Chrome's id for that document (null where Chrome
+    // gives none); null when no API can tell. Rejects as Chrome does for a
+    // tab that is gone.
+    async function topDocument(tabId) {
+      const api = chromeApi();
+      const nav = api && api.webNavigation;
+      if (nav && typeof nav.getFrame === 'function') {
+        const frame = await nav.getFrame({ tabId, frameId: 0 });
+        if (frame && typeof frame.url === 'string') {
+          return { origin: originOf(frame.url), documentId: typeof frame.documentId === 'string' && frame.documentId ? frame.documentId : null };
+        }
+      }
+      const tabsApi = api && api.tabs;
+      if (tabsApi && typeof tabsApi.get === 'function') {
+        const tab = await tabsApi.get(tabId);
+        if (tab && typeof tab.url === 'string') return { origin: originOf(tab.url), documentId: null };
+      }
+      return null;
+    }
+
+    // What a page call on tabId carries, and where to: { values, origin,
+    // documentId }, or null when FSB filled nothing that counts on the
+    // page the tab shows (a page of another origin, or a tab that is gone).
+    // Rejects when the page cannot be told.
+    async function pagePlan(tabId) {
+      if (!Number.isInteger(tabId) || !mayHoldFor(tabId)) return null;
+      let page = null;
+      try {
+        page = await topDocument(tabId);
+      } catch (error) {
+        if (isGoneTabError(error)) return null;
+        throw error;
+      }
+      if (!page) throw new Error('FSB could not tell which page the tab shows');
+      const values = pageValues(tabId, page.origin);
+      return values.length > 0 ? { values, origin: page.origin, documentId: page.documentId } : null;
+    }
+
+    // Runs secretFieldsInPage in the tab's top frame: the document
+    // documentId names when given, so values meant for one page never
+    // reach the next one the tab loads.
+    function inTopFrame(scriptingApi, tabId, args, documentId) {
+      const target = documentId ? { tabId, documentIds: [documentId] } : { tabId, frameIds: [0] };
       return scriptingApi.executeScript({
-        target: { tabId, frameIds: [0] },
+        target,
         world: 'ISOLATED',
         func: secretFieldsInPage,
         args,
@@ -1175,25 +1182,25 @@
 
     /**
      * Before a screenshot of tabId: draws every field holding a value that
-     * counts there as dots, and keeps dotting the fields the page puts in
-     * until unmaskAfterCapture. Resolves a token for it (token, when given,
-     * from an earlier pass of the same capture), or null when there is
-     * nothing to hide. Rejects when the page could not be reached for any
-     * reason but being one Chrome keeps scripts off, so the capture can be
-     * refused instead of showing a value.
+     * counts on the page it shows as dots, and keeps dotting the fields the
+     * page puts in until unmaskAfterCapture. Resolves a token for it (token,
+     * when given, from an earlier pass of the same capture), or null when
+     * there is nothing to hide there. Rejects when the page could not be
+     * reached or told for any reason but being one Chrome keeps scripts
+     * off, so the capture can be refused instead of showing a value.
      */
     async function maskForCapture(tabId, scriptingApi, token) {
       if (!Number.isInteger(tabId) || tabs.size === 0) return token || null;
-      const values = liveValues(tabId)[0];
+      const plan = await pagePlan(tabId);
+      if (!plan) return token || null;
       const api = scripting(scriptingApi);
-      if (values.length === 0) return token || null;
       if (!api) throw new Error('FSB could not reach the page to hide the values it filled');
       if (!token) {
         maskCount += 1;
         token = 'fsb-secret-mask-' + now().toString(36) + '-' + maskCount;
       }
       try {
-        await inTopFrame(api, tabId, ['mask', token, values, null]);
+        await inTopFrame(api, tabId, ['mask', token, plan.values, null, plan.origin], plan.documentId);
       } catch (error) {
         if (isRestrictedPageError(error)) return null;
         throw error;
@@ -1203,30 +1210,31 @@
 
     /**
      * Right after a screenshot of tabId taken under token: how many fields
-     * hold a value that counts there without the dots (so the picture may
-     * show it and is to be taken again), dotting them too. Rejects when the
-     * page could not be asked, so the picture can be withheld.
+     * hold a value that counts on the page it shows without the dots (so
+     * the picture may show it and is to be taken again), dotting them too.
+     * Rejects when the page could not be asked, so the picture can be
+     * withheld.
      */
     async function recheckAfterCapture(tabId, token, scriptingApi) {
       if (!token || !Number.isInteger(tabId) || tabs.size === 0) return 0;
-      const values = liveValues(tabId)[0];
-      if (values.length === 0) return 0;
+      const plan = await pagePlan(tabId);
+      if (!plan) return 0;
       const api = scripting(scriptingApi);
       if (!api) throw new Error('FSB could not reach the page to check the values it filled');
       try {
-        return Number(await inTopFrame(api, tabId, ['verify', token, values, null])) || 0;
+        return Number(await inTopFrame(api, tabId, ['verify', token, plan.values, null, plan.origin], plan.documentId)) || 0;
       } catch (error) {
         if (isRestrictedPageError(error)) return 0;
         throw error;
       }
     }
 
-    /** Puts back what maskForCapture changed; never rejects. */
+    /** Puts back what maskForCapture changed (it carries no value); never rejects. */
     async function unmaskAfterCapture(tabId, token, scriptingApi) {
       const api = scripting(scriptingApi);
       if (!token || !api || !Number.isInteger(tabId)) return 0;
       try {
-        return Number(await inTopFrame(api, tabId, ['unmask', token, null, null])) || 0;
+        return Number(await inTopFrame(api, tabId, ['unmask', token, null, null, null], null)) || 0;
       } catch (_error) {
         return 0;
       }
@@ -1241,12 +1249,12 @@
     async function attributeWriteRefusal(tabId, selector, attribute, scriptingApi) {
       const name = String(attribute || '').trim().toLowerCase();
       if (!GUARDED_ATTRIBUTES.test(name) || !Number.isInteger(tabId) || tabs.size === 0) return null;
-      const values = liveValues(tabId)[0];
       const api = scripting(scriptingApi);
-      if (values.length === 0 || !api) return null;
+      if (!api) return null;
       let holds = false;
       try {
-        holds = (await inTopFrame(api, tabId, ['protects', null, values, String(selector || '')])) === true;
+        const plan = await pagePlan(tabId);
+        holds = !!plan && (await inTopFrame(api, tabId, ['protects', null, plan.values, String(selector || ''), plan.origin], plan.documentId)) === true;
       } catch (_error) {
         holds = false;
       }
@@ -1261,8 +1269,8 @@
     }
 
     /**
-     * The values that count on tabId, for this file's own page calls and
-     * its tests; nothing else reads them.
+     * The values the scrub counts on tabId, for this file's tests; nothing
+     * else reads them.
      */
     function valuesForPage(tabId) {
       return liveValues(tabId)[0];
@@ -1272,6 +1280,7 @@
       note,
       noteFillMessage,
       forgetTab,
+      replaceTab,
       clear,
       hasAny,
       scrub,
@@ -1289,7 +1298,6 @@
   const api = Object.freeze({
     HIDDEN,
     TTL_MS,
-    RECHECK_MS,
     MIN_LENGTH,
     MIN_INNER_LENGTH,
     MIN_SPACED_DIGITS,
@@ -1301,12 +1309,16 @@
   root.FsbSecretRegistry = api;
   root.fsbSecretRegistry = createSecretRegistry();
 
-  // A closed tab's values go with it. Registered as this file loads, at the
-  // worker's top level, so the event wakes the worker.
+  // A closed tab's values go with it, and a tab Chrome replaces hands them
+  // on. Registered as this file loads, at the worker's top level, so the
+  // events wake the worker.
   try {
-    if (root.chrome && root.chrome.tabs && root.chrome.tabs.onRemoved
-        && typeof root.chrome.tabs.onRemoved.addListener === 'function') {
-      root.chrome.tabs.onRemoved.addListener((tabId) => root.fsbSecretRegistry.forgetTab(tabId));
+    const tabEvents = root.chrome && root.chrome.tabs;
+    if (tabEvents && tabEvents.onRemoved && typeof tabEvents.onRemoved.addListener === 'function') {
+      tabEvents.onRemoved.addListener((tabId) => root.fsbSecretRegistry.forgetTab(tabId));
+    }
+    if (tabEvents && tabEvents.onReplaced && typeof tabEvents.onReplaced.addListener === 'function') {
+      tabEvents.onReplaced.addListener((addedTabId, removedTabId) => root.fsbSecretRegistry.replaceTab(addedTabId, removedTabId));
     }
   } catch (_error) { /* no tabs API here */ }
 

@@ -6,14 +6,12 @@
  * matching the value itself, whichever field or node holds it by then.
  *
  *   1. extension/vault/secret-registry.js: every fill notes the secrets it
- *      types into a tab (vault/vault-fill.js before each send,
- *      background.js sendMessageWithRetry for any fill message, and
- *      autopilot's sign-in) in the worker's memory only, for as long as
- *      the tab still shows them: 30 minutes after a fill, or after the
- *      scrub last found a value, the tab's top frame is asked which values
- *      a field or its text still holds, and only the rest are forgotten (a
- *      page that cannot be asked is asked again a minute later); a closed
- *      tab or a vault reset forgets them at once. scrub() hides them in
+ *      types into a tab, with the origin it fills (vault/vault-fill.js
+ *      before each send, background.js sendMessageWithRetry for any fill
+ *      message, and autopilot's sign-in), in the worker's memory only,
+ *      until the tab closes or the vault is reset, whatever the page shows
+ *      meanwhile (a page that takes a value away and shows it again after
+ *      Back or a redraw is still hidden). scrub() hides them in
  *      every string and number of a result, looking for each value as it
  *      is, escaped in a JSON string, escaped as HTML and URL-encoded: a
  *      string equal to a value reads as [hidden]; a value of 6 characters
@@ -25,7 +23,9 @@
  *      quotes (a page snapshot's `= "737"`, an execute_js result's JSON)
  *      or as a bare number in JSON. Short values count on their own tab,
  *      long ones on every tab; with no tab, every value counts. Keys are
- *      kept, and screenshot pixels pass over whole.
+ *      kept, and screenshot pixels pass over whole. Each pass is linear:
+ *      a long JSON array of a security code and a long run of backslashes
+ *      take milliseconds.
  *   2. Every way a tool result leaves FSB goes through it: each frame on
  *      MCP's socket (its own id and type left alone), its action and route
  *      results before they are recorded, autopilot's tool results before
@@ -45,7 +45,10 @@
  *      restyled it meanwhile (utils/screenshot-capture.js); a page FSB
  *      cannot reach for that gets no screenshot. set_attribute,
  *      from MCP or autopilot, may not change the type, style or value
- *      attribute of such a field (vault_field_protected).
+ *      attribute of such a field (vault_field_protected). A page call
+ *      carries only the values filled on the origin the tab's top frame
+ *      shows, into that very document; a page of another origin is not
+ *      called.
  *   4. Every trick earlier review rounds beat node following with (Show
  *      password buttons that swap the field, Vue's v-if, a hidden twin, a
  *      clone, focus and an input event, a copy into another field, shadow
@@ -217,8 +220,17 @@ const CARD_NUMBER = '4111111111111111';
 const CVV = '737';
 const OTP = '123456';
 
-// A registry on a test clock, with timers it can see.
+// The page every test tab's top frame shows unless a test says otherwise:
+// the origin a fill is noted with below.
+const PAGE_ORIGIN = 'https://shop.example';
+const defaultNavigation = { async getFrame() { return { frameId: 0, url: PAGE_ORIGIN + '/checkout' }; } };
+
+// A registry on a test clock, with timers it can see. Its chrome always
+// answers webNavigation.getFrame (with PAGE_ORIGIN) unless the test gives
+// its own.
 function makeRegistry(extra) {
+  const options = Object.assign({}, extra || {});
+  options.chrome = Object.assign({ webNavigation: defaultNavigation }, options.chrome || {});
   const clock = { now: 1000000 };
   const timers = new Map();
   const repeats = new Map();
@@ -231,8 +243,7 @@ function makeRegistry(extra) {
     setInterval: (fn) => { const id = nextId++; repeats.set(id, fn); return id; },
     clearInterval: (id) => repeats.delete(id),
     keepAwake: () => { awake += 1; },
-    chrome: {},
-  }, extra || {}));
+  }, options));
   const advance = (ms) => {
     clock.now += ms;
     for (const [id, timer] of [...timers]) {
@@ -525,53 +536,66 @@ function checkRecordingScrub() {
   check(registry.scrubRecording(6, [{ text: CVV }])[0].text === CVV && registry.scrubRecording(6, [{ text: PASSWORD }])[0].text === '[hidden]',
     'on another tab\'s recording a short value stays and a long one is hidden');
 
-  // An id equal to a filled value is no hit, so it does not keep the value
-  // alive: with no page to ask, it goes 30 minutes after its fill.
+  // An id equal to a filled value is no hit, and scrubbing a recording
+  // changes nothing in the record: the code counts until its tab closes,
+  // as it does for a tool result.
   const t = makeRegistry();
   t.registry.note(5, CVV);
-  t.advance(SecretRegistry.TTL_MS - 60000);
   const ids = [{ events: [{ t: 1, payload: { nodeIds: ['736', '737'], mutations: [{ op: 'rm', nid: '737' }] } }] }];
   check(t.registry.scrubRecording(5, ids) === ids, 'a recording whose ids alone equal a filled code passes untouched');
-  t.advance(60001);
-  check(t.registry.scrubRecording(5, [{ text: CVV }])[0].text === CVV, 'and the code is forgotten when its time is up');
-  const u = makeRegistry();
-  u.registry.note(5, CVV);
-  u.advance(SecretRegistry.TTL_MS - 60000);
-  u.registry.scrubRecording(5, [{ text: CVV }]);
-  u.advance(60001);
-  check(u.registry.scrubRecording(5, [{ text: CVV }])[0].text === '[hidden]', 'while text that shows it keeps it, as in a tool result');
+  t.advance(SecretRegistry.TTL_MS * 48 * 7);
+  check(t.registry.scrubRecording(5, ids) === ids && t.registry.scrubRecording(5, [{ text: CVV }])[0].text === '[hidden]',
+    'and the code is still hidden in its tab\'s recording a week later, its ids still left alone');
+  t.registry.forgetTab(5);
+  check(t.registry.hasAny() === false && t.registry.scrubRecording(5, [{ text: CVV }])[0].text === CVV,
+    'until the tab closes');
 }
 
 function checkRegistryLifetime() {
   console.log('\n--- how long the record lasts ---');
   const t = makeRegistry();
-  t.registry.note(3, PASSWORD);
-  check(t.repeats.size === 1, 'while it holds a value, the worker is kept awake');
+  t.registry.note(3, PASSWORD, PAGE_ORIGIN);
+  check(t.repeats.size === 1 && t.timers.size === 0, 'while it holds a value, the worker is kept awake, and no timer is set to forget it');
   t.tick();
   check(t.awake() === 1, 'by an API call on each beat');
-  t.advance(SecretRegistry.TTL_MS - 60000);
-  t.registry.note(3, CVV);
-  t.advance(60001);
-  check(t.registry.scrub(3, { v: PASSWORD }).v === PASSWORD && t.registry.scrub(3, { v: CVV }).v === '[hidden]',
-    'with no page to check (no scripting API), a value is kept for 30 minutes from its fill, then forgotten');
-  t.advance(SecretRegistry.TTL_MS);
+  t.advance(SecretRegistry.TTL_MS * 48 * 7);
+  check(t.registry.scrub(3, { v: PASSWORD }).v === '[hidden]' && t.registry.scrub(null, { v: PASSWORD }).v === '[hidden]',
+    'a tab\'s value counts until the tab closes, a week later as on the first minute');
+  t.registry.note(null, CVV);
+  t.advance(SecretRegistry.TTL_MS - 1000);
+  check(t.registry.scrub(null, { v: CVV }).v === '[hidden]', 'a value noted with no tab counts for 30 minutes');
+  t.advance(1000);
+  check(t.registry.scrub(null, { v: CVV }).v === CVV && t.timers.size === 0 && t.registry.scrub(3, { v: PASSWORD }).v === '[hidden]',
+    'then it goes, and the tab\'s value stays');
+  t.registry.forgetTab(3);
   check(t.registry.hasAny() === false && t.repeats.size === 0 && t.timers.size === 0, 'once nothing is held, the worker may sleep again');
   t.registry.note(3, PASSWORD);
   t.registry.note(4, OTP);
   t.registry.forgetTab(3);
   check(t.registry.scrub(null, { v: PASSWORD }).v === PASSWORD && t.registry.scrub(null, { v: OTP }).v === '[hidden]',
     'a closed tab\'s values go with it, other tabs\' stay');
+  t.registry.note(5, CVV, PAGE_ORIGIN);
+  t.registry.replaceTab(6, 5);
+  check(t.registry.scrub(6, { v: CVV }).v === '[hidden]' && t.registry.scrub(5, { v: CVV }).v === CVV,
+    'a tab Chrome replaces with another hands its values on');
   t.registry.clear();
   check(t.registry.hasAny() === false && t.repeats.size === 0, 'clear() forgets everything');
 
-  // The worker's own instance: chrome.tabs.onRemoved forgets a closed tab.
+  // The worker's own instance: chrome.tabs.onRemoved forgets a closed tab,
+  // chrome.tabs.onReplaced moves a replaced one's values.
   const removed = [];
-  const context = { chrome: { tabs: { onRemoved: { addListener: (fn) => removed.push(fn) } } }, console, setTimeout, clearTimeout, setInterval, clearInterval, Date };
+  const replaced = [];
+  const context = {
+    chrome: { tabs: { onRemoved: { addListener: (fn) => removed.push(fn) }, onReplaced: { addListener: (fn) => replaced.push(fn) } } },
+    console, setTimeout, clearTimeout, setInterval, clearInterval, Date, URL,
+  };
   context.globalThis = context;
   vm.runInNewContext(REGISTRY_SOURCE, context, { filename: 'vault/secret-registry.js' });
   context.fsbSecretRegistry.note(11, PASSWORD);
-  check(removed.length === 1 && context.fsbSecretRegistry.hasAny(), 'the worker listens for closed tabs as the file loads');
-  removed[0](11, {});
+  check(removed.length === 1 && replaced.length === 1 && context.fsbSecretRegistry.hasAny(), 'the worker listens for closed and replaced tabs as the file loads');
+  replaced[0](12, 11);
+  check(context.fsbSecretRegistry.scrub(12, { v: PASSWORD }).v === '[hidden]', 'a replaced tab\'s values move to the new tab');
+  removed[0](12, {});
   check(context.fsbSecretRegistry.hasAny() === false, 'and a closed tab\'s values are forgotten');
 
   check(!/chrome\.storage|localStorage|indexedDB|console\.|sendMessage\(|postMessage/.test(REGISTRY_SOURCE),
@@ -587,8 +611,8 @@ async function checkFillsNoteSecrets() {
   const events = [];
   let current = null;
   const fakeRegistry = {
-    note(tabId, values) {
-      events.push({ kind: 'note', tabId, values: values.filter((v) => typeof v === 'string' && v), fillsBefore: current ? current.fills.length : -1 });
+    note(tabId, values, origin) {
+      events.push({ kind: 'note', tabId, origin, values: values.filter((v) => typeof v === 'string' && v), fillsBefore: current ? current.fills.length : -1 });
     },
     clear() { events.push({ kind: 'clear' }); },
   };
@@ -600,6 +624,7 @@ async function checkFillsNoteSecrets() {
     const note = events.find((e) => e.kind === 'note');
     check(result.success === true && note && note.tabId === h.TAB && note.values.includes(PASSWORD) && !note.values.includes('ann@example.com')
         && note.fillsBefore === 0 && h.fills.length === 1, 'a vault login fill notes the password for its tab, before the fill is sent, never the username');
+    check(note && note.origin === 'https://example.com', 'with the origin of the page it fills');
     await h.service.reset();
     check(events.some((e) => e.kind === 'clear'), 'resetting the vault clears the record');
   }
@@ -613,8 +638,8 @@ async function checkFillsNoteSecrets() {
     await sheet.post({ type: 'submit', username: 'ann', password: 'typed-Pw-9', save: false });
     await pending;
     const note = events.find((e) => e.kind === 'note' && e.values.includes('typed-Pw-9'));
-    check(note && note.fillsBefore === 0 && h.fills.length === 1 && !note.values.includes('ann'),
-      'a login typed in FSB\'s sheet is noted before the fill reaches the page');
+    check(note && note.fillsBefore === 0 && h.fills.length === 1 && !note.values.includes('ann') && note.origin === 'https://example.com',
+      'a login typed in FSB\'s sheet is noted, with its origin, before the fill reaches the page');
   }
   {
     events.length = 0;
@@ -627,7 +652,7 @@ async function checkFillsNoteSecrets() {
     const filled = plain(await pending);
     const note = events.find((e) => e.kind === 'note');
     check(filled.success === true && note && note.values.includes(CARD_NUMBER) && note.values.includes(CVV) && !note.values.includes('Ann Lee')
-        && note.fillsBefore === 0, 'a card fill notes the card number and security code before the fill is sent');
+        && note.fillsBefore === 0 && note.origin === 'https://shop.test', 'a card fill notes the card number and security code, with its origin, before the fill is sent');
   }
   const FILL = read('extension/vault/vault-fill.js');
   const sends = [...FILL.matchAll(/tool: '(fillCredentialFields|fillPaymentFields)'/g)].map((m) => m.index);
@@ -639,9 +664,9 @@ async function checkFillsNoteSecrets() {
       && retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') < retry.indexOf('chrome.tabs.get(tabId)'),
   'every fill message background.js delivers to a content script is noted before anything else');
   const direct = BACKGROUND.slice(BACKGROUND.indexOf('async function fillCredentialsOnPageDirect('));
-  check(direct.indexOf('globalThis.fsbSecretRegistry?.note?.(tabId, [password]);') > 0
-      && direct.indexOf('globalThis.fsbSecretRegistry?.note?.(tabId, [password]);') < direct.indexOf('chrome.scripting.executeScript'),
-  'autopilot\'s own sign-in notes the password before it reaches the page');
+  check(direct.indexOf('globalThis.fsbSecretRegistry?.note?.(tabId, [password], expectedOrigin);') > 0
+      && direct.indexOf('globalThis.fsbSecretRegistry?.note?.(tabId, [password], expectedOrigin);') < direct.indexOf('chrome.scripting.executeScript'),
+  'autopilot\'s own sign-in notes the password, with the origin it fills, before it reaches the page');
   const loads = BACKGROUND.indexOf("importScripts('vault/secret-registry.js')");
   check(loads > 0 && loads < BACKGROUND.indexOf("'lib/xmldom.min.js'"), 'the worker loads the record on its own, ahead of the vault');
 }
@@ -870,6 +895,7 @@ function makePage(options) {
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].cleared = true; },
     chrome: { dom: { openOrClosedShadowRoot: (element) => closedRoots.get(element) || element.shadowRoot || null } },
+    location: { origin: PAGE_ORIGIN },
   };
   if (options && options.watch) {
     context.MutationObserver = class {
@@ -1241,8 +1267,11 @@ async function checkCaptureText() {
     'after the capture every element is put back, with no style attribute left where there was none');
   check(own.style.getPropertyValue('-webkit-text-security') === 'disc' && own.style.getPropertyPriority('-webkit-text-security') === '',
     'and a page\'s own dots come back exactly');
-  check(JSON.stringify(runInPage(dom, 'holds', null, [PASSWORD, CVV, 'Not-On-The-Page-1', CARD_NUMBER, '9999', '202612'], null)) === '[0,1,3]',
-    'the page check names the values a field or the page\'s text still shows, and no others');
+  check(runInPage(dom, 'holds', null, values, null) === 0, 'the page holds no call that names which values it shows');
+  check(runInPage(dom, 'mask', 'away', values, null, 'https://other.example') === 0 && runInPage(dom, 'verify', 'away', values, null, 'https://other.example') === 0
+      && !dotted(pvNum) && !dotted(field) && runInPage(dom, 'protects', null, values, '#ccnum', 'https://other.example') === false,
+  'sent for another origin than the page\'s own, a call does nothing');
+  check(runInPage(dom, 'protects', null, values, '#ccnum', PAGE_ORIGIN) === true, 'and for the page\'s own origin it runs as before');
 
   console.log('\n--- screenshots: text the page changes while the picture is taken ---');
   {
@@ -1297,97 +1326,128 @@ async function checkCaptureText() {
 }
 
 async function checkRegistryKeepsShownValues() {
-  console.log('\n--- a value counts for as long as its tab still shows it ---');
+  console.log('\n--- a value counts until its tab closes, whatever the page shows meanwhile ---');
   const flush = async () => { for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
   const TTL = SecretRegistry.TTL_MS;
+  const dots = (element) => element.style.getPropertyValue('-webkit-text-security') === 'disc';
   const snapshot = 'e3: textbox "Card number" = "' + CARD_NUMBER + '"\ne5: textbox "CVC" = "' + CVV + '"';
   const hiddenSnapshot = 'e3: textbox "Card number" = "[hidden]"\ne5: textbox "CVC" = "[hidden]"';
   {
+    // The page takes the values away (another checkout step, the last four
+    // only, a page it left) while time passes, then shows them again
+    // (Continue, focus, Back to a page Chrome kept).
     const page = makePage();
     const cardField = page.field(CARD_NUMBER, { id: 'ccnum' });
     const cvcField = page.field(CVV, { id: 'cvc' });
     page.context.document = page.rootOf([cardField, cvcField]);
     const calls = [];
     const t = makeRegistry({ chrome: { scripting: pageScripting(page, calls) } });
-    t.registry.note(7, [CARD_NUMBER, CVV, PASSWORD]);
-    t.advance(TTL + 1000);
-    await flush();
-    const asked = calls.filter((call) => call.args[0] === 'holds');
-    check(asked.length === 1 && asked[0].target.tabId === 7 && JSON.stringify(asked[0].target.frameIds) === '[0]'
-        && asked[0].args[2].length === 3,
-    '30 minutes after the fill, the tab\'s top frame is asked which of the values it still shows');
-    check(t.registry.scrub(7, { snapshot }).snapshot === hiddenSnapshot && t.registry.scrubFrame({ id: 1, payload: { snapshot } }).payload.snapshot === hiddenSnapshot,
-      'a card number and security code still in their fields stay hidden past 30 minutes, for the tab and in an MCP frame');
-    check(t.registry.scrub(7, { v: PASSWORD }).v === PASSWORD && !t.registry.valuesForPage(7).includes(PASSWORD),
-      'a value the page no longer shows is forgotten');
-    check(t.repeats.size === 1 && t.timers.size === 1, 'the worker stays awake while it holds the rest, and the next check is set');
-    // The worker's clock moved on with no timer fired yet.
-    t.clock.now += TTL * 2;
-    check(t.registry.scrub(7, { snapshot }).snapshot === hiddenSnapshot && t.registry.hasAny() === true,
-      'past its time, a value counts until the page check answers');
-    await flush();
-    check(t.registry.scrub(7, { v: CVV }).v === '[hidden]', 'and still shown, it keeps counting');
-    cardField.value = '';
+    t.registry.note(7, [CARD_NUMBER, CVV, PASSWORD], PAGE_ORIGIN);
+    cardField.value = '•••• 1111';
     cvcField.value = '';
-    t.advance(TTL + 1000);
+    for (let i = 0; i < 6; i += 1) {
+      t.advance(TTL + 1000);
+      await flush();
+      t.registry.hasAny();
+    }
+    t.clock.now += TTL * 100;
     await flush();
-    check(t.registry.hasAny() === false && t.repeats.size === 0 && t.timers.size === 0,
-      'once the page shows them no more, they are forgotten and the worker may sleep again');
+    check(calls.length === 0 && t.registry.hasAny() === true && t.timers.size === 0,
+      'hours later, with no field holding them, the values are still kept, and the page is never asked what it shows');
+    cardField.value = CARD_NUMBER;
+    cvcField.value = CVV;
+    check(t.registry.scrub(7, { snapshot }).snapshot === hiddenSnapshot && t.registry.scrubFrame({ id: 1, payload: { snapshot } }).payload.snapshot === hiddenSnapshot,
+      'shown again, the card number and security code read as [hidden], for the tab and in an MCP frame');
+    const token = await t.registry.maskForCapture(7);
+    check(!!token && dots(cardField) && dots(cvcField), 'a screenshot draws them as dots');
+    await t.registry.unmaskAfterCapture(7, token);
+    const refusal = await t.registry.attributeWriteRefusal(7, '#ccnum', 'type');
+    check(refusal && refusal.errorCode === 'vault_field_protected', 'and set_attribute on the field is refused');
+    t.registry.forgetTab(7);
+    check(t.registry.hasAny() === false && t.repeats.size === 0 && t.registry.scrub(7, { snapshot }).snapshot === snapshot,
+      'closing the tab forgets them, and the worker may sleep again');
   }
-  {
-    let mode = 'removed';
-    const scripting = {
-      async executeScript() {
-        if (mode === 'removed') throw new Error('Frame with ID 0 was removed.');
-        if (mode === 'restricted') throw new Error('Cannot access a chrome:// URL');
-        if (mode === 'gone') throw new Error('No tab with id: 8.');
-        if (mode === 'hang') return new Promise(() => {});
-        return [{ result: [0] }];
-      },
-    };
-    const t = makeRegistry({ chrome: { scripting } });
-    // Looked at without the scrub, which would count as finding them.
-    const held = () => t.registry.valuesForPage(8).includes(PASSWORD);
-    t.registry.note(8, [PASSWORD]);
-    t.advance(TTL + 1000);
-    await flush();
-    const nextAt = Math.min(...[...t.timers.values()].map((timer) => timer.at));
-    check(held() && nextAt - t.clock.now === SecretRegistry.RECHECK_MS,
-      'a page that could not be checked keeps its values, and is asked again a minute later');
-    mode = 'hang';
-    t.advance(SecretRegistry.RECHECK_MS);
-    await flush();
-    check(held(), 'while a check has not answered, the values count');
-    t.advance(10000);
-    await flush();
-    check(held() && t.timers.size === 1,
-      'a check with no answer in 10 seconds counts as not made, and is asked again');
-    mode = 'restricted';
-    t.advance(SecretRegistry.RECHECK_MS);
-    await flush();
-    check(!held(), 'a page Chrome keeps scripts off shows nothing, so its values go');
-    t.registry.note(8, [PASSWORD]);
-    mode = 'gone';
-    t.advance(TTL + 1000);
-    await flush();
-    check(t.registry.hasAny() === false, 'a tab that is gone forgets its values');
-  }
+
+  console.log('\n--- page calls carry values only into pages of the origin they were filled on ---');
   {
     const page = makePage();
-    page.context.document = page.rootOf([]);
+    const cardField = page.field(CARD_NUMBER, { id: 'ccnum' });
+    page.context.document = page.rootOf([cardField]);
+    const urls = { 7: PAGE_ORIGIN + '/checkout', 8: 'https://other.example/', 9: PAGE_ORIGIN + '/account' };
+    const navigation = {
+      async getFrame({ tabId, frameId }) {
+        if (frameId !== 0) throw new Error('only the top frame is asked for');
+        if (!urls[tabId]) throw new Error('No tab with id: ' + tabId + '.');
+        return { frameId: 0, url: urls[tabId], documentId: 'doc-' + tabId + '-' + urls[tabId].length };
+      },
+    };
     const calls = [];
-    const t = makeRegistry({ chrome: { scripting: pageScripting(page, calls) } });
-    t.registry.note(9, [PASSWORD, LONG_PASSWORD]);
-    t.advance(TTL - 60000);
-    t.registry.scrub(9, { text: 'shown ' + PASSWORD });
-    t.registry.scrubFrame({ id: 'f', payload: { text: LONG_PASSWORD } });
-    t.advance(120000);
-    await flush();
-    check(calls.length === 0 && t.registry.valuesForPage(9).includes(PASSWORD) && t.registry.valuesForPage(9).includes(LONG_PASSWORD),
-      'a value the scrub finds in a result counts for 30 minutes more, with no page check (for its tab, or any tab from an MCP frame)');
-    t.advance(TTL);
-    await flush();
-    check(calls.length === 1 && t.registry.hasAny() === false, 'one no result shows, on a page that no longer holds it, is forgotten at its time');
+    const t = makeRegistry({ chrome: { scripting: pageScripting(page, calls), webNavigation: navigation } });
+    t.registry.note(7, [CARD_NUMBER, CVV, PASSWORD], PAGE_ORIGIN);
+    const sent = (tabId) => calls.filter((call) => call.target.tabId === tabId && call.args[0] !== 'unmask');
+    check(await t.registry.maskForCapture(8) === null && sent(8).length === 0,
+      'a capture of a tab on another origin is not sent the values filled into this one, and its page is not called');
+    urls[7] = 'https://other.example/away';
+    check(await t.registry.maskForCapture(7) === null && await t.registry.recheckAfterCapture(7, 'token') === 0
+        && await t.registry.attributeWriteRefusal(7, '#ccnum', 'type') === null && sent(7).length === 0,
+    'once the tab itself shows another origin, its page is sent nothing either');
+    check(t.registry.hasAny() === true && t.registry.scrub(7, { v: CVV }).v === '[hidden]', 'and the values are kept, and still scrubbed from what tools return');
+    urls[7] = PAGE_ORIGIN + '/checkout';
+    const token = await t.registry.maskForCapture(7);
+    const mask = sent(7)[0];
+    check(!!token && mask && JSON.stringify(mask.target) === JSON.stringify({ tabId: 7, documentIds: ['doc-7-29'] })
+        && mask.args[2].length === 3 && mask.args[4] === PAGE_ORIGIN,
+    'back on the origin, the values go to the very document Chrome names as the top frame, with the origin they are for');
+    await t.registry.unmaskAfterCapture(7, token);
+    const unmask = calls.find((call) => call.args[0] === 'unmask');
+    check(unmask && unmask.args[2] === null && JSON.stringify(unmask.target.frameIds) === '[0]', 'putting the dots back carries no value');
+    await t.registry.maskForCapture(9);
+    const other = sent(9)[0];
+    check(other && other.args[2].includes(CARD_NUMBER) && other.args[2].includes(PASSWORD) && !other.args[2].includes(CVV),
+      'another tab on the same origin gets the long values, not the short ones');
+    t.registry.note(8, ['4321'], 'https://other.example');
+    calls.length = 0;
+    await t.registry.maskForCapture(8);
+    check(sent(8).length === 1 && JSON.stringify(sent(8)[0].args[2]) === '["4321"]', 'a tab gets only what was filled on its page\'s origin');
+    check(await t.registry.maskForCapture(10) === null, 'a tab that is gone has nothing to hide');
+    t.registry.note(9, ['ownpin'], null);
+    urls[9] = 'https://third.example/';
+    calls.length = 0;
+    await t.registry.maskForCapture(9);
+    check(sent(9).length === 1 && JSON.stringify(sent(9)[0].args[2]) === '["ownpin"]', 'a value noted with no origin goes only to its own tab, on any page');
+
+    const blind = makeRegistry({ chrome: { scripting: pageScripting(page), webNavigation: undefined } });
+    blind.registry.note(7, [PASSWORD], PAGE_ORIGIN);
+    check(await blind.registry.maskForCapture(7).then(() => false, () => true),
+      'a capture where FSB cannot tell which page the tab shows is refused, not sent the values');
+    const fromTab = [];
+    const byTab = makeRegistry({ chrome: { scripting: pageScripting(page, fromTab), webNavigation: undefined, tabs: { get: async () => ({ url: PAGE_ORIGIN + '/x' }) } } });
+    byTab.registry.note(7, [PASSWORD], PAGE_ORIGIN);
+    await byTab.registry.maskForCapture(7);
+    check(fromTab.length === 1 && JSON.stringify(fromTab[0].target.frameIds) === '[0]' && fromTab[0].args[4] === PAGE_ORIGIN,
+      'with no webNavigation, the tab\'s URL tells the origin, and the page checks it again before it acts');
+  }
+
+  console.log('\n--- the scrub stays linear on long numbers and runs of backslashes ---');
+  {
+    const { registry } = makeRegistry();
+    registry.note(7, [CARD_NUMBER, CVV, PASSWORD, '482913'], PAGE_ORIGIN);
+    const timed = (fn) => { const start = process.hrtime.bigint(); const out = fn(); return { out, ms: Number(process.hrtime.bigint() - start) / 1e6 }; };
+    const array = JSON.stringify(new Array(50000).fill(737));
+    const arrayRun = timed(() => registry.scrub(7, array));
+    check(array.length >= 200000 && arrayRun.ms < 150 && !/\b737\b/.test(arrayRun.out) && JSON.parse(arrayRun.out).every((v) => v === '[hidden]'),
+      'a 200 KB JSON array of the security code is scrubbed in ' + arrayRun.ms.toFixed(1) + ' ms (under 150), every entry hidden, still JSON');
+    const nested = JSON.stringify({ r: JSON.stringify({ list: new Array(2000).fill(1), cvc: 737 }) });
+    check(JSON.parse(JSON.parse(registry.scrub(7, nested)).r).cvc === '[hidden]', 'one inside a JSON string gets the escaped quote, after a long array');
+    const slashes = '\\'.repeat(100000);
+    const slashRun = timed(() => registry.scrub(7, slashes + '"737"'));
+    check(slashRun.ms < 150 && slashRun.out === slashes + '"[hidden]"', '100 000 backslashes take ' + slashRun.ms.toFixed(1) + ' ms (under 150), and the value after them is still hidden');
+    check(registry.scrub(7, 'x \\"737\\" y') === 'x \\"[hidden]\\" y' && registry.scrub(7, 'x \\\\\\"737\\\\\\" y') === 'x \\\\\\"[hidden]\\\\\\" y'
+        && registry.scrub(7, 'a\\\\"737" b') === 'a\\\\"[hidden]" b',
+    'quotes escaped once or twice, and a plain quote after an escaped backslash, still match');
+    let threw = null;
+    const digits = timed(() => { try { return registry.scrub(7, '4'.repeat(10000000)); } catch (error) { threw = error; return null; } });
+    check(threw === null && typeof digits.out === 'string', 'a string of ten million digits is scrubbed without throwing (' + digits.ms.toFixed(0) + ' ms)');
   }
 }
 
@@ -1420,7 +1480,7 @@ async function checkAttributeRefusal() {
 
   const calls = [];
   const t = makeRegistry({ chrome: { scripting: pageScripting(page, calls) } });
-  t.registry.note(41, [PASSWORD, '4321']);
+  t.registry.note(41, [PASSWORD, '4321'], PAGE_ORIGIN);
   const refusals = {};
   for (const attribute of ['type', 'style', 'value', ' TYPE ', 'class', 'aria-label']) {
     refusals[attribute] = await t.registry.attributeWriteRefusal(41, '#pw', attribute);
@@ -1436,7 +1496,7 @@ async function checkAttributeRefusal() {
   check(calls.every((call) => JSON.stringify(call.target.frameIds) === '[0]'), 'the check runs in the tab\'s top frame only');
   check(await t.registry.attributeWriteRefusal(41, '#user', 'type') === null && await t.registry.attributeWriteRefusal(7, '#pw', 'style') !== null
       && await t.registry.attributeWriteRefusal(7, '#pin', 'style') === null,
-  'a field holding no filled value may change; a long value counts on every tab, a short one only where it was filled');
+  'a field holding no filled value may change; a long value counts on every tab on its origin, a short one only where it was filled');
   const failing = makeRegistry({ chrome: { scripting: { async executeScript() { throw new Error('No frame'); } } } }).registry;
   failing.note(41, PASSWORD);
   check(await failing.attributeWriteRefusal(41, '#pw', 'type') === null, 'a page that cannot be asked is left to the screenshot\'s own masking');

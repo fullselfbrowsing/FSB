@@ -463,10 +463,14 @@ check('the September 29 archive carries no nested i18n markers',
   // The read guard decides by value: FSB removes what it filled from every
   // tool result and screenshot, whichever field holds it, so a page that
   // swaps or unmasks the field changes nothing. These pins followed the
-  // earlier node-tracking wording until that guard was retired, and the
-  // 30-minute limit until values were kept for as long as the tab still
-  // shows them; a short value is hidden where it stands alone, not inside
-  // longer text a script writes, and screenshots dot page text too.
+  // earlier node-tracking wording until that guard was retired, the
+  // 30-minute limit until values were kept while the tab showed them, and
+  // that until a page that took a value away and showed it again (Back, a
+  // checkout step) got it back in clear: values are now kept until the tab
+  // closes or the vault is reset, and screenshots dot them only on pages of
+  // the origin they were filled on, where FSB sends them. A short value is
+  // hidden where it stands alone, not inside longer text a script writes,
+  // and screenshots dot page text too.
   check('the read guard is described as built: removal by value from results and screenshots, the short-value limit, and [hidden]',
     guard.includes('removes every value it filled from what its tools return and from screenshots it takes, by matching the value itself') &&
       guard.includes('(a security code or short PIN only where it stands alone, not inside longer text)') && guard.includes('[hidden]') &&
@@ -474,10 +478,10 @@ check('the September 29 archive carries no nested i18n markers',
       guard.includes('whichever field holds the value by then'),
     'autoPasswords.li.7 must say what the read guard covers');
   check('screenshots dot those fields for the capture only, attribute writes are refused, the values stay in memory, and the sheet guard holds',
-    guard.includes('fields and page text holding one are drawn as dots and put back right after') &&
+    guard.includes('fields and page text holding one, on pages of the same origin as the one it was filled on, are drawn as dots and put back right after') &&
       guard.includes('cannot change the type, style or value attribute of such a field') &&
-      guard.includes('kept only in memory, for as long as the tab still shows them, and are forgotten when it closes') &&
-      !guard.includes('30 minutes') &&
+      guard.includes('kept only in memory, until the tab closes or you reset the vault') &&
+      !guard.includes('30 minutes') && !guard.includes('still shows them') &&
       guard.includes('cannot click, type or take screenshots'),
     'autoPasswords.li.7 must describe screenshots, attribute writes, how long the values are kept, and the sheet guard');
   check('the read guard names what it cannot stop: the page and its scripts, and transformed values',

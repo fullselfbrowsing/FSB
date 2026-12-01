@@ -14766,8 +14766,9 @@ async function fillCredentialsOnPage(tabId, login, domData, expectedOrigin) {
 async function fillCredentialsOnPageDirect(tabId, { expectedOrigin, usernameSelector, passwordSelector, submitSelector, username, password }) {
   const originChanged = { success: false, originChanged: true, error: 'The page changed before the credential fill' };
   if (!expectedOrigin) return { success: false, error: 'Credentials can only be filled on http(s) pages' };
-  // Noted before it can reach the page (vault/secret-registry.js).
-  globalThis.fsbSecretRegistry?.note?.(tabId, [password]);
+  // Noted, with the origin it fills, before it can reach the page
+  // (vault/secret-registry.js).
+  globalThis.fsbSecretRegistry?.note?.(tabId, [password], expectedOrigin);
   try {
     const tab = await chrome.tabs.get(tabId);
     if (fsbReplayOrigin(tab && tab.url) !== expectedOrigin) return originChanged;
