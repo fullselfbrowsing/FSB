@@ -233,6 +233,20 @@
     return true;
   }
 
+  // Fields holding a secret FSB filled from the vault are drawn as dots.
+  // A page script may have taken the dots off, or a field holding a filled
+  // value may not have been met yet (one in a shadow root), so every
+  // frame's content script draws them again before a capture
+  // (content/utils.js maskFilledSecrets). Runs in the content scripts'
+  // world; frames without FSB's content script have nothing to draw.
+  function secretMaskScript() {
+    try {
+      const fsb = globalThis.FSB;
+      if (fsb && typeof fsb.maskFilledSecrets === 'function') return fsb.maskFilledSecrets();
+    } catch (_error) { /* the capture goes on */ }
+    return 0;
+  }
+
   async function settleScript(waitMs) {
     if (document.fonts && document.fonts.ready) {
       await Promise.race([
@@ -540,6 +554,12 @@
       }
 
       try {
+        await bounded(scripting.executeScript({ target: { tabId: targetTabId, allFrames: true }, func: secretMaskScript, args: [] }));
+      } catch (error) {
+        if (error === expiredError) throw error;
+      }
+
+      try {
         await bounded(executeScript(scripting, targetTabId, settleScript, [params.wait_ms]));
       } catch (error) {
         // An unsettled page still yields the live frame; a missed deadline ends the capture.
@@ -663,7 +683,7 @@
   root.FsbScreenshotCapture = api;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = Object.assign({}, api, {
-      _test: { overlayInstallScript, overlayRemoveScript, elementRectScript }
+      _test: { overlayInstallScript, overlayRemoveScript, elementRectScript, secretMaskScript }
     });
   }
 })(typeof globalThis !== 'undefined' ? globalThis : self);

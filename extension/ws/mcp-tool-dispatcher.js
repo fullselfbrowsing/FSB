@@ -3701,16 +3701,29 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
     // scripts' world, so the content script's record of the fields a vault
     // fill filled decides (content/utils.js isSecretField): a filled field
     // stays hidden after the page turns it into a plain text field or drops
-    // its dots. Every password box, and a field drawn as dots
+    // its dots, and so does a new field the page puts in its place holding
+    // the filled value. Every password box, and a field drawn as dots
     // (-webkit-text-security), count too, which is all that marks a field
-    // where FSB's content script is not loaded.
+    // where FSB's content script is not loaded; buildChangeReport keeps a
+    // field hidden on both sides once it reads as hidden on one.
     function isSecretInput(el) {
       if (!el || typeof el.tagName !== 'string') return false;
       try {
         const fsb = typeof window !== 'undefined' ? window.FSB : null;
         if (fsb && typeof fsb.isSecretField === 'function' && fsb.isSecretField(el)) return true;
       } catch (_) { /* no content script record here */ }
-      if (String(el.type || '').toLowerCase() === 'password') return true;
+      // A password box seen here stays secret once the page makes it a text
+      // field, even if the content script loads only afterwards: it keeps
+      // the same record (content/utils.js seenPasswordBoxes).
+      let seen = null;
+      try {
+        seen = window.__fsbSeenPasswordBoxes || (window.__fsbSeenPasswordBoxes = new WeakSet());
+      } catch (_) { seen = null; }
+      if (String(el.type || '').toLowerCase() === 'password') {
+        if (seen) seen.add(el);
+        return true;
+      }
+      if (seen && seen.has(el)) return true;
       try {
         return !!(el.style && typeof el.style.getPropertyValue === 'function'
           && el.style.getPropertyValue('-webkit-text-security'));
@@ -3818,16 +3831,29 @@ function _fsbHarvestStopInPage(token) {
     // scripts' world, so the content script's record of the fields a vault
     // fill filled decides (content/utils.js isSecretField): a filled field
     // stays hidden after the page turns it into a plain text field or drops
-    // its dots. Every password box, and a field drawn as dots
+    // its dots, and so does a new field the page puts in its place holding
+    // the filled value. Every password box, and a field drawn as dots
     // (-webkit-text-security), count too, which is all that marks a field
-    // where FSB's content script is not loaded.
+    // where FSB's content script is not loaded; buildChangeReport keeps a
+    // field hidden on both sides once it reads as hidden on one.
     function isSecretInput(el) {
       if (!el || typeof el.tagName !== 'string') return false;
       try {
         const fsb = typeof window !== 'undefined' ? window.FSB : null;
         if (fsb && typeof fsb.isSecretField === 'function' && fsb.isSecretField(el)) return true;
       } catch (_) { /* no content script record here */ }
-      if (String(el.type || '').toLowerCase() === 'password') return true;
+      // A password box seen here stays secret once the page makes it a text
+      // field, even if the content script loads only afterwards: it keeps
+      // the same record (content/utils.js seenPasswordBoxes).
+      let seen = null;
+      try {
+        seen = window.__fsbSeenPasswordBoxes || (window.__fsbSeenPasswordBoxes = new WeakSet());
+      } catch (_) { seen = null; }
+      if (String(el.type || '').toLowerCase() === 'password') {
+        if (seen) seen.add(el);
+        return true;
+      }
+      if (seen && seen.has(el)) return true;
       try {
         return !!(el.style && typeof el.style.getPropertyValue === 'function'
           && el.style.getPropertyValue('-webkit-text-security'));
