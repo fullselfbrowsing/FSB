@@ -195,9 +195,12 @@
   // the page copies the value into it. So the values FSB filled on this
   // page are kept here too, with the value each filled field holds now
   // (an edit, the user's or FSB's own typing, replaces the field's earlier
-  // one), and any field that holds one counts as filled from the moment
-  // FSB meets it (holdsKey). The page holds those values anyway; they go
-  // with this document.
+  // one), and a field the page gives one counts as filled from the
+  // moment FSB meets it (holdsKey). A field that holds one only because it
+  // was typed into (the user's typing, FSB's, a fill of the username) reads
+  // as hidden while it holds it, and what it holds afterwards is not
+  // followed, so other fields do not turn hidden through it (typedHere).
+  // The page holds those values anyway; they go with this document.
   // A password box FSB has seen stays secret after the page makes it a text
   // field, so a password the user typed is not read back either, and the
   // value it holds now is followed the same way, into a field that only
@@ -244,6 +247,11 @@
   const shortHolders = [];
   const shortHolderOf = new WeakMap();
   const MAX_SHORT_HOLDERS = 32;
+  // The value each ordinary field last got through its own input event
+  // (typedHere), and the ones FSB draws as dots only while they hold a
+  // filled value they were typed into.
+  const typedValues = new WeakMap();
+  const chanceMasked = new WeakSet();
   // The masked fields, held weakly, so the dots can be drawn again.
   const maskedFields = [];
   const maskedSet = new WeakSet();
@@ -356,13 +364,18 @@
     return key !== null && keys.has(key);
   }
 
+  // Whether the field holds the value its own last input event left in it.
+  function typedHere(element) {
+    return typedValues.has(element) && typedValues.get(element) === element.value;
+  }
+
   // Whether a field the page gave a short number takes the place of a
   // field in keys that held it and has left the page: it has that field's
   // id, its name or its parent.
   function takesPlaceOf(element, keys) {
     if (shortHolders.length === 0) return false;
     const key = shortNumberKey(element.value);
-    if (key === null) return false;
+    if (key === null || typedHere(element)) return false;
     const id = String(element.id || '');
     const name = String(element.name || '');
     const parent = element.parentNode || null;
@@ -375,6 +388,15 @@
           || (parent && record.parent && record.parent.deref() === parent)) return true;
     }
     return false;
+  }
+
+  function hasFocus(element) {
+    try {
+      const root = typeof element.getRootNode === 'function' ? element.getRootNode() : document;
+      return !!root && root.activeElement === element;
+    } catch (_error) {
+      return false;
+    }
   }
 
   // From the moment this script loads, every edit to a filled field or a
@@ -396,6 +418,11 @@
       } else if (seenPasswordBoxes.has(field) || isPasswordBox(field)) {
         seenPasswordBoxes.add(field);
         followLatest(field, seenKeys);
+      } else if (event.isTrusted === true || hasFocus(field)) {
+        // Typed into, not given its value by a page script: a value it
+        // shares with a secret field it holds by chance.
+        typedValues.set(field, field.value);
+        if (chanceMasked.has(field)) isFilledSecret(field);
       }
     }, true);
   }
@@ -460,8 +487,26 @@
   // filled field), joins the record and is drawn as dots.
   function adoptFilledField(element) {
     filledSecrets.add(element);
+    chanceMasked.delete(element);
     keepMasked(element);
     followLatest(element, filledKeys);
+  }
+
+  // A field typed into that holds a filled value by chance is drawn as
+  // dots only while it holds one.
+  function maskByChance(element) {
+    chanceMasked.add(element);
+    if (element.value) drawDots(element);
+  }
+
+  function unmaskByChance(element) {
+    chanceMasked.delete(element);
+    if (!wearsFsbDots(element)) return;
+    try {
+      element.style.removeProperty('-webkit-text-security');
+    } catch (_error) {
+      // The page froze the element's style.
+    }
   }
 
   /** Whether a field holds a secret FSB filled from the vault. */
@@ -473,8 +518,21 @@
       return true;
     }
     if (!isValueField(element)) return false;
-    if (holdsKey(element, filledKeys) || takesPlaceOf(element, filledKeys)
-        || (element.value && wearsFsbDots(element))) {
+    if (holdsKey(element, filledKeys)) {
+      if (typedHere(element)) maskByChance(element);
+      else adoptFilledField(element);
+      return true;
+    }
+    if (takesPlaceOf(element, filledKeys)) {
+      adoptFilledField(element);
+      return true;
+    }
+    // Its dots were drawn only while it held a filled value by chance.
+    if (chanceMasked.has(element)) {
+      unmaskByChance(element);
+      return false;
+    }
+    if (element.value && wearsFsbDots(element)) {
       adoptFilledField(element);
       return true;
     }
@@ -491,8 +549,13 @@
     if (!element || typeof element !== 'object') return false;
     if (isFilledSecret(element)) return true;
     if (!isValueField(element)) return false;
-    if (isPasswordBox(element) || seenPasswordBoxes.has(element) || holdsKey(element, seenKeys)
-        || takesPlaceOf(element, seenKeys)) {
+    let seen = isPasswordBox(element) || seenPasswordBoxes.has(element);
+    if (!seen && holdsKey(element, seenKeys)) {
+      // Typed into, it holds a password box's value by chance.
+      if (typedHere(element)) return true;
+      seen = true;
+    }
+    if (seen || takesPlaceOf(element, seenKeys)) {
       seenPasswordBoxes.add(element);
       followLatest(element, seenKeys);
       return true;
