@@ -284,7 +284,9 @@ async function checkMerge() {
   const edited = (await engine.openFile(Buffer.from(exported.file, 'base64'), { password: EXPORT_PASSWORD })).db;
   const entry = engine.findEntry(edited, own.id);
   entry.fields.set('Password', swContext.kdbxweb.ProtectedValue.fromString('pw-own-newer'));
-  entry.times.lastModTime = new (vm.runInContext('Date', swContext))(clock.now + 86400000);
+  // A day after the stored copy's own time, which saveLogin takes from the
+  // real clock (vault-model.js touch), so the copy is newer on any date.
+  entry.times.lastModTime = new (vm.runInContext('Date', swContext))(entry.times.lastModTime.getTime() + 86400000);
   const newer = await importDb(h, edited);
   const afterNewer = engine.findEntry(await storedDb(h), own.id);
   const historyPasswords = (item) => item.history.map((old) => old.fields.get('Password').getText());
