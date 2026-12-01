@@ -13,7 +13,8 @@
 // with a stand-in select, and checks that:
 //   - a request resolves by option value, then visible text, then text or
 //     label with letter case ignored, each text step only when it names one
-//     option (several that share a value count as one);
+//     option (several that share a value count as one, and of those the one
+//     already selected is chosen, so naming it again changes nothing);
 //   - a request that names no single option changes nothing, sends no event
 //     and lists what the select offers;
 //   - success is reported only when the select holds the chosen option after
@@ -296,6 +297,25 @@ test('options that repeat one text and one value count as one option', async () 
   assert.equal(folded.success, true, folded.error);
   assert.equal(folded.matchedBy, 'text-ignoring-case');
   assert.equal(lower.selectedIndex, 1);
+});
+
+test('naming a repeated entry whose later copy is selected changes nothing', async () => {
+  // The page selected the copy in the main list (a template that marks the
+  // matching option selected). Moving to the top copy would send a change
+  // event for the same value, and a handler could clear a dependent field.
+  const countries = [{ value: '', text: 'Country' }, { value: 'US', text: 'United States' }, { value: 'AF', text: 'Afghanistan' }, { value: 'US', text: 'United States' }];
+  for (const [value, matchedBy] of [['United States', 'text'], ['united states', 'text-ignoring-case'], ['US', 'value']]) {
+    const select = makeSelect(countries, { selectedIndex: 3 });
+    const { selectOption, calls } = load({ page: { '#country': select } });
+    const result = await selectOption({ selector: '#country', value });
+    assert.equal(result.success, true, `${value}: ${result.error}`);
+    assert.equal(result.alreadyInState, true, value);
+    assert.equal(result.matchedBy, matchedBy, value);
+    assert.equal(result.selectedValue, 'US', value);
+    assert.equal(select.selectedIndex, 3, `${value}: the selected copy stays selected`);
+    assert.deepEqual(select.events, [], `${value}: no change event is sent`);
+    assert.equal(calls.settles, 0, `${value}: nothing to wait for`);
+  }
 });
 
 test('a request no option matches is refused, lists the options and leaves the select alone', async () => {

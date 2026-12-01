@@ -1703,8 +1703,10 @@ function quoteSelectOptions(entries, withValues = false) {
  * when it names one option: several matches count as one when they share a
  * value, since the select submits the same either way (a list that repeats an
  * entry, such as a country shown again at the top); matches with different
- * values are refused. A text request skips the value step, and an index must
- * be the position of an existing option.
+ * values are refused. Of options that share the value, the one the select
+ * already holds is chosen, else the first, so naming the current selection
+ * again changes nothing. A text request skips the value step, and an index
+ * must be the position of an existing option.
  *
  * @param {HTMLSelectElement} select - The select to search
  * @param {Object} params - Tool parameters; value, index or text names the option
@@ -1737,13 +1739,19 @@ function resolveSelectOption(select, params) {
   const requested = String(params[requestedBy]);
   const wanted = normalizeOptionText(requested);
 
+  // Of options that all carry one value, the one the select already holds,
+  // else the first. Choosing another copy would move the selection and send a
+  // change event without changing what the select submits, and a page handler
+  // may clear a field that depends on it.
+  const heldOrFirst = (matches) => matches.find(entry => entry.option && entry.option.selected === true) || matches[0];
+
   if (requestedBy === 'value') {
-    const byValue = entries.find(entry => entry.value === requested);
-    if (byValue) return { choice: byValue, requestedBy, matchedBy: 'value' };
+    const byValue = entries.filter(entry => entry.value === requested);
+    if (byValue.length > 0) return { choice: heldOrFirst(byValue), requestedBy, matchedBy: 'value' };
   }
 
   // The option several matches name when they all share one value, else null.
-  const sameValue = (matches) => (matches.every(entry => entry.value === matches[0].value) ? matches[0] : null);
+  const sameValue = (matches) => (matches.every(entry => entry.value === matches[0].value) ? heldOrFirst(matches) : null);
 
   const byText = entries.filter(entry => entry.text === wanted);
   if (byText.length > 0) {
