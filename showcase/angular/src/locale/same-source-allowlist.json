@@ -521,27 +521,7 @@
       "reason": "brand, package, or CLI name"
     },
     {
-      "id": "phantomStream.nav.brand.aria",
-      "sourceSha256": "83139e1a42a4c7033286d67f1c732d7067ea620fd6dbf5c5fb0df845d8b33e4a",
-      "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "phantomStream.nav.lattice",
-      "sourceSha256": "4864e5af58e7bc8a61c79ea22e20bf6b9bbab4f7f3e92baf158c8674265a05de",
-      "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "phantomStream.nav.github",
-      "sourceSha256": "279cbb2b5f3a267259fcc23b953486f34ef3feec8441f1f8ac6ee2470b95ad43",
-      "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "phantomStream.mobile.lattice",
-      "sourceSha256": "4864e5af58e7bc8a61c79ea22e20bf6b9bbab4f7f3e92baf158c8674265a05de",
-      "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "phantomStream.mobile.github",
+      "id": "phantomStream.hero.github",
       "sourceSha256": "279cbb2b5f3a267259fcc23b953486f34ef3feec8441f1f8ac6ee2470b95ad43",
       "reason": "brand, package, or CLI name"
     },
