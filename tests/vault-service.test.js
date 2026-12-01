@@ -41,7 +41,8 @@
  *      restarts; a new notice when a file saved after the fallback does
  *      not open either, even if the first was seen only after that save;
  *      a rewrap that keeps the damaged file), the settings the
- *      first saves turn on, the idle lock (and session keys wiped after a
+ *      first saves turn on and how they meet the MCP settings tool, which
+ *      may only turn them off, the idle lock (and session keys wiped after a
  *      look), raising the PIN key's cost, saves right after a PIN change
  *      or cost raise, and the default instance.
  *   5. FSB's Vault page: the edit forms (stored text, no secret, a card
@@ -1671,6 +1672,56 @@ async function checkAutoOn() {
   check(saved.ok && sameJson(saved.turnedOn, []), 'a setting that cannot be written does not fail the save');
 }
 
+// The MCP settings tool and the vault's first saves move the same two keys.
+// enableLogin and enableSavedPayments are oneway in FsbSettingsSchema: MCP
+// may turn them off, never on. Turning one on at the first save is the
+// person's own action, not MCP's, so it still happens; an MCP write that
+// turns it off afterwards sticks like any other. Each MCP write here is the
+// one the mcp:set-setting route makes: planWrite over the stored values,
+// then the plan's patch written to chrome.storage.local.
+async function checkAutoOnMeetsMcpSettings() {
+  console.log('\n--- the first saves and the MCP settings tool ---');
+  const schema = require(path.join(__dirname, '..', 'extension', 'config', 'config.js')).FsbSettingsSchema;
+  check(schema.get('enableLogin').cls === 'oneway' && schema.get('enableLogin').safe === false
+      && schema.get('enableSavedPayments').cls === 'oneway' && schema.get('enableSavedPayments').safe === false,
+    'both settings are oneway for MCP, safe only when off');
+  const harness = makeHarness({ local: { enableLogin: false, enableSavedPayments: false } });
+  const vault = harness.service;
+  const local = harness.chrome.storage.local;
+  const mcpWrite = async (key, raw) => {
+    const plan = schema.planWrite(key, raw, Object.fromEntries(local.data), {});
+    if (plan.ok === true && Object.keys(plan.patch).length > 0) await local.set(plan.patch);
+    return plan;
+  };
+
+  const early = await mcpWrite('enableLogin', 'true');
+  check(early.ok === false && early.code === 'SETTING_PROTECTED_KEY' && local.data.get('enableLogin') === false,
+    'before any save, MCP cannot turn Auto-Login on');
+  await vault.setup('123456');
+  const first = plain(await vault.saveLogin('https://example.com', { username: 'ann', password: 'pw-ann' }));
+  check(sameJson(first.turnedOn, ['enableLogin']) && local.data.get('enableLogin') === true,
+    'the first login still turns Auto-Login on: a save is the person\'s action, not MCP\'s');
+  check(sameJson(plain(await vault.status()).autoOn, ['enableLogin']), 'and the Vault page is told so');
+  const restated = await mcpWrite('enableLogin', 'true');
+  check(restated.ok === true && sameJson(restated.changed, []), 'MCP re-stating it on changes nothing');
+  const off = await mcpWrite('enableLogin', 'false');
+  check(off.ok === true && local.data.get('enableLogin') === false, 'MCP may turn it off');
+  check(sameJson(plain(await vault.status()).autoOn, []), 'the Vault page no longer says FSB turned it on');
+  check(sameJson(plain(await vault.saveLogin('https://example.org', { username: 'ann', password: 'pw-ann' })).turnedOn, [])
+      && local.data.get('enableLogin') === false, 'a later save leaves it off');
+  const again = await mcpWrite('enableLogin', 'true');
+  check(again.ok === false && again.code === 'SETTING_PROTECTED_KEY' && local.data.get('enableLogin') === false,
+    'and MCP cannot turn it back on');
+
+  const card = plain(await vault.saveCard({ cardNumber: '4242424242424242', expiryMonth: '1', expiryYear: '2030' }));
+  check(sameJson(card.turnedOn, ['enableSavedPayments']) && local.data.get('enableSavedPayments') === true,
+    'the first card turns saved cards on after MCP turned Auto-Login off');
+  const cardsOff = await mcpWrite('enableSavedPayments', 'false');
+  check(cardsOff.ok === true && local.data.get('enableSavedPayments') === false
+      && sameJson(plain(await vault.saveCard({ cardNumber: '5555555555554444', expiryMonth: '2', expiryYear: '2031' })).turnedOn, [])
+      && local.data.get('enableSavedPayments') === false, 'MCP turning saved cards off sticks through the next card');
+}
+
 async function checkIdleLock() {
   console.log('\n--- idle lock ---');
   const harness = makeHarness();
@@ -1796,6 +1847,7 @@ async function main() {
   await checkFailedWrites();
   await checkGenerationFallback();
   await checkAutoOn();
+  await checkAutoOnMeetsMcpSettings();
   await checkIdleLock();
   await checkKdfUpgrade();
   await checkDefaultInstance();
