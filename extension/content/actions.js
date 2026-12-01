@@ -5412,7 +5412,9 @@ const tools = {
       const error = `${selector} is a ${role} built with role="${role}" rather than a native checkbox or radio input, so check_box cannot set it and nothing was changed. `
         + `It shows ${state === null ? 'no aria-checked state' : `aria-checked="${state}"`}. To change it, click ${selector}, then confirm its aria-checked state.`;
       actionRecorder.record(null, 'toggleCheckbox', params, { selectorTried: selectors[0], selectorUsed: selector, elementFound: true, elementDetails: captureElementDetails(element), success: false, error, duration: Date.now() - startTime });
-      return { success: false, outcome: 'failed', mayHaveExecuted: false, action: 'toggleCheckbox', selector, error };
+      // The code gives the refusal its own heading and next action on the MCP
+      // server; without it the message reads as a page that moved.
+      return { success: false, errorCode: 'TOGGLE_NOT_NATIVE', outcome: 'failed', mayHaveExecuted: false, action: 'toggleCheckbox', selector, error };
     }
 
     actionRecorder.record(null, 'toggleCheckbox', params, { selectorTried: selectors[0], selectorUsed: null, elementFound: false, success: false, error: lastAttemptError || 'Toggle had no effect with any available selector', diagnostic: generateDiagnostic('noEffect', { selector: selectors[0] }), duration: Date.now() - startTime });

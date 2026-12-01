@@ -62,6 +62,7 @@ const LAYER_LABELS = {
   nameNeedsConfirmation: 'Target name matched a control that can commit',
   optionNotFound: 'Option not found',
   optionAmbiguous: 'Option matched more than one choice',
+  toggleNotNative: 'Checkbox or switch built without a native input',
 } as const;
 
 // Phase 66.1: the extension writes every SETTING_ sentence, Allowed clause and
@@ -103,6 +104,10 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   // extension lists the options the select offers in the error text.
   'OPTION_NOT_FOUND',
   'OPTION_AMBIGUOUS',
+  // check_box reached a checkbox, radio button or switch built from ARIA
+  // roles, which it cannot set; nothing was dispatched. The extension names
+  // the control and its state in the error text.
+  'TOGGLE_NOT_NATIVE',
 ]);
 
 type LayerLabel = typeof LAYER_LABELS[keyof typeof LAYER_LABELS];
@@ -380,6 +385,12 @@ function buildLayeredDetail(
         detected: LAYER_LABELS.optionAmbiguous,
         why: errorMsg || 'More than one option matches that text, so nothing was changed.',
         nextAction: 'Nothing was changed. Retry with the value of the option you mean, or with its full visible text.',
+      };
+    case 'TOGGLE_NOT_NATIVE':
+      return {
+        detected: LAYER_LABELS.toggleNotNative,
+        why: errorMsg || 'The target is a checkbox, radio button or switch built from ARIA roles, which check_box cannot set, so nothing was changed.',
+        nextAction: 'Nothing was changed. Click the control with the ref or selector named above, then read its state to confirm it.',
       };
     case 'TAB_NOT_FOREGROUND':
       return {

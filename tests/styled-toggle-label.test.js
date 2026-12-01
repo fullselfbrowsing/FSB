@@ -15,6 +15,8 @@
 //     input's checked state changed as intended;
 //   - an input with no visible label is still refused, and nothing else about
 //     the visibility rule changed;
+//   - check_box leaves a checkbox, radio button or switch built from ARIA
+//     roles untouched, and its refusal reaches the host under its own heading;
 //   - a visible checkbox is listed and acted on as before.
 //
 // Node 20 compatible; binds no port.
@@ -896,6 +898,23 @@ test('check_box on a switch built from ARIA changes nothing and says to click it
   assert.equal(fallback.success, true, JSON.stringify(fallback));
   assert.equal(box.checked, true);
   assert.deepEqual(notify.events, []);
+});
+
+test('the refusal of a switch built from ARIA reaches the host under its own heading, not as a navigation', async () => {
+  const { pathToFileURL } = require('node:url');
+  const { mapFSBError } = await import(pathToFileURL(path.join(repoRoot, 'mcp', 'build', 'errors.js')).href);
+  const ctx = loadContentScripts();
+  const notify = ctx.el('div', { id: 'notify', role: 'switch', 'aria-checked': 'false', tabindex: '0' }, ['Notifications']);
+  ctx.append(notify);
+
+  const refused = (await ctx.execute('toggleCheckbox', { selector: '#notify' })).result;
+  assert.equal(refused.errorCode, 'TOGGLE_NOT_NATIVE');
+  const text = mapFSBError(refused).content[0].text;
+  assert.match(text, /^Detected: Checkbox or switch built without a native input\n/);
+  assert.match(text, /\nWhy: #notify is a switch built with role="switch".*To change it, click #notify, then confirm its aria-checked state\.\n/);
+  assert.match(text, /\nNext action: Nothing was changed\. Click the control with the ref or selector named above, then read its state to confirm it\.$/);
+  assert.equal(text.includes('Page navigation'), false, 'nothing moved, so the host is not told it did');
+  assert.equal(/retry/i.test(text), false, 'a retried check_box would be refused the same way');
 });
 
 test('a disabled styled control is refused before its label is clicked', async () => {
