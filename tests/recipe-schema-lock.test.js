@@ -42,7 +42,7 @@ const TOOL_DEFS_PATH = path.join(REPO_ROOT, 'mcp', 'ai', 'tool-definitions.cjs')
 // tests/tool-definitions-parity.test.js:52 / capability-mcp-surface.test.js. The
 // recipe-rot work must NOT move this (no tool-definitions edit this phase).
 const EXPECTED_NON_TRIGGER_REGISTRY_HASH =
-  '8a7928d6f036a6bc51d03d0aeb1aa951cf2d39b60f3dab2a7ddbc1b7ac95ca94';
+  'a76c1e4a35f59dbd07c739cabd93b32e9cb10fabbee8b383006b0496ba169058';
 
 // The four trigger tools sit IN TOOL_REGISTRY but are excluded from the frozen
 // non-trigger baseline (mirrors tool-definitions-parity.test.js:35/132).

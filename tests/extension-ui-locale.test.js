@@ -169,7 +169,7 @@ check(
   'mcp/src/types.ts is byte-stable'
 );
 check(
-  sha256('extension/ai/tool-definitions.js') === '4fd0beeb8baca5e4c8fb502afd1fc412feaa242c3832e92aabca20b47639ebdd',
+  sha256('extension/ai/tool-definitions.js') === '60ac70c0052f1a8be8dac47fc0d13d420d3a145f8b0a0f6c6dfe9b058a87905f',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

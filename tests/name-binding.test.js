@@ -1043,6 +1043,17 @@ test('the journal keeps the binding outcome of an action', () => {
   assert.equal(refused.candidateCount, 3);
 });
 
+test('the autopilot click schema describes text as a name that binds one element', () => {
+  const definitions = require('../extension/ai/tool-definitions.js');
+  const click = definitions.getToolByName('click');
+  const textParam = click.inputSchema.properties.text.description;
+  for (const description of [click.description, textParam]) {
+    assert.doesNotMatch(description, /first visible/i, 'no first-match claim');
+    assert.match(description, /candidate refs/);
+  }
+  assert.doesNotMatch(textParam, /substring/i);
+});
+
 test('the suite runs once in the npm test chain and the refinements command list', () => {
   const pkg = JSON.parse(read('package.json'));
   const command = 'node tests/name-binding.test.js';
