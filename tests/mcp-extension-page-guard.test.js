@@ -13,6 +13,10 @@
  * 2. extension/background.js executeCDPToolDirectUnlocked: native input,
  *    typing and capture refuse a tab whose page is an extension page, whoever
  *    asks (MCP or autopilot).
+ * 3. Both hold beside the vault sheet guard (fsbVaultFill.sheetGuard). FSB's
+ *    credential sheet is an extension frame inside a web tab, not an
+ *    extension tab, so the sheet guard protects that tab and the
+ *    extension-page guard still refuses extension pages while a sheet asks.
  *
  * Node 20-safe: fake chrome only; no ports, no global WebSocket.
  */
@@ -169,6 +173,45 @@ async function run() {
   attached = 0;
   const allowed = await execute({ tool: 'cdpClickAt', params: { x: 1, y: 1 } }, 22);
   check(attached === 1 && !(allowed && allowed.errorCode === 'restricted_active_tab'), 'a click on a web page still reaches the debugger');
+
+  console.log('\n--- the vault sheet guard and the extension-page guard both hold ---');
+  // Tab 30 is a web page where FSB's credential sheet asks the user: refused
+  // as vault-fill.js refuses while a sheet asks (tools that act, and
+  // capture_screenshot). Every other tab is free.
+  const SHEET_TAB = 30;
+  tabs.set(SHEET_TAB, { id: SHEET_TAB, url: 'https://shop.example/login', active: false, windowId: 1 });
+  shownUrl.set(SHEET_TAB, 'https://shop.example/login');
+  const guarded = [];
+  global.fsbVaultFill = {
+    sheetGuard(tabId, tool, readOnly) {
+      guarded.push({ tabId, tool });
+      if (tabId !== SHEET_TAB || (readOnly === true && tool !== 'capture_screenshot')) return null;
+      return { success: false, errorCode: 'vault_sheet_open', error: 'FSB is asking the user something on this tab (its vault sheet); ' + tool + ' waits until they answer' };
+    }
+  };
+  global.FsbScreenshotCapture = { capture: async () => ({ success: true, dataUrl: 'data:image/png;base64,' }) };
+  global.resolveAgentTabOrError = async (agentId, payload) => ({ success: true, tabId: payload.tabId, skipGate: true });
+  const shot = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:capture-screenshot', payload: { agentId: 'agent_guard', tabId: SHEET_TAB } });
+  check(shot && shot.errorCode === 'vault_sheet_open', `capture_screenshot of the tab where the sheet asks is refused by the sheet guard (got ${shot && shot.errorCode})`);
+  calls.update.length = 0;
+  const navAway = await dispatcher.dispatchMcpToolRoute({ tool: 'navigate', params: { url: 'ui/control_panel.html', agentId: 'agent_guard', tabId: SHEET_TAB }, payload: {} });
+  check(navAway && navAway.errorCode === 'restricted_active_tab' && calls.update.length === 0,
+    'navigate from that tab to the Control Panel is still refused as an extension page');
+  calls.bind.length = 0;
+  const claim = await dispatcher.dispatchMcpToolRoute({ tool: 'switch_tab', params: { tabId: 9, agentId: 'agent_guard', active: true }, payload: {} });
+  check(claim && claim.errorCode === 'restricted_active_tab' && calls.bind.length === 0,
+    'switch_tab to the Control Panel is still refused while a sheet asks elsewhere');
+  guarded.length = 0;
+  const otherShot = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:capture-screenshot', payload: { agentId: 'agent_guard', tabId: 22 } });
+  check(otherShot && otherShot.errorCode !== 'vault_sheet_open' && guarded.some((entry) => entry.tabId === 22),
+    'the sheet guard is asked about another web tab and leaves it alone');
+  attached = 0;
+  const underSheet = await execute({ tool: 'cdpClickAt', params: { x: 1, y: 1 } }, SHEET_TAB);
+  check(attached === 1 && !(underSheet && underSheet.errorCode === 'restricted_active_tab'),
+    'the CDP executor judges the tab by its web URL, not the sheet frame in it, so the sheet guard upstream is that tab\'s protection');
+  delete global.fsbVaultFill;
+  delete global.FsbScreenshotCapture;
+  delete global.resolveAgentTabOrError;
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   process.exit(failed > 0 ? 1 : 0);
