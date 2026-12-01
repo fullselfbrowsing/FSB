@@ -484,23 +484,62 @@ function checkScrubForms() {
 function checkRecordingScrub() {
   console.log('\n--- page recordings: the same scrub, string by string ---');
   const { registry } = makeRegistry();
-  const chunk = [{ seq: 4, t0: 737, events: [{ t: 737, payload: { mutations: [
-    { op: 'attr', nid: 737, attr: 'value', value: PASSWORD },
-    { op: 'text', nid: 123456, text: CVV },
-    { op: 'text', nid: 9, text: 'code ' + OTP },
-  ] } }] }];
+  // As the capture kit (dist/content/page-recorder-capture.js) writes them:
+  // node ids are strings numbered from 1 up, with a nodeIds list beside a
+  // snapshot or an added subtree; times, sizes and offsets are numbers.
+  const chunk = [{ seq: 4, t0: 737, events: [
+    { t: 737, type: 'ext:dom-snapshot', payload: { html: '<p>x</p>', nodeIds: ['736', '737', '738'], bodyNid: 'body',
+      frames: [{ frameNid: '737', htmlNid: '737', bodyNid: '737', nodeIds: ['737'], html: '<input value="' + CVV + '">' }],
+      shadowRoots: [{ hostNid: '737', nodeIds: ['737'], html: '' }], scrollY: 737, streamSessionId: 'stream_737', snapshotId: 737 } },
+    { t: 738, type: 'ext:dom-mutations', payload: { streamSessionId: 'stream_737', snapshotId: 737, mutations: [
+      { op: 'value', nid: '737', value: PASSWORD },
+      { op: 'attr', nid: '737', attr: 'value', val: CVV },
+      { op: 'text', nid: '123456', text: CVV },
+      { op: 'text', nid: '9', text: 'code ' + OTP },
+      { op: 'add', parentNid: '737', beforeNid: '737', html: '<input name="sc" value="' + CVV + '">', nodeIds: ['737', '739'] },
+      { op: 'rm', nid: '737' },
+      { op: 'style-source', sourceId: '737', text: CVV },
+    ] } },
+  ] }];
   check(registry.scrubRecording(5, chunk) === chunk, 'with nothing filled, a recording passes untouched');
   registry.note(5, [PASSWORD, CVV, OTP]);
   const out = registry.scrubRecording(5, chunk);
-  const ops = out[0].events[0].payload.mutations;
-  check(ops[0].value === '[hidden]' && ops[1].text === '[hidden]' && ops[2].text === 'code [hidden]',
-    'strings in a recording are scrubbed as in a tool result');
-  check(out[0].t0 === 737 && out[0].events[0].t === 737 && ops[0].nid === 737 && ops[1].nid === 123456,
-    'its numbers (node ids, times) are left alone, even one equal to a filled code');
-  check(registry.scrub(5, { n: 737 }).n === '[hidden]', 'while scrub still hides such a number in a tool result');
-  check(chunk[0].events[0].payload.mutations[0].value === PASSWORD, 'the chunk handed in is not changed');
+  const snapshot = out[0].events[0].payload;
+  const ops = out[0].events[1].payload.mutations;
+  check(ops[0].value === '[hidden]' && ops[1].val === '[hidden]' && ops[2].text === '[hidden]' && ops[3].text === 'code [hidden]'
+    && ops[6].text === '[hidden]',
+    'strings in a recording are scrubbed as in a tool result: a field\'s value, an attribute, text');
+  check(ops[0].nid === '737' && ops[1].nid === '737' && ops[2].nid === '123456' && ops[5].nid === '737'
+    && ops[4].parentNid === '737' && ops[4].beforeNid === '737' && ops[4].nodeIds.join() === '737,739' && ops[6].sourceId === '737',
+    'node ids, which the kit writes as strings, are left alone, even one equal to a filled code');
+  check(snapshot.nodeIds.join() === '736,737,738' && snapshot.frames[0].frameNid === '737' && snapshot.frames[0].htmlNid === '737'
+    && snapshot.frames[0].bodyNid === '737' && snapshot.frames[0].nodeIds[0] === '737' && snapshot.shadowRoots[0].hostNid === '737'
+    && snapshot.shadowRoots[0].nodeIds[0] === '737' && snapshot.streamSessionId === 'stream_737',
+    'and so is a snapshot\'s nodeIds list, its frames\' and shadow roots\' ids, and the stream id, at any depth');
+  check(out[0].t0 === 737 && out[0].events[0].t === 737 && snapshot.snapshotId === 737 && snapshot.scrollY === 737,
+    'its numbers (times, the snapshot id, scroll offsets) are left alone');
+  check(snapshot.frames[0].html === '<input value="[hidden]">' && ops[4].html === '<input name="sc" value="[hidden]">',
+    'while a short value in its own quotes in a frame\'s or an added subtree\'s HTML is hidden');
+  check(registry.scrub(5, { n: 737 }).n === '[hidden]', 'scrub still hides such a number in a tool result');
+  check(chunk[0].events[1].payload.mutations[0].value === PASSWORD, 'the chunk handed in is not changed');
   check(registry.scrubRecording(6, [{ text: CVV }])[0].text === CVV && registry.scrubRecording(6, [{ text: PASSWORD }])[0].text === '[hidden]',
     'on another tab\'s recording a short value stays and a long one is hidden');
+
+  // An id equal to a filled value is no hit, so it does not keep the value
+  // alive: with no page to ask, it goes 30 minutes after its fill.
+  const t = makeRegistry();
+  t.registry.note(5, CVV);
+  t.advance(SecretRegistry.TTL_MS - 60000);
+  const ids = [{ events: [{ t: 1, payload: { nodeIds: ['736', '737'], mutations: [{ op: 'rm', nid: '737' }] } }] }];
+  check(t.registry.scrubRecording(5, ids) === ids, 'a recording whose ids alone equal a filled code passes untouched');
+  t.advance(60001);
+  check(t.registry.scrubRecording(5, [{ text: CVV }])[0].text === CVV, 'and the code is forgotten when its time is up');
+  const u = makeRegistry();
+  u.registry.note(5, CVV);
+  u.advance(SecretRegistry.TTL_MS - 60000);
+  u.registry.scrubRecording(5, [{ text: CVV }]);
+  u.advance(60001);
+  check(u.registry.scrubRecording(5, [{ text: CVV }])[0].text === '[hidden]', 'while text that shows it keeps it, as in a tool result');
 }
 
 function checkRegistryLifetime() {

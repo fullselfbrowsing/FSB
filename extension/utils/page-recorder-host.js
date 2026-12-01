@@ -281,8 +281,11 @@
   // value with every secret FSB filled into tabId hidden, as the read guard
   // hides them from tool results (vault/secret-registry.js scrubRecording): a
   // password or card number in a field the recorder's own patterns do not
-  // take for a secret, or a page that shows the value as text. null when the
-  // scrub failed, so nothing unscrubbed is written.
+  // take for a secret, or a page that shows the value as text. The capture
+  // kit's own node ids (strings such as "737") and snapshot and stream ids
+  // are left as they are, as are its times and sizes, so a short PIN equal
+  // to one of them changes nothing. null when the scrub failed, so nothing
+  // unscrubbed is written.
   function scrubbed(tabId, value) {
     var registry = _deps.secrets();
     if (!registry || typeof registry.scrubRecording !== 'function') return value;

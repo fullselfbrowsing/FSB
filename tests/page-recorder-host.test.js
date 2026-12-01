@@ -541,9 +541,11 @@ function secretRegistry() {
   });
 }
 
-function mutationChunk(seq, t, mutations, html) {
-  const events = [{ t, type: 'ext:dom-mutations', payload: { mutations } }];
-  if (html) events.push({ t: t + 1, type: 'ext:dom-snapshot', payload: { html, streamSessionId: 's', snapshotId: 737 } });
+// As the capture kit (dist/content/page-recorder-capture.js) writes them:
+// node ids are strings numbered from 1 up, listed in a snapshot's nodeIds.
+function mutationChunk(seq, t, mutations, html, nodeIds) {
+  const events = [{ t, type: 'ext:dom-mutations', payload: { mutations, streamSessionId: 'stream_1', snapshotId: 1 } }];
+  if (html) events.push({ t: t + 1, type: 'ext:dom-snapshot', payload: { html, nodeIds, bodyNid: 'body', streamSessionId: 'stream_1', snapshotId: 1 } });
   return { trackId: 'ignored', segment: 99, seq, t0: t, t1: t + 1, keyframe: false, bytes: 80, events };
 }
 
@@ -560,11 +562,12 @@ test('secrets FSB filled into a tab never reach its recording', async () => {
     await port.send({
       type: 'batch', seq: 1, recordingId: start.recordingId, bytes: 80,
       chunks: [mutationChunk(1, clock, [
-        { op: 'attr', nid: 737, attr: 'value', value: PASSWORD },
-        { op: 'text', nid: 12, text: CVV },
-        { op: 'text', nid: 13, text: 'Card 4111 1111 1111 1111 on file' },
-        { op: 'text', nid: 14, text: 'Qty 737 items' }
-      ], '<form><input name="sc" value="737"><p>' + PASSWORD + '</p></form>')]
+        { op: 'value', nid: '737', value: PASSWORD },
+        { op: 'text', nid: '12', text: CVV },
+        { op: 'text', nid: '13', text: 'Card 4111 1111 1111 1111 on file' },
+        { op: 'text', nid: '14', text: 'Qty 737 items' },
+        { op: 'attr', nid: '737', attr: 'value', val: CVV }
+      ], '<form><input name="sc" value="737"><p>' + PASSWORD + '</p></form>', ['736', '737', '738'])]
     });
     await port.send({ type: 'marker', kind: 'progress', data: { label: 'Typed ' + PASSWORD }, t: clock });
     const chunks = await store.readTrackChunks(start.recordingId, 'primary');
@@ -575,9 +578,12 @@ test('secrets FSB filled into a tab never reach its recording', async () => {
     assert.equal(mutations[0].value, '[hidden]', 'a filled value in a field the patterns miss is hidden');
     assert.equal(mutations[1].text, '[hidden]', 'a short value standing alone is hidden on the tab it was filled on');
     assert.equal(mutations[3].text, 'Qty 737 items', 'a short value inside longer text is left, as in tool results');
-    assert.equal(mutations[0].nid, 737, 'numbers are the recording\'s own node ids and stay');
+    assert.equal(mutations[4].val, '[hidden]', 'and so is the attribute the page mirrors it into');
+    assert.deepEqual(mutations.map((op) => op.nid), ['737', '12', '13', '14', '737'],
+      'node ids, strings in the kit, stay as they are, even one equal to the filled code');
     const snapshot = chunks[1].events[1].payload;
-    assert.equal(snapshot.snapshotId, 737);
+    assert.deepEqual(snapshot.nodeIds, ['736', '737', '738'], 'so the snapshot\'s list of ids does not tell the code by its place');
+    assert.equal(snapshot.snapshotId, 1);
     assert.ok(!snapshot.html.includes('"737"') && snapshot.html.includes('[hidden]'), 'a quoted short value in an HTML snapshot is hidden');
     assert.equal(chunks[1].trackId, 'primary', 'the host still stamps its own track');
     await tick(5);

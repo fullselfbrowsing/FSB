@@ -57,7 +57,8 @@
  *
  * Page recordings (utils/page-recorder-host.js) keep every chunk and
  * marker a recorded tab sends only as scrubRecording leaves it: the same
- * rules, string by string, the recording's own numbers aside.
+ * rules, string by string, with the recording's own node ids, snapshot and
+ * stream ids, and its numbers (times, sizes, scroll offsets) left alone.
  *
  * Screenshots: just before a capture, every field on the tab whose value
  * the scrub would hide, and every element whose text shows one (a card
@@ -121,6 +122,14 @@
   // arguments as an object (Gemini's functionResponse.response and
   // functionCall.args, a tool_use block's input): all of it is content.
   const REQUEST_PAYLOAD = new Set(['response', 'args', 'input']);
+  // A page recording's own identity fields (the capture kit in
+  // dist/content/page-recorder-capture.js): node ids, which are strings
+  // numbered from 1 up ("737"), the nodeIds list beside a snapshot or an
+  // added subtree, and the snapshot, stream and style source ids. A short
+  // PIN equal to one of them is not taken for the value: hiding the id
+  // would tell the value by its place in the sequence, and break playback.
+  const RECORDING_PROTOCOL = new Set(['nid', 'parentNid', 'beforeNid', 'nodeIds', 'bodyNid', 'htmlNid',
+    'hostNid', 'frameNid', 'snapshotId', 'streamSessionId', 'sourceId']);
   // An opening quote a short value stands in, closed by the same quote:
   // plain, backslash-escaped (inside a JSON string), or an HTML entity.
   const QUOTE_SOURCE = /\\*["'`]|&quot;|&#0*3[49];|&#[xX]0*2[27];|&apos;/.source;
@@ -362,8 +371,8 @@
   // A number is a value written without quotes: one equal to a filled
   // value reads as HIDDEN, a short one only on the tab it was filled on,
   // so a count or a size elsewhere is not taken for a PIN. A page
-  // recording's numbers are its own node ids, times and sizes, never text
-  // a page shows, so they are left alone there (keepNumbers).
+  // recording's numbers are its own times, sizes and scroll offsets, never
+  // text a page shows, so they are left alone there (keepNumbers).
   function scrubNumber(value, matcher) {
     if (matcher.keepNumbers === true) return value;
     if (typeof value === 'number' && (!Number.isInteger(value) || value < 0)) return value;
@@ -1086,15 +1095,18 @@
      * A page recording's chunks or markers from tabId on their way to the
      * store (utils/page-recorder-host.js), scrubbed as scrub does, string
      * by string: an HTML snapshot, a text node, an attribute or a field's
-     * value. Numbers are left as they are, as they are the recording's own
-     * node ids, times and sizes, and one equal to a short PIN or security
-     * code must not break it.
+     * value. The recording's own identity fields (RECORDING_PROTOCOL: node
+     * ids, which are strings, and snapshot and stream ids) and its numbers
+     * (times, sizes, scroll offsets) are left as they are, so one equal to
+     * a short PIN or security code neither gives the value away by its
+     * place among the ids nor breaks playback, and does not keep the value
+     * alive (refresh) as a hit would.
      */
     function scrubRecording(tabId, value) {
       const matcher = matcherFor(tabId);
       if (!matcher) return value;
       matcher.keepNumbers = true;
-      const out = scrubDeep(value, matcher, new Map(), 0, '', null, null);
+      const out = scrubDeep(value, matcher, new Map(), 0, '', null, RECORDING_PROTOCOL);
       refresh(tabId, matcher.found);
       return out;
     }
