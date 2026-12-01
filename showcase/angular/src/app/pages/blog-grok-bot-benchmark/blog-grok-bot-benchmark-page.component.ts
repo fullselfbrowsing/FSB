@@ -11,7 +11,7 @@ import {
   signal,
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink, Scroll } from '@angular/router';
 
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import ONLINE_MIND2WEB from '../../core/seo/online-mind2web.json';
@@ -190,6 +190,7 @@ export class BlogGrokBotBenchmarkPageComponent implements OnInit, OnDestroy {
   private readonly localeId = inject(LOCALE_ID);
   private readonly pageJsonLd = inject(PageJsonLdService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly router = inject(Router);
 
   private chartObserver?: IntersectionObserver;
   private sectionObserver?: IntersectionObserver;
@@ -213,6 +214,19 @@ export class BlogGrokBotBenchmarkPageComponent implements OnInit, OnDestroy {
   readonly pagePath = new URL(buildLocaleUrl(this.localeId, ROUTE_PATH)).pathname;
   readonly active = signal<SectionId>(SECTION_IDS[0]);
   readonly copied = signal(false);
+
+  /* Opening a section link (shared, bookmarked, reloaded) loads the page with a #id, but the
+     router scrolls to the top after every forward navigation, which cancels the browser's own
+     jump. Back/forward restores carry a position and are left to the router. */
+  private readonly sectionLinks = this.router.events.subscribe((event) => {
+    if (!(event instanceof Scroll) || event.position || !isSectionId(event.anchor)) return;
+    const id = event.anchor;
+    // This subscriber sees the event before the router's own scroll-to-top, so go after it.
+    queueMicrotask(() => {
+      this.doc.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' });
+      this.active.set(id);
+    });
+  });
 
   constructor() {
     afterNextRender(() => {
@@ -246,6 +260,7 @@ export class BlogGrokBotBenchmarkPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.sectionLinks.unsubscribe();
     this.chartObserver?.disconnect();
     this.sectionObserver?.disconnect();
     clearTimeout(this.copiedTimer);
@@ -370,6 +385,10 @@ function difficultyLabel(id: string): string {
 function asWinner(value: string): Winner {
   if (value === 'fsb' || value === 'tie' || value === 'native') return value;
   throw new Error(`Unknown benchmark winner: ${value}`);
+}
+
+function isSectionId(value: string | null): value is SectionId {
+  return value !== null && (SECTION_IDS as readonly string[]).includes(value);
 }
 
 function formatInt(locale: string, value: number): string {

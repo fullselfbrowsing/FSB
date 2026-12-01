@@ -24,16 +24,16 @@
     "lastmod": "2026-11-12"
   },
   "/lattice": {
-    "hash": "87040694f4fb0670b49704149a073d5febdb378d37b31633ffc0c10afa7659e4",
-    "lastmod": "2026-10-22"
+    "hash": "73688f2d124923dda2a2c953a0bf0d880d81c5d2cc8e0ae4abb4125bb75dae52",
+    "lastmod": "2026-12-01"
   },
   "/concierge": {
-    "hash": "1b86672d33005728183ba4bcc36373fa385aa0b4a62e0137cfa7f396c5f98b68",
-    "lastmod": "2026-10-22"
+    "hash": "b582032f30e6ed0c147b65e40d3b56f59358dbf7ca3faecb6402d4b48ac12a93",
+    "lastmod": "2026-12-01"
   },
   "/phantom-stream": {
-    "hash": "fb0b815a2e8883a34e935e5b85b051ead9a1da16cbd22f48e0720643e4adceae",
-    "lastmod": "2026-11-15"
+    "hash": "4161180015c1974dd8e2ce8fb199f00f7d6030e4499794de52c31be933c4fe82",
+    "lastmod": "2026-12-01"
   },
   "/prometheus": {
     "hash": "7dd781b084b20bc2090ac41df92f1ca13e261e6cdd6aec0711a66617811c13f0",
@@ -48,7 +48,7 @@
     "lastmod": "2026-12-01"
   },
   "/blog/grok-bot-benchmark": {
-    "hash": "7cd9b42ef24b5725a1f29393091b162515d953886a5716914d289be7e3f16cf5",
+    "hash": "750b206f440104613ef310c59ce84a378d937ceab37bce526723d8808d18f3b2",
     "lastmod": "2026-12-01"
   }
 }

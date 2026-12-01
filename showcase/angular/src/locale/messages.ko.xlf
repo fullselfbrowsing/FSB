@@ -117,6 +117,18 @@
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
           <context context-type="linenumber">4,5</context>
         </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
+          <context context-type="linenumber">432,433</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
+          <context context-type="linenumber">354,355</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
+          <context context-type="linenumber">351,352</context>
+        </context-group>
       </trans-unit>
       <trans-unit id="shell.footer.col.project.title" datatype="html">
         <source>Project</source>
@@ -3563,7 +3575,7 @@
         <target state="translated">Grok Bot이 FSB를 자신의 브라우저와 비교한 벤치마크 | FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">226</context>
+          <context context-type="linenumber">240</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.meta.description" datatype="html">
@@ -3571,7 +3583,7 @@
         <target state="translated">Grok Bot이 같은 작업에서 FSB와 자신의 스크린샷 브라우저를 실행하고, 유의사항을 포함한 모든 수치를 공개했습니다. 카테고리별 결과를 차트와 함께 보여 줍니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">227</context>
+          <context context-type="linenumber">241</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.extraction" datatype="html">
@@ -3579,7 +3591,7 @@
         <target state="translated">추출</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">340</context>
+          <context context-type="linenumber">355</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.navigation" datatype="html">
@@ -3587,7 +3599,7 @@
         <target state="translated">탐색</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">341</context>
+          <context context-type="linenumber">356</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.forms" datatype="html">
@@ -3595,7 +3607,7 @@
         <target state="translated">양식</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">342</context>
+          <context context-type="linenumber">357</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.dynamic" datatype="html">
@@ -3603,7 +3615,7 @@
         <target state="translated">동적</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">343</context>
+          <context context-type="linenumber">358</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.signedIn" datatype="html">
@@ -3611,7 +3623,7 @@
         <target state="translated">로그인</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">344</context>
+          <context context-type="linenumber">359</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.all" datatype="html">
@@ -3619,7 +3631,7 @@
         <target state="translated">전체 작업</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">345</context>
+          <context context-type="linenumber">360</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.difficulty.easy" datatype="html">
@@ -3627,7 +3639,7 @@
         <target state="translated">쉬움</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">346</context>
+          <context context-type="linenumber">361</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.difficulty.medium" datatype="html">
@@ -3635,7 +3647,7 @@
         <target state="translated">보통</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">347</context>
+          <context context-type="linenumber">362</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.difficulty.hard" datatype="html">
@@ -3643,7 +3655,7 @@
         <target state="translated">어려움</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">348</context>
+          <context context-type="linenumber">363</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.unit.seconds" datatype="html">
@@ -3651,7 +3663,7 @@
         <target state="translated"><x id="amount" equiv-text="amount"/>초</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">419</context>
+          <context context-type="linenumber">438</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
@@ -3663,7 +3675,7 @@
         <target state="translated"><x id="amount" equiv-text="amount"/>개 동작</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">424</context>
+          <context context-type="linenumber">443</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.unit.ratio" datatype="html">
@@ -3671,7 +3683,7 @@
         <target state="translated"><x id="success" equiv-text="done"/>/<x id="runs" equiv-text="total"/>건</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">430</context>
+          <context context-type="linenumber">449</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
@@ -3683,7 +3695,7 @@
         <target state="translated">내장 <x id="missed" equiv-text="missed"/>/<x id="trials" equiv-text="trials"/>회 실패</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">491</context>
+          <context context-type="linenumber">510</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.delta.missed" datatype="html">
@@ -3691,7 +3703,7 @@
         <target state="translated">내장 <x id="missed" equiv-text="missedRuns"/>회 실패</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">519</context>
+          <context context-type="linenumber">538</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.delta.time" datatype="html">
@@ -3699,7 +3711,7 @@
         <target state="translated">시간 <x id="pct" equiv-text="timeSaved"/> 단축</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">527</context>
+          <context context-type="linenumber">546</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.delta.actions" datatype="html">
@@ -3707,7 +3719,7 @@
         <target state="translated">동작 <x id="pct" equiv-text="fewerActions"/> 감소</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">535</context>
+          <context context-type="linenumber">554</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.index.intro" datatype="html">
@@ -4795,7 +4807,7 @@
         <target state="translated">지원</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">430,432</context>
+          <context context-type="linenumber">430,431</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.title" datatype="html">
@@ -4803,7 +4815,7 @@
         <target state="translated">프로젝트</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">433,434</context>
+          <context context-type="linenumber">434,435</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.github" datatype="html">
@@ -4811,7 +4823,7 @@
         <target state="translated">GitHub</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">434,435</context>
+          <context context-type="linenumber">435,436</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.issues" datatype="html">
@@ -4819,7 +4831,7 @@
         <target state="translated">Issues</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">435,436</context>
+          <context context-type="linenumber">436,437</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.releaseNotes" datatype="html">
@@ -4827,7 +4839,7 @@
         <target state="translated">릴리스 노트</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">436,437</context>
+          <context context-type="linenumber">437,438</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.license" datatype="html">
@@ -4835,7 +4847,7 @@
         <target state="translated">MIT 라이선스</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">437,438</context>
+          <context context-type="linenumber">438,439</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.project.stats" datatype="html">
@@ -4843,7 +4855,7 @@
         <target state="translated">통계</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">438,440</context>
+          <context context-type="linenumber">439,441</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.research.title" datatype="html">
@@ -4851,7 +4863,7 @@
         <target state="translated">연구</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">441,442</context>
+          <context context-type="linenumber">442,443</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.research.lattice" datatype="html">
@@ -4859,7 +4871,7 @@
         <target state="translated">Lattice</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">442,443</context>
+          <context context-type="linenumber">443,444</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.research.concierge" datatype="html">
@@ -4867,7 +4879,7 @@
         <target state="translated">Concierge</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">443,444</context>
+          <context context-type="linenumber">444,445</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.research.phantomStream" datatype="html">
@@ -4875,7 +4887,7 @@
         <target state="translated">PhantomStream</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">444,445</context>
+          <context context-type="linenumber">445,446</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.research.prometheus" datatype="html">
@@ -4883,7 +4895,7 @@
         <target state="translated">Prometheus</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">445,447</context>
+          <context context-type="linenumber">446,448</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.community.title" datatype="html">
@@ -4891,7 +4903,7 @@
         <target state="translated">커뮤니티</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">448,449</context>
+          <context context-type="linenumber">449,450</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.community.x" datatype="html">
@@ -4899,7 +4911,7 @@
         <target state="translated">X</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">450</context>
+          <context context-type="linenumber">451</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.community.discord" datatype="html">
@@ -4907,7 +4919,7 @@
         <target state="translated">Discord</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">450,451</context>
+          <context context-type="linenumber">451,452</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.footer.community.sitemaps" datatype="html">
@@ -4915,7 +4927,7 @@
         <target state="translated">사이트맵</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.html</context>
-          <context context-type="linenumber">451,455</context>
+          <context context-type="linenumber">452,456</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.og.imageAlt" datatype="html">
@@ -8719,7 +8731,7 @@
         <target state="translated">지원</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">352,354</context>
+          <context context-type="linenumber">352,353</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.title" datatype="html">
@@ -8727,7 +8739,7 @@
         <target state="translated">프로젝트</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">355,356</context>
+          <context context-type="linenumber">356,357</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.github" datatype="html">
@@ -8735,7 +8747,7 @@
         <target state="translated">GitHub</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">356,357</context>
+          <context context-type="linenumber">357,358</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.issues" datatype="html">
@@ -8743,7 +8755,7 @@
         <target state="translated">이슈</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">357,358</context>
+          <context context-type="linenumber">358,359</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.releaseNotes" datatype="html">
@@ -8751,7 +8763,7 @@
         <target state="translated">릴리스 노트</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">358,359</context>
+          <context context-type="linenumber">359,360</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.license" datatype="html">
@@ -8759,7 +8771,7 @@
         <target state="translated">MIT 라이선스</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">359,360</context>
+          <context context-type="linenumber">360,361</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.project.stats" datatype="html">
@@ -8767,7 +8779,7 @@
         <target state="translated">통계</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">360,362</context>
+          <context context-type="linenumber">361,363</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.research.title" datatype="html">
@@ -8775,7 +8787,7 @@
         <target state="translated">연구</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">363,364</context>
+          <context context-type="linenumber">364,365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.research.lattice" datatype="html">
@@ -8783,7 +8795,7 @@
         <target state="translated">Lattice</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">364,365</context>
+          <context context-type="linenumber">365,366</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.research.concierge" datatype="html">
@@ -8791,7 +8803,7 @@
         <target state="translated">Concierge</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">365,366</context>
+          <context context-type="linenumber">366,367</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.research.phantomStream" datatype="html">
@@ -8799,7 +8811,7 @@
         <target state="translated">PhantomStream</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">366,367</context>
+          <context context-type="linenumber">367,368</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.research.prometheus" datatype="html">
@@ -8807,7 +8819,7 @@
         <target state="translated">Prometheus</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">367,369</context>
+          <context context-type="linenumber">368,370</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.community.title" datatype="html">
@@ -8815,7 +8827,7 @@
         <target state="translated">커뮤니티</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">370,371</context>
+          <context context-type="linenumber">371,372</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.community.x" datatype="html">
@@ -8823,7 +8835,7 @@
         <target state="translated">X</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">372</context>
+          <context context-type="linenumber">373</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.community.discord" datatype="html">
@@ -8831,7 +8843,7 @@
         <target state="translated">Discord</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">372,373</context>
+          <context context-type="linenumber">373,374</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.footer.community.sitemaps" datatype="html">
@@ -8839,7 +8851,7 @@
         <target state="translated">사이트맵</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.html</context>
-          <context context-type="linenumber">373,376</context>
+          <context context-type="linenumber">374,377</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.og.imageAlt" datatype="html">
@@ -10711,7 +10723,7 @@
         <target state="translated">지원</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">349,351</context>
+          <context context-type="linenumber">349,350</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.title" datatype="html">
@@ -10719,7 +10731,7 @@
         <target state="translated">프로젝트</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">352,353</context>
+          <context context-type="linenumber">353,354</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.github" datatype="html">
@@ -10727,7 +10739,7 @@
         <target state="translated">GitHub</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">353,354</context>
+          <context context-type="linenumber">354,355</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.issues" datatype="html">
@@ -10735,7 +10747,7 @@
         <target state="translated">이슈</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">354,355</context>
+          <context context-type="linenumber">355,356</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.releaseNotes" datatype="html">
@@ -10743,7 +10755,7 @@
         <target state="translated">릴리스 노트</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">355,356</context>
+          <context context-type="linenumber">356,357</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.stats" datatype="html">
@@ -10751,7 +10763,7 @@
         <target state="translated">통계</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">356,358</context>
+          <context context-type="linenumber">357,359</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.title" datatype="html">
@@ -10759,7 +10771,7 @@
         <target state="translated">연구</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">359,360</context>
+          <context context-type="linenumber">360,361</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.lattice" datatype="html">
@@ -10767,7 +10779,7 @@
         <target state="translated">Lattice</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">360,361</context>
+          <context context-type="linenumber">361,362</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.concierge" datatype="html">
@@ -10775,7 +10787,7 @@
         <target state="translated">Concierge</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">361,362</context>
+          <context context-type="linenumber">362,363</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.phantom" datatype="html">
@@ -10783,7 +10795,7 @@
         <target state="translated">PhantomStream</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">362,363</context>
+          <context context-type="linenumber">363,364</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.prometheus" datatype="html">
@@ -10791,7 +10803,7 @@
         <target state="translated">Prometheus</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">363,365</context>
+          <context context-type="linenumber">364,366</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.title" datatype="html">
@@ -10799,7 +10811,7 @@
         <target state="translated">커뮤니티</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">366,367</context>
+          <context context-type="linenumber">367,368</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.x" datatype="html">
@@ -10807,7 +10819,7 @@
         <target state="translated">X</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">368</context>
+          <context context-type="linenumber">369</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.discord" datatype="html">
@@ -10815,7 +10827,7 @@
         <target state="translated">Discord</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">368,369</context>
+          <context context-type="linenumber">369,370</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.sitemaps" datatype="html">
@@ -10823,7 +10835,7 @@
         <target state="translated">사이트맵</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">369,373</context>
+          <context context-type="linenumber">370,374</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.og.imageAlt" datatype="html">

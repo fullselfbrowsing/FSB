@@ -1,6 +1,7 @@
 import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Event as RouterEvent, NavigationEnd, Router, Scroll, provideRouter } from '@angular/router';
+import { Subject } from 'rxjs';
 
 import ONLINE_MIND2WEB from '../../core/seo/online-mind2web.json';
 import { BlogGrokBotBenchmarkPageComponent, SECTION_IDS } from './blog-grok-bot-benchmark-page.component';
@@ -129,5 +130,48 @@ describe('BlogGrokBotBenchmarkPageComponent', () => {
     expect(text).toContain('AI-reviewed result (277/300)');
     expect(text).toContain('not an official leaderboard ranking');
     expect(text).not.toContain('assisted');
+  });
+});
+
+describe('BlogGrokBotBenchmarkPageComponent section links', () => {
+  const URL_WITH_SECTION = '/blog/grok-bot-benchmark#bgb-caveats';
+  let events: Subject<RouterEvent>;
+  let fixture: ComponentFixture<BlogGrokBotBenchmarkPageComponent>;
+  let scrollSpy: jasmine.Spy;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [BlogGrokBotBenchmarkPageComponent],
+      providers: [provideRouter([]), { provide: LOCALE_ID, useValue: 'en' }],
+    }).compileComponents();
+    // The page subscribes while it is constructed, so the stream is swapped in first.
+    events = new Subject<RouterEvent>();
+    spyOnProperty(TestBed.inject(Router), 'events', 'get').and.returnValue(events);
+    fixture = TestBed.createComponent(BlogGrokBotBenchmarkPageComponent);
+    fixture.detectChanges();
+    const section = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#bgb-caveats');
+    if (!section) throw new Error('caveats section missing');
+    scrollSpy = spyOn(section, 'scrollIntoView');
+  });
+
+  function scrollEvent(position: [number, number] | null, anchor: string | null): Scroll {
+    return new Scroll(new NavigationEnd(1, URL_WITH_SECTION, URL_WITH_SECTION), position, anchor);
+  }
+
+  it('scrolls to the section once the router has scrolled to the top', async () => {
+    events.next(scrollEvent(null, 'bgb-caveats'));
+    // The router's own scroll-to-top handler runs after this subscriber, in the same dispatch.
+    expect(scrollSpy).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(scrollSpy).toHaveBeenCalledOnceWith({ behavior: 'instant', block: 'start' });
+    expect(fixture.componentInstance.active()).toBe('bgb-caveats');
+  });
+
+  it('leaves back/forward restores and unknown anchors to the router', async () => {
+    events.next(scrollEvent([0, 640], 'bgb-caveats'));
+    events.next(scrollEvent(null, 'pricing'));
+    events.next(scrollEvent(null, null));
+    await Promise.resolve();
+    expect(scrollSpy).not.toHaveBeenCalled();
   });
 });
