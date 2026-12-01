@@ -2251,10 +2251,10 @@ async function runAgentIteration(sessionId, options) {
     for (var ci = 0; ci < toolCalls.length; ci++) {
       var call = toolCalls[ci];
       var result;
-      // The tab this call runs on, before a tab tool moves the run.
-      var callTabId = session.tabId;
       // Tab whose page recording saw this call start; its end is noted there.
       var pageRecordingTabId = null;
+      // The tab this call runs on, before a tab tool moves the run.
+      var callTabId = session.tabId;
 
       // Malformed/truncated JSON arguments (flagged by parseToolCalls): do NOT
       // execute. Return a paired error result so the assistant tool_calls
