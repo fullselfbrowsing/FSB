@@ -159,7 +159,6 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
 
   activeSection: PhantomSection = 'overview';
   copied: CopyTarget | null = null;
-  mobileMenuOpen = false;
   miniSec = 59;
   tab: QuickstartTab = 'capture';
 
@@ -233,14 +232,6 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
       remove();
     }
     this.removeScrollListeners = [];
-  }
-
-  toggleMobileMenu(): void {
-    this.mobileMenuOpen = !this.mobileMenuOpen;
-  }
-
-  closeMobileMenu(): void {
-    this.mobileMenuOpen = false;
   }
 
   setTab(tab: QuickstartTab): void {
