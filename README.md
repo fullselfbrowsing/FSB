@@ -599,7 +599,7 @@ Memory and site maps are especially useful for:
 ## Security And Safety
 
 - API keys are encrypted with AES-GCM and stored in Chrome storage.
-- Logins and cards resolve from FSB's built-in vault inside the extension; passwords, one-time codes, PINs, card numbers, and security codes are never returned to MCP clients or sent to the model. FSB's own page reads and screenshots hide the passwords, codes, and card numbers it filled, and while FSB asks the user something on a tab, tools that could click, type, or take a screenshot there are refused. Page scripts, and `execute_js`, can still read a filled field.
+- Logins and cards resolve from FSB's built-in vault inside the extension; passwords, one-time codes, PINs, card numbers, and security codes are never returned to MCP clients or sent to the model. FSB removes every value it filled from what its tools return and from screenshots it takes, by matching the value itself (a short PIN only where it is a field's whole value), and while FSB asks the user something on a tab, tools that could click, type, or take a screenshot there are refused. The page and its scripts can still read what is typed into it, and a script could transform a value before returning it.
 - Rendered chat output is sanitized with DOMPurify.
 - Automation is scoped to the active session tab where possible.
 - Logs can be reviewed or disabled for sensitive use cases.
