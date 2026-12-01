@@ -900,6 +900,29 @@ test('check_box on a switch built from ARIA changes nothing and says to click it
   assert.deepEqual(notify.events, []);
 });
 
+test('a switch built from ARIA whose state is in data-state answers already-in-state with that state', async () => {
+  const ctx = loadContentScripts();
+  const dark = ctx.el('button', { id: 'dark', role: 'switch', 'data-state': 'checked' }, ['Dark mode']);
+  ctx.append(dark);
+
+  const already = (await ctx.execute('toggleCheckbox', { selector: '#dark', checked: true })).result;
+  assert.equal(already.success, true);
+  assert.equal(already.alreadyInState, true);
+  assert.equal(already.checked, true, 'the reply agrees with "Already checked"');
+  assert.equal(already.message, 'Already checked (data-state=checked)');
+
+  const wanted = (await ctx.execute('toggleCheckbox', { selector: '#dark', checked: false })).result;
+  assert.equal(wanted.success, false);
+  assert.equal(wanted.errorCode, 'TOGGLE_NOT_NATIVE');
+  assert.deepEqual(dark.events, [], 'nothing is dispatched on the switch');
+
+  const off = ctx.el('button', { id: 'off', role: 'switch', 'data-state': 'unchecked' }, ['Beta features']);
+  ctx.append(off);
+  const unchecked = (await ctx.execute('toggleCheckbox', { selector: '#off', checked: false })).result;
+  assert.equal(unchecked.alreadyInState, true);
+  assert.equal(unchecked.checked, false);
+});
+
 test('the refusal of a switch built from ARIA reaches the host under its own heading, not as a navigation', async () => {
   const { pathToFileURL } = require('node:url');
   const { mapFSBError } = await import(pathToFileURL(path.join(repoRoot, 'mcp', 'build', 'errors.js')).href);

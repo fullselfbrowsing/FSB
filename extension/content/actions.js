@@ -5354,7 +5354,9 @@ const tools = {
               success: true,
               action: 'toggleCheckbox',
               alreadyInState: true,
-              checked: ariaRole ? stateCheck.currentState === 'true' : element.checked,
+              // Already in the wanted state; an ARIA control's state may come
+              // from data-state ('checked'), not only aria-checked ('true').
+              checked: ariaRole ? !!params.checked : element.checked,
               message: `Already ${targetIntent}ed (${stateCheck.attribute}=${stateCheck.currentState})`,
               selector: currentSelector
             };
