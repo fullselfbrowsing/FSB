@@ -186,11 +186,16 @@
   // code, a card number, a security code), and every password box, read as
   // HIDDEN_VALUE in what FSB reads off the page: its snapshots (values,
   // attributes and the HTML they copy), get_text, get_attribute, the text
-  // type_text reports back, triggers and the forms in the page context.
-  // Filled code, card-number and security-code fields are also drawn as
-  // dots (-webkit-text-security), so a screenshot shows none of them; a
-  // password box already is. The page's own scripts can still read the
-  // values.
+  // type_text reports back, the states action results carry, MCP's change
+  // report, triggers and the forms in the page context. This record, not
+  // how the field looks, is what marks a filled field, so it stays hidden
+  // after the page turns a password box into a text field.
+  // Every filled secret field is also drawn as dots (-webkit-text-security),
+  // password boxes included, so a screenshot shows none of them, even after
+  // a page's own Show password button. FSB will not change the type, style
+  // or value attribute of a filled field while it holds a value
+  // (attributeWriteRefusal). The page's own scripts can still read the
+  // values and undo the dots.
   const HIDDEN_VALUE = '[hidden]';
   const filledSecrets = new WeakSet();
 
@@ -217,6 +222,43 @@
     if (!element || typeof element !== 'object') return false;
     if (filledSecrets.has(element)) return true;
     return String(element.tagName || '').toUpperCase() === 'INPUT' && String(element.type || '').toLowerCase() === 'password';
+  }
+
+  /** Whether FSB itself filled the field with a secret from the vault. */
+  function isFilledSecret(element) {
+    return !!element && typeof element === 'object' && filledSecrets.has(element);
+  }
+
+  // What decides whether a field shows its value: the type (a password box
+  // turned into a text field), the style (the dots) and the value attribute
+  // (a form reset puts it back into the field).
+  const GUARDED_ATTRIBUTES = /^(type|style|value)$/;
+
+  /**
+   * Why FSB will not set the attribute `name` on element, or null if it may.
+   * A field FSB filled from the vault keeps its type, style and value
+   * attribute while it holds a value, so no tool an agent or autopilot
+   * calls can make it show the secret (in a screenshot, say). The refusal
+   * lifts once the field is empty, and a new page has no filled fields.
+   * Typing FSB does arrives as trusted input just as the user's does, so an
+   * edit that leaves part of the value in the field keeps the refusal.
+   * @param {Element} element
+   * @param {string} name
+   * @returns {{ success: false, errorCode: string, hadEffect: false, error: string }|null}
+   */
+  function attributeWriteRefusal(element, name) {
+    if (!isFilledSecret(element)) return null;
+    const attribute = String(name || '').trim().toLowerCase();
+    if (!GUARDED_ATTRIBUTES.test(attribute)) return null;
+    const value = element.value;
+    if (typeof value !== 'string' || value === '') return null;
+    return {
+      success: false,
+      errorCode: 'vault_field_protected',
+      hadEffect: false,
+      error: 'FSB filled this field from the vault, so its ' + attribute
+        + ' attribute stays as it is while the field holds that value; nothing was changed'
+    };
   }
 
   /** A field's value as FSB's reads may show it: HIDDEN_VALUE for a secret. */
@@ -344,6 +386,7 @@
   FSB.HIDDEN_VALUE = HIDDEN_VALUE;
   FSB.markFilledSecret = markFilledSecret;
   FSB.isSecretField = isSecretField;
+  FSB.attributeWriteRefusal = attributeWriteRefusal;
   FSB.readableValue = readableValue;
   FSB.readableAttribute = readableAttribute;
   FSB.secretSafeOuterHTML = secretSafeOuterHTML;

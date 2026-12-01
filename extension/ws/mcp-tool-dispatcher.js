@@ -3651,9 +3651,10 @@ async function handleFailTaskRoute({ params, payload }) {
 // Otherwise it just runs the action with zero overhead.
 //
 // Architecture:
-// - Page-context harvest is injected via chrome.scripting.executeScript so the
-//   observer can see real DOM mutations. before/after page state are captured
-//   in the same injected calls.
+// - Page-context harvest is injected via chrome.scripting.executeScript, in
+//   the content scripts' isolated world, so the observer can see real DOM
+//   mutations. before/after page state are captured in the same injected
+//   calls.
 // - buildChangeReport / applyChangeReportSizeCap are pure functions that come
 //   from utils/action-verification.js (importScripted into the SW). They run
 //   in SW context with serialized mutation records.
@@ -3695,15 +3696,20 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       }
       return el.tagName.toLowerCase();
     }
-    // A field whose value FSB's own reads hide (content/utils.js
-    // isSecretField) is reported as [hidden], so a change report never
-    // carries a secret: every password box, and the code, card-number and
-    // security-code fields (and a password field that is not a password
-    // box) that a vault fill drew as dots with -webkit-text-security. This
-    // runs in the page's world, which cannot see the content script's own
-    // record of filled fields, so the dots are what marks them here.
+    // A field whose value FSB's own reads hide is reported as [hidden], so a
+    // change report never carries a secret. This runs in the content
+    // scripts' world, so the content script's record of the fields a vault
+    // fill filled decides (content/utils.js isSecretField): a filled field
+    // stays hidden after the page turns it into a plain text field or drops
+    // its dots. Every password box, and a field drawn as dots
+    // (-webkit-text-security), count too, which is all that marks a field
+    // where FSB's content script is not loaded.
     function isSecretInput(el) {
       if (!el || typeof el.tagName !== 'string') return false;
+      try {
+        const fsb = typeof window !== 'undefined' ? window.FSB : null;
+        if (fsb && typeof fsb.isSecretField === 'function' && fsb.isSecretField(el)) return true;
+      } catch (_) { /* no content script record here */ }
       if (String(el.type || '').toLowerCase() === 'password') return true;
       try {
         return !!(el.style && typeof el.style.getPropertyValue === 'function'
@@ -3807,15 +3813,20 @@ function _fsbHarvestStopInPage(token) {
       }
       return el.tagName.toLowerCase();
     }
-    // A field whose value FSB's own reads hide (content/utils.js
-    // isSecretField) is reported as [hidden], so a change report never
-    // carries a secret: every password box, and the code, card-number and
-    // security-code fields (and a password field that is not a password
-    // box) that a vault fill drew as dots with -webkit-text-security. This
-    // runs in the page's world, which cannot see the content script's own
-    // record of filled fields, so the dots are what marks them here.
+    // A field whose value FSB's own reads hide is reported as [hidden], so a
+    // change report never carries a secret. This runs in the content
+    // scripts' world, so the content script's record of the fields a vault
+    // fill filled decides (content/utils.js isSecretField): a filled field
+    // stays hidden after the page turns it into a plain text field or drops
+    // its dots. Every password box, and a field drawn as dots
+    // (-webkit-text-security), count too, which is all that marks a field
+    // where FSB's content script is not loaded.
     function isSecretInput(el) {
       if (!el || typeof el.tagName !== 'string') return false;
+      try {
+        const fsb = typeof window !== 'undefined' ? window.FSB : null;
+        if (fsb && typeof fsb.isSecretField === 'function' && fsb.isSecretField(el)) return true;
+      } catch (_) { /* no content script record here */ }
       if (String(el.type || '').toLowerCase() === 'password') return true;
       try {
         return !!(el.style && typeof el.style.getPropertyValue === 'function'
@@ -3982,6 +3993,10 @@ function _resolveTargetSelector(params) {
   return null;
 }
 
+// The harvest runs in the content scripts' isolated world, where it can
+// consult their record of the fields a vault fill filled (isSecretInput in
+// the harvest functions above); page scripts cannot reach its handles there
+// either. A MutationObserver there sees every change to the page's DOM.
 async function _injectFn(tabId, func, args) {
   if (typeof chrome === 'undefined' || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
     return null;
@@ -3989,7 +4004,7 @@ async function _injectFn(tabId, func, args) {
   try {
     const injection = chrome.scripting.executeScript({
       target: { tabId },
-      world: 'MAIN',
+      world: 'ISOLATED',
       func,
       args: args || []
     });

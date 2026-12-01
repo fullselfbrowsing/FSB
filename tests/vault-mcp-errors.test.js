@@ -43,6 +43,7 @@ const CODES = [
   ['vault_unlock_throttled', 'Too many wrong PINs. Try again later', /^Next action: Do not retry now/],
   ['vault_bad_pin', 'Wrong PIN', /^Next action: Do not retry now/],
   ['vault_sheet_open', 'FSB is asking the user something on this tab (its vault sheet); click waits until they answer', /Wait for the user to answer FSB on the page/],
+  ['vault_field_protected', 'FSB filled this field from the vault, so its type attribute stays as it is while the field holds that value; nothing was changed', /Next action: Leave the field as it is and go on with the form\. .*until it is emptied or another page loads\. If the field has to change, ask the user to change it on the page\./],
   ['payments_disabled', 'Saved cards are turned off in FSB (Enable Saved Payment Methods); nothing was read from the FSB vault', /^Next action: Do not retry\. Tell the user; they can turn on Enable Saved Payment Methods/],
   ['payment_not_approved', 'The user declined the card fill', /^Next action: Do not retry the fill/],
   ['payment_method_not_found', 'That card is not in the FSB vault', /Call list_payment_methods and pass one of its ids/],

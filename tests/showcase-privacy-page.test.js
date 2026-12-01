@@ -465,6 +465,19 @@ check('the September 29 archive carries no nested i18n markers',
       guard.includes('cannot click, type or take screenshots') && guard.includes('execute_js') &&
       guard.includes('does not yet check'),
     'autoPasswords.li.7 must say what the read guard covers and what it does not');
+  // A page's Show password button turns a password box into a text field;
+  // the change report and screenshots must not show the value then, and
+  // set_attribute must not do the same.
+  check('the read guard holds after the page shows the field: change report, dots on password boxes, no attribute writes',
+    guard.includes('the change report an MCP tool returns') && guard.includes('even once the page shows the field as plain text') &&
+      guard.includes('password boxes included') && guard.includes('Show password button') &&
+      guard.includes('cannot change their type, style or value attribute until the field is emptied or another page loads'),
+    'autoPasswords.li.7 must say a filled field stays hidden after the page unmasks it');
+  check('the read guard names what it cannot stop: page scripts, execute_js, and copies the page makes',
+    guard.includes('can still read a filled value or remove the dots') &&
+      guard.includes('a value the page copies somewhere else on the page is not hidden there') &&
+      !guard.includes('as password boxes already are'),
+    'autoPasswords.li.7 must name the limits that remain');
   check('the first saved login turns on Enable Auto-Login once',
     unit('autoPasswords.li.8').includes('turns on Enable Auto-Login') && unit('autoPasswords.li.8').includes('only once for each vault') &&
       unit('autoPasswords.li.8').includes('Saving or importing your first login, or moving one over from the old vault'),

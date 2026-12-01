@@ -63,7 +63,8 @@ const LAYER_LABELS = {
 // list_credentials, list_payment_methods), the vault built into the FSB
 // extension. Each gets its own guidance, so an agent never reads one as a
 // page problem and retries. None of them ever carries a secret value.
-// vault_sheet_open comes from any tool on a tab where FSB is asking the user.
+// vault_sheet_open comes from any tool on a tab where FSB is asking the user;
+// vault_field_protected from set_attribute on a field FSB filled.
 const VAULT_ERROR_CODE = /^(vault_[a-z_]+|credential_[a-z_]+|payments?_[a-z_]+|card_[a-z_]+|multiple_credentials|page_changed|merchant_changed|invalid_request|fill_failed)$/;
 // Added to the next action of every vault code, here and in
 // multipleCredentialsResult (tools/vault.ts).
@@ -476,6 +477,12 @@ function buildLayeredDetail(
         detected: LAYER_LABELS.vault,
         why: errorMsg || 'FSB is asking the user something on this tab (its vault sheet).',
         nextAction: 'Wait for the user to answer FSB on the page; the pending vault call reports the outcome. Do not click, type or take screenshots on this tab until then.',
+      };
+    case 'vault_field_protected':
+      return {
+        detected: LAYER_LABELS.vault,
+        why: errorMsg || 'FSB filled this field from the vault, so its type, style and value attribute stay as they are.',
+        nextAction: 'Leave the field as it is and go on with the form. A field FSB filled from the vault keeps the type, style and value attribute that hide its value until it is emptied or another page loads. If the field has to change, ask the user to change it on the page.',
       };
     case 'payments_disabled':
       return {

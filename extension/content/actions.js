@@ -319,6 +319,17 @@ function describeToggleState(el) {
   }
 }
 
+// Action results carry these states back (a click's verification.preState
+// and postState), so a field whose value FSB's reads hide (content/utils.js
+// isSecretField: a field FSB filled from the vault, any password box) shows
+// its value as [hidden] in them. detectChanges compares the real values,
+// which stay here and never leave the content script.
+const secretStateValues = new WeakMap();
+
+function stateValue(elementState) {
+  return secretStateValues.has(elementState) ? secretStateValues.get(elementState) : elementState.value;
+}
+
 /**
  * Captures comprehensive state before/after an action for verification
  * @param {Element|null} element - The element being acted upon (null for page-level actions)
@@ -339,11 +350,13 @@ function captureActionState(element, actionType) {
 
   // Element-specific state (if element provided)
   if (element && element.isConnected) {
+    const value = element.value !== undefined ? element.value : null;
+    const secret = typeof FSB.isSecretField === 'function' && FSB.isSecretField(element);
     state.element = {
       exists: true,
       tagName: element.tagName,
       className: FSB.getClassName(element),
-      value: element.value !== undefined ? element.value : null,
+      value: secret && value ? (FSB.HIDDEN_VALUE || '[hidden]') : value,
       textContent: element.isContentEditable ? (element.textContent || '').substring(0, 500) : null,
       checked: element.checked !== undefined ? element.checked : null,
       selectedIndex: element.selectedIndex !== undefined ? element.selectedIndex : null,
@@ -361,6 +374,7 @@ function captureActionState(element, actionType) {
       // State of an associated control (label target, details, toggle-like ancestor)
       controlState: describeToggleState(getAssociatedStateElement(element))
     };
+    if (secret) secretStateValues.set(state.element, value);
 
     // For click actions, capture related elements that might change
     if (actionType === 'click' || actionType === 'hover') {
@@ -464,7 +478,7 @@ function detectChanges(preState, postState) {
   // Element-specific changes (only if element exists in both states)
   if (preState.element.exists && postState.element.exists) {
     changes.classChanged = preState.element.className !== postState.element.className;
-    changes.valueChanged = preState.element.value !== postState.element.value;
+    changes.valueChanged = stateValue(preState.element) !== stateValue(postState.element);
     changes.textContentChanged = preState.element.textContent !== postState.element.textContent;
     changes.checkedChanged = preState.element.checked !== postState.element.checked;
     changes.selectedIndexChanged = preState.element.selectedIndex !== postState.element.selectedIndex;
@@ -5128,7 +5142,14 @@ const tools = {
 
   setAttribute: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
-    if (element) { element.setAttribute(params.attribute, params.value); return { success: true, attribute: params.attribute, value: params.value }; }
+    if (element) {
+      // A field FSB filled from the vault keeps the type, style and value
+      // attribute that hide its value (content/utils.js attributeWriteRefusal).
+      const refusal = typeof FSB.attributeWriteRefusal === 'function' ? FSB.attributeWriteRefusal(element, params.attribute) : null;
+      if (refusal) return refusal;
+      element.setAttribute(params.attribute, params.value);
+      return { success: true, attribute: params.attribute, value: params.value };
+    }
     return { success: false, error: 'Element not found' };
   },
 
@@ -6077,8 +6098,8 @@ const tools = {
     return element.value === value;
   }
 
-  // FSB's own reads hide what a fill typed into a secret field, and code and
-  // card fields are drawn as dots too (FSB.markFilledSecret, content/utils.js).
+  // FSB's own reads hide what a fill typed into a secret field, and every
+  // such field is drawn as dots too (FSB.markFilledSecret, content/utils.js).
   function guardFilled(element, mask) {
     if (typeof FSB !== 'undefined' && FSB && typeof FSB.markFilledSecret === 'function') {
       FSB.markFilledSecret(element, { mask: mask === true });
@@ -6173,9 +6194,10 @@ const tools = {
 
     if (passwordField && password) {
       credentialSetValue(passwordField, password);
-      // A password box draws its own dots; any other field is drawn as dots
-      // too, which also marks it for reads made from the page's world.
-      guardFilled(passwordField, String(passwordField.type || '').toLowerCase() !== 'password');
+      // Drawn as dots even in a password box, so a page's Show password
+      // button, which makes it a text field, puts no password in a
+      // screenshot.
+      guardFilled(passwordField, true);
       filled.push('password');
     }
 

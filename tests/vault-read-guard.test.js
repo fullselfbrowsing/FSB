@@ -11,14 +11,21 @@
  *      does, password boxes included) get that attribute, and any other
  *      that holds the value, hidden in attributes and HTML FSB copies.
  *   2. extension/content/actions.js: the login and card fills mark what they
- *      filled (password, one-time code, card number, security code), and
+ *      filled (password, one-time code, card number, security code) and
+ *      draw every one of them as dots, password boxes included, so a
+ *      page's Show password button shows none of it in a screenshot.
  *      get_text and get_attribute('value') read them as '[hidden]'; so does
  *      the text type_text reports back after typing into one, or into any
- *      password box. A login fill into a field that is not a password box
- *      draws it as dots too. MCP's change report (mcp-tool-dispatcher.js,
- *      built in the page's world) reads those fields and every password
- *      box as [hidden], before and after, and drops the earlier value of
- *      a mirrored value attribute on them.
+ *      password box, and the states a click's result carries
+ *      (verification.preState/postState), while typing into one still
+ *      verifies. set_attribute will not change the type, style or value
+ *      attribute of a filled field (vault_field_protected) until it is
+ *      emptied. MCP's change report (mcp-tool-dispatcher.js) runs in the
+ *      content scripts' world and asks their record of filled fields, so
+ *      a filled field reads as [hidden] before and after even once the
+ *      page turns it into a text field or drops its dots, as does every
+ *      password box; the earlier value of a mirrored value attribute on
+ *      one is dropped.
  *   3. extension/content/dom-analysis.js: the forms in the page context
  *      (their fields and HTML), the snapshot's "= value", each element's
  *      value and attributes, and the HTML of the page's relevant elements
@@ -74,6 +81,9 @@ class FakeElement {
       setProperty(name, value, priority) {
         if (element.frozenStyle) throw new Error('frozen');
         element.styleProps[name] = value + (priority ? ' !' + priority : '');
+      },
+      getPropertyValue(name) {
+        return String(element.styleProps[name] || '').replace(/ !important$/, '');
       },
     };
   }
@@ -181,12 +191,15 @@ async function checkFills() {
     const result = await tools.fillCredentialFields({ username: 'ann', password: 'hunter2', expectedOrigin: 'https://example.com' });
     check(result.success === true && env.FSB.isSecretField(pass) && !env.FSB.isSecretField(user), 'a login fill marks the password, not the username');
     check(env.FSB.readableValue(user) === 'ann' && env.FSB.readableValue(pass) === '[hidden]', 'reads show the username and hide the password');
-    check(!('-webkit-text-security' in pass.styleProps), 'a password box keeps its own dots');
+    check(pass.styleProps['-webkit-text-security'] === 'disc !important' && !user.styleProps['-webkit-text-security'],
+      'a password box is drawn as dots too, so the page\'s Show password button leaves dots in a screenshot');
+    pass.setAttribute('type', 'text');
+    check(env.FSB.readableValue(pass) === '[hidden]' && pass.styleProps['-webkit-text-security'] === 'disc !important',
+      'once the page makes it a text field, it still reads as [hidden] and is still drawn as dots');
   }
   {
     // A password field that is not a password box (a "show password" toggle
-    // left on): drawn as dots, which also marks it for the page-world reads
-    // of MCP's change report.
+    // left on): drawn as dots and hidden from reads.
     const env = makeContentContext();
     const purposes = new Map();
     const shown = env.input({ type: 'text', name: 'password' });
@@ -419,6 +432,226 @@ async function checkChangeReport() {
   const report = buildChangeReport(started.beforeState, stopped.afterState, stopped.mutations, { settleMs: 0 });
   check(!secrets.test(JSON.stringify(report)) && report.inputs_changed.ccname && !report.inputs_changed.ccnum,
     'so the report the agent reads holds no secret, and still shows the ordinary field changing');
+}
+
+// ---- set_attribute on a filled field ---------------------------------------------
+
+// A filled card and login, made by the real fills over the field model.
+async function filledCheckout() {
+  const env = makeContentContext();
+  const purposes = new Map();
+  const fields = {};
+  for (const intent of ['cc-number', 'cc-csc', 'cc-name']) {
+    fields[intent] = env.input({ type: 'text', name: intent, id: intent });
+    purposes.set(fields[intent], { role: 'payment-input', intent });
+  }
+  fields.user = env.input({ type: 'text', name: 'username', id: 'user' });
+  fields.pw = env.input({ type: 'password', name: 'password', id: 'pw' });
+  purposes.set(fields.user, { role: 'credential-input', intent: 'username' });
+  purposes.set(fields.pw, { role: 'credential-input', intent: 'password' });
+  const fills = loadFills(env, purposes);
+  const card = await fills.fillPaymentFields({
+    expectedOrigin: 'https://example.com', cardNumber: '4111111111111111', cvv: '737', expiryMonth: '08', expiryYear: '2031', cardholderName: 'Ann Lee',
+  });
+  const login = await fills.fillCredentialFields({ username: 'ann', password: 'Sup3r-Secret-Passw0rd!', expectedOrigin: 'https://example.com' });
+  return { env, fields, filled: card.success === true && login.success === true };
+}
+
+const SECRETS = /4111111111111111|Sup3r|Passw0rd|(^|[^0-9])737([^0-9]|$)/;
+
+async function checkFieldGuard() {
+  console.log('\n--- set_attribute cannot unmask a filled field ---');
+  const { env, fields, filled } = await filledCheckout();
+  const { FSB } = env;
+  const refusal = FSB.attributeWriteRefusal(fields.pw, 'type');
+  check(filled && refusal && refusal.success === false && refusal.errorCode === 'vault_field_protected' && refusal.hadEffect === false
+      && /type attribute/.test(refusal.error) && !SECRETS.test(JSON.stringify(refusal)),
+  'a filled password box keeps its type: refused with vault_field_protected, naming no secret');
+  check(['style', 'value', 'TYPE', ' Style '].every((name) => FSB.attributeWriteRefusal(fields['cc-number'], name)
+      && FSB.attributeWriteRefusal(fields['cc-csc'], name)), 'so do a filled card number and security code, their style and value too, in any case');
+  check(['class', 'data-state', 'aria-label', 'placeholder'].every((name) => FSB.attributeWriteRefusal(fields.pw, name) === null),
+    'other attributes of a filled field may still change');
+  check(FSB.attributeWriteRefusal(fields['cc-name'], 'style') === null && FSB.attributeWriteRefusal(fields.user, 'type') === null,
+    'fields that hold no secret (the name on the card, the username) are left alone');
+  const untouched = env.input({ type: 'password', name: 'other' });
+  untouched.value = 'typed-by-the-user';
+  check(FSB.attributeWriteRefusal(untouched, 'type') === null && FSB.attributeWriteRefusal(null, 'type') === null,
+    'a password box FSB did not fill, or no element, is not refused');
+
+  // The set_attribute tool itself (actions.js setAttribute).
+  const start = ACTIONS.indexOf('  setAttribute: (params) => {');
+  const end = ACTIONS.indexOf('\n  },\n', start) + 4;
+  const bySelector = { '#pw': fields.pw, '#ccnum': fields['cc-number'], '#cvc': fields['cc-csc'], '#name': fields['cc-name'] };
+  FSB.querySelectorWithShadow = (selector) => bySelector[selector] || null;
+  const setAttribute = vm.runInNewContext(`({${ACTIONS.slice(start, end)}}).setAttribute`, env.context);
+  const typeOut = setAttribute({ selector: '#pw', attribute: 'type', value: 'text' });
+  check(start > 0 && typeOut.success === false && typeOut.errorCode === 'vault_field_protected' && fields.pw.getAttribute('type') === 'password',
+    'set_attribute type=text on the filled password is refused and the field stays a password box');
+  const styleOut = setAttribute({ selector: '#ccnum', attribute: 'style', value: '' });
+  const cvcOut = setAttribute({ selector: '#cvc', attribute: 'style', value: '-webkit-text-security: none' });
+  check(styleOut.errorCode === 'vault_field_protected' && cvcOut.errorCode === 'vault_field_protected'
+      && fields['cc-number'].getAttribute('style') === null && fields['cc-csc'].getAttribute('style') === null
+      && fields['cc-number'].styleProps['-webkit-text-security'] === 'disc !important',
+  'set_attribute style on the filled card number or security code is refused; the dots stay');
+  const valueOut = setAttribute({ selector: '#pw', attribute: 'value', value: 'x' });
+  check(valueOut.errorCode === 'vault_field_protected' && fields.pw.getAttribute('value') === null, 'so is set_attribute value');
+  const other = setAttribute({ selector: '#pw', attribute: 'data-x', value: '1' });
+  const name = setAttribute({ selector: '#name', attribute: 'style', value: 'color: red' });
+  check(other.success === true && fields.pw.getAttribute('data-x') === '1' && name.success === true && fields['cc-name'].getAttribute('style') === 'color: red',
+    'other attributes, and fields with no secret, still change');
+  fields['cc-csc'].value = '';
+  const emptied = setAttribute({ selector: '#cvc', attribute: 'style', value: 'color: red' });
+  check(emptied.success === true && fields['cc-csc'].getAttribute('style') === 'color: red',
+    'once the field is emptied (clear_input, or the user) nothing of the secret is left, and the refusal lifts');
+  check(FSB.readableValue(fields.pw) === '[hidden]' && FSB.readableValue(fields['cc-number']) === '[hidden]', 'reads still hide the filled values');
+}
+
+// ---- the states a click's result carries -------------------------------------------
+
+async function checkActionStates() {
+  console.log("\n--- a click's result carries no filled value ---");
+  const { env, fields } = await filledCheckout();
+  const source = ACTIONS.slice(ACTIONS.indexOf('// ACTION VERIFICATION UTILITIES'), ACTIONS.indexOf('function diagnoseElementFailure('));
+  Object.assign(env.context, {
+    getComputedStyle: () => ({ display: 'block', visibility: 'visible', opacity: '1' }),
+    CSS: { escape: (value) => String(value) },
+  });
+  Object.assign(env.context.document, {
+    activeElement: { tagName: 'INPUT' },
+    querySelector: () => null,
+  });
+  env.context.document.body.innerText = 'Checkout';
+  env.context.window.location.href = 'https://example.com/checkout';
+  env.FSB.getClassName = () => '';
+  for (const field of Object.values(fields)) {
+    Object.assign(field, { isConnected: true, innerText: '', textContent: '', isContentEditable: false, nextElementSibling: null, querySelector: () => null });
+  }
+  const states = vm.runInNewContext(`${source}\n({ captureActionState, verifyActionEffect })`, env.context, { filename: 'content/actions.js' });
+  const preCard = states.captureActionState(fields['cc-number'], 'click');
+  fields['cc-number'].attrs.class = 'touched';
+  env.FSB.getClassName = (element) => element.attrs.class || '';
+  const postCard = states.captureActionState(fields['cc-number'], 'click');
+  const clicked = states.verifyActionEffect(preCard, postCard, 'click');
+  check(preCard.element.value === '[hidden]' && postCard.element.value === '[hidden]' && clicked.verified === true,
+    'a click on the filled card number still verifies, and its states show the number as [hidden]');
+  const prePw = states.captureActionState(fields.pw, 'click');
+  check(!SECRETS.test(JSON.stringify({ preCard, postCard, clicked, prePw })), 'nothing in those states holds the card number or the password');
+  const preType = states.captureActionState(fields.pw, 'type');
+  fields.pw.value += 'x';
+  const typedState = states.captureActionState(fields.pw, 'type');
+  const typed = states.verifyActionEffect(preType, typedState, 'type');
+  check(typed.changes.valueChanged === true && typed.verified === true && typedState.element.value === '[hidden]',
+    'typing into the filled password still verifies (the real values are compared inside the content script)');
+  const unchanged = states.verifyActionEffect(states.captureActionState(fields.pw, 'type'), states.captureActionState(fields.pw, 'type'), 'type');
+  check(unchanged.changes.valueChanged === false, 'and nothing typed reads as no change');
+  const nameState = states.captureActionState(fields['cc-name'], 'click');
+  check(nameState.element.value === 'Ann Lee', 'an ordinary field keeps its value in the state');
+}
+
+// ---- change reports after the page unmasks a field ----------------------------------
+
+// MCP's change report, end to end: wrapWithChangeReport injects the harvest
+// with chrome.scripting.executeScript, which here compiles the function
+// again inside a page whose content scripts' world holds the real
+// utils.js record of the fills (as Chrome serialises func). The MAIN world
+// has no FSB in it, so a harvest sent there would not see the record.
+async function checkChangeReportAfterUnmasking() {
+  console.log('\n--- change reports after the page shows a filled field ---');
+  const savedChrome = global.chrome;
+  const worlds = [];
+  let page = null;
+  global.chrome = {
+    storage: { local: { get(_key, callback) { callback({}); } }, onChanged: { addListener() {} } },
+    tabs: { async get(tabId) { return { id: tabId, url: 'https://example.com/checkout' }; } },
+    scripting: {
+      async executeScript(options) {
+        worlds.push(options.world);
+        if (options.func.name === '_fsbWaitStableInPage') return [{ result: true }];
+        const world = options.world === 'ISOLATED' ? page.isolated : page.main;
+        const func = vm.runInContext(`(${options.func.toString()})`, world);
+        return [{ result: JSON.parse(JSON.stringify(func(...(options.args || [])))) }];
+      },
+    },
+  };
+  const dispatcher = require('../extension/ws/mcp-tool-dispatcher.js');
+  dispatcher._setChangeReportsEnabledForTest(true);
+
+  const scenario = async (label, act, options) => {
+    const { env, fields } = await filledCheckout();
+    const inputs = [fields['cc-name'], fields['cc-number'], fields['cc-csc'], fields.user, fields.pw];
+    const observers = [];
+    const pageGlobals = (withFsb) => {
+      const context = {
+        window: { location: { href: 'https://example.com/checkout' } },
+        document: {
+          documentElement: { tagName: 'HTML', className: '', textContent: '', parentElement: null, getAttribute: () => null },
+          title: 'Checkout', activeElement: null,
+          querySelector: () => null, querySelectorAll: (selector) => (selector === '*' ? [] : inputs),
+        },
+        MutationObserver: class { constructor(callback) { this.callback = callback; observers.push(this); } observe() {} disconnect() {} },
+        Date, String, JSON,
+        setTimeout: () => ({}), clearTimeout() {},
+      };
+      if (withFsb) context.window.FSB = env.FSB;
+      context.globalThis = context;
+      return vm.createContext(context);
+    };
+    page = { isolated: pageGlobals(!(options && options.noContentScript)), main: pageGlobals(false) };
+    const response = await dispatcher.wrapWithChangeReport({
+      toolName: options && options.tool ? options.tool : 'click',
+      tabId: 42,
+      params: { selector: '#showpw' },
+      execute: async () => {
+        const records = act(fields) || [];
+        observers.forEach((observer) => observer.callback(records));
+        return { success: true };
+      },
+    });
+    return { response, fields };
+  };
+
+  // The page's own Show password button, which an agent clicked.
+  {
+    const { response, fields } = await scenario('toggle', (f) => {
+      f.pw.setAttribute('type', 'text');
+      return [{ type: 'attributes', attributeName: 'type', oldValue: 'password', target: f.pw },
+        { type: 'attributes', attributeName: 'value', oldValue: 'Sup3r-Secret-Passw0rd!', target: f.pw }];
+    });
+    const report = response.change_report;
+    check(worlds.length > 0 && worlds.every((world) => world === 'ISOLATED'), "the harvest runs in the content scripts' world, never the page's");
+    check(report && fields.pw.type === 'text' && !SECRETS.test(JSON.stringify(response)) && !report.inputs_changed.pw,
+      "after the page's Show password button made the filled password a text field, the report holds no password (before and after [hidden])");
+    const typeChange = (report.attrs_changed || []).find((change) => change.attr === 'type');
+    const valueChange = (report.attrs_changed || []).find((change) => change.attr === 'value');
+    check(typeChange && typeChange.before === 'password' && (!valueChange || valueChange.before === '[hidden]'),
+      'the type change itself is reported; the mirrored value attribute is not');
+  }
+  // A page script that drops the dots of the card fields.
+  {
+    const { response } = await scenario('style', (f) => {
+      for (const field of [f['cc-number'], f['cc-csc']]) {
+        delete field.styleProps['-webkit-text-security'];
+        field.value += ' ';
+      }
+      return [];
+    });
+    check(response.change_report && !SECRETS.test(JSON.stringify(response)),
+      'after a page script drops the dots of the filled card number and security code, the report still holds neither');
+  }
+  // An ordinary field still shows its change.
+  {
+    const { response } = await scenario('name', (f) => { f['cc-name'].value = 'Ann Lee Jr'; });
+    const change = response.change_report && response.change_report.inputs_changed['cc-name'];
+    check(change && change.before === 'Ann Lee' && change.after === 'Ann Lee Jr', 'an ordinary field still shows its change');
+  }
+  // Where FSB's content script is not loaded, the dots every fill now draws
+  // still mark a password the page turned into a text field.
+  {
+    const { response } = await scenario('fallback', (f) => { f.pw.setAttribute('type', 'text'); }, { noContentScript: true });
+    check(response.change_report && !SECRETS.test(JSON.stringify(response)),
+      "without the content script's record, the dots on the filled password still hide it");
+  }
+  global.chrome = savedChrome;
 }
 
 // ---- mirrored attributes and copied HTML ------------------------------------------
@@ -778,6 +1011,9 @@ async function run() {
   await checkFills();
   await checkTypeReadBack();
   await checkChangeReport();
+  await checkFieldGuard();
+  await checkActionStates();
+  await checkChangeReportAfterUnmasking();
   checkMirroredAttributes();
   checkDomAnalysis();
   await checkSheetGuard();
