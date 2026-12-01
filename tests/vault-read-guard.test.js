@@ -481,6 +481,28 @@ function checkScrubForms() {
   'a tool\'s output or arguments as an object (functionResponse.response, functionCall.args, tool_use input) is content all through, fields named like the protocol\'s included');
 }
 
+function checkRecordingScrub() {
+  console.log('\n--- page recordings: the same scrub, string by string ---');
+  const { registry } = makeRegistry();
+  const chunk = [{ seq: 4, t0: 737, events: [{ t: 737, payload: { mutations: [
+    { op: 'attr', nid: 737, attr: 'value', value: PASSWORD },
+    { op: 'text', nid: 123456, text: CVV },
+    { op: 'text', nid: 9, text: 'code ' + OTP },
+  ] } }] }];
+  check(registry.scrubRecording(5, chunk) === chunk, 'with nothing filled, a recording passes untouched');
+  registry.note(5, [PASSWORD, CVV, OTP]);
+  const out = registry.scrubRecording(5, chunk);
+  const ops = out[0].events[0].payload.mutations;
+  check(ops[0].value === '[hidden]' && ops[1].text === '[hidden]' && ops[2].text === 'code [hidden]',
+    'strings in a recording are scrubbed as in a tool result');
+  check(out[0].t0 === 737 && out[0].events[0].t === 737 && ops[0].nid === 737 && ops[1].nid === 123456,
+    'its numbers (node ids, times) are left alone, even one equal to a filled code');
+  check(registry.scrub(5, { n: 737 }).n === '[hidden]', 'while scrub still hides such a number in a tool result');
+  check(chunk[0].events[0].payload.mutations[0].value === PASSWORD, 'the chunk handed in is not changed');
+  check(registry.scrubRecording(6, [{ text: CVV }])[0].text === CVV && registry.scrubRecording(6, [{ text: PASSWORD }])[0].text === '[hidden]',
+    'on another tab\'s recording a short value stays and a long one is hidden');
+}
+
 function checkRegistryLifetime() {
   console.log('\n--- how long the record lasts ---');
   const t = makeRegistry();
@@ -2317,6 +2339,7 @@ process.on('exit', (code) => {
 async function run() {
   checkScrubRules();
   checkScrubForms();
+  checkRecordingScrub();
   checkRegistryLifetime();
   await checkFillsNoteSecrets();
   await checkEgressPaths();

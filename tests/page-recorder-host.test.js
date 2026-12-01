@@ -9,6 +9,7 @@ const test = require('node:test');
 
 const store = require('../extension/utils/page-recording-store.js');
 const host = require('../extension/utils/page-recorder-host.js');
+const SecretRegistry = require('../extension/vault/secret-registry.js');
 
 // Ref'd timers on purpose: on Node 20 the test runner exits the event loop when
 // only unref'd timers remain, cancelling tests that are still awaiting them.
@@ -523,4 +524,95 @@ test('a recording at its size limit injects and starts no new documents', async 
   const gaps = (await store.readMarkers(start.recordingId)).filter((m) => m.kind === 'gap' && m.data.reason === 'recording-full');
   assert.ok(gaps.some((m) => m.trackId === 'tab-2'), 'the new tab shows why it is blank');
   assert.ok(gaps.length >= 3);
+});
+
+// The vault's read guard (vault/secret-registry.js): a value FSB filled into a
+// tab is hidden from that tab's recording wherever the page shows it, even in
+// a field the recorder's own patterns do not take for a secret.
+function secretRegistry() {
+  return SecretRegistry.createSecretRegistry({
+    now: () => clock,
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    setInterval: () => 0,
+    clearInterval: () => {},
+    keepAwake: () => {},
+    chrome: {}
+  });
+}
+
+function mutationChunk(seq, t, mutations, html) {
+  const events = [{ t, type: 'ext:dom-mutations', payload: { mutations } }];
+  if (html) events.push({ t: t + 1, type: 'ext:dom-snapshot', payload: { html, streamSessionId: 's', snapshotId: 737 } });
+  return { trackId: 'ignored', segment: 99, seq, t0: t, t1: t + 1, keyframe: false, bytes: 80, events };
+}
+
+test('secrets FSB filled into a tab never reach its recording', async () => {
+  const PASSWORD = 'Sup3r-Secret-Passw0rd!';
+  const CARD = '4111111111111111';
+  const CVV = '737';
+  const { chrome } = setup();
+  const registry = secretRegistry();
+  host._test.setDeps({ secrets: () => registry });
+  try {
+    const { port, start } = await startTrack(chrome, { driver: 'mcp', tabId: 7, agentId: 'A', recordingRunId: 'R-vault', actionId: 'c1', tool: 'fill_credential' });
+    registry.note(7, [PASSWORD, CARD, CVV]);
+    await port.send({
+      type: 'batch', seq: 1, recordingId: start.recordingId, bytes: 80,
+      chunks: [mutationChunk(1, clock, [
+        { op: 'attr', nid: 737, attr: 'value', value: PASSWORD },
+        { op: 'text', nid: 12, text: CVV },
+        { op: 'text', nid: 13, text: 'Card 4111 1111 1111 1111 on file' },
+        { op: 'text', nid: 14, text: 'Qty 737 items' }
+      ], '<form><input name="sc" value="737"><p>' + PASSWORD + '</p></form>')]
+    });
+    await port.send({ type: 'marker', kind: 'progress', data: { label: 'Typed ' + PASSWORD }, t: clock });
+    const chunks = await store.readTrackChunks(start.recordingId, 'primary');
+    const written = JSON.stringify(chunks);
+    assert.ok(!written.includes(PASSWORD) && !written.includes(CARD) && !written.includes('4111 1111 1111 1111'),
+      'no long value is written, as typed or with spaces');
+    const mutations = chunks[1].events[0].payload.mutations;
+    assert.equal(mutations[0].value, '[hidden]', 'a filled value in a field the patterns miss is hidden');
+    assert.equal(mutations[1].text, '[hidden]', 'a short value standing alone is hidden on the tab it was filled on');
+    assert.equal(mutations[3].text, 'Qty 737 items', 'a short value inside longer text is left, as in tool results');
+    assert.equal(mutations[0].nid, 737, 'numbers are the recording\'s own node ids and stay');
+    const snapshot = chunks[1].events[1].payload;
+    assert.equal(snapshot.snapshotId, 737);
+    assert.ok(!snapshot.html.includes('"737"') && snapshot.html.includes('[hidden]'), 'a quoted short value in an HTML snapshot is hidden');
+    assert.equal(chunks[1].trackId, 'primary', 'the host still stamps its own track');
+    await tick(5);
+    const markers = await store.readMarkers(start.recordingId);
+    assert.ok(!JSON.stringify(markers).includes(PASSWORD), 'markers are scrubbed too');
+    assert.ok(markers.some((m) => m.kind === 'progress' && m.data.label === 'Typed [hidden]'));
+  } finally {
+    host._test.setDeps({ secrets: () => null });
+  }
+});
+
+test('a batch the read guard cannot scrub is not written and stops the document', async () => {
+  const { chrome } = setup();
+  // Chunks arrive as an array; markers, whose data is an object, still scrub.
+  const failing = {
+    scrubRecording: (tabId, value) => {
+      if (Array.isArray(value)) throw new Error('boom');
+      return value;
+    }
+  };
+  host._test.setDeps({ secrets: () => failing });
+  try {
+    const pending = host.noteActionStart({ driver: 'mcp', tabId: 7, agentId: 'A', recordingRunId: 'R-fail' });
+    await tick(5);
+    const port = await connect(chrome, 7, 'fail-doc-1');
+    const start = port.received.find((m) => m.type === 'start');
+    await port.send({ type: 'batch', seq: 0, recordingId: start.recordingId, chunks: [keyframeChunk(0, clock)], bytes: 40 });
+    await pending;
+    assert.ok(port.received.some((m) => m.type === 'ack' && m.seq === 0), 'the batch is acknowledged');
+    assert.ok(port.received.some((m) => m.type === 'stop' && m.reason === 'scrub-failed'));
+    assert.equal((await store.readTrackChunks(start.recordingId, 'primary')).length, 0, 'nothing unscrubbed is stored');
+    await tick(5);
+    const gap = (await store.readMarkers(start.recordingId)).find((m) => m.kind === 'gap');
+    assert.equal(gap && gap.data.reason, 'scrub-failed');
+  } finally {
+    host._test.setDeps({ secrets: () => null });
+  }
 });

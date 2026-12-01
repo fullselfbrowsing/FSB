@@ -11,7 +11,11 @@
  *  - tracks end when the visual session clears; recordings finish when the
  *    session ends (Autopilot) or a minute after the last track (MCP);
  *  - recordings are linked to their session-history row, deleted with it, and
- *    pruned with the MCP retention setting.
+ *    pruned with the MCP retention setting;
+ *  - every chunk and marker is written only as the vault's read guard leaves
+ *    it (vault/secret-registry.js scrubRecording), so a secret FSB filled
+ *    into a tab is kept out of its recording by the rules tool results follow,
+ *    whichever field or text shows it.
  *
  * Live state is mirrored to chrome.storage.session so a restarted service
  * worker keeps recording. Everything stays on this device.
@@ -54,7 +58,8 @@
     startBudgetMs: START_BUDGET_MS,
     recorder: function () { return globalScope.fsbMcpSessionRecorder || null; },
     journal: function () { return globalScope.FsbMcpLatticeJournal || null; },
-    logger: function () { return globalScope.automationLogger || null; }
+    logger: function () { return globalScope.automationLogger || null; },
+    secrets: function () { return globalScope.fsbSecretRegistry || null; }
   };
 
   // Persisted (chrome.storage.session): live recordings keyed by correlation,
@@ -273,12 +278,28 @@
     }
   }
 
+  // value with every secret FSB filled into tabId hidden, as the read guard
+  // hides them from tool results (vault/secret-registry.js scrubRecording): a
+  // password or card number in a field the recorder's own patterns do not
+  // take for a secret, or a page that shows the value as text. null when the
+  // scrub failed, so nothing unscrubbed is written.
+  function scrubbed(tabId, value) {
+    var registry = _deps.secrets();
+    if (!registry || typeof registry.scrubRecording !== 'function') return value;
+    try {
+      return registry.scrubRecording(Number.isFinite(tabId) ? tabId : null, value);
+    } catch (error) {
+      warn('scrub failed', error);
+      return null;
+    }
+  }
+
   function appendMarker(rec, track, kind, data, t) {
     return store().appendMarkers(rec.recordingId, [{
       t: Number.isFinite(t) ? t : now(),
       trackId: track ? track.trackId : null,
       kind: kind,
-      data: data || {}
+      data: scrubbed(track ? track.tabId : null, data || {}) || {}
     }]).catch(function (error) { warn('marker write failed', error); });
   }
 
@@ -651,7 +672,18 @@
       return;
     }
     entry.lastSeq = m.seq;
-    var chunks = (Array.isArray(m.chunks) ? m.chunks : []).map(function (chunk) {
+    var clean = scrubbed(entry.tabId, Array.isArray(m.chunks) ? m.chunks : []);
+    if (!clean) {
+      // Not written, and this document records no more: a later chunk
+      // would build on the one left out.
+      sendToTab(entry.tabId, { type: 'ack', seq: m.seq });
+      releaseFirstBatchWaiters(entry.tabId);
+      var failed = recordingForTab(entry.tabId);
+      if (failed) appendMarker(failed.rec, failed.track, 'gap', { reason: 'scrub-failed' });
+      sendToTab(entry.tabId, { type: 'stop', reason: 'scrub-failed' });
+      return;
+    }
+    var chunks = clean.map(function (chunk) {
       return Object.assign({}, chunk, { trackId: entry.trackId, segment: entry.segment });
     });
     var result = await store().appendChunks(entry.recordingId, chunks);

@@ -50,7 +50,9 @@
     'inject-blocked': 'reasonBlocked',
     'snapshot-too-large': 'reasonTooLarge',
     'recording-full': 'reasonFull',
-    'backpressure': 'reasonBehind'
+    'backpressure': 'reasonBehind',
+    // The vault's read guard could not clear a batch, so the page stopped.
+    'scrub-failed': 'reasonUnknown'
   };
 
   var $ = function (id) { return document.getElementById(id); };

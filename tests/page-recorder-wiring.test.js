@@ -92,6 +92,26 @@ test('the service worker loads the recorder and follows history deletes and sess
   assert.ok(!/dom-stream|domStream|phantom-stream/.test(background), 'no retired live-preview tokens (dashboard-sunset)');
 });
 
+test('recordings pass through the vault\'s read guard the service worker loads', () => {
+  const hostSource = read('extension/utils/page-recorder-host.js');
+  assert.match(hostSource, /secrets: function \(\) \{ return globalScope\.fsbSecretRegistry \|\| null; \}/,
+    'the host reads the worker\'s own record of filled secrets');
+  assert.match(hostSource, /var clean = scrubbed\(entry\.tabId, Array\.isArray\(m\.chunks\) \? m\.chunks : \[\]\);/,
+    'every batch is scrubbed for its tab before it is stored');
+  assert.match(hostSource, /data: scrubbed\(track \? track\.tabId : null, data \|\| \{\}\) \|\| \{\}/,
+    'and so is every marker');
+  assert.match(background, /importScripts\('vault\/secret-registry\.js'\)/, 'the worker loads the record');
+  // The vault pill holds the credential sheet's frame, where the user types a
+  // PIN or a login: it is an FSB overlay before it reaches the page, so the
+  // recorder (skipElement: [data-fsb-overlay]) never records it.
+  const pill = read('extension/content/vault-pill.js');
+  const markAt = pill.indexOf("host.setAttribute('data-fsb-overlay', 'vault-pill');");
+  const attachAt = pill.indexOf('document.documentElement.appendChild(host);', markAt);
+  assert.ok(markAt !== -1 && attachAt > markAt, 'the vault pill is marked as an FSB overlay before it is attached');
+  assert.match(pill, /attachShadow\(\{ mode: 'closed' \}\)/, 'and its sheet sits in a closed shadow root');
+  assert.match(read('extension/content/page-recorder.js'), /skipElement: isFsbOverlay,/);
+});
+
 test('clearing a visual session ends that tab\'s recording track', async () => {
   const session = new Map([['mcpVisualSession:5', { tabId: 5, agentId: 'agent-1', client: 'Claude Code', deadlineAt: Date.now() + 60_000 }]]);
   const cleared = [];

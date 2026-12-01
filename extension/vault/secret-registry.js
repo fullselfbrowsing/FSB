@@ -55,6 +55,10 @@
  * types, ids and tool names alone (a tool's output or arguments held as
  * an object in it are scrubbed all through).
  *
+ * Page recordings (utils/page-recorder-host.js) keep every chunk and
+ * marker a recorded tab sends only as scrubRecording leaves it: the same
+ * rules, string by string, the recording's own numbers aside.
+ *
  * Screenshots: just before a capture, every field on the tab whose value
  * the scrub would hide, and every element whose text shows one (a card
  * preview a page draws beside its fields), in open and closed shadow roots
@@ -357,8 +361,11 @@
 
   // A number is a value written without quotes: one equal to a filled
   // value reads as HIDDEN, a short one only on the tab it was filled on,
-  // so a count or a size elsewhere is not taken for a PIN.
+  // so a count or a size elsewhere is not taken for a PIN. A page
+  // recording's numbers are its own node ids, times and sizes, never text
+  // a page shows, so they are left alone there (keepNumbers).
   function scrubNumber(value, matcher) {
+    if (matcher.keepNumbers === true) return value;
     if (typeof value === 'number' && (!Number.isInteger(value) || value < 0)) return value;
     const text = String(value);
     if (text.length < MIN_LENGTH || !matcher.exact.has(text)) return value;
@@ -1075,6 +1082,23 @@
       return out;
     }
 
+    /**
+     * A page recording's chunks or markers from tabId on their way to the
+     * store (utils/page-recorder-host.js), scrubbed as scrub does, string
+     * by string: an HTML snapshot, a text node, an attribute or a field's
+     * value. Numbers are left as they are, as they are the recording's own
+     * node ids, times and sizes, and one equal to a short PIN or security
+     * code must not break it.
+     */
+    function scrubRecording(tabId, value) {
+      const matcher = matcherFor(tabId);
+      if (!matcher) return value;
+      matcher.keepNumbers = true;
+      const out = scrubDeep(value, matcher, new Map(), 0, '', null, null);
+      refresh(tabId, matcher.found);
+      return out;
+    }
+
     // The fields of object that wanted() names, scrubbed; protocol fields
     // left alone at any depth.
     function scrubFields(object, wanted, matcher, protocol) {
@@ -1241,6 +1265,7 @@
       scrub,
       scrubFrame,
       scrubRequest,
+      scrubRecording,
       maskForCapture,
       recheckAfterCapture,
       unmaskAfterCapture,
