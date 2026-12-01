@@ -1645,7 +1645,7 @@
     "message": "17개 범주에 걸쳐 있습니다"
   },
   "entry_feat_tools": {
-    "message": "MCP 도구 69개"
+    "message": "MCP 도구 70개"
   },
   "entry_feat_tools_sub": {
     "message": "에이전트에서"
@@ -1720,7 +1720,7 @@
     "message": "FSB가 에이전트의 MCP 구성에 자신을 기록합니다."
   },
   "entry_mcp_2b": {
-    "message": "도구 69개"
+    "message": "도구 70개"
   },
   "entry_mcp_2c": {
     "message": ", 수동 JSON은 없습니다."
@@ -1842,7 +1842,7 @@
     "message": "도구"
   },
   "entry_sum_68": {
-    "message": "69개 사용 가능"
+    "message": "70개 사용 가능"
   },
   "entry_sum_access": {
     "message": "접근"
@@ -5661,5 +5661,11 @@
   },
   "entry_vault_no_cards": {
     "message": "입력 안 함 · 저장된 카드 없음"
+  },
+  "panel_36fc19ad69": {
+    "message": "익명 사용 데이터를 보내지 않습니다. 클릭하여 다시 켜세요."
+  },
+  "panel_01003693b8": {
+    "message": "이 패널 밖에서 공급자가 변경되었습니다. 모델을 새로고침하면 더 많은 모델이 표시됩니다."
   }
 }
