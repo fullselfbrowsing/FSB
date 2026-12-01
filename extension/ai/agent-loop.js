@@ -1684,6 +1684,10 @@ async function runAgentIteration(sessionId, options) {
     notifySidepanel(sid, sess, terminal);
     // Give the final overlay state a moment to render before cleanup clears it.
     await sleep(900);
+    // The page recording ends after that final frame (cleanupSession repeats this).
+    if (globalThis.FsbPageRecorderHost) {
+      try { await globalThis.FsbPageRecorderHost.finalizeAutopilotSession(sid); } catch (_recErr) { /* best-effort */ }
+    }
     // cleanupSession removes from activeSessions, persistent storage, and sends overlay cleanup
     if (typeof cleanupSession === 'function') {
       try { await cleanupSession(sid); } catch (_e) { /* non-fatal */ }
@@ -2249,6 +2253,8 @@ async function runAgentIteration(sessionId, options) {
       var result;
       // The tab this call runs on, before a tab tool moves the run.
       var callTabId = session.tabId;
+      // Tab whose page recording saw this call start; its end is noted there.
+      var pageRecordingTabId = null;
 
       // Malformed/truncated JSON arguments (flagged by parseToolCalls): do NOT
       // execute. Return a paired error result so the assistant tool_calls
@@ -2698,6 +2704,21 @@ async function runAgentIteration(sessionId, options) {
             openerTabId: actionOpenerTabId
           });
         }
+        // Page recording: mark the action on the tab it targets. The first
+        // action on a tab starts that tab's recording (best-effort).
+        if (globalThis.FsbPageRecorderHost) {
+          try {
+            await globalThis.FsbPageRecorderHost.noteActionStart({
+              driver: 'autopilot',
+              sessionId: sessionId,
+              tabId: actionOpenerTabId,
+              actionId: call.id || null,
+              tool: call.name,
+              reason: call.name
+            });
+          } catch (_recErr) { /* recording never blocks an action */ }
+          pageRecordingTabId = actionOpenerTabId;
+        }
         try {
           result = await _executeTool(call.name, call.args, actionOpenerTabId, {
             animateActionIcon: session.animatedActionHighlights,
@@ -2793,6 +2814,19 @@ async function runAgentIteration(sessionId, options) {
 
       result = _al_scrubSecrets(callTabId, result);
       toolResults.push({ callId: call.id, name: call.name, result: result });
+      // Only a call that noted a start notes an end, on the tab it started on:
+      // report_progress never starts one, and open_tab / switch_tab have
+      // already moved session.tabId to the new tab by now.
+      if (globalThis.FsbPageRecorderHost && pageRecordingTabId !== null) {
+        try {
+          globalThis.FsbPageRecorderHost.noteActionEnd({
+            tabId: pageRecordingTabId,
+            actionId: call.id || null,
+            tool: call.name,
+            success: !(result && result.success === false)
+          });
+        } catch (_recErr) { /* best-effort */ }
+      }
 
       // Phase 10 FINT-17/FINT-18 -- record autopilot dispatch row with
       // driving-model attribution (CONTEXT D-04). Fires AFTER toolResults.push
