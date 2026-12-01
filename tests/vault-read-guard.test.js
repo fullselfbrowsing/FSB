@@ -8,19 +8,24 @@
  *   1. extension/vault/secret-registry.js: every fill notes the secrets it
  *      types into a tab (vault/vault-fill.js before each send,
  *      background.js sendMessageWithRetry for any fill message, and
- *      autopilot's sign-in) in the worker's memory only, for 30 minutes,
- *      until the tab closes or the vault is reset. scrub() hides them in
+ *      autopilot's sign-in) in the worker's memory only, for as long as
+ *      the tab still shows them: 30 minutes after a fill, or after the
+ *      scrub last found a value, the tab's top frame is asked which values
+ *      a field or its text still holds, and only the rest are forgotten (a
+ *      page that cannot be asked is asked again a minute later); a closed
+ *      tab or a vault reset forgets them at once. scrub() hides them in
  *      every string and number of a result, looking for each value as it
  *      is, escaped in a JSON string, escaped as HTML and URL-encoded: a
  *      string equal to a value reads as [hidden]; a value of 6 characters
- *      or more is replaced inside longer text too, a number also with
- *      single spaces or hyphens between its digits, and a cut-short one
- *      from its first 6 characters where the text ends or "..." follows; a
- *      shorter value where it stands alone, as a whole string, in quotes
- *      (a page snapshot's `= "737"`, an execute_js result's JSON) or as a
- *      bare number in JSON. Short values count on their own tab, long ones
- *      on every tab; with no tab, every value counts. Keys are kept, and
- *      screenshot pixels pass over whole.
+ *      or more is replaced inside longer text too, a card number also with
+ *      single spaces or hyphens between its digits (a shorter code only as
+ *      it is, so dates stay), and a cut-short one from its first 6
+ *      characters where the text ends or "..." follows; a shorter value,
+ *      and a spaced code, where it stands alone, as a whole string, in
+ *      quotes (a page snapshot's `= "737"`, an execute_js result's JSON)
+ *      or as a bare number in JSON. Short values count on their own tab,
+ *      long ones on every tab; with no tab, every value counts. Keys are
+ *      kept, and screenshot pixels pass over whole.
  *   2. Every way a tool result leaves FSB goes through it: each frame on
  *      MCP's socket (its own id and type left alone), its action and route
  *      results before they are recorded, autopilot's tool results before
@@ -30,13 +35,15 @@
  *      and the diagnostics ring. Autopilot's execute_js returns arrays and
  *      plain objects as JSON, as MCP's does.
  *   3. Before a screenshot, fields on the tab holding a value the scrub
- *      would hide are drawn as dots, in the top frame's open and closed
- *      shadow roots and same-origin frames too; until the capture is done
- *      a field the page adds or restyles is dotted as it appears, the page
+ *      would hide, and page text showing one (a card preview), are drawn
+ *      as dots, in the top frame's open and closed shadow roots and
+ *      same-origin frames too; until the capture is done a field or text
+ *      the page adds, changes or restyles is dotted as it appears, the page
  *      is checked again after the picture (and the picture taken again
- *      when a field slipped through), and every field is put back exactly
- *      as it was, style attribute included (utils/screenshot-capture.js); a
- *      page FSB cannot reach for that gets no screenshot. set_attribute,
+ *      when a value slipped through), and every element is put back
+ *      exactly as it was, style attribute included, or as the page
+ *      restyled it meanwhile (utils/screenshot-capture.js); a page FSB
+ *      cannot reach for that gets no screenshot. set_attribute,
  *      from MCP or autopilot, may not change the type, style or value
  *      attribute of such a field (vault_field_protected).
  *   4. Every trick earlier review rounds beat node following with (Show
@@ -254,6 +261,9 @@ function checkScrubRules() {
     dashed: 'card 4111-1111-1111-1111 exp 08/31',
     plainCard: CARD_NUMBER,
     code: 'code 123 456 sent',
+    codeAsIs: 'code 123456 sent',
+    codeWhole: ' 123 456 ',
+    codeQuoted: 'textbox "Code" = "123-456"',
     nested: [{ change_report: { inputs_changed: [{ selector: '#pw', before: '', after: PASSWORD }] } },
       { attributes: { 'data-value': CARD_NUMBER, title: 'Card ' + CARD_NUMBER } }],
     keyed: { [PASSWORD]: 'x' },
@@ -267,14 +277,22 @@ function checkScrubRules() {
     'a short value (3-5 characters) inside longer text is left alone, so prices and quantities read as they are');
   check(out.spaced === '[hidden]' && out.dashed === 'card [hidden] exp 08/31' && out.plainCard === '[hidden]',
     'a card number matches written with single spaces or hyphens between its digits');
-  check(out.code === 'code [hidden] sent', 'so does a one-time code of six digits or more');
+  check(out.code === 'code 123 456 sent' && out.codeAsIs === 'code [hidden] sent' && out.codeWhole === '[hidden]' && out.codeQuoted === 'textbox "Code" = "[hidden]"',
+    'a one-time code (6 to 11 digits) is found inside longer text only as it is; spaced, only where it stands alone (a page formatting its code field)');
+  {
+    const dates = makeRegistry().registry;
+    dates.note(7, ['202612']);
+    const stamped = dates.scrub(7, { text: 'Order placed 2026-12-01 at 10:00', ts: '2026-12-01T10:00:00.000Z', id: 'ref 2026 12', sent: 'code 202612' });
+    check(stamped.text === 'Order placed 2026-12-01 at 10:00' && stamped.ts === '2026-12-01T10:00:00.000Z' && stamped.id === 'ref 2026 12' && stamped.sent === 'code [hidden]',
+      'so a date or a timestamp holding a code\'s digits stays readable (only card numbers match with separators inside text)');
+  }
   check(out.nested[0].change_report.inputs_changed[0].after === '[hidden]' && out.nested[1].attributes['data-value'] === '[hidden]'
       && out.nested[1].attributes.title === 'Card [hidden]', 'every string leaf is scrubbed, however deep (a change report, attributes)');
   check(Object.keys(out.keyed)[0] === PASSWORD && out.keyed[PASSWORD] === 'x',
     'keys are kept as they are: a result names its fields, so a protocol field or schema key is never rewritten');
   check(out.untouched === result.untouched, 'parts with nothing to hide are passed over, not copied');
   check(JSON.stringify(registry.scrub(1, out)) === JSON.stringify(out), 'a scrubbed result scrubs to itself');
-  check(!/Sup3r|4111|123456|123 456/.test(JSON.stringify(Object.assign({}, out, { keyed: null }))), 'nothing of a filled value is left in the result');
+  check(!/Sup3r|4111|123456|123-456/.test(JSON.stringify(Object.assign({}, out, { keyed: null, code: null }))), 'nothing of a filled value is left in the result');
   const pixels = 'iVBORw0KGgo' + 'A'.repeat(4096) + PASSWORD.replace(/[^A-Za-z0-9]/g, '') + 'B'.repeat(10);
   check(registry.scrub(1, { image_data: pixels }).image_data === pixels, 'screenshot pixels (base64) pass over whole');
   const mixed = { text: 'Ann ' + PASSWORD + ' x '.repeat(1000) };
@@ -474,7 +492,7 @@ function checkRegistryLifetime() {
   t.registry.note(3, CVV);
   t.advance(60001);
   check(t.registry.scrub(3, { v: PASSWORD }).v === PASSWORD && t.registry.scrub(3, { v: CVV }).v === '[hidden]',
-    'a value is kept for 30 minutes from its fill, then forgotten');
+    'with no page to check (no scripting API), a value is kept for 30 minutes from its fill, then forgotten');
   t.advance(SecretRegistry.TTL_MS);
   check(t.registry.hasAny() === false && t.repeats.size === 0 && t.timers.size === 0, 'once nothing is held, the worker may sleep again');
   t.registry.note(3, PASSWORD);
@@ -1016,6 +1034,300 @@ async function checkCaptureMasking() {
   check(restricted.result.success === true, 'a page Chrome keeps scripts off (where FSB filled nothing) is captured as before');
   check(!/maskFilledSecrets|allFrames: true, func: secret/.test(read('extension/utils/screenshot-capture.js')),
     'the capture no longer asks the content script to redraw dots it drew at fill time');
+}
+
+// A page with text for secretFieldsInPage: elements with text and element
+// children, textContent, parent links, shadow roots, a document with a body
+// and a TreeWalker over text nodes, and (watch) a MutationObserver the test
+// drives by hand. Styles and the style attribute behave as makePage's.
+function makeDomPage(options) {
+  const base = makePage(options);
+  const { Style } = base;
+  let doc = null;
+  class Text {
+    constructor(data) { this.nodeType = 3; this.data = data; this.parentNode = null; }
+    get textContent() { return this.data; }
+    get ownerDocument() { return doc; }
+  }
+  class Node {
+    constructor(tag, attrs) {
+      this.tagName = tag ? tag.toUpperCase() : undefined;
+      this.nodeType = 1;
+      this.childNodes = [];
+      this.parentNode = null;
+      this.shadowRoot = null;
+      this.style = new Style();
+      this.styleAttribute = false;
+      const extra = Object.assign({}, attrs || {});
+      if (extra.inline) {
+        this.style = new Style(extra.inline.value, extra.inline.priority);
+        this.styleAttribute = true;
+      }
+      delete extra.inline;
+      Object.assign(this, extra);
+    }
+    get children() { return this.childNodes.filter((node) => node.nodeType === 1); }
+    get textContent() { return this.childNodes.filter((node) => node.nodeType === 1 || node.nodeType === 3).map((node) => node.textContent).join(''); }
+    get ownerDocument() { return doc; }
+    append(...nodes) {
+      nodes.forEach((node) => { node.parentNode = this; this.childNodes.push(node); });
+      return this;
+    }
+    syncStyle() { if (this.style && this.style.dirty) { this.styleAttribute = true; this.style.dirty = false; } }
+    hasAttribute(name) { if (name === 'style') { this.syncStyle(); return this.styleAttribute === true; } return Object.prototype.hasOwnProperty.call(this, name); }
+    getAttribute(name) {
+      if (name === 'style') { this.syncStyle(); return this.styleAttribute ? Object.keys(this.style.props).map((key) => key + ': ' + this.style.props[key].value).join('; ') : null; }
+      return Object.prototype.hasOwnProperty.call(this, name) ? String(this[name]) : null;
+    }
+    removeAttribute(name) {
+      if (name !== 'style') return;
+      this.style.props = {};
+      if (this.styleAttribute) { this.styleAttribute = false; this.style.dirty = false; }
+    }
+    querySelectorAll() {
+      const out = [];
+      const walk = (node) => node.children.forEach((child) => { out.push(child); walk(child); });
+      walk(this);
+      return out;
+    }
+  }
+  const textsUnder = (start) => {
+    const out = [];
+    const walk = (node) => (node.childNodes || []).forEach((child) => {
+      if (child.nodeType === 3) out.push(child);
+      else if (child.nodeType === 1) walk(child);
+    });
+    walk(start);
+    return out;
+  };
+  const documentElement = new Node('html');
+  const body = new Node('body');
+  documentElement.append(body);
+  doc = {
+    nodeType: 9,
+    documentElement,
+    body,
+    querySelectorAll: () => [documentElement].concat(documentElement.querySelectorAll()),
+    querySelector: (selector) => documentElement.querySelectorAll().find((element) => '#' + element.id === selector) || null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    createTreeWalker(start, what) {
+      const list = what === 4 ? textsUnder(start) : [];
+      let at = -1;
+      return { nextNode: () => (at + 1 < list.length ? list[++at] : null) };
+    },
+  };
+  base.context.document = doc;
+  const el = (tag, attrs, ...children) => new Node(tag, attrs).append(...children);
+  const text = (data) => new Text(data);
+  const attachShadow = (host, children, closed) => {
+    const root = new Node(null);
+    root.nodeType = 11;
+    root.host = host;
+    root.append(...children);
+    if (closed) base.closedRoots.set(host, root);
+    else host.shadowRoot = root;
+    return root;
+  };
+  return Object.assign(base, { el, text, body, doc, attachShadow });
+}
+
+const dotted = (element) => element.style.getPropertyValue('-webkit-text-security') === 'disc'
+  && element.style.getPropertyPriority('-webkit-text-security') === 'important';
+
+async function checkCaptureText() {
+  console.log('\n--- screenshots: page text showing a filled value is dots for the capture only ---');
+  const values = [CARD_NUMBER, CVV, PASSWORD, '202612'];
+  const dom = makeDomPage();
+  const { el, text } = dom;
+  const pvNum = el('div', { id: 'pv-num' }, text('4111 1111 1111 1111'));
+  const pvCvc = el('span', { id: 'pv-cvc' }, text('737'));
+  const cvcLine = el('div', { id: 'cvc-line' }, text('CVC '), pvCvc);
+  const preview = el('div', { id: 'preview' }, pvNum, cvcLine);
+  const groups = el('div', { id: 'groups' }, el('span', {}, text('4111')), text(' '), el('span', {}, text('1111')), text(' '),
+    el('span', {}, text('1111')), text(' '), el('span', {}, text('1111')));
+  const price = el('p', { id: 'price' }, text('Total: $737.00, order 2026-12-01, CVC 737 on file'));
+  const sentence = el('p', { id: 'sentence' }, text('Your password is ' + PASSWORD + ', keep it'), el('b', {}, text('safe')));
+  const script = el('script', {}, text('var card = "' + CARD_NUMBER + '";'));
+  const option = el('select', {}, el('option', {}, text('737')));
+  const openHost = el('div', { id: 'open-host' });
+  const inOpen = el('span', { id: 'open-cvc' }, text(' 737 '));
+  dom.attachShadow(openHost, [inOpen], false);
+  const closedHost = el('div', { id: 'closed-host' });
+  const inClosed = el('div', { id: 'closed-card' }, text('Card ' + CARD_NUMBER));
+  dom.attachShadow(closedHost, [inClosed], true);
+  const field = el('input', { id: 'ccnum', value: CARD_NUMBER });
+  const own = el('span', { id: 'own', inline: { value: 'disc' } }, text('737'));
+  dom.body.append(preview, groups, price, sentence, script, option, openHost, closedHost, field, own);
+
+  const count = runInPage(dom, 'mask', 'tx', values, null);
+  check(dotted(pvNum) && dotted(pvCvc) && !dotted(preview) && !dotted(cvcLine),
+    'a card preview beside the fields: the element showing the card number and the one whose text is the security code are dots, not their containers');
+  check(dotted(groups) && groups.children.every((span) => !dotted(span)),
+    'a card number spread over several elements (one per group of four) dots the element that holds all of it');
+  check(!dotted(price) && !dotted(dom.body) && !dotted(sentence.children[0]) && dotted(sentence),
+    'an element whose own text holds a long value is dotted; a price, a date holding a code\'s digits and "CVC 737" inside longer text are not (the stated limit)');
+  check(!dotted(script) && !dotted(option.children[0]), 'script text and a select\'s options are left alone');
+  check(dotted(inOpen) && dotted(inClosed), 'text in open and closed shadow roots too');
+  check(dotted(field) && dotted(own) && count === 8, 'fields as before, and a page\'s own inline dots get FSB\'s for the capture as well');
+  check(runInPage(dom, 'verify', 'tx', values, null) === 0, 'checked after the picture, nothing shows');
+  const late = el('div', { id: 'late' }, text('Card 4111-1111-1111-1111 on file'));
+  dom.body.append(late);
+  check(runInPage(dom, 'verify', 'tx', values, null) === 1 && dotted(late), 'text the page put in after the dots counts as showing, and is dotted');
+  const restored = runInPage(dom, 'unmask', 'tx', null, null);
+  const all = [pvNum, pvCvc, groups, sentence, inOpen, inClosed, field, late];
+  check(restored === 9 && all.every((element) => element.style.getPropertyValue('-webkit-text-security') === '' && element.hasAttribute('style') === false),
+    'after the capture every element is put back, with no style attribute left where there was none');
+  check(own.style.getPropertyValue('-webkit-text-security') === 'disc' && own.style.getPropertyPriority('-webkit-text-security') === '',
+    'and a page\'s own dots come back exactly');
+  check(JSON.stringify(runInPage(dom, 'holds', null, [PASSWORD, CVV, 'Not-On-The-Page-1', CARD_NUMBER, '9999', '202612'], null)) === '[0,1,3]',
+    'the page check names the values a field or the page\'s text still shows, and no others');
+
+  console.log('\n--- screenshots: text the page changes while the picture is taken ---');
+  {
+    const live = makeDomPage({ watch: true });
+    const cvcText = live.text('•••');
+    const cvcBox = live.el('span', { id: 'cvc-box' }, cvcText);
+    const panel = live.el('div', { id: 'panel' }, cvcBox);
+    live.body.append(panel);
+    runInPage(live, 'mask', 'lt', values, null);
+    const observer = live.observers[0];
+    check(observer && observer.targets.some((entry) => entry.target === live.doc && entry.init.characterData === true),
+      'while a capture is under way the page call watches text as well');
+    cvcText.data = '737';
+    live.mutate([{ type: 'characterData', target: cvcText }]);
+    check(dotted(cvcBox), 'text the page changes to a value is dotted as it changes, before the page draws again');
+    const added = live.el('div', { id: 'pv' }, live.text('4111 1111 1111 1111'));
+    panel.append(added);
+    live.mutate([{ type: 'childList', target: panel, addedNodes: [added] }]);
+    check(dotted(added) && !dotted(panel), 'an element the page adds showing a card number is dotted, not its container');
+    added.style.removeProperty('-webkit-text-security');
+    live.mutate([{ type: 'attributes', target: added, attributeName: 'style' }]);
+    check(dotted(added), 'dots the page takes off its text go back on');
+    runInPage(live, 'unmask', 'lt', null, null);
+    check(!dotted(cvcBox) && !dotted(added) && observer.disconnected === true, 'and everything is put back when the capture ends');
+  }
+
+  console.log('\n--- screenshots: a style the page sets during the capture is what goes back ---');
+  {
+    // The page's own Show PIN button, pressed while the picture is taken.
+    const live = makePage({ watch: true });
+    const pin = live.field('4821', { id: 'pin' }, { value: 'disc' });
+    live.context.document = live.rootOf([pin]);
+    runInPage(live, 'mask', 'show', ['4821'], null);
+    pin.style.setProperty('-webkit-text-security', 'none', '');
+    live.mutate([{ type: 'attributes', target: pin, attributeName: 'style' }]);
+    const during = dotted(pin);
+    runInPage(live, 'unmask', 'show', null, null);
+    check(during && pin.style.getPropertyValue('-webkit-text-security') === 'none' && pin.style.getPropertyPriority('-webkit-text-security') === '',
+      'a field the page shows during the capture is dotted again for the picture, and afterwards keeps the page\'s change, not the style from before');
+  }
+  {
+    const page = makePage();
+    const pin = page.field('4821', { id: 'pin' }, { value: 'disc' });
+    page.context.document = page.rootOf([pin]);
+    runInPage(page, 'mask', 'v', ['4821'], null);
+    pin.style.setProperty('-webkit-text-security', 'none', '');
+    const bare = runInPage(page, 'verify', 'v', ['4821'], null);
+    runInPage(page, 'unmask', 'v', null, null);
+    check(bare === 1 && pin.style.getPropertyValue('-webkit-text-security') === 'none',
+      'so does one the check after the picture finds shown: dotted for a retake, then the page\'s own style goes back');
+  }
+}
+
+async function checkRegistryKeepsShownValues() {
+  console.log('\n--- a value counts for as long as its tab still shows it ---');
+  const flush = async () => { for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
+  const TTL = SecretRegistry.TTL_MS;
+  const snapshot = 'e3: textbox "Card number" = "' + CARD_NUMBER + '"\ne5: textbox "CVC" = "' + CVV + '"';
+  const hiddenSnapshot = 'e3: textbox "Card number" = "[hidden]"\ne5: textbox "CVC" = "[hidden]"';
+  {
+    const page = makePage();
+    const cardField = page.field(CARD_NUMBER, { id: 'ccnum' });
+    const cvcField = page.field(CVV, { id: 'cvc' });
+    page.context.document = page.rootOf([cardField, cvcField]);
+    const calls = [];
+    const t = makeRegistry({ chrome: { scripting: pageScripting(page, calls) } });
+    t.registry.note(7, [CARD_NUMBER, CVV, PASSWORD]);
+    t.advance(TTL + 1000);
+    await flush();
+    const asked = calls.filter((call) => call.args[0] === 'holds');
+    check(asked.length === 1 && asked[0].target.tabId === 7 && JSON.stringify(asked[0].target.frameIds) === '[0]'
+        && asked[0].args[2].length === 3,
+    '30 minutes after the fill, the tab\'s top frame is asked which of the values it still shows');
+    check(t.registry.scrub(7, { snapshot }).snapshot === hiddenSnapshot && t.registry.scrubFrame({ id: 1, payload: { snapshot } }).payload.snapshot === hiddenSnapshot,
+      'a card number and security code still in their fields stay hidden past 30 minutes, for the tab and in an MCP frame');
+    check(t.registry.scrub(7, { v: PASSWORD }).v === PASSWORD && !t.registry.valuesForPage(7).includes(PASSWORD),
+      'a value the page no longer shows is forgotten');
+    check(t.repeats.size === 1 && t.timers.size === 1, 'the worker stays awake while it holds the rest, and the next check is set');
+    // The worker's clock moved on with no timer fired yet.
+    t.clock.now += TTL * 2;
+    check(t.registry.scrub(7, { snapshot }).snapshot === hiddenSnapshot && t.registry.hasAny() === true,
+      'past its time, a value counts until the page check answers');
+    await flush();
+    check(t.registry.scrub(7, { v: CVV }).v === '[hidden]', 'and still shown, it keeps counting');
+    cardField.value = '';
+    cvcField.value = '';
+    t.advance(TTL + 1000);
+    await flush();
+    check(t.registry.hasAny() === false && t.repeats.size === 0 && t.timers.size === 0,
+      'once the page shows them no more, they are forgotten and the worker may sleep again');
+  }
+  {
+    let mode = 'removed';
+    const scripting = {
+      async executeScript() {
+        if (mode === 'removed') throw new Error('Frame with ID 0 was removed.');
+        if (mode === 'restricted') throw new Error('Cannot access a chrome:// URL');
+        if (mode === 'gone') throw new Error('No tab with id: 8.');
+        if (mode === 'hang') return new Promise(() => {});
+        return [{ result: [0] }];
+      },
+    };
+    const t = makeRegistry({ chrome: { scripting } });
+    // Looked at without the scrub, which would count as finding them.
+    const held = () => t.registry.valuesForPage(8).includes(PASSWORD);
+    t.registry.note(8, [PASSWORD]);
+    t.advance(TTL + 1000);
+    await flush();
+    const nextAt = Math.min(...[...t.timers.values()].map((timer) => timer.at));
+    check(held() && nextAt - t.clock.now === SecretRegistry.RECHECK_MS,
+      'a page that could not be checked keeps its values, and is asked again a minute later');
+    mode = 'hang';
+    t.advance(SecretRegistry.RECHECK_MS);
+    await flush();
+    check(held(), 'while a check has not answered, the values count');
+    t.advance(10000);
+    await flush();
+    check(held() && t.timers.size === 1,
+      'a check with no answer in 10 seconds counts as not made, and is asked again');
+    mode = 'restricted';
+    t.advance(SecretRegistry.RECHECK_MS);
+    await flush();
+    check(!held(), 'a page Chrome keeps scripts off shows nothing, so its values go');
+    t.registry.note(8, [PASSWORD]);
+    mode = 'gone';
+    t.advance(TTL + 1000);
+    await flush();
+    check(t.registry.hasAny() === false, 'a tab that is gone forgets its values');
+  }
+  {
+    const page = makePage();
+    page.context.document = page.rootOf([]);
+    const calls = [];
+    const t = makeRegistry({ chrome: { scripting: pageScripting(page, calls) } });
+    t.registry.note(9, [PASSWORD, LONG_PASSWORD]);
+    t.advance(TTL - 60000);
+    t.registry.scrub(9, { text: 'shown ' + PASSWORD });
+    t.registry.scrubFrame({ id: 'f', payload: { text: LONG_PASSWORD } });
+    t.advance(120000);
+    await flush();
+    check(calls.length === 0 && t.registry.valuesForPage(9).includes(PASSWORD) && t.registry.valuesForPage(9).includes(LONG_PASSWORD),
+      'a value the scrub finds in a result counts for 30 minutes more, with no page check (for its tab, or any tab from an MCP frame)');
+    t.advance(TTL);
+    await flush();
+    check(calls.length === 1 && t.registry.hasAny() === false, 'one no result shows, on a page that no longer holds it, is forgotten at its time');
+  }
 }
 
 // ---- 3. set_attribute on a field holding a filled value -----------------------------
@@ -2009,6 +2321,8 @@ async function run() {
   await checkFillsNoteSecrets();
   await checkEgressPaths();
   await checkCaptureMasking();
+  await checkCaptureText();
+  await checkRegistryKeepsShownValues();
   await checkAttributeRefusal();
   await checkProbeScenarios();
   checkContentReads();
