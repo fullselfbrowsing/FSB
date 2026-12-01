@@ -120,11 +120,11 @@ async function executeContentTool(tool, params, tabId) {
 
   // Standard content tools: dispatch via executeAction with the _contentVerb
   try {
-    const response = await chrome.tabs.sendMessage(tabId, {
+    const response = autopilotSelectionResult(tabId, await chrome.tabs.sendMessage(tabId, {
       action: 'executeAction',
       tool: tool._contentVerb,
       params: params
-    });
+    }));
 
     // Normalize content script response into structured result.
     // Read-only tools (read_page, get_text, get_attribute, read_sheet) must
@@ -924,6 +924,24 @@ function autopilotScrubbedResult(tabId, result) {
   return registry && typeof registry.scrub === 'function'
     ? registry.scrub(typeof tabId === 'number' ? tabId : null, result)
     : result;
+}
+
+/**
+ * A content tool's response as it comes from the page: select_text_range's
+ * carries the whole text of the element it selected in, which is taken out
+ * here, the selection reading as hidden where that text shows a value FSB
+ * filled (vault/secret-registry.js scrubSelection), as MCP's does in
+ * background.js sendMessageWithRetry.
+ *
+ * @param {number} tabId
+ * @param {Object} response - the content script's response
+ * @returns {Object}
+ */
+function autopilotSelectionResult(tabId, response) {
+  const registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
+  return registry && typeof registry.scrubSelection === 'function'
+    ? registry.scrubSelection(typeof tabId === 'number' ? tabId : null, response)
+    : response;
 }
 
 /**

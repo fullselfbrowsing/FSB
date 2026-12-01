@@ -4881,13 +4881,19 @@ const tools = {
       selection.addRange(range);
 
       const selectedText = selection.toString();
+      // The element's whole text, as its nodes hold it and as it is drawn,
+      // is for the service worker alone: it hides the selection when that
+      // text shows a value FSB filled, and drops this field
+      // (vault/secret-registry.js scrubSelection).
+      const shownText = typeof element.innerText === 'string' ? element.innerText : '';
       return {
         success: true,
         selectedText,
         startOffset: clampedStart,
         endOffset: clampedEnd,
         totalLength: totalText.length,
-        selector
+        selector,
+        containerText: shownText && shownText !== totalText ? [totalText, shownText] : [totalText]
       };
     } catch (error) {
       return { success: false, error: error.message || 'Text range selection failed', selector };

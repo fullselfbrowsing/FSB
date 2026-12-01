@@ -45,10 +45,14 @@
  *      restyled it meanwhile (utils/screenshot-capture.js); a page FSB
  *      cannot reach for that gets no screenshot. set_attribute,
  *      from MCP or autopilot, may not change the type, style or value
- *      attribute of such a field (vault_field_protected). A page call
- *      carries only the values filled on the origin the tab's top frame
- *      shows, into that very document; a page of another origin is not
- *      called.
+ *      attribute of such a field (vault_field_protected), and
+ *      select_text_range reads as [hidden] when the element it selected in
+ *      shows a filled value, whatever piece the offsets pick (the page
+ *      sends that element's text beside the selection, and the worker
+ *      drops it: scrubSelection). A page call carries only the values
+ *      filled on the origin the tab's top frame shows (a blob: document
+ *      counting as the page that built it), into that very document; a
+ *      page of another origin is not called.
  *   4. Every trick earlier review rounds beat node following with (Show
  *      password buttons that swap the field, Vue's v-if, a hidden twin, a
  *      clone, focus and an input event, a copy into another field, shadow
@@ -1426,6 +1430,23 @@ async function checkRegistryKeepsShownValues() {
     await byTab.registry.maskForCapture(7);
     check(fromTab.length === 1 && JSON.stringify(fromTab[0].target.frameIds) === '[0]' && fromTab[0].args[4] === PAGE_ORIGIN,
       'with no webNavigation, the tab\'s URL tells the origin, and the page checks it again before it acts');
+    // A page that turns itself into a blob: document it built: Chrome names
+    // no frame for it, and the tab's URL is blob:https://shop.example/...
+    const blobCalls = [];
+    const blobUrl = { url: 'blob:' + PAGE_ORIGIN + '/6f1c2d3e-uuid' };
+    const blob = makeRegistry({ chrome: { scripting: pageScripting(page, blobCalls), webNavigation: { async getFrame() { return null; } },
+      tabs: { get: async () => ({ url: blobUrl.url }) } } });
+    blob.registry.note(7, [CARD_NUMBER, CVV], PAGE_ORIGIN);
+    const blobToken = await blob.registry.maskForCapture(7);
+    check(!!blobToken && blobCalls.length === 1 && JSON.stringify(blobCalls[0].target.frameIds) === '[0]' && blobCalls[0].args[4] === PAGE_ORIGIN
+        && blobCalls[0].args[2].includes(CARD_NUMBER) && blobCalls[0].args[2].includes(CVV),
+    'a blob: document the page built (blob:https://shop.example/...) counts as the page\'s origin: the capture dots it');
+    await blob.registry.unmaskAfterCapture(7, blobToken);
+    blobCalls.length = 0;
+    for (const url of ['blob:https://other.example/6f1c', 'blob:null/6f1c', 'about:blank']) {
+      blobUrl.url = url;
+      check(await blob.registry.maskForCapture(7) === null && blobCalls.length === 0, 'a tab showing ' + url + ' is sent nothing');
+    }
   }
 
   console.log('\n--- the scrub stays linear on long numbers and runs of backslashes ---');
@@ -1546,6 +1567,98 @@ async function checkAttributeRefusal() {
   if (saved.fsbSecretRegistry === undefined) delete global.fsbSecretRegistry; else global.fsbSecretRegistry = saved.fsbSecretRegistry;
 }
 
+// ---- select_text_range on an element showing a filled value -------------------------
+
+async function checkSelection() {
+  console.log('\n--- select_text_range returns no piece of a filled value ---');
+  const SPACED = '4111 1111 1111 1111';
+  const pick = (text, start, end, shown) => ({ success: true, selectedText: (shown || text).slice(start, end), startOffset: start, endOffset: end,
+    totalLength: text.length, selector: '#pv', containerText: shown ? [text, shown] : [text], tool: 'selectTextRange', executionTime: 1 });
+
+  // The content script sends the element's text beside the selection.
+  const method = ACTIONS.slice(ACTIONS.indexOf('  selectTextRange: (params) => {'), ACTIONS.indexOf('  // Focus on element with auto-wait'));
+  const contentPick = (textContent, innerText, start, end) => {
+    const element = { textContent, innerText };
+    const textNode = { nodeType: 3, textContent };
+    let selected = '';
+    const context = {
+      FSB: { querySelectorWithShadow: (selector) => (selector === '#pv' ? element : null) },
+      NodeFilter: { SHOW_TEXT: 4 },
+      document: {
+        createTreeWalker: () => { let done = false; return { currentNode: element, nextNode: () => (done ? null : ((done = true), textNode)) }; },
+        createRange: () => { const range = { setStart(_node, at) { range.start = at; }, setEnd(_node, at) { range.end = at; } }; return range; },
+      },
+      window: { getSelection: () => ({ removeAllRanges() {}, addRange(range) { selected = textContent.slice(range.start, range.end); }, toString: () => selected }) },
+    };
+    return vm.runInNewContext(`({${method}}).selectTextRange`, context, { filename: 'content/actions.js' })({ selector: '#pv', startOffset: start, endOffset: end });
+  };
+  const fromPage = contentPick(SPACED, SPACED, 1, 19);
+  const drawnApart = contentPick('4111\n      1111\n      1111\n      1111', SPACED, 2, 9);
+  check(fromPage.success === true && fromPage.selectedText === SPACED.slice(1, 19) && JSON.stringify(fromPage.containerText) === JSON.stringify([SPACED])
+      && JSON.stringify(drawnApart.containerText) === JSON.stringify(['4111\n      1111\n      1111\n      1111', SPACED]),
+  'the content script sends the element\'s text with the selection, as its nodes hold it and, where that differs, as it is drawn');
+
+  const t = makeRegistry();
+  const { registry } = t;
+  const before = registry.scrubSelection(7, pick(SPACED, 1, 19));
+  check(before.selectedText === SPACED.slice(1, 19) && !('containerText' in before) && before.totalLength === 19,
+    'with nothing filled, a selection reads as it is, and the element\'s text goes no further than the worker');
+  registry.note(7, [CARD_NUMBER, CVV, PASSWORD], PAGE_ORIGIN);
+  const pieces = [pick(SPACED, 1, 19), pick(SPACED, 0, 1), pick(SPACED, 5, 9), pick(CARD_NUMBER, 3, 8), pick(PASSWORD, 1, 22), pick(PASSWORD, 3, 5),
+    pick(CVV, 1, 3), pick('Card ' + SPACED + ' on file', 6, 10), pick('4111\n      1111\n      1111\n      1111', 2, 9, SPACED), fromPage, drawnApart];
+  const out = pieces.map((piece) => registry.scrubSelection(7, piece));
+  check(out.every((r) => r.selectedText === '[hidden]' && !('containerText' in r) && r.success === true && r.selector === '#pv'),
+    'any piece of a card number, a password or a security code an element shows reads as [hidden], down to one character, the element drawn apart from its nodes too');
+  check(!/1111|111 |Secret|up3r|"3?7"/.test(JSON.stringify(out)), 'and nothing of the value is left in the result');
+  check(registry.scrubSelection(7, pick('Order 1111 shipped', 6, 10)).selectedText === '1111'
+      && registry.scrubSelection(7, pick('CVC 737 on the back', 4, 7)).selectedText === '[hidden]'
+      && registry.scrubSelection(7, pick('CVC 737 on the back', 4, 6)).selectedText === '73',
+  'an element that shows no filled value reads as it is; a short value inside longer text is hidden only where the selection is that value, as the scrub does');
+  check(registry.scrubSelection(8, pick(SPACED, 1, 19)).selectedText === '[hidden]' && registry.scrubSelection(8, pick(CVV, 1, 3)).selectedText === '37',
+    'a long value counts on every tab, a short one on the tab it was filled on');
+  const untouched = { success: true, text: 'plain' };
+  check(registry.scrubSelection(7, untouched) === untouched && registry.scrubSelection(7, null) === null
+      && registry.scrubSelection(7, pick(SPACED, 3, 3)).selectedText === '',
+  'any other result is left as it is, and an empty selection stays empty');
+
+  // MCP: every content action the worker delivers goes through background.js
+  // sendMessageWithRetry (mcp-bridge-client.js _sendToContentScript).
+  const BACKGROUND = read('extension/background.js');
+  const start = BACKGROUND.indexOf('async function sendMessageWithRetry(');
+  const end = BACKGROUND.indexOf('\n// Alternative action strategies', start);
+  const answers = [];
+  const context = {
+    Date,
+    chrome: { tabs: { get: async () => ({ url: PAGE_ORIGIN + '/checkout' }), sendMessage: async () => answers.shift() } },
+    checkContentScriptHealth: async () => true,
+    contentScriptHealth: new Map(),
+    fsbSecretRegistry: registry,
+  };
+  const send = vm.runInNewContext(`${BACKGROUND.slice(start, end)}\nsendMessageWithRetry`, context);
+  answers.push(pick(SPACED, 1, 19), pick(PASSWORD, 1, 22), { success: true, text: 'Order 1111 shipped' });
+  const message = { action: 'executeAction', tool: 'selectTextRange', params: { selector: '#pv', startOffset: 1, endOffset: 19 } };
+  const mcpCard = await send(7, message);
+  const mcpPassword = await send(7, message);
+  const mcpOther = await send(7, { action: 'executeAction', tool: 'getText', params: { selector: '#o' } });
+  check(mcpCard.selectedText === '[hidden]' && mcpPassword.selectedText === '[hidden]' && !('containerText' in mcpCard) && mcpOther.text === 'Order 1111 shipped',
+    'MCP\'s select_text_range on an element showing a filled value returns [hidden], straight from the page, before anything records it');
+  check(BRIDGE.indexOf('return await sendMessageWithRetry(tabId, message, 3, { onDeliveryState });') > BRIDGE.indexOf('  async _sendToContentScript(tabId, message) {'),
+    'MCP\'s content actions take that path');
+
+  // Autopilot's executor.
+  const saved = { fsbSecretRegistry: global.fsbSecretRegistry, chrome: global.chrome };
+  global.fsbSecretRegistry = registry;
+  global.chrome = { tabs: { async sendMessage(_tabId, sent) { return sent.tool === 'selectTextRange' ? answers.shift() : { success: true }; } } };
+  const { executeTool } = require('../extension/ai/tool-executor.js');
+  answers.push(pick(SPACED, 1, 19), pick('Order 1111 shipped', 6, 10));
+  const autoCard = plain(await executeTool('select_text_range', { selector: '#pv', startOffset: 1, endOffset: 19 }, 7, {}));
+  const autoOther = plain(await executeTool('select_text_range', { selector: '#o', startOffset: 6, endOffset: 10 }, 7, {}));
+  check(autoCard.success === true && autoCard.result.selectedText === '[hidden]' && !('containerText' in autoCard.result)
+      && autoOther.result.selectedText === '1111' && !('containerText' in autoOther.result),
+  'autopilot\'s select_text_range returns [hidden] the same way, and any other selection as it is, without the element\'s text');
+  global.chrome = saved.chrome;
+  if (saved.fsbSecretRegistry === undefined) delete global.fsbSecretRegistry; else global.fsbSecretRegistry = saved.fsbSecretRegistry;
+}
 
 // ---- 4. the probe pages ------------------------------------------------------------
 
@@ -2446,6 +2559,7 @@ async function run() {
   await checkCaptureText();
   await checkRegistryKeepsShownValues();
   await checkAttributeRefusal();
+  await checkSelection();
   await checkProbeScenarios();
   checkContentReads();
   await checkFills();

@@ -59,6 +59,12 @@
  * rules, string by string, with the recording's own node ids, snapshot and
  * stream ids, and its numbers (times, sizes, scroll offsets) left alone.
  *
+ * A select_text_range result reaches the worker with the whole text of the
+ * element it selected in, which the worker takes out at once
+ * (scrubSelection: background.js sendMessageWithRetry, ai/tool-executor.js):
+ * where that text shows a value, the selection reads as HIDDEN, whatever
+ * piece of it the offsets picked.
+ *
  * Screenshots: just before a capture, every field on the tab whose value
  * the scrub would hide, and every element whose text shows one (a card
  * preview a page draws beside its fields), in open and closed shadow roots
@@ -822,12 +828,15 @@
     return /no tab with id/i.test(String((error && error.message) || error || ''));
   }
 
-  // The origin of an http(s) URL or origin, or null.
+  // The origin of an http(s) URL or origin, or null. A blob: URL an http(s)
+  // page made (blob:https://shop.example/...) names a document that page
+  // built, which carries the page's origin.
   function originOf(url) {
     if (typeof url !== 'string' || url === '') return null;
     try {
       const parsed = new URL(url);
-      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.origin : null;
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.origin;
+      return parsed.protocol === 'blob:' && /^https?:\/\//.test(parsed.origin) ? parsed.origin : null;
     } catch (_error) {
       return null;
     }
@@ -1032,6 +1041,29 @@
     }
 
     /**
+     * A select_text_range result from tabId (content/actions.js
+     * selectTextRange) as the worker takes it from the page: the text of
+     * the element it selected in (containerText, sent for this check
+     * alone) is taken out, and the selected text reads as HIDDEN when that
+     * text, or the selection itself, holds a value scrub would hide there.
+     * Offsets can pick any piece of a value, down to one character, so no
+     * rule about pieces could find them: a selection in an element whose
+     * text shows a filled value is hidden whole, as get_text on that
+     * element is. Any other result is returned as it is.
+     */
+    function scrubSelection(tabId, response) {
+      if (!response || typeof response !== 'object' || Array.isArray(response)
+          || !Object.prototype.hasOwnProperty.call(response, 'containerText')) return response;
+      const copy = Object.assign({}, response);
+      const texts = [].concat(copy.containerText, copy.selectedText).filter((text) => typeof text === 'string');
+      delete copy.containerText;
+      if (typeof copy.selectedText === 'string' && copy.selectedText !== '' && scrub(tabId, texts) !== texts) {
+        copy.selectedText = HIDDEN;
+      }
+      return copy;
+    }
+
+    /**
      * A page recording's chunks or markers from tabId on their way to the
      * store (utils/page-recorder-host.js), scrubbed as scrub does, string
      * by string: an HTML snapshot, a text node, an attribute or a field's
@@ -1129,9 +1161,9 @@
     }
 
     // The page tabId's top frame shows now: its origin (null for one that
-    // is not http(s)) and Chrome's id for that document (null where Chrome
-    // gives none); null when no API can tell. Rejects as Chrome does for a
-    // tab that is gone.
+    // is neither http(s) nor an http(s) page's blob:) and Chrome's id for
+    // that document (null where Chrome gives none); null when no API can
+    // tell. Rejects as Chrome does for a tab that is gone.
     async function topDocument(tabId) {
       const api = chromeApi();
       const nav = api && api.webNavigation;
@@ -1287,6 +1319,7 @@
       scrubFrame,
       scrubRequest,
       scrubRecording,
+      scrubSelection,
       maskForCapture,
       recheckAfterCapture,
       unmaskAfterCapture,

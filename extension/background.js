@@ -10066,9 +10066,12 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
         healthy: true,
         failures: 0
       });
-      
-      return response;
-      
+
+      // A text selection comes back with the text around it, for this
+      // check alone: the selection reads as hidden where that text shows a
+      // value FSB filled (vault/secret-registry.js scrubSelection).
+      return globalThis.fsbSecretRegistry?.scrubSelection?.(tabId, response) ?? response;
+
     } catch (error) {
       if (messageDispatched && /receiving end does not exist|no tab with id/i.test(error.message || '')) {
         options.onDeliveryState?.('undelivered');
