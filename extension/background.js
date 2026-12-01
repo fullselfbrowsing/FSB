@@ -122,6 +122,11 @@ try { importScripts('utils/action-icon.js'); } catch (e) { console.error('[FSB] 
 // MCP bridge client for local MCP server connection
 try { importScripts('ws/mcp-bridge-client.js'); } catch (e) { console.error('[FSB] Failed to load mcp-bridge-client.js:', e.message); }
 
+// The secret values FSB filled into each tab, in memory only, so its tools'
+// results and screenshots leave them out (self.fsbSecretRegistry). Loaded
+// on its own, so it is there even if the vault below fails to load.
+try { importScripts('vault/secret-registry.js'); } catch (e) { console.error('[FSB] Failed to load secret-registry.js:', e.message); }
+
 // The FSB vault: its libraries, then its modules, in one load. xmldom must
 // come before kdbxweb, which looks for it as it loads (the worker has no
 // DOMParser). vault-service.js sets self.fsbVault and vault-fill.js
@@ -10002,6 +10007,9 @@ async function fsbRestoreLatticeReplayCheckpoints() {
 
 // Enhanced message sending with automatic retry and fallback
 async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}) {
+  // A fill's secrets are noted before they leave for the page, so what FSB
+  // reads back from the tab leaves them out (vault/secret-registry.js).
+  globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);
   if (message.action === 'executeAction' && globalThis.FsbDebuggerSessions &&
       globalThis.fsbAgentRegistryInstance?.getOwner?.(tabId) && !globalThis.FsbDebuggerSessions.isReady(tabId)) {
     try { await globalThis.FsbDebuggerSessions.retain(tabId); }
@@ -14744,6 +14752,8 @@ async function fillCredentialsOnPage(tabId, login, domData, expectedOrigin) {
 async function fillCredentialsOnPageDirect(tabId, { expectedOrigin, usernameSelector, passwordSelector, submitSelector, username, password }) {
   const originChanged = { success: false, originChanged: true, error: 'The page changed before the credential fill' };
   if (!expectedOrigin) return { success: false, error: 'Credentials can only be filled on http(s) pages' };
+  // Noted before it can reach the page (vault/secret-registry.js).
+  globalThis.fsbSecretRegistry?.note?.(tabId, [password]);
   try {
     const tab = await chrome.tabs.get(tabId);
     if (fsbReplayOrigin(tab && tab.url) !== expectedOrigin) return originChanged;

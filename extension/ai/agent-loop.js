@@ -155,6 +155,16 @@ var _al_normalizeProviderBaseUrl = (typeof normalizeProviderBaseUrl !== 'undefin
       return url;
     });
 
+// The secret values FSB filled into a tab (a password, a one-time code, a
+// card number or security code; vault/secret-registry.js) are left out of
+// what reaches the model: each tool result as scrubbed for the tab it ran
+// on, before it joins the conversation (and its stored copy), and the whole
+// request once more, with every live value, as it leaves.
+function _al_scrubSecrets(tabId, value) {
+  var registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
+  return registry && typeof registry.scrub === 'function' ? registry.scrub(tabId, value) : value;
+}
+
 // Phase 156-158 module references
 var _al_estimateCost = (typeof estimateCost !== 'undefined') ? estimateCost : (_al_costTracker?.estimateCost || function() { return 0; });
 var _al_CostTracker = (typeof CostTracker !== 'undefined') ? CostTracker : (_al_costTracker?.CostTracker || null);
@@ -1123,6 +1133,7 @@ async function callProviderWithTools(providerInstance, model, apiKey, messages, 
   }
 
   requestBody = _al_normalizeProviderChatRequest(providerKey, model, requestBody);
+  requestBody = _al_scrubSecrets(null, requestBody);
 
   // Phase 7 (FINT-09): Lattice provider bridge is the UNCONDITIONAL
   // provider call path. The Phase 6 feature flag has been removed; the
@@ -2228,6 +2239,8 @@ async function runAgentIteration(sessionId, options) {
     for (var ci = 0; ci < toolCalls.length; ci++) {
       var call = toolCalls[ci];
       var result;
+      // The tab this call runs on, before a tab tool moves the run.
+      var callTabId = session.tabId;
 
       // Malformed/truncated JSON arguments (flagged by parseToolCalls): do NOT
       // execute. Return a paired error result so the assistant tool_calls
@@ -2770,6 +2783,7 @@ async function runAgentIteration(sessionId, options) {
         }
       }
 
+      result = _al_scrubSecrets(callTabId, result);
       toolResults.push({ callId: call.id, name: call.name, result: result });
 
       // Phase 10 FINT-17/FINT-18 -- record autopilot dispatch row with

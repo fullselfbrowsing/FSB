@@ -203,6 +203,14 @@ function vaultSheetRefusal(tabId, tool, readOnly) {
   return vaultFill.sheetGuard(tabId, tool, readOnly === true);
 }
 
+// What a route returns leaves out every secret value FSB filled into a tab
+// (vault/secret-registry.js), before it is recorded or sent. A route's
+// result is not tied to one tab here, so every live value counts.
+function mcpScrubSecretValues(value) {
+  const registry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+  return registry && typeof registry.scrub === 'function' ? registry.scrub(null, value) : value;
+}
+
 function createMcpInvalidParamsError(tool, error, extra = {}) {
   const routeFamily = extra.routeFamily || 'browser';
   const rest = { ...extra };
@@ -695,7 +703,7 @@ async function dispatchMcpToolRoute({ tool, params = {}, client = null, tab = nu
   let response = undefined;
   let success = false;
   try {
-    response = await route.handler({
+    response = mcpScrubSecretValues(await route.handler({
       tool,
       params: params || {},
       client,
@@ -703,7 +711,7 @@ async function dispatchMcpToolRoute({ tool, params = {}, client = null, tab = nu
       payload,
       route,
       _mcpMetricsSuppressInner: true
-    });
+    }));
     success = !(response && typeof response === 'object' && response.success === false);
     return response;
   } finally {
@@ -768,7 +776,7 @@ async function dispatchMcpMessageRoute({ type, payload = {}, client = null, mcpM
   try {
     if (typeof route.handler === 'function') {
       try {
-        response = await route.handler({ type, payload: payload || {}, client, mcpMsgId, route });
+        response = mcpScrubSecretValues(await route.handler({ type, payload: payload || {}, client, mcpMsgId, route }));
         success = !(response && typeof response === 'object' && response.success === false);
         return response;
       } catch (error) {
@@ -791,7 +799,7 @@ async function dispatchMcpMessageRoute({ type, payload = {}, client = null, mcpM
     }
 
     try {
-      response = await client[route.helperName](payload || {}, mcpMsgId);
+      response = mcpScrubSecretValues(await client[route.helperName](payload || {}, mcpMsgId));
       success = !(response && typeof response === 'object' && response.success === false);
       return response;
     } catch (error) {

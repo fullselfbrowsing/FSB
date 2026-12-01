@@ -54,6 +54,14 @@
  *      and capabilities that write, and autopilot's own tools
  *      (ai/tool-executor.js executeTool); read-only tools and other tabs are
  *      left alone, and the guard lifts once the ask ends.
+ *   5. extension/vault/secret-registry.js: every fill notes the secrets it
+ *      types into a tab (vault-fill.js, background.js sendMessageWithRetry
+ *      and autopilot's sign-in), in the worker's memory for 30 minutes,
+ *      until the tab closes or the vault is reset; and every way a tool
+ *      result leaves FSB scrubs them by value: MCP's socket frames, its
+ *      action and route results, autopilot's tool results and provider
+ *      requests, session replay records, the automation log and the
+ *      diagnostics ring.
  *
  * Run: node tests/vault-read-guard.test.js
  */
@@ -1590,6 +1598,335 @@ function checkDomAnalysis() {
     'every attribute copy (listed, all, overlay options) goes through readableAttribute');
 }
 
+// ---- 5. the record of secret values FSB filled, and the scrub --------------------
+
+const REGISTRY_SOURCE = read('extension/vault/secret-registry.js');
+const SecretRegistry = require('../extension/vault/secret-registry.js');
+// Loading the file installs the worker's own instance; the checks here make
+// their own.
+delete global.fsbSecretRegistry;
+delete global.FsbSecretRegistry;
+
+const PASSWORD = 'Sup3r-Secret-Passw0rd!';
+const CARD_NUMBER = '4111111111111111';
+const CVV = '737';
+const OTP = '123456';
+
+// A registry on a test clock, with timers it can see.
+function makeRegistry(extra) {
+  const clock = { now: 1000000 };
+  const timers = new Map();
+  const repeats = new Map();
+  let nextId = 1;
+  let awake = 0;
+  const registry = SecretRegistry.createSecretRegistry(Object.assign({
+    now: () => clock.now,
+    setTimeout: (fn, ms) => { const id = nextId++; timers.set(id, { fn, at: clock.now + ms }); return id; },
+    clearTimeout: (id) => timers.delete(id),
+    setInterval: (fn) => { const id = nextId++; repeats.set(id, fn); return id; },
+    clearInterval: (id) => repeats.delete(id),
+    keepAwake: () => { awake += 1; },
+    chrome: {},
+  }, extra || {}));
+  const advance = (ms) => {
+    clock.now += ms;
+    for (const [id, timer] of [...timers]) {
+      if (timer.at <= clock.now) { timers.delete(id); timer.fn(); }
+    }
+  };
+  const tick = () => { for (const fn of repeats.values()) fn(); };
+  return { registry, clock, advance, tick, repeats, timers, awake: () => awake };
+}
+
+function checkScrubRules() {
+  console.log('\n--- the scrub: what a filled value looks like in a result ---');
+  const { registry } = makeRegistry();
+  check(registry.hasAny() === false && registry.scrub(1, { a: PASSWORD }).a === PASSWORD, 'with nothing filled, results pass untouched');
+  registry.note(1, [PASSWORD, CVV, OTP]);
+  registry.note(1, '4111 1111 1111 1111');
+  registry.note(1, ['12', '', null, undefined, {}, 7]);
+  const result = {
+    success: true,
+    text: PASSWORD,
+    padded: '  737\n',
+    sentence: 'Your password is ' + PASSWORD + ' ok',
+    price: 'Total: $737.00',
+    quantity: '1737',
+    spaced: '4111 1111 1111 1111',
+    dashed: 'card 4111-1111-1111-1111 exp 08/31',
+    plainCard: CARD_NUMBER,
+    code: 'code 123 456 sent',
+    nested: [{ change_report: { inputs_changed: [{ selector: '#pw', before: '', after: PASSWORD }] } },
+      { attributes: { 'data-value': CARD_NUMBER, title: 'Card ' + CARD_NUMBER } }],
+    keyed: { [PASSWORD]: 'x' },
+    untouched: { a: 'nothing here', list: [1, 2, 3] },
+  };
+  const out = registry.scrub(1, result);
+  check(out !== result && result.text === PASSWORD, 'the result is a copy; the original is left as it was');
+  check(out.text === '[hidden]' && out.padded === '[hidden]', 'a string equal to a value reads as [hidden], white space around it aside');
+  check(out.sentence === 'Your password is [hidden] ok', 'a long value inside longer text is replaced, the rest kept');
+  check(out.price === 'Total: $737.00' && out.quantity === '1737',
+    'a short value (3-5 characters) inside longer text is left alone, so prices and quantities read as they are');
+  check(out.spaced === '[hidden]' && out.dashed === 'card [hidden] exp 08/31' && out.plainCard === '[hidden]',
+    'a card number matches written with single spaces or hyphens between its digits');
+  check(out.code === 'code [hidden] sent', 'so does a one-time code of six digits or more');
+  check(out.nested[0].change_report.inputs_changed[0].after === '[hidden]' && out.nested[1].attributes['data-value'] === '[hidden]'
+      && out.nested[1].attributes.title === 'Card [hidden]', 'every string leaf is scrubbed, however deep (a change report, attributes)');
+  check(Object.keys(out.keyed)[0] === '[hidden]', 'keys are scrubbed too');
+  check(out.untouched === result.untouched, 'parts with nothing to hide are passed over, not copied');
+  check(JSON.stringify(registry.scrub(1, out)) === JSON.stringify(out), 'a scrubbed result scrubs to itself');
+  check(!/Sup3r|4111|123456|123 456/.test(JSON.stringify(out)), 'nothing of a filled value is left in the result');
+  const pixels = 'iVBORw0KGgo' + 'A'.repeat(4096) + PASSWORD.replace(/[^A-Za-z0-9]/g, '') + 'B'.repeat(10);
+  check(registry.scrub(1, { image_data: pixels }).image_data === pixels, 'screenshot pixels (base64) pass over whole');
+  const mixed = { text: 'Ann ' + PASSWORD + ' x '.repeat(1000) };
+  check(registry.scrub(1, mixed).text.indexOf(PASSWORD) < 0, 'long text that is not pixels is scrubbed');
+  check(registry.scrub(1, PASSWORD) === '[hidden]' && registry.scrub(1, 42) === 42 && registry.scrub(1, null) === null,
+    'a bare string, number or null works too');
+  const cyclic = { a: PASSWORD };
+  cyclic.self = cyclic;
+  const cyclicOut = registry.scrub(1, cyclic);
+  check(cyclicOut.a === '[hidden]' && cyclicOut.self === '[circular]', 'a part that holds itself does not loop, nor keep the value');
+  const shared = { text: PASSWORD };
+  const dag = registry.scrub(1, { first: shared, second: shared });
+  check(dag.first === dag.second && dag.first.text === '[hidden]', 'a part met twice is scrubbed once and shared');
+
+  console.log('\n--- which values count where ---');
+  registry.note(2, ['4321']);
+  check(registry.scrub(1, { v: CVV }).v === '[hidden]' && registry.scrub(2, { v: CVV }).v === CVV,
+    'a short value counts on the tab it was filled on only');
+  check(registry.scrub(2, { v: PASSWORD }).v === '[hidden]' && registry.scrub(2, { v: 'x ' + CARD_NUMBER }).v === 'x [hidden]',
+    'a long value counts on every tab');
+  check(registry.scrub(null, { a: CVV, b: '4321' }).a === '[hidden]' && registry.scrub(null, { b: '4321' }).b === '[hidden]',
+    'with no tab, every live value counts');
+  check(registry.scrub(1, { v: '12' }).v === '12', 'values under three characters are never kept');
+  const formatted = makeRegistry().registry;
+  formatted.note(5, '4111 1111 1111 1111');
+  check(formatted.scrub(5, { v: CARD_NUMBER }).v === '[hidden]', 'a card number noted with spaces is kept as its digits too');
+
+  console.log('\n--- what a fill notes ---');
+  const notes = makeRegistry().registry;
+  notes.noteFillMessage(9, { action: 'executeAction', tool: 'fillCredentialFields',
+    params: { username: 'ann.lee', password: PASSWORD, oneTimeCode: '987654', expectedOrigin: 'https://example.com' } });
+  notes.noteFillMessage(9, { action: 'executeAction', tool: 'fillPaymentFields',
+    params: { cardNumber: '5555555555554444', cvv: '4242', cardholderName: 'Ann Lee', expiryMonth: '08', expiryYear: '2031' } });
+  notes.noteFillMessage(9, { action: 'executeAction', tool: 'type', params: { text: 'typed-by-agent' } });
+  notes.noteFillMessage(9, { action: 'getDOM', tool: 'fillCredentialFields', params: { password: 'not-a-fill' } });
+  const seen = notes.valuesForPage(9);
+  check(seen.includes(PASSWORD) && seen.includes('987654') && seen.includes('5555555555554444') && seen.includes('4242'),
+    'a login fill notes the password and one-time code; a card fill the card number and security code');
+  check(!seen.includes('ann.lee') && !seen.includes('Ann Lee') && !seen.includes('2031') && !seen.includes('typed-by-agent') && !seen.includes('not-a-fill'),
+    'never the username, the name on the card, the expiry, or anything that is not a fill');
+}
+
+function checkRegistryLifetime() {
+  console.log('\n--- how long the record lasts ---');
+  const t = makeRegistry();
+  t.registry.note(3, PASSWORD);
+  check(t.repeats.size === 1, 'while it holds a value, the worker is kept awake');
+  t.tick();
+  check(t.awake() === 1, 'by an API call on each beat');
+  t.advance(SecretRegistry.TTL_MS - 60000);
+  t.registry.note(3, CVV);
+  t.advance(60001);
+  check(t.registry.scrub(3, { v: PASSWORD }).v === PASSWORD && t.registry.scrub(3, { v: CVV }).v === '[hidden]',
+    'a value is kept for 30 minutes from its fill, then forgotten');
+  t.advance(SecretRegistry.TTL_MS);
+  check(t.registry.hasAny() === false && t.repeats.size === 0 && t.timers.size === 0, 'once nothing is held, the worker may sleep again');
+  t.registry.note(3, PASSWORD);
+  t.registry.note(4, OTP);
+  t.registry.forgetTab(3);
+  check(t.registry.scrub(null, { v: PASSWORD }).v === PASSWORD && t.registry.scrub(null, { v: OTP }).v === '[hidden]',
+    'a closed tab\'s values go with it, other tabs\' stay');
+  t.registry.clear();
+  check(t.registry.hasAny() === false && t.repeats.size === 0, 'clear() forgets everything');
+
+  // The worker's own instance: chrome.tabs.onRemoved forgets a closed tab.
+  const removed = [];
+  const context = { chrome: { tabs: { onRemoved: { addListener: (fn) => removed.push(fn) } } }, console, setTimeout, clearTimeout, setInterval, clearInterval, Date };
+  context.globalThis = context;
+  vm.runInNewContext(REGISTRY_SOURCE, context, { filename: 'vault/secret-registry.js' });
+  context.fsbSecretRegistry.note(11, PASSWORD);
+  check(removed.length === 1 && context.fsbSecretRegistry.hasAny(), 'the worker listens for closed tabs as the file loads');
+  removed[0](11, {});
+  check(context.fsbSecretRegistry.hasAny() === false, 'and a closed tab\'s values are forgotten');
+
+  check(!/chrome\.storage|localStorage|indexedDB|console\.|sendMessage\(|postMessage/.test(REGISTRY_SOURCE),
+    'the record lives in memory only: no storage, no log line, no message carries it');
+  const readers = ['extension/background.js', 'extension/ws/mcp-bridge-client.js', 'extension/ws/mcp-tool-dispatcher.js',
+    'extension/ai/agent-loop.js', 'extension/ai/tool-executor.js', 'extension/utils/screenshot-capture.js', 'extension/vault/vault-fill.js']
+    .filter((rel) => read(rel).includes('valuesForPage'));
+  check(readers.length === 0, 'nothing outside the record reads its values (valuesForPage is for its own page calls and tests)');
+}
+
+async function checkFillsNoteSecrets() {
+  console.log('\n--- every fill notes its secrets before they leave for the page ---');
+  const events = [];
+  let current = null;
+  const fakeRegistry = {
+    note(tabId, values) {
+      events.push({ kind: 'note', tabId, values: values.filter((v) => typeof v === 'string' && v), fillsBefore: current ? current.fills.length : -1 });
+    },
+    clear() { events.push({ kind: 'clear' }); },
+  };
+  {
+    const h = current = makeHarness({ secretRegistry: fakeRegistry });
+    await h.setupVault();
+    await h.saveLogin('https://example.com', { username: 'ann@example.com', password: PASSWORD });
+    const result = plain(await h.fillLogin());
+    const note = events.find((e) => e.kind === 'note');
+    check(result.success === true && note && note.tabId === h.TAB && note.values.includes(PASSWORD) && !note.values.includes('ann@example.com')
+        && note.fillsBefore === 0 && h.fills.length === 1, 'a vault login fill notes the password for its tab, before the fill is sent, never the username');
+    await h.service.reset();
+    check(events.some((e) => e.kind === 'clear'), 'resetting the vault clears the record');
+  }
+  {
+    events.length = 0;
+    const h = current = makeHarness({ secretRegistry: fakeRegistry });
+    const pending = h.fillLogin();
+    await idle();
+    const sheet = h.openSheet();
+    await sheet.ready();
+    await sheet.post({ type: 'submit', username: 'ann', password: 'typed-Pw-9', save: false });
+    await pending;
+    const note = events.find((e) => e.kind === 'note' && e.values.includes('typed-Pw-9'));
+    check(note && note.fillsBefore === 0 && h.fills.length === 1 && !note.values.includes('ann'),
+      'a login typed in FSB\'s sheet is noted before the fill reaches the page');
+  }
+  {
+    events.length = 0;
+    const h = current = makeHarness({ secretRegistry: fakeRegistry, local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout', sidePanel: 'open' });
+    await h.setupVault();
+    const saved = await h.saveCard({ nickname: 'Travel card', cardholderName: 'Ann Lee', cardNumber: CARD_NUMBER, expiryMonth: '08', expiryYear: '2031', cvv: CVV });
+    const pending = h.fillCard(saved.id, { vaultProtocol: undefined });
+    await idle();
+    h.answer('paymentFillApproved');
+    const filled = plain(await pending);
+    const note = events.find((e) => e.kind === 'note');
+    check(filled.success === true && note && note.values.includes(CARD_NUMBER) && note.values.includes(CVV) && !note.values.includes('Ann Lee')
+        && note.fillsBefore === 0, 'a card fill notes the card number and security code before the fill is sent');
+  }
+  const FILL = read('extension/vault/vault-fill.js');
+  const sends = [...FILL.matchAll(/tool: '(fillCredentialFields|fillPaymentFields)'/g)].map((m) => m.index);
+  check(sends.length === 3 && sends.every((at) => FILL.lastIndexOf('noteSecrets(', at) > FILL.lastIndexOf('async function', at)),
+    'each of vault-fill.js\'s three fill sends notes its secrets first, in the same function');
+  const BACKGROUND = read('extension/background.js');
+  const retry = BACKGROUND.slice(BACKGROUND.indexOf('async function sendMessageWithRetry('));
+  check(retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') > 0
+      && retry.indexOf('globalThis.fsbSecretRegistry?.noteFillMessage?.(tabId, message);') < retry.indexOf('chrome.tabs.get(tabId)'),
+  'every fill message background.js delivers to a content script is noted before anything else');
+  const direct = BACKGROUND.slice(BACKGROUND.indexOf('async function fillCredentialsOnPageDirect('));
+  check(direct.indexOf('globalThis.fsbSecretRegistry?.note?.(tabId, [password]);') > 0
+      && direct.indexOf('globalThis.fsbSecretRegistry?.note?.(tabId, [password]);') < direct.indexOf('chrome.scripting.executeScript'),
+  'autopilot\'s own sign-in notes the password before it reaches the page');
+  const loads = BACKGROUND.indexOf("importScripts('vault/secret-registry.js')");
+  check(loads > 0 && loads < BACKGROUND.indexOf("'lib/xmldom.min.js'"), 'the worker loads the record on its own, ahead of the vault');
+}
+
+async function checkEgressPaths() {
+  console.log('\n--- every way a tool result leaves FSB goes through the scrub ---');
+  const { registry } = makeRegistry();
+  registry.note(41, [PASSWORD, CVV]);
+  const leaks = (value) => /Sup3r-Secret|"737"/.test(typeof value === 'string' ? value : JSON.stringify(value));
+
+  // MCP: every frame on the socket.
+  const sendSlice = BRIDGE.slice(BRIDGE.indexOf('  _send(data) {'), BRIDGE.indexOf('  async _sendExtensionState() {'));
+  const frames = [];
+  const bridgeContext = { WebSocket: { OPEN: 1 }, JSON, globalThis: null, fsbSecretRegistry: registry };
+  bridgeContext.globalThis = bridgeContext;
+  const fakeBridge = vm.runInNewContext(`({${sendSlice.replace(/\n  }\n\n  \/\/ Every secret/, '\n  },\n\n  // Every secret')}})`, bridgeContext);
+  fakeBridge._ws = { readyState: 1, send: (text) => frames.push(text) };
+  fakeBridge._send({ id: 'm1', type: 'mcp:result', payload: { success: true, text: PASSWORD, value: CVV } });
+  fakeBridge._send({ id: 'm2', type: 'mcp:error', payload: { success: false, error: 'boom ' + PASSWORD } });
+  check(frames.length === 2 && !leaks(frames[0]) && !leaks(frames[1]) && frames[0].includes('[hidden]'),
+    'MCP: every frame the bridge sends (results, errors, progress) is scrubbed with every live value');
+
+  const action = BRIDGE.slice(BRIDGE.indexOf('  async _handleExecuteAction(payload) {'));
+  const scrubAt = action.indexOf('actionResult = scrubbed(actionResult);');
+  check(scrubAt > 0 && scrubAt < action.indexOf('this._recordMcpSessionAction(payload, actionResult, tabId, recordTarget);'),
+    'MCP: an action\'s result (its change report included) is scrubbed before it is recorded or returned');
+  check(action.includes('const scrubbed = (value) => (globalThis.fsbSecretRegistry ? globalThis.fsbSecretRegistry.scrub(null, value) : value);')
+      && action.indexOf('const scrubbed = (value)') < action.indexOf('const toolDef =')
+      && (action.slice(0, action.indexOf('const resolved = await')).match(/const dispatched = scrubbed\(await dispatchWithoutResolvedTab/g) || []).length === 1
+      && (action.match(/const dispatched = scrubbed\(await dispatchWithoutResolvedTab/g) || []).length === 2,
+  'MCP: so are open_tab, switch_tab and navigate\'s first tab');
+
+  // MCP: both route families in the dispatcher.
+  const saved = { fsbSecretRegistry: global.fsbSecretRegistry, automationLogger: global.automationLogger, resolveAgentTabOrError: global.resolveAgentTabOrError, chrome: global.chrome };
+  global.fsbSecretRegistry = registry;
+  global.automationLogger = { getRecentLogs: () => [{ level: 'info', message: 'typed ' + PASSWORD, data: { value: CVV } }] };
+  global.resolveAgentTabOrError = async () => ({ tabId: 41, ownershipToken: null, skipGate: true });
+  global.chrome = { tabs: { async get(id) { return { id, url: 'https://example.com/login' }; }, async query() { return []; } },
+    storage: { local: { get(_key, callback) { callback({}); } }, onChanged: { addListener() {} } } };
+  const dispatcher = require('../extension/ws/mcp-tool-dispatcher.js');
+  const client = {
+    async _handleGetTabs() { return { success: true, tabs: [{ id: 41, title: 'Signed in as ' + PASSWORD }] }; },
+    async _handleGetDOM() { return { success: true, elements: [{ value: PASSWORD }, { value: CVV }] }; },
+    async _getActiveTab() { return { id: 41, url: 'https://example.com/login' }; },
+  };
+  const tabsOut = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-tabs', payload: {}, client });
+  const domOut = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-dom', payload: { agentId: 'a1' }, client });
+  const aliasOut = await dispatcher.dispatchMcpToolRoute({ tool: 'get_dom_snapshot', params: {}, client, payload: {} });
+  const logsOut = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-logs', payload: {}, client });
+  check(tabsOut.success === true && !leaks(tabsOut) && domOut.success === true && !leaks(domOut),
+    'MCP: a message route\'s helper result is scrubbed (get-tabs, get-dom)');
+  check(aliasOut && !leaks(aliasOut) && logsOut.success === true && !leaks(logsOut) && JSON.stringify(logsOut).includes('[hidden]'),
+    'MCP: so are tool routes and handler routes (get_dom_snapshot, get_logs)');
+  Object.assign(global, saved);
+  if (saved.fsbSecretRegistry === undefined) delete global.fsbSecretRegistry;
+
+  // Autopilot: each tool result, and the request as it leaves.
+  const LOOP = read('extension/ai/agent-loop.js');
+  const pushAt = LOOP.indexOf('      result = _al_scrubSecrets(callTabId, result);\n      toolResults.push({ callId: call.id, name: call.name, result: result });');
+  check(pushAt > 0 && LOOP.indexOf('var callTabId = session.tabId;') < pushAt
+      && pushAt < LOOP.indexOf('var resultMsg = _formatToolResult('), 'autopilot: a tool result is scrubbed for its tab before it joins the conversation');
+  const bodyAt = LOOP.indexOf('  requestBody = _al_scrubSecrets(null, requestBody);');
+  check(bodyAt > LOOP.indexOf('async function callProviderWithTools(') && bodyAt < LOOP.indexOf('var bridgeResponse = await executeViaBridge('),
+    'autopilot: the whole request is scrubbed again, with every live value, before it is sent');
+  const PROVIDER = read('extension/ai/universal-provider.js');
+  const sendAt = PROVIDER.indexOf('  async sendRequest(requestBody, options = {}) {');
+  check(sendAt > 0 && PROVIDER.indexOf('requestBody = secretRegistry.scrub(null, requestBody);', sendAt) > sendAt
+      && PROVIDER.indexOf('requestBody = secretRegistry.scrub(null, requestBody);', sendAt) < PROVIDER.indexOf('this.fetchWithTimeout(', sendAt),
+  'the older provider path scrubs its request before it is sent too');
+  const loopProbe = require('child_process').spawnSync(process.execPath, ['-e', `
+    let body = null;
+    globalThis.chrome = { runtime: { id: 't', sendMessage: async (e) => { if (e && e.type === 'lattice-provider-execute') { body = e.requestBody; return { ok: true, response: { rawResponse: {} } }; } } } };
+    const R = require('./extension/vault/secret-registry.js');
+    globalThis.fsbSecretRegistry.note(41, ${JSON.stringify(PASSWORD)});
+    require('./extension/ai/lattice-provider-bridge.js');
+    const { callProviderWithTools } = require('./extension/ai/agent-loop.js');
+    callProviderWithTools({ config: { keyField: 'apiKey' }, settings: { apiKey: 'k' }, model: 'm' }, 'm', null,
+      [{ role: 'system', content: 'task' }, { role: 'user', content: 'page says ${PASSWORD}' }], [], 'openai')
+      .then(() => { console.log(JSON.stringify(body)); process.exit(0); }, (e) => { console.log('ERR ' + e.message); process.exit(0); });
+  `], { cwd: path.join(__dirname, '..'), encoding: 'utf8', timeout: 20000 });
+  const sentBody = String(loopProbe.stdout || '').trim().split('\n').pop();
+  check(/page says \[hidden\]/.test(sentBody) && !sentBody.includes(PASSWORD), 'autopilot: what reaches the provider holds no filled value');
+
+  // Stored copies: the session recorder, the logger, the diagnostics ring.
+  global.fsbSecretRegistry = registry;
+  const recorder = require('../extension/utils/mcp-session-recorder.js');
+  const recorded = recorder.cloneResultForReplay({ success: true, text: PASSWORD }, {});
+  const recordedParams = recorder.cloneParamsForReplay({ selector: '#pw', text: PASSWORD });
+  check(!leaks(recorded) && !leaks(recordedParams), 'session replay records keep no filled value (results and arguments)');
+  const diagnostics = require('../extension/utils/diagnostics-ring-buffer.js');
+  diagnostics._resetRing();
+  await diagnostics.appendDiagnosticEntry({ level: 'warn', message: 'saw ' + PASSWORD, redactedContext: { value: PASSWORD } });
+  const ring = await diagnostics.getDiagnosticEntries({});
+  check(Array.isArray(ring.entries) && ring.entries.length === 1 && !leaks(ring), 'diagnostic entries keep no filled value');
+  delete global.fsbSecretRegistry;
+  const LOGGER = read('extension/utils/automation-logger.js');
+  const loggerContext = { console: { log() {}, warn() {}, error() {} }, setTimeout: () => 0, clearTimeout() {}, Date, JSON, Map, Set, Promise, Object, Array, String, Number,
+    chrome: { runtime: { id: 'x' }, storage: { local: { get: async () => ({}), set: async () => {} } } } };
+  loggerContext.globalThis = loggerContext;
+  loggerContext.fsbSecretRegistry = registry;
+  vm.runInNewContext(LOGGER, loggerContext, { filename: 'utils/automation-logger.js' });
+  const logger = loggerContext.automationLogger;
+  logger.info('typed ' + PASSWORD, { value: CVV, nested: { text: PASSWORD } });
+  logger.logActionRecord({ tool: 'type', timestamp: Date.now(), success: true, elementFound: true, sessionId: 's1', params: { text: PASSWORD } });
+  logger._storeDOMSnapshot('s1', 1, { url: 'https://example.com', elements: [{ value: PASSWORD, text: 'x' }] });
+  check(!leaks(logger.logs) && !leaks(logger.actionRecords) && !leaks(logger._domSnapshots),
+    'the automation log, its action records and its stored page snapshots keep no filled value (get_logs reads these)');
+}
+
 // ---- 4. vault_sheet_open --------------------------------------------------------------
 
 async function checkSheetGuard() {
@@ -1745,6 +2082,10 @@ async function run() {
   checkMirroredAttributes();
   checkDomAnalysis();
   await checkSheetGuard();
+  checkScrubRules();
+  checkRegistryLifetime();
+  await checkFillsNoteSecrets();
+  await checkEgressPaths();
   finished = true;
   console.log(`\nvault-read-guard: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

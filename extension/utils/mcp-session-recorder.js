@@ -454,8 +454,16 @@
     }
   }
 
+  // A recorded call leaves out every secret value FSB filled into a tab
+  // (vault/secret-registry.js), so the stored copy is clean after the
+  // record of those values is gone.
+  function _scrubFilledSecrets(value) {
+    var registry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    return registry && typeof registry.scrub === 'function' ? registry.scrub(null, value) : value;
+  }
+
   function _sanitizeReplayValue(value, fallback, sensitiveTarget) {
-    var clone = cloneReplayValue(value, fallback);
+    var clone = cloneReplayValue(_scrubFilledSecrets(value), fallback);
     if (clone && typeof clone === 'object') {
       _redactSensitiveValuesInPlace(clone, sensitiveTarget === true);
     }

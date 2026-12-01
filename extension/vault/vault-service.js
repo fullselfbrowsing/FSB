@@ -1612,6 +1612,10 @@
      */
     async function reset() {
       dropCache();
+      // What FSB filled from the vault no longer needs leaving out of its
+      // tools' results (vault/secret-registry.js).
+      const registry = opts.secretRegistry || root.fsbSecretRegistry;
+      if (registry && typeof registry.clear === 'function') registry.clear();
       // The session key goes first: stopped halfway, the vault is locked.
       await keys().clearSessionKey(session());
       await clearIdleAlarm();

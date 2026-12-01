@@ -294,6 +294,14 @@
       return api && typeof api === 'object' ? api : null;
     }
 
+    // The secrets of a fill are noted before they are sent to the page, so
+    // what FSB's tools read back from the tab, and its screenshots, leave
+    // them out (vault/secret-registry.js).
+    function noteSecrets(tabId, values) {
+      const registry = opts.secretRegistry || root.fsbSecretRegistry;
+      if (registry && typeof registry.note === 'function') registry.note(tabId, values);
+    }
+
     function chromeApi() {
       return opts.chrome || root.chrome || null;
     }
@@ -547,6 +555,7 @@
         pill(hooks, { phase: 'page_changed' });
         return failure('page_changed', 'The page changed before the login was filled; nothing was filled');
       }
+      noteSecrets(tabId, [login.password, login.oneTimeCode]);
       let reply;
       try {
         reply = await send(tabId, {
@@ -957,6 +966,7 @@
           { phase: 'page_changed' });
         return null;
       }
+      noteSecrets(entry.tabId, [password]);
       let reply;
       try {
         reply = await entry.send(entry.tabId, {
@@ -1470,6 +1480,7 @@
       }
       const details = resolved.details;
       const billing = details.billingAddress || {};
+      noteSecrets(tabId, [details.cardNumber, details.cvv, details.pin]);
       let reply;
       try {
         reply = await send(tabId, {

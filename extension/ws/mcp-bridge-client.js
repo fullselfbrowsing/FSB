@@ -1302,8 +1302,19 @@ class MCPBridgeClient {
 
   _send(data) {
     if (this._ws && this._ws.readyState === WebSocket.OPEN) {
-      this._ws.send(typeof data === 'string' ? data : JSON.stringify(data));
+      const safe = this._scrubSecrets(data);
+      this._ws.send(typeof safe === 'string' ? safe : JSON.stringify(safe));
     }
+  }
+
+  // Every secret value FSB filled into a tab (a password, a one-time code,
+  // a card number or security code) is left out of what goes back to the
+  // MCP server, whichever field or node holds it by then
+  // (vault/secret-registry.js). An MCP frame is not tied to one tab, so
+  // every live value counts.
+  _scrubSecrets(value) {
+    const registry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    return registry && typeof registry.scrub === 'function' ? registry.scrub(null, value) : value;
   }
 
   async _sendExtensionState() {
@@ -2028,6 +2039,8 @@ class MCPBridgeClient {
     const agentId = (payload && payload.agentId) || null;
     const params = payload && payload.params ? payload.params : {};
     const toolName = payload && payload.tool;
+    // Results leave out every value FSB filled (vault/secret-registry.js).
+    const scrubbed = (value) => (globalThis.fsbSecretRegistry ? globalThis.fsbSecretRegistry.scrub(null, value) : value);
     const toolDef = typeof getToolByNameOrVerb === 'function' ? getToolByNameOrVerb(toolName) : null;
     if (!toolDef) {
       return {
@@ -2076,7 +2089,7 @@ class MCPBridgeClient {
       // dispatcher itself (open_tab mints the agent's first owned tab;
       // switch_tab passes through checkOwnershipGate's CLAIMABLE recovery
       // arm in mcp-tool-dispatcher.js line 258).
-      const dispatched = await dispatchWithoutResolvedTab(buildRouteParams());
+      const dispatched = scrubbed(await dispatchWithoutResolvedTab(buildRouteParams()));
       // Conservative success check: dispatched.success === true AND a tabId
       // on the response. open_tab returns `tabId`; switch_tab returns `tabId`.
       // Skip the tick if the dispatch failed (no overlay for a failed action).
@@ -2108,7 +2121,7 @@ class MCPBridgeClient {
         // navigate's dispatcher path; mirror the post-dispatch visual-session
         // lifecycle from lines 705-728 so the implicit visual session is
         // started/refreshed on success and final-cleared when sidecar.isFinal.
-        const dispatched = await dispatchWithoutResolvedTab(buildRouteParams());
+        const dispatched = scrubbed(await dispatchWithoutResolvedTab(buildRouteParams()));
         if (dispatched && dispatched.success === true) {
           const resolvedTabId = Number.isFinite(dispatched && dispatched.tabId) ? dispatched.tabId : null;
           if (resolvedTabId !== null) {
@@ -2221,6 +2234,8 @@ class MCPBridgeClient {
     } else {
       actionResult = await executeFn();
     }
+    // Its change report included.
+    actionResult = scrubbed(actionResult);
 
     // Session-recorder action tap: all three routes (content, cdp,
     // background) converge here with the resolver-approved tab identity.

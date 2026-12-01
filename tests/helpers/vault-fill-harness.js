@@ -74,6 +74,8 @@ async function idle() {
  *   sidePanel     'open' (shows the card prompt and waits for answer()),
  *                 or 'closed' (no answer; the default);
  *   fillReply(params, tool)  the content script's answer to a fill;
+ *   secretRegistry  stands in for self.fsbSecretRegistry
+ *                 (vault/secret-registry.js) in the vault and the fill layer;
  *   stepTimeoutMs, paymentTimeoutMs, busyGraceMs  the fill layer's limits.
  */
 function makeHarness(options) {
@@ -172,7 +174,7 @@ function makeHarness(options) {
   const storeApi = swContext.FsbVaultStore;
   const store = storeApi.createStore(storeApi.createIndexedDbBackend({ indexedDB: idb }));
   const service = swContext.FsbVaultService.createVaultService({
-    store, chrome, kdf: SMALL_KDF, now: () => clock.now, listenForAlarms: false,
+    store, chrome, kdf: SMALL_KDF, now: () => clock.now, listenForAlarms: false, secretRegistry: opts.secretRegistry,
   });
   // What the fill layer asks the vault, in order; hold(method) makes the
   // next such call wait until the returned release() runs.
@@ -209,6 +211,7 @@ function makeHarness(options) {
     stepTimeoutMs: opts.stepTimeoutMs,
     paymentTimeoutMs: opts.paymentTimeoutMs,
     busyGraceMs: opts.busyGraceMs,
+    secretRegistry: opts.secretRegistry,
   });
 
   // ---- the content script and the pill ----
