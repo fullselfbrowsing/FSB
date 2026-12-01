@@ -209,6 +209,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/mcp-extension-page-guard.test.js',
   'node tests/server-ip-geo-binary.test.js',
   'node tests/server-telemetry-ip-hash-compact.test.js',
+  'node tests/overlay-top-layer-order.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

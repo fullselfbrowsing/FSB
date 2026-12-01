@@ -2234,6 +2234,14 @@
   const progressOverlay = new ProgressOverlay();
   const replayPlayerOverlay = new ReplayPlayerOverlay();
 
+  // The top layer has no z-index: the host promoted last paints on top. The edge
+  // glow and the target highlight call this after they promote themselves, so
+  // the status pill and the replay controls stay above them.
+  function raiseStatusChrome() {
+    try { progressOverlay.show(); } catch (e) { /* non-blocking */ }
+    try { replayPlayerOverlay.show(); } catch (e) { /* non-blocking */ }
+  }
+
   // Persist the last action-specific status text so thinking phases can reuse it
   // (shared state -- attached to FSB namespace below)
   let lastActionStatusText = null;
@@ -2284,6 +2292,7 @@
           // Fallback: Re-append to ensure we're last in DOM (wins z-index ties)
           document.documentElement.appendChild(this.host);
         }
+        raiseStatusChrome();
       }
       this.setState(state);
     }
@@ -2569,6 +2578,7 @@
       if (!this._inTopLayer) {
         document.documentElement.appendChild(this.host);
       }
+      raiseStatusChrome();
     }
 
     _cancelFade() {
@@ -3247,6 +3257,7 @@
       if (!this._inTopLayer) {
         document.documentElement.appendChild(this.host);
       }
+      raiseStatusChrome();
 
       // Position over element
       // Phase 229-01 (OVERLAY-02): initial sync compute, then mark cache clean

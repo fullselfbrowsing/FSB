@@ -18,7 +18,7 @@ The overlays are what FSB draws on web pages it does not own. One content script
 | Crawl card | `CrawlProgressOverlay` | `showCrawlOverlay` from `SiteExplorer.collectPageData` in [`site-explorer.js`](../../extension/utils/site-explorer.js) |
 
 - **Hosting.** Every host but the highlight resets with `all: initial`. `promoteToTopLayer` sets `popover="manual"` and calls `showPopover()`. Without the Popover API, or if it throws, the host is appended to `<html>` at `z-index: 2147483647`. See [decision 0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md).
-- **Re-stacking.** `show()` on the pill, the replay player and the glow runs `hidePopover()` then `showPopover()`, so they land above popovers the page opened since.
+- **Re-stacking.** `show()` on the pill, the replay player and the glow runs `hidePopover()` then `showPopover()`, so they land above popovers the page opened since. The top layer has no z-index, so the host promoted last paints on top. The glow and the target highlight call `raiseStatusChrome()` after they promote, so the pill and the replay player stay above them.
 - **What raises them.** Action tools carry `visual_reason` and `client` (`VISUAL_SESSION_FIELDS` in [`tool-definitions.js`](../../extension/ai/tool-definitions.js)). The first such call starts an implicit visual session, and `is_final: true` ends it. Read-only tools such as `read_page` carry neither field, so they never raise or extend one (`_recordVisualSessionTickIfPresent` in [`mcp-bridge-client.js`](../../extension/ws/mcp-bridge-client.js)).
 - **Cleanup.** The `beforeunload` listener destroys every overlay but the trigger badge. A `pagehide` that is not entering the back-forward cache destroys the action glow and the replay player.
 
