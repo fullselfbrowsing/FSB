@@ -914,6 +914,10 @@ test('a switch built from ARIA whose state is in data-state answers already-in-s
   const wanted = (await ctx.execute('toggleCheckbox', { selector: '#dark', checked: false })).result;
   assert.equal(wanted.success, false);
   assert.equal(wanted.errorCode, 'TOGGLE_NOT_NATIVE');
+  assert.equal(wanted.error,
+    '#dark is a switch built with role="switch" rather than a native checkbox or radio input, so check_box cannot set it and nothing was changed. '
+      + 'It shows data-state="checked". To change it, click #dark, then confirm its data-state.',
+    'the refusal names the attribute that holds the state');
   assert.deepEqual(dark.events, [], 'nothing is dispatched on the switch');
 
   const off = ctx.el('button', { id: 'off', role: 'switch', 'data-state': 'unchecked' }, ['Beta features']);
@@ -921,6 +925,14 @@ test('a switch built from ARIA whose state is in data-state answers already-in-s
   const unchecked = (await ctx.execute('toggleCheckbox', { selector: '#off', checked: false })).result;
   assert.equal(unchecked.alreadyInState, true);
   assert.equal(unchecked.checked, false);
+
+  // With neither attribute, the refusal names no attribute to confirm.
+  const bare = ctx.el('div', { id: 'bare', role: 'checkbox', tabindex: '0' }, ['Remember me']);
+  ctx.append(bare);
+  const stateless = (await ctx.execute('toggleCheckbox', { selector: '#bare', checked: true })).result;
+  assert.equal(stateless.errorCode, 'TOGGLE_NOT_NATIVE');
+  assert.match(stateless.error, /It shows no aria-checked or data-state attribute\. To change it, click #bare, then confirm its state on the page\.$/);
+  assert.deepEqual(bare.events, []);
 });
 
 test('the refusal of a switch built from ARIA reaches the host under its own heading, not as a navigation', async () => {

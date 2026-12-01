@@ -5430,9 +5430,17 @@ const tools = {
 
     if (ariaControl && !reachedNative) {
       const { element, role, selector } = ariaControl;
-      const state = element.getAttribute('aria-checked');
+      // The state is named where checkBinaryState reads it: aria-checked,
+      // else data-state, so the host is sent to an attribute that exists.
+      const ariaState = element.getAttribute('aria-checked');
+      const dataState = element.getAttribute('data-state');
+      const [shows, confirm] = ariaState !== null
+        ? [`aria-checked="${ariaState}"`, 'its aria-checked state']
+        : dataState !== null
+          ? [`data-state="${dataState}"`, 'its data-state']
+          : ['no aria-checked or data-state attribute', 'its state on the page'];
       const error = `${selector} is a ${role} built with role="${role}" rather than a native checkbox or radio input, so check_box cannot set it and nothing was changed. `
-        + `It shows ${state === null ? 'no aria-checked state' : `aria-checked="${state}"`}. To change it, click ${selector}, then confirm its aria-checked state.`;
+        + `It shows ${shows}. To change it, click ${selector}, then confirm ${confirm}.`;
       actionRecorder.record(null, 'toggleCheckbox', params, { selectorTried: selectors[0], selectorUsed: selector, elementFound: true, elementDetails: captureElementDetails(element), success: false, error, duration: Date.now() - startTime });
       // The code gives the refusal its own heading and next action on the MCP
       // server; without it the message reads as a page that moved.
