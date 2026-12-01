@@ -896,6 +896,31 @@ function autopilotSheetRefusal(tabId, name, readOnly) {
   });
 }
 
+/**
+ * set_attribute may not change the type, style or value attribute of a
+ * field holding a value FSB filled from the vault, whatever node holds it
+ * now, just as MCP's may not: the refusal (vault_field_protected) from
+ * vault/secret-registry.js attributeWriteRefusal, makeResult-shaped, or
+ * null.
+ *
+ * @param {number} tabId
+ * @param {Object} params - set_attribute's parameters
+ * @returns {Promise<Object|null>}
+ */
+async function autopilotProtectedFieldRefusal(tabId, params) {
+  if (typeof tabId !== 'number') return null;
+  const registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
+  if (!registry || typeof registry.attributeWriteRefusal !== 'function') return null;
+  const refusal = await registry.attributeWriteRefusal(tabId, params && params.selector, params && params.attribute);
+  if (!refusal) return null;
+  return makeResult({
+    success: false,
+    hadEffect: false,
+    error: refusal.error,
+    result: { errorCode: refusal.errorCode }
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
@@ -944,6 +969,12 @@ async function executeTool(name, params, tabId, options = {}) {
 
   const sheetRefusal = autopilotSheetRefusal(tabId, tool.name, tool._readOnly === true);
   if (sheetRefusal) return sheetRefusal;
+  // Only set_attribute waits for this check; every other tool goes on in
+  // the same turn, as before.
+  if (tool.name === 'set_attribute') {
+    const fieldRefusal = await autopilotProtectedFieldRefusal(tabId, params);
+    if (fieldRefusal) return fieldRefusal;
+  }
 
   // Apply parameter transforms (e.g., fill_sheet csvData -> data)
   const transform = AUTOPILOT_PARAM_TRANSFORMS[name];

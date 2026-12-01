@@ -34,9 +34,10 @@
  * the scrub would hide, in open and closed shadow roots and same-origin
  * frames too, is drawn as dots, and put back exactly as it was afterwards
  * (maskForCapture, unmaskAfterCapture, utils/screenshot-capture.js).
- * Nothing on the page stays changed. The values reach only the tab's own
- * top frame, in the content scripts' world, for the length of that one
- * call.
+ * Nothing on the page stays changed. set_attribute may not change the
+ * type, style or value attribute of such a field (attributeWriteRefusal:
+ * vault_field_protected). The values reach only the tab's own top frame,
+ * in the content scripts' world, for the length of that one call.
  */
 (function initSecretRegistry(root) {
   'use strict';
@@ -58,6 +59,8 @@
     fillCredentialFields: Object.freeze(['password', 'oneTimeCode']),
     fillPaymentFields: Object.freeze(['cardNumber', 'cvv', 'pin']),
   });
+  // The attributes that decide whether a field shows its value.
+  const GUARDED_ATTRIBUTES = /^(type|style|value)$/;
   const NO_TAB = 'none';
 
   // Screenshot pixels (base64, or a base64 data URL) hold no text; they
@@ -160,7 +163,8 @@
    *               token; returns how many it drew;
    *   'unmask'    puts back what 'mask' changed under token, on every field
    *               that still wears those dots (a page that set its own
-   *               meanwhile keeps them); returns how many.
+   *               meanwhile keeps them); returns how many;
+   *   'protects'  whether the field selector names holds one of values.
    * A field holds a value as scrub would find it: the whole value, or a
    * long one inside it, digits apart from spaces and hyphens included.
    * Open and closed shadow roots and same-origin frames are searched too.
@@ -238,6 +242,17 @@
       return restored;
     }
     if (operation === 'unmask') return unmask(token);
+    if (operation === 'protects') {
+      let field = null;
+      try {
+        const fsb = globalThis.FSB;
+        if (fsb && typeof fsb.querySelectorWithShadow === 'function') field = fsb.querySelectorWithShadow(selector);
+        if (!field && typeof selector === 'string' && selector) field = document.querySelector(selector);
+      } catch (_error) {
+        field = null;
+      }
+      return !!field && isField(field) && holds(field.value);
+    }
     if (operation !== 'mask' || list.length === 0) return 0;
     let state = states.get(token);
     if (!state) {
@@ -471,6 +486,34 @@
     }
 
     /**
+     * Why set_attribute may not set `attribute` on the field `selector`
+     * names in tabId, or null when it may: the type, style and value
+     * attributes of a field holding a value FSB filled stay as they are
+     * while it holds it (vault_field_protected).
+     */
+    async function attributeWriteRefusal(tabId, selector, attribute, scriptingApi) {
+      const name = String(attribute || '').trim().toLowerCase();
+      if (!GUARDED_ATTRIBUTES.test(name) || !Number.isInteger(tabId) || tabs.size === 0) return null;
+      const values = liveValues(tabId)[0];
+      const api = scripting(scriptingApi);
+      if (values.length === 0 || !api) return null;
+      let holds = false;
+      try {
+        holds = (await inTopFrame(api, tabId, ['protects', null, values, String(selector || '')])) === true;
+      } catch (_error) {
+        holds = false;
+      }
+      if (!holds) return null;
+      return {
+        success: false,
+        errorCode: 'vault_field_protected',
+        hadEffect: false,
+        error: 'This field holds a value FSB filled from the vault, so its ' + name
+          + ' attribute stays as it is while it holds that value; nothing was changed',
+      };
+    }
+
+    /**
      * The values that count on tabId, for this file's own page calls and
      * its tests; nothing else reads them.
      */
@@ -487,6 +530,7 @@
       scrub,
       maskForCapture,
       unmaskAfterCapture,
+      attributeWriteRefusal,
       valuesForPage,
     });
   }

@@ -2154,6 +2154,14 @@ class MCPBridgeClient {
       ? vaultFill.sheetGuard(tabId, toolDef.name, toolDef._readOnly === true)
       : null;
     if (sheetRefusal) return sheetRefusal;
+    // set_attribute may not change the type, style or value attribute of a
+    // field holding a value FSB filled from the vault, whatever node it is
+    // (vault/secret-registry.js attributeWriteRefusal: vault_field_protected).
+    const secretRegistry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    if (toolDef.name === 'set_attribute' && secretRegistry && typeof secretRegistry.attributeWriteRefusal === 'function') {
+      const fieldRefusal = await secretRegistry.attributeWriteRefusal(tabId, params.selector, params.attribute);
+      if (fieldRefusal) return fieldRefusal;
+    }
 
     // Phase 256 Plan 03 -- implicit visual-session lifecycle tick.
     // Runs AFTER resolveAgentTabOrError approves the tab + agent pairing

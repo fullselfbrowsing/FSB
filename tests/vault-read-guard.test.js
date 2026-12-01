@@ -65,7 +65,9 @@
  *      value it would hide are drawn as dots, in the top frame's shadow
  *      roots and same-origin frames too, and put back exactly as they were
  *      after the capture (utils/screenshot-capture.js); a page FSB cannot
- *      reach for that gets no screenshot.
+ *      reach for that gets no screenshot. set_attribute, from MCP or
+ *      autopilot, may not change the type, style or value attribute of a
+ *      field holding such a value (vault_field_protected).
  *
  * Run: node tests/vault-read-guard.test.js
  */
@@ -2052,6 +2054,101 @@ async function checkCaptureMasking() {
     'the capture no longer asks the content script to redraw dots it drew at fill time');
 }
 
+// ---- set_attribute on a field holding a filled value -------------------------------
+
+// A scripting API that runs the record's page calls in a small page.
+function pageScripting(page, calls) {
+  return {
+    async executeScript(request) {
+      if (calls) calls.push({ name: request.func.name, args: request.args, target: request.target });
+      return [{ result: runInPage(page, ...request.args) }];
+    },
+  };
+}
+
+async function checkAttributeRefusal() {
+  console.log('\n--- set_attribute will not unmask a field holding a filled value ---');
+  const page = makePage();
+  const swapped = page.field(PASSWORD, { id: 'pw', type: 'text' });
+  const shortPin = page.field('4321', { id: 'pin' });
+  const user = page.field('ann', { id: 'user' });
+  const label = page.node('label', { id: 'lbl', value: PASSWORD });
+  page.context.document = page.rootOf([swapped, shortPin, user, label]);
+  page.context.FSB = { querySelectorWithShadow: (selector) => (selector === '#shadowpw' ? swapped : null) };
+  check(runInPage(page, 'protects', null, [PASSWORD, '4321'], '#pw') === true && runInPage(page, 'protects', null, [PASSWORD], '#shadowpw') === true,
+    'the page call finds the field as set_attribute does (FSB.querySelectorWithShadow, then the selector itself)');
+  check(runInPage(page, 'protects', null, [PASSWORD, '4321'], '#pin') === true && runInPage(page, 'protects', null, [PASSWORD, '4321'], '#user') === false
+      && runInPage(page, 'protects', null, [PASSWORD], '#lbl') === false && runInPage(page, 'protects', null, [PASSWORD], '#nope') === false,
+  'a field holding a filled value is protected, a short PIN as its whole value included; other fields and elements are not');
+
+  const calls = [];
+  const t = makeRegistry({ chrome: { scripting: pageScripting(page, calls) } });
+  t.registry.note(41, [PASSWORD, '4321']);
+  const refusals = {};
+  for (const attribute of ['type', 'style', 'value', ' TYPE ', 'class', 'aria-label']) {
+    refusals[attribute] = await t.registry.attributeWriteRefusal(41, '#pw', attribute);
+  }
+  check(['type', 'style', 'value', ' TYPE '].every((name) => refusals[name] && refusals[name].success === false
+      && refusals[name].errorCode === 'vault_field_protected' && refusals[name].hadEffect === false),
+  'type, style and value are refused with vault_field_protected, by value, after any swap');
+  check(/its type attribute stays as it is while it holds that value; nothing was changed/.test(refusals.type.error)
+      && !JSON.stringify(refusals).includes(PASSWORD), 'the refusal names the attribute and holds no secret');
+  const pageCallsBefore = calls.length;
+  check(refusals.class === null && refusals['aria-label'] === null && calls.length === pageCallsBefore,
+    'other attributes are left alone, without asking the page');
+  check(calls.every((call) => JSON.stringify(call.target.frameIds) === '[0]'), 'the check runs in the tab\'s top frame only');
+  check(await t.registry.attributeWriteRefusal(41, '#user', 'type') === null && await t.registry.attributeWriteRefusal(7, '#pw', 'style') !== null
+      && await t.registry.attributeWriteRefusal(7, '#pin', 'style') === null,
+  'a field holding no filled value may change; a long value counts on every tab, a short one only where it was filled');
+  const failing = makeRegistry({ chrome: { scripting: { async executeScript() { throw new Error('No frame'); } } } }).registry;
+  failing.note(41, PASSWORD);
+  check(await failing.attributeWriteRefusal(41, '#pw', 'type') === null, 'a page that cannot be asked is left to the screenshot\'s own masking');
+
+  // MCP's action path refuses before anything reaches the page.
+  const definitions = require('../extension/ai/tool-definitions.js');
+  const start = BRIDGE.indexOf('  async _handleExecuteAction(payload) {');
+  const method = BRIDGE.slice(start, BRIDGE.indexOf('\n  /**\n   * Handle background-routed tools directly', start));
+  const sent = [];
+  const context = {
+    getToolByNameOrVerb: definitions.getToolByNameOrVerb,
+    MCP_DISPATCHER_SYNTHETIC_CHANGE_REPORT_TOOLS: new Set(),
+    wrapWithChangeReport: async ({ execute }) => execute(),
+    resolveAgentTabOrError: async () => ({ success: true, tabId: 41 }),
+    fsbSecretRegistry: t.registry,
+  };
+  context.globalThis = context;
+  const handler = vm.runInNewContext(`({${method}})._handleExecuteAction`, context);
+  const client = {
+    _recordVisualSessionTickIfPresent: async () => {},
+    _resolveMcpSessionRecordTarget: async () => null,
+    _recordMcpSessionAction() {},
+    _clearVisualSessionIfFinal: async () => {},
+    _sendToContentScript: async (tabId, message) => { sent.push(message); return { success: true }; },
+  };
+  const mcpRefused = await handler.call(client, { tool: 'setAttribute', params: { selector: '#pw', attribute: 'type', value: 'text' } });
+  check(mcpRefused.errorCode === 'vault_field_protected' && sent.length === 0, 'MCP\'s set_attribute on such a field is refused before it reaches the page');
+  const mcpAllowed = await handler.call(client, { tool: 'set_attribute', params: { selector: '#user', attribute: 'type', value: 'email' } });
+  check(mcpAllowed.success === true && sent.length === 1, 'and on any other field it goes through');
+  const action = BRIDGE.slice(start);
+  const refusalAt = action.indexOf("if (toolDef.name === 'set_attribute' && secretRegistry");
+  check(refusalAt > action.indexOf('if (sheetRefusal) return sheetRefusal;') && refusalAt < action.indexOf('await this._recordVisualSessionTickIfPresent(tabId, agentId, payload);'),
+    'the refusal comes right after the tab is resolved, before anything runs');
+
+  // Autopilot's executor too.
+  const saved = { fsbSecretRegistry: global.fsbSecretRegistry, chrome: global.chrome };
+  const pageMessages = [];
+  global.fsbSecretRegistry = t.registry;
+  global.chrome = { tabs: { async sendMessage(_tabId, message) { pageMessages.push(message); return { success: true }; } } };
+  const { executeTool } = require('../extension/ai/tool-executor.js');
+  const autoRefused = plain(await executeTool('set_attribute', { selector: '#pw', attribute: 'style', value: '' }, 41, {}));
+  check(autoRefused.success === false && autoRefused.hadEffect === false && autoRefused.result.errorCode === 'vault_field_protected' && pageMessages.length === 0,
+    'autopilot\'s set_attribute on such a field is refused the same way');
+  const autoAllowed = plain(await executeTool('set_attribute', { selector: '#pw', attribute: 'class', value: 'wide' }, 41, {}));
+  check(autoAllowed.success === true && pageMessages.length === 1, 'and other attributes still go through');
+  global.chrome = saved.chrome;
+  if (saved.fsbSecretRegistry === undefined) delete global.fsbSecretRegistry; else global.fsbSecretRegistry = saved.fsbSecretRegistry;
+}
+
 // ---- 4. vault_sheet_open --------------------------------------------------------------
 
 async function checkSheetGuard() {
@@ -2211,6 +2308,7 @@ async function run() {
   await checkFillsNoteSecrets();
   await checkEgressPaths();
   await checkCaptureMasking();
+  await checkAttributeRefusal();
   finished = true;
   console.log(`\nvault-read-guard: ${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);
