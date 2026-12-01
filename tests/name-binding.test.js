@@ -700,6 +700,29 @@ test('password and vault-filled fields are never bound by name, but still work b
   assert.equal(bySelector.bound, null);
 });
 
+test('a file input is never bound by name, and its refusal points to upload_file', () => {
+  const ctx = loadContentScripts();
+  const cv = ctx.el('input', { id: 'cv', type: 'file', 'aria-label': 'Upload resume' });
+  ctx.mount(ctx.el('form', { id: 'apply' }, [cv]));
+  const byName = ctx.execute('click', { selector: 'text=Upload resume' });
+  assert.equal(byName.result, null);
+  assert.equal(byName.refused[0].errorCode, 'BIND_NOT_FOUND');
+  assert.equal(byName.refused[0].error,
+    'text="Upload resume" names a file input, which is never bound by name, so nothing was executed. '
+      + 'Use upload_file with a selector or ref from get_page_snapshot.');
+  assert.deepEqual(ctx.toolCalls, []);
+
+  // A password field with the same name keeps the stricter refusal.
+  const ctx2 = loadContentScripts();
+  const file = ctx2.el('input', { id: 'key-file', type: 'file', 'aria-label': 'Key' });
+  const secret = ctx2.el('input', { id: 'key', type: 'password', 'aria-label': 'Key' });
+  ctx2.mount(ctx2.el('form', { id: 'unlock' }, [file, secret]));
+  const shared = ctx2.execute('click', { selector: 'text=Key' });
+  assert.equal(shared.refused[0].errorCode, 'BIND_NOT_FOUND');
+  assert.match(shared.refused[0].error, /names a password, payment or vault-filled field, which is never bound by name/);
+  assert.deepEqual(ctx2.toolCalls, []);
+});
+
 test('click text no longer picks the last match: ambiguity lists candidates', () => {
   const ctx = loadContentScripts();
   const first = ctx.el('button', { id: 'save-1', type: 'button' }, ['Save']);

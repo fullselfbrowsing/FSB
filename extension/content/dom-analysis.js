@@ -5546,17 +5546,22 @@
   // Every visible (and, except for reads, enabled) bindable element of the
   // family that shares at least one word with the target, in document order.
   // excludedExact: a field that is never bound by name carries the exact name.
+  // excludedKind says which: 'file' for a file input, 'sensitive' for any
+  // other (password, hidden, payment, one-time-code or vault-filled); when
+  // both carry it, 'sensitive'.
   // pointer: elements with a pointer cursor count as weakly interactive.
   function bindCollect(family, nTarget, targetTokens, pointer) {
     const entries = [];
     let order = 0;
-    let excludedExact = false;
+    let excludedKind = null;
     const walk = bindWalk((el) => {
       const index = order++;
       if (bindIsNeverBound(el)) {
         // A password input is a text field for this purpose, though never a candidate.
         const fits = family === 'field' ? (jevTag(el) === 'INPUT' || bindFits(el, family)) : bindFits(el, family);
-        if (!excludedExact && fits && bindNormalize(bindNameOf(el, bindStrength(el))) === nTarget) excludedExact = true;
+        if (excludedKind !== 'sensitive' && fits && bindNormalize(bindNameOf(el, bindStrength(el))) === nTarget) {
+          excludedKind = jevTag(el) === 'INPUT' && jevInputType(el) === 'file' ? 'file' : 'sensitive';
+        }
         return;
       }
       let needsPointer = false;
@@ -5586,7 +5591,7 @@
       entry.inViewport = jevCentreInViewport(entry.el);
       usable.push(entry);
     }
-    return { entries: usable, complete: walk.complete, excludedExact };
+    return { entries: usable, complete: walk.complete, excludedExact: excludedKind !== null, excludedKind };
   }
 
   function bindCovers(entry, token, withContext) {
@@ -5762,9 +5767,15 @@
     const pointer = BIND_POINTER_TOOLS.has(tool);
     const pool = bindCollect(family, nTarget, targetTokens, pointer);
     const full = bindRank(pool.entries, nTarget, exactOnly, targetCount);
-    // The name belongs to a password, payment, one-time-code or vault-filled
-    // field: no other element is bound in its place by looser rules.
+    // The name belongs to a password, payment, one-time-code, vault-filled or
+    // file field: no other element is bound in its place by looser rules.
     if (pool.excludedExact && !(full.by === 'exact' && full.list.length > 0)) {
+      if (pool.excludedKind === 'file') {
+        return bindRefusal('BIND_NOT_FOUND',
+          `text=${shown} names a file input, which is never bound by name, so nothing was executed. `
+            + 'Use upload_file with a selector or ref from get_page_snapshot.',
+          0);
+      }
       return bindRefusal('BIND_NOT_FOUND',
         `text=${shown} names a password, payment or vault-filled field, which is never bound by name, so nothing was executed. `
           + 'Use fill_credential or use_payment_method, or a selector or ref from get_page_snapshot.',
