@@ -1,7 +1,6 @@
 const MARKETING_PAGES = [
   { id: 'home', route: '' },
   { id: 'about', route: '/about' },
-  { id: 'agents', route: '/agents' },
   { id: 'support', route: '/support' },
 ];
 

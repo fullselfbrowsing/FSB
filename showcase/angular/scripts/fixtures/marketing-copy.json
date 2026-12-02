@@ -1,14 +1,14 @@
 {
-  "home.hero.subtitle": {
-    "source": "AI-powered browser automation through natural language and connected AI agents. Built for the future of autonomous browsing.",
+  "agents.hero.subtitle": {
+    "source": "Always-on agents like Grok Bot, Muse, and Dots ship with a cloud computer. FSB hands them yours: the Chrome you are already signed into, 71 MCP tools, and a verified result after every action.",
     "targets": {
-      "es": "Automatización del navegador con IA mediante lenguaje natural y agentes de IA conectados. Diseñada para el futuro de la navegación autónoma.",
-      "de": "KI-gestützte Browserautomatisierung durch natürliche Sprache und verbundene KI-Agenten. Entwickelt für die Zukunft des autonomen Browsens.",
-      "ru": "Автоматизация браузера на базе AI — с помощью естественного языка и подключённых AI-агентов. Создано для будущего автономной работы в браузере.",
-      "ja": "自然言語と接続された AI エージェントによる、AI を活用したブラウザー自動化。自律型ブラウジングの未来に向けて。",
-      "ko": "자연어와 연결된 AI 에이전트로 구현하는 AI 기반 브라우저 자동화. 자율 브라우징의 미래를 위해 만들어졌습니다.",
-      "zh-CN": "通过自然语言和连接的 AI 智能体，实现 AI 驱动的浏览器自动化。为自主浏览的未来而打造。",
-      "zh-TW": "透過自然語言和連接的 AI 代理程式，實現 AI 驅動的瀏覽器自動化。為自主瀏覽的未來而打造。"
+      "es": "Agentes siempre activos como Grok Bot, Muse y Dots incluyen un ordenador en la nube. FSB les da acceso al tuyo: el Chrome donde ya has iniciado sesión, 71 herramientas MCP y un resultado verificado después de cada acción.",
+      "de": "Ständig aktive Agenten wie Grok Bot, Muse und Dots bringen einen Cloud-Computer mit. FSB gibt ihnen Zugang zu deinem: deinem bereits angemeldeten Chrome, 71 MCP-Tools und einem überprüften Ergebnis nach jeder Aktion.",
+      "ru": "Всегда активные агенты вроде Grok Bot, Muse и Dots поставляются с облачным компьютером. А расширение FSB даёт им ваш: Chrome, в котором вы уже вошли в аккаунты, 71 MCP-инструмент и проверенный результат после каждого действия.",
+      "ja": "常時稼働するエージェントの Grok Bot、Muse、Dots にはクラウドコンピュータが付属しています。FSB は、あなたの環境を使えるようにします。ログイン済みの Chrome、71 個の MCP ツール、そして操作ごとに検証された結果を提供します。",
+      "ko": "항상 실행되는 에이전트인 Grok Bot, Muse, Dots에는 클라우드 컴퓨터가 함께 제공됩니다. FSB는 여러분의 컴퓨터를 연결해 줍니다. 이미 로그인한 Chrome, MCP 도구 71개, 그리고 동작마다 검증된 결과를 이용할 수 있습니다.",
+      "zh-CN": "Grok Bot、Muse 和 Dots 等全天候智能体自带云端计算机。FSB 让它们使用你的计算机：已登录的 Chrome、71 个 MCP 工具，以及每次操作后经过验证的结果。",
+      "zh-TW": "Grok Bot、Muse 和 Dots 等全天候代理都附有雲端電腦。FSB 讓它們使用你的電腦：已登入的 Chrome、71 個 MCP 工具，以及每次操作後經過驗證的結果。"
     }
   }
 }

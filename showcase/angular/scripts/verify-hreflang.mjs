@@ -46,7 +46,7 @@ function buildLocaleUrl(locale, routePath) {
 
 function loadPrerenderRoutePaths() {
   if (!existsSync(SERVER_ROUTES_PATH)) {
-    return ['', '/about', '/agents', '/privacy', '/support'];
+    return ['', '/about', '/privacy', '/support'];
   }
 
   const source = readFileSync(SERVER_ROUTES_PATH, 'utf8');

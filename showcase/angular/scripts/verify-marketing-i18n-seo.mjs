@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const HOST = 'https://full-selfbrowsing.com';
-export const PAGES = { home: '', about: 'about', agents: 'agents', support: 'support' };
+export const PAGES = { home: '', about: 'about', support: 'support' };
 
 export function decode(value) {
   return value.replace(/&(amp|lt|gt|quot|apos|nbsp|#\d+|#x[\da-f]+);/gi, (_, entity) => {
@@ -112,21 +112,26 @@ export function verifyPage({ html, locale, page, catalog, reviewedCopy, locales,
     assert.equal(node.inLanguage, undefined, `${label}: shared software/media must not claim localized audio or software`);
   }
   if (page === 'home') {
-    const heading = one([...html.matchAll(/<h1\b([^>]*)>([\s\S]*?)<\/h1>/gi)], `${label}: brand heading`);
-    assert.equal(visibleText(heading[2]), 'Full Self-Browsing', `${label}: literal Home brand heading`);
-    const headingContent = heading[2].replace(/<!--[\s\S]*?-->/g, '').trim();
-    const protectedHeading = attributes(heading[1]).translate === 'no'
-      || /^<span\b[^>]*\btranslate=["']no["'][^>]*>[\s\S]*<\/span>$/.test(headingContent);
-    assert.ok(protectedHeading, `${label}: protected Home brand heading`);
-    const highlighted = [...heading[2].matchAll(/<span\b([^>]*)>([^<>]*)<\/span>/gi)]
-      .filter(match => (attributes(match[1]).class || '').split(/\s+/).includes('highlight'));
-    assert.equal(visibleText(one(highlighted, `${label}: highlighted Self`)[2]), 'Self', `${label}: highlighted Self brand segment`);
+    // Home opens on the agents intro: its heading is the translated intro title, and the
+    // brand lives in the nav, where "Full Self-Browsing" folds into the FSB mark.
+    const heading = one([...html.matchAll(/<h1\b([^>]*)>([\s\S]*?)<\/h1>/gi)], `${label}: intro heading`);
+    assert.equal(visibleText(heading[2]), expected('agents.hero.title'), `${label}: intro heading matches the catalog`);
+    const brandLink = one([...html.matchAll(/<a\b([^>]*)>/gi)]
+      .filter(match => (attributes(match[1]).class || '').split(/\s+/).includes('fsb-brand')), `${label}: nav brand`);
+    assert.equal(attributes(brandLink[1])['aria-label'], 'Full Self-Browsing', `${label}: nav brand names Full Self-Browsing`);
+    const foldStart = html.indexOf('class="fsbx"');
+    const foldEnd = html.indexOf('fsbx-ref', foldStart);
+    assert.ok(foldStart >= 0 && foldEnd > foldStart, `${label}: nav brand fold`);
+    const foldTag = html.slice(html.lastIndexOf('<span', foldStart), html.indexOf('>', foldStart) + 1);
+    assert.equal(attributes(foldTag).translate, 'no', `${label}: protected nav brand`);
+    assert.equal(visibleText(html.slice(html.indexOf('>', foldStart) + 1, html.lastIndexOf('<span', foldEnd))), 'Full Self-Browsing',
+      `${label}: nav brand spells Full Self-Browsing`);
     const tagline = one([...html.matchAll(/<p\b([^>]*)>([\s\S]*?)<\/p>/gi)]
-      .filter(match => (attributes(match[1]).class || '').split(/\s+/).includes('hero-subtitle')), `${label}: tagline`);
-    const fixture = reviewedCopy['home.hero.subtitle'];
+      .filter(match => (attributes(match[1]).class || '').split(/\s+/).includes('agents-hero-subtitle')), `${label}: tagline`);
+    const fixture = reviewedCopy['agents.hero.subtitle'];
     const approvedTagline = locale === 'en' ? fixture.source : fixture.targets[locale];
     assert.ok(approvedTagline, `${label}: reviewed tagline fixture missing`);
-    assert.equal(expected('home.hero.subtitle'), approvedTagline, `${label}: catalog tagline matches reviewed copy`);
+    assert.equal(expected('agents.hero.subtitle'), approvedTagline, `${label}: catalog tagline matches reviewed copy`);
     assert.equal(visibleText(tagline[2]), approvedTagline, `${label}: visible approved tagline`);
     const software = one(graph.filter(node => node['@type'] === 'SoftwareApplication'), `${label}: software`);
     assert.equal(software['@id'], `${HOST}/#software`, `${label}: stable software identity`);
@@ -139,23 +144,6 @@ export function verifyPage({ html, locale, page, catalog, reviewedCopy, locales,
     assert.equal(dataset.description, expected('home.schema.benchmark.description'), `${label}: benchmark description`);
     assert.equal(dataset.about?.['@id'], software['@id'], `${label}: benchmark is about the software`);
     assert.equal(software.subjectOf?.['@id'], dataset['@id'], `${label}: software links its benchmark`);
-  } else if (page === 'agents') {
-    const software = one(graph.filter(node => node['@type'] === 'SoftwareApplication'), `${label}: skill`);
-    assert.equal(software['@id'], `${HOST}/agents#fsb-skill`, `${label}: stable skill identity`);
-    assert.equal(software.url, `${HOST}/agents`, `${label}: shared skill URL`);
-    assert.equal(software.name, expected('agents.schema.software.name'), `${label}: skill name`);
-    assert.equal(software.description, expected('agents.schema.software.description'), `${label}: skill description`);
-    const howTo = one(graph.filter(node => node['@type'] === 'HowTo'), `${label}: HowTo`);
-    assert.equal(howTo['@id'], `${url}#install-howto`, `${label}: localized HowTo identity`);
-    assert.equal(howTo.url, `${url}#install-howto`, `${label}: localized HowTo URL`);
-    assert.ok(/\sid="install-howto"/.test(html), `${label}: the HowTo's #install-howto fragment is an element on the page`);
-    assert.equal(howTo.inLanguage, locale, `${label}: HowTo language`);
-    assert.equal(howTo.name, expected('agents.schema.howTo.name'), `${label}: HowTo title`);
-    assert.equal(howTo.description, expected('agents.schema.howTo.description'), `${label}: HowTo description`);
-    for (const [index, step] of ['extension', 'server', 'doctor'].entries()) {
-      assert.equal(howTo.step[index].name, expected(`agents.schema.howTo.${step}.name`), `${label}: ${step} step name`);
-      assert.equal(howTo.step[index].text, expected(`agents.schema.howTo.${step}.text`), `${label}: ${step} step text`);
-    }
   } else if (page === 'about') {
     const video = one(graph.filter(node => node['@type'] === 'VideoObject'), `${label}: video`);
     assert.ok(video['@id'].startsWith(`${HOST}/about#demo-`), `${label}: stable video identity`);

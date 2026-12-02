@@ -51,7 +51,7 @@ Stacking layers, lowest first ([0013](../decisions/0013-name-values-before-chang
 - **The overflow dropdown shares the sticky layer** (100) with the header it opens from. Today's numbers were kept, not reordered.
 - **No shadow value repeats** three times, so there are no new shadow tokens. Moving shadows onto `--fsb-shadow-*` and the site's `--shadow-*` is a visual decision still to make.
 - **The `--shadow-sm` alias is inconsistent.** sidepanel.css and popup.css point it at `--fsb-shadow-sm`; the core and options.css point it at `--fsb-shadow-xs`.
-- **Lift sizes disagree.** The design system lifts site cards 4px; the agents page lifts its cards 3px.
+- **Lift sizes disagree.** The design system lifts site cards 4px; home's agent cards (`.ag-agent`) lift 3px.
 
 ## Evidence
 

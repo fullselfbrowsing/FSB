@@ -1,0 +1,259 @@
+/* Home brand: "Full Self-Browsing" folds into the FSB mark (brand-fold.component.ts).
+   The host is the nav's home link; is-full shows the name, is-mark the mark. The parts
+   of the mark keep their look from src/styles/fsb-wordmark.css: only the wrappers
+   around them (.fsbx-m) and the B's outline are animated here. */
+:host {
+  position: relative;
+}
+
+.fsbx-ref {
+  position: absolute;
+  display: inline-block;
+  font-size: 1.5rem;
+  line-height: 1;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.fsbx {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+
+.fsbx-word {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+/* An initial and its part of the mark share one grid cell; the cell eases between
+   the two widths. */
+.fsbx-cap {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: baseline;
+  justify-items: start;
+  width: var(--mw, auto);
+  transition: width 302ms cubic-bezier(0.65, 0, 0.25, 1) 66ms;
+}
+
+.fsbx-t,
+.fsbx-m {
+  grid-area: 1 / 1;
+}
+
+.fsbx-t {
+  line-height: 1;
+}
+
+.fsbx-m {
+  transform: translateY(var(--dy, 0px));
+}
+
+.fsbx-tail {
+  display: inline-flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  width: 0;
+  overflow-x: clip;
+  overflow-y: visible;
+  transition: width 330ms cubic-bezier(0.7, 0, 0.2, 1) 28ms;
+}
+
+.fsbx-in {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  white-space: pre;
+}
+
+.fsbx-l {
+  display: inline-block;
+  line-height: 1;
+  opacity: 0;
+  filter: blur(3px);
+  transform: translateX(-0.35em) scale(0.55);
+  transform-origin: 0 70%;
+  transition: opacity 165ms ease, filter 165ms ease, transform 220ms cubic-bezier(0.5, 0, 0.2, 1);
+  transition-delay: calc(var(--j) * 22ms);
+}
+
+/* "elf" of Self and the S itself carry one gradient across their letters. */
+.fsbx-g,
+.fsbx-cs .fsbx-t {
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-repeat: no-repeat;
+}
+
+.fsbx-g {
+  background-image: var(--primary-gradient);
+  background-size: var(--gw, 100%) 100%;
+  background-position: calc(-1 * var(--gx, 0px)) 0;
+}
+
+/* Full -> F: a scan line wipes the bold F away and leaves the thin wordmark F. */
+.fsbx-cf .fsbx-t {
+  clip-path: inset(100% 0 0 0);
+  transition: clip-path 248ms cubic-bezier(0.45, 0, 0.55, 1) 165ms;
+}
+
+.fsbx-cf .fsbx-m {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 248ms cubic-bezier(0.45, 0, 0.55, 1) 165ms;
+}
+
+.fsbx-cf::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: -0.08em;
+  left: -0.08em;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: 2px;
+  background: var(--primary);
+  box-shadow: 0 0 6px var(--primary), 0 0 14px var(--primary-glow-strong);
+  opacity: 0;
+  pointer-events: none;
+}
+
+:host(.is-moved:not(.is-full)) .fsbx-cf::after {
+  animation: fsbx-scan-down 248ms cubic-bezier(0.45, 0, 0.55, 1) 165ms both, fsbx-scan-o 248ms linear 165ms both;
+}
+
+:host(.is-moved.is-full) .fsbx-cf::after {
+  animation: fsbx-scan-up 220ms cubic-bezier(0.45, 0, 0.55, 1) 0ms both, fsbx-scan-o 220ms linear 0ms both;
+}
+
+@keyframes fsbx-scan-down {
+  from { transform: translateY(0); }
+  to { transform: translateY(1em); }
+}
+
+@keyframes fsbx-scan-up {
+  from { transform: translateY(1em); }
+  to { transform: translateY(0); }
+}
+
+@keyframes fsbx-scan-o {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* Self -> S: white sweeps over the orange S, then it settles into the heavy wordmark S.
+   The settle overshoots on purpose (design-system/decisions/0023). */
+.fsbx-cs .fsbx-t {
+  background-image: linear-gradient(var(--text-primary), var(--text-primary)), var(--primary-gradient);
+  background-size: 100% 100%, var(--gw, 100%) 100%;
+  background-position: 100% 0, 0 0;
+  opacity: 0;
+  transition: background-size 209ms cubic-bezier(0.6, 0, 0.3, 1) 77ms, opacity 121ms ease 286ms;
+}
+
+.fsbx-cs .fsbx-m {
+  opacity: 1;
+  transform: translateY(var(--dy, 0px)) scale(1);
+  transform-origin: 50% 80%;
+  transition: opacity 121ms ease 286ms, transform 231ms cubic-bezier(0.2, 1.5, 0.4, 1) 286ms;
+}
+
+/* Browsing -> B: the text B dissolves while the mark's B outline is traced, then fills. */
+.fsbx-cb .fsbx-t {
+  opacity: 0;
+  filter: blur(3px);
+  transition: opacity 165ms ease 138ms, filter 165ms ease 138ms;
+}
+
+.fsbx-cb .fsbx-m {
+  opacity: 1;
+  transition: opacity 66ms linear 154ms;
+}
+
+.fsbx-bp {
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  fill-opacity: 1;
+  stroke-opacity: 0;
+  transition: stroke-dashoffset 275ms cubic-bezier(0.55, 0, 0.3, 1) 165ms, fill-opacity 154ms ease 396ms, stroke-opacity 138ms ease 522ms;
+}
+
+/* The intro: the whole name, and the way back out of the mark. */
+:host(.is-full) .fsbx-cap {
+  width: var(--tw, auto);
+  transition: width 275ms cubic-bezier(0.2, 0.7, 0.2, 1) 0ms;
+}
+
+:host(.is-full) .fsbx-tail {
+  width: var(--w, auto);
+  transition: width 330ms cubic-bezier(0.2, 0.7, 0.2, 1) 66ms;
+}
+
+:host(.is-full) .fsbx-l {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+  transition-delay: calc(121ms + var(--j) * 22ms);
+}
+
+:host(.is-full) .fsbx-cf .fsbx-t {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 220ms cubic-bezier(0.45, 0, 0.55, 1) 0ms;
+}
+
+:host(.is-full) .fsbx-cf .fsbx-m {
+  clip-path: inset(0 0 100% 0);
+  transition: clip-path 220ms cubic-bezier(0.45, 0, 0.55, 1) 0ms;
+}
+
+:host(.is-full) .fsbx-cs .fsbx-t {
+  background-size: 0% 100%, var(--gw, 100%) 100%;
+  opacity: 1;
+  transition: background-size 198ms cubic-bezier(0.4, 0, 0.2, 1) 110ms, opacity 110ms ease 0ms;
+}
+
+:host(.is-full) .fsbx-cs .fsbx-m {
+  opacity: 0;
+  transform: translateY(var(--dy, 0px)) scale(0.9);
+  transition: opacity 110ms ease 0ms, transform 110ms ease 0ms;
+}
+
+:host(.is-full) .fsbx-cb .fsbx-t {
+  opacity: 1;
+  filter: blur(0);
+  transition: opacity 165ms ease 165ms, filter 165ms ease 165ms;
+}
+
+:host(.is-full) .fsbx-cb .fsbx-m {
+  opacity: 0;
+  transition: opacity 82ms linear 220ms;
+}
+
+:host(.is-full) .fsbx-bp {
+  stroke-dashoffset: 1;
+  fill-opacity: 0;
+  stroke-opacity: 1;
+  transition: stroke-dashoffset 209ms cubic-bezier(0.45, 0, 0.7, 1) 33ms, fill-opacity 88ms ease 0ms, stroke-opacity 55ms linear 0ms;
+}
+
+/* Reduced motion: the name and the mark still trade places, at once. */
+@media (prefers-reduced-motion: reduce) {
+  .fsbx *,
+  .fsbx *::after {
+    transition-duration: 0ms !important;
+    transition-delay: 0ms !important;
+    animation: none !important;
+  }
+}

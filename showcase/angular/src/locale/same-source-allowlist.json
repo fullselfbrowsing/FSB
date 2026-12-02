@@ -361,49 +361,9 @@
       "reason": "product, provider, or model name"
     },
     {
-      "id": "agents.schema.software.name",
-      "sourceSha256": "cb1bfc6fb39952c8a48639a9db30492bd42e9b4e35c72e18520f875c5963af82",
-      "reason": "product, provider, or model name"
-    },
-    {
       "id": "agents.flow.core.aria",
       "sourceSha256": "83139e1a42a4c7033286d67f1c732d7067ea620fd6dbf5c5fb0df845d8b33e4a",
       "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "home.comparison.competitor.mariner.logo.alt",
-      "sourceSha256": "ce770667e5f9b0d8f55367bb79419689d90c48451bb33f079f3a9a72ae132de8",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.mariner",
-      "sourceSha256": "6d15325646c454b1eefe788788e0f04195fa29019a2e436f05c3463037ed105b",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.computerUse.logo.alt",
-      "sourceSha256": "744205e43529c1fc39bc4ed37dbcd1e91facc78d2a2d136bc893b023ac3c75f5",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.computerUse",
-      "sourceSha256": "5702cfb270361888fa4eb43daa95dac3ddcf33eee89e1ad750316e4423e4fd44",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.operator",
-      "sourceSha256": "291101a07fe980e93b900ae85c9eb824f9e7e93d0d754be7440b9386b615cad7",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.openclaw.logo.alt",
-      "sourceSha256": "a7b90ee8facf0aed66654381629a6ae2983257dfe5daad4ae455dbf49fc6d39b",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.openclaw",
-      "sourceSha256": "a7b90ee8facf0aed66654381629a6ae2983257dfe5daad4ae455dbf49fc6d39b",
-      "reason": "product, provider, or model name"
     },
     {
       "id": "home.comparison.fsb.name",
@@ -1704,11 +1664,6 @@
       "id": "releaseNotes.v0920.063.openrouter",
       "sourceSha256": "b7890f8207e83a0be1b218965ada9108f9fa85a10de9352688250218dad06ae7",
       "reason": "provider identifier with a numeric share"
-    },
-    {
-      "id": "home.hero.title",
-      "sourceSha256": "f3df064becf92b95c20eb3ef8b7a2cc75682ed658ca9be064ad6fa6a2c2baa46",
-      "reason": "Full Self-Browsing is the invariant full brand; Self retains its highlight styling."
     }
   ],
   "byLocale": {
@@ -1722,11 +1677,6 @@
         "id": "home.install.manualFlag",
         "sourceSha256": "36bde66f289a35683683b041c6d8f418a5f36607b547da25d00ad55891e80b88",
         "reason": "natural Spanish technical term or product name"
-      },
-      {
-        "id": "home.engine.byok.tag.local",
-        "sourceSha256": "8c31e6e7223097e2e4847773c47a4efab6aaf79deeecc92a7759891c74976dde",
-        "reason": "Local is the standard Spanish adjective for a model running on the local machine."
       }
     ],
     "de": [
@@ -1749,6 +1699,11 @@
         "id": "releaseNotes.v0990.048.min",
         "sourceSha256": "dea79332147ffe1fb2a81cf9a5bdf0066ddcc625699996ede0ce140e5cb004b1",
         "reason": "countdown unit abbreviation is identical in German"
+      },
+      {
+        "id": "agents.flow.browser.label",
+        "sourceSha256": "d31de1a5c5c8ba2a210a167cf0d0dc2425c57ea7525f4b73a4b7ab934af79dfc",
+        "reason": "Browser is the standard German word for a web browser."
       }
     ],
     "ja": [],
@@ -1798,18 +1753,6 @@
         "sourceSha256": "65f7edb2580687d3a2d6e2a0db29e863936bdc1c28f7d40be3d7ec8d77f8cc6d",
         "targetSha256": "090f0b931209a96f63f9682872e9680eb050991a7a6fdc21390b92905beb0fc4",
         "reason": "month name is identical in German"
-      },
-      {
-        "id": "agents.power.card.tools.stat",
-        "sourceSha256": "94984bbb54b5d6e70891b7c16565a069aa2ee78d1ec4fe066700760a6d59af95",
-        "targetSha256": "1c674eac14aa6b8b26f0a554ebc26a25db319475b3d9d60a2c557238db1589c6",
-        "reason": "Tools is the standard German technical loanword, capitalized as a noun; the MCP compound uses a German hyphen."
-      },
-      {
-        "id": "home.engine.mcp.fact.tools",
-        "sourceSha256": "0474ce347d5401777285b1685b1b5ab54394a2b27b0e14b14974a12c80258cc9",
-        "targetSha256": "6068093ef0bf879cab2d2164a15a3afc62d0ca8b5822e110ae872c2ef10880e9",
-        "reason": "Tools is the standard German technical loanword, capitalized as a noun; the MCP compound uses a German hyphen."
       },
       {
         "id": "releaseNotes.v0995.148.server",

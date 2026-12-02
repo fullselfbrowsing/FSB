@@ -192,8 +192,8 @@ Rules: `@design-system/foundations/typography.md`.
 - **Nav.** 64px tall; 56px on phones.
 - **Spacing.** A 4px grid: 4, 8, 12, 16, 20, 24, 32, 48.
 - **Side panel.** It holds at 350px and 500px wide.
-- **Depth pages** (home, about, agents, privacy, support) are fixed 3D stages. On phones:
-  - on home, about, agents and support, every plane fits one screen (privacy stays a scrolling document);
+- **Depth pages** (home, about, privacy, support) are fixed 3D stages. On phones:
+  - on home, about and support, every plane fits one screen (privacy stays a scrolling document);
   - nothing scrolls sideways;
   - content that opens inside a plane scrolls there rather than shrinking it.
 

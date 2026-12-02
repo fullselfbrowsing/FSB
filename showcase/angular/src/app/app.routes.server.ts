@@ -16,7 +16,6 @@ export const serverRoutes: ServerRoute[] = [
   { path: 'privacy', renderMode: RenderMode.Prerender },
   { path: 'release-notes', renderMode: RenderMode.Prerender },
   { path: 'support', renderMode: RenderMode.Prerender },
-  { path: 'agents', renderMode: RenderMode.Prerender },
   { path: 'lattice', renderMode: RenderMode.Prerender },
   { path: 'concierge', renderMode: RenderMode.Prerender },
   { path: 'phantom-stream', renderMode: RenderMode.Prerender },

@@ -49,9 +49,6 @@ const MARKETING_ASSERTIONS = [
   { path: '/',               titleSubstr: 'Full Self-Browsing', canonical: `${PROD_HOST}`,
     licensedSoftware: (node) => node['@type'] === 'SoftwareApplication' && node.name === 'FSB' },
   { path: '/about',          titleSubstr: 'About',              canonical: `${PROD_HOST}/about` },
-  { path: '/agents',         titleSubstr: 'Agents',             canonical: `${PROD_HOST}/agents`,
-    licensedSoftware: (node) => node['@type'] === 'SoftwareApplication'
-      && node['@id'] === `${PROD_HOST}/agents#fsb-skill` },
   { path: '/support',        titleSubstr: 'Support',            canonical: `${PROD_HOST}/support` },
   { path: '/privacy',        titleSubstr: 'Privacy',            canonical: `${PROD_HOST}/privacy` },
   { path: '/release-notes',  titleSubstr: 'Release notes',      canonical: `${PROD_HOST}/release-notes` },

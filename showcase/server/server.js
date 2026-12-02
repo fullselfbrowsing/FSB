@@ -172,16 +172,20 @@ const NON_SOURCE_LOCALE_SUBPATHS = LOCALES
   .map(function(loc) { return LOCALE_SUBPATHS[loc]; })
   .filter(Boolean);
 
-// The retired Live Dashboard: /dashboard, /dashboard/ and /dashboard.html go
-// to the home page, and /<locale>/dashboard to that locale's home. The target
-// depends only on the path, so the redirect is permanent; the bare / still
-// applies the locale cookie and Accept-Language. Paths that merely start with
-// "dashboard" (/dashboards, /dashboard-x) are not matched.
-const RETIRED_DASHBOARD_ROUTES = new Set(['/dashboard', '/dashboard.html']);
+// Retired pages: /<page>, /<page>/ and /<page>.html go to the home page, and
+// /<locale>/<page> to that locale's home. The target depends only on the path,
+// so the redirect is permanent; the bare / still applies the locale cookie and
+// Accept-Language. Paths that merely start with a page's name (/dashboards,
+// /agents-x) are not matched.
+//   /dashboard  the Live Dashboard, retired.
+//   /agents     merged into the home page, which now opens with its intro, its
+//               agents and its get-started section. Shipped extensions still
+//               link here (onboarding, the control panel's MCP guide).
+const RETIRED_PAGE_ROUTES = new Set(['/dashboard', '/dashboard.html', '/agents', '/agents.html']);
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
   const { localeSubPath, routeWithinLocale } = splitLocaleFromPath(req.path, NON_SOURCE_LOCALE_SUBPATHS);
-  if (!RETIRED_DASHBOARD_ROUTES.has(withoutTrailingSlash(routeWithinLocale))) return next();
+  if (!RETIRED_PAGE_ROUTES.has(withoutTrailingSlash(routeWithinLocale))) return next();
   res.redirect(301, localeSubPath ? `/${localeSubPath}` : '/');
 });
 
@@ -236,13 +240,12 @@ if (staticPath) {
 // metadata. The fallback middleware also canonicalizes trailing slashes and
 // attaches X-Robots-Tag to private/noindex client routes.
 //
-// Locale extension: requests like /es/agents must serve public/es/agents/index.html.
+// Locale extension: requests like /es/about must serve public/es/about/index.html.
 // express.static({ redirect: false }) intentionally suppresses directory
 // redirects. Locale splitting lets one whitelist handle every locale uniformly.
 const marketingRoutes = new Set([
   '/',
   '/about',
-  '/agents',
   '/privacy',
   '/release-notes',
   '/support',

@@ -192,7 +192,7 @@ describe('Showcase shell on depth pages', () => {
         { provide: ThemeService, useValue: {} },
         provideRouter([
           { path: '', pathMatch: 'full', component: TestPageComponent, data: { depth: 'home' } },
-          { path: 'agents', component: TestPageComponent, data: { depth: 'agents' } },
+          { path: 'about', component: TestPageComponent, data: { depth: 'about' } },
           { path: 'plain', component: TestPageComponent },
         ]),
       ],
@@ -218,12 +218,28 @@ describe('Showcase shell on depth pages', () => {
   });
 
   it('labels the cue with the current page and hides that page from the list', async () => {
-    const el = await open('/agents');
-    expect(el.querySelector('.fsb-navcue-text')?.textContent?.trim()).toBe('Agents');
+    const el = await open('/about');
+    expect(el.querySelector('.fsb-navcue-text')?.textContent?.trim()).toBe('About');
     const current = el.querySelector('.fsb-navcue-list li.is-current a');
-    expect(current?.getAttribute('href')).toBe('/agents');
+    expect(current?.getAttribute('href')).toBe('/about');
     expect(current?.getAttribute('aria-current')).toBe('page');
-    expect(el.querySelectorAll('.fsb-navcue-list li').length).toBe(5);
+    expect(el.querySelectorAll('.fsb-navcue-list li').length).toBe(4);
+    expect(el.querySelector('.fsb-navcue-list a[href="/agents"]')).toBeNull();
+  });
+
+  it('spells out Full Self-Browsing in the Home logo, and only there', async () => {
+    const home = await open('/');
+    const brand = home.querySelector('a.nav-brand.fsb-brand');
+    expect(brand?.getAttribute('aria-label')).toBe('Full Self-Browsing');
+    expect(brand?.getAttribute('href')).toBe('/');
+    // Before any plane is reported (prerender, and the first frames) the whole name shows.
+    expect(brand?.classList).toContain('is-full');
+    expect(brand?.querySelector('.fsbx')?.getAttribute('translate')).toBe('no');
+    expect(brand?.querySelector('.fsbx')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Full Self-Browsing');
+    fixture.destroy();
+    const about = await open('/about');
+    expect(about.querySelector('.fsbx')).toBeNull();
+    expect(about.querySelector('a.nav-brand .fsb-mark')?.getAttribute('aria-label')).toBe('FSB');
   });
 
   it('opens on click and closes on Escape or a click elsewhere', async () => {
@@ -318,13 +334,13 @@ describe('Showcase shell on depth pages', () => {
 });
 
 describe('depthPageForPath', () => {
-  it('maps the five depth routes and ignores everything else', () => {
+  it('maps the four depth routes and ignores everything else', () => {
     expect(depthPageForPath('')).toBe('home');
     expect(depthPageForPath('/')).toBe('home');
     expect(depthPageForPath('/about')).toBe('about');
     expect(depthPageForPath('/privacy#telemetry-disclosure')).toBe('privacy');
     expect(depthPageForPath('/support?ref=x')).toBe('support');
-    expect(depthPageForPath('/agents/')).toBe('agents');
+    expect(depthPageForPath('/agents/')).toBeNull();
     expect(depthPageForPath('/legal')).toBeNull();
     expect(depthPageForPath('/release-notes')).toBeNull();
   });

@@ -32,7 +32,7 @@ These rules apply to every edit of FSB's UI. The full contract is in [DESIGN.md]
 
 - No emoji. No icon set other than Font Awesome 6.6. New showcase glyphs go through the self-hosted subset.
 - In the showcase, no `animation` in an inline `style` attribute, and no unprefixed keyframe names.
-- No sideways scrolling on the depth pages home, about, agents and support, and no shrinking a plane to make room for content that opens inside it.
+- No sideways scrolling on the depth pages home, about and support, and no shrinking a plane to make room for content that opens inside it.
 - No secret input in page DOM or in a shadow root.
 
 ## Before you finish

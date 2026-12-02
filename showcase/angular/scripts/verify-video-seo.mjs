@@ -86,7 +86,7 @@ for (const locale of locales) {
     .map(match => text(match[1]));
   assert.deepEqual(answers, faq.mainEntity.map(question => text(question.acceptedAnswer.text)), `${locale}: visible FAQ/schema parity`);
   assert.equal(answers.length, 14);
-  for (const route of ['', 'agents', 'support']) {
+  for (const route of ['', 'support']) {
     const other = readFileSync(join(dist, prefix, route, 'index.html'), 'utf8');
     assert.equal(nodes(other).filter(node => node['@type'] === 'VideoObject').length, 0);
   }

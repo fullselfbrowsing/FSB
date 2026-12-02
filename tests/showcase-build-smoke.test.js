@@ -11,7 +11,7 @@
  *      catalog summaries, and carry the canonical MIT License URL.
  *   3. BUILD: `npm --prefix showcase/angular run build --silent` exits 0
  *      and `npm --prefix showcase/angular run verify:hreflang` exits 0. The
- *      prerendered home, agents, and concierge pages expose the canonical MIT
+ *      prerendered home and concierge pages expose the canonical MIT
  *      license URL in SoftwareApplication JSON-LD for English and all 7 locales.
  *   4. CRAWLER INVARIANT (Easter-egg posture): /stats does NOT appear in
  *      prerender-routes.txt, public/sitemap.xml, public/llms.txt, or
@@ -79,13 +79,6 @@ function checkPrerenderedLicenseJsonLd(distRoot) {
       directory: '',
       findSoftware: (nodes) => nodes.find((node) =>
         node['@type'] === 'SoftwareApplication' && node.name === 'FSB'),
-    },
-    {
-      label: 'agents',
-      directory: 'agents',
-      findSoftware: (nodes) => nodes.find((node) =>
-        node['@type'] === 'SoftwareApplication'
-          && node['@id'] === 'https://full-selfbrowsing.com/agents#fsb-skill'),
     },
     {
       label: 'concierge',
@@ -173,20 +166,18 @@ check('source: retired Issues/Sankey Stats messages are absent',
   RETIRED_STATS_ISSUES_IDS.every((id) => !sourceXlf.includes(`<trans-unit id="${id}"`)),
   'one or more retired Issues/Sankey translation units remain');
 
-const heroContentRule = homeStyle.match(/\.hero-content\s*\{([^}]*)\}/);
-const heroTitleRules = [...homeStyle.matchAll(/\.hero h1\s*\{([^}]*)\}/g)].map((match) => match[1]);
+// Home opens on the agents intro (.agents-hero). Its title is translated, so a long
+// locale word must wrap inside the content box instead of pushing the plane wider.
+const heroTitleRules = [...homeStyle.matchAll(/\.agents-hero h1\s*\{([^}]*)\}/g)].map((match) => match[1]);
 const localizedHeroTitleRule = heroTitleRules.find((rule) => /overflow-wrap:\s*anywhere/.test(rule));
-check('source: hero content is constrained to the viewport width',
-  heroContentRule !== null && /width:\s*100%/.test(heroContentRule[1]) && /min-width:\s*0/.test(heroContentRule[1]),
-  '.hero-content must have width: 100% and min-width: 0');
-check('source: localized mobile hero titles can wrap safely',
+check('source: localized intro titles can wrap safely',
   localizedHeroTitleRule !== undefined
     && /white-space:\s*normal/.test(localizedHeroTitleRule)
     && /max-width:\s*100%/.test(localizedHeroTitleRule),
-  'mobile .hero h1 must allow wrapping within its content box');
-check('source: no hero title rule forces translated text onto one line',
-  heroTitleRules.every((rule) => !/white-space:\s*nowrap/.test(rule)),
-  'remove white-space: nowrap from .hero h1');
+  '.agents-hero h1 must allow wrapping within its content box');
+check('source: no intro title rule forces translated text onto one line',
+  heroTitleRules.length > 0 && heroTitleRules.every((rule) => !/white-space:\s*nowrap/.test(rule)),
+  'remove white-space: nowrap from .agents-hero h1');
 
 // Each non-en locale must have a <target state="translated"> block for every
 // SHOWCASE_STATS_FSB_* id in the source.
@@ -298,8 +289,8 @@ for (const pair of LLMS_FILE_PAIRS) {
   for (const section of sections) {
     const locale = section[1];
     const lines = section[2].trim().split('\n');
-    const pages = ['home', 'about', 'agents', 'support'];
-    check(`${pair.generated}: ${locale} index contains exactly four marketing pages`,
+    const pages = ['home', 'about', 'support'];
+    check(`${pair.generated}: ${locale} index contains exactly three marketing pages`,
       lines.length === pages.length, `actual ${lines.length}`);
     for (const [index, page] of pages.entries()) {
       const entry = lines[index]?.match(/^- \[((?:\\.|[^\]])+)\]\(([^)]+)\): (.+)$/);

@@ -5,7 +5,7 @@ import { buildLocalizedMarketingIndex } from './crawler-locale-summaries.mjs';
 function catalogs({ mutate = catalog => catalog } = {}) {
   const source = [];
   const targets = [];
-  for (const page of ['home', 'about', 'agents', 'support']) {
+  for (const page of ['home', 'about', 'support']) {
     for (const field of ['title', 'description']) {
       const id = `${page}.meta.${field}`;
       const english = `FSB ${page} ${field} &amp; Full Self-Browsing`;
@@ -34,7 +34,7 @@ test('summaries use registry subpaths, translated metadata, and decoded brand co
   assert.match(result, /\]\(https:\/\/example.com\): FSB home description & Full Self-Browsing/);
   assert.match(result, /\]\(https:\/\/example.com\/jp\): FSB 日本語 home description & Full Self-Browsing/);
   assert.match(result, /\]\(https:\/\/example.com\/jp\/support\): FSB 日本語 support description/);
-  assert.equal((result.match(/^- /gm) || []).length, 8);
+  assert.equal((result.match(/^- /gm) || []).length, 6);
   assert.ok(!result.includes('&amp;'));
 });
 

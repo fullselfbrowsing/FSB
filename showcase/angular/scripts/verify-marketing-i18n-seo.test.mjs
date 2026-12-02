@@ -4,9 +4,18 @@ import { HOST, readCatalog, verifyPage, visibleText } from './verify-marketing-i
 
 const locales = ['en', 'es'];
 const subpaths = { en: '', es: 'es' };
-const approved = 'AI-powered browser automation through natural language and connected AI agents. Built for the future of autonomous browsing.';
-const translated = 'Automatización del navegador con IA mediante lenguaje natural y agentes de IA conectados. Diseñado para el futuro de la navegación autónoma.';
-const reviewedCopy = { 'home.hero.subtitle': { source: approved, targets: { es: translated } } };
+const approved = 'Always-on agents like Grok Bot, Muse, and Dots ship with a cloud computer. FSB hands them yours.';
+const translated = 'Los agentes siempre activos como Grok Bot, Muse y Dots vienen con una computadora en la nube. FSB les da la tuya.';
+const reviewedCopy = { 'agents.hero.subtitle': { source: approved, targets: { es: translated } } };
+const introTitle = 'Dale a tu agente un navegador real.';
+const brandFold = '<a class="nav-brand fsb-brand is-full" aria-label="Full Self-Browsing" href="/es/"><span class="fsbx" aria-hidden="true" translate="no">'
+  + '<span class="fsbx-word"><span class="fsbx-cap"><span class="fsbx-t">F</span><span class="fsbx-m fsb-row"><span class="fsb-f"></span></span></span>'
+  + '<span class="fsbx-tail"><span class="fsbx-in"><span class="fsbx-l">u</span><span class="fsbx-l">l</span><span class="fsbx-l">l</span><span class="fsbx-l"> </span></span></span></span>'
+  + '<span class="fsbx-word"><span class="fsbx-cap"><span class="fsbx-t">S</span><span class="fsbx-m fsb-row"><span class="fsb-s"></span></span></span>'
+  + '<span class="fsbx-tail"><span class="fsbx-in"><span class="fsbx-l">e</span><span class="fsbx-l">l</span><span class="fsbx-l">f</span><span class="fsbx-l">-</span></span></span></span>'
+  + '<span class="fsbx-word"><span class="fsbx-cap"><span class="fsbx-t">B</span><span class="fsbx-m fsb-row"></span></span>'
+  + '<span class="fsbx-tail"><span class="fsbx-in"><span class="fsbx-l">rowsing</span></span></span></span>'
+  + '</span><span class="fsb-mark fsbx-ref" aria-hidden="true"></span></a>';
 
 function escape(value) {
   return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -19,7 +28,8 @@ function fixture(page = 'home') {
     [`${page}.meta.description`, `Información de ${page} y automatización con FSB.`],
     [`${page}.og.imageAlt`, 'Logotipo de FSB Full Self-Browsing'],
     ['site.name', 'FSB - Full Self-Browsing'],
-    ['home.hero.subtitle', translated],
+    ['agents.hero.title', introTitle],
+    ['agents.hero.subtitle', translated],
     ['home.schema.description', 'Automatización local del navegador con FSB.'],
     ['home.schema.benchmark.name', 'FSB en Online-Mind2Web: los 10 mejores agentes por tasa de éxito promedio'],
     ['home.schema.benchmark.description', 'Tasas de éxito promedio en Online-Mind2Web, con FSB incluido. FSB: resultado revisado por IA (277/300), 92,3 %.'],
@@ -41,7 +51,7 @@ function fixture(page = 'home') {
       { '@type': 'SoftwareApplication', '@id': `${HOST}/#software`, url: HOST, name: 'FSB', description: catalog.get('home.schema.description'), subjectOf: { '@id': `${HOST}/#online-mind2web` } },
       { '@type': 'Dataset', '@id': `${HOST}/#online-mind2web`, name: catalog.get('home.schema.benchmark.name'), description: catalog.get('home.schema.benchmark.description'), about: { '@id': `${HOST}/#software` } },
     );
-    body = `<h1 translate="no">Full <span class="highlight">Self</span>-Browsing</h1><p class="hero-subtitle">${translated}</p>`;
+    body = `<nav>${brandFold}</nav><h1 class="reveal">Dale a tu agente un navegador <span class="text-orange">real</span>.</h1><p class="agents-hero-subtitle reveal">${translated}</p>`;
   } else {
     context.mainEntity = [{ '@type': 'Question', name: catalog.get('support.schema.faq.install.q'), acceptedAnswer: { '@type': 'Answer', text: catalog.get('support.schema.faq.install.a') } }];
     body = '<h3><button class="faq-question"><span>¿Cómo instalo FSB?</span><i aria-hidden="true"></i></button></h3><div class="faq-answer-inner"><p>Instala FSB desde Chrome Web Store.</p></div>';
@@ -73,9 +83,8 @@ test('catalog reader decodes XML and inline placeholders without changing visibl
   assert.equal(visibleText('Full <!--binding--> <span>Self</span>-Browsing'), 'Full Self-Browsing');
 });
 
-test('accepts localized metadata, protected heading and reviewed tagline in prerendered HTML', () => {
+test('accepts localized metadata, the intro heading, the nav brand and the reviewed tagline in prerendered HTML', () => {
   verify(fixture());
-  verify(fixture(), html => html.replace('<h1 translate="no">Full <span class="highlight">Self</span>-Browsing</h1>', '<h1><span translate="no">Full <span class="highlight">Self</span>-Browsing</span></h1>'));
 });
 
 test('rejects untranslated metadata and duplicate tags left from a previous route', () => {
@@ -85,14 +94,16 @@ test('rejects untranslated metadata and duplicate tags left from a previous rout
 
 test('rejects catalog-valid but outdated reviewed tagline translations', () => {
   const value = fixture();
-  value.options.catalog.set('home.hero.subtitle', 'Dile qué hacer y míralo navegar por ti.');
+  value.options.catalog.set('agents.hero.subtitle', 'Dile qué hacer y míralo navegar por ti.');
   assert.throws(() => verify(value), /catalog tagline matches reviewed copy/);
 });
 
-test('rejects changed or unprotected brand headings and missing Self highlighting', () => {
-  assert.throws(() => verify(fixture(), html => html.replace('Full <span class="highlight">Self</span>-Browsing', 'Navegación autónoma')), /literal Home brand heading/);
-  assert.throws(() => verify(fixture(), html => html.replace('translate="no"', 'translate="yes"')), /protected Home brand heading/);
-  assert.throws(() => verify(fixture(), html => html.replace('class="highlight"', 'class="plain"')), /highlighted Self/);
+test('rejects an intro heading off the catalog and a nav brand that is renamed, unprotected or missing', () => {
+  assert.throws(() => verify(fixture(), html => html.replace('Dale a tu agente', 'Give your agent')), /intro heading matches the catalog/);
+  assert.throws(() => verify(fixture(), html => html.replace('aria-label="Full Self-Browsing"', 'aria-label="FSB"')), /nav brand names Full Self-Browsing/);
+  assert.throws(() => verify(fixture(), html => html.replace('translate="no"', 'translate="yes"')), /protected nav brand/);
+  assert.throws(() => verify(fixture(), html => html.replace('<span class="fsbx-l">rowsing</span>', '<span class="fsbx-l">rowser</span>')), /spells Full Self-Browsing/);
+  assert.throws(() => verify(fixture(), html => html.replace('class="nav-brand fsb-brand is-full"', 'class="nav-brand"')), /nav brand: expected exactly one/);
 });
 
 test('rejects source-locale page contexts and undefined local references', () => {

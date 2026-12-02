@@ -57,7 +57,6 @@ const DATA_OUT = join(PHASE_DIR, '52-audit-data.json');
 const ROUTE_TABLE = [
   { path: '', componentDir: 'pages/home', shellless: false, outOfScope: null },
   { path: 'about', componentDir: 'pages/about', shellless: false, outOfScope: null },
-  { path: 'agents', componentDir: 'pages/agents', shellless: false, outOfScope: null },
   { path: 'privacy', componentDir: 'pages/privacy', shellless: false, outOfScope: null },
   { path: 'release-notes', componentDir: 'pages/release-notes', shellless: false, outOfScope: null },
   { path: 'support', componentDir: 'pages/support', shellless: false, outOfScope: null },
@@ -440,8 +439,8 @@ function buildReport(ctx) {
     'confirmed by direct read of `showcase-shell.component.ts`). `app.component.html` ' +
     'wraps every route\'s `<router-outlet>` in `<app-showcase-shell>` unconditionally, ' +
     'so shell membership is controlled entirely by the `shellless` route-data flag, not ' +
-    'by which routes happen to be named in prior planning documents. This yields **8** ' +
-    'shell-rendering routes -- home, about, agents, privacy, release-notes, support, ' +
+    'by which routes happen to be named in prior planning documents. This yields **7** ' +
+    'shell-rendering routes -- home, about, privacy, release-notes, support, ' +
     '`sitemaps`, and `legal` -- not 6; `sitemaps` and `legal` also lack `shellless: true` ' +
     'in `app.routes.ts` and therefore also render the shared nav/footer (and hence the ' +
     '`shell.*`/`picker.*` marker set). See 52-01-SUMMARY.md for the full deviation note.'

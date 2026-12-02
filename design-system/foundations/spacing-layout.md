@@ -11,7 +11,7 @@ A 4px grid, a 1200px container, and fixed rules for the depth pages.
   - the nav is 64px tall (`--nav-height`), 56px below 768px;
   - grids collapse 4 → 2 → 1.
 - **Product layout:** the side panel is narrow and must hold at 350px and 500px. Tests pin both breakpoints. New controls get a 44px minimum height and width, as the delegated-run actions already have.
-- **Depth pages:** on phones each plane of home, about, agents and support fits one screen (privacy stays a scrolling document), and nothing scrolls sideways. Opened content scrolls inside its plane rather than shrinking it. The engine's phone rules apply to stages 600px wide or less; the shell and rail switch at 768px. See [0007](../decisions/0007-depth-pages-on-phones.md) and [../surfaces/showcase.md](../surfaces/showcase.md).
+- **Depth pages:** on phones each plane of home, about and support fits one screen (privacy stays a scrolling document), and nothing scrolls sideways. Opened content scrolls inside its plane rather than shrinking it. The engine's phone rules apply to stages 600px wide or less; the shell and rail switch at 768px. See [0007](../decisions/0007-depth-pages-on-phones.md) and [../surfaces/showcase.md](../surfaces/showcase.md).
 - **SHOULD** use one card padding per kind: 28×26px for site feature cards, and the existing `.form-card` padding on product pages.
 
 ## Tokens

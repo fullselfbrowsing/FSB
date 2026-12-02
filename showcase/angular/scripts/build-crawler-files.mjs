@@ -38,7 +38,6 @@ const TRAILER_VIDEO = JSON.parse(readFileSync(
 const ROUTES = [
   { path: '/',               changefreq: 'weekly',  priority: '1.0' },
   { path: '/about',          changefreq: 'weekly',  priority: '0.9' },
-  { path: '/agents',         changefreq: 'weekly',  priority: '0.9' },
   { path: '/support',        changefreq: 'monthly', priority: '0.7' },
   { path: '/privacy',        changefreq: 'yearly',  priority: '0.5' },
   { path: '/release-notes',  changefreq: 'weekly',  priority: '0.8' },

@@ -10,7 +10,10 @@
  *
  *   1. markup     every <svg viewBox="-3 -3 78 103"> in the showcase templates and the
  *                 extension onboarding is class="fsb-b" with no inline style, draws the
- *                 canonical path, and follows .fsb-f and .fsb-s inside an .fsb-row;
+ *                 canonical path, and follows .fsb-f and .fsb-s inside an .fsb-row. The
+ *                 one split copy is the Home brand fold (layout/brand-fold), where each
+ *                 part sits alone in its own .fsbx-m.fsb-row so it can turn into its
+ *                 letter; that file must also hold a whole, hidden .fsbx-ref copy;
  *   2. values     the shared sheet keeps the geometry (B 0.74em after a 0.01em gap) and the
  *                 Poppins Thin / Black weights;
  *   3. one source no other showcase stylesheet restyles the parts (letter-spacing on .fsb-row
@@ -84,6 +87,24 @@ function cssRules(source) {
 }
 
 const PART = /\.fsb-(row|f|s|b)(?![\w-])/;
+
+// The Home brand fold: "Full Self-Browsing" folding into the mark. Its three parts each
+// sit alone in a <span class="fsbx-m fsb-row">, exactly as the shared sheet draws them.
+const FOLD_PART_OPEN = '<span class="fsbx-m fsb-row">';
+const FOLD_PARTS = [
+  `${FOLD_PART_OPEN}<span class="fsb-f"></span></span>`,
+  `${FOLD_PART_OPEN}<span class="fsb-s"></span></span>`,
+];
+function foldProblems(text, where) {
+  const problems = [];
+  for (const part of FOLD_PARTS) {
+    if (text.split(part).length !== 2) problems.push(`${where} brand fold needs exactly one ${part}`);
+  }
+  if (!/class="fsb-mark fsbx-ref"[^>]*>\s*<span class="fsb-row">\s*<span class="fsb-f"><\/span>\s*<span class="fsb-s"><\/span>\s*<svg class="fsb-b"/.test(text)) {
+    problems.push(`${where} brand fold has no whole, hidden .fsbx-ref copy for the folded B to land on`);
+  }
+  return problems;
+}
 const ruleFor = (rules, selector) => rules.filter((r) => r.selectors.includes(selector));
 const quoteless = (value) => (value || '').replace(/["']/g, '');
 
@@ -120,6 +141,10 @@ console.log('\n1. Every wordmark uses the shared markup');
         const d = /^\s*<path d="([^"]*)"/.exec(text.slice(tagEnd));
         if (!d || d[1] !== B_PATH) problems.push(`${where} B path differs from the canonical one`);
         const before = text.slice(Math.max(0, tagStart - 600), tagStart);
+        if (surface === 'showcase' && before.endsWith(FOLD_PART_OPEN)) {
+          problems.push(...foldProblems(text, where));
+          continue;
+        }
         const letters = surface === 'showcase'
           ? /<span class="fsb-f">\s*<\/span>\s*<span class="fsb-s">\s*<\/span>\s*$/
           : /<span class="fsb-f">F<\/span>\s*<span class="fsb-s">S<\/span>\s*$/;
