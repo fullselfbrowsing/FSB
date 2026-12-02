@@ -259,8 +259,82 @@
 
 .chart-mount {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100%;
   height: 360px;
+}
+
+// Chart.js sizes the canvas to this box, so it takes whatever height the
+// Popular legend leaves (all of it in the other views).
+.chart-canvas-box {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+// Popular view legend: the top clients as logo chips. Each chip's colour is its
+// slice's colour; the logo is a currentColor mask, so it takes that colour too.
+.client-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.client-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem 0.3rem 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-elevated) 78%, transparent);
+  color: var(--client-color, var(--text-secondary));
+  font-size: 0.8rem;
+  line-height: 1.15;
+  cursor: default;
+}
+
+.client-legend-glyph,
+.client-legend-initial {
+  flex-shrink: 0;
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.client-legend-glyph {
+  background-color: currentColor;
+  -webkit-mask-image: var(--client-logo);
+  mask-image: var(--client-logo);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.client-legend-initial {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--client-color, var(--text-secondary));
+  color: var(--bg-card);
+  font-size: 0.65rem;
+  font-weight: 700;
+}
+
+.client-legend-name {
+  color: var(--text-primary);
+}
+
+.client-legend-value {
+  color: var(--text-secondary);
+  font-weight: 600;
 }
 
 .chart-empty {
