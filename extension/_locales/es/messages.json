@@ -1217,7 +1217,7 @@
     "message": "Comprobando el estado de la bóveda..."
   },
   "panel_50b231118c": {
-    "message": "Bloquear la caja"
+    "message": "Bloquear la bóveda"
   },
   "panel_ac22d297f8": {
     "message": "Elige la longitud del PIN"
@@ -1235,13 +1235,13 @@
     "message": "Confirma el PIN"
   },
   "panel_73134c8143": {
-    "message": "Configurar la caja"
+    "message": "Configurar la bóveda"
   },
   "panel_872ac152d2": {
     "message": "Introduce tu PIN para desbloquear"
   },
   "panel_b41986e3f5": {
-    "message": "Desbloquear la caja"
+    "message": "Desbloquear la bóveda"
   },
   "panel_c1dc92c680": {
     "message": "Añadir nuevo"
@@ -1535,7 +1535,7 @@
     "message": "No se puede acceder al servicio de la bóveda"
   },
   "panel_08bf951eda": {
-    "message": "No hay una caja configurada. Crea una para proteger las credenciales guardadas."
+    "message": "No hay una bóveda configurada. Crea una para proteger las credenciales guardadas."
   },
   "panel_949bcb5f38": {
     "message": "La bóveda está bloqueada."
@@ -5769,5 +5769,16 @@
   },
   "panel_01003693b8": {
     "message": "El proveedor cambió fuera de este panel. Actualiza los modelos para ver más."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Dígito $INDEX$ de $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

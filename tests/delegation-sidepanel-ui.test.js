@@ -770,8 +770,10 @@ assert.equal(sha256(htmlSource
   .replace(nativeHostInstallScript, '')),
   // Rolled for the UI locale work: ui-locale.js and copy-exact.js scripts and
   // data-i18n keys on static copy. Rolled again when the card check overlay
-  // became a sheet built by sidepanel.js. No delegation control was added.
-  '8d303d922f614492c0a07d3ef64b79c2ce2af82fb8b00264d12d7f0945151bb6',
+  // became a sheet built by sidepanel.js. Rolled again for one script tag:
+  // pin-input.js, which draws the vault prompts' PIN digit boxes. No
+  // delegation control was added.
+  '1cb6ef0db53651543e04382c98c14e1f101ecd36e3e82cbc73d3b5a2ac425867',
   'the side-panel HTML includes only the intended helpers and tab-scoped ownership treatment');
 const replayCssStart = cssSource.indexOf('.history-status.idle-closed {');
 const replayCssEnd = cssSource.indexOf('/* Phase 11 FINT-20', replayCssStart);
@@ -789,10 +791,12 @@ const delegationCssSource = cssSource.slice(0, replayCssStart) + cssSource.slice
 // one of those decisions. Rolled again when monospace stacks moved to
 // --fsb-font-mono (decision 0012). Rolled again for a comment only: the
 // header above the .vp rules now describes the FSB vault's prompts instead
-// of the earlier credential provider's; no rule or value changed. No
-// delegation or ownership rule changed.
+// of the earlier credential provider's; no rule or value changed. Rolled
+// again when the vault prompts' PIN became one box per digit: new .vp
+// .vp-pin rules only, built from the .vp tokens. No delegation or ownership
+// rule changed.
 assert.equal(sha256(delegationCssSource),
-  '874f17cbd6798df1595bc3cb952648638448cbc330848be6defd035c09231291',
+  'c340e387d07927a3b67e6cab4dbd3c6f618701e69df0fe0a014e4550d4aad2c8',
   'the intentional delegated and ownership-status CSS deltas remain exact outside replay UI');
 
 {

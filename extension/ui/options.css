@@ -2766,7 +2766,13 @@ textarea.form-input {
 .vault-body > :not([hidden]) ~ .vault-legacy { padding-top: var(--space-lg); border-top: 1px solid var(--border-color); }
 .vault-field { display: flex; flex-direction: column; gap: var(--space-xs); }
 .vault-field-label { margin: 0; font-weight: 600; font-size: 0.88rem; color: var(--text-primary); }
-.vault-pin-row { display: flex; align-items: center; gap: var(--space-md); flex-wrap: wrap; }
+/* Where a PIN is typed, its label, boxes and error line are centred. */
+.vault-pin-block > :is(.vault-field-label, .vault-error), .vault-pin-field { text-align: center; }
+/* Labels over PIN boxes are small and quiet, and the buttons under them
+   keep their own width. */
+:is(.vault-pin-block, .vault-pin-field) > .vault-field-label { font-weight: 400; font-size: 0.8125rem; color: var(--text-secondary); }
+.vault-pin-block > .save-btn { align-self: flex-start; }
+.vault-setup-import { display: flex; flex-direction: column; align-items: center; gap: var(--space-sm); padding-top: var(--space-lg); border-top: 1px solid var(--border-color); }
 .vault-actions { display: flex; align-items: center; gap: var(--space-sm); flex-wrap: wrap; }
 .vault-small { font-size: 0.85rem; }
 .vault-link { align-self: flex-start; border: 0; background: none; padding: 0 var(--space-xs); color: var(--primary-color); font-weight: 600; font-size: 0.85rem; cursor: pointer; }
@@ -2801,7 +2807,7 @@ textarea.form-input {
 #vault .vault-secret { margin-top: var(--space-xs); text-align: left; word-break: break-all; color: var(--text-primary); user-select: none; }
 
 /* the PIN dialog and the confirm dialog */
-.vault-pin-modal-content { max-width: 440px; }
+.vault-pin-modal-content { max-width: 480px; }
 
 /* import and export (ui/vault-page.js, through vault/vault-io-page.js) */
 .vault-io-modal-content { max-width: 560px; }
@@ -2822,21 +2828,22 @@ textarea.form-input {
 .vault-passphrase { flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; padding: var(--space-sm) var(--space-md); font-family: var(--fsb-font-mono); font-size: 1rem; letter-spacing: 0.04em; overflow-wrap: anywhere; user-select: all; color: var(--text-primary); background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); }
 #vault .credential-modal-body textarea.form-input { resize: vertical; min-height: 88px; font-family: inherit; }
 
-/* PIN input: one masked numeric field (ui/pin-input.js) */
+/* PIN input: one box per digit (ui/pin-input.js) */
 .pin-input-container {
   display: flex;
-  justify-content: flex-start;
+  justify-content: center;
+  gap: 8px;
 }
 
-.pin-field {
+.pin-digit {
   box-sizing: border-box;
-  width: calc(var(--pin-digits, 6) * 1.6ch + 2 * var(--space-md));
-  min-width: 44px;
-  height: 44px;
-  padding: 0 var(--space-md);
+  flex: none;
+  width: 44px;
+  height: 52px;
+  padding: 0;
+  text-align: center;
   font-family: var(--fsb-font-mono);
-  font-size: 1.25rem;
-  letter-spacing: 0.3em;
+  font-size: 1.5rem;
   border: 2px solid var(--border-color);
   border-radius: var(--radius-md);
   background: var(--bg-secondary);
@@ -2844,20 +2851,25 @@ textarea.form-input {
   transition: border-color var(--transition-fast);
 }
 
-.pin-field:focus,
-.pin-field:focus-visible {
+.pin-digit.filled {
+  border-color: var(--primary-color);
+}
+
+.pin-digit:focus,
+.pin-digit:focus-visible {
   outline: none;
   border-color: var(--primary-color);
   box-shadow: var(--fsb-focus-ring);
 }
 
-.pin-field:disabled {
+.pin-digit:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
 .pin-length-toggle {
   display: flex;
+  justify-content: center;
   gap: 8px;
 }
 
@@ -2879,7 +2891,7 @@ textarea.form-input {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pin-field, .pin-length-btn { transition: none; }
+  .pin-digit, .pin-length-btn { transition: none; }
 }
 
 .credentials-toolbar {

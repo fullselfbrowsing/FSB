@@ -443,6 +443,8 @@ function startPanel(worker) {
   vm.createContext(context);
   vm.runInContext(read('extension/utils/ui-locale.js'), context, { filename: 'extension/utils/ui-locale.js' });
   vm.runInContext(read('extension/utils/copy-exact.js'), context, { filename: 'extension/utils/copy-exact.js' });
+  // sidepanel.html loads pin-input.js, which draws the PIN digit boxes.
+  vm.runInContext(read('extension/ui/pin-input.js'), context, { filename: 'extension/ui/pin-input.js' });
   context.fsbUiLocale.setCatalog('en', context.fsbUiLocale.parseMessages(EN));
   context.chrome = {
     runtime: {
@@ -486,12 +488,32 @@ ${PANEL_CASES}
   panel.$ = (id) => document.getElementById(id);
   panel.prompt = () => document.getElementById('login-prompt');
   panel.text = (node) => (node ? node.textContent.replace(/\s+/g, ' ').trim() : '');
+  // A PIN row (.vp-pin, drawn by pin-input.js): its digit boxes and the
+  // digits in them.
+  panel.boxes = (id) => panel.$(id).querySelectorAll('input.pin-digit');
+  panel.pinValue = (id) => panel.boxes(id).map((box) => box.value).join('');
   panel.type = (id, value) => {
     const input = panel.$(id);
+    if (input.classList.contains('vp-pin')) {
+      // Starts over, then one character per box, as typing does when each
+      // digit moves focus on; a non-digit is dropped where it lands.
+      panel.boxes(id).forEach((box) => { box.value = ''; box.classList.remove('filled'); });
+      for (const ch of String(value)) {
+        const box = panel.boxes(id).find((one) => !one.value);
+        if (!box) break;
+        box.focus();
+        box.value = ch;
+        box.dispatchEvent(makeEvent('input'));
+      }
+      return;
+    }
     input.value = value;
     input.dispatchEvent(makeEvent('input'));
   };
-  panel.press = (id, key) => panel.$(id).dispatchEvent(makeEvent('keydown', { key }));
+  panel.press = (id, key) => {
+    const node = panel.$(id);
+    (node.classList.contains('vp-pin') ? panel.boxes(id)[0] : node).dispatchEvent(makeEvent('keydown', { key }));
+  };
   panel.click = (id) => panel.$(id).click();
   panel.rows = () => document.querySelectorAll('.sp-row').map((row) => panel.text(row));
   panel.portMessages = (name) => panel.ports.filter((entry) => entry.name === name && entry.direction === 'to-worker').map((entry) => entry.message);
@@ -645,19 +667,22 @@ async function lockedVault() {
   check(detected.vaultLocked === true && detected.legacy === false && detected.pinLength === 6 && detected.canSave === false
       && detected.createVault === false && detected.candidates.length === 0 && holdsNone(detected),
     'loginDetected says the vault is locked, with its PIN length, and nothing else to offer');
-  const pin = panel.$('loginPromptPin');
-  check(panel.text(panel.prompt()).includes('Unlock your FSB vault') && pin.type === 'password'
-      && pin.getAttribute('maxlength') === '6' && pin.getAttribute('inputmode') === 'numeric' && panel.$('loginPromptUnlock').disabled,
-    'the panel shows the unlock step: one masked numeric field, and Unlock waits for every digit');
+  const pinBoxes = panel.boxes('loginPromptPin');
+  check(panel.text(panel.prompt()).includes('Unlock your FSB vault') && pinBoxes.length === 6
+      && pinBoxes.every((box) => box.type === 'password' && box.inputMode === 'numeric' && box.maxLength === 1
+        && box.getAttribute('aria-describedby') === 'loginPromptPinError')
+      && panel.$('loginPromptUnlock').disabled,
+  'the panel shows the unlock step: one masked numeric box per digit, and Unlock waits for every digit');
   check(!!panel.$('loginPromptTypeInstead') && !!panel.$('loginPromptSkip'), 'with "Type it instead" and Skip');
 
   panel.type('loginPromptPin', '12a4');
-  check(pin.value === '124', 'the PIN field keeps digits only');
+  check(panel.pinValue('loginPromptPin') === '124', 'the PIN boxes keep digits only');
+  // The last digit sends the PIN; Unlock pressed after it sends nothing more.
   panel.type('loginPromptPin', '000000');
   panel.click('loginPromptUnlock');
   await until(() => !panel.$('loginPromptPinError').hidden, 'the wrong-PIN line');
-  check(panel.text(panel.$('loginPromptPinError')).includes('Wrong PIN · tries left: 4') && pin.value === '',
-    'a wrong PIN says how many tries are left, and the field is cleared');
+  check(panel.text(panel.$('loginPromptPinError')).includes('Wrong PIN · tries left: 4') && panel.pinValue('loginPromptPin') === '',
+    'a wrong PIN says how many tries are left, and the boxes are cleared');
   check(plain(await worker.h.service.status()).attemptsLeft === 4, 'the wrong try was counted by the vault');
 
   panel.type('loginPromptPin', PIN);
@@ -666,7 +691,7 @@ async function lockedVault() {
   panel.click('loginPromptUnlock');
   await until(() => !panel.prompt(), 'the prompt to close');
   const unlocks = panel.portMessages('fsb-vault').filter((message) => message.op === 'unlock');
-  check(unlocks.length === 2 && unlocks[1].args.pin === PIN, 'Enter sends the PIN once over the fsb-vault port, however often it is pressed');
+  check(unlocks.length === 2 && unlocks[1].args.pin === PIN, 'the last digit sends the PIN once over the fsb-vault port, however often Enter or Unlock is pressed');
   check(panel.sent.some((message) => message.action === 'loginVaultUnlocked' && message.sessionId === SESSION)
       && panel.sent.every((message) => Object.keys(message).every((key) => key === 'action' || key === 'sessionId')),
     'the panel tells the worker only that the vault opened');
@@ -688,8 +713,8 @@ async function oldVaultPin() {
   const detected = await waitForPrompt(worker, panel);
   check(detected.vaultLocked === true && detected.legacy === true && detected.pinLength === 4,
     'with no vault yet, FSB 0.9.95\'s vault asks for its PIN, which has 4 digits');
-  check(panel.text(panel.prompt()).includes('Use the PIN from your old FSB vault') && panel.$('loginPromptPin').getAttribute('maxlength') === '4',
-    'the panel says so, and the field takes 4 digits');
+  check(panel.text(panel.prompt()).includes('Use the PIN from your old FSB vault') && panel.boxes('loginPromptPin').length === 4,
+    'the panel says so, with 4 digit boxes');
   panel.type('loginPromptPin', MIXED.secret);
   panel.click('loginPromptUnlock');
   await until(() => !panel.prompt(), 'the prompt to close');
@@ -749,13 +774,14 @@ async function noVaultYet() {
   panel.type('loginPromptPassword', TYPED_SECRET);
   panel.click('loginPromptSubmit');
   check(panel.text(panel.prompt()).includes('Save this login?') && panel.text(panel.prompt()).includes('Choose a 6-digit PIN for your FSB vault')
-      && panel.$('loginPromptNewPin').type === 'password' && panel.$('loginPromptRepeatPin').type === 'password'
-      && panel.$('loginPromptSavePin').disabled, 'Sign in first asks for a new 6-digit PIN, typed twice in masked fields');
+      && panel.boxes('loginPromptNewPin').length === 6 && panel.boxes('loginPromptRepeatPin').length === 6
+      && panel.boxes('loginPromptNewPin').concat(panel.boxes('loginPromptRepeatPin')).every((box) => box.type === 'password')
+      && panel.$('loginPromptSavePin').disabled, 'Sign in first asks for a new 6-digit PIN, typed twice in masked digit boxes');
   check(panel.portMessages('fsb-login-answer').length === 0, 'nothing has gone to the worker yet');
   panel.type('loginPromptNewPin', '123456');
   panel.type('loginPromptRepeatPin', '654321');
   panel.click('loginPromptSavePin');
-  check(panel.text(panel.$('loginPromptCreateError')).includes('PINs do not match') && panel.$('loginPromptNewPin').value === ''
+  check(panel.text(panel.$('loginPromptCreateError')).includes('PINs do not match') && panel.pinValue('loginPromptNewPin') === ''
       && panel.portMessages('fsb-login-answer').length === 0, 'PINs that differ are refused in the panel, and cleared');
   panel.type('loginPromptNewPin', NEW_PIN);
   panel.type('loginPromptRepeatPin', NEW_PIN);
@@ -952,7 +978,7 @@ async function promptEndsMidUnlock() {
   panel.click('loginPromptUnlock');
   // The run ends before the vault answers (removeLoginPrompt, as on a
   // session's end).
-  const field = panel.$('loginPromptPin');
+  const fieldBoxes = panel.boxes('loginPromptPin');
   panel.removePrompt();
   await until(() => panel.portMessages('fsb-vault').some((message) => message.op === 'unlock'), 'the unlock call');
   for (let i = 0; i < 500 && plain(await worker.h.service.status()).state !== 'unlocked'; i += 1) {
@@ -960,7 +986,7 @@ async function promptEndsMidUnlock() {
   }
   await new Promise((resolve) => setTimeout(resolve, 20));
   check(plain(await worker.h.service.status()).state === 'unlocked', 'the unlock itself still went through');
-  check(!panel.prompt() && field.value === '', 'the prompt is gone, and its PIN field is empty');
+  check(!panel.prompt() && fieldBoxes.length === 6 && fieldBoxes.every((box) => box.value === ''), 'the prompt is gone, and its PIN boxes are empty');
   check(!panel.sent.some((message) => message.action === 'loginVaultUnlocked') && !panel.statuses.includes('Signing in...'),
     'the late answer neither tells the worker the vault opened nor says "Signing in..."');
   worker.fireLongTimers();

@@ -5769,5 +5769,16 @@
   },
   "panel_01003693b8": {
     "message": "이 패널 밖에서 공급자가 변경되었습니다. 모델을 새로고침하면 더 많은 모델이 표시됩니다."
+  },
+  "panel_b2906fe5a2": {
+    "message": "$COUNT$자리 중 $INDEX$번째 숫자",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

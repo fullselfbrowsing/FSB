@@ -6360,12 +6360,13 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
   }
 
   // Keeps only digits in a PIN field, up to its length.
-  function digitsOnly(input, length) {
-    if (!input) return;
-    input.addEventListener('input', () => {
-      const digits = String(input.value || '').replace(/\D/g, '').slice(0, length);
-      if (digits !== input.value) input.value = digits;
-    });
+  // A PIN typed into one box per digit (pin-input.js), drawn in the
+  // holder with this id. english names the row for screen readers, and its
+  // key lets a language change rename it.
+  function mountPin(id, length, english, settings) {
+    const holder = find(id);
+    if (!holder || typeof createPinInput !== 'function') return null;
+    return createPinInput(holder, length, Object.assign({ label: spLine(english), labelKey: spExactKey(english) || '' }, settings));
   }
 
   // The error line under a PIN field is an alert, read out as it changes;
@@ -6403,7 +6404,7 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
       <p class="sp-t">${bringOver ? spHtml('Bring over your old logins?') : spHtml('Unlock your FSB vault')}</p>
       <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
       <p class="sp-loc"><span>${hint}</span></p>
-      <div class="sp-field first"><div class="box" style="height: 44px;"><input type="password" id="loginPromptPin" inputmode="numeric" pattern="[0-9]*" maxlength="${pinLength}" autocomplete="off" autocapitalize="off" spellcheck="false" ${spAttr('Enter PIN', 'placeholder,aria-label')} aria-describedby="loginPromptPinError"></div></div>
+      <div class="sp-field first vp-pin" id="loginPromptPin"></div>
       <p class="sp-loc" id="loginPromptPinError" role="alert" style="display: none; color: var(--err);" hidden></p>
       <div class="sp-acts row">
         <button type="button" class="fv-btn ghost tall" id="loginPromptSkip">${spHtml('Skip')}</button>
@@ -6412,18 +6413,18 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
       <div class="sp-acts" style="margin-top: 8px;">
         <button type="button" class="fv-btn quiet tall" id="loginPromptTypeInstead">${spHtml('Type it instead')}</button>
       </div>`;
-    const pinInput = find('loginPromptPin');
+    let pinBoxes = null;
     const unlockBtn = find('loginPromptUnlock');
     const errorLine = find('loginPromptPinError');
     const others = [find('loginPromptSkip'), find('loginPromptTypeInstead')];
 
     const refresh = () => {
       const blocked = blockedUntil > Date.now();
-      if (pinInput) pinInput.disabled = busy || blocked;
-      if (unlockBtn) unlockBtn.disabled = busy || blocked || !pinInput || pinInput.value.length !== pinLength;
+      if (pinBoxes) pinBoxes.setDisabled(busy || blocked);
+      if (unlockBtn) unlockBtn.disabled = busy || blocked || !pinBoxes || pinBoxes.getValue().length !== pinLength;
       others.forEach((button) => { if (button) button.disabled = busy; });
     };
-    const focusPin = () => { if (pinInput && !pinInput.disabled) pinInput.focus(); };
+    const focusPin = () => { if (pinBoxes && !busy && blockedUntil <= Date.now()) pinBoxes.focus(); };
 
     // Too many wrong PINs: the field waits, with the seconds left.
     const startCountdown = (retryAfterMs) => {
@@ -6450,8 +6451,8 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
 
     const unlock = async () => {
       if (busy || !unlockBtn || unlockBtn.disabled) return;
-      const pin = pinInput.value;
-      pinInput.value = '';
+      const pin = pinBoxes.getValue();
+      pinBoxes.clear();
       busy = true;
       unlockBtn.innerHTML = spHtml('Unlocking...');
       hideError(errorLine);
@@ -6481,16 +6482,12 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
       focusPin();
     };
 
-    digitsOnly(pinInput, pinLength);
-    if (pinInput) {
-      pinInput.addEventListener('input', refresh);
-      pinInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          unlock();
-        }
-      });
-    }
+    // The last digit unlocks, and so does Enter once every box is full.
+    pinBoxes = mountPin('loginPromptPin', pinLength, 'Enter PIN', {
+      describedBy: 'loginPromptPinError',
+      onInput: refresh,
+      onComplete: () => unlock(),
+    });
     if (unlockBtn) unlockBtn.addEventListener('click', unlock);
     on('loginPromptSkip', 'click', () => { if (!busy) skip(); });
     on('loginPromptTypeInstead', 'click', () => {
@@ -6615,25 +6612,31 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
       <p class="sp-t">${spHtml('Save this login?')}</p>
       <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
       <p class="sp-loc"><span>${spHtml('Choose a 6-digit PIN for your FSB vault. FSB asks for it once each time you open the browser.')}</span></p>
-      <div class="sp-field first"><div class="box" style="height: 44px;"><input type="password" id="loginPromptNewPin" inputmode="numeric" pattern="[0-9]*" maxlength="${newPinLength}" autocomplete="off" autocapitalize="off" spellcheck="false" ${spAttr('Choose a PIN', 'placeholder,aria-label')}></div></div>
-      <div class="sp-field"><div class="box" style="height: 44px;"><input type="password" id="loginPromptRepeatPin" inputmode="numeric" pattern="[0-9]*" maxlength="${newPinLength}" autocomplete="off" autocapitalize="off" spellcheck="false" ${spAttr('Confirm PIN', 'placeholder,aria-label')} aria-describedby="loginPromptCreateError"></div></div>
+      <p class="sp-loc vp-pin-label"><span>${spHtml('Choose a PIN')}</span></p>
+      <div class="sp-field first vp-pin" id="loginPromptNewPin"></div>
+      <p class="sp-loc vp-pin-label"><span>${spHtml('Confirm PIN')}</span></p>
+      <div class="sp-field vp-pin" id="loginPromptRepeatPin"></div>
       <p class="sp-loc" id="loginPromptCreateError" role="alert" style="display: none; color: var(--err);" hidden></p>
       <div class="sp-acts row">
         <button type="button" class="fv-btn ghost tall" id="loginPromptNotNow">${spHtml('Not now')}</button>
         <button type="button" class="fv-btn primary tall" id="loginPromptSavePin" disabled>${spHtml('Save')}</button>
       </div>`;
-    const newPin = find('loginPromptNewPin');
-    const repeatPin = find('loginPromptRepeatPin');
+    let newPin = null;
+    let repeatPin = null;
     const saveBtn = find('loginPromptSavePin');
     const errorLine = find('loginPromptCreateError');
-    const complete = (input) => !!input && input.value.length === newPinLength;
+    const complete = (boxes) => !!boxes && boxes.getValue().length === newPinLength;
     const refresh = () => { if (saveBtn) saveBtn.disabled = !complete(newPin) || !complete(repeatPin); };
+    const changed = () => {
+      hideError(errorLine);
+      refresh();
+    };
     const save = () => {
       if (!saveBtn || saveBtn.disabled) return;
-      const pin = newPin.value;
-      const again = repeatPin.value;
-      newPin.value = '';
-      repeatPin.value = '';
+      const pin = newPin.getValue();
+      const again = repeatPin.getValue();
+      newPin.clear();
+      repeatPin.clear();
       if (pin !== again) {
         showError(errorLine, spHtml('PINs do not match'));
         refresh();
@@ -6642,20 +6645,23 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
       }
       sendTyped(username, password, true, pin);
     };
-    [newPin, repeatPin].forEach((input) => {
-      digitsOnly(input, newPinLength);
-      if (!input) return;
-      input.addEventListener('input', () => {
-        hideError(errorLine);
-        refresh();
-      });
-      input.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter') return;
-        e.preventDefault();
-        if (input === newPin && complete(newPin) && repeatPin) repeatPin.focus();
-        else save();
-      });
+    // A full new PIN moves on to Confirm PIN; Enter on a full Confirm PIN
+    // saves. Nothing is sent before that.
+    newPin = mountPin('loginPromptNewPin', newPinLength, 'Choose a PIN', {
+      onInput: changed,
+      onComplete: () => { if (repeatPin) repeatPin.focus(); },
     });
+    repeatPin = mountPin('loginPromptRepeatPin', newPinLength, 'Confirm PIN', {
+      describedBy: 'loginPromptCreateError',
+      onInput: changed,
+      onComplete: () => {},
+    });
+    const repeatHolder = find('loginPromptRepeatPin');
+    if (repeatHolder) {
+      repeatHolder.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') save();
+      });
+    }
     if (saveBtn) saveBtn.addEventListener('click', save);
     on('loginPromptNotNow', 'click', () => sendTyped(username, password, false, ''));
     setTimeout(() => { if (newPin) newPin.focus(); }, 100);
@@ -6748,7 +6754,7 @@ function closePaymentSheet(deny) {
   clearInterval(state.timer);
   clearTimeout(state.arm);
   if (state.countdown) clearInterval(state.countdown);
-  if (state.pinInput) state.pinInput.value = '';
+  if (state.pinInput) state.pinInput.clear();
   state.dim.remove();
   state.sheet.remove();
   if (deny === true) vpSend({ action: 'paymentFillDenied', paymentMethodId: state.paymentMethodId, requestId: state.requestId });
@@ -6791,7 +6797,7 @@ function paymentListing(data) {
   return !!data && data.mode === 'unlock' && data.purpose === 'list';
 }
 
-// The unlock prompt: the site, one masked PIN field and its error line.
+// The unlock prompt: the site, the PIN digit boxes and their error line.
 function paymentUnlockMarkup(data) {
   const merchant = data && data.merchantDomain ? escapeHtml(data.merchantDomain) : spHtml('this page');
   const listing = paymentListing(data);
@@ -6801,7 +6807,7 @@ function paymentUnlockMarkup(data) {
     <div class="sp-sh-top"><p class="sp-t">${listing ? spHtml('Unlock your FSB vault') : spHtml('Fill your card?')}</p><span class="sp-timer">${VP_SVG.clock}<span data-vp-clock>2:00</span></span></div>
     <p class="sp-loc">${VP_SVG.lock}<span>${merchant}</span></p>
     <p class="sp-loc"><span>${hint}</span></p>
-    <div class="sp-field first"><div class="box" style="height: 44px;"><input type="password" id="paymentSheetPin" data-vp-pin inputmode="numeric" pattern="[0-9]*" maxlength="${paymentPinLength(data)}" autocomplete="off" autocapitalize="off" spellcheck="false" ${spAttr('Enter PIN', 'placeholder,aria-label')} aria-describedby="paymentSheetPinError"></div></div>
+    <div class="sp-field first vp-pin" id="paymentSheetPin" data-vp-pin></div>
     <p class="sp-loc" id="paymentSheetPinError" data-vp-pin-error role="alert" style="display: none; color: var(--err);"></p>
     <div class="sp-acts row" style="margin-top: 16px;"><button type="button" class="fv-btn ghost tall" data-vp-decline>${spHtml('Decline')}</button><button type="button" class="fv-btn primary tall" data-vp-unlock disabled>${spHtml('Unlock')}</button></div>
     <div class="sp-bar"><i></i></div>`;
@@ -6875,17 +6881,17 @@ function showPaymentFillConfirmation(data) {
   }
 
   const pinLength = paymentPinLength(request);
-  const pinInput = sheet.querySelector('[data-vp-pin]');
+  const pinHolder = sheet.querySelector('[data-vp-pin]');
   const unlockBtn = sheet.querySelector('[data-vp-unlock]');
   const errorLine = sheet.querySelector('[data-vp-pin-error]');
-  state.pinInput = pinInput;
+  let pinBoxes = null;
   let busy = false;
   let blockedUntil = 0;
 
   const refresh = () => {
     const blocked = blockedUntil > Date.now();
-    if (pinInput) pinInput.disabled = busy || blocked;
-    if (unlockBtn) unlockBtn.disabled = busy || blocked || !pinInput || pinInput.value.length !== pinLength;
+    if (pinBoxes) pinBoxes.setDisabled(busy || blocked);
+    if (unlockBtn) unlockBtn.disabled = busy || blocked || !pinBoxes || pinBoxes.getValue().length !== pinLength;
   };
   // The error line is an alert, read out as it changes; quiet keeps a
   // change silent (the seconds of a pause, after the first).
@@ -6902,8 +6908,8 @@ function showPaymentFillConfirmation(data) {
     errorLine.innerHTML = '';
     errorLine.removeAttribute('aria-live');
   };
-  const focusPin = () => { if (pinInput && !pinInput.disabled) pinInput.focus(); };
-  // Too many wrong PINs: the field waits, with the seconds left.
+  const focusPin = () => { if (pinBoxes && !busy && blockedUntil <= Date.now()) pinBoxes.focus(); };
+  // Too many wrong PINs: the boxes wait, with the seconds left.
   const startCountdown = (retryAfterMs) => {
     if (state.countdown) clearInterval(state.countdown);
     state.countdown = null;
@@ -6931,8 +6937,8 @@ function showPaymentFillConfirmation(data) {
 
   const unlock = async () => {
     if (busy || !unlockBtn || unlockBtn.disabled) return;
-    const pin = pinInput.value;
-    pinInput.value = '';
+    const pin = pinBoxes.getValue();
+    pinBoxes.clear();
     busy = true;
     unlockBtn.innerHTML = spHtml('Unlocking...');
     hideError();
@@ -6962,18 +6968,17 @@ function showPaymentFillConfirmation(data) {
     focusPin();
   };
 
-  if (pinInput) {
-    pinInput.addEventListener('input', () => {
-      const digits = String(pinInput.value || '').replace(/\D/g, '').slice(0, pinLength);
-      if (digits !== pinInput.value) pinInput.value = digits;
-      refresh();
-    });
-    pinInput.addEventListener('keydown', (e) => {
-      if (e.key !== 'Enter') return;
-      e.preventDefault();
-      unlock();
+  // The last digit unlocks, and so does Enter once every box is full.
+  if (pinHolder && typeof createPinInput === 'function') {
+    pinBoxes = createPinInput(pinHolder, pinLength, {
+      label: spLine('Enter PIN'),
+      labelKey: spExactKey('Enter PIN') || '',
+      describedBy: 'paymentSheetPinError',
+      onInput: refresh,
+      onComplete: () => unlock(),
     });
   }
+  state.pinInput = pinBoxes;
   if (unlockBtn) unlockBtn.addEventListener('click', unlock);
   if (Number(request.retryAfterMs) > 0) startCountdown(request.retryAfterMs);
   refresh();

@@ -5114,7 +5114,7 @@ async function exportSessionText(sessionId, storageBackend) {
 // The Vault page lives in vault-page.js (window.fsbVaultPage), which calls
 // the vault over its own port (vault/vault-page-client.js). The Enable
 // Auto-Login and Enable Saved Payment Methods switches on that page are
-// ordinary settings, saved with the Save bar.
+// saved by vault-page.js as soon as they change, not with the Save bar.
 
 function updateCaptchaSolverVisibility(enabled) {
   const configPanel = document.getElementById('captchaSolverConfig');

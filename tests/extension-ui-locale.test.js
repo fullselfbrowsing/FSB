@@ -2717,14 +2717,27 @@ async function asyncChecks() {
     const historyNode = makeElement();
     let appended = null;
     let storedSessions = { fsbSessionIndex: [] };
+    // The PIN rows the prompt draws with pin-input.js: each call's holder
+    // id, length and settings (the prompt's holders answer querySelector).
+    const pinRows = [];
+    const PIN_HOLDERS = ['#loginPromptPin', '#loginPromptNewPin', '#loginPromptRepeatPin'];
+    const makePromptElement = () => {
+      const element = makeElement();
+      element.querySelector = (selector) => (PIN_HOLDERS.includes(selector) ? Object.assign(makeElement(), { id: selector.slice(1) }) : null);
+      return element;
+    };
     const makeContext = (withLocale) => {
       const ctx = {
         console, JSON, Object, Array, String, Number, Math,
         setTimeout() {}, currentStatusMessage: null, completeStatusMessage() {}, scrollToBottom() {},
         VP_SVG: { lock: '', eye: '', clock: '' },
         formatSessionDate: () => 'now', chatMessages: { appendChild(node) { appended = node; } },
-        document: { createElement: makeElement, getElementById: (id) => (id === 'historyList' ? historyNode : null) },
-        chrome: { storage: { local: { get: async () => storedSessions } } }
+        document: { createElement: makePromptElement, getElementById: (id) => (id === 'historyList' ? historyNode : null) },
+        chrome: { storage: { local: { get: async () => storedSessions } } },
+        createPinInput(holder, length, settings) {
+          pinRows.push({ id: holder.id, length, settings });
+          return { getValue: () => '', clear() {}, focus() {}, setDisabled() {} };
+        }
       };
       if (withLocale) ctx.fsbUiLocale = shipped;
       ctx.globalThis = ctx;
@@ -2796,18 +2809,24 @@ async function asyncChecks() {
     const unlocking = parse(appended.innerHTML);
     check(['Unlock your FSB vault', 'It stays unlocked until you close the browser.', 'Unlock', 'Skip', 'Type it instead']
       .every((english) => shows(unlocking, 'es', english)), 'a locked vault opens the unlock step in the active language');
-    check(listedAttrShows(unlocking, 'es', 'placeholder', 'Enter PIN') && unlocking.html.includes('type="password"')
-        && !unlocking.html.includes('loginPromptUsername'),
-      'the unlock step asks only for a masked PIN, with its placeholder in the active language');
-    switchTo('de', unlocking);
-    check(shows(unlocking, 'de', 'Unlock your FSB vault') && listedAttrShows(unlocking, 'de', 'placeholder', 'Enter PIN')
-        && listedAttrShows(unlocking, 'de', 'aria-label', 'Enter PIN'),
-      'a language change rewrites the unlock step, the PIN field\'s placeholder and its accessible name');
+    const unlockRow = pinRows[pinRows.length - 1] || { settings: {} };
+    check(unlocking.html.includes('id="loginPromptPin"') && !unlocking.html.includes('loginPromptUsername')
+        && unlockRow.id === 'loginPromptPin' && unlockRow.length === 6
+        && unlockRow.settings.label === catalogText('es', 'Enter PIN') && unlockRow.settings.labelKey === key('Enter PIN'),
+    'the unlock step asks only for the PIN, in digit boxes named in the active language');
+    // pin-input.js keeps the row's name on data-i18n-attr, so a language
+    // change renames it as it does any other keyed attribute.
+    const pinGroup = fakeNode({ 'aria-label': unlockRow.settings.label, 'data-i18n-attr': 'aria-label:' + unlockRow.settings.labelKey }, '');
+    check(/wrapper\.setAttribute\('data-i18n-attr', 'aria-label:' \+ labelKey\)/.test(fs.readFileSync(path.join(root, 'extension/ui/pin-input.js'), 'utf8')),
+      'the PIN row keeps its name\'s key on data-i18n-attr');
+    switchTo('de', Object.assign({}, unlocking, { attrs: unlocking.attrs.concat([pinGroup]) }));
+    check(shows(unlocking, 'de', 'Unlock your FSB vault') && pinGroup.getAttribute('aria-label') === catalogText('de', 'Enter PIN'),
+      'a language change rewrites the unlock step and the PIN row\'s accessible name');
 
     shipped.setOverride('es');
     ctx.showLoginPrompt('Ready', {}, false, [], { locked: true, legacy: true, pinLength: 4 });
     const legacyUnlock = parse(appended.innerHTML);
-    check(shows(legacyUnlock, 'es', 'Use the PIN from your old FSB vault') && legacyUnlock.html.includes('maxlength="4"'),
+    check(shows(legacyUnlock, 'es', 'Use the PIN from your old FSB vault') && pinRows[pinRows.length - 1].length === 4,
       'FSB 0.9.95\'s vault asks for its own PIN, of its own length');
 
     shipped.setOverride('es');

@@ -58,7 +58,7 @@
 
   const COPY = Object.freeze({
     checking: 'Checking vault status...',
-    nothingToSetUp: 'Nothing to set up · the first save asks for a PIN',
+    noVault: 'No vault configured. Create one to protect saved credentials.',
     oldWaiting: 'Your old FSB vault is waiting',
     locked: 'Vault is locked.',
     unlocked: 'Vault unlocked for this session.',
@@ -132,6 +132,12 @@
     currentPin: 'Current PIN',
     newPin: 'New PIN',
     createVault: 'Create vault',
+    setUpVault: 'Set Up Vault',
+    creating: 'Creating...',
+    unlockVault: 'Unlock Vault',
+    unlocking: 'Unlocking...',
+    vaultUnlocked: 'Vault unlocked',
+    vaultLocked: 'Vault locked',
     show: 'Show',
     allDigits: 'Enter all $COUNT$ digits',
     pinsDiffer: 'PINs do not match',
@@ -239,6 +245,8 @@
     modal: null,
     pinModal: null,
     newPinLength: 6,
+    setupPinLength: 6,
+    settingUp: false,
     loginEdit: null,
     cardEdit: null,
     confirm: null,
@@ -510,7 +518,7 @@
     if (pillNode) pillNode.setAttribute('data-state', pill[0]);
     say(el('vaultPillText'), pill[1]);
     renderStatusLine(view);
-    show(el('vaultEmptyState'), view === 'none');
+    show(el('vaultSetupState'), view === 'none');
     show(el('vaultLockedState'), view === 'locked' || view === 'blocked');
     show(el('vaultUnlockedState'), view === 'unlocked');
     show(el('vaultUnavailableState'), view === 'unavailable');
@@ -533,7 +541,7 @@
     // the pause once, from the error under the PIN field.
     if (node) node.setAttribute('aria-live', view === 'blocked' ? 'off' : 'polite');
     switch (view) {
-      case 'none': say(node, COPY.nothingToSetUp); break;
+      case 'none': say(node, COPY.noVault); break;
       case 'legacy': say(node, COPY.oldWaiting); break;
       case 'locked': say(node, COPY.locked); break;
       case 'blocked': say(node, COPY.wait, { seconds: seconds(state.blockedUntil - Date.now()) }); break;
@@ -780,10 +788,81 @@
     }
     const button = el('vaultUnlockBtn');
     setBusy(button, true);
+    say(button, COPY.unlocking);
     pin.setDisabled(true);
     const result = await client().unlock(value);
     pin.clear();
     pin.setDisabled(false);
+    say(button, COPY.unlockVault);
+    setBusy(button, false);
+    if (!result || !result.ok) {
+      notePause(result);
+      showError(errorNode, result, { pinLength: length });
+      await refresh();
+      if (viewState() === 'locked') pin.focus();
+      return;
+    }
+    hideError(errorNode);
+    if (!result.alreadyUnlocked) toast(COPY.vaultUnlocked);
+    afterConversion(result, true);
+    await refresh();
+  }
+
+  // ---- Setting up a vault -------------------------------------------------
+
+  // The PIN length buttons, in the setup block (prefix 'vaultSetupLength')
+  // and in the PIN dialog (prefix 'vaultPinLength').
+  function markPinLength(prefix, length) {
+    for (const option of NEW_PIN_LENGTHS) {
+      const button = el(prefix + option);
+      if (!button) continue;
+      button.classList.toggle('active', option === length);
+      button.setAttribute('aria-pressed', option === length ? 'true' : 'false');
+    }
+  }
+
+  function chooseSetupLength(length) {
+    state.setupPinLength = NEW_PIN_LENGTHS.indexOf(length) >= 0 ? length : 6;
+    markPinLength('vaultSetupLength', state.setupPinLength);
+    if (state.pins.setup) state.pins.setup.setDigitCount(state.setupPinLength);
+    if (state.pins.setupConfirm) state.pins.setupConfirm.setDigitCount(state.setupPinLength);
+  }
+
+  function clearSetupFields() {
+    if (state.pins.setup) state.pins.setup.clear();
+    if (state.pins.setupConfirm) state.pins.setupConfirm.clear();
+  }
+
+  // Set Up Vault: the PIN typed twice makes an empty vault, unlocked.
+  async function setupVault() {
+    if (state.settingUp || viewState() !== 'none') return;
+    const errorNode = el('vaultSetupError');
+    const length = state.setupPinLength;
+    const pin = state.pins.setup ? state.pins.setup.getValue() : '';
+    const repeat = state.pins.setupConfirm ? state.pins.setupConfirm.getValue() : '';
+    if (pin.length !== length) {
+      showCopyError(errorNode, COPY.allDigits, { count: String(length) });
+      if (state.pins.setup) state.pins.setup.focus();
+      return;
+    }
+    if (pin !== repeat) {
+      if (state.pins.setupConfirm) {
+        state.pins.setupConfirm.clear();
+        state.pins.setupConfirm.focus();
+      }
+      showCopyError(errorNode, COPY.pinsDiffer);
+      return;
+    }
+    const button = el('vaultSetupBtn');
+    state.settingUp = true;
+    setBusy(button, true);
+    say(button, COPY.creating);
+    for (const pins of [state.pins.setup, state.pins.setupConfirm]) if (pins) pins.setDisabled(true);
+    const result = await client().setup(pin);
+    state.settingUp = false;
+    for (const pins of [state.pins.setup, state.pins.setupConfirm]) if (pins) pins.setDisabled(false);
+    clearSetupFields();
+    say(button, COPY.setUpVault);
     setBusy(button, false);
     if (!result || !result.ok) {
       notePause(result);
@@ -792,6 +871,9 @@
       return;
     }
     hideError(errorNode);
+    chooseSetupLength(6);
+    state.backupNudge = true;
+    toast(COPY.vaultCreated);
     afterConversion(result, true);
     await refresh();
   }
@@ -801,7 +883,8 @@
     closeModal();
     state.legacyStage = 'ask';
     state.legacyResult = null;
-    await client().lock();
+    const result = await client().lock();
+    if (result && result.ok) toast(COPY.vaultLocked);
     await refresh();
   }
 
@@ -1291,12 +1374,7 @@
 
   function choosePinLength(length) {
     state.newPinLength = NEW_PIN_LENGTHS.indexOf(length) >= 0 ? length : 6;
-    for (const option of NEW_PIN_LENGTHS) {
-      const button = el('vaultPinLength' + option);
-      if (!button) continue;
-      button.classList.toggle('active', option === state.newPinLength);
-      button.setAttribute('aria-pressed', option === state.newPinLength ? 'true' : 'false');
-    }
+    markPinLength('vaultPinLength', state.newPinLength);
     if (state.pins.next) state.pins.next.setDigitCount(state.newPinLength);
     if (state.pins.confirm) state.pins.confirm.setDigitCount(state.newPinLength);
   }
@@ -2295,6 +2373,18 @@
       return container ? createPinInput(container, length, { id: inputId, onComplete }) : null;
     };
     state.pins.unlock = make('vaultUnlockPin', 'vaultUnlockPinInput', 6, () => unlock());
+    // Set Up Vault waits for its button: a full PIN moves on to Confirm, and
+    // Enter on a full Confirm sets the vault up.
+    state.pins.setup = make('vaultSetupPin', 'vaultSetupPinInput', 6, () => {
+      if (state.pins.setupConfirm) state.pins.setupConfirm.focus();
+    });
+    state.pins.setupConfirm = make('vaultSetupConfirm', 'vaultSetupConfirmInput', 6, null);
+    const confirmRow = el('vaultSetupConfirm');
+    if (confirmRow) {
+      confirmRow.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') setupVault();
+      });
+    }
     state.pins.legacy = make('legacyVaultPin', 'legacyVaultPinInput', 6, null);
     // A complete PIN, or Enter on one, moves on to the next field, or
     // submits the dialog from its last field.
@@ -2326,8 +2416,8 @@
     on('vaultRestoreAckBtn', 'click', () => acknowledgeRestore());
     on('vaultIdleLock', 'change', () => setIdleLock());
     for (const setting of AUTO_ON_SETTINGS) on(setting, 'change', () => saveSwitch(setting));
-    on('vaultEmptyAddLoginBtn', 'click', (event) => withVault(() => openLoginModal(null), event.currentTarget));
-    on('vaultEmptyAddCardBtn', 'click', (event) => withVault(() => openCardModal(null), event.currentTarget));
+    on('vaultSetupBtn', 'click', () => setupVault());
+    for (const length of NEW_PIN_LENGTHS) on('vaultSetupLength' + length, 'click', () => chooseSetupLength(length));
     on('vaultAddLoginBtn', 'click', (event) => withVault(() => openLoginModal(null, event.currentTarget), event.currentTarget));
     on('vaultAddCardBtn', 'click', (event) => withVault(() => openCardModal(null, event.currentTarget), event.currentTarget));
     on('legacyVaultMoveBtn', 'click', () => moveLegacy());
@@ -2408,6 +2498,7 @@
     hideSecret();
     closeModal();
     clearLegacyFields();
+    clearSetupFields();
     if (state.pins.unlock) state.pins.unlock.clear();
   }
 

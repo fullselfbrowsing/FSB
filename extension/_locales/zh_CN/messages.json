@@ -5769,5 +5769,16 @@
   },
   "panel_01003693b8": {
     "message": "提供方已在此面板之外更改。刷新模型以列出更多。"
+  },
+  "panel_b2906fe5a2": {
+    "message": "第 $INDEX$ 位，共 $COUNT$ 位",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

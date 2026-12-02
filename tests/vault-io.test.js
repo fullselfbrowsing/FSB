@@ -798,7 +798,7 @@ async function checkPageImport() {
   console.log('\n--- the page: import with no vault yet ---');
   const page = makeIoPage();
   await page.open();
-  check(page.visible('vaultEmptyState') && page.visible('vaultEmptyImportBtn'), 'nothing to set up offers Import .kdbx');
+  check(page.visible('vaultSetupState') && page.visible('vaultEmptyImportBtn'), 'with no vault, the setup block offers Import .kdbx');
   check(page.scripts.length === 0 && typeof page.sandbox.kdbxweb === 'undefined', 'no KeePass code is loaded yet');
   let picked = 0;
   page.el('vaultImportFile').addEventListener('click', () => { picked += 1; });
