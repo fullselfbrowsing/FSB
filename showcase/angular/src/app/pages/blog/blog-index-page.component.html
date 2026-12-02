@@ -2,9 +2,28 @@
   <div class="bix-wrap">
     <header class="bix-header">
       <h1 i18n="@@shell.footer.col.blog.title">Blog</h1>
-      <p class="bix-intro" i18n="@@blog.index.intro">Writing from the <span [attr.translate]="'no'">FSB</span> project: benchmarks, research notes, and how things work. The first post is a comparison <span [attr.translate]="'no'">Grok Bot</span> ran against its own browser, caveats included.</p>
+      <p class="bix-intro" i18n="@@blog.index.intro">Browser automation guides, independent research, and notes on how <span [attr.translate]="'no'">FSB</span> works.</p>
     </header>
     <ul class="bix-list">
+      @for (view of cards; track view.path) {
+        <li>
+          <a class="bix-card bix-editorial" [routerLink]="view.path">
+            <div class="bix-copy">
+              <p class="bix-meta">
+                <span class="bix-kicker">{{ view.kicker }}</span>
+                <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
+                <span class="mono" i18n="@@blog.grok.readTime">{{ view.readMinutes }} min read</span>
+              </p>
+              <h2>{{ view.title }}</h2>
+              <p class="bix-dek">{{ view.dek }}</p>
+              <span class="bix-read"><span i18n="@@blog.index.readPost">Read the post</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+            </div>
+            <div class="bix-editorial-icon" aria-hidden="true">
+              <i [class]="view.icon"></i>
+            </div>
+          </a>
+        </li>
+      }
       <li>
         <a class="bix-card" routerLink="/blog/grok-bot-benchmark">
           <div class="bix-copy">

@@ -48,6 +48,11 @@ const ROUTES = [
   { path: '/prometheus',     changefreq: 'weekly',  priority: '0.8' },
   { path: '/sitemaps',       changefreq: 'monthly', priority: '0.6' },
   { path: '/blog',           changefreq: 'monthly', priority: '0.7' },
+  { path: '/blog/fsb-is-mit', changefreq: 'monthly', priority: '0.8' },
+  { path: '/blog/claude-code-real-chrome', changefreq: 'monthly', priority: '0.8' },
+  { path: '/blog/action-receipts', changefreq: 'monthly', priority: '0.8' },
+  { path: '/blog/webwright-real-sessions', changefreq: 'monthly', priority: '0.8' },
+  { path: '/blog/why-fsb-runs-in-chrome', changefreq: 'monthly', priority: '0.8' },
   { path: '/blog/grok-bot-benchmark', changefreq: 'monthly', priority: '0.8' },
 ];
 const MAX_LLMS_BYTES = 64000;

@@ -1,0 +1,44 @@
+{
+  "published": "2026-12-02",
+  "readingMinutes": 5,
+  "sources": {
+    "primary": "https://gregshevchenko.com/research/mcp-stack-token-economy-part-2/",
+    "medium": "https://medium.com/@GregShevchenko/we-measured-our-own-browser-mcp-43568e383292",
+    "receipts": "https://github.com/g-shevchenko/mcp-token-savers/blob/HEAD/act-receipts/README.md",
+    "implementation": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/extension/utils/action-verification.js",
+    "caching": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
+  },
+  "reportByteCap": 2400,
+  "minTextLength": 3,
+  "runsPerArm": 5,
+  "test": [
+    {
+      "id": "html",
+      "fraction": 0.2
+    },
+    {
+      "id": "receipt",
+      "fraction": 1
+    }
+  ],
+  "example": {
+    "url": {
+      "before": "https://example.org/",
+      "after": "https://example.org/",
+      "changed": false
+    },
+    "nodes_added": [
+      {
+        "tag": "button",
+        "text": "Confirm",
+        "selector": "button#confirm"
+      }
+    ],
+    "focus_shift": {
+      "from": "#open",
+      "to": "#confirm"
+    },
+    "mutation_count": 4,
+    "settle_ms": 180
+  }
+}

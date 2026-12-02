@@ -69,6 +69,11 @@ const ROUTE_TABLE = [
   { path: 'sitemaps', componentDir: 'pages/sitemaps', shellless: false, outOfScope: null },
   { path: 'legal', componentDir: 'pages/legal', shellless: false, outOfScope: null },
   { path: 'blog', componentDir: 'pages/blog', shellless: false, outOfScope: null },
+  { path: 'blog/fsb-is-mit', componentDir: 'pages/blog-fsb-is-mit', shellless: false, outOfScope: null },
+  { path: 'blog/claude-code-real-chrome', componentDir: 'pages/blog-claude-code-real-chrome', shellless: false, outOfScope: null },
+  { path: 'blog/action-receipts', componentDir: 'pages/blog-action-receipts', shellless: false, outOfScope: null },
+  { path: 'blog/webwright-real-sessions', componentDir: 'pages/blog-webwright-real-sessions', shellless: false, outOfScope: null },
+  { path: 'blog/why-fsb-runs-in-chrome', componentDir: 'pages/blog-why-fsb-runs-in-chrome', shellless: false, outOfScope: null },
   { path: 'blog/grok-bot-benchmark', componentDir: 'pages/blog-grok-bot-benchmark', shellless: false, outOfScope: null },
 ];
 

@@ -252,6 +252,11 @@ const marketingRoutes = new Set([
   '/prometheus',
   '/sitemaps',
   '/blog',
+  '/blog/fsb-is-mit',
+  '/blog/claude-code-real-chrome',
+  '/blog/action-receipts',
+  '/blog/webwright-real-sessions',
+  '/blog/why-fsb-runs-in-chrome',
   '/blog/grok-bot-benchmark'
 ]);
 const clientShellRoutes = new Set([

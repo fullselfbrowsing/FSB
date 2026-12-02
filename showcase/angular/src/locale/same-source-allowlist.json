@@ -1709,6 +1709,16 @@
       "id": "home.hero.title",
       "sourceSha256": "f3df064becf92b95c20eb3ef8b7a2cc75682ed658ca9be064ad6fa6a2c2baa46",
       "reason": "Full Self-Browsing is the invariant full brand; Self retains its highlight styling."
+    },
+    {
+      "id": "blog.claude.card.short",
+      "sourceSha256": "246ef8c1130d56f5d9df740a4b26c033a8b9c064daba9bb0a052d18993e87373",
+      "reason": "Untranslated product name in the blog link"
+    },
+    {
+      "id": "blog.webwright.card.short",
+      "sourceSha256": "21f1094ca248e4154bd678eed6ab910d609e93fbde391fd198d2a2d94c1df556",
+      "reason": "Untranslated product name in the blog link"
     }
   ],
   "byLocale": {

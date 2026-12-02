@@ -15,6 +15,11 @@ export const routes: Routes = [
   { path: 'sitemaps', loadComponent: () => import('./pages/sitemaps/sitemaps-page.component').then(m => m.SiteMapsPageComponent) },
   { path: 'legal', loadComponent: () => import('./pages/legal/legal-page.component').then(m => m.LegalPageComponent) },
   { path: 'blog', loadComponent: () => import('./pages/blog/blog-index-page.component').then(m => m.BlogIndexPageComponent) },
+  { path: 'blog/fsb-is-mit', loadComponent: () => import('./pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component').then(m => m.BlogFsbIsMitPageComponent) },
+  { path: 'blog/claude-code-real-chrome', loadComponent: () => import('./pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component').then(m => m.BlogClaudeCodeRealChromePageComponent) },
+  { path: 'blog/action-receipts', loadComponent: () => import('./pages/blog-action-receipts/blog-action-receipts-page.component').then(m => m.BlogActionReceiptsPageComponent) },
+  { path: 'blog/webwright-real-sessions', loadComponent: () => import('./pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component').then(m => m.BlogWebwrightRealSessionsPageComponent) },
+  { path: 'blog/why-fsb-runs-in-chrome', loadComponent: () => import('./pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component').then(m => m.BlogWhyFsbRunsInChromePageComponent) },
   { path: 'blog/grok-bot-benchmark', loadComponent: () => import('./pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component').then(m => m.BlogGrokBotBenchmarkPageComponent) },
   { path: '**', redirectTo: '' },
 ];

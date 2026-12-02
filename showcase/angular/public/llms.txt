@@ -46,7 +46,12 @@ The About page embeds the public 33-second FSB trailer (uploaded September 6, 20
 - [Prometheus](https://full-selfbrowsing.com/prometheus): The autonomous browser build behind FSB -- native control spine, stdio MCP bridge, multi-agent tab ownership, runtime sidebar, and DOM-native supervision.
 - [Site Maps](https://full-selfbrowsing.com/sitemaps): Community site maps hub (under development) -- contribute well-tested site schemas that can become built-in browser knowledge.
 - [Legal](https://full-selfbrowsing.com/legal): Public non-indexed legal reference for automation posture, consent model, audit-log retention, and service-denylist rationale. It is intentionally excluded from sitemap and indexed SEO surfaces.
-- [Blog](https://full-selfbrowsing.com/blog): Notes on how FSB is measured.
+- [Blog](https://full-selfbrowsing.com/blog): Notes on browser automation, setup, research, and the project.
+- [FSB is MIT licensed](https://full-selfbrowsing.com/blog/fsb-is-mit): The Chrome extension, MCP server, and showcase are back under MIT. Here is what you can do with the code and how to update older references.
+- [Give Claude Code your real Chrome](https://full-selfbrowsing.com/blog/claude-code-real-chrome): Connect Claude Code to the Chrome profile you already use. Install FSB, register the browser MCP server, and try your first signed-in workflow.
+- [What an independent researcher learned from FSB’s action receipts](https://full-selfbrowsing.com/blog/action-receipts): FSB’s change report inspired Gregory Shevchenko’s action receipts. His controlled browser MCP experiment shows how stable output can help prompt caching.
+- [Webwright and the case for real sessions](https://full-selfbrowsing.com/blog/webwright-real-sessions): Microsoft’s Webwright turns browser work into reusable scripts. FSB connects an MCP client to your existing Chrome profile. Each approach preserves a different kind of state.
+- [Why FSB runs inside your Chrome](https://full-selfbrowsing.com/blog/why-fsb-runs-in-chrome): FSB works through a Chrome extension in your existing browser profile. See how that compares with headless browsers and CDP attach, and what each extension permission does.
 - [Grok Bot benchmark](https://full-selfbrowsing.com/blog/grok-bot-benchmark): Grok Bot compared FSB with its own screenshot browser and published the run, caveats included.
 - [Chrome Web Store](https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk): One-click extension install.
 - [GitHub repository](https://github.com/fullselfbrowsing/FSB): MIT source code, install instructions, issue tracker.

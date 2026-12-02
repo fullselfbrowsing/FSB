@@ -2,11 +2,298 @@
 <xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
   <file source-language="en" datatype="plaintext" original="ng2.template">
     <body>
+      <trans-unit id="blog.grok.copied" datatype="html">
+        <source>Copied</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-code.component.ts</context>
+          <context context-type="linenumber">11,13</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">383,384</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.copy" datatype="html">
+        <source>Copy</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-code.component.ts</context>
+          <context context-type="linenumber">13,15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">385,387</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.article.clipboardSuccess" datatype="html">
+        <source>Copied to clipboard.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-code.component.ts</context>
+          <context context-type="linenumber">39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.article.clipboardError" datatype="html">
+        <source>Select the text to copy it manually.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-code.component.ts</context>
+          <context context-type="linenumber">46</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.og.imageAlt" datatype="html">
+        <source>FSB Full Self-Browsing logo</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-seo.ts</context>
+          <context context-type="linenumber">49</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">24</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="site.name" datatype="html">
+        <source>FSB - Full Self-Browsing</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-seo.ts</context>
+          <context context-type="linenumber">50</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">29</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/agents/agents-page.component.ts</context>
+          <context context-type="linenumber">15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">25</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
+          <context context-type="linenumber">15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
+          <context context-type="linenumber">35</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
+          <context context-type="linenumber">44</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
+          <context context-type="linenumber">29</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/legal/legal-page.component.ts</context>
+          <context context-type="linenumber">6</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
+          <context context-type="linenumber">29</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.ts</context>
+          <context context-type="linenumber">14</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.ts</context>
+          <context context-type="linenumber">14</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.ts</context>
+          <context context-type="linenumber">22</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/sitemaps/sitemaps-page.component.ts</context>
+          <context context-type="linenumber">25</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
+          <context context-type="linenumber">14</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.card.short" datatype="html">
+        <source>MIT license</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">30</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.card.kicker" datatype="html">
+        <source>Open source</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">31</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.card.title" datatype="html">
+        <source>FSB is MIT licensed</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">32</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.card.dek" datatype="html">
+        <source>The Chrome extension, MCP server, and showcase are back under MIT. Here is what you can do with the code and how to update older references.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">33</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.card.short" datatype="html">
+        <source>Claude Code</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">42</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.card.kicker" datatype="html">
+        <source>Setup guide</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">43</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.card.title" datatype="html">
+        <source>Give Claude Code your real Chrome</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">44</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.card.dek" datatype="html">
+        <source>Connect Claude Code to the Chrome profile you already use. Install FSB, register the browser MCP server, and try your first signed-in workflow.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">45</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.card.short" datatype="html">
+        <source>Action receipts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">54</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.card.kicker" datatype="html">
+        <source>Research</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">55</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.card.title" datatype="html">
+        <source>What an independent researcher learned from FSB’s action receipts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">56</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.card.dek" datatype="html">
+        <source>FSB’s change report inspired Gregory Shevchenko’s action receipts. His controlled browser MCP experiment shows how stable output can help prompt caching.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">57</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.card.short" datatype="html">
+        <source>Webwright</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">66</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.card.kicker" datatype="html">
+        <source>Browser architecture</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">67</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.card.title" datatype="html">
+        <source>Webwright and the case for real sessions</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">68</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.card.dek" datatype="html">
+        <source>Microsoft’s Webwright turns browser work into reusable scripts. FSB connects an MCP client to your existing Chrome profile. Each approach preserves a different kind of state.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">69</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.card.short" datatype="html">
+        <source>Inside Chrome</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">78</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.card.kicker" datatype="html">
+        <source>Browser architecture</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">79</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.card.title" datatype="html">
+        <source>Why FSB runs inside your Chrome</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">80</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.card.dek" datatype="html">
+        <source>FSB works through a Chrome extension in your existing browser profile. See how that compares with headless browsers and CDP attach, and what each extension permission does.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">81</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="blog.post.grokBotBenchmark.short" datatype="html">
         <source>Grok Bot benchmark</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">21</context>
+          <context context-type="linenumber">98</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.kicker" datatype="html">
+        <source>Benchmark</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">99</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">10,11</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">37,38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.index.postTitle" datatype="html">
+        <source>Grok Bot benchmarked FSB against its own browser</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">100</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">250</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.meta.description" datatype="html">
+        <source>Grok Bot ran FSB and its own screenshot browser on the same tasks and published every number, caveats included. Results by category, with charts.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
+          <context context-type="linenumber">101</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">243</context>
         </context-group>
       </trans-unit>
       <trans-unit id="depth.end.aria" datatype="html">
@@ -97,7 +384,27 @@
           <context context-type="linenumber">102,103</context>
         </context-group>
         <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">4,5</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">4,5</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">4,5</context>
+        </context-group>
+        <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">4,5</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">4,5</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
           <context context-type="linenumber">4,5</context>
         </context-group>
         <context-group purpose="location">
@@ -1138,65 +1445,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">28</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="site.name" datatype="html">
-        <source>FSB - Full Self-Browsing</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">29</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/agents/agents-page.component.ts</context>
-          <context context-type="linenumber">15</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">25</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">15</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">35</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">44</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">29</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/legal/legal-page.component.ts</context>
-          <context context-type="linenumber">6</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">29</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.ts</context>
-          <context context-type="linenumber">14</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.ts</context>
-          <context context-type="linenumber">14</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.ts</context>
-          <context context-type="linenumber">22</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/sitemaps/sitemaps-page.component.ts</context>
-          <context context-type="linenumber">25</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
-          <context context-type="linenumber">14</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.memory.category.ecommerce" datatype="html">
@@ -2399,15 +2647,634 @@
           <context context-type="linenumber">447</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="blog.grok.kicker" datatype="html">
-        <source>Benchmark</source>
+      <trans-unit id="blog.grok.published" datatype="html">
+        <source>Published <x id="INTERPOLATION" equiv-text="{{ view.publishedLabel }}"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">13,14</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">13,14</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">13,14</context>
+        </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">10,11</context>
+          <context context-type="linenumber">14,15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">13,14</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">13,14</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">18,19</context>
+          <context context-type="linenumber">14,15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">38,39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.readTime" datatype="html">
+        <source><x id="INTERPOLATION" equiv-text="{{ view.readMinutes }}"/> min read</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">14,15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">14,15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">14,15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">16,17</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">14,15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">14,15</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">15,16</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">39,40</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.article.source" datatype="html">
+        <source>Primary source</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">16,17</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">16,17</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">16,17</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">16,17</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">16,17</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.toc.title" datatype="html">
+        <source>On this page</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">24,26</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">24,26</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">24,26</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">65,67</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">24,26</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">24,26</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.jitter.p1" datatype="html">
+        <source>Prompt caching can reuse work when the beginning of a prompt matches a cached prefix. A timestamp or generated ID in a saved HTML response can end that matching prefix, even when the browser action meant the same thing.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">37,38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.jitter.p2" datatype="html">
+        <source>A smaller response gives the agent less page material to carry forward. A stable response gives repeated calls a better chance of reusing a cached prefix. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.caching&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>See how prompt caching matches inputs.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">38,39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.report.p1" datatype="html">
+        <source>After a supported action and a short settling window, FSB can return a compact summary of what changed. It covers actions such as clicking, typing, navigating, dragging, pressing keys, and working with tabs. Scrolling, hovering, focusing, and read-only calls skip the report.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">43,44</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.report.p2" datatype="html">
+        <source>The report is on by default and can be turned off. Its size cap is <x id="INTERPOLATION" equiv-text="{{ sizeCap }}"/> bytes. The change filter drops style-only changes, animation classes, and text changes shorter than <x id="INTERPOLATION_1" equiv-text="{{ minimumText }}"/> characters.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">44,45</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.report.example" datatype="html">
+        <source>Example change report after a click</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">46,47</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.report.exampleNote" datatype="html">
+        <source>Selected fields from the report. <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>url.changed<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> tells the agent whether the page navigated, <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>nodes_added<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> records what appeared, and <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>settle_ms<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> records the settling time.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">48,49</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.measured.p1" datatype="html">
+        <source>Gregory Shevchenko credits the FSB change report for the shape of his action receipt. His implementation records the action and its parameters, hashes the relevant DOM region, and keeps diagnostic timing outside the canonical bytes. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.receipts&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Read the action-receipt schema.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">54,55</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.measured.p2" datatype="html">
+        <source>The canonical encoding matched byte for byte in server Python, client Python, and JavaScript. On a controlled page where a timestamp attribute changed on every request, the most common hash accounted for <x id="INTERPOLATION" equiv-text="{{ before }}"/> of full HTML runs and <x id="INTERPOLATION_1" equiv-text="{{ after }}"/> of receipt runs.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">55,56</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.measured.chart" datatype="html">
+        <source>Cache-friendliness in a controlled jitter test</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">57,58</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.measured.chartNote" datatype="html">
+        <source>Share of runs with the most common hash, with <x id="INTERPOLATION" equiv-text="{{ runsPerArm }}"/> runs per arm. These results measure Shevchenko’s implementation on a controlled test page. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.primary&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Read the full write-up.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">66,67</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.agents.p1" datatype="html">
+        <source>If a receipt already shows that a dialog opened or a row appeared, the agent can decide whether it needs a fresh page read. Carrying fewer repeated snapshots through a multi-turn workflow can reduce input tokens. Stable prefixes can also improve cache reuse where the model provider supports it.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">72,73</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.agents.p2" datatype="html">
+        <source>For the experiment and its methodology, see <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.primary&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Shevchenko’s research article<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> or <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.medium&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>his Medium edition<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. The <x id="START_LINK_2" equiv-text="&lt;a [href]=&quot;data.sources.implementation&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>FSB change-report implementation<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> shows how FSB collects and filters its own action diffs.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">73,74</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.backToBlog" datatype="html">
+        <source>All posts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
+          <context context-type="linenumber">76,78</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">92,94</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">95,97</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
+          <context context-type="linenumber">393,395</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">71,73</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">96,98</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.jitter.title" datatype="html">
+        <source>The cost of a jittery page</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.ts</context>
+          <context context-type="linenumber">18</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.report.title" datatype="html">
+        <source>FSB’s change report</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.ts</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.measured.title" datatype="html">
+        <source>The independent measurement</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.ts</context>
+          <context context-type="linenumber">20</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.agents.title" datatype="html">
+        <source>What it means for browser agents</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.ts</context>
+          <context context-type="linenumber">21</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.measured.fullHtml" datatype="html">
+        <source>Full HTML</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.ts</context>
+          <context context-type="linenumber">33</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.measured.receipt" datatype="html">
+        <source>Action receipt</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.ts</context>
+          <context context-type="linenumber">34</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.why.p1" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Claude Code<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> starts in your terminal. With the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> extension and MCP server, it can work in your existing <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Chrome<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> profile, using the sign-ins, sessions, and tabs you already have.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">37,38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.why.p2" datatype="html">
+        <source>You need Claude Code, Node.js, a compatible desktop Chromium browser such as Chrome, Edge, or Brave, and a regular web page open. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.requirements&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Check the current minimum versions and setup requirements.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">38,39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.setup.extension" datatype="html">
+        <source>Install the FSB extension</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">46,47</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.setup.extensionBody" datatype="html">
+        <source>Open <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.store&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>FSB in the Chrome Web Store<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>, add it to your browser, then open a normal web page.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">47,48</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.setup.cli" datatype="html">
+        <source>Register the browser MCP server</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">51,52</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.setup.cliBody" datatype="html">
+        <source>Run this in your terminal. The installer registers FSB at user scope. If the Claude CLI is missing, it prints the registration command so you can run it once the CLI is available.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">52,53</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.setup.pairing" datatype="html">
+        <source>The standard setup needs no FSB API key or manual pairing. Restart Claude Code if it was already open.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">54,57</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.setup.ask" datatype="html">
+        <source>Ask Claude to read a page</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">57,58</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.setup.askBody" datatype="html">
+        <source>Start with a read-only task on a page you have open. For example, paste this into Claude Code.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">58,59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.reviews.reader" datatype="html">
+        <source>Chrome Web Store review</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">72,74</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.try.research" datatype="html">
+        <source>Research. Summarize the open issues in my project and group them by topic.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">79,80</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.try.form" datatype="html">
+        <source>Forms. Fill out the draft form from these notes and pause before submitting.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">80,81</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.try.routine" datatype="html">
+        <source>Routine work. Compare the figures in these two dashboards and put the differences into a table.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">81,83</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.know.tabs" datatype="html">
+        <source>New agent tabs open in the background. When the action overlay appears, it identifies the client. You can stop a running task from the overlay.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">87,88</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.know.cursor" datatype="html">
+        <source>Using Cursor? <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.clients&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Register FSB with the Cursor installer flag.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/><x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>--cursor<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">88,89</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.know.codex" datatype="html">
+        <source>Using Codex? <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.clients&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Register FSB with the Codex installer flag.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/><x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>--codex<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">89,90</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.why.title" datatype="html">
+        <source>Why use your existing browser?</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.ts</context>
+          <context context-type="linenumber">18</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.setup.title" datatype="html">
+        <source>Connect in three steps</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.ts</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.reviews.title" datatype="html">
+        <source>What people say</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.ts</context>
+          <context context-type="linenumber">20</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.try.title" datatype="html">
+        <source>Things to try</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.ts</context>
+          <context context-type="linenumber">21</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.know.title" datatype="html">
+        <source>Good to know</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.ts</context>
+          <context context-type="linenumber">22</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.setup.prompt" datatype="html">
+        <source>Use FSB to summarize the page I have open and list the main links.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.ts</context>
+          <context context-type="linenumber">27</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.short.p1" datatype="html">
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> returned to the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MIT<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> license on <x id="INTERPOLATION" equiv-text="{{ mitDate }}"/>. That covers the extension, the browser MCP server, and this site.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">37,38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.short.p2" datatype="html">
+        <source>You can use the MIT-licensed code at work, fork it for a commercial project, and redistribute it. Keep the copyright and license notice with copies or substantial portions of the code. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.license&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Read the current license.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">38,39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.timeline" datatype="html">
+        <source>FSB license timeline</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">44,45</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.first" datatype="html">
+        <source>First release</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">51,53</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.return" datatype="html">
+        <source>Back to MIT</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">55,57</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.history" datatype="html">
+        <source>The <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.bsl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>March licensing commit<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> moved FSB to the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Business Source License<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Its Additional Use Grant was empty. The <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.primary&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>August licensing commit<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> put FSB back under MIT.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">61,62</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.terms" datatype="html">
+        <source>What each license permits</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">63,64</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.use" datatype="html">
+        <source>Use</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">66</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.note" datatype="html">
+        <source>These are the terms for FSB&apos;s former BSL release and its current MIT code. Check the license included with the revision you use.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">74,76</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.unblocks.p1" datatype="html">
+        <source>Gregory Shevchenko took inspiration from FSB’s change report for his own action receipts. He says he reimplemented the design because the former license “forbids commercial fork.” <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.medium&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Read his account.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">80,81</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.unblocks.p2" datatype="html">
+        <source>Teams building on the MIT release can start from the code itself. A fork can retain the browser extension, adapt the change report, or reuse a small component under the same license terms.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">81,84</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.build.p1" datatype="html">
+        <source><x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.receipts&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>The mcp-token-savers README<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> credits FSB as the architectural inspiration for its action receipts. <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.fuse&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>The fuse-browser roadmap<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> cites FSB among the influences for its vault, action verification, and site memory.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">86,87</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.build.p2" datatype="html">
+        <source><x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.banner&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>BannerBye credits FSB for TrustArc selectors.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/><x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.list&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Awesome AI Repos lists FSB among browser projects.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">87,88</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.cite.p1" datatype="html">
+        <source>If your article or directory describes FSB as BSL, you can update it to “MIT licensed.” Link here for the license history or <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.license&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>cite the current LICENSE file<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">92,93</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.short.title" datatype="html">
+        <source>The short version</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">18</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.title" datatype="html">
+        <source>What changed</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.unblocks.title" datatype="html">
+        <source>What MIT opens up</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">20</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.build.title" datatype="html">
+        <source>Projects building on FSB</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">21</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.cite.title" datatype="html">
+        <source>If you wrote about FSB</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">22</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.allowed" datatype="html">
+        <source>Allowed</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">33</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.licensed" datatype="html">
+        <source>Commercial license required</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">34</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.production" datatype="html">
+        <source>Production use</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.fork" datatype="html">
+        <source>Commercial fork in production</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">41</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.redistribution" datatype="html">
+        <source>Redistribution</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">45</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.redistributionBsl" datatype="html">
+        <source>Keep the BSL terms and display the license</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">46</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.redistributionMit" datatype="html">
+        <source>Keep the copyright and license notice</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">47</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.changeDate" datatype="html">
+        <source>Change date</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">50</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.apache" datatype="html">
+        <source><x id="date" equiv-text="this.changeDate"/> to Apache 2.0</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">51</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.changed.noChange" datatype="html">
+        <source>No scheduled change</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.ts</context>
+          <context context-type="linenumber">52</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.title" datatype="html">
@@ -2418,7 +3285,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">22,23</context>
+          <context context-type="linenumber">41,42</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.dek" datatype="html">
@@ -2429,18 +3296,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">23,24</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="blog.grok.published" datatype="html">
-        <source>Published <x id="INTERPOLATION" equiv-text="{{ view.publishedLabel }}"/></source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">14,15</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">19,20</context>
+          <context context-type="linenumber">42,43</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.ran" datatype="html">
@@ -2448,17 +3304,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
           <context context-type="linenumber">15,16</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="blog.grok.readTime" datatype="html">
-        <source><x id="INTERPOLATION" equiv-text="{{ view.readMinutes }}"/> min read</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">16,17</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">20,21</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.sourceChip" datatype="html">
@@ -2518,7 +3363,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">39,40</context>
+          <context context-type="linenumber">58,59</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.arm.native.desc" datatype="html">
@@ -2536,7 +3381,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">30,31</context>
+          <context context-type="linenumber">49,50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.stat.meanTime" datatype="html">
@@ -2547,7 +3392,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">31,33</context>
+          <context context-type="linenumber">50,52</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.stat.meanActions" datatype="html">
@@ -2555,13 +3400,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
           <context context-type="linenumber">48,50</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="blog.grok.toc.title" datatype="html">
-        <source>On this page</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">65,67</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.short.title" datatype="html">
@@ -3126,20 +3964,6 @@
           <context context-type="linenumber">378,379</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="blog.grok.copied" datatype="html">
-        <source>Copied</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">383,384</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="blog.grok.copy" datatype="html">
-        <source>Copy</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">385,387</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="blog.grok.cta.github" datatype="html">
         <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> on <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>GitHub<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
         <context-group purpose="location">
@@ -3154,43 +3978,11 @@
           <context context-type="linenumber">391</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="blog.grok.backToBlog" datatype="html">
-        <source>All posts</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">393,395</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="blog.grok.og.imageAlt" datatype="html">
-        <source>FSB Full Self-Browsing logo</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">24</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="blog.grok.meta.title" datatype="html">
         <source>Grok Bot benchmarked FSB against its own browser | FSB</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
           <context context-type="linenumber">242</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="blog.grok.meta.description" datatype="html">
-        <source>Grok Bot ran FSB and its own screenshot browser on the same tasks and published every number, caveats included. Results by category, with charts.</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">243</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="blog.index.postTitle" datatype="html">
-        <source>Grok Bot benchmarked FSB against its own browser</source>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">250</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">41</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.extraction" datatype="html">
@@ -3264,7 +4056,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">107</context>
+          <context context-type="linenumber">115</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.unit.actions" datatype="html">
@@ -3282,7 +4074,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">113</context>
+          <context context-type="linenumber">121</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.time.missed" datatype="html">
@@ -3313,8 +4105,582 @@
           <context context-type="linenumber">556</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="blog.webwright.shipped.p1" datatype="html">
+        <source>Microsoft Research introduced Webwright in May 2026. A coding agent gets a terminal and a local workspace where it can write Playwright scripts, launch browser sessions, and inspect what happened. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.primary&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Read the original research announcement.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">37,38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.shipped.p2" datatype="html">
+        <source>The project is now called <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.project&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>CUAWright<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> and is <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.license&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>MIT licensed<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. For browser work, the scripts, screenshots, and logs stay in the local workspace. The browser itself can be discarded and restarted.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">38,39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.strength.p1" datatype="html">
+        <source>A script can express a sequence of steps, wait for the right page state, and handle a recurring branch in the workflow. After it works, the developer has something to rerun and debug. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.primary&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>See how the research team designed the loop.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">43,44</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.strength.p2" datatype="html">
+        <source><x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.coverage&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>AI Engineering’s coverage<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> cites FSB creator Lakshman Turlapati on what browser agents need. A single control layer can give the agent access to real sessions, the DOM, screenshots, logs, and a way to resume work.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">44,45</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.p1" datatype="html">
+        <source>With FSB, the MCP client runs the model and the browser extension runs in the Chrome profile you already use. Each agent gets its own scoped tabs in that profile, so the site can use your existing sign-ins. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.fsb&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Read the FSB architecture and tab ownership docs.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">49,50</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.figure" datatype="html">
+        <source>What each browser setup keeps</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">51,52</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.dimension" datatype="html">
+        <source>Dimension</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">54</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.use.p1" datatype="html">
+        <source>Use CUAWright when you want a script you can rerun against a public site in a fresh session. A public catalog, report, or comparison that runs on a schedule is a good fit. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.project&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Explore the CUAWright browser quick start.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">67,68</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.use.p2" datatype="html">
+        <source>Use FSB for a task tied to your own session, such as summarizing an inbox, drafting a support reply, or checking a signed-in dashboard. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/blog/claude-code-real-chrome&quot;&gt;"/>Connect Claude Code to your Chrome profile.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">68,69</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.shipped.title" datatype="html">
+        <source>What Microsoft shipped</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">17</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.strength.title" datatype="html">
+        <source>What Webwright gets right</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">18</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.title" datatype="html">
+        <source>Where FSB fits</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.use.title" datatype="html">
+        <source>Use both</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">20</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.browser" datatype="html">
+        <source>Browser</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">27</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.browserWright" datatype="html">
+        <source>Session launched by the agent</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">28</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.browserFsb" datatype="html">
+        <source>Your existing Chrome profile</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">29</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.signins" datatype="html">
+        <source>Sign-ins</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">32</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.signinsWright" datatype="html">
+        <source>Fresh session by default</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">33</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.signinsFsb" datatype="html">
+        <source>Your signed-in sites</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">34</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.model" datatype="html">
+        <source>Model</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.modelWright" datatype="html">
+        <source>Model chosen for the coding harness</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.modelFsb" datatype="html">
+        <source>Model in your MCP client</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.state" datatype="html">
+        <source>What persists</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">42</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.stateWright" datatype="html">
+        <source>Scripts, screenshots, and logs</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">43</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.stateFsb" datatype="html">
+        <source>Chrome profile, sign-ins, and tabs</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">44</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.work" datatype="html">
+        <source>Best fit</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">47</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.workWright" datatype="html">
+        <source>Reusable public-web scripts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">48</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.compare.workFsb" datatype="html">
+        <source>Signed-in workflows</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.ts</context>
+          <context context-type="linenumber">49</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.p1" datatype="html">
+        <source>Browser automation starts with a choice about where the browser runs and what it can carry from one task to the next. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.playwright&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Playwright documents isolated contexts<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.cdp&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Chrome documents remote debugging<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. FSB uses an extension in the profile you already have open.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">37,38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.lanes" datatype="html">
+        <source>Browser access compared</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">39,40</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.p1" datatype="html">
+        <source>Install FSB in the Chrome you already have open. You can keep your profile and existing sessions, and you can skip relaunch flags. New agent tabs open in the background and are scoped to their agents. The on-page badge identifies the client when it acts.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">58,59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.flow" datatype="html">
+        <source>How a browser action reaches Chrome</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">60,61</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.flowNote" datatype="html">
+        <source>The client uses standard input and output or loopback HTTP. The local server talks to the extension over <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>ws://localhost<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.architecture&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>See the connection diagram.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">66,67</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.cookies" datatype="html">
+        <source>Chrome can attach first-party cookies when a site needs them. FSB does not return, store, log, or send cookies or tokens to FSB servers. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/privacy&quot;&gt;"/>Read the privacy policy.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">68,69</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.p1" datatype="html">
+        <source>These are the permissions the extension declares in its <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.primary&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Chrome manifest<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">73,74</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.figure" datatype="html">
+        <source>What Chrome grants to FSB</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">75,76</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.permission" datatype="html">
+        <source>Permission</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">78</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.purpose" datatype="html">
+        <source>How FSB uses it</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">78,80</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.influence.p1" datatype="html">
+        <source><x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.fuse&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>The fuse-browser roadmap<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> cites FSB’s design in its plans for a credentials vault, post-action verification, and site memory.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">91,92</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.influence.p2" datatype="html">
+        <source><x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.banner&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>BannerBye credits FSB for TrustArc selectors.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> FSB looks for a reject or decline button first, with accept as a last resort when it finds no reject button. <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.webbrain&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>The webbrain project compared its browser architecture with FSB’s.<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/></source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">92,93</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.influence.p3" datatype="html">
+        <source>We’re glad these ideas are useful across projects. If you want to reuse part of the implementation, <x id="START_LINK" ctype="x-a" equiv-text="&lt;a routerLink=&quot;/blog/fsb-is-mit&quot;&gt;"/>read about FSB’s MIT license<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">93,94</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.title" datatype="html">
+        <source>Three ways to give an agent a browser</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">17</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.title" datatype="html">
+        <source>What the extension buys</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">18</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.title" datatype="html">
+        <source>Every permission, explained</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.influence.title" datatype="html">
+        <source>Ideas others built on</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">20</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.activeTab" datatype="html">
+        <source>Access the active tab when you invoke the extension.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">26</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.scripting" datatype="html">
+        <source>Inject the automation content script into web pages.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">27</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.storage" datatype="html">
+        <source>Store settings and memory locally and hold the unlocked vault key in memory.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">28</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.unlimitedStorage" datatype="html">
+        <source>Lift the default local storage quota for memory, session logs, and the vault.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">29</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.tabs" datatype="html">
+        <source>List, open, switch, and manage browser tabs.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">30</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.windows" datatype="html">
+        <source>Identify and manage browser windows used by automation.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">31</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.sidePanel" datatype="html">
+        <source>Render the FSB side panel.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">32</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.debugger" datatype="html">
+        <source>Use the Chrome DevTools Protocol for coordinate input, screenshots, uploads, and recovery from hung pages.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">33</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.webNavigation" datatype="html">
+        <source>Observe when navigation starts and finishes so automation waits for the right moment.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">34</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.alarms" datatype="html">
+        <source>Schedule background housekeeping.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">35</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.clipboardWrite" datatype="html">
+        <source>Write copy-to-clipboard results from automation.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">36</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.offscreen" datatype="html">
+        <source>Host the speech-to-text recorder in a hidden document because service workers cannot capture audio directly.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">37</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.nativeMessaging" datatype="html">
+        <source>Start the optional local agent service through Chrome’s native messaging host.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">38</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.system.memory" datatype="html">
+        <source>Read total installed RAM to suggest a limit on concurrent agents.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">39</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.permissions.hostAccess" datatype="html">
+        <source>Run web automation on the sites the user visits.</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">40</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.signins" datatype="html">
+        <source>Sign-ins</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">45</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.setup" datatype="html">
+        <source>Setup</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">46</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.visibility" datatype="html">
+        <source>Visibility</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">47</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.isolation" datatype="html">
+        <source>Agent isolation</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">48</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.sandbox" datatype="html">
+        <source>Sandbox or headless</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">52</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.sandboxSignins" datatype="html">
+        <source>Fresh by default</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">53</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.sandboxSetup" datatype="html">
+        <source>Launch a browser or context</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">54</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.sandboxVisibility" datatype="html">
+        <source>Screenshots, traces, or a headed window</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">55</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.sandboxIsolation" datatype="html">
+        <source>Separate browser contexts</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">56</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.cdp" datatype="html">
+        <source>CDP attach</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.cdpSignins" datatype="html">
+        <source>Sessions in the debug profile</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">60</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.cdpSetup" datatype="html">
+        <source>Start Chrome with remote debugging enabled</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">61</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.cdpVisibility" datatype="html">
+        <source>Debug browser window or client logs</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">62</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.cdpIsolation" datatype="html">
+        <source>Client manages contexts or tabs</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">63</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.extension" datatype="html">
+        <source>FSB extension</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">66</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.extensionSignins" datatype="html">
+        <source>Existing Chrome sign-ins</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">67</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.extensionSetup" datatype="html">
+        <source>Add the extension to your profile</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">68</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.extensionVisibility" datatype="html">
+        <source>On-page client badge</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">69</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.routes.extensionIsolation" datatype="html">
+        <source>Tabs scoped per agent</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">70</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.client" datatype="html">
+        <source>MCP client</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">86</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.extension" datatype="html">
+        <source>FSB extension</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">88</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.page" datatype="html">
+        <source>Active web page</source>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.ts</context>
+          <context context-type="linenumber">89</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="blog.index.intro" datatype="html">
-        <source>Writing from the <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> project: benchmarks, research notes, and how things work. The first post is a comparison <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ran against its own browser, caveats included.</source>
+        <source>Browser automation guides, independent research, and notes on how <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> works.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
           <context context-type="linenumber">5,6</context>
@@ -3324,7 +4690,11 @@
         <source>Read the post</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
-          <context context-type="linenumber">24</context>
+          <context context-type="linenumber">19</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
+          <context context-type="linenumber">43</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.index.og.imageAlt" datatype="html">
@@ -3338,14 +4708,14 @@
         <source>Blog | FSB</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">39</context>
+          <context context-type="linenumber">48</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.index.meta.description" datatype="html">
-        <source>Writing from the FSB project on benchmarks, research, and how things work, starting with Grok Bot&apos;s comparison of FSB and its own browser.</source>
+        <source>Browser automation guides, independent research, and engineering notes from the FSB project.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">40</context>
+          <context context-type="linenumber">49</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.screen.label" datatype="html">

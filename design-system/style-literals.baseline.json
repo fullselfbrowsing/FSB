@@ -61,6 +61,12 @@
       "fontFamily": 0,
       "tokenForks": 0
     },
+    "showcase/angular/src/app/core/blog/blog-article.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 1
+    },
     "showcase/angular/src/app/layout/depth/depth-end.component.scss": {
       "colors": 2,
       "zIndex": 0,

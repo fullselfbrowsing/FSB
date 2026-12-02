@@ -3,13 +3,13 @@ import { Component, LOCALE_ID, OnDestroy, OnInit, Renderer2, inject } from '@ang
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
+import { BLOG_POSTS, EDITORIAL_POSTS } from '../../core/blog/blog-posts';
 import { BrandMarkComponent } from '../../layout/brand-mark/brand-mark.component';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import BENCH from '../blog-grok-bot-benchmark/grok-bot-benchmark-2026-11-24.json';
 
 const ROUTE_PATH = '/blog';
-const POST_PATH = '/blog/grok-bot-benchmark';
 const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
 const OG_IMAGE_ALT = $localize`:@@blog.index.og.imageAlt:FSB Full Self-Browsing logo`;
 const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
@@ -33,12 +33,20 @@ export class BlogIndexPageComponent implements OnInit, OnDestroy {
   readonly grokName = 'Grok Bot';
   readonly view = buildIndexView(this.localeId);
 
+  readonly cards = EDITORIAL_POSTS.map(post => ({
+    path: post.path,
+    icon: post.icon,
+    title: post.title(),
+    dek: post.dek(),
+    kicker: post.kicker(),
+    publishedLabel: formatDate(this.localeId, post.published),
+    readMinutes: formatInt(this.localeId, post.readingMinutes),
+  }));
+
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const postUrl = buildLocaleUrl(this.localeId, POST_PATH);
     const t = $localize`:@@blog.index.meta.title:Blog | FSB`;
-    const d = $localize`:@@blog.index.meta.description:Writing from the FSB project on benchmarks, research, and how things work, starting with Grok Bot's comparison of FSB and its own browser.`;
-    const postTitle = $localize`:@@blog.index.postTitle:Grok Bot benchmarked FSB against its own browser`;
+    const d = $localize`:@@blog.index.meta.description:Browser automation guides, independent research, and engineering notes from the FSB project.`;
     this.title.setTitle(t);
     this.meta.updateTag({ name: 'description', content: d });
     this.meta.updateTag({ property: 'og:title', content: t });
@@ -65,13 +73,13 @@ export class BlogIndexPageComponent implements OnInit, OnDestroy {
       description: d,
       inLanguage: this.localeId,
       publisher: { '@id': `${HOST}/#org` },
-      blogPost: [{
+      blogPost: BLOG_POSTS.map(post => ({
         '@type': 'BlogPosting',
-        headline: postTitle,
-        datePublished: BENCH.published,
-        url: postUrl,
+        headline: post.title(),
+        datePublished: post.published,
+        url: buildLocaleUrl(this.localeId, post.path),
         inLanguage: this.localeId,
-      }],
+      })),
     });
   }
 

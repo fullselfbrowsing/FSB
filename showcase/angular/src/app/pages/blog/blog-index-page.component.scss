@@ -252,3 +252,31 @@
     padding: 22px 18px;
   }
 }
+
+.bix-list > li + li {
+  margin-top: 16px;
+}
+
+.bix-editorial {
+  grid-template-columns: minmax(0, 1fr) 140px;
+}
+
+.bix-editorial-icon {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  color: var(--bix-fsb);
+  font-size: 2rem;
+}
+
+@media (max-width: 600px) {
+  .bix-editorial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bix-editorial-icon {
+    display: none;
+  }
+}

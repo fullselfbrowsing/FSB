@@ -1,0 +1,80 @@
+<main class="ba-page">
+  <article class="ba-article">
+    <header class="ba-hero">
+      <p class="ba-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@shell.footer.col.blog.title">Blog</span></a></p>
+      <div class="ba-cover" aria-hidden="true">
+        <app-brand-mark [brand]="'fsb'" />
+        <i [class]="article.post.icon"></i>
+      </div>
+      <p class="ba-kicker">{{ article.kicker }}</p>
+      <h1>{{ article.title }}</h1>
+      <p class="ba-dek">{{ article.dek }}</p>
+      <div class="ba-byline">
+        <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
+        <span class="mono" i18n="@@blog.grok.readTime">{{ view.readMinutes }} min read</span>
+        <a class="ba-source" [href]="article.post.primarySource" target="_blank" rel="noopener">
+          <span i18n="@@blog.article.source">Primary source</span>
+          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+      </div>
+    </header>
+
+    <div class="ba-body">
+      <aside class="ba-rail" aria-labelledby="ba-toc-title">
+        <p class="ba-rail-title" id="ba-toc-title" i18n="@@blog.grok.toc.title">On this page</p>
+        <ol class="ba-toc">
+          @for (section of article.sections; track section.id) {
+            <li><a [href]="article.nav.sectionHref(section.id)" (click)="article.nav.jump($event, section.id)"
+              [class.is-active]="article.nav.active() === section.id"
+              [attr.aria-current]="article.nav.active() === section.id ? 'location' : null">{{ section.label }}</a></li>
+          }
+        </ol>
+      </aside>
+
+      <div class="ba-main">
+        <section id="brc-jitter" class="ba-section ba-short" aria-labelledby="brc-jitter-title">
+          <h2 id="brc-jitter-title">{{ article.sections[0].label }}</h2>
+          <p i18n="@@blog.receipts.jitter.p1">Prompt caching can reuse work when the beginning of a prompt matches a cached prefix. A timestamp or generated ID in a saved HTML response can end that matching prefix, even when the browser action meant the same thing.</p>
+          <p i18n="@@blog.receipts.jitter.p2">A smaller response gives the agent less page material to carry forward. A stable response gives repeated calls a better chance of reusing a cached prefix. <a [href]="data.sources.caching" target="_blank" rel="noopener">See how prompt caching matches inputs.</a></p>
+        </section>
+
+        <section id="brc-report" class="ba-section" aria-labelledby="brc-report-title">
+          <h2 id="brc-report-title">{{ article.sections[1].label }}</h2>
+          <p i18n="@@blog.receipts.report.p1">After a supported action and a short settling window, FSB can return a compact summary of what changed. It covers actions such as clicking, typing, navigating, dragging, pressing keys, and working with tabs. Scrolling, hovering, focusing, and read-only calls skip the report.</p>
+          <p i18n="@@blog.receipts.report.p2">The report is on by default and can be turned off. Its size cap is {{ sizeCap }} bytes. The change filter drops style-only changes, animation classes, and text changes shorter than {{ minimumText }} characters.</p>
+          <figure class="ba-figure">
+            <figcaption class="ba-fig-title" i18n="@@blog.receipts.report.example">Example change report after a click</figcaption>
+            <pre class="ba-code" tabindex="0"><code [attr.translate]="'no'">{{ example }}</code></pre>
+            <p class="ba-note" i18n="@@blog.receipts.report.exampleNote">Selected fields from the report. <code [attr.translate]="'no'">url.changed</code> tells the agent whether the page navigated, <code [attr.translate]="'no'">nodes_added</code> records what appeared, and <code [attr.translate]="'no'">settle_ms</code> records the settling time.</p>
+          </figure>
+        </section>
+
+        <section id="brc-measured" class="ba-section" aria-labelledby="brc-measured-title">
+          <h2 id="brc-measured-title">{{ article.sections[2].label }}</h2>
+          <p i18n="@@blog.receipts.measured.p1">Gregory Shevchenko credits the FSB change report for the shape of his action receipt. His implementation records the action and its parameters, hashes the relevant DOM region, and keeps diagnostic timing outside the canonical bytes. <a [href]="data.sources.receipts" target="_blank" rel="noopener">Read the action-receipt schema.</a></p>
+          <p i18n="@@blog.receipts.measured.p2">The canonical encoding matched byte for byte in server Python, client Python, and JavaScript. On a controlled page where a timestamp attribute changed on every request, the most common hash accounted for {{ before }} of full HTML runs and {{ after }} of receipt runs.</p>
+          <figure class="ba-figure">
+            <figcaption class="ba-fig-title" i18n="@@blog.receipts.measured.chart">Cache-friendliness in a controlled jitter test</figcaption>
+            <div class="ba-bars" data-ba-chart>
+              @for (bar of bars; track bar.id) {
+                <div class="ba-bar-row">
+                  <span>{{ bar.label }}</span><strong class="mono">{{ bar.percent }}</strong>
+                  <span class="ba-bar-track" aria-hidden="true"><span class="ba-bar ba-reveal" [style.--ba-width]="bar.width"></span></span>
+                </div>
+              }
+            </div>
+            <p class="ba-note" i18n="@@blog.receipts.measured.chartNote">Share of runs with the most common hash, with {{ runsPerArm }} runs per arm. These results measure Shevchenko’s implementation on a controlled test page. <a [href]="data.sources.primary" target="_blank" rel="noopener">Read the full write-up.</a></p>
+          </figure>
+        </section>
+
+        <section id="brc-agents" class="ba-section" aria-labelledby="brc-agents-title">
+          <h2 id="brc-agents-title">{{ article.sections[3].label }}</h2>
+          <p i18n="@@blog.receipts.agents.p1">If a receipt already shows that a dialog opened or a row appeared, the agent can decide whether it needs a fresh page read. Carrying fewer repeated snapshots through a multi-turn workflow can reduce input tokens. Stable prefixes can also improve cache reuse where the model provider supports it.</p>
+          <p i18n="@@blog.receipts.agents.p2">For the experiment and its methodology, see <a [href]="data.sources.primary" target="_blank" rel="noopener">Shevchenko’s research article</a> or <a [href]="data.sources.medium" target="_blank" rel="noopener">his Medium edition</a>. The <a [href]="data.sources.implementation" target="_blank" rel="noopener">FSB change-report implementation</a> shows how FSB collects and filters its own action diffs.</p>
+        </section>
+
+        <p class="ba-endnote ba-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@blog.grok.backToBlog">All posts</span></a></p>
+      </div>
+    </div>
+  </article>
+</main>
