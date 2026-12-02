@@ -9,7 +9,8 @@ const GROK_BOT_MASK = 'url("/assets/providers/grok-bot.png")';
 /**
  * The FSB wordmark or the Grok Bot mark, sized by the parent's font-size and drawn in
  * currentColor so it follows the theme. Decorative: always pair it with visible or visually
- * hidden text that names the brand.
+ * hidden text that names the brand. The FSB mark is the shared wordmark markup; its parts are
+ * styled only by src/styles/fsb-wordmark.css.
  */
 @Component({
   selector: 'app-brand-mark',
@@ -23,12 +24,9 @@ const GROK_BOT_MASK = 'url("/assets/providers/grok-bot.png")';
   },
   template: `
     @if (brand() === 'fsb') {
-      <span class="bm-row">
-        <span class="bm-f"></span>
-        <span class="bm-s"></span>
-        <svg class="bm-b" viewBox="-3 -3 78 103" focusable="false">
-          <path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path>
-        </svg>
+      <span class="fsb-row">
+        <span class="fsb-f"></span><span class="fsb-s"></span>
+        <svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true" focusable="false"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg>
       </span>
     }
   `,
@@ -38,28 +36,6 @@ const GROK_BOT_MASK = 'url("/assets/providers/grok-bot.png")';
       flex: none;
       align-items: baseline;
       line-height: 1;
-    }
-
-    .bm-row {
-      display: inline-flex;
-      align-items: baseline;
-      font-family: 'Poppins', system-ui, sans-serif;
-      letter-spacing: 0;
-      line-height: 1;
-    }
-
-    .bm-f { font-weight: 100; }
-    .bm-f::before { content: 'F'; }
-    .bm-s { font-weight: 900; }
-    .bm-s::before { content: 'S'; }
-
-    .bm-b {
-      display: inline-block;
-      width: auto;
-      height: 0.74em;
-      margin-left: 0.01em;
-      fill: currentColor;
-      vertical-align: baseline;
     }
 
     :host(.is-grok-bot) {
