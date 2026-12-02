@@ -681,8 +681,10 @@ async function checkEgressPaths() {
   registry.note(41, [PASSWORD, CVV]);
   const leaks = (value) => /Sup3r-Secret|"737"/.test(typeof value === 'string' ? value : JSON.stringify(value));
 
-  // MCP: every frame on the socket.
-  const sendSlice = BRIDGE.slice(BRIDGE.indexOf('  _send(data) {'), BRIDGE.indexOf('  async _sendExtensionState() {'));
+  // MCP: every frame on the socket. The slice is _send and _scrubSecrets and
+  // ends where _scrubSecrets does, whatever methods follow it.
+  const scrubMethodAt = BRIDGE.indexOf('  _scrubSecrets(value) {');
+  const sendSlice = BRIDGE.slice(BRIDGE.indexOf('  _send(data) {'), BRIDGE.indexOf('\n  }\n', scrubMethodAt) + '\n  }\n'.length);
   const frames = [];
   const bridgeContext = { WebSocket: { OPEN: 1 }, JSON, globalThis: null, fsbSecretRegistry: registry };
   bridgeContext.globalThis = bridgeContext;

@@ -156,9 +156,11 @@ for (const [english, key] of Object.entries(locale.exact)) {
 }
 
 // Re-pinned for the settings tool's two additive message types
-// (mcp:get-settings, mcp:set-setting); the file now equals the Jev copy.
+// (mcp:get-settings, mcp:set-setting), and again when the multi-browser hub
+// (PR #178) added the message's hub-only `browser` field, the browser roster
+// and refusal types, and its bridge options. Both changes are additive.
 check(
-  sha256('mcp/src/types.ts') === '7d8f9776a1c7ea8b32c72f24058a4697453714faa6646a45efbdea53c3e0fc98',
+  sha256('mcp/src/types.ts') === '68911845d865197f714ad88daf31dde63001cc427c5abc21ae93c4dff6ddfc03',
   'mcp/src/types.ts is byte-stable'
 );
 // Rolled when AUTOPILOT_VAULT_TOOLS (autopilot's list_payment_methods and

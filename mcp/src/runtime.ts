@@ -13,6 +13,7 @@ import { registerObservabilityTools } from './tools/observability.js';
 import { registerVaultTools } from './tools/vault.js';
 import { registerCapabilityTools } from './tools/capabilities.js';
 import { registerSettingsTool } from './tools/settings.js';
+import { registerBrowserTools } from './tools/browsers.js';
 import { registerResources } from './resources/index.js';
 import { registerPrompts } from './prompts/index.js';
 
@@ -50,8 +51,9 @@ export function createRuntime(options: RuntimeOptions = {}): FSBRuntime {
   registerVaultTools(server, bridge, queue, agentScope);
   registerCapabilityTools(server, bridge, queue, agentScope);
   registerSettingsTool(server, bridge, queue, agentScope);
+  registerBrowserTools(server, bridge, queue, agentScope);
   registerAutopilotTools(server, bridge, queue, agentScope);
-  registerResources(server, bridge);
+  registerResources(server, bridge, agentScope);
   registerPrompts(server);
 
   return { server, bridge, queue, agentScope };

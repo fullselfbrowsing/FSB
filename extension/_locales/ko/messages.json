@@ -1645,7 +1645,7 @@
     "message": "17개 범주에 걸쳐 있습니다"
   },
   "entry_feat_tools": {
-    "message": "MCP 도구 70개"
+    "message": "MCP 도구 71개"
   },
   "entry_feat_tools_sub": {
     "message": "에이전트에서"
@@ -1720,7 +1720,7 @@
     "message": "FSB가 에이전트의 MCP 구성에 자신을 기록합니다."
   },
   "entry_mcp_2b": {
-    "message": "도구 70개"
+    "message": "도구 71개"
   },
   "entry_mcp_2c": {
     "message": ", 수동 JSON은 없습니다."
@@ -1842,7 +1842,7 @@
     "message": "도구"
   },
   "entry_sum_68": {
-    "message": "70개 사용 가능"
+    "message": "71개 사용 가능"
   },
   "entry_sum_access": {
     "message": "접근"

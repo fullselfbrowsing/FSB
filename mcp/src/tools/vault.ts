@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { WebSocketBridge } from '../bridge.js';
 import type { TaskQueue } from '../queue.js';
 import { AgentScope } from '../agent-scope.js';
-import { sendAgentScopedBridgeMessage } from '../agent-bridge.js';
+import { sendAgentScopedBridgeMessage, sendBrowserMessage } from '../agent-bridge.js';
 import { mapFSBError, NEVER_IN_CHAT } from '../errors.js';
 
 // The vault is in the extension, so a list answers at once.
@@ -98,7 +98,9 @@ export function registerVaultTools(
       if (!bridge.isConnected) {
         return mapFSBError({ success: false, error: 'extension_not_connected' });
       }
-      const result = await bridge.sendAndWait(
+      const result = await sendBrowserMessage(
+        bridge,
+        agentScope,
         { type: 'mcp:list-credentials', payload: {} },
         { timeout: LIST_TIMEOUT_MS },
       );
@@ -143,7 +145,9 @@ export function registerVaultTools(
       if (!bridge.isConnected) {
         return mapFSBError({ success: false, error: 'extension_not_connected' });
       }
-      const result = await bridge.sendAndWait(
+      const result = await sendBrowserMessage(
+        bridge,
+        agentScope,
         { type: 'mcp:list-payments', payload: {} },
         { timeout: LIST_TIMEOUT_MS },
       );
