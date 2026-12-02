@@ -54,6 +54,8 @@
 
   function _safeEntry(entry) {
     if (!entry || typeof entry !== 'object') return null;
+    var registry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    if (registry && typeof registry.scrub === 'function') entry = registry.scrub(null, entry);
     return {
       ts: typeof entry.ts === 'number' ? entry.ts : Date.now(),
       level: _redactText(entry.level || 'warn', 16),

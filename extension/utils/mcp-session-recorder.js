@@ -469,8 +469,16 @@
     }
   }
 
+  // A recorded call leaves out every secret value FSB filled into a tab
+  // (vault/secret-registry.js), so the stored copy is clean after the
+  // record of those values is gone.
+  function _scrubFilledSecrets(value) {
+    var registry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    return registry && typeof registry.scrub === 'function' ? registry.scrub(null, value) : value;
+  }
+
   function _sanitizeReplayValue(value, fallback, sensitiveTarget) {
-    var clone = cloneReplayValue(value, fallback);
+    var clone = cloneReplayValue(_scrubFilledSecrets(value), fallback);
     if (clone && typeof clone === 'object') {
       _redactSensitiveValuesInPlace(clone, sensitiveTarget === true);
     }
@@ -2595,6 +2603,22 @@
     cloneResultForReplay: cloneResultForReplay,
     projectJournalResult: projectJournalResult,
     sanitizeSummaryTextForPersistence: _sanitizeSummaryText,
+    // History id of the legacy (non-journal) MCP session that owns this
+    // agent/tab, for linking a page recording to its history row. Queued behind
+    // pending recordAction mutations so a session born by the current action
+    // is already visible.
+    resolveOpenSessionId: function (agentId, tabId) {
+      return _enqueueRecorderMutation(function () {
+        var session = _findSessionForAgentTab(agentId, _numericTabId(tabId));
+        return session && session.sessionId ? session.sessionId : null;
+      });
+    },
+    // Field-name patterns the page recorder (content/page-recorder.js) uses to
+    // mask sensitive form values in page recordings.
+    SENSITIVE_FIELD_PATTERNS: Object.freeze({
+      target: Object.freeze({ source: SENSITIVE_TARGET_PATTERN.source, flags: SENSITIVE_TARGET_PATTERN.flags }),
+      pinToken: Object.freeze({ source: SENSITIVE_PIN_TOKEN_PATTERN.source, flags: SENSITIVE_PIN_TOKEN_PATTERN.flags })
+    }),
     // Compatibility alias retained for existing tests/callers.
     redactParams: cloneParamsForReplay,
     FSB_MCP_SESSION_BUFFER_KEY: FSB_MCP_SESSION_BUFFER_KEY,

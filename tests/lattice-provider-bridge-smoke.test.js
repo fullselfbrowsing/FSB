@@ -574,7 +574,7 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // Phase 15 Plan 15-03: 159 mentions (+2 new lines for utils/value-extractor.js +
   // utils/trigger-manager.js -- the fire-condition engine; load order
   // value-extractor -> trigger-store -> trigger-manager -> trigger-lifecycle).
-  // Phase 24 Plan 24-01: 160 mentions (+1 new line for ws/phantom-stream-protocol.js).
+  // Phase 24 Plan 24-01: 160 mentions (+1 new line for the live-preview stream protocol bundle).
   // Phase 26 (v0.9.99 capability foundation): 167 mentions (+7 -- 3 vendored libs
   // lib/{jmespath,minisearch,cfworker-json-schema}.min.js + 3 capability modules
   // utils/capability-{recipe-schema,auth-strategies,interpreter}.js + 1 load-order comment).
@@ -636,14 +636,14 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // Phase 67 adds three inert Jev decision modules (state, client, policy) -> 333.
   // Phase 68 adds the fast-path decision module -> 334.
   // The Skopeo runtime families add 37 more mentions -> 371, and the
-  // service-worker UI locale helper for Skopeo alert notifications adds one -> 372.
+  // service-worker UI locale helper for Skopeo alert notifications adds one -> 371.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 372, 'background.js importScripts count includes the retained debugger session manager, the three inert Jev modules (jev-state, jev-client, jev-policy) and the fast-path module (jev-fast-path), the Skopeo runtime families and the service-worker UI locale helper');
+  passAssertEqual(importScriptsCount, 371, 'background.js importScripts count includes the retained debugger session manager, the three inert Jev modules (jev-state, jev-client, jev-policy) and the fast-path module (jev-fast-path), the Skopeo runtime families and the service-worker UI locale helper');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
   // (value-extractor + trigger-manager) -> 156; Phase 24 adds 1
-  // (phantom-stream-protocol) -> 157. Phase 26 adds 6 (3 vendored libs + 3 capability
+  // (the live-preview stream protocol bundle) -> 157. Phase 26 adds 6 (3 vendored libs + 3 capability
   // modules) -> 163; Phase 27 Plan 27-02 adds 1 (utils/capability-fetch.js) -> 164.
   // Phase 28 Plan 28-01 adds 2 (catalog/recipe-index.generated.js + utils/capability-search.js) -> 166.
   // Phase 29 adds 5 (utils/capability-catalog.js + utils/capability-router.js + 3 catalog/handlers

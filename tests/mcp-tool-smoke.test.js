@@ -249,6 +249,7 @@ async function run() {
   for (const toolName of retiredTools) {
     assert(!runtimeTools.includes(toolName), `createRuntime does not register the retired ${toolName} tool`);
   }
+  assert(typeof settingsModule.registerSettingsTool === 'function', 'build/tools/settings.js exports registerSettingsTool');
 
   const harness = createToolHarness({
     bridgeResponses: {
@@ -884,7 +885,7 @@ async function run() {
   console.log('\n--- queue coverage ---');
   // stop_task stays direct so cancellation does not wait behind queued work;
   // the trigger tools dispatch directly from their registrar, and settings
-  // bypasses the queue for reads and writes (Phase 66.1 D-05).
+  // calls the bridge itself (Phase 66.1 D-05).
   const DIRECT_TOOLS = new Set(['stop_task', 'trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers', 'settings']);
   for (const toolName of requiredSmokeTools.filter((name) => !DIRECT_TOOLS.has(name))) {
     assert(harness.queueCalls.includes(toolName), `${toolName} passes through the shared queue surface`);

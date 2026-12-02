@@ -1,50 +1,4 @@
 <div class="ps-page" #pageRoot data-screen-label="PhantomStream" i18n-data-screen-label="@@phantomStream.screen.label">
-  <nav class="nav">
-    <div class="nav-inner">
-      <a routerLink="/" class="nav-brand" (click)="closeMobileMenu()" i18n-aria-label="@@phantomStream.nav.brand.aria" aria-label="FSB">
-        <span class="fsb-mark" [attr.translate]="'no'">
-          <span class="fsb-row" aria-hidden="true">
-            <span class="fsb-f"></span>
-            <span class="fsb-s"></span>
-            <svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true">
-              <path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path>
-            </svg>
-          </span>
-        </span>
-      </a>
-      <div class="nav-links">
-        <a routerLink="/" i18n="@@phantomStream.nav.home">Home</a>
-        <a routerLink="/about" i18n="@@phantomStream.nav.about">About</a>
-        <a routerLink="/agents" i18n="@@phantomStream.nav.agents">Agents</a>
-        <a routerLink="/dashboard" i18n="@@phantomStream.nav.dashboard">Dashboard</a>
-        <a routerLink="/lattice" i18n="@@phantomStream.nav.lattice" [attr.translate]="'no'">Lattice</a>
-        <a routerLink="/support" i18n="@@phantomStream.nav.support">Support</a>
-      </div>
-      <div class="nav-actions">
-        <a href="https://github.com/fullselfbrowsing/PhantomStream" target="_blank" rel="noopener" class="btn btn-sm btn-github" i18n="@@phantomStream.nav.github" [attr.translate]="'no'">
-          <i class="fa-brands fa-github" aria-hidden="true"></i> GitHub
-        </a>
-      </div>
-      <button type="button" class="nav-toggle" [class.active]="mobileMenuOpen" i18n-aria-label="@@phantomStream.nav.toggle.aria" aria-label="Toggle navigation" (click)="toggleMobileMenu()">
-        <span></span>
-        <span></span>
-        <span></span>
-      </button>
-    </div>
-  </nav>
-
-  <div class="nav-mobile" [class.active]="mobileMenuOpen">
-    <a routerLink="/" (click)="closeMobileMenu()" i18n="@@phantomStream.mobile.home">Home</a>
-    <a routerLink="/about" (click)="closeMobileMenu()" i18n="@@phantomStream.mobile.about">About</a>
-    <a routerLink="/agents" (click)="closeMobileMenu()" i18n="@@phantomStream.mobile.agents">Agents</a>
-    <a routerLink="/dashboard" (click)="closeMobileMenu()" i18n="@@phantomStream.mobile.dashboard">Dashboard</a>
-    <a routerLink="/lattice" (click)="closeMobileMenu()" i18n="@@phantomStream.mobile.lattice" [attr.translate]="'no'">Lattice</a>
-    <a routerLink="/support" (click)="closeMobileMenu()" i18n="@@phantomStream.mobile.support">Support</a>
-    <a href="https://github.com/fullselfbrowsing/PhantomStream" target="_blank" rel="noopener" (click)="closeMobileMenu()" i18n="@@phantomStream.mobile.github" [attr.translate]="'no'">
-      <i class="fa-brands fa-github" aria-hidden="true"></i> GitHub
-    </a>
-  </div>
-
   <header class="ps-hero">
     <div class="ps-hero-mesh"></div>
     <div class="ps-hero-inner">
@@ -67,10 +21,13 @@
           </button>
         </div>
         <div class="ps-chips">
-          <span class="ps-chip" i18n="@@phantomStream.chip.version" [attr.translate]="'no'"><b class="version-tag">v0.9.9.1</b></span>
+          <span class="ps-chip" i18n="@@phantomStream.chip.version" [attr.translate]="'no'"><b class="version-tag">▽0.2.1</b></span>
           <span class="ps-chip" i18n="@@phantomStream.chip.esm"><i class="fa-brands fa-js" aria-hidden="true"></i> <span [attr.translate]="'no'">Plain JS</span> &middot; <span [attr.translate]="'no'">ESM</span></span>
           <span class="ps-chip" i18n="@@phantomStream.chip.node"><i class="fa-brands fa-node-js" aria-hidden="true"></i> <span [attr.translate]="'no'">Node</span> &gt;=18</span>
           <span class="ps-chip" i18n="@@phantomStream.chip.license" [attr.translate]="'no'"><i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> MIT</span>
+          <a href="https://github.com/fullselfbrowsing/PhantomStream" target="_blank" rel="noopener" class="ps-chip ps-chip-link" i18n="@@phantomStream.hero.github" [attr.translate]="'no'">
+            <i class="fa-brands fa-github" aria-hidden="true"></i> GitHub
+          </a>
         </div>
       </div>
 
@@ -155,7 +112,7 @@
         <p i18n="@@phantomStream.overview.copy2">The payoff is a mirror whose bandwidth tracks how much the page actually changes rather than the frame rate. Text renders natively at any resolution, and remote control targets real elements by their stable IDs instead of guessing at coordinates.</p>
         <div class="ps-note">
           <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-          <p i18n="@@phantomStream.overview.note"><span [attr.translate]="'no'">PhantomStream</span> began as milestone <span [attr.translate]="'no'">v0.9.9.1 &quot;Phantom Stream&quot;</span> inside <span [attr.translate]="'no'">FSB</span>, where it powers the dashboard's live preview of automated browsing sessions. This repository turns it into a standalone plug-and-play framework, an <span [attr.translate]="'no'">SDK</span> <span [attr.translate]="'no'">FSB</span> plugs back in, and the working repository for an accompanying research paper.</p>
+          <p i18n="@@phantomStream.overview.note"><span [attr.translate]="'no'">PhantomStream</span> began as milestone <span [attr.translate]="'no'">v0.9.9.1 &quot;Phantom Stream&quot;</span> inside <span [attr.translate]="'no'">FSB</span>. This repository turns it into a standalone, open-source plug-and-play framework that any project can use on its own, and the working repository for an accompanying research paper.</p>
         </div>
       </section>
 
@@ -343,7 +300,6 @@
             <h4 i18n="@@phantomStream.footer.pages.title">Pages</h4>
             <a routerLink="/" i18n="@@phantomStream.footer.pages.home">Home</a>
             <a routerLink="/about" i18n="@@phantomStream.footer.pages.about">About</a>
-            <a routerLink="/dashboard" i18n="@@phantomStream.footer.pages.dashboard">Dashboard</a>
             <a routerLink="/agents" i18n="@@phantomStream.footer.pages.agents">Agents</a>
             <a routerLink="/privacy" i18n="@@phantomStream.footer.pages.privacy">Privacy</a>
             <a routerLink="/support" i18n="@@phantomStream.footer.pages.support">Support</a>

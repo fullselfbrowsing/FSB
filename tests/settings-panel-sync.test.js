@@ -153,9 +153,9 @@ function buildRegistry() {
   ]) reg(makeEl('input', id));
   for (const id of [
     'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
-    'showSidepanelProgress', 'enableLogin', 'captchaSolverEnabled', 'sttProvider',
+    'showSidepanelProgress', 'enableLogin', 'enableSavedPayments', 'captchaSolverEnabled', 'sttProvider',
     'voiceInputEnabled', 'autoRefineSiteMaps', 'fsbChangeReportsEnabled', 'fsbJevFastModeEnabled',
-    'fsbMcpSessionRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut', 'fsbSkopeoEnabled'
+    'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut', 'fsbSkopeoEnabled'
   ]) {
     const el = reg(makeEl('input', id));
     el.type = 'checkbox';
@@ -1006,6 +1006,39 @@ plainClick.closest = () => null;
 fireDocument('click', plainClick);
 check(sync.inspect().touched.indexOf('maxDOMElements') === -1, 'a plain click on a field does not mark it touched');
 
+// The Auto-Analyze and telemetry toggles save on change, outside Save. A click
+// there marks nothing touched, so the toggle keeps following outside writes.
+sync.reset({ autoAnalyzeMemories: true, fsbTelemetryOptOut: true });
+registry.get('autoAnalyzeToggle').checked = false;
+fireDocument('change', registry.get('autoAnalyzeToggle'));
+fireStorage({ autoAnalyzeMemories: { oldValue: true, newValue: false } });
+check(sync.inspect().touched.indexOf('autoAnalyzeMemories') === -1, 'a change on #autoAnalyzeToggle marks nothing touched');
+fireStorage({ autoAnalyzeMemories: { oldValue: false, newValue: true } });
+check(registry.get('autoAnalyzeToggle').checked === true, 'after a click the Auto-Analyze toggle still follows an outside write');
+registry.get('fsbTelemetryOptOut').checked = true;
+fireDocument('change', registry.get('fsbTelemetryOptOut'));
+fireStorage({ fsbTelemetryOptOut: { oldValue: true, newValue: false } });
+check(sync.inspect().touched.indexOf('fsbTelemetryOptOut') === -1, 'a change on the telemetry toggle marks nothing touched');
+fireStorage({ fsbTelemetryOptOut: { oldValue: false, newValue: true } });
+check(registry.get('fsbTelemetryOptOut').checked === false, 'after a click the telemetry toggle still shows an outside opt-out');
+// The Vault page's two switches save on change as well (ui/vault-page.js
+// writes them at once, never through Save). After the person turns one on,
+// an MCP settings write that turns it off, the only direction the oneway
+// class allows, still reaches the switch without a Save.
+for (const id of ['enableLogin', 'enableSavedPayments']) {
+  sync.reset({ [id]: false });
+  registry.get(id).checked = true;
+  fireDocument('change', registry.get(id));
+  fireStorage({ [id]: { oldValue: false, newValue: true } });
+  check(sync.inspect().touched.indexOf(id) === -1, `a change on #${id} marks nothing touched`);
+  fireStorage({ [id]: { oldValue: true, newValue: false } });
+  check(registry.get(id).checked === false, `after a click #${id} still follows an outside write that turns it off`);
+  const toSave = fullSettings({ [id]: true });
+  sync.filterForSave(toSave);
+  check(!Object.prototype.hasOwnProperty.call(toSave, id), `a Save holding ${id} would leave it out, not undo that outside write`);
+}
+sync.reset({});
+
 // WR-06: typing in the model filter box leaves the provider group untouched,
 // so an external provider write is still shown and not reverted by Save; the
 // combobox commit (change on #modelName) is the edit.
@@ -1083,8 +1116,24 @@ section('Parity: every writable schema key refreshes in place');
 const writableKeys = FsbSettingsSchema.keys().filter((key) => FsbSettingsSchema.isWritable(key));
 check(writableKeys.length > 0 && sync.PROVIDER_GROUP_KEYS.every((key) => writableKeys.includes(key)),
   'the provider group keys are writable schema keys');
+// Keys whose open pages already follow storage on their own, so the panel
+// needs no refresher (and must not grow one that fights theirs).
+const SELF_REFRESHING_KEYS = {
+  fsbUiLocale: 'utils/ui-locale.js listens for fsbUiLocale changes and re-renders every open page and the language picker',
+};
+for (const [key, reason] of Object.entries(SELF_REFRESHING_KEYS)) {
+  check(writableKeys.includes(key), key + ' is a writable schema key that refreshes itself (' + reason + ')');
+}
+const LOCALE_SOURCE = fs.readFileSync(path.join(__dirname, '..', 'extension', 'utils', 'ui-locale.js'), 'utf8');
+check(/changes\[STORAGE_KEY\]/.test(LOCALE_SOURCE) && /var STORAGE_KEY = 'fsbUiLocale';/.test(LOCALE_SOURCE),
+  'ui-locale.js still follows fsbUiLocale storage changes');
 for (const key of writableKeys) {
   if (sync.PROVIDER_GROUP_KEYS.includes(key)) continue;
+  if (Object.prototype.hasOwnProperty.call(SELF_REFRESHING_KEYS, key)) {
+    buildRegistry();
+    check(sameJson(sync.applyToForm({ [key]: undefined }, simpleDeps().deps), []), key + ' is left to its own page listener');
+    continue;
+  }
   buildRegistry();
   const parityDeps = simpleDeps();
   const refreshed = sync.applyToForm({ [key]: undefined }, parityDeps.deps);

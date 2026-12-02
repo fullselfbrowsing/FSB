@@ -2,11 +2,11 @@
 
 /**
  * Phase 71 Plan 09 (REL-02-b, CONTEXT D-23, SC4): the reviewed fsb-mcp-server
- * 0.12.0 release delta.
+ * 0.95.0 release delta.
  *
  * The built runtime's tools/list is compared with the frozen 8a058bdf fixture,
  * and mcp/src/types.ts MCPMessageType with the 8a058bdf list embedded in
- * tests/fixtures/mcp-release-delta-0.12.0.json. The difference must equal the
+ * tests/fixtures/mcp-release-delta-0.95.0.json. The difference must equal the
  * reviewed manifest exactly:
  *   - added tools: exactly `addedTools` (the 66.1 `settings` tool);
  *   - removed tools: exactly `removedTools` (`back`, `start_visual_session`
@@ -39,7 +39,7 @@ const { pathToFileURL } = require('url');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const HELPER_PATH = path.join(__dirname, 'helpers', 'mcp-in-process.mjs');
-const MANIFEST_RELATIVE_PATH = 'tests/fixtures/mcp-release-delta-0.12.0.json';
+const MANIFEST_RELATIVE_PATH = 'tests/fixtures/mcp-release-delta-0.95.0.json';
 const TYPES_RELATIVE_PATH = 'mcp/src/types.ts';
 
 const MANIFEST_KEYS = Object.freeze([
@@ -185,7 +185,7 @@ function reviewedAdditionsByTool(manifest) {
   check(sameList(sortedCopy(keys), sortedCopy(MANIFEST_KEYS)),
     `the manifest has exactly the reviewed keys (got ${keys.join(', ')})`);
   check(manifest.schemaVersion === 1, 'schemaVersion is 1');
-  check(manifest.release === '0.12.0', 'release is 0.12.0');
+  check(manifest.release === '0.95.0', 'release is 0.95.0');
   check(typeof manifest.note === 'string' && manifest.note.length > 0 && manifest.note.length < NOTE_MAX_CHARS
     && !manifest.note.includes('://'), `note is a URL-free string under ${NOTE_MAX_CHARS} characters`);
   check(manifest.baselineFixture === h.FIXTURE_RELATIVE_PATH,
@@ -202,14 +202,14 @@ function reviewedAdditionsByTool(manifest) {
     'addedMessageTypes', 'companionSuites', 'oldExtensionCoverage']) {
     check(isStringList(manifest[listKey]), `${listKey} is a list of strings`);
   }
-  check(sameList(manifest.addedTools, [h.SETTINGS_TOOL_NAME]), 'addedTools is exactly [settings]');
+  check(sameList(manifest.addedTools, ['list_browsers', h.SETTINGS_TOOL_NAME]), 'addedTools contains browser discovery and settings');
   check(sameList(manifest.removedTools, ['back', 'end_visual_session', 'start_visual_session']),
     'removedTools is exactly the three tools 0.11.5 retired (back, end_visual_session, start_visual_session)');
   check(sameList(manifest.newRequiredArguments, []), 'newRequiredArguments is empty');
   const addedOptional = manifest.addedOptionalProperties;
   check(Boolean(addedOptional) && typeof addedOptional === 'object' && !Array.isArray(addedOptional)
-    && sameList(Object.keys(addedOptional), ['expect']),
-  'addedOptionalProperties holds exactly one property, expect');
+    && sameList(Object.keys(addedOptional), ['browser', 'credential_id', 'expect']),
+  'addedOptionalProperties names browser, credential_id and expect');
   check(Boolean(addedOptional) && sameList(addedOptional.expect, [...h.EXPECT_TOOL_NAMES_VERBATIM]),
     'addedOptionalProperties.expect equals the 28 EXPECT_TOOL_NAMES_VERBATIM names in D-12 order');
 
@@ -246,15 +246,23 @@ function reviewedAdditionsByTool(manifest) {
         + (unreviewedProps.length ? `; unreviewed property: ${unreviewedProps.join(', ')}` : '')
         + (missingProps.length ? `; reviewed but absent: ${missingProps.join(', ')}` : ''));
     }
+    if (name === 'use_payment_method') {
+      const currentPayment = currentTools.find((tool) => tool.name === name);
+      const paymentProperties = h.projectShape(currentPayment).inputSchema.properties;
+      check(sameList(delta.changedProperties.get(name), ['payment_method_id'])
+        && h.canonicalJson(paymentProperties.payment_method_id) === '{"maxLength":140,"type":"string"}',
+      'use_payment_method bounds the card id to 140 characters');
+      check(sameList(requiredOf(currentPayment), []), 'use_payment_method lets the user choose when no card id is supplied');
+    }
     if (delta.removedProperties.has(name)) {
       ok = false;
       check(false, `${name}: baseline properties removed: ${delta.removedProperties.get(name).join(', ')}`);
     }
-    if (delta.changedProperties.has(name)) {
+    if (name !== 'use_payment_method' && delta.changedProperties.has(name)) {
       ok = false;
       check(false, `${name}: description-free property shape changed: ${delta.changedProperties.get(name).join(', ')}`);
     }
-    if (delta.requiredChanged.includes(name)) {
+    if (name !== 'use_payment_method' && delta.requiredChanged.includes(name)) {
       ok = false;
       check(false, `${name}: required [${requiredOf(currentTools.find((tool) => tool.name === name)).join(', ')}]`
         + ` differs from the baseline [${requiredOf(baselineTool).join(', ')}]`);

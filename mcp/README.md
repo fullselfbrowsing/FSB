@@ -17,7 +17,7 @@
 
 *Manual browser tools, capabilities, trigger watchers, visual sessions, autopilot, vault, and observability for the FSB Chrome Extension.*
 
-[Quick Start](#quick-start) · [Trigger Watchers](#trigger-watchers) · [Tools](#tools-70-total) · [Diagnostics](#diagnostics) · [Architecture](#architecture)
+[Quick Start](#quick-start) · [Trigger Watchers](#trigger-watchers) · [Tools](#tools-71-total) · [Diagnostics](#diagnostics) · [Architecture](#architecture)
 
 </div>
 
@@ -36,7 +36,19 @@ It also supports trigger watchers, visible client-owned visual sessions, capabil
 
 Use this package when you want your AI client to drive the browser directly while still using FSB's DOM analysis, selector handling, visual overlay, action verification, session logging, memory, and vault boundaries.
 
-> **PhantomStream (engineering milestone 0.12.0):** the dashboard live-preview and remote-control relay are now powered by the published `@full-self-browsing/phantom-stream` package on the extension and showcase side. This is an internal capture/renderer/transport change — the MCP tool schemas, routes, and bridge contracts in this server are unchanged.
+### What's New In v0.95.0
+
+- `install --<client>`, `install --all`, and a bare `install` now register FSB's native messaging host in each browser that has FSB installed, or in Chrome when none does, so a separate `install --native-host` is no longer needed. A helper problem is printed as a warning without failing the client install, and `--dry-run` previews the step.
+- `--no-native-host` writes only the client config and pauses the automatic refresh until a later `install` without the flag.
+- When an MCP client starts the server, a detached process refreshes an already registered helper that is older than the package. It never registers a helper from nothing, and `FSB_NATIVE_HOST_AUTO=0` turns it off.
+- A refresh publishes the new helper beside the old one and swaps them only after the local agent service has stopped while idle. It holds the native host's wake lock throughout, so the browser cannot start the old copy in between.
+- The long-lived local agent service owns hub port 7225. A stdio server joins it as a relay, or hands the port over once nothing is in flight.
+- Uninstalling FSB from its last client removes a helper that `install` set up, unless the extension has run a delegated agent through it. After `uninstall --all` or `uninstall --native-host`, the helper stays off until the next `install`.
+- One helper can serve several browsers, and `uninstall --native-host --browser <name>` removes only that browser's registration.
+- `fill_credential` and `use_payment_method` send `vaultProtocol: 2` and wait up to 260 seconds, so FSB extension 0.9.99 can ask the user on the page for the vault PIN, a typed login, or a card approval. `payment_method_id` is now optional: without it the user chooses the card in FSB's prompt. The vault is built into the extension, and this server stores nothing. See [The FSB vault for logins and cards](#the-fsb-vault-for-logins-and-cards).
+- A new `settings` tool reads and changes the FSB Control Panel's settings in one call each, with API keys and endpoints read-only and six safety switches that move one way only. See [Settings](#settings-1).
+- One server reaches every browser the extension is running in: each Chrome profile, other Chromium browsers, and Safari. A new `list_browsers` tool lists them by browser and profile name, and `open_tab`, `list_tabs`, and `run_task` take an optional `browser` argument, so several agents can work in different profiles at once. See [Several Browsers And Profiles On One Server](#several-browsers-and-profiles-on-one-server).
+- **Compatibility:** `fsb-mcp-server` 0.95.0 requires FSB extension 0.9.99 or newer for `mcp:task-status`. Upgrade the extension and restart the MCP host together.
 
 ### What's New In v0.11.5
 
@@ -48,7 +60,6 @@ Use this package when you want your AI client to drive the browser directly whil
 - `install --antigravity` replaces `install --windsurf` and writes `~/.gemini/config/mcp_config.json`, falling back to `~/.gemini/antigravity/mcp_config.json` on older Antigravity releases. An empty config file is treated as an empty config.
 - Action tools accept `Muse`, `Grok Bot`, and `Dots` as `client` labels and no longer accept `Windsurf`.
 - Grok Build is verified against the `grok-acp-v1` integration contract instead of one exact version (see [Grok Build as the extension's AI provider](#grok-build-as-the-extensions-ai-provider)). Rerun the native-host installation after updating so the staged runtime gets the new checks.
-- **Compatibility:** `fsb-mcp-server` 0.11.5 requires FSB extension 0.9.95 or newer for `mcp:task-status`. Upgrade the extension and restart the MCP host together.
 
 ### What's New In v0.11.2
 
@@ -215,9 +226,41 @@ npx -y fsb-mcp-server@latest uninstall --cursor
 
 `install --list` shows all supported platform flags and whether the target config was detected.
 
+Installing into a client also sets up FSB's local helper, described in [Native Messaging Host](#native-messaging-host) below. Add `--no-native-host` to write only the client config.
+
 ### Native Messaging Host
 
-The native messaging host targets one browser per owned runtime. Chrome is the default, so existing commands and Chrome registrations continue to work:
+The native messaging host, `io.github.fullselfbrowsing.fsb_native_host`, is FSB's local helper. It lets the extension start the local agent service that delegated Claude Code and Grok Build runs use. The extension cannot install it. The helper's files live in `~/.fsb/native-host` on macOS and Linux and in `%LOCALAPPDATA%\FSB\NativeMessagingHost` on Windows.
+
+**`install` sets it up.** `install --<client>`, `install --all`, and a bare `install` with no client flag set up the helper after the client configs are written. A bare `install` then prints the usage.
+
+- The helper is registered in each supported browser (Chrome, Edge, Brave, Chromium) whose user profile has FSB installed, or in Chrome when FSB is found in none of them.
+- Each registration names one permitted extension origin: the published Chrome Web Store ID unless you pass `--extension-id`.
+- A helper that is already current is left alone, so running `install` again reports it as already installed.
+- A helper problem never fails the client install. It is printed as a warning, and `doctor` reports it. A step that only had to wait, for example while a delegated run was active, is retried by the next server start or by running the same install command again; anything else is repaired with `install --native-host`.
+- `--dry-run` previews the helper step together with the config writes.
+- `--no-native-host` skips the helper and stops the automatic refresh described below. A later `install` without the flag turns both back on.
+
+**FSB's server keeps it current.** When an MCP client starts a published `fsb-mcp-server`, for example through `npx -y fsb-mcp-server@latest`, the server checks the helper in a detached background process that writes nothing to the client's stdio.
+
+- It refreshes a registered helper that is older than the running package, or whose pinned Node.js no longer exists, and keeps the extension ID that helper was registered with.
+- The local agent service is stopped only while it is idle, and it starts from the refreshed copy the next time it is needed. A service from an earlier version cannot report that it is idle, so it is stopped only when it has no open MCP session, no running tool call and no child process, such as a delegated agent. On Windows that stop ends the process at once.
+- It never registers a helper you have not installed. After `--no-native-host`, `uninstall --native-host`, or `uninstall --all`, it does nothing until you next run `install`.
+- A helper it cannot verify as its own is never changed, and `doctor` reports it.
+- A server started from a source checkout never touches the installed helper.
+- Set `FSB_NATIVE_HOST_AUTO=0` in the client's MCP server environment to turn the check off.
+
+**`uninstall` removes it when nothing needs it.** `uninstall --<client>` also removes the helper when all of these hold:
+
+- the helper was set up by `install` rather than `install --native-host`;
+- no other FSB client config can be found;
+- the browser extension has never run a delegated agent, such as Claude Code or Grok Build, through it. The local agent service records every delegated run in `~/.fsb/agent-runtime/delegation-events.jsonl`; a connection test or sign-in is not a run.
+
+Otherwise the helper stays, and the command prints why along with the `uninstall --native-host` command that removes it anyway. A client config that cannot be read counts as still using FSB, and clients that only print setup instructions cannot be checked. `uninstall --all` removes every client entry, stops the automatic refresh, and removes the helper when it was set up by `install` and the extension has not run a delegated agent through it. Removing FSB in a client's own settings, or by editing its config by hand, is invisible to FSB, so the helper stays until you remove it.
+
+`uninstall --native-host` removes the helper however it was installed, including one installed by an earlier version, and stops the automatic refresh until you next run `install`.
+
+**`install --native-host` installs and repairs it explicitly.** Without `--browser` it uses Chrome, so existing commands and Chrome registrations continue to work. Without `--browser`, `uninstall --native-host` removes every registration along with the helper's files:
 
 ```bash
 npx -y fsb-mcp-server@latest install --native-host
@@ -236,7 +279,23 @@ npx -y fsb-mcp-server@latest uninstall --native-host --browser edge
 
 Extension IDs are browser-installation-specific. Omitted `--extension-id` uses the published Chrome Web Store ID, `badgafnfchcihdfnjneklogedcdkmjfk`. For Edge, Brave, Chromium, or an unpacked build, copy the 32-character lowercase ID shown on that browser's extensions page and pass it with `--extension-id`.
 
-The browser selector controls the user-scoped native-messaging registration location. To switch browsers, uninstall the browser target reported by `doctor` first; cross-target install and uninstall requests refuse without changing either registration.
+A helper serves one extension ID. When `install` set it up for the Web Store ID and no browser profile has the Web Store build, for example while only an unpacked build is installed, `install --native-host --extension-id <extension-id>` replaces it with one for that ID. A helper `install` set up for any other ID is kept, because an unpacked build cannot be detected and may still use it. That helper, one you installed with `install --native-host`, one an installed extension still uses, and one newer than the running package are refused instead; remove it with `uninstall --native-host` first. If a replacement stops after removing the old helper, or some of its registrations, it says the helper was only partly replaced; run the same command again to finish.
+
+`--browser` selects one browser's user-scoped native-messaging registration. One helper can be registered in several browsers with the same extension ID. `uninstall --native-host --browser <name>` removes only that browser's registration, and the helper's files go with its last registration. To add a browser where you have since installed FSB, run `install` again.
+
+### The FSB vault for logins and cards
+
+`fill_credential`, `use_payment_method`, and their list tools use the FSB vault, the password vault built into the FSB extension: a KeePass (KDBX 4) database on the user's device, compatible with KeePassXC through `.kdbx` import and export. This server stores nothing, needs no setup, and adds no dependency for it. It relays each call to the extension, which resolves the login or card for the tab's own site and types the values into the page itself. Tool results carry metadata only.
+
+- **Plug and play.** No vault has to exist first. With none, the list tools return empty lists, and `fill_credential` lets the user type a login on the page; saving it there creates the vault, with a PIN the user chooses in the same place. Users can also add logins and cards, or import a KeePassXC database, on the extension's **Vault** page.
+- **The PIN, asked on the page.** The vault unlocks with a PIN once per browser session and stays unlocked until the browser closes, FSB is updated or reloaded, or the user presses **Lock**. When it is locked, `fill_credential` and `use_payment_method` ask for the PIN in FSB's credential sheet: an extension frame on the page that the page's scripts cannot read. `list_credentials` and `list_payment_methods` never ask; they fail with `vault_locked`, and the advice points the agent at the fill tools.
+- **The sheet's steps.** Unlock asks for the PIN; on an install upgraded from FSB 0.9.95, the PIN from the old vault also brings its entries over. Type lets the user type a login when nothing is saved for the site; FSB fills it and saves it while **Save to FSB vault** stays on. Create asks for a new PIN when that save is the first. Card asks the user to approve a card fill. Each step waits up to 2 minutes and a whole ask ends within about 4 minutes, inside this server's 260-second wait. While the sheet is open on a tab, tools that could click, type, or take a screenshot there fail with `vault_sheet_open`, so an agent can neither answer the sheet nor see it.
+- **FSB approves every card fill.** `use_payment_method` shows the merchant and the card (title, brand, last 4, expiry) in the sheet and fills nothing until the user presses Fill card, which accepts no click for its first 700 ms. Without `payment_method_id`, the user chooses the card there. Saved cards work only while **Enable Saved Payment Methods** is on (`payments_disabled` otherwise; it turns on with the first card saved), fill only `https` pages, and fill only while the tab stays on the site it was on. FSB never submits the payment.
+- **Site rules.** The site always comes from the tab's URL, never from a parameter. A login fills on the host it was saved for, on the same port, and on that host's subdomains unless it is limited to the exact host, which is the default for logins saved in FSB; a login saved for `https://` never fills an `http://` page (`credential_needs_https`). Entries in a KeePassXC Recycle Bin, entries hidden from browser extensions in KeePassXC, and groups the user turned off for agents are never listed or filled. When several logins match, `fill_credential` fails with candidates (id, title, username, group); pass one as `credential_id`.
+- **After a fill.** FSB removes every value it filled from what its tools return and from screenshots it takes, by matching the value itself, until the tab closes or the vault is reset; the page and its scripts can still read what is typed into it, and a script could transform a value before returning it. A password, one-time code, card number, or security code FSB filled reads as `[hidden]` in tool results (snapshots, `read_page`, `get_text`, `get_attribute`, `execute_js`, the `change_report` action tools return, `run_task` output, session replays, and `get_logs`), whichever field holds it by then, a field the page's Show password button swapped in or a copy the page made included. A value of 6 characters or more is also found inside longer text, card numbers written with spaces or hyphens included. A shorter one, such as a security code or a short PIN, is hidden where it stands alone (a whole value, in quotes, or a JSON value), not where a script writes it into longer text (`cvc: 737` in an `execute_js` result), so prices and quantities stay readable. Before each `capture_screenshot` of a page on the origin a value was filled on, fields and page text holding it (a card preview beside the fields, for example) are drawn as dots and put back exactly as they were right after; FSB sends a filled value only into pages of that origin, and a page FSB cannot reach to do that gets no screenshot. `set_attribute` will not change the `type`, `style`, or `value` attribute of a field holding one (`vault_field_protected`), and `select_text_range` returns `[hidden]` as its selection when the element it selected in shows one, whatever piece the offsets pick. FSB keeps these values only in memory, until the tab closes or the vault is reset, whether or not the page still shows them, so a value a page takes away and shows again (Back to a checkout, a step that redraws the card fields, a field that shows the last four until it is focused) stays hidden. Not covered: a filled value the user or an agent edited (an agent's own `press_key` or `type_text` that deletes or adds a character leaves the rest readable), a code split over one-digit boxes, a short value a script writes into longer text, a value a script changed before returning it, a value the page draws where FSB does not look, such as an image or a canvas, and, in screenshots, a value shown on a page of another origin than the one it was filled on.
+- **What results carry.** Logins: `id`, `title`, `domain`, `domains`, `username`, `hasOneTimeCode`, and `group`. Cards: `id`, `title`, `cardBrand`, `last4`, `cardholderName`, `expiryMonth`, and `expiryYearLast2`. A fill reports which fields it filled and, when the user typed the login, `by: "you"` and whether it was `saved`. A one-time code is computed inside the extension at fill time; call `fill_credential` again on a two-factor code page. No result carries a password, one-time code, PIN, card number, or security code. Every vault error keeps its code and gets its own advice, which ends: "Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text."
+
+**Protocol and older versions.** This server sends `vaultProtocol: 2` with `fill_credential` and `use_payment_method` to tell the extension it waits long enough for the sheet. `fsb-mcp-server` 0.11.5 sends no `vaultProtocol` and stops waiting for a fill after 15 seconds, so FSB extension 0.9.99 opens no sheet for such a request. A login answers at once: a locked vault fails with `vault_locked`, and a site with nothing saved fails with `credential_not_found`. A card fill needs `payment_method_id` and waits, up to two minutes, for the user to approve it in FSB's side panel, which must be open. FSB extension 0.9.95 answers this server from its own PIN vault, asks nothing on the page, and needs `payment_method_id`; its plain-text errors are mapped to the same codes and advice.
 
 ### Grok Build as the extension's AI provider
 
@@ -248,7 +307,7 @@ The private profile stays under `~/.fsb/agent-providers/grok/`. Upgrading the in
 
 If the CLI refuses its strict sandbox, FSB reports `sandbox_unavailable` rather than a version error. For example, a Docker socket symlink can prevent Grok from constructing its sandbox. Resolve the reported environment problem before retrying; FSB does not switch to a weaker sandbox automatically.
 
-The native helper stages its own package runtime. Updating an extension or source checkout does not update that installed copy. After a fixed package is published, rerun the native-host installation command above with the same browser and extension ID, then restart the local FSB service and retry the connection test. Before publication, `@latest` still installs the previously published runtime.
+The native helper stages its own copy of the package. Updating the extension or a source checkout does not update it. When an MCP client next starts a newer published `fsb-mcp-server`, the server refreshes that copy in the background, as described under [Native Messaging Host](#native-messaging-host). To refresh it by hand, rerun `install --native-host` with the same browser and extension ID, then retry the connection test. Before publication, `@latest` still installs the previously published runtime.
 
 Maintainers can build the MCP package and run `node scripts/check-grok-compatibility.mjs --binary /absolute/path/to/grok` from the repository root. It uses a disposable unauthenticated profile, prints a bounded JSON verdict, and makes no inference requests. The weekly/manual **Grok CLI compatibility** workflow runs the same check against the official stable CLI on macOS and Linux.
 
@@ -351,6 +410,8 @@ npm run test:mcp-smoke
 npx -y fsb-mcp-server@latest doctor
 npx -y fsb-mcp-server@latest status --watch
 ```
+
+With several browsers or profiles attached, `doctor` and `status` list each one by name, and `--browser <name>` chooses which one the detailed lines describe.
 
 `doctor` reports the primary failing layer: package, bridge, authorization, extension, active tab, content script, or configuration. Only restart or reinstall the client when the reported layer points there.
 
@@ -463,6 +524,134 @@ The extension enforces trigger concurrency with `fsbTriggerCap`, configurable in
 
 ---
 
+## Several Browsers And Profiles On One Server
+
+One bridge on port 7225 holds every browser the extension is running in at the same time: each Chrome profile, other Chromium browsers that run the same extension (Edge, Brave, Arc), and Safari. Each one is an install, one extension in one profile, and has its own name such as `chrome-4187c196`. Agents choose between them, and several agents can work in different ones at once.
+
+Before this, the hub kept a single extension. Whichever profile connected first held it and the others were refused, so an agent could land in a profile it did not expect.
+
+### Seeing what is connected
+
+`list_browsers` returns one entry per attached browser:
+
+```json
+{
+  "browsers": [
+    {
+      "browser": "chrome-4187c196",
+      "kind": "chrome",
+      "browserName": "Chrome",
+      "profileName": "Work",
+      "profileDirectory": "Default",
+      "extensionId": "badgafnfchcihdfnjneklogedcdkmjfk",
+      "extensionVersion": "0.9.95",
+      "windows": 1,
+      "tabs": 12,
+      "activeTab": { "title": "Inbox - Gmail", "url": "https://mail.google.com/mail/u/0/" },
+      "connectedAt": "2026-11-24T21:21:21.395Z",
+      "lastFocusedAt": null,
+      "paired": false,
+      "current": false,
+      "default": true
+    }
+  ],
+  "current": null,
+  "default": "chrome-4187c196",
+  "choice": true,
+  "otherProfiles": [
+    {
+      "browserName": "Chrome",
+      "profileName": "Personal",
+      "profileDirectory": "Profile 2",
+      "extensionId": "badgafnfchcihdfnjneklogedcdkmjfk",
+      "state": "not_connected",
+      "reason": "FSB is installed here but not connected. The profile may be closed, or FSB is turned off in it."
+    }
+  ]
+}
+```
+
+- `browser` is the value that names the entry. It comes from an ID the extension makes once per profile and keeps, so it is the same after a reconnect, a browser restart, or a new hub, and can be written into a client's config.
+- `kind` is `chrome` for every Chromium browser and `safari` for Safari. `browserName` says which browser it is: Chrome, Edge, Brave or Chromium.
+- `profileName` is the name the browser shows for the profile in its profile menu, and `profileDirectory` is the profile's folder (`Default`, `Profile 2`), which tells apart two profiles with the same name. The three fields are there when the server can read them from the browser's own files on this machine (see [How profiles are named](#how-profiles-are-named)). Otherwise `activeTab`, `tabs`, and `windows` tell profiles apart.
+- `current` is the browser this session is in. `default` is where a call that names no browser would go.
+- `notConnected` lists any browser that is trying to attach and is being turned away, with the reason. A browser that stops trying drops off the list after two minutes. One refused for the pairing stays listed while that pairing stands.
+- `otherProfiles` lists profiles that have FSB installed but are not connected. `state` is `not_connected`, or `different_build` when the profile holds another build of the extension than the one connected, which cannot attach beside it. `reason` says it in words.
+
+The call is read-only: it registers no agent anywhere and does not move the session. `status` and `doctor` print the same list, one `Browser <name>:` line each.
+
+### How a call's browser is chosen
+
+Each MCP session decides the browser for every call before it registers or sends anything. The first rule that applies decides:
+
+1. The browser the call names. `open_tab`, `list_tabs`, and `run_task` take an optional `browser` argument: a `browser` value from `list_browsers`, or a kind (`"chrome"` or `"safari"`).
+2. The browser the call's tab lives in, as far as the session has seen that tab.
+3. The browser the session's last call used. Naming a browser once is therefore the switch.
+4. `FSB_BROWSER` from the client's MCP config, which sets where a new session starts.
+5. The default: a Chromium browser before Safari. Among those, the one focused most recently once each reports focus; until then, one with a window open before one without, then the one attached longest. Safari is the default only when no Chromium browser is attached, because the bridge cannot tell FSB in Safari from another Safari extension that claims focus. Name it (`"safari"`) or set `FSB_BROWSER` to work there. Reporting focus needs the extension release after 0.9.95.
+
+A kind means the browser of that kind the session is already in, and otherwise the default among them. So `"chrome"` works as it did with one Chrome and never moves a session between profiles.
+
+A decided browser that is not connected is an error. A call is never sent to a different browser than the one it belongs to.
+
+An HTTP client, which shares one server with other sessions and has no environment of its own, can name its start browser in the endpoint URL instead: `http://127.0.0.1:7226/mcp?browser=chrome-4187c196`.
+
+To keep one client in one profile without the agent choosing, set the variable in that client's config:
+
+```json
+{
+  "mcpServers": {
+    "fsb": {
+      "command": "npx",
+      "args": ["-y", "fsb-mcp-server@latest"],
+      "env": { "FSB_BROWSER": "chrome-4187c196" }
+    }
+  }
+}
+```
+
+### What an agent sees
+
+- With one browser connected nothing changes.
+- With more than one, every result carries `browser`, and `list_tabs` adds `browsers`: each connected browser, which one the listing came from, and which was focused last.
+- A session keeps a separate agent identity, and separate tab ownership, in each browser it uses. Tab IDs are numbers that belong to one browser.
+- `stop_task` and `get_task_status` go to the browser running the session's task, and `stop_trigger` and `get_trigger_status` to the browser the trigger was armed in, without moving the session there.
+- A delegated agent run starts in the profile whose side panel started it, for every provider.
+
+| Error | Meaning | What to do |
+|-------|---------|------------|
+| `BROWSER_NOT_CONNECTED` | The call belongs to a browser that is not attached. It was not sent anywhere else. | Retry when the browser is back, or call `list_browsers` and name a connected one on `open_tab` or `list_tabs`. |
+| `AMBIGUOUS_TAB_BROWSER` | The tab ID was seen in more than one browser and the session is in neither. | Call `list_tabs` with `browser` set, then retry. |
+| `BROWSER_CHOICE_UNAVAILABLE` | The bridge on this machine is run by an `fsb-mcp-server` from before this feature. It serves one Chromium browser. | Restart the MCP clients on the current version so a current server runs the bridge. |
+
+### How a browser is told apart
+
+- Two profiles of one extension connect with the same `Origin`, so the hub waits for each socket's first state frame, which carries the install ID. Every extension since 0.9.92 sends it as soon as it connects: 76 to 134 ms on a cold Chromium start, 327 ms with every CPU core busy.
+- A socket that has not sent one after 4 seconds is attached as an older build, named after its extension ID (`chrome-legacy-badgafnf`). Such a build's profiles cannot be told apart, so only one of them attaches, as before. A current build that somehow misses the 4 seconds keeps that name until it reconnects.
+- A second socket from an install that is already attached is refused unless it is paired, in which case it replaces the first. Another profile is another install and is never displaced.
+- Every attached Chromium browser runs the same extension ID. A second ID (a development build beside the store build, or any other extension that opens the socket) is turned away while the first is attached, as it was when the hub held one extension. Without this, any extension in the browser could attach beside FSB and be handed the calls that name no browser. Safari's `Origin` is random, so one Safari install attaches at a time.
+- A name stays with its install for the life of the server process and is never given to another.
+- The hub holds at most 16 browsers.
+
+### How profiles are named
+
+No extension API gives a profile's name, so the server that answers `list_browsers` reads the browser's own files on this machine:
+
+- the profile list in `<user data>/Local State`, where the browser keeps the names it shows in its profile menu. Only the names are read, never the account fields beside them;
+- FSB's own storage folder in each profile, `Local Extension Settings/<extension ID>/`, to find the install ID the extension reported. The profile that holds it is the install's profile;
+- for `otherProfiles`, whether a profile has an FSB storage or install folder (`Extensions/<extension ID>`), for the connected extension ID and the Web Store one.
+
+Nothing is written and nothing is sent anywhere: the names go only to the agent that called `list_browsers`. Links are not followed and each storage file is read only if it is under 64 MB. A failure leaves the names out and never fails the call. A profile renamed in the browser shows its new name on the next call; an install that is not found is looked for again a minute later.
+
+Chrome, Edge, Brave, and Chromium are covered, in their usual per-user folders on macOS, Windows, and Linux. Arc, Vivaldi, Safari, and snap or flatpak installs are listed without names. The server has to run on the same machine, as the same user, as the browser. Set `FSB_PROFILE_NAMES=0` in a client's MCP config to turn the lookup off.
+
+### Pairing and versions
+
+- With no pairing, every profile of the first extension ID to attach is admitted unpaired. With a pairing, only the paired extension attaches: every profile running it, and no other extension ID. Pairing closes any browser with another ID that was attached. `status`, `doctor`, and `list_browsers` show a browser that was turned away and why. Safari cannot be paired yet.
+- Whichever server binds port 7225 first is the hub, and the hub decides what is possible. A client from before this feature that connects to a current hub is given one browser and keeps it. If that browser stays away for a minute, the client is given the one that is left.
+- A current client behind an older hub sees one browser and `"choice": false`. `list_browsers` names that browser as a current hub would, so a session that was working in it carries on, and a session tied to a different profile is told so and is not moved.
+- `status` and `doctor` list every attached browser. `--browser <name>` chooses which one their detailed lines describe.
+
 ## Multi-Agent Contract (v0.8.0)
 
 Starting with `0.8.0`, FSB supports multiple concurrent MCP agents driving distinct tabs in the same Chrome profile. The contract is enforced inside the extension; MCP clients only need to know the rules.
@@ -516,7 +705,7 @@ Most tools execute on background tabs without stealing focus. Tools that genuine
 
 ---
 
-## Tools (70 Total)
+## Tools (71 Total)
 
 ### Autopilot (3)
 
@@ -613,23 +802,28 @@ One MCP task is recorded as one history session even when it uses several tabs. 
 
 | Tool | Purpose |
 |------|---------|
-| `list_credentials` | List saved credential metadata without passwords. |
-| `fill_credential` | Fill a login form with an unlocked saved credential. |
-| `list_payment_methods` | List saved payment metadata without full card data. |
-| `use_payment_method` | Fill checkout data after user confirmation. |
+| `list_credentials` | List the logins saved in the user's FSB vault: id, title, site domains, username, group, and whether a one-time code is saved. |
+| `fill_credential` | Fill username, password, and one-time code from the login saved for the tab's site. FSB asks the user on the page for the vault PIN when it is locked, and to type a login when none is saved. |
+| `list_payment_methods` | List the cards saved in the user's FSB vault: id, title, brand, last 4, cardholder name, expiry. |
+| `use_payment_method` | Fill a checkout form on an `https` page with a saved card, once the user approves it in FSB's prompt on the page. Omit `payment_method_id` to let the user choose the card there. |
 
-Vault responses expose metadata only. Passwords, full card numbers, and CVV values are resolved inside the extension and are not returned to the MCP client.
+These tools use the FSB vault built into the extension (see [The FSB vault for logins and cards](#the-fsb-vault-for-logins-and-cards)). Responses expose metadata only. Passwords, one-time codes, full card numbers, and CVV values go from the vault to the page inside the extension, never through this server, and are never returned to the MCP client.
 
 ### Settings (1)
 
 | Tool | Purpose |
 |------|---------|
-| `settings` | Read every FSB control-panel setting in one call, read one setting with its type and allowed values, or change one setting by key. |
+| `settings` | Read or change the FSB Control Panel settings. No arguments lists every setting; `key` shows one with its type and allowed values; `key` and `value` change it. |
 
-- No arguments returns every setting; `key` returns that setting with its type and allowed values; `key` and `value` change it. `value` is a string, and `true`/`false` and numbers are accepted.
-- API keys and other secrets are masked on read and refused on write. Endpoints that receive keys or page data are shown as origin only and are refused on write too; change them in the FSB Control Panel.
-- Every accepted change is logged for the operator with the key, the previous and new value and the MCP client label. Delegated agent runs can read settings but cannot change them.
-- `settings` arrives in fsb-mcp-server 0.12.0 and needs FSB extension 1.0.0. An older extension answers `SETTING_UNSUPPORTED`; update the extension or change the setting in the FSB Control Panel.
+Writes use the same storage keys and rules as the Control Panel, so autopilot, `run_task` and an open Control Panel see the new value at once. API keys are shown only as set or empty, endpoints only as their origin, and neither can be changed over MCP. Six safety switches move only one way: auto sign-in and saved payments can be turned off but not on, session recording and page recording can be turned on but not off, the session retention can only be raised, and telemetry can only be opted out of. Delegated autopilot runs can read settings but not change them. Every change is written to the FSB logs with the client that made it.
+
+### Browsers And Profiles (1)
+
+| Tool | Purpose |
+|------|---------|
+| `list_browsers` | List every browser the extension is running in (each Chrome profile, other Chromium browsers, Safari) with the `browser` value that names it, the browser and profile name, its extension version, windows, tabs, and the tab in front, plus the profiles that have FSB installed but are not connected. |
+
+`list_browsers` is answered by the MCP server and is not part of the extension's tool registry. To work in a browser, pass its `browser` value to `open_tab`, `list_tabs`, or `run_task`. See [Several Browsers And Profiles On One Server](#several-browsers-and-profiles-on-one-server).
 
 ### Same-call checks (`expect`)
 
@@ -647,13 +841,13 @@ Vault responses expose metadata only. Passwords, full card numbers, and CVV valu
 
 Give at least one check besides `timeout_ms`. `expect_result.status` is `verified` when every check holds, `unmet` when one does not, and `uncertain` when FSB could not tell; each check is listed with its own status. On `verified`, do not repeat the action. On `unmet` or `uncertain`, inspect the page before retrying. Without `expect`, every tool behaves and answers exactly as before.
 
-`expect` arrives in fsb-mcp-server 0.12.0 and needs FSB extension 1.0.0. With an older extension the action still runs, and `expect_result` comes back `uncertain` with reason `extension_unsupported`.
+`expect` arrives in fsb-mcp-server 0.95.0 and needs FSB extension 0.9.99. With an older extension the action still runs, and `expect_result` comes back `uncertain` with reason `extension_unsupported`.
 
 ### Tool Count Contract
 
 The documented count is the length of the registered `tools/list`: every tool an MCP client can call, including the three task-outcome tools (`complete_task`, `partial_task`, `fail_task`) and `settings`. Internal helpers in the extension's canonical registry that are not registered MCP tools are not counted. `tests/mcp-version-parity.test.js` checks the count, the category headings and the contents link against the built `tools/list`, and fails when any other published count (onboarding, the showcase pages and their translations, the `llms` files) disagrees, so the documented count cannot drift from the server.
 
-The documented count includes the tools added in fsb-mcp-server 0.12.0.
+The documented count includes the tools added in fsb-mcp-server 0.95.0.
 
 ---
 
@@ -680,7 +874,14 @@ graph TD
     B --- Surface
 ```
 
-Multiple MCP clients can connect at once. The first server instance becomes the hub on port 7225; later instances become relay clients. If the hub exits, a relay can promote to hub.
+Multiple MCP clients can connect at once. One server instance is the hub on port 7225 and the others are relay clients. If the hub exits, a relay promotes itself to hub.
+
+When the local agent service (`fsb-mcp-server serve`, which the browser starts through the native messaging host) is running, it is the preferred hub, because it outlives the MCP clients that come and go:
+
+- A stdio server checks `http://127.0.0.1:7226/health` before binding 7225. If the service reports ready, the stdio server joins as a relay.
+- If a stdio server already holds 7225, the service joins as a relay and asks it to hand the port over. The request is signed with the bridge pairing secret in `~/.fsb/bridge-auth.json`, and the hub also checks that the service's own `/health` names the asking relay.
+- The stdio hub hands over only while nothing is in flight. It closes its listening socket so the service can bind, finishes anything that arrived in the meantime, and then closes the extension and relay sockets. The extension reconnects to the service and the relays follow, so none of them competes with the service for the port.
+- A hub from an earlier version ignores the request and keeps the port.
 
 The server also exposes live resources:
 
@@ -732,9 +933,9 @@ The build command copies `extension/ai/tool-definitions.js` into `mcp/ai/tool-de
 
 ### Versioning
 
-The MCP package has its own version (`0.11.5`) because it is published independently from the extension release (`0.9.95`). Use `npm run version:set:mcp -- X.Y.Z` for MCP releases and `npm run version:set:extension -- X.Y.Z` for extension releases; `npm run version:check` verifies both domains without requiring them to match.
+The MCP package has its own version (`0.95.0`) because it is published independently from the extension release (`0.9.99`). Use `npm run version:set:mcp -- X.Y.Z` for MCP releases and `npm run version:set:extension -- X.Y.Z` for extension releases; `npm run version:check` verifies both domains without requiring them to match.
 
-Compatibility for this release: MCP 0.11.5 requires extension 0.9.95 or newer for the `mcp:task-status` route used by `complete_task`, `partial_task`, and `fail_task`. Existing `0.10.0` tool routes remain additive and unchanged.
+Compatibility for this release: MCP 0.95.0 requires extension 0.9.99 or newer for the `mcp:task-status` route used by `complete_task`, `partial_task`, and `fail_task`. Existing `0.10.0` tool routes remain additive and unchanged.
 
 Contract-sensitive changes should be covered by tests before publishing:
 
@@ -743,19 +944,19 @@ Contract-sensitive changes should be covered by tests before publishing:
 - installer platform config writers
 - restricted-tab recovery messages
 - visual-session token lifecycle
-- vault redaction boundaries
+- vault redaction boundaries, the `vaultProtocol` handshake, and the vault error codes and advice
 - multi-agent contract: `agent_id` capture, ownership gate, configurable cap, ownership tokens
 - trigger contract: `trigger`, `stop_trigger`, `get_trigger_status`, `list_triggers`, blocking/detached reporting, and local browser-open limits
 - terminal task-outcome contract: `mcp:task-status`, agent/ownership context, serialized lifecycle ordering, and `fail_task` acknowledgement semantics
 
-### Releasing 0.11.5
+### Releasing 0.95.0
 
-This 0.11.5 build is release-prep ready. Merging a new MCP version into `main` automatically publishes the verified npm package to `latest` and creates its `mcp-vX.Y.Z` tag and GitHub release. Main pushes whose MCP version is already published skip publishing. Bump the MCP version with `npm run version:set:mcp -- X.Y.Z` before merging a new release.
+This 0.95.0 build is release-prep ready. Merging a new MCP version into `main` automatically publishes the verified npm package to `latest` and creates its `mcp-vX.Y.Z` tag and GitHub release. Main pushes whose MCP version is already published skip publishing. Bump the MCP version with `npm run version:set:mcp -- X.Y.Z` before merging a new release.
 
 To publish:
 
 - Preferred: merge the versioned release into `main`; the npm workflow builds the Windows native-host artifacts, verifies the packed payload, publishes to npm, and creates the release automatically.
-- Explicit tag alternative: for an unpublished version already on `main`, run `git tag mcp-v0.11.5 && git push origin mcp-v0.11.5`. Tag-triggered releases still require the tag to match the package version and reject an already-published version.
+- Explicit tag alternative: for an unpublished version already on `main`, run `git tag mcp-v0.95.0 && git push origin mcp-v0.95.0`. Tag-triggered releases still require the tag to match the package version and reject an already-published version.
 - Manual MCP fallback: from the release commit, run `cd mcp && npm publish --tag latest` only after confirming `npm whoami`, `npm --prefix mcp run build`, and the MCP smoke/parity/schema gates all pass.
 
 Use the release workflow for normal releases so the native-host packaging and integrity checks run before publication.

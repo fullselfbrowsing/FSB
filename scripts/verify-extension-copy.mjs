@@ -24,18 +24,23 @@ const SCOPE = [
   'extension/ui/popup.html',
   'extension/ui/popup.js',
   'extension/ui/options.js',
+  'extension/ui/vault-page.js',
+  'extension/vault/vault-io-page.js',
   'extension/ui/control_panel.html',
   'extension/ui/onboarding.html',
   'extension/ui/onboarding.js',
-  'extension/ui/unlock.html',
-  'extension/ui/unlock.js',
   'extension/ui/microphone-permission.html',
   'extension/ui/microphone-permission.js',
   'extension/content/visual-feedback.js',
   'extension/content/skopeo-shell.js',
   'extension/content/skopeo-runtime.js',
   'extension/content/skopeo-renderer-registry.js',
-  'extension/content/skopeo-adaptive-composer.js'
+  'extension/content/skopeo-adaptive-composer.js',
+  'extension/content/vault-pill.js',
+  'extension/ui/credential-sheet.html',
+  'extension/ui/credential-sheet.js',
+  'extension/ui/recording-player.html',
+  'extension/ui/recording-player.js'
 ];
 
 const UNTRANSLATED = new Set([

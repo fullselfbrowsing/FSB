@@ -158,15 +158,17 @@ function hasOwn(object, key) {
 // tools/list
 // ---------------------------------------------------------------------------
 
-test('tools/list unchanged', async () => {
+test('tools/list adds browser routing without publishing a fast-mode option', async () => {
   const { tools } = await session.client.listTools();
   const current = tools.find((tool) => tool.name === 'run_task');
   const baseline = readBaselineFixture().tools.find((tool) => tool.name === 'run_task');
   assert.ok(current, 'run_task is listed');
   assert.ok(baseline, 'run_task is in the 8a058bdf fixture');
-  assert.equal(canonicalJson(projectShape(current)), canonicalJson(projectShape(baseline)),
-    'run_task keeps its 8a058bdf description-free shape');
-  assert.deepEqual(Object.keys(current.inputSchema.properties), ['task'], 'run_task has exactly one property, task');
+  const expected = projectShape(baseline);
+  expected.inputSchema.properties.browser = { type: 'string' };
+  assert.equal(canonicalJson(projectShape(current)), canonicalJson(expected),
+    'run_task adds only the browser property');
+  assert.deepEqual(Object.keys(current.inputSchema.properties), ['task', 'browser'], 'run_task exposes task and browser');
   assert.deepEqual(current.inputSchema.required, ['task'], 'run_task requires exactly task');
   assert.deepEqual(Object.keys(baseline.inputSchema.properties), ['task']);
   assert.deepEqual(baseline.inputSchema.required, ['task']);

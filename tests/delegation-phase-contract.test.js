@@ -9,11 +9,13 @@ const ROOT = path.resolve(__dirname, '..');
 const PHASE_DIR = '.planning/milestones/v0.9.91-phases/61-delegation-ux-sw-eviction-persistence';
 const UAT_PATH = `${PHASE_DIR}/61-HUMAN-UAT.md`;
 const VALIDATION_PATH = `${PHASE_DIR}/61-VALIDATION.md`;
-const PRE_PHASE61_ROOT_TEST_HASH = '1f02d3f54f3136054ccb26f10dbff97e1c30ed7118cae72e0f0dfc758577f683';
+// Both prior-chain digests were re-pinned when the Live Dashboard tests were
+// retired and their commands left the root chain.
+const PRE_PHASE61_ROOT_TEST_HASH = 'c1b12fc60df2ea81bdee37d56aa4d100bfc69399bef865ddf4f94d935b27f0e3';
 const PHASE62_DIR = '.planning/milestones/v0.9.91-phases/62-ci-drift-smoke-gate-doctor-extensions';
 const PHASE62_VALIDATION_PATH = `${PHASE62_DIR}/62-VALIDATION.md`;
 const PHASE62_UAT_PATH = `${PHASE62_DIR}/62-HUMAN-UAT.md`;
-const PRE_PHASE62_ROOT_TEST_HASH = '8069c2f916171cd373a073d52c5874aa29bad9a0710c7104efde6ce21ee9e282';
+const PRE_PHASE62_ROOT_TEST_HASH = '1d7dd9f24142e5763a2db5a3bfef252413eccbe377c4e6845cd4358945528b14';
 const PHASE63_DIR = '.planning/milestones/v0.9.91-phases/63-native-messaging-host';
 const PHASE63_UAT_PATH = `${PHASE63_DIR}/63-HUMAN-UAT.md`;
 const PHASE63_VALIDATION_PATH = `${PHASE63_DIR}/63-VALIDATION.md`;
@@ -155,7 +157,6 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node --test tests/google-sheets-session.test.js tests/google-sheets-content-actions.test.js tests/gsheets-handler.test.js tests/google-sheets-wiring.test.js tests/spreadsheet-record-redaction.test.js',
   'node tests/sidepanel-automation-runner.test.js',
   'node tests/server-client-ip-geo.test.js',
-  'node tests/ws-client-relay-reconnect.test.js',
   'node --test tests/network-capture-debugger-lifecycle.test.js',
   'node --test tests/content-click-single-activation.test.js',
   'node --test tests/bench-export-history.test.mjs tests/bench-stats.test.mjs tests/bench-outcome.test.mjs tests/bench-identity.test.mjs tests/bench-tasks.test.mjs tests/bench-fixture-server.test.mjs tests/bench-claude-stream.test.mjs tests/bench-corpus.test.mjs tests/bench-report.test.mjs tests/bench-drivers.test.mjs tests/bench-f5-token.test.mjs tests/bench-conditions.test.mjs tests/bench-runs-v2.test.mjs tests/bench-gate-synthetic.test.mjs tests/bench-gate-power.test.mjs tests/bench-gate.test.mjs tests/bench-gate-evaluate.test.mjs tests/bench-gate-cli.test.mjs tests/release-diff.test.mjs tests/mcp-count-tool-tokens.test.mjs',
@@ -208,6 +209,9 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/extension-ui-locale.test.js',
   'node scripts/verify-extension-i18n.mjs',
   'node scripts/verify-extension-copy.mjs',
+  'node scripts/verify-design-system.mjs',
+  'node scripts/check-style-literals.mjs',
+  'node tests/design-system-checks.test.js',
   'node tests/benchmark-assets-parity.test.js',
   'node tests/skopeo-hud-locale-coverage.test.js',
   'node tests/showcase-static-cache-policy.test.js',
@@ -230,6 +234,35 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/mcp-action-navigation.test.js',
   'node tests/styled-toggle-label.test.js',
   'node tests/mcp-page-view.test.js',
+  'node tests/fsb-wordmark-parity.test.js',
+  'node tests/fsb-icon-corners.test.js',
+  'node tests/onboarding-depth-adopt.test.js',
+  'node tests/dashboard-sunset.test.js',
+  'node tests/vault-vendored-libs.test.js',
+  'node tests/vault-site-match.test.js',
+  'node tests/vault-totp.test.js',
+  'node tests/vault-kdbx-model.test.js',
+  'node tests/vault-service.test.js',
+  'node tests/vault-legacy-conversion.test.js',
+  'node tests/vault-options-page.test.js',
+  'node tests/vault-io.test.js',
+  'node tests/vault-mcp-errors.test.js',
+  'node tests/vault-fill.test.js',
+  'node tests/vault-credential-sheet.test.js',
+  'node tests/vault-read-guard.test.js',
+  'node tests/vault-autopilot-login.test.js',
+  'node tests/vault-autopilot-cards.test.js',
+  'node tests/vault-no-onepassword.test.js',
+  'node tests/worker-script-globals.test.js',
+  'node tests/page-recording-store.test.js',
+  'node tests/page-recorder-content.test.js',
+  'node tests/page-recorder-host.test.js',
+  'node tests/page-recorder-wiring.test.js',
+  'node tests/recording-player.test.js',
+  'node tests/mcp-extension-page-guard.test.js',
+  'node tests/overlay-top-layer-order.test.js',
+  'node tests/browser-routing.test.js',
+  'node tests/browser-profiles.test.js',
 ]);
 
 const SKOPEO_ROOT_TEST_COMMANDS = Object.freeze([

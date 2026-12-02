@@ -32,6 +32,12 @@ function entry({ minimum, feature, bulletReason, pairReason }) {
 }
 
 export const MCP_EXTENSION_COMPAT = Object.freeze({
+  '0.95.0': entry({
+    minimum: '0.9.99',
+    feature: null,
+    bulletReason: 'for `mcp:task-status`',
+    pairReason: 'for the `mcp:task-status` route used by `complete_task`, `partial_task`, and `fail_task`. Existing `0.10.0` tool routes remain additive and unchanged.',
+  }),
   '0.11.2': entry({
     minimum: '0.9.92',
     feature: null,

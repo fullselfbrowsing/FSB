@@ -15,7 +15,6 @@ import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
-import { APP_VERSION } from '../../core/seo/version';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
 
 type PackageManager = 'pnpm' | 'npm';
@@ -100,7 +99,6 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
   readonly copyLabel = $localize`:@@concierge.copy:Copy`;
   readonly copiedLabel = $localize`:@@concierge.copied:Copied`;
   readonly actionCodeHtml = ACTION_CODE_HTML;
-  readonly appVersion = APP_VERSION;
 
   pkg: PackageManager = 'pnpm';
   activeSection: ConciergeSection = 'install';
@@ -352,4 +350,10 @@ export class ConciergePageComponent implements OnInit, AfterViewInit, OnDestroy 
       }
     }
   }
+
+  // Declared last, below every $localize call, so the line numbers messages.xlf pins do not move.
+  readonly appVersion = APP_VERSION;
 }
+
+// Imported here, below every $localize call, so the line numbers messages.xlf pins do not move.
+import { APP_VERSION } from '../../core/seo/version';

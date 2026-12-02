@@ -161,6 +161,7 @@
   let copyClickMutationTail = Promise.resolve();
   let lmstudioDiscoveryGeneration = 0;
   let lmstudioDiscoveryTimer = null;
+  let keyCheckGeneration = 0;
 
   globalThis.FSB_ONBOARDING_PROVIDER_KEY_FIELDS = PROVIDER_KEY_FIELDS;
   globalThis.FSB_ONBOARDING_INSTALL_CLIENTS = INSTALL_CLIENTS;
@@ -329,6 +330,20 @@
     return ahead;
   }
 
+  // Where a rail press on this step may go, read from the live state: 'back' to an earlier
+  // step on the route, 'forward' to a later one Next would reach, or '' when it may not go.
+  // The rail draws itself from this and a press asks it again, so the two never disagree,
+  // even when a key edit has reset the status in place without a render.
+  function railMove(step, r = route()) {
+    const here = r.indexOf(state.screen);
+    const currentIndex = Math.max(0, here);
+    const index = r.indexOf(step);
+    if (index < 0 || !STEPS.includes(step)) return '';
+    if (index < currentIndex) return 'back';
+    if (index > currentIndex && reachableAhead(r, here).has(step)) return 'forward';
+    return '';
+  }
+
   function stepBy(dir) {
     if (dir > 0) goNext();
     else goBack();
@@ -420,12 +435,12 @@
       els.cueText.textContent = state.nudge
         || (state.screen === 'welcome' ? ob('entry_cue_begin', 'Begin') : stepLabel(state.screen));
     }
-    const ahead = reachableAhead(r, r.indexOf(state.screen));
     const html = r.map((step, index) => {
       const done = index < currentIndex;
       const current = index === currentIndex;
-      const back = done && STEPS.includes(step);
-      const forward = !done && !current && ahead.has(step);
+      const move = railMove(step, r);
+      const back = move === 'back';
+      const forward = move === 'forward';
       const reachable = back || forward;
       const label = stepLabel(step);
       const cls = done ? ' is-done' : current ? ' is-active' : '';
@@ -870,8 +885,9 @@
       if (state.screen === 'apikey') continueFromKey();
       else goNext();
     });
+    // Ask the live state, not the button's disabled flag, which can be out of date.
     bind('.fsb-depth-go[data-step]', 'click', (event, button) => {
-      if (!button.disabled) goTo(button.dataset.step);
+      if (railMove(button.dataset.step)) goTo(button.dataset.step);
     });
 
     bind('#obGetStarted', 'click', goNext);
@@ -929,8 +945,7 @@
     });
     bind('#obLocalModelSelect', 'change', (event) => {
       state.lmstudioModel = String(event.target.value || '');
-      state.keyStatus = 'idle';
-      state.keyMessage = '';
+      resetKeyStatusIdle();
       const nextButton = planes.apikey && planes.apikey.el.querySelector('[data-nav="next"]');
       if (nextButton) nextButton.disabled = !state.lmstudioModel;
       if (planes.apikey) planes.apikey.html = '';
@@ -1031,12 +1046,15 @@
   }
 
   // In-place status reset for the key/URL inputs, so a keystroke never re-renders.
-  // Only the status icon, message and the field's recoil/accept state depend on it.
+  // Only the status icon, message and the field's recoil/accept state depend on it,
+  // plus the rail: a key that is no longer valid closes the ticks past this step.
   // The plane's cached markup no longer matches, so the next render patches it in full.
   function resetKeyStatusIdle() {
     state.keyStatus = 'idle';
     state.keyMessage = '';
     if (planes.apikey) planes.apikey.html = '';
+    // The stepper never touches a plane or the focus, so the caret stays in the field.
+    renderStepper();
     const provider = currentProvider();
     const field = els.screen.querySelector('.ob3-field');
     const icon = els.screen.querySelector('.ob-status');
@@ -1045,15 +1063,19 @@
     if (provider.local) {
       const loading = state.lmstudioDiscoveryStatus === 'loading';
       const failed = state.lmstudioDiscoveryStatus === 'error';
+      // Models found but none checked yet: localFieldHtml() draws the same check.
+      const ready = state.lmstudioDiscoveryStatus === 'ready';
       if (icon) {
         icon.innerHTML = loading
           ? '<i class="fa-solid fa-spinner spin"></i>'
           : failed
             ? '<i class="fa-solid fa-circle-xmark bad"></i>'
-            : '';
+            : ready
+              ? '<i class="fa-solid fa-circle-check ok"></i>'
+              : '';
       }
       if (msgEl) {
-        msgEl.className = 'ob-status-msg ' + (failed ? 'bad' : '');
+        msgEl.className = 'ob-status-msg ' + (failed ? 'bad' : ready ? 'ok' : '');
         msgEl.textContent = state.lmstudioDiscoveryMessage || ob('entry_discovering', 'Discovering loaded chat models...');
       }
     } else {
@@ -1141,6 +1163,8 @@
     if (provider.local) {
       const discovered = await discoverLmStudioModels({ force: true });
       if (!discovered) return false;
+      // Another provider picked while discovery ran owns the step now.
+      if (currentProvider().id !== provider.id) return false;
       if (!state.lmstudioModel
           || !state.lmstudioModels.some(model => model.id === state.lmstudioModel)) {
         state.keyStatus = 'invalid';
@@ -1150,6 +1174,10 @@
       }
     }
 
+    // This check holds the busy state from here until its answer, unless a newer one starts.
+    // No return comes before the try below, so the latest check always ends it.
+    const generation = keyCheckGeneration + 1;
+    keyCheckGeneration = generation;
     state.validating = true;
     state.keyStatus = 'validating';
     state.keyMessage = '';
@@ -1165,6 +1193,7 @@
     } else {
       patch[PROVIDER_KEY_FIELDS[provider.id]] = key;
     }
+    const target = keyCheckTarget();
 
     try {
       await validateProvider(provider.id, {
@@ -1172,18 +1201,52 @@
         model: provider.local ? state.lmstudioModel : (PROVIDER_MODELS[provider.id] || ''),
         baseUrl: getValidationBaseUrl(provider.id, baseUrl)
       });
+      if (keyCheckLapsed(generation, target)) return false;
       await storageSet(patch);
+      if (keyCheckLapsed(generation, target)) return false;
       state.validating = false;
       state.keyStatus = 'valid';
       state.keyMessage = provider.local ? obExact('LM Studio responded successfully') : ob('entry_key_valid', 'Key ending in $LAST$ is valid', { last: key.slice(-4) });
       return true;
     } catch (error) {
+      if (keyCheckLapsed(generation, target)) return false;
       state.validating = false;
       state.keyStatus = 'invalid';
       state.keyMessage = error && error.message ? error.message : obExact('Connection test failed');
       render();
       return false;
     }
+  }
+
+  // What a connection test checks: the provider and its key, or the LM Studio server and model.
+  // An answer only counts while the wizard still holds the same ones. Going back to pick another
+  // provider, or editing the key, URL or model while the test runs, makes it an answer for
+  // something no longer on screen.
+  function keyCheckTarget() {
+    const provider = currentProvider();
+    return provider.local
+      ? [provider.id, normalizeBaseUrl(state.lmstudioBaseUrl), state.lmstudioModel].join('\n')
+      : [provider.id, state.apiKey.trim()].join('\n');
+  }
+
+  // Only the latest check may answer. An older one says nothing: the newer check holds the
+  // spinner and Continue until its own answer comes, and an old failure must not undo a newer
+  // success. The latest check, when the key, URL or model changed under it, only ends the
+  // busy state.
+  function keyCheckLapsed(generation, target) {
+    if (generation !== keyCheckGeneration) return true;
+    if (keyCheckTarget() === target) return false;
+    settleStaleKeyCheck();
+    return true;
+  }
+
+  // A stale answer only ends the busy state. The edit that made it stale already reset the
+  // status, so the step's current key still waits for its own test, and Continue is free again.
+  function settleStaleKeyCheck() {
+    state.validating = false;
+    if (state.keyStatus === 'validating') state.keyStatus = 'idle';
+    render();
+    return false;
   }
 
   function validateProvider(provider, config) {

@@ -27,7 +27,7 @@
  *   - Storage key prefix mcpVisualSession: does NOT collide with v0.9.36's single
  *     storage key 'fsbMcpVisualSessions' (background.js line 2098, map shape).
  *   - Alarm name prefix mcpVisualDeath: does NOT collide with 'fsb-mcp-bridge-reconnect'
- *     (MCP_RECONNECT_ALARM) or 'fsb-domstream-watchdog'.
+ *     (MCP_RECONNECT_ALARM).
  *
  * Defense in depth:
  *   - Phase 255 (mcp/src/tools/manual.ts) rejects bad client labels with
@@ -449,6 +449,13 @@
 
     await deleteStorageEntry(storageKey);
     await clearAlarm(alarmName);
+
+    // This tab's page-recording track ends with its visual session.
+    try {
+      if (global.FsbPageRecorderHost && typeof global.FsbPageRecorderHost.onVisualSessionCleared === 'function') {
+        global.FsbPageRecorderHost.onVisualSessionCleared(entry, reason);
+      }
+    } catch (_e) { /* best-effort */ }
 
     return { ok: true, action: 'cleared', entry: entry };
   }

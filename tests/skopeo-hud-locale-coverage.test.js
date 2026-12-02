@@ -69,6 +69,10 @@ const TEXT_ATTRIBUTES = Object.freeze(['aria-label', 'aria-description', 'title'
 // reason }, optionally limited by surface (a substring of the surface name)
 // and where (a substring of the slot location, element.class @attribute).
 const DATA_ALLOWLIST = Object.freeze([
+  { text: 'Name', surface: 'adaptive results', where: 'th text',
+    reason: 'a router table column, also a label in the vault catalog' },
+  { text: 'Name', surface: 'adaptive: argument collection', where: 'dt.skopeo-row-label',
+    reason: 'a router table column in the narrow layout' },
   { text: 'Owner', surface: 'adaptive', where: 'dt.skopeo-row-label',
     reason: 'a router fact label in the result fixtures; Owner is also FSB copy' },
   { text: 'Open', surface: 'adaptive', where: 'td text',

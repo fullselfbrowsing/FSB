@@ -1,6 +1,6 @@
 # FSB Chrome Extension
 
-`extension/` is the unpacked Chrome extension package for FSB v0.9.95. Public users should install FSB from the Chrome Web Store so Chrome can apply release updates automatically. Load this directory only for local development or an urgent unreleased fix.
+`extension/` is the unpacked Chrome extension package for FSB v0.9.99. Public users should install FSB from the Chrome Web Store so Chrome can apply release updates automatically. Load this directory only for local development or an urgent unreleased fix.
 
 ## Load Unpacked
 
@@ -28,11 +28,12 @@ Google Sheets capabilities reuse an already signed-in, agent-owned spreadsheet t
 | `manifest.json` | MV3 manifest, permissions, entry points, and web-accessible resources. |
 | `background.js` | Service worker for sessions, model calls, MCP bridge handling, storage, and orchestration. |
 | `canvas-interceptor.js` | MAIN-world content script loaded at `document_start`. |
-| `content/` | DOM analysis, action execution, messaging, lifecycle, visual feedback, and PhantomStream-backed DOM streaming. |
-| `ui/` | Popup, side panel, control panel, unlock screens, and shared UI behavior. |
+| `content/` | DOM analysis, action execution, messaging, lifecycle, and visual feedback. |
+| `ui/` | Popup, side panel, control panel (including the Vault page), the credential sheet FSB shows on pages, and shared UI behavior. |
 | `ai/` | Provider integration, model discovery, tool registry, agent loop, transcripts, and state emitters. |
-| `ws/` | WebSocket bridge client, PhantomStream protocol bridge, remote-control mapping, and MCP tool dispatcher. |
-| `lib/` | Vendored libraries plus memory and visualization subsystems. |
+| `ws/` | Local MCP bridge client and MCP tool dispatcher. |
+| `vault/` | The FSB vault: site matching, one-time codes, the KeePass (KDBX 4) engine, storage, the PIN and its key, the service-worker vault and fills, and the Vault page's import and export helpers. |
+| `lib/` | Vendored libraries (including kdbxweb, hash-wasm's Argon2, and xmldom for the vault, listed in `lib/vault-libs.json`) plus memory and visualization subsystems. |
 | `site-guides/` | Domain and category-specific automation guidance. |
 | `config/` | Defaults, migration, and secure encrypted configuration. |
 | `assets/` | Icons, logos, and screenshots. |
@@ -47,10 +48,6 @@ npm test
 ```
 
 `validate:extension` checks manifest sanity and JavaScript syntax across the extension tree. The Node test suite covers extension modules that can run outside Chrome, including analytics, costs, transcript storage, tool routing, MCP bridge contracts, and regression cases.
-
-## DOM Streaming Boundary
-
-FSB uses `@full-self-browsing/phantom-stream@0.2.1` for generic browser mirroring and reference-mode media mirroring. `content/dom-stream.js` is an FSB adapter around the bundled PhantomStream capture bridge; `ws/ws-client.js` uses the PhantomStream protocol bridge for stream/control envelopes while preserving FSB task/status traffic and remote-control ownership diagnostics. Progressive `<video>` and `<audio>` nodes can mirror through the media side channel; adaptive HLS/DASH discovery remains deferred because enabling it would require a new `webRequest` permission.
 
 ## Trigger Watchers
 
@@ -75,9 +72,11 @@ Triggers are local and notify-only: the browser and extension must stay open, an
 
 The extension declares permissions for tabs, scripting, storage, side panel, debugger-backed coordinate tools, web navigation, alarms, clipboard write, offscreen speech-to-text, and broad host access. Those permissions support supervised browser automation and should be reviewed when adding new public behavior.
 
+Its content security policy for extension pages, `script-src 'self' 'wasm-unsafe-eval'; object-src 'self';`, is Chrome's default with one addition: `'wasm-unsafe-eval'` lets the vault run Argon2, the key derivation that turns a PIN or an import password into a key, as WebAssembly. Scripts still load only from the extension itself, and `eval` stays blocked.
+
 ## Local Data
 
-The extension stores settings, encrypted keys, analytics, memory, logs, vault data, and legacy agent records in Chrome storage. Uninstalling the extension or clearing extension storage can remove that local state. Export settings from the control panel before destructive browser cleanup if you need to preserve local configuration.
+The extension stores settings, encrypted keys, analytics, memory, logs, any entries left in the old FSB vault, and legacy agent records in Chrome storage. Logins, one-time codes, and cards live in the FSB vault: an encrypted KeePass (KDBX 4) database in the extension's own IndexedDB (`fsb-vault`), written only by the service worker, which keeps the two versions before each save. While the vault is unlocked, its key sits in `chrome.storage.session`, which Chrome clears when the browser closes or FSB is updated or reloaded. Uninstalling the extension or clearing extension storage can remove that local state, the vault included; **Export .kdbx** on the Vault page keeps a copy. Export settings from the control panel before destructive browser cleanup if you need to preserve local configuration.
 
 ## Public Surfaces
 
@@ -87,7 +86,6 @@ The extension is driven through:
 - control panel settings and diagnostics
 - content-script visual overlay
 - local WebSocket bridge for `fsb-mcp-server`
-- optional showcase/dashboard sync flows
 
 ## Packaging Note
 

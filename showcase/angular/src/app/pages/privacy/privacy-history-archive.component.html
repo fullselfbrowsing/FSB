@@ -4,7 +4,7 @@
     <span><span [attr.translate]="'no'">v0.9.91</span> &mdash; Region (city-level) metric, level-by-level anonymity floor and globe place labels (full archived text)</span>
   </summary>
   <div class="policy-version-body" i18n="@@privacy.archive.september29.body">
-    <p class="archive-note">Archived copy of the privacy policy as it stood from September 29, 2026, before the fast-mode update.</p>
+    <p class="archive-note">Archived copy of the privacy policy as it stood from September 29, 2026, before the November 30, 2026 update.</p>
 
     <p><strong>TLDR:</strong>&nbsp;<span [attr.translate]="'no'">FSB</span> runs inside your browser, and no browsing data is collected by <span [attr.translate]="'no'">FSB</span> servers. AI calls go directly from your browser to the provider you choose. API keys and credentials are encrypted locally, and memory data stays on your device. If you install the optional local agent service, <span [attr.translate]="'no'">FSB</span> can also be driven by an <span [attr.translate]="'no'">MCP</span> client running on your own machine over a loopback connection, and by coding-agent <span [attr.translate]="'no'">CLIs</span> you have already installed. The only data that ever leaves your machine for <span [attr.translate]="'no'">FSB</span> is opt-out anonymous usage telemetry that powers the public <a routerLink="/stats">/stats</a> page. If you pair <span [attr.translate]="'no'">Remote Dashboard</span>, transient live-preview frames can pass through the relay during the session, but they are not stored. Everything is open source and auditable.</p>
 
@@ -210,8 +210,8 @@
     <h3>How to erase your data</h3>
     <p>To request erasure of all telemetry rows associated with your install (<span [attr.translate]="'no'">GDPR</span> Article 17), look up your <code [attr.translate]="'no'">fsbInstallUuid</code> in <span [attr.translate]="'no'">Chrome</span>&nbsp;<span [attr.translate]="'no'">DevTools</span> &rarr; Application &rarr; Storage &rarr; Extension storage, then send a single <span [attr.translate]="'no'">HTTP</span> request:</p>
     <pre><code [attr.translate]="'no'">curl -X POST -H "Content-Type: application/json" \
--d '{{ '{' }}"install_uuid":"&lt;your-uuid&gt;"{{ '}' }}' \
-https://full-selfbrowsing.com/api/telemetry/forget</code></pre>
+  -d '{{ '{' }}"install_uuid":"&lt;your-uuid&gt;"{{ '}' }}' \
+  https://full-selfbrowsing.com/api/telemetry/forget</code></pre>
 
     <h3>Limited Use affirmation</h3>
     <p><span [attr.translate]="'no'">FSB</span>'s anonymous usage telemetry is used only to compute aggregate usage statistics displayed publicly at <a routerLink="/stats" [attr.translate]="'no'">full-selfbrowsing.com/stats</a>. The data is never sold, never shared with third parties, never used for advertising, and never used to train any machine-learning models. This commitment satisfies the <span [attr.translate]="'no'">Chrome Web Store</span>'s <span [attr.translate]="'no'">Limited Use</span> requirement.</p>

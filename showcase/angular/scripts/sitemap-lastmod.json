@@ -1,39 +1,39 @@
 {
   "/": {
-    "hash": "fe50bb132d1d017e778267f26a28e73038a4d0bd45b46c2b79300438db3f2267",
-    "lastmod": "2026-11-16"
+    "hash": "e58265c0753113cbfb1699200a0e81b1a3cbeee4d9c5f29de2d45722906e7d7b",
+    "lastmod": "2026-12-02"
   },
   "/about": {
-    "hash": "ec7ce0f50fe63fa47afbbf4a61c68ecd2d0cd6e4b2d67ec21052104541bfb760",
-    "lastmod": "2026-11-15"
+    "hash": "942b0a02bf01526106cd565579c1afcfac958bf72f6160c79fadf219075fa09b",
+    "lastmod": "2026-12-02"
   },
   "/agents": {
-    "hash": "9a4523758ac1814ed3dea79f39f4bca03111ae3dfb9bd0b70c627e5349d5e6e3",
-    "lastmod": "2026-11-15"
+    "hash": "236fd3e2e673117b95e6d0d8680c3847f5c2351ae06f34a0e19f4199e636cad1",
+    "lastmod": "2026-12-02"
   },
   "/support": {
-    "hash": "764d263b921bbc6a37c0a7dde8b8fba94f2ecbb3183c4fcaa20860adb9a57874",
-    "lastmod": "2026-11-15"
+    "hash": "e58b4d1d6352af08e9e2d10eb30c2c07b8e6a63ab41f1c7f946ced8a85860974",
+    "lastmod": "2026-12-02"
   },
   "/privacy": {
-    "hash": "867c8f8b4d8a95d4af7184fe14146194eacf850b7cff41814d753ab5bc5c2798",
-    "lastmod": "2026-11-15"
+    "hash": "14f803d0b39ac1f2ecff4080e84b5ede60529025fe2abae7a7ff2af9789e061f",
+    "lastmod": "2026-12-02"
   },
   "/release-notes": {
-    "hash": "32b918845bf8f919080e83bbe69b8fb1990613c824b0d00556034c312756464b",
-    "lastmod": "2026-11-15"
+    "hash": "b316e8e9c2c53fca6298aad2b128471f448cb22a8fa388788038739dbc490bb9",
+    "lastmod": "2026-11-27"
   },
   "/lattice": {
-    "hash": "87040694f4fb0670b49704149a073d5febdb378d37b31633ffc0c10afa7659e4",
-    "lastmod": "2026-10-22"
+    "hash": "c9403f531729df9cf15a7e66663e9baa46d70be27581e4a5620785888893fa0a",
+    "lastmod": "2026-11-27"
   },
   "/concierge": {
-    "hash": "947c01e13de0e414ac28d70376c4204481ca783e428b199fdf42446d93fdb296",
-    "lastmod": "2026-11-15"
+    "hash": "cd8810f7dde20185993b15ca1f17b4ebd0734a8a93ccfff84888e0d5b4f14524",
+    "lastmod": "2026-11-27"
   },
   "/phantom-stream": {
-    "hash": "fb0b815a2e8883a34e935e5b85b051ead9a1da16cbd22f48e0720643e4adceae",
-    "lastmod": "2026-11-15"
+    "hash": "d304e40574cdde15b772a3686c22e7960680d9a0c2869e4e720f7f464216af82",
+    "lastmod": "2026-12-02"
   },
   "/prometheus": {
     "hash": "7dd781b084b20bc2090ac41df92f1ca13e261e6cdd6aec0711a66617811c13f0",

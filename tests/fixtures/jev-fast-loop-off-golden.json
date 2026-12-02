@@ -1,13 +1,10 @@
 {
-  "about": "Phase 68 plan 06 (D-01): run A of the golden scenario (fast-path module not loaded, no session.fastMode), normalised by tests/fixtures/agent-loop-fast-harness.js rules N1-N4. Captured once from the unedited extension/ai/agent-loop.js before the fast-path seams were added; never regenerate it after the seams.",
-  "capturedFromAgentLoopSha256": "6fa3ab0c47c132e6fda669ef6bf9d23fd68773ff08f8d3b183d1e404dfc035d2",
+  "about": "The switch-off three-iteration run, with retired dashboard broadcasts removed and provider hashes updated for the vault tools.",
+  "capturedFromAgentLoopSha256": "0539004dbd96bded18a012d43964984a10a628815bb6acd36f2a353bee96faed",
   "events": [
     {
       "type": "step",
       "index": 1
-    },
-    {
-      "type": "dashboard"
     },
     {
       "type": "status",
@@ -36,7 +33,7 @@
         "messages": [
           {
             "role": "system",
-            "content": "sha256:e22be7cc020dc98a8cb1052ff5e87b250d3a474c4ecc654bee71e6144be8e22e:4615"
+            "content": "sha256:b90d686810fcaa59da48551b4500fd4450e64a5a908451d145f865671f28c0c6:4965"
           },
           {
             "role": "user",
@@ -44,8 +41,8 @@
           }
         ],
         "tools": {
-          "count": 57,
-          "sha256": "6a51810f5c7504c50cae56b18b7993edb98ed7a8a4ceb438c103b8e25a977df0"
+          "count": 59,
+          "sha256": "936d3eb5958ff6a286879867625141341a74d5c1fb61d0f8ee082bcc80e9713e"
         },
         "temperature": 0,
         "max_completion_tokens": 4096
@@ -78,9 +75,6 @@
       }
     },
     {
-      "type": "dashboard"
-    },
-    {
       "type": "persist",
       "status": "running"
     },
@@ -91,9 +85,6 @@
     {
       "type": "step",
       "index": 2
-    },
-    {
-      "type": "dashboard"
     },
     {
       "type": "status",
@@ -122,7 +113,7 @@
         "messages": [
           {
             "role": "system",
-            "content": "sha256:e22be7cc020dc98a8cb1052ff5e87b250d3a474c4ecc654bee71e6144be8e22e:4615"
+            "content": "sha256:b90d686810fcaa59da48551b4500fd4450e64a5a908451d145f865671f28c0c6:4965"
           },
           {
             "role": "user",
@@ -150,8 +141,8 @@
           }
         ],
         "tools": {
-          "count": 57,
-          "sha256": "6a51810f5c7504c50cae56b18b7993edb98ed7a8a4ceb438c103b8e25a977df0"
+          "count": 59,
+          "sha256": "936d3eb5958ff6a286879867625141341a74d5c1fb61d0f8ee082bcc80e9713e"
         },
         "temperature": 0,
         "max_completion_tokens": 4096
@@ -186,9 +177,6 @@
       }
     },
     {
-      "type": "dashboard"
-    },
-    {
       "type": "persist",
       "status": "running"
     },
@@ -199,9 +187,6 @@
     {
       "type": "step",
       "index": 3
-    },
-    {
-      "type": "dashboard"
     },
     {
       "type": "status",
@@ -230,7 +215,7 @@
         "messages": [
           {
             "role": "system",
-            "content": "sha256:e22be7cc020dc98a8cb1052ff5e87b250d3a474c4ecc654bee71e6144be8e22e:4615"
+            "content": "sha256:b90d686810fcaa59da48551b4500fd4450e64a5a908451d145f865671f28c0c6:4965"
           },
           {
             "role": "user",
@@ -278,8 +263,8 @@
           }
         ],
         "tools": {
-          "count": 57,
-          "sha256": "6a51810f5c7504c50cae56b18b7993edb98ed7a8a4ceb438c103b8e25a977df0"
+          "count": 59,
+          "sha256": "936d3eb5958ff6a286879867625141341a74d5c1fb61d0f8ee082bcc80e9713e"
         },
         "temperature": 0,
         "max_completion_tokens": 4096
@@ -328,7 +313,7 @@
     "messages": [
       {
         "role": "system",
-        "content": "sha256:e22be7cc020dc98a8cb1052ff5e87b250d3a474c4ecc654bee71e6144be8e22e:4615"
+        "content": "sha256:b90d686810fcaa59da48551b4500fd4450e64a5a908451d145f865671f28c0c6:4965"
       },
       {
         "role": "assistant",

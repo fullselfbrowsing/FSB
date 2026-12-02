@@ -30,6 +30,7 @@ export const MCP_COMMON_PARAM_DESCRIPTIONS: TextTable = Object.freeze({
   visual_reason: 'Short reason shown in the overlay.',
   client: 'Client label such as Claude, Codex, Cursor, ChatGPT, Gemini, VS Code, Copilot or Antigravity; case, spaces, _ and - are ignored.',
   is_final: 'True clears the overlay after this call.',
+  browser: 'Key from list_browsers. Sets the browser for later calls. Omit to keep it.',
 });
 
 // Appended (after one space) to the description of every action tool whose
@@ -47,7 +48,7 @@ export const MCP_EXPECT_DESCRIPTION =
 export const MCP_TOOL_DESCRIPTIONS: TextTable = Object.freeze({
   // --- registry action tools (registerManualTools, Phase 69 plan 02) ---
   execute_js: 'Execute JavaScript in the page as a function body; use return to send a value back (stringified; a returned Promise is awaited for up to 10 s). Try it first for DOM reads, clicks and scrolls: it avoids overlay, viewport and CDP timeout issues. Verify a JS click with read_page. Fall back to native tools when a JS click changes nothing (click), for typing into controlled inputs (type_text), for real drags (drag_drop or drag), and for submits that need validated input (click the submit button).',
-  navigate: 'Navigate the tab to a URL; returns the final URL after redirects and a compact view of the page with element refs, so you can act without reading it first (on view_pending, read it).',
+  navigate: 'Navigate the tab to a URL; returns the final URL after redirects and a compact view of the page with element refs, for the next call (on view_pending, read it).',
   search: 'Search the current site with its own search box, found automatically; falls back to Google when the site has none. Returns a compact view of the results page with element refs; use read_page for full text.',
   go_back: 'Go back one page in browser history; returns the new URL.',
   go_forward: 'Go forward one page in browser history; returns the new URL.',
@@ -89,7 +90,7 @@ export const MCP_TOOL_DESCRIPTIONS: TextTable = Object.freeze({
   get_text: 'Get the text content of one element by selector or ref, without reading the whole page. For attributes such as href or src, use get_attribute.',
   get_attribute: 'Get an HTML attribute value from an element, such as href, src, value, a data attribute or an ARIA state. For element text, use get_text.',
   get_dom_snapshot: 'Get a structured DOM snapshot of the page elements with refs (e1, e2, ...), tag, text, attributes and position. Take one before click, type_text, hover and other actions, which accept a ref (e5) in place of a selector. For plain page text, use read_page.',
-  list_tabs: 'List open browser tabs with their ID, title, URL and active state. Pass an ID to switch_tab to switch tabs.',
+  list_tabs: 'List tab IDs, titles, URLs and active state. Pass an ID to switch_tab.',
   read_sheet: 'Read cell values from a spreadsheet range, such as A1:C5; returns them as an array. Navigate to the sheet first; to write cells, use fill_sheet.',
   get_page_snapshot: 'Get a markdown snapshot of the current page with ref IDs for its interactive elements. Take one at the start of each page and before clicking or typing. For plain text, use read_page.',
   get_site_guide: 'Get the site guide for a domain: known selectors, navigation patterns and automation tips. Use it when starting on a new site or when standard selectors fail.',
@@ -107,10 +108,11 @@ export const MCP_TOOL_DESCRIPTIONS: TextTable = Object.freeze({
   capture_screenshot: 'Capture a screenshot of the page as a lossless PNG: the viewport, the full page, a region or one element. It renders CSS, fonts, SVG, canvas and open shadow DOM but not browser chrome; FSB overlays are hidden by default. Returns an image and a private saved file. Desktop or mobile emulation is temporary and never reloads the page or changes the user agent.',
 
   // --- vault tools (vault.ts) ---
-  list_credentials: 'List saved credentials as domain and username pairs; passwords are never returned. To fill a login form, use fill_credential.',
-  fill_credential: "Fill a login form with the saved credential for the tab's domain. The password is resolved inside the extension and typed into the page; it is never returned or sent over the bridge. The credential vault must be unlocked.",
-  list_payment_methods: 'List saved payment methods: card brand, last 4 digits and cardholder name only; full card numbers and CVV are never returned. To fill a checkout form, use use_payment_method.',
-  use_payment_method: 'Use a saved payment method to fill a checkout form. A confirmation prompt shows the card brand, last 4 digits and merchant domain before any fill. Card data is resolved inside the extension and never returned; the merchant domain comes from the tab URL, not this request. The credential vault and payment access must be unlocked.',
+  list_credentials: 'List saved logins by ID, site, username and group. Passwords are never returned. Use fill_credential to sign in or unlock.',
+  fill_credential: 'Fill the login form for the current site. FSB asks for a PIN or login on the page if needed. Use credential_id when several match. Passwords and one-time codes are resolved inside the extension and never returned. Never ask for secrets in chat.',
+  list_payment_methods: 'List saved cards by ID, brand, last four and expiry. Full card numbers and CVV are never returned. Use use_payment_method to fill.',
+  use_payment_method: 'Use a saved card on an HTTPS checkout. FSB shows a confirmation prompt before any fill and asks for a PIN if locked. Omit the ID to let the user choose. Card data stays inside the extension and is never returned. Never ask for secrets in chat.',
+  list_browsers: 'List connected browsers and profiles with their browser key, profileName, extension version, windows, tabs and active tab. otherProfiles lists installed profiles that are offline. Pass a key to open_tab, list_tabs or run_task to work there.',
 
   // --- capability tools (capabilities.ts) ---
   search_capabilities: 'Search the FSB capability catalog by intent; use it before DOM tools for first-party actions on the current site. Returns up to topN hits ranked toward the tab origin, each with slug, service, side-effect class (read, mutate or destructive), readiness and a params schema. Only t1-ready hits run as direct API calls.',
@@ -308,10 +310,11 @@ export const MCP_PARAM_DESCRIPTIONS: Readonly<Record<string, TextTable>> = Objec
 
   // --- vault tools (inline; every parameter listed, tab_id uses the common text) ---
   fill_credential: Object.freeze({
+    credential_id: 'Saved login ID for this site, from list_credentials.',
     domain: 'Ignored hint kept for compatibility; the tab URL picks the credential.',
   }),
   use_payment_method: Object.freeze({
-    payment_method_id: 'Payment method ID from list_payment_methods.',
+    payment_method_id: 'Card ID from list_payment_methods. Omit to let the user choose.',
   }),
 
   // --- capability tools (inline; every parameter listed, tab_id uses the common text) ---

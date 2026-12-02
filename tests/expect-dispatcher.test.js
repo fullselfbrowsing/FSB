@@ -6,7 +6,7 @@
  * Covers (MCP-02 / SC2 on the real dispatch path, MCP-04 / SC3 on the
  * extension side):
  *   - wrapWithChangeReport without expect is today's path: zero injections
- *     with the toggle off, the three MAIN-world harvest injections in order
+ *     with the toggle off, the three isolated-world harvest injections in order
  *     with it on, and never an expect_result key (D-17).
  *   - With expect on one of the 29 tools (wire verbs resolved first,
  *     RESEARCH Finding 9) the outcome is evaluated after execute() through an
@@ -129,7 +129,7 @@ global.chrome = {
         func: funcName,
         tabId: cfg.target && cfg.target.tabId
       });
-      if (cfg.world === 'ISOLATED') {
+      if (cfg.injectImmediately === true && cfg.world === 'ISOLATED') {
         state.seq.push(['probe', funcName]);
         return state.probe(cfg);
       }
@@ -156,7 +156,7 @@ function liveNavListeners() {
     + nav.onHistoryStateUpdated.listeners.size;
 }
 
-function probeCalls() { return state.scripting.filter((c) => c.world === 'ISOLATED'); }
+function probeCalls() { return state.scripting.filter((c) => c.func === '_fsbExpectProbeInPage'); }
 
 function counted(result, onCall) {
   const fn = async () => {
@@ -240,15 +240,15 @@ async function runTask1() {
     }
   });
 
-  await section('no expect: toggle on keeps the three MAIN harvest injections in order', async () => {
+  await section('no expect: toggle on keeps the three isolated-world harvest injections in order', async () => {
     dispatcher._setChangeReportsEnabledForTest(true);
     state.mainQueue.push(HARVEST_START, true, HARVEST_STOP);
     const exec = counted({ success: true, tool: 'click' });
     const resp = await dispatcher.wrapWithChangeReport({ toolName: 'click', tabId: 7, params: { selector: '#go' }, execute: exec });
     const worlds = state.scripting.map((c) => c.world + ':' + c.func);
     ok(JSON.stringify(worlds) === JSON.stringify([
-      'MAIN:_fsbHarvestStartInPage', 'MAIN:_fsbWaitStableInPage', 'MAIN:_fsbHarvestStopInPage'
-    ]), 'ON: exactly start, waitStable, stop, all in the MAIN world (got ' + worlds.join(', ') + ')');
+      'ISOLATED:_fsbHarvestStartInPage', 'ISOLATED:_fsbWaitStableInPage', 'ISOLATED:_fsbHarvestStopInPage'
+    ]), 'ON: exactly start, waitStable, stop, all in the isolated world (got ' + worlds.join(', ') + ')');
     ok(resp && resp.change_report && !Object.prototype.hasOwnProperty.call(resp, 'expect_result'),
       'ON: change_report attached, no expect_result key');
     ok(exec.calls === 1, 'ON: execute() once');
@@ -446,8 +446,8 @@ async function runTask1() {
     });
     const order = state.scripting.map((c) => c.world + ':' + c.func);
     ok(order.length >= 4 && JSON.stringify(order.slice(0, 4)) === JSON.stringify([
-      'MAIN:_fsbHarvestStartInPage', 'MAIN:_fsbWaitStableInPage', 'MAIN:_fsbHarvestStopInPage', 'ISOLATED:_fsbExpectProbeInPage'
-    ]), 'three MAIN harvest injections in order, then the ISOLATED probe (got ' + order.join(', ') + ')');
+      'ISOLATED:_fsbHarvestStartInPage', 'ISOLATED:_fsbWaitStableInPage', 'ISOLATED:_fsbHarvestStopInPage', 'ISOLATED:_fsbExpectProbeInPage'
+    ]), 'three isolated-world harvest injections in order, then the ISOLATED probe (got ' + order.join(', ') + ')');
     ok(resp && resp.change_report && resp.expect_result && resp.expect_result.status === 'verified',
       'both change_report and expect_result');
     ok(exec.calls === 1, 'execute() once');
@@ -536,10 +536,10 @@ async function runTask1() {
     ok(exec2.calls === 1, 'no_tab: execute() once');
   });
 
-  await section('source: MAIN-world call sites unchanged, one ISOLATED site, helpers before the wrapper', async () => {
+  await section('source: isolated-world call sites unchanged, two ISOLATED sites, helpers before the wrapper', async () => {
     const src = fs.readFileSync(DISPATCHER_PATH, 'utf8');
     const isolated = src.split("world: 'ISOLATED'").length - 1;
-    ok(isolated === 1, "exactly one world: 'ISOLATED' site (got " + isolated + ')');
+    ok(isolated === 2, "exactly two world: 'ISOLATED' site (got " + isolated + ')');
     const wrapAt = src.indexOf('async function wrapWithChangeReport(');
     const wrapper = src.slice(wrapAt, src.indexOf('\n// ', wrapAt + 20));
     ok(wrapper.includes("'navigate', 'close_tab'") && wrapper.includes('return execute()'),

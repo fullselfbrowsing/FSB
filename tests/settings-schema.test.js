@@ -5,8 +5,9 @@
  * extension/config/config.js): the single source of truth for MCP settings
  * reads and writes (D-08).
  *
- * Covers the 36-key contract (D-09), secret masking (D-10), origin-only
- * endpoint reads (D-11), effective defaults and read purity (D-12), strict
+ * Covers the 38-key contract (D-09), secret masking (D-10), origin-only
+ * endpoint reads (D-11), the oneway safety switches, the unset value of an
+ * enum (fsbUiLocale 'auto'), effective defaults and read purity (D-12), strict
  * value-free parsing (D-04, D-14), the test-only fixture factory (D-17) and
  * the config.js scope safety the service worker depends on.
  *
@@ -61,8 +62,9 @@ function throwsTypeError(fn) {
 }
 
 // ---------------------------------------------------------------------------
-// The SETTINGS CONTRACT shared by plans 66.1-01..08 (D-09 order: the
-// saveSettings object order, then the four other control-panel writers).
+// The SETTINGS CONTRACT (D-09 order: the saveSettings object order, then the
+// other control-panel writers: autoAnalyzeMemories, fsbTelemetryOptOut and the
+// interface language).
 // ---------------------------------------------------------------------------
 const PROVIDER_IDS = ['xai', 'gemini', 'openai', 'anthropic', 'openrouter', 'lmstudio', 'custom'];
 const EXPECTED_ENTRIES = [
@@ -86,7 +88,8 @@ const EXPECTED_ENTRIES = [
   { key: 'prioritizeViewport', type: 'boolean', cls: 'writable', default: true },
   { key: 'animatedActionHighlights', type: 'boolean', cls: 'writable', default: true },
   { key: 'showSidepanelProgress', type: 'boolean', cls: 'writable', default: true },
-  { key: 'enableLogin', type: 'boolean', cls: 'writable', default: false },
+  { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
+  { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
   { key: 'captchaSolverEnabled', type: 'boolean', cls: 'writable', default: false },
   { key: 'captchaApiKey', type: 'string', cls: 'secret', default: '' },
   { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
@@ -95,26 +98,36 @@ const EXPECTED_ENTRIES = [
   { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
   { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
   { key: 'fsbChangeReportsEnabled', type: 'boolean', cls: 'writable', default: true },
-  { key: 'fsbMcpSessionRecordingEnabled', type: 'boolean', cls: 'writable', default: true },
-  { key: 'fsbMcpSessionRetentionDays', type: 'integer', cls: 'writable', default: 30, min: 1, max: 365 },
+  { key: 'fsbMcpSessionRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
+  { key: 'fsbMcpSessionRetentionDays', type: 'integer', cls: 'oneway', default: 30, min: 1, max: 365, safe: 'raise' },
+  { key: 'fsbPageRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
   { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
-  { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'writable', default: false },
-  { key: 'serverUrl', type: 'string', cls: 'endpoint', default: 'https://full-selfbrowsing.com' },
-  { key: 'serverHashKey', type: 'string', cls: 'secret', default: '' },
+  { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
+  { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
+    values: ['auto', 'en', 'es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
   { key: 'fsbSkopeoEnabled', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbJevFastModeEnabled', type: 'boolean', cls: 'writable', default: false },
 ];
 const EXPECTED_KEYS = EXPECTED_ENTRIES.map((entry) => entry.key);
-const SECRET_KEYS = ['apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'openrouterApiKey', 'customApiKey', 'captchaApiKey', 'serverHashKey'];
-const ENDPOINT_KEYS = ['customEndpoint', 'lmstudioBaseUrl', 'serverUrl'];
+const SECRET_KEYS = ['apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'openrouterApiKey', 'customApiKey', 'captchaApiKey'];
+const ENDPOINT_KEYS = ['customEndpoint', 'lmstudioBaseUrl'];
+// The safety switches MCP may move only one way, with the one value (or
+// direction) it may write.
+const ONEWAY_SAFE = {
+  enableLogin: false,
+  enableSavedPayments: false,
+  fsbMcpSessionRecordingEnabled: true,
+  fsbMcpSessionRetentionDays: 'raise',
+  fsbPageRecordingEnabled: true,
+  fsbTelemetryOptOut: true,
+};
+const ONEWAY_KEYS = Object.keys(ONEWAY_SAFE);
 const EXPECTED_READ_ONLY = EXPECTED_KEYS.filter((key) => SECRET_KEYS.includes(key) || ENDPOINT_KEYS.includes(key));
 const PROVIDER_GROUP_KEYS = ['providerKind', 'agentProviderId', 'modelProvider', 'modelName'];
-const ALLOWED_FIELDS = ['key', 'type', 'cls', 'default', 'min', 'max', 'values', 'maxLength', 'group'];
+const ALLOWED_FIELDS = ['key', 'type', 'cls', 'default', 'min', 'max', 'values', 'maxLength', 'group', 'safe', 'unset'];
 
-// Snapshot of Config.defaults before Phase 66.1 (D-08 keeps all three default
-// copies unchanged; the effective-default divergences are pinned in 66.1-02),
-// plus the Phase 68 fast-mode switch, whose false default 68 D-04 adds to all
-// three copies in the commit that adds its schema entry.
+// Snapshot of Config.defaults without the settings schema (D-08 keeps all three
+// default copies unchanged; the effective-default divergences are pinned below).
 const CONFIG_DEFAULTS_SNAPSHOT = {
   providerKind: 'api',
   agentProviderId: '',
@@ -142,10 +155,6 @@ const CONFIG_DEFAULTS_SNAPSHOT = {
   enableSavedPayments: false,
   captchaSolverEnabled: false,
   captchaApiKey: '',
-  serverUrl: 'https://fsb-server.fly.dev',
-  serverHashKey: '',
-  serverSyncEnabled: false,
-  // Skopeo's truth evaluation stays closed until it is configured.
   skopeoTruthTimezoneBinding: null,
   skopeoTruthCalendars: [],
 };
@@ -186,21 +195,23 @@ for (const name of ['create', 'originOnly', 'safeKeyLabel']) {
   check(typeof schema[name] === 'function', `static ${name} is a function`);
 }
 
-console.log('\n--- the 36-key contract (D-09) ---');
-checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 36 contract keys in order');
-check(schema.keys().length === 37, 'there are exactly 37 keys');
-checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 8 secrets and 3 endpoints in entry order');
-check(schema.readOnlyKeys().length === 11, 'there are exactly 11 read-only keys');
-check(schema.keys().filter((key) => schema.isWritable(key)).length === 26, '26 keys are writable');
-check(schema.entries.length === 37, 'entries holds 37 entries');
+console.log('\n--- the 38-key contract (D-09) ---');
+checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 38 contract keys in order');
+check(schema.keys().length === 38, 'there are exactly 38 keys');
+checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 7 secrets and 2 endpoints in entry order');
+check(schema.readOnlyKeys().length === 9, 'there are exactly 9 read-only keys');
+check(schema.keys().filter((key) => schema.isWritable(key)).length === 29, '29 keys are writable (6 of them oneway)');
+checkDeep(schema.entries.filter((entry) => entry.cls === 'oneway').map((entry) => entry.key), ONEWAY_KEYS,
+  'the oneway class holds exactly the six safety switches, in entry order');
+check(schema.entries.length === 38, 'entries holds 38 entries');
 EXPECTED_ENTRIES.forEach((expected, index) => {
   const entry = schema.entries[index];
   checkDeep({ ...entry }, expected, `entry ${index + 1} ${expected.key} matches the contract`);
 });
 check(schema.entries.filter((entry) => entry.cls === 'secret').map((entry) => entry.key).sort().join(',')
-  === [...SECRET_KEYS].sort().join(','), 'the secret class holds exactly the eight D-10 keys');
+  === [...SECRET_KEYS].sort().join(','), 'the secret class holds exactly the seven D-10 keys');
 check(schema.entries.filter((entry) => entry.cls === 'endpoint').map((entry) => entry.key).join(',')
-  === ENDPOINT_KEYS.join(','), 'the endpoint class holds exactly the three D-11 keys');
+  === ENDPOINT_KEYS.join(','), 'the endpoint class holds exactly the two D-11 keys');
 
 console.log('\n--- entry shape ---');
 for (const entry of schema.entries) {
@@ -208,9 +219,16 @@ for (const entry of schema.entries) {
   const label = entry.key;
   check(fields.every((field) => ALLOWED_FIELDS.includes(field)), `${label} uses allowed fields only`);
   check(['boolean', 'integer', 'enum', 'string'].includes(entry.type), `${label} has a known type`);
-  check(['writable', 'secret', 'endpoint'].includes(entry.cls), `${label} has a known class`);
+  check(['writable', 'oneway', 'secret', 'endpoint'].includes(entry.cls), `${label} has a known class`);
   check(schema.KEY_PATTERN.test(entry.key), `${label} matches KEY_PATTERN`);
-  if (entry.cls !== 'writable') check(entry.type === 'string', `${label} (${entry.cls}) is a string`);
+  if (entry.cls === 'secret' || entry.cls === 'endpoint') check(entry.type === 'string', `${label} (${entry.cls}) is a string`);
+  if (entry.cls === 'oneway') {
+    check(entry.type === 'boolean' ? typeof entry.safe === 'boolean' : (entry.type === 'integer' && entry.safe === 'raise'),
+      `${label} (oneway) has a boolean safe value or raises an integer`);
+  } else {
+    check(!('safe' in entry), `${label} has no safe field`);
+  }
+  if ('unset' in entry) check(entry.type === 'enum' && entry.unset === entry.default, `${label} unset is its enum default`);
   if (entry.type === 'integer') {
     check(Number.isInteger(entry.min) && Number.isInteger(entry.max) && entry.min <= entry.max, `${label} has integer bounds`);
     if (typeof entry.default === 'number') {
@@ -244,10 +262,10 @@ check(throwsTypeError(() => { schema.entries.push({ key: 'x' }); }), 'pushing in
 check(throwsTypeError(() => { schema.entries[0].key = 'hijacked'; }), 'renaming a production entry throws in strict mode');
 check(throwsTypeError(() => { schema.get('sttProvider').values.push('other'); }), 'extending an enum throws in strict mode');
 check(throwsTypeError(() => { schema.CODES.UNKNOWN_KEY = 'x'; }), 'CODES cannot be rewritten');
-check(schema.keys().length === 37 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
+check(schema.keys().length === 38 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
 const keysCopy = schema.keys();
 keysCopy.push('extra');
-check(schema.keys().length === 37, 'keys() returns a fresh array each call');
+check(schema.keys().length === 38, 'keys() returns a fresh array each call');
 
 console.log('\n--- get / isWritable / safeKeyLabel ---');
 check(schema.get('apiKey') === schema.entries[4], 'get(apiKey) returns its entry');
@@ -260,7 +278,9 @@ for (const value of [undefined, null, 1, true, {}, ['apiKey']]) {
 check(schema.isWritable('maxIterations') === true, 'maxIterations is writable');
 check(schema.isWritable('modelProvider') === true, 'modelProvider is writable (group rules apply later)');
 check(schema.isWritable('apiKey') === false, 'apiKey is not writable');
-check(schema.isWritable('serverUrl') === false, 'serverUrl is not writable');
+check(schema.isWritable('lmstudioBaseUrl') === false, 'lmstudioBaseUrl is not writable');
+for (const key of ONEWAY_KEYS) check(schema.isWritable(key) === true, `${key} (oneway) counts as writable`);
+check(schema.isWritable('fsbUiLocale') === true, 'fsbUiLocale is writable');
 check(schema.isWritable('constructor') === false, 'constructor is not writable');
 check(schema.isWritable(42) === false, 'a non-string key is not writable');
 check(schema.safeKeyLabel('apiKey') === 'apiKey', 'safeKeyLabel keeps a valid key');
@@ -275,7 +295,8 @@ checkDeep(Object.keys(defaults), ['settings', 'readOnly'], 'projectAll returns {
 checkDeep(Object.keys(defaults.settings), EXPECTED_KEYS, 'projectAll settings keep entry order');
 checkDeep(defaults.readOnly, EXPECTED_READ_ONLY, 'projectAll readOnly lists the read-only keys');
 check(defaults.settings.showSidepanelProgress === true, 'showSidepanelProgress defaults to true (effective)');
-check(defaults.settings.serverUrl === 'https://full-selfbrowsing.com', 'serverUrl defaults to https://full-selfbrowsing.com');
+check(defaults.settings.fsbUiLocale === 'auto', 'fsbUiLocale defaults to auto (follow the browser)');
+check(ONEWAY_KEYS.every((key) => !defaults.readOnly.includes(key)), 'no oneway key is listed as read-only');
 check(defaults.settings.lmstudioBaseUrl === 'http://localhost:1234', 'lmstudioBaseUrl defaults to http://localhost:1234');
 check(defaults.settings.customEndpoint === '', 'customEndpoint defaults to empty');
 check(defaults.settings.autoAnalyzeMemories === true, 'autoAnalyzeMemories defaults to true');
@@ -349,17 +370,17 @@ for (const value of [undefined, null, 42, {}, ['https://h.example']]) {
 }
 const endpointStore = {
   customEndpoint: 'https://user:pw@host.example:8443/v1/chat?k=SECRET#frag',
-  lmstudioBaseUrl: 'http://localhost:1234/',
-  serverUrl: 'not a url',
+  lmstudioBaseUrl: 'not a url',
 };
 const endpointRead = schema.projectAll(endpointStore, {});
 check(endpointRead.settings.customEndpoint === 'https://host.example:8443/...', 'a stored customEndpoint reads as origin only');
-check(endpointRead.settings.lmstudioBaseUrl === 'http://localhost:1234', 'a stored lmstudioBaseUrl reads as origin only');
-check(endpointRead.settings.serverUrl === '[set]', 'an unparseable serverUrl reads as [set]');
+check(endpointRead.settings.lmstudioBaseUrl === '[set]', 'an unparseable lmstudioBaseUrl reads as [set]');
+check(schema.projectValue('lmstudioBaseUrl', { lmstudioBaseUrl: 'http://localhost:1234/' }, {}) === 'http://localhost:1234',
+  'a stored lmstudioBaseUrl reads as origin only');
 const endpointJson = JSON.stringify(endpointRead);
 check(!/user|pw@|SECRET|frag|chat/.test(endpointJson), 'projectAll JSON holds no userinfo, path, query or fragment token');
 check(schema.projectValue('customEndpoint', { customEndpoint: '' }, {}) === '', 'an empty stored endpoint reads as empty');
-check(schema.projectValue('serverUrl', {}, {}) === 'https://full-selfbrowsing.com', 'an absent endpoint reads as its effective default origin');
+check(schema.projectValue('lmstudioBaseUrl', {}, {}) === 'http://localhost:1234', 'an absent endpoint reads as its effective default origin');
 
 console.log('\n--- reads never write ---');
 const frozenStore = Object.freeze({
@@ -398,8 +419,27 @@ checkDeep(schema.describe('sttProvider', {}, {}), { key: 'sttProvider', value: '
   'describe(sttProvider) lists its values');
 checkDeep(schema.describe('apiKey', { apiKey: 'x' }, {}), { key: 'apiKey', value: '[set]', type: 'string', writable: false },
   'describe(apiKey) masks and reports read-only');
-checkDeep(schema.describe('serverUrl', {}, {}), { key: 'serverUrl', value: 'https://full-selfbrowsing.com', type: 'string', writable: false },
-  'describe(serverUrl) reports origin and read-only');
+checkDeep(schema.describe('lmstudioBaseUrl', {}, {}), { key: 'lmstudioBaseUrl', value: 'http://localhost:1234', type: 'string', writable: false },
+  'describe(lmstudioBaseUrl) reports origin and read-only');
+checkDeep(schema.describe('enableLogin', {}, {}), { key: 'enableLogin', value: false, type: 'boolean', writable: true, values: ['false'] },
+  'describe(enableLogin) is writable and lists false as the only value MCP may write');
+checkDeep(schema.describe('fsbMcpSessionRecordingEnabled', {}, {}),
+  { key: 'fsbMcpSessionRecordingEnabled', value: true, type: 'boolean', writable: true, values: ['true'] },
+  'describe(fsbMcpSessionRecordingEnabled) lists true as the only value MCP may write');
+checkDeep(schema.describe('fsbTelemetryOptOut', {}, {}), { key: 'fsbTelemetryOptOut', value: false, type: 'boolean', writable: true, values: ['true'] },
+  'describe(fsbTelemetryOptOut) lists true (opt out) as the only value MCP may write');
+checkDeep(schema.describe('fsbMcpSessionRetentionDays', { fsbMcpSessionRetentionDays: 45 }, {}),
+  { key: 'fsbMcpSessionRetentionDays', value: 45, type: 'integer', writable: true, range: { min: 45, max: 365 } },
+  'describe(fsbMcpSessionRetentionDays) starts its range at the current value');
+check(schema.describe('fsbMcpSessionRetentionDays', {}, {}).range.min === 30, 'an absent retention starts its range at the default 30');
+check(schema.describe('fsbMcpSessionRetentionDays', { fsbMcpSessionRetentionDays: 900 }, {}).range.min === 365,
+  'an out-of-bounds stored retention never widens the range past the maximum');
+checkDeep(schema.describe('fsbUiLocale', {}, {}),
+  { key: 'fsbUiLocale', value: 'auto', type: 'enum', writable: true, values: ['auto', 'en', 'es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'] },
+  'describe(fsbUiLocale) lists auto and the eight interface languages');
+check(schema.projectValue('fsbUiLocale', { fsbUiLocale: 'de' }, {}) === 'de', 'a stored interface language is read as-is');
+check(schema.projectValue('fsbUiLocale', { fsbUiLocale: 'xx' }, {}) === 'auto',
+  'a stored value that is not one of its languages reads as auto, as ui-locale.js treats it');
 checkDeep(schema.describe('debugMode', { debugMode: true }, {}), { key: 'debugMode', value: true, type: 'boolean', writable: true },
   'describe(debugMode) reports the stored boolean');
 check(schema.describe('fsbAgentCap', {}, { agentCapRecommendation: 16 }).value === 16, 'describe(fsbAgentCap) uses the recommendation');
@@ -491,9 +531,12 @@ const sentinelCases = [
   ['agentProviderId', `${'x'.repeat(64)}${RAW_MARK}`],
   ['modelName', RAW_MARK.repeat(200)],
   ['apiKey', RAW_MARK],
-  ['serverHashKey', RAW_MARK],
+  ['captchaApiKey', RAW_MARK],
   ['customEndpoint', `https://${RAW_MARK}.example/`],
-  ['serverUrl', `https://${RAW_MARK}.example/`],
+  ['lmstudioBaseUrl', `http://${RAW_MARK}.example/`],
+  ['enableLogin', RAW_MARK],
+  ['fsbMcpSessionRetentionDays', `5${RAW_MARK}`],
+  ['fsbUiLocale', RAW_MARK],
   ['nope', RAW_MARK],
   [`${RAW_MARK} key`, RAW_MARK],
 ];
@@ -513,9 +556,9 @@ const fixture = schema.create([
 check(fixture !== schema, 'create returns a new instance');
 check(Object.isFrozen(fixture) && Object.isFrozen(fixture.entries), 'the fixture instance and its entries are frozen');
 check(fixture.keys().includes(FIXTURE_KEY), 'the fixture schema lists the fixture key');
-check(fixture.keys().length === 38, 'the fixture schema has 38 keys');
+check(fixture.keys().length === 39, 'the fixture schema has 39 keys');
 check(!schema.keys().includes(FIXTURE_KEY) && schema.get(FIXTURE_KEY) === null, 'the production schema does not see the fixture key');
-check(schema.keys().length === 37, 'the production schema still has 37 keys');
+check(schema.keys().length === 38, 'the production schema still has 38 keys');
 check(fixture.isWritable(FIXTURE_KEY) === true, 'the fixture key is writable');
 check(fixture.projectAll({}, {}).settings[FIXTURE_KEY] === false, 'the fixture key reads its default');
 check(fixture.projectAll({ [FIXTURE_KEY]: true }, {}).settings[FIXTURE_KEY] === true, 'the fixture key reads a stored value');
@@ -559,7 +602,7 @@ const BAD_ENTRIES = [
 for (const [label, entries] of BAD_ENTRIES) {
   check(throwsTypeError(() => schema.create(entries)), `create rejects ${label}`);
 }
-check(schema.keys().length === 37, 'rejected create calls leave the production schema untouched');
+check(schema.keys().length === 38, 'rejected create calls leave the production schema untouched');
 
 console.log('\n--- config.js scope safety ---');
 const topLevel = CONFIG_SOURCE.split('\n').filter((line) => /^(const|let|class|function|var) /.test(line));
@@ -605,7 +648,7 @@ try {
   swError = err;
 }
 check(swError === null, `config.js loads in an SW-like scope${swError ? ` (${swError.message})` : ''}`);
-check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 37, 'the SW scope exposes self.FsbSettingsSchema');
+check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 38, 'the SW scope exposes self.FsbSettingsSchema');
 check(vm.runInContext('typeof FsbAgentCapRecommendation === "undefined" && typeof FsbDelegationProviders === "undefined"', swContext),
   'config.js does not need the SW-only globals at load');
 check(chromeCalls === 1, 'loading config.js makes only the Config cache listener chrome call');
@@ -848,7 +891,7 @@ runSection('planWrite: key and class checks come first', () => {
 
   const apiKey = expectPlanFail(plan('apiKey', 'sk-SENTINEL', {}), 'SETTING_PROTECTED_KEY', 'planWrite(apiKey)');
   check(apiKey.error === 'apiKey is read-only over MCP; change it in the FSB Control Panel.', 'the protected-key sentence names the key only');
-  expectPlanFail(plan('serverUrl', 'https://evil.example', {}), 'SETTING_PROTECTED_KEY', 'planWrite(serverUrl)');
+  expectPlanFail(plan('lmstudioBaseUrl', 'https://evil.example', {}), 'SETTING_PROTECTED_KEY', 'planWrite(lmstudioBaseUrl)');
   let rawTouched = false;
   const trap = new Proxy({}, { get() { rawTouched = true; return undefined; }, has() { rawTouched = true; return false; } });
   for (const key of [...SECRET_KEYS, ...ENDPOINT_KEYS]) {
@@ -1136,6 +1179,89 @@ runSection('planWrite: providerKind and agentProviderId (D-15, A3)', () => {
     'an empty agent id needs no checker');
 });
 
+runSection('planWrite: oneway safety switches move only the safe way', () => {
+  const refusedSentence = (key, safe) => `${key} can only be set to ${safe} over MCP; change it in the FSB Control Panel.`;
+  // Turning on is the user's call: auto sign-in and saved payments.
+  for (const key of ['enableLogin', 'enableSavedPayments']) {
+    const on = expectPlanFail(plan(key, 'true', {}), 'SETTING_PROTECTED_KEY', `planWrite(${key}, true) from off`);
+    check(on.error === refusedSentence(key, false), `${key} on is refused with the off-only sentence`);
+    check(on.key === key && !('range' in on) && !('values' in on), `${key} refusal names the key only`);
+    expectPlanOk(plan(key, 'false', { [key]: true }),
+      { key, value: false, previous: true, patch: { [key]: false }, changed: [key] }, `planWrite(${key}, false) turns it off`);
+    expectPlanOk(plan(key, 'true', { [key]: true }),
+      { key, value: true, previous: true, patch: {}, changed: [] }, `planWrite(${key}, true) while on is a no-op`);
+    expectPlanOk(plan(key, 'false', {}),
+      { key, value: false, previous: false, patch: { [key]: false }, changed: [key] }, `planWrite(${key}, false) when absent writes the key`);
+  }
+  // Recording: MCP may turn it on, never off.
+  const off = expectPlanFail(plan('fsbMcpSessionRecordingEnabled', 'false', {}), 'SETTING_PROTECTED_KEY',
+    'planWrite(fsbMcpSessionRecordingEnabled, false) from the default on');
+  check(off.error === refusedSentence('fsbMcpSessionRecordingEnabled', true), 'recording off is refused with the on-only sentence');
+  expectPlanOk(plan('fsbMcpSessionRecordingEnabled', 'true', { fsbMcpSessionRecordingEnabled: false }),
+    { key: 'fsbMcpSessionRecordingEnabled', value: true, previous: false, patch: { fsbMcpSessionRecordingEnabled: true },
+      changed: ['fsbMcpSessionRecordingEnabled'] }, 'recording can be turned back on');
+  expectPlanOk(plan('fsbMcpSessionRecordingEnabled', 'false', { fsbMcpSessionRecordingEnabled: false }),
+    { key: 'fsbMcpSessionRecordingEnabled', value: false, previous: false, patch: {}, changed: [] },
+    're-stating recording off while it is off is a no-op');
+  // Telemetry: MCP may opt out, never opt back in.
+  expectPlanOk(plan('fsbTelemetryOptOut', 'true', {}),
+    { key: 'fsbTelemetryOptOut', value: true, previous: false, patch: { fsbTelemetryOptOut: true }, changed: ['fsbTelemetryOptOut'] },
+    'MCP may opt out of telemetry');
+  const optIn = expectPlanFail(plan('fsbTelemetryOptOut', 'false', { fsbTelemetryOptOut: true }), 'SETTING_PROTECTED_KEY',
+    'planWrite(fsbTelemetryOptOut, false) after an opt-out');
+  check(optIn.error === refusedSentence('fsbTelemetryOptOut', true), 'opting back in is refused');
+  // Retention: raise only; lowering deletes older MCP sessions at once.
+  const lower = expectPlanFail(plan('fsbMcpSessionRetentionDays', '10', {}), 'SETTING_PROTECTED_KEY',
+    'planWrite(fsbMcpSessionRetentionDays, 10) under the default 30');
+  check(lower.error === 'fsbMcpSessionRetentionDays can only be raised over MCP; change it in the FSB Control Panel.',
+    'lowering the retention is refused with the raise-only sentence');
+  expectPlanFail(plan('fsbMcpSessionRetentionDays', '59', { fsbMcpSessionRetentionDays: 60 }), 'SETTING_PROTECTED_KEY',
+    'planWrite(fsbMcpSessionRetentionDays, 59) under a stored 60');
+  expectPlanOk(plan('fsbMcpSessionRetentionDays', '90', { fsbMcpSessionRetentionDays: 60 }),
+    { key: 'fsbMcpSessionRetentionDays', value: 90, previous: 60, patch: { fsbMcpSessionRetentionDays: 90 },
+      changed: ['fsbMcpSessionRetentionDays'] }, 'raising the retention is allowed');
+  expectPlanOk(plan('fsbMcpSessionRetentionDays', '60', { fsbMcpSessionRetentionDays: 60 }),
+    { key: 'fsbMcpSessionRetentionDays', value: 60, previous: 60, patch: {}, changed: [] }, 're-stating the retention is a no-op');
+  // Parsing still comes first: a bad value is invalid, not protected.
+  expectPlanFail(plan('fsbMcpSessionRetentionDays', '400', {}), 'SETTING_VALUE_INVALID', 'planWrite(fsbMcpSessionRetentionDays, 400)');
+  expectPlanFail(plan('enableLogin', 'yes', {}), 'SETTING_VALUE_INVALID', 'planWrite(enableLogin, yes)');
+  check(schema.keys().filter((key) => schema.get(key).cls === 'oneway').every((key) => !schema.readOnlyKeys().includes(key)),
+    'no oneway key is read-only');
+});
+
+runSection('planWrite: an enum unset value removes the key (fsbUiLocale auto)', () => {
+  expectPlanOk(plan('fsbUiLocale', 'de', {}),
+    { key: 'fsbUiLocale', value: 'de', previous: 'auto', patch: { fsbUiLocale: 'de' }, changed: ['fsbUiLocale'] },
+    'planWrite(fsbUiLocale, de) stores the language');
+  expectPlanOk(plan('fsbUiLocale', 'auto', { fsbUiLocale: 'de' }),
+    { key: 'fsbUiLocale', value: 'auto', previous: 'de', patch: {}, remove: ['fsbUiLocale'], changed: ['fsbUiLocale'] },
+    'planWrite(fsbUiLocale, auto) removes a stored language');
+  expectPlanOk(plan('fsbUiLocale', 'auto', {}),
+    { key: 'fsbUiLocale', value: 'auto', previous: 'auto', patch: {}, remove: [], changed: [] },
+    'planWrite(fsbUiLocale, auto) with nothing stored changes nothing');
+  expectPlanOk(plan('fsbUiLocale', 'auto', { fsbUiLocale: 'xx' }),
+    { key: 'fsbUiLocale', value: 'auto', previous: 'auto', patch: {}, remove: ['fsbUiLocale'], changed: ['fsbUiLocale'] },
+    'planWrite(fsbUiLocale, auto) also clears a stored value that is not a language');
+  expectPlanOk(plan('fsbUiLocale', 'de', { fsbUiLocale: 'de' }),
+    { key: 'fsbUiLocale', value: 'de', previous: 'de', patch: {}, changed: [] }, 're-stating the stored language is a no-op');
+  const bad = expectPlanFail(plan('fsbUiLocale', 'fr', {}), 'SETTING_VALUE_INVALID', 'planWrite(fsbUiLocale, fr)');
+  check(endsWith(bad.error, ' Allowed: auto, en, es, de, ru, ja, ko, zh-CN, zh-TW.'), 'an unknown language lists the allowed values');
+  check(planSuccesses.filter((result) => Array.isArray(result.remove)).every((result) => result.key === 'fsbUiLocale'
+    && result.remove.every((key) => key === 'fsbUiLocale')), 'only fsbUiLocale ever plans a removal, and only of itself');
+});
+
+runSection('fsbUiLocale values equal ui-locale.js PUBLIC_LOCALES (plus auto)', () => {
+  const localeSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'utils', 'ui-locale.js'), 'utf8');
+  const match = localeSource.match(/var PUBLIC_LOCALES = (\[[^\]]*\]);/);
+  check(Boolean(match), 'ui-locale.js declares PUBLIC_LOCALES as one array literal');
+  const publicLocales = match ? JSON.parse(match[1].replace(/'/g, '"')) : [];
+  checkDeep([...schema.get('fsbUiLocale').values], ['auto', ...publicLocales],
+    'the schema lists auto, then every public interface language in ui-locale.js order');
+  check(/var STORAGE_KEY = 'fsbUiLocale';/.test(localeSource), 'ui-locale.js still stores the language under fsbUiLocale');
+  check(/if \(!next\) storage\.remove\(STORAGE_KEY, done\);/.test(localeSource),
+    'ui-locale.js still removes the key to follow the browser, as the schema unset value does');
+});
+
 runSection('planWrite: patches only ever hold schema keys', () => {
   const writable = schema.keys().filter((key) => schema.isWritable(key));
   check(planSuccesses.length > 20, `the cases above produced successful plans (${planSuccesses.length})`);
@@ -1143,7 +1269,8 @@ runSection('planWrite: patches only ever hold schema keys', () => {
   for (const result of planSuccesses) for (const key of Object.keys(result.patch)) patchKeys.add(key);
   check([...patchKeys].every((key) => writable.includes(key)), `every patched key is a writable schema key (${[...patchKeys].join(', ')})`);
   check(planSuccesses.every((result) => Object.keys(result.patch).length <= 2), 'a patch holds at most two keys');
-  check(planSuccesses.every((result) => isDeepEqual(result.changed, Object.keys(result.patch))), 'changed always lists the patch keys');
+  check(planSuccesses.every((result) => isDeepEqual(result.changed, [...Object.keys(result.patch), ...(result.remove || [])])),
+    'changed always lists the patch keys, then any removed key');
   check(planSuccesses.every((result) => isDeepEqual(Object.keys(result.coupled || {}), result.changed.filter((key) => key !== result.key))),
     'coupled lists exactly the patched keys other than the named key (D-18)');
   check(planSuccesses.every((result) => !('coupled' in result) || Object.keys(result.coupled).length > 0),
@@ -1170,8 +1297,11 @@ runSection('planWrite: value-free failures, Allowed clause included', () => {
     ['agentProviderId', RAW, {}, agentCtx],
     ['agentProviderId', RAW, {}, {}],
     ['apiKey', RAW, {}, {}],
-    ['serverHashKey', RAW, {}, {}],
+    ['captchaApiKey', RAW, {}, {}],
     ['customEndpoint', `https://${RAW}.example/`, {}, {}],
+    ['enableSavedPayments', RAW, {}, {}],
+    ['fsbMcpSessionRetentionDays', `9${RAW}`, {}, {}],
+    ['fsbUiLocale', RAW, {}, {}],
     ['nope', RAW, {}, {}],
     [`${RAW} key`, RAW, {}, {}],
   ];
@@ -1225,7 +1355,6 @@ const INSTALL_IDENTITY_SOURCE = readRepo('extension/utils/install-identity.js');
 const INSTALL_IDENTITY_UI_SOURCE = readRepo('extension/ui/install-identity-ui.js');
 const MODEL_DISCOVERY_SOURCE = readRepo('extension/ai/model-discovery.js');
 const SIDEPANEL_SOURCE = readRepo('extension/ui/sidepanel.js');
-const WS_CLIENT_SOURCE = readRepo('extension/ws/ws-client.js');
 
 function sliceBetween(text, startMarker, endMarker) {
   const start = text.indexOf(startMarker);
@@ -1259,79 +1388,390 @@ function extractSaveSettingsKeys(sourceText) {
   return null;
 }
 
-// The five control-panel writers outside saveSettings (D-09).
-const OTHER_PANEL_WRITERS = ['autoAnalyzeMemories', 'fsbTelemetryOptOut', 'serverUrl', 'serverHashKey', 'fsbSkopeoEnabled'];
+// ---------------------------------------------------------------------------
+// Writer coverage: "the settings tool covers every control-panel setting"
+// stays true only if a new storage writer anywhere in the panel fails here.
+// Every chrome.storage write in every script control_panel.html loads is
+// found by a string scan (comments stripped as scripts/verify-extension-copy
+// does), its keys are resolved, and each key must be a schema key or a
+// reasoned exclusion. A writer whose argument is a variable must be mapped
+// below, and every other `.storage` token must be a read, a listener, a guard
+// or a storage-area alias, so a write the scan cannot see fails loudly.
+// Writes the service worker makes on the panel's behalf (the vault's own
+// records, delegation trust) are out of scope by design: they are not panel
+// settings. The vault turning enableLogin or enableSavedPayments on at its
+// first save is a service-worker write too; the Vault page's own switches
+// are the panel's writers of those keys.
+// ---------------------------------------------------------------------------
+function stripJsComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '))
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+}
 
-// Keys the panel or Config knows that are deliberately not settings (D-09).
-const EXCLUDED_FROM_SCHEMA = {
-  speedMode: 'legacy: Config.defaults marks it deprecated in favour of modelName; no control-panel writer',
-  enableSavedPayments: 'no reader or writer: the control_panel.html checkbox is never read or saved by any script',
-  serverSyncEnabled: 'no control-panel writer (only Config.defaults and init-config.js carry it)',
-  fsb_sunset_notice_dismissed: 'retired background-agent notice flag; background.js deletes it on update, not a setting',
+function controlPanelScriptPaths(html) {
+  const out = [];
+  for (const match of html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
+    const rel = path.posix.normalize(path.posix.join('extension/ui', match[1]));
+    if (!out.includes(rel)) out.push(rel);
+  }
+  return out;
+}
+
+// The text between the parenthesis at openAt and its partner (string-aware).
+function balancedFrom(src, openAt) {
+  const pairs = { '(': ')', '{': '}', '[': ']' };
+  const stack = [];
+  let quote = null;
+  for (let i = openAt; i < src.length; i += 1) {
+    const c = src[i];
+    if (quote) {
+      if (c === '\\') { i += 1; continue; }
+      if (c === quote) quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
+    if (pairs[c]) stack.push(pairs[c]);
+    else if (c === ')' || c === '}' || c === ']') {
+      if (stack.pop() !== c) return null;
+      if (stack.length === 0) return src.slice(openAt + 1, i);
+    }
+  }
+  return null;
+}
+
+// Top-level pieces of a comma-separated list (string- and bracket-aware).
+function splitTopLevel(text) {
+  const parts = [];
+  let depth = 0;
+  let quote = null;
+  let from = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (quote) {
+      if (c === '\\') { i += 1; continue; }
+      if (c === quote) quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { quote = c; continue; }
+    if ('([{'.includes(c)) depth += 1;
+    else if (')]}'.includes(c)) depth -= 1;
+    else if (c === ',' && depth === 0) { parts.push(text.slice(from, i)); from = i + 1; }
+  }
+  parts.push(text.slice(from));
+  return parts.map((part) => part.trim()).filter((part) => part !== '');
+}
+
+const lineAt = (src, index) => src.slice(0, index).split('\n').length;
+
+// String constants: per file first, then a name defined in exactly one file.
+function constantTables(files) {
+  const perFile = new Map();
+  const global = new Map();
+  for (const [rel, src] of files) {
+    const table = new Map();
+    for (const m of src.matchAll(/\b(?:var|let|const)\s+([A-Z][A-Z0-9_]*)\s*=\s*'([^'\n]+)';/g)) table.set(m[1], m[2]);
+    perFile.set(rel, table);
+    for (const [name, value] of table) global.set(name, global.has(name) && global.get(name) !== value ? null : value);
+  }
+  return { perFile, global };
+}
+
+function resolveName(name, rel, constants) {
+  const own = constants.perFile.get(rel);
+  if (own && own.has(name)) return own.get(name);
+  const shared = constants.global.get(name);
+  return typeof shared === 'string' ? shared : null;
+}
+
+// Keys of an object literal body, a string, or an array of strings. Returns
+// { keys, unresolved } where unresolved lists pieces the scan cannot name.
+function literalKeys(argText, rel, constants) {
+  const text = argText.trim();
+  const keys = [];
+  const unresolved = [];
+  const fromPiece = (piece) => {
+    const stringMatch = piece.match(/^'([^']+)'$|^"([^"]+)"$/);
+    if (stringMatch) { keys.push(stringMatch[1] || stringMatch[2]); return; }
+    if (/^[A-Z][A-Z0-9_]*$/.test(piece)) {
+      const value = resolveName(piece, rel, constants);
+      if (value) keys.push(value); else unresolved.push(piece);
+      return;
+    }
+    unresolved.push(piece);
+  };
+  if (text.startsWith('{')) {
+    const body = balancedFrom(text, 0);
+    if (body === null) return { keys, unresolved: [text] };
+    for (const prop of splitTopLevel(body)) {
+      const computed = prop.match(/^\[([^\]]+)\]\s*:/);
+      if (computed) { fromPiece(computed[1].trim()); continue; }
+      const named = prop.match(/^([A-Za-z_$][\w$]*)\s*(?::|$)/);
+      if (named) { keys.push(named[1]); continue; }
+      const quoted = prop.match(/^'([^']+)'\s*:|^"([^"]+)"\s*:/);
+      if (quoted) { keys.push(quoted[1] || quoted[2]); continue; }
+      unresolved.push(prop);
+    }
+    return { keys, unresolved };
+  }
+  if (text.startsWith('[')) {
+    const body = balancedFrom(text, 0);
+    if (body === null) return { keys, unresolved: [text] };
+    splitTopLevel(body).forEach(fromPiece);
+    return { keys, unresolved };
+  }
+  fromPiece(text);
+  return { keys, unresolved };
+}
+
+// Keys a variable receives in its own file: `name[KEY] =`, `name.key =` and a
+// `name = { ... }` object literal.
+function assignedKeys(name, rel, src, constants) {
+  const keys = [];
+  const unresolved = [];
+  const esc = name.replace(/\$/g, '\\$');
+  for (const m of src.matchAll(new RegExp(`(?<![\\w$.])${esc}\\[([^\\]]+)\\]\\s*=(?!=)`, 'g'))) {
+    const out = literalKeys(m[1], rel, constants);
+    keys.push(...out.keys); unresolved.push(...out.unresolved);
+  }
+  for (const m of src.matchAll(new RegExp(`(?<![\\w$.])${esc}\\.([A-Za-z_$][\\w$]*)\\s*=(?!=)`, 'g'))) keys.push(m[1]);
+  for (const m of src.matchAll(new RegExp(`(?<![\\w$.])${esc}\\s*=\\s*\\{`, 'g'))) {
+    const out = literalKeys(src.slice(m.index + m[0].length - 1), rel, constants);
+    keys.push(...out.keys); unresolved.push(...out.unresolved);
+  }
+  return { keys: [...new Set(keys)], unresolved };
+}
+
+// Writers whose argument is a variable, and how their keys are found.
+const VARIABLE_WRITERS = {
+  'extension/ui/options.js|settings': {
+    why: 'saveSettings writes its whole settings object',
+    keys: (ctx) => ({ keys: extractSaveSettingsKeys(ctx.source('extension/ui/options.js')) || [], unresolved: [] }),
+  },
+  'extension/config/config.js|newConfig': {
+    why: 'Config.save writes what it is given, and no control-panel script calls config.save or config.update',
+    keys: (ctx) => {
+      const callers = ctx.files.filter(([, src]) => /\bconfig\.(save|update)\s*\(/.test(src)).map(([rel]) => rel);
+      return { keys: [], unresolved: callers.map((rel) => `config.save/update called from ${rel}`) };
+    },
+  },
+  'extension/utils/ui-locale.js|payload': { why: 'saveOverride builds payload[STORAGE_KEY]', keys: 'assigned' },
+  'extension/utils/audit-log.js|update': { why: 'the audit ring is written as update[STORAGE_KEY]', keys: 'assigned' },
+  'extension/utils/consent-policy-store.js|update': { why: 'the consent envelope is written as update[STORAGE_KEY]', keys: 'assigned' },
 };
 
-function inventoryDiff(panelKeys, schemaKeys) {
-  const panelSet = new Set(panelKeys);
-  const schemaSet = new Set(schemaKeys);
+// Computed keys, `{ [name]: value }`, whose name is a variable, and how the
+// keys it can hold are found. A computed name not listed here stays unresolved.
+const COMPUTED_KEY_WRITERS = {
+  'extension/ui/vault-page.js|setting': {
+    why: 'saveSwitch saves the Vault page switch that changed, one of AUTO_ON_SETTINGS',
+    keys: (ctx) => {
+      const rel = 'extension/ui/vault-page.js';
+      const m = ctx.source(rel).match(/\bconst AUTO_ON_SETTINGS = Object\.freeze\((\[[^\]]*\])\);/);
+      return m ? literalKeys(m[1], rel, ctx.constants) : { keys: [], unresolved: ['AUTO_ON_SETTINGS not found'] };
+    },
+  },
+};
+
+// Keys the control panel's scripts write that are deliberately not settings.
+const WRITER_EXCLUSIONS = {
+  fsbThemePreference: 'a mirror of each page’s localStorage theme for the toolbar icon; every page copies its own value back on load',
+  fsbConsentPolicies: 'capability consent: an agent must never grant itself consent',
+  fsbAuditLog: 'the capability audit trail',
+  fsbDiscoveryCache: 'model discovery results; writing it would let a client add model ids modelName then accepts',
+  fsbUsageData: 'usage analytics the dashboard charts',
+  fsbCurrentModel: 'usage analytics the dashboard charts',
+  fsbResearchData: 'site research results the Memory page shows',
+  fsbResearchIndex: 'site research results the Memory page shows',
+  fsb_memories: 'saved memories and their index',
+  fsb_memory_index: 'saved memories and their index',
+  fsbInstallUuid: 'the anonymous install id',
+};
+
+// Every storage write in the given { rel -> source } files.
+function scanStorageWriters(fileEntries) {
+  const files = fileEntries.map(([rel, raw]) => [rel, stripJsComments(raw)]);
+  const constants = constantTables(files);
+  const ctx = { files, constants, source: (rel) => (files.find(([r]) => r === rel) || [null, ''])[1] };
+  const sites = [];
+  const strays = [];
+  const usedVariables = new Set();
+  for (const [rel, src] of files) {
+    const aliases = new Map();
+    const aliasAt = new Set();
+    for (const m of src.matchAll(/\b(?:var|let|const)\s+([A-Za-z_$][\w$]*)\s*=\s*[^;\n]*?\bstorage\.(local|sync|session)\b\s*(?=[;\n,)])/g)) {
+      aliases.set(m[1], m[2]);
+      aliasAt.add(m.index);
+    }
+    const calls = [];
+    for (const m of src.matchAll(/\bstorage\.(local|sync|session)\.(set|remove|clear)\s*\(/g)) {
+      calls.push({ at: m.index, area: m[1], op: m[2], open: m.index + m[0].length - 1 });
+    }
+    for (const [name, area] of aliases) {
+      const re = new RegExp(`(?<![\\w$.])${name.replace(/\$/g, '\\$')}\\.(set|remove|clear)\\s*\\(`, 'g');
+      for (const m of src.matchAll(re)) calls.push({ at: m.index, area, op: m[1], open: m.index + m[0].length - 1 });
+    }
+    for (const call of calls.sort((a, b) => a.at - b.at)) {
+      const where = `${rel}:${lineAt(src, call.at)}`;
+      const args = balancedFrom(src, call.open);
+      const first = args === null ? null : (splitTopLevel(args)[0] || '');
+      let out;
+      if (call.op === 'clear') {
+        out = { keys: [], unresolved: ['clear() empties the whole area'] };
+      } else if (first === null) {
+        out = { keys: [], unresolved: ['unbalanced call'] };
+      } else if (/^[a-z_$][\w$]*$/.test(first)) {
+        const mapKey = `${rel}|${first}`;
+        const mapped = VARIABLE_WRITERS[mapKey];
+        if (!mapped) {
+          out = { keys: [], unresolved: [`variable argument ${first} is not in VARIABLE_WRITERS`] };
+        } else {
+          usedVariables.add(mapKey);
+          out = mapped.keys === 'assigned' ? assignedKeys(first, rel, src, constants) : mapped.keys(ctx);
+          if (out.keys.length === 0 && out.unresolved.length === 0 && mapped.keys === 'assigned') {
+            out.unresolved.push(`no assignments found for ${first}`);
+          }
+        }
+      } else {
+        out = literalKeys(first, rel, constants);
+        const named = out.unresolved.filter((piece) => hasOwnKey(COMPUTED_KEY_WRITERS, `${rel}|${piece}`));
+        for (const piece of named) {
+          usedVariables.add(`${rel}|${piece}`);
+          const mapped = COMPUTED_KEY_WRITERS[`${rel}|${piece}`].keys(ctx);
+          out = { keys: [...out.keys, ...mapped.keys], unresolved: [...out.unresolved.filter((other) => other !== piece), ...mapped.unresolved] };
+        }
+      }
+      sites.push({ where, area: call.area, op: call.op, keys: out.keys, unresolved: out.unresolved });
+    }
+    // Every other `.storage` token: reads, listeners, guards and alias lines only.
+    for (const m of src.matchAll(/\.storage\b(?:\??\.(local|sync|session))?(\??\.[A-Za-z]+)?/g)) {
+      const after = src.slice(m.index + m[0].length);
+      const before = src.slice(0, m.index).replace(/[\w$.?]+$/, '').trimEnd();
+      const op = (m[2] || '').replace('?', '');
+      if (/^\.(get|getBytesInUse)$/.test(op) && /^\s*\(/.test(after)) continue;
+      if (/^\.(set|remove|clear)$/.test(op) && /^\s*\(/.test(after)) continue;
+      if (op === '.onChanged') continue;
+      if (/(?:&&|\|\||!|\btypeof)$/.test(before)) continue;
+      if (/^\s*(?:===|!==)/.test(after)) continue;
+      const lineStart = src.lastIndexOf('\n', m.index) + 1;
+      if ([...aliasAt].some((at) => at >= lineStart && at <= m.index)) continue;
+      strays.push(`${rel}:${lineAt(src, m.index)} ${src.slice(Math.max(0, m.index - 30), m.index + m[0].length + 20).replace(/\s+/g, ' ')}`);
+    }
+  }
+  const unusedVariables = [...Object.keys(VARIABLE_WRITERS), ...Object.keys(COMPUTED_KEY_WRITERS)].filter((key) => {
+    const [rel] = key.split('|');
+    return files.some(([r]) => r === rel) && !usedVariables.has(key);
+  });
+  return { sites, strays, unusedVariables };
+}
+
+function panelScriptEntries(html, overrides) {
+  return controlPanelScriptPaths(html).map((rel) => [rel, overrides && hasOwnKey(overrides, rel) ? overrides[rel] : readRepo(rel)]);
+}
+
+function hasOwnKey(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function coverageReport(scan) {
+  const schemaKeys = new Set(schema.keys());
+  const written = new Map();
+  for (const site of scan.sites) {
+    for (const key of site.keys) {
+      if (!written.has(key)) written.set(key, []);
+      written.get(key).push(site.where);
+    }
+  }
   return {
-    // Written by the panel with no schema entry (a Phase 68 key added to saveSettings alone lands here).
-    extra: [...panelSet].filter((key) => !schemaSet.has(key)),
-    // Schema entries no panel writer writes.
-    missing: [...schemaSet].filter((key) => !panelSet.has(key)),
+    unresolved: scan.sites.filter((site) => site.unresolved.length > 0).map((site) => `${site.where} ${site.unresolved.join('; ')}`),
+    unclassified: [...written.keys()].filter((key) => !schemaKeys.has(key) && !hasOwnKey(WRITER_EXCLUSIONS, key)),
+    both: Object.keys(WRITER_EXCLUSIONS).filter((key) => schemaKeys.has(key)),
+    noWriter: [...schemaKeys].filter((key) => !written.has(key)),
+    staleExclusions: Object.keys(WRITER_EXCLUSIONS).filter((key) => !written.has(key)),
+    written,
   };
 }
 
-runSection('D-09 inventory parity: schema keys equal every control-panel writer', () => {
+runSection('writer coverage: every control-panel storage write is a setting or a reasoned exclusion', () => {
+  const scripts = controlPanelScriptPaths(CONTROL_PANEL_HTML);
+  check(scripts.includes('extension/ui/options.js') && scripts.includes('extension/utils/ui-locale.js')
+    && scripts.includes('extension/config/config.js'), `the scan reads the panel's own script list (${scripts.length} scripts)`);
+  const scan = scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML));
+  const report = coverageReport(scan);
+  const writerFiles = new Set(scan.sites.map((site) => site.where.split(':')[0]));
+  // 33 writes in 12 files: options.js no longer stores the old sign-in keys,
+  // and ui/vault-page.js saves the Vault page's two switches as they change.
+  check(scan.sites.length === 27 && writerFiles.size === 11,
+    `the panel's scripts hold 27 storage writes in 11 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
+  check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
+  check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);
+  check(report.both.length === 0, `no key is both a schema key and an exclusion (${report.both.join(', ') || 'none'})`);
+  check(report.noWriter.length === 0, `every schema key has a control-panel writer (no writer: ${report.noWriter.join(', ') || 'none'})`);
+  check(report.staleExclusions.length === 0, `every exclusion is still written somewhere (stale: ${report.staleExclusions.join(', ') || 'none'})`);
+  check(scan.unusedVariables.length === 0, `every VARIABLE_WRITERS entry still matches a write (stale: ${scan.unusedVariables.join(', ') || 'none'})`);
+  check(Object.values(WRITER_EXCLUSIONS).every((reason) => typeof reason === 'string' && reason.length >= 12), 'every exclusion states a reason');
+  checkDeep([...(report.written.get('fsbUiLocale') || [])].map((where) => where.split(':')[0]),
+    ['extension/utils/ui-locale.js', 'extension/utils/ui-locale.js'], 'fsbUiLocale is found through the ui-locale.js storage alias (set and remove)');
+  check((report.written.get('fsbTelemetryOptOut') || []).length === 2, 'fsbTelemetryOptOut is found in install-identity.js and install-identity-ui.js');
+  for (const key of ['enableLogin', 'enableSavedPayments']) {
+    checkDeep((report.written.get(key) || []).map((where) => where.split(':')[0]), ['extension/ui/vault-page.js'],
+      `${key} is found only in the Vault page's saveSwitch, through its computed key`);
+  }
+
   const saveKeys = extractSaveSettingsKeys(OPTIONS_SOURCE);
   check(Array.isArray(saveKeys), 'extractSaveSettingsKeys finds the saveSettings settings object');
-  const keysFound = saveKeys || [];
-  check(keysFound.length === 32, `saveSettings writes 32 keys (got ${keysFound.length})`);
-  check(new Set(keysFound).size === keysFound.length, 'saveSettings lists each key once');
-  check(keysFound.includes('fsbTriggerCap') && keysFound.includes('fsbMcpSessionRetentionDays'),
+  // 31 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
+  // as they change, so a Save cannot undo one the vault turned on meanwhile;
+  // session playback added fsbPageRecordingEnabled.
+  check((saveKeys || []).length === 32, `saveSettings writes 32 keys (got ${(saveKeys || []).length})`);
+  check(!(saveKeys || []).includes('enableLogin') && !(saveKeys || []).includes('enableSavedPayments'),
+    'saveSettings leaves the Vault page switches to ui/vault-page.js');
+  check(new Set(saveKeys || []).size === (saveKeys || []).length, 'saveSettings lists each key once');
+  check((saveKeys || []).includes('fsbTriggerCap') && (saveKeys || []).includes('fsbMcpSessionRetentionDays'),
     'the extractor reads past the nested IIFEs to the last keys');
-  check(!keysFound.includes('raw') && !keysFound.includes('var'), 'the extractor ignores lines inside the nested IIFEs');
-  const inventory = [...keysFound, ...OTHER_PANEL_WRITERS];
-  const diff = inventoryDiff(inventory, schema.keys());
-  check(diff.extra.length === 0, `every panel-written key has a schema entry (extra: ${diff.extra.join(', ') || 'none'})`);
-  check(diff.missing.length === 0, `every schema key has a panel writer (missing: ${diff.missing.join(', ') || 'none'})`);
-  check(inventory.length === schema.keys().length, 'the inventory and the schema have the same size');
+  check(!(saveKeys || []).includes('raw') && !(saveKeys || []).includes('var'), 'the extractor ignores lines inside the nested IIFEs');
 
-  for (const [key, reason] of Object.entries(EXCLUDED_FROM_SCHEMA)) {
-    check(schema.get(key) === null, `${key} is not a schema key (${reason})`);
-    check(!inventory.includes(key), `${key} is not in the panel settings inventory`);
-  }
-  check(!OPTIONS_SOURCE.includes('fsb_sunset_notice_dismissed'),
-    'options.js no longer writes the retired fsb_sunset_notice_dismissed flag');
-
-  // The five writers outside saveSettings still exist.
-  check(OPTIONS_SOURCE.includes('chrome.storage.local.set({ autoAnalyzeMemories'), 'options.js still writes autoAnalyzeMemories');
-  check(OPTIONS_SOURCE.includes('chrome.storage.local.set({ fsbSkopeoEnabled'), 'options.js writes fsbSkopeoEnabled from the Advanced Settings switch');
-  check(OPTIONS_SOURCE.includes('chrome.storage.local.set({ serverUrl, serverHashKey'), 'options.js still writes serverUrl and serverHashKey together');
-  check(/var FSB_TELEMETRY_OPT_OUT_KEY = 'fsbTelemetryOptOut';/.test(INSTALL_IDENTITY_SOURCE),
-    'install-identity.js FSB_TELEMETRY_OPT_OUT_KEY is fsbTelemetryOptOut');
-  check(INSTALL_IDENTITY_SOURCE.includes('chrome.storage.local.set({ [FSB_TELEMETRY_OPT_OUT_KEY]:'),
-    'install-identity.js writes FSB_TELEMETRY_OPT_OUT_KEY');
-  check(INSTALL_IDENTITY_UI_SOURCE.includes('chrome.storage.local.set({ fsbTelemetryOptOut:'),
-    'install-identity-ui.js keeps its direct fsbTelemetryOptOut fallback write');
-
-  // Self-check: a key added to saveSettings without a schema entry fails (SC4).
+  // Self-checks: each kind of new or hidden writer fails.
+  const optionsRel = 'extension/ui/options.js';
+  const withExtra = (extra) => coverageReport(scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML, { [optionsRel]: OPTIONS_SOURCE + extra })));
+  checkDeep(withExtra('\nchrome.storage.local.set({ fsbParityProbe: true });\n').unclassified, ['fsbParityProbe'],
+    'a new literal writer of an unknown key is reported as unclassified');
+  check(withExtra('\nconst probeArea = chrome.storage.local;\nprobeArea.set({ fsbAliasProbe: 1 });\n').unclassified.includes('fsbAliasProbe'),
+    'a write through a storage-area alias is found');
+  check(withExtra('\nfunction probe(v) { chrome.storage.local.set(probeValues); }\n').unresolved.some((line) => line.includes('probeValues')),
+    'a write of an unmapped variable is reported as unresolved');
+  check(scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML, { [optionsRel]: OPTIONS_SOURCE + '\nsaveTo(chrome.storage.local);\n' })).strays.length === 1,
+    'a storage area handed to another function is reported as a stray');
+  check(withExtra('\nchrome.storage.local.clear();\n').unresolved.some((line) => line.includes('clear()')),
+    'clearing a whole storage area is reported');
+  check(withExtra('\nfunction probe(name) { chrome.storage.local.set({ [name]: true }); }\n').unresolved.some((line) => line.endsWith(' name')),
+    'a computed key whose name is not mapped is reported as unresolved');
+  const vaultRel = 'extension/ui/vault-page.js';
+  const vaultSource = readRepo(vaultRel);
+  const widened = vaultSource.replace("Object.freeze(['enableLogin', 'enableSavedPayments'])", "Object.freeze(['enableLogin', 'enableSavedPayments', 'fsbVaultProbe'])");
+  check(widened !== vaultSource
+      && coverageReport(scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML, { [vaultRel]: widened }))).unclassified.includes('fsbVaultProbe'),
+    'a key added to the Vault page switches without a schema entry is reported');
   const marker = 'const settings = {\n';
   const objectAt = OPTIONS_SOURCE.indexOf(marker, OPTIONS_SOURCE.indexOf('function saveSettings() {'));
   check(objectAt !== -1, 'the probe finds the saveSettings settings object');
   const probed = `${OPTIONS_SOURCE.slice(0, objectAt + marker.length)}    fsbParityProbe: true,\n${OPTIONS_SOURCE.slice(objectAt + marker.length)}`;
-  const probedKeys = extractSaveSettingsKeys(probed) || [];
-  check(probedKeys.includes('fsbParityProbe'), 'extractSaveSettingsKeys returns an injected fsbParityProbe key');
-  const probedDiff = inventoryDiff([...probedKeys, ...OTHER_PANEL_WRITERS], schema.keys());
-  checkDeep(probedDiff, { extra: ['fsbParityProbe'], missing: [] }, 'the inventory comparison reports fsbParityProbe as an extra key');
+  check(coverageReport(scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML, { [optionsRel]: probed }))).unclassified.includes('fsbParityProbe'),
+    'a key added to saveSettings without a schema entry is reported');
   const removed = OPTIONS_SOURCE.replace('    fsbTriggerCap: (function() {', '    notTheTriggerCap: (function() {');
-  const removedDiff = inventoryDiff([...(extractSaveSettingsKeys(removed) || []), ...OTHER_PANEL_WRITERS], schema.keys());
-  check(removedDiff.missing.includes('fsbTriggerCap'), 'a schema key dropped from saveSettings is reported as missing');
+  check(coverageReport(scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML, { [optionsRel]: removed }))).noWriter.includes('fsbTriggerCap'),
+    'a schema key whose only writer goes away is reported as having no writer');
   check(extractSaveSettingsKeys(OPTIONS_SOURCE.replace('function discardChanges() {', 'function discardEdits() {')) === null,
     'the extractor returns null when its end marker is gone');
   const closeAt = OPTIONS_SOURCE.indexOf('\n  };\n', objectAt);
   check(closeAt !== -1, 'the probe finds the settings object closing line');
   const unclosed = `${OPTIONS_SOURCE.slice(0, closeAt)}\n  }; // moved${OPTIONS_SOURCE.slice(closeAt + '\n  };'.length)}`;
   check(extractSaveSettingsKeys(unclosed) === null, 'the extractor returns null when the object has no exact closing line');
+
+  for (const key of ['speedMode', 'serverSyncEnabled', 'fsbThemePreference', 'fsbConsentPolicies', 'fsbDiscoveryCache']) {
+    check(schema.get(key) === null, `${key} is not a schema key`);
+  }
 });
 
 // D-12: the value each copy should hold, and the source that proves the
@@ -1344,13 +1784,6 @@ const KNOWN_DEFAULT_DIVERGENCES = {
     initConfig: false,
     options: true,
     proof: ['extension/ui/sidepanel.js', SIDEPANEL_SOURCE, 'showSidepanelProgressEnabled = stored.showSidepanelProgress ?? true;'],
-  },
-  serverUrl: {
-    schema: 'https://full-selfbrowsing.com',
-    config: 'https://fsb-server.fly.dev',
-    initConfig: 'https://fsb-server.fly.dev',
-    options: ABSENT,
-    proof: ['extension/ws/ws-client.js', WS_CLIENT_SOURCE, "const FSB_SERVER_URL = 'https://full-selfbrowsing.com';"],
   },
 };
 
@@ -1416,8 +1849,8 @@ async function runDefaultParity() {
     { id: 'initConfig', label: 'init-config.js', values: init.patch || {} },
     { id: 'options', label: 'options.js defaultSettings', values: optionsDefaults || {} },
   ];
-  checkDeep(Object.keys(KNOWN_DEFAULT_DIVERGENCES), ['showSidepanelProgress', 'serverUrl'],
-    'KNOWN_DEFAULT_DIVERGENCES holds exactly showSidepanelProgress and serverUrl');
+  checkDeep(Object.keys(KNOWN_DEFAULT_DIVERGENCES), ['showSidepanelProgress'],
+    'KNOWN_DEFAULT_DIVERGENCES holds exactly showSidepanelProgress');
 
   let compared = 0;
   for (const key of schema.keys()) {
@@ -1446,13 +1879,8 @@ async function runDefaultParity() {
     const differs = ['config', 'initConfig', 'options'].some((id) => divergence[id] !== ABSENT && divergence[id] !== divergence.schema);
     check(differs, `${key}: the pinned divergence is a real disagreement`);
   }
-  const fsbDefaultServerUrl = OPTIONS_SOURCE.match(/const FSB_DEFAULT_SERVER_URL = '([^']+)';/);
-  check(Boolean(fsbDefaultServerUrl) && fsbDefaultServerUrl[1] === schemaDefaultFor('serverUrl'),
-    'options.js FSB_DEFAULT_SERVER_URL equals the schema serverUrl default');
   check(OPTIONS_SOURCE.includes('result.autoAnalyzeMemories !== false'), 'options.js still reads autoAnalyzeMemories as default true');
   check(schemaDefaultFor('autoAnalyzeMemories') === true, 'the schema autoAnalyzeMemories default is true');
-  check(OPTIONS_SOURCE.includes('result.fsbSkopeoEnabled !== false'), 'options.js reads fsbSkopeoEnabled as default true');
-  check(schemaDefaultFor('fsbSkopeoEnabled') === true, 'the schema fsbSkopeoEnabled default is true');
 
   // fsbAgentCap is a computed default, not a divergence: its fallback equals options.js 8.
   check(!('fsbAgentCap' in KNOWN_DEFAULT_DIVERGENCES), 'fsbAgentCap is not in KNOWN_DEFAULT_DIVERGENCES');

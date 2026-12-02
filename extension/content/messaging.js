@@ -1367,6 +1367,21 @@
         }
         break;
 
+      // The vault status pill and the sheet that asks the user
+      // (vault-pill.js). Only the top frame draws it.
+      case 'vaultPill':
+        if (window !== window.top || !FSB.vaultPill) {
+          sendResponse({ success: false, shown: false });
+          break;
+        }
+        try {
+          const pillResult = FSB.vaultPill.apply(request.state);
+          sendResponse({ success: true, shown: !!(pillResult && pillResult.shown) });
+        } catch (pillError) {
+          sendResponse({ success: false, shown: false });
+        }
+        break;
+
       case 'sessionStatus':
         try {
           // [FSB Field Audit] Consumer: content script overlay renderer
@@ -1420,7 +1435,8 @@
                   ? 'acting'
                   : 'thinking';
               FSB.viewportGlow.show(glowState);
-            } else {
+            } else if (overlayState.lifecycle !== 'final') {
+              // A final status fades the glow out below instead of cutting it here.
               FSB.viewportGlow.destroy();
             }
 

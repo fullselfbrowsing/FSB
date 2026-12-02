@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
@@ -286,11 +287,30 @@ function syntheticToolCountDocs({
   return { rootReadme, mcpReadme };
 }
 
-function runCommand(command) {
+function runCommand(command, env) {
   return execSync(command, {
     cwd: repoRoot,
     encoding: 'utf8',
+    ...(env ? { env } : {}),
   });
+}
+
+// Runs a command with a throwaway home directory, so a CLI command that
+// writes per-user state never touches this machine's own ~/.fsb or client
+// configs.
+function runCommandInTemporaryHome(command) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'fsb-version-parity-'));
+  try {
+    return runCommand(command, {
+      ...process.env,
+      HOME: home,
+      USERPROFILE: home,
+      APPDATA: path.join(home, 'AppData', 'Roaming'),
+      LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
+    });
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 }
 
 async function run() {
@@ -397,7 +417,7 @@ async function run() {
   for (const retired of ['start_visual_session', 'end_visual_session', 'back']) {
     assert(!builtToolNames.includes(retired), `retired ${retired} tool stays off the MCP surface`);
   }
-  const releaseDelta = JSON.parse(readText('tests/fixtures/mcp-release-delta-0.12.0.json'));
+  const releaseDelta = JSON.parse(readText('tests/fixtures/mcp-release-delta-0.95.0.json'));
   const toolCount = checkToolCountDocs({
     rootReadme,
     mcpReadme: packageReadme,
@@ -418,8 +438,9 @@ async function run() {
   const staleCounts = [66, 68, 69, 72, 73].filter((count) => count !== expectedToolCount).join('|');
   const staleClaim = new RegExp(`\\b(?:${staleCounts})(?:-tool| MCP| granular| registered| tools| Tools| available)|\\b(?:${staleCounts}) <(?:span|x)\\b[^>]*>MCP|\\((?:${staleCounts}) tools\\)|Tools \\((?:${staleCounts}) Total\\)`, 'u');
   const withoutReleaseNotes = (text) => text.replace(/<trans-unit id="releaseNotes\.[^"]*"[\s\S]*?<\/trans-unit>/gu, '');
+  const withoutReleaseHistory = (text) => text.replace(/^- \[Release notes\]\([^)\n]*\):[^\n]*$/gmu, '');
   for (const [name, content] of liveToolCountSources) {
-    assert(!staleClaim.test(name.startsWith('showcase locale ') ? withoutReleaseNotes(content) : content),
+    assert(!staleClaim.test(name.startsWith('showcase locale ') ? withoutReleaseNotes(content) : withoutReleaseHistory(content)),
       `${name} contains no stale ${staleCounts.replace(/\|/gu, '/')}-tool surface claim`);
   }
 
@@ -443,7 +464,7 @@ async function run() {
   for (const [name, content] of liveToolCountSources) {
     if (contractSources.has(name)) continue;
     if (!name.startsWith('showcase locale ')) {
-      const counts = claimedCounts(content);
+      const counts = claimedCounts(withoutReleaseHistory(content));
       assert(counts.length > 0 || sourcesWithoutClaims.has(name),
         `${name} still states a tool count the check can read`);
       assert(counts.every((count) => count === expectedToolCount),
@@ -487,7 +508,7 @@ async function run() {
     const syntheticBuilt = [...Array.from({ length: 72 }, (_, index) => `tool_${index}`), 'settings'];
     const syntheticCase = (name, docsOptions, mcpVersion, expectation) => {
       const docs = syntheticToolCountDocs(docsOptions);
-      const result = checkToolCountDocs({ ...docs, builtToolNames: syntheticBuilt, manifest: releaseDelta, mcpVersion });
+      const result = checkToolCountDocs({ ...docs, builtToolNames: syntheticBuilt, manifest: { release: '0.12.0', addedTools: ['settings'] }, mcpVersion });
       if (expectation.ok) {
         assert(result.ok && result.state === expectation.state && result.expected === expectation.expected,
           `${name} (state: ${result.state}, expected: ${result.expected}, errors: ${result.errors.join('; ') || 'none'})`);
@@ -526,7 +547,9 @@ async function run() {
 
   console.log('\n--- cli output parity ---');
   const helpOutput = runCommand('node mcp/build/index.js help');
-  const installOutput = runCommand('node mcp/build/index.js install');
+  // A bare install also sets up FSB's local helper (native messaging host).
+  // Its dry run prints the same banner and usage and changes nothing.
+  const installOutput = runCommandInTemporaryHome('node mcp/build/index.js install --dry-run');
   assert(helpOutput.includes(`FSB MCP Server ${canonicalVersion}`), 'help output prints canonical MCP version');
   assert(installOutput.includes(`FSB MCP Server ${canonicalVersion}`), 'install output prints canonical MCP version');
 
@@ -818,6 +841,19 @@ async function run() {
   assert(
     JSON.stringify(manifest.background) === JSON.stringify({ service_worker: 'background.js' }),
     'background service-worker declaration remains unchanged',
+  );
+  // The vault's Argon2 runs as WebAssembly, which Chromium's default MV3
+  // policy ("script-src 'self';") blocks. 'wasm-unsafe-eval' allows only
+  // WebAssembly compilation; eval and remote code stay blocked.
+  assert(
+    JSON.stringify(manifest.content_security_policy)
+      === JSON.stringify({ extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';" }),
+    'extension-page CSP adds only WebAssembly to the MV3 default',
+  );
+  assert(
+    !/'unsafe-eval'|'unsafe-inline'/.test(JSON.stringify(manifest.content_security_policy))
+      && !Object.prototype.hasOwnProperty.call(manifest, 'sandbox'),
+    "extension CSP allows neither 'unsafe-eval' nor 'unsafe-inline', and declares no sandbox pages",
   );
   assert(
     JSON.stringify(manifest.content_scripts) === JSON.stringify(prePhase61ContentScripts),

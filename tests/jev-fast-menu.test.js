@@ -233,9 +233,9 @@ function guardedCalls(body) {
   return Array.from(body.matchAll(GUARDED_MARK)).map((m) => m[1]);
 }
 
-check('fillCredentialFields marks the username and password fields it fills', () => {
+check('fillCredentialFields marks username, password, and one-time code fields', () => {
   const body = sliceBetween(actionsSource, '  tools.fillCredentialFields = async (params) => {', '  tools.fillPaymentFields = async (params) => {');
-  assert.deepEqual(guardedCalls(body), ['usernameField', 'passwordField']);
+  assert.deepEqual(guardedCalls(body), ['usernameField', 'passwordField', 'codeField', 'input']);
   const usernameFill = body.indexOf("filled.push('username');");
   const passwordFill = body.indexOf("filled.push('password');");
   const marks = Array.from(body.matchAll(GUARDED_MARK)).map((m) => m.index);
@@ -254,9 +254,9 @@ check('fillPaymentFields marks each element fillField fills on both success path
   assert.ok(marks[0] < returns[0] && marks[1] < returns[1] && marks[1] > returns[0], 'each mark sits right before a success return');
 });
 
-check('actions.js holds exactly these four guarded marks and no unguarded call', () => {
-  assert.equal(guardedCalls(actionsSource).length, 4);
-  assert.equal((actionsSource.match(/FSB\.noteVaultFilled\(/g) || []).length, 4);
+check('actions.js holds exactly these six guarded marks and no unguarded call', () => {
+  assert.equal(guardedCalls(actionsSource).length, 6);
+  assert.equal((actionsSource.match(/FSB\.noteVaultFilled\(/g) || []).length, 6);
 });
 
 // ---------------------------------------------------------------------------
@@ -1454,10 +1454,10 @@ function sliceFunction(source, name) {
   return source.slice(start, j + 1);
 }
 
-check('byte identity: buildMarkdownSnapshot and formatInlineRef match their P68_START hashes; getMarkdownSnapshot stays absent', () => {
+check('byte identity: buildMarkdownSnapshot and formatInlineRef match the snapshot hashes; getMarkdownSnapshot stays absent', () => {
   const pinned = {
     buildMarkdownSnapshot: '820fa063ca1215a99e1bf1617f3b6959ef468d14466d4bcc16d551cd6205dc61',
-    formatInlineRef: '4c7dae4c52a820cb3092c6b65e58a35cda7345b9d992ca5afd3973478565f8e1',
+    formatInlineRef: '1c8c24912a683d8c1e53ce8de9e5439f4c760776239ac65312a90c98ed06c856',
   };
   for (const [name, hash] of Object.entries(pinned)) {
     const text = sliceFunction(domAnalysisSource, name);

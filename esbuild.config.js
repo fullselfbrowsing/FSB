@@ -54,7 +54,6 @@ const fs = require('fs');
 
 const REPO_ROOT = __dirname;
 const SRC_ROOT = path.join(REPO_ROOT, 'extension');
-const SHOWCASE_ROOT = path.join(REPO_ROOT, 'showcase');
 const OUT_ROOT = path.join(REPO_ROOT, 'extension', 'dist');
 
 /**
@@ -171,11 +170,15 @@ const ENTRIES = [
     optional: true, // canvas-interceptor.js is small + may not always be present
   },
   {
-    name: 'content-phantom-stream-capture',
-    entryPoints: [path.join(SRC_ROOT, 'content', 'phantom-stream-capture-entry.js')],
-    outfile: path.join(SRC_ROOT, 'content', 'phantom-stream-capture.js'),
+    // Session recorder: the PhantomStream capture and recorder modules for the
+    // page-recorder content script. Injected by utils/page-recorder-host.js into
+    // the tabs an automation session acts on; never listed in the always-on
+    // content-script set.
+    name: 'content-page-recorder',
+    entryPoints: [path.join(SRC_ROOT, 'content', 'page-recorder-entry.js')],
+    outfile: path.join(OUT_ROOT, 'content', 'page-recorder-capture.js'),
     format: 'iife',
-    sourcemap: false,
+    sourcemap: false, // D-04: content-script bundles have NO sourcemap
     platform: 'browser',
     target: ['chrome120'],
     bundle: true,
@@ -183,23 +186,12 @@ const ENTRIES = [
     allowOverwrite: true,
   },
   {
-    name: 'ws-phantom-stream-protocol',
-    entryPoints: [path.join(SRC_ROOT, 'ws', 'phantom-stream-protocol-entry.js')],
-    outfile: path.join(SRC_ROOT, 'ws', 'phantom-stream-protocol.js'),
+    // Recording player page: the PhantomStream player for ui/recording-player.html.
+    name: 'ui-recording-player',
+    entryPoints: [path.join(SRC_ROOT, 'ui', 'recording-player-entry.js')],
+    outfile: path.join(OUT_ROOT, 'ui', 'recording-player-kit.js'),
     format: 'iife',
-    sourcemap: false,
-    platform: 'browser',
-    target: ['chrome120'],
-    bundle: true,
-    legalComments: 'none',
-    allowOverwrite: true,
-  },
-  {
-    name: 'showcase-phantom-stream-viewer',
-    entryPoints: [path.join(SHOWCASE_ROOT, 'js', 'phantom-stream-viewer-entry.js')],
-    outfile: path.join(SHOWCASE_ROOT, 'js', 'phantom-stream-viewer.js'),
-    format: 'iife',
-    sourcemap: false,
+    sourcemap: false, // committed output; keep it map-free so nothing points at an ignored file
     platform: 'browser',
     target: ['chrome120'],
     bundle: true,

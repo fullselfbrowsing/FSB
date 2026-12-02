@@ -10,13 +10,14 @@
  * Descriptions are free to change (they are governed by
  * tests/mcp-description-budget.test.js); everything else is frozen.
  *
- * Exactly two differences are tolerated:
+ * Reviewed differences:
  *   - an optional `expect` property on the 28 D-12 tools
  *     (EXPECT_TOOL_NAMES_VERBATIM), never in `required`, with one
  *     byte-identical, closed, flat schema of at most EXPECT_SCHEMA_BYTE_CAP
  *     canonical bytes and no sub-property descriptions;
  *   - the Phase 66.1 `settings` tool, identified by name (never by a total
  *     tool count, D-02);
+ *   - browser and credential arguments and the optional card choice in 0.95.0;
  *   - the three baseline tools 0.11.5 retired (RETIRED_TOOL_NAMES).
  *
  * EXPECT_REQUIRED is true since plan 69-06 published `expect`: every one of
@@ -26,6 +27,7 @@
  */
 
 const path = require('path');
+const releaseDelta = require('./fixtures/mcp-release-delta-0.95.0.json');
 const { pathToFileURL } = require('url');
 
 const EXPECT_REQUIRED = true;
@@ -85,7 +87,7 @@ function hasOwn(object, key) {
   const settingsTool = current.find((tool) => tool.name === h.SETTINGS_TOOL_NAME);
   if (settingsTool) console.log('  settings present (Phase 66.1), excluded by name');
   else console.log('  settings absent from the current build');
-  const currentNames = current.map((tool) => tool.name).filter((name) => name !== h.SETTINGS_TOOL_NAME);
+  const currentNames = current.map((tool) => tool.name).filter((name) => !releaseDelta.addedTools.includes(name));
   const missing = [...baselineNames].filter((name) => !currentNames.includes(name));
   const extra = currentNames.filter((name) => !baselineNames.has(name));
   const unexpectedMissing = missing.filter((name) => !h.RETIRED_TOOL_NAMES.includes(name));
@@ -93,7 +95,7 @@ function hasOwn(object, key) {
     'the 8a058bdf names missing from the current build are exactly the 0.11.5 retirements'
       + ` (missing: ${missing.join(', ') || 'none'})`);
   check(unexpectedMissing.length === 0 && extra.length === 0,
-    'current tool names minus settings equal the 8a058bdf baseline names minus the retired tools'
+    'current tool names minus reviewed additions equal the 8a058bdf baseline names minus the retired tools'
       + (unexpectedMissing.length ? `; missing: ${unexpectedMissing.join(', ')}` : '')
       + (extra.length ? `; unexpected: ${extra.join(', ')}` : ''));
   check(new Set(currentNames).size === currentNames.length, 'current tool names are unique');
@@ -123,7 +125,20 @@ function hasOwn(object, key) {
     if (required.includes('expect')) check(false, `${name}: \`expect\` must never be in required`);
 
     const actualShape = h.canonicalJson(projection);
-    const expectedShape = h.canonicalJson(h.projectShape(baselineTool));
+    const expected = h.projectShape(baselineTool);
+    for (const key of ['browser', 'credential_id']) {
+      if (releaseDelta.addedOptionalProperties[key].includes(name)) {
+        expected.inputSchema.properties[key] = { type: 'string', ...(key === 'credential_id' ? { maxLength: 140 } : {}) };
+      }
+    }
+    if (name === 'list_tabs') {
+      expected.inputSchema.additionalProperties = false;
+    }
+    if (name === 'use_payment_method') {
+      expected.inputSchema.properties.payment_method_id = { type: 'string', maxLength: 140 };
+      delete expected.inputSchema.required;
+    }
+    const expectedShape = h.canonicalJson(expected);
     if (actualShape === expectedShape) {
       matched++;
     } else {

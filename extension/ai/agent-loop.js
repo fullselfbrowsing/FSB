@@ -93,6 +93,9 @@ var _al_getGoalProgressOverrideThreshold = (typeof getGoalProgressOverrideThresh
 // Resolve references for both Chrome (globals) and Node (require)
 // Use var throughout to avoid const/let redeclaration errors in importScripts shared scope
 var _al_TOOL_REGISTRY = (typeof TOOL_REGISTRY !== 'undefined') ? TOOL_REGISTRY : (_al_toolDefs?.TOOL_REGISTRY || []);
+// Autopilot's saved-card tools, kept out of TOOL_REGISTRY so the MCP server
+// never registers them (tool-definitions.js AUTOPILOT_VAULT_TOOLS).
+var _al_AUTOPILOT_VAULT_TOOLS = (typeof AUTOPILOT_VAULT_TOOLS !== 'undefined') ? AUTOPILOT_VAULT_TOOLS : (_al_toolDefs?.AUTOPILOT_VAULT_TOOLS || []);
 var _formatToolsForProvider = (typeof formatToolsForProvider !== 'undefined') ? formatToolsForProvider : (_al_adapter?.formatToolsForProvider || (() => []));
 var _parseToolCalls = (typeof parseToolCalls !== 'undefined') ? parseToolCalls : (_al_adapter?.parseToolCalls || (() => []));
 var _formatToolResult = (typeof formatToolResult !== 'undefined') ? formatToolResult : (_al_adapter?.formatToolResult || (() => ({})));
@@ -151,6 +154,24 @@ var _al_normalizeProviderBaseUrl = (typeof normalizeProviderBaseUrl !== 'undefin
       if (!/^https?:\/\//i.test(url)) url = 'http://' + url;
       return url;
     });
+
+// The secret values FSB filled into a tab (a password, a one-time code, a
+// card number or security code; vault/secret-registry.js) are left out of
+// what reaches the model: each tool result as scrubbed for the tab it ran
+// on, before it joins the conversation (and its stored copy), and the
+// request's conversation once more, with every live value, as it leaves
+// (_al_scrubRequest: tool schemas, roles, ids and tool names stay as they
+// are).
+function _al_scrubSecrets(tabId, value) {
+  var registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
+  return registry && typeof registry.scrub === 'function' ? registry.scrub(tabId, value) : value;
+}
+
+function _al_scrubRequest(body) {
+  var registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
+  if (registry && typeof registry.scrubRequest === 'function') return registry.scrubRequest(body);
+  return _al_scrubSecrets(null, body);
+}
 
 // Phase 156-158 module references
 var _al_estimateCost = (typeof estimateCost !== 'undefined') ? estimateCost : (_al_costTracker?.estimateCost || function() { return 0; });
@@ -718,13 +739,14 @@ function buildTurnMessages(session) {
 // ---------------------------------------------------------------------------
 
 /**
- * Get all tool definitions suitable for sending to the AI provider.
+ * Get all tool definitions suitable for sending to the AI provider: the
+ * shared TOOL_REGISTRY plus the autopilot-only AUTOPILOT_VAULT_TOOLS.
  * Strips internal routing metadata (_route, _readOnly, _contentVerb, _cdpVerb).
  *
  * @returns {Array<{name: string, description: string, inputSchema: Object}>}
  */
 function getPublicTools() {
-  return _al_TOOL_REGISTRY.map(t => ({
+  return _al_TOOL_REGISTRY.concat(_al_AUTOPILOT_VAULT_TOOLS).map(t => ({
     name: t.name,
     description: t.description,
     inputSchema: t.inputSchema
@@ -782,6 +804,7 @@ CRITICAL RULES:
 - For Google Sheets entry: use fill_sheet tool with startCell and csvData parameters.
 - When on Google Sheets, call fill_sheet directly. Do NOT interact with Tables sidebar or any overlays.
 - Two capability tools exist for authenticated first-party actions: search_capabilities (find catalog capabilities for the current tab's site, including readinessStatus) and invoke_capability (run a verified t1-ready slug, or return a typed pending/fallback reason for guarded/catalog-tail slugs). Prefer t1-ready capability hits over DOM tools for first-party authenticated actions on the current origin; fall back to the DOM tools (click, type_text, read_page, etc.) when no t1-ready capability matches. If invoke_capability returns a reason of RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING, or RECIPE_EXPIRED, do NOT report failure and do NOT abandon the task: complete the SAME task using the DOM tools (run_task, click, type_text, read_page, get_page_snapshot, get_site_guide) on the current origin instead.
+- Saved payment cards are reachable only through list_payment_methods and fill_payment_method, and the user approves every card fill in FSB's side panel. Never ask for a card number or security code, and never type a saved card's details yourself. If fill_payment_method fails with payment_not_approved, do not retry it or fill the card another way.
 - Execute autonomously. Do not ask the user questions.`;
 }
 
@@ -1143,6 +1166,7 @@ async function callProviderWithTools(providerInstance, model, apiKey, messages, 
   }
 
   requestBody = _al_normalizeProviderChatRequest(providerKey, model, requestBody);
+  requestBody = _al_scrubRequest(requestBody);
 
   // Phase 7 (FINT-09): Lattice provider bridge is the UNCONDITIONAL
   // provider call path. The Phase 6 feature flag has been removed; the
@@ -1274,7 +1298,6 @@ async function _findLatestSnapshot(sessionId) {
  * @param {Map} options.activeSessions - Map of sessionId -> session object
  * @param {Function} options.persistSession - (sessionId, session) => Promise<void>
  * @param {Function} options.sendSessionStatus - (tabId, statusData) => Promise<void>
- * @param {Function} options.broadcastDashboardProgress - (session) => void
  * @param {Function} options.endSessionOverlays - (session, reason) => Promise<void>
  * @param {Function} options.startKeepAlive - () => void
  * @param {Function|null} options.executeCDPToolDirect - CDP handler callback
@@ -1470,7 +1493,6 @@ async function runAgentIteration(sessionId, options) {
   var activeSessions = options.activeSessions;
   var persist = options.persistSession;
   var sendStatus = options.sendSessionStatus;
-  var broadcastDashboardProgress = options.broadcastDashboardProgress;
   var endSessionOverlays = options.endSessionOverlays;
   var cleanupSession = options.cleanupSession;
   var executeCDPToolDirect = options.executeCDPToolDirect;
@@ -1687,6 +1709,10 @@ async function runAgentIteration(sessionId, options) {
     notifySidepanel(sid, sess, terminal);
     // Give the final overlay state a moment to render before cleanup clears it.
     await sleep(900);
+    // The page recording ends after that final frame (cleanupSession repeats this).
+    if (globalThis.FsbPageRecorderHost) {
+      try { await globalThis.FsbPageRecorderHost.finalizeAutopilotSession(sid); } catch (_recErr) { /* best-effort */ }
+    }
     // cleanupSession removes from activeSessions, persistent storage, and sends overlay cleanup
     if (typeof cleanupSession === 'function') {
       try { await cleanupSession(sid); } catch (_e) { /* non-fatal */ }
@@ -1906,12 +1932,23 @@ async function runAgentIteration(sessionId, options) {
     }
   }
 
-  // e. Broadcast dashboard progress
-  if (typeof broadcastDashboardProgress === 'function') {
-    broadcastDashboardProgress(session);
-  }
-
   try {
+    // e2. Autopilot sign-in (background.js fsbAutopilotSignIn): with Enable
+    // Auto-Login on, a login page is signed in to before the model is
+    // asked. A login saved in the FSB vault fills, or the side panel asks
+    // the user. The model gets a note when FSB signed in, never a secret.
+    if (typeof options.signInOnLoginPage === 'function') {
+      var signInNote = '';
+      try {
+        signInNote = await options.signInOnLoginPage(sessionId, session);
+      } catch (signInError) {
+        console.warn('[AgentLoop] Sign-in step failed (non-fatal):', signInError && signInError.message);
+      }
+      // The run may have stopped while the side panel asked the user.
+      if (activeSessions.get(sessionId) !== session || session.status !== 'running') return;
+      if (signInNote) session.messages.push({ role: 'user', content: String(signInNote) });
+    }
+
     // f. Get provider settings from cached session config
     var providerKey = session.providerConfig.providerKey;
     var model = session.providerConfig.model;
@@ -2210,11 +2247,6 @@ async function runAgentIteration(sessionId, options) {
       }
       await finalizeSession(sessionId, session, terminalOutcome);
 
-      // Broadcast completion
-      if (typeof broadcastDashboardProgress === 'function') {
-        broadcastDashboardProgress(session);
-      }
-
       // Do NOT schedule next iteration -- AI decided to stop
       return;
     }
@@ -2294,6 +2326,10 @@ async function runAgentIteration(sessionId, options) {
     for (var ci = 0; ci < toolCalls.length; ci++) {
       var call = toolCalls[ci];
       var result;
+      // Tab whose page recording saw this call start; its end is noted there.
+      var pageRecordingTabId = null;
+      // The tab this call runs on, before a tab tool moves the run.
+      var callTabId = session.tabId;
 
       // Malformed/truncated JSON arguments (flagged by parseToolCalls): do NOT
       // execute. Return a paired error result so the assistant tool_calls
@@ -2747,13 +2783,35 @@ async function runAgentIteration(sessionId, options) {
             openerTabId: actionOpenerTabId
           });
         }
+        // Page recording: mark the action on the tab it targets. The first
+        // action on a tab starts that tab's recording (best-effort).
+        if (globalThis.FsbPageRecorderHost) {
+          try {
+            await globalThis.FsbPageRecorderHost.noteActionStart({
+              driver: 'autopilot',
+              sessionId: sessionId,
+              tabId: actionOpenerTabId,
+              actionId: call.id || null,
+              tool: call.name,
+              reason: call.name
+            });
+          } catch (_recErr) { /* recording never blocks an action */ }
+          pageRecordingTabId = actionOpenerTabId;
+        }
         try {
           result = await _executeTool(call.name, call.args, actionOpenerTabId, {
             animateActionIcon: session.animatedActionHighlights,
             cdpHandler: executeCDPToolDirect
               ? function(verb, params, tabId) { return executeCDPToolDirect({ tool: verb, params: params }, tabId); }
               : null,
-            dataHandler: handleDataTool
+            // A card fill the user approves after this run stopped does nothing.
+            stillRunning: function() {
+              var live = activeSessions.get(sessionId);
+              return !!live && live.status === 'running';
+            },
+            dataHandler: handleDataTool,
+            // Side-panel rows a tool posts (vault outcomes) name their session.
+            sessionId: sessionId
           });
         } finally {
           if (spawnIntentToken && spawnProvenance
@@ -2833,7 +2891,21 @@ async function runAgentIteration(sessionId, options) {
         }
       }
 
+      result = _al_scrubSecrets(callTabId, result);
       toolResults.push({ callId: call.id, name: call.name, result: result });
+      // Only a call that noted a start notes an end, on the tab it started on:
+      // report_progress never starts one, and open_tab / switch_tab have
+      // already moved session.tabId to the new tab by now.
+      if (globalThis.FsbPageRecorderHost && pageRecordingTabId !== null) {
+        try {
+          globalThis.FsbPageRecorderHost.noteActionEnd({
+            tabId: pageRecordingTabId,
+            actionId: call.id || null,
+            tool: call.name,
+            success: !(result && result.success === false)
+          });
+        } catch (_recErr) { /* best-effort */ }
+      }
 
       // Phase 10 FINT-17/FINT-18 -- record autopilot dispatch row with
       // driving-model attribution (CONTEXT D-04). Fires AFTER toolResults.push
@@ -2920,7 +2992,7 @@ async function runAgentIteration(sessionId, options) {
       }
     }
 
-    // m2. Update session progress fields for dashboard broadcast (PROG-03)
+    // m2. Update session progress fields
     session.currentTool = toolResults.length > 0 ? toolResults[toolResults.length - 1].name : null;
     if (!session.lastAiReasoning) session.lastAiReasoning = null; // Reset if not set by report_progress
 
@@ -3088,16 +3160,12 @@ async function runAgentIteration(sessionId, options) {
       }
     }
 
-    // o2. Broadcast updated progress to dashboard (includes cost from session.totalCost)
+    // o2. Refresh the page overlay with the post-iteration phase and detail
     var postIterationPhase = lastNonProgressToolCall ? 'acting' : 'thinking';
     var postIterationDetail = lastNonProgressToolCall
       ? describeToolCall(lastNonProgressToolCall.name, lastNonProgressToolCall.args)
       : session.lastAiReasoning;
     await refreshCanonicalOverlay(postIterationPhase, postIterationDetail);
-
-    if (typeof broadcastDashboardProgress === 'function') {
-      broadcastDashboardProgress(session);
-    }
 
     // o. Persist session state after every iteration (per SAFE-04, D-09)
     await persist(sessionId, session);

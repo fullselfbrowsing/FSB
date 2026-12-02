@@ -21,6 +21,7 @@ function region(startMarker, endMarker) {
 }
 
 const SOURCE = [
+  background.match(/^const FSB_LOGIN_ANSWER_PORT = .*;$/m)[0],
   region('const contentScriptKnownEmptyTabs = new Map();', '\n// Listen for persistent port connections from content scripts'),
   region('chrome.runtime.onConnect.addListener((port) => {', '\n// Clear content script state on navigation'),
   region('chrome.webNavigation.onCommitted.addListener((details) => {', '\nchrome.tabs.onUpdated.addListener('),

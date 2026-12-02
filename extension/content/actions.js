@@ -295,6 +295,7 @@ const TOGGLE_STATE_ATTRIBUTES = ['aria-checked', 'aria-pressed', 'aria-selected'
  * does not live on the clicked element itself: the control of a clicked label,
  * the details element of a clicked summary, or the nearest toggle-like ancestor
  * of a clicked child (for example the text span inside a role="switch" row).
+ * A label with no control holds no state, so the search goes on past it.
  * @param {Element} element - The clicked element
  * @returns {Element|null} The associated state element, or null when there is none
  */
@@ -304,7 +305,7 @@ function getAssociatedStateElement(element) {
     for (let depth = 0; node && depth <= 5; depth++, node = node.parentElement) {
       if (node.tagName === 'LABEL') {
         const control = node.control;
-        return control && control !== element ? control : null;
+        if (control) return control !== element ? control : null;
       }
       if (node.tagName === 'SUMMARY' && node.parentElement && node.parentElement.tagName === 'DETAILS') {
         return node.parentElement;
@@ -339,6 +340,17 @@ function describeToggleState(el) {
   }
 }
 
+// Action results carry these states back (a click's verification.preState
+// and postState), so a field whose value FSB's reads hide (content/utils.js
+// isSecretField: a password box, a field the page draws as dots) shows
+// its value as [hidden] in them. detectChanges compares the real values,
+// which stay here and never leave the content script.
+const secretStateValues = new WeakMap();
+
+function stateValue(elementState) {
+  return secretStateValues.has(elementState) ? secretStateValues.get(elementState) : elementState.value;
+}
+
 /**
  * Captures comprehensive state before/after an action for verification
  * @param {Element|null} element - The element being acted upon (null for page-level actions)
@@ -359,11 +371,13 @@ function captureActionState(element, actionType) {
 
   // Element-specific state (if element provided)
   if (element && element.isConnected) {
+    const value = element.value !== undefined ? element.value : null;
+    const secret = typeof FSB.isSecretField === 'function' && FSB.isSecretField(element);
     state.element = {
       exists: true,
       tagName: element.tagName,
       className: FSB.getClassName(element),
-      value: element.value !== undefined ? element.value : null,
+      value: secret && value ? (FSB.HIDDEN_VALUE || '[hidden]') : value,
       textContent: element.isContentEditable ? (element.textContent || '').substring(0, 500) : null,
       checked: element.checked !== undefined ? element.checked : null,
       selectedIndex: element.selectedIndex !== undefined ? element.selectedIndex : null,
@@ -381,6 +395,7 @@ function captureActionState(element, actionType) {
       // State of an associated control (label target, details, toggle-like ancestor)
       controlState: describeToggleState(getAssociatedStateElement(element))
     };
+    if (secret) secretStateValues.set(state.element, value);
 
     // For click actions, capture related elements that might change
     if (actionType === 'click' || actionType === 'hover') {
@@ -484,7 +499,7 @@ function detectChanges(preState, postState) {
   // Element-specific changes (only if element exists in both states)
   if (preState.element.exists && postState.element.exists) {
     changes.classChanged = preState.element.className !== postState.element.className;
-    changes.valueChanged = preState.element.value !== postState.element.value;
+    changes.valueChanged = stateValue(preState.element) !== stateValue(postState.element);
     changes.textContentChanged = preState.element.textContent !== postState.element.textContent;
     changes.checkedChanged = preState.element.checked !== postState.element.checked;
     changes.selectedIndexChanged = preState.element.selectedIndex !== postState.element.selectedIndex;
@@ -3228,6 +3243,13 @@ const tools = {
       // Capture pre-state for verification
       const preState = captureActionState(element, 'type');
       mutationAttempted = true;
+      // A password box, or a field the page draws as dots: the text this
+      // tool reports back shows it no more than FSB's other reads do
+      // (content/utils.js readableValue). A value FSB filled from the vault
+      // is left out of the result wherever it shows (vault/secret-registry.js).
+      const secretField = typeof FSB.isSecretField === 'function' && FSB.isSecretField(element);
+      const reportedText = (text) => (secretField && typeof text === 'string' && text !== ''
+        ? (FSB.HIDDEN_VALUE || '[hidden]') : text);
 
     if (element) {
       // Check if it's a valid input element with enhanced contenteditable detection
@@ -3673,9 +3695,9 @@ const tools = {
             error: mayHaveExecuted
               ? 'Editable text changed but did not match the requested text. Inspect it before retrying.'
               : 'The editable field did not accept the text.',
-            expectedValue: expected,
-            actualValue: observed,
-            final_text: observed
+            expectedValue: reportedText(expected),
+            actualValue: reportedText(observed),
+            final_text: reportedText(observed)
           };
         }
       }
@@ -3700,9 +3722,9 @@ const tools = {
             ? 'Text insertion was attempted but could not be verified. Inspect the field before retrying.'
             : 'The field did not accept the requested text.',
           typed: params.text,
-          actualValue: insertionCheck,
-          expectedValue,
-          final_text: insertionCheck
+          actualValue: reportedText(insertionCheck),
+          expectedValue: reportedText(expectedValue),
+          final_text: reportedText(insertionCheck)
         };
       }
 
@@ -3775,8 +3797,8 @@ const tools = {
         return {
           success: true,
           typed: params.text,
-          final_text: finalCheck,
-          actualValue: finalCheck,
+          final_text: reportedText(finalCheck),
+          actualValue: reportedText(finalCheck),
           selector: currentSelector,
           hadEffect: true,
           insertionSuccess: true,
@@ -3830,8 +3852,8 @@ const tools = {
           reason: verification.reason,
           changes: verification.changes
         },
-        actualValue: finalCheck,
-        final_text: finalCheck,
+        actualValue: reportedText(finalCheck),
+        final_text: reportedText(finalCheck),
         pressedEnter: !!params.pressEnter,
         clickedFirst: !shouldSkipClick,
         focused: element.getRootNode().activeElement === element,
@@ -3840,11 +3862,11 @@ const tools = {
         insertionSuccess: isContentEditable ? insertionSuccess : true,
         amazonSpecific: isAmazonSearch,
         validationPassed: true,
-        finalTextContent: finalCheck,
+        finalTextContent: reportedText(finalCheck),
         elementInfo: {
           tag: element.tagName,
           type: isInput ? element.type : 'contenteditable',
-          previousValue: previousValue.substring(0, 20),
+          previousValue: reportedText(previousValue.substring(0, 20)),
           name: element.name || element.id || FSB.getClassName(element),
           contentEditable: isContentEditable,
           ariaLabel: element.getAttribute('aria-label'),
@@ -5143,13 +5165,19 @@ const tools = {
       selection.addRange(range);
 
       const selectedText = selection.toString();
+      // The element's whole text, as its nodes hold it and as it is drawn,
+      // is for the service worker alone: it hides the selection when that
+      // text shows a value FSB filled, and drops this field
+      // (vault/secret-registry.js scrubSelection).
+      const shownText = typeof element.innerText === 'string' ? element.innerText : '';
       return {
         success: true,
         selectedText,
         startOffset: clampedStart,
         endOffset: clampedEnd,
         totalLength: totalText.length,
-        selector
+        selector,
+        containerText: shownText && shownText !== totalText ? [totalText, shownText] : [totalText]
       };
     } catch (error) {
       return { success: false, error: error.message || 'Text range selection failed', selector };
@@ -5458,7 +5486,8 @@ const tools = {
   getText: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
     if (element) {
-      const textValue = element.innerText || element.textContent || element.value || '';
+      const fieldValue = typeof FSB.readableValue === 'function' ? FSB.readableValue(element) : element.value;
+      const textValue = element.innerText || element.textContent || fieldValue || '';
       return { success: true, text: textValue, value: textValue };
     }
     return { success: false, error: 'Element not found' };
@@ -5505,13 +5534,27 @@ const tools = {
 
   getAttribute: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
-    if (element) { return { success: true, attribute: params.attribute, value: element.getAttribute(params.attribute) }; }
+    if (element) {
+      let value = element.getAttribute(params.attribute);
+      // A page may mirror a secret field's value into its attributes
+      // (content/utils.js readableAttribute).
+      if (value && typeof FSB.readableAttribute === 'function') {
+        value = FSB.readableAttribute(element, params.attribute, value);
+      }
+      return { success: true, attribute: params.attribute, value };
+    }
     return { success: false, error: 'Element not found' };
   },
 
   setAttribute: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
-    if (element) { element.setAttribute(params.attribute, params.value); return { success: true, attribute: params.attribute, value: params.value }; }
+    if (element) {
+      // The service worker refuses this first on a field holding a value
+      // FSB filled from the vault (vault/secret-registry.js
+      // attributeWriteRefusal).
+      element.setAttribute(params.attribute, params.value);
+      return { success: true, attribute: params.attribute, value: params.value };
+    }
     return { success: false, error: 'Element not found' };
   },
 
@@ -6431,12 +6474,84 @@ const tools = {
   // =========================================================================
   // VAULT FILL: fillCredentialFields -- fill login form using classified inputs
   // Uses FSB.inferElementPurpose to detect credential-input fields by role/intent.
-  // Params: { username, password } -- decrypted values from background vault lookup.
+  // Params: { username, password, oneTimeCode } -- from the FSB vault, or typed
+  // by the user in FSB's sheet, sent by the background; any of them may be
+  // empty. One-time codes go into autocomplete="one-time-code" inputs or
+  // OTP-looking fields, including split one-digit boxes.
   // Returns: { success, filled, fieldsFound } or { success: false, error }.
   // =========================================================================
+  const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|passcode|login.?code|sign.?in.?code)([^a-z]|$)/i;
+  const OTP_EXCLUDE_PATTERN = /cvv|cvc|csc|card|cc-|zip|postal|phone|promo|coupon|gift/i;
+
+  // The background resolved these values for one origin. If the tab navigated
+  // before this message landed, this is another document: refuse before any
+  // value touches the page. A missing origin is refused too.
+  function fillOriginRefusal(params, errorCode) {
+    const expected = params && typeof params.expectedOrigin === 'string' ? params.expectedOrigin : '';
+    if (expected && expected === window.location.origin) return null;
+    return { success: false, errorCode, error: 'The page changed before the fill; nothing was filled' };
+  }
+
+  function credentialSetValue(element, value) {
+    element.focus();
+    const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    if (setter) setter.call(element, value);
+    else element.value = value;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+    return element.value === value;
+  }
+
+  function isOneTimeCodeInput(input) {
+    const type = (input.getAttribute('type') || 'text').toLowerCase();
+    if (!['text', 'tel', 'number', 'password', ''].includes(type)) return false;
+    const autocomplete = (input.getAttribute('autocomplete') || '').toLowerCase();
+    if (autocomplete.includes('one-time-code')) return true;
+    if (autocomplete.startsWith('cc-')) return false;
+    // A page that marks the field as its password is believed over its label
+    // ("Passcode", "Security code").
+    if (autocomplete.includes('current-password') || autocomplete.includes('new-password')) return false;
+    const descriptor = [
+      input.name, input.id, input.getAttribute('placeholder'),
+      input.getAttribute('aria-label'), input.getAttribute('data-testid'),
+      input.labels && input.labels[0] ? input.labels[0].textContent : ''
+    ].filter(Boolean).join(' ');
+    return OTP_FIELD_PATTERN.test(descriptor) && !OTP_EXCLUDE_PATTERN.test(descriptor);
+  }
+
+  // Nearest ancestor holding every box, a few levels up at most. Boxes may be
+  // siblings or each sit in its own wrapper element.
+  const SPLIT_CODE_MAX_DEPTH = 4;
+  function splitCodeContainer(group) {
+    let node = group[0].parentElement;
+    for (let depth = 0; node && depth < SPLIT_CODE_MAX_DEPTH; depth += 1) {
+      if (node === document.body || node === document.documentElement) return null;
+      if (group.every((input) => node.contains(input))) return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  // Split code boxes: several visible, adjacent maxlength=1 inputs.
+  function findSplitCodeInputs(inputs, length) {
+    const singles = inputs.filter((input) => input.offsetParent && Number(input.getAttribute('maxlength')) === 1
+      && ['text', 'tel', 'number', 'password', ''].includes((input.getAttribute('type') || 'text').toLowerCase()));
+    if (singles.length < length) return null;
+    for (let start = 0; start + length <= singles.length; start += 1) {
+      const group = singles.slice(start, start + length);
+      if (splitCodeContainer(group)) return group;
+    }
+    return null;
+  }
+
   tools.fillCredentialFields = async (params) => {
-    const { username, password } = params;
-    if (!username && !password) {
+    const refusal = fillOriginRefusal(params, 'page_changed');
+    if (refusal) return refusal;
+    const username = params && params.username ? String(params.username) : '';
+    const password = params && params.password ? String(params.password) : '';
+    const oneTimeCode = params && /^\d{4,10}$/.test(String(params.oneTimeCode || '')) ? String(params.oneTimeCode) : '';
+    if (!username && !password && !oneTimeCode) {
       return { success: false, error: 'No credentials provided' };
     }
 
@@ -6444,9 +6559,16 @@ const tools = {
     const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"])'));
     let usernameField = null;
     let passwordField = null;
+    let codeField = null;
 
     for (const input of inputs) {
       if (!input.offsetParent && input.type !== 'password') continue; // skip invisible (except password which may be in visible form)
+      // Only with a code to fill: otherwise a password box labelled
+      // "Passcode" would be set aside and never get the password.
+      if (oneTimeCode && !codeField && input.offsetParent && isOneTimeCodeInput(input)) {
+        codeField = input;
+        continue;
+      }
       const classification = FSB.inferElementPurpose(input);
       if (!classification) continue;
 
@@ -6463,28 +6585,46 @@ const tools = {
     const filled = [];
 
     if (usernameField && username) {
-      usernameField.focus();
-      usernameField.value = username;
-      usernameField.dispatchEvent(new Event('input', { bubbles: true }));
-      usernameField.dispatchEvent(new Event('change', { bubbles: true }));
+      credentialSetValue(usernameField, username);
       filled.push('username');
       if (typeof FSB.noteVaultFilled === 'function') FSB.noteVaultFilled(usernameField);
     }
 
     if (passwordField && password) {
-      passwordField.focus();
-      passwordField.value = password;
-      passwordField.dispatchEvent(new Event('input', { bubbles: true }));
-      passwordField.dispatchEvent(new Event('change', { bubbles: true }));
+      credentialSetValue(passwordField, password);
       filled.push('password');
       if (typeof FSB.noteVaultFilled === 'function') FSB.noteVaultFilled(passwordField);
+    }
+
+    let splitCode = null;
+    if (oneTimeCode && !codeField && !passwordField) {
+      splitCode = findSplitCodeInputs(inputs, oneTimeCode.length);
+    }
+    if (oneTimeCode && codeField) {
+      credentialSetValue(codeField, oneTimeCode);
+      if (typeof FSB.noteVaultFilled === 'function') FSB.noteVaultFilled(codeField);
+      filled.push('one-time-code');
+    } else if (oneTimeCode && splitCode) {
+      splitCode.forEach((input, index) => {
+        credentialSetValue(input, oneTimeCode[index]);
+        if (typeof FSB.noteVaultFilled === 'function') FSB.noteVaultFilled(input);
+      });
+      filled.push('one-time-code');
     }
 
     if (filled.length === 0) {
       return { success: false, error: 'No login fields detected on this page' };
     }
 
-    return { success: true, filled, fieldsFound: { username: !!usernameField, password: !!passwordField } };
+    return {
+      success: true,
+      filled,
+      fieldsFound: {
+        username: !!usernameField,
+        password: !!passwordField,
+        oneTimeCode: !!(codeField || splitCode)
+      }
+    };
   };
 
   // =========================================================================
@@ -6495,6 +6635,8 @@ const tools = {
   // Returns: { success, filled, totalFieldsDetected } or { success: false, error }.
   // =========================================================================
   tools.fillPaymentFields = async (params) => {
+    const refusal = fillOriginRefusal(params, 'merchant_changed');
+    if (refusal) return refusal;
     const { cardNumber, cvv, expiryMonth, expiryYear, cardholderName, billingAddress } = params;
 
     const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]), select'));

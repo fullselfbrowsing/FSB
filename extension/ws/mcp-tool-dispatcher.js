@@ -196,6 +196,23 @@ function createMcpRouteError(tool, routeFamily, recoveryHint = MCP_ROUTE_RECOVER
   };
 }
 
+// While FSB's vault sheet asks the user on a tab (a PIN, a login), nothing
+// may click, type or take a screenshot there: the refusal
+// (vault_sheet_open) from vault/vault-fill.js sheetGuard, or null.
+function vaultSheetRefusal(tabId, tool, readOnly) {
+  const vaultFill = typeof globalThis !== 'undefined' ? globalThis.fsbVaultFill : null;
+  if (!vaultFill || typeof vaultFill.sheetGuard !== 'function' || !Number.isFinite(tabId)) return null;
+  return vaultFill.sheetGuard(tabId, tool, readOnly === true);
+}
+
+// What a route returns leaves out every secret value FSB filled into a tab
+// (vault/secret-registry.js), before it is recorded or sent. A route's
+// result is not tied to one tab here, so every live value counts.
+function mcpScrubSecretValues(value) {
+  const registry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+  return registry && typeof registry.scrub === 'function' ? registry.scrub(null, value) : value;
+}
+
 function createMcpInvalidParamsError(tool, error, extra = {}) {
   const routeFamily = extra.routeFamily || 'browser';
   const rest = { ...extra };
@@ -721,7 +738,7 @@ async function dispatchMcpToolRoute({ tool, params = {}, client = null, tab = nu
   let response = undefined;
   let success = false;
   try {
-    response = await route.handler({
+    response = mcpScrubSecretValues(await route.handler({
       tool,
       params: params || {},
       client,
@@ -729,7 +746,7 @@ async function dispatchMcpToolRoute({ tool, params = {}, client = null, tab = nu
       payload,
       route,
       _mcpMetricsSuppressInner: true
-    });
+    }));
     success = !(response && typeof response === 'object' && response.success === false);
     return response;
   } finally {
@@ -794,7 +811,7 @@ async function dispatchMcpMessageRoute({ type, payload = {}, client = null, mcpM
   try {
     if (typeof route.handler === 'function') {
       try {
-        response = await route.handler({ type, payload: payload || {}, client, mcpMsgId, route });
+        response = mcpScrubSecretValues(await route.handler({ type, payload: payload || {}, client, mcpMsgId, route }));
         success = !(response && typeof response === 'object' && response.success === false);
         return response;
       } catch (error) {
@@ -817,7 +834,7 @@ async function dispatchMcpMessageRoute({ type, payload = {}, client = null, mcpM
     }
 
     try {
-      response = await client[route.helperName](payload || {}, mcpMsgId);
+      response = mcpScrubSecretValues(await client[route.helperName](payload || {}, mcpMsgId));
       success = !(response && typeof response === 'object' && response.success === false);
       return response;
     } catch (error) {
@@ -1105,6 +1122,10 @@ async function handleCaptureScreenshotMessageRoute({ payload = {}, client = null
     if (gateResult) return gateResult;
   }
 
+  // No picture of a tab where FSB's vault sheet is asking the user.
+  const sheetRefusal = vaultSheetRefusal(resolved.tabId, 'capture_screenshot', true);
+  if (sheetRefusal) return sheetRefusal;
+
   let tab;
   try {
     tab = await getChromeTabsApi().get(resolved.tabId);
@@ -1262,6 +1283,46 @@ function isRestrictedMcpUrl(url) {
   if (restrictedPages.some(page => url.startsWith(page))) return true;
   const restrictedProtocols = ['chrome://', 'chrome-extension://', 'moz-extension://', 'edge://', 'about:', 'file://'];
   return restrictedProtocols.some(protocol => url.startsWith(protocol));
+}
+
+// MCP agents automate web pages, never an extension's own pages: a click in
+// FSB's Control Panel would change settings (or grant consent) around the
+// settings tool's rules. chrome.tabs.create/update resolve a relative URL
+// against the extension's origin ('ui/control_panel.html' opens the Control
+// Panel), so a target is judged by the URL Chrome would actually open.
+const MCP_EXTENSION_PAGE_ERROR = 'Extension pages cannot be opened or driven over MCP. '
+  + 'Use the settings tool to read or change FSB settings, and a full https:// URL to open a web page.';
+
+function resolveMcpTargetUrl(raw) {
+  // A blank URL names no page: open_tab falls back to about:blank, and a tab
+  // that has not committed yet reports url '' beside its pendingUrl. Resolved
+  // against the base it would read as the extension's own root.
+  if (typeof raw !== 'string' || raw.trim() === '') return null;
+  let base = 'chrome-extension://invalid/';
+  try {
+    if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
+      base = chrome.runtime.getURL('');
+    }
+  } catch (_e) { /* keep the placeholder base: relative input still resolves to an extension page */ }
+  try {
+    return new URL(raw.trim(), base);
+  } catch (_e) {
+    return null;
+  }
+}
+
+function isMcpExtensionPageTarget(raw) {
+  const resolved = resolveMcpTargetUrl(raw);
+  return !!resolved && resolved.protocol === 'chrome-extension:';
+}
+
+function refuseMcpExtensionPage(tool, url) {
+  return buildRestrictedMcpResponse({
+    currentUrl: typeof url === 'string' ? url : '',
+    pageType: 'Chrome extension page',
+    tool,
+    error: MCP_EXTENSION_PAGE_ERROR
+  });
 }
 
 function getPageTypeDescriptionForMcp(url) {
@@ -1480,6 +1541,7 @@ async function handleNavigateRoute({ params, client, tab }) {
   if (!params?.url || typeof params.url !== 'string') {
     return createMcpInvalidParamsError('navigate', 'navigate requires url');
   }
+  if (isMcpExtensionPageTarget(params.url)) return refuseMcpExtensionPage('navigate', params.url);
 
   try {
     getChromeTabsApi();
@@ -2032,6 +2094,9 @@ async function createMcpControlledTab({ tool, url = 'about:blank', active = fals
 
 async function handleOpenTabRoute({ params }) {
   const { agentId } = params || {};
+  if (params && typeof params.url === 'string' && isMcpExtensionPageTarget(params.url)) {
+    return refuseMcpExtensionPage('open_tab', params.url);
+  }
   // Phase 240: agentId now load-bearing for the bindTab D-08 site below.
   try {
     getChromeTabsApi();
@@ -2117,6 +2182,11 @@ async function handleSwitchTabRoute({ params }) {
     const forceForeground = !!(toolDef && toolDef._forceForeground === true && params.active === true);
 
     let tab = await chrome.tabs.get(params.tabId);
+    // Never claim a tab that shows an extension page (the user's open
+    // Control Panel, for one): the claim itself is refused.
+    if (tab && (isMcpExtensionPageTarget(tab.url) || isMcpExtensionPageTarget(tab.pendingUrl))) {
+      return refuseMcpExtensionPage('switch_tab', tab.url || tab.pendingUrl);
+    }
     const bindResult = await bindClaimedTabOrError({ tool: 'switch_tab', tabId: params.tabId, agentId });
     if (bindResult && bindResult.success === false) return bindResult;
 
@@ -3402,6 +3472,9 @@ async function handleStartAutomationRoute({ payload, client }) {
       error: 'No active tab available for automation'
     });
   }
+  // Autopilot clicks, types and takes screenshots on the tab.
+  const sheetRefusal = vaultSheetRefusal(tab.id, 'run_task', false);
+  if (sheetRefusal) return sheetRefusal;
 
   return callCallbackHandler(
     'handleStartAutomation',
@@ -3884,6 +3957,15 @@ async function _writeSettingsStorage(patch) {
   await chrome.storage.local.set(patch);
 }
 
+// A schema enum's unset value is stored as no key at all (fsbUiLocale 'auto').
+async function _removeSettingsStorage(keys) {
+  if (typeof chrome === 'undefined' || !chrome.storage || !chrome.storage.local
+      || typeof chrome.storage.local.remove !== 'function') {
+    throw new Error('chrome.storage.local unavailable');
+  }
+  await chrome.storage.local.remove(keys);
+}
+
 // The provider the D-15 model rules compare against: the stored string, else
 // the schema's effective default (as the schema's own planWrite does).
 function _settingsCurrentProvider(schema, stored) {
@@ -4042,6 +4124,17 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
       if (Object.keys(patch).length > 0) {
         try {
           await _writeSettingsStorage(patch);
+        } catch (_e) {
+          return refuse('SETTING_STORAGE_FAILED', 'Could not save the setting.', { key: plan.key });
+        }
+      }
+      // Only schema keys are ever removed.
+      const remove = Array.isArray(plan.remove)
+        ? plan.remove.filter((removeKey) => typeof removeKey === 'string' && !!schema.get(removeKey))
+        : [];
+      if (remove.length > 0) {
+        try {
+          await _removeSettingsStorage(remove);
         } catch (_e) {
           return refuse('SETTING_STORAGE_FAILED', 'Could not save the setting.', { key: plan.key });
         }
@@ -4237,6 +4330,11 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
       reason: 'supplied origin does not match the target tab origin'
     });
   }
+  // A capability that writes acts as the user on the tab; only one that
+  // reads may run while FSB's vault sheet asks there.
+  const sheetRefusal = vaultSheetRefusal(tabId, 'invoke_capability',
+    replayCatalogEntry?.descriptor?.sideEffectClass === 'read');
+  if (sheetRefusal) return sheetRefusal;
   // Capability-call overlay treatment: emit a distinct "calling" status
   // before dispatch and a "guarded" status on a typed pending/blocked
   // result, so the on-page overlay shows something other than the generic
@@ -4549,9 +4647,10 @@ async function handleFailTaskRoute({ params, payload }) {
 // Otherwise it just runs the action with zero overhead.
 //
 // Architecture:
-// - Page-context harvest is injected via chrome.scripting.executeScript so the
-//   observer can see real DOM mutations. before/after page state are captured
-//   in the same injected calls.
+// - Page-context harvest is injected via chrome.scripting.executeScript, in
+//   the content scripts' isolated world, so the observer can see real DOM
+//   mutations. before/after page state are captured in the same injected
+//   calls.
 // - buildChangeReport / applyChangeReportSizeCap are pure functions that come
 //   from utils/action-verification.js (importScripted into the SW). They run
 //   in SW context with serialized mutation records.
@@ -4629,6 +4728,16 @@ function _fsbHarvestStartInPage(targetSelector, token, deadline) {
       let type = (typeof el.type === 'string') ? el.type : read('type');
       type = (typeof type === 'string') ? type.toLowerCase() : '';
       if ((tag === '' || tag === 'input') && (type === 'password' || type === 'hidden')) return true;
+      try {
+        const fsb = typeof window !== 'undefined' ? window.FSB : null;
+        if (fsb && typeof fsb.isSecretField === 'function' && fsb.isSecretField(el)) return true;
+        const inline = el.style?.getPropertyValue?.('-webkit-text-security')?.trim().toLowerCase();
+        if (inline && inline !== 'none') return true;
+        const computed = typeof getComputedStyle === 'function'
+          ? getComputedStyle(el).getPropertyValue('-webkit-text-security').trim().toLowerCase()
+          : '';
+        if (computed && computed !== 'none') return true;
+      } catch (_) { /* No computed style in this context. */ }
       let ac = read('autocomplete');
       if (typeof ac !== 'string') ac = (typeof el.autocomplete === 'string') ? el.autocomplete : '';
       const tokens = ac.toLowerCase().split(/\s+/);
@@ -4805,6 +4914,16 @@ function _fsbHarvestStopInPage(token) {
       let type = (typeof el.type === 'string') ? el.type : read('type');
       type = (typeof type === 'string') ? type.toLowerCase() : '';
       if ((tag === '' || tag === 'input') && (type === 'password' || type === 'hidden')) return true;
+      try {
+        const fsb = typeof window !== 'undefined' ? window.FSB : null;
+        if (fsb && typeof fsb.isSecretField === 'function' && fsb.isSecretField(el)) return true;
+        const inline = el.style?.getPropertyValue?.('-webkit-text-security')?.trim().toLowerCase();
+        if (inline && inline !== 'none') return true;
+        const computed = typeof getComputedStyle === 'function'
+          ? getComputedStyle(el).getPropertyValue('-webkit-text-security').trim().toLowerCase()
+          : '';
+        if (computed && computed !== 'none') return true;
+      } catch (_) { /* No computed style in this context. */ }
       let ac = read('autocomplete');
       if (typeof ac !== 'string') ac = (typeof el.autocomplete === 'string') ? el.autocomplete : '';
       const tokens = ac.toLowerCase().split(/\s+/);
@@ -4937,10 +5056,13 @@ function _fsbHarvestStopInPage(token) {
       if (rec.addedNodes) for (let j = 0; j < rec.addedNodes.length; j++) added.push(serializeNode(rec.addedNodes[j]));
       const removed = [];
       if (rec.removedNodes) for (let j = 0; j < rec.removedNodes.length; j++) removed.push(serializeNode(rec.removedNodes[j]));
+      const sensitiveTarget = isSensitiveInput(rec.target) || sensitiveEls.indexOf(rec.target) !== -1;
+      const keepsOldValue = rec.type !== 'attributes' || !sensitiveTarget
+        || /^(id|class|type|name|disabled|readonly|required|role|aria-[a-z-]+)$/.test(rec.attributeName || '');
       const entry = {
         type: rec.type,
         attributeName: rec.attributeName || null,
-        oldValue: rec.oldValue == null ? null : String(rec.oldValue),
+        oldValue: rec.oldValue == null ? null : (keepsOldValue || rec.oldValue === '' ? String(rec.oldValue) : '[hidden]'),
         target: serializeNode(rec.target),
         addedNodes: added,
         removedNodes: removed
@@ -4951,7 +5073,7 @@ function _fsbHarvestStopInPage(token) {
       // the flag never reaches change_report. Every other record keeps
       // exactly today's six keys.
       if (rec.type === 'attributes' && rec.attributeName === 'value'
-          && (isSensitiveInput(rec.target) || sensitiveEls.indexOf(rec.target) !== -1)) {
+          && sensitiveTarget) {
         entry.oldValue = entry.oldValue === null ? null : (entry.oldValue === '' ? '' : REDACTED);
         entry.valueRedacted = true;
       }
@@ -5094,6 +5216,9 @@ function _resolveTargetSelector(params) {
   return null;
 }
 
+// The harvest runs in the content scripts' isolated world, where it can ask
+// their check of which fields read as hidden (isSecretInput in the harvest
+// functions above); page scripts cannot reach its handles there either. A MutationObserver there sees every change to the page's DOM.
 async function _injectFn(tabId, func, args) {
   if (typeof chrome === 'undefined' || !chrome.scripting || typeof chrome.scripting.executeScript !== 'function') {
     return null;
@@ -5101,7 +5226,7 @@ async function _injectFn(tabId, func, args) {
   try {
     const injection = chrome.scripting.executeScript({
       target: { tabId },
-      world: 'MAIN',
+      world: 'ISOLATED',
       func,
       args: args || []
     });
@@ -6067,7 +6192,9 @@ const _mcp_dispatcher_exports = {
   _withSettingsWriteLock,
   // Phase 66.1 D-19 recording sanitizers (test access).
   sanitizeMcpMessageRequestForRecording,
-  sanitizeMcpMessageResponseForRecording
+  sanitizeMcpMessageResponseForRecording,
+  // Extension pages are never an MCP target (test access).
+  isMcpExtensionPageTarget
 };
 
 if (typeof globalThis !== 'undefined') {

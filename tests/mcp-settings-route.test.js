@@ -20,7 +20,7 @@
  * (Pitfall 1), the toolbar icon classes them, the client's real fail-closed
  * _isDelegationScopedInbound gates writes (D-20), and the source contracts:
  * no chrome.runtime.onMessage path names the types and _handleGetConfig is
- * byte-identical to 469907cb (D-06, D-21).
+ * unchanged by this work (pinned at the f62ab8d8e base) (D-06, D-21).
  *
  * Part C (plan 66.1-06) covers session recording (D-18, D-19, Pitfalls 3-5):
  * - the dispatcher's recording sanitizers
@@ -105,6 +105,7 @@ for (const method of ['log', 'info', 'warn', 'error', 'debug']) {
 const fakeStorage = {
   store: {},
   setCalls: [],
+  removeCalls: [],
   listeners: [],
   failNextSet: false,
   failNextGet: false
@@ -175,6 +176,28 @@ global.chrome = {
           return undefined;
         }
         return promise;
+      },
+      // As chrome.storage does: a removed key fires onChanged with only oldValue.
+      remove(keys, callback) {
+        const list = (typeof keys === 'string' ? [keys] : (Array.isArray(keys) ? keys : [])).slice();
+        fakeStorage.removeCalls.push(list);
+        const promise = nextTick().then(() => {
+          const changes = {};
+          for (const key of list) {
+            if (!hasOwn(fakeStorage.store, key)) continue;
+            changes[key] = { oldValue: clone(fakeStorage.store[key]) };
+            delete fakeStorage.store[key];
+          }
+          if (Object.keys(changes).length === 0) return;
+          for (const listener of fakeStorage.listeners.slice()) {
+            try { listener(changes, 'local'); } catch (_e) { /* a listener cannot break the writer */ }
+          }
+        });
+        if (typeof callback === 'function') {
+          promise.then(() => callback(), () => callback());
+          return undefined;
+        }
+        return promise;
       }
     },
     onChanged: {
@@ -213,9 +236,9 @@ const dispatcher = require(path.join(ROOT, 'extension', 'ws', 'mcp-tool-dispatch
 
 const SECRET_KEYS = [
   'apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey',
-  'customApiKey', 'openrouterApiKey', 'captchaApiKey', 'serverHashKey'
+  'customApiKey', 'openrouterApiKey', 'captchaApiKey'
 ];
-const ENDPOINT_KEYS = ['customEndpoint', 'lmstudioBaseUrl', 'serverUrl'];
+const ENDPOINT_KEYS = ['customEndpoint', 'lmstudioBaseUrl'];
 const HINT_PANEL = 'Change this setting in the FSB Control Panel.';
 const HINT_UNSUPPORTED = 'Update the FSB extension, or change the setting in the FSB Control Panel.';
 const HINT_DEFAULT = 'Call settings with only a key to see its type and allowed values, or with no arguments to list every setting.';
@@ -241,6 +264,7 @@ const SHIPPED_PROVIDERS_STUB = Object.freeze({
 function resetStorage(initial) {
   fakeStorage.store = clone(initial || {});
   fakeStorage.setCalls = [];
+  fakeStorage.removeCalls = [];
   fakeStorage.failNextSet = false;
   fakeStorage.failNextGet = false;
 }
@@ -335,8 +359,8 @@ async function partA() {
     const response = await getSettings({ agentId: 'agent_ok' });
     check(response && response.success === true, 'read-all succeeds');
     const settings = (response && response.settings) || {};
-    check(Object.keys(settings).length === 37, 'read-all returns the 37 schema keys (got ' + Object.keys(settings).length + ')');
-    check(Array.isArray(response.readOnly) && response.readOnly.length === 11, 'read-all lists the 11 read-only keys');
+    check(Object.keys(settings).length === 38, 'read-all returns the 38 schema keys (got ' + Object.keys(settings).length + ')');
+    check(Array.isArray(response.readOnly) && response.readOnly.length === 9, 'read-all lists the 9 read-only keys');
     checkDeep(response.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
     for (const key of SECRET_KEYS.filter((k) => k !== 'openrouterApiKey')) {
       check(settings[key] === '[set]', key + ' reads as [set]');
@@ -344,7 +368,7 @@ async function partA() {
     check(settings.openrouterApiKey === '', 'an empty secret reads as ""');
     check(settings.lmstudioBaseUrl === 'http://127.0.0.1:1234/...', 'lmstudioBaseUrl reads origin only');
     check(settings.customEndpoint === 'https://api.example.test/...', 'customEndpoint reads origin only');
-    check(settings.serverUrl === 'https://full-selfbrowsing.com', 'serverUrl reads its effective default origin');
+    check(settings.fsbUiLocale === 'auto', 'fsbUiLocale reads auto when nothing is stored');
     check(settings.maxIterations === 250, 'a stored value is returned');
     check(settings.showSidepanelProgress === true, 'an absent key returns its effective default');
     check(!hasSentinel(response), 'no stored secret, userinfo or query text appears in the read-all reply');
@@ -500,6 +524,56 @@ async function partA() {
       check(!hasSentinel(refused), key + ' refusal never echoes the value');
     }
     check(fakeStorage.setCalls.length === 0 && allSetCalls.every((call) => !hasSentinel(call)), 'no refused value ever reached storage');
+  });
+
+  await runSection('oneway safety switches and the unset value (fsbUiLocale auto)', async () => {
+    resetStorage({});
+    const on = await setSetting(writePayload('enableLogin', 'true'));
+    check(isFailure(on, 'SETTING_PROTECTED_KEY') && on.key === 'enableLogin', 'turning auto sign-in on is SETTING_PROTECTED_KEY');
+    check(on && on.recoveryHint === HINT_PANEL, 'the refusal points at the Control Panel');
+    check(fakeStorage.setCalls.length === 0, 'a refused oneway write makes no set call');
+    resetStorage({ enableSavedPayments: true });
+    const off = await setSetting(writePayload('enableSavedPayments', 'false'));
+    checkDeep(off, { success: true, key: 'enableSavedPayments', value: false, previous: true, changed: ['enableSavedPayments'] },
+      'turning saved payments off is allowed');
+    checkDeep(fakeStorage.setCalls, [{ enableSavedPayments: false }], 'turning it off writes only enableSavedPayments');
+    resetStorage({});
+    const recordingOff = await setSetting(writePayload('fsbMcpSessionRecordingEnabled', 'false'));
+    check(isFailure(recordingOff, 'SETTING_PROTECTED_KEY'), 'turning session recording off is SETTING_PROTECTED_KEY');
+    resetStorage({ fsbMcpSessionRetentionDays: 60 });
+    const lower = await setSetting(writePayload('fsbMcpSessionRetentionDays', '30'));
+    check(isFailure(lower, 'SETTING_PROTECTED_KEY'), 'lowering the session retention is SETTING_PROTECTED_KEY');
+    check(fakeStorage.store.fsbMcpSessionRetentionDays === 60 && fakeStorage.setCalls.length === 0, 'the stored retention is untouched');
+    const raise = await setSetting(writePayload('fsbMcpSessionRetentionDays', '90'));
+    checkDeep(raise, { success: true, key: 'fsbMcpSessionRetentionDays', value: 90, previous: 60, changed: ['fsbMcpSessionRetentionDays'] },
+      'raising the session retention is allowed');
+    const describedRetention = await getSettings({ agentId: 'agent_ok', key: 'fsbMcpSessionRetentionDays' });
+    checkDeep(describedRetention && describedRetention.range, { min: 90, max: 365 }, 'a one-key read starts the retention range at its value');
+    const describedLogin = await getSettings({ agentId: 'agent_ok', key: 'enableLogin' });
+    check(describedLogin && describedLogin.writable === true, 'enableLogin reads as writable, so the tool sends its value');
+    checkDeep(describedLogin && describedLogin.values, ['false'], 'enableLogin lists false as the only value MCP may write');
+
+    resetStorage({});
+    const de = await setSetting(writePayload('fsbUiLocale', 'de'));
+    checkDeep(de, { success: true, key: 'fsbUiLocale', value: 'de', previous: 'auto', changed: ['fsbUiLocale'] }, 'fsbUiLocale de is stored');
+    checkDeep(fakeStorage.setCalls, [{ fsbUiLocale: 'de' }], 'the language write sets only fsbUiLocale');
+    const changes = [];
+    fakeStorage.listeners.push((change, area) => { changes.push({ change: clone(change), area }); });
+    const auto = await setSetting(writePayload('fsbUiLocale', 'auto'));
+    checkDeep(auto, { success: true, key: 'fsbUiLocale', value: 'auto', previous: 'de', changed: ['fsbUiLocale'] },
+      'fsbUiLocale auto reports the change');
+    checkDeep(fakeStorage.removeCalls, [['fsbUiLocale']], 'auto removes the key instead of storing a value');
+    check(!hasOwn(fakeStorage.store, 'fsbUiLocale') && fakeStorage.setCalls.length === 1, 'the key is gone and no second set call ran');
+    check(changes.some((entry) => entry.area === 'local' && entry.change.fsbUiLocale
+      && entry.change.fsbUiLocale.oldValue === 'de' && !hasOwn(entry.change.fsbUiLocale, 'newValue')),
+      'open pages hear the removal through storage.onChanged');
+    fakeStorage.listeners.pop();
+    const autoAgain = await setSetting(writePayload('fsbUiLocale', 'auto'));
+    checkDeep(autoAgain && autoAgain.changed, [], 'auto with nothing stored changes nothing');
+    check(fakeStorage.removeCalls.length === 1, 'and makes no remove call');
+    const unknown = await setSetting(writePayload('fsbUiLocale', 'fr'));
+    check(isFailure(unknown, 'SETTING_VALUE_INVALID') && Array.isArray(unknown.values) && unknown.values.includes('zh-TW'),
+      'an unknown language is SETTING_VALUE_INVALID with the allowed values');
   });
 
   await runSection('provider pair (D-15)', async () => {
@@ -1361,17 +1435,18 @@ const SWEEP_SENTINEL = 'sk-SENTINEL-ALL-9';
 // [label, key, submitted value, expected code, extra payload fields, logged key]
 const REFUSAL_SWEEP_CASES = Object.freeze([
   ['apiKey', 'apiKey', SWEEP_SENTINEL, 'SETTING_PROTECTED_KEY', null, 'apiKey'],
-  ['serverHashKey', 'serverHashKey', SWEEP_SENTINEL, 'SETTING_PROTECTED_KEY', null, 'serverHashKey'],
+  ['captchaApiKey', 'captchaApiKey', SWEEP_SENTINEL, 'SETTING_PROTECTED_KEY', null, 'captchaApiKey'],
   ['customEndpoint', 'customEndpoint', 'https://' + SWEEP_SENTINEL + '.example.test/v1?token=' + SWEEP_SENTINEL,
     'SETTING_PROTECTED_KEY', null, 'customEndpoint'],
-  ['serverUrl', 'serverUrl', 'https://example.test/' + SWEEP_SENTINEL, 'SETTING_PROTECTED_KEY', null, 'serverUrl'],
   ['lmstudioBaseUrl', 'lmstudioBaseUrl', 'http://user:' + SWEEP_SENTINEL + '@127.0.0.1:1234/v1',
     'SETTING_PROTECTED_KEY', null, 'lmstudioBaseUrl'],
   ['an unknown key', 'fsbNoSuchSetting', SWEEP_SENTINEL, 'SETTING_UNKNOWN_KEY', null, 'fsbNoSuchSetting'],
   ['an invalid key', 'bad key', SWEEP_SENTINEL, 'SETTING_UNKNOWN_KEY', null, '[invalid]'],
   ['a delegated agent writing debugMode', 'debugMode', SWEEP_SENTINEL, 'SETTING_DELEGATED_WRITE_REFUSED',
     { agentId: 'agent_delegated' }, 'debugMode'],
-  ['a debugMode write whose value is the sentinel', 'debugMode', SWEEP_SENTINEL, 'SETTING_VALUE_INVALID', null, 'debugMode']
+  ['a debugMode write whose value is the sentinel', 'debugMode', SWEEP_SENTINEL, 'SETTING_VALUE_INVALID', null, 'debugMode'],
+  ['auto sign-in turned on', 'enableLogin', 'true', 'SETTING_PROTECTED_KEY', null, 'enableLogin'],
+  ['a lower session retention', 'fsbMcpSessionRetentionDays', '1', 'SETTING_PROTECTED_KEY', null, 'fsbMcpSessionRetentionDays']
 ]);
 
 function captureText(args) {
@@ -1391,7 +1466,7 @@ async function runRefusalSweep(recordingEnabled) {
     fsbMcpSessionRecordingEnabled: recordingEnabled,
     apiKey: 'stored-key-value',
     debugMode: false,
-    serverUrl: 'https://full-selfbrowsing.com'
+    lmstudioBaseUrl: 'http://127.0.0.1:1234'
   });
   const storeBefore = clone(fakeStorage.store);
   const loggerStart = loggerCalls.length;
@@ -1635,7 +1710,7 @@ async function partC() {
       check(write && write.success === true, 'the journaled write succeeds');
       const all = await getSettings({ agentId: 'agent_ok', recordingRunId: RECORDING_RUN_ID, recordingCallId: 'recording-call-journal-2' });
       check(all && all.success === true, 'the journaled read-all succeeds');
-      const refused = await setSetting(recordedPayload('serverHashKey', 'sk-SENTINEL-6', 'recording-call-journal-3'));
+      const refused = await setSetting(recordedPayload('captchaApiKey', 'sk-SENTINEL-6', 'recording-call-journal-3'));
       check(isFailure(refused, 'SETTING_PROTECTED_KEY'), 'the journaled refusal is SETTING_PROTECTED_KEY');
       for (const entry of capture.entries) recorder.recordDispatch(entry);
       await recorder._drainForTests();
@@ -1652,7 +1727,7 @@ async function partC() {
       check(readEvent && readEvent.resultProjection === 'journal-full-v1', 'the read uses the full-result journal projection');
       checkDeep(readEvent && readEvent.response, { success: true, keyCount: PRODUCTION_SCHEMA.keys().length },
         'the journal read result is the key count');
-      checkDeep(refusedEvent && refusedEvent.response, { success: false, code: 'SETTING_PROTECTED_KEY', key: 'serverHashKey' },
+      checkDeep(refusedEvent && refusedEvent.response, { success: false, code: 'SETTING_PROTECTED_KEY', key: 'captchaApiKey' },
         'the journal refusal result is code and key');
       check(journal.dispatches.every((event) => !sinkText(event).includes('SENTINEL')), 'no journal event contains a SENTINEL value');
     } finally {

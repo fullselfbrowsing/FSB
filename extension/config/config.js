@@ -54,11 +54,6 @@ class Config {
       captchaSolverEnabled: false,
       captchaApiKey: '',
 
-      // Remote Dashboard sync server
-      serverUrl: 'https://fsb-server.fly.dev',
-      serverHashKey: '',
-      serverSyncEnabled: false,
-
       // Skopeo truth evaluation remains closed until explicitly configured.
       skopeoTruthTimezoneBinding: null,
       skopeoTruthCalendars: []
@@ -348,10 +343,15 @@ if (typeof module !== 'undefined' && module.exports) {
 /**
  * Phase 66.1 settings schema: the single source of truth for MCP settings
  * reads and writes (D-08). Each entry names one chrome.storage.local key the
- * control panel writes, with its type, class (writable, secret or endpoint),
- * effective default and bounds or allowed values. Reads mask secrets and show
- * endpoints as origin only; parsing is strict and its errors never echo the
- * submitted value. Phase 68 adds its key as one entry.
+ * control panel writes, with its type, class (writable, oneway, secret or
+ * endpoint), effective default and bounds or allowed values. Reads mask
+ * secrets and show endpoints as origin only; parsing is strict and its errors
+ * never echo the submitted value. A new setting is one more entry.
+ *
+ * oneway keys are safety switches an MCP client may move only in the safe
+ * direction (`safe`: the one boolean value it may write, or 'raise' for an
+ * integer it may only raise). Writing the value a key already has is never a
+ * change, so it is always allowed.
  *
  * One IIFE: config.js shares the service worker's global lexical scope with
  * every importScripts file (and the panel scope with options.js), so this
@@ -400,16 +400,17 @@ if (typeof module !== 'undefined' && module.exports) {
   var UNKNOWN_KEY_SENTENCE = 'Unknown setting key. Call settings with no arguments to list keys.';
 
   var TYPES =['boolean', 'integer', 'enum', 'string'];
-  var CLASSES = ['writable', 'secret', 'endpoint'];
+  var CLASSES = ['writable', 'oneway', 'secret', 'endpoint'];
   var GROUPS = ['provider'];
   var DEFAULT_SOURCES = ['agentCapRecommendation'];
-  var ENTRY_FIELDS = ['key', 'type', 'cls', 'default', 'min', 'max', 'values', 'maxLength', 'group'];
-  var TYPE_ONLY_FIELDS = { min: 'integer', max: 'integer', values: 'enum', maxLength: 'string' };
+  var ENTRY_FIELDS = ['key', 'type', 'cls', 'default', 'min', 'max', 'values', 'maxLength', 'group', 'safe', 'unset'];
+  var TYPE_ONLY_FIELDS = { min: 'integer', max: 'integer', values: 'enum', maxLength: 'string', unset: 'enum' };
+  var SAFE_RAISE = 'raise';
 
-  // D-09 inventory: saveSettings' object order (options.js), then the five
-  // other control-panel writers (autoAnalyzeMemories, fsbTelemetryOptOut,
-  // the Sync keys and fsbSkopeoEnabled). Defaults are the effective ones the
-  // consuming code uses (D-12); Config.defaults above stays unchanged.
+  // D-09 inventory: saveSettings' object order (options.js), then the other
+  // control-panel writers (autoAnalyzeMemories, fsbTelemetryOptOut and the
+  // interface language). Defaults are the effective ones the consuming code
+  // uses (D-12); Config.defaults above stays unchanged.
   var PRODUCTION_ENTRIES = [
     { key: 'providerKind', type: 'enum', cls: 'writable', default: 'api', values: ['api', 'agent'], group: 'provider' },
     { key: 'agentProviderId', type: 'string', cls: 'writable', default: '', maxLength: 64, group: 'provider' },
@@ -432,7 +433,10 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'animatedActionHighlights', type: 'boolean', cls: 'writable', default: true },
     // Effective default: the side panel reads `?? true` (Config.defaults says false).
     { key: 'showSidepanelProgress', type: 'boolean', cls: 'writable', default: true },
-    { key: 'enableLogin', type: 'boolean', cls: 'writable', default: false },
+    // Autopilot signs in with saved logins and pays with saved cards only while
+    // these are on; turning them on is the user's call.
+    { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
+    { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
     { key: 'captchaSolverEnabled', type: 'boolean', cls: 'writable', default: false },
     { key: 'captchaApiKey', type: 'string', cls: 'secret', default: '' },
     { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
@@ -442,16 +446,23 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
     { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
     { key: 'fsbChangeReportsEnabled', type: 'boolean', cls: 'writable', default: true },
-    { key: 'fsbMcpSessionRecordingEnabled', type: 'boolean', cls: 'writable', default: true },
-    { key: 'fsbMcpSessionRetentionDays', type: 'integer', cls: 'writable', default: 30, min: 1, max: 365 },
+    // Recording off would hide an agent's later actions, and a lower retention
+    // deletes older MCP sessions at once, so MCP may only turn recording on and
+    // raise the retention.
+    { key: 'fsbMcpSessionRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
+    { key: 'fsbMcpSessionRetentionDays', type: 'integer', cls: 'oneway', default: 30, min: 1, max: 365, safe: SAFE_RAISE },
+    // Page recordings show what an agent did to the pages it acted on, so, like
+    // session recording, MCP may only turn them on.
+    { key: 'fsbPageRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
     { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
-    { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'writable', default: false },
-    // Effective default: ws-client.js and the panel Sync use this host (Config.defaults says fly.dev).
-    { key: 'serverUrl', type: 'string', cls: 'endpoint', default: 'https://full-selfbrowsing.com' },
-    { key: 'serverHashKey', type: 'string', cls: 'secret', default: '' },
-    // The Skopeo switch in Advanced Settings, written outside saveSettings; on by default.
+    // MCP may opt out of telemetry but never opt the user back in.
+    { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
+    // The interface language (utils/ui-locale.js). 'auto' follows the browser
+    // and is stored as no key at all, so writing it removes the key. Keep the
+    // list in step with PUBLIC_LOCALES there (a parity test pins it).
+    { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
+      values: ['auto', 'en', 'es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
     { key: 'fsbSkopeoEnabled', type: 'boolean', cls: 'writable', default: true },
-    // Phase 68 (AUTO-01): the autopilot fast mode switch, off by default.
     { key: 'fsbJevFastModeEnabled', type: 'boolean', cls: 'writable', default: false }
   ];
 
@@ -612,7 +623,16 @@ if (typeof module !== 'undefined' && module.exports) {
     if (seen[raw.key]) throw invalidEntry(index, 'duplicate key ' + raw.key);
     if (TYPES.indexOf(raw.type) === -1) throw invalidEntry(index, 'unknown type');
     if (CLASSES.indexOf(raw.cls) === -1) throw invalidEntry(index, 'unknown class');
-    if (raw.cls !== 'writable' && raw.type !== 'string') throw invalidEntry(index, 'secrets and endpoints are strings');
+    if ((raw.cls === 'secret' || raw.cls === 'endpoint') && raw.type !== 'string') {
+      throw invalidEntry(index, 'secrets and endpoints are strings');
+    }
+    if (raw.cls === 'oneway') {
+      if (raw.type === 'boolean' ? typeof raw.safe !== 'boolean' : !(raw.type === 'integer' && raw.safe === SAFE_RAISE)) {
+        throw invalidEntry(index, 'a oneway entry needs safe: a boolean, or raise for an integer');
+      }
+    } else if (raw.safe !== undefined) {
+      throw invalidEntry(index, 'safe is only for oneway entries');
+    }
     if (raw.group !== undefined && GROUPS.indexOf(raw.group) === -1) throw invalidEntry(index, 'unknown group');
     var onlyFields = Object.keys(TYPE_ONLY_FIELDS);
     for (var o = 0; o < onlyFields.length; o += 1) {
@@ -653,6 +673,11 @@ if (typeof module !== 'undefined' && module.exports) {
       }
       if (values.indexOf(raw.default) === -1) throw invalidEntry(index, 'enum default must be one of its values');
       entry.values = Object.freeze(values);
+      if (raw.unset !== undefined) {
+        // Absent means the default, so only the default can stand for "no key".
+        if (raw.unset !== raw.default) throw invalidEntry(index, 'unset must be the default');
+        entry.unset = raw.unset;
+      }
     } else {
       if (typeof raw.default !== 'string') throw invalidEntry(index, 'string default must be a string');
       if (raw.maxLength !== undefined) {
@@ -663,6 +688,7 @@ if (typeof module !== 'undefined' && module.exports) {
       }
     }
     if (raw.group !== undefined) entry.group = raw.group;
+    if (raw.safe !== undefined) entry.safe = raw.safe;
     return Object.freeze(entry);
   }
 
@@ -704,14 +730,20 @@ if (typeof module !== 'undefined' && module.exports) {
       return frozenEntries.map(function (entry) { return entry.key; });
     }
 
+    function isProtectedEntry(entry) {
+      return entry.cls === 'secret' || entry.cls === 'endpoint';
+    }
+
+    // oneway keys count as writable: MCP may change them (in one direction),
+    // and an open control panel must refresh them.
     function isWritable(key) {
       var entry = get(key);
-      return entry !== null && entry.cls === 'writable';
+      return entry !== null && !isProtectedEntry(entry);
     }
 
     function readOnlyKeys() {
       return frozenEntries
-        .filter(function (entry) { return entry.cls !== 'writable'; })
+        .filter(function (entry) { return isProtectedEntry(entry); })
         .map(function (entry) { return entry.key; });
     }
 
@@ -739,6 +771,9 @@ if (typeof module !== 'undefined' && module.exports) {
       if (entry.cls === 'endpoint') {
         return originOnly(has ? stored[entry.key] : effectiveDefault(entry.key, ctx));
       }
+      // The consumer of an enum with an unset value ignores anything that is
+      // not one of its values (ui-locale.js follows the browser then).
+      if (entry.unset !== undefined && has && entry.values.indexOf(stored[entry.key]) === -1) return entry.unset;
       return has ? stored[entry.key] : effectiveDefault(entry.key, ctx);
     }
 
@@ -757,10 +792,17 @@ if (typeof module !== 'undefined' && module.exports) {
         key: entry.key,
         value: projectValue(entry.key, stored, ctx),
         type: entry.type,
-        writable: entry.cls === 'writable'
+        writable: isWritable(entry.key)
       };
       if (entry.type === 'integer') out.range = { min: entry.min, max: entry.max };
       if (entry.type === 'enum') out.values = entry.values.slice();
+      // What MCP may write to a oneway key: its safe boolean as a string, or a
+      // range starting at the current value.
+      if (entry.cls === 'oneway' && entry.type === 'boolean') out.values = [String(entry.safe)];
+      if (entry.cls === 'oneway' && entry.type === 'integer') {
+        var floor = Number.isInteger(out.value) ? Math.min(Math.max(out.value, entry.min), entry.max) : entry.min;
+        out.range = { min: floor, max: entry.max };
+      }
       return out;
     }
 
@@ -774,7 +816,7 @@ if (typeof module !== 'undefined' && module.exports) {
         return failure(CODES.UNKNOWN_KEY, key, UNKNOWN_KEY_SENTENCE);
       }
       var label = entry.key;
-      if (entry.cls !== 'writable') {
+      if (isProtectedEntry(entry)) {
         return failure(CODES.PROTECTED_KEY, key, label + ' is read-only over MCP; change it in the FSB Control Panel.');
       }
       if (typeof raw !== 'string') {
@@ -909,16 +951,49 @@ if (typeof module !== 'undefined' && module.exports) {
       return {};
     }
 
+    // A oneway key refuses a change in the unsafe direction. Re-stating the
+    // current value is not a change, so it passes (and stays a no-op below).
+    function onewayRule(entry, value, store, context) {
+      if (entry.cls !== 'oneway') return null;
+      var current = projectValue(entry.key, store, context);
+      if (value === current) return null;
+      if (entry.type === 'boolean' && value !== entry.safe) {
+        return failure(CODES.PROTECTED_KEY, entry.key,
+          entry.key + ' can only be set to ' + String(entry.safe) + ' over MCP; change it in the FSB Control Panel.');
+      }
+      if (entry.safe === SAFE_RAISE && Number.isInteger(current) && value < current) {
+        return failure(CODES.PROTECTED_KEY, entry.key,
+          entry.key + ' can only be raised over MCP; change it in the FSB Control Panel.');
+      }
+      return null;
+    }
+
+    // Writing an enum's unset value removes the key (absent means the
+    // default). Removing a key that is not stored changes nothing.
+    function planUnset(entry, store, context) {
+      var previous = projectValue(entry.key, store, context);
+      var stored = isStored(store, entry.key);
+      return {
+        ok: true,
+        key: entry.key,
+        value: entry.unset,
+        previous: previous,
+        patch: {},
+        remove: stored ? [entry.key] : [],
+        changed: stored ? [entry.key] : []
+      };
+    }
+
     // Decides one MCP write without storage, clock or network access: unknown
     // keys, then secrets and endpoints (before the value is looked at), then
-    // strict parsing, then the D-15 provider rules. Nothing is ever clamped.
+    // strict parsing, then the oneway direction, then the D-15 provider rules. Nothing is ever clamped.
     // A value equal to a stored one is a no-op (changed []); an absent key is
     // a real write, so every consumer sees one value (D-13, Pitfall 10).
     // ctx: { isShippedAgentId, shippedAgentIds, discoveredModelIds, agentCapRecommendation }.
     function planWrite(key, raw, stored, ctx) {
       var entry = get(key);
       if (!entry) return failure(CODES.UNKNOWN_KEY, key, UNKNOWN_KEY_SENTENCE);
-      if (entry.cls !== 'writable') {
+      if (isProtectedEntry(entry)) {
         return failure(CODES.PROTECTED_KEY, key, entry.key + ' is read-only over MCP; change it in the FSB Control Panel.');
       }
       if (raw === undefined) return failure(CODES.REQUEST_INVALID, key, 'A value is required to change ' + entry.key + '.');
@@ -928,6 +1003,9 @@ if (typeof module !== 'undefined' && module.exports) {
       var store = (stored !== null && typeof stored === 'object') ? stored : {};
       var context = (ctx !== null && typeof ctx === 'object') ? ctx : {};
       var value = parsed.value;
+      var oneway = onewayRule(entry, value, store, context);
+      if (oneway) return oneway;
+      if (entry.unset !== undefined && value === entry.unset) return planUnset(entry, store, context);
       var patch = null;
       if (entry.group === 'provider') {
         var ruled = providerRule(entry.key, value, store, context);

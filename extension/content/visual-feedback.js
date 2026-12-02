@@ -393,8 +393,9 @@
   const PILL_ENDED = Object.freeze({ done: true, error: true, partial: true, stopped: true });
   const PILL_ACTING_PHASES = Object.freeze({ acting: true, writing: true, switching_tab: true });
   const PILL_STATUS_FONT = "500 12.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
-  const PILL_MONO = "'fsb-pill-mono', 'Space Mono', 'SFMono-Regular', Consolas, Menlo, monospace";
-  const PILL_MONO_URL = 'assets/onboarding/fonts/space-mono-400.ttf';
+  // The platform monospace stack (design-system/decisions/0012). A shadow root
+  // ignores font-face rules, so the pill uses fonts the system already has.
+  const PILL_MONO = "'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace";
 
   // The wordmark as outlines: F from Poppins ExtraLight, S from Poppins Black
   // (both SIL Open Font License 1.1) and B the brand path. Drawn rather than set
@@ -635,27 +636,11 @@
     return Math.ceil(text.length * 6.8) + 6;
   }
 
-  // The name, the timer and the count are set in Space Mono, so their widths
-  // follow from the character count whatever font has loaded.
+  // The name, the timer and the count are set in a monospace font, so their widths
+  // follow from the character count. The per-character widths were measured for
+  // Space Mono (0.612em); the platform fonts are no wider (Monaco 0.606em).
   function pillMonoWidth(text, perChar) {
     return text ? Math.ceil(text.length * perChar) : 0;
-  }
-
-  // Space Mono for the name and timer, registered on the document because a
-  // font-face rule inside a shadow root is ignored. Until it loads, or if it
-  // cannot, the fallback monospace stack takes its place.
-  var pillFontRequested = false;
-  function ensurePillFont() {
-    if (pillFontRequested) return;
-    pillFontRequested = true;
-    try {
-      if (typeof FontFace !== 'function' || !document.fonts || typeof document.fonts.add !== 'function') return;
-      var face = new FontFace('fsb-pill-mono', 'url("' + chrome.runtime.getURL(PILL_MONO_URL) + '") format("truetype")', { style: 'normal', weight: '400', display: 'swap' });
-      document.fonts.add(face);
-      face.load().catch(function () { /* the fallback stack stays in use */ });
-    } catch (e) {
-      // the fallback stack stays in use
-    }
   }
 
   function pillSetStyle(el, cache, key, prop, value) {
@@ -695,6 +680,8 @@
       this._flip = 0;
       this._nameFlip = 0;
       this._lastArea = 0;
+      this._styledArea = 0;              // the area the browser last drew; shrinking is measured from it
+      this._styledAreaRAF = null;        // the next frame, which moves _styledArea forward
       this._paint = null;                // element refs and last painted values for the motion loop
       this._onPointerMove = null;
       this._onPointerLeave = null;
@@ -855,8 +842,9 @@
       var ended = !!PILL_ENDED[v.tone];
       var still = ended || v.tone === 'waiting';
       var form = !still && this._motion && PILL_FORMS[this._motion.form] ? this._motion.form : null;
+      // Reduced motion holds every form at its first frame, the orbit's bead included.
       var p = 0;
-      if (form) {
+      if (form && !this._reduced) {
         var period = PILL_FORMS[form];
         var into = (now - this._motion.startedAt) % period;
         p = (into < 0 ? into + period : into) / period;
@@ -939,7 +927,16 @@
       var w = seed ? 56 : head ? headW : fullW;
       var h = seed || head ? 36 : fullH;
       var area = w * h;
-      var shrinking = area < this._lastArea - 1;
+      // update() can render more than once before the next frame, and the browser
+      // takes the transition timing from the style it lands on then. Measure the
+      // direction from the shape the last frame drew, so a repeat render with the
+      // same shape cannot undo the shrink timing.
+      if (this._styledAreaRAF === null) {
+        this._styledArea = this._lastArea;
+        var self = this;
+        this._styledAreaRAF = requestAnimationFrame(function () { self._styledAreaRAF = null; });
+      }
+      var shrinking = area < this._styledArea - 1;
       this._lastArea = area;
       this._lastW = w;
       this._lastH = h;
@@ -1030,12 +1027,14 @@
         this._onPointerLeave = function () { self._pointerAt(-1, -1); };
         try {
           window.addEventListener('pointermove', this._onPointerMove, { capture: true, passive: true });
-          document.documentElement.addEventListener('mouseleave', this._onPointerLeave, true);
+          // Not capture: on the way down it would also hear every page element the pointer
+          // leaves. Without it, <html> only hears the pointer leaving the page.
+          document.documentElement.addEventListener('mouseleave', this._onPointerLeave);
         } catch (e) { /* hover is optional */ }
       } else if (!on && this._onPointerMove) {
         try {
           window.removeEventListener('pointermove', this._onPointerMove, { capture: true });
-          document.documentElement.removeEventListener('mouseleave', this._onPointerLeave, true);
+          document.documentElement.removeEventListener('mouseleave', this._onPointerLeave);
         } catch (e) { /* ignore */ }
         this._onPointerMove = null;
         this._onPointerLeave = null;
@@ -1154,8 +1153,12 @@
         return;
       }
 
-      // A new call while the pill is leaving morphs it straight back.
-      if (this._leaving && (!state || !state.lifecycle || state.lifecycle === 'running')) this._revive();
+      // A new call while the pill is leaving morphs it straight back. A trigger pulse is
+      // not a call: it only relabels a pill that is up, so a leaving pill keeps leaving.
+      if (this._leaving) {
+        if (state && state.mode === 'trigger-watch') return;
+        if (!state || !state.lifecycle || state.lifecycle === 'running') this._revive();
+      }
 
       // Once frozen (lifecycle=final received), ignore further updates
       // to prevent post-completion status messages from altering the display
@@ -1323,11 +1326,6 @@
 
       this._render();
       this._paintMotion(Date.now());
-
-      // Auto-broadcast overlay state to dashboard if streaming
-      if (window.FSB && window.FSB.domStream && window.FSB.domStream.isStreaming()) {
-        window.FSB.domStream.broadcastOverlayState();
-      }
     }
 
     /**
@@ -1483,6 +1481,11 @@
       this._shownEnglish = null;
       this._lastDetail = null;
       this._lastArea = 0;
+      if (this._styledAreaRAF !== null) {
+        cancelAnimationFrame(this._styledAreaRAF);
+        this._styledAreaRAF = null;
+      }
+      this._styledArea = 0;
       this._paint = null;
       this._view = this._freshView();
       if (this.host) {
@@ -2232,6 +2235,14 @@
   const progressOverlay = new ProgressOverlay();
   const replayPlayerOverlay = new ReplayPlayerOverlay();
 
+  // The top layer has no z-index: the host promoted last paints on top. The edge
+  // glow and the target highlight call this after they promote themselves, so
+  // the status pill and the replay controls stay above them.
+  function raiseStatusChrome() {
+    try { progressOverlay.show(); } catch (e) { /* non-blocking */ }
+    try { replayPlayerOverlay.show(); } catch (e) { /* non-blocking */ }
+  }
+
   // Persist the last action-specific status text so thinking phases can reuse it
   // (shared state -- attached to FSB namespace below)
   let lastActionStatusText = null;
@@ -2282,12 +2293,15 @@
           // Fallback: Re-append to ensure we're last in DOM (wins z-index ties)
           document.documentElement.appendChild(this.host);
         }
+        raiseStatusChrome();
       }
       this.setState(state);
     }
 
     setState(state) {
-      this._cancelFade();
+      // A glow fading out stays on its way out: an action that ends after the
+      // session has, changing only the speed, must not bring it back. show() does.
+      if (this._fadeTimer !== null) return;
       if (!this.shadow || this.state === state) return;
       // Preserve visual position across speed change
       if (this._startTime !== null) {
@@ -2565,6 +2579,32 @@
       if (!this._inTopLayer) {
         document.documentElement.appendChild(this.host);
       }
+      raiseStatusChrome();
+    }
+
+    _cancelFade() {
+      if (this._fadeTimer === null) return;
+      clearTimeout(this._fadeTimer);
+      this._fadeTimer = null;
+      const root = this.shadow ? this.shadow.querySelector('.viewport-glow-root') : null;
+      if (root) root.classList.remove('out');
+    }
+
+    /**
+     * Fade the edge out, then remove it. A show() before the fade ends keeps it.
+     */
+    dismiss() {
+      if (!this.host || this._fadeTimer !== null) return;
+      const root = this.shadow ? this.shadow.querySelector('.viewport-glow-root') : null;
+      if (!root || pillReducedMotion()) {
+        this.destroy();
+        return;
+      }
+      root.classList.add('out');
+      this._fadeTimer = setTimeout(() => {
+        this._fadeTimer = null;
+        this.destroy();
+      }, VIEWPORT_GLOW_FADE_OUT_MS);
     }
 
     _cancelFade() {
@@ -3243,6 +3283,7 @@
       if (!this._inTopLayer) {
         document.documentElement.appendChild(this.host);
       }
+      raiseStatusChrome();
 
       // Position over element
       // Phase 229-01 (OVERLAY-02): initial sync compute, then mark cache clean
@@ -3262,11 +3303,6 @@
 
       // Start position tracking
       this._startTracking();
-
-      // Broadcast glow position to dashboard DOM stream
-      if (window.FSB && window.FSB.domStream && window.FSB.domStream.isStreaming()) {
-        window.FSB.domStream.broadcastOverlayState();
-      }
     }
 
     showPulse(element) {
@@ -3351,20 +3387,6 @@
       };
     }
 
-    getStreamState() {
-      if (!this.currentGeometry) return null;
-
-      return {
-        x: this.currentGeometry.x,
-        y: this.currentGeometry.y,
-        w: this.currentGeometry.w,
-        h: this.currentGeometry.h,
-        state: 'active',
-        mode: this.currentGeometry.mode || 'box',
-        fragments: this.currentGeometry.fragments || null
-      };
-    }
-
     _startTracking() {
       // Phase 229-01 (OVERLAY-02): attach invalidation listeners ONCE per lifecycle.
       // Cached rect is reused on every rAF tick until resize/scroll/show() fires.
@@ -3412,13 +3434,6 @@
     }
 
     hide() {
-      // Broadcast glow removal to dashboard DOM stream before clearing
-      if (window.FSB && window.FSB.domStream && window.FSB.domStream.isStreaming()) {
-        this.currentGeometry = null;
-        this.targetElement = null;
-        window.FSB.domStream.broadcastOverlayState();
-      }
-
       this._stopTracking();
 
       this._setActiveState(false);
@@ -3443,13 +3458,6 @@
     }
 
     destroy() {
-      // Broadcast glow removal to dashboard DOM stream
-      if (window.FSB && window.FSB.domStream && window.FSB.domStream.isStreaming()) {
-        this.currentGeometry = null;
-        this.targetElement = null;
-        window.FSB.domStream.broadcastOverlayState();
-      }
-
       this._stopTracking();
       if (this.host) {
         demoteFromTopLayer(this.host);
