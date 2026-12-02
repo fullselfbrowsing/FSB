@@ -2,16 +2,44 @@ import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../../app.routes';
 import { AboutPageComponent } from '../../pages/about/about-page.component';
 import { AgentsPageComponent } from '../../pages/agents/agents-page.component';
 import { HomePageComponent } from '../../pages/home/home-page.component';
 import { SupportPageComponent } from '../../pages/support/support-page.component';
+import { BLOG_POSTS, EDITORIAL_POSTS } from '../blog/blog-posts';
 import { LOCALES, LOCALE_SUBPATHS } from '../i18n/locale-constants';
 import { HOST } from './locale-seo';
 import ONLINE_MIND2WEB from './online-mind2web.json';
 import TRAILER_VIDEO from './trailer-video.json';
 
 describe('marketing route metadata', () => {
+
+  it('replaces the blog index schema with each editorial article and restores it on return', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes), { provide: LOCALE_ID, useValue: 'en' }] });
+    const harness = await RouterTestingHarness.create();
+
+    for (const post of EDITORIAL_POSTS) {
+      await harness.navigateByUrl(post.path);
+      const scripts = document.head.querySelectorAll('script[data-ld]');
+      expect(scripts.length).toBe(1);
+      const schema = JSON.parse(scripts[0].textContent!);
+      expect(schema['@type']).toBe('BlogPosting');
+      expect(schema.url).toBe(HOST + post.path);
+    }
+
+    await harness.navigateByUrl('/blog');
+    const scripts = document.head.querySelectorAll('script[data-ld]');
+    expect(scripts.length).toBe(1);
+    const schema = JSON.parse(scripts[0].textContent!);
+    expect(schema['@type']).toBe('Blog');
+    expect(schema.blogPost.map((post: { url: string }) => post.url))
+      .toEqual(BLOG_POSTS.map(post => HOST + post.path));
+    expect(document.head.querySelector('meta[property="article:published_time"]')).toBeNull();
+    const cards = harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('.bix-card');
+    expect(Array.from(cards, card => card.getAttribute('href'))).toEqual(BLOG_POSTS.map(post => post.path));
+  });
+
   for (const locale of LOCALES) {
   it(`replaces localized schemas across Home → About → Agents → Support → About (${locale})`, async () => {
     // The graph loads external scripts and is unrelated to route metadata.
