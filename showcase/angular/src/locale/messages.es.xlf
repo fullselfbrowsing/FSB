@@ -6318,124 +6318,12 @@
           <context context-type="linenumber">1</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="phantomStream.nav.brand.aria" datatype="html">
-        <source>FSB</source>
-        <target state="translated">FSB</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">5</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.nav.home" datatype="html">
-        <source>Home</source>
-        <target state="translated">Inicio</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">17</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.nav.about" datatype="html">
-        <source>About</source>
-        <target state="translated">Acerca de</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">17,18</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.nav.agents" datatype="html">
-        <source>Agents</source>
-        <target state="translated">Agentes</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">18,19</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.nav.lattice" datatype="html">
-        <source>Lattice</source>
-        <target state="translated">Lattice</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">19,20</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.nav.support" datatype="html">
-        <source>Support</source>
-        <target state="translated">Ayuda</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">20,22</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.nav.github" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-brands fa-github&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> GitHub </source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-brands fa-github&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> GitHub </target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">24,26</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.nav.toggle.aria" datatype="html">
-        <source>Toggle navigation</source>
-        <target state="translated">Alternar navegación</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">27,28</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.mobile.home" datatype="html">
-        <source>Home</source>
-        <target state="translated">Inicio</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">37</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.mobile.about" datatype="html">
-        <source>About</source>
-        <target state="translated">Acerca de</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">37,38</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.mobile.agents" datatype="html">
-        <source>Agents</source>
-        <target state="translated">Agentes</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">38,39</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.mobile.lattice" datatype="html">
-        <source>Lattice</source>
-        <target state="translated">Lattice</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">39,40</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.mobile.support" datatype="html">
-        <source>Support</source>
-        <target state="translated">Ayuda</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">40,41</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="phantomStream.mobile.github" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-brands fa-github&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> GitHub </source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-brands fa-github&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> GitHub </target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">42,46</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="phantomStream.hero.eyebrow" datatype="html">
         <source> Research · <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>@full-self-browsing<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
         <target state="translated"> Investigación · <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>@full-self-browsing<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">51,53</context>
+          <context context-type="linenumber">7,9</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.hero.title" datatype="html">
@@ -6443,7 +6331,7 @@
         <target state="translated">PhantomStream<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;accent&quot;&gt;"/>.<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">53,54</context>
+          <context context-type="linenumber">9,10</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.hero.tagline" datatype="html">
@@ -6451,7 +6339,7 @@
         <target state="translated">Espejo en vivo del navegador nativo de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Una pestaña real transmitida como <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> estructurado, no como píxeles. </target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">55,57</context>
+          <context context-type="linenumber">11,13</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.hero.lead" datatype="html">
@@ -6459,7 +6347,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>PhantomStream<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> envía una única instantánea con estilos integrados y, después, pequeños cambios de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MutationObserver<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> dirigidos mediante ID de nodos estables. El visor recibe una copia en vivo de la página que se puede direccionar semánticamente y controlar a distancia, con una fracción del ancho de banda de una transmisión de pantalla. </target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">58,60</context>
+          <context context-type="linenumber">14,16</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.install.copy.aria" datatype="html">
@@ -6467,15 +6355,15 @@
         <target state="translated">Copiar comando de instalación</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">63,64</context>
+          <context context-type="linenumber">19,20</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.chip.version" datatype="html">
-        <source><x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b class=&quot;version-tag&quot;&gt;"/>v0.9.9.1<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/></source>
-        <target state="translated"><x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b class=&quot;version-tag&quot;&gt;"/>v0.9.9.1<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/></target>
+        <source><x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b class=&quot;version-tag&quot;&gt;"/>▽0.2.1<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/></source>
+        <target state="translated"><x id="START_BOLD_TEXT" ctype="x-b" equiv-text="&lt;b class=&quot;version-tag&quot;&gt;"/>▽0.2.1<x id="CLOSE_BOLD_TEXT" ctype="x-b" equiv-text="&lt;/b&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">68,69</context>
+          <context context-type="linenumber">24,25</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.chip.esm" datatype="html">
@@ -6483,7 +6371,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-brands fa-js&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Plain JS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> · <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>ESM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">69,70</context>
+          <context context-type="linenumber">25,26</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.chip.node" datatype="html">
@@ -6491,7 +6379,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-brands fa-node-js&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Node<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> &gt;=18</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">70,71</context>
+          <context context-type="linenumber">26,27</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.chip.license" datatype="html">
@@ -6499,7 +6387,15 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-scale-balanced&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> MIT</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">71,72</context>
+          <context context-type="linenumber">27,28</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="phantomStream.hero.github" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-brands fa-github&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> GitHub </source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-brands fa-github&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> GitHub </target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
+          <context context-type="linenumber">29,31</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.hero.mirrorLabel" datatype="html">
@@ -6507,7 +6403,7 @@
         <target state="translated">Réplica del DOM</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">77,78</context>
+          <context context-type="linenumber">36,37</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.hero.mirrorMini" datatype="html">
@@ -6515,7 +6411,7 @@
         <target state="translated"><x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;ps-mini-badge&quot;&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;ps-mini-dot&quot;&gt;"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> En curso<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_DIV" ctype="x-div" equiv-text="&lt;div class=&quot;ps-mini-word&quot;&gt;"/><x id="START_TAG_SPAN_2" ctype="x-span_2" equiv-text="&lt;span class=&quot;pro&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Pro<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_3" ctype="x-span_3" equiv-text="&lt;span class=&quot;rest&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>metheus<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="START_TAG_DIV_1" ctype="x-div_1" equiv-text="&lt;div class=&quot;ps-mini-sub&quot;&gt;"/>El futuro de la navegación autónoma<x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="START_TAG_DIV_3" ctype="x-div_3" equiv-text="&lt;div class=&quot;ps-mini-count&quot;&gt;"/><x id="START_TAG_DIV_2" ctype="x-div_2" equiv-text="&lt;div class=&quot;ps-mini-unit&quot;&gt;"/><x id="START_TAG_SPAN_4" ctype="x-span_4" equiv-text="&lt;span class=&quot;ps-mini-num&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>36<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_5" ctype="x-span_5" equiv-text="&lt;span class=&quot;ps-mini-ul&quot;&gt;"/>Días<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="START_TAG_SPAN_6" ctype="x-span_6" equiv-text="&lt;span class=&quot;ps-mini-colon&quot;&gt;"/>:<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_DIV_2" ctype="x-div_2" equiv-text="&lt;div class=&quot;ps-mini-unit&quot;&gt;"/><x id="START_TAG_SPAN_4" ctype="x-span_4" equiv-text="&lt;span class=&quot;ps-mini-num&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>11<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_5" ctype="x-span_5" equiv-text="&lt;span class=&quot;ps-mini-ul&quot;&gt;"/>h<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="START_TAG_SPAN_6" ctype="x-span_6" equiv-text="&lt;span class=&quot;ps-mini-colon&quot;&gt;"/>:<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_DIV_2" ctype="x-div_2" equiv-text="&lt;div class=&quot;ps-mini-unit&quot;&gt;"/><x id="START_TAG_SPAN_4" ctype="x-span_4" equiv-text="&lt;span class=&quot;ps-mini-num&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>42<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_5" ctype="x-span_5" equiv-text="&lt;span class=&quot;ps-mini-ul&quot;&gt;"/>min<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="START_TAG_SPAN_6" ctype="x-span_6" equiv-text="&lt;span class=&quot;ps-mini-colon&quot;&gt;"/>:<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_DIV_2" ctype="x-div_2" equiv-text="&lt;div class=&quot;ps-mini-unit&quot;&gt;"/><x id="START_TAG_SPAN_7" ctype="x-span_7" equiv-text="&lt;span class=&quot;ps-mini-num ps-mini-secs&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ miniSeconds }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_5" ctype="x-span_5" equiv-text="&lt;span class=&quot;ps-mini-ul&quot;&gt;"/>s<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">79,91</context>
+          <context context-type="linenumber">38,50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.hero.sourceLabel" datatype="html">
@@ -6523,7 +6419,7 @@
         <target state="translated">Pestaña de origen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">94,95</context>
+          <context context-type="linenumber">53,54</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.hero.sourceMini" datatype="html">
@@ -6531,7 +6427,7 @@
         <target state="translated"><x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;ps-mini-badge&quot;&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;ps-mini-dot&quot;&gt;"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> En curso<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_DIV" ctype="x-div" equiv-text="&lt;div class=&quot;ps-mini-word&quot;&gt;"/><x id="START_TAG_SPAN_2" ctype="x-span_2" equiv-text="&lt;span class=&quot;pro&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Pro<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_3" ctype="x-span_3" equiv-text="&lt;span class=&quot;rest&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>metheus<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="START_TAG_DIV_1" ctype="x-div_1" equiv-text="&lt;div class=&quot;ps-mini-sub&quot;&gt;"/>El futuro de la navegación autónoma<x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="START_TAG_DIV_3" ctype="x-div_3" equiv-text="&lt;div class=&quot;ps-mini-count&quot;&gt;"/><x id="START_TAG_DIV_2" ctype="x-div_2" equiv-text="&lt;div class=&quot;ps-mini-unit&quot;&gt;"/><x id="START_TAG_SPAN_4" ctype="x-span_4" equiv-text="&lt;span class=&quot;ps-mini-num&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>36<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_5" ctype="x-span_5" equiv-text="&lt;span class=&quot;ps-mini-ul&quot;&gt;"/>Días<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="START_TAG_SPAN_6" ctype="x-span_6" equiv-text="&lt;span class=&quot;ps-mini-colon&quot;&gt;"/>:<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_DIV_2" ctype="x-div_2" equiv-text="&lt;div class=&quot;ps-mini-unit&quot;&gt;"/><x id="START_TAG_SPAN_4" ctype="x-span_4" equiv-text="&lt;span class=&quot;ps-mini-num&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>11<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_5" ctype="x-span_5" equiv-text="&lt;span class=&quot;ps-mini-ul&quot;&gt;"/>h<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="START_TAG_SPAN_6" ctype="x-span_6" equiv-text="&lt;span class=&quot;ps-mini-colon&quot;&gt;"/>:<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_DIV_2" ctype="x-div_2" equiv-text="&lt;div class=&quot;ps-mini-unit&quot;&gt;"/><x id="START_TAG_SPAN_4" ctype="x-span_4" equiv-text="&lt;span class=&quot;ps-mini-num&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>42<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_5" ctype="x-span_5" equiv-text="&lt;span class=&quot;ps-mini-ul&quot;&gt;"/>min<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="START_TAG_SPAN_6" ctype="x-span_6" equiv-text="&lt;span class=&quot;ps-mini-colon&quot;&gt;"/>:<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_DIV_2" ctype="x-div_2" equiv-text="&lt;div class=&quot;ps-mini-unit&quot;&gt;"/><x id="START_TAG_SPAN_7" ctype="x-span_7" equiv-text="&lt;span class=&quot;ps-mini-num ps-mini-secs&quot; [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/><x id="INTERPOLATION" equiv-text="{{ miniSeconds }}"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN_5" ctype="x-span_5" equiv-text="&lt;span class=&quot;ps-mini-ul&quot;&gt;"/>s<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/><x id="CLOSE_TAG_DIV" ctype="x-div" equiv-text="&lt;/div&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">96,108</context>
+          <context context-type="linenumber">55,67</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.overview" datatype="html">
@@ -6539,7 +6435,7 @@
         <target state="translated">Resumen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">130,131</context>
+          <context context-type="linenumber">89,90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.introduction" datatype="html">
@@ -6547,7 +6443,7 @@
         <target state="translated">Introducción</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">131,132</context>
+          <context context-type="linenumber">90,91</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.problem" datatype="html">
@@ -6555,7 +6451,7 @@
         <target state="translated">El problema</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">132,133</context>
+          <context context-type="linenumber">91,92</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.whyDom" datatype="html">
@@ -6563,7 +6459,7 @@
         <target state="translated">Por qué transmitir el <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">133,135</context>
+          <context context-type="linenumber">92,94</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.how" datatype="html">
@@ -6571,7 +6467,7 @@
         <target state="translated">Cómo funciona</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">136,137</context>
+          <context context-type="linenumber">95,96</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.architecture" datatype="html">
@@ -6579,7 +6475,7 @@
         <target state="translated">Arquitectura</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">137,138</context>
+          <context context-type="linenumber">96,97</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.features" datatype="html">
@@ -6587,7 +6483,7 @@
         <target state="translated">Funciones</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">138,139</context>
+          <context context-type="linenumber">97,98</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.security" datatype="html">
@@ -6595,7 +6491,7 @@
         <target state="translated">Modelo de seguridad</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">139,141</context>
+          <context context-type="linenumber">98,100</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.build" datatype="html">
@@ -6603,7 +6499,7 @@
         <target state="translated">Compilación</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">142,143</context>
+          <context context-type="linenumber">101,102</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.quickstart" datatype="html">
@@ -6611,7 +6507,7 @@
         <target state="translated">Inicio rápido</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">143,144</context>
+          <context context-type="linenumber">102,103</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.side.docs" datatype="html">
@@ -6619,7 +6515,7 @@
         <target state="translated">Documentación</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">144,148</context>
+          <context context-type="linenumber">103,107</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.overview.kicker" datatype="html">
@@ -6627,7 +6523,7 @@
         <target state="translated">Resumen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">150,151</context>
+          <context context-type="linenumber">109,110</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.overview.title" datatype="html">
@@ -6635,7 +6531,7 @@
         <target state="translated">Una réplica en vivo económica, exacta y direccionable</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">151,152</context>
+          <context context-type="linenumber">110,111</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.overview.copy1" datatype="html">
@@ -6643,7 +6539,7 @@
         <target state="translated">Cuando un agente de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>AI<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> controla un navegador, la persona que lo supervisa necesita ver en directo lo que hace. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>PhantomStream<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> transmite el propio <x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;hl&quot;&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> en lugar de píxeles. Captura la página una vez como una instantánea con estilos integrados, asigna identificadores estables en un <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>WeakMap<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, luego observa la página con un <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MutationObserver<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> y envía solo pequeños cambios (<x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>add<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>rm<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>attr<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>text<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>) identificados por ID de nodo y agrupados al ritmo de renderizado de la propia página.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">152,153</context>
+          <context context-type="linenumber">111,112</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.overview.copy2" datatype="html">
@@ -6651,7 +6547,7 @@
         <target state="translated">La ventaja es una réplica cuyo uso de ancho de banda depende de cuánto cambia realmente la página, no de la frecuencia de fotogramas. El texto se renderiza de forma nativa en cualquier resolución y el control remoto actúa sobre elementos reales mediante sus ID estables, en lugar de adivinar coordenadas.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">153,155</context>
+          <context context-type="linenumber">112,114</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.overview.note" datatype="html">
@@ -6659,7 +6555,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>PhantomStream<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> nació como el hito <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>v0.9.9.1 &quot;Phantom Stream&quot;<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> dentro de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>. Este repositorio lo convierte en un marco de trabajo independiente, de código abierto y listo para usar que cualquier proyecto puede utilizar por sí solo, y es además el repositorio de trabajo de un artículo de investigación complementario.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">156,157</context>
+          <context context-type="linenumber">115,116</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.problem.kicker" datatype="html">
@@ -6667,7 +6563,7 @@
         <target state="translated">Motivación</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">161,162</context>
+          <context context-type="linenumber">120,121</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.problem.title" datatype="html">
@@ -6675,7 +6571,7 @@
         <target state="translated">El problema de los píxeles</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">162,163</context>
+          <context context-type="linenumber">121,122</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.problem.copy1" datatype="html">
@@ -6683,7 +6579,7 @@
         <target state="translated">Las herramientas más obvias para ofrecer una vista en directo recurren al vídeo. <x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;hl&quot;&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>WebRTC<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, una transmisión de pantalla de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>CDP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> o una secuencia de capturas de pantalla envían píxeles.<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> Transmitir píxeles requiere muchos recursos. Cada fotograma consume ancho de banda tanto si la página ha cambiado como si no; la codificación y decodificación añaden latencia, y el resultado tiene pérdidas y queda limitado por la resolución.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">163,164</context>
+          <context context-type="linenumber">122,123</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.problem.copy2" datatype="html">
@@ -6691,7 +6587,7 @@
         <target state="translated">Peor aún, los píxeles son opacos. Quien supervisa no puede preguntar qué elemento está manipulando el agente, resaltar un nodo, anotar la vista ni controlar la página de forma fiable. El control remoto sobre un flujo de vídeo implica hacer clic en coordenadas de píxeles de un fotograma que quizá ya esté obsoleto; por eso, un clic desalineado termina en el elemento equivocado.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">164,167</context>
+          <context context-type="linenumber">123,126</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.whydom.kicker" datatype="html">
@@ -6699,7 +6595,7 @@
         <target state="translated">Comparación</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">168,169</context>
+          <context context-type="linenumber">127,128</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.whydom.title" datatype="html">
@@ -6707,7 +6603,7 @@
         <target state="translated">Por qué transmitir el <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> en lugar de vídeo</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">169,170</context>
+          <context context-type="linenumber">128,129</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.whydom.copy" datatype="html">
@@ -6715,7 +6611,7 @@
         <target state="translated">Transmitir un <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> estructurado en lugar de fotogramas cambia los costes y las capacidades de la réplica en todos los aspectos importantes para supervisar a un agente.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">170,171</context>
+          <context context-type="linenumber">129,130</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.video" datatype="html">
@@ -6723,7 +6619,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-video&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Vídeo / capturas de pantalla</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">173,174</context>
+          <context context-type="linenumber">132,133</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.phantom" datatype="html">
@@ -6731,7 +6627,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-code&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> PhantomStream</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">174,175</context>
+          <context context-type="linenumber">133,134</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.bandwidth.key" datatype="html">
@@ -6739,7 +6635,7 @@
         <target state="translated">Ancho de banda</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">175,176</context>
+          <context context-type="linenumber">134,135</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.bandwidth.video" datatype="html">
@@ -6747,7 +6643,7 @@
         <target state="translated">Fotogramas continuos, independientemente del contenido de la página</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">176,177</context>
+          <context context-type="linenumber">135,136</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.bandwidth.phantom" datatype="html">
@@ -6755,7 +6651,7 @@
         <target state="translated">Una instantánea y después solo pequeños cambios cuando cambia la página</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">177,178</context>
+          <context context-type="linenumber">136,137</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.latency.key" datatype="html">
@@ -6763,7 +6659,7 @@
         <target state="translated">Latencia</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">178,179</context>
+          <context context-type="linenumber">137,138</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.latency.video" datatype="html">
@@ -6771,7 +6667,7 @@
         <target state="translated">Codificar, transmitir y después decodificar cada fotograma</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">179,180</context>
+          <context context-type="linenumber">138,139</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.latency.phantom" datatype="html">
@@ -6779,7 +6675,7 @@
         <target state="translated">Una mutación de texto es una pequeña operación <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>JSON<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">180,181</context>
+          <context context-type="linenumber">139,140</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.fidelity.key" datatype="html">
@@ -6787,7 +6683,7 @@
         <target state="translated">Fidelidad</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">181,182</context>
+          <context context-type="linenumber">140,141</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.fidelity.video" datatype="html">
@@ -6795,7 +6691,7 @@
         <target state="translated">Con pérdidas y limitada por la resolución</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">182,183</context>
+          <context context-type="linenumber">141,142</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.fidelity.phantom" datatype="html">
@@ -6803,7 +6699,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> exacto, renderizado de texto nativo e independiente de la resolución</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">183,184</context>
+          <context context-type="linenumber">142,143</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.remote.key" datatype="html">
@@ -6811,7 +6707,7 @@
         <target state="translated">Control remoto</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">184,185</context>
+          <context context-type="linenumber">143,144</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.remote.video" datatype="html">
@@ -6819,7 +6715,7 @@
         <target state="translated">Coordenadas de píxeles sobre un fotograma que puede estar obsoleto</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">185,186</context>
+          <context context-type="linenumber">144,145</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.remote.phantom" datatype="html">
@@ -6827,7 +6723,7 @@
         <target state="translated">Elementos reales direccionados mediante ID de nodo estables</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">186,187</context>
+          <context context-type="linenumber">145,146</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.inspect.key" datatype="html">
@@ -6835,7 +6731,7 @@
         <target state="translated">Capacidad de inspección</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">187,188</context>
+          <context context-type="linenumber">146,147</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.inspect.video" datatype="html">
@@ -6843,7 +6739,7 @@
         <target state="translated">Píxeles opacos</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">188,189</context>
+          <context context-type="linenumber">147,148</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.compare.inspect.phantom" datatype="html">
@@ -6851,7 +6747,7 @@
         <target state="translated">La réplica es un <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: se puede consultar, resaltar y anotar</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">189,190</context>
+          <context context-type="linenumber">148,149</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.architecture.kicker" datatype="html">
@@ -6859,7 +6755,7 @@
         <target state="translated">Arquitectura</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">194,195</context>
+          <context context-type="linenumber">153,154</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.architecture.title" datatype="html">
@@ -6867,7 +6763,7 @@
         <target state="translated">Un proceso de cuatro etapas</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">195,196</context>
+          <context context-type="linenumber">154,155</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.architecture.copy" datatype="html">
@@ -6875,7 +6771,7 @@
         <target state="translated">Se captura la página, el servidor encapsula cada mensaje para transportarlo, un relé distribuye los mensajes a los visores y el visor los reconstruye y aplica. El control remoto recorre el mismo camino en sentido inverso.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">196,198</context>
+          <context context-type="linenumber">155,157</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.stage.page.title" datatype="html">
@@ -6883,7 +6779,7 @@
         <target state="translated">Página</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">198</context>
+          <context context-type="linenumber">157</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.stage.page.copy" datatype="html">
@@ -6891,7 +6787,7 @@
         <target state="translated">Instantánea: clonar, integrar estilos, marcar ID de nodos y luego cambios agrupados por rAF</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">198,199</context>
+          <context context-type="linenumber">157,158</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.stage.host.title" datatype="html">
@@ -6899,7 +6795,7 @@
         <target state="translated">Servidor</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">200</context>
+          <context context-type="linenumber">159</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.stage.host.copy" datatype="html">
@@ -6907,7 +6803,7 @@
         <target state="translated">Encapsulado con <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>LZ-string<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, marcado de sesión y mecanismo de vigilancia</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">200,201</context>
+          <context context-type="linenumber">159,160</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.stage.relay.title" datatype="html">
@@ -6915,7 +6811,7 @@
         <target state="translated">Relé</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">202</context>
+          <context context-type="linenumber">161</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.stage.relay.copy" datatype="html">
@@ -6923,7 +6819,7 @@
         <target state="translated">Distribución por <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>WebSocket<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, límite de 1 MiB y descarte por contrapresión</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">202,203</context>
+          <context context-type="linenumber">161,162</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.stage.viewer.title" datatype="html">
@@ -6931,7 +6827,7 @@
         <target state="translated">Visor</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">204</context>
+          <context context-type="linenumber">163</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.stage.viewer.copy" datatype="html">
@@ -6939,7 +6835,7 @@
         <target state="translated">iframe aislado, aplicación de cambios por ID, superposiciones y ajuste a escala</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">204,206</context>
+          <context context-type="linenumber">163,165</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.architecture.core" datatype="html">
@@ -6947,7 +6843,7 @@
         <target state="translated">Mecanismos principales</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">206,208</context>
+          <context context-type="linenumber">165,167</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.mechanism.identity.title" datatype="html">
@@ -6955,7 +6851,7 @@
         <target state="translated">Identidad estable de nodos</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">208</context>
+          <context context-type="linenumber">167</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.mechanism.identity.copy" datatype="html">
@@ -6963,7 +6859,7 @@
         <target state="translated">La captura gestiona la identidad en un <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>WeakMap&lt;Element, string&gt;<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> y emite datos auxiliares <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>nodeIds<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> con las instantáneas y las operaciones add, para que un cambio tardío siempre se aplique al elemento correcto sin modificar la página activa.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">208,209</context>
+          <context context-type="linenumber">167,168</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.mechanism.styles.title" datatype="html">
@@ -6971,7 +6867,7 @@
         <target state="translated">Captura selectiva de estilos calculados</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">209</context>
+          <context context-type="linenumber">168</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.mechanism.styles.copy" datatype="html">
@@ -6979,7 +6875,7 @@
         <target state="translated">Se integran unas 85 propiedades <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>CSS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> de fidelidad visual por elemento, en lugar de las más de 300, omitiendo los valores predeterminados. Esto redujo una serialización de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>YouTube<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> que tardaba 45 segundos hasta hacerla interactiva.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">209,210</context>
+          <context context-type="linenumber">168,169</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.mechanism.diffing.title" datatype="html">
@@ -6987,7 +6883,7 @@
         <target state="translated">Cambios sincronizados con la visualización</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">210</context>
+          <context context-type="linenumber">169</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.mechanism.diffing.copy" datatype="html">
@@ -6995,7 +6891,7 @@
         <target state="translated">Las mutaciones se agrupan y se envían en <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>requestAnimationFrame<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, de modo que la réplica se actualiza al mismo ritmo que se renderiza la página.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">210,211</context>
+          <context context-type="linenumber">169,170</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.mechanism.session.title" datatype="html">
@@ -7003,7 +6899,7 @@
         <target state="translated">Identidad de sesión</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">211</context>
+          <context context-type="linenumber">170</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.mechanism.session.copy" datatype="html">
@@ -7011,7 +6907,7 @@
         <target state="translated">Cada mensaje incluye un <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>streamSessionId<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> y un <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>snapshotId<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>. El visor rechaza los mensajes obsoletos, por lo que los cambios tardíos de una página anterior nunca pueden corromper la réplica.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">211,212</context>
+          <context context-type="linenumber">170,171</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.features.kicker" datatype="html">
@@ -7019,7 +6915,7 @@
         <target state="translated">Capacidades</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">216,217</context>
+          <context context-type="linenumber">175,176</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.features.title" datatype="html">
@@ -7027,7 +6923,7 @@
         <target state="translated">Todo lo que incluye</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">217,218</context>
+          <context context-type="linenumber">176,177</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.features.copy" datatype="html">
@@ -7035,7 +6931,7 @@
         <target state="translated">El núcleo de captura es <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>JavaScript<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> puro que se inyecta como script de contenido, <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>addInitScript<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> o un marcador ejecutable, sin ningún paso de compilación en tiempo de ejecución. La captura, el visor y el relé se comunican mediante una pequeña interfaz de transporte.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">218,219</context>
+          <context context-type="linenumber">177,178</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.ids.title" datatype="html">
@@ -7043,7 +6939,7 @@
         <target state="translated">ID de nodo estables</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">220</context>
+          <context context-type="linenumber">179</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.ids.copy" datatype="html">
@@ -7051,7 +6947,7 @@
         <target state="translated">Los cambios y las acciones de control remoto se dirigen a los nodos mediante la identidad de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>WeakMap<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, nunca por coordenadas ni selectores frágiles.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">220,221</context>
+          <context context-type="linenumber">179,180</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.styles.title" datatype="html">
@@ -7059,7 +6955,7 @@
         <target state="translated">Integración selectiva de estilos</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">221</context>
+          <context context-type="linenumber">180</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.styles.copy" datatype="html">
@@ -7067,7 +6963,7 @@
         <target state="translated">Unas 85 propiedades <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>CSS<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> esenciales para la fidelidad por elemento, con omisión de valores predeterminados, que mantienen interactivas las páginas pesadas.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">221,222</context>
+          <context context-type="linenumber">180,181</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.diffs.title" datatype="html">
@@ -7075,7 +6971,7 @@
         <target state="translated">Cambios al ritmo de renderizado</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">222</context>
+          <context context-type="linenumber">181</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.diffs.copy" datatype="html">
@@ -7083,7 +6979,7 @@
         <target state="translated">Una operación compacta por cada cambio real, enviada en <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>requestAnimationFrame<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> al ritmo de actualización de la propia página.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">222,223</context>
+          <context context-type="linenumber">181,182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.budget.title" datatype="html">
@@ -7091,7 +6987,7 @@
         <target state="translated">Instantáneas con límite de tamaño</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">223</context>
+          <context context-type="linenumber">182</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.budget.copy" datatype="html">
@@ -7099,7 +6995,7 @@
         <target state="translated">Las instantáneas se mantienen por debajo del límite por mensaje del relé descartando subárboles fuera de pantalla sin dividir ningún elemento.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">223,224</context>
+          <context context-type="linenumber">182,183</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.watchdogs.title" datatype="html">
@@ -7107,7 +7003,7 @@
         <target state="translated">Dos mecanismos de vigilancia</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">224</context>
+          <context context-type="linenumber">183</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.watchdogs.copy" datatype="html">
@@ -7115,7 +7011,7 @@
         <target state="translated">Un temporizador del lado de la captura y una alarma del lado del servidor recuperan de forma independiente un flujo bloqueado al forzar el envío de cambios o una instantánea nueva.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">224,225</context>
+          <context context-type="linenumber">183,184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.sandbox.title" datatype="html">
@@ -7123,7 +7019,7 @@
         <target state="translated">Renderizado aislado</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">225</context>
+          <context context-type="linenumber">184</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.sandbox.copy" datatype="html">
@@ -7131,7 +7027,7 @@
         <target state="translated">El visor reconstruye dentro de un iframe aislado exactamente con <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>allow-same-origin<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> (nunca <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>allow-scripts<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>), con <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>CSP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> y una limpieza posterior al análisis.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">225,226</context>
+          <context context-type="linenumber">184,185</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.privacy.title" datatype="html">
@@ -7139,7 +7035,7 @@
         <target state="translated">Enmascaramiento de privacidad</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">226</context>
+          <context context-type="linenumber">185</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.privacy.copy" datatype="html">
@@ -7147,7 +7043,7 @@
         <target state="translated"><x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>blockSelector<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>maskTextSelector<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> y las funciones de enmascaramiento ocultan el contenido sensible antes de que salga de la página. Las contraseñas siempre se enmascaran.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">226,227</context>
+          <context context-type="linenumber">185,186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.media.title" datatype="html">
@@ -7155,7 +7051,7 @@
         <target state="translated">Contenido multimedia por referencia</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">227</context>
+          <context context-type="linenumber">186</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.media.copy" datatype="html">
@@ -7163,7 +7059,7 @@
         <target state="translated">Las imágenes, el vídeo y el audio se cargan desde su URL de origen en el navegador del propio visor, por lo que los bytes multimedia nunca atraviesan el relé.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">227,228</context>
+          <context context-type="linenumber">186,187</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.playwright.title" datatype="html">
@@ -7171,7 +7067,7 @@
         <target state="translated">Adaptador de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Playwright<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">228</context>
+          <context context-type="linenumber">187</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.feature.playwright.copy" datatype="html">
@@ -7179,7 +7075,7 @@
         <target state="translated">Incorpora el núcleo de captura en una página de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Playwright<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> o <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>CDP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> mediante un adaptador listo para usar, con control remoto inverso autorizado.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">228,229</context>
+          <context context-type="linenumber">187,188</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.kicker" datatype="html">
@@ -7187,7 +7083,7 @@
         <target state="translated">Seguridad</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">233,234</context>
+          <context context-type="linenumber">192,193</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.title" datatype="html">
@@ -7195,7 +7091,7 @@
         <target state="translated">El contrato de seguridad del contenido incrustado</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">234,236</context>
+          <context context-type="linenumber">193,195</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.copy" datatype="html">
@@ -7203,7 +7099,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>PhantomStream<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> renderiza <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>HTML<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> que puede estar controlado por atacantes y desactiva la ejecución de scripts por diseño. La serialización elimina el contenido peligroso únicamente de la copia para transmisión. <x id="START_TAG_SPAN_1" ctype="x-span_1" equiv-text="&lt;span class=&quot;hl&quot;&gt;"/>La página activa nunca se modifica.<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">237,238</context>
+          <context context-type="linenumber">196,197</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.tick.sandbox" datatype="html">
@@ -7211,7 +7107,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-check&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>El aislamiento usa exactamente <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>allow-same-origin<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, nunca <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>allow-scripts<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">239,240</context>
+          <context context-type="linenumber">198,199</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.tick.strip" datatype="html">
@@ -7219,7 +7115,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-check&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>Se eliminan los controladores <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>on*<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, los esquemas de URL peligrosos, <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>srcdoc<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> y <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>object<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>/<x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>embed<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">240,241</context>
+          <context context-type="linenumber">199,200</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.tick.mask" datatype="html">
@@ -7227,7 +7123,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-check&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>El texto privado y los valores de formularios se enmascaran durante la captura antes de transportarlos<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">241,242</context>
+          <context context-type="linenumber">200,201</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.tick.media" datatype="html">
@@ -7235,7 +7131,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-check&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>Carga multimedia con bloqueo ante fallos: solo https, bloqueo de rangos privados y no-referrer<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">242,243</context>
+          <context context-type="linenumber">201,202</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.contract.title" datatype="html">
@@ -7243,7 +7139,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span class=&quot;seal&quot;&gt;"/><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-lock&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/><x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_HEADING_LEVEL4" ctype="x-h4" equiv-text="&lt;h4&gt;"/>Garantías del entorno aislado<x id="CLOSE_HEADING_LEVEL4" ctype="x-h4" equiv-text="&lt;/h4&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">246,247</context>
+          <context context-type="linenumber">205,206</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.contract.sandbox" datatype="html">
@@ -7251,7 +7147,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-check&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>iframe sandbox = allow-same-origin<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> únicamente</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">247,248</context>
+          <context context-type="linenumber">206,207</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.contract.csp" datatype="html">
@@ -7259,7 +7155,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-check&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>CSP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: etiqueta meta + limpieza posterior al análisis</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">248,249</context>
+          <context context-type="linenumber">207,208</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.contract.capture" datatype="html">
@@ -7267,7 +7163,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-check&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Saneamiento del clon de transmisión en el lado de captura</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">249,250</context>
+          <context context-type="linenumber">208,209</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.contract.srcdoc" datatype="html">
@@ -7275,7 +7171,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-check&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Control en la capa de cadenas antes del análisis de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>srcdoc<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">250,251</context>
+          <context context-type="linenumber">209,210</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.security.contract.referrer" datatype="html">
@@ -7283,7 +7179,7 @@
         <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-check&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Política de <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>no-referrer<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> a nivel de documento</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">251,252</context>
+          <context context-type="linenumber">210,211</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.quickstart.kicker" datatype="html">
@@ -7291,7 +7187,7 @@
         <target state="translated">Inicio rápido</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">257,258</context>
+          <context context-type="linenumber">216,217</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.quickstart.title" datatype="html">
@@ -7299,7 +7195,7 @@
         <target state="translated">Captura, réplica y relé</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">258,259</context>
+          <context context-type="linenumber">217,218</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.quickstart.copy" datatype="html">
@@ -7307,7 +7203,7 @@
         <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>PhantomStream<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ofrece una subruta por etapa. Conecta una captura en el contexto de la página, un visor en el contexto remoto y un relé en <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Node<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> para distribuir mensajes entre ellos.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">259,260</context>
+          <context context-type="linenumber">218,219</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.quickstart.stage.aria" datatype="html">
@@ -7315,7 +7211,7 @@
         <target state="translated">Etapa de inicio rápido</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">260,261</context>
+          <context context-type="linenumber">219,220</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.quickstart.tab.capture" datatype="html">
@@ -7323,7 +7219,7 @@
         <target state="translated">Captura</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">261,262</context>
+          <context context-type="linenumber">220,221</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.quickstart.tab.viewer" datatype="html">
@@ -7331,7 +7227,7 @@
         <target state="translated">Visor</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">262,263</context>
+          <context context-type="linenumber">221,222</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.quickstart.tab.relay" datatype="html">
@@ -7339,7 +7235,7 @@
         <target state="translated">Relé</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">263,265</context>
+          <context context-type="linenumber">222,224</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.quickstart.note" datatype="html">
@@ -7347,7 +7243,7 @@
         <target state="translated">También puedes ejecutarlo directamente desde el repositorio: <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>npm run demo<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> replica una pestaña de origen en otra pestaña para visualizarla, y <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>npm run demo:playwright<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> controla una página mientras un visor la replica.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">279,280</context>
+          <context context-type="linenumber">238,239</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.docs.kicker" datatype="html">
@@ -7355,7 +7251,7 @@
         <target state="translated">Referencia</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">284,285</context>
+          <context context-type="linenumber">243,244</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.docs.title" datatype="html">
@@ -7363,7 +7259,7 @@
         <target state="translated">Documentación</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">285,286</context>
+          <context context-type="linenumber">244,245</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.docs.copy" datatype="html">
@@ -7371,7 +7267,7 @@
         <target state="translated">La documentación detallada se encuentra junto al código fuente. Cada documento es independiente.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">286,287</context>
+          <context context-type="linenumber">245,246</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.doc.quickstarts.title" datatype="html">
@@ -7379,7 +7275,7 @@
         <target state="translated">Guías de inicio rápido</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">290</context>
+          <context context-type="linenumber">249</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.doc.quickstarts.copy" datatype="html">
@@ -7387,7 +7283,7 @@
         <target state="translated">Bucle local, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>WebSocket<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Playwright<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>/<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>CDP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, extensión <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>MV3<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, marcador ejecutable, modo <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>CSSOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">290,291</context>
+          <context context-type="linenumber">249,250</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.doc.architecture.title" datatype="html">
@@ -7395,7 +7291,7 @@
         <target state="translated">Arquitectura</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">295</context>
+          <context context-type="linenumber">254</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.doc.architecture.copy" datatype="html">
@@ -7403,7 +7299,7 @@
         <target state="translated">Proceso completo de captura, transporte, relé y renderizado, además de sus limitaciones</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">295,296</context>
+          <context context-type="linenumber">254,255</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.doc.security.title" datatype="html">
@@ -7411,7 +7307,7 @@
         <target state="translated">Seguridad</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">300</context>
+          <context context-type="linenumber">259</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.doc.security.copy" datatype="html">
@@ -7419,7 +7315,7 @@
         <target state="translated">Modelo de amenazas, saneamiento, enmascaramiento, <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>CSP<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> y garantías de aislamiento</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">300,301</context>
+          <context context-type="linenumber">259,260</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.doc.history.title" datatype="html">
@@ -7427,7 +7323,7 @@
         <target state="translated">Historia del diseño</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">305</context>
+          <context context-type="linenumber">264</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.doc.history.copy" datatype="html">
@@ -7435,7 +7331,7 @@
         <target state="translated">Cómo evolucionó el sistema, qué falló y por qué se impuso la forma actual</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">305,306</context>
+          <context context-type="linenumber">264,265</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.toc.aria" datatype="html">
@@ -7443,7 +7339,7 @@
         <target state="translated">En esta página</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">312,313</context>
+          <context context-type="linenumber">271,272</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.toc.label" datatype="html">
@@ -7451,7 +7347,7 @@
         <target state="translated">En esta página</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">313,314</context>
+          <context context-type="linenumber">272,273</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.toc.overview" datatype="html">
@@ -7459,7 +7355,7 @@
         <target state="translated">Resumen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">314,315</context>
+          <context context-type="linenumber">273,274</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.toc.problem" datatype="html">
@@ -7467,7 +7363,7 @@
         <target state="translated">El problema</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">315,316</context>
+          <context context-type="linenumber">274,275</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.toc.whyDom" datatype="html">
@@ -7475,7 +7371,7 @@
         <target state="translated">Por qué transmitir el <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>DOM<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">316,317</context>
+          <context context-type="linenumber">275,276</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.toc.architecture" datatype="html">
@@ -7483,7 +7379,7 @@
         <target state="translated">Arquitectura</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">317,318</context>
+          <context context-type="linenumber">276,277</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.toc.features" datatype="html">
@@ -7491,7 +7387,7 @@
         <target state="translated">Funciones</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">318,319</context>
+          <context context-type="linenumber">277,278</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.toc.security" datatype="html">
@@ -7499,7 +7395,7 @@
         <target state="translated">Modelo de seguridad</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">319,320</context>
+          <context context-type="linenumber">278,279</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.toc.quickstart" datatype="html">
@@ -7507,7 +7403,7 @@
         <target state="translated">Inicio rápido</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">320,321</context>
+          <context context-type="linenumber">279,280</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.toc.docs" datatype="html">
@@ -7515,7 +7411,7 @@
         <target state="translated">Documentación</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">321,325</context>
+          <context context-type="linenumber">280,284</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.brand.aria" datatype="html">
@@ -7523,7 +7419,7 @@
         <target state="translated">FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">329,330</context>
+          <context context-type="linenumber">288,289</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.pages.title" datatype="html">
@@ -7531,7 +7427,7 @@
         <target state="translated">Páginas</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">341,342</context>
+          <context context-type="linenumber">300,301</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.pages.home" datatype="html">
@@ -7539,7 +7435,7 @@
         <target state="translated">Inicio</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">343</context>
+          <context context-type="linenumber">302</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.pages.about" datatype="html">
@@ -7547,7 +7443,7 @@
         <target state="translated">Acerca de</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">343,344</context>
+          <context context-type="linenumber">302,303</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.pages.agents" datatype="html">
@@ -7555,7 +7451,7 @@
         <target state="translated">Agentes</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">344,345</context>
+          <context context-type="linenumber">303,304</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.pages.privacy" datatype="html">
@@ -7563,7 +7459,7 @@
         <target state="translated">Privacidad</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">345,346</context>
+          <context context-type="linenumber">304,305</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.pages.support" datatype="html">
@@ -7571,7 +7467,7 @@
         <target state="translated">Ayuda</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">346,348</context>
+          <context context-type="linenumber">305,307</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.title" datatype="html">
@@ -7579,7 +7475,7 @@
         <target state="translated">Proyecto</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">349,350</context>
+          <context context-type="linenumber">308,309</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.github" datatype="html">
@@ -7587,7 +7483,7 @@
         <target state="translated">GitHub</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">350,351</context>
+          <context context-type="linenumber">309,310</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.issues" datatype="html">
@@ -7595,7 +7491,7 @@
         <target state="translated">Incidencias</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">351,352</context>
+          <context context-type="linenumber">310,311</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.releaseNotes" datatype="html">
@@ -7603,7 +7499,7 @@
         <target state="translated">Notas de versión</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">352,353</context>
+          <context context-type="linenumber">311,312</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.project.stats" datatype="html">
@@ -7611,7 +7507,7 @@
         <target state="translated">Estadísticas</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">353,355</context>
+          <context context-type="linenumber">312,314</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.title" datatype="html">
@@ -7619,7 +7515,7 @@
         <target state="translated">Investigación</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">356,357</context>
+          <context context-type="linenumber">315,316</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.lattice" datatype="html">
@@ -7627,7 +7523,7 @@
         <target state="translated">Lattice</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">357,358</context>
+          <context context-type="linenumber">316,317</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.concierge" datatype="html">
@@ -7635,7 +7531,7 @@
         <target state="translated">Concierge</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">358,359</context>
+          <context context-type="linenumber">317,318</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.phantom" datatype="html">
@@ -7643,7 +7539,7 @@
         <target state="translated">PhantomStream</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">359,360</context>
+          <context context-type="linenumber">318,319</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.research.prometheus" datatype="html">
@@ -7651,7 +7547,7 @@
         <target state="translated">Prometheus</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">360,362</context>
+          <context context-type="linenumber">319,321</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.title" datatype="html">
@@ -7659,7 +7555,7 @@
         <target state="translated">Comunidad</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">363,364</context>
+          <context context-type="linenumber">322,323</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.x" datatype="html">
@@ -7667,7 +7563,7 @@
         <target state="translated">X</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">365</context>
+          <context context-type="linenumber">324</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.discord" datatype="html">
@@ -7675,7 +7571,7 @@
         <target state="translated">Discord</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">365,366</context>
+          <context context-type="linenumber">324,325</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.footer.community.sitemaps" datatype="html">
@@ -7683,7 +7579,7 @@
         <target state="translated">Mapas del sitio</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.html</context>
-          <context context-type="linenumber">366,370</context>
+          <context context-type="linenumber">325,329</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.og.imageAlt" datatype="html">
@@ -7755,7 +7651,7 @@
         <target state="translated">PhantomStream - Replicación del navegador nativa del DOM</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">197</context>
+          <context context-type="linenumber">196</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.meta.description" datatype="html">
@@ -7763,7 +7659,7 @@
         <target state="translated">PhantomStream es un sistema de replicación del navegador en directo nativo del DOM: una instantánea con estilos integrados y, después, cambios de MutationObserver en lugar de píxeles.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">198</context>
+          <context context-type="linenumber">197</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.schema.description" datatype="html">
@@ -7771,7 +7667,7 @@
         <target state="translated">PhantomStream es un sistema de replicación del navegador en directo nativo del DOM: una instantánea con estilos integrados y, después, cambios de MutationObserver en lugar de píxeles. Incluye módulos de captura, renderizado, relé y transporte como @full-self-browsing/phantom-stream.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">305</context>
+          <context context-type="linenumber">296</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.schema.runtimePlatform" datatype="html">
@@ -7779,7 +7675,7 @@
         <target state="translated">Navegador, Node.js 18+</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">307</context>
+          <context context-type="linenumber">298</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.archive.september29.summary" datatype="html">

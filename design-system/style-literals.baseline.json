@@ -43,6 +43,12 @@
       "fontFamily": 1,
       "tokenForks": 21
     },
+    "extension/ui/recording-player.css": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
     "extension/ui/sidepanel.css": {
       "colors": 61,
       "zIndex": 2,
@@ -117,7 +123,7 @@
     },
     "showcase/angular/src/app/pages/phantom-stream/phantom-stream-page.component.scss": {
       "colors": 106,
-      "zIndex": 3,
+      "zIndex": 1,
       "fontFamily": 7,
       "tokenForks": 8
     },
@@ -171,12 +177,6 @@
     },
     "showcase/angular/src/styles/depth.scss": {
       "colors": 14,
-      "zIndex": 0,
-      "fontFamily": 0,
-      "tokenForks": 0
-    },
-    "extension/ui/recording-player.css": {
-      "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
