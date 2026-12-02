@@ -180,7 +180,12 @@ jobs:
             || sudo apt-get install -y --no-install-recommends keepassxc
           keepassxc-cli --version
       - name: Fetch KeePassXC 2.8.0, check its sha256 and extract it
+        # The AppImage links system GL, X11, font and USB libraries that the
+        # runner image does not ship (it stopped on libOpenGL.so.0).
         run: |
+          sudo apt-get install -y --no-install-recommends \
+            libopengl0 libegl1 libglx0 libgl1 libx11-6 libxkbcommon0 \
+            libfontconfig1 libfreetype6 libharfbuzz0b libusb-1.0-0 libdbus-1-3
           dir="$RUNNER_TEMP/keepassxc-2.8.0"
           mkdir -p "$dir"
           cd "$dir"
