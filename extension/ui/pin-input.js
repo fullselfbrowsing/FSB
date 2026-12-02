@@ -5,21 +5,25 @@
 //
 // It renders digitCount boxes (.pin-digit) in a .pin-input-container group.
 // A digit moves focus to the next box, Backspace in an empty box clears the
-// one before it, Left and Right move between boxes, and a paste, or several
-// digits arriving in one box at once, fills the row from that box. A click
-// anywhere on the row lands in the first empty box. onComplete(value) runs
-// when every box holds a digit, or on Enter once they all do; onInput() runs
+// one before it, and Left and Right move between boxes. A paste, or several
+// digits arriving in one box at once, replaces the row from that box on and
+// empties the boxes after it; a whole PIN (as many digits as there are
+// boxes) replaces the row from the first box. The boxes are masked, so no
+// digit from before may stay hidden in the PIN. A press on the gaps, or on a
+// box past the first empty one, lands in the first empty box, and a press on
+// a box selects its digit, so the next digit replaces it. onComplete(value)
+// runs when a change fills the row, and on Enter while it is full; a digit
+// corrected in a full row only moves on to the next box. onInput() runs
 // after every change, and onFocus() and onBlur() as a box gains or loses
-// focus. options.label names the row for screen readers; options.labelKey,
-// its catalog key, lets a language change rename it. Each box is
+// focus. The row is named for screen readers by options.label (with
+// options.labelKey, its catalog key, so a language change renames it), or
+// by options.labelledBy, the id of its visible label. Each box is
 // type="password" with a numeric keyboard, so screenshots and screen sharing
-// show dots. Nothing here stores or logs the PIN; callers read it with
-// getValue() and clear() it after use.
+// show dots. Nothing here stores or logs the PIN, or keeps a row once it
+// leaves the page; callers read it with getValue() and clear() it after use.
 
 const PIN_DIGIT_LABEL_KEY = 'panel_b2906fe5a2';
 const PIN_DIGIT_LABEL = 'Digit $INDEX$ of $COUNT$';
-// Rows on screen, relabelled when the interface language changes.
-const pinInputRows = new Set();
 let pinInputLocaleHooked = false;
 
 function pinDigitLabel(index, count) {
@@ -29,42 +33,62 @@ function pinDigitLabel(index, count) {
   return PIN_DIGIT_LABEL.replace('$INDEX$', subs.index).replace('$COUNT$', subs.count);
 }
 
+function labelPinDigits(boxes) {
+  const count = boxes.length;
+  boxes.forEach((box, i) => box.setAttribute('aria-label', pinDigitLabel(i + 1, count)));
+}
+
+// A language change relabels the boxes of every row on the page. The rows
+// are found in the document, so a row taken off the page is held nowhere.
 function hookPinInputLocale() {
   if (pinInputLocaleHooked) return;
   const locale = globalThis.fsbUiLocale;
   if (!locale || typeof locale.onChange !== 'function') return;
   pinInputLocaleHooked = true;
   locale.onChange(() => {
-    for (const row of Array.from(pinInputRows)) {
-      if (row.isGone()) pinInputRows.delete(row);
-      else row.relabel();
-    }
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+    document.querySelectorAll('.pin-input-container').forEach((row) => {
+      labelPinDigits(Array.from(row.querySelectorAll('input.pin-digit')));
+    });
   });
 }
 
 function createPinInput(container, digitCount, options = {}) {
-  const { onComplete, onInput, onFocus, onBlur, masked = true, label = '', labelKey = '', id = '', describedBy = '' } = options;
+  const { onComplete, onInput, onFocus, onBlur, masked = true, label = '', labelKey = '', labelledBy = '', id = '', describedBy = '' } = options;
   let boxes = [];
   let length = 0;
   let disabled = false;
+  // Whether every box held a digit after the last change, so that only a
+  // change that fills the row runs onComplete.
+  let full = false;
 
   const wrapper = document.createElement('div');
   wrapper.className = 'pin-input-container';
   wrapper.setAttribute('role', 'group');
   if (label) wrapper.setAttribute('aria-label', label);
   if (label && labelKey) wrapper.setAttribute('data-i18n-attr', 'aria-label:' + labelKey);
+  if (labelledBy) wrapper.setAttribute('aria-labelledby', labelledBy);
 
   function value() {
     return boxes.map((box) => box.value).join('');
   }
 
-  function changed() {
-    if (typeof onInput === 'function') onInput();
+  function isFull() {
+    const pin = value();
+    return length > 0 && pin.length === length && /^\d+$/.test(pin);
   }
 
   function complete() {
-    const pin = value();
-    if (pin.length === length && /^\d+$/.test(pin) && typeof onComplete === 'function') onComplete(pin);
+    if (isFull() && typeof onComplete === 'function') onComplete(value());
+  }
+
+  // After every change: onInput, then onComplete if this change filled the
+  // row. Correcting a digit in a row that was already full does not run it.
+  function settle() {
+    const filled = isFull() && !full;
+    full = isFull();
+    if (typeof onInput === 'function') onInput();
+    if (filled) complete();
   }
 
   function mark(box) {
@@ -75,25 +99,33 @@ function createPinInput(container, digitCount, options = {}) {
     return boxes.find((box) => !box.value) || boxes[boxes.length - 1] || null;
   }
 
-  // Writes digits into the boxes from index on, then focuses the box after
-  // the last one written (or the last box).
-  function spread(index, digits) {
-    const count = Math.min(digits.length, boxes.length - index);
-    for (let j = 0; j < count; j++) {
-      boxes[index + j].value = digits[j];
-      mark(boxes[index + j]);
-    }
-    const next = boxes[Math.min(index + count, boxes.length - 1)];
-    if (next) next.focus();
+  // Focuses a box with its digit selected, so the next digit replaces it,
+  // even when the box had focus already and no focus event comes.
+  function land(box) {
+    if (!box) return;
+    box.focus();
+    if (typeof box.select === 'function') box.select();
   }
 
-  function relabel() {
-    boxes.forEach((box, i) => box.setAttribute('aria-label', pinDigitLabel(i + 1, boxes.length)));
+  // Writes digits into the boxes from index on and empties the boxes after
+  // them. A whole PIN, as many digits as there are boxes or more, starts
+  // from the first box. Then focuses the box after the last one written (or
+  // the last box).
+  function spread(index, digits) {
+    const from = digits.length >= boxes.length ? 0 : index;
+    const count = Math.min(digits.length, boxes.length - from);
+    for (let j = from; j < boxes.length; j++) {
+      boxes[j].value = j < from + count ? digits[j - from] : '';
+      mark(boxes[j]);
+    }
+    const next = boxes[Math.min(from + count, boxes.length - 1)];
+    if (next) next.focus();
   }
 
   function render(count) {
     length = count;
     boxes = [];
+    full = false;
     wrapper.textContent = '';
     for (let i = 0; i < count; i++) {
       const box = document.createElement('input');
@@ -112,15 +144,13 @@ function createPinInput(container, digitCount, options = {}) {
       box.addEventListener('input', () => {
         const digits = box.value.replace(/\D/g, '');
         if (digits.length > 1) {
-          box.value = '';
           spread(i, digits);
         } else {
           box.value = digits;
           mark(box);
           if (digits && i < boxes.length - 1) boxes[i + 1].focus();
         }
-        changed();
-        if (digits) complete();
+        settle();
       });
 
       box.addEventListener('keydown', (event) => {
@@ -134,7 +164,7 @@ function createPinInput(container, digitCount, options = {}) {
           boxes[i - 1].value = '';
           mark(boxes[i - 1]);
           boxes[i - 1].focus();
-          changed();
+          settle();
           return;
         }
         if (event.key === 'ArrowLeft' && i > 0) {
@@ -159,8 +189,7 @@ function createPinInput(container, digitCount, options = {}) {
         const digits = String(text || '').replace(/\D/g, '');
         if (!digits) return;
         spread(i, digits);
-        changed();
-        complete();
+        settle();
       });
 
       box.addEventListener('focus', () => {
@@ -170,11 +199,19 @@ function createPinInput(container, digitCount, options = {}) {
       box.addEventListener('blur', () => {
         if (typeof onBlur === 'function') onBlur();
       });
+      // A press on the box that has focus keeps its digit selected. Chrome
+      // would leave the caret after the digit on mouseup, and maxLength
+      // would then drop the next digit typed.
+      box.addEventListener('mouseup', (event) => {
+        if (box.ownerDocument.activeElement !== box) return;
+        event.preventDefault();
+        if (typeof box.select === 'function') box.select();
+      });
 
       boxes.push(box);
       wrapper.appendChild(box);
     }
-    relabel();
+    labelPinDigits(boxes);
   }
 
   // The row is one target: a press on the gaps or on a box past the first
@@ -186,7 +223,7 @@ function createPinInput(container, digitCount, options = {}) {
     if (!empty) return;
     if (target === wrapper || (boxes.indexOf(target) > boxes.indexOf(empty))) {
       event.preventDefault();
-      empty.focus();
+      land(empty);
     }
   });
 
@@ -194,7 +231,6 @@ function createPinInput(container, digitCount, options = {}) {
   container.textContent = '';
   container.appendChild(wrapper);
 
-  pinInputRows.add({ relabel, isGone: () => wrapper.isConnected === false });
   hookPinInputLocale();
 
   return {
@@ -210,10 +246,10 @@ function createPinInput(container, digitCount, options = {}) {
         box.value = '';
         mark(box);
       });
+      full = false;
     },
     focus() {
-      const box = firstEmpty();
-      if (box) box.focus();
+      land(firstEmpty());
     },
     // Redraws only for a new length, so a refresh while someone is typing
     // keeps their digits.

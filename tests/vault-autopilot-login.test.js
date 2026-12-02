@@ -842,11 +842,21 @@ async function lockedTyping() {
   await worker.h.service.lock();
   const pass = worker.hookPass();
   await waitForPrompt(worker, panel);
+  // A step drawn over another empties the fields it replaces, so digits or
+  // a password typed there are not left in boxes taken off the page.
+  panel.type('loginPromptPin', '135');
+  const unlockBoxes = panel.boxes('loginPromptPin');
+  const typedDigits = unlockBoxes.map((box) => box.value).join('');
   panel.click('loginPromptTypeInstead');
+  check(typedDigits === '135' && unlockBoxes.every((box) => box.value === ''),
+    '"Type it instead" empties the PIN digits typed so far');
   check(!panel.$('loginPromptSave') && panel.text(panel.prompt()).includes('Not saved · your FSB vault is locked')
       && !!panel.$('loginPromptUnlockInstead'), 'the typed form offers no save, says why, and offers the unlock again');
+  panel.type('loginPromptPassword', TYPED_SECRET);
+  const typedPassword = panel.$('loginPromptPassword');
   panel.click('loginPromptUnlockInstead');
   check(!!panel.$('loginPromptPin'), '"Unlock your FSB vault instead" goes back to the PIN');
+  check(typedPassword.value === '', 'and empties the password typed in the form');
   panel.click('loginPromptTypeInstead');
   // An answer that asks to save anyway (and names a PIN) is still not saved.
   const reply = await portCall(worker, 'fsb-login-answer', sidePanelSender(worker),

@@ -131,6 +131,12 @@ function checkWiring() {
       && /box\.maxLength = 1;/.test(pinSource) && /box\.className = 'pin-digit';/.test(pinSource)
       && /\.pin-digit \{/.test(read('extension/ui/options.css')) && !/\.pin-field\b/.test(read('extension/ui/options.css')),
   'PINs are typed into masked digit boxes');
+  // pin-input.js keeps no list of rows: a language change relabels the rows
+  // it finds in the document, so a row taken off the page, with any digits
+  // left in it, is held nowhere.
+  check(!/pinInputRows|new (Set|Map|WeakMap|WeakRef)\(/.test(pinSource)
+      && /document\.querySelectorAll\('\.pin-input-container'\)/.test(pinSource),
+  'pin-input.js keeps no list of rows and relabels the rows on the page');
 
   const options = read('extension/ui/options.js');
   check(!/VAULT_VIEWS|vx-path/.test(options), 'options.js holds none of the old Vault page');
@@ -192,6 +198,17 @@ async function checkFirstSave() {
           && box.maxLength === 1 && box.className === 'pin-digit' && box.getAttribute('aria-label') === `Digit ${i + 1} of 6`),
     `${id}: six masked digit boxes, each labelled`);
   }
+  // Each row is a group named by its visible label, so a screen reader tells
+  // Enter PIN from Confirm PIN. label[for] named only the first box, and that
+  // box's own "Digit 1 of 6" replaced it.
+  for (const [id, name] of [['vaultSetupPinInput', 'Enter PIN'], ['vaultSetupConfirmInput', 'Confirm PIN'],
+    ['vaultUnlockPinInput', 'Enter your PIN to unlock'], ['legacyVaultPinInput', 'Use the PIN from your old FSB vault'],
+    ['vaultPinConfirmInput', 'Confirm PIN'], ['vaultExportPinInput', 'Enter your PIN to export']]) {
+    const labelId = page.el(id).parentNode.getAttribute('aria-labelledby');
+    const label = labelId ? page.el(labelId) : null;
+    check(!!label && label.getAttribute('for') === id && page.text(labelId) === name,
+      `${id}: the row is named by its label, "${name}"`);
+  }
 
   check(page.pinLength('vaultSetupPinInput') === 6 && page.el('vaultSetupLength6').getAttribute('aria-pressed') === 'true',
     'six digits by default');
@@ -207,6 +224,55 @@ async function checkFirstSave() {
   check(page.text('vaultSetupError') === 'Enter all 6 digits' && page.visible('vaultSetupError'), 'a short PIN is refused');
   await page.type('vaultSetupPinInput', '135790');
   check(page.document.activeElement === page.el('vaultSetupConfirmInput'), 'a full PIN moves on to Confirm PIN');
+  // Only the change that fills the row moves on: a digit corrected in the
+  // full row moves to the next box and stays in the row.
+  const setupBoxes = pinBoxes(page.el('vaultSetupPinInput'));
+  setupBoxes[2].focus();
+  setupBoxes[2].value = '9';
+  setupBoxes[2].dispatchEvent(makeEvent('input'));
+  await page.idle();
+  check(page.pinValue('vaultSetupPinInput') === '139790' && page.document.activeElement === setupBoxes[3],
+    'a digit corrected in a full row moves on to the next box, not to Confirm PIN');
+  // A paste replaces the row from the box it lands in and empties the boxes
+  // after it, so no old digit stays hidden behind the dots.
+  const paste = (box, text) => {
+    box.focus();
+    box.dispatchEvent(makeEvent('paste', { clipboardData: { getData: () => text } }));
+  };
+  paste(setupBoxes[0], '99');
+  await page.idle();
+  check(page.pinValue('vaultSetupPinInput') === '99' && setupBoxes.slice(2).every((box) => box.value === '')
+      && page.document.activeElement === setupBoxes[2], 'a short paste empties the boxes after it and does not move on');
+  await page.type('vaultSetupPinInput', '135790');
+  paste(setupBoxes[5], '246802');
+  await page.idle();
+  check(page.pinValue('vaultSetupPinInput') === '246802' && page.document.activeElement === setupBoxes[5],
+    'a whole PIN pasted into the last box replaces the whole row');
+  // A press on the box that has focus selects its digit, so the next digit
+  // replaces it; a press on another box leaves that to its focus.
+  let selections = 0;
+  setupBoxes[5].select = () => { selections += 1; };
+  setupBoxes[4].select = () => { selections += 100; };
+  const pressFocused = makeEvent('mouseup');
+  setupBoxes[5].dispatchEvent(pressFocused);
+  const pressOther = makeEvent('mouseup');
+  setupBoxes[4].dispatchEvent(pressOther);
+  delete setupBoxes[5].select;
+  delete setupBoxes[4].select;
+  check(selections === 1 && pressFocused.defaultPrevented && !pressOther.defaultPrevented,
+    'a press on the focused box keeps its digit selected');
+  await page.type('vaultSetupPinInput', '135790');
+  // A short Confirm PIN asks for the rest, from Enter or from the button,
+  // and keeps the digits typed; only a full one that differs is a mismatch.
+  await page.type('vaultSetupConfirmInput', '1357');
+  const confirmBoxes = pinBoxes(page.el('vaultSetupConfirmInput'));
+  await page.key(confirmBoxes[3], 'Enter');
+  check(page.text('vaultSetupError') === 'Enter all 6 digits' && page.pinValue('vaultSetupConfirmInput') === '1357'
+      && page.document.activeElement === confirmBoxes[4], 'Enter on a short Confirm PIN asks for every digit and keeps them');
+  await page.type('vaultSetupConfirmInput', '');
+  await page.click('vaultSetupBtn');
+  check(page.text('vaultSetupError') === 'Enter all 6 digits' && page.pinValue('vaultSetupPinInput') === '135790',
+    'Set Up Vault with Confirm PIN empty asks for every digit');
   await page.type('vaultSetupConfirmInput', '135791');
   check(page.portLog.every((entry) => entry.message.op !== 'setup'), 'nothing is sent before Set Up Vault');
   await page.click('vaultSetupBtn');
@@ -467,11 +533,19 @@ async function checkSearchDeleteLock(page) {
   await page.click('vaultChangePinBtn');
   check(page.text('vaultPinModalTitle') === 'Change PIN' && page.visible('vaultPinCurrentGroup') && page.visible('vaultPinNewGroup')
       && page.text('vaultPinCurrentLabel') === 'Current PIN' && page.text('vaultPinNewLabel') === 'New PIN', 'Change PIN asks for both');
+  check(page.el('vaultPinCurrentInput').parentNode.getAttribute('aria-labelledby') === 'vaultPinCurrentLabel'
+      && page.el('vaultPinNewInput').parentNode.getAttribute('aria-labelledby') === 'vaultPinNewLabel',
+  'the rows are named by their labels, so they read "Current PIN" and "New PIN" as the labels do');
   await page.type('vaultPinCurrentInput', '999999');
   check(page.document.activeElement === page.el('vaultPinNewInput'), 'a complete current PIN moves on to the new one');
   const changesBefore = page.portLog.filter((entry) => entry.from === 'page' && entry.message.op === 'changePin').length;
   await page.click('vaultPinLength8');
   await page.type('vaultPinNewInput', '24681357');
+  await page.type('vaultPinConfirmInput', '2468');
+  await page.click('vaultPinSubmit');
+  check(page.text('vaultPinError') === 'Enter all 8 digits' && page.pinValue('vaultPinConfirmInput') === '2468'
+      && page.portLog.filter((entry) => entry.from === 'page' && entry.message.op === 'changePin').length === changesBefore,
+  'a short Confirm PIN in Change PIN asks for every digit, keeps them, and sends nothing');
   // The last digit submits; an Enter at once, before the answer, must not.
   const confirmField = page.el('vaultPinConfirmInput');
   confirmField.value = '24681357';

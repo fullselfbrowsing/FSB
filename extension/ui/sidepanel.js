@@ -6321,14 +6321,22 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
     countdown = null;
   }
 
+  // Empties every field of the prompt: when it closes, and before a step
+  // draws over the one before (Type it instead, Unlock your FSB vault
+  // instead, the step that makes a vault), so a PIN or password typed there
+  // does not stay in fields taken off the page.
+  function wipe() {
+    if (typeof container.querySelectorAll === 'function') {
+      container.querySelectorAll('input').forEach((input) => { input.value = ''; });
+    }
+  }
+
   // Ends the prompt: nothing typed stays in its fields, and late answers
   // (an unlock still under way, the pause countdown) do nothing.
   function close() {
     closed = true;
     stopCountdown();
-    if (typeof container.querySelectorAll === 'function') {
-      container.querySelectorAll('input').forEach((input) => { input.value = ''; });
-    }
+    wipe();
   }
   container._vpClose = close;
 
@@ -6400,6 +6408,7 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
     let hint = spHtml('It stays unlocked until you close the browser.');
     if (asked.legacy === true) hint = spHtml('Use the PIN from your old FSB vault');
     else if (bringOver) hint = spHtml('Your old FSB vault may still hold logins for this site. Enter your vault PIN to move them into this vault.');
+    wipe();
     container.innerHTML = `
       <p class="sp-t">${bringOver ? spHtml('Bring over your old logins?') : spHtml('Unlock your FSB vault')}</p>
       <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
@@ -6507,6 +6516,7 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
   }
 
   function renderChooser() {
+    wipe();
     container.innerHTML = `
       <p class="sp-t">${spHtml('Which account?')}</p>
       <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
@@ -6543,6 +6553,7 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
   function renderTyping() {
     stopCountdown();
     const offerSave = allowSave && !lockedTyping;
+    wipe();
     container.innerHTML = `
       <p class="sp-t">${spHtml('Sign in')}</p>
       <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
@@ -6608,6 +6619,7 @@ function showLoginPrompt(domain, fields, canSave, candidates, vault) {
   // The first save makes the vault: a new PIN, typed twice. The typed login
   // waits in this prompt only until Save or Not now.
   function renderCreate(username, password) {
+    wipe();
     container.innerHTML = `
       <p class="sp-t">${spHtml('Save this login?')}</p>
       <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>

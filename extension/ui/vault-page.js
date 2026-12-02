@@ -845,6 +845,13 @@
       if (state.pins.setup) state.pins.setup.focus();
       return;
     }
+    // A short Confirm PIN is not a mismatch: its digits stay, and the
+    // error asks for the rest.
+    if (repeat.length !== length) {
+      showCopyError(errorNode, COPY.allDigits, { count: String(length) });
+      if (state.pins.setupConfirm) state.pins.setupConfirm.focus();
+      return;
+    }
     if (pin !== repeat) {
       if (state.pins.setupConfirm) {
         state.pins.setupConfirm.clear();
@@ -1403,6 +1410,11 @@
     if (mode === 'create' || mode === 'change') {
       if (next.length !== state.newPinLength) {
         showCopyError(errorNode, COPY.allDigits, { count: String(state.newPinLength) });
+        return;
+      }
+      if (repeat.length !== state.newPinLength) {
+        showCopyError(errorNode, COPY.allDigits, { count: String(state.newPinLength) });
+        if (state.pins.confirm) state.pins.confirm.focus();
         return;
       }
       if (next !== repeat) {
@@ -2368,9 +2380,16 @@
 
   function makePins() {
     if (typeof createPinInput !== 'function') return;
+    // Each row is a group named by its visible label. label[for] names only
+    // the first box, and that box's own "Digit 1 of N" replaces it; pointing
+    // the group at the label keeps the name in step when say() or a
+    // language change rewrites the label.
     const make = (containerId, inputId, length, onComplete) => {
       const container = el(containerId);
-      return container ? createPinInput(container, length, { id: inputId, onComplete }) : null;
+      if (!container) return null;
+      const label = document.querySelector('label[for="' + inputId + '"]');
+      if (label && !label.id) label.id = inputId + 'Label';
+      return createPinInput(container, length, { id: inputId, onComplete, labelledBy: label ? label.id : '' });
     };
     state.pins.unlock = make('vaultUnlockPin', 'vaultUnlockPinInput', 6, () => unlock());
     // Set Up Vault waits for its button: a full PIN moves on to Confirm, and
