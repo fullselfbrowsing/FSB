@@ -107,6 +107,7 @@
   },
   "devDependencies": {
     "@full-self-browsing/lattice-cli": "1.4.0",
+    "@full-self-browsing/phantom-stream": "0.3.0",
     "@opentabs-dev/plugin-sdk": "0.0.113",
     "esbuild": "0.24.2",
     "tsx": "^4.22.4",

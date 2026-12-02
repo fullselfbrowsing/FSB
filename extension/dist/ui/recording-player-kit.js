@@ -613,6 +613,8 @@
     STYLE_SOURCE: "style-source"
   };
   var BODY_NID = "body";
+  var PARSER_SAFE_TAG = "ps-node";
+  var PARSER_SAFE_TAG_ATTR = "data-ps-tag";
   function isCurrentStream(msg, active) {
     if (!msg) return false;
     if (msg.streamSessionId && active.streamSessionId && msg.streamSessionId !== active.streamSessionId) {
@@ -653,7 +655,103 @@
     return null;
   }
 
+  // node_modules/@full-self-browsing/phantom-stream/src/renderer/parser-safe.js
+  var RESTORABLE = {
+    button: true,
+    a: true,
+    form: true,
+    nobr: true,
+    p: true,
+    h1: true,
+    h2: true,
+    h3: true,
+    h4: true,
+    h5: true,
+    h6: true,
+    li: true,
+    dd: true,
+    dt: true,
+    option: true,
+    optgroup: true,
+    select: true,
+    textarea: true,
+    xmp: true,
+    plaintext: true,
+    img: true,
+    input: true,
+    br: true,
+    hr: true,
+    wbr: true,
+    area: true,
+    col: true,
+    source: true,
+    track: true,
+    table: true,
+    tbody: true,
+    thead: true,
+    tfoot: true,
+    tr: true,
+    td: true,
+    th: true,
+    caption: true,
+    colgroup: true
+  };
+  var URL_FILTERED_TAGS = { img: true, input: true, source: true, track: true };
+  var URL_FILTERED_ATTRS = { src: true, srcset: true, "data-ps-currentsrc": true };
+  function filteredUrlValue(filterUrl, tag, attr, value) {
+    try {
+      var out = filterUrl(tag, attr, value);
+      return out === null || out === void 0 ? null : String(out);
+    } catch (err) {
+      return null;
+    }
+  }
+  function copyAttribute(el, attr, value) {
+    try {
+      el.setAttribute(attr.name, value);
+    } catch (err) {
+      try {
+        var clone = attr.cloneNode(true);
+        clone.value = value;
+        el.setAttributeNode(clone);
+      } catch (err2) {
+      }
+    }
+  }
+  function restoreParserSafePlaceholders(root, options) {
+    if (!root || typeof root.querySelectorAll !== "function") return 0;
+    var opts = options || {};
+    var filterUrl = typeof opts.filterUrl === "function" ? opts.filterUrl : null;
+    var doc = root.ownerDocument || root;
+    if (!doc || typeof doc.createElement !== "function") return 0;
+    var placeholders = root.querySelectorAll(PARSER_SAFE_TAG + "[" + PARSER_SAFE_TAG_ATTR + "]");
+    var restored = 0;
+    for (var i = 0; i < placeholders.length; i++) {
+      var placeholder = placeholders[i];
+      var tag = String(placeholder.getAttribute(PARSER_SAFE_TAG_ATTR) || "").trim().toLowerCase();
+      if (RESTORABLE[tag] !== true || !placeholder.parentNode) continue;
+      var el = doc.createElement(tag);
+      var attrs = placeholder.attributes;
+      for (var a = 0; a < attrs.length; a++) {
+        var name = String(attrs[a].name).toLowerCase();
+        if (name === PARSER_SAFE_TAG_ATTR) continue;
+        var value = attrs[a].value;
+        if (filterUrl && URL_FILTERED_TAGS[tag] === true && URL_FILTERED_ATTRS[name] === true) {
+          value = filteredUrlValue(filterUrl, tag, name, value);
+          if (value === null) continue;
+        }
+        copyAttribute(el, attrs[a], value);
+      }
+      while (placeholder.firstChild) el.appendChild(placeholder.firstChild);
+      placeholder.parentNode.replaceChild(el, placeholder);
+      restored++;
+    }
+    return restored;
+  }
+
   // node_modules/@full-self-browsing/phantom-stream/src/renderer/diff.js
+  var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+  var MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
   function srcsetHasBlockedCandidate2(srcset, gateAssetUrl2) {
     if (!srcset) return false;
     try {
@@ -668,6 +766,17 @@
     } catch (e) {
       return true;
     }
+  }
+  function foreignParseContextTag(parent) {
+    if (!parent || !parent.namespaceURI) return "";
+    var name = parent.localName;
+    if (parent.namespaceURI === SVG_NAMESPACE) {
+      return name === "foreignObject" || name === "desc" || name === "title" ? "" : "svg";
+    }
+    if (parent.namespaceURI === MATHML_NAMESPACE) {
+      return name === "mi" || name === "mo" || name === "mn" || name === "ms" || name === "mtext" || name === "annotation-xml" ? "" : "math";
+    }
+    return "";
   }
   function installShadowRootDirect(doc, host, payload, sanitizeCounters, logger, indexSubtree, removeSubtree) {
     var p = payload || {};
@@ -685,6 +794,7 @@
     while (shadowRoot.firstChild) shadowRoot.removeChild(shadowRoot.firstChild);
     var tpl = doc.createElement("template");
     tpl.innerHTML = p.html || "";
+    restoreParserSafePlaceholders(tpl.content);
     sanitizeFragment(tpl.content, sanitizeCounters, logger);
     shadowRoot.appendChild(doc.importNode(tpl.content, true));
     indexSubtree(shadowRoot, p.nodeIds || []);
@@ -738,6 +848,15 @@
     var gateAssetUrl2 = typeof identity.gateAssetUrl === "function" ? function(url, kind) {
       return identity.gateAssetUrl(url, kind);
     } : null;
+    function parseAddOpNode(html, wrapTag) {
+      var tpl = doc.createElement("template");
+      tpl.innerHTML = wrapTag ? "<" + wrapTag + ">" + html + "</" + wrapTag + ">" : html;
+      restoreParserSafePlaceholders(tpl.content);
+      sanitizeFragment(tpl.content, sanitizeCounters, logger);
+      gateFragmentAssets(tpl.content);
+      var parsedRoot = wrapTag ? tpl.content.firstElementChild : tpl.content;
+      return parsedRoot ? parsedRoot.firstElementChild : null;
+    }
     function recordStaleMiss(op, nid) {
       tallies.staleMisses += 1;
       logger.warn("[Renderer] stale mutation: no element for nid", {
@@ -797,11 +916,9 @@
                 recordStaleMiss(DIFF_OP.ADD, m.parentNid);
                 break;
               }
-              var tpl = doc.createElement("template");
-              tpl.innerHTML = m.html;
-              sanitizeFragment(tpl.content, sanitizeCounters, logger);
-              gateFragmentAssets(tpl.content);
-              var newNode = tpl.content.firstElementChild;
+              var wrapTag = foreignParseContextTag(parent);
+              var newNode = parseAddOpNode(m.html, wrapTag);
+              if (!newNode && wrapTag) newNode = parseAddOpNode(m.html, "");
               if (!newNode) {
                 logger.warn("[Renderer] add op dropped: html parsed to no element", {
                   parentNid: m.parentNid || ""
@@ -1946,6 +2063,11 @@
         kind: kind || "image"
       });
     }
+    function restoreUrlFilter(tag, attr, value) {
+      if (attr === "srcset") return srcsetHasBlockedCandidate3(value, gateAsset) ? null : value;
+      var kind = tag === "source" ? "source" : tag === "track" ? "media" : "image";
+      return gateAsset(value, kind).allow ? value : null;
+    }
     function buildAssetPlaceholderEl(ownerDoc, el) {
       var ph = ownerDoc.createElement("div");
       ph.setAttribute("data-ps-asset-unavailable", "blocked-origin");
@@ -2060,6 +2182,7 @@
       try {
         var scrubDoc = iframe.contentDocument;
         if (scrubDoc && scrubDoc.body) {
+          restoreParserSafePlaceholders(scrubDoc.body, { filterUrl: restoreUrlFilter });
           sanitizeFragment(scrubDoc.body, sanitizeCounters, logger);
           gateFragmentAssets(scrubDoc.body);
           if (lastSnapshotPayload) {
@@ -2514,11 +2637,20 @@
         return null;
       }
     }
+    function nextStyleSourceByOrder(rootNode, order) {
+      for (var child = rootNode.firstElementChild; child; child = child.nextElementSibling) {
+        if (!child.hasAttribute("data-ps-style-source-id")) continue;
+        var raw = child.getAttribute("data-ps-style-order");
+        if (raw === null || raw === "") continue;
+        var childOrder = Number(raw);
+        if (isFinite(childOrder) && childOrder > order) return child;
+      }
+      return null;
+    }
     function installOneStyleSource(targetDoc, rootNode, source) {
       var s = source || {};
       if (!targetDoc || !rootNode || !s.sourceId) return false;
       var existing = findStyleSourceElement(rootNode, s.sourceId);
-      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
       var el = null;
       if (s.href && !hasDangerousStylesheetUrl2(s.href)) {
         el = targetDoc.createElement("link");
@@ -2528,10 +2660,17 @@
         el = targetDoc.createElement("style");
         setScopedStyleText(el, s.cssText || "");
       }
+      var order = typeof s.order === "number" ? s.order : 0;
       el.setAttribute("data-ps-style-source-id", String(s.sourceId));
+      el.setAttribute("data-ps-style-order", String(order));
       if (s.media) el.setAttribute("media", String(s.media));
       if (s.disabled) el.setAttribute("data-ps-style-disabled", "true");
-      rootNode.appendChild(el);
+      if (existing && existing.parentNode) {
+        existing.parentNode.insertBefore(el, existing);
+        existing.parentNode.removeChild(existing);
+      } else {
+        rootNode.insertBefore(el, nextStyleSourceByOrder(rootNode, order));
+      }
       if (s.disabled) {
         try {
           el.disabled = true;
@@ -2606,8 +2745,6 @@
         });
         return false;
       }
-      var existing = findStyleSourceElement(resolved.root, sourceId);
-      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
       return installOneStyleSource(resolved.doc, resolved.root, source || {});
     }
     function removeStyleSource(sourceId, scope) {
@@ -2654,6 +2791,7 @@
       while (shadowRoot.firstChild) shadowRoot.removeChild(shadowRoot.firstChild);
       var tpl = targetDoc.createElement("template");
       tpl.innerHTML = p.html || "";
+      restoreParserSafePlaceholders(tpl.content);
       sanitizeFragment(tpl.content, sanitizeCounters, logger);
       shadowRoot.appendChild(targetDoc.importNode(tpl.content, true));
       installStyleSources(targetDoc, p.styleSources || [], { kind: "shadow", hostNid: p.hostNid });
@@ -2685,6 +2823,7 @@
         var frameDoc = frameEl && frameEl.contentDocument;
         if (!frameDoc || !frameDoc.documentElement || !frameDoc.body) return false;
         removeIndexedSubtree(frameDoc.documentElement);
+        restoreParserSafePlaceholders(frameDoc.body, { filterUrl: restoreUrlFilter });
         sanitizeFragment(frameDoc.body, sanitizeCounters, logger);
         if (p.htmlNid) {
           nidToNode.set(String(p.htmlNid), frameDoc.documentElement);
@@ -2922,6 +3061,7 @@
       if (!targetDoc || !targetDoc.createElement) return;
       var tpl = targetDoc.createElement("template");
       tpl.innerHTML = p.html || "";
+      restoreParserSafePlaceholders(tpl.content);
       sanitizeFragment(tpl.content, sanitizeCounters, logger);
       gateFragmentAssets(tpl.content);
       var newNode = tpl.content.firstElementChild;
