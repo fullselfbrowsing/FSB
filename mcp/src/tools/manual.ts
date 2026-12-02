@@ -28,7 +28,7 @@ type ToolCallResult = { content: Array<{ type: 'text'; text: string }>; isError?
 // toggle in the extension control panel (default on); when off, action tools
 // revert to pre-Phase-245 response shape with zero observer overhead.
 const CHANGE_REPORT_DESCRIPTION_SUFFIX =
-  ' RETURNS change_report: when this tool runs, the response includes a `change_report` field with a compact diff of what the action mutated (URL, dialogs_opened, nodes_added, nodes_removed, attrs_changed, inputs_changed, focus_shift). Use this to learn the consequence without calling read_page next. If the report exceeds the size cap, `change_report.truncated:true` and `change_report_hint` are set; call read_page for the full state.';
+  ' RETURNS change_report: when this tool runs, the response includes a `change_report` field with a compact diff of what the action mutated (URL, dialogs_opened, nodes_added, nodes_removed, attrs_changed, inputs_changed, focus_shift). An empty observation is {changed:false}. A URL change or opened dialog can also return a page view with element refs. If the report exceeds the size cap, `change_report.truncated:true` and `change_report_hint` are set; call read_page for the full state.';
 
 const TRIGGER_MANUAL_EXCLUSIONS = new Set(['trigger']); function isManualTool(t: ToolDefinition): boolean { return !t._readOnly && !TRIGGER_MANUAL_EXCLUSIONS.has(t.name); }
 
@@ -262,10 +262,12 @@ export function registerManualTools(
     const description = (tool._emitChangeReport === true)
       ? `${tool.description}${CHANGE_REPORT_DESCRIPTION_SUFFIX}`
       : tool.description;
+    const navigationView = ['navigate', 'search', 'open_tab', 'go_back', 'go_forward', 'refresh', 'switch_tab'].includes(tool.name)
+      ? ' Returns a compact page view with element refs. If view_pending is true, call get_page_snapshot.' : '';
 
     server.tool(
       tool.name,
-      description,
+      description + navigationView,
       withBrowserArgument(tool.name, zodShape),
       async (rawParams: Record<string, unknown>) => {
         // The browser argument is this server's routing. It is taken out here,

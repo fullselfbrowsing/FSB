@@ -168,8 +168,9 @@ check(
 // descriptions began to say that a closed side panel fails the call at once
 // (vault_locked for a locked vault); the registry itself, and so its hash in
 // the parity tests, did not change.
+// The shared browser tools now describe page refs, visible names and awaited results.
 check(
-  sha256('extension/ai/tool-definitions.js') === '05fb272155c11a4086260c7811127cb7f1df34773395ce5677879e35547a1bad',
+  sha256('extension/ai/tool-definitions.js') === 'd6f320be83da33345ab37d24d0a9ccaa0d790a1a7d30c6cdaade4aa8dbecf441',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 
