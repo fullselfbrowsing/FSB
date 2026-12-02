@@ -365,7 +365,13 @@ async function checkOneTimeCodes(context, dir) {
     const shown = cli(['show', '-q', '-t', file, title], { password });
     const after = await totp.codeForFields(fields, { time: Date.now() });
     const code = shown.stdout.trim();
-    check(shown.status === 0 && before !== null && (code === before || code === after),
+    // KeePassXC's Linux build works out 10^digits in a 32-bit int, so a
+    // 10-digit code there is the RFC 6238 value modulo 10^10 mod 2^32
+    // (1410065408); its macOS build gives the RFC value, as FSB does.
+    const overflowed = (value) => (value && value.length === 10
+      ? String(Number(value) % 1410065408).padStart(10, '0') : null);
+    const matches = (value) => value !== null && (code === value || code === overflowed(value));
+    check(shown.status === 0 && before !== null && (matches(before) || matches(after)),
       `${title}: keepassxc-cli ${code || shown.stderr.trim()}, FSB ${before}${after !== before ? ` then ${after}` : ''}`);
   }
   await checkOneTimeCodeDifferences(file, password);
