@@ -47,7 +47,7 @@ Use this package when you want your AI client to drive the browser directly whil
 - One helper can serve several browsers, and `uninstall --native-host --browser <name>` removes only that browser's registration.
 - `fill_credential` and `use_payment_method` send `vaultProtocol: 2` and wait up to 260 seconds, so FSB extension 0.9.99 can ask the user on the page for the vault PIN, a typed login, or a card approval. `payment_method_id` is now optional: without it the user chooses the card in FSB's prompt. The vault is built into the extension, and this server stores nothing. See [The FSB vault for logins and cards](#the-fsb-vault-for-logins-and-cards).
 - A new `settings` tool reads and changes the FSB Control Panel's settings in one call each, with API keys and endpoints read-only and six safety switches that move one way only. See [Settings](#settings-1).
-- One server reaches every browser the extension is running in: each Chrome profile, other Chromium browsers, and Safari. A new `list_browsers` tool lists them, and `open_tab`, `list_tabs`, and `run_task` take an optional `browser` argument, so several agents can work in different profiles at once. See [Several Browsers And Profiles On One Server](#several-browsers-and-profiles-on-one-server).
+- One server reaches every browser the extension is running in: each Chrome profile, other Chromium browsers, and Safari. A new `list_browsers` tool lists them by browser and profile name, and `open_tab`, `list_tabs`, and `run_task` take an optional `browser` argument, so several agents can work in different profiles at once. See [Several Browsers And Profiles On One Server](#several-browsers-and-profiles-on-one-server).
 - **Compatibility:** `fsb-mcp-server` 0.95.0 requires FSB extension 0.9.99 or newer for `mcp:task-status`. Upgrade the extension and restart the MCP host together.
 
 ### What's New In v0.11.5
@@ -540,6 +540,9 @@ Before this, the hub kept a single extension. Whichever profile connected first 
     {
       "browser": "chrome-4187c196",
       "kind": "chrome",
+      "browserName": "Chrome",
+      "profileName": "Work",
+      "profileDirectory": "Default",
       "extensionId": "badgafnfchcihdfnjneklogedcdkmjfk",
       "extensionVersion": "0.9.95",
       "windows": 1,
@@ -554,15 +557,26 @@ Before this, the hub kept a single extension. Whichever profile connected first 
   ],
   "current": null,
   "default": "chrome-4187c196",
-  "choice": true
+  "choice": true,
+  "otherProfiles": [
+    {
+      "browserName": "Chrome",
+      "profileName": "Personal",
+      "profileDirectory": "Profile 2",
+      "extensionId": "badgafnfchcihdfnjneklogedcdkmjfk",
+      "state": "not_connected",
+      "reason": "FSB is installed here but not connected. The profile may be closed, or FSB is turned off in it."
+    }
+  ]
 }
 ```
 
 - `browser` is the value that names the entry. It comes from an ID the extension makes once per profile and keeps, so it is the same after a reconnect, a browser restart, or a new hub, and can be written into a client's config.
-- `kind` is `chrome` for every Chromium browser and `safari` for Safari. Nothing on the wire tells Chrome from Edge or Brave.
-- `activeTab`, `tabs`, and `windows` are how to tell one profile from another. The profile's display name is not available yet.
+- `kind` is `chrome` for every Chromium browser and `safari` for Safari. `browserName` says which browser it is: Chrome, Edge, Brave or Chromium.
+- `profileName` is the name the browser shows for the profile in its profile menu, and `profileDirectory` is the profile's folder (`Default`, `Profile 2`), which tells apart two profiles with the same name. The three fields are there when the server can read them from the browser's own files on this machine (see [How profiles are named](#how-profiles-are-named)). Otherwise `activeTab`, `tabs`, and `windows` tell profiles apart.
 - `current` is the browser this session is in. `default` is where a call that names no browser would go.
 - `notConnected` lists any browser that is trying to attach and is being turned away, with the reason. A browser that stops trying drops off the list after two minutes. One refused for the pairing stays listed while that pairing stands.
+- `otherProfiles` lists profiles that have FSB installed but are not connected. `state` is `not_connected`, or `different_build` when the profile holds another build of the extension than the one connected, which cannot attach beside it. `reason` says it in words.
 
 The call is read-only: it registers no agent anywhere and does not move the session. `status` and `doctor` print the same list, one `Browser <name>:` line each.
 
@@ -618,6 +632,18 @@ To keep one client in one profile without the agent choosing, set the variable i
 - Every attached Chromium browser runs the same extension ID. A second ID (a development build beside the store build, or any other extension that opens the socket) is turned away while the first is attached, as it was when the hub held one extension. Without this, any extension in the browser could attach beside FSB and be handed the calls that name no browser. Safari's `Origin` is random, so one Safari install attaches at a time.
 - A name stays with its install for the life of the server process and is never given to another.
 - The hub holds at most 16 browsers.
+
+### How profiles are named
+
+No extension API gives a profile's name, so the server that answers `list_browsers` reads the browser's own files on this machine:
+
+- the profile list in `<user data>/Local State`, where the browser keeps the names it shows in its profile menu. Only the names are read, never the account fields beside them;
+- FSB's own storage folder in each profile, `Local Extension Settings/<extension ID>/`, to find the install ID the extension reported. The profile that holds it is the install's profile;
+- for `otherProfiles`, whether a profile has an FSB storage or install folder (`Extensions/<extension ID>`), for the connected extension ID and the Web Store one.
+
+Nothing is written and nothing is sent anywhere: the names go only to the agent that called `list_browsers`. Links are not followed and each storage file is read only if it is under 64 MB. A failure leaves the names out and never fails the call. A profile renamed in the browser shows its new name on the next call; an install that is not found is looked for again a minute later.
+
+Chrome, Edge, Brave, and Chromium are covered, in their usual per-user folders on macOS, Windows, and Linux. Arc, Vivaldi, Safari, and snap or flatpak installs are listed without names. The server has to run on the same machine, as the same user, as the browser. Set `FSB_PROFILE_NAMES=0` in a client's MCP config to turn the lookup off.
 
 ### Pairing and versions
 
@@ -795,7 +821,7 @@ Writes use the same storage keys and rules as the Control Panel, so autopilot, `
 
 | Tool | Purpose |
 |------|---------|
-| `list_browsers` | List every browser the extension is running in (each Chrome profile, other Chromium browsers, Safari) with the `browser` value that names it, its extension version, windows, tabs, and the tab in front. |
+| `list_browsers` | List every browser the extension is running in (each Chrome profile, other Chromium browsers, Safari) with the `browser` value that names it, the browser and profile name, its extension version, windows, tabs, and the tab in front, plus the profiles that have FSB installed but are not connected. |
 
 `list_browsers` is answered by the MCP server and is not part of the extension's tool registry. To work in a browser, pass its `browser` value to `open_tab`, `list_tabs`, or `run_task`. See [Several Browsers And Profiles On One Server](#several-browsers-and-profiles-on-one-server).
 

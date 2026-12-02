@@ -330,7 +330,7 @@ The extension reads bundled scripts directly from `extension/`. The MCP package 
 
 FSB ships [`fsb-mcp-server`](https://www.npmjs.com/package/fsb-mcp-server), a local MCP server that lets external AI clients control the same browser extension. It exposes 71 registered tools across autopilot, trigger watchers, manual browser control, read-only page inspection, task outcome reporting, Developer/UAT capture, capability search/invoke, observability, vault, settings, and browser choice.
 
-One server reaches every browser the extension is running in: each Chrome profile, other Chromium browsers, and Safari. `list_browsers` shows them, and an optional `browser` argument on `open_tab`, `list_tabs`, and `run_task` picks one, so several agents can work in different profiles at once. See [Several Browsers And Profiles On One Server](./mcp/README.md#several-browsers-and-profiles-on-one-server).
+One server reaches every browser the extension is running in: each Chrome profile, other Chromium browsers, and Safari. `list_browsers` shows them by browser and profile name, and an optional `browser` argument on `open_tab`, `list_tabs`, and `run_task` picks one, so several agents can work in different profiles at once. See [Several Browsers And Profiles On One Server](./mcp/README.md#several-browsers-and-profiles-on-one-server).
 
 The extension connects to the MCP bridge on:
 

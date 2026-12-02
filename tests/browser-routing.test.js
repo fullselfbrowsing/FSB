@@ -29,6 +29,12 @@
 const path = require('path');
 const { pathToFileURL } = require('url');
 
+// list_browsers names profiles from this machine's browser folders. Over the
+// mock bridges here that finder would read whatever browsers the machine
+// running the test has, so it is off; section 7 passes its own, and
+// tests/browser-profiles.test.js covers the real one.
+process.env.FSB_PROFILE_NAMES = '0';
+
 const BUILD = path.join(__dirname, '..', 'mcp', 'build');
 const load = (file) => import(pathToFileURL(path.join(BUILD, file)).href);
 
@@ -794,6 +800,68 @@ async function main() {
 
     oldBridge.topology = { extensionConnected: false, extensionAttachment: null };
     checkEqual(JSON.parse(textOf(await createSession(oldBridge).call('list_browsers'))).browsers.length, 0, 'an older hub with no browser lists none');
+
+    // Browser and profile names come from a finder that reads this machine's
+    // browser folders (tests/browser-profiles.test.js). A stub stands in here.
+    const scope = new AgentScope({ environment: {} });
+    const workEntry = roster()[0];
+    const lookedUp = [];
+    const finder = {
+      async placeOf(extensionId, installId) {
+        lookedUp.push(`${extensionId}/${installId}`);
+        return installId === workEntry.installInstanceId
+          ? { browserName: 'Chrome', profileName: 'Work', profileDirectory: 'Default' }
+          : null;
+      },
+      async otherProfiles(given) {
+        lookedUp.push(`others:${given.length}`);
+        return [{
+          browserName: 'Chrome',
+          profileName: 'Old',
+          profileDirectory: 'Profile 5',
+          extensionId: 'b'.repeat(32),
+          state: 'different_build',
+          reason: 'another build',
+        }];
+      },
+    };
+    const namesBridge = createBridge({ roster: [...roster(), entry('safari')] });
+    namesBridge.responders.push(describes);
+    const named = await browsers.listBrowsers(namesBridge, scope, finder);
+    const first0 = named.browsers[0];
+    checkEqual(`${first0.browserName}/${first0.profileName}/${first0.profileDirectory}`, 'Chrome/Work/Default',
+      'list_browsers gives a profile its browser and the name the browser shows for it');
+    check(first0.browser === WORK && first0.tabs === 4 && first0.windows === 2, 'beside everything else it lists');
+    check(!('profileName' in named.browsers[1]) && !('browserName' in named.browsers[1]), 'a profile whose place is not known is listed without them');
+    check(!lookedUp.includes('null/install-safari'), 'Safari is not looked up');
+    checkEqual(named.otherProfiles[0].profileDirectory, 'Profile 5', 'and the profiles with FSB that are not connected are listed apart');
+    check(lookedUp.includes('others:3'), 'worked out from the whole roster');
+
+    const failing = {
+      async placeOf() { throw new Error('disk'); },
+      async otherProfiles() { throw new Error('disk'); },
+    };
+    const unnamed = await browsers.listBrowsers(namesBridge, scope, failing);
+    check(unnamed.success === true && unnamed.browsers.length === 3, 'a finder that fails does not fail the list');
+    check(unnamed.browsers.every((item) => !('profileName' in item)) && unnamed.otherProfiles === undefined, 'it only leaves the names out');
+
+    const oldNamed = createBridge({ roster: null });
+    oldNamed.topology = {
+      extensionConnected: true,
+      extensionAttachment: {
+        extensionId: 'abcdefghijklmnopabcdefghijklmnop',
+        extensionVersion: '0.9.95',
+        installInstanceId: workEntry.installInstanceId,
+        normalWindowCount: 1,
+        connectedAt: null,
+      },
+    };
+    oldNamed.responders.push(describes);
+    const fromOldHub = await browsers.listBrowsers(oldNamed, scope, finder);
+    checkEqual(fromOldHub.browsers[0].profileName, 'Work', 'behind an older hub, the one browser it serves is named too');
+    checkEqual((fromOldHub.otherProfiles || []).length, 1, 'with the other profiles beside it');
+    check(browsers.LIST_BROWSERS_DESCRIPTION.includes('profileName') && browsers.LIST_BROWSERS_DESCRIPTION.includes('otherProfiles'),
+      'the tool description tells agents about both');
 
     // The hub this process relays through goes away. Until the next hub
     // answers, the relay has no roster and nothing is connected. A call queued
