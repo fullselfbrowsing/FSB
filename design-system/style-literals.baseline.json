@@ -100,7 +100,7 @@
     "showcase/angular/src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.scss": {
       "colors": 0,
       "zIndex": 0,
-      "fontFamily": 1,
+      "fontFamily": 0,
       "tokenForks": 4
     },
     "showcase/angular/src/app/pages/blog/blog-index-page.component.scss": {

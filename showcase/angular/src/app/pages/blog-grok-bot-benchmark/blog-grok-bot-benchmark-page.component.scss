@@ -27,7 +27,8 @@
   padding: 0 24px;
 }
 
-/* One grouped declaration for the chart numerals that are not in a .mono element. */
+/* One grouped declaration for the chart numerals that are not in a .mono element, on the
+   same token as .mono so every numeral in a chart is set in one face. */
 .bgb-tick,
 .bgb-gap-val,
 .bgb-gap-pct,
@@ -36,7 +37,7 @@
 .bgb-caveats li::before,
 .bgb-loop-steps li::before,
 .bgb-install code {
-  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
@@ -1263,7 +1264,10 @@
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 8px 14px;
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-sm);
