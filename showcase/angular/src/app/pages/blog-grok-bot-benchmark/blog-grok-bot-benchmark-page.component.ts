@@ -247,7 +247,7 @@ export class BlogGrokBotBenchmarkPageComponent implements OnInit, OnDestroy {
       '@type': 'BlogPosting',
       '@id': `${url}#post`,
       url,
-      headline: t,
+      headline: $localize`:@@blog.index.postTitle:Grok Bot benchmarked FSB against its own browser`,
       description: d,
       datePublished: BENCH.published,
       dateModified: BENCH.published,

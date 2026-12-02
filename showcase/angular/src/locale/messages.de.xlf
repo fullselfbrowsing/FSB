@@ -3586,6 +3586,18 @@
           <context context-type="linenumber">243</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="blog.index.postTitle" datatype="html">
+        <source>Grok Bot benchmarked FSB against its own browser</source>
+        <target state="translated">Grok Bot hat FSB mit dem eigenen Browser verglichen</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
+          <context context-type="linenumber">250</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
+          <context context-type="linenumber">41</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="blog.grok.category.extraction" datatype="html">
         <source>Extraction</source>
         <target state="translated">Extraktion</target>
@@ -3760,14 +3772,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
           <context context-type="linenumber">40</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="blog.index.postTitle" datatype="html">
-        <source>Grok Bot benchmarked FSB against its own browser</source>
-        <target state="translated">Grok Bot hat FSB mit dem eigenen Browser verglichen</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">41</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.screen.label" datatype="html">

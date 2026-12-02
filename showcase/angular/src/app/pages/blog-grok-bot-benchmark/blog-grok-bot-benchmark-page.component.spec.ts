@@ -1,5 +1,6 @@
 import { LOCALE_ID } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Title } from '@angular/platform-browser';
 import { Event as RouterEvent, NavigationEnd, Router, Scroll, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 
@@ -135,6 +136,13 @@ describe('BlogGrokBotBenchmarkPageComponent', () => {
     expect(grokMark?.style.getPropertyValue('--brand-mark-mask')).toContain('/assets/providers/grok-bot.png');
     expect(root.querySelector('.bgb-cover')?.getAttribute('aria-hidden')).toBe('true');
     expect(root.querySelectorAll('.bgb-cover app-brand-mark').length).toBe(2);
+  });
+
+  it('uses the visible title as the BlogPosting headline', () => {
+    const script = document.head.querySelector('script[data-ld="blog-grok-bot-benchmark"]');
+    const data = JSON.parse(script?.textContent || '{}') as { headline?: string };
+    expect(data.headline).toBe('Grok Bot benchmarked FSB against its own browser');
+    expect(TestBed.inject(Title).getTitle()).toBe('Grok Bot benchmarked FSB against its own browser | FSB');
   });
 
   it('states the figures and keeps the site wording for Online-Mind2Web', () => {
