@@ -12,7 +12,8 @@
  * WAVE 0 split (the correct Wave 0 state):
  *   - The FORMAT half (each provider formats the public tools without error; the two
  *     out-of-registry capability tools never appear) can pass TODAY -- INV-01 holds
- *     by construction (getPublicTools maps ONLY the registry, agent-loop.js:673-678).
+ *     by construction (getPublicTools maps the registry plus the autopilot-only
+ *     AUTOPILOT_VAULT_TOOLS, agent-loop.js).
  *   - The FALLBACK-DECISION half depends on the Plan 03 router emit + Plan 04 wiring;
  *     it RED-s until the phase is complete. Both halves are kept so the suite reds
  *     until the milestone gate (HEAL-05) is fully green.
@@ -419,7 +420,8 @@ async function run() {
   // (a) FORMAT half (INV-01) -- the capability surface is provider-independent.
   // For each of the 7 providers the public tools format without error and NEITHER
   // capability tool appears in the formatted envelope (they are out-of-registry;
-  // getPublicTools maps only the registry). This half can pass TODAY.
+  // getPublicTools maps the registry plus AUTOPILOT_VAULT_TOOLS). This half can
+  // pass TODAY.
   // -------------------------------------------------------------------------
   console.log('\n--- (a) capability surface is provider-independent: 7 providers format + capability tools absent (INV-01) ---');
 

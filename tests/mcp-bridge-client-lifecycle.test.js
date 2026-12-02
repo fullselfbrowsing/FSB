@@ -238,6 +238,9 @@ function buildClientHarness(options = {}) {
   if (options.fsbActionIcon) {
     context.fsbActionIcon = options.fsbActionIcon;
   }
+  if (options.globals) {
+    Object.assign(context, options.globals);
+  }
   // Phase 225-01: optionally seed the in-process lifecycle bus before mcp-bridge-client.js
   // captures it. background.js installs this on globalThis in real Chrome.
   if (options.installLifecycleBus) {
@@ -569,6 +572,37 @@ async function runAutomationLifecycleBusCase() {
   delete globalThis.fsbAutomationLifecycleBus;
 }
 
+async function runRunTaskVaultSheetRefusalCase() {
+  console.log('\n--- run_task refused while FSB\'s vault sheet asks on the tab ---');
+
+  const refusal = {
+    success: false,
+    errorCode: 'vault_sheet_open',
+    error: 'FSB is asking the user something on this tab (its vault sheet); run_task waits until they answer'
+  };
+  let response = refusal;
+  const harness = buildClientHarness({ dispatchMcpMessageRoute: async () => response });
+  const client = harness.exports.mcpBridgeClient;
+  const sent = [];
+  client._send = (frame) => { sent.push(toPlainObject(frame)); };
+
+  await client._handleMessage(JSON.stringify({ id: 'mcp-run-task-sheet', type: 'mcp:start-automation', payload: { task: 'sign in' } }));
+  await flushMicrotasks();
+  const frame = sent.find((entry) => entry.id === 'mcp-run-task-sheet');
+  assertEqual(frame && frame.type, 'mcp:result', 'the refusal goes back as a result frame');
+  assertDeepEqual(frame && frame.payload, refusal,
+    'whose payload keeps errorCode vault_sheet_open (and success false), so the server gives its advice');
+  assertEqual(harness.chrome.runtime.onMessage._listeners().length, 0, 'and no automation listener is left waiting');
+
+  // Any other refusal still reaches the server as an error frame, as before.
+  response = { success: false, errorCode: 'no_active_tab', error: 'No active tab available for automation' };
+  await client._handleMessage(JSON.stringify({ id: 'mcp-run-task-no-tab', type: 'mcp:start-automation', payload: { task: 'sign in' } }));
+  await flushMicrotasks();
+  const other = sent.find((entry) => entry.id === 'mcp-run-task-no-tab');
+  assertDeepEqual(other, { id: 'mcp-run-task-no-tab', type: 'mcp:error', payload: { success: false, error: 'No active tab available for automation' } },
+    'other start-automation failures are unchanged');
+}
+
 async function runBackgroundLifecycleBroadcasterSourceCase() {
   console.log('\n--- Phase 225-01: background lifecycle broadcaster ---');
 
@@ -706,6 +740,60 @@ function runIconActivityRouteClassificationCase() {
   client._noteIconActivity('mcp:capabilities-invoke', { tab_id: 7 });
   assertEqual(activities.length, beforeCapability,
     'capability invoke skips generic activity so it cannot leave a Sweep tail');
+}
+
+async function runIconClaimsTheAgentsTabCase() {
+  console.log('\n--- toolbar icon claims the tab the call lands on ---');
+
+  const notes = [];
+  const peeks = [];
+  const ticks = [];
+  const harness = buildClientHarness({
+    fsbActionIcon: {
+      noteActivity(tabId, activity) { notes.push([tabId, activity]); }
+    },
+    globals: {
+      peekAgentTabId(agentId) {
+        peeks.push(agentId);
+        return agentId === 'agent_a' ? 42 : null;
+      },
+      MCPVisualSessionLifecycleUtils: {
+        async recordVisualSessionTick(tabId, agentId) { ticks.push([tabId, agentId]); }
+      }
+    }
+  });
+  const client = harness.exports.mcpBridgeClient;
+
+  // Hosts omit tab_id when they own one tab. The claim must still be keyed to
+  // that tab: a 'global' claim animates the toolbar icon but never reaches
+  // the status pill, which reads its tab's own motion.
+  client._noteIconActivity('mcp:execute-action', { tool: 'scroll', agentId: 'agent_a', params: {} });
+  assertDeepEqual(notes[notes.length - 1], [42, 'sweep'],
+    'a call with no tab_id claims the agent\'s own tab');
+
+  client._noteIconActivity('mcp:execute-action', { tool: 'scroll', agentId: 'agent_a', params: { tab_id: 7 } });
+  assertDeepEqual(notes[notes.length - 1], [7, 'sweep'], 'an explicit tab_id still wins');
+
+  client._noteIconActivity('mcp:execute-action', { tool: 'scroll', agentId: 'agent_b', params: {} });
+  assertDeepEqual(notes[notes.length - 1], [null, 'sweep'],
+    'an agent with no resolvable tab falls back to the global claim');
+
+  // open_tab lands on a tab nobody could peek before it existed. The tick that
+  // raises its pill claims the new tab.
+  const before = notes.length;
+  await client._recordVisualSessionTickIfPresent(77, 'agent_a', {
+    tool: 'open_tab',
+    agentId: 'agent_a',
+    params: { url: 'https://example.com' },
+    visualSession: { visualReason: 'Opening', client: 'Claude' }
+  });
+  assertDeepEqual(ticks, [[77, 'agent_a']], 'the visual-session tick still records');
+  assertDeepEqual(notes.slice(before), [[77, 'sweep']],
+    'the tick claims the tab the call landed on, not the peeked tab');
+
+  const beforeNoSidecar = notes.length;
+  await client._recordVisualSessionTickIfPresent(78, 'agent_a', { tool: 'scroll', agentId: 'agent_a' });
+  assertEqual(notes.length, beforeNoSidecar, 'no visual session, no pill, no extra claim');
 }
 
 async function runCapabilityIconLifecycleCase() {
@@ -1928,10 +2016,12 @@ async function run() {
   await runConnectedTransitionCase();
   await runAutomationRuntimeEventShapeCase();
   await runAutomationLifecycleBusCase();
+  await runRunTaskVaultSheetRefusalCase();
   await runBackgroundLifecycleBroadcasterSourceCase();
   await runVisualSessionRouteCase();
   await runTriggerMessageRouteCase();
   runIconActivityRouteClassificationCase();
+  await runIconClaimsTheAgentsTabCase();
   await runCapabilityIconLifecycleCase();
   runBackgroundArmingSourceCase();
   await runPairingConstructionCases();

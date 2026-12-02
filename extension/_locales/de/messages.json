@@ -424,17 +424,8 @@
   "panel_8ad747d05c": {
     "message": "API-Konfiguration"
   },
-  "panel_8d261a372f": {
-    "message": "Synchronisierung"
-  },
   "panel_703390318b": {
     "message": "Betaversion"
-  },
-  "panel_be146b37a0": {
-    "message": "Passwörter"
-  },
-  "panel_632e1c5839": {
-    "message": "Zahlungen"
   },
   "panel_22d4f6088b": {
     "message": "Erweiterte Einstellungen"
@@ -657,9 +648,6 @@
   },
   "panel_eb1a70e392": {
     "message": "Verwerfen"
-  },
-  "panel_49e49bb440": {
-    "message": "Erzeugen"
   },
   "panel_0e91610117": {
     "message": "Aktualisieren"
@@ -922,24 +910,6 @@
   "panel_9ec9376910": {
     "message": "Vollständige Richtlinie lesen →"
   },
-  "panel_04dfac3671": {
-    "message": "Getrennt"
-  },
-  "panel_acf2db1614": {
-    "message": "Serversynchronisierung"
-  },
-  "panel_609bbbdf07": {
-    "message": "Hash-Schlüssel"
-  },
-  "panel_534803768c": {
-    "message": "Dashboard koppeln"
-  },
-  "panel_9a177de63c": {
-    "message": "Zum Koppeln scannen"
-  },
-  "panel_43e3ece73f": {
-    "message": "verbleibend"
-  },
   "panel_c9b3c38247": {
     "message": "Summe"
   },
@@ -984,36 +954,6 @@
   },
   "panel_509f0b9d50": {
     "message": "Spracheingabe auszuschalten hindert FSB daran, das Mikrofon zu nutzen, widerruft aber nicht die von Chrome gespeicherte Berechtigung."
-  },
-  "panel_76e917ee87": {
-    "message": "Kopple diese Erweiterung mit dem FSB-Dashboard für Fernsteuerung und Ergebnisspeicherung"
-  },
-  "panel_c11de3bb2e": {
-    "message": "Mit dem FSB-Server verbinden, um Ergebnisse zu speichern und das Dashboard zu öffnen"
-  },
-  "panel_097b5fa7f6": {
-    "message": "Erzeuge einen Schlüssel und kopple dann das Dashboard, um diesen Browser mit dem FSB-Server zu verbinden."
-  },
-  "panel_75d0625c55": {
-    "message": "Hintergrundagenten haben das Gebäude verlassen"
-  },
-  "panel_d17d0cfd98": {
-    "message": "FSB bleibt bei präziser Browserausführung in einem Versuch. Geplante und wiederkehrende Aufgaben passen besser zu Werkzeugen, die dafür gebaut sind:"
-  },
-  "panel_5a694f4532": {
-    "message": "für eine quelloffene Agentenschleife, und"
-  },
-  "panel_6e34781c2f": {
-    "message": "für verwaltete, lang laufende Automatisierungen. Wähle, was zu deiner Arbeitsweise passt."
-  },
-  "panel_e76c360683": {
-    "message": "OpenClaw ausprobieren"
-  },
-  "panel_1a58d9154d": {
-    "message": "Claude Routines ausprobieren"
-  },
-  "panel_582ba53e9e": {
-    "message": "Eingestellt in v0.9.45rc1 · April 2026"
   },
   "panel_9f83a0b7bf": {
     "message": "Langzeitgedächtnis aus früheren Automatisierungssitzungen"
@@ -1555,8 +1495,8 @@
   "panel_d2286811e6": {
     "message": "MCP-Clients wie Claude Code und Cursor verbinden und dann mit dem Befehl doctor prüfen"
   },
-  "panel_f3cb441c27": {
-    "message": "Lies, wie FSB Daten, Speicher und optionale Serversynchronisierung behandelt"
+  "panel_71b36c0b35": {
+    "message": "Lies, wie FSB Daten und Speicher behandelt"
   },
   "panel_476481e410": {
     "message": "Fehler melden, Funktionen anfragen und den Entwicklungsfortschritt verfolgen"
@@ -1636,20 +1576,8 @@
   "panel_22965568d2": {
     "message": "Verbunden"
   },
-  "panel_ee172faa9c": {
-    "message": "Ungültiger Schlüssel"
-  },
   "panel_031a8f0f65": {
     "message": "Fehlgeschlagen"
-  },
-  "panel_424a2551d3": {
-    "message": "Abgelaufen"
-  },
-  "panel_c7730178f4": {
-    "message": "Neuen Code erzeugen"
-  },
-  "panel_ac116124f7": {
-    "message": "Kopplungscode konnte nicht erzeugt werden. Versuche es erneut."
   },
   "panel_d03fd96d28": {
     "message": "Geladenes Modell wählen..."
@@ -1717,10 +1645,10 @@
     "message": "In 17 Kategorien"
   },
   "entry_feat_tools": {
-    "message": "69 MCP-Werkzeuge"
+    "message": "70 MCP-Werkzeuge"
   },
   "entry_feat_tools_sub": {
-    "message": "Von deinem Programmieragenten"
+    "message": "Von deinem Agenten"
   },
   "entry_get_started": {
     "message": "Loslegen"
@@ -1744,7 +1672,7 @@
     "message": "Empfohlen"
   },
   "entry_agent_desc": {
-    "message": "Nutze FSB als MCP-Server in Claude Code, Cursor, VS Code, OpenClaw und weiteren. 69 Werkzeuge, kein API-Schlüssel, nichts im Browser einzurichten."
+    "message": "Gib Grok Bot, Muse, Dots, OpenClaw, Hermes oder deinem Programmieragenten einen echten Browser über MCP. Kein API-Schlüssel, nichts im Browser einzurichten."
   },
   "entry_in_browser": {
     "message": "In diesem Browser"
@@ -1792,7 +1720,7 @@
     "message": "FSB schreibt sich selbst in die MCP-Konfiguration deines Agenten."
   },
   "entry_mcp_2b": {
-    "message": "69 Werkzeuge"
+    "message": "70 Werkzeuge"
   },
   "entry_mcp_2c": {
     "message": ", kein manuelles JSON."
@@ -1800,11 +1728,17 @@
   "entry_mcp_3": {
     "message": "Bitte deinen Agenten zu browsen. Er steuert die DOM-Engine von FSB für dich."
   },
-  "entry_claw_name": {
-    "message": "Für deinen Claw einrichten"
+  "entry_agents_card_name": {
+    "message": "Läuft bei dir ein Agent rund um die Uhr?"
   },
-  "entry_claw_desc": {
-    "message": "Geführte OpenClaw-Installation im Kontrollzentrum"
+  "entry_agents_card_desc": {
+    "message": "Auch Grok Bot, Muse, Dots, OpenClaw und Hermes steuern FSB über MCP. Wie das geht, zeigt die Agenten-Seite."
+  },
+  "entry_clawhub_lead": {
+    "message": "Mit OpenClaw oder Hermes? Am schnellsten geht es mit dem"
+  },
+  "entry_clawhub_link": {
+    "message": "FSB-Skill auf ClawHub"
   },
   "entry_prefer_key": {
     "message": "Lieber einen eigenen Schlüssel?"
@@ -1908,7 +1842,7 @@
     "message": "Werkzeuge"
   },
   "entry_sum_68": {
-    "message": "69 verfügbar"
+    "message": "70 verfügbar"
   },
   "entry_sum_access": {
     "message": "Zugriff"
@@ -2192,6 +2126,87 @@
   },
   "entry_toast_copied": {
     "message": "Installationsbefehl kopiert"
+  },
+  "entry_toast_panel": {
+    "message": "Das Kontrollzentrum wird geöffnet"
+  },
+  "entry_explore": {
+    "message": "FSB erkunden"
+  },
+  "entry_panel_opened": {
+    "message": "Kontrollzentrum geöffnet"
+  },
+  "entry_more_panel": {
+    "message": "Über FSB gibt es immer mehr zu entdecken. Alles davon findest du im Kontrollzentrum."
+  },
+  "entry_connect_heading": {
+    "message": "$NAME$ verbinden",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_aria": {
+    "message": "$NAME$-API-Schlüssel",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_lm_url_aria": {
+    "message": "Server-URL von LM Studio"
+  },
+  "entry_cue_begin": {
+    "message": "Beginnen"
+  },
+  "entry_nudge_path": {
+    "message": "Wähle einen Weg, um fortzufahren"
+  },
+  "entry_nudge_key": {
+    "message": "Füge einen Schlüssel hinzu oder spring zu MCP"
+  },
+  "entry_nudge_local": {
+    "message": "Starte LM Studio oder spring zu MCP"
+  },
+  "entry_stage_aria": {
+    "message": "FSB-Ersteinrichtung. Wische oder nutze die Pfeiltasten, um zwischen den Schritten zu wechseln."
+  },
+  "entry_rail_aria": {
+    "message": "Schritte der Ersteinrichtung"
+  },
+  "entry_rail_back": {
+    "message": "Zurück zu $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_go": {
+    "message": "Weiter zu $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_current": {
+    "message": "$STEP$, aktueller Schritt",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_ahead": {
+    "message": "$STEP$, noch nicht erreicht",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
   },
   "entry_onboarding_tag": {
     "message": "Ersteinrichtung"
@@ -2851,9 +2866,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "Gib deinen PIN ein"
-  },
   "copy_d8689df745": {
     "message": "Fehler beim Sperren des Tresors: $ERROR$",
     "placeholders": {
@@ -3080,66 +3092,6 @@
   "copy_84e9814ece": {
     "message": "Forschungsergebnisse konnten nicht gelöscht werden"
   },
-  "copy_491c2ddc8e": {
-    "message": "Bitte gib zuerst eine Server-URL ein"
-  },
-  "copy_9526d57756": {
-    "message": "Hash-Schlüssel erzeugt und gespeichert"
-  },
-  "copy_fdc08c5f7b": {
-    "message": "Hash-Schlüssel konnte nicht erzeugt werden"
-  },
-  "copy_52b3b70484": {
-    "message": "Verbindung zum Server nicht möglich: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_cbdbc53db1": {
-    "message": "Kein Hash-Schlüssel zum Kopieren"
-  },
-  "copy_f0b64c63d8": {
-    "message": "Hash-Schlüssel kopiert"
-  },
-  "copy_0cf23c4489": {
-    "message": "Kopieren fehlgeschlagen"
-  },
-  "copy_8cab3b4552": {
-    "message": "Bitte gib Server-URL und Hash-Schlüssel ein"
-  },
-  "copy_271b7b0f3b": {
-    "message": "Serververbindung erfolgreich"
-  },
-  "copy_3e8bcabc0b": {
-    "message": "Hash-Schlüssel ist ungültig"
-  },
-  "copy_09f7c3ac2a": {
-    "message": "Verbindung zum Server nicht möglich"
-  },
-  "copy_0ea446a05f": {
-    "message": "Server hat keinen Hash-Schlüssel zurückgegeben"
-  },
-  "copy_e5697f10b5": {
-    "message": "Fehlerhafte Kopplungsantwort"
-  },
-  "copy_30fa7c27e5": {
-    "message": "Kopplungscode konnte nicht erzeugt werden: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_acce51c1d3": {
-    "message": "Hash-Schlüssel konnte nicht registriert werden: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_cb4c956be2": {
     "message": "Diesen Speicher löschen?"
   },
@@ -3188,9 +3140,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_21ce69d58b": {
-    "message": "Fernsteuerung aktiv"
   },
   "copy_23a711ebd2": {
     "message": "Keine Modelle entsprechen der Suche"
@@ -3314,12 +3263,6 @@
   },
   "copy_f38984cf15": {
     "message": "Anonyme Nutzungsdaten werden gesendet. Klicken, um zu stoppen."
-  },
-  "copy_81649d0543": {
-    "message": "Dein Server-Hash-Schlüssel"
-  },
-  "copy_e4cdf160f5": {
-    "message": "Hash-Schlüssel kopieren"
   },
   "copy_8c16fe2070": {
     "message": "Wenn aktiviert, werden neue Speicher automatisch von der KI auf tiefere Erkenntnisse analysiert"
@@ -4414,9 +4357,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "auf dieser Seite"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ ist für die Automatik nicht mehr verfügbar. Wähle und speichere einen anderen Anbieter, bevor du eine neue Aufgabe startest.",
     "placeholders": {
@@ -4666,5 +4606,1168 @@
         "content": "$1"
       }
     }
+  },
+  "panel_0f5320398c": {
+    "message": "Alten Tresor löschen"
+  },
+  "panel_ed17465290": {
+    "message": "Alter Tresor gelöscht"
+  },
+  "panel_f44f4aefa8": {
+    "message": "Wird verschoben..."
+  },
+  "entry_vault_signing_typed": {
+    "message": "Anmeldung läuft"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "von dir eingegeben · nicht an $CLIENT$ gesendet",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "von dir eingegeben · nicht an deinen Agenten gesendet"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "Ausgefüllt · nicht gespeichert"
+  },
+  "entry_vault_cancelled": {
+    "message": "Abgebrochen · nichts ausgefüllt"
+  },
+  "entry_vault_page_changed": {
+    "message": "Seite geändert · nichts ausgefüllt"
+  },
+  "entry_vault_several": {
+    "message": "$COUNT$ Anmeldedaten passen · $CLIENT$ fragt dich",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "$COUNT$ Anmeldedaten passen · dein Agent fragt dich",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "Benutzername"
+  },
+  "entry_vault_chip_password": {
+    "message": "Passwort"
+  },
+  "entry_vault_chip_code": {
+    "message": "Einmalcode"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "Anmelden"
+  },
+  "entry_vault_sheet_user": {
+    "message": "E-Mail oder Benutzername"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "Passwort verbergen"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "Pausiert"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· zum Weitertippen klicken"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "Teilweise von der Seite verdeckt"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "Stattdessen hier eingeben"
+  },
+  "entry_vault_entering_code": {
+    "message": "Code wird eingegeben"
+  },
+  "entry_vault_one_time_code": {
+    "message": "Einmalcode"
+  },
+  "entry_vault_not_https": {
+    "message": "Nicht ausgefüllt · Seite ist nicht https"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "Nicht ausgefüllt · Karten nur über https"
+  },
+  "entry_vault_filling_card": {
+    "message": "Karte wird ausgefüllt"
+  },
+  "entry_vault_card_filled": {
+    "message": "Karte ausgefüllt · prüfen und bezahlen"
+  },
+  "entry_vault_chip_number": {
+    "message": "Nummer"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "Ablauf"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "Prüfcode"
+  },
+  "entry_vault_chip_name": {
+    "message": "Inhaber"
+  },
+  "copy_e86c3bc142": {
+    "message": "Welches Konto?"
+  },
+  "copy_02451a3272": {
+    "message": "Als $NAME$ anmelden",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "maya-reyes"
+      }
+    }
+  },
+  "copy_83644bf92d": {
+    "message": "Stattdessen eingeben"
+  },
+  "copy_bfd402b2f6": {
+    "message": "Anmelden"
+  },
+  "copy_2a347f1933": {
+    "message": "E-Mail oder Benutzername"
+  },
+  "copy_edfed2d184": {
+    "message": "Bei $DOMAIN$ angemeldet",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "copy_22b3467c1b": {
+    "message": "Nicht gespeichert"
+  },
+  "copy_8a56b97150": {
+    "message": "Anmeldung übersprungen"
+  },
+  "copy_7e0ea9bb72": {
+    "message": "FSB macht ohne Anmeldung weiter."
+  },
+  "copy_735479c991": {
+    "message": "Karte auf $DOMAIN$ ausgefüllt",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "shop.example.com"
+      }
+    }
+  },
+  "copy_adffcba678": {
+    "message": "$CARD$ · $LAST4$. Prüfen und bezahlen.",
+    "placeholders": {
+      "card": {
+        "content": "$1",
+        "example": "Everyday Visa"
+      },
+      "last4": {
+        "content": "$2",
+        "example": "4242"
+      }
+    }
+  },
+  "copy_007b25d9d1": {
+    "message": "Du hast das Ausfüllen der Karte abgelehnt"
+  },
+  "copy_db8bc38f4b": {
+    "message": "Zeit zum Ausfüllen der Karte abgelaufen"
+  },
+  "copy_58723d2bab": {
+    "message": "Karte ausfüllen?"
+  },
+  "copy_a2d285b352": {
+    "message": "Ablehnen"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "Karte ausfüllen"
+  },
+  "copy_2a48c44dfa": {
+    "message": "Auf $DOMAIN$ nicht ausgefüllt",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "portal.example"
+      }
+    }
+  },
+  "copy_6490e5d9ad": {
+    "message": "Die Seite ist nicht https."
+  },
+  "copy_5decaf89b7": {
+    "message": "Seite geändert, nichts ausgefüllt"
+  },
+  "copy_b41f042ed0": {
+    "message": "Der Tab ist auf eine andere Website gewechselt."
+  },
+  "copy_5cbafe67aa": {
+    "message": "Tresor-Einstellungen öffnen"
+  },
+  "copy_270e420dd3": {
+    "message": "diese Seite"
+  },
+  "panel_5d55c415e3": {
+    "message": "Tresor"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "Zugriff"
+  },
+  "panel_07ce99bab0": {
+    "message": "Anmelderegeln"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "Nur auf den Websites, die in Anmeldedaten gespeichert sind."
+  },
+  "panel_374082363f": {
+    "message": "Nie von https zu http."
+  },
+  "panel_059151ea45": {
+    "message": "Karten ausfüllen"
+  },
+  "panel_33e5a068d8": {
+    "message": "Nur auf https-Seiten."
+  },
+  "panel_e8cb2edbc4": {
+    "message": "Was Agenten sehen"
+  },
+  "panel_107fa062ba": {
+    "message": "Über MCP und im Autopiloten"
+  },
+  "panel_ed87d52230": {
+    "message": "Nie ein Passwort, Code oder eine Kartennummer."
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "Einträge"
+  },
+  "panel_543eb6e59b": {
+    "message": "Anmeldedaten"
+  },
+  "panel_a52fcbbc33": {
+    "message": "Karten"
+  },
+  "panel_3304ef1777": {
+    "message": "Titel, Benutzernamen und Websites suchen"
+  },
+  "panel_a424e33d90": {
+    "message": "Gesperrt"
+  },
+  "panel_14493f5f54": {
+    "message": "gesperrt"
+  },
+  "panel_ed4e942124": {
+    "message": "Überall auf der Website"
+  },
+  "panel_b20197643c": {
+    "message": "Genaue Domain"
+  },
+  "panel_8b8c047cc1": {
+    "message": "$COUNT$ für diese Website",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "Einmalcode"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "Nichts einzurichten · beim ersten Speichern fragt FSB nach einem PIN"
+  },
+  "panel_32eeaf8b37": {
+    "message": "Dein alter FSB-Tresor wartet"
+  },
+  "panel_498e96639e": {
+    "message": "Zu viele Versuche · warte $SECONDS$ s",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB kann den Tresor auf diesem Gerät nicht öffnen."
+  },
+  "panel_94b768af74": {
+    "message": "Nicht eingerichtet"
+  },
+  "panel_531c7b28ab": {
+    "message": "Entsperrt"
+  },
+  "panel_e159b06187": {
+    "message": "Pausiert"
+  },
+  "panel_ca18449697": {
+    "message": "Nicht verfügbar"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB hat die am $DATE$ gespeicherte Kopie deines Tresors wiederhergestellt. Spätere Änderungen sind verloren.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "Dein PIN hat nur 4 Ziffern und ist leicht zu erraten. Wähle einen längeren."
+  },
+  "panel_1d2aacfa5f": {
+    "message": "Dein PIN stammt aus deinem alten FSB-Tresor, der Kopien auf diesem Gerät hinterlassen haben kann. Wähle einen neuen."
+  },
+  "panel_cd53d565b0": {
+    "message": "Letzte Sicherung: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "Noch keine Sicherung"
+  },
+  "panel_3bbc12a71a": {
+    "message": "Dein alter FSB-Tresor konnte noch nicht verschoben werden. Nichts ging verloren; versuch es noch einmal."
+  },
+  "panel_ad97d73457": {
+    "message": "Dein alter FSB-Tresor ist beschädigt, daher kann FSB ihn nicht lesen."
+  },
+  "panel_8f75f321f9": {
+    "message": "Gib die Passphrase deines alten FSB-Tresors ein"
+  },
+  "panel_77000c6cee": {
+    "message": "Verschieben"
+  },
+  "panel_313d6ef989": {
+    "message": "Für Agenten ausgeblendet"
+  },
+  "panel_a60a56c584": {
+    "message": "Passwort verbergen"
+  },
+  "panel_7205b68eb3": {
+    "message": "Kartennummer anzeigen"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Anmeldedaten hinzufügen"
+  },
+  "panel_f10daaf20d": {
+    "message": "Anmeldedaten bearbeiten"
+  },
+  "panel_769c53b24e": {
+    "message": "Karte hinzufügen"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Karte bearbeiten"
+  },
+  "panel_adb2b9d886": {
+    "message": "Gib eine Website ein, z. B. example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Gib ein Passwort ein"
+  },
+  "panel_c1ac3029f1": {
+    "message": "Dieser Schlüssel für Einmalcodes ist ungültig"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Gib Kartennummer, Ablaufdatum und Namen des Karteninhabers ein"
+  },
+  "panel_f39a3cebfb": {
+    "message": "Der Sicherheitscode muss 3 oder 4 Ziffern haben"
+  },
+  "panel_080a86a52e": {
+    "message": "Die gespeicherte Nummer endet auf $LAST4$. Leer lassen, um sie zu behalten.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "Leer lassen, um den gespeicherten Code zu behalten"
+  },
+  "panel_d8282aa98e": {
+    "message": "PIN wählen"
+  },
+  "panel_77374b2eb7": {
+    "message": "PIN ändern"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Gib deinen PIN ein, um es anzuzeigen"
+  },
+  "panel_61182a643d": {
+    "message": "Aktueller PIN"
+  },
+  "panel_6d8849e882": {
+    "message": "Neuer PIN"
+  },
+  "panel_c8c4425356": {
+    "message": "Tresor erstellen"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Anzeigen"
+  },
+  "panel_f743ac476d": {
+    "message": "Gib alle $COUNT$ Ziffern ein",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Tresor erstellt"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN geändert"
+  },
+  "panel_50cabe301d": {
+    "message": "Tresor zurücksetzen?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB kann einen vergessenen PIN nicht wiederherstellen. Beim Zurücksetzen werden alle Anmeldedaten, Karten und Einmalcodes in diesem Tresor gelöscht. Wenn du eine .kdbx-Datei exportiert hast, kannst du sie danach importieren."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Alles löschen und zurücksetzen"
+  },
+  "panel_15a93d44a5": {
+    "message": "Tresor zurückgesetzt"
+  },
+  "panel_9fd7de7619": {
+    "message": "Tresor löschen"
+  },
+  "panel_fb68f37005": {
+    "message": "Tresor gelöscht"
+  },
+  "panel_dde7984006": {
+    "message": "Dieser Eintrag hat sich geändert, seit du ihn geöffnet hast. Öffne ihn erneut."
+  },
+  "panel_1084c1b61e": {
+    "message": "Dieser Eintrag ist nicht mehr in deinem Tresor."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB konnte das nicht speichern. Es wurde nichts geändert."
+  },
+  "panel_c00deb9a12": {
+    "message": "Etwas ist schiefgelaufen. Es wurde nichts geändert."
+  },
+  "panel_fcf22d31ea": {
+    "message": "Anmeldedaten, Einmalcodes und Karten, die FSB für dich ausfüllen kann. Verschlüsselt auf diesem Gerät, im KeePass-Format."
+  },
+  "panel_67904face6": {
+    "message": "Die automatische Anmeldung ist an. FSB meldet sich mit den Anmeldedaten an, die du speicherst."
+  },
+  "panel_163648dbb2": {
+    "message": "Gespeicherte Karten sind an. FSB fragt dich vor jedem Ausfüllen."
+  },
+  "panel_1d490739ac": {
+    "message": "FSB-Tresor"
+  },
+  "panel_5ad3dbd124": {
+    "message": "Verstanden"
+  },
+  "panel_9c7eb27959": {
+    "message": "PIN vergessen?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB fragt erneut nach deinem PIN, wenn du den Browser schließt, FSB aktualisierst oder auf Sperren klickst."
+  },
+  "panel_f0f335620f": {
+    "message": "Jetzt eine Sicherung speichern"
+  },
+  "panel_652f756737": {
+    "message": "FSB kann einen vergessenen PIN nicht wiederherstellen. Exportiere deinen Tresor als .kdbx-Datei und bewahre sie sicher auf."
+  },
+  "panel_db44b8db4f": {
+    "message": "Sperren"
+  },
+  "panel_583a21df96": {
+    "message": "Sperren, wenn nicht benutzt"
+  },
+  "panel_6300ef800b": {
+    "message": "Nie"
+  },
+  "panel_2584b3eb33": {
+    "message": "Nach 5 Minuten"
+  },
+  "panel_a93357ee35": {
+    "message": "Nach 15 Minuten"
+  },
+  "panel_57cc7b5eba": {
+    "message": "Nach 1 Stunde"
+  },
+  "panel_114660e41e": {
+    "message": "Nach 4 Stunden"
+  },
+  "panel_fb51785b98": {
+    "message": "Tresor zurücksetzen"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Alten FSB-Tresor übernehmen"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Nutze den PIN deines alten FSB-Tresors"
+  },
+  "panel_5162da150a": {
+    "message": "So nutzt FSB ihn"
+  },
+  "panel_6341c63d34": {
+    "message": "Von der Website jedes Eintrags"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB fragt dich zuerst"
+  },
+  "panel_8c80cec19a": {
+    "message": "Auf der Seite oder im Seitenpanel, mit Karte und Shop."
+  },
+  "panel_b7f21c81e8": {
+    "message": "Titel, Benutzernamen, Websites; Kartenmarke, letzte vier Ziffern, Name und Ablaufdatum."
+  },
+  "panel_c02f91d9d2": {
+    "message": "Noch keine gespeicherten Karten. Füge hier eine hinzu, damit FSB sie beim Bezahlen anbieten kann."
+  },
+  "panel_61ddfc9809": {
+    "message": "Nichts entspricht deiner Suche"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Titel (optional)"
+  },
+  "panel_f6bb20e950": {
+    "message": "Leer lassen, um das gespeicherte Passwort zu behalten"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "Schlüssel für Einmalcodes (optional)"
+  },
+  "panel_a0843de8df": {
+    "message": "Der Einrichtungsschlüssel oder otpauth://-Link, den eine Website beim Einschalten der Zwei-Faktor-Anmeldung zeigt."
+  },
+  "panel_f93af325a4": {
+    "message": "Leer lassen, um den gespeicherten Schlüssel zu behalten"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Gespeicherten Schlüssel für Einmalcodes entfernen"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Sicherheitscode (optional)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "Dein PIN sperrt diesen Tresor. FSB fragt jedes Mal einmal danach, wenn du den Browser öffnest."
+  },
+  "panel_6956733824": {
+    "message": "8 Ziffern"
+  },
+  "panel_99948a9441": {
+    "message": "FSB kann einen vergessenen PIN nicht wiederherstellen. Bewahre einen Export auf, wenn du eine Sicherung brauchst."
+  },
+  "panel_c32b7aeab4": {
+    "message": "Verschoben: Anmeldedaten $LOGINS$, Karten $CARDS$. Der alte Tresor ist gelöscht.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Verschobene Einträge: $MOVED$. Nicht lesbare Einträge bleiben im alten Tresor: $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "Falscher PIN · verbleibende Versuche: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Falsche Passphrase · verbleibende Versuche: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "Tresor löschen? Einträge, die aus diesem Browser gelöscht werden: $COUNT$. Exportiere zuerst eine .kdbx-Datei, wenn du sie behalten möchtest.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Öffnen"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Datenbank wird geöffnet..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "Wird importiert..."
+  },
+  "panel_639e45361b": {
+    "message": "Wird exportiert..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Anmeldedaten: $LOGINS$. Karten: $CARDS$. Einmalcodes: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Andere Einträge, etwa Notizen: $COUNT$. FSB behält sie und füllt sie nie aus.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Schon in deinem Tresor: $COUNT$. FSB behält jeweils die neuere Fassung und die ältere im Verlauf.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Ohne Website: $COUNT$. FSB füllt sie aus, sobald du eine hinzufügst.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "In KeePassXC vor Browsererweiterungen verborgen: $COUNT$. FSB zeigt sie nie an und füllt sie nie aus.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "Im Papierkorb: $COUNT$. FSB behält sie, zeigt sie aber nie an und füllt sie nie aus.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "Im Papierkorb: $COUNT$. FSB lässt sie weg.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Import abgeschlossen. Hinzugefügt: $ADDED$. Aktualisiert: $UPDATED$. Unverändert: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "In keiner Gruppe"
+  },
+  "panel_212a830809": {
+    "message": "Gruppe ohne Namen"
+  },
+  "panel_e0423c2c36": {
+    "message": "Gruppen gespeichert"
+  },
+  "panel_262ba1b152": {
+    "message": "Falsches Passwort oder falsche Schlüsseldatei. Datenbanken, die einen YubiKey brauchen, kann FSB nicht öffnen."
+  },
+  "panel_0dcdfc9785": {
+    "message": "Diese Schlüsseldatei kann nicht gelesen werden."
+  },
+  "panel_ddd928f0a2": {
+    "message": "Diese Datei ist keine KeePass-Datenbank."
+  },
+  "panel_60ed64189b": {
+    "message": "Diese Datenbank nutzt Twofish-Verschlüsselung, die FSB nicht öffnen kann. Stelle sie in KeePassXC auf AES-256 oder ChaCha20 um, speichere und versuche es erneut."
+  },
+  "panel_17cfc1ea55": {
+    "message": "Diese Datenbank nutzt Einstellungen, die FSB nicht lesen kann. Speichere sie in KeePassXC mit den Standard-Verschlüsselungseinstellungen und versuche es dann erneut."
+  },
+  "panel_0deb7964a5": {
+    "message": "Die Schlüsseleinstellungen dieser Datenbank brauchen mehr Speicher oder Zeit, als FSB erlaubt. Senke sie in KeePassXC unter Datenbankeinstellungen und versuche es dann erneut."
+  },
+  "panel_f41bd3e7ef": {
+    "message": "Diese Datenbank verlangt mehr Threads (Parallelität), als FSB erlaubt. Setze die Parallelität in KeePassXC unter Datenbankeinstellungen auf $MAX$ oder weniger und versuche es dann erneut.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "Diese Datei ist zu groß. FSB importiert Dateien bis $SIZE$ MB.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "Diese Datenbank ist beschädigt, daher kann FSB sie nicht lesen."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB konnte die Datenbank auf dieser Seite nicht öffnen. Lade die Seite neu und versuche es erneut."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Speichere zuerst das Passwort und setze dann das Häkchen."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Verwende mindestens $COUNT$ Zeichen",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "Die Passwörter stimmen nicht überein"
+  },
+  "panel_2c42fa1a82": {
+    "message": "Füge hier einen hinzu oder importiere eine .kdbx-Datei aus KeePassXC oder einer anderen KeePass-App."
+  },
+  "panel_f6cf7fe95c": {
+    "message": ".kdbx importieren"
+  },
+  "panel_d05d439eba": {
+    "message": ".kdbx exportieren"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Gruppen, die Agenten nutzen dürfen"
+  },
+  "panel_a6bd365457": {
+    "message": "KeePass-Datenbank importieren"
+  },
+  "panel_0b10185960": {
+    "message": "Datenbank-Passwort"
+  },
+  "panel_f88e601f3c": {
+    "message": "Schlüsseldatei (optional)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Schlüsseldatei wählen"
+  },
+  "panel_6f640f899b": {
+    "message": "Schlüsseldatei entfernen"
+  },
+  "panel_8f70f8188e": {
+    "message": "Nur wenn du eine mit dieser Datenbank verwendest."
+  },
+  "panel_fbac192d47": {
+    "message": "Agenten sehen Titel, Website und Benutzernamen aller Anmeldedaten, die du importierst."
+  },
+  "panel_4f5f70029d": {
+    "message": "Agenten zeigen und füllen nur die Anmeldedaten und Karten in den Gruppen, die du ankreuzt. Du kannst das später auf dieser Seite ändern."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Tresor exportieren"
+  },
+  "panel_c2612c33ff": {
+    "message": "Erstellt eine .kdbx-Datei, die KeePassXC und andere KeePass-Apps öffnen können. Wer die Datei und ihr Passwort hat, kann alle Anmeldedaten und Karten darin lesen."
+  },
+  "panel_4f6674bf9a": {
+    "message": "Datei-Passwort"
+  },
+  "panel_cd561b966b": {
+    "message": "Erzeugtes Passwort verwenden"
+  },
+  "panel_5700d8c4d3": {
+    "message": "Anderes vorschlagen"
+  },
+  "panel_a4350baaf0": {
+    "message": "Schreib es auf oder bewahre es in einem anderen Passwortmanager auf. FSB speichert es nicht und kann es nicht erneut anzeigen."
+  },
+  "panel_7db7db26d9": {
+    "message": "Ich habe dieses Passwort gespeichert"
+  },
+  "panel_cb144cccd7": {
+    "message": "Eigenes Passwort verwenden"
+  },
+  "panel_5ac265f396": {
+    "message": "Passwort bestätigen"
+  },
+  "panel_695e82aa1e": {
+    "message": "Mindestens 14 Zeichen. Verwende nicht deinen PIN."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Auch eine Schlüsseldatei (.keyx) erstellen"
+  },
+  "panel_6c83280668": {
+    "message": "Bewahre sie getrennt von der .kdbx-Datei auf. Zum Öffnen werden beide gebraucht."
+  },
+  "panel_230b4ed469": {
+    "message": "Gelöschte Einträge sind in der Datei nicht als gelöscht markiert. Beim Zusammenführen mit einer KeePassXC-Datenbank werden Einträge hinzugefügt und aktualisiert, aber nie entfernt."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Gib zum Exportieren deinen PIN ein"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Schlüsseldatei (.keyx) speichern"
+  },
+  "panel_5882d522d2": {
+    "message": "Anmeldedaten in deinem alten FSB-Tresor: $LOGINS$. Karten: $CARDS$. Gib den PIN des alten Tresors ein, um sie in den neuen Tresor zu verschieben. Der PIN bleibt gleich.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Anmeldedaten in deinem alten FSB-Tresor: $LOGINS$. Karten: $CARDS$. Gib die Passphrase des alten Tresors ein, um sie in den neuen Tresor zu verschieben, und wähle dann einen PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Anmeldedaten in deinem alten FSB-Tresor: $LOGINS$. Verschiebe sie in den neuen Tresor und wähle dann einen PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Anmeldedaten, die noch in deinem alten FSB-Tresor sind: $LOGINS$. Karten: $CARDS$. Gib den PIN des alten Tresors ein, um sie diesem Tresor hinzuzufügen.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Anmeldedaten, die noch in deinem alten FSB-Tresor sind: $LOGINS$. Karten: $CARDS$. Gib die Passphrase des alten Tresors ein, um sie diesem Tresor hinzuzufügen.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Anmeldedaten, die noch in deinem alten FSB-Tresor sind: $LOGINS$. Füge sie diesem Tresor hinzu.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "Den alten FSB-Tresor löschen? Anmeldedaten, die verloren gehen: $LOGINS$. Karten: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Gib es genau so ein, wie es hier steht, mit den Bindestrichen."
+  },
+  "panel_54b8ed6cae": {
+    "message": "Ohne ihre Schlüsseldatei lässt sich die .kdbx-Datei nicht öffnen. Speichere zuerst die Schlüsseldatei oder schließe noch einmal, um ohne sie zu gehen."
+  },
+  "panel_716c088ff5": {
+    "message": "Dieser Tresor ist zu groß, als dass FSB ihn in eine Datei exportieren könnte."
+  },
+  "panel_6718ec8386": {
+    "message": "So viele ausgeschaltete Gruppen kann FSB nicht speichern. Schalte weniger aus und versuche es dann erneut."
+  },
+  "panel_9223180779": {
+    "message": "Diese Datei enthält mehr Einträge oder Gruppen, als FSB importieren kann."
+  },
+  "panel_f28662ac89": {
+    "message": "Der Import schaltet die automatische Anmeldung und gespeicherte Zahlungsmethoden ein."
+  },
+  "panel_be22a6ce07": {
+    "message": "Der Import schaltet die automatische Anmeldung ein."
+  },
+  "panel_726abc1d2a": {
+    "message": "Der Import schaltet gespeicherte Zahlungsmethoden ein."
+  },
+  "panel_93bcfc41b1": {
+    "message": "In keiner Gruppe, hier oder in deinem Tresor"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Einträge: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "In deinen Downloads gespeichert: Suche nach $FILE$. Enthaltene Einträge: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Deinen FSB-Tresor entsperren"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "Er bleibt entsperrt, bis du den Browser schließt."
+  },
+  "entry_vault_unavailable": {
+    "message": "FSB-Tresor lässt sich nicht öffnen"
+  },
+  "copy_9fee619d39": {
+    "message": "Im FSB-Tresor speichern"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Nicht gespeichert · dein FSB-Tresor ist gesperrt"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Stattdessen FSB-Tresor entsperren"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "Diese Anmeldedaten speichern?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Wähle einen 6-stelligen PIN für deinen FSB-Tresor. FSB fragt jedes Mal einmal danach, wenn du den Browser öffnest."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Nicht jetzt"
+  },
+  "entry_vault_checking_vault": {
+    "message": "FSB-Tresor wird geprüft"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Aus deinem FSB-Tresor ausgefüllt"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Ausgefüllt · in deinem FSB-Tresor gespeichert"
+  },
+  "entry_vault_locked_vault": {
+    "message": "Dein FSB-Tresor ist gesperrt"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "in FSB entsperren"
+  },
+  "copy_eb1f34734a": {
+    "message": "Mit deinem Tresor angemeldet"
+  },
+  "copy_f9e5257885": {
+    "message": "In deinem Tresor gespeichert"
+  },
+  "copy_612116595f": {
+    "message": "Aus deinem Tresor wurde nichts gelesen."
+  },
+  "copy_83e84fdf99": {
+    "message": "Dein Tresor ist gesperrt"
+  },
+  "copy_c03af41478": {
+    "message": "Entsperre ihn, um dich anzumelden oder Karten auszufüllen."
+  },
+  "copy_291df759f3": {
+    "message": "Gespeicherte Karten sind aus"
+  },
+  "copy_1f661ced6b": {
+    "message": "Schalte auf der Seite „Tresor“ die Option „Gespeicherte Zahlungsmethoden aktivieren“ ein."
+  },
+  "copy_431e2053cd": {
+    "message": "Gib den PIN deines Tresors ein, um sie auszufüllen"
+  },
+  "copy_bb98df2b5a": {
+    "message": "Gib den PIN deines Tresors ein, um deine gespeicherten Karten zu sehen"
+  },
+  "copy_09d93fb9fa": {
+    "message": "Deine alten Anmeldedaten übernehmen?"
+  },
+  "copy_c176a62719": {
+    "message": "Dein alter FSB-Tresor enthält vielleicht noch Anmeldedaten für diese Website. Gib den PIN deines Tresors ein, um sie in diesen Tresor zu verschieben."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Karte auswählen"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "In deinem FSB-Tresor sind keine Karten gespeichert."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Gib den PIN deines FSB-Tresors ein, um sie auszufüllen"
+  },
+  "entry_vault_declined": {
+    "message": "Abgelehnt · nichts ausgefüllt"
+  },
+  "entry_vault_payments_off": {
+    "message": "Nicht ausgefüllt · gespeicherte Karten sind aus"
+  },
+  "entry_vault_no_cards": {
+    "message": "Nicht ausgefüllt · keine Karten gespeichert"
+  },
+  "copy_ace7956e0e": {
+    "message": "Sitzungswiedergabe"
+  },
+  "copy_c7ab272787": {
+    "message": "Seitenbilder laden"
+  },
+  "copy_8b1e5d9990": {
+    "message": "Dem Agenten folgen"
+  },
+  "copy_0f0309db88": {
+    "message": "Aufzeichnung wird geladen…"
+  },
+  "copy_11b39c9377": {
+    "message": "Agent"
+  },
+  "copy_730c9f9f65": {
+    "message": "Vorherige Aktion"
+  },
+  "copy_436e61016e": {
+    "message": "Abspielen"
+  },
+  "copy_858e4ba7a2": {
+    "message": "Pausieren"
+  },
+  "copy_365987d015": {
+    "message": "Nächste Aktion"
+  },
+  "copy_67ae3405bc": {
+    "message": "Springen"
+  },
+  "copy_afec2b2211": {
+    "message": "Wiedergabegeschwindigkeit"
+  },
+  "copy_7e5def23e4": {
+    "message": "Die Wiedergabe ist nur zum Ansehen: Hier kann nichts auf einer Website klicken, tippen oder absenden."
+  },
+  "copy_3e6af86b93": {
+    "message": "Für diese Sitzung wurde keine Aufzeichnung gefunden."
+  },
+  "copy_3e0a806bfa": {
+    "message": "Diese Aufzeichnung konnte nicht geladen werden."
+  },
+  "copy_00b3e86690": {
+    "message": "Diese Sitzung wird noch aufgezeichnet. Die Wiedergabe zeigt sie bis jetzt."
+  },
+  "copy_f5a13d552c": {
+    "message": "Diese Aufzeichnung wurde vorzeitig beendet, weil sie ihre Größenbegrenzung erreicht hat."
+  },
+  "copy_e7869cc29f": {
+    "message": "Dieser Tab wird erst später in der Sitzung geöffnet."
+  },
+  "copy_c867f88b72": {
+    "message": "Tab $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "Hier wurde nichts aufgezeichnet: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "eine Browserseite, die FSB nicht aufzeichnen kann"
+  },
+  "copy_89a5dfdec6": {
+    "message": "dies ist keine Webseite"
+  },
+  "copy_d2d36106ed": {
+    "message": "die Seite hat die Aufzeichnung blockiert"
+  },
+  "copy_3cb5448220": {
+    "message": "die Seite war zu groß zum Aufzeichnen"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "die Aufzeichnung hat ihre Größenbegrenzung erreicht"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "die Aufzeichnung kam nicht hinterher"
+  },
+  "copy_cd9603f2cf": {
+    "message": "Aufzeichnung pausiert"
+  },
+  "shell_watch_session": {
+    "message": "Sitzung ansehen"
+  },
+  "shell_run_session_again": {
+    "message": "Diese Sitzung erneut ausführen"
+  },
+  "panel_e1cebde35d": {
+    "message": "Seiten für die Videowiedergabe aufzeichnen"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "Zeichnet die Seiten, auf denen ein MCP-Agent oder Autopilot handelt, nur auf diesem Gerät auf, damit Sie eine Sitzung später ansehen können, ohne sie erneut auszuführen. Passwörter und Felder, die nach Geheimnissen aussehen, werden maskiert. Eine Aufzeichnung wird mit ihrer Sitzung gelöscht."
+  },
+  "panel_36fc19ad69": {
+    "message": "Anonyme Nutzungsdaten werden NICHT gesendet. Klicken, um sie wieder zu aktivieren."
+  },
+  "panel_01003693b8": {
+    "message": "Der Anbieter wurde außerhalb dieses Bereichs geändert. Aktualisiere die Modelle, um weitere aufzulisten."
   }
 }

@@ -1,111 +1,78 @@
-// Reusable numeric PIN input component
-// Usage: const pin = createPinInput(container, 6, { onComplete: (val) => ... })
+// One masked field for a numeric PIN, on FSB's own pages.
+//
+// Usage: const pin = createPinInput(container, 6, { onComplete: (value) => ..., label: 'PIN' })
+//
+// It renders a single input (44 px tall, styled by .pin-field) that takes
+// digits only, up to digitCount, and calls onComplete(value) when that many
+// are typed or Enter is pressed on a full field. The PIN is masked unless
+// options.masked is false: type="password" with a numeric keyboard, so
+// screenshots and screen sharing show dots. Nothing here stores or logs it;
+// callers read it with getValue() and clear() it after use.
 
 function createPinInput(container, digitCount, options = {}) {
-  const { onComplete, masked = true } = options;
-  let inputs = [];
+  const { onComplete, masked = true, label = '', id = '' } = options;
+  let length = digitCount;
 
-  function render(count) {
-    container.innerHTML = '';
-    const wrapper = document.createElement('div');
-    wrapper.className = 'pin-input-container';
-    inputs = [];
+  const wrapper = document.createElement('div');
+  wrapper.className = 'pin-input-container';
+  const input = document.createElement('input');
+  input.type = masked ? 'password' : 'text';
+  input.inputMode = 'numeric';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.className = 'pin-field';
+  input.setAttribute('pattern', '[0-9]*');
+  input.setAttribute('autocapitalize', 'off');
+  if (id) input.id = id;
+  if (label) input.setAttribute('aria-label', label);
 
-    for (let i = 0; i < count; i++) {
-      const input = document.createElement('input');
-      input.type = 'tel';
-      input.inputMode = 'numeric';
-      input.maxLength = 1;
-      input.pattern = '[0-9]';
-      input.className = 'pin-digit';
-      input.autocomplete = 'off';
-      input.dataset.index = i;
+  function applyLength() {
+    input.maxLength = length;
+    input.style.setProperty('--pin-digits', String(length));
+  }
 
-      input.addEventListener('input', (e) => {
-        const val = e.target.value.replace(/\D/g, '');
-        e.target.value = val.slice(0, 1);
-        if (val) {
-          e.target.classList.add('filled');
-          if (i < inputs.length - 1) {
-            inputs[i + 1].focus();
-          }
-          checkComplete();
-        } else {
-          e.target.classList.remove('filled');
-        }
-      });
+  function complete() {
+    const value = input.value;
+    if (value.length === length && /^\d+$/.test(value) && typeof onComplete === 'function') onComplete(value);
+  }
 
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Backspace') {
-          if (!e.target.value && i > 0) {
-            e.preventDefault();
-            inputs[i - 1].value = '';
-            inputs[i - 1].classList.remove('filled');
-            inputs[i - 1].focus();
-          } else {
-            e.target.classList.remove('filled');
-          }
-        }
-        // Block non-numeric (allow Tab, Backspace, Arrow keys)
-        if (e.key.length === 1 && !/\d/.test(e.key)) {
-          e.preventDefault();
-        }
-      });
+  input.addEventListener('input', () => {
+    const digits = input.value.replace(/\D/g, '').slice(0, length);
+    if (digits !== input.value) input.value = digits;
+    if (digits.length === length) complete();
+  });
 
-      input.addEventListener('paste', (e) => {
-        e.preventDefault();
-        const pasted = (e.clipboardData.getData('text') || '').replace(/\D/g, '');
-        for (let j = 0; j < Math.min(pasted.length, inputs.length - i); j++) {
-          inputs[i + j].value = pasted[j];
-          inputs[i + j].classList.add('filled');
-        }
-        const nextEmpty = Math.min(i + pasted.length, inputs.length - 1);
-        inputs[nextEmpty].focus();
-        checkComplete();
-      });
-
-      input.addEventListener('focus', () => {
-        input.select();
-      });
-
-      inputs.push(input);
-      wrapper.appendChild(input);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      complete();
+      return;
     }
+    // Digits, and keys that edit or move (Tab, Backspace, the arrows).
+    if (e.key && e.key.length === 1 && !/\d/.test(e.key) && !e.ctrlKey && !e.metaKey) e.preventDefault();
+  });
 
-    container.appendChild(wrapper);
-  }
+  applyLength();
+  container.textContent = '';
+  wrapper.appendChild(input);
+  container.appendChild(wrapper);
 
-  function checkComplete() {
-    const value = inputs.map(i => i.value).join('');
-    if (value.length === inputs.length && /^\d+$/.test(value) && onComplete) {
-      onComplete(value);
-    }
-  }
-
-  function getValue() {
-    return inputs.map(i => i.value).join('');
-  }
-
-  function clear() {
-    inputs.forEach(i => {
-      i.value = '';
-      i.classList.remove('filled');
-    });
-    if (inputs.length > 0) inputs[0].focus();
-  }
-
-  function focus() {
-    if (inputs.length > 0) {
-      const firstEmpty = inputs.find(i => !i.value) || inputs[0];
-      firstEmpty.focus();
-    }
-  }
-
-  function setDigitCount(n) {
-    render(n);
-  }
-
-  render(digitCount);
-
-  return { getValue, clear, focus, setDigitCount };
+  return {
+    input,
+    getValue: () => input.value,
+    clear() {
+      input.value = '';
+    },
+    focus() {
+      input.focus();
+    },
+    setDigitCount(n) {
+      length = n;
+      input.value = input.value.slice(0, length);
+      applyLength();
+    },
+    setDisabled(disabled) {
+      input.disabled = !!disabled;
+    },
+  };
 }
