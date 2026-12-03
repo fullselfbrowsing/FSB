@@ -2,6 +2,7 @@ import { isPlatformBrowser } from '@angular/common';
 import { Component, OnDestroy, OnInit, PLATFORM_ID, Renderer2, inject, DOCUMENT, LOCALE_ID } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
+import trailer from '../../core/seo/trailer-video.json';
 
 import { DepthEndComponent } from '../../layout/depth/depth-end.component';
 import { DepthRailComponent, type DepthRailItem } from '../../layout/depth/depth-rail.component';
@@ -30,19 +31,22 @@ export class AgentsPageComponent implements OnInit, OnDestroy {
   private readonly localeId = inject(LOCALE_ID);
   private readonly platformId = inject(PLATFORM_ID);
 
+  readonly agentsUrl = new URL(buildLocaleUrl(this.localeId, ROUTE_PATH)).pathname;
+  readonly trailer = trailer;
+  readonly firstPrompt = $localize`:@@agents.tour.prompt:Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.`;
   readonly featuredAgents = FEATURED_AGENTS;
   readonly hostChips = HOST_CHIPS;
   readonly installHosts = INSTALL_HOSTS;
   readonly ctaLogos = CTA_LOGOS;
   get installCommand(): string {
-    return this.selectedHost.command ?? `${BASE_INSTALL_COMMAND} ${this.selectedHost.flag}`;
+    return `${BASE_INSTALL_COMMAND} ${this.selectedHost.flag}`;
   }
 
   currentToken: string = AGENT_TOKENS[0];
   markToken: AgentToken = AGENT_TOKENS[0];
   morphing = false;
   hostIndex = 0;
-  copied = false;
+  copied: 'command' | 'prompt' | null = null;
 
   private tokenIndex = 0;
   private cycleTimer: number | null = null;
@@ -71,7 +75,7 @@ export class AgentsPageComponent implements OnInit, OnDestroy {
     // tokens (FSB, OpenClaw, Claude, Codex, Cursor, MCP, Chrome) are preserved verbatim
     // by translators per showcase/angular/src/locale/DO-NOT-TRANSLATE.md.
     const t = $localize`:@@agents.meta.title:FSB for AI Agents | MCP Browser Automation`;
-    const d = $localize`:@@agents.meta.description:Give Grok Bot, Muse, Dots, OpenClaw, Hermes, Claude Code, Codex, or Cursor a real browser: the Chrome you are already signed into, 71 MCP tools, one-line install, verified with doctor.`;
+    const d = $localize`:@@agents.meta.description:Connect Claude Code, Codex, or Cursor to your browser with FSB and MCP. Try a real task and check the answer on the page.`;
     this.applyMeta(t, d, url);
     this.injectAgentsPageJsonLd();
 
@@ -104,14 +108,23 @@ export class AgentsPageComponent implements OnInit, OnDestroy {
   pickHost(index: number): void {
     this.hostIndex = index;
     this.clearCopyTimer();
-    this.copied = false;
+    this.copied = null;
   }
 
-  copyCommand(): void {
-    if (!isPlatformBrowser(this.platformId)) {
-      return;
+  async copy(kind: 'command' | 'prompt'): Promise<void> {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const text = kind === 'command' ? this.installCommand : this.firstPrompt;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      if (!this.copyTextFallback(text)) return;
     }
-    this.copyText(this.installCommand);
+    this.clearCopyTimer();
+    this.copied = kind;
+    this.copyTimer = window.setTimeout(() => {
+      this.copied = null;
+      this.copyTimer = null;
+    }, COPIED_FEEDBACK_MS);
   }
 
   private startTokenCycle(): void {
@@ -212,38 +225,22 @@ export class AgentsPageComponent implements OnInit, OnDestroy {
     this.rafId = window.requestAnimationFrame(tick);
   }
 
-  private copyText(text: string): void {
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(text).catch(() => this.copyTextFallback(text));
-    } else {
-      this.copyTextFallback(text);
-    }
-    this.markCopied();
-  }
-
-  private copyTextFallback(text: string): void {
+  private copyTextFallback(text: string): boolean {
+    const focused = this.doc.activeElement as HTMLElement | null;
     const textarea = this.renderer.createElement('textarea') as HTMLTextAreaElement;
     textarea.value = text;
     textarea.style.position = 'fixed';
     textarea.style.opacity = '0';
-    textarea.style.pointerEvents = 'none';
     this.renderer.appendChild(this.doc.body, textarea);
     textarea.select();
     try {
-      this.doc.execCommand('copy');
+      return this.doc.execCommand('copy');
     } catch {
-      // Copy feedback is still shown; failure is non-fatal for the page.
+      return false;
+    } finally {
+      this.renderer.removeChild(this.doc.body, textarea);
+      focused?.focus({ preventScroll: true });
     }
-    this.renderer.removeChild(this.doc.body, textarea);
-  }
-
-  private markCopied(): void {
-    this.clearCopyTimer();
-    this.copied = true;
-    this.copyTimer = window.setTimeout(() => {
-      this.copied = false;
-      this.copyTimer = null;
-    }, COPIED_FEEDBACK_MS);
   }
 
   private clearCopyTimer(): void {
@@ -325,7 +322,7 @@ export class AgentsPageComponent implements OnInit, OnDestroy {
             {
               '@type': 'HowToStep',
               name: $localize`:@@agents.schema.howTo.server.name:Configure the MCP server`,
-              text: $localize`:@@agents.schema.howTo.server.text:Use the FSB skill, ClawHub, or npx -y fsb-mcp-server@latest install for a supported MCP host.`,
+              text: $localize`:@@agents.schema.howTo.server.text:Choose a client, run its npm install command, then reload the client and open its MCP tools.`,
             },
             {
               '@type': 'HowToStep',
@@ -411,21 +408,12 @@ const COPIED_FEEDBACK_MS = 1600;
 interface InstallHost {
   readonly name: string;
   readonly flag: string;
-  readonly command?: string;
 }
 
 const INSTALL_HOSTS: readonly InstallHost[] = [
-  { name: 'Claude Code', flag: '--claude-code', command: 'claude plugin install fsb --marketplace fullselfbrowsing/FSB' },
-  { name: 'Claude Code (npm)', flag: '--claude-code' },
-  { name: 'claude-desktop', flag: '--claude-desktop' },
-  { name: 'codex', flag: '--codex' },
-  { name: 'cursor', flag: '--cursor' },
-  { name: 'gemini', flag: '--gemini' },
-  { name: 'vscode', flag: '--vscode' },
-  { name: 'antigravity', flag: '--antigravity' },
-  { name: 'opencode', flag: '--opencode' },
-  { name: 'cline', flag: '--cline' },
-  { name: 'all', flag: '--all' },
+  { name: 'Claude Code', flag: '--claude-code' },
+  { name: 'Codex', flag: '--codex' },
+  { name: 'Cursor', flag: '--cursor' },
 ];
 
 const CTA_LOGOS: readonly string[] = [
@@ -446,8 +434,8 @@ const AGENTS_RAIL_LABELS: readonly string[] = [
   $localize`:@@depth.rail.intro:Intro`,
   $localize`:@@agents.depth.rail.yourAgents:Your agents`,
   $localize`:@@agents.depth.rail.power:Power`,
-  $localize`:@@agents.depth.rail.skillConnect:Skill + connect`,
-  $localize`:@@agents.depth.rail.useCases:Use cases`,
+  $localize`:@@agents.depth.rail.skillConnect:Connect`,
+  $localize`:@@agents.depth.rail.useCases:First task`,
   $localize`:@@agents.depth.rail.getStarted:Get started`,
   $localize`:@@depth.rail.index:Index`,
 ];

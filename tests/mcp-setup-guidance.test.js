@@ -115,9 +115,15 @@ function run() {
   );
 
   console.log('\n--- readme parity ---');
+  const clientGuide = fs.readFileSync(path.join(repoRoot, 'mcp/docs/clients.md'), 'utf8');
   for (const needle of requiredReadmeMarkers) {
-    assertIncludes(packageReadme, needle, `package README includes ${needle}`);
-    assertIncludes(rootReadme, needle, `root README includes ${needle}`);
+    assertIncludes(clientGuide + packageReadme, needle, `the package guides cover ${needle}`);
+  }
+  for (const doc of [packageReadme, rootReadme]) {
+    for (const flag of ['--claude-code', '--codex', '--cursor']) {
+      assertIncludes(doc, `npx -y fsb-mcp-server@latest install ${flag}`, 'featured install command');
+    }
+    assertIncludes(doc, 'docs/clients.md', 'the quick start links to all clients');
   }
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);

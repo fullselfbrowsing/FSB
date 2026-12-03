@@ -21,7 +21,7 @@
     "message": "FSB"
   },
   "ext_description": {
-    "message": "FSB ist ein universeller AI-gestützter Assistent für die Browser-Automatisierung."
+    "message": "Mit FSB kann dein KI-Agent in dem Browser arbeiten, in dem du bereits angemeldet bist."
   },
   "shell_fast_task": {
     "message": "Schneller Aufgabenstart"
@@ -1672,7 +1672,7 @@
     "message": "Empfohlen"
   },
   "entry_agent_desc": {
-    "message": "Gib Grok Bot, Muse, Dots, OpenClaw, Hermes oder deinem Programmieragenten einen echten Browser über MCP. Kein API-Schlüssel, nichts im Browser einzurichten."
+    "message": "Verbinde Claude Code, Codex, Cursor oder einen anderen MCP-Client mit deinem Browserprofil."
   },
   "entry_in_browser": {
     "message": "In diesem Browser"
@@ -1750,13 +1750,13 @@
     "message": "Wähle deinen AI-Anbieter"
   },
   "entry_dont_need": {
-    "message": "Das brauchst du eigentlich nicht."
+    "message": "Nutzt du einen MCP-Agenten?"
   },
   "entry_best_way": {
-    "message": "FSB läuft am besten über MCP. Kein Schlüssel, keine Kostengrenze."
+    "message": "Direkte Browseraktionen nutzen das Modell deines MCP-Clients."
   },
   "entry_setup_mcp": {
-    "message": "Stattdessen MCP einrichten"
+    "message": "Agenten verbinden"
   },
   "entry_once_key": {
     "message": "Sobald der Schlüssel steht, listet FSB jedes verfügbare Textmodell automatisch."
@@ -1773,7 +1773,7 @@
     "message": "Dieser Schritt ist optional."
   },
   "entry_shines": {
-    "message": "FSB glänzt über MCP am stärksten, den Schlüssel kannst du ganz weglassen."
+    "message": "Dein MCP-Client stellt das Modell für direkte Browseraufrufe bereit."
   },
   "entry_skip_use_mcp": {
     "message": "Überspringen und MCP nutzen"

@@ -3799,6 +3799,9 @@ chrome.runtime.onMessage.addListener((message) => {
 // (Phase 12 FINT-22 (Plan 12-03): default fallback flipped true to match
 // boot read semantics per RESEARCH Section 6.4.)
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.enableSavedPayments && changes.enableSavedPayments.newValue !== true) {
+    closePaymentSheet();
+  }
   if (area === 'local' && changes.showSidepanelProgress != null) {
     showSidepanelProgressEnabled = changes.showSidepanelProgress.newValue ?? true;
   }

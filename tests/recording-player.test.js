@@ -90,8 +90,8 @@ test('playback is look-only: no messaging, scripting or fetches from the page', 
     assert.doesNotMatch(source, /sendMessage|executeScript|chrome\.tabs\.|fetch\(|XMLHttpRequest/);
   }
   assert.match(pageJs, /inert: true/);
-  assert.match(pageJs, /assetOriginPolicy: assetPolicy\(\)/);
-  assert.match(pageJs, /function \(\) \{ return false; \}/, 'the images switch can block every asset origin');
+  // The kit enforces this setting before the first seek populates the frame.
+  assert.match(pageJs, /loadAssets: els\.loadAssets\.checked/);
 });
 
 test('the side panel opens the player for the session it lists', () => {

@@ -21,7 +21,7 @@
     "message": "FSB"
   },
   "ext_description": {
-    "message": "FSB 是一款由 AI 驱动的通用浏览器自动化助手。"
+    "message": "FSB 让 AI 智能体在你已登录的浏览器中工作。"
   },
   "shell_fast_task": {
     "message": "快速开始任务"
@@ -1672,7 +1672,7 @@
     "message": "推荐"
   },
   "entry_agent_desc": {
-    "message": "通过 MCP 为 Grok Bot、Muse、Dots、OpenClaw、Hermes 或你的编程代理提供真正的浏览器。无需 API 密钥，浏览器里不用配置。"
+    "message": "将 Claude Code、Codex、Cursor 或其他 MCP 客户端连接到你常用的浏览器配置文件。"
   },
   "entry_in_browser": {
     "message": "在此浏览器中"
@@ -1750,13 +1750,13 @@
     "message": "选择你的 AI 提供方"
   },
   "entry_dont_need": {
-    "message": "你其实不需要这一步。"
+    "message": "使用 MCP 智能体？"
   },
   "entry_best_way": {
-    "message": "运行 FSB 的最佳方式是 MCP。无需密钥，也没有费用上限。"
+    "message": "直接操作浏览器时使用 MCP 客户端的模型。"
   },
   "entry_setup_mcp": {
-    "message": "改为设置 MCP"
+    "message": "连接你的智能体"
   },
   "entry_once_key": {
     "message": "设置密钥后，FSB 会自动列出每个可用的文本模型。"
@@ -1773,7 +1773,7 @@
     "message": "此步骤是可选的。"
   },
   "entry_shines": {
-    "message": "FSB 通过 MCP 最出色，因此你可以完全跳过密钥。"
+    "message": "MCP 客户端为直接调用浏览器提供模型。"
   },
   "entry_skip_use_mcp": {
     "message": "跳过并使用 MCP"

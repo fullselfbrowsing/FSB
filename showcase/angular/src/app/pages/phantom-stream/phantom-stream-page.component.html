@@ -108,7 +108,7 @@
       <section class="ps-sec" id="overview">
         <div class="ps-kicker" i18n="@@phantomStream.overview.kicker">Overview</div>
         <h2 i18n="@@phantomStream.overview.title">A live mirror that is cheap, exact, and addressable</h2>
-        <p i18n="@@phantomStream.overview.copy1">When an <span [attr.translate]="'no'">AI</span> agent drives a browser, the human supervising it needs a live view of what the agent is doing. <span [attr.translate]="'no'">PhantomStream</span> streams the <span class="hl"><span [attr.translate]="'no'">DOM</span> itself</span> instead of pixels. It captures the page once as a style-inlined snapshot, assigns stable identifiers in a <code [attr.translate]="'no'">WeakMap</code>, then watches the page with a <code [attr.translate]="'no'">MutationObserver</code> and sends only small diffs (<code [attr.translate]="'no'">add</code>, <code [attr.translate]="'no'">rm</code>, <code [attr.translate]="'no'">attr</code>, <code [attr.translate]="'no'">text</code>) keyed by node ID and batched to the page's own paint cadence.</p>
+        <p i18n="@@phantomStream.overview.copy1">While an <span [attr.translate]="'no'">AI</span> agent works, you can follow its browser session live. <span [attr.translate]="'no'">PhantomStream</span> streams the <span class="hl"><span [attr.translate]="'no'">DOM</span> itself</span> instead of pixels. It captures the page once as a style-inlined snapshot, assigns stable identifiers in a <code [attr.translate]="'no'">WeakMap</code>, then watches the page with a <code [attr.translate]="'no'">MutationObserver</code> and sends only small diffs (<code [attr.translate]="'no'">add</code>, <code [attr.translate]="'no'">rm</code>, <code [attr.translate]="'no'">attr</code>, <code [attr.translate]="'no'">text</code>) keyed by node ID and batched to the page's own paint cadence.</p>
         <p i18n="@@phantomStream.overview.copy2">The payoff is a mirror whose bandwidth tracks how much the page actually changes rather than the frame rate. Text renders natively at any resolution, and remote control targets real elements by their stable IDs instead of guessing at coordinates.</p>
         <div class="ps-note">
           <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
@@ -126,7 +126,7 @@
       <section class="ps-sec" id="whydom">
         <div class="ps-kicker" i18n="@@phantomStream.whydom.kicker">Comparison</div>
         <h2 i18n="@@phantomStream.whydom.title">Why <span [attr.translate]="'no'">DOM</span> streaming instead of video</h2>
-        <p i18n="@@phantomStream.whydom.copy">Streaming structured <span [attr.translate]="'no'">DOM</span> rather than frames changes the economics and the capabilities of the mirror across every axis that matters for supervising an agent.</p>
+        <p i18n="@@phantomStream.whydom.copy">Streaming the <span [attr.translate]="'no'">DOM</span> lets the mirror apply a small update when a page element changes.</p>
         <div class="ps-cmp">
           <div class="ps-cmp-cell ps-cmp-head"></div>
           <div class="ps-cmp-cell ps-cmp-head" i18n="@@phantomStream.compare.video"><i class="fa-solid fa-video" aria-hidden="true"></i> Video / screenshots</div>

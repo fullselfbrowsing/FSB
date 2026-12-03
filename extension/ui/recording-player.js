@@ -366,11 +366,6 @@
   // Players
   // ---------------------------------------------------------------------------
 
-  function assetPolicy() {
-    var allow = els.loadAssets.checked;
-    return allow ? undefined : function () { return false; };
-  }
-
   function sizeTrack(track, snapshot) {
     var size = lib.snapshotSize(snapshot);
     track.container.style.setProperty('--rp-page-w', size.width + 'px');
@@ -394,7 +389,7 @@
         recording: track.events,
         skipIdleMs: SKIP_IDLE_MS,
         inert: true,
-        assetOriginPolicy: assetPolicy(),
+        loadAssets: els.loadAssets.checked,
         logger: { info: function () {}, warn: function () {}, error: function () {} }
       });
       track.player.on('loaded', function (identity) {

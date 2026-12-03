@@ -386,7 +386,7 @@ async function checkCards(page) {
   const update = page.portLog.slice(sentBefore).find((entry) => entry.from === 'page' && entry.message.op === 'updateCard');
   check(!!update && JSON.stringify(Object.keys(update.message.args.card).sort()) === JSON.stringify(['cvv', 'expectedModified', 'nickname']),
     'only the changed fields are sent');
-  const details = JSON.parse(JSON.stringify(await page.service.resolveCard(id))).details;
+  const details = JSON.parse(JSON.stringify(await page.service.resolveCard(id, (await page.service.describeCard(id)).revision))).details;
   check(details.cardNumber === '4242424242424242' && details.cvv === '737' && page.lastToast() === 'Payment method updated',
     'the saved number is kept and the security code is added');
   return page;

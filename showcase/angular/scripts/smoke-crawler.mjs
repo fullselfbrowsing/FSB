@@ -89,7 +89,7 @@ const EXPECTED_SITEMAP_LOCS = MARKETING_ASSERTIONS.flatMap(({ canonical }) => {
   });
 });
 const EXCLUDED_SITEMAP_LOCS = ['/legal', '/stats'].map((path) => `${PROD_HOST}${path}`);
-const AEO_MUST_CONTAIN = [
+const TOOL_REFERENCE_MARKERS = [
   'trigger',
   'stop_trigger',
   'get_trigger_status',
@@ -106,6 +106,12 @@ const AEO_MUST_CONTAIN = [
   'never reach the MCP client or the model',
   'OpenClaw',
   'Hermes',
+];
+const AEO_MUST_CONTAIN = [
+  'FSB gives your AI agent tools to work in the browser you’re already signed into.',
+  'fsb-mcp-server@latest',
+  '/agents#walkthrough',
+  'Open FSB’s About page in a new tab.',
   'FSB: E-Commerce Autopilot by Grok 4.1',
   'Flight Booking: Powered by Codex MCP',
   'OpenClaw Monitoring Doge Price',
@@ -188,7 +194,7 @@ const CRAWLER_FILES = [
   { path: '/robots.txt',    ctMatch: /text\/plain/i,        bodyMustContain: ['User-agent: GPTBot'] },
   { path: '/sitemap.xml',   ctMatch: /(application|text)\/xml/i, bodyMustContain: ['<urlset'] },
   { path: '/llms.txt',      ctMatch: /text\/plain/i,        bodyMustContain: ['# FSB (Full Self-Browsing)', ...AEO_MUST_CONTAIN], bodyMustNotContain: AEO_MUST_NOT_CONTAIN },
-  { path: '/llms-full.txt', ctMatch: /text\/plain/i,        bodyMustContain: AEO_MUST_CONTAIN, bodyMustNotContain: AEO_MUST_NOT_CONTAIN },
+  { path: '/llms-full.txt', ctMatch: /text\/plain/i,        bodyMustContain: [...AEO_MUST_CONTAIN, ...TOOL_REFERENCE_MARKERS], bodyMustNotContain: AEO_MUST_NOT_CONTAIN },
 ];
 
 async function checkCrawlerFiles() {

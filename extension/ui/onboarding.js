@@ -490,7 +490,7 @@
               <div class="ob-path-ic"><i class="fa-solid fa-plug"></i></div>
               <div class="ob-path-body">
                 <div class="ob-path-head"><span class="ob-path-name">${escapeHtml(ob('entry_agent', 'Agent'))}</span><span class="ob-badge">${escapeHtml(ob('entry_recommended', 'Recommended'))}</span></div>
-                <div class="ob-path-desc">${escapeHtml(ob('entry_agent_desc', 'Give Grok Bot, Muse, Dots, OpenClaw, Hermes or your coding agent a real browser over MCP. No API key, nothing to configure in the browser.'))}</div>
+                <div class="ob-path-desc">${escapeHtml(ob('entry_agent_desc', 'Connect Claude Code, Codex, Cursor, or another MCP client to the browser profile you already use.'))}</div>
               </div>
               <div class="ob-path-check"><i class="fa-solid fa-check"></i></div>
             </button>
@@ -557,7 +557,7 @@
         <div class="ob3-col ob3-provider">
           <div class="ob-eyebrow" data-di="0">${escapeHtml(ob('entry_byok_eyebrow', 'In-Browser / BYOK'))}</div>
           <h2 class="ob-h" data-di="0.08">${escapeHtml(ob('entry_choose_provider', 'Choose your AI provider'))}</h2>
-          <div class="ob-hint" data-di="0.2"><i class="fa-solid fa-wand-magic-sparkles"></i><div class="ob-hint-body"><b>${escapeHtml(ob('entry_dont_need', "You don't actually need this."))}</b> ${escapeHtml(ob('entry_best_way', 'The best way to run FSB is through MCP. No key, no cost ceiling.'))} <button class="ob-link" type="button" id="obUseMcpFromProvider">${escapeHtml(ob('entry_setup_mcp', 'Set up MCP instead'))}</button></div></div>
+          <div class="ob-hint" data-di="0.2"><i class="fa-solid fa-wand-magic-sparkles"></i><div class="ob-hint-body"><b>${escapeHtml(ob('entry_dont_need', 'Using an MCP agent?'))}</b> ${escapeHtml(ob('entry_best_way', 'Direct browser tools use the model in your MCP client.'))} <button class="ob-link" type="button" id="obUseMcpFromProvider">${escapeHtml(ob('entry_setup_mcp', 'Connect your agent'))}</button></div></div>
           <div class="ob-providers">
             ${PROVIDERS.map(providerButtonHtml).join('')}
             <div class="ob-prov-note" data-di="0.62"><i class="fa-solid fa-circle-info"></i> ${escapeHtml(ob('entry_once_key', 'Once your key is set, FSB lists every available text model automatically.'))}</div>
@@ -584,7 +584,7 @@
         <div class="ob3-col ob3-apikey">
           <div class="ob-eyebrow" data-di="0">${escapeHtml(ob('entry_byok_eyebrow', 'In-Browser / BYOK'))}</div>
           <h2 class="ob-h" data-di="0.08">${escapeHtml(keyHeading(provider))}</h2>
-          <div class="ob-optional-card" data-di="0.2"><i class="fa-solid fa-circle-info oc-ic"></i><div class="oc-body"><b>${escapeHtml(ob('entry_optional', 'This step is optional.'))}</b> ${escapeHtml(ob('entry_shines', 'FSB shines brightest through MCP, so you can skip the key entirely.'))} <button class="ob-link" type="button" id="obUseMcpFromKey">${escapeHtml(ob('entry_skip_use_mcp', 'Skip and use MCP'))}</button></div></div>
+          <div class="ob-optional-card" data-di="0.2"><i class="fa-solid fa-circle-info oc-ic"></i><div class="oc-body"><b>${escapeHtml(ob('entry_optional', 'This step is optional.'))}</b> ${escapeHtml(ob('entry_shines', 'Your MCP client supplies the model for direct browser calls.'))} <button class="ob-link" type="button" id="obUseMcpFromKey">${escapeHtml(ob('entry_skip_use_mcp', 'Skip and use MCP'))}</button></div></div>
           <div class="ob3-field${fieldState}" data-di="0.38">
             ${local ? localFieldHtml() : apiKeyFieldHtml(provider)}
           </div>

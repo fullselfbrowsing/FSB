@@ -1,6 +1,6 @@
 ---
 name: fsb
-description: Use Full Self Browsing for an explicitly requested FSB task or supervised browser work through a supported FSB connection.
+description: Use Full Self Browsing for an explicitly requested FSB task or browser work through a supported FSB connection.
 ---
 
 # Full Self Browsing for Grok Bot

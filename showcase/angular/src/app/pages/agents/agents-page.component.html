@@ -17,12 +17,10 @@
           <h1 class="reveal delay-1" data-di="0.22" i18n="@@agents.hero.title">
             Give your agent a real <span class="text-orange">browser</span>.
           </h1>
-          <p class="reveal delay-2" data-di="0.44" i18n="@@agents.hero.subtitle">
-            Always-on agents like <span [attr.translate]="'no'">Grok Bot</span>, <span [attr.translate]="'no'">Muse</span>, and <span [attr.translate]="'no'">Dots</span> ship with a cloud computer. <span [attr.translate]="'no'">FSB</span> hands them yours: the <span [attr.translate]="'no'">Chrome</span> you are already signed into, 71 <span [attr.translate]="'no'">MCP</span> tools, and a verified result after every action.
-          </p>
+          <p class="reveal delay-2" data-di="0.44" i18n="@@agents.hero.subtitle">FSB gives your AI agent tools to work in the browser you’re already signed into.</p>
           <div class="agents-hero-actions reveal delay-3" data-di="0.66">
-            <a href="https://clawhub.ai/lakshmanturlapati/full-selfbrowsing" target="_blank" rel="noopener" class="btn btn-primary" i18n="@@agents.hero.cta.install">
-              Install on <span [attr.translate]="'no'">ClawHub</span>
+            <a [href]="agentsUrl + '#walkthrough'" class="btn btn-primary" i18n="@@agents.hero.cta.install">
+              Connect your agent
             </a>
             <a href="https://github.com/fullselfbrowsing/FSB" target="_blank" rel="noopener" class="btn btn-secondary" i18n="@@agents.hero.cta.github">
               <i class="fa-brands fa-github"></i> View on <span [attr.translate]="'no'">GitHub</span>
@@ -129,13 +127,13 @@
         <div class="container">
           <div class="section-header reveal" data-di="0">
             <h2 i18n="@@agents.power.title">Why <span [attr.translate]="'no'">FSB MCP</span> is <span class="text-orange">powerful</span></h2>
-            <p i18n="@@agents.power.subtitle">Browser automation usually means a headless instance you cannot see. <span [attr.translate]="'no'">FSB</span> drives the user&#39;s actual <span [attr.translate]="'no'">Chrome</span> session, and the <span [attr.translate]="'no'">MCP</span> surface is built around four hard requirements: precision, observability, safety, and concurrency.</p>
+            <p i18n="@@agents.power.subtitle">Your agent works in the same browser profile you use. Each tool reports what it read or changed.</p>
           </div>
           <div class="power-grid reveal delay-1">
             <article class="power-card" data-di="0.3">
               <div class="power-card-stat" i18n="@@agents.power.card.tools.stat">71 tools</div>
               <div class="power-card-body">
-                <h3 i18n="@@agents.power.card.tools.title">One surface, no glue code</h3>
+                <h3 i18n="@@agents.power.card.tools.title">Read and act on a page</h3>
                 <p i18n="@@agents.power.card.tools.desc">Read, click, type, navigate, vault, observe. All typed. All agent-scoped.</p>
               </div>
             </article>
@@ -143,21 +141,21 @@
               <div class="power-card-stat" i18n="@@agents.power.card.multiAgent.stat">N agents</div>
               <div class="power-card-body">
                 <h3 i18n="@@agents.power.card.multiAgent.title">Identity and tab ownership</h3>
-                <p i18n="@@agents.power.card.multiAgent.desc">Server-minted <code [attr.translate]="'no'">agent_id</code> per session. Tabs owned per agent; cross-agent calls fail loud with <code [attr.translate]="'no'">TAB_NOT_OWNED</code>. Cap 1-64, default 8. No focus stealing.</p>
+                <p i18n="@@agents.power.card.multiAgent.desc">Each agent opens its own task tabs and can work alongside other agents.</p>
               </div>
             </article>
             <article class="power-card" data-di="0.46">
-              <div class="power-card-stat" i18n="@@agents.power.card.vault.stat">0 leaks</div>
+              <div class="power-card-stat" i18n="@@agents.power.card.vault.stat">Local vault</div>
               <div class="power-card-body">
-                <h3 i18n="@@agents.power.card.vault.title">Vault boundary, by design</h3>
-                <p i18n="@@agents.power.card.vault.desc">Passwords and cards resolve inside the extension&#39;s encrypted store via <code [attr.translate]="'no'">fill_credential</code> and <code [attr.translate]="'no'">use_payment_method</code>. Never in chat. Never in args.</p>
+                <h3 i18n="@@agents.power.card.vault.title">Fill saved details</h3>
+                <p i18n="@@agents.power.card.vault.desc">Choose a saved login or card. The extension fills matching fields and returns a receipt to the agent.</p>
               </div>
             </article>
             <article class="power-card" data-di="0.54">
               <div class="power-card-stat" i18n="@@agents.power.card.live.stat">Live</div>
               <div class="power-card-body">
                 <h3 i18n="@@agents.power.card.live.title">Real <span [attr.translate]="'no'">Chrome</span>, real session</h3>
-                <p i18n="@@agents.power.card.live.desc">Your cookies. Your extensions. Your saved state. <code [attr.translate]="'no'">change_report</code> streams mutations on every action, no extra <code [attr.translate]="'no'">read_page</code> round-trip.</p>
+                <p i18n="@@agents.power.card.live.desc">The page keeps its signed-in state. After an action the agent can inspect which controls, text, or URL changed.</p>
               </div>
             </article>
           </div>
@@ -166,59 +164,29 @@
     </div>
   </div>
 
-  <!-- Meet the FSB Skill, and one line to connect -->
   <div class="fsb-depth-layer" style="z-index: 57">
     <div class="fsb-depth-fit">
-      <section class="section agents-skill" id="skill">
+      <section class="section agents-connect" id="walkthrough">
         <div class="container">
-          <div class="section-header reveal" data-di="0">
-            <h2 i18n="@@agents.skill.title">Meet the <span [attr.translate]="'no'">FSB</span> Skill</h2>
-            <p i18n="@@agents.skill.subtitle">The <span [attr.translate]="'no'">Claude Code</span> plugin installs the skill and browser tools together.</p>
-          </div>
-          <div class="skill-feature-grid">
-            <article class="skill-feature-card reveal delay-1" data-di="0.3">
-              <div class="skill-feature-icon" aria-hidden="true"><i class="ph ph-stethoscope"></i></div>
-              <h3 i18n="@@agents.skill.feature.doctor.title">Connect your browser</h3>
-              <p i18n="@@agents.skill.feature.doctor.desc">Find the browser profile that has the extension and check its connection.</p>
-            </article>
-            <article class="skill-feature-card reveal delay-2" data-di="0.38">
-              <div class="skill-feature-icon" aria-hidden="true"><i class="ph ph-clipboard-text"></i></div>
-              <h3 i18n="@@agents.skill.feature.stdio.title">Work in a task tab</h3>
-              <p i18n="@@agents.skill.feature.stdio.desc">Open a tab for the task and verify each action on the page.</p>
-            </article>
-            <article class="skill-feature-card reveal delay-3" data-di="0.46">
-              <div class="skill-feature-icon" aria-hidden="true"><i class="ph ph-list-checks"></i></div>
-              <h3 i18n="@@agents.skill.feature.consent.title">Use an existing setup</h3>
-              <p i18n="@@agents.skill.feature.consent.desc">The <code [attr.translate]="'no'">npm</code> installer can add the skill to an existing browser tool setup.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- One line to connect -->
-      <section class="section agents-connect" id="install-howto">
-        <div class="container" data-di="0.6">
-          <div class="ag-connect reveal">
+          <div class="ag-connect tour-card" id="install-howto">
             <div>
-              <h2 i18n="@@agents.connect.title">One line to connect</h2>
-              <p i18n="@@agents.connect.body">Pick your host and the installer writes the smallest config entry it needs. Restart the client, open a normal webpage, and ask it to read the page. Run <code [attr.translate]="'no'">install --list</code> to see all 21 targets.</p>
+              <h2 i18n="@@agents.tour.connect">Connect your agent</h2>
+              <p i18n="@@agents.tour.start">Install FSB in your browser profile and keep a normal window open. On the same computer, choose your client and run its command with Node.js 18.20 or newer.</p>
+              <a class="tour-link" href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk" i18n="@@agents.tour.store">Get the extension</a>
             </div>
             <div>
-              <button class="ag-cmd" [class.copied]="copied" type="button" (click)="copyCommand()" aria-label="Copy install command" i18n-aria-label="@@agents.connect.copy.aria" [attr.aria-describedby]="'agents-connect-command'">
-                <span class="ag-cmd-prompt" aria-hidden="true">$</span>
-                <span class="ag-cmd-text" id="agents-connect-command" [attr.translate]="'no'">{{ installCommand }}</span>
-                <i class="ag-cmd-copy fa-regular" [class.fa-copy]="!copied" [class.fa-circle-check]="copied" aria-hidden="true"></i>
-              </button>
-              <span class="sr-only" role="status" aria-live="polite">
-                @if (copied) {
-                  <ng-container i18n="@@agents.connect.copied">Copied</ng-container>
-                }
-              </span>
               <div class="ag-hosts" role="group" aria-label="Choose a host" i18n-aria-label="@@agents.connect.hosts.aria">
                 @for (host of installHosts; track host.name) {
                   <button class="ag-host" [class.on]="$index === hostIndex" type="button" [attr.aria-pressed]="$index === hostIndex" (click)="pickHost($index)" [attr.translate]="'no'">{{ host.name }}</button>
                 }
               </div>
+              <button class="ag-cmd" [class.copied]="copied === 'command'" type="button" (click)="copy('command')" aria-label="Copy install command" i18n-aria-label="@@agents.connect.copy.aria" [attr.aria-describedby]="'agents-connect-command'">
+                <code class="ag-cmd-text" id="agents-connect-command" [attr.translate]="'no'">{{ installCommand }}</code>
+                <i class="ag-cmd-copy fa-regular" [class.fa-copy]="copied !== 'command'" [class.fa-circle-check]="copied === 'command'" aria-hidden="true"></i>
+              </button>
+              <p i18n="@@agents.tour.reload">Reload your client and look for FSB in its MCP tools.</p>
+              <a class="tour-link" href="https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md" i18n="@@agents.tour.other">Other clients and manual setup</a>
+              <a class="btn btn-secondary" [href]="agentsUrl + '#first-task'" i18n="@@agents.tour.try">Try your first task</a>
             </div>
           </div>
         </div>
@@ -226,64 +194,34 @@
     </div>
   </div>
 
-  <!-- What people actually automate -->
   <div class="fsb-depth-layer" style="z-index: 56">
     <div class="fsb-depth-fit">
-      <section class="section agents-try" id="use-cases">
-        <div class="container">
-          <div class="section-header reveal" data-di="0">
-            <h2 i18n="@@agents.try.title">Where <span [attr.translate]="'no'">FSB</span>&nbsp;<span class="text-orange">earns its keep</span></h2>
-            <p i18n="@@agents.try.subtitle">The recurring browser work. The boring, repetitive stuff that vision-based agents struggle with on logged-in sites. <span [attr.translate]="'no'">FSB</span> runs in the user&#39;s real <span [attr.translate]="'no'">Chrome</span>, so cookies, sessions, MFA state, and saved logins are already there.</p>
+      <section class="section agents-connect" id="first-task">
+        <div class="container" id="use-cases">
+          <div class="ag-connect tour-card">
+            <div>
+              <h2 i18n="@@agents.tour.try">Try your first task</h2>
+              <p>{{ firstPrompt }}</p>
+              <button class="ag-host" type="button" (click)="copy('prompt')" i18n="@@agents.tour.copy">Copy prompt</button>
+            </div>
+            <div class="tour-trace" data-depth-own>
+              <details name="trailer-steps" open>
+                <summary><code [attr.translate]="'no'">{{ 'open_tab' }}</code></summary>
+                <p i18n="@@agents.tour.tab">Open the About page in a new task tab. Use its tab ID for both reads.</p>
+                <a class="tour-link" routerLink="/about" [attr.translate]="'no'">{{ 'full-selfbrowsing.com/about' }}</a>
+              </details>
+              <details name="trailer-steps">
+                <summary><code [attr.translate]="'no'">{{ 'get_text' }}</code></summary>
+                <p i18n="@@agents.tour.text">Read the trailer heading.</p>
+                <strong [attr.translate]="'no'">{{ trailer.name }}</strong>
+              </details>
+              <details name="trailer-steps">
+                <summary><code [attr.translate]="'no'">{{ 'get_attribute' }}</code></summary>
+                <p i18n="@@agents.tour.href">Read the watch link’s destination.</p>
+                <a class="tour-link" [href]="trailer.watchUrl" [attr.translate]="'no'">{{ trailer.watchUrl }}</a>
+              </details>
+            </div>
           </div>
-
-          <div class="prompt-grid">
-            <article class="prompt-card reveal delay-1" data-di="0.3">
-              <header class="prompt-card-head">
-                <span class="prompt-card-icon" aria-hidden="true"><i class="ph ph-tray"></i></span>
-                <span class="prompt-card-label" i18n="@@agents.try.prompt.inbox.label">Inbox triage</span>
-              </header>
-              <p class="prompt-card-body"><span class="prompt-caret" aria-hidden="true">&gt;</span><ng-container i18n="@@agents.try.prompt.inbox.body">Open <span [attr.translate]="'no'">Gmail</span>, label everything from billing as <code [attr.translate]="'no'">finance</code>, draft replies to support threads using yesterday&#39;s tone, and flag anything urgent.</ng-container></p>
-            </article>
-            <article class="prompt-card reveal delay-2" data-di="0.36">
-              <header class="prompt-card-head">
-                <span class="prompt-card-icon" aria-hidden="true"><i class="ph ph-headset"></i></span>
-                <span class="prompt-card-label" i18n="@@agents.try.prompt.support.label">Support replies</span>
-              </header>
-              <p class="prompt-card-body"><span class="prompt-caret" aria-hidden="true">&gt;</span><ng-container i18n="@@agents.try.prompt.support.body">In <span [attr.translate]="'no'">Zendesk</span>, draft answers to open tickets about pricing, order status, and shipping using the help center as ground truth.</ng-container></p>
-            </article>
-            <article class="prompt-card reveal delay-3" data-di="0.42">
-              <header class="prompt-card-head">
-                <span class="prompt-card-icon" aria-hidden="true"><i class="ph ph-chart-line-up"></i></span>
-                <span class="prompt-card-label" i18n="@@agents.try.prompt.dashboards.label">Logged-in dashboards</span>
-              </header>
-              <p class="prompt-card-body"><span class="prompt-caret" aria-hidden="true">&gt;</span><ng-container i18n="@@agents.try.prompt.dashboards.body">Pull yesterday&#39;s revenue, signups, and refund count from the analytics dashboard and post a one paragraph summary.</ng-container></p>
-            </article>
-            <article class="prompt-card reveal delay-4" data-di="0.48">
-              <header class="prompt-card-head">
-                <span class="prompt-card-icon" aria-hidden="true"><i class="ph ph-target"></i></span>
-                <span class="prompt-card-label" i18n="@@agents.try.prompt.leads.label">Lead monitoring</span>
-              </header>
-              <p class="prompt-card-body"><span class="prompt-caret" aria-hidden="true">&gt;</span><ng-container i18n="@@agents.try.prompt.leads.body">Score new <span [attr.translate]="'no'">LinkedIn</span> connection requests against the ICP, draft outreach for the top three, and skip the rest.</ng-container></p>
-            </article>
-            <article class="prompt-card reveal delay-5" data-di="0.54">
-              <header class="prompt-card-head">
-                <span class="prompt-card-icon" aria-hidden="true"><i class="ph ph-storefront"></i></span>
-                <span class="prompt-card-label" i18n="@@agents.try.prompt.smb.label">Small-business ops</span>
-              </header>
-              <p class="prompt-card-body"><span class="prompt-caret" aria-hidden="true">&gt;</span><ng-container i18n="@@agents.try.prompt.smb.body">Categorize today&#39;s invoices in the POS as supplies vs. retail, extract shipping line items, and flag any vendor over last month&#39;s average.</ng-container></p>
-            </article>
-            <article class="prompt-card reveal delay-6" data-di="0.6">
-              <header class="prompt-card-head">
-                <span class="prompt-card-icon" aria-hidden="true"><i class="ph ph-bell-ringing"></i></span>
-                <span class="prompt-card-label" i18n="@@agents.try.prompt.triggers.label">Trigger watchers</span>
-              </header>
-              <p class="prompt-card-body"><span class="prompt-caret" aria-hidden="true">&gt;</span><ng-container i18n="@@agents.try.prompt.triggers.body">Watch the price on this listing and tell me when it drops under $400. Keep the tab open, do not reload unless it stops updating.</ng-container></p>
-            </article>
-          </div>
-
-          <p class="autopilot-rule reveal" data-di="0.8" i18n="@@agents.try.autopilotRule">
-            These run as manual-mode tool calls. Autopilot (<code [attr.translate]="'no'">run_task</code>) only fires when the user explicitly delegates the whole task: <strong>&quot;use <span [attr.translate]="'no'">FSB</span> autopilot&quot;</strong>, <strong>&quot;delegate this&quot;</strong>, or names <code [attr.translate]="'no'">run_task</code> directly.
-          </p>
         </div>
       </section>
     </div>
@@ -303,10 +241,10 @@
             <h2 i18n="@@agents.cta.title">Ship a real browser to your agent <span class="text-orange">today</span>.</h2>
             <p i18n="@@agents.cta.body">Free, open source, <span [attr.translate]="'no'">MIT</span> licensed. Works with <span [attr.translate]="'no'">Grok Bot</span>, <span [attr.translate]="'no'">Muse</span>, <span [attr.translate]="'no'">Dots</span>, <span [attr.translate]="'no'">OpenClaw</span>, <span [attr.translate]="'no'">Hermes</span>, <span [attr.translate]="'no'">Claude Code</span>, <span [attr.translate]="'no'">Codex</span>, <span [attr.translate]="'no'">Cursor</span>, and any <span [attr.translate]="'no'">MCP</span> host.</p>
             <div class="agents-cta-actions">
-              <a href="https://clawhub.ai/lakshmanturlapati/full-selfbrowsing" target="_blank" rel="noopener" class="btn btn-primary" i18n="@@agents.cta.install">
-                Install on <span [attr.translate]="'no'">ClawHub</span>
+              <a [href]="agentsUrl + '#walkthrough'" class="btn btn-primary" i18n="@@agents.cta.install">
+                Connect your agent
               </a>
-              <a href="https://github.com/fullselfbrowsing/FSB/tree/main/skills/fsb" target="_blank" rel="noopener" class="btn btn-secondary" i18n="@@agents.cta.skillSource">
+              <a href="https://github.com/fullselfbrowsing/FSB/tree/main/skills/fsb" target="_blank" rel="noopener" class="btn btn-secondary" id="skill" i18n="@@agents.cta.skillSource">
                 Read the skill source
               </a>
               <a routerLink="/about" class="btn btn-ghost" i18n="@@agents.cta.demos">
@@ -326,5 +264,6 @@
     </div>
   </div>
 </div>
+<span class="sr-only" role="status" aria-live="polite">@if (copied) { <ng-container i18n="@@agents.connect.copied">Copied</ng-container> }</span>
 <app-depth-rail [items]="rail" [label]="railLabel"></app-depth-rail>
 </div>

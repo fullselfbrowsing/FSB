@@ -254,6 +254,9 @@ async function run() {
   const publishWorkflow = readText('.github/workflows/npm-publish.yml');
   const extensionWorkflow = readText('.github/workflows/chrome-extension.yml');
   const rootReadme = readText('README.md');
+  const releases = readText('mcp/docs/releases.md');
+  const toolGuide = readText('mcp/docs/browser-tools.md');
+  const runtimeGuide = readText('mcp/docs/runtime.md');
   const typesSource = readText('mcp/src/types.ts');
   const dispatcherSource = readText('extension/ws/mcp-tool-dispatcher.js');
   const manifest = readJson('extension/manifest.json');
@@ -286,6 +289,7 @@ async function run() {
   const promptSource = readText('mcp/src/prompts/index.ts');
   const liveToolCountSources = [
     ['root README', rootReadme],
+    ['tool guide', toolGuide],
     ['MCP README', packageReadme],
     ['extension onboarding', readText('extension/ui/onboarding.js')],
     ['showcase about page', readText('showcase/angular/src/app/pages/about/about-page.component.html')],
@@ -315,10 +319,9 @@ async function run() {
   assertEqual(extractLatestChangelogVersion(packageChangelog), canonicalVersion, 'latest MCP changelog entry matches canonical package version');
   assert(packageChangelog.includes('`mcp:task-status`'), 'MCP changelog documents the new task-status wire contract');
   assert(packageChangelog.includes(`fsb-mcp-server@${canonicalVersion}`), 'MCP changelog names the current publish artifact');
-  assert(packageReadme.includes(`### What's New In v${canonicalVersion}`), 'MCP README has a current release summary');
-  assert(packageReadme.includes(`### Releasing ${canonicalVersion}`), 'MCP README release instructions match canonical package version');
-  assert(packageReadme.includes(`git tag mcp-v${canonicalVersion} && git push origin mcp-v${canonicalVersion}`), 'MCP README uses the MCP-only release tag');
-  assert(packageReadme.includes(`MCP ${canonicalVersion} requires extension ${extensionVersion} or newer`), 'MCP README documents independent compatibility requirements');
+  // The independently versioned package includes its compatibility and release instructions.
+  assert(releases.includes(`git tag mcp-v${canonicalVersion} && git push origin mcp-v${canonicalVersion}`), 'guide uses the MCP release tag');
+  assert(releases.includes(`MCP \`${canonicalVersion}\` with extension \`${extensionVersion}\``), 'guide documents the release pair');
   assert(publishWorkflow.includes("- 'mcp-v*'"), 'MCP release workflow supports MCP tags');
   assert(publishWorkflow.includes('test "$GITHUB_REF_NAME" = "mcp-v${{ steps.package-version.outputs.version }}"'), 'MCP workflow binds the tag to mcp/package.json');
   assert(publishWorkflow.includes('git merge-base --is-ancestor "$release_commit" origin/main'), 'release workflow requires the tagged commit to be on main');
@@ -345,7 +348,9 @@ async function run() {
   }
   console.log('\n--- published tool counts match the built server ---');
   const runtimeModule = await import(pathToFileURL(path.join(repoRoot, 'mcp', 'build', 'runtime.js')).href);
-  const registeredToolNames = Object.keys(runtimeModule.createRuntime().server._registeredTools || {});
+  const runtime = runtimeModule.createRuntime();
+  const registeredTools = runtime.server._registeredTools;
+  const registeredToolNames = Object.keys(registeredTools);
   const toolCount = registeredToolNames.length;
   assert(toolCount > 0, `built runtime registers MCP tools (got ${toolCount})`);
   for (const retired of ['start_visual_session', 'end_visual_session', 'back']) {
@@ -367,7 +372,7 @@ async function run() {
   // shipped (0.9.95 had 69 tools), so it is history, like releaseNotes.* units.
   const withoutReleaseHistory = (text) => text.replace(/^- \[Release notes\]\([^)\n]*\):[^\n]*$/gmu, '');
   // Scanned for stale claims only; neither states the count today.
-  const sourcesWithoutClaims = new Set(['showcase about metadata', 'showcase support page']);
+  const sourcesWithoutClaims = new Set(['root README', 'MCP README', 'showcase about metadata', 'showcase support page', 'showcase agents page', 'showcase agents metadata', 'LLM summary source', 'LLM full source', 'generated LLM summary', 'generated LLM full text']);
   for (const [name, content] of liveToolCountSources) {
     if (!name.startsWith('showcase locale ')) {
       const counts = claimedCounts(withoutReleaseHistory(content));
@@ -392,26 +397,30 @@ async function run() {
       }
     }
   }
-  assert(rootReadme.includes(`${toolCount} registered MCP tools`) && packageReadme.includes(`\`fsb-mcp-server\` registers ${toolCount} tools.`),
-    `primary README authorities advertise the ${toolCount}-tool registered surface`);
-  const rootSurfaceTable = rootReadme.match(/\| Surface \| Count \| Examples \|[\s\S]*?\n\nRead-only tools bypass/u);
-  const rootSurfaceCounts = rootSurfaceTable
-    ? Array.from(rootSurfaceTable[0].matchAll(/^\|[^|]+\|\s*(\d+)\s*\|/gmu), (match) => Number(match[1]))
-    : [];
-  assert(rootSurfaceCounts.length > 0 && rootSurfaceCounts.reduce((sum, count) => sum + count, 0) === toolCount,
-    `root README category table totals ${toolCount} tools (got ${rootSurfaceCounts.join(' + ')})`);
-  const packageToolsSection = packageReadme.match(/\n## Tools\n[\s\S]*?\n### Tool Count Contract\n/u);
-  const packageSectionCounts = packageToolsSection
-    ? Array.from(packageToolsSection[0].matchAll(/^### [^\n]*\((\d+)\)$/gmu), (match) => Number(match[1]))
-    : [];
-  assert(packageSectionCounts.length > 0 && packageSectionCounts.reduce((sum, count) => sum + count, 0) === toolCount,
-    `MCP README tool sections total ${toolCount} tools (got ${packageSectionCounts.join(' + ')})`);
-  assert(promptSource.includes('FSB Tool Reference (49 tools)') &&
-    promptSource.includes('## Developer / UAT (1 tool)') &&
-    promptSource.includes('## Observability (7 tools)') &&
-    promptSource.includes('| get_session_replay |') &&
-    promptSource.includes('| replay_session |'),
-  'shipped tool-reference prompt advertises its 49 listed tools, screenshot capture, and both replay observability tools');
+  // Both quick starts point to one packaged tool catalog.
+  assert(rootReadme.includes('docs/browser-tools.md') && packageReadme.includes('docs/browser-tools.md'),
+    'both quick starts link to the tool catalog');
+  const counts = [...toolGuide.matchAll(/^\|[^|\n]+\|\s*(\d+)\s*\|/gmu)].map(row => Number(row[1]));
+  const sections = [...toolGuide.matchAll(/^### [^\n]*\((\d+)\)$/gmu)].map(row => Number(row[1]));
+  for (const parts of [counts, sections]) {
+    assert(parts.length > 0 && parts.reduce((a, b) => a + b, 0) === toolCount,
+      `tool reference categories total ${toolCount}`);
+  }
+  const reference = promptSource.split('# FSB Tool Reference')[1].split('For example,')[0];
+  const promptRows = [...reference.matchAll(/^\| [^|\n]+ \| ([a-z][a-z_, ]+) \|$/gmu)];
+  assert(promptRows.length > 0 && promptRows.every(row => row[1].split(', ').every(name => registeredToolNames.includes(name))),
+    'every tool in the shipped reference prompt is registered');
+  const catalog = toolGuide.split('## Tools\n')[1].split('### Tool Count Contract')[0];
+  for (const name of registeredToolNames) {
+    assert(catalog.includes('`' + name + '`'), `the packaged tool catalog documents ${name}`);
+  }
+  const examples = [...packageReadme.matchAll(/```json\n([^`]+)\n```/gu)].map(match => JSON.parse(match[1]));
+  const firstTools = ['open_tab', 'get_text', 'get_attribute'];
+  assert(examples.length === firstTools.length && firstTools.every((name, i) => {
+    const schema = registeredTools[name].inputSchema;
+    return schema.safeParse(examples[i]).success && Object.keys(examples[i]).every(key => key in schema.shape);
+  }), 'every first-task example satisfies the registered input schema');
+  assert(packageJson.files.includes('docs/'), 'npm distributes the linked MCP guides');
 
   console.log('\n--- cli output parity ---');
   const helpOutput = runCommand('node mcp/build/index.js help');
@@ -680,12 +689,12 @@ async function run() {
   assert(!rootReadme.includes('Chrome 88+'), 'root prerequisites do not advertise the obsolete Chrome 88 floor');
   for (const browser of ['chrome', 'edge', 'brave', 'chromium']) {
     assert(
-      packageReadme.includes(`--browser ${browser}`),
+      runtimeGuide.includes(`--browser ${browser}`),
       `MCP native-host help documents the ${browser} browser selector`,
     );
   }
   assert(
-    packageReadme.includes('Extension IDs are browser-installation-specific'),
+    runtimeGuide.includes('Extension IDs are browser-installation-specific'),
     'MCP native-host help documents browser-specific extension IDs',
   );
   assertEqual(

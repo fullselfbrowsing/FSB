@@ -1,18 +1,10 @@
 # FSB Legal and Governance Posture
 
-This document records FSB's legal/Terms-of-Service posture, its consent model, the
-audit-log retention policy, and the service-denylist rationale. It is the
-human-readable companion to the runtime controls shipped in Phase 30 (consent
-governance, recipe signature verification, the no-secrets audit log, and the
-service denylist).
-
-Scope note: this is an engineering governance document, not legal advice. It
-describes how FSB is built to behave and the boundaries it enforces.
+This engineering reference explains the site permissions, consent settings, audit records, and recipe verification used by FSB’s capability runtime.
 
 ## Automation Posture
 
-FSB (Full Self-Browsing) is a **supervised, local-first** browser-automation
-capability layer. The posture is deliberately conservative:
+FSB runs browser tools in the profile you choose. Site permissions, consent settings, and the audit log govern capability calls.
 
 - **Opt-out per origin.** The shipped default is Auto for non-denied origins, with
   per-origin Off / Ask / Auto controls. The user can opt any origin out, and can

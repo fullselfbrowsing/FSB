@@ -65,17 +65,26 @@ async function main() {
 
   console.log('\n--- README ---');
   const readme = read('README.md');
-  check('README links the benchmark from the hero', readme.includes('[Benchmark](#benchmark)') && readme.includes('](#benchmark)\n'), 'nav link or badge missing');
+  check('README links the benchmark from the hero', readme.includes('[Benchmark](#benchmark)') && readme.includes('href="' + data.reportUrl + '"'), 'nav or chart link missing');
   check('README has a Benchmark section', /^## Benchmark$/m.test(readme), 'missing ## Benchmark');
   for (const theme of ['dark', 'light']) {
     check(`README picture uses the ${theme} SVG`, readme.includes(`srcset="docs/assets/online-mind2web-${theme}.svg"`), `${theme} source missing`);
   }
+  // The accessible table sits beside the methodology linked from the README.
+  require('node:child_process').execFileSync(process.execPath, ['scripts/build-readme-art.mjs', '--check'], { cwd: ROOT });
+  const trailer = JSON.parse(read('showcase/angular/src/app/core/seo/trailer-video.json'));
+  for (const file of ['README.md', 'mcp/README.md']) {
+    const doc = read(file);
+    check(`${file} matches the trailer on the About page`, doc.includes(trailer.name) && doc.includes(trailer.watchUrl), 'trailer metadata drift');
+  }
+  const resultsGuide = read('mind2web/README.md');
+  check('README links its text alternative', readme.includes('mind2web/README.md#benchmark-results'), 'text alternative missing');
   for (const [index, row] of leaderboard.entries()) {
     const rank = String(index + 1).padStart(2, '0');
     const line = row.fsb ? `| **${rank}** | **FSB** | **${percent(row.score)}** |` : `| ${rank} | ${row.name} | ${percent(row.score)} |`;
-    check(`README table row ${rank}`, readme.includes(line), line);
+    check(`README table row ${rank}`, resultsGuide.includes(line), line);
   }
-  check('README states the result with its report link', readme.includes(`[${result}](${data.reportUrl})`), result);
+  check('README states the result with its report link', resultsGuide.includes(`[${result}](${data.reportUrl})`), result);
 
   console.log('\n--- showcase ---');
   const home = read('showcase/angular/src/app/pages/home/home-page.component.ts');

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 216" role="img" aria-labelledby="title">
+  <title id="title">How a browser tool call travels</title>
+  <style>
+    text{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;fill:#0f172a}
+    .mast{font-size:23px;font-weight:650}.heading{font-size:24px;font-weight:650}
+    .address{font:14px monospace;fill:#475569}.body{font-size:20px}.small{font-size:17px;fill:#475569}
+    .mono,.code{font-family:"SF Mono",Consolas,monospace}.mono{font-size:14px;letter-spacing:2px;fill:#475569}.code{font-size:21px}
+    .back{fill:#ffffff}.card{fill:#f8f9fa;stroke:rgba(0, 0, 0, 0.15)}
+    .rule,.wire,.return{fill:none}.rule{stroke:rgba(0, 0, 0, 0.15)}.wire{stroke:#ff6b35;stroke-width:2}
+    .return{stroke:#475569;stroke-width:1.5}
+  </style>
+  <rect class="back" width="760" height="216" rx="16"/>
+  <text x="32" y="38" class="mast">How a browser tool call travels</text>
+    <rect class="card" x="32" y="62" width="204" height="88" rx="12"/>
+      <text x="50" y="98" class="heading">AI client</text><text x="50" y="128" class="small">Chooses a tool</text>
+<rect class="card" x="276" y="62" width="204" height="88" rx="12"/>
+      <text x="294" y="98" class="heading">MCP server</text><text x="294" y="128" class="small">Routes the call</text>
+<rect class="card" x="520" y="62" width="204" height="88" rx="12"/>
+      <text x="538" y="98" class="heading">FSB extension</text><text x="538" y="128" class="small">Works in the tab</text>
+    <path class="wire" d="M236 106h38m-8 -6 8 6 -8 6M480 106h38m-8 -6 8 6 -8 6"/>
+    <path class="return" d="M622 151v30H127v-29m-6 8 6 -8 6 8"/>
+    <rect class="back" x="256" y="166" width="235" height="32"/>
+    <text x="270" y="188" class="small">Page text and results</text>
+</svg>

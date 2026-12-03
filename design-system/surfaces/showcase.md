@@ -4,6 +4,8 @@ Status: current. The wordmark moved to one shared sheet with inline Poppins face
 
 The marketing, docs and research site: an Angular app under `showcase/angular`, dark first, one orange accent, and five depth pages whose sections are planes along the z axis.
 
+The Agents page links directly to [the client picker](https://full-selfbrowsing.com/agents#walkthrough) and [the first task](https://full-selfbrowsing.com/agents#first-task). The task opens the About page, reads the trailer heading, and returns the watch URL. Its expected result uses the About page’s trailer metadata.
+
 ## What it is
 
 - **App.** [`app.routes.ts`](../../showcase/angular/src/app/app.routes.ts) `routes` lazy-loads one component per page, and [`app.component.html`](../../showcase/angular/src/app/app.component.html) wraps every route in `<app-showcase-shell>`.

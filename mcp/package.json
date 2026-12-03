@@ -36,6 +36,7 @@
     "data/",
     "native-host/",
     "README.md",
+    "docs/",
     "server.json"
   ],
   "engines": {

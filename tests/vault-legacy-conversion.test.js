@@ -378,7 +378,7 @@ async function checkMixedConversion() {
   const visaCard = cards.find((card) => card.cardBrand === 'visa');
   check(cards.length === 2 && visaCard && visaCard.title === 'Work Visa' && visaCard.last4 === '1111',
     'the cards list for agents, by title and last four');
-  const filled = await call(vault.resolveCard(visaCard.id));
+  const filled = await call(vault.resolveCard(visaCard.id, (await call(vault.describeCard(visaCard.id))).revision));
   check(filled.ok && filled.details.cvv === visa.cvv && filled.details.billingAddress.line2 === visa.addressLine2,
     'a converted card fills with its edited CVV and address');
 

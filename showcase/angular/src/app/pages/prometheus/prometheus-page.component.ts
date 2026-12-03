@@ -57,7 +57,7 @@ export class PrometheusPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
     const t = $localize`:@@prometheus.meta.title:Prometheus - Autonomous Browser`;
-    const d = $localize`:@@prometheus.meta.description:Prometheus is the autonomous browser build behind FSB: native control spine, stdio MCP bridge, multi-agent tab ownership, runtime sidebar, and DOM-native supervision.`;
+    const d = $localize`:@@prometheus.meta.description:Prometheus connects the FSB browser runtime to agents through a local MCP bridge, task tabs, a sidebar, and DOM-based action tracing.`;
     this.applyMeta(t, d, url);
     this.updateCountdown(false);
     this.tokens = this.tokenValue();

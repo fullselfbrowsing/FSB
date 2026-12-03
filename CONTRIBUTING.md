@@ -10,7 +10,21 @@ Small documentation corrections and focused fixes can be submitted directly as a
 
 ## Set Up Locally
 
-Follow the Local Development Setup section in the README. It covers prerequisites, installation, and how to run FSB during development.
+Load [`extension/` as an unpacked extension](extension/README.md#load-unpacked). To work on the server or run the repository checks, install dependencies from the repository root:
+
+```sh
+npm ci
+npm --prefix mcp ci
+npm --prefix showcase/server install
+npm --prefix showcase/angular ci
+npm --prefix mcp run build
+```
+
+[Showcase development](showcase/README.md#develop) covers the site and local serving. [MCP compatibility and releases](mcp/docs/releases.md) covers packaging and the independent version setters.
+
+### Documentation
+
+Keep install instructions in the two quick starts and client-specific settings in the [packaged client guide](mcp/docs/clients.md). Update the [documentation index](docs/README.md) when moving a topic. The illustrated trailer example uses the About page’s trailer metadata. Run `node scripts/build-readme-art.mjs` when that metadata or the site palette changes. Benchmark artwork has its own generator, `node scripts/build-benchmark-assets.mjs`.
 
 ## Before Opening a Pull Request
 

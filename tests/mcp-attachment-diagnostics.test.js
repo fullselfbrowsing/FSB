@@ -2,6 +2,44 @@
 
 const assert = require('node:assert/strict');
 const test = require('node:test');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const path = require('node:path');
+
+test('extension diagnostics expose only regular windows and tabs', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8');
+  const functions = source.slice(source.indexOf('function getContentScriptDiagnosticsForTab'), source.indexOf('// Enhanced content script injection'));
+  const regular = { id: 1, windowId: 10, incognito: false, title: 'Public page', url: 'https://example.test/' };
+  const privateTab = { id: 2, windowId: 20, incognito: true, title: 'Private title', url: 'https://private.test/secret' };
+  const { listBrowsers } = await import('../mcp/build/tools/browsers.js');
+  for (const tabs of [[regular], [privateTab, regular], [regular, privateTab], [privateTab]]) {
+    const active = tabs[tabs.length - 1];
+    const chrome = {
+      tabs: { query: async query => query.active ? [active] : tabs },
+      windows: { getAll: async () => tabs.map(tab => ({ id: tab.windowId, incognito: tab.incognito })) },
+      runtime: { getManifest: () => ({ version: 'test' }) },
+      storage: { local: { get: async () => ({ mcpInstallInstanceId: 'test-install' }) } },
+    };
+    const diagnostics = await vm.runInNewContext(functions + '\ncollectMcpDiagnosticsSnapshot()', {
+      chrome, contentScriptPorts: new Map(), contentScriptReadyStatus: new Map(), isRestrictedURL: () => false,
+    });
+    assert.equal(diagnostics.incognitoExcluded, true);
+    assert.equal(diagnostics.tabsSummary.totalTabs, Number(tabs.includes(regular)));
+    assert.equal(diagnostics.tabsSummary.totalWindows, Number(tabs.includes(regular)));
+    assert.equal(diagnostics.attachment.normalWindowCount, Number(tabs.includes(regular)));
+    if (active.incognito) assert.equal(diagnostics.activeTab, null);
+    else assert.equal(diagnostics.activeTab.title, regular.title);
+    const bridge = {
+      browserRoster: null, refusedBrowsers: [], topology: { extensionConnected: true },
+      sendAndWait: async () => diagnostics,
+    };
+    const roster = await listBrowsers(bridge, {}, { otherProfiles: async () => [] });
+    assert.equal(roster.browsers[0].activeTab?.url ?? null, active.incognito ? null : regular.url);
+    assert.equal(roster.browsers[0].tabs, Number(tabs.includes(regular)));
+    assert.equal(roster.browsers[0].windows, Number(tabs.includes(regular)));
+    assert.doesNotMatch(JSON.stringify([diagnostics, roster]), /Private title|private\.test/);
+  }
+});
 
 const attachment = {
   extensionId: 'a'.repeat(32),

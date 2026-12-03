@@ -125,6 +125,11 @@ async function run() {
     assert.match(nextAction(text), /^Next action: Do not retry the fill/);
     assert.deepEqual(tail(text), { errorCode: 'payment_not_approved', reason: 'user_declined' });
   });
+  {
+    const text = mapFSBError({ success: false, errorCode: 'payment_not_approved', reason: 'vault_changed' }).content[0].text;
+    assert.match(text, /fresh fill to review the current card/);
+    assert.deepEqual(tail(text), { errorCode: 'payment_not_approved', reason: 'vault_changed' });
+  }
   for (const reason of ['timeout', 'closed', 'replaced']) {
     await check(`a card prompt on the page that ended (${reason}) says not to retry`, () => {
       const text = mapFSBError({ success: false, errorCode: 'payment_not_approved', reason, error: 'Nothing was filled' }).content[0].text;

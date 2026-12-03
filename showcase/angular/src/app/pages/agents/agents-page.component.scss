@@ -489,63 +489,6 @@
   border-radius: 3px;
 }
 
-/* --- Skill Feature Grid --- */
-.agents-skill {
-  background: var(--bg-card);
-}
-
-.skill-feature-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.skill-feature-card {
-  padding: 26px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-body);
-  transition: border-color var(--transition-base), transform var(--transition-base), box-shadow var(--transition-base);
-}
-
-.skill-feature-card:hover {
-  border-color: var(--border-hover);
-  transform: translateY(-3px);
-  box-shadow: var(--shadow-sm);
-}
-
-.skill-feature-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 42px;
-  height: 42px;
-  margin-bottom: 16px;
-  border-radius: var(--radius-sm);
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 1.3rem;
-}
-
-.skill-feature-card h3 {
-  margin-bottom: 10px;
-  font-size: 1.1rem;
-}
-
-.skill-feature-card p {
-  margin: 0;
-  font-size: 0.93rem;
-  line-height: 1.6;
-  color: var(--text-secondary);
-}
-
-.skill-feature-card code {
-  font-size: 0.86em;
-  padding: 2px 6px;
-  background: var(--bg-card);
-  border-radius: 4px;
-}
-
 /* --- Connect --- */
 .ag-connect {
   display: grid;
@@ -612,21 +555,12 @@
   border-color: var(--primary);
 }
 
-.ag-cmd-prompt {
-  font-weight: 700;
-  color: var(--primary);
-}
-
 .ag-cmd-text {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.ag-cmd-flag {
-  color: var(--primary);
 }
 
 .ag-cmd-copy {
@@ -662,104 +596,6 @@
 .ag-host.on {
   border-color: var(--primary-glow-strong);
   color: var(--primary);
-}
-
-/* --- Use-case prompt grid --- */
-.prompt-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 14px;
-}
-
-.prompt-card {
-  position: relative;
-  padding: 20px 22px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-card);
-  transition: border-color var(--transition-base), transform var(--transition-base), box-shadow var(--transition-base);
-  overflow: hidden;
-}
-
-.prompt-card:hover {
-  border-color: var(--border-hover);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-sm);
-}
-
-.prompt-card-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.prompt-card-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-sm);
-  background: var(--primary-soft);
-  color: var(--primary);
-  font-size: 1rem;
-}
-
-.prompt-card-label {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.prompt-card-body {
-  margin: 0;
-  font-size: 0.93rem;
-  line-height: 1.6;
-  color: var(--text-secondary);
-}
-
-.prompt-caret {
-  display: inline-block;
-  margin-right: 8px;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--primary);
-  user-select: none;
-}
-
-.prompt-card-body code {
-  font-size: 0.86em;
-  padding: 1px 5px;
-  background: color-mix(in srgb, var(--primary) 10%, transparent);
-  border-radius: 3px;
-}
-
-/* Autopilot footnote */
-.autopilot-rule {
-  max-width: 860px;
-  margin: 28px auto 0;
-  padding: 14px 18px;
-  border: 1px dashed var(--border-color);
-  border-radius: var(--radius-sm);
-  font-size: 0.9rem;
-  line-height: 1.6;
-  text-align: center;
-  color: var(--text-secondary);
-}
-
-.autopilot-rule strong {
-  color: var(--primary);
-}
-
-.autopilot-rule code {
-  font-size: 0.86em;
-  padding: 1px 5px;
-  background: var(--bg-card);
-  border-radius: 3px;
 }
 
 /* --- CTA Band --- */
@@ -838,8 +674,7 @@
     border-bottom: 1px solid var(--border-color);
   }
 
-  .ag-featured,
-  .skill-feature-grid {
+  .ag-featured {
     grid-template-columns: 1fr;
   }
 
@@ -895,9 +730,6 @@
     border-bottom: 0;
   }
 
-  .prompt-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Phones: a plane has one screen and nothing in it scrolls, up, down or sideways,
@@ -1019,45 +851,8 @@
     overflow-wrap: anywhere;
   }
 
-  /* Each skill feature is a short row: icon and title on one line, the text
-     across underneath. This plane also holds the connect card, so it is the
-     fullest one and its spacing is the tightest. */
-  .fsb-depth-layer section.agents-skill .section-header {
-    margin-bottom: 14px;
-  }
-
   .fsb-depth-layer .fsb-depth-fit > section.agents-connect {
     margin-top: 14px;
-  }
-
-  .skill-feature-grid {
-    gap: 8px;
-  }
-
-  .skill-feature-card {
-    display: grid;
-    grid-template-columns: 30px minmax(0, 1fr);
-    gap: 5px 10px;
-    padding: 10px 14px;
-  }
-
-  .skill-feature-icon {
-    width: 30px;
-    height: 30px;
-    margin-bottom: 0;
-    font-size: 1rem;
-  }
-
-  .skill-feature-card h3 {
-    align-self: center;
-    margin-bottom: 0;
-    font-size: 0.98rem;
-  }
-
-  .skill-feature-card p {
-    grid-column: 1 / -1;
-    font-size: 0.8rem;
-    line-height: 1.5;
   }
 
   .ag-connect {
@@ -1084,40 +879,40 @@
     margin-top: 8px;
   }
 
-  /* The six prompts sit two by two. */
-  .prompt-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+}
+
+.tour-card {
+  align-items: start;
+
+  .ag-host, .tour-link, summary, .btn, .ag-cmd {
+    min-height: 44px;
+    min-width: 44px;
   }
 
-  .prompt-card {
-    padding: 10px 12px;
+  .ag-host {
+    padding: 8px 12px;
+    color: var(--text-primary);
   }
 
-  .prompt-card-head {
-    gap: 8px;
-    margin-bottom: 6px;
+  .ag-host.on {
+    border-color: var(--primary);
+    font-weight: 700;
   }
 
-  .prompt-card-icon {
-    width: 24px;
-    height: 24px;
-    font-size: 0.85rem;
-  }
+  .ag-hosts { margin: 0 0 12px; }
+  .ag-cmd { margin-bottom: 12px; }
+  .ag-cmd-text { white-space: normal; overflow-wrap: anywhere; }
+  .tour-link { display: inline-flex; align-items: center; overflow-wrap: anywhere; }
+  .btn, button { margin-block: 4px; }
+  .tour-link, summary { color: var(--text-primary); }
+  .btn-secondary { border-color: var(--primary); }
+  .tour-link { text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+}
 
-  .prompt-card-label {
-    font-size: 0.62rem;
-    letter-spacing: 0.04em;
-  }
-
-  .prompt-card-body {
-    font-size: 0.78rem;
-    line-height: 1.45;
-  }
-
-  .autopilot-rule {
-    margin-top: 12px;
-    padding: 10px 14px;
-    font-size: 0.78rem;
-  }
+.tour-trace {
+  details { border-bottom: 1px solid var(--border-color); }
+  summary { padding: 12px 4px; cursor: pointer; }
+  p { margin: 4px 0; }
+  strong { display: block; margin-bottom: 12px; }
 }

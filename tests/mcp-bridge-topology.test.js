@@ -4032,7 +4032,7 @@ function startRealExtension(port, profileStorage, label) {
   chrome.runtime.id = 'abcdefghijklmnopabcdefghijklmnop';
   chrome.runtime.getManifest = () => ({ version: '0.9.95' });
   chrome.windows = {
-    getAll: async () => profileStorage.windows.map((id) => ({ id })),
+    getAll: async () => profileStorage.windows.map((id) => ({ id, incognito: false })),
     getLastFocused: async () => ({ focused: false }),
   };
   const worker = { chrome, crypto: crypto.webcrypto, Promise };

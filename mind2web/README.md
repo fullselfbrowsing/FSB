@@ -4,6 +4,23 @@ The **FSB benchmark — AI-reviewed** result is **277/300 (92.33%)**. See the [b
 
 The current runner measures the **unmodified public release** (Chrome Web Store extension 0.9.92 with fsb-mcp-server 0.11.2) driven by **Claude Code on Claude Opus 5.5** (`claude-opus-5-5`, medium effort), with Claude Opus 5.5 also judging. It is documented in [PUBLIC-RELEASE.md](PUBLIC-RELEASE.md) and [BROWSER-MANUAL-V2.md](BROWSER-MANUAL-V2.md): the 44-tool public browser profile, native image delivery, a 1,200-second/120-attempt task budget, measured concurrency gates and six Claude judge jobs. Start new collection with `harness/public-benchmark.mjs`. The commands below describe the historical 17-tool runner (whose full run used GPT-6.1 Sol through Codex) and are retained for reproducibility.
 
+## Benchmark results
+
+| # | Agent | Average success rate |
+| ---: | --- | ---: |
+| 01 | Hark | 97.7% |
+| 02 | Navigator (n1.5) | 97.3% |
+| 03 | ACT-2 | 92.7% |
+| **04** | **FSB** | **92.3%** |
+| 05 | Navigator (n1-preview) | 78.7% |
+| 06 | Google Computer Use | 69.0% |
+| 07 | Operator | 61.3% |
+| 08 | ACT-1 (Aug 2025) | 57.3% |
+| 09 | Claude Computer Use | 56.3% |
+| 10 | ACT-1 (Jul 2025) | 45.7% |
+
+[AI-reviewed result (277/300)](https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md). See the [benchmark methodology](results/benchmark-publication-20261022/METHODOLOGY.md) for collection and review details.
+
 ## Historical runner
 
 The approved full run measures **GPT-6.1 Sol (`gpt-6.1-sol`, medium) using a restricted set of FSB MCP tools in the existing Chrome profile**. Claude (`claude-opus-5-5`, medium) is the primary WebJudge backbone; Codex (`gpt-6.1-sol`, medium) is the secondary backbone. The Claude driver and isolated browser mode remain available. Production extension and MCP code are unchanged.

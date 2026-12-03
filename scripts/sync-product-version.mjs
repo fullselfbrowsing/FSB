@@ -44,6 +44,8 @@ const currentSurfaceTargets = Object.freeze([
   'extension/ui/options.js',
   'extension/ui/sidepanel.js',
   'mcp/README.md',
+  'mcp/docs/releases.md',
+  'mcp/docs/clients.md',
   'mcp/CHANGELOG.md',
   'mcp/src/index.ts',
   'mcp/src/install.ts',
@@ -190,15 +192,6 @@ function replaceAllCurrent(relativePath, pattern, replacement, label) {
   return writeText(relativePath, source.replace(pattern, replacement));
 }
 
-function replaceFirstCurrent(relativePath, pattern, replacement, label) {
-  const source = readText(relativePath);
-  const firstPattern = new RegExp(pattern.source, pattern.flags.replace('g', ''));
-  if (!firstPattern.test(source)) {
-    throw new Error(`${relativePath}: expected ${label}`);
-  }
-  return writeText(relativePath, source.replace(firstPattern, replacement));
-}
-
 function collectPreparedExtensionChangelogErrors(version) {
   const current = readText('CHANGELOG.md').match(/^## v(\d+\.\d+\.\d+)\b/mu)?.[1];
   return current === version
@@ -233,11 +226,11 @@ function setLlmsExtensionSurfaces(version) {
   const changed = [];
   for (const relativePath of llmsTargets) {
     let source = readText(relativePath);
-    const releasePattern = /Current release: FSB v\d+\.\d+\.\d+/gu;
+    const releasePattern = /Source versions: FSB v\d+\.\d+\.\d+/gu;
     if ((source.match(releasePattern) || []).length !== 1) {
       throw new Error(`${relativePath}: expected one current FSB release sentence`);
     }
-    source = source.replace(releasePattern, `Current release: FSB v${version}`);
+    source = source.replace(releasePattern, `Source versions: FSB v${version}`);
     const skillPattern = /Frontmatter ships with `name: fsb`, `version: \d+\.\d+\.\d+`/gu;
     if (relativePath.includes('llms-full')) {
       if ((source.match(skillPattern) || []).length !== 1) {
@@ -270,72 +263,20 @@ function setLlmsMcpSurfaces(version) {
 }
 
 function setMcpReadmeSurfaces(extensionVersion, mcpVersion) {
-  const changed = [];
-  changed.push(replaceFirstCurrent(
-    'mcp/README.md',
-    /^### What's New In v\d+\.\d+\.\d+$/gmu,
-    `### What's New In v${mcpVersion}`,
-    'MCP README current release heading',
-  ));
-  changed.push(replaceExactly(
-    'mcp/README.md',
-    /^- \*\*(?:Unified product version|Compatibility):\*\* .*$/gmu,
-    `- **Compatibility:** \`fsb-mcp-server\` ${mcpVersion} requires FSB extension ${extensionVersion} or newer for \`mcp:task-status\`. Upgrade the extension and restart the MCP host together.`,
-    'MCP README current compatibility summary',
-  ));
-  changed.push(replaceExactly(
-    'mcp/README.md',
-    /^(?:The FSB extension manifest is the canonical product version\.|The MCP package has its own version).*$/gmu,
-    `The MCP package has its own version (\`${mcpVersion}\`) because it is published independently from the extension release (\`${extensionVersion}\`). Use \`npm run version:set:mcp -- X.Y.Z\` for MCP releases and \`npm run version:set:extension -- X.Y.Z\` for extension releases; \`npm run version:check\` verifies both domains without requiring them to match.`,
-    'MCP README versioning policy',
-  ));
-  changed.push(replaceExactly(
-    'mcp/README.md',
-    /^Compatibility for this release: .*$/gmu,
-    `Compatibility for this release: MCP ${mcpVersion} requires extension ${extensionVersion} or newer for the \`mcp:task-status\` route used by \`complete_task\`, \`partial_task\`, and \`fail_task\`. Existing \`0.10.0\` tool routes remain additive and unchanged.`,
-    'MCP README compatibility pair',
-  ));
-  changed.push(replaceExactly(
-    'mcp/README.md',
-    /^### Releasing \d+\.\d+\.\d+$/gmu,
-    `### Releasing ${mcpVersion}`,
-    'MCP README release heading',
-  ));
-  changed.push(replaceExactly(
-    'mcp/README.md',
-    /^This .* build is release-prep ready\..*$/gmu,
-    `This ${mcpVersion} build is release-prep ready. Merging a new MCP version into \`main\` automatically publishes the verified npm package to \`latest\` and creates its \`mcp-vX.Y.Z\` tag and GitHub release. Main pushes whose MCP version is already published skip publishing. Bump the MCP version with \`npm run version:set:mcp -- X.Y.Z\` before merging a new release.`,
-    'MCP README release-prep version',
-  ));
-  changed.push(replaceExactly(
-    'mcp/README.md',
-    /^- Explicit tag alternative: .*$/gmu,
-    `- Explicit tag alternative: for an unpublished version already on \`main\`, run \`git tag mcp-v${mcpVersion} && git push origin mcp-v${mcpVersion}\`. Tag-triggered releases still require the tag to match the package version and reject an already-published version.`,
-    'MCP README release tag guidance',
-  ));
-  return changed.some(Boolean);
+  const guide = 'mcp/docs/releases.md';
+  const pair = replaceExactly(guide,
+    /^This source release pairs MCP `\d+\.\d+\.\d+` with extension `\d+\.\d+\.\d+`\./gmu,
+    `This source release pairs MCP \`${mcpVersion}\` with extension \`${extensionVersion}\`.`,
+    'current compatibility pair');
+  const tag = replaceExactly(guide,
+    /^git tag mcp-v\d+\.\d+\.\d+ && git push origin mcp-v\d+\.\d+\.\d+$/gmu,
+    `git tag mcp-v${mcpVersion} && git push origin mcp-v${mcpVersion}`,
+    'current MCP release tag');
+  return pair || tag;
 }
 
 function setExtensionPublicSurfaces(version) {
   const changed = [];
-  changed.push(replaceExactly(
-    'README.md',
-    /^# FSB v\d+\.\d+\.\d+ Full Self Browsing$/gmu,
-    `# FSB v${version} Full Self Browsing`,
-    'current README title',
-  ));
-  changed.push(replaceExactly(
-    'README.md',
-    /version-\d+\.\d+\.\d+-0078D4/gmu,
-    `version-${version}-0078D4`,
-    'current README version badge',
-  ));
-  changed.push(replaceExactly(
-    'README.md',
-    /^> FSB v\d+\.\d+\.\d+ is functional/gmu,
-    `> FSB v${version} is functional`,
-    'current README release notice',
-  ));
   changed.push(replaceExactly(
     'extension/README.md',
     /FSB v\d+\.\d+\.\d+/gu,
@@ -533,37 +474,22 @@ function collectParityErrors() {
   equal(integrity.packageVersion, mcpVersion, 'native runtime integrity package version');
   equal(integrity.lockSha256, sha256(stagedBytes('mcp/package-lock.json')), 'native runtime integrity lock hash');
 
-  contains('README.md', `# FSB v${extensionVersion} Full Self Browsing`, 'root README title');
-  contains('README.md', `version-${extensionVersion}-0078D4`, 'root README badge');
   contains('extension/README.md', `FSB v${extensionVersion}`, 'extension README');
   contains('store-assets/chrome-web-store/listing-copy.md', `FSB v${extensionVersion}`, 'store listing');
   contains('skills/fsb/references/multi-agent-contract.md', `current as of v${extensionVersion}`, 'skill contract');
   for (const relativePath of llmsTargets) {
-    contains(relativePath, `Current release: FSB v${extensionVersion}`, `${relativePath} extension release`);
+    contains(relativePath, `Source versions: FSB v${extensionVersion}`, `${relativePath} extension release`);
     contains(relativePath, `with fsb-mcp-server ${mcpVersion}`, `${relativePath} MCP release`);
     if (relativePath.includes('llms-full')) {
       contains(relativePath, `\`version: ${extensionVersion}\``, `${relativePath} skill release`);
     }
   }
 
-  const mcpReadme = readText('mcp/README.md');
-  const mcpHeadings = [...mcpReadme.matchAll(/^### What's New In v(\d+\.\d+\.\d+)$/gmu)]
-    .map((match) => match[1]);
-  equal(mcpHeadings[0], mcpVersion, 'MCP README current release heading');
-  if (new Set(mcpHeadings).size !== mcpHeadings.length) {
-    errors.push('MCP README contains duplicate What\'s New release headings');
-  }
-  contains(
-    'mcp/README.md',
-    `MCP ${mcpVersion} requires extension ${extensionVersion} or newer`,
-    'MCP README compatibility pair',
-  );
-  contains('mcp/README.md', `### Releasing ${mcpVersion}`, 'MCP README release heading');
-  contains(
-    'mcp/README.md',
-    `git tag mcp-v${mcpVersion} && git push origin mcp-v${mcpVersion}`,
-    'MCP release tag guidance',
-  );
+  contains('mcp/docs/releases.md',
+    `This source release pairs MCP \`${mcpVersion}\` with extension \`${extensionVersion}\`.`,
+    'documented compatibility pair');
+  contains('mcp/docs/releases.md', `git tag mcp-v${mcpVersion} && git push origin mcp-v${mcpVersion}`,
+    'MCP release tag guidance');
   contains(
     'CHANGELOG.md',
     `The extension version is \`${extensionVersion}\``,
@@ -605,6 +531,7 @@ function collectParityErrors() {
     'extension/ui/onboarding.js',
     'extension/ui/sidepanel.js',
     'mcp/README.md',
+    'mcp/docs/clients.md',
     'mcp/src/index.ts',
     'mcp/src/install.ts',
     'mcp/src/platforms.ts',

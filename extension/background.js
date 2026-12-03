@@ -5810,23 +5810,16 @@ async function getMcpAttachmentMetadata() {
     extensionId: chrome.runtime.id,
     extensionVersion: chrome.runtime.getManifest().version,
     installInstanceId,
-    normalWindowCount: windows.length
+    normalWindowCount: windows.filter(window => window.incognito === false).length
   };
 }
 
 async function collectMcpDiagnosticsSnapshot() {
-  let activeTab = {
-    id: null,
-    url: '',
-    title: '',
-    windowId: null,
-    restricted: true,
-    pageType: 'No active tab'
-  };
+  let activeTab = null;
 
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab) {
+    if (tab && tab.incognito === false) {
       const currentUrl = tab.url || '';
       activeTab = {
         id: Number.isFinite(tab.id) ? tab.id : null,
@@ -5840,17 +5833,18 @@ async function collectMcpDiagnosticsSnapshot() {
   } catch (_error) {}
 
   let attachment = null;
-  let tabsSummary = { totalTabs: 0, activeTabId: activeTab.id };
+  let tabsSummary = null;
   try {
     attachment = await getMcpAttachmentMetadata();
     const [windows, tabs] = await Promise.all([
       chrome.windows.getAll({ windowTypes: ['normal'] }),
       chrome.tabs.query({})
     ]);
-    const normalWindowIds = new Set(windows.map(window => window.id));
+    const normalWindowIds = new Set(windows.filter(window => window.incognito === false).map(window => window.id));
     tabsSummary = {
-      totalTabs: tabs.filter(tab => normalWindowIds.has(tab.windowId)).length,
-      activeTabId: activeTab.id
+      totalWindows: normalWindowIds.size,
+      totalTabs: tabs.filter(tab => tab.incognito === false && normalWindowIds.has(tab.windowId)).length,
+      activeTabId: activeTab?.id ?? null
     };
   } catch (_error) {}
 
@@ -5869,7 +5863,8 @@ async function collectMcpDiagnosticsSnapshot() {
   return {
     success: true,
     activeTab,
-    contentScript: getContentScriptDiagnosticsForTab(activeTab.id, activeTab.url),
+    incognitoExcluded: true,
+    contentScript: getContentScriptDiagnosticsForTab(activeTab?.id, activeTab?.url),
     bridgeClient,
     attachment,
     tabsSummary
