@@ -24,7 +24,9 @@
  *      each, nothing is deleted, and the second merge reports no
  *      conflicting changes for the cards, whose Password is empty (only
  *      for the binned entry, whose previous parent group the KDBX 4.0
- *      export leaves out).
+ *      export leaves out). The second merge starts and ends within one
+ *      wall-clock second, because KeePassXC stamps custom data with the
+ *      second it reads it and compares the stamps.
  *   3. A database whose groups lack EnableSearching, EnableAutoType, IconID
  *      and UsageCount, and whose metadata lacks the history settings (as
  *      some apps write it), opens in KeePassXC once the vault has adopted
@@ -225,6 +227,24 @@ function runCli(cli, args, { input = [], cwd } = {}) {
   };
 }
 
+// Runs `run` (a keepassxc-cli call) so that it starts and ends in the same
+// wall-clock second: it waits until just after a second begins, and runs
+// again if the call still crossed into the next one. A call that fails is
+// returned at once.
+async function runWithinOneSecond(run, attempts = 3) {
+  let result;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1000 - (Date.now() % 1000) + 20));
+    const second = Math.floor(Date.now() / 1000);
+    result = run();
+    const withinOneSecond = Math.floor(Date.now() / 1000) === second;
+    if (withinOneSecond || result.status !== 0) {
+      return { result, withinOneSecond, attempts: attempt };
+    }
+  }
+  return { result, withinOneSecond: false, attempts };
+}
+
 function bytesOf(arrayBuffer) {
   return Buffer.from(new Uint8Array(arrayBuffer));
 }
@@ -419,21 +439,29 @@ async function checkMerge(cli, vault, made, dir) {
   const source = path.join(dir, 'merge-source.kdbx');
   fs.writeFileSync(source, bytesOf(exported.bytes));
 
-  for (const round of [1, 2]) {
-    const merged = runCli(cli, ['merge', '-s', target, source], auth);
-    check(merged.status === 0, `merge ${round} runs${merged.status ? ` (${merged.stderr.trim()})` : ''}`);
-    // KeePassXC always protects Password. An export with a plain one (a
-    // card's empty Password, as kdbxweb reads it back) drew this warning
-    // for every card on each later merge, though nothing changed. The
-    // entry this database keeps in its Recycle Bin is still reported: its
-    // previous parent group is KDBX 4.1 data, which the 4.0 export leaves
-    // out.
-    const conflicts = (merged.stdout + merged.stderr).split('\n').filter((line) => /conflicting changes/i.test(line));
-    const unexpected = conflicts.filter((line) => !line.includes('Entry of Old login['));
-    if (round === 2) {
-      check(unexpected.length === 0, `merging the same export again reports no conflicting changes but for the binned entry${unexpected.length ? ` (${unexpected.join('; ')})` : ''}`);
-    }
+  const merge = () => runCli(cli, ['merge', '-s', target, source], auth);
+  const first = merge();
+  check(first.status === 0, `merge 1 runs${first.status ? ` (${first.stderr.trim()})` : ''}`);
+  // KeePassXC stamps an entry's custom data with the second it reads the
+  // entry (CustomData::set adds a _LAST_MODIFIED item), and Entry::equals
+  // compares that stamp. When the clock turns a second between reading the
+  // target and reading the source, every entry with custom data, and each
+  // history copy of one, is reported as conflicting though nothing
+  // changed. So the second merge runs within one wall-clock second.
+  const { result: merged, withinOneSecond, attempts } = await runWithinOneSecond(merge);
+  check(merged.status === 0, `merge 2 runs${merged.status ? ` (${merged.stderr.trim()})` : ''}`);
+  if (merged.status === 0) {
+    check(withinOneSecond, `merge 2 runs within one wall-clock second${withinOneSecond ? '' : ` (it crossed a second all ${attempts} times)`}`);
   }
+  // KeePassXC always protects Password. An export with a plain one (a
+  // card's empty Password, as kdbxweb reads it back) drew this warning
+  // for every card on each later merge, though nothing changed. The
+  // entry this database keeps in its Recycle Bin is still reported: its
+  // previous parent group is KDBX 4.1 data, which the 4.0 export leaves
+  // out.
+  const conflicts = (merged.stdout + merged.stderr).split('\n').filter((line) => /conflicting changes/i.test(line));
+  const unexpected = conflicts.filter((line) => !line.includes('Entry of Old login['));
+  check(unexpected.length === 0, `merging the same export again reports no conflicting changes but for the binned entry${unexpected.length ? ` (${unexpected.join('; ')})` : ''}`);
   const after = listed(runCli(cli, ['ls', '-q', '-R', '-f', target], auth));
   const entries = (lines) => lines.filter((line) => !line.endsWith('/'));
   const missing = entries(before).filter((line) => !after.includes(line));

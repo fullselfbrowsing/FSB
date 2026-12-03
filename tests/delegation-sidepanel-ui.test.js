@@ -772,9 +772,11 @@ assert.equal(sha256(htmlSource
   // Rolled for the UI locale work: ui-locale.js and copy-exact.js scripts and
   // data-i18n keys on static copy. Rolled again when the card check overlay
   // became a sheet built by sidepanel.js. Rolled again for one script tag:
-  // pin-input.js, which draws the vault prompts' PIN digit boxes. No
-  // delegation control was added.
-  '193c214ecf43e324e6288a3db3eac694900b9e5b8cbc8bfeff9b3aa1d9702fcd',
+  // pin-input.js, which draws the vault prompts' PIN digit boxes. Rolled
+  // again when Safari went MCP-only: platform-adapter.js no longer installs
+  // Safari stand-ins, so the comment above its script tag now says only that
+  // it loads first. No delegation control was added.
+  '7bbc9610fe401cd9d4485cb1e067438def6f33651924576c0bdcd480211c4c45',
   'the side-panel HTML includes only the intended helpers and tab-scoped ownership treatment');
 const replayCssStart = cssSource.indexOf('.history-status.idle-closed {');
 const replayCssEnd = cssSource.indexOf('/* Phase 11 FINT-20', replayCssStart);
@@ -796,8 +798,11 @@ const delegationCssSource = cssSource.slice(0, replayCssStart) + cssSource.slice
 // again when the vault prompts' PIN became one box per digit: new .vp
 // .vp-pin rules only, built from the .vp tokens. No delegation or ownership
 // rule changed. Includes the Safari viewport height and wide panel cap.
+// Rolled again for a comment only when Safari went MCP-only: the note above
+// the wide panel cap no longer says the workspace opens as a Safari popup
+// window; no rule or value changed.
 assert.equal(sha256(delegationCssSource),
-  '7d6f285af418a5fadddc196fc56475f7214ff0fccea7f13d6a6712b51dc744a5',
+  '4578eae3be56a8e3e0e79f3a721fb99c993dc4307b5eed8d21f908b2646a67a9',
   'the intentional delegated and ownership-status CSS deltas remain exact outside replay UI');
 
 {
