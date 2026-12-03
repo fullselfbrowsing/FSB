@@ -5704,6 +5704,39 @@
   "copy_3e0a806bfa": {
     "message": "Could not load this recording."
   },
+  "copy_674fe2acd0": {
+    "message": "Full screen"
+  },
+  "copy_897e0cf78b": {
+    "message": "Exit full screen"
+  },
+  "copy_4499eaf30e": {
+    "message": "Other sessions"
+  },
+  "copy_3d907479fa": {
+    "message": "No other sessions have a recording yet."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Show more"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Recording"
+  },
+  "copy_59700a1c28": {
+    "message": "Expires $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Expires soon"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Autopilot"
+  },
   "copy_00b3e86690": {
     "message": "This session is still recording. Playback shows it up to now."
   },

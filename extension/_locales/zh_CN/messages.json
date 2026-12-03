@@ -5704,6 +5704,39 @@
   "copy_3e0a806bfa": {
     "message": "无法加载此录制内容。"
   },
+  "copy_674fe2acd0": {
+    "message": "全屏"
+  },
+  "copy_897e0cf78b": {
+    "message": "退出全屏"
+  },
+  "copy_4499eaf30e": {
+    "message": "其他会话"
+  },
+  "copy_3d907479fa": {
+    "message": "暂无其他会话的录像。"
+  },
+  "copy_f5c9bd1314": {
+    "message": "显示更多"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "正在录制"
+  },
+  "copy_59700a1c28": {
+    "message": "$WHEN$到期",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "即将到期"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "自动驾驶"
+  },
   "copy_00b3e86690": {
     "message": "此会话仍在录制中。回放显示到目前为止的内容。"
   },

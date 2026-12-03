@@ -14,14 +14,18 @@
   'use strict';
 
   var kit = globalThis.FsbRecordingPlayerKit;
+  var lib = globalThis.FsbRecordingPlayerLib;
   var store = globalThis.FsbPageRecordingStore;
   var locale = globalThis.fsbUiLocale;
+  var storage = globalThis.chrome?.storage;
 
   var ASSETS_PREF_KEY = 'fsb-player-load-assets';
   var THEME_PREF_KEY = 'fsb-theme';
   var SKIP_IDLE_MS = 4000;
   var SEEK_STEP_MS = 5000;
   var ACTION_LEAD_MS = 300;
+  var RAIL_PAGE_SIZE = 20;
+  var sessionId = new URLSearchParams(location.search).get('session') || '';
 
   // English source -> catalog key (copy_ + first 10 hex of sha256(english)).
   var COPY = {
@@ -34,6 +38,13 @@
     tab: ['copy_c867f88b72', 'Tab $NUMBER$'],
     play: ['copy_436e61016e', 'Play'],
     pause: ['copy_858e4ba7a2', 'Pause'],
+    fullscreen: ['copy_674fe2acd0', 'Full screen'],
+    exitFullscreen: ['copy_897e0cf78b', 'Exit full screen'],
+    recording: ['copy_80e8dd1a5a', 'Recording'],
+    expires: ['copy_59700a1c28', 'Expires $WHEN$'],
+    soon: ['copy_a5dcfef99b', 'Expires soon'],
+    autopilot: ['copy_0c62cfcf5c', 'Autopilot'],
+    unknownTask: ['copy_a5fbb5c6ed', 'Unknown task'],
     gap: ['copy_aeeb67ebe9', 'Nothing was recorded here: $REASON$'],
     reasonRestricted: ['copy_367f587bcc', 'a browser page FSB cannot record'],
     reasonNotHtml: ['copy_89a5dfdec6', 'this is not a web page'],
@@ -57,6 +68,13 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var els = {
+    header: $('rpHeader'),
+    player: $('rpPlayer'),
+    footnote: $('rpFootnote'),
+    rail: $('rpRail'),
+    sessions: $('rpSessions'),
+    railEmpty: $('rpRailEmpty'),
+    more: $('rpShowMore'),
     subtitle: $('rpSubtitle'),
     loadAssets: $('rpLoadAssets'),
     notice: $('rpNotice'),
@@ -76,8 +94,26 @@
     time: $('rpTime'),
     markers: $('rpMarkers'),
     scrub: $('rpScrub'),
-    speed: $('rpSpeed')
+    speed: $('rpSpeed'),
+    fullscreen: $('rpFullscreen'),
+    fullscreenIcon: $('rpFullscreenIcon'),
+    fsExit: $('rpFsExit'),
+    fsCard: $('rpFsCard'),
+    fsClient: $('rpFsClient'),
+    fsStatus: $('rpFsStatus'),
+    fsDetail: $('rpFsDetail')
   };
+
+  var catalog = null;
+  var catalogVersion = 0;
+  var refreshTimer;
+  var railLimit = RAIL_PAGE_SIZE;
+  var sites = new Map();
+  var focusBeforeFullscreen = null;
+  var fullscreenPending = false;
+  var idleTimer;
+  var scrubPointer = null;
+  var seekVersion = 0;
 
   var model = {
     recording: null,
@@ -120,15 +156,8 @@
   // Formatting
   // ---------------------------------------------------------------------------
 
-  function clock(ms) {
-    var total = Math.max(0, Math.floor((ms || 0) / 1000));
-    var m = Math.floor(total / 60);
-    var s = total % 60;
-    return m + ':' + (s < 10 ? '0' : '') + s;
-  }
-
-  function originOf(url) {
-    try { return new URL(url).host; } catch (_error) { return ''; }
+  function language() {
+    return locale ? locale.current() : document.documentElement.lang;
   }
 
   function showEmpty(text) {
@@ -142,38 +171,142 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Loading
+  // Session list
   // ---------------------------------------------------------------------------
 
-  async function pickRecording(historyId) {
-    var rows = await store.findRecordingsByHistorySessionId(historyId);
-    rows = rows.filter(function (row) { return row.chunkCount > 0; });
-    if (!rows.length) return null;
-    rows.sort(function (a, b) { return (b.startedAt || 0) - (a.startedAt || 0); });
-    return rows[0];
+  function sessionSite(row) {
+    var cached = sites.get(row.id);
+    if (cached && cached.markerCount === row.markerCount) return cached.site;
+    var site = store.readMarkers(row.id).then(lib.siteOf).catch(function () { return ''; });
+    sites.set(row.id, { markerCount: row.markerCount, site: site });
+    return site;
   }
 
-  async function loadSubtitle(historyId) {
-    try {
-      var bag = await chrome.storage.local.get('fsbSessionIndex');
-      var index = Array.isArray(bag.fsbSessionIndex) ? bag.fsbSessionIndex : [];
-      var row = index.find(function (entry) { return entry && entry.id === historyId; });
-      if (!row) return;
-      var when = row.startTime ? new Date(row.startTime).toLocaleString() : '';
-      // Task text is the session's own words; it is shown as written.
-      els.subtitle.textContent = [row.task || '', when].filter(Boolean).join(' · ');
-    } catch (_error) { /* subtitle is optional */ }
+  function span(className, text) {
+    var el = document.createElement('span');
+    el.className = className;
+    el.textContent = text || '';
+    return el;
   }
 
+  function sessionCard(row) {
+    var history = catalog.history.get(row.historySessionId);
+    var title = (history && history.task) || say('unknownTask');
+    var live = row.status === store.STATUS_RECORDING;
+    var link = document.createElement('a');
+    link.className = 'rp-session';
+    link.href = 'recording-player.html?session=' + encodeURIComponent(row.historySessionId);
+    var poster = span('rp-poster');
+    var globe = span('fa-solid fa-globe');
+    globe.setAttribute('aria-hidden', 'true');
+    var posterSite = span('rp-poster-site');
+    posterSite.setAttribute('aria-hidden', 'true');
+    posterSite.translate = false;
+    var duration = span('rp-duration', live ? say('recording') : lib.clock(lib.recordingDuration(row)));
+    duration.classList.toggle('is-live', live);
+    poster.append(globe, posterSite, duration);
+    if (row.truncated) {
+      var cut = span('rp-cut fa-solid fa-scissors');
+      cut.title = say('truncated');
+      cut.setAttribute('role', 'img');
+      cut.setAttribute('aria-label', cut.title);
+      poster.appendChild(cut);
+    }
+    var name = span('rp-session-title', title);
+    name.title = title;
+    var meta = span('rp-session-meta');
+    var host = span('rp-meta-site');
+    host.translate = false;
+    meta.append(host, span('rp-session-size', lib.formatSize(row.bytes, language())));
+    var expiry = lib.expiryParts(lib.expiresAt(row, history, catalog.retentionDays), Date.now());
+    if (expiry) {
+      var text = expiry.soon ? say('soon') : say('expires', {
+        when: new Intl.RelativeTimeFormat(language()).format(expiry.value, expiry.unit)
+      });
+      meta.appendChild(span('rp-session-expiry', text));
+    }
+    sessionSite(row).then(function (site) {
+      posterSite.textContent = host.textContent = site;
+      host.title = site;
+    });
+    link.append(poster, name, meta);
+    return link;
+  }
+
+  function renderRail() {
+    var rows = lib.pickSessions(catalog.rows, catalog.history, sessionId);
+    var previous = document.activeElement.closest('.rp-session');
+    var links = rows.slice(0, railLimit).map(sessionCard);
+    els.sessions.replaceChildren(...links);
+    els.railEmpty.hidden = rows.length > 0;
+    els.more.hidden = rows.length <= railLimit;
+    if (previous) {
+      var next = links.find(function (link) { return link.href === previous.href; });
+      if (next) next.focus({ preventScroll: true });
+    }
+  }
+
+  function renderCatalog() {
+    var entry = catalog.history.get(sessionId);
+    var when = entry && entry.startTime ? new Date(entry.startTime).toLocaleString(language()) : '';
+    els.subtitle.textContent = [entry && entry.task, when].filter(Boolean).join(' · ');
+    els.fsClient.textContent = (entry && entry.mcpClient) || say('autopilot');
+    renderRail();
+  }
+
+  async function refreshCatalog() {
+    var version = ++catalogVersion;
+    var [rows, bag] = await Promise.all([
+      store.listRecordings(),
+      storage?.local?.get(['fsbSessionIndex', 'fsbMcpSessionRetentionDays']).catch(function () { return {}; })
+    ]);
+    if (version === catalogVersion) {
+      var entries = Array.isArray(bag?.fsbSessionIndex) ? bag.fsbSessionIndex : [];
+      catalog = {
+        rows: rows,
+        history: new Map(entries.filter(function (e) { return e && e.id; }).map(function (e) { return [e.id, e]; })),
+        retentionDays: bag?.fsbMcpSessionRetentionDays
+      };
+      renderCatalog();
+    }
+    return rows;
+  }
+
+  function recordingSetChanged(change) {
+    if (!change) return false;
+    var before = change.oldValue || {};
+    var after = change.newValue || {};
+    var ids = Object.keys(after);
+    return ids.length !== Object.keys(before).length || ids.some(function (id) {
+      return !before[id] || before[id].recordingId !== after[id].recordingId || before[id].state !== after[id].state;
+    });
+  }
+
+  function watchCatalog() {
+    els.more.addEventListener('click', function () {
+      var firstNew = railLimit;
+      railLimit += RAIL_PAGE_SIZE;
+      renderRail();
+      els.sessions.children[firstNew]?.focus();
+    });
+    storage?.onChanged?.addListener(function (changes, area) {
+      if (area !== 'local') return;
+      if (!changes.fsbMcpSessionRetentionDays && !changes.fsbSessionIndex && !recordingSetChanged(changes.fsbPageRecordingIndex)) return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(function () {
+        refreshCatalog().catch(function () { /* Keep the last available list. */ });
+      }, 150);
+    });
+  }
+
+  // Load track events only for the recording being watched.
   async function load() {
-    var params = new URLSearchParams(location.search);
-    var historyId = params.get('session') || '';
-    if (!kit || !store || !historyId) {
+    if (!kit || !store) {
       showEmpty(say('missing'));
       return;
     }
-    loadSubtitle(historyId);
-    var recording = await pickRecording(historyId);
+    watchCatalog();
+    var recording = lib.pickRecordingFor(await refreshCatalog(), sessionId);
     if (!recording) {
       showEmpty(say('missing'));
       return;
@@ -189,11 +322,14 @@
     var tracks = [];
     for (var i = 0; i < trackIds.length; i++) {
       var events = await store.readTrackEvents(recording.id, trackIds[i]);
-      var hasSnapshot = events.some(function (e) { return e && e.type === kit.STREAM.SNAPSHOT; });
-      if (!events.length || !hasSnapshot) continue;
+      var snapshots = events.filter(function (e) {
+        return e && e.type === kit.STREAM.SNAPSHOT && typeof e.payload?.html === 'string';
+      }).map(function (e) { return e.payload; });
+      if (!snapshots.length) continue;
       tracks.push({
         trackId: trackIds[i],
         events: events,
+        snapshots: snapshots,
         firstT: events[0].t,
         lastT: events[events.length - 1].t
       });
@@ -215,7 +351,7 @@
       track.offset = track.firstT - model.t0;
       track.label = say('tab', { number: index + 1 });
       var nav = model.markers.find(function (m) { return m.kind === 'navigation' && m.trackId === track.trackId; });
-      track.origin = nav && nav.data ? originOf(nav.data.url) : '';
+      track.origin = nav && nav.data ? lib.originOf(nav.data.url) : '';
     });
     model.tracks = tracks;
     els.empty.hidden = true;
@@ -235,6 +371,12 @@
     return allow ? undefined : function () { return false; };
   }
 
+  function sizeTrack(track, snapshot) {
+    var size = lib.snapshotSize(snapshot);
+    track.container.style.setProperty('--rp-page-w', size.width + 'px');
+    track.container.style.setProperty('--rp-page-h', size.height + 'px');
+  }
+
   function createPlayers() {
     model.tracks.forEach(function (track) {
       if (track.player) {
@@ -246,6 +388,7 @@
         track.container.hidden = true;
         els.stage.appendChild(track.container);
       }
+      sizeTrack(track, track.snapshots[0]);
       track.player = kit.createPlayer({
         container: track.container,
         recording: track.events,
@@ -253,6 +396,12 @@
         inert: true,
         assetOriginPolicy: assetPolicy(),
         logger: { info: function () {}, warn: function () {}, error: function () {} }
+      });
+      track.player.on('loaded', function (identity) {
+        var snapshot = track.snapshots.find(function (p) {
+          return (p.streamSessionId || '') === identity.streamSessionId && (p.snapshotId || 0) === identity.snapshotId;
+        });
+        if (snapshot) sizeTrack(track, snapshot);
       });
       track.player.on('time', function (info) { onPlayerTime(track, info); });
       track.player.on('ended', function () { onPlayerEnded(track); });
@@ -283,10 +432,10 @@
   }
 
   async function seekTo(position) {
+    var version = ++seekVersion;
     position = Math.max(0, Math.min(model.duration, position));
     model.position = position;
     var track = trackForTime(position);
-    var wasPlaying = model.playing;
     if (model.active && model.active !== track) model.active.player.pause();
     showTrack(track);
     var local = position - track.offset;
@@ -296,8 +445,9 @@
     } else {
       await track.player.seek(Math.min(local, track.player.duration));
     }
+    if (version !== seekVersion || model.active !== track) return;
     renderPosition(position);
-    if (wasPlaying && local >= 0) track.player.play({ speed: model.speed });
+    if (model.playing && scrubPointer === null && local >= 0) track.player.play({ speed: model.speed });
   }
 
   function onPlayerTime(track, info) {
@@ -361,15 +511,19 @@
 
   function renderPosition(position) {
     els.scrub.value = String(Math.round(position));
-    els.time.textContent = clock(position) + ' / ' + clock(model.duration);
+    els.time.textContent = lib.clock(position) + ' / ' + lib.clock(model.duration);
     var local = model.active ? position - model.active.offset : 0;
     setSlate(local < 0 ? say('notStarted') : gapTextAt(position));
     var current = null;
     model.actions.forEach(function (marker) { if (marker.at <= position) current = marker; });
-    var data = current && current.data ? current.data : {};
-    // Labels were redacted when recorded: the agent's own words, typed text removed.
-    els.captionText.textContent = data.label || '';
-    els.captionTool.textContent = data.tool || '';
+    if (model.captionAction !== current) {
+      model.captionAction = current;
+      var data = current && current.data ? current.data : {};
+      // Announce the recorded label once per action, even as the clock advances.
+      els.fsStatus.textContent = els.captionText.textContent = data.label || '';
+      els.fsDetail.textContent = els.captionTool.textContent = data.tool || '';
+      els.fsCard.hidden = !data.label && !data.tool;
+    }
   }
 
   function buildTabs() {
@@ -423,12 +577,16 @@
     });
   }
 
+  function labelButton(button, label) {
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+
   function setPlaying(playing) {
     model.playing = playing;
     els.playIcon.className = 'fa-solid ' + (playing ? 'fa-pause' : 'fa-play');
-    var label = say(playing ? 'pause' : 'play');
-    els.play.setAttribute('aria-label', label);
-    els.play.setAttribute('title', label);
+    labelButton(els.play, say(playing ? 'pause' : 'play'));
+    revealControls();
   }
 
   async function togglePlay() {
@@ -458,19 +616,97 @@
     if (target) seekTo(Math.max(0, target.at - ACTION_LEAD_MS));
   }
 
+  function inFullscreen() {
+    return document.fullscreenElement === els.player;
+  }
+
+  async function toggleFullscreen() {
+    if (els.fullscreen.disabled || fullscreenPending) return;
+    fullscreenPending = true;
+    try {
+      if (inFullscreen()) {
+        await document.exitFullscreen();
+      } else {
+        focusBeforeFullscreen = document.activeElement;
+        els.player.dataset.theme = 'dark';
+        await els.player.requestFullscreen({ navigationUI: 'hide' });
+      }
+    } catch (_error) {
+      if (!inFullscreen()) {
+        delete els.player.dataset.theme;
+        focusBeforeFullscreen = null;
+      }
+    } finally {
+      fullscreenPending = false;
+    }
+  }
+
+  function revealControls() {
+    clearTimeout(idleTimer);
+    els.player.classList.remove('rp-idle');
+    if (!inFullscreen() || !model.playing || scrubPointer !== null) return;
+    idleTimer = setTimeout(function () {
+      var control = ':is(button, input, select)';
+      if (els.player.querySelector(control + ':focus-visible')) return;
+      if (matchMedia('(hover: hover)').matches && els.player.querySelector(control + ':hover')) return;
+      els.player.classList.add('rp-idle');
+    }, 2000);
+  }
+
+  function onFullscreenChange() {
+    var active = inFullscreen();
+    els.fullscreenIcon.className = 'fa-solid ' + (active ? 'fa-down-left-and-up-right-to-center' : 'fa-up-right-and-down-left-from-center');
+    labelButton(els.fullscreen, say(active ? 'exitFullscreen' : 'fullscreen'));
+    [els.header, els.notice, els.footnote, els.rail].forEach(function (el) { el.inert = active; });
+    if (active) {
+      els.player.focus({ preventScroll: true });
+    } else {
+      delete els.player.dataset.theme;
+      var target = focusBeforeFullscreen;
+      focusBeforeFullscreen = null;
+      if (target && !target.isConnected && target.href) {
+        var href = target.href;
+        target = Array.from(els.sessions.children).find(function (link) { return link.href === href; });
+      }
+      if (target === document.body) document.activeElement.blur();
+      else (target && target.isConnected ? target : els.fullscreen).focus({ preventScroll: true });
+    }
+    revealControls();
+  }
+
+  function finishScrub(event) {
+    if (scrubPointer === null || (event.pointerId != null && event.pointerId !== scrubPointer)) return;
+    scrubPointer = null;
+    if (model.playing && model.active) model.active.player.play({ speed: model.speed });
+    revealControls();
+  }
+
   function enableControls() {
     [els.play, els.prev, els.next, els.scrub, els.speed].forEach(function (el) { el.disabled = false; });
     els.scrub.max = String(Math.max(1, Math.round(model.duration)));
     els.prev.disabled = els.next.disabled = model.actions.length === 0;
+    els.fullscreen.disabled = !document.fullscreenEnabled;
+    els.fullscreen.addEventListener('click', toggleFullscreen);
+    els.fsExit.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    ['pointermove', 'pointerdown', 'pointerleave', 'focusin', 'focusout'].forEach(function (name) {
+      els.player.addEventListener(name, revealControls);
+    });
     els.play.addEventListener('click', togglePlay);
     els.prev.addEventListener('click', function () { stepAction(-1); });
     els.next.addEventListener('click', function () { stepAction(1); });
+    els.scrub.addEventListener('pointerdown', function (event) {
+      if (!event.isPrimary || event.button !== 0) return;
+      scrubPointer = event.pointerId;
+      if (model.playing && model.active) model.active.player.pause();
+      revealControls();
+    });
+    window.addEventListener('pointerup', finishScrub, true);
+    window.addEventListener('pointercancel', finishScrub, true);
+    window.addEventListener('blur', finishScrub);
     els.scrub.addEventListener('input', function () {
       if (model.playing && model.active) model.active.player.pause();
       seekTo(Number(els.scrub.value));
-    });
-    els.scrub.addEventListener('change', function () {
-      if (model.playing && model.active) model.active.player.play({ speed: model.speed });
     });
     els.speed.addEventListener('change', function () {
       model.speed = Number(els.speed.value) || 1;
@@ -480,8 +716,16 @@
   }
 
   function onKeyDown(event) {
+    if (inFullscreen()) revealControls();
     var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
-    if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+    if (tag === 'textarea' || event.target.isContentEditable) return;
+    if (event.key === 'f' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+      if (tag === 'input' && event.target !== els.scrub && event.target !== els.loadAssets) return;
+      event.preventDefault();
+      toggleFullscreen();
+      return;
+    }
+    if (tag === 'input' || tag === 'select' || tag === 'a') return;
     // Space presses a focused button (a tab chip, a step button) as usual.
     if (tag === 'button' && event.key === ' ') return;
     if (event.key === ' ' || event.key === 'k') {
@@ -525,6 +769,11 @@
         await locale.boot();
         locale.apply(document);
       } catch (_error) { /* English fallback */ }
+      locale.onChange(function () {
+        if (catalog) renderCatalog();
+        labelButton(els.play, say(model.playing ? 'pause' : 'play'));
+        labelButton(els.fullscreen, say(inFullscreen() ? 'exitFullscreen' : 'fullscreen'));
+      });
     }
     initAssetsSwitch();
     try {

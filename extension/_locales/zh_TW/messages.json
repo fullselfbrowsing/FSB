@@ -5704,6 +5704,39 @@
   "copy_3e0a806bfa": {
     "message": "無法載入此錄製內容。"
   },
+  "copy_674fe2acd0": {
+    "message": "全螢幕"
+  },
+  "copy_897e0cf78b": {
+    "message": "退出全螢幕"
+  },
+  "copy_4499eaf30e": {
+    "message": "其他工作階段"
+  },
+  "copy_3d907479fa": {
+    "message": "目前沒有其他工作階段的錄影。"
+  },
+  "copy_f5c9bd1314": {
+    "message": "顯示更多"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "錄影中"
+  },
+  "copy_59700a1c28": {
+    "message": "$WHEN$到期",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "即將到期"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "自動駕駛"
+  },
   "copy_00b3e86690": {
     "message": "此工作階段仍在錄製中。回放會顯示到目前為止的內容。"
   },

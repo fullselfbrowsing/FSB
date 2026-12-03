@@ -5704,6 +5704,39 @@
   "copy_3e0a806bfa": {
     "message": "この記録を読み込めませんでした。"
   },
+  "copy_674fe2acd0": {
+    "message": "全画面表示"
+  },
+  "copy_897e0cf78b": {
+    "message": "全画面表示を終了"
+  },
+  "copy_4499eaf30e": {
+    "message": "他のセッション"
+  },
+  "copy_3d907479fa": {
+    "message": "他のセッションの録画はまだありません。"
+  },
+  "copy_f5c9bd1314": {
+    "message": "もっと見る"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "録画中"
+  },
+  "copy_59700a1c28": {
+    "message": "$WHEN$に期限切れ",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "まもなく期限切れ"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "自動操縦"
+  },
   "copy_00b3e86690": {
     "message": "このセッションはまだ記録中です。再生では現在までの内容を表示します。"
   },
