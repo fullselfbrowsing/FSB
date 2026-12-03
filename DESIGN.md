@@ -192,8 +192,8 @@ Rules: `@design-system/foundations/typography.md`.
 - **Nav.** 64px tall; 56px on phones.
 - **Spacing.** A 4px grid: 4, 8, 12, 16, 20, 24, 32, 48.
 - **Side panel.** It holds at 350px and 500px wide.
-- **Depth pages** (home, about, agents, privacy, support) are fixed 3D stages. On phones:
-  - on home, about, agents and support, every plane fits one screen (privacy stays a scrolling document);
+- **Depth pages** (home, about, privacy, support) are fixed 3D stages. On phones:
+  - on home, about and support, every plane fits one screen (privacy stays a scrolling document);
   - nothing scrolls sideways;
   - content that opens inside a plane scrolls there rather than shrinking it.
 
@@ -233,7 +233,7 @@ Font Awesome 6.6 Free; showcase glyphs go through the self-hosted subset (`node 
 
 ## Voice & Content Strategy
 
-- **Product introduction.** Present FSB as the browser harness for the reader’s AI agent. Show a real task and where its answer comes from. [Decision 0023](design-system/decisions/0023-browser-harness-copy.md).
+- **Product introduction.** Present FSB as the browser harness for the reader’s AI agent. Show a real task and where its answer comes from. [Decision 0024](design-system/decisions/0024-browser-harness-copy.md).
 - **Tone:** confident, technical, specific. A claim, then a mechanism or a number from its source of truth.
 - **Casing:** sentence case everywhere. Uppercase only for eyebrows, footer column titles and the `recommended` flag.
 - **Feedback:** a toast confirms an action with no visible trace. Errors appear inline, next to their control.

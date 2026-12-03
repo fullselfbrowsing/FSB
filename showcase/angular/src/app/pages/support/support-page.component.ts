@@ -41,7 +41,7 @@ const SUPPORT_FAQ = {
   },
   mcp: {
     q: $localize`:@@support.schema.faq.mcp.q:What is MCP and how do I use it?`,
-    a: $localize`:@@support.schema.faq.mcp.a:MCP (Model Context Protocol) lets you control FSB from AI coding tools like Claude Code, Codex, Cursor, Antigravity, and OpenClaw. The MCP server runs as npx -y fsb-mcp-server@latest and pairs with the running extension over a local WebSocket bridge. FSB exposes 71 MCP tools (click, type, navigate, read DOM, fill vault credentials, and more). For OpenClaw users specifically, the fastest path is the one-click install on ClawHub at https://clawhub.ai/lakshmanturlapati/full-selfbrowsing, or load the FSB skill at skills/fsb/ which prints the stdio config block and runs the doctor diagnostic. The full rundown lives at https://full-selfbrowsing.com/agents.`,
+    a: $localize`:@@support.schema.faq.mcp.a:MCP (Model Context Protocol) lets you control FSB from AI coding tools like Claude Code, Codex, Cursor, Antigravity, and OpenClaw. The MCP server runs as npx -y fsb-mcp-server@latest and pairs with the running extension over a local WebSocket bridge. FSB exposes 71 MCP tools (click, type, navigate, read DOM, fill vault credentials, and more). For OpenClaw users specifically, the fastest path is the one-click install on ClawHub at https://clawhub.ai/lakshmanturlapati/full-selfbrowsing, or load the FSB skill at skills/fsb/ which prints the stdio config block and runs the doctor diagnostic. The full rundown lives at https://full-selfbrowsing.com/#works-with.`,
   },
   testApps: {
     q: $localize`:@@support.schema.faq.testApps.q:How does FSB help Claude Code or Codex test apps?`,
@@ -61,7 +61,7 @@ const SUPPORT_FAQ = {
   },
   openclawInstall: {
     q: $localize`:@@support.schema.faq.openclawInstall.q:How do I install FSB on OpenClaw?`,
-    a: $localize`:@@support.schema.faq.openclawInstall.a:Three options, fastest first. One-click on ClawHub: install from https://clawhub.ai/lakshmanturlapati/full-selfbrowsing. FSB skill: load the skill from skills/fsb/ in the FSB repo. It prints the canonical OpenClaw stdio block for you to paste into OpenClaw's MCP config and offers consent-gated install for any other MCP hosts on your machine. The full 3-step walkthrough (Chrome extension, MCP server config, doctor verification) lives at https://full-selfbrowsing.com/agents.`,
+    a: $localize`:@@support.schema.faq.openclawInstall.a:Three options, fastest first. One-click on ClawHub: install from https://clawhub.ai/lakshmanturlapati/full-selfbrowsing. FSB skill: load the skill from skills/fsb/ in the FSB repo. It prints the canonical OpenClaw stdio block for you to paste into OpenClaw's MCP config and offers consent-gated install for any other MCP hosts on your machine. The full 3-step walkthrough (Chrome extension, MCP server config, doctor verification) lives at https://full-selfbrowsing.com/#works-with.`,
   },
   mcpHealth: {
     q: $localize`:@@support.schema.faq.mcpHealth.q:How do I verify the FSB MCP server is healthy?`,
@@ -97,8 +97,8 @@ export class SupportPageComponent implements OnInit, OnDestroy {
     // Marked via $localize so per-locale builds emit translated strings; embedded brand
     // tokens (FSB, MCP, GitHub, Chrome) are preserved verbatim by translators per
     // DO-NOT-TRANSLATE.md.
-    const t = $localize`:@@support.meta.title:FSB Support | Installation & MCP Setup`;
-    const d = $localize`:@@support.meta.description:Find FSB installation steps, Chrome requirements, model costs, privacy answers, MCP setup, and troubleshooting for browser automation.`;
+    const t = $localize`:@@support.meta.title:FSB Support | Chrome setup and MCP troubleshooting`;
+    const d = $localize`:@@support.meta.description:Find answers about installing FSB, connecting an MCP client, choosing a model provider, managing costs and resolving common setup problems.`;
     this.applyMeta(t, d, url);
     this.injectSupportFaqJsonLd();
   }

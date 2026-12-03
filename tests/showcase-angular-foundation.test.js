@@ -273,7 +273,7 @@ assert(
 );
 
 assert(
-  /\.hero\b/.test(homeStyleSource) &&
+  /\.agents-hero\b/.test(homeStyleSource) &&
     /\.about-hero\b/.test(aboutStyleSource) &&
     /\.privacy-page\b/.test(privacyStyleSource) &&
     /\.faq-section\b/.test(supportStyleSource),

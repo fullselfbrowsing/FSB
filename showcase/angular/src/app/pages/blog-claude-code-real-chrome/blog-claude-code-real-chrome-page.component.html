@@ -1,0 +1,96 @@
+<main class="ba-page">
+  <article class="ba-article">
+    <header class="ba-hero">
+      <p class="ba-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@shell.footer.col.blog.title">Blog</span></a></p>
+      <div class="ba-cover" aria-hidden="true">
+        <app-brand-mark [brand]="'fsb'" />
+        <i [class]="article.post.icon"></i>
+      </div>
+      <p class="ba-kicker">{{ article.kicker }}</p>
+      <h1>{{ article.title }}</h1>
+      <p class="ba-dek">{{ article.dek }}</p>
+      <div class="ba-byline">
+        <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
+        <span class="mono" i18n="@@blog.grok.readTime">{{ view.readMinutes }} min read</span>
+        <a class="ba-source" [href]="article.post.primarySource" target="_blank" rel="noopener">
+          <span i18n="@@blog.article.source">Primary source</span>
+          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+      </div>
+    </header>
+
+    <div class="ba-body">
+      <aside class="ba-rail" aria-labelledby="ba-toc-title">
+        <p class="ba-rail-title" id="ba-toc-title" i18n="@@blog.grok.toc.title">On this page</p>
+        <ol class="ba-toc">
+          @for (section of article.sections; track section.id) {
+            <li><a [href]="article.nav.sectionHref(section.id)" (click)="article.nav.jump($event, section.id)"
+              [class.is-active]="article.nav.active() === section.id"
+              [attr.aria-current]="article.nav.active() === section.id ? 'location' : null">{{ section.label }}</a></li>
+          }
+        </ol>
+      </aside>
+
+      <div class="ba-main">
+        <section id="bcc-why" class="ba-section ba-short" aria-labelledby="bcc-why-title">
+          <h2 id="bcc-why-title">{{ article.sections[0].label }}</h2>
+          <p i18n="@@blog.claude.why.p1"><span [attr.translate]="'no'">Claude Code</span> starts in your terminal. With the <span [attr.translate]="'no'">FSB</span> extension and MCP server, it can work in your existing <span [attr.translate]="'no'">Chrome</span> profile, using the sign-ins, sessions, and tabs you already have.</p>
+          <p i18n="@@blog.claude.why.p2">You need Claude Code, Node.js, a compatible desktop Chromium browser such as Chrome, Edge, or Brave, and a regular web page open. <a [href]="data.sources.requirements" target="_blank" rel="noopener">Check the current minimum versions and setup requirements.</a></p>
+          <p class="mono ba-note" [attr.translate]="'no'">{{ data.requirements.node }} · {{ data.requirements.browser }}</p>
+        </section>
+
+        <section id="bcc-setup" class="ba-section" aria-labelledby="bcc-setup-title">
+          <h2 id="bcc-setup-title">{{ article.sections[1].label }}</h2>
+          <ol class="ba-steps">
+            <li>
+              <h3 i18n="@@blog.claude.setup.extension">Install the FSB extension</h3>
+              <p i18n="@@blog.claude.setup.extensionBody">Open <a [href]="data.sources.store" target="_blank" rel="noopener">FSB in the Chrome Web Store</a>, add it to your browser, then open a normal web page.</p>
+              <app-article-code [value]="data.sources.store" />
+            </li>
+            <li>
+              <h3 i18n="@@blog.claude.setup.cli">Register the browser MCP server</h3>
+              <p i18n="@@blog.claude.setup.cliBody">Run this in your terminal. The installer registers FSB at user scope. If the Claude CLI is missing, it prints the registration command so you can run it once the CLI is available.</p>
+              <app-article-code [value]="data.install" />
+              <p class="ba-note" i18n="@@blog.claude.setup.pairing">The standard setup needs no FSB API key or manual pairing. Restart Claude Code if it was already open.</p>
+            </li>
+            <li>
+              <h3 i18n="@@blog.claude.setup.ask">Ask Claude to read a page</h3>
+              <p i18n="@@blog.claude.setup.askBody">Start with a read-only task on a page you have open. For example, paste this into Claude Code.</p>
+              <app-article-code [value]="firstPrompt" />
+            </li>
+          </ol>
+        </section>
+
+        <section id="bcc-reviews" class="ba-section" aria-labelledby="bcc-reviews-title">
+          <h2 id="bcc-reviews-title">{{ article.sections[2].label }}</h2>
+          <figure class="ba-quote">
+            <blockquote [attr.lang]="'en'" [attr.translate]="'no'">{{ data.quotes.suraj }}</blockquote>
+            <figcaption><a [href]="data.sources.suraj" target="_blank" rel="noopener"> {{ 'Suraj Gaud' }} </a></figcaption>
+          </figure>
+          <figure class="ba-quote">
+            <blockquote [attr.lang]="'en'" [attr.translate]="'no'">{{ data.quotes.store }}</blockquote>
+            <figcaption><span [attr.translate]="'no'"> {{ 'Veda Swaroop' }} </span> · <a [href]="data.sources.reviews" target="_blank" rel="noopener" i18n="@@blog.claude.reviews.reader">Chrome Web Store review</a></figcaption>
+          </figure>
+        </section>
+
+        <section id="bcc-try" class="ba-section" aria-labelledby="bcc-try-title">
+          <h2 id="bcc-try-title">{{ article.sections[3].label }}</h2>
+          <ul>
+            <li i18n="@@blog.claude.try.research">Research. Summarize the open issues in my project and group them by topic.</li>
+            <li i18n="@@blog.claude.try.form">Forms. Fill out the draft form from these notes and pause before submitting.</li>
+            <li i18n="@@blog.claude.try.routine">Routine work. Compare the figures in these two dashboards and put the differences into a table.</li>
+          </ul>
+        </section>
+
+        <section id="bcc-know" class="ba-section" aria-labelledby="bcc-know-title">
+          <h2 id="bcc-know-title">{{ article.sections[4].label }}</h2>
+          <p i18n="@@blog.claude.know.tabs">New agent tabs open in the background. When the action overlay appears, it identifies the client. You can stop a running task from the overlay.</p>
+          <p i18n="@@blog.claude.know.cursor">Using Cursor? <a [href]="data.sources.clients" target="_blank" rel="noopener">Register FSB with the Cursor installer flag.</a> <code [attr.translate]="'no'">--cursor</code></p>
+          <p i18n="@@blog.claude.know.codex">Using Codex? <a [href]="data.sources.clients" target="_blank" rel="noopener">Register FSB with the Codex installer flag.</a> <code [attr.translate]="'no'">--codex</code></p>
+        </section>
+
+        <p class="ba-endnote ba-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@blog.grok.backToBlog">All posts</span></a></p>
+      </div>
+    </div>
+  </article>
+</main>

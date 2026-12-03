@@ -1,0 +1,146 @@
+{
+  "sourceUrl": "https://github.com/fullselfbrowsing/FSB/discussions/189",
+  "knownAnswerUrl": "https://github.com/fullselfbrowsing/FSB/discussions/146",
+  "githubUrl": "https://github.com/fullselfbrowsing/FSB",
+  "installCommand": "npx -y fsb-mcp-server@latest",
+  "discussionNumber": "189",
+  "knownAnswerNumber": "146",
+  "published": "2026-11-30",
+  "benchmarkDate": "2026-11-24",
+  "readingMinutes": 5,
+  "tasks": 20,
+  "trialsPerTask": 3,
+  "runs": 120,
+  "categoryCount": 5,
+  "tasksPerCategory": 4,
+  "winRule": {
+    "successGapPoints": 10,
+    "fasterFraction": 0.3
+  },
+  "secondsGrid": 10,
+  "categoryAxisSeconds": 80,
+  "spreadAxisSeconds": 60,
+  "answerFilesPerTask": 3,
+  "arms": {
+    "fsb": {
+      "success": 60,
+      "runs": 60,
+      "meanSeconds": 25.8,
+      "medianSeconds": 20.5,
+      "meanActions": 6.3
+    },
+    "native": {
+      "success": 54,
+      "runs": 60,
+      "meanSeconds": 43.5,
+      "medianSeconds": 30.1,
+      "meanActions": 9.6
+    }
+  },
+  "wins": {
+    "fsb": 10,
+    "tie": 9,
+    "native": 1
+  },
+  "overallWinner": "fsb",
+  "categories": [
+    {
+      "id": "extraction",
+      "fsbSuccess": 12,
+      "nativeSuccess": 9,
+      "trials": 12,
+      "fsbMeanSeconds": 19.6,
+      "nativeMeanSeconds": 65.2,
+      "winner": "fsb"
+    },
+    {
+      "id": "navigation",
+      "fsbSuccess": 12,
+      "nativeSuccess": 12,
+      "trials": 12,
+      "fsbMeanSeconds": 29.9,
+      "nativeMeanSeconds": 39,
+      "winner": "tie"
+    },
+    {
+      "id": "forms",
+      "fsbSuccess": 12,
+      "nativeSuccess": 12,
+      "trials": 12,
+      "fsbMeanSeconds": 32.6,
+      "nativeMeanSeconds": 53.3,
+      "winner": "fsb"
+    },
+    {
+      "id": "dynamic",
+      "fsbSuccess": 12,
+      "nativeSuccess": 9,
+      "trials": 12,
+      "fsbMeanSeconds": 23.2,
+      "nativeMeanSeconds": 40.3,
+      "winner": "fsb"
+    },
+    {
+      "id": "signed-in",
+      "fsbSuccess": 12,
+      "nativeSuccess": 12,
+      "trials": 12,
+      "fsbMeanSeconds": 23.5,
+      "nativeMeanSeconds": 19.5,
+      "winner": "tie"
+    }
+  ],
+  "nativeWin": {
+    "taskId": "T19",
+    "nativeMeanSeconds": 13.7,
+    "fsbMeanSeconds": 24.5
+  },
+  "t01": {
+    "taskId": "T01",
+    "trials": 3,
+    "partial": 0.625,
+    "zoom": 0.5
+  },
+  "t13": {
+    "taskId": "T13",
+    "trials": 3,
+    "partial": 0.76,
+    "pagesReadClaim": 10,
+    "noFailureTrials": 2
+  },
+  "t08": {
+    "taskId": "T08",
+    "dollars": 20,
+    "percent": 0.15
+  },
+  "t16": {
+    "taskId": "T16"
+  },
+  "t18": {
+    "taskId": "T18",
+    "actionsPerTrial": 3
+  },
+  "timeSplit": {
+    "runs": 84,
+    "model": 0.79,
+    "browserTools": 0.2,
+    "other": 0.01
+  },
+  "mind2webByDifficulty": [
+    {
+      "id": "easy",
+      "passed": 78,
+      "total": 80
+    },
+    {
+      "id": "medium",
+      "passed": 133,
+      "total": 141
+    },
+    {
+      "id": "hard",
+      "passed": 66,
+      "total": 79
+    }
+  ]
+}

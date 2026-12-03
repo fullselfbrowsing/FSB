@@ -13,6 +13,8 @@ import {
 import { Meta, Title } from '@angular/platform-browser';
 
 import { CAPABILITY_ROW_1, CAPABILITY_ROW_2, type CapabilityApp } from '../../core/capabilities/capability-apps';
+import { pageSchema } from '../../core/seo/page-schema';
+import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { APP_VERSION } from '../../core/seo/version';
 
@@ -38,6 +40,7 @@ interface ReleaseEntry {
   styleUrl: './release-notes-page.component.scss',
 })
 export class ReleaseNotesPageComponent implements OnInit, OnDestroy {
+  private readonly pageJsonLd = inject(PageJsonLdService);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly renderer = inject(Renderer2);
@@ -85,12 +88,17 @@ export class ReleaseNotesPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const t = $localize`:@@releaseNotes.meta.title:FSB - Release notes`;
-    const d = $localize`:@@releaseNotes.meta.description:Every FSB release, illustrated: delegated agent runtimes, the toolbar activity icon, multi-agent tab ownership, the MCP bridge, and the capability catalog, back to the first Chrome-extension prototype.`;
+    const t = $localize`:@@releaseNotes.meta.title:FSB release notes | Chrome extension and MCP updates`;
+    const d = $localize`:@@releaseNotes.meta.description:Explore FSB releases and see how browser actions, the MCP bridge, multi-agent tab control and the extension interface have changed over time.`;
     this.applyMeta(t, d, url);
+    this.pageJsonLd.set('release-notes-page', {
+      '@context': 'https://schema.org',
+      ...pageSchema(this.localeId, ROUTE_PATH, t, d),
+    });
   }
 
   ngOnDestroy(): void {
+    this.pageJsonLd.remove('release-notes-page');
     clearTimeout(this.swapTimer);
   }
 

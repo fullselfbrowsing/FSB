@@ -34,6 +34,7 @@ import { Title, Meta } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 
+import { clearPublicHead } from '../../core/seo/locale-seo';
 import { APP_VERSION } from '../../core/seo/version';
 import { GitHubStatsService } from '../../core/stats/github-stats.service';
 import {
@@ -196,6 +197,10 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   get isViewRenderable(): boolean {
     return this.viewState.kind === 'ready' ||
       this.viewState.kind === 'partial';
+  }
+
+  get headlinePending(): boolean {
+    return this.sourceStates['fsb-headline'].kind === 'loading' && !this.latestFsbHeadline;
   }
 
   get hasFsbHeadlineSnapshot(): boolean {
@@ -482,11 +487,7 @@ export class StatsPageComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     // Runs on server + browser. Static head-only work: metadata + robots noindex.
     this.title.setTitle($localize`:@@stats.meta.title:FSB · Stats`);
-    this.doc.head
-      .querySelectorAll(
-        'link[rel="canonical"], link[rel="alternate"], script[data-ld], meta[property^="og:"], meta[name^="twitter:"]'
-      )
-      .forEach((node) => node.remove());
+    clearPublicHead(this.doc);
     this.meta.updateTag({
       name: 'description',
       content: $localize`:@@stats.meta.description:Live aggregate adoption, usage, and repository signals for FSB.`,

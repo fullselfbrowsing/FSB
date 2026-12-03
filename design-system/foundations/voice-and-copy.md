@@ -4,7 +4,7 @@ Confident, technical, specific. Make a claim, then back it.
 
 ## Rules
 
-- Introduce FSB through the calling agent, the browser profile, and an observable result. Explain setup or consent at the step that uses it. [Decision 0023](../decisions/0023-browser-harness-copy.md).
+- Introduce FSB through the calling agent, the browser profile, and an observable result. Explain setup or consent at the step that uses it. [Decision 0024](../decisions/0024-browser-harness-copy.md).
 
 - **Declarative confidence.** Short, certain claims. *"Better than all of them. Without vision."*
 - **Benefit first, proof second.** Pair each claim with a mechanism or a number, and take the number from its source of truth:

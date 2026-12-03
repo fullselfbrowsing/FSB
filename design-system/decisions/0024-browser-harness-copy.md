@@ -1,4 +1,4 @@
-# 0023. Introduce FSB as the browser harness for an AI agent
+# 0024. Introduce FSB as the browser harness for an AI agent
 
 - Status: Accepted
 - Date: 2026-12-02
@@ -21,4 +21,4 @@ The quick starts share a checkable first task. Package-specific installation, re
 
 ## Evidence
 
-[GitHub quick start](../../README.md) · [MCP quick start](../../mcp/README.md) · [Agents walkthrough](../../showcase/angular/src/app/pages/agents/agents-page.component.html)
+[GitHub quick start](../../README.md) · [MCP quick start](../../mcp/README.md) · [Showcase Home](../../showcase/angular/src/app/pages/home/home-page.component.html)

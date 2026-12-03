@@ -14,7 +14,7 @@ License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE
 
 > Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.
 
-On the [About page](https://full-selfbrowsing.com/about), the heading reads **FSB Demo: AI Browser Automation in Chrome**. Its [watch link](https://www.youtube.com/watch?v=osNHSquClo0) comes from the trailer article. [Interactive walkthrough](https://full-selfbrowsing.com/agents#walkthrough)
+On the [About page](https://full-selfbrowsing.com/about), the heading reads **FSB Demo: AI Browser Automation in Chrome**. Its [watch link](https://www.youtube.com/watch?v=osNHSquClo0) comes from the trailer article. [First-task walkthrough](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task)
 
 ## How a task moves through FSB
 
@@ -70,7 +70,8 @@ FSB: AI-reviewed result (277/300). Other values are transcribed from the leaderb
 ## Docs
 
 - [About](https://full-selfbrowsing.com/about): The official FSB trailer, an interactive knowledge graph of FSB's site intelligence, and a categorized library of the browser actions FSB exposes to agents.
-- [Connect an agent](https://full-selfbrowsing.com/agents#walkthrough): Choose a client, connect the browser, and try the demo-trailer task.
+- [Connect an agent](https://full-selfbrowsing.com/#works-with): Find supported agents and install commands on Home.
+- [Blog](https://full-selfbrowsing.com/blog): Research and field notes on browser automation.
 - [Support](https://full-selfbrowsing.com/support): Setup guides, MCP configuration, troubleshooting, and GitHub issues.
 - [Release notes](https://full-selfbrowsing.com/release-notes): Versioned feature summaries.
 - [Privacy](https://full-selfbrowsing.com/privacy): How FSB handles your data -- API keys encrypted in Chrome local storage, opt-out anonymous usage telemetry for aggregate public stats only, automation runs locally in your browser.

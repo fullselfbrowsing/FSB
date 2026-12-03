@@ -1,0 +1,38 @@
+{
+  "published": "2026-12-02",
+  "readingMinutes": 4,
+  "sources": {
+    "primary": "https://github.com/fullselfbrowsing/FSB/commit/10a9621a7",
+    "bsl": "https://github.com/fullselfbrowsing/FSB/commit/d002ecbef",
+    "license": "https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE",
+    "medium": "https://medium.com/@GregShevchenko/we-measured-our-own-browser-mcp-43568e383292",
+    "receipts": "https://github.com/g-shevchenko/mcp-token-savers/blob/HEAD/act-receipts/README.md",
+    "fuse": "https://github.com/fusengine/fuse-browser/blob/main/ROADMAP.md",
+    "banner": "https://github.com/BannerBye/BannerBye/blob/HEAD/src/lib/cmp/trustarc.ts",
+    "list": "https://github.com/26medias/awesome-ai-repos/blob/HEAD/domains/browser.md"
+  },
+  "timeline": [
+    {
+      "id": "first",
+      "license": "MIT",
+      "date": null
+    },
+    {
+      "id": "bsl",
+      "license": "BSL 1.1",
+      "date": "2026-03-29"
+    },
+    {
+      "id": "mit-return",
+      "license": "MIT",
+      "date": "2026-08-23"
+    }
+  ],
+  "changeDate": "2028-03-29",
+  "rows": [
+    "production",
+    "fork",
+    "redistribution",
+    "change"
+  ]
+}

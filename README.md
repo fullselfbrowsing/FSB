@@ -4,7 +4,7 @@
 
 **FSB gives your AI agent tools to work in the browser you’re already signed into.** Connect it through the Model Context Protocol (MCP). Your agent can open a tab, read a page, click a control, and bring the result back to your conversation.
 
-<a href="https://full-selfbrowsing.com/agents#walkthrough">
+<a href="https://full-selfbrowsing.com/#works-with">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/agent-browser-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/agent-browser-light.svg">
@@ -12,7 +12,7 @@
   </picture>
 </a>
 
-[Connect your agent](#connect-your-agent) · [Try the walkthrough](https://full-selfbrowsing.com/agents#walkthrough) · [Browse the guides](docs/README.md) · [Benchmark](#benchmark)
+[Connect your agent](#connect-your-agent) · [See supported agents](https://full-selfbrowsing.com/#works-with) · [Browse the guides](docs/README.md) · [Benchmark](#benchmark)
 
 <a id="quick-start"></a>
 <a id="prerequisites"></a>

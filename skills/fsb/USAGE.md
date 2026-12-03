@@ -35,7 +35,7 @@ offers FSB tools. Cloud clients need a connector that can reach the server.
 
 ## Try it
 
-[Interactive walkthrough](https://full-selfbrowsing.com/agents#walkthrough).
+[First-task walkthrough](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task).
 
 - "Open FSB's About page in a new tab. Find the demo trailer and give me its title and YouTube link."
 - "In my work browser profile, open the invoice list and tell me the latest invoice date."

@@ -9,13 +9,18 @@ import {
   PLATFORM_ID,
   Renderer2,
   ViewChild,
+  afterNextRender,
   inject,
+  signal,
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
 import { APP_VERSION } from '../../core/seo/version';
+import { pageSchema } from '../../core/seo/page-schema';
+import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
+import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
 
 type PackageManager = 'pnpm' | 'npm';
@@ -82,8 +87,11 @@ const CLI_CODE_HTML = `<span class="pr">$</span> lattice --help
   styleUrl: './lattice-page.component.scss',
 })
 export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
+  readonly orbAnimating = signal(false);
+  @ViewChild('orb') private orb?: ElementRef<HTMLImageElement>;
   @ViewChild('pageRoot') private pageRoot?: ElementRef<HTMLElement>;
 
+  private readonly pageJsonLd = inject(PageJsonLdService);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly renderer = inject(Renderer2);
@@ -97,6 +105,7 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly resolveCodeHtml = RESOLVE_CODE_HTML;
   readonly cliCodeHtml = CLI_CODE_HTML;
   readonly appVersion = APP_VERSION;
+  readonly footerPosts = FOOTER_POSTS;
 
   pkg: PackageManager = 'pnpm';
   activeSection: LatticeSection = 'install';
@@ -126,12 +135,20 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
       : 'pnpm add -g @full-self-browsing/lattice-cli';
   }
 
+  constructor() {
+    afterNextRender(() => {
+      // Wait for the first frame even when it was fetched before hydration.
+      const animate = () => this.orbAnimating.set(true);
+      this.orb?.nativeElement.decode().then(animate, animate);
+    });
+  }
+
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const t = $localize`:@@lattice.meta.title:Lattice - Capability Runtime SDK`;
-    const d = $localize`:@@lattice.meta.description:Lattice is the capability runtime SDK for multimodal AI applications: typed outputs, inspectable plans, provider routing, artifacts, tools, audit receipts, and replay-friendly records.`;
+    const t = $localize`:@@lattice.meta.title:Lattice | Capability runtime SDK for AI apps`;
+    const d = $localize`:@@lattice.meta.description:Lattice helps multimodal AI apps route requests to providers, run tools and inspect execution plans. Explore typed outputs, artifacts and audit receipts.`;
     this.applyMeta(t, d, url);
-    this.injectLatticeJsonLd();
+    this.injectLatticeJsonLd(t, d);
     this.queueScrollSpySetup();
   }
 
@@ -141,6 +158,7 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.pageJsonLd.remove('lattice-page');
     if (this.copyTimer !== undefined && this.browser) {
       window.clearTimeout(this.copyTimer);
       this.copyTimer = undefined;
@@ -180,7 +198,6 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private applyMeta(t: string, d: string, url: string): void {
-    this.meta.removeTag('name="robots"');
     this.title.setTitle(t);
     this.meta.updateTag({ name: 'description', content: d });
     this.meta.updateTag({ property: 'og:title', content: t });
@@ -200,12 +217,8 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
     emitLocaleHead(this.renderer, this.doc, this.localeId, ROUTE_PATH);
   }
 
-  private injectLatticeJsonLd(): void {
-    if (this.doc.head.querySelector('script[data-ld="lattice-page"]')) {
-      return;
-    }
-    const payload = {
-      '@context': 'https://schema.org',
+  private injectLatticeJsonLd(title: string, description: string): void {
+    const entity = {
       '@type': 'SoftwareApplication',
       '@id': `${HOST}/lattice#lattice-sdk`,
       name: 'Lattice',
@@ -217,13 +230,14 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       publisher: { '@id': `${HOST}/#org` },
     };
-    const json = JSON.stringify(payload).replace(/</g, '\\u003c');
-    const script = this.renderer.createElement('script') as HTMLScriptElement;
-    this.renderer.setAttribute(script, 'type', 'application/ld+json');
-    this.renderer.setAttribute(script, 'data-ld', 'lattice-page');
-    const text = this.renderer.createText(json);
-    this.renderer.appendChild(script, text);
-    this.renderer.appendChild(this.doc.head, script);
+    const page = pageSchema(this.localeId, ROUTE_PATH, title, description);
+    this.pageJsonLd.set('lattice-page', {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { ...page, mainEntity: { '@id': entity['@id'] } },
+        { ...entity, mainEntityOfPage: { '@id': page['@id'] } },
+      ],
+    });
   }
 
   private setupScrollSpy(): void {

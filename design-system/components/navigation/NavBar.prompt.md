@@ -3,7 +3,7 @@ Brackets the top of every site page. 64px tall, blurred translucent surface, hai
 ```jsx
 <NavBar
   active="Home"
-  links={[{ label: 'Home', href: '/' }, { label: 'About', href: '/about' }, { label: 'Agents', href: '/agents' }]}
+  links={[{ label: 'Home', href: '/' }, { label: 'About', href: '/about' }, { label: 'Support', href: '/support' }]}
 />
 ```
 

@@ -2,7 +2,7 @@
 
 **FSB gives your AI agent tools to work in the browser you’re already signed into.** The client’s model chooses the actions. This local Model Context Protocol server connects those calls to the FSB extension, which reads and acts on the page. Your agent gets the page’s text, links, and action results in the same conversation.
 
-[Interactive walkthrough](https://full-selfbrowsing.com/agents#walkthrough) · [Client directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Browser tool reference](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
+[Try your first task](#try-your-first-task) · [Client directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Browser tool reference](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
 
 <a id="what-it-is"></a>
 <a id="whats-new-in-v0950"></a>

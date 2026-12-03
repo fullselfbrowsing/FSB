@@ -1,25 +1,122 @@
 <!-- Depth page: each section is a plane along the z axis (layout/depth). -->
 <div class="fsb-depth-root" appDepthStage [depthTilt]="tiltSelector" (depthActive)="onDepthActive($event)">
 <div class="fsb-depth" data-depth-stage tabindex="0" role="region" i18n-aria-label="@@home.depth.aria" aria-label="FSB home. Scroll, swipe or use the arrow keys to move between sections.">
-  <div class="fsb-depth-ambient fsb-ambient-dots" data-depth-ambient="1,1" aria-hidden="true"></div>
+  <div class="fsb-depth-ambient fsb-ambient-dots" data-depth-ambient="2,2" aria-hidden="true"></div>
 
-  <!-- Hero -->
-  <div class="fsb-depth-layer" data-full style="z-index: 60">
+  <!-- Intro: an agent, FSB, and the reader's own browser -->
+  <div class="fsb-depth-layer" style="z-index: 60">
     <div class="fsb-depth-fit">
-      <section class="hero">
-        <div class="fsb-depth-fade" data-di="0" data-dfade>
-          <div class="hero-bg"></div>
-        </div>
-        <div class="hero-content">
-          <h1 data-di="0" i18n="@@home.hero.title"><span [attr.translate]="'no'">Full <span class="highlight">Self</span>-Browsing</span></h1>
-          <p class="hero-subtitle" data-di="0.35" i18n="@@home.hero.subtitle">AI-powered browser automation through natural language and connected AI agents. Built for the future of autonomous browsing.</p>
-          <div class="hero-actions" data-di="0.7">
+      <section class="agents-hero">
+        <div class="container">
+          <div class="agents-hero-badge reveal" data-di="0" (mouseenter)="onTokenEnter()" (mouseleave)="onTokenLeave()">
+            <span class="agents-hero-mark" [class.is-morphing]="tokenMorphing" aria-hidden="true">
+              <span class="ag-glyph" [style.--ag-logo]="logoMask(markFile)"></span>
+            </span>
+            <span><span [attr.translate]="'no'" class="agents-hero-morph" aria-hidden="true" [style.--n]="currentToken.length">{{ currentToken }}</span><span class="sr-only" [attr.translate]="'no'">{{ markToken }}</span>&nbsp;<ng-container i18n="@@agents.hero.badge">Ready</ng-container></span>
+            <span class="agents-hero-dot" aria-hidden="true"></span>
+          </div>
+          <h1 class="reveal delay-1" data-di="0.22" i18n="@@agents.hero.title">
+            Give your agent a real <span class="text-orange">browser</span>.
+          </h1>
+          <p class="agents-hero-subtitle reveal delay-2" data-di="0.44" i18n="@@agents.hero.subtitle">
+            Always-on agents like <span [attr.translate]="'no'">Grok Bot</span>, <span [attr.translate]="'no'">Muse</span>, and <span [attr.translate]="'no'">Dots</span> ship with a cloud computer. <span [attr.translate]="'no'">FSB</span> hands them yours: the <span [attr.translate]="'no'">Chrome</span> you are already signed into, 71 <span [attr.translate]="'no'">MCP</span> tools, and a verified result after every action.
+          </p>
+          <div class="agents-hero-actions reveal delay-3" data-di="0.66">
             <a [href]="storeUrl" target="_blank" rel="noopener" class="btn btn-primary" i18n="@@home.hero.cta.getStarted">
               <i [class]="'fa-brands ' + browserIconClass"></i> Get Started
             </a>
-            <a routerLink="/about" class="btn btn-outline" i18n="@@home.hero.cta.seeAction">
+            <a routerLink="/about" class="btn btn-secondary" i18n="@@home.hero.cta.seeAction">
               <i class="fa-solid fa-play"></i> See it in Action
             </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Flow strip: agent -> FSB -> the reader's browser -->
+      <div class="ag-flow-wrap reveal delay-3" data-di="0.9">
+        <div class="ag-flow" role="group" aria-label="How an agent drives FSB" i18n-aria-label="@@agents.flow.aria" (mouseenter)="onTokenEnter()" (mouseleave)="onTokenLeave()">
+          <div class="ag-node">
+            <div class="ag-node-box">
+              <span class="agents-hero-mark" [class.is-morphing]="tokenMorphing" aria-hidden="true">
+                <span class="ag-glyph" [style.--ag-logo]="logoMask(markFile)"></span>
+              </span>
+            </div>
+            <span class="ag-node-label" i18n="@@agents.flow.agent.label"><span [attr.translate]="'no'" aria-hidden="true">{{ currentToken }}</span><span class="sr-only" [attr.translate]="'no'">{{ markToken }}</span> thinks</span>
+          </div>
+          <div class="ag-wire"></div>
+          <div class="ag-node ag-node-core">
+            <div class="ag-node-box">
+              <span class="fsb-mark fsb-highlight-wordmark" role="img" aria-label="FSB" i18n-aria-label="@@agents.flow.core.aria" [attr.translate]="'no'">
+                <span class="fsb-row" aria-hidden="true">
+                  <span class="fsb-f"></span>
+                  <span class="fsb-s"></span>
+                  <svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true">
+                    <path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path>
+                  </svg>
+                </span>
+              </span>
+            </div>
+            <span class="ag-node-label" i18n="@@agents.flow.core.label">Reads · Acts · Verifies</span>
+          </div>
+          <div class="ag-wire"></div>
+          <div class="ag-node">
+            <div class="ag-node-box"><i [class]="'fa-brands ' + browserIconClass" aria-hidden="true"></i></div>
+            <span class="ag-node-label" i18n="@@agents.flow.browser.label">Browser</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Works with the agents you already run -->
+  <div class="fsb-depth-layer" style="z-index: 59">
+    <div class="fsb-depth-fit">
+      <section class="section agents-with" id="works-with">
+        <div class="container">
+          <div class="section-header reveal" data-di="0">
+            <h2 i18n="@@agents.with.title">Works with the agents <span class="text-orange">you already run</span></h2>
+            <p i18n="@@agents.with.subtitle">Connect <span [attr.translate]="'no'">Codex</span>, <span [attr.translate]="'no'">Claude Code</span>, <span [attr.translate]="'no'">Cursor</span>, <span [attr.translate]="'no'">OpenClaw</span>, <span [attr.translate]="'no'">Hermes</span>, or another <span [attr.translate]="'no'">MCP</span> host to <span [attr.translate]="'no'">FSB</span>. Install the <span [attr.translate]="'no'">Chrome</span> extension, connect the <span [attr.translate]="'no'">MCP</span> bridge, and run <code [attr.translate]="'no'">doctor</code> to verify access to your real browser session.</p>
+          </div>
+          <div class="ag-featured">
+            @for (agent of featuredAgents; track agent.id) {
+              <article class="ag-agent reveal" [class]="'delay-' + ($index + 1)" [attr.data-di]="(30 + $index * 10) / 100">
+                <div class="ag-agent-head">
+                  <span class="ag-agent-mark" aria-hidden="true">
+                    <span class="ag-glyph" [style.--ag-logo]="logoMask(agent.logo)"></span>
+                  </span>
+                  <span class="ag-agent-maker" [attr.translate]="'no'">{{ agent.maker }}</span>
+                </div>
+                <h3 [attr.translate]="'no'">{{ agent.name }}</h3>
+                @switch (agent.id) {
+                  @case ('grok') {
+                    <p i18n="@@agents.with.agent.grok.desc">Persistent, named Bots on their own cloud computer. Give one <span [attr.translate]="'no'">FSB</span> and it works inside the <span [attr.translate]="'no'">Chrome</span> you are signed into instead of a blank sandbox.</p>
+                  }
+                  @case ('muse') {
+                    <p i18n="@@agents.with.agent.muse.desc"><span [attr.translate]="'no'">Meta</span>&#39;s personal agent, and <span [attr.translate]="'no'">Muse Code</span> in the terminal. Point either at <span [attr.translate]="'no'">FSB</span> and the browsing happens on your machine, where your accounts already live.</p>
+                  }
+                  @case ('dots') {
+                    <p i18n="@@agents.with.agent.dots.desc">Always-on agents that keep working after you close the tab. <span [attr.translate]="'no'">FSB</span> joins a dot&#39;s toolset like any other <span [attr.translate]="'no'">MCP</span> server, with every browser action verified.</p>
+                  }
+                }
+                <div class="ag-agent-foot">
+                  <i class="fa-solid fa-plug" aria-hidden="true"></i>
+                  <span i18n="@@agents.with.agent.foot">via <span [attr.translate]="'no'">MCP</span> · 71 tools</span>
+                </div>
+              </article>
+            }
+          </div>
+          <div class="ag-more reveal delay-3" data-di="0.6">
+            <span class="ag-more-label" i18n="@@agents.with.more.label">Also at home in</span>
+            @for (chip of hostChips; track chip.name) {
+              <span class="ag-chip">
+                <span class="ag-glyph" [style.--ag-logo]="logoMask(chip.logo)" aria-hidden="true"></span>
+                <span [attr.translate]="'no'">{{ chip.name }}</span>
+              </span>
+            }
+            <span class="ag-chip ag-chip-muted">
+              <i class="fa-solid fa-plus" aria-hidden="true"></i>
+              <span i18n="@@agents.with.more.count">21 hosts · any <span [attr.translate]="'no'">MCP</span> client</span>
+            </span>
           </div>
         </div>
       </section>
@@ -27,7 +124,7 @@
   </div>
 
   <!-- Features: Online-Mind2Web leaderboard -->
-  <div class="fsb-depth-layer" style="z-index: 59">
+  <div class="fsb-depth-layer" style="z-index: 58">
     <div class="fsb-depth-fit">
       <section class="features section" id="features">
         <div class="container">
@@ -94,51 +191,6 @@
                 <span class="lb-tagline" i18n="@@home.features.benchmark.tagline">It only gets better</span>
                 <span class="lb-wink" role="img" i18n-aria-label="@@home.features.benchmark.wink" aria-label="wink">;)</span>
               </p>
-            </div>
-          </div>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <!-- Beyond Vision: Competitor Comparison -->
-  <div class="fsb-depth-layer" style="z-index: 58">
-    <div class="fsb-depth-fit">
-      <section class="comparison section" id="comparison">
-        <div class="container">
-          <div class="section-header reveal" data-di="0">
-            <h2 i18n="@@home.comparison.title">Better Than All of Them. <span class="highlight">Without Vision.</span></h2>
-            <p i18n="@@home.comparison.subtitle"><span [attr.translate]="'no'">Project Mariner</span>, <span [attr.translate]="'no'">Claude Computer Use</span>, <span [attr.translate]="'no'">OpenAI Operator</span>, <span [attr.translate]="'no'">OpenClaw</span>. They all rely on vision to understand the page. <span [attr.translate]="'no'">FSB</span> reads the actual DOM. No vision needed. Faster. Cheaper. More accurate.</p>
-          </div>
-
-          <div class="competitors-row reveal">
-            <div class="competitor-card" data-di="0.3">
-              <div class="competitor-logo">
-                <img src="/assets/providers/google.png" alt="Google" width="36" height="36" loading="lazy" decoding="async" fetchpriority="low" i18n-alt="@@home.comparison.competitor.mariner.logo.alt">
-              </div>
-              <h4 i18n="@@home.comparison.competitor.mariner" [attr.translate]="'no'">Project Mariner</h4>
-              <span class="competitor-tag" i18n="@@home.comparison.competitor.tag.vision"><i class="fa-solid fa-eye"></i> Vision</span>
-            </div>
-            <div class="competitor-card" data-di="0.4">
-              <div class="competitor-logo">
-                <img src="/assets/providers/anthropic.webp" alt="Anthropic" width="36" height="36" loading="lazy" decoding="async" fetchpriority="low" i18n-alt="@@home.comparison.competitor.computerUse.logo.alt">
-              </div>
-              <h4 i18n="@@home.comparison.competitor.computerUse" [attr.translate]="'no'">Computer Use</h4>
-              <span class="competitor-tag" i18n="@@home.comparison.competitor.tag.vision"><i class="fa-solid fa-eye"></i> Vision</span>
-            </div>
-            <div class="competitor-card" data-di="0.5">
-              <div class="competitor-logo">
-                <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.282 9.821a5.985 5.985 0 0 0-.516-4.91 6.046 6.046 0 0 0-6.51-2.9A6.065 6.065 0 0 0 4.981 4.18a5.985 5.985 0 0 0-3.998 2.9 6.046 6.046 0 0 0 .743 7.097 5.98 5.98 0 0 0 .51 4.911 6.051 6.051 0 0 0 6.515 2.9A5.985 5.985 0 0 0 13.26 24a6.056 6.056 0 0 0 5.772-4.206 5.99 5.99 0 0 0 3.997-2.9 6.056 6.056 0 0 0-.747-7.073zM13.26 22.43a4.476 4.476 0 0 1-2.876-1.04l.141-.081 4.779-2.758a.795.795 0 0 0 .392-.681v-6.737l2.02 1.168a.071.071 0 0 1 .038.052v5.583a4.504 4.504 0 0 1-4.494 4.494zM3.6 18.304a4.47 4.47 0 0 1-.535-3.014l.142.085 4.783 2.759a.771.771 0 0 0 .78 0l5.843-3.369v2.332a.08.08 0 0 1-.033.062L9.74 19.95a4.5 4.5 0 0 1-6.14-1.646zM2.34 7.896a4.485 4.485 0 0 1 2.366-1.973V11.6a.766.766 0 0 0 .388.676l5.815 3.355-2.02 1.168a.076.076 0 0 1-.071.005l-4.83-2.786A4.504 4.504 0 0 1 2.34 7.872zm16.597 3.855l-5.833-3.387L15.119 7.2a.076.076 0 0 1 .071-.006l4.83 2.791a4.494 4.494 0 0 1-.676 8.105v-5.678a.79.79 0 0 0-.407-.661zm2.01-3.023l-.141-.085-4.774-2.782a.776.776 0 0 0-.785 0L9.409 9.23V6.897a.066.066 0 0 1 .028-.061l4.83-2.787a4.5 4.5 0 0 1 6.68 4.66zm-12.64 4.135l-2.02-1.164a.08.08 0 0 1-.038-.057V6.075a4.5 4.5 0 0 1 7.375-3.453l-.142.08L8.704 5.46a.795.795 0 0 0-.393.681zm1.097-2.365l2.602-1.5 2.607 1.5v2.999l-2.597 1.5-2.607-1.5z"/></svg>
-              </div>
-              <h4 i18n="@@home.comparison.competitor.operator" [attr.translate]="'no'">Operator</h4>
-              <span class="competitor-tag" i18n="@@home.comparison.competitor.tag.vision"><i class="fa-solid fa-eye"></i> Vision</span>
-            </div>
-            <div class="competitor-card" data-di="0.6">
-              <div class="competitor-logo">
-                <img src="/assets/providers/openclaw.svg" alt="OpenClaw" width="36" height="36" loading="lazy" decoding="async" fetchpriority="low" i18n-alt="@@home.comparison.competitor.openclaw.logo.alt">
-              </div>
-              <h4 i18n="@@home.comparison.competitor.openclaw" [attr.translate]="'no'">OpenClaw</h4>
-              <span class="competitor-tag" i18n="@@home.comparison.competitor.tag.vision"><i class="fa-solid fa-eye"></i> Vision</span>
             </div>
           </div>
         </div>
@@ -285,226 +337,38 @@
     </div>
   </div>
 
-  <!-- Engine: MCP, Agent CLI, or your own key -->
+  <!-- Get started -->
   <div class="fsb-depth-layer" style="z-index: 55">
     <div class="fsb-depth-fit">
-      <section class="providers section" id="providers">
-        <div class="container">
-          <div class="section-header reveal" data-di="0">
-            <h2 i18n="@@home.engine.title">Any agent. Any model. <span class="highlight">One browser engine.</span></h2>
-            <p i18n="@@home.engine.subtitle"><span [attr.translate]="'no'">FSB</span> is the browser layer, not another chatbot. Whatever does the thinking, <span [attr.translate]="'no'">FSB</span> reads the page structure, takes the action, and verifies the result. Connect it three ways.</p>
-          </div>
-          <div class="eng reveal" data-di="0.35" [class.key-focus]="engKeyFocus" (mouseenter)="onEngEnter()" (mouseleave)="onEngLeave()" (focusin)="onEngFocusIn($event)" (focusout)="onEngFocusOut($event)" (keydown)="onEngKeyDown()">
-            <div class="eng-tabs" role="group" aria-label="Ways to run FSB" i18n-aria-label="@@home.engine.tabs.aria">
-              <button class="eng-tab" [class.on]="engMode === 'mcp'" type="button" (click)="pickEng('mcp')" [attr.aria-pressed]="engMode === 'mcp'">
-                <span class="eng-num">01</span>
-                <span class="eng-kind"><span [attr.translate]="'no'">{{ engMcpKind }}</span><span class="eng-rec" i18n="@@home.providers.badge.recommended">Recommended</span></span>
-                <span class="eng-tab-title" i18n="@@home.engine.mcp.title">Your agent drives <span [attr.translate]="'no'">FSB</span></span>
-                <span class="eng-tab-meta" i18n="@@home.engine.mcp.meta">71 tools · no API key</span>
-              </button>
-              <button class="eng-tab" [class.on]="engMode === 'cli'" type="button" (click)="pickEng('cli')" [attr.aria-pressed]="engMode === 'cli'">
-                <span class="eng-num">02</span>
-                <span class="eng-kind"><span i18n="@@home.engine.cli.kind">Agent <span [attr.translate]="'no'">CLI</span></span></span>
-                <span class="eng-tab-title" i18n="@@home.engine.cli.title">Run on the plan you already pay for</span>
-                <span class="eng-tab-meta" [attr.translate]="'no'">{{ engCliMeta }}</span>
-              </button>
-              <button class="eng-tab" [class.on]="engMode === 'byok'" type="button" (click)="pickEng('byok')" [attr.aria-pressed]="engMode === 'byok'">
-                <span class="eng-num">03</span>
-                <span class="eng-kind" i18n="@@home.engine.byok.kind">Your own key</span>
-                <span class="eng-tab-title" i18n="@@home.engine.byok.title">Standalone, with any model</span>
-                <span class="eng-tab-meta" i18n="@@home.engine.byok.meta">7 providers · local or hosted</span>
-              </button>
-              <div class="eng-tabs-foot" i18n="@@home.engine.tabs.foot">Set up one path now and add the others anytime from Settings. They share the same engine, site guides, and memory.</div>
+      <section class="section agents-cta">
+        <div class="container" data-di="0">
+          <div class="agents-cta-band reveal">
+            <div class="agents-cta-logos" aria-hidden="true">
+              @for (logo of ctaLogos; track logo) {
+                <span class="ag-glyph" [style.--ag-logo]="logoMask(logo)"></span>
+              }
             </div>
-            <div class="eng-stage" [class.leaving]="engLeaving">
-              <div class="eng-panel" [class.is-active]="engMode === 'mcp'" [attr.aria-hidden]="engMode === 'mcp' ? null : 'true'" [attr.inert]="engMode === 'mcp' ? null : ''">
-                <div class="eng-flow">
-                  <div class="eng-node">
-                    <div class="eng-node-box eng-node-glyphs">
-                      @for (glyph of engGlyphs.mcp; track glyph) {
-                        <span class="install-glyph" [style.--install-logo]="logoMask(glyph)" aria-hidden="true"></span>
-                      }
-                    </div>
-                    <span class="eng-node-label" i18n="@@home.engine.flow.mcp.agent">Your agent thinks</span>
-                  </div>
-                  <div class="eng-wire"></div>
-                  <div class="eng-node eng-node-core">
-                    <div class="eng-node-box">
-                      <span class="fsb-mark fsb-highlight-wordmark" role="img" i18n-aria-label="@@home.comparison.fsb.name" aria-label="FSB" [attr.translate]="'no'">
-                        <span class="fsb-row" aria-hidden="true">
-                          <span class="fsb-f"></span>
-                          <span class="fsb-s"></span>
-                          <svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true">
-                            <path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path>
-                          </svg>
-                        </span>
-                      </span>
-                    </div>
-                    <span class="eng-node-label" i18n="@@home.engine.flow.core">Reads · Acts · Verifies</span>
-                  </div>
-                  <div class="eng-wire"></div>
-                  <div class="eng-node">
-                    <div class="eng-node-box"><i class="fa-solid fa-globe" aria-hidden="true"></i></div>
-                    <span class="eng-node-label" i18n="@@home.engine.flow.browser">Your browser</span>
-                  </div>
-                </div>
-                <h3 i18n="@@home.engine.mcp.title">Your agent drives <span [attr.translate]="'no'">FSB</span></h3>
-                <p class="eng-desc" i18n="@@home.engine.mcp.desc">Coding agents and <span [attr.translate]="'no'">MCP</span> clients call <span [attr.translate]="'no'">FSB</span>&#39;s tools directly. Your agent&#39;s own model does the reasoning, so there is no <span [attr.translate]="'no'">FSB</span> key to add and no second bill.</p>
-                <div class="eng-facts">
-                  <span class="eng-fact"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i><span i18n="@@home.engine.mcp.fact.tools">71 <span [attr.translate]="'no'">MCP</span> tools</span></span>
-                  <span class="eng-fact"><i class="fa-solid fa-terminal" aria-hidden="true"></i><span i18n="@@home.engine.mcp.fact.install">One-command install</span></span>
-                  <span class="eng-fact"><i class="fa-solid fa-key" aria-hidden="true"></i><span i18n="@@home.engine.mcp.fact.noKey">No API key</span></span>
-                </div>
-                <div class="eng-chips">
-                  @for (chip of engChips.mcp; track chip.name) {
-                    <span class="eng-chip">
-                      @if (chip.logo) {
-                        <span class="install-glyph" [style.--install-logo]="logoMask(chip.logo)" aria-hidden="true"></span>
-                      } @else {
-                        <i [class]="chip.icon" aria-hidden="true"></i>
-                      }
-                      <span [attr.translate]="'no'">{{ chip.name }}</span>
-                    </span>
-                  }
-                  <span class="eng-chip eng-chip-muted"><i class="fa-solid fa-plus" aria-hidden="true"></i><span i18n="@@home.engine.mcp.chip.any">Any <span [attr.translate]="'no'">MCP</span> client</span></span>
-                </div>
-              </div>
-              <div class="eng-panel" [class.is-active]="engMode === 'cli'" [attr.aria-hidden]="engMode === 'cli' ? null : 'true'" [attr.inert]="engMode === 'cli' ? null : ''">
-                <div class="eng-flow">
-                  <div class="eng-node">
-                    <div class="eng-node-box eng-node-glyphs">
-                      @for (glyph of engGlyphs.cli; track glyph) {
-                        <span class="install-glyph" [style.--install-logo]="logoMask(glyph)" aria-hidden="true"></span>
-                      }
-                    </div>
-                    <span class="eng-node-label" i18n="@@home.engine.flow.cli.agent">Your plan thinks</span>
-                  </div>
-                  <div class="eng-wire"></div>
-                  <div class="eng-node eng-node-core">
-                    <div class="eng-node-box">
-                      <span class="fsb-mark fsb-highlight-wordmark" role="img" i18n-aria-label="@@home.comparison.fsb.name" aria-label="FSB" [attr.translate]="'no'">
-                        <span class="fsb-row" aria-hidden="true">
-                          <span class="fsb-f"></span>
-                          <span class="fsb-s"></span>
-                          <svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true">
-                            <path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path>
-                          </svg>
-                        </span>
-                      </span>
-                    </div>
-                    <span class="eng-node-label" i18n="@@home.engine.flow.core">Reads · Acts · Verifies</span>
-                  </div>
-                  <div class="eng-wire"></div>
-                  <div class="eng-node">
-                    <div class="eng-node-box"><i class="fa-solid fa-globe" aria-hidden="true"></i></div>
-                    <span class="eng-node-label" i18n="@@home.engine.flow.browser">Your browser</span>
-                  </div>
-                </div>
-                <h3 i18n="@@home.engine.cli.title">Run on the plan you already pay for</h3>
-                <p class="eng-desc" i18n="@@home.engine.cli.desc">Give a task in the side panel and <span [attr.translate]="'no'">FSB</span> hands the reasoning to <span [attr.translate]="'no'">Claude Code</span> or <span [attr.translate]="'no'">Grok Build</span>, signed in with your existing account. <span [attr.translate]="'no'">FSB</span> never handles that credential.</p>
-                <div class="eng-facts">
-                  <span class="eng-fact"><i class="fa-solid fa-receipt" aria-hidden="true"></i><span i18n="@@home.engine.cli.fact.billing">Billed to your <span [attr.translate]="'no'">Claude</span> plan or <span [attr.translate]="'no'">SuperGrok</span></span></span>
-                  <span class="eng-fact"><i class="fa-solid fa-user-shield" aria-hidden="true"></i><span i18n="@@home.engine.cli.fact.noCredential">No credential shared</span></span>
-                </div>
-                <div class="eng-chips">
-                  @for (chip of engChips.cli; track chip.name) {
-                    <span class="eng-chip">
-                      @if (chip.logo) {
-                        <span class="install-glyph" [style.--install-logo]="logoMask(chip.logo)" aria-hidden="true"></span>
-                      } @else {
-                        <i [class]="chip.icon" aria-hidden="true"></i>
-                      }
-                      <span [attr.translate]="'no'">{{ chip.name }}</span>
-                    </span>
-                  }
-                </div>
-              </div>
-              <div class="eng-panel" [class.is-active]="engMode === 'byok'" [attr.aria-hidden]="engMode === 'byok' ? null : 'true'" [attr.inert]="engMode === 'byok' ? null : ''">
-                <div class="eng-flow">
-                  <div class="eng-node">
-                    <div class="eng-node-box eng-node-glyphs">
-                      @for (glyph of engGlyphs.byok; track glyph) {
-                        <span class="install-glyph" [style.--install-logo]="logoMask(glyph)" aria-hidden="true"></span>
-                      }
-                    </div>
-                    <span class="eng-node-label" i18n="@@home.engine.flow.byok.agent">Your model thinks</span>
-                  </div>
-                  <div class="eng-wire"></div>
-                  <div class="eng-node eng-node-core">
-                    <div class="eng-node-box">
-                      <span class="fsb-mark fsb-highlight-wordmark" role="img" i18n-aria-label="@@home.comparison.fsb.name" aria-label="FSB" [attr.translate]="'no'">
-                        <span class="fsb-row" aria-hidden="true">
-                          <span class="fsb-f"></span>
-                          <span class="fsb-s"></span>
-                          <svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true">
-                            <path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path>
-                          </svg>
-                        </span>
-                      </span>
-                    </div>
-                    <span class="eng-node-label" i18n="@@home.engine.flow.core">Reads · Acts · Verifies</span>
-                  </div>
-                  <div class="eng-wire"></div>
-                  <div class="eng-node">
-                    <div class="eng-node-box"><i class="fa-solid fa-globe" aria-hidden="true"></i></div>
-                    <span class="eng-node-label" i18n="@@home.engine.flow.browser">Your browser</span>
-                  </div>
-                </div>
-                <h3 i18n="@@home.engine.byok.title">Standalone, with any model</h3>
-                <p class="eng-desc" i18n="@@home.engine.byok.desc">Chat with <span [attr.translate]="'no'">FSB</span> in the side panel using your own API key, or a local model with no key at all. Keys are encrypted and stay in your browser.</p>
-                <div class="eng-facts">
-                  <span class="eng-fact"><i class="fa-solid fa-list" aria-hidden="true"></i><span i18n="@@home.engine.byok.fact.models">Live model lists</span></span>
-                  <span class="eng-fact"><i class="fa-solid fa-lock" aria-hidden="true"></i><span i18n="@@home.engine.byok.fact.encrypted">Encrypted locally</span></span>
-                </div>
-                <div class="eng-chips">
-                  @for (chip of engChips.byok; track chip.name) {
-                    <span class="eng-chip">
-                      @if (chip.logo) {
-                        <span class="install-glyph" [style.--install-logo]="logoMask(chip.logo)" aria-hidden="true"></span>
-                      } @else {
-                        <i [class]="chip.icon" aria-hidden="true"></i>
-                      }
-                      <span [attr.translate]="'no'">{{ chip.name }}</span>
-                      @switch (chip.tag) {
-                        @case ('default') {
-                          <small i18n="@@home.engine.byok.tag.default">Default</small>
-                        }
-                        @case ('freeTier') {
-                          <small i18n="@@home.engine.byok.tag.freeTier">Free tier</small>
-                        }
-                        @case ('local') {
-                          <small i18n="@@home.engine.byok.tag.local">Local</small>
-                        }
-                      }
-                    </span>
-                  }
-                  <span class="eng-chip eng-chip-muted"><i class="fa-solid fa-code" aria-hidden="true"></i><span i18n="@@home.engine.byok.chip.any">Any <span [attr.translate]="'no'">OpenAI</span>-compatible endpoint</span></span>
-                </div>
-              </div>
+            <h2 i18n="@@agents.cta.title">Ship a real browser to your agent <span class="text-orange">today</span>.</h2>
+            <p i18n="@@agents.cta.body">Free, open source, <span [attr.translate]="'no'">MIT</span> licensed. Works with <span [attr.translate]="'no'">Grok Bot</span>, <span [attr.translate]="'no'">Muse</span>, <span [attr.translate]="'no'">Dots</span>, <span [attr.translate]="'no'">OpenClaw</span>, <span [attr.translate]="'no'">Hermes</span>, <span [attr.translate]="'no'">Claude Code</span>, <span [attr.translate]="'no'">Codex</span>, <span [attr.translate]="'no'">Cursor</span>, and any <span [attr.translate]="'no'">MCP</span> host.</p>
+            <div class="agents-cta-actions">
+              <a [href]="storeUrl" target="_blank" rel="noopener" class="btn btn-primary" i18n="@@agents.cta.installNow">
+                <i [class]="'fa-brands ' + browserIconClass"></i> Install now
+              </a>
+              <a [href]="githubRepo" target="_blank" rel="noopener" class="btn btn-secondary" i18n="@@agents.cta.seeSource">
+                <i class="fa-brands fa-github"></i> See source
+              </a>
+              <a href="https://clawhub.ai/lakshmanturlapati/full-selfbrowsing" target="_blank" rel="noopener" class="btn btn-ghost" i18n="@@agents.cta.addToAgent">
+                Add to your agent
+              </a>
             </div>
           </div>
-        </div>
-      </section>
-    </div>
-  </div>
-
-  <!-- Open Source CTA -->
-  <div class="fsb-depth-layer" style="z-index: 54">
-    <div class="fsb-depth-fit">
-      <section class="cta-section section">
-        <div class="container reveal">
-          <h2 data-di="0" i18n="@@home.cta.openSource.title">Open Source. <span [attr.translate]="'no'">MIT</span> Licensed. <span class="highlight">Built for Everyone.</span></h2>
-          <p data-di="0.18" i18n="@@home.cta.openSource.desc"><span [attr.translate]="'no'">FSB</span> is free and open source. Inspect the code, contribute features, or fork it for your own use.</p>
-          <a [href]="githubRepo" target="_blank" rel="noopener" class="btn btn-primary" data-di="0.36" i18n="@@home.cta.openSource.github">
-            <i class="fa-brands fa-github"></i> View on <span [attr.translate]="'no'">GitHub</span>
-          </a>
         </div>
       </section>
     </div>
   </div>
 
   <!-- Site index -->
-  <div class="fsb-depth-layer" data-full style="z-index: 53">
+  <div class="fsb-depth-layer" data-full data-scroll style="z-index: 54">
     <div class="fsb-depth-fit">
       <app-depth-end></app-depth-end>
     </div>

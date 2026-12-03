@@ -1,6 +1,6 @@
 # FSB guides
 
-FSB connects an AI agent to the browser profile you use. Start with the [interactive walkthrough](https://full-selfbrowsing.com/agents#walkthrough), then follow the guide for your task.
+FSB connects an AI agent to the browser profile you use. Start with the [agent setup guide](../README.md#connect-your-agent), then follow the guide for your task.
 
 | I want to… | Guide |
 | --- | --- |

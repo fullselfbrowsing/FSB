@@ -49,13 +49,19 @@ The Angular homepage uses those scripts for the interactive site-knowledge graph
 
 Static prerender currently covers:
 
-- `/`
+- `/` (supported agents and one-command setup)
 - `/about` (the demo trailer and its watch URL)
-- `/agents` (the client picker at `#walkthrough` and the example at `#first-task`)
 - `/release-notes`
 - `/sitemaps`
 - `/privacy`
 - `/support`
+- `/blog`
+- `/blog/fsb-is-mit`
+- `/blog/claude-code-real-chrome`
+- `/blog/action-receipts`
+- `/blog/webwright-real-sessions`
+- `/blog/why-fsb-runs-in-chrome`
+- `/blog/grok-bot-benchmark`
 
 Research product pages also prerender:
 
@@ -94,7 +100,7 @@ npm --prefix showcase/server ci
 npm --prefix showcase/server start
 ```
 
-It listens on port 3847 and creates `showcase/server/fsb-data.db` by default. Set `DB_PATH` to choose a different database. The server hosts the walkthrough and its About page. Browser tool calls travel through the MCP server on the agent’s own machine. [Local MCP connections](../mcp/docs/runtime.md)
+It listens on port 3847 and creates `showcase/server/fsb-data.db` by default. Set `DB_PATH` to choose a different database. The server hosts the home page and the About page with the demo trailer. Browser tool calls travel through the MCP server on the agent’s own machine. [Local MCP connections](../mcp/docs/runtime.md)
 
 The Express backend handles these requests.
 
@@ -120,4 +126,4 @@ curl -A GPTBot -s  https://full-selfbrowsing.com/llms.txt | head -5
 npm --prefix showcase/angular run smoke:crawler
 ```
 
-The [Agents walkthrough](https://full-selfbrowsing.com/agents#walkthrough) shares its expected answer with the About page through `trailer-video.json`. English crawler sources live in `angular/scripts/llms*.source.md`. The build adds localized summaries and writes the public text files. See the [documentation index](../docs/README.md) for the rest of FSB.
+The [first-task walkthrough](../mcp/README.md#try-your-first-task) reads the trailer title and watch link from the About page. English crawler sources live in `angular/scripts/llms*.source.md`. The build adds localized summaries and writes the public text files. See the [documentation index](../docs/README.md) for the rest of FSB.

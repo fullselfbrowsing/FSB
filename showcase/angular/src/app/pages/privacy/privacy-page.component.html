@@ -70,7 +70,9 @@
 
             <h2 data-depth-anchor="5" i18n="@@privacy.current.historyTitle">Policy history</h2>
             <p id="relay-non-persistence" class="policy-version-intro" i18n="@@privacy.current.legacy">The <a href="privacy#november-30-remote-dashboard">November 30 policy</a> explains how the retired remote dashboard and its live-preview relay handled data.</p>
-            <app-privacy-history-archive />
+            @defer (on immediate; hydrate on interaction) {
+              <app-privacy-history-archive />
+            }
 
           </div>
         </div>
@@ -79,7 +81,7 @@
   </div>
 
   <!-- Site index -->
-  <div class="fsb-depth-layer" data-full style="z-index: 58">
+  <div class="fsb-depth-layer" data-full data-scroll style="z-index: 58">
     <div class="fsb-depth-fit">
       <app-depth-end></app-depth-end>
     </div>

@@ -12,7 +12,7 @@ FSB gives your AI agent tools to work in the browser you’re already signed int
 
 Connect Claude Code, Codex, Cursor, or another MCP client to the browser profile you use. Your agent can open a task tab, find a heading or link, fill a form, and bring results back to your conversation. Direct MCP calls use your client’s model.
 
-Install FSB in your profile, run the local MCP installer for your client, and reload the client. Follow the interactive guide at https://full-selfbrowsing.com/agents#walkthrough. Try asking your agent to find the demo trailer on FSB’s About page and return its title and watch link.
+Install FSB in your profile, run the local MCP installer for your client, and reload the client. See supported agents at https://full-selfbrowsing.com/#works-with. Try asking your agent to find the demo trailer on FSB’s About page and return its title and watch link.
 
 FSB can also watch a page element for a change, look up app-specific capabilities, and show the steps in a recorded session. Page actions show a short description in the task tab.
 

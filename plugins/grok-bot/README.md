@@ -15,7 +15,7 @@ This package contains one `fsb` skill and one stdio MCP configuration. Install t
 Product demo: [v0.9.91 | Full Self-Browsing](https://www.youtube.com/watch?v=osNHSquClo0).
 
 
-Try “Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.” Bot uses the extension in its connected browser. [Walk through the task](https://full-selfbrowsing.com/agents#first-task) · [Check the plugin’s pinned MCP release](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
+Try “Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.” Bot uses the extension in its connected browser. [Walk through the task](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task) · [Check the plugin’s pinned MCP release](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
 
 ## Setup on Bot's computer
 
