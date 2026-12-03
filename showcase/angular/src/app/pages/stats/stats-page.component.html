@@ -64,10 +64,27 @@
         }
         @if (isViewRenderable) {
           <div class="chart-mount" [class.chart-mount-hidden]="selectedView === 'fsb-active-now'">
-            <canvas #chartCanvas role="img" [attr.aria-label]="chartAriaLabel"
-                    [attr.aria-describedby]="accessibleChartData.length ? 'stats-chart-data' : null">
-              <span>{{ chartAriaLabel }}</span>
-            </canvas>
+            @if (selectedView === 'fsb-popular-mcp' && popularLegend.length) {
+              <ul class="client-legend" aria-hidden="true" (mouseleave)="highlightSlice(null)">
+                @for (item of popularLegend; track item.label) {
+                  <li class="client-legend-item" [style.--client-color]="item.color" (mouseenter)="highlightSlice(item.index)">
+                    @if (item.mask) {
+                      <span class="client-legend-glyph" [style.--client-logo]="item.mask"></span>
+                    } @else {
+                      <span class="client-legend-initial">{{ item.initial }}</span>
+                    }
+                    <span class="client-legend-name">{{ item.label }}</span>
+                    <strong class="client-legend-value">{{ item.value }}</strong>
+                  </li>
+                }
+              </ul>
+            }
+            <div class="chart-canvas-box">
+              <canvas #chartCanvas role="img" [attr.aria-label]="chartAriaLabel"
+                      [attr.aria-describedby]="accessibleChartData.length ? 'stats-chart-data' : null">
+                <span>{{ chartAriaLabel }}</span>
+              </canvas>
+            </div>
             @if (accessibleChartData.length) {
               <div id="stats-chart-data" class="sr-only">
                 <p>{{ chartAriaLabel }}</p>
