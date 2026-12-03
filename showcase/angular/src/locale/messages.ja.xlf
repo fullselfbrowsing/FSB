@@ -159,7 +159,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">44</context>
+          <context context-type="linenumber">45</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
@@ -2027,7 +2027,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">611</context>
+          <context context-type="linenumber">595</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.demo" datatype="html">
@@ -2079,7 +2079,7 @@
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">617</context>
+          <context context-type="linenumber">601</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.ts</context>
@@ -6287,7 +6287,7 @@
         <target state="translated">Online-Mind2Web の上位 10 エージェントのグラフ。FSB: AI によるレビュー結果（277/300）、92.3%。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">43</context>
+          <context context-type="linenumber">44</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.install.allClients" datatype="html">
@@ -6295,7 +6295,7 @@
         <target state="translated">すべてのクライアント</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">100</context>
+          <context context-type="linenumber">84</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.install.manualFlag" datatype="html">
@@ -6303,7 +6303,7 @@
         <target state="translated">手動</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">103</context>
+          <context context-type="linenumber">87</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.meta.title" datatype="html">
@@ -6311,7 +6311,7 @@
         <target state="translated">Full Self-Browsing (FSB) | Chrome ブラウザの自動化と MCP</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">154</context>
+          <context context-type="linenumber">138</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.meta.description" datatype="html">
@@ -6319,7 +6319,7 @@
         <target state="translated">FSB はオープンソースの Chrome 拡張機能です。自然言語で作業を指示して自動化したり、MCP 経由で AI エージェントを今使っている Chrome セッションに接続したりできます。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">155</context>
+          <context context-type="linenumber">139</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.description" datatype="html">
@@ -6327,7 +6327,7 @@
         <target state="translated">AI エージェントがユーザーのブラウザ内で操作、観察、検証、トリガー監視、実ファイルのアップロード、保護されたファーストパーティ API ケイパビリティの呼び出しを行える、ローカル優先の Chrome 自動化・MCP ブラウザ層</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">285</context>
+          <context context-type="linenumber">269</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.subcategory" datatype="html">
@@ -6335,7 +6335,7 @@
         <target state="translated">AI ブラウザ自動化と MCP ツール</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">288</context>
+          <context context-type="linenumber">272</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.benchmark" datatype="html">
@@ -6343,7 +6343,7 @@
         <target state="translated">Online-Mind2Web: AI によるレビュー結果（277/300）、92.3%</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">295</context>
+          <context context-type="linenumber">279</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.mcp" datatype="html">
@@ -6351,7 +6351,7 @@
         <target state="translated">Claude Code、Claude Desktop、Codex、Cursor、VS Code、Antigravity、OpenCode、Cline、OpenClaw、Hermes 向けの 71 ツールを備えた MCP サーバー</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">296</context>
+          <context context-type="linenumber">280</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.browser" datatype="html">
@@ -6359,7 +6359,7 @@
         <target state="translated">ローカルの Chrome 拡張機能による実ブラウザ自動化</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">297</context>
+          <context context-type="linenumber">281</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.triggers" datatype="html">
@@ -6367,7 +6367,7 @@
         <target state="translated">DOM の変化をリアクティブに監視するトリガーウォッチャー</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">298</context>
+          <context context-type="linenumber">282</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.capabilities" datatype="html">
@@ -6375,7 +6375,7 @@
         <target state="translated">保護された invoke_capability 呼び出しを備えたネイティブのファーストパーティ API ケイパビリティカタログ</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">299</context>
+          <context context-type="linenumber">283</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.uploads" datatype="html">
@@ -6383,7 +6383,7 @@
         <target state="translated">upload_file による実ファイルのアップロードと、drop_file による合成ドロップのサポート</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">300</context>
+          <context context-type="linenumber">284</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.vault" datatype="html">
@@ -6391,7 +6391,7 @@
         <target state="translated">生の機密情報が MCP ブリッジを越えない Vault・支払い情報自動入力の境界</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">301</context>
+          <context context-type="linenumber">285</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.feature.dom" datatype="html">
@@ -6399,7 +6399,7 @@
         <target state="translated">DOM に基づくページ理解、ブラウザ操作、視覚フィードバック、ローカルメモリー、持ち込みのモデルキー</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">302</context>
+          <context context-type="linenumber">286</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.keywords" datatype="html">
@@ -6407,7 +6407,7 @@
         <target state="translated">MCP ブラウザ自動化、AI ブラウザエージェント、トリガーウォッチャー、ファーストパーティ API ケイパビリティ呼び出し、Claude Code ブラウザテスト、Codex ブラウザテスト、自律ブラウジング自動化</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">304</context>
+          <context context-type="linenumber">288</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.benchmark.name" datatype="html">
@@ -6415,7 +6415,7 @@
         <target state="translated">Online-Mind2Web での FSB: 平均成功率による上位 10 エージェント</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">314</context>
+          <context context-type="linenumber">298</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.benchmark.description" datatype="html">
@@ -6423,7 +6423,7 @@
         <target state="translated">Online-Mind2Web における平均成功率（FSB を含む）。FSB: AI によるレビュー結果（277/300）、92.3%。その他の値はリーダーボードから転記したものです。評価方法はそれぞれ異なります。数値上の順位は参考であり、リーダーボードの公式順位ではありません。テスト環境: FSB v0.9.92 · MCP v0.11.2。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">315</context>
+          <context context-type="linenumber">299</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.schema.benchmark.metric" datatype="html">
@@ -6431,7 +6431,7 @@
         <target state="translated">平均成功率</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">327</context>
+          <context context-type="linenumber">311</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.depth.rail.aria" datatype="html">
@@ -6439,7 +6439,7 @@
         <target state="translated">FSB ホームのセクション</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">609</context>
+          <context context-type="linenumber">593</context>
         </context-group>
       </trans-unit>
       <trans-unit id="agents.depth.rail.yourAgents" datatype="html">
@@ -6447,7 +6447,7 @@
         <target state="translated">あなたのエージェント</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">612</context>
+          <context context-type="linenumber">596</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.html</context>
@@ -6471,7 +6471,7 @@
         <target state="translated">ベンチマーク</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">613</context>
+          <context context-type="linenumber">597</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.depth.rail.worksWithAll" datatype="html">
@@ -6479,7 +6479,7 @@
         <target state="translated">すべてと協調</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">614</context>
+          <context context-type="linenumber">598</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.depth.rail.nativeApis" datatype="html">
@@ -6487,7 +6487,7 @@
         <target state="translated">ネイティブ API</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">615</context>
+          <context context-type="linenumber">599</context>
         </context-group>
       </trans-unit>
       <trans-unit id="agents.depth.rail.getStarted" datatype="html">
@@ -6495,7 +6495,7 @@
         <target state="translated">はじめる</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
-          <context context-type="linenumber">616</context>
+          <context context-type="linenumber">600</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.screen.label" datatype="html">
