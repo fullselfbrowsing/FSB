@@ -152,6 +152,21 @@ Maintainers can build the MCP package and run `node scripts/check-grok-compatibi
 
 ## Bridge architecture
 
+```mermaid
+flowchart TD
+    accTitle: FSB MCP server and browser tools
+    accDescr: Clients reach the server over stdio or Streamable HTTP. The WebSocket bridge reaches the extension and its task tab. The server exposes page reads, capabilities, actions, vault fills, watchers and session tools.
+    Client["MCP client"] <-->|"stdio or Streamable HTTP"| Server["fsb-mcp-server"]
+    Server <-->|"WebSocket · localhost:7225"| Extension["FSB extension"]
+    Extension <-->|"DOM reads and actions"| Tab["Task tab"]
+    Server --- Surface["Tool surface"]
+    Surface --- Read["Page reads<br/>Capabilities"]
+    Surface --- Act["Manual tools / Autopilot<br/>Vault"]
+    Surface --- Observe["Visual sessions / Replay<br/>Trigger watchers / UAT"]
+    classDef server fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server server
+```
+
 Multiple MCP clients can connect at once. One server instance is the hub on port 7225 and the others are relay clients. If the hub exits, a relay promotes itself to hub.
 
 When the local agent service (`fsb-mcp-server serve`, which the browser starts through the native messaging host) is running, it is the preferred hub, because it outlives the MCP clients that come and go:

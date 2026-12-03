@@ -70,8 +70,32 @@ async function main() {
   for (const theme of ['dark', 'light']) {
     check(`README picture uses the ${theme} SVG`, readme.includes(`srcset="docs/assets/online-mind2web-${theme}.svg"`), `${theme} source missing`);
   }
-  // The accessible table sits beside the methodology linked from the README.
+  // The README picker shares its commands with the live showcase and also ships inside the npm tarball.
   require('node:child_process').execFileSync(process.execPath, ['scripts/build-readme-art.mjs', '--check'], { cwd: ROOT });
+  const widget = JSON.parse(read('showcase/angular/src/app/pages/home/install-widget.json'));
+  const packageReadme = read('mcp/README.md');
+  const sections = [readme, packageReadme].map(doc => doc.match(/<div align="center">([\s\S]*?)<\/div>/u)?.[1] || '');
+  for (const theme of ['dark', 'light']) {
+    const name = `docs/assets/fsb-logo-${theme}.svg`;
+    const logo = read(name);
+    const ink = theme === 'dark' ? '#ffffff' : '#000000';
+    check(`both ${theme} README logos use the canonical wordmark`, sections.every(s => s.includes(name)) && logo.includes(assets.wordmark(0, 94, 120, ink)), name);
+    check(`${theme} logo only breathes with motion enabled`, logo.includes('prefers-reduced-motion: no-preference') && logo.includes('id="right-half"') && !/<(?:image|text)\b/.test(logo), name);
+    check(`${theme} wordmark ships with the package`, logo === read(`mcp/${name}`), name);
+  }
+  check('both headers use version-free badges', sections.every(s => !/shields\.io\/(?:chrome-web-store|npm)\/v\/|badge\/version-|fsb_logo_.*\.png/.test(s)), 'version badge or tagged logo in header');
+  const badges = ['badge/FSB-', 'badge/Web_Store-', 'badge/Extension-', 'badge/license-', 'online-mind2web-badge.svg',
+    'github/stars/', 'github/forks/', 'github/issues/', 'github/last-commit/'];
+  check('masthead includes the project and activity badges', badges.every(badge => sections[0].includes(badge)), 'missing badge');
+  check('npm masthead links to the package', sections[1].includes('www.npmjs.com/package/fsb-mcp-server'), 'missing npm badge');
+  for (const [i, doc] of [readme, packageReadme].entries()) {
+    const picker = doc.match(/<!-- install-picker:start -->([\s\S]*?)<!-- install-picker:end -->/)?.[1] || '';
+    check(`picker ${i + 1} has copyable commands for all showcase clients`, widget.clients.every(c => picker.includes('```sh\n' + widget.command + ' ' + c.flag + '\n```')), 'missing fenced install command');
+    check(`picker ${i + 1} has native client controls`, ['Claude Code', 'Codex', 'Cursor'].every(n => picker.includes(`<summary><strong>${n}</strong></summary>`)), 'missing client disclosure');
+    check(`architecture ${i + 1} uses both mobile and desktop figures`, ['dark', 'light'].every(t => doc.includes(`local-connection-${t}.svg`) && doc.includes(`local-connection-compact-${t}.svg`)), 'missing themed diagram');
+  }
+  check('README includes the full extension architecture as a native diagram', /^## Architecture$[\s\S]*?^```mermaid\nflowchart [\s\S]*?MV3 background worker/mu.test(readme), 'missing runtime map');
+  check('package links to its complete architecture reference', packageReadme.includes('runtime.md#bridge-architecture') && read('mcp/docs/runtime.md').includes('accTitle: FSB MCP server and browser tools'), 'missing MCP architecture');
   const trailer = JSON.parse(read('showcase/angular/src/app/core/seo/trailer-video.json'));
   for (const file of ['README.md', 'mcp/README.md']) {
     const doc = read(file);

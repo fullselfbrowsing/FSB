@@ -13,6 +13,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { Title, Meta } from '@angular/platform-browser';
 
+import INSTALL_WIDGET from './install-widget.json';
 import { PixelLoaderComponent } from '../../components/pixel-loader/pixel-loader.component';
 import { DepthEndComponent } from '../../layout/depth/depth-end.component';
 import { DepthRailComponent, type DepthRailItem } from '../../layout/depth/depth-rail.component';
@@ -44,8 +45,7 @@ const OG_IMAGE_ALT = $localize`:@@home.og.imageAlt:Online-Mind2Web top 10 agents
 const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
 const YOUTUBE_CHANNEL = 'https://www.youtube.com/@parzival5707';
 const GITHUB_REPO = 'https://github.com/fullselfbrowsing/FSB';
-const BASE_INSTALL_COMMAND = 'npx -y fsb-mcp-server@latest install';
-const ROTATE_MS = 1800;
+const BASE_INSTALL_COMMAND = INSTALL_WIDGET.command;
 @Component({
   selector: 'app-home-page',
   standalone: true,
@@ -77,25 +77,9 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   readonly storeUrl = 'https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk?utm_source=item-share-cp';
   readonly githubRepo = GITHUB_REPO;
-  readonly rollClients: readonly InstallClient[] = [
-    { id: 'claude-code', name: 'Claude Code', logo: 'claude.svg', flag: '--claude-code' },
-    { id: 'claude-desktop', name: 'Claude Desktop', logo: 'claude.svg', flag: '--claude-desktop' },
-    { id: 'cursor', name: 'Cursor', logo: 'cursor.svg', flag: '--cursor' },
-    { id: 'vscode', name: 'VS Code', logo: 'vscode.svg', flag: '--vscode' },
-    { id: 'antigravity', name: 'Antigravity', logo: 'antigravity.svg', flag: '--antigravity' },
-    { id: 'codex', name: 'Codex', logo: 'openai.svg', flag: '--codex' },
-    { id: 'opencode', name: 'OpenCode', logo: 'opencode.svg', flag: '--opencode' },
-    { id: 'cline', name: 'Cline', logo: 'cline.svg', flag: '--cline' },
-  ];
+  readonly rollClients: readonly InstallClient[] = INSTALL_WIDGET.clients;
   readonly allClients: readonly InstallClient[] = [
-    { id: 'claude-code', name: 'Claude Code', logo: 'claude.svg', flag: '--claude-code', cmd: `${BASE_INSTALL_COMMAND} --claude-code` },
-    { id: 'claude-desktop', name: 'Claude Desktop', logo: 'claude.svg', flag: '--claude-desktop', cmd: `${BASE_INSTALL_COMMAND} --claude-desktop` },
-    { id: 'cursor', name: 'Cursor', logo: 'cursor.svg', flag: '--cursor', cmd: `${BASE_INSTALL_COMMAND} --cursor` },
-    { id: 'vscode', name: 'VS Code', logo: 'vscode.svg', flag: '--vscode', cmd: `${BASE_INSTALL_COMMAND} --vscode` },
-    { id: 'antigravity', name: 'Antigravity', logo: 'antigravity.svg', flag: '--antigravity', cmd: `${BASE_INSTALL_COMMAND} --antigravity` },
-    { id: 'codex', name: 'Codex', logo: 'openai.svg', flag: '--codex', cmd: `${BASE_INSTALL_COMMAND} --codex` },
-    { id: 'opencode', name: 'OpenCode', logo: 'opencode.svg', flag: '--opencode', cmd: `${BASE_INSTALL_COMMAND} --opencode` },
-    { id: 'cline', name: 'Cline', logo: 'cline.svg', flag: '--cline', cmd: `${BASE_INSTALL_COMMAND} --cline` },
+    ...this.rollClients.map(client => ({ ...client, cmd: `${BASE_INSTALL_COMMAND} ${client.flag}` })),
     { id: 'openclaw', name: 'OpenClaw', logo: 'openclaw.svg', flag: '', cmd: 'npx -y fsb-mcp-server@latest' },
     { id: 'all', name: $localize`:@@home.install.allClients:All Clients`, logo: 'all.svg', flag: '--all', cmd: `${BASE_INSTALL_COMMAND} --all` },
   ];
@@ -110,7 +94,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly leaderboardTicks = buildLeaderboardTicks(this.localeId);
   browserIconClass = 'fa-chrome';
   iconIndex = 0;
-  token = '--claude-code';
+  token = this.rollClients[0].flag;
   morphing = false;
   paused = false;
   fanOpen = false;
@@ -162,7 +146,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     if (typeof window === 'undefined') return;
-    this.rollTimer = setZoneFreeInterval(() => this.advance(), ROTATE_MS);
+    this.rollTimer = setZoneFreeInterval(() => this.advance(), INSTALL_WIDGET.rotationMs);
     // Read once, not subscribed: under reduced motion the agent name never changes.
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduce) this.startTokenCycle();
@@ -368,7 +352,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
     if (typeof window === 'undefined') return;
     const target = this.rollClients[targetIndex].flag;
     const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789-_/';
-    const duration = 560;
+    const duration = INSTALL_WIDGET.transitionMs;
     const lockTimes = Array.from({ length: target.length }, (_, i) => ((i + 1) / target.length) * (duration * 0.82));
     const start = performance.now();
     this.morphing = true;

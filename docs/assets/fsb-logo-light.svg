@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="208" height="104" viewBox="0 0 208 104" role="img" aria-labelledby="title desc">
+  <title id="title">FSB</title><desc id="desc">Full Self Browsing</desc>
+  <style>@media (prefers-reduced-motion: no-preference) {
+      .breathe { animation: breathe 2.4s ease-in-out .2s 1; }
+      @keyframes breathe { 50% { stop-opacity: .45; } }
+    }</style>
+    <defs><linearGradient id="ink"><stop offset="50%" stop-color="white"/><stop class="breathe" offset="67%" stop-color="white"/></linearGradient>
+      <mask id="right-half" maskUnits="userSpaceOnUse" x="0" y="0" width="208" height="104"><rect width="208" height="104" fill="url(#ink)"/></mask></defs>
+    <g mask="url(#right-half)"><g fill="#000000" aria-hidden="true"><path transform="translate(0 94) scale(0.12)" d="M429 -704V-686H105V-361H399V-343H105V0H85V-704Z"/><path transform="translate(56.28 94) scale(0.12)" d="M28 -227H264Q269 -166 318 -166Q336 -166 348.5 -174.5Q361 -183 361 -201Q361 -226 334 -241.5Q307 -257 250 -277Q182 -301 137.5 -324Q93 -347 61 -391Q29 -435 30 -504Q30 -573 65.5 -621.5Q101 -670 162.5 -695Q224 -720 301 -720Q431 -720 507.5 -660Q584 -600 588 -491H349Q348 -521 334 -534Q320 -547 300 -547Q286 -547 277 -537.5Q268 -528 268 -511Q268 -487 294.5 -471.5Q321 -456 379 -434Q446 -409 489.5 -386Q533 -363 565 -322Q597 -281 597 -219Q597 -154 565 -102.5Q533 -51 472 -22Q411 7 327 7Q200 7 117.5 -52.5Q35 -112 28 -227Z"/><path transform="translate(135.07 7.79) scale(0.86)" d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"/></g></g>
+</svg>

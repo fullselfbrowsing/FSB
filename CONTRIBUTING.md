@@ -24,7 +24,9 @@ npm --prefix mcp run build
 
 ### Documentation
 
-Keep install instructions in the two quick starts and client-specific settings in the [packaged client guide](mcp/docs/clients.md). Update the [documentation index](docs/README.md) when moving a topic. The illustrated trailer example uses the About page’s trailer metadata. Run `node scripts/build-readme-art.mjs` when that metadata or the site palette changes. Benchmark artwork has its own generator, `node scripts/build-benchmark-assets.mjs`.
+Keep install instructions in the two quick starts and client-specific settings in the [packaged client guide](mcp/docs/clients.md). Update the [documentation index](docs/README.md) when moving a topic.
+
+The two READMEs share the showcase’s [install clients](showcase/angular/src/app/pages/home/install-widget.json), [pixel animation](showcase/angular/src/app/components/pixel-loader/pixel-sequence.json), provider glyphs, and FSB wordmark. Run `node scripts/build-readme-art.mjs` after changing those sources, the site palette, or benchmark data. It updates the SVGs, copyable client menus, score badge, and results table. Run `node scripts/build-benchmark-assets.mjs` to refresh the leaderboard chart. The screenshot gallery links its 760-pixel WebP previews to the original extension PNGs.
 
 ## Before Opening a Pull Request
 

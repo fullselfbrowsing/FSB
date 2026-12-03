@@ -1,8 +1,26 @@
 # FSB MCP server
 
-**FSB gives your AI agent tools to work in the browser you’re already signed into.** The client’s model chooses the actions. This local Model Context Protocol server connects those calls to the FSB extension, which reads and acts on the page. Your agent gets the page’s text, links, and action results in the same conversation.
+<div align="center">
+  <a href="https://full-selfbrowsing.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/fsb-logo-dark.svg">
+      <img src="docs/assets/fsb-logo-light.svg" alt="FSB · Full Self Browsing" width="200" height="100">
+    </picture>
+  </a>
+  <p align="center">
+    <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing"></a>
+    <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/badge/npm-fsb--mcp--server-0078D4?style=for-the-badge" alt="fsb-mcp-server on npm"></a>
+    <a href="#architecture"><img src="https://img.shields.io/badge/MCP-Server-00B4D8?style=for-the-badge" alt="MCP server architecture"></a>
+    <a href="https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="MIT license"></a>
+  </p>
 
-[Try your first task](#try-your-first-task) · [Client directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Browser tool reference](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
+**FSB gives your AI agent tools to work in the browser you’re already signed into.**
+
+[Quick start](#quick-start) · [First tool call](#try-your-first-task) · [Tools](#tools) · [Architecture](#architecture) · [Diagnostics](#diagnostics)
+
+</div>
+
+The client’s model chooses the actions. This local Model Context Protocol server connects those calls to the FSB extension, which reads and acts on the page. The browser’s text, links, and action results return to the same conversation. [Client directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md) · [Browser tool reference](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
 
 <a id="what-it-is"></a>
 <a id="whats-new-in-v0950"></a>
@@ -19,6 +37,7 @@
 For direct MCP use, the model already connected to Claude Code, Codex, Cursor, or your other client does the reasoning. It chooses each tool and can inspect the result before its next call. You can also explicitly delegate a whole task to the extension’s configured provider with `run_task`. [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
 
 <a id="supported-clients"></a>
+<a id="openclaw"></a>
 <a id="agent-skill"></a>
 <a id="installer-behavior"></a>
 <a id="prerequisites"></a>
@@ -27,16 +46,102 @@ For direct MCP use, the model already connected to Claude Code, Codex, Cursor, o
 
 ## Quick start
 
-1. Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) in the profile you use for the task. Keep a normal browser window open. Use a supported desktop Chromium 116+ browser and Node.js 18.20+ with `npx` on the same machine.
-2. Choose your client and run its install command.
+Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) in the profile you use for the task. Keep a normal browser window open. Use desktop Chromium 116+ and Node.js 18.20+ with `npx` on the same computer.
 
-   | Client | Command |
-   | --- | --- |
-   | Claude Code | `npx -y fsb-mcp-server@latest install --claude-code` |
-   | Codex | `npx -y fsb-mcp-server@latest install --codex` |
-   | Cursor | `npx -y fsb-mcp-server@latest install --cursor` |
+<!-- install-picker:start -->
+<details open>
+<summary><strong>Choose your client</strong><br>
+  <picture>
+    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/install-picker-compact-dark.svg">
+    <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Codex, and Cursor.">
+  </picture>
+</summary>
 
-3. Restart or reload the client and open its MCP tools. In Claude Code, use `/mcp`. Look for the FSB server with `open_tab` and `get_text`. Hosts may prefix their tool names with `fsb`.
+<details>
+<summary><strong>Claude Code</strong></summary>
+
+```sh
+npx -y fsb-mcp-server@latest install --claude-code
+```
+
+Restart Claude Code, open `/mcp`, and look for `fsb`.
+
+</details>
+<details>
+<summary><strong>Codex</strong></summary>
+
+```sh
+npx -y fsb-mcp-server@latest install --codex
+```
+
+Start a fresh Codex session. In the CLI, open `/mcp` and find `fsb`.
+
+</details>
+<details>
+<summary><strong>Cursor</strong></summary>
+
+```sh
+npx -y fsb-mcp-server@latest install --cursor
+```
+
+Reload Cursor and open MCP tools in Cursor Settings.
+
+</details>
+<details>
+<summary><strong>More clients</strong> · VS Code, Claude Desktop, Antigravity, OpenCode, Cline, and OpenClaw</summary>
+
+**Claude Desktop**
+
+```sh
+npx -y fsb-mcp-server@latest install --claude-desktop
+```
+
+**VS Code**
+
+```sh
+npx -y fsb-mcp-server@latest install --vscode
+```
+
+**Antigravity**
+
+```sh
+npx -y fsb-mcp-server@latest install --antigravity
+```
+
+**OpenCode**
+
+```sh
+npx -y fsb-mcp-server@latest install --opencode
+```
+
+**Cline**
+
+```sh
+npx -y fsb-mcp-server@latest install --cline
+```
+
+**OpenClaw**
+
+Add the following as a stdio MCP server command in your host configuration.
+
+```sh
+npx -y fsb-mcp-server@latest
+```
+
+**All supported clients**
+
+```sh
+npx -y fsb-mcp-server@latest install --all
+```
+
+</details>
+</details>
+<!-- install-picker:end -->
+
+Reload your client and open its MCP tools. Look for the FSB server with `open_tab` and `get_text`. Some hosts display a prefix such as `fsb` on each tool name.
 
 For the full directory run `npx -y fsb-mcp-server@latest install --list`. Append `--dry-run` to an install command to preview what it writes. If your host accepts a manual stdio entry, use `npx` as the command and `["-y", "fsb-mcp-server@latest"]` as its arguments. [Platform-specific configurations and agent skills](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/clients.md)
 
@@ -87,7 +192,7 @@ A client that supports MCP resources can also read `fsb://site-guides` for guida
 
 For a connection check, run `npx -y fsb-mcp-server@latest doctor`. It identifies the browser connection, active extension, and next action. `npx -y fsb-mcp-server@latest status --watch` shows changes as clients or browser windows open. A provider configuration message concerns the extension’s autopilot. Direct tool calls use the client’s model.
 
-Most clients start the server over stdio. The extension connects to the local WebSocket bridge on port 7225. Clients configured for Streamable HTTP can use the optional loopback endpoint. [Transports, diagnostics, and native host setup](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md)
+The browser bridge listens on port 7225. The optional local HTTP service exposes its health check at `http://127.0.0.1:7226/health`. [Transports, diagnostics, and native host setup](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md)
 
 <a id="visual-session-lifecycle"></a>
 <a id="manual-tool-selection"></a>
@@ -134,10 +239,40 @@ Keep a task’s returned tab ID with its results. When another agent starts a ta
 
 [Tool families, parameters, browser profiles, resources, and prompts](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md)
 
-<a id="architecture"></a>
+## Architecture
+
+The usual client starts `fsb-mcp-server` over stdio. Streamable HTTP clients reach the same tools through the local HTTP endpoint. The extension’s WebSocket carries tool calls to the browser and returns the task tab’s results.
+
+<p align="center">
+  <a href="https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md#bridge-architecture">
+    <picture>
+      <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/local-connection-compact-dark.svg">
+      <source media="(max-width: 560px)" srcset="docs/assets/local-connection-compact-light.svg">
+      <source media="(prefers-color-scheme: dark)" srcset="docs/assets/local-connection-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="docs/assets/local-connection-light.svg">
+      <img src="docs/assets/local-connection-compact-light.svg" alt="The AI client calls the local server over stdio. The extension connects over WebSocket, reads the task tab, and returns the result.">
+    </picture>
+  </a>
+</p>
+
+<details>
+<summary><strong>Follow a page read and its return value</strong></summary>
+
+| Where | What happens when the agent calls `get_attribute` |
+| --- | --- |
+| Client | Sends the tab ID, selector, and attribute name from the current task. |
+| Local server | Validates the tool arguments and sends the request across the browser bridge. |
+| Extension and task tab | Routes the read to the tab’s content script, which gets the matching element’s `href`. |
+| Client | Receives the URL as the tool result. Its model can quote that link or use it in the next call. |
+
+For a whole delegated task, `run_task` starts the extension’s own agent loop. The tab, browser tools, and session history still live in the extension. [Bridge architecture and full tool diagram](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/runtime.md#bridge-architecture)
+
+</details>
+
 <a id="development"></a>
 <a id="package-contents"></a>
 <a id="versioning"></a>
+<a id="releasing-0115"></a>
 <a id="releasing-0950"></a>
 <a id="links"></a>
 
