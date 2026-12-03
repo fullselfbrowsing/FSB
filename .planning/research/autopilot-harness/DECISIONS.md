@@ -5,7 +5,7 @@ Recorded 2026-11-16. Covers stages 0 and 1 of the seven-stage plan to replace th
 - **Stage 0:** a test that runs today's loop end to end with a scripted model. No extension code changes.
 - **Stage 1:** the new loop, built as four files and loaded behind a setting that defaults to the old loop.
 
-Base commit: `a8c8a32a0`. Branch: `LakshmanTurlapati/autopilot-harness-next`.
+Base commit: `a8c8a32a0`, the head of the 0.9.96 hot patch (#166) at the time. Branch: `LakshmanTurlapati/autopilot-harness-next`. Rebased on 2026-12-03 onto `1c5b9e8f`, the #166 head that fixes two old-loop bugs stage 0 found (see `STAGE-0-RESULTS.md`).
 
 ## What this record supersedes
 

@@ -1,6 +1,6 @@
 # Stage 1 results: the new loop behind the switch
 
-Recorded 2026-11-18 on branch `LakshmanTurlapati/autopilot-harness-next`, base `a8c8a32a0`. Local commits only.
+Recorded 2026-11-18 on branch `LakshmanTurlapati/autopilot-harness-next`, base `a8c8a32a0`. Local commits only. Rebased on 2026-12-03 onto `1c5b9e8f` (the 0.9.96 hot patch, #166, with its stuck-detection fixes); the only conflicts were the two test lists, which keep both sides.
 
 Nothing changes for users. The new loop runs only when `fsbLoopEngine` is `next` in `chrome.storage.local`. With the setting absent or `legacy`, the old loop runs and its requests are byte-identical to before.
 

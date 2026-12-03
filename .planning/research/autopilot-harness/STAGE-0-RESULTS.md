@@ -1,6 +1,6 @@
 # Stage 0 results: today's loop under a scripted model
 
-Recorded 2026-11-16 against `a8c8a32a0`. No extension code was changed in stage 0.
+Recorded 2026-11-16 against `a8c8a32a0`. No extension code was changed in stage 0. The branch was rebased on 2026-12-03 onto `1c5b9e8f` (the 0.9.96 hot patch, #166, with the first two findings below fixed); the suite passes there unchanged.
 
 ## What was built
 
@@ -50,10 +50,12 @@ Each row is pinned by a scenario. "Change" marks the ones tagged "expected to ch
 
 ## Found while building, not yet covered by a decision
 
-- **Progress hook wiring.** `createSessionHooks` passes a plain function to `createToolProgressHook`, which calls `.emit` on it. Every tool call logs "emitter.emit is not a function" and the hook does nothing.
-- **Task-type thresholds never apply.** Nothing assigns `session.taskType`, so the "no goal progress" window is 8 steps for every real session. A second, latent cause sits behind it: `goal-progress-tracker.js` exports its threshold helper on `window`, which the service worker does not have, so even with a task type set the worker would still use 8 while `require` would use the per-task value (16 for form filling).
-- **Two session fields are read but never written.** `session.lastKnownUrl` and `session._lastActionSummary` feed the MCP heartbeat (`current_url`, `last_action`) and the dashboard, and nothing in the extension assigns them. Both heartbeat fields are always empty.
-- **The MCP task snapshot is written under the session id and read under the agent id.** `_handleGetTaskSnapshot` looks up `agentId`; every write uses `sessionId`. After a worker restart the server's recovery read finds nothing. The existing test seeds the snapshot under the agent id, so it does not see this.
+Status as of 2026-12-03 is at the end of each item.
+
+- **Progress hook wiring.** `createSessionHooks` passes a plain function to `createToolProgressHook`, which calls `.emit` on it. Every tool call logs "emitter.emit is not a function" and the hook does nothing. *Fixed in #166 (`d8a7f0bc`): the hook is no longer registered, since the worker has no emitter and the loop sends the overlay status itself.*
+- **Task-type thresholds never apply.** Nothing assigns `session.taskType`, so the "no goal progress" window is 8 steps for every real session. A second, latent cause sits behind it: `goal-progress-tracker.js` exports its threshold helper on `window`, which the service worker does not have, so even with a task type set the worker would still use 8 while `require` would use the per-task value (16 for form filling). *Fixed in #166 (`a33117e3`, `1c5b9e8f`): the helper is attached to `self` in the worker, and a task whose words ask to fill in or submit a form (fill, form, submit, sign up) gets 16. The prompt builder's task classifier was tried first and dropped after review: it matches parts of words and files many form tasks under shopping, career or gaming.*
+- **Two session fields are read but never written.** `session.lastKnownUrl` and `session._lastActionSummary` feed the MCP heartbeat (`current_url`, `last_action`) and the dashboard, and nothing in the extension assigns them. Both heartbeat fields are always empty. *Still open for the old loop; the new loop writes both.*
+- **The MCP task snapshot is written under the session id and read under the agent id.** `_handleGetTaskSnapshot` looks up `agentId`; every write uses `sessionId`. After a worker restart the server's recovery read finds nothing. The existing test seeds the snapshot under the agent id, so it does not see this. *Fixed in stage 1 (`extension/ws/mcp-bridge-client.js`).*
 - **Whether the Anthropic and Gemini APIs accept a request that opens with an assistant turn was not tested.** Anthropic documents that the first message must be a user message. If the API enforces it, today's loop fails on its second step with those providers. `npm run test:provider-cache:live -- --shape legacy` sends exactly that sequence and will show it.
 - **Scripted provider errors now arrive the way the offscreen host sends them** (`<provider> provider failed with <status>: <body>`, kind `fetch_error`). With that, the old loop's 400 text reads "API rejected request (400): xai provider failed with 400: ..." which repeats the status.
 
