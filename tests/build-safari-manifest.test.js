@@ -60,16 +60,11 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
   passAssert(typeof csp === 'string' && csp.includes('ws://localhost:7225'),
     'extension_pages CSP allows ws://localhost:7225');
   passAssert(csp.includes("script-src 'self'"), "CSP keeps script-src 'self'");
+  passAssert(csp.includes("script-src 'self' 'wasm-unsafe-eval'"), "the vault can run its Argon2 WebAssembly");
   // Naming connect-src at all only NARROWS what Chrome allows by default, and
   // the local-provider paths (lmstudioBaseUrl, customEndpoint) dial plain HTTP.
   passAssert(csp.includes('http:'), 'CSP still allows http: so local LLM providers keep working');
-  // Must be the STANDALONE token: a bare includes('ws:') is already satisfied by
-  // the ws://localhost:7225 entry and would prove nothing. ws-client.js derives
-  // the dashboard socket from the user-editable serverUrl via
-  // .replace(/^http/, 'ws'), so a self-hosted dashboard on http://host:port
-  // needs plain ws: -- naming only the MCP bridge URL would refuse it.
-  passAssert(csp.split(/[\s;]+/).includes('ws:'),
-    'CSP allows plain ws: so a self-hosted dashboard over http:// keeps working');
+  passAssert(csp.split(/[\s;]+/).includes('ws:'), 'CSP preserves plain WebSocket connections');
 
   console.log('\n=== 6. Safari minimum version ===');
   passAssertEqual(out.browser_specific_settings.safari.strict_min_version, '18.0',
@@ -88,9 +83,10 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
   passAssertEqual(panelEntries.length, 1, 'ui/sidepanel.html is web accessible on Safari, once');
   passAssert(panelEntries[0] && JSON.stringify(panelEntries[0].matches) === '["<all_urls>"]'
     && panelEntries[0].resources.length === 1, 'in an entry of its own, for every page');
-  passAssert(war.filter((r) => /^ui\//.test(r)).length === 1, 'and no other ui/ page is exposed');
-  passAssert(!JSON.stringify(SRC.web_accessible_resources || []).includes('ui/'),
-    'the Chrome manifest exposes no ui/ page: it has a real side panel');
+  const chromeUi = SRC.web_accessible_resources.flatMap((entry) => entry.resources).filter((r) => r.startsWith('ui/'));
+  passAssertEqual(JSON.stringify(chromeUi), JSON.stringify(['ui/credential-sheet.html']), 'Chrome exposes only the vault sheet');
+  passAssertEqual(JSON.stringify(war.filter((r) => r.startsWith('ui/'))), JSON.stringify([...chromeUi, 'ui/sidepanel.html']),
+    'Safari adds only its in-page panel');
 
   console.log('\n=== 8. content_scripts pass through byte-identical ===');
   passAssertEqual(JSON.stringify(out.content_scripts), JSON.stringify(SRC.content_scripts),

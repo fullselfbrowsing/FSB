@@ -94,6 +94,7 @@ export class AgentScope {
   private readonly browserKey: string | null;
   private readonly children: Map<string, AgentScope> = new Map();
   private currentBrowser: string | null = null;
+  private startBrowser: string | null = null;
   private readonly seenTabs: Map<number, Set<string>> = new Map();
 
   constructor(options: AgentScopeOptions = {}, parent: AgentScope | null = null, browserKey: string | null = null) {
@@ -132,10 +133,33 @@ export class AgentScope {
     return this.browserKey;
   }
 
+  /**
+   * Say where this session starts, when its host knows better than its
+   * environment does. A delegated run starts in the profile whose side panel
+   * asked for it, whatever the daemon that serves it was configured with.
+   * It is where the session starts, not where it must stay, exactly as
+   * FSB_BROWSER is.
+   */
+  startIn(browser: string | null): void {
+    const root = this.parent ?? this;
+    root.startBrowser = normalizeBrowserName(browser);
+  }
+
+  /**
+   * Forget which browser the session is in, so its next call is placed afresh.
+   * Used when an older hub, which serves one browser and cannot say which, has
+   * just carried a call the agent explicitly asked it to: the session is
+   * wherever that hub is, and must not stay tied to a browser it cannot name.
+   */
+  leaveBrowser(): void {
+    const root = this.parent ?? this;
+    root.currentBrowser = null;
+  }
+
   /** What this session knows about where it is. */
   browserSession(): BrowserSession {
     const root = this.parent ?? this;
-    const configured = normalizeBrowserName(root.environment.FSB_BROWSER);
+    const configured = root.startBrowser ?? normalizeBrowserName(root.environment.FSB_BROWSER);
     return {
       current: root.currentBrowser,
       // A name that could never be a browser is still reported, so the call
@@ -234,8 +258,11 @@ export class AgentScope {
 
         // The registration goes to this scope's own browser. The root names
         // none: it is the identity where there is only one browser to have.
+        // Nor is one named to a hub with no roster, which serves one browser
+        // and takes no name.
+        const hubTakesBrowser = (bridge as { browserRoster?: unknown }).browserRoster !== null;
         const result = await bridge.sendAndWait(
-          this.browserKey
+          this.browserKey && hubTakesBrowser
             ? { type: 'agent:register', payload, browser: this.browserKey }
             : { type: 'agent:register', payload },
           { timeout: 10_000 },

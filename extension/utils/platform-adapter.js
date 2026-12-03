@@ -782,7 +782,7 @@
       if (!port || port.name !== FRAME_RPC_PORT) return;
       var sender = port.sender || {};
       // Only FSB's own page, embedded in a tab, may make these calls.
-      if (!sender.tab || sender.tab.id == null || !isExtensionUrl(sender.url) || !(sender.frameId > 0)) {
+      if (!sender.tab || sender.tab.id == null || String(sender.url || '').split(/[?#]/)[0] !== c.runtime.getURL(DEFAULT_WORKSPACE_PATH) || !(sender.frameId > 0)) {
         try { port.disconnect(); } catch (_e) { /* ignore */ }
         return;
       }
@@ -1452,6 +1452,10 @@
     embedded: false,
     isEmbeddedPage: isEmbeddedPage,
     installFrameFacade: installFrameFacade,
+    isWorkspaceTab: function (tab) {
+      return !!tab && ((_workspace.windowId != null && tab.windowId === _workspace.windowId)
+        || (_workspace.tabId != null && tab.id === _workspace.tabId));
+    },
     resolveTargetTab: resolveTargetTab,
     registerLoopback: registerLoopback,
     captureLoopback: captureLoopback,

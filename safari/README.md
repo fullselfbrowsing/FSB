@@ -13,7 +13,7 @@ npm run test:safari       # 1007 assertions across 17 suites (one needs macOS + 
 ## Why there is no fork
 
 15 test files read `extension/` source and assert on its exact contents. Two
-pin counts: `background.js` is pinned to 330 script-import mentions / 326 call
+pin counts: `background.js` is pinned to 329 script-import mentions / 326 call
 sites, and the tool registry is pinned by SHA-256 (cross-checked against
 `mcp/ai/tool-definitions.cjs`). So Safari behaviour is delivered by, in order
 of preference:
@@ -142,17 +142,7 @@ in `BRIDGE_DISCONNECT_MESSAGES` — so the server's `sw_evicted` recovery would
 never arm. A 3 s linger (under the extension's 10 s staged-release grace) makes
 the common evict-and-revive case adopt the live socket instead of redialling.
 
-**The dashboard relay rides the same pipe, on its own channel.**
-`ws/ws-client.js` cannot open its socket to the FSB server either, for the same
-deadlock, so `createFSBRelaySocket` hands it an `FsbNativeBridgeSocket` on the
-`relay` channel wherever the worker `WebSocket` is guarded. Every native message
-names its channel (`ch`, `mcp` when absent), and the host keeps one
-`BridgeCoordinator` per channel: separate socket, poll, linger and watchdog, so
-the two never see each other's frames. The relay server authenticates by key and
-role only, so the app's socket needs no server change.
-`tests/safari-native-bridge-channels.test.js` builds the shipped `Shared/*.swift`
-into a command-line harness and drives both channels against two local
-WebSocket servers.
+The Live Dashboard relay was retired in 0.9.99. The extension uses the native transport for MCP.
 
 ## Toolbar icon
 
@@ -182,26 +172,13 @@ on real files, Safari accepts a 10% mix (spread 25) and tints anything weaker.
 16% is the margin: the same color measures about 14% less on a wide-gamut
 display. 16/32 and 19/38 are the toolbar's 1x and 2x, depending on the macOS
 version. `icons` keeps the original tile, which Safari Settings shows untinted.
-Chrome keeps the black tile everywhere.
+Chrome follows FSB's theme preference.
 
-`utils/action-icon.js` animates the toolbar with `setIcon` frames. On a platform
-whose adapter sets `caps.tintsGrayscaleToolbarIcon`:
-
-- It draws the frames from the warm-white 16 and 32, and repaints that plate
-  under the breathe.
-- Every animation keeps its own color, exactly as on Chrome: the orbit bead and
-  the sweep in orange, the capability ring in violet. Only the sweep's track
-  differs, a faint dark band where Chrome has a faint light one.
-- It still cuts the glow from the black-and-white tile, but nothing can be
-  added to a near-white plate. So it inverts the mask, lifts the mark to orange
-  and multiplies the result onto the tile.
-- It dims to half alpha without the grayscale filter, then lays a 20% wash of
-  FSB orange over what is left (`source-atop`, so the alpha is kept). Half
-  alpha alone would halve the plate's spread to 20, under Safari's 25; the wash
-  leaves 42.
-
-`tests/safari-toolbar-icons.test.js` checks the assets against this rule. On
-macOS it also runs Safari's own classifier on them, at full and half alpha.
+The animated toolbar uses the same warm-white 16 and 32 pixel artwork as the
+resting icon. The sweep uses a dark track against the warm plate. The glow
+uses the light tile's screen and multiply blending. On macOS,
+`tests/safari-toolbar-icons.test.js` also checks the assets with Safari's
+own classifier.
 
 ## The panel (in place of the side panel)
 
@@ -239,10 +216,10 @@ while Safari is in full screen, where no second window can sit beside it.
   the browser's own. "Current" tab and window mean the ones the panel sits in.
   If the global cannot be replaced, the page is stopped before its scripts run.
 - **Framing.** A page can only be framed in a web page if it is web accessible,
-  so the Safari manifest lists `ui/sidepanel.html` (and nothing else under
-  `ui/`). Safari hides extension URLs from page scripts (they read
+  so the Safari manifest lists `ui/sidepanel.html` alongside the vault credential sheet. Safari hides extension URLs from page scripts (they read
   `webkit-masked-url://hidden/`), so a site cannot frame it on its own, and a
   host page's `frame-src` does not block a frame the content script adds.
+- **Vault prompts.** The vault accepts panel answers from the separate workspace window. Use the Vault page to unlock or manage entries while working with the in-page panel.
 - **Limits.** A site can still cover, restyle or hide the host element, since
   it sits in the site's own document, so a decision made in this panel deserves
   more care than one made in a window of its own. `position: fixed` headers and
@@ -366,13 +343,6 @@ as upside, not a dependency.
   untrusted DOM events. They report `trusted:false, degraded:true` rather than
   claiming success, and will not work on sites gating on `event.isTrusted` or
   inside cross-origin iframes.
-- **Dashboard remote control** — the relay now runs through the container app
-  (see "MCP on the same port"); not yet verified on device. Clicks, typing and
-  scrolling from the dashboard run the same untrusted DOM fallbacks. A click
-  moves focus the way a real one does. Backspace, Delete, Enter and Tab are
-  performed when the page leaves the keydown alone; arrow keys are not, and
-  nothing reaches into iframes. A miss on the page is logged and the session
-  stays up.
 - **Telemetry** — Safari installs send the same anonymous payload as Chrome and
   are counted, but nothing in it names the browser, so the two cannot be told
   apart.
@@ -448,7 +418,6 @@ of its results by design, and the app already lists the roots in its own UI.
 | V6 | Does `content_scripts.world:"MAIN"` work on Safari 26? The converter warns it does not, but MDN records support from Safari 18. | register the MAIN-world script via `scripting.registerContentScripts` (Safari 16.4+) |
 | V7 | Does `port.onDisconnect` fire on SW eviction, or only explicit disconnect? | app-side inactivity timer closes :7225 |
 | V8 | Can the **extension** process resolve a security-scoped bookmark the **app** created, via the App Group? This is the documented pattern, but it is the one part of upload_file that cannot be unit-tested. | fall back to `NSOpenPanel` per upload (worse UX, still functional) |
-| V9 | After Safari evicts the background worker, does the dashboard relay come back within about a minute (reconnect alarm, then the arm on worker start)? | the 5-minute telemetry alarm also wakes the worker, and that start arms the relay |
 | V10 | Does `resolveTargetTab` return the last content tab, and does `tabs.query` report the workspace window's `safari-web-extension://` URL? | the adapter rules out the workspace's tab by its window id as well as its URL, and a tab with no URL is never streamed |
 | V11 | Does Safari apply `left` / `top` / `width` / `height` from `windows.create` for a popup-type window and from `windows.update` for a normal one, and report them back from `windows.get`? | the adapter reads the bounds back and leaves the workspace floating, as before |
 | V12 | Does `ui/sidepanel.html` run inside a web page as the in-page panel, with its tab and window lookups routed through the worker? | the workspace window |
@@ -470,7 +439,6 @@ hub on :7225.
 | V6 | Yes. `canvas-interceptor.js` ran in the page's main world (`window.__canvasInterceptorInstalled === true`). |
 | V7 | Partly. On a worker recycle the host saw the port close and :7225 was re-dialled; the extension reconnected and re-armed (`lastWakeReason: delegation-authority-ready`). After a hub restart it reconnected in about 12 s. |
 | V8 | Not verified: needs "Grant Folder Access" in the app. Without a grant, `upload_file` returns the typed `no_granted_folders` refusal. |
-| V9 | Not verified yet. The relay could not run in the Safari worker at all; it now runs through the app on the `relay` channel. The host side is covered by tests/safari-native-bridge-channels.test.js, the Safari side still needs a device run. |
 | V10 | Not verified: needs the workspace window. |
 | V11 | Not verified yet: needs a toolbar click on a device, in a window that is not full screen. |
 | V12 | Yes for the page itself: `ui/sidepanel.html` loads in a frame the content script adds, on a plain page, under `frame-src 'none'` and under Trusted Types, and its own non-web-accessible scripts load. The panel rendered and reported READY inside a full-screen window, with the host page intact. The toolbar toggle and the put-back after navigation are covered by tests and still need a click on a device. |

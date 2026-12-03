@@ -424,17 +424,8 @@
   "panel_8ad747d05c": {
     "message": "API 設定"
   },
-  "panel_8d261a372f": {
-    "message": "同期"
-  },
   "panel_703390318b": {
     "message": "ベータ"
-  },
-  "panel_be146b37a0": {
-    "message": "パスワード"
-  },
-  "panel_632e1c5839": {
-    "message": "支払い"
   },
   "panel_22d4f6088b": {
     "message": "詳細設定"
@@ -657,9 +648,6 @@
   },
   "panel_eb1a70e392": {
     "message": "破棄"
-  },
-  "panel_49e49bb440": {
-    "message": "生成"
   },
   "panel_0e91610117": {
     "message": "更新"
@@ -922,24 +910,6 @@
   "panel_9ec9376910": {
     "message": "ポリシー全文を読む →"
   },
-  "panel_04dfac3671": {
-    "message": "未接続"
-  },
-  "panel_acf2db1614": {
-    "message": "サーバー同期"
-  },
-  "panel_609bbbdf07": {
-    "message": "ハッシュ鍵"
-  },
-  "panel_534803768c": {
-    "message": "ダッシュボードをペアリング"
-  },
-  "panel_9a177de63c": {
-    "message": "スキャンしてペアリング"
-  },
-  "panel_43e3ece73f": {
-    "message": "残り"
-  },
   "panel_c9b3c38247": {
     "message": "合計"
   },
@@ -984,36 +954,6 @@
   },
   "panel_509f0b9d50": {
     "message": "音声入力を切ると FSB はマイクを使いませんが、Chrome が保存した許可は取り消されません。"
-  },
-  "panel_76e917ee87": {
-    "message": "リモート操作と結果の保存のため、この拡張機能を FSB ダッシュボードとペアリングします"
-  },
-  "panel_c11de3bb2e": {
-    "message": "結果の保存とダッシュボード利用のため FSB サーバーに接続します"
-  },
-  "panel_097b5fa7f6": {
-    "message": "鍵を生成し、ダッシュボードをペアリングしてこのブラウザを FSB サーバーに結びます。"
-  },
-  "panel_75d0625c55": {
-    "message": "バックグラウンドのエージェントは退場しました"
-  },
-  "panel_d17d0cfd98": {
-    "message": "FSB は一度きりの正確なブラウザ実行に集中します。予定された繰り返し作業には、そのための道具の方が向いています:"
-  },
-  "panel_5a694f4532": {
-    "message": "オープンソースのエージェントループには、そして"
-  },
-  "panel_6e34781c2f": {
-    "message": "管理された長時間の自動化には。働き方に合う方を選んでください。"
-  },
-  "panel_e76c360683": {
-    "message": "OpenClaw を試す"
-  },
-  "panel_1a58d9154d": {
-    "message": "Claude Routines を試す"
-  },
-  "panel_582ba53e9e": {
-    "message": "v0.9.45rc1 で退役 · 2026年4月"
   },
   "panel_9f83a0b7bf": {
     "message": "過去の自動化セッションから学んだ長期メモリ"
@@ -1274,10 +1214,10 @@
     "message": "資格情報ボールト"
   },
   "panel_07dd5f0064": {
-    "message": "ボールトの状態を確認しています..."
+    "message": "保管庫の状態を確認しています..."
   },
   "panel_50b231118c": {
-    "message": "ボールトをロック"
+    "message": "保管庫をロック"
   },
   "panel_ac22d297f8": {
     "message": "PIN の長さを選ぶ"
@@ -1295,13 +1235,13 @@
     "message": "PIN を確認"
   },
   "panel_73134c8143": {
-    "message": "ボールトを設定"
+    "message": "保管庫を設定"
   },
   "panel_872ac152d2": {
     "message": "解除するには PIN を入力"
   },
   "panel_b41986e3f5": {
-    "message": "ボールトのロックを解除"
+    "message": "保管庫のロックを解除"
   },
   "panel_c1dc92c680": {
     "message": "新しく追加"
@@ -1535,7 +1475,7 @@
     "message": "保存した支払い方法はまだありません。ここにカードを追加すると、支払いアクセスのロック解除後に FSB がチェックアウトページで提案できます。"
   },
   "panel_928895f662": {
-    "message": "CVV と請求プロファイルのデータはローカルのボールト内に暗号化して保存されます。この機能を使う前に、端末の安全性を確認してください。"
+    "message": "CVV と請求プロファイルのデータはローカルの保管庫内に暗号化して保存されます。この機能を使う前に、端末の安全性を確認してください。"
   },
   "panel_39d561254a": {
     "message": "カードを保存"
@@ -1555,8 +1495,8 @@
   "panel_d2286811e6": {
     "message": "Claude Code や Cursor などの MCP クライアントを接続し、doctor コマンドで確認します"
   },
-  "panel_f3cb441c27": {
-    "message": "FSB がデータ、保存、任意のサーバー同期をどう扱うかを読みます"
+  "panel_71b36c0b35": {
+    "message": "FSB がデータと保存をどう扱うかを読みます"
   },
   "panel_476481e410": {
     "message": "不具合の報告、機能の要望、開発の進捗確認ができます"
@@ -1592,16 +1532,16 @@
     "message": "イベントの読み込みを再試行"
   },
   "panel_4eee87e82f": {
-    "message": "ボールトサービスに到達できません"
+    "message": "保管庫サービスに接続できません"
   },
   "panel_08bf951eda": {
-    "message": "ボールトが未設定です。保存した資格情報を守るために作成してください。"
+    "message": "保管庫が未設定です。保存した資格情報を守るために作成してください。"
   },
   "panel_949bcb5f38": {
-    "message": "ボールトはロックされています。"
+    "message": "保管庫はロックされています。"
   },
   "panel_30cef3bfb8": {
-    "message": "このセッションではボールトのロックが解除されています。"
+    "message": "このセッションでは保管庫のロックが解除されています。"
   },
   "panel_05dc3c4c0a": {
     "message": "ボールトの状態確認でエラーが発生しました。"
@@ -1636,20 +1576,8 @@
   "panel_22965568d2": {
     "message": "接続済み"
   },
-  "panel_ee172faa9c": {
-    "message": "無効な鍵"
-  },
   "panel_031a8f0f65": {
     "message": "失敗"
-  },
-  "panel_424a2551d3": {
-    "message": "期限切れ"
-  },
-  "panel_c7730178f4": {
-    "message": "新しいコードを生成"
-  },
-  "panel_ac116124f7": {
-    "message": "ペアリングコードを生成できませんでした。もう一度試してください。"
   },
   "panel_d03fd96d28": {
     "message": "読み込み済みのモデルを選ぶ..."
@@ -1717,10 +1645,10 @@
     "message": "17 カテゴリにわたります"
   },
   "entry_feat_tools": {
-    "message": "69 個の MCP ツール"
+    "message": "71 個の MCP ツール"
   },
   "entry_feat_tools_sub": {
-    "message": "コーディングエージェントから"
+    "message": "エージェントから"
   },
   "entry_get_started": {
     "message": "はじめる"
@@ -1744,7 +1672,7 @@
     "message": "推奨"
   },
   "entry_agent_desc": {
-    "message": "Claude Code、Cursor、VS Code、OpenClaw などで FSB を MCP サーバーとして使います。ツール 69 個、API キー不要、ブラウザの設定も不要です。"
+    "message": "Grok Bot、Muse、Dots、OpenClaw、Hermes やコーディングエージェントに、MCP 経由で本物のブラウザを。API キー不要、ブラウザの設定も不要です。"
   },
   "entry_in_browser": {
     "message": "このブラウザで"
@@ -1792,7 +1720,7 @@
     "message": "FSB はエージェントの MCP 設定へ自分を書き込みます。"
   },
   "entry_mcp_2b": {
-    "message": "ツール 69 個"
+    "message": "ツール 71 個"
   },
   "entry_mcp_2c": {
     "message": "、手動の JSON は不要です。"
@@ -1800,11 +1728,17 @@
   "entry_mcp_3": {
     "message": "エージェントに閲覧を頼むと、FSB の DOM エンジンを動かします。"
   },
-  "entry_claw_name": {
-    "message": "Claw 向けに設定"
+  "entry_agents_card_name": {
+    "message": "常時稼働のエージェントを使っていますか？"
   },
-  "entry_claw_desc": {
-    "message": "コントロールパネルでの OpenClaw ガイド付きインストール"
+  "entry_agents_card_desc": {
+    "message": "Grok Bot、Muse、Dots、OpenClaw、Hermes も MCP で FSB を操作できます。方法はエージェントのページで。"
+  },
+  "entry_clawhub_lead": {
+    "message": "OpenClaw や Hermes をお使いなら、いちばん早いのは"
+  },
+  "entry_clawhub_link": {
+    "message": "ClawHub の FSB Skill"
   },
   "entry_prefer_key": {
     "message": "自分の鍵を使いますか？"
@@ -1908,7 +1842,7 @@
     "message": "ツール"
   },
   "entry_sum_68": {
-    "message": "69 個が利用可能"
+    "message": "71 個が利用可能"
   },
   "entry_sum_access": {
     "message": "アクセス"
@@ -2192,6 +2126,87 @@
   },
   "entry_toast_copied": {
     "message": "インストールコマンドをコピーしました"
+  },
+  "entry_toast_panel": {
+    "message": "コントロールパネルを開きます"
+  },
+  "entry_explore": {
+    "message": "FSB を探索"
+  },
+  "entry_panel_opened": {
+    "message": "コントロールパネルを開きました"
+  },
+  "entry_more_panel": {
+    "message": "FSB について知ることはまだたくさんあります。すべてコントロールパネルにあります。"
+  },
+  "entry_connect_heading": {
+    "message": "$NAME$ に接続",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_aria": {
+    "message": "$NAME$ の API キー",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_lm_url_aria": {
+    "message": "LM Studio サーバーの URL"
+  },
+  "entry_cue_begin": {
+    "message": "開始"
+  },
+  "entry_nudge_path": {
+    "message": "続けるには経路を選んでください"
+  },
+  "entry_nudge_key": {
+    "message": "鍵を追加するか、MCP へ進んでください"
+  },
+  "entry_nudge_local": {
+    "message": "LM Studio を起動するか、MCP へ進んでください"
+  },
+  "entry_stage_aria": {
+    "message": "FSB の初期設定。スワイプまたは矢印キーでステップを移動できます。"
+  },
+  "entry_rail_aria": {
+    "message": "初期設定のステップ"
+  },
+  "entry_rail_back": {
+    "message": "$STEP$ に戻る",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_go": {
+    "message": "$STEP$ に進む",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_current": {
+    "message": "$STEP$（現在のステップ）",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_ahead": {
+    "message": "$STEP$（未到達）",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
   },
   "entry_onboarding_tag": {
     "message": "初期設定"
@@ -2851,9 +2866,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "PIN を入力してください"
-  },
   "copy_d8689df745": {
     "message": "保管庫のロックエラー: $ERROR$",
     "placeholders": {
@@ -3080,66 +3092,6 @@
   "copy_84e9814ece": {
     "message": "調査結果を消去できませんでした"
   },
-  "copy_491c2ddc8e": {
-    "message": "先にサーバー URL を入力してください"
-  },
-  "copy_9526d57756": {
-    "message": "ハッシュキーを生成して保存しました"
-  },
-  "copy_fdc08c5f7b": {
-    "message": "ハッシュキーを生成できませんでした"
-  },
-  "copy_52b3b70484": {
-    "message": "サーバーに接続できません: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_cbdbc53db1": {
-    "message": "コピーするハッシュキーがありません"
-  },
-  "copy_f0b64c63d8": {
-    "message": "ハッシュキーをコピーしました"
-  },
-  "copy_0cf23c4489": {
-    "message": "コピーに失敗しました"
-  },
-  "copy_8cab3b4552": {
-    "message": "サーバー URL とハッシュキーを入力してください"
-  },
-  "copy_271b7b0f3b": {
-    "message": "サーバーに接続しました"
-  },
-  "copy_3e8bcabc0b": {
-    "message": "ハッシュキーが無効です"
-  },
-  "copy_09f7c3ac2a": {
-    "message": "サーバーに接続できません"
-  },
-  "copy_0ea446a05f": {
-    "message": "サーバーはハッシュキーを返しませんでした"
-  },
-  "copy_e5697f10b5": {
-    "message": "ペアリング応答の形式が正しくありません"
-  },
-  "copy_30fa7c27e5": {
-    "message": "ペアリングコードを生成できませんでした: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_acce51c1d3": {
-    "message": "ハッシュキーを登録できませんでした: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_cb4c956be2": {
     "message": "このメモリを削除しますか？"
   },
@@ -3188,9 +3140,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_21ce69d58b": {
-    "message": "リモート制御が有効です"
   },
   "copy_23a711ebd2": {
     "message": "検索に一致するモデルがありません"
@@ -3314,12 +3263,6 @@
   },
   "copy_f38984cf15": {
     "message": "匿名の使用状況データを送信しています。クリックして停止します。"
-  },
-  "copy_81649d0543": {
-    "message": "サーバーのハッシュキー"
-  },
-  "copy_e4cdf160f5": {
-    "message": "ハッシュキーをコピー"
   },
   "copy_8c16fe2070": {
     "message": "有効にすると、新しいメモリが AI によって自動分析され、より深い洞察が得られます"
@@ -4414,9 +4357,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "このページで"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ はオートパイロットでは使えません。新しいタスクの前に、別のプロバイダーを選んで保存してください。",
     "placeholders": {
@@ -4664,6 +4604,1213 @@
     "placeholders": {
       "count": {
         "content": "$1"
+      }
+    }
+  },
+  "panel_0f5320398c": {
+    "message": "古い保管庫を削除"
+  },
+  "panel_ed17465290": {
+    "message": "古い保管庫を削除しました"
+  },
+  "panel_f44f4aefa8": {
+    "message": "移動しています..."
+  },
+  "entry_vault_signing_typed": {
+    "message": "サインイン中"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "あなたが入力 · $CLIENT$ には送信されません",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "あなたが入力 · エージェントには送信されません"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "入力済み · 保存していません"
+  },
+  "entry_vault_cancelled": {
+    "message": "キャンセル · 何も入力していません"
+  },
+  "entry_vault_page_changed": {
+    "message": "ページが変わりました · 何も入力していません"
+  },
+  "entry_vault_several": {
+    "message": "$COUNT$ 件のログイン情報が一致 · $CLIENT$ が確認します",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "$COUNT$ 件のログイン情報が一致 · エージェントが確認します",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "ユーザー名"
+  },
+  "entry_vault_chip_password": {
+    "message": "パスワード"
+  },
+  "entry_vault_chip_code": {
+    "message": "コード"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "サインイン"
+  },
+  "entry_vault_sheet_user": {
+    "message": "メールアドレスまたはユーザー名"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "パスワードを隠す"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "一時停止中"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· クリックして入力を続ける"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "ページで一部が隠れています"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "代わりにここで入力する"
+  },
+  "entry_vault_entering_code": {
+    "message": "コードを入力中"
+  },
+  "entry_vault_one_time_code": {
+    "message": "ワンタイムコード"
+  },
+  "entry_vault_not_https": {
+    "message": "入力していません · ページが https ではありません"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "入力していません · カードには https が必要です"
+  },
+  "entry_vault_filling_card": {
+    "message": "カードを入力中"
+  },
+  "entry_vault_card_filled": {
+    "message": "カードを入力しました · 確認して支払う"
+  },
+  "entry_vault_chip_number": {
+    "message": "番号"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "有効期限"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "セキュリティコード"
+  },
+  "entry_vault_chip_name": {
+    "message": "名義"
+  },
+  "copy_e86c3bc142": {
+    "message": "どのアカウントですか？"
+  },
+  "copy_02451a3272": {
+    "message": "$NAME$ としてサインイン",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "maya-reyes"
+      }
+    }
+  },
+  "copy_83644bf92d": {
+    "message": "代わりに入力する"
+  },
+  "copy_bfd402b2f6": {
+    "message": "サインイン"
+  },
+  "copy_2a347f1933": {
+    "message": "メールアドレスまたはユーザー名"
+  },
+  "copy_edfed2d184": {
+    "message": "$DOMAIN$ にサインインしました",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "copy_22b3467c1b": {
+    "message": "保存していません"
+  },
+  "copy_8a56b97150": {
+    "message": "サインインをスキップしました"
+  },
+  "copy_7e0ea9bb72": {
+    "message": "FSB はサインインせずに続行します。"
+  },
+  "copy_735479c991": {
+    "message": "$DOMAIN$ でカードを入力しました",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "shop.example.com"
+      }
+    }
+  },
+  "copy_adffcba678": {
+    "message": "$CARD$ · $LAST4$。確認して支払ってください。",
+    "placeholders": {
+      "card": {
+        "content": "$1",
+        "example": "Everyday Visa"
+      },
+      "last4": {
+        "content": "$2",
+        "example": "4242"
+      }
+    }
+  },
+  "copy_007b25d9d1": {
+    "message": "カードの入力を拒否しました"
+  },
+  "copy_db8bc38f4b": {
+    "message": "カードの入力がタイムアウトしました"
+  },
+  "copy_58723d2bab": {
+    "message": "カードを入力しますか？"
+  },
+  "copy_a2d285b352": {
+    "message": "拒否"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "カードを入力"
+  },
+  "copy_2a48c44dfa": {
+    "message": "$DOMAIN$ では入力していません",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "portal.example"
+      }
+    }
+  },
+  "copy_6490e5d9ad": {
+    "message": "ページが https ではありません。"
+  },
+  "copy_5decaf89b7": {
+    "message": "ページが変わったため何も入力していません"
+  },
+  "copy_b41f042ed0": {
+    "message": "タブが別のサイトに移動しました。"
+  },
+  "copy_5cbafe67aa": {
+    "message": "保管庫の設定を開く"
+  },
+  "copy_270e420dd3": {
+    "message": "このページ"
+  },
+  "panel_5d55c415e3": {
+    "message": "保管庫"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "アクセス"
+  },
+  "panel_07ce99bab0": {
+    "message": "サインインのルール"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "ログイン情報に保存されたサイトでのみ。"
+  },
+  "panel_374082363f": {
+    "message": "https から http へは絶対に入力しません。"
+  },
+  "panel_059151ea45": {
+    "message": "カードの入力"
+  },
+  "panel_33e5a068d8": {
+    "message": "https のページのみ。"
+  },
+  "panel_e8cb2edbc4": {
+    "message": "エージェントに見えるもの"
+  },
+  "panel_107fa062ba": {
+    "message": "MCP 経由とオートパイロット"
+  },
+  "panel_ed87d52230": {
+    "message": "パスワード、コード、カード番号は決して見えません。"
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "項目"
+  },
+  "panel_543eb6e59b": {
+    "message": "ログイン"
+  },
+  "panel_a52fcbbc33": {
+    "message": "カード"
+  },
+  "panel_3304ef1777": {
+    "message": "タイトル、ユーザー名、サイトを検索"
+  },
+  "panel_a424e33d90": {
+    "message": "ロック中"
+  },
+  "panel_14493f5f54": {
+    "message": "ロック中"
+  },
+  "panel_ed4e942124": {
+    "message": "サイト全体"
+  },
+  "panel_b20197643c": {
+    "message": "完全一致のドメイン"
+  },
+  "panel_8b8c047cc1": {
+    "message": "このサイトに $COUNT$ 件",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "ワンタイムコード"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "設定は不要です · 最初の保存時に PIN を求めます"
+  },
+  "panel_32eeaf8b37": {
+    "message": "以前の FSB 保管庫が移行を待っています"
+  },
+  "panel_498e96639e": {
+    "message": "試行回数が多すぎます · $SECONDS$ 秒お待ちください",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB はこのデバイスの保管庫を開けません。"
+  },
+  "panel_94b768af74": {
+    "message": "未設定"
+  },
+  "panel_531c7b28ab": {
+    "message": "ロック解除済み"
+  },
+  "panel_e159b06187": {
+    "message": "一時停止中"
+  },
+  "panel_ca18449697": {
+    "message": "利用できません"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB は $DATE$ に保存された保管庫のコピーを復元しました。それ以降の変更は失われました。",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "PIN が 4 桁なので推測されやすくなっています。もっと長い PIN を選んでください。"
+  },
+  "panel_1d2aacfa5f": {
+    "message": "この PIN は以前の FSB 保管庫のもので、このデバイスにコピーが残っている可能性があります。新しい PIN を選んでください。"
+  },
+  "panel_cd53d565b0": {
+    "message": "前回のバックアップ: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "まだバックアップがありません"
+  },
+  "panel_3bbc12a71a": {
+    "message": "以前の FSB 保管庫はまだ移動できませんでした。何も失われていません。もう一度お試しください。"
+  },
+  "panel_ad97d73457": {
+    "message": "以前の FSB 保管庫が破損しているため、FSB は読み取れません。"
+  },
+  "panel_8f75f321f9": {
+    "message": "以前の FSB 保管庫のパスフレーズを入力"
+  },
+  "panel_77000c6cee": {
+    "message": "移動する"
+  },
+  "panel_313d6ef989": {
+    "message": "エージェントには非表示"
+  },
+  "panel_a60a56c584": {
+    "message": "パスワードを隠す"
+  },
+  "panel_7205b68eb3": {
+    "message": "カード番号を表示"
+  },
+  "panel_0e100ea6b0": {
+    "message": "ログインを追加"
+  },
+  "panel_f10daaf20d": {
+    "message": "ログインを編集"
+  },
+  "panel_769c53b24e": {
+    "message": "カードを追加"
+  },
+  "panel_42eb1e3f72": {
+    "message": "カードを編集"
+  },
+  "panel_adb2b9d886": {
+    "message": "example.com のようなウェブサイトを入力してください"
+  },
+  "panel_7c94417a84": {
+    "message": "パスワードを入力してください"
+  },
+  "panel_c1ac3029f1": {
+    "message": "このワンタイムコードのキーは無効です"
+  },
+  "panel_66d2ed1b21": {
+    "message": "カード番号、有効期限、カード名義人を入力してください"
+  },
+  "panel_f39a3cebfb": {
+    "message": "セキュリティコードは 3 桁または 4 桁で入力してください"
+  },
+  "panel_080a86a52e": {
+    "message": "保存済みの番号の末尾は $LAST4$ です。そのまま残すには空欄にしてください。",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "保存済みのコードを残すには空欄のまま"
+  },
+  "panel_d8282aa98e": {
+    "message": "PIN を選ぶ"
+  },
+  "panel_77374b2eb7": {
+    "message": "PIN を変更"
+  },
+  "panel_e40a6ea62b": {
+    "message": "表示するには PIN を入力"
+  },
+  "panel_61182a643d": {
+    "message": "現在の PIN"
+  },
+  "panel_6d8849e882": {
+    "message": "新しい PIN"
+  },
+  "panel_c8c4425356": {
+    "message": "保管庫を作成"
+  },
+  "panel_0df6f1cad3": {
+    "message": "表示"
+  },
+  "panel_f743ac476d": {
+    "message": "$COUNT$ 桁すべてを入力してください",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "保管庫を作成しました"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN を変更しました"
+  },
+  "panel_50cabe301d": {
+    "message": "保管庫をリセットしますか？"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB は忘れた PIN を復元できません。リセットすると、この保管庫のログイン、カード、ワンタイムコードがすべて削除されます。.kdbx ファイルをエクスポートしていれば、後でインポートできます。"
+  },
+  "panel_dbdcc3015e": {
+    "message": "すべて削除してリセット"
+  },
+  "panel_15a93d44a5": {
+    "message": "保管庫をリセットしました"
+  },
+  "panel_9fd7de7619": {
+    "message": "保管庫を削除"
+  },
+  "panel_fb68f37005": {
+    "message": "保管庫を削除しました"
+  },
+  "panel_dde7984006": {
+    "message": "この項目は開いた後に変更されました。もう一度開いてください。"
+  },
+  "panel_1084c1b61e": {
+    "message": "その項目はもう保管庫にありません。"
+  },
+  "panel_85268e2be3": {
+    "message": "FSB は保存できませんでした。何も変更されていません。"
+  },
+  "panel_c00deb9a12": {
+    "message": "問題が発生しました。何も変更されていません。"
+  },
+  "panel_fcf22d31ea": {
+    "message": "FSB が代わりに入力できるログイン、ワンタイムコード、カード。このデバイス上で KeePass 形式で暗号化されます。"
+  },
+  "panel_67904face6": {
+    "message": "自動サインインがオンになりました。保存したログインで FSB がサインインします。"
+  },
+  "panel_163648dbb2": {
+    "message": "保存したカードがオンになりました。入力のたびに FSB が確認します。"
+  },
+  "panel_1d490739ac": {
+    "message": "FSB 保管庫"
+  },
+  "panel_5ad3dbd124": {
+    "message": "了解"
+  },
+  "panel_9c7eb27959": {
+    "message": "PIN を忘れた場合"
+  },
+  "panel_a2dd00b608": {
+    "message": "ブラウザーを閉じる、FSB を更新する、または［ロック］を押すと、FSB は再び PIN を求めます。"
+  },
+  "panel_f0f335620f": {
+    "message": "今すぐバックアップを保存"
+  },
+  "panel_652f756737": {
+    "message": "FSB は忘れた PIN を復元できません。保管庫を .kdbx ファイルにエクスポートし、安全な場所に保管してください。"
+  },
+  "panel_db44b8db4f": {
+    "message": "ロック"
+  },
+  "panel_583a21df96": {
+    "message": "使用していないときにロック"
+  },
+  "panel_6300ef800b": {
+    "message": "しない"
+  },
+  "panel_2584b3eb33": {
+    "message": "5 分後"
+  },
+  "panel_a93357ee35": {
+    "message": "15 分後"
+  },
+  "panel_57cc7b5eba": {
+    "message": "1 時間後"
+  },
+  "panel_114660e41e": {
+    "message": "4 時間後"
+  },
+  "panel_fb51785b98": {
+    "message": "保管庫をリセット"
+  },
+  "panel_8ad381a6d1": {
+    "message": "以前の FSB 保管庫を移行"
+  },
+  "panel_f3e9d9876a": {
+    "message": "以前の FSB 保管庫の PIN を使用"
+  },
+  "panel_5162da150a": {
+    "message": "FSB の使い方"
+  },
+  "panel_6341c63d34": {
+    "message": "各ログインのウェブサイトに基づく"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB が先に確認します"
+  },
+  "panel_8c80cec19a": {
+    "message": "ページ上またはサイドパネルで、カードとショップを示して確認します。"
+  },
+  "panel_b7f21c81e8": {
+    "message": "タイトル、ユーザー名、サイト。カードのブランド、下 4 桁、名義、有効期限。"
+  },
+  "panel_c02f91d9d2": {
+    "message": "保存したカードはまだありません。ここで追加すると、FSB が支払い時に提案できます。"
+  },
+  "panel_61ddfc9809": {
+    "message": "検索に一致する項目はありません"
+  },
+  "panel_8280fbd6bc": {
+    "message": "タイトル（任意）"
+  },
+  "panel_f6bb20e950": {
+    "message": "保存済みのパスワードを残すには空欄のまま"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "ワンタイムコードのキー（任意）"
+  },
+  "panel_a0843de8df": {
+    "message": "2 段階認証をオンにするときにサイトが表示するセットアップキーまたは otpauth:// リンク。"
+  },
+  "panel_f93af325a4": {
+    "message": "保存済みのキーを残すには空欄のまま"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "保存済みのワンタイムコードのキーを削除"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "セキュリティコード（任意）"
+  },
+  "panel_be7e07dc2b": {
+    "message": "PIN でこの保管庫をロックします。FSB はブラウザーを開くたびに 1 回だけ PIN を求めます。"
+  },
+  "panel_6956733824": {
+    "message": "8 桁"
+  },
+  "panel_99948a9441": {
+    "message": "FSB は忘れた PIN を復元できません。バックアップが必要な場合は、エクスポートしたファイルを保管してください。"
+  },
+  "panel_c32b7aeab4": {
+    "message": "ログイン $LOGINS$ 件とカード $CARDS$ 枚を移動しました。以前の保管庫は消去されました。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "$MOVED$ 件を移動しました。$KEPT$ 件は読み取れなかったため、以前の保管庫に残っています。",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "PIN が違います · 残り $COUNT$ 回",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "パスフレーズが違います · 残り $COUNT$ 回",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "保管庫を削除しますか？このブラウザーから削除される項目: $COUNT$ 件。残したい場合は、先に .kdbx ファイルをエクスポートしてください。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "開く"
+  },
+  "panel_ae5c1e556e": {
+    "message": "データベースを開いています..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "インポートしています..."
+  },
+  "panel_639e45361b": {
+    "message": "エクスポートしています..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "ログイン: $LOGINS$ 件。カード: $CARDS$ 枚。ワンタイムコード: $CODES$ 件。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "メモなどのその他の項目: $COUNT$ 件。FSB は保管しますが、入力には使いません。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "すでに保管庫にある項目: $COUNT$ 件。FSB はそれぞれ新しいほうを残し、古いほうは履歴に保存します。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Web サイトがない項目: $COUNT$ 件。サイトを追加すると FSB が入力します。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "KeePassXC でブラウザー拡張機能から隠されている項目: $COUNT$ 件。FSB は一覧に出さず、入力にも使いません。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "ゴミ箱の項目: $COUNT$ 件。FSB は保管しますが、一覧に出さず、入力にも使いません。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "ゴミ箱の項目: $COUNT$ 件。FSB はこれらを取り込みません。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "インポートが完了しました。追加: $ADDED$ 件。更新: $UPDATED$ 件。変更なし: $UNCHANGED$ 件。",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "グループに入っていない項目"
+  },
+  "panel_212a830809": {
+    "message": "名前のないグループ"
+  },
+  "panel_e0423c2c36": {
+    "message": "グループを保存しました"
+  },
+  "panel_262ba1b152": {
+    "message": "パスワードまたはキーファイルが違います。YubiKey が必要なデータベースは FSB では開けません。"
+  },
+  "panel_0dcdfc9785": {
+    "message": "そのキーファイルは読み取れません。"
+  },
+  "panel_ddd928f0a2": {
+    "message": "このファイルは KeePass データベースではありません。"
+  },
+  "panel_60ed64189b": {
+    "message": "このデータベースは Twofish 暗号化を使っており、FSB では開けません。KeePassXC で AES-256 または ChaCha20 に切り替えて保存し、もう一度お試しください。"
+  },
+  "panel_17cfc1ea55": {
+    "message": "このデータベースは FSB が読み取れない設定を使っています。KeePassXC で既定の暗号化設定にして保存してから、もう一度お試しください。"
+  },
+  "panel_0deb7964a5": {
+    "message": "このデータベースのキー設定は、FSB が許可する以上のメモリーや時間を必要とします。KeePassXC の［データベースの設定］で下げてから、もう一度お試しください。"
+  },
+  "panel_f41bd3e7ef": {
+    "message": "このデータベースは、FSB が許可するより多くのスレッド（並列度）を必要とします。KeePassXC の［データベースの設定］で並列度を $MAX$ 以下にしてから、もう一度お試しください。",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "このファイルは大きすぎます。FSB がインポートできるのは $SIZE$ MB までです。",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "このデータベースは破損しているため、FSB では読み取れません。"
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB はこのページでデータベースを開けませんでした。ページを再読み込みして、もう一度お試しください。"
+  },
+  "panel_e8670a5dfa": {
+    "message": "先にパスワードを控えてから、チェックボックスをオンにしてください。"
+  },
+  "panel_0f6dee62cb": {
+    "message": "$COUNT$ 文字以上にしてください",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "パスワードが一致しません"
+  },
+  "panel_2c42fa1a82": {
+    "message": "ここで追加するか、KeePassXC などの KeePass アプリから .kdbx ファイルをインポートしてください。"
+  },
+  "panel_f6cf7fe95c": {
+    "message": ".kdbx をインポート"
+  },
+  "panel_d05d439eba": {
+    "message": ".kdbx をエクスポート"
+  },
+  "panel_a1ed5e292c": {
+    "message": "エージェントが使えるグループ"
+  },
+  "panel_a6bd365457": {
+    "message": "KeePass データベースをインポート"
+  },
+  "panel_0b10185960": {
+    "message": "データベースのパスワード"
+  },
+  "panel_f88e601f3c": {
+    "message": "キーファイル (任意)"
+  },
+  "panel_b6b3749d73": {
+    "message": "キーファイルを選ぶ"
+  },
+  "panel_6f640f899b": {
+    "message": "キーファイルを外す"
+  },
+  "panel_8f70f8188e": {
+    "message": "このデータベースで使っている場合のみ。"
+  },
+  "panel_fbac192d47": {
+    "message": "インポートしたすべてのログインのタイトル、サイト、ユーザー名はエージェントに見えます。"
+  },
+  "panel_4f5f70029d": {
+    "message": "エージェントが一覧に出して入力するのは、チェックしたグループのログインとカードだけです。後でこのページで変更できます。"
+  },
+  "panel_ebac41bf6b": {
+    "message": "保管庫をエクスポート"
+  },
+  "panel_c2612c33ff": {
+    "message": "KeePassXC などの KeePass アプリで開ける .kdbx ファイルを作成します。ファイルとそのパスワードがあれば、誰でも中のログインとカードをすべて読めます。"
+  },
+  "panel_4f6674bf9a": {
+    "message": "ファイルのパスワード"
+  },
+  "panel_cd561b966b": {
+    "message": "生成したパスワードを使う"
+  },
+  "panel_5700d8c4d3": {
+    "message": "別のパスワードを提案"
+  },
+  "panel_a4350baaf0": {
+    "message": "書き留めるか、別のパスワードマネージャーに保存してください。FSB は保存しないため、もう一度表示することはできません。"
+  },
+  "panel_7db7db26d9": {
+    "message": "このパスワードを控えました"
+  },
+  "panel_cb144cccd7": {
+    "message": "自分のパスワードを使う"
+  },
+  "panel_5ac265f396": {
+    "message": "パスワードを確認"
+  },
+  "panel_695e82aa1e": {
+    "message": "14 文字以上。PIN を使い回さないでください。"
+  },
+  "panel_92ae8df4ff": {
+    "message": "キーファイル (.keyx) も作成する"
+  },
+  "panel_6c83280668": {
+    "message": ".kdbx ファイルとは別に保管してください。開くには両方が必要です。"
+  },
+  "panel_230b4ed469": {
+    "message": "削除した項目は、ファイル内で削除済みとして記録されません。KeePassXC のデータベースに統合すると項目が追加・更新されますが、削除されることはありません。"
+  },
+  "panel_4b6e5f18c3": {
+    "message": "エクスポートするには PIN を入力"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "キーファイル (.keyx) を保存"
+  },
+  "panel_5882d522d2": {
+    "message": "以前の FSB 保管庫にはログイン $LOGINS$ 件とカード $CARDS$ 枚があります。その PIN を入力すると新しい保管庫に移動します。PIN はそのままです。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "以前の FSB 保管庫にはログイン $LOGINS$ 件とカード $CARDS$ 枚があります。そのパスフレーズを入力して新しい保管庫に移動し、PIN を選んでください。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "以前の FSB 保管庫にはログインが $LOGINS$ 件あります。新しい保管庫に移動してから PIN を選んでください。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "以前の FSB 保管庫にはまだログイン $LOGINS$ 件とカード $CARDS$ 枚があります。その PIN を入力すると、この保管庫に追加します。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "以前の FSB 保管庫にはまだログイン $LOGINS$ 件とカード $CARDS$ 枚があります。そのパスフレーズを入力すると、この保管庫に追加します。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "以前の FSB 保管庫にはまだログインが $LOGINS$ 件あります。この保管庫に追加してください。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "以前の FSB 保管庫を削除しますか？ログイン $LOGINS$ 件とカード $CARDS$ 枚が失われます。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "表示どおりに、ハイフンも含めて入力してください。"
+  },
+  "panel_54b8ed6cae": {
+    "message": ".kdbx ファイルはキーファイルがないと開けません。先にキーファイルを保存するか、もう一度閉じてキーファイルなしで終了してください。"
+  },
+  "panel_716c088ff5": {
+    "message": "この保管庫は大きすぎるため、FSB は 1 つのファイルにエクスポートできません。"
+  },
+  "panel_6718ec8386": {
+    "message": "オフにしたグループが多すぎるため、FSB は保存できません。オフにするグループを減らして、もう一度お試しください。"
+  },
+  "panel_9223180779": {
+    "message": "このファイルには、FSB がインポートできる数を超える項目またはグループがあります。"
+  },
+  "panel_f28662ac89": {
+    "message": "インポートすると、自動サインインと保存した支払い方法がオンになります。"
+  },
+  "panel_be22a6ce07": {
+    "message": "インポートすると、自動サインインがオンになります。"
+  },
+  "panel_726abc1d2a": {
+    "message": "インポートすると、保存した支払い方法がオンになります。"
+  },
+  "panel_93bcfc41b1": {
+    "message": "グループに入っていない項目 (このファイルと保管庫)"
+  },
+  "panel_b4038dfdf8": {
+    "message": "項目: $COUNT$ 件",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "ダウンロードに保存しました。$FILE$ を探してください。含まれる項目: $COUNT$ 件。",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "FSB 保管庫のロックを解除"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "ブラウザーを閉じるまでロック解除されたままです。"
+  },
+  "entry_vault_unavailable": {
+    "message": "FSB 保管庫を開けません"
+  },
+  "copy_9fee619d39": {
+    "message": "FSB 保管庫に保存"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "保存しません · FSB 保管庫がロックされています"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "代わりに FSB 保管庫のロックを解除する"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "このログイン情報を保存しますか？"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "FSB 保管庫用に 6 桁の PIN を選んでください。FSB はブラウザーを開くたびに 1 回だけ PIN を求めます。"
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "今はしない"
+  },
+  "entry_vault_checking_vault": {
+    "message": "FSB 保管庫を確認中"
+  },
+  "entry_vault_filled_vault": {
+    "message": "FSB 保管庫から入力しました"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "入力済み · FSB 保管庫に保存しました"
+  },
+  "entry_vault_locked_vault": {
+    "message": "FSB 保管庫がロックされています"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "FSB でロックを解除してください"
+  },
+  "copy_eb1f34734a": {
+    "message": "保管庫のログイン情報でサインインしました"
+  },
+  "copy_f9e5257885": {
+    "message": "保管庫に保存しました"
+  },
+  "copy_612116595f": {
+    "message": "保管庫からは何も読み取っていません。"
+  },
+  "copy_83e84fdf99": {
+    "message": "保管庫がロックされています"
+  },
+  "copy_c03af41478": {
+    "message": "サインインやカードの入力には、ロックを解除してください。"
+  },
+  "copy_291df759f3": {
+    "message": "保存したカードはオフです"
+  },
+  "copy_1f661ced6b": {
+    "message": "保管庫ページで「保存した支払い方法を有効にする」をオンにしてください。"
+  },
+  "copy_431e2053cd": {
+    "message": "カードを入力するには、保管庫の PIN を入力してください"
+  },
+  "copy_bb98df2b5a": {
+    "message": "保存したカードを表示するには、保管庫の PIN を入力してください"
+  },
+  "copy_09d93fb9fa": {
+    "message": "以前のログインを移しますか？"
+  },
+  "copy_c176a62719": {
+    "message": "以前の FSB 保管庫に、このサイトのログインがまだ残っている可能性があります。保管庫の PIN を入力すると、この保管庫に移します。"
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "カードを選択"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "FSB 保管庫にカードは保存されていません。"
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "カードを入力するには、FSB 保管庫の PIN を入力してください"
+  },
+  "entry_vault_declined": {
+    "message": "拒否しました · 何も入力していません"
+  },
+  "entry_vault_payments_off": {
+    "message": "入力していません · 保存したカードはオフです"
+  },
+  "entry_vault_no_cards": {
+    "message": "入力していません · 保存したカードがありません"
+  },
+  "copy_ace7956e0e": {
+    "message": "セッションの再生"
+  },
+  "copy_c7ab272787": {
+    "message": "ページの画像を読み込む"
+  },
+  "copy_8b1e5d9990": {
+    "message": "エージェントを追う"
+  },
+  "copy_0f0309db88": {
+    "message": "記録を読み込んでいます…"
+  },
+  "copy_11b39c9377": {
+    "message": "エージェント"
+  },
+  "copy_730c9f9f65": {
+    "message": "前の操作"
+  },
+  "copy_436e61016e": {
+    "message": "再生"
+  },
+  "copy_858e4ba7a2": {
+    "message": "一時停止"
+  },
+  "copy_365987d015": {
+    "message": "次の操作"
+  },
+  "copy_67ae3405bc": {
+    "message": "再生位置"
+  },
+  "copy_afec2b2211": {
+    "message": "再生速度"
+  },
+  "copy_7e5def23e4": {
+    "message": "再生は閲覧専用です。ここからサイトでクリック、入力、送信が行われることはありません。"
+  },
+  "copy_3e6af86b93": {
+    "message": "このセッションの記録は見つかりませんでした。"
+  },
+  "copy_3e0a806bfa": {
+    "message": "この記録を読み込めませんでした。"
+  },
+  "copy_674fe2acd0": {
+    "message": "全画面表示"
+  },
+  "copy_897e0cf78b": {
+    "message": "全画面表示を終了"
+  },
+  "copy_4499eaf30e": {
+    "message": "他のセッション"
+  },
+  "copy_3d907479fa": {
+    "message": "他のセッションの録画はまだありません。"
+  },
+  "copy_f5c9bd1314": {
+    "message": "もっと見る"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "録画中"
+  },
+  "copy_59700a1c28": {
+    "message": "$WHEN$に期限切れ",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "まもなく期限切れ"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "自動操縦"
+  },
+  "copy_00b3e86690": {
+    "message": "このセッションはまだ記録中です。再生では現在までの内容を表示します。"
+  },
+  "copy_f5a13d552c": {
+    "message": "この記録はサイズの上限に達したため途中で終了しました。"
+  },
+  "copy_e7869cc29f": {
+    "message": "このタブはセッションの後半で開かれます。"
+  },
+  "copy_c867f88b72": {
+    "message": "タブ $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "ここは記録されていません: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "FSB が記録できないブラウザのページ"
+  },
+  "copy_89a5dfdec6": {
+    "message": "これはウェブページではありません"
+  },
+  "copy_d2d36106ed": {
+    "message": "ページが記録をブロックしました"
+  },
+  "copy_3cb5448220": {
+    "message": "ページが大きすぎて記録できませんでした"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "記録がサイズの上限に達しました"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "記録が追いつきませんでした"
+  },
+  "copy_cd9603f2cf": {
+    "message": "記録は一時停止中です"
+  },
+  "shell_watch_session": {
+    "message": "セッションを見る"
+  },
+  "shell_run_session_again": {
+    "message": "このセッションをもう一度実行"
+  },
+  "panel_e1cebde35d": {
+    "message": "動画のように再生できるようページを記録する"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "MCP エージェントまたは Autopilot が操作したページをこのデバイス内だけに記録し、後でセッションを再実行せずに見られるようにします。パスワードや秘密情報らしいフィールドはマスクされます。記録はセッションと一緒に削除されます。"
+  },
+  "panel_36fc19ad69": {
+    "message": "匿名の使用状況データは送信していません。クリックして再び有効にします。"
+  },
+  "panel_01003693b8": {
+    "message": "このパネルの外でプロバイダーが変更されました。モデルを更新すると、ほかのモデルも一覧に表示されます。"
+  },
+  "panel_b2906fe5a2": {
+    "message": "$COUNT$ 桁中 $INDEX$ 桁目",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
       }
     }
   }

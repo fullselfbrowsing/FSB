@@ -27,6 +27,7 @@ const extensionExclusiveTargets = [
 ];
 
 const mcpExclusiveTargets = [
+  'skills/fsb/.mcp.json',
   'mcp/package.json',
   'mcp/package-lock.json',
   'mcp/server.json',

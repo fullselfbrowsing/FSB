@@ -1,11 +1,12 @@
 #!/usr/bin/env node
+import { fileURLToPath } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createRuntime } from './runtime.js';
 import { collectBridgeDiagnostics, formatDiagnosticLayerLabel, getLocalHttpEndpoint, waitForExtensionConnection, watchBridgeDiagnostics, } from './diagnostics.js';
 import { WebSocketBridge } from './bridge.js';
 import { startServeDelegation } from './agent-providers/serve-delegation.js';
 import { DEFAULT_HTTP_HOST, DEFAULT_HTTP_PORT, FSB_EXTENSION_BRIDGE_URL, FSB_MCP_VERSION, } from './version.js';
-import { getSetupSections, runInstall, runUninstall } from './install.js';
+import { getSetupSections, runInstall, runUninstall, startNativeHostAutoRefresh, } from './install.js';
 import { createProductionNativeHostCliOperations, inspectProductionNativeHost, } from './native-host-production.js';
 import { pushMcpClientInventory } from './client-inventory.js';
 import { shutdownWhenStdinEnds } from './stdin-shutdown.js';
@@ -116,8 +117,8 @@ Options:
   --interval <ms>     Poll interval for \`status --watch\` (default: 1000)
   --json              Emit machine-readable JSON for status or doctor
   --browser <name>    With several browsers attached, the one \`status\` or
-                      \`doctor\` asks: chrome or safari (default: the one
-                      used last)
+                      \`doctor\` asks: a name they list (chrome-4187c196),
+                      or chrome / safari (default: where unnamed calls go)
 `);
 }
 const DOCTOR_COMPATIBILITY_LABELS = {
@@ -192,18 +193,30 @@ function formatExtensionAttachment(diagnostics) {
     ];
 }
 const BROWSER_REFUSAL_TEXT = {
-    extension_origin_pin_mismatch: 'bridge pairing is bound to another browser. Cure: npx -y fsb-mcp-server@latest pair --reset',
+    extension_origin_pin_mismatch: 'bridge pairing is bound to another extension. Cure: npx -y fsb-mcp-server@latest pair --reset',
+    browser_limit_reached: 'too many browsers are attached',
+    another_extension_attached: 'another extension ID is attached, and one is served at a time. Close the browser running the other build, or disable FSB there',
 };
 /** Every attached browser, and any that tried to attach and was turned away. */
 function formatBrowsers(diagnostics) {
     const topology = diagnostics.bridgeTopology;
     const lines = [];
     const browsers = Array.isArray(topology?.browsers) ? topology.browsers : [];
-    if (browsers.length > 0) {
-        lines.push(`Browsers: ${browsers.map((browser) => (`${browser.key}${browser.extensionVersion ? ` ${browser.extensionVersion}` : ''} (${browser.authorized ? 'paired' : 'unpaired'})`)).join(', ')}`);
+    // One line per browser: each Chrome profile is its own, and the name at the
+    // start is what --browser, FSB_BROWSER and the `browser` argument take.
+    for (const browser of browsers) {
+        const facts = [
+            browser.extensionVersion ? `extension ${browser.extensionVersion}` : 'extension version unknown',
+            ...(typeof browser.windows === 'number'
+                ? [`${browser.windows} ${browser.windows === 1 ? 'window' : 'windows'}`]
+                : []),
+            browser.authorized ? 'paired' : 'unpaired',
+        ];
+        lines.push(`Browser ${browser.key}: ${facts.join(', ')}`);
     }
     for (const refusal of Array.isArray(topology?.refusedBrowsers) ? topology.refusedBrowsers : []) {
-        lines.push(`Browser not attached: ${refusal.kind} (${BROWSER_REFUSAL_TEXT[refusal.reason] ?? refusal.reason})`);
+        const who = refusal.extensionId ? `${refusal.kind} extension ${refusal.extensionId}` : refusal.kind;
+        lines.push(`Browser not attached: ${who} (${BROWSER_REFUSAL_TEXT[refusal.reason] ?? refusal.reason})`);
     }
     return lines;
 }
@@ -331,9 +344,21 @@ function printSetup() {
     console.log(lines.join('\n'));
 }
 async function runStdioServer() {
-    const runtime = createRuntime();
+    // A stdio server lives only as long as its MCP client, so it gives way to
+    // the long-lived local service on DEFAULT_HTTP_PORT: it joins that
+    // service's hub as a relay, and hands the hub port over when asked.
+    const runtime = createRuntime({
+        bridge: new WebSocketBridge({ daemonHealthPort: DEFAULT_HTTP_PORT }),
+    });
     const transport = new StdioServerTransport();
     await runtime.server.connect(transport);
+    // Keep an installed local helper current. The check runs in a detached
+    // process that writes nothing to this server's stdio, and it starts on the
+    // next turn of the event loop so an initialize request already waiting on
+    // stdin is answered first.
+    setImmediate(() => {
+        startNativeHostAutoRefresh({ entryPath: fileURLToPath(import.meta.url) });
+    });
     try {
         await runtime.bridge.connect();
         void pushMcpClientInventory(runtime.bridge);

@@ -21,6 +21,9 @@
   // so each gets a short limit of its own inside the capture deadline.
   const VISIBLE_TAB_SETTLE_MS = 2000;
   const VISIBLE_TAB_CAPTURE_MS = 5000;
+  // Pictures taken in all when a page keeps putting a value FSB filled into
+  // fields without dots; past this, no screenshot.
+  const SECRET_CAPTURE_ATTEMPTS = 3;
   const VALID_MODES = new Set(['viewport', 'full_page', 'region', 'element']);
   const VALID_COORDINATE_SPACES = new Set(['viewport', 'page']);
   const VALID_DEVICE_MODES = new Set(['current', 'desktop', 'mobile']);
@@ -485,8 +488,49 @@
     return Promise.race([work, expiry]).finally(() => clearTimeout(timer));
   }
 
+  function captureMask(secrets, targetTabId, scripting, bounded) {
+    let maskToken = null;
+    // Every field holding a value FSB filled is drawn as dots, here and
+    // again just before the capture, and until the capture is done the
+    // page call dots a field the page puts in or restyles as it appears.
+    // After the picture the page is checked again; a field holding one
+    // without dots means the picture is taken again. Each field is put
+    // back exactly as it was once the capture is done. A page that
+    // cannot be reached for this gets no screenshot.
+    const maskFilledValues = async () => {
+      if (!secrets || typeof secrets.maskForCapture !== 'function') return;
+      try {
+        const token = await bounded(secrets.maskForCapture(targetTabId, scripting, maskToken));
+        if (token) maskToken = token;
+      } catch (error) {
+        if (error instanceof ScreenshotError) throw error;
+        fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not hide the values it filled on this page, so it took no screenshot.',
+          { retryable: true, cause: error });
+      }
+    };
+    const filledValuesSlipped = async () => {
+      if (!maskToken || typeof secrets.recheckAfterCapture !== 'function') return false;
+      try {
+        return (await bounded(secrets.recheckAfterCapture(targetTabId, maskToken, scripting))) > 0;
+      } catch (error) {
+        if (error instanceof ScreenshotError) throw error;
+        fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not check that the values it filled stayed hidden, so it returned no screenshot.',
+          { retryable: true, cause: error });
+      }
+      return false;
+    };
+    return {
+      apply: maskFilledValues,
+      slipped: filledValuesSlipped,
+      restore() {
+        if (!maskToken) return Promise.resolve();
+        return secrets.unmaskAfterCapture(targetTabId, maskToken, scripting).catch(() => {});
+      }
+    };
+  }
+
   async function captureVisibleTabFrame(params, targetTabId, deps) {
-    const { tabs, scripting, cryptoApi, imaging, startedAt } = deps;
+    const { tabs, scripting, cryptoApi, imaging, startedAt, secrets } = deps;
     const warnings = [{
       code: 'SCREENSHOT_VISIBLE_VIEWPORT_ONLY',
       message: 'Captured with tabs.captureVisibleTab: without chrome.debugger only the visible viewport of the active tab can be captured.'
@@ -508,6 +552,7 @@
     });
     expiry.catch(() => {});
     const bounded = (work) => Promise.race([work, expiry]);
+    const mask = captureMask(secrets, targetTabId, scripting, bounded);
     try {
       if (params.mode === 'full_page') {
         fail('INVALID_SCREENSHOT_ARGUMENTS', 'full_page needs chrome.debugger, which this browser does not provide. Use viewport, region or element for what is on screen.');
@@ -562,21 +607,29 @@
         fail('SCREENSHOT_REGION_OUT_OF_BOUNDS', 'Only what is on screen can be captured here. Scroll the target into view, then retry.');
       }
 
-      // captureVisibleTab takes whatever tab is in front of the window right
-      // now, and the settle wait above can last seconds. If another agent or
-      // the user switched tabs meanwhile, this would return their page under
-      // this tab's URL.
-      const current = await bounded(tabs.get(targetTabId));
-      if (!current || current.active !== true || current.windowId !== tab.windowId) {
-        fail('SCREENSHOT_CAPTURE_FAILED',
-          'The tab left the screen before it could be captured. Use switch_tab with active:true, then retry.', { retryable: true });
+      const checkActive = async () => {
+        const current = await bounded(tabs.get(targetTabId));
+        if (!current || current.active !== true || current.windowId !== tab.windowId) {
+          fail('SCREENSHOT_CAPTURE_FAILED',
+            'The tab left the screen before it could be captured. Use switch_tab with active:true, then retry.', { retryable: true });
+        }
+      };
+      let screenBase64;
+      for (let attempt = 1; ; attempt++) {
+        await mask.apply();
+        await checkActive();
+        screenBase64 = pngDataUrlBase64(await bounded(limited(
+          Promise.resolve(tabs.captureVisibleTab(tab.windowId, { format: 'png' })), captureMs,
+          () => new ScreenshotError('SCREENSHOT_CAPTURE_FAILED',
+            'The browser returned no frame. Its window may be covered or minimized: bring it to the front, then retry.',
+            { retryable: true }))));
+        // captureVisibleTab chooses the active tab asynchronously.
+        await checkActive();
+        if (!(await mask.slipped())) break;
+        if (attempt >= SECRET_CAPTURE_ATTEMPTS) {
+          fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not keep filled values hidden during capture.', { retryable: true });
+        }
       }
-
-      const screenBase64 = pngDataUrlBase64(await bounded(limited(
-        Promise.resolve(tabs.captureVisibleTab(tab.windowId, { format: 'png' })), captureMs,
-        () => new ScreenshotError('SCREENSHOT_CAPTURE_FAILED',
-          'The browser returned no frame. Its window may be covered or minimized: bring it to the front, then retry.',
-          { retryable: true }))));
       let bytes = decodeBase64(screenBase64);
       const screen = pngDimensions(bytes);
       const scale = screen.width / view.width;
@@ -628,6 +681,8 @@
     } catch (error) {
       return errorResult(expiredError || error);
     } finally {
+      const unmask = mask.restore();
+      if (!expiredError) await bounded(unmask).catch(() => {});
       clearTimeout(deadlineTimer);
       if (overlayStyleId) {
         // A hung page holds the restore until it answers again, so past the
@@ -656,6 +711,9 @@
     const releaseOwnedDebugger = options.releaseOwnedDebugger || root.FsbReleaseOwnedDebuggerForTab;
     const cryptoApi = options.crypto || root.crypto;
     const targetTabId = tabId || params.tab_id;
+    // The record of the secret values FSB filled (vault/secret-registry.js):
+    // fields holding one are drawn as dots for the capture only.
+    const secrets = options.secrets || root.fsbSecretRegistry || null;
     const warnings = [];
     let lease = null;
     let attached = false;
@@ -666,6 +724,7 @@
     let expiredError = null;
     let deadlineTimer = null;
     const bounded = (work) => (expiry ? Promise.race([work, expiry]) : work);
+    const mask = captureMask(secrets, targetTabId, scripting, bounded);
     const deadlineMs = finite(options.deadlineMs) && options.deadlineMs > 0
       ? options.deadlineMs
       : CAPTURE_DEADLINE_MS;
@@ -682,6 +741,7 @@
         tabs,
         scripting,
         cryptoApi,
+        secrets,
         imaging: options.imaging || {
           Blob: root.Blob,
           createImageBitmap: typeof root.createImageBitmap === 'function' ? root.createImageBitmap.bind(root) : undefined,
@@ -776,6 +836,8 @@
         await bounded(executeScript(scripting, targetTabId, overlayInstallScript, [overlayStyleId]));
       }
 
+      await mask.apply();
+
       try {
         await bounded(executeScript(scripting, targetTabId, settleScript, [params.wait_ms]));
       } catch (error) {
@@ -786,6 +848,7 @@
       if (overlayStyleId) {
         await bounded(executeScript(scripting, targetTabId, overlayInstallScript, [overlayStyleId]));
       }
+      await mask.apply();
 
       const metrics = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.getLayoutMetrics'));
       let elementRect = null;
@@ -813,12 +876,21 @@
       }
       assertSize(Math.ceil(rect.width * scaleFactor), Math.ceil(rect.height * scaleFactor));
 
-      const captured = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.captureScreenshot', {
-        format: 'png',
-        fromSurface: true,
-        captureBeyondViewport: params.mode !== 'viewport',
-        clip: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, scale: 1 }
-      }));
+      let captured = null;
+      for (let attempt = 1; ; attempt += 1) {
+        captured = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.captureScreenshot', {
+          format: 'png',
+          fromSurface: true,
+          captureBeyondViewport: params.mode !== 'viewport',
+          clip: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, scale: 1 }
+        }));
+        if (!(await mask.slipped())) break;
+        if (attempt >= SECRET_CAPTURE_ATTEMPTS) {
+          fail('SCREENSHOT_CAPTURE_FAILED', 'The page kept showing a value FSB filled in fields it could not hide in time, so FSB returned no screenshot.',
+            { retryable: true });
+        }
+        await mask.apply();
+      }
       const imageData = captured && captured.data;
       const bytes = decodeBase64(imageData);
       const output = pngDimensions(bytes);
@@ -862,6 +934,8 @@
     } catch (error) {
       return errorResult(expiredError || error);
     } finally {
+      const unmask = mask.restore();
+      if (!expiredError) await bounded(unmask).catch(() => {});
       clearTimeout(deadlineTimer);
       if (overlayStyleId) {
         // A hung page holds the restore until it answers again, so past the

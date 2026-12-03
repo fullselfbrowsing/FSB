@@ -25,6 +25,7 @@
 		2AB6AD8630383AD4003322C0 /* dist in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7230383AD4003322C0 /* dist */; };
 		2AB6AD8730383AD4003322C0 /* config in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7330383AD4003322C0 /* config */; };
 		2AB6AD8830383AD4003322C0 /* catalog in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7430383AD4003322C0 /* catalog */; };
+		F17100000000000000000001 /* vault in Resources */ = {isa = PBXBuildFile; fileRef = F17100000000000000000002 /* vault */; };
 		2AB6AD8930383AD4003322C0 /* canvas-interceptor.js in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7530383AD4003322C0 /* canvas-interceptor.js */; };
 		2AB6AD8A30383AD4003322C0 /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7630383AD4003322C0 /* _locales */; };
 		2AB6AD8B30383AD4003322C0 /* content in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7730383AD4003322C0 /* content */; };
@@ -95,6 +96,7 @@
 		2AB6AD7230383AD4003322C0 /* dist */ = {isa = PBXFileReference; lastKnownFileType = folder; name = dist; path = Resources/dist; sourceTree = "<group>"; };
 		2AB6AD7330383AD4003322C0 /* config */ = {isa = PBXFileReference; lastKnownFileType = folder; name = config; path = Resources/config; sourceTree = "<group>"; };
 		2AB6AD7430383AD4003322C0 /* catalog */ = {isa = PBXFileReference; lastKnownFileType = folder; name = catalog; path = Resources/catalog; sourceTree = "<group>"; };
+		F17100000000000000000002 /* vault */ = {isa = PBXFileReference; lastKnownFileType = folder; name = vault; path = Resources/vault; sourceTree = "<group>"; };
 		2AB6AD7530383AD4003322C0 /* canvas-interceptor.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "canvas-interceptor.js"; path = "Resources/canvas-interceptor.js"; sourceTree = "<group>"; };
 		2AB6AD7630383AD4003322C0 /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; name = _locales; path = Resources/_locales; sourceTree = "<group>"; };
 		2AB6AD7730383AD4003322C0 /* content */ = {isa = PBXFileReference; lastKnownFileType = folder; name = content; path = Resources/content; sourceTree = "<group>"; };
@@ -210,6 +212,7 @@
 				2AB6AD7230383AD4003322C0 /* dist */,
 				2AB6AD7330383AD4003322C0 /* config */,
 				2AB6AD7430383AD4003322C0 /* catalog */,
+				F17100000000000000000002 /* vault */,
 				2AB6AD7530383AD4003322C0 /* canvas-interceptor.js */,
 				2AB6AD7630383AD4003322C0 /* _locales */,
 				2AB6AD7730383AD4003322C0 /* content */,
@@ -335,6 +338,7 @@
 				2AB6AD8F30383AD4003322C0 /* site-maps in Resources */,
 				2AB6AD8730383AD4003322C0 /* config in Resources */,
 				2AB6AD8830383AD4003322C0 /* catalog in Resources */,
+				F17100000000000000000001 /* vault in Resources */,
 				2AB6AD8430383AD4003322C0 /* test-data in Resources */,
 				2AB6AD8C30383AD4003322C0 /* utils in Resources */,
 				2AB6AD8230383AD4003322C0 /* ui in Resources */,

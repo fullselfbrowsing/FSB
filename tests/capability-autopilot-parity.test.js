@@ -21,7 +21,8 @@
  *       is the router response (mirrors the trigger branch makeResult contract).
  *   (3) Anti-Pattern 1 guard (INV-01): neither invoke_capability nor
  *       search_capabilities is in TOOL_REGISTRY (so getPublicTools() -- which maps
- *       ONLY the registry -- can never list them), and the frozen
+ *       the registry plus the autopilot-only AUTOPILOT_VAULT_TOOLS -- can never
+ *       list them), and the frozen
  *       EXPECTED_NON_TRIGGER_REGISTRY_HASH is unmoved. Reuses the
  *       capability-mcp-surface.test.js registry-hash + out-of-registry pattern.
  *
@@ -84,9 +85,10 @@ async function run() {
   // -------------------------------------------------------------------------
   // (3) Anti-Pattern 1 guard (INV-01) -- runs GREEN today.
   // The two capability tools must NEVER be in TOOL_REGISTRY: getPublicTools()
-  // (agent-loop.js:673-678) maps ONLY the registry, so registry-membership is the
-  // sole gate on LLM visibility. Out-of-registry => not LLM-listed => the frozen
-  // non-trigger hash is unmoved.
+  // (agent-loop.js) maps the registry plus the two autopilot-only vault tools
+  // (tool-definitions.js AUTOPILOT_VAULT_TOOLS), so for these tools
+  // registry-membership is the gate on LLM visibility. Out-of-registry => not
+  // LLM-listed => the frozen non-trigger hash is unmoved.
   // -------------------------------------------------------------------------
   console.log('\n--- (3) capability tools OUT of TOOL_REGISTRY + frozen hash unmoved (INV-01) ---');
 

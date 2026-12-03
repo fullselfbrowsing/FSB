@@ -103,6 +103,21 @@ function harness(opts = {}) {
 }
 
 (async function run() {
+  for (const slips of [1, 3]) {
+    const h = harness();
+    let checks = 0;
+    let restores = 0;
+    h.options.secrets = {
+      async maskForCapture() { return 'mask'; },
+      async recheckAfterCapture() { return ++checks <= slips ? 1 : 0; },
+      async unmaskAfterCapture() { restores++; }
+    };
+    const res = await engine.capture({}, 7, h.options);
+    passAssertEqual(res.success, slips === 1, 'capture returns only a verified frame');
+    passAssertEqual(h.calls.captures.length, Math.min(slips + 1, 3), 'an exposed value triggers a bounded retry');
+    passAssertEqual(restores, 1, 'the mask is removed on success and refusal');
+  }
+
   console.log('\n=== 1-2. viewport ===');
   {
     const h = harness();

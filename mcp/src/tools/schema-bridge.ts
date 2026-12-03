@@ -71,9 +71,9 @@ export const getToolsByRoute: (route: string) => ToolDefinition[] = toolDefs.get
 
 /**
  * The calls on which an agent chooses its browser. With several browsers on
- * one hub (Chrome and Safari), every other tool follows the tab it names, or
- * the browser the session is already in, so naming a browser once is the
- * switch.
+ * one hub (Chrome profiles, other Chromium browsers, Safari), every other tool
+ * follows the tab it names, or the browser the session is already in, so
+ * naming a browser once is the switch.
  *
  * The argument is added here, in the MCP layer, and never reaches the
  * extension. The shared registry and its SHA-256 pin are untouched, and the
@@ -82,8 +82,9 @@ export const getToolsByRoute: (route: string) => ToolDefinition[] = toolDefs.get
 export const BROWSER_ARGUMENT_TOOLS: ReadonlySet<string> = new Set(['open_tab', 'list_tabs', 'run_task']);
 
 export const BROWSER_ARGUMENT_DESCRIPTION =
-  'Which connected browser to use: "chrome" or "safari". Omit it to stay in the browser you are already using. '
-  + 'Naming one makes it your browser for the calls that follow. list_tabs reports which browsers are connected.';
+  'Which connected browser or profile to use: a `browser` value from list_browsers (for example "chrome-4187c196"), '
+  + 'or "chrome" / "safari" for the one of that kind you are in or would start in. Omit it to stay in the browser you are already using. '
+  + 'Naming one makes it your browser for the calls that follow. If it is not connected the call fails; it is never sent to another browser.';
 
 export function browserArgument(): z.ZodTypeAny {
   return z.string().optional().describe(BROWSER_ARGUMENT_DESCRIPTION);

@@ -424,17 +424,8 @@
   "panel_8ad747d05c": {
     "message": "Настройка API"
   },
-  "panel_8d261a372f": {
-    "message": "Синхронизация"
-  },
   "panel_703390318b": {
     "message": "Бета"
-  },
-  "panel_be146b37a0": {
-    "message": "Пароли"
-  },
-  "panel_632e1c5839": {
-    "message": "Платежи"
   },
   "panel_22d4f6088b": {
     "message": "Дополнительные настройки"
@@ -657,9 +648,6 @@
   },
   "panel_eb1a70e392": {
     "message": "Отменить изменения"
-  },
-  "panel_49e49bb440": {
-    "message": "Создать"
   },
   "panel_0e91610117": {
     "message": "Обновить"
@@ -922,24 +910,6 @@
   "panel_9ec9376910": {
     "message": "Читать политику полностью →"
   },
-  "panel_04dfac3671": {
-    "message": "Отключено"
-  },
-  "panel_acf2db1614": {
-    "message": "Синхронизация с сервером"
-  },
-  "panel_609bbbdf07": {
-    "message": "Хеш-ключ"
-  },
-  "panel_534803768c": {
-    "message": "Привязать дашборд"
-  },
-  "panel_9a177de63c": {
-    "message": "Отсканируйте для привязки"
-  },
-  "panel_43e3ece73f": {
-    "message": "осталось"
-  },
   "panel_c9b3c38247": {
     "message": "Всего"
   },
@@ -984,36 +954,6 @@
   },
   "panel_509f0b9d50": {
     "message": "Если отключить голосовой ввод, FSB перестанет использовать микрофон, но сохранённое в Chrome разрешение не будет отозвано."
-  },
-  "panel_76e917ee87": {
-    "message": "Привяжите расширение к дашборду FSB для удалённого управления и хранения результатов"
-  },
-  "panel_c11de3bb2e": {
-    "message": "Подключитесь к серверу FSB для хранения результатов и доступа к дашборду"
-  },
-  "panel_097b5fa7f6": {
-    "message": "Создайте ключ, затем привяжите дашборд, чтобы связать этот браузер с сервером FSB."
-  },
-  "panel_75d0625c55": {
-    "message": "Фоновые агенты покинули здание"
-  },
-  "panel_d17d0cfd98": {
-    "message": "FSB по-прежнему сосредоточен на точном выполнении действий в браузере с первой попытки. Для запланированных и повторяющихся задач лучше подходят специальные инструменты:"
-  },
-  "panel_5a694f4532": {
-    "message": "— для цикла агента с открытым исходным кодом, и"
-  },
-  "panel_6e34781c2f": {
-    "message": "— для управляемых длительных автоматизаций. Выберите то, что вам удобнее."
-  },
-  "panel_e76c360683": {
-    "message": "Попробовать OpenClaw"
-  },
-  "panel_1a58d9154d": {
-    "message": "Попробовать Claude Routines"
-  },
-  "panel_582ba53e9e": {
-    "message": "Удалены в v0.9.45rc1 · апрель 2026"
   },
   "panel_9f83a0b7bf": {
     "message": "Долговременная память, накопленная в прошлых сессиях автоматизации"
@@ -1555,8 +1495,8 @@
   "panel_d2286811e6": {
     "message": "Подключите MCP-клиенты, например Claude Code и Cursor, и проверьте работу командой doctor"
   },
-  "panel_f3cb441c27": {
-    "message": "Узнайте, как FSB обрабатывает и хранит данные и как работает необязательная синхронизация с сервером"
+  "panel_71b36c0b35": {
+    "message": "Узнайте, как FSB обрабатывает и хранит данные"
   },
   "panel_476481e410": {
     "message": "Сообщайте об ошибках, предлагайте новые функции и отслеживайте ход разработки"
@@ -1636,20 +1576,8 @@
   "panel_22965568d2": {
     "message": "Подключено"
   },
-  "panel_ee172faa9c": {
-    "message": "Неверный ключ"
-  },
   "panel_031a8f0f65": {
     "message": "Ошибка"
-  },
-  "panel_424a2551d3": {
-    "message": "Срок истёк"
-  },
-  "panel_c7730178f4": {
-    "message": "Создать новый код"
-  },
-  "panel_ac116124f7": {
-    "message": "Не удалось создать код привязки. Повторите попытку."
   },
   "panel_d03fd96d28": {
     "message": "Выберите загруженную модель…"
@@ -1717,10 +1645,10 @@
     "message": "В 17 категориях"
   },
   "entry_feat_tools": {
-    "message": "69 MCP-инструментов"
+    "message": "71 MCP-инструмент"
   },
   "entry_feat_tools_sub": {
-    "message": "Прямо из агента для программирования"
+    "message": "Прямо из вашего агента"
   },
   "entry_get_started": {
     "message": "Начать"
@@ -1744,7 +1672,7 @@
     "message": "Рекомендуется"
   },
   "entry_agent_desc": {
-    "message": "Используйте FSB как MCP-сервер в Claude Code, Cursor, VS Code, OpenClaw и других клиентах. 69 инструментов, без API-ключа и без настройки в браузере."
+    "message": "Дайте Grok Bot, Muse, Dots, OpenClaw, Hermes или своему агенту для программирования настоящий браузер через MCP. Без API-ключа и без настройки в браузере."
   },
   "entry_in_browser": {
     "message": "В этом браузере"
@@ -1792,7 +1720,7 @@
     "message": "FSB сам добавляет себя в конфигурацию MCP агента."
   },
   "entry_mcp_2b": {
-    "message": "69 инструментов"
+    "message": "71 инструмент"
   },
   "entry_mcp_2c": {
     "message": ", никакого ручного JSON."
@@ -1800,11 +1728,17 @@
   "entry_mcp_3": {
     "message": "Попросите агента поработать в браузере. Он управляет DOM-движком FSB за вас."
   },
-  "entry_claw_name": {
-    "message": "Настроить для своего Claw"
+  "entry_agents_card_name": {
+    "message": "Используете постоянно работающего агента?"
   },
-  "entry_claw_desc": {
-    "message": "Пошаговая установка OpenClaw в панели управления"
+  "entry_agents_card_desc": {
+    "message": "Grok Bot, Muse, Dots, OpenClaw и Hermes тоже управляют FSB через MCP. Как это сделать — на странице агентов."
+  },
+  "entry_clawhub_lead": {
+    "message": "Пользуетесь OpenClaw или Hermes? Быстрее всего —"
+  },
+  "entry_clawhub_link": {
+    "message": "FSB Skill на ClawHub"
   },
   "entry_prefer_key": {
     "message": "Хотите использовать свой ключ?"
@@ -1908,7 +1842,7 @@
     "message": "Инструменты"
   },
   "entry_sum_68": {
-    "message": "доступно 69"
+    "message": "доступен 71"
   },
   "entry_sum_access": {
     "message": "Доступ"
@@ -2192,6 +2126,87 @@
   },
   "entry_toast_copied": {
     "message": "Команда установки скопирована"
+  },
+  "entry_toast_panel": {
+    "message": "Открывается панель управления"
+  },
+  "entry_explore": {
+    "message": "Изучить FSB"
+  },
+  "entry_panel_opened": {
+    "message": "Панель управления открыта"
+  },
+  "entry_more_panel": {
+    "message": "В FSB ещё много интересного — всё это в панели управления."
+  },
+  "entry_connect_heading": {
+    "message": "Подключите $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_aria": {
+    "message": "API-ключ $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_lm_url_aria": {
+    "message": "URL сервера LM Studio"
+  },
+  "entry_cue_begin": {
+    "message": "Начать"
+  },
+  "entry_nudge_path": {
+    "message": "Выберите способ, чтобы продолжить"
+  },
+  "entry_nudge_key": {
+    "message": "Добавьте ключ или перейдите к MCP"
+  },
+  "entry_nudge_local": {
+    "message": "Запустите LM Studio или перейдите к MCP"
+  },
+  "entry_stage_aria": {
+    "message": "Начало работы с FSB. Проводите пальцем или используйте клавиши со стрелками, чтобы переходить между шагами."
+  },
+  "entry_rail_aria": {
+    "message": "Шаги начала работы"
+  },
+  "entry_rail_back": {
+    "message": "Вернуться: $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_go": {
+    "message": "Перейти: $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_current": {
+    "message": "$STEP$, текущий шаг",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_ahead": {
+    "message": "$STEP$, ещё не пройден",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
   },
   "entry_onboarding_tag": {
     "message": "Начало работы"
@@ -2851,9 +2866,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "Введите PIN-код"
-  },
   "copy_d8689df745": {
     "message": "Ошибка при блокировке хранилища: $ERROR$",
     "placeholders": {
@@ -3080,66 +3092,6 @@
   "copy_84e9814ece": {
     "message": "Не удалось удалить результаты исследования"
   },
-  "copy_491c2ddc8e": {
-    "message": "Сначала введите URL сервера"
-  },
-  "copy_9526d57756": {
-    "message": "Хеш-ключ создан и сохранён"
-  },
-  "copy_fdc08c5f7b": {
-    "message": "Не удалось создать хеш-ключ"
-  },
-  "copy_52b3b70484": {
-    "message": "Не удаётся подключиться к серверу: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_cbdbc53db1": {
-    "message": "Нет хеш-ключа для копирования"
-  },
-  "copy_f0b64c63d8": {
-    "message": "Хеш-ключ скопирован"
-  },
-  "copy_0cf23c4489": {
-    "message": "Не удалось скопировать"
-  },
-  "copy_8cab3b4552": {
-    "message": "Введите URL сервера и хеш-ключ"
-  },
-  "copy_271b7b0f3b": {
-    "message": "Подключение к серверу установлено"
-  },
-  "copy_3e8bcabc0b": {
-    "message": "Неверный хеш-ключ"
-  },
-  "copy_09f7c3ac2a": {
-    "message": "Не удаётся подключиться к серверу"
-  },
-  "copy_0ea446a05f": {
-    "message": "Сервер не вернул хеш-ключ"
-  },
-  "copy_e5697f10b5": {
-    "message": "Некорректный ответ при привязке"
-  },
-  "copy_30fa7c27e5": {
-    "message": "Не удалось создать код привязки: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_acce51c1d3": {
-    "message": "Не удалось зарегистрировать хеш-ключ: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_cb4c956be2": {
     "message": "Удалить эту запись памяти?"
   },
@@ -3188,9 +3140,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_21ce69d58b": {
-    "message": "Удалённое управление активно"
   },
   "copy_23a711ebd2": {
     "message": "По запросу моделей не найдено"
@@ -3314,12 +3263,6 @@
   },
   "copy_f38984cf15": {
     "message": "Анонимные данные об использовании отправляются. Нажмите, чтобы прекратить отправку."
-  },
-  "copy_81649d0543": {
-    "message": "Хеш-ключ сервера"
-  },
-  "copy_e4cdf160f5": {
-    "message": "Копировать хеш-ключ"
   },
   "copy_8c16fe2070": {
     "message": "Если включено, AI-модель автоматически проводит углублённый анализ новых записей памяти"
@@ -4414,9 +4357,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "на этой странице"
-  },
   "panel_cce75d8bcd": {
     "message": "Провайдер $NAME$ больше недоступен для Автопилота. Выберите и сохраните другого провайдера, прежде чем начинать новую задачу.",
     "placeholders": {
@@ -4664,6 +4604,1213 @@
     "placeholders": {
       "count": {
         "content": "$1"
+      }
+    }
+  },
+  "panel_0f5320398c": {
+    "message": "Удалить старое хранилище"
+  },
+  "panel_ed17465290": {
+    "message": "Старое хранилище удалено"
+  },
+  "panel_f44f4aefa8": {
+    "message": "Перенос..."
+  },
+  "entry_vault_signing_typed": {
+    "message": "Выполняем вход"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "введено вами · не отправлено в $CLIENT$",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "введено вами · не отправлено агенту"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "Заполнено · не сохранено"
+  },
+  "entry_vault_cancelled": {
+    "message": "Отменено · ничего не заполнено"
+  },
+  "entry_vault_page_changed": {
+    "message": "Страница изменилась · ничего не заполнено"
+  },
+  "entry_vault_several": {
+    "message": "Подходящих данных для входа: $COUNT$ · $CLIENT$ спросит вас",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "Подходящих данных для входа: $COUNT$ · агент спросит вас",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "Логин"
+  },
+  "entry_vault_chip_password": {
+    "message": "Пароль"
+  },
+  "entry_vault_chip_code": {
+    "message": "Код"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "Войти"
+  },
+  "entry_vault_sheet_user": {
+    "message": "Эл. почта или логин"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "Скрыть пароль"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "Пауза"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· нажмите, чтобы продолжить ввод"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "Частично закрыто страницей"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "Ввести здесь"
+  },
+  "entry_vault_entering_code": {
+    "message": "Вводим код"
+  },
+  "entry_vault_one_time_code": {
+    "message": "одноразовый код"
+  },
+  "entry_vault_not_https": {
+    "message": "Не заполнено · страница не https"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "Не заполнено · для карт нужен https"
+  },
+  "entry_vault_filling_card": {
+    "message": "Заполняем карту"
+  },
+  "entry_vault_card_filled": {
+    "message": "Карта заполнена · проверьте и оплатите"
+  },
+  "entry_vault_chip_number": {
+    "message": "Номер"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "Срок"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "CVC-код"
+  },
+  "entry_vault_chip_name": {
+    "message": "Имя"
+  },
+  "copy_e86c3bc142": {
+    "message": "Какой аккаунт?"
+  },
+  "copy_02451a3272": {
+    "message": "Войти как $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "maya-reyes"
+      }
+    }
+  },
+  "copy_83644bf92d": {
+    "message": "Ввести вручную"
+  },
+  "copy_bfd402b2f6": {
+    "message": "Войти"
+  },
+  "copy_2a347f1933": {
+    "message": "Эл. почта или логин"
+  },
+  "copy_edfed2d184": {
+    "message": "Вход на $DOMAIN$ выполнен",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "copy_22b3467c1b": {
+    "message": "Не сохранено"
+  },
+  "copy_8a56b97150": {
+    "message": "Вход пропущен"
+  },
+  "copy_7e0ea9bb72": {
+    "message": "FSB продолжит без входа."
+  },
+  "copy_735479c991": {
+    "message": "Карта заполнена на $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "shop.example.com"
+      }
+    }
+  },
+  "copy_adffcba678": {
+    "message": "$CARD$ · $LAST4$. Проверьте и оплатите.",
+    "placeholders": {
+      "card": {
+        "content": "$1",
+        "example": "Everyday Visa"
+      },
+      "last4": {
+        "content": "$2",
+        "example": "4242"
+      }
+    }
+  },
+  "copy_007b25d9d1": {
+    "message": "Вы отказались от заполнения карты"
+  },
+  "copy_db8bc38f4b": {
+    "message": "Время на заполнение карты истекло"
+  },
+  "copy_58723d2bab": {
+    "message": "Заполнить карту?"
+  },
+  "copy_a2d285b352": {
+    "message": "Отклонить"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "Заполнить карту"
+  },
+  "copy_2a48c44dfa": {
+    "message": "На $DOMAIN$ не заполнено",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "portal.example"
+      }
+    }
+  },
+  "copy_6490e5d9ad": {
+    "message": "Страница не https."
+  },
+  "copy_5decaf89b7": {
+    "message": "Страница изменилась, ничего не заполнено"
+  },
+  "copy_b41f042ed0": {
+    "message": "Вкладка перешла на другой сайт."
+  },
+  "copy_5cbafe67aa": {
+    "message": "Открыть настройки сейфа"
+  },
+  "copy_270e420dd3": {
+    "message": "эта страница"
+  },
+  "panel_5d55c415e3": {
+    "message": "Сейф"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "Доступ"
+  },
+  "panel_07ce99bab0": {
+    "message": "Правила входа"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "Только на сайтах, сохранённых в данных для входа."
+  },
+  "panel_374082363f": {
+    "message": "Никогда с https на http."
+  },
+  "panel_059151ea45": {
+    "message": "Заполнение карт"
+  },
+  "panel_33e5a068d8": {
+    "message": "Только на страницах https."
+  },
+  "panel_e8cb2edbc4": {
+    "message": "Что видят агенты"
+  },
+  "panel_107fa062ba": {
+    "message": "По MCP и в автопилоте"
+  },
+  "panel_ed87d52230": {
+    "message": "Никогда — пароль, код или номер карты."
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "Записи"
+  },
+  "panel_543eb6e59b": {
+    "message": "Данные для входа"
+  },
+  "panel_a52fcbbc33": {
+    "message": "Карты"
+  },
+  "panel_3304ef1777": {
+    "message": "Поиск по названиям, логинам и сайтам"
+  },
+  "panel_a424e33d90": {
+    "message": "Заблокирован"
+  },
+  "panel_14493f5f54": {
+    "message": "заблокирован"
+  },
+  "panel_ed4e942124": {
+    "message": "Весь сайт"
+  },
+  "panel_b20197643c": {
+    "message": "Точный домен"
+  },
+  "panel_8b8c047cc1": {
+    "message": "$COUNT$ для этого сайта",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "Одноразовый код"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "Ничего настраивать не нужно · PIN-код запрашивается при первом сохранении"
+  },
+  "panel_32eeaf8b37": {
+    "message": "Старое хранилище FSB ждёт переноса"
+  },
+  "panel_498e96639e": {
+    "message": "Слишком много попыток · подождите $SECONDS$ с",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB не может открыть хранилище на этом устройстве."
+  },
+  "panel_94b768af74": {
+    "message": "Не настроено"
+  },
+  "panel_531c7b28ab": {
+    "message": "Разблокирован"
+  },
+  "panel_e159b06187": {
+    "message": "Пауза"
+  },
+  "panel_ca18449697": {
+    "message": "Недоступно"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB восстановил копию хранилища, сохранённую $DATE$. Более поздние изменения потеряны.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "В вашем PIN-коде 4 цифры, его легко угадать. Выберите код подлиннее."
+  },
+  "panel_1d2aacfa5f": {
+    "message": "Ваш PIN-код взят из старого хранилища FSB, которое могло оставить копии на этом устройстве. Выберите новый."
+  },
+  "panel_cd53d565b0": {
+    "message": "Последняя резервная копия: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "Резервной копии пока нет"
+  },
+  "panel_3bbc12a71a": {
+    "message": "Пока не удалось перенести старое хранилище FSB. Ничего не потеряно; попробуйте ещё раз."
+  },
+  "panel_ad97d73457": {
+    "message": "Старое хранилище FSB повреждено, поэтому FSB не может его прочитать."
+  },
+  "panel_8f75f321f9": {
+    "message": "Введите парольную фразу старого хранилища FSB"
+  },
+  "panel_77000c6cee": {
+    "message": "Перенести"
+  },
+  "panel_313d6ef989": {
+    "message": "Скрыто от агентов"
+  },
+  "panel_a60a56c584": {
+    "message": "Скрыть пароль"
+  },
+  "panel_7205b68eb3": {
+    "message": "Показать номер карты"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Добавить данные для входа"
+  },
+  "panel_f10daaf20d": {
+    "message": "Изменить данные для входа"
+  },
+  "panel_769c53b24e": {
+    "message": "Добавить карту"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Изменить карту"
+  },
+  "panel_adb2b9d886": {
+    "message": "Введите сайт, например example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Введите пароль"
+  },
+  "panel_c1ac3029f1": {
+    "message": "Этот ключ одноразовых кодов недействителен"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Введите номер карты, срок действия и имя владельца"
+  },
+  "panel_f39a3cebfb": {
+    "message": "Код безопасности должен состоять из 3 или 4 цифр"
+  },
+  "panel_080a86a52e": {
+    "message": "Сохранённый номер заканчивается на $LAST4$. Оставьте поле пустым, чтобы его не менять.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "Оставьте пустым, чтобы сохранить прежний код"
+  },
+  "panel_d8282aa98e": {
+    "message": "Выберите PIN-код"
+  },
+  "panel_77374b2eb7": {
+    "message": "Сменить PIN-код"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Введите PIN-код, чтобы показать"
+  },
+  "panel_61182a643d": {
+    "message": "Текущий PIN-код"
+  },
+  "panel_6d8849e882": {
+    "message": "Новый PIN-код"
+  },
+  "panel_c8c4425356": {
+    "message": "Создать хранилище"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Показать"
+  },
+  "panel_f743ac476d": {
+    "message": "Введите все цифры PIN-кода. Цифр: $COUNT$.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Хранилище создано"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN-код изменён"
+  },
+  "panel_50cabe301d": {
+    "message": "Сбросить хранилище?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB не может восстановить забытый PIN-код. При сбросе из хранилища удаляются все данные для входа, карты и одноразовые коды. Если вы экспортировали файл .kdbx, его можно будет импортировать."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Удалить всё и сбросить"
+  },
+  "panel_15a93d44a5": {
+    "message": "Хранилище сброшено"
+  },
+  "panel_9fd7de7619": {
+    "message": "Удалить хранилище"
+  },
+  "panel_fb68f37005": {
+    "message": "Хранилище удалено"
+  },
+  "panel_dde7984006": {
+    "message": "Эта запись изменилась после того, как вы её открыли. Откройте её снова."
+  },
+  "panel_1084c1b61e": {
+    "message": "Этой записи больше нет в хранилище."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB не удалось это сохранить. Ничего не изменилось."
+  },
+  "panel_c00deb9a12": {
+    "message": "Что-то пошло не так. Ничего не изменилось."
+  },
+  "panel_fcf22d31ea": {
+    "message": "Данные для входа, одноразовые коды и карты, которые FSB может заполнить за вас. Зашифрованы на этом устройстве в формате KeePass."
+  },
+  "panel_67904face6": {
+    "message": "Автовход включён. FSB входит в аккаунты с сохранёнными данными для входа."
+  },
+  "panel_163648dbb2": {
+    "message": "Сохранённые карты включены. FSB спрашивает вас перед каждым заполнением."
+  },
+  "panel_1d490739ac": {
+    "message": "Хранилище FSB"
+  },
+  "panel_5ad3dbd124": {
+    "message": "Понятно"
+  },
+  "panel_9c7eb27959": {
+    "message": "Забыли PIN-код?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB снова запросит PIN-код после закрытия браузера, обновления FSB или нажатия «Заблокировать»."
+  },
+  "panel_f0f335620f": {
+    "message": "Сохраните резервную копию"
+  },
+  "panel_652f756737": {
+    "message": "FSB не может восстановить забытый PIN-код. Экспортируйте хранилище в файл .kdbx и храните его в надёжном месте."
+  },
+  "panel_db44b8db4f": {
+    "message": "Заблокировать"
+  },
+  "panel_583a21df96": {
+    "message": "Блокировать при бездействии"
+  },
+  "panel_6300ef800b": {
+    "message": "Никогда"
+  },
+  "panel_2584b3eb33": {
+    "message": "Через 5 минут"
+  },
+  "panel_a93357ee35": {
+    "message": "Через 15 минут"
+  },
+  "panel_57cc7b5eba": {
+    "message": "Через 1 час"
+  },
+  "panel_114660e41e": {
+    "message": "Через 4 часа"
+  },
+  "panel_fb51785b98": {
+    "message": "Сбросить хранилище"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Перенесите старое хранилище FSB"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Используйте PIN-код старого хранилища FSB"
+  },
+  "panel_5162da150a": {
+    "message": "Как FSB его использует"
+  },
+  "panel_6341c63d34": {
+    "message": "По сайту каждой записи"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB сначала спрашивает вас"
+  },
+  "panel_8c80cec19a": {
+    "message": "На странице или на боковой панели, с указанием карты и магазина."
+  },
+  "panel_b7f21c81e8": {
+    "message": "Названия, имена пользователей, сайты; платёжная система карты, последние четыре цифры, имя и срок действия."
+  },
+  "panel_c02f91d9d2": {
+    "message": "Сохранённых карт пока нет. Добавьте карту здесь, чтобы FSB мог предложить её при оплате."
+  },
+  "panel_61ddfc9809": {
+    "message": "Ничего не найдено"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Название (необязательно)"
+  },
+  "panel_f6bb20e950": {
+    "message": "Оставьте пустым, чтобы сохранить прежний пароль"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "Ключ одноразовых кодов (необязательно)"
+  },
+  "panel_a0843de8df": {
+    "message": "Ключ настройки или ссылка otpauth://, которую сайт показывает при включении двухфакторного входа."
+  },
+  "panel_f93af325a4": {
+    "message": "Оставьте пустым, чтобы сохранить прежний ключ"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Удалить сохранённый ключ одноразовых кодов"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Код безопасности (необязательно)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "PIN-код защищает это хранилище. FSB запрашивает его один раз при каждом запуске браузера."
+  },
+  "panel_6956733824": {
+    "message": "8 цифр"
+  },
+  "panel_99948a9441": {
+    "message": "FSB не может восстановить забытый PIN-код. Если нужна резервная копия, сохраните экспорт."
+  },
+  "panel_c32b7aeab4": {
+    "message": "Перенесено записей для входа: $LOGINS$, карт: $CARDS$. Старое хранилище стёрто.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Перенесено записей: $MOVED$. Не удалось прочитать: $KEPT$; они остаются в старом хранилище.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "Неверный PIN-код · осталось попыток: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Неверная парольная фраза · осталось попыток: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "Удалить хранилище? Из этого браузера будет удалено записей: $COUNT$. Чтобы сохранить их, сначала экспортируйте файл .kdbx.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Открыть"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Открываем базу данных..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "Импортируем..."
+  },
+  "panel_639e45361b": {
+    "message": "Экспортируем..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Записей для входа: $LOGINS$. Карт: $CARDS$. Одноразовых кодов: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Других записей, например заметок: $COUNT$. FSB сохраняет их, но никогда не заполняет.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Уже есть в хранилище: $COUNT$. FSB оставляет более новую версию каждой записи, а старую сохраняет в её истории.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Без сайта: $COUNT$. FSB заполнит их, когда вы добавите сайт.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "Скрыто от расширений браузера в KeePassXC: $COUNT$. FSB никогда не показывает и не заполняет их.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "В корзине: $COUNT$. FSB сохраняет их, но никогда не показывает и не заполняет.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "В корзине: $COUNT$. FSB их не переносит.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Импорт завершён. Добавлено: $ADDED$. Обновлено: $UPDATED$. Без изменений: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "Вне групп"
+  },
+  "panel_212a830809": {
+    "message": "Группа без названия"
+  },
+  "panel_e0423c2c36": {
+    "message": "Группы сохранены"
+  },
+  "panel_262ba1b152": {
+    "message": "Неверный пароль или файл-ключ. Базы данных, которым нужен YubiKey, FSB открыть не может."
+  },
+  "panel_0dcdfc9785": {
+    "message": "Не удаётся прочитать этот файл-ключ."
+  },
+  "panel_ddd928f0a2": {
+    "message": "Этот файл не является базой данных KeePass."
+  },
+  "panel_60ed64189b": {
+    "message": "Эта база данных использует шифрование Twofish, которое FSB открыть не может. В KeePassXC переключите её на AES-256 или ChaCha20, сохраните и попробуйте снова."
+  },
+  "panel_17cfc1ea55": {
+    "message": "Эта база данных использует параметры, которые FSB не может прочитать. Сохраните её в KeePassXC с параметрами шифрования по умолчанию и попробуйте снова."
+  },
+  "panel_0deb7964a5": {
+    "message": "Параметрам ключа этой базы данных нужно больше памяти или времени, чем допускает FSB. Уменьшите их в KeePassXC в параметрах базы данных и попробуйте снова."
+  },
+  "panel_f41bd3e7ef": {
+    "message": "Этой базе данных нужно больше потоков (параллелизм), чем допускает FSB. В KeePassXC в параметрах базы данных задайте параллелизм не больше $MAX$ и попробуйте снова.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "Этот файл слишком большой. FSB импортирует файлы размером до $SIZE$ МБ.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "Эта база данных повреждена, поэтому FSB не может её прочитать."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB не удалось открыть базу данных на этой странице. Обновите страницу и попробуйте снова."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Сначала сохраните пароль, затем поставьте флажок."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Используйте не менее $COUNT$ символов",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "Пароли не совпадают"
+  },
+  "panel_2c42fa1a82": {
+    "message": "Добавьте запись здесь или импортируйте файл .kdbx из KeePassXC или другого приложения KeePass."
+  },
+  "panel_f6cf7fe95c": {
+    "message": "Импортировать .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "Экспортировать .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Группы, доступные агентам"
+  },
+  "panel_a6bd365457": {
+    "message": "Импорт базы данных KeePass"
+  },
+  "panel_0b10185960": {
+    "message": "Пароль базы данных"
+  },
+  "panel_f88e601f3c": {
+    "message": "Файл-ключ (необязательно)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Выбрать файл-ключ"
+  },
+  "panel_6f640f899b": {
+    "message": "Убрать файл-ключ"
+  },
+  "panel_8f70f8188e": {
+    "message": "Только если вы используете его с этой базой данных."
+  },
+  "panel_fbac192d47": {
+    "message": "Агенты видят название, сайт и имя пользователя каждой импортированной записи для входа."
+  },
+  "panel_4f5f70029d": {
+    "message": "Агенты показывают и заполняют только записи для входа и карты из отмеченных групп. Это можно изменить позже на этой странице."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Экспорт хранилища"
+  },
+  "panel_c2612c33ff": {
+    "message": "Создаёт файл .kdbx, который открывают KeePassXC и другие приложения KeePass. Любой, у кого есть файл и его пароль, может прочитать все записи для входа и карты в нём."
+  },
+  "panel_4f6674bf9a": {
+    "message": "Пароль файла"
+  },
+  "panel_cd561b966b": {
+    "message": "Использовать сгенерированный пароль"
+  },
+  "panel_5700d8c4d3": {
+    "message": "Предложить другой"
+  },
+  "panel_a4350baaf0": {
+    "message": "Запишите его или сохраните в другом менеджере паролей. FSB его не хранит и не сможет показать снова."
+  },
+  "panel_7db7db26d9": {
+    "message": "Этот пароль у меня сохранён"
+  },
+  "panel_cb144cccd7": {
+    "message": "Использовать свой пароль"
+  },
+  "panel_5ac265f396": {
+    "message": "Подтвердите пароль"
+  },
+  "panel_695e82aa1e": {
+    "message": "Не менее 14 символов. Не используйте свой PIN-код."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Также создать файл-ключ (.keyx)"
+  },
+  "panel_6c83280668": {
+    "message": "Храните его отдельно от файла .kdbx. Для открытия нужны оба."
+  },
+  "panel_230b4ed469": {
+    "message": "Удалённые записи не помечаются в файле как удалённые. При объединении с базой данных KeePassXC записи добавляются и обновляются, но никогда не удаляются."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Введите PIN-код для экспорта"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Сохранить файл-ключ (.keyx)"
+  },
+  "panel_5882d522d2": {
+    "message": "Записи для входа в старом хранилище FSB: $LOGINS$. Карты: $CARDS$. Введите PIN-код старого хранилища, чтобы перенести их в новое. PIN-код останется прежним.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Записи для входа в старом хранилище FSB: $LOGINS$. Карты: $CARDS$. Введите парольную фразу старого хранилища, чтобы перенести их в новое, а затем выберите PIN-код.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Записи для входа в старом хранилище FSB: $LOGINS$. Перенесите их в новое хранилище, а затем выберите PIN-код.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Записи для входа, оставшиеся в старом хранилище FSB: $LOGINS$. Карты: $CARDS$. Введите PIN-код старого хранилища, чтобы добавить их в это хранилище.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Записи для входа, оставшиеся в старом хранилище FSB: $LOGINS$. Карты: $CARDS$. Введите парольную фразу старого хранилища, чтобы добавить их в это хранилище.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Записи для входа, оставшиеся в старом хранилище FSB: $LOGINS$. Добавьте их в это хранилище.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "Удалить старое хранилище FSB? Будут потеряны записи для входа: $LOGINS$. Карты: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Вводите его точно так, как показано, вместе с дефисами."
+  },
+  "panel_54b8ed6cae": {
+    "message": "Файл .kdbx не откроется без своего файла-ключа. Сначала сохраните файл-ключ или закройте окно ещё раз, чтобы выйти без него."
+  },
+  "panel_716c088ff5": {
+    "message": "Это хранилище слишком большое, чтобы FSB мог экспортировать его в один файл."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB не может хранить столько отключённых групп. Отключите меньше групп и повторите попытку."
+  },
+  "panel_9223180779": {
+    "message": "В этом файле больше записей или групп, чем FSB может импортировать."
+  },
+  "panel_f28662ac89": {
+    "message": "Импорт включит автовход и сохранённые способы оплаты."
+  },
+  "panel_be22a6ce07": {
+    "message": "Импорт включит автовход."
+  },
+  "panel_726abc1d2a": {
+    "message": "Импорт включит сохранённые способы оплаты."
+  },
+  "panel_93bcfc41b1": {
+    "message": "Вне групп — здесь и в вашем хранилище"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Записей: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "Сохранено в загрузках: ищите файл $FILE$. Записей в файле: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Разблокируйте хранилище FSB"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "Оно останется разблокированным, пока вы не закроете браузер."
+  },
+  "entry_vault_unavailable": {
+    "message": "Не удаётся открыть хранилище FSB"
+  },
+  "copy_9fee619d39": {
+    "message": "Сохранить в хранилище FSB"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Не сохраняется · хранилище FSB заблокировано"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Разблокировать хранилище FSB"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "Сохранить эти данные для входа?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Выберите 6-значный PIN-код для хранилища FSB. FSB запрашивает его один раз при каждом запуске браузера."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Не сейчас"
+  },
+  "entry_vault_checking_vault": {
+    "message": "Проверяем хранилище FSB"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Заполнено из хранилища FSB"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Заполнено · сохранено в хранилище FSB"
+  },
+  "entry_vault_locked_vault": {
+    "message": "Хранилище FSB заблокировано"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "разблокируйте его в FSB"
+  },
+  "copy_eb1f34734a": {
+    "message": "Вход выполнен с данными из хранилища"
+  },
+  "copy_f9e5257885": {
+    "message": "Сохранено в хранилище"
+  },
+  "copy_612116595f": {
+    "message": "Из хранилища ничего не прочитано."
+  },
+  "copy_83e84fdf99": {
+    "message": "Хранилище заблокировано"
+  },
+  "copy_c03af41478": {
+    "message": "Разблокируйте его, чтобы входить на сайты и заполнять карты."
+  },
+  "copy_291df759f3": {
+    "message": "Сохранённые карты отключены"
+  },
+  "copy_1f661ced6b": {
+    "message": "Включите параметр «Включить сохранённые способы оплаты» на странице «Сейф»."
+  },
+  "copy_431e2053cd": {
+    "message": "Чтобы заполнить карту, введите PIN-код хранилища"
+  },
+  "copy_bb98df2b5a": {
+    "message": "Чтобы увидеть сохранённые карты, введите PIN-код хранилища"
+  },
+  "copy_09d93fb9fa": {
+    "message": "Перенести старые данные для входа?"
+  },
+  "copy_c176a62719": {
+    "message": "В старом хранилище FSB ещё могут быть данные для входа на этот сайт. Введите PIN-код хранилища, чтобы перенести их в это хранилище."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Выберите карту"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "В хранилище FSB нет сохранённых карт."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Чтобы заполнить карту, введите PIN-код хранилища FSB"
+  },
+  "entry_vault_declined": {
+    "message": "Отклонено · ничего не заполнено"
+  },
+  "entry_vault_payments_off": {
+    "message": "Не заполнено · сохранённые карты отключены"
+  },
+  "entry_vault_no_cards": {
+    "message": "Не заполнено · нет сохранённых карт"
+  },
+  "copy_ace7956e0e": {
+    "message": "Воспроизведение сессии"
+  },
+  "copy_c7ab272787": {
+    "message": "Загружать изображения страницы"
+  },
+  "copy_8b1e5d9990": {
+    "message": "Следовать за агентом"
+  },
+  "copy_0f0309db88": {
+    "message": "Загрузка записи…"
+  },
+  "copy_11b39c9377": {
+    "message": "Агент"
+  },
+  "copy_730c9f9f65": {
+    "message": "Предыдущее действие"
+  },
+  "copy_436e61016e": {
+    "message": "Воспроизвести"
+  },
+  "copy_858e4ba7a2": {
+    "message": "Пауза"
+  },
+  "copy_365987d015": {
+    "message": "Следующее действие"
+  },
+  "copy_67ae3405bc": {
+    "message": "Перемотка"
+  },
+  "copy_afec2b2211": {
+    "message": "Скорость воспроизведения"
+  },
+  "copy_7e5def23e4": {
+    "message": "Воспроизведение только для просмотра: отсюда нельзя ничего нажать, ввести или отправить на каком-либо сайте."
+  },
+  "copy_3e6af86b93": {
+    "message": "Запись этой сессии не найдена."
+  },
+  "copy_3e0a806bfa": {
+    "message": "Не удалось загрузить эту запись."
+  },
+  "copy_674fe2acd0": {
+    "message": "На весь экран"
+  },
+  "copy_897e0cf78b": {
+    "message": "Выйти из полноэкранного режима"
+  },
+  "copy_4499eaf30e": {
+    "message": "Другие сеансы"
+  },
+  "copy_3d907479fa": {
+    "message": "Записей других сеансов пока нет."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Показать ещё"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Идёт запись"
+  },
+  "copy_59700a1c28": {
+    "message": "Срок истекает $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Скоро истечёт"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Автопилот"
+  },
+  "copy_00b3e86690": {
+    "message": "Эта сессия ещё записывается. Воспроизведение показывает её до текущего момента."
+  },
+  "copy_f5a13d552c": {
+    "message": "Эта запись оборвана, потому что достигла предельного размера."
+  },
+  "copy_e7869cc29f": {
+    "message": "Эта вкладка откроется позже в ходе сессии."
+  },
+  "copy_c867f88b72": {
+    "message": "Вкладка $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "Здесь ничего не записано: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "страница браузера, которую FSB не может записать"
+  },
+  "copy_89a5dfdec6": {
+    "message": "это не веб-страница"
+  },
+  "copy_d2d36106ed": {
+    "message": "страница заблокировала запись"
+  },
+  "copy_3cb5448220": {
+    "message": "страница слишком велика для записи"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "запись достигла предельного размера"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "запись не успевала за страницей"
+  },
+  "copy_cd9603f2cf": {
+    "message": "запись приостановлена"
+  },
+  "shell_watch_session": {
+    "message": "Посмотреть сессию"
+  },
+  "shell_run_session_again": {
+    "message": "Запустить эту сессию снова"
+  },
+  "panel_e1cebde35d": {
+    "message": "Записывать страницы для видеовоспроизведения"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "Записывает страницы, с которыми работает MCP-агент или Autopilot, только на этом устройстве, чтобы вы могли посмотреть сессию позже, не запуская её снова. Пароли и поля, похожие на секретные, скрываются. Запись удаляется вместе со своей сессией."
+  },
+  "panel_36fc19ad69": {
+    "message": "Анонимные данные об использовании НЕ отправляются. Нажмите, чтобы снова включить отправку."
+  },
+  "panel_01003693b8": {
+    "message": "Провайдер изменён вне этой панели. Обновите список моделей, чтобы увидеть больше."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Цифра $INDEX$ из $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
       }
     }
   }

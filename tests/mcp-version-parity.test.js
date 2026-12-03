@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { execSync } = require('child_process');
@@ -216,11 +217,30 @@ function collectExplicitVersions(text) {
   return matches;
 }
 
-function runCommand(command) {
+function runCommand(command, env) {
   return execSync(command, {
     cwd: repoRoot,
     encoding: 'utf8',
+    ...(env ? { env } : {}),
   });
+}
+
+// Runs a command with a throwaway home directory, so a CLI command that
+// writes per-user state never touches this machine's own ~/.fsb or client
+// configs.
+function runCommandInTemporaryHome(command) {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'fsb-version-parity-'));
+  try {
+    return runCommand(command, {
+      ...process.env,
+      HOME: home,
+      USERPROFILE: home,
+      APPDATA: path.join(home, 'AppData', 'Roaming'),
+      LOCALAPPDATA: path.join(home, 'AppData', 'Local'),
+    });
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 }
 
 async function run() {
@@ -343,11 +363,14 @@ async function run() {
   const claimedCounts = (text) => Array.from(withoutMarkup(text).matchAll(TOOL_COUNT_CLAIM),
     (match) => Number(match[1] ?? match[2]));
   const statesToolCount = new RegExp(`(?<![\\d.])${toolCount}(?![\\d.])`, 'u');
+  // The llms "Release notes" bullet summarises each release with the count it
+  // shipped (0.9.95 had 69 tools), so it is history, like releaseNotes.* units.
+  const withoutReleaseHistory = (text) => text.replace(/^- \[Release notes\]\([^)\n]*\):[^\n]*$/gmu, '');
   // Scanned for stale claims only; neither states the count today.
   const sourcesWithoutClaims = new Set(['showcase about metadata', 'showcase support page']);
   for (const [name, content] of liveToolCountSources) {
     if (!name.startsWith('showcase locale ')) {
-      const counts = claimedCounts(content);
+      const counts = claimedCounts(withoutReleaseHistory(content));
       assert(counts.length > 0 || sourcesWithoutClaims.has(name),
         `${name} still states a tool count the check can read`);
       assert(counts.every((count) => count === toolCount),
@@ -392,7 +415,9 @@ async function run() {
 
   console.log('\n--- cli output parity ---');
   const helpOutput = runCommand('node mcp/build/index.js help');
-  const installOutput = runCommand('node mcp/build/index.js install');
+  // A bare install also sets up FSB's local helper (native messaging host).
+  // Its dry run prints the same banner and usage and changes nothing.
+  const installOutput = runCommandInTemporaryHome('node mcp/build/index.js install --dry-run');
   assert(helpOutput.includes(`FSB MCP Server ${canonicalVersion}`), 'help output prints canonical MCP version');
   assert(installOutput.includes(`FSB MCP Server ${canonicalVersion}`), 'install output prints canonical MCP version');
 
@@ -418,6 +443,8 @@ async function run() {
     'mcp:get-session-replay',
     'mcp:replay-session',
     'system:client-inventory',
+    'mcp:get-settings',
+    'mcp:set-setting',
   ];
   const historicalMessageTypes = messageTypes.filter(
     (type) => !mergedAdditiveMessageTypes.includes(type),
@@ -429,7 +456,7 @@ async function run() {
   assert(
     JSON.stringify(messageTypes.filter((type) => mergedAdditiveMessageTypes.includes(type)))
       === JSON.stringify(mergedAdditiveMessageTypes),
-    'the merged branch retains the reviewed task-status, replay, and client-inventory additive MCPMessageType values',
+    'the merged branch retains the reviewed task-status, replay, client-inventory and Phase 66.1 settings additive MCPMessageType values, in order',
   );
   assert(
     /type: 'mcp:result' \| 'mcp:progress' \| 'mcp:error';/.test(typesSource),
@@ -682,6 +709,19 @@ async function run() {
   assert(
     JSON.stringify(manifest.background) === JSON.stringify({ service_worker: 'background.js' }),
     'background service-worker declaration remains unchanged',
+  );
+  // The vault's Argon2 runs as WebAssembly, which Chromium's default MV3
+  // policy ("script-src 'self';") blocks. 'wasm-unsafe-eval' allows only
+  // WebAssembly compilation; eval and remote code stay blocked.
+  assert(
+    JSON.stringify(manifest.content_security_policy)
+      === JSON.stringify({ extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';" }),
+    'extension-page CSP adds only WebAssembly to the MV3 default',
+  );
+  assert(
+    !/'unsafe-eval'|'unsafe-inline'/.test(JSON.stringify(manifest.content_security_policy))
+      && !Object.prototype.hasOwnProperty.call(manifest, 'sandbox'),
+    "extension CSP allows neither 'unsafe-eval' nor 'unsafe-inline', and declares no sandbox pages",
   );
   assert(
     JSON.stringify(manifest.content_scripts) === JSON.stringify(prePhase61ContentScripts),

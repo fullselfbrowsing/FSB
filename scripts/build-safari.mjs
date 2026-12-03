@@ -4,7 +4,7 @@
  *
  * FSB keeps ONE source tree. `extension/` targets Chrome MV3 and must stay
  * byte-identical wherever a test reads it -- 15 test files assert on extension
- * source contents, and two pin exact counts (background.js is pinned to 330
+ * source contents, and two pin exact counts (background.js is pinned to 329
  * script-import mentions / 326 call sites; the tool registry is pinned by
  * SHA-256). So Safari behaviour is delivered by transforming the OUTPUT, never
  * the source.
@@ -13,7 +13,7 @@
  *   1. manifest.json  -- permissions/keys Safari does not implement removed,
  *                        nativeMessaging + CSP + strict_min_version added.
  *   2. background.js  -- platform-adapter.js PREPENDED (never script-imported,
- *                        which would break the 330/326 pins) and the Lattice
+ *                        which would break the 329/326 pins) and the Lattice
  *                        IIFE bundle loaded at EOF (Safari has no offscreen
  *                        document, so the host runs inside the SW).
  *   3. dist/offscreen/lattice-host.iife.js copied in place of the ESM build.
@@ -166,18 +166,12 @@ export function transformManifest(manifest) {
   // would break. The scheme is not a security boundary here either: the
   // extension already holds <all_urls>.
   //
-  // `ws:` follows for exactly the same reason, and is NOT covered by naming
-  // MCP_BRIDGE_URL alone. ws/ws-client.js derives the dashboard socket from
-  // the user-editable serverUrl with .replace(/^http/, 'ws'), so anyone
-  // pointing FSB at a self-hosted dashboard on http://host:port gets a
-  // ws://host:port socket that a wss:-only allowlist would refuse.
+  // Keep the extension's script policy, including WebAssembly for the vault.
+  const pagePolicy = out.content_security_policy?.extension_pages || "script-src 'self'; object-src 'self';";
   out.content_security_policy = {
     ...(out.content_security_policy ?? {}),
-    extension_pages: [
-      "script-src 'self'",
-      "object-src 'self'",
+    extension_pages: pagePolicy.replace(/;?\s*$/, '; ') +
       `connect-src 'self' ${MCP_BRIDGE_URL} http: https: ws: wss:`
-    ].join('; ')
   };
 
   out.browser_specific_settings = {
@@ -319,7 +313,7 @@ export function transformBackground(source, opts) {
     '',
     '// Safari-only modules, inlined for the same reason as the adapter: they must',
     '// register their globals BEFORE background.js runs, and adding script-import',
-    '// lines to the Chrome source would break the 330/326 count pins.',
+    '// lines to the Chrome source would break the 329/326 count pins.',
     ...modules.flatMap((m) => ['', '// ' + m.label, m.src]),
     '// --------------------------- END SAFARI PREAMBLE ---------------------------',
     ''
@@ -345,7 +339,7 @@ export function transformBackground(source, opts) {
     '// The captureLoopback() wrapper is synchronous, so importScripts still runs',
     '// during the service worker\'s initial evaluation as MV3 requires.',
     '//',
-    '// NOTE: the 330/326 count pins in tests/lattice-provider-bridge-smoke.test.js',
+    '// NOTE: the 329/326 count pins in tests/lattice-provider-bridge-smoke.test.js',
     '// read extension/background.js. This line only ever lands in the generated',
     '// build/safari/background.js, so it cannot affect them.',
     'globalThis.FsbPlatform.captureLoopback(function () {',

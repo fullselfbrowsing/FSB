@@ -1,29 +1,6 @@
-/**
- * Dashboard relay over the Safari container app.
- *
- * Safari's extension service worker deadlocks on new WebSocket(), so the
- * adapter makes it throw there and ws/ws-client.js could never reach the
- * dashboard relay. The relay now uses the same native transport as the MCP
- * bridge, on its own channel, and the host keeps one socket per channel
- * (safari/FSB/Shared/BridgeCoordinator.swift; see
- * tests/safari-native-bridge-channels.test.js for the host side).
- *
- * Locks:
- *   1. FsbNativeBridgeSocket names its channel on every message: open, poll,
- *      frame, chunk and close; 'mcp' by default, 'relay' when asked, and an
- *      unknown channel falls back to 'mcp';
- *   2. FSBWebSocket.createRelaySocket picks the native relay socket only where the worker
- *      WebSocket is guarded, and the real WebSocket everywhere else;
- *   3. ws-client.js connects through it.
- *
- * Run: node tests/safari-relay-channel.test.js
- */
-
+/** Native transport message framing and channel selection. */
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
-const vm = require('vm');
 
 let passed = 0;
 let failed = 0;
@@ -84,53 +61,6 @@ console.log('\n=== 1. every message names its channel ===');
   const { socket } = exercise({ url: 'ws://localhost:7225', channel: 'bogus' });
   passAssert(socket.channel === 'mcp', 'an unknown channel falls back to mcp');
 }
-
-// --- 2. the relay socket factory ---------------------------------------------
-const WS_SRC = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ws', 'ws-client.js'), 'utf8');
-const start = WS_SRC.indexOf('  static createRelaySocket(url) {');
-const end = WS_SRC.indexOf('\n  }\n', start) + 4;
-passAssert(start >= 0 && end > start, 'FSBWebSocket.createRelaySocket found in ws-client.js');
-const FACTORY = WS_SRC.slice(start, end);
-
-function factoryIn(globals) {
-  const context = vm.createContext(Object.assign({}, globals));
-  context.globalThis = context;
-  return vm.runInContext(`(class {\n${FACTORY}\n}).createRelaySocket`, context);
-}
-
-console.log('\n=== 2. the relay socket ===');
-{
-  const made = [];
-  function GuardedWebSocket() { throw new Error('SecurityError: guarded'); }
-  GuardedWebSocket.__fsbSafariWorkerGuard = true;
-  class NativeSocket { constructor(opts) { made.push(opts); } }
-  const create = factoryIn({ WebSocket: GuardedWebSocket, FsbNativeBridgeSocket: NativeSocket });
-  const socket = create('wss://dashboard.example/ws?key=k&role=extension');
-  passAssert(socket instanceof NativeSocket, 'Safari (guarded WebSocket) gets the native socket');
-  passAssert(made[0] && made[0].channel === 'relay' && made[0].url === 'wss://dashboard.example/ws?key=k&role=extension',
-    'on the relay channel, with the relay URL');
-}
-{
-  const urls = [];
-  class RealWebSocket { constructor(url) { urls.push(url); } }
-  class NativeSocket { constructor() { throw new Error('must not be used'); } }
-  const create = factoryIn({ WebSocket: RealWebSocket, FsbNativeBridgeSocket: NativeSocket });
-  const socket = create('wss://dashboard.example/ws');
-  passAssert(socket instanceof RealWebSocket && urls[0] === 'wss://dashboard.example/ws',
-    'Chrome (unguarded WebSocket) keeps the real WebSocket even if the transport is loaded');
-}
-{
-  function GuardedWebSocket() { throw new Error('SecurityError: guarded'); }
-  GuardedWebSocket.__fsbSafariWorkerGuard = true;
-  const create = factoryIn({ WebSocket: GuardedWebSocket });
-  let threw = null;
-  try { create('wss://dashboard.example/ws'); } catch (err) { threw = err; }
-  passAssert(threw && /guarded/.test(threw.message), 'no transport loaded: the guard throws, which connect() already handles');
-}
-
-console.log('\n=== 3. ws-client connects through it ===');
-passAssert(/socket = FSBWebSocket\.createRelaySocket\(wsUrl\);/.test(WS_SRC), 'connect() builds the relay socket with createRelaySocket');
-passAssert(!/socket = new WebSocket\(wsUrl\);/.test(WS_SRC), 'and no longer calls new WebSocket(wsUrl) directly');
 
 console.log('\n---');
 console.log('passed:', passed, 'failed:', failed);

@@ -1,7 +1,13 @@
 import type { WebSocketBridge } from './bridge.js';
 import type { AgentScope } from './agent-scope.js';
 import type { BrowserRosterEntry, MCPMessageType, MCPResponse } from './types.js';
-import { browserRouteFailure, pickDefaultBrowser, resolveBrowser, tabIdsIn } from './browser-routing.js';
+import {
+  browserRouteFailure,
+  lastFocusedBrowser,
+  normalizeBrowserName,
+  resolveBrowser,
+  tabIdsIn,
+} from './browser-routing.js';
 import { randomUUID } from 'node:crypto';
 
 type AgentScopedSendOptions = {
@@ -25,12 +31,38 @@ type AgentScopedSendOptions = {
 
 /** A call that has been given its browser, or the failure to return instead. */
 export type RoutedBrowserCall =
-  | { ok: true; browser: string | null; scope: AgentScope }
+  // `browser` goes on the wire. `place` is where the session is once the call
+  // has been carried: the same browser, or, behind an older hub that takes no
+  // name, the browser that hub is known to serve (null when it is not known).
+  | { ok: true; browser: string | null; scope: AgentScope; place: string | null; unplaced?: boolean }
   | { ok: false; failure: Record<string, unknown> };
 
 function rosterOf(bridge: WebSocketBridge): BrowserRosterEntry[] | null {
   const roster = (bridge as { browserRoster?: unknown }).browserRoster;
   return Array.isArray(roster) ? roster as BrowserRosterEntry[] : null;
+}
+
+/**
+ * Why the hub turned away the browser a call belongs to, if it did. A refusal
+ * knows only the kind it turned away (a refused upgrade names no install), so
+ * a kind matches every refusal of that kind. A Safari key matches a Safari
+ * refusal too: the hub attaches at most one unpaired Safari install at a time,
+ * so a Safari refusal is about the Safari the session was in. A Chrome key
+ * matches none: several extension IDs can be about, and a refusal of another
+ * one says nothing about a profile that simply closed. The latest one counts.
+ */
+function refusalReasonFor(refusals: unknown, browser: string | null): string | null {
+  if (!browser || !Array.isArray(refusals)) return null;
+  let latest: { reason: string; at: number } | null = null;
+  for (const raw of refusals) {
+    if (!raw || typeof raw !== 'object') continue;
+    const { kind, reason, at } = raw as { kind?: unknown; reason?: unknown; at?: unknown };
+    if (typeof reason !== 'string') continue;
+    if (kind !== browser && !(kind === 'safari' && browser.startsWith('safari-'))) continue;
+    const when = typeof at === 'number' && Number.isFinite(at) ? at : 0;
+    if (latest === null || when >= latest.at) latest = { reason, at: when };
+  }
+  return latest ? latest.reason : null;
 }
 
 /**
@@ -46,36 +78,72 @@ export function routeBrowserCall(
 ): RoutedBrowserCall {
   // An embedder's scope from before per-browser identities has nothing to choose with.
   if (typeof agentScope.forBrowser !== 'function' || typeof agentScope.browserSession !== 'function') {
-    return { ok: true, browser: null, scope: agentScope };
+    return { ok: true, browser: null, scope: agentScope, place: null };
   }
   const session = agentScope.browserSession();
   const tabId = typeof call.tabId === 'number' && Number.isFinite(call.tabId) ? call.tabId : null;
+  const roster = rosterOf(bridge);
+  // No roster can also mean no hub at all. A relay drops its roster the moment
+  // its hub goes away and has none until the next hub answers. That is not an
+  // older hub and must not be reported as one. A call that gets here then (one
+  // queued before the drop) is refused as not connected, as it would have been
+  // a moment later, and sends nothing: the session stays tied to its browser
+  // and goes back there once the next hub answers.
+  if (roster === null && bridge.isConnected === false) {
+    return { ok: false, failure: { success: false, error: 'extension_not_connected' } };
+  }
   const route = resolveBrowser({
-    roster: rosterOf(bridge),
+    roster,
     named: call.browser,
     tabId,
     seenIn: tabId === null ? [] : session.seenIn(tabId),
     current: session.current,
     configured: session.configured,
+    // An older hub serves one browser. If it says which, a session tied to
+    // that very browser carries on.
+    legacy: roster === null
+      ? (bridge as { topology?: { extensionAttachment?: unknown } }).topology?.extensionAttachment as
+        { extensionId?: unknown; installInstanceId?: unknown } | null | undefined
+      : null,
   });
   if (!route.ok) {
     const failure = browserRouteFailure(route);
     // A browser the hub turned away cannot be told why itself (a refused
     // upgrade carries no reason), so the caller that asks for it is.
-    const refusals = (bridge as { refusedBrowsers?: unknown }).refusedBrowsers;
-    const refused = Array.isArray(refusals)
-      ? refusals.find((entry) => entry && (entry as { kind?: unknown }).kind === route.browser)
-      : null;
-    if (refused && typeof (refused as { reason?: unknown }).reason === 'string') {
-      failure.refusalReason = (refused as { reason: string }).reason;
-    }
+    const refusalReason = refusalReasonFor(
+      (bridge as { refusedBrowsers?: unknown }).refusedBrowsers,
+      route.browser,
+    );
+    if (refusalReason) failure.refusalReason = refusalReason;
     return { ok: false, failure };
   }
+  const place = route.browser ?? route.scope ?? null;
   return {
     ok: true,
     browser: route.browser,
-    scope: route.browser ? agentScope.forBrowser(route.browser) : agentScope,
+    scope: place ? agentScope.forBrowser(place) : agentScope,
+    place,
+    // The agent named a browser and an older hub, which cannot be told one,
+    // is carrying the call. Whatever the session was tied to before, it is now
+    // wherever that hub is.
+    unplaced: roster === null && place === null && normalizeBrowserName(call.browser) !== null,
   };
+}
+
+/** After a call was carried: remember where the session now is. */
+function settleBrowserPlace(
+  agentScope: AgentScope,
+  routed: Extract<RoutedBrowserCall, { ok: true }>,
+  tabId: number | null | undefined,
+  result: Record<string, unknown> | null | undefined,
+  options: { moveSession?: boolean } = {},
+): void {
+  if (routed.place) {
+    noteBrowserResult(agentScope, routed.place, tabId, result, options);
+  } else if (routed.unplaced && options.moveSession !== false && result?.success !== false
+    && typeof agentScope.leaveBrowser === 'function') {
+    agentScope.leaveBrowser();
+  }
 }
 
 /**
@@ -99,8 +167,9 @@ export function connectedBrowserSummary(
 ): Array<{ browser: string; current: boolean; lastFocused: boolean }> | null {
   const roster = rosterOf(bridge);
   if (!roster || roster.length < 2) return null;
-  // Only meaningful when every browser reports focus: see pickDefaultBrowser.
-  const lastFocused = roster.every((entry) => entry.focusedAt !== null) ? pickDefaultBrowser(roster) : null;
+  // Known only when every browser reports focus. It is not always the default:
+  // a Safari focused last does not take that from a Chromium browser.
+  const lastFocused = lastFocusedBrowser(roster);
   return roster.map((entry) => ({
     browser: entry.key,
     current: entry.key === current,
@@ -121,6 +190,9 @@ export function noteBrowserResult(
   options: { moveSession?: boolean } = {},
 ): void {
   if (!browser || typeof agentScope.noteBrowserUse !== 'function') return;
+  // The hub found the browser gone between this session choosing it and the
+  // call arriving. Nothing happened there, so the session has not moved there.
+  if (result?.code === 'BROWSER_NOT_CONNECTED' || result?.errorCode === 'BROWSER_NOT_CONNECTED') return;
   const tabIds = tabIdsIn(result);
   if (typeof tabId === 'number' && Number.isFinite(tabId) && result?.success !== false) tabIds.push(tabId);
   agentScope.noteBrowserUse(browser, tabIds, options);
@@ -142,7 +214,7 @@ export async function sendBrowserMessage(
     routed.browser ? { ...message, browser: routed.browser } : message,
     options.timeout === undefined ? undefined : { timeout: options.timeout },
   );
-  noteBrowserResult(agentScope, routed.browser, options.tabId, result);
+  settleBrowserPlace(agentScope, routed, options.tabId, result);
   return result;
 }
 
@@ -308,7 +380,7 @@ export async function sendAgentScopedBridgeMessage(
   if (isConfirmedTerminalLifecycle(type, basePayload, result)) {
     if (typeof scope.rotateRecordingRun === 'function') scope.rotateRecordingRun();
   }
-  noteBrowserResult(agentScope, browser, options.targetTabId, result, { moveSession: !returning });
+  settleBrowserPlace(agentScope, routed, options.targetTabId, result, { moveSession: !returning });
   // With more than one browser attached, every result says which one it came
   // from. With one, nothing changes for the caller.
   if (

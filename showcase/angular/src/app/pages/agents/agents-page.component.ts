@@ -34,7 +34,9 @@ export class AgentsPageComponent implements OnInit, OnDestroy {
   readonly hostChips = HOST_CHIPS;
   readonly installHosts = INSTALL_HOSTS;
   readonly ctaLogos = CTA_LOGOS;
-  readonly baseCommand = BASE_INSTALL_COMMAND;
+  get installCommand(): string {
+    return this.selectedHost.command ?? `${BASE_INSTALL_COMMAND} ${this.selectedHost.flag}`;
+  }
 
   currentToken: string = AGENT_TOKENS[0];
   markToken: AgentToken = AGENT_TOKENS[0];
@@ -69,7 +71,7 @@ export class AgentsPageComponent implements OnInit, OnDestroy {
     // tokens (FSB, OpenClaw, Claude, Codex, Cursor, MCP, Chrome) are preserved verbatim
     // by translators per showcase/angular/src/locale/DO-NOT-TRANSLATE.md.
     const t = $localize`:@@agents.meta.title:FSB for AI Agents | MCP Browser Automation`;
-    const d = $localize`:@@agents.meta.description:Give Grok Bot, Muse, Dots, OpenClaw, Hermes, Claude Code, Codex, or Cursor a real browser: the Chrome you are already signed into, 69 MCP tools, one-line install, verified with doctor.`;
+    const d = $localize`:@@agents.meta.description:Give Grok Bot, Muse, Dots, OpenClaw, Hermes, Claude Code, Codex, or Cursor a real browser: the Chrome you are already signed into, 71 MCP tools, one-line install, verified with doctor.`;
     this.applyMeta(t, d, url);
     this.injectAgentsPageJsonLd();
 
@@ -109,7 +111,7 @@ export class AgentsPageComponent implements OnInit, OnDestroy {
     if (!isPlatformBrowser(this.platformId)) {
       return;
     }
-    this.copyText(`${BASE_INSTALL_COMMAND} ${this.selectedHost.flag}`);
+    this.copyText(this.installCommand);
   }
 
   private startTokenCycle(): void {
@@ -290,13 +292,13 @@ export class AgentsPageComponent implements OnInit, OnDestroy {
         {
           '@type': 'SoftwareApplication',
           '@id': `${HOST}/agents#fsb-skill`,
-          name: $localize`:@@agents.schema.software.name:FSB OpenClaw Skill`,
+          name: $localize`:@@agents.schema.software.name:FSB Agent Skill`,
           applicationCategory: 'DeveloperApplication',
           operatingSystem: 'macOS, Linux, Windows (Node.js 18+)',
           url: `${HOST}/agents`,
-          description: $localize`:@@agents.schema.software.description:Canonical OpenClaw and Hermes onboarding path for FSB. Doctor flow, stdio config printer, consent-gated multi-host installer, and 69 MCP browser tools for the FSB MCP server.`,
+          description: $localize`:@@agents.schema.software.description:Instructions for using FSB browser tools, managing task tabs and verifying actions.`,
           featureList: [
-            $localize`:@@agents.schema.software.feature.tools:69 MCP tools for browser action, observation, verification, and recovery`,
+            $localize`:@@agents.schema.software.feature.tools:71 MCP tools for browser action, observation, verification, and recovery`,
             $localize`:@@agents.schema.software.feature.manual:Manual mode by default; run_task autopilot only on explicit delegation`,
             $localize`:@@agents.schema.software.feature.vault:Vault tools fill credentials and payment methods without exposing raw secrets`,
             $localize`:@@agents.schema.software.feature.triggers:Trigger watcher tools for reactive page monitoring`,
@@ -409,10 +411,12 @@ const COPIED_FEEDBACK_MS = 1600;
 interface InstallHost {
   readonly name: string;
   readonly flag: string;
+  readonly command?: string;
 }
 
 const INSTALL_HOSTS: readonly InstallHost[] = [
-  { name: 'claude-code', flag: '--claude-code' },
+  { name: 'Claude Code', flag: '--claude-code', command: 'claude plugin install fsb --marketplace fullselfbrowsing/FSB' },
+  { name: 'Claude Code (npm)', flag: '--claude-code' },
   { name: 'claude-desktop', flag: '--claude-desktop' },
   { name: 'codex', flag: '--codex' },
   { name: 'cursor', flag: '--cursor' },

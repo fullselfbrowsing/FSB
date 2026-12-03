@@ -53,7 +53,9 @@ export type MCPMessageType =
   | 'agent:register'         // Phase 238: lazy-mint per-process agent_id
   | 'agent:release'          // Phase 238: handler only; server caller in Phase 241
   | 'agent:status'           // Phase 238: caller-self introspection
-  | 'system:client-inventory'; // Phase 57: additive installed MCP-client inventory
+  | 'system:client-inventory' // Phase 57: additive installed MCP-client inventory
+  | 'mcp:get-settings'  // Phase 66.1: settings tool read (queue-bypass)
+  | 'mcp:set-setting';  // Phase 66.1: settings tool single-key write
 
 // Messages FROM extension TO MCP server (responses)
 export interface MCPResponse {
@@ -90,6 +92,14 @@ export interface BridgeOptions {
   // How long a relay that names no browser keeps the one it was given after
   // that browser goes away. Tests shorten it.
   legacyRelayBindingGraceMs?: number;
+  // How long an extension socket may take to say which install it is before
+  // it is attached as a build that never does. 0 attaches every socket at once
+  // under that name, which is how the hub behaved before it kept one browser
+  // per install.
+  extensionIdentifyTimeoutMs?: number;
+  // How long a browser that was turned away for any reason but the pin stays
+  // listed after its last try. Tests shorten it.
+  browserRefusalTtlMs?: number;
   allowedBrowserOrigins?: string[];
   capabilities?: BridgeCapability[];
   handleExtRequest?: ExtRequestHandler;
@@ -121,20 +131,34 @@ export interface ExtensionAttachmentState {
   connectedAt: string | null;
 }
 
-// A browser is known by the scheme of the Origin its extension connects with.
+// The family a browser belongs to, known by the scheme of the Origin its
+// extension connects with. Every Chromium browser (Chrome, Edge, Brave, Arc)
+// is 'chrome': they share a scheme, and nothing on the wire tells them apart.
 export type BrowserKind = 'chrome' | 'safari';
 
-/** One browser attached to the hub. `key` is what a caller names to reach it. */
+/**
+ * One browser attached to the hub: one extension in one profile. `key` is what
+ * a caller names to reach it.
+ */
 export interface BrowserRosterEntry {
   key: string;
   kind: BrowserKind;
+  // The extension's own id: for Chrome the host of its Origin, for Safari the
+  // bundle id its state frame reports.
+  extensionId: string | null;
   extensionVersion: string | null;
+  // Made once per profile by the extension. Null from a build that never says.
   installInstanceId: string | null;
+  // Ordinary windows open in this profile. Null until the extension reports.
+  windows: number | null;
   authorized: boolean;
   // When a window of this browser last took focus, as its extension reported
   // it. Null from an extension that does not report focus.
   focusedAt: number | null;
   connectedAt: number;
+  // When this browser was first attached. Unlike connectedAt it is kept across
+  // a worker restart. Absent from a hub that predates it.
+  since?: number;
 }
 
 /** Why a browser that tried to attach is not in the roster. */
@@ -142,6 +166,8 @@ export interface BrowserRefusal {
   kind: BrowserKind;
   reason: string;
   at: number;
+  // Which extension was turned away, when its Origin names one.
+  extensionId?: string | null;
 }
 
 // Relay protocol: MCP instance -> hub handshake
@@ -181,7 +207,16 @@ export interface RelayState {
   hubVersion?: string;
 }
 
-export type RelayMessage = RelayHello | RelayWelcome | RelayState;
+// Hub -> relay, sent just before an ext:request the hub forwards: which browser
+// the request came from. It is a frame of its own because ext:request has an
+// exact key list, and a relay from before this would refuse one more key.
+export interface RelayExtRoute {
+  type: 'relay:ext-route';
+  requestId: string;
+  browser: string;
+}
+
+export type RelayMessage = RelayHello | RelayWelcome | RelayState | RelayExtRoute;
 
 export type BridgeCapability = 'agent-spawn';
 
@@ -214,6 +249,10 @@ export type ExtMessage = ExtRequest | ExtResponse | ExtEvent;
 
 export interface ExtRequestContext {
   readonly signal: AbortSignal;
+  // The browser whose extension sent the request. A delegated run belongs to
+  // the profile that started it, so its agent is sent back there. Null when
+  // the hub could not name it, and absent from a hub that predates the roster.
+  readonly browser?: string | null;
 }
 
 export type ExtRequestHandler = (

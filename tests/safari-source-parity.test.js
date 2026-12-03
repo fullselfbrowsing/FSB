@@ -153,9 +153,9 @@ function extensionResourcePaths(pbx) {
       'epilogue loads the Lattice host inside captureLoopback() so only its listeners join the fan-out');
 
     console.log('\n=== 6. Chrome pins are unaffected by the transform ===');
-    // Mirrors tests/lattice-provider-bridge-smoke.test.js, the canonical pin.
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 330,
-      'extension/background.js still has exactly 330 script-import mentions');
+    // Mirrors the Chrome pin after the vault and Dashboard changes in 0.9.99.
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 329,
+      'extension/background.js still has exactly 329 script-import mentions');
     passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 326,
       'extension/background.js still has exactly 326 script-import call sites');
 
