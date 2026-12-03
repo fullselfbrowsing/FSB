@@ -100,7 +100,7 @@ const TOOL_REGISTRY = [
 
   withVisualSessionFields({
     name: 'execute_js',
-    description: 'Run JavaScript directly in the active page. PRIMARY INTERACTION TOOL: try execute_js FIRST for clicks, scrolls, reads, attribute lookups, and most other DOM work -- it bypasses overlay/obscured-element issues, viewport constraints, and CDP timeouts that block native click/scroll. Typical patterns: `return document.querySelector(\'#add-to-cart-button\').click(), true;` for clicks; `return Array.from(document.querySelectorAll(\'a\')).map(a=>a.href);` for extraction; `window.scrollTo(0, document.body.scrollHeight); return true;` for scroll. After a JS click, verify with read_page or get_page_snapshot (a true click should produce observable DOM change). FALLBACK TO NATIVE TOOLS WHEN: (1) JS click reports success but the page state did not change (framework swallowed the synthetic event -- use native click which fires real CDP events that React/Angular/Vue listen to); (2) typing into controlled text inputs (use native `type` so React onChange fires correctly -- `element.value = ...` will NOT update component state); (3) real drag operations on react-beautiful-dnd / Sortable.js / Trello-style widgets (use drag_drop / drag for real pointer events); (4) form submission that depends on validated input state (use native click on submit). Code runs as a function body -- use `return` to send values back (results are stringified). Async work: Promises are not awaited, so fire-and-forget then poll on `window.__yourKey`. Related: read_page (verify result), get_dom_snapshot (debug after JS click), click / type / drag_drop (fallbacks when JS doesn\'t take effect). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    description: 'Run JavaScript directly in the active page. PRIMARY INTERACTION TOOL: try execute_js FIRST for clicks, scrolls, reads, attribute lookups, and most other DOM work -- it bypasses overlay/obscured-element issues, viewport constraints, and CDP timeouts that block native click/scroll. Typical patterns: `return document.querySelector(\'#add-to-cart-button\').click(), true;` for clicks; `return Array.from(document.querySelectorAll(\'a\')).map(a=>a.href);` for extraction; `window.scrollTo(0, document.body.scrollHeight); return true;` for scroll. After a JS click, verify with read_page or get_page_snapshot (a true click should produce observable DOM change). FALLBACK TO NATIVE TOOLS WHEN: (1) JS click reports success but the page state did not change (framework swallowed the synthetic event -- use native click which fires real CDP events that React/Angular/Vue listen to); (2) typing into controlled text inputs (use native `type` so React onChange fires correctly -- `element.value = ...` will NOT update component state); (3) real drag operations on react-beautiful-dnd / Sortable.js / Trello-style widgets (use drag_drop / drag for real pointer events); (4) form submission that depends on validated input state (use native click on submit). Code runs as a function body -- use `return` to send values back (results are stringified). Async work: A returned Promise is awaited for up to 10 seconds. Related: read_page (verify result), get_dom_snapshot (debug after JS click), click / type / drag_drop (fallbacks when JS doesn\'t take effect). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -222,12 +222,12 @@ const TOOL_REGISTRY = [
 
   withVisualSessionFields({
     name: 'click',
-    description: 'Click an element on the page. When to use: to press buttons, follow links, activate controls, or select items. Get selectors from get_dom_snapshot first. If click fails, try refreshing selectors with get_dom_snapshot or use click_at with viewport coordinates. Supports text-based targeting: pass "text" instead of "selector" to click the first visible element containing that text (useful for dynamic apps like LinkedIn where element IDs change). CUSTOM DROPDOWN PATTERN: custom (non-native) dropdowns require TWO clicks -- (1) `click` the dropdown control to open the listbox, (2) `click` the option element. Example: react-select / Material-UI Select / Headless UI -- `click e5` opens, `click e23` picks "Green". `select_option` only works on native <select> elements. Returns whether the click succeeded. Related: get_dom_snapshot (find element selectors/refs), click_at (coordinate-based fallback for canvas/overlay elements), hover (for menus that need hover before click), select_option (for native <select> only). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    description: 'Click an element on the page. When to use: to press buttons, follow links, activate controls, or select items. Use a CSS selector, a ref from get_page_snapshot, or text=<visible name>. If click fails, try refreshing selectors with get_dom_snapshot or use click_at with viewport coordinates. Supports targeting by visible name: pass "text" instead of "selector" to click the one element with that name (useful for dynamic apps like LinkedIn where element IDs change); when several elements match, nothing is clicked and the reply lists candidate refs. CUSTOM DROPDOWN PATTERN: custom (non-native) dropdowns require TWO clicks -- (1) `click` the dropdown control to open the listbox, (2) `click` the option element. Example: react-select / Material-UI Select / Headless UI -- `click e5` opens, `click e23` picks "Green". `select_option` only works on native <select> elements. Returns whether the click succeeded. Related: get_dom_snapshot (find CSS selectors), get_page_snapshot (find refs), click_at (coordinate-based fallback for canvas/overlay elements), hover (for menus that need hover before click), select_option (for native <select> only). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element reference from get_dom_snapshot (e.g., "#submit-btn", ".nav-link", or element ref "e5")' },
-        text: { type: 'string', description: 'Text content to find and click. Case-insensitive substring match. Clicks the first visible element containing this text. Use when CSS selectors are unstable (e.g., LinkedIn, Facebook). Example: "Latha Pulipati" or "Send message".' },
+        selector: { type: 'string', description: 'CSS selector, a ref from get_page_snapshot, or text=<visible name>.' },
+        text: { type: 'string', description: 'Visible name of the element to click (same as selector text=<name>). Case and punctuation are ignored, and it must name exactly one element: when several match, nothing is clicked and the reply lists candidate refs to retry with. Use when CSS selectors are unstable (e.g., LinkedIn, Facebook). Example: "Latha Pulipati" or "Send message".' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
       required: []
@@ -246,7 +246,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element ref for the input field (e.g., "#email", "input[name=search]", or "e12" from get_dom_snapshot)' },
+        selector: { type: 'string', description: 'CSS selector or element ref for the input field (e.g., "#email", "input[name=search]", or "e12" from get_page_snapshot). Accepts text=<visible name>.' },
         text: { type: 'string', description: 'Text to type into the field' },
         clear_first: { type: 'boolean', description: 'Replace existing text (default true for normal fields, false for Google Docs document editing). False appends to normal fields or inserts at the Docs cursor.' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
@@ -267,7 +267,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'Optional CSS selector or element reference to press Enter on' },
+        selector: { type: 'string', description: 'Optional CSS selector or element reference to press Enter on. Accepts text=<visible name>.' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
       required: []
@@ -308,7 +308,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element ref for the <select> dropdown (e.g., "#country", "select[name=size]", or "e8")' },
+        selector: { type: 'string', description: 'CSS selector or element ref for the <select> dropdown (e.g., "#country", "select[name=size]", or "e8"). Accepts text=<visible name>.' },
         value: { type: 'string', description: 'Option value attribute or visible text (e.g., "US", "Large", "Option 3")' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
@@ -328,7 +328,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element reference for the checkbox' },
+        selector: { type: 'string', description: 'CSS selector or element reference for the checkbox. Accepts text=<visible name>.' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
       required: ['selector']
@@ -347,7 +347,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element reference to hover over' },
+        selector: { type: 'string', description: 'CSS selector or element reference to hover over. Accepts text=<visible name>.' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
       required: ['selector']
@@ -366,7 +366,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element reference to right-click' },
+        selector: { type: 'string', description: 'CSS selector or element reference to right-click. Accepts text=<visible name>.' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
       required: ['selector']
@@ -385,7 +385,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element reference to double-click' },
+        selector: { type: 'string', description: 'CSS selector or element reference to double-click. Accepts text=<visible name>.' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
       required: ['selector']
@@ -404,7 +404,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element reference for the container element (e.g., "#mw-content-text p:nth-of-type(3)" for third paragraph)' },
+        selector: { type: 'string', description: 'CSS selector or element reference for the container element (e.g., "#mw-content-text p:nth-of-type(3)" for third paragraph). Accepts text=<visible name>.' },
         startOffset: { type: 'number', description: 'Character offset where selection starts (0-based, counting from start of element text content)' },
         endOffset: { type: 'number', description: 'Character offset where selection ends (exclusive, like string.substring)' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
@@ -421,7 +421,7 @@ const TOOL_REGISTRY = [
 
   withVisualSessionFields({
     name: 'drag_drop',
-    description: 'Drag and drop one DOM element onto another using element references. Tries three methods in order: HTML5 DragEvent (dragstart/drop), PointerEvent sequence (for react-beautiful-dnd and similar libraries), and MouseEvent sequence (basic fallback). Use for Kanban card reordering, sortable lists, file drag targets, or any drag-and-drop interaction between two identifiable DOM elements. Returns which method succeeded. For canvas/coordinate-based drag, use the drag tool instead. Related: drag (coordinate-based drag for canvas/map), drop_file (drop files onto upload zones), get_dom_snapshot (find source and target element refs). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    description: 'Drag and drop one DOM element onto another using element references. Tries three methods in order: HTML5 DragEvent (dragstart/drop), PointerEvent sequence (for react-beautiful-dnd and similar libraries), and MouseEvent sequence (basic fallback). Use for Kanban card reordering, sortable lists, file drag targets, or any drag-and-drop interaction between two identifiable DOM elements. Returns which method succeeded. For canvas/coordinate-based drag, use the drag tool instead. Related: drag (coordinate-based drag for canvas/map), drop_file (drop files onto upload zones), get_page_snapshot (find source and target element refs). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -470,7 +470,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element reference to focus' },
+        selector: { type: 'string', description: 'CSS selector or element reference to focus. Accepts text=<visible name>.' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
       required: ['selector']
@@ -489,7 +489,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element reference for the input to clear' },
+        selector: { type: 'string', description: 'CSS selector or element reference for the input to clear. Accepts text=<visible name>.' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
       required: ['selector']
@@ -568,7 +568,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element reference to scroll into view' },
+        selector: { type: 'string', description: 'CSS selector or element reference to scroll into view. Accepts text=<visible name>.' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
       required: ['selector']
@@ -980,7 +980,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element ref (e.g., "#price", ".title", or "e3" from get_dom_snapshot)' },
+        selector: { type: 'string', description: 'CSS selector or element ref (e.g., "#price", ".title", or "e3" from get_page_snapshot). Accepts text=<visible name>.' },
         tab_id: {
           type: 'number',
           description: 'Optional. Tab id this read targets. Omit when the calling agent owns exactly one tab; required to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.'
@@ -1002,7 +1002,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element ref (e.g., "#link", "a.nav-item", or "e7" from get_dom_snapshot)' },
+        selector: { type: 'string', description: 'CSS selector or element ref (e.g., "#link", "a.nav-item", or "e7" from get_page_snapshot). Accepts text=<visible name>.' },
         attribute: { type: 'string', description: 'HTML attribute name (e.g., \'href\', \'src\', \'value\')' },
         tab_id: {
           type: 'number',
@@ -1025,7 +1025,7 @@ const TOOL_REGISTRY = [
     inputSchema: {
       type: 'object',
       properties: {
-        selector: { type: 'string', description: 'CSS selector or element ref for the target element' },
+        selector: { type: 'string', description: 'CSS selector or element ref for the target element. Accepts text=<visible name>.' },
         attribute: { type: 'string', description: 'HTML attribute name to set' },
         value: { type: 'string', description: 'Value to set the attribute to' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
@@ -1042,11 +1042,11 @@ const TOOL_REGISTRY = [
 
   {
     name: 'get_dom_snapshot',
-    description: 'Get a structured DOM snapshot with element references (e.g., e1, e2, e3). When to use: BEFORE any interaction tool (click, type_text, etc.) to find the right selector or element ref. Returns elements with tag, text, attributes, and position data. Element refs like \'e5\' can be passed directly to click, type_text, hover, and other tools. Related: read_page (quick text content), click/type_text/hover (use refs from this snapshot). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    description: 'Get a structured DOM snapshot with CSS selectors, element text, attributes and position data. Use get_page_snapshot for element refs. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
     inputSchema: {
       type: 'object',
       properties: {
-        maxElements: { type: 'number', description: 'Maximum elements to include (default: 2000)' },
+        maxElements: { type: 'number', description: 'Maximum elements to include (default 50, capped at 200)' },
         tab_id: {
           type: 'number',
           description: 'Optional. Tab id this read targets. Omit when the calling agent owns exactly one tab; required to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.'

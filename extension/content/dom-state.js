@@ -621,44 +621,78 @@
   /**
    * RefMap - Maps compact refs (e1, e2, ...) to DOM elements for AI communication
    * Uses WeakRef to prevent memory leaks when DOM elements are garbage-collected.
-   * Each generateCompactSnapshot() call resets and rebuilds the map.
+   *
+   * A ref names one element for the life of the document. An element keeps its
+   * ref across snapshots, and an element seen for the first time gets a number
+   * never issued before in this document, so a ref from an earlier snapshot
+   * resolves to its original element or to nothing, never to another element.
+   * reset() starts a new snapshot generation: `map` then holds only the
+   * elements registered since, so the snapshot code that scans it costs what
+   * one snapshot costs, while `live` keeps every registered element still on
+   * the page for resolve() and getInfo(). reset() drops entries whose element
+   * is gone and never renumbers. The counter starts again only in a new
+   * document, which loads a new content script and a new RefMap. Each document uses a fixed-width random prefix and a local counter.
+   * The prefix keeps an old document's ref from addressing the same counter in a new one.
    */
   class RefMap {
     constructor() {
-      this.map = new Map();    // ref -> { element: WeakRef, selector, role, name }
+      this.map = new Map();    // ref -> { element: WeakRef, selector, role, name }, this generation
+      this.live = new Map();   // ref -> the same entry, every generation, until its element is gone
+      this.refsByElement = new WeakMap();    // element -> ref
+      // Adding 2^64 gives every 64-bit nonce exactly 20 decimal digits.
+      const [high, low] = crypto.getRandomValues(new Uint32Array(2));
+      this.prefix = 'e' + ((1n << 64n) + (BigInt(high) << 32n) + BigInt(low)).toString();
       this.counter = 0;
       this.generationId = 0;
       this.generationUrl = '';
     }
 
     reset() {
+      for (const [ref, entry] of this.live) {
+        const el = entry.element.deref();
+        if (!el || !el.isConnected) this.live.delete(ref);
+      }
       this.map.clear();
-      this.counter = 0;
       this.generationId++;
     }
 
     register(element, selector, role, name) {
-      this.counter++;
-      const ref = `e${this.counter}`;
-      this.map.set(ref, {
+      let ref = this.refsByElement.get(element);
+      if (!ref) {
+        this.counter++;
+        ref = this.prefix + this.counter;
+        this.refsByElement.set(element, ref);
+      }
+      const entry = {
         element: new WeakRef(element),
         selector,
         role: role || 'generic',
         name: name || ''
-      });
+      };
+      this.map.set(ref, entry);
+      this.live.set(ref, entry);
       return ref;
     }
 
+    // True when this document issued the ref, whether or not its element remains.
+    issued(ref) {
+      if (typeof ref !== 'string' || !ref.startsWith(this.prefix)) return false;
+      const localId = ref.slice(this.prefix.length);
+      return /^[1-9]\d*$/.test(localId) && Number(localId) <= this.counter;
+    }
+
+    // null: never issued in this document. stale: issued, but its element was
+    // removed from the page. Neither case offers another element.
     resolve(ref) {
-      const entry = this.map.get(ref);
-      if (!entry) return null;
+      const entry = this.live.get(ref);
+      if (!entry) return this.issued(ref) ? { element: null, selector: null, stale: true } : null;
       const el = entry.element.deref();
       if (!el || !el.isConnected) return { element: null, selector: entry.selector, stale: true };
       return { element: el, selector: entry.selector, stale: false };
     }
 
     getInfo(ref) {
-      const entry = this.map.get(ref);
+      const entry = this.live.get(ref);
       return entry ? { role: entry.role, name: entry.name, selector: entry.selector } : null;
     }
 
@@ -784,6 +818,9 @@
   FSB.domStateManager = domStateManager;
   FSB.ElementCache = ElementCache;
   FSB.elementCache = elementCache;
+  // Keep only the elements filled in this document. Values stay in the vault.
+  FSB.vaultFilledElements = new WeakSet();
+  FSB.noteVaultFilled = element => FSB.vaultFilledElements.add(element);
   FSB.RefMap = RefMap;
   FSB.refMap = refMap;
   FSB.checkDocumentReady = checkDocumentReady;

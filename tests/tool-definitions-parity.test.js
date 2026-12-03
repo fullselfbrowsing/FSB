@@ -49,7 +49,8 @@ const EXPECTED_NON_TRIGGER_TOOL_NAMES = [
   'get_site_guide', 'search_memory', 'report_progress', 'complete_task',
   'partial_task', 'fail_task', 'upload_file'
 ];
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '8a7928d6f036a6bc51d03d0aeb1aa951cf2d39b60f3dab2a7ddbc1b7ac95ca94';
+// The shared browser tools now describe page refs, visible names and awaited results.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '4361a4dab8524e25ab3fcb2131b310dacba2318110109fab000a8f98280511c0';
 
 function stable(value) {
   if (Array.isArray(value)) return value.map(stable);

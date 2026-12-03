@@ -40,8 +40,9 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 // The INV-01 lock value -- reused verbatim from
 // tests/capability-mcp-surface.test.js:58-59 / tool-definitions-parity.test.js:52.
 // The two out-of-registry capability tools must NOT have moved this.
+// The shared browser tools now describe page refs, visible names and awaited results.
 const EXPECTED_NON_TRIGGER_REGISTRY_HASH =
-  '8a7928d6f036a6bc51d03d0aeb1aa951cf2d39b60f3dab2a7ddbc1b7ac95ca94';
+  '4361a4dab8524e25ab3fcb2131b310dacba2318110109fab000a8f98280511c0';
 
 // The four trigger tools sit IN TOOL_REGISTRY but are excluded from the frozen
 // non-trigger baseline (mirrors capability-mcp-surface.test.js:63).

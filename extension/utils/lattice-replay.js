@@ -265,6 +265,14 @@
     if (entry && (entry.inputState === 'redacted' || entry.target?.redacted === true) || containsRedacted(args)) {
       return { risk: 'inspect-only', availability: 'needs-input', reason: 'Sensitive input was redacted' };
     }
+    // Replays open a fresh document. Only the document that issued a ref can resolve it.
+    var targets = [args.ref, args.selector, args.sourceSelector, args.targetSelector, args.sourceRef, args.targetRef];
+    if (Array.isArray(args.selectors)) targets = targets.concat(args.selectors);
+    if (!capability && targets.some(function (target) {
+      return typeof target === 'string' && /^e\d+$/.test(target.trim());
+    })) {
+      return { risk: 'inspect-only', availability: 'needs-input', reason: 'Target ref belongs to the recorded document' };
+    }
     if (entry && entry.success === false) {
       return { risk: 'inspect-only', availability: 'unsupported', reason: 'Recorded call did not succeed' };
     }

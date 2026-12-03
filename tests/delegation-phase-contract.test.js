@@ -129,6 +129,20 @@ const PHASE65_NEW_ROOT_COMMANDS = Object.freeze([
 ]);
 
 const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
+  'node tests/snapshot-ref-addressing.test.js',
+  'node tests/content-script-known-empty.test.js',
+  'node tests/mcp-read-tool-content-params.test.js',
+  'node tests/mcp-execute-js-promise.test.js',
+  'node tests/mcp-visual-tick-nonblocking.test.js',
+  'node tests/mcp-empty-change-report-wire.test.js',
+  'node tests/mcp-compact-result-json.test.js',
+  'node tests/change-report-settle-shortcuts.test.js',
+  'node tests/name-binding.test.js',
+  'node tests/hidden-tab-readiness.test.js',
+  'node tests/select-option-matching.test.js',
+  'node tests/mcp-action-navigation.test.js',
+  'node tests/styled-toggle-label.test.js',
+  'node tests/mcp-page-view.test.js',
   'node tests/mcp-bridge-events.test.js',
   'node tests/mcp-agent-connection-test.test.js',
   'node tests/lmstudio-agent-request.test.js',

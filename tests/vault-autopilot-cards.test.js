@@ -86,7 +86,8 @@ const VAULT_TOOL_NAMES = ['list_payment_methods', 'fill_payment_method'];
 const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text.';
 // The non-trigger TOOL_REGISTRY hash pinned by tool-definitions-parity,
 // capability-autopilot-parity, capability-mcp-surface and recipe-schema-lock.
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '8a7928d6f036a6bc51d03d0aeb1aa951cf2d39b60f3dab2a7ddbc1b7ac95ca94';
+// The shared browser tools now describe page refs, visible names and awaited results.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '4361a4dab8524e25ab3fcb2131b310dacba2318110109fab000a8f98280511c0';
 const TRIGGER_TOOL_NAMES = ['trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
 
 // A secret counts only where it stands on its own: random hex ids (request

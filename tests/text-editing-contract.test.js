@@ -554,8 +554,11 @@ test('every content-script CDP insertion keeps the background reply for classifi
   assert.equal(actions.includes('clearSent'), false);
 });
 
+// fsb: extra FSB stubs merged over the defaults. queryTarget(selector, field):
+// what document.querySelector answers; by default the field for any selector.
 function loadTypeAction({ docs = false, formatted = false, missingTarget = false,
-  editorType = null, cdpReply = { success: true }, rejectDomInput = false, commandSucceeds = true } = {}) {
+  editorType = null, cdpReply = { success: true }, rejectDomInput = false, commandSucceeds = true,
+  fsb = {}, queryTarget = null } = {}) {
   const requests = [];
   const events = [];
   let domInsertions = 0;
@@ -577,9 +580,9 @@ function loadTypeAction({ docs = false, formatted = false, missingTarget = false
       detectCodeEditor: () => ({ isCodeEditor: Boolean(editorType), type: editorType }),
       hasMarkdownFormatting: () => formatted, stripMarkdown: text => text.replaceAll('**', ''),
       markdownToHTML: text => `<b>${text}</b>`, clipboardPasteHTML: async () => ({ success: true }),
-      generateMessagingSelectors: () => [], getClassName: () => '' },
+      generateMessagingSelectors: () => [], getClassName: () => '', ...fsb },
     window: { location: { hostname: docs ? 'docs.google.com' : 'example.test', pathname: docs ? '/document/d/test/edit' : '/' } },
-    document: { querySelector: () => field, querySelectorAll: () => [],
+    document: { querySelector: queryTarget ? (selector) => queryTarget(selector, field) : () => field, querySelectorAll: () => [],
       execCommand(_command, _ui, text) {
         domInsertions++;
         if (!commandSucceeds) return false;
@@ -644,6 +647,48 @@ test('code editor CDP typing appends at the end and replaces by default', async 
     assert.equal(request.position, position);
     assert.equal(request.editorOwnsCaret, true);
   }
+});
+
+// The editor API runs in the page's main world, which has no ref map: a
+// snapshot ref sent there as a selector matches nothing, and the editor is
+// never found. A ref is sent as a CSS selector that matches the element alone,
+// or as null so the main world uses the focused element.
+function editorSelectorSent(requests) {
+  const request = requests.find(r => r.action === 'monacoEditorInsert');
+  assert.ok(request, 'the editor API was asked');
+  return request.selector;
+}
+
+test('code editor API gets a CSS selector, not the ref, when typing targets a ref', async () => {
+  const { type, requests } = loadTypeAction({ editorType: 'monaco', fsb: {
+    generateSelectors: () => [{ selector: '//textarea[@class="inputarea"]', isUnique: true },
+      { selector: '#editor-input', isUnique: true }] } });
+  assert.equal((await type({ selector: 'e1042', text: 'new' })).success, true);
+  assert.equal(editorSelectorSent(requests), '#editor-input');
+});
+
+test('code editor API gets null for a ref when no CSS selector matches the element alone', async () => {
+  const other = { tagName: 'TEXTAREA' };
+  const { type, requests } = loadTypeAction({ editorType: 'monaco',
+    fsb: { generateSelectors: () => [{ selector: 'textarea.inputarea', isUnique: false }] },
+    queryTarget: () => other });
+  assert.equal((await type({ selector: 'e1042', text: 'new' })).success, true);
+  assert.equal(editorSelectorSent(requests), null);
+});
+
+test('code editor API gets null for a ref when selectors cannot be generated', async () => {
+  const { type, requests } = loadTypeAction({ editorType: 'codemirror' });
+  assert.equal((await type({ selector: ' e7 ', text: 'new' })).success, true);
+  assert.equal(editorSelectorSent(requests), null);
+});
+
+test('code editor API still gets a CSS selector exactly as the caller passed it', async () => {
+  let generated = 0;
+  const { type, requests } = loadTypeAction({ editorType: 'ace',
+    fsb: { generateSelectors: () => { generated++; return [{ selector: '#other' }]; } } });
+  assert.equal((await type({ selector: '#editor', text: 'new' })).success, true);
+  assert.equal(editorSelectorSent(requests), '#editor');
+  assert.equal(generated, 0);
 });
 
 for (const editorType of ['ace', 'codemirror']) {

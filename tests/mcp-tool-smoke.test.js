@@ -303,6 +303,12 @@ async function run() {
   }
   assert(harness.handlers.has('capture_screenshot'), 'registered handlers include capture_screenshot');
 
+  for (const name of ['navigate', 'search', 'open_tab', 'go_back', 'go_forward', 'refresh', 'switch_tab']) {
+    assert(harness.handlers.get(name).description.includes('view_pending'), name + ' describes the page view fallback');
+  }
+  assert(harness.handlers.get('execute_js').description.includes('awaited for up to 10 seconds'), 'execute_js describes returned Promises');
+  assert(harness.handlers.get('click').description.includes('ref from get_page_snapshot'), 'click names the snapshot that issues refs');
+
   console.log('\n--- bridge message families ---');
   const listTabsCall = await invokeTool(harness, 'list_tabs');
   assertDeepEqual(

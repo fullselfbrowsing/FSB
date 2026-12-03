@@ -1545,13 +1545,24 @@ async function checkAttributeRefusal() {
     _clearVisualSessionIfFinal: async () => {},
     _sendToContentScript: async (tabId, message) => { sent.push(message); return { success: true }; },
   };
+  page.context.FSB.parseNameSelector = selector => selector.startsWith('text=') ? selector.slice(5) : null;
+  page.context.FSB.bindTargetByName = name => ({
+    ok: true, element: name === 'Protected' ? swapped : user,
+    bound: { ref: name === 'Protected' ? 'e41' : 'e42', name },
+  });
+  const blockedName = await handler.call(client, { tool: 'setAttribute', params: { selector: 'text=Protected', attribute: 'type', value: 'text' } });
+  check(blockedName.errorCode === 'vault_field_protected' && sent.length === 0, 'a name-bound protected field is refused by the vault');
+  const ordinary = await handler.call(client, { tool: 'setAttribute', params: { selector: 'text=Display', attribute: 'type', value: 'text' } });
+  check(ordinary.success && ordinary.bound.ref === 'e42' && sent.pop()?.params.selector === 'e42',
+    'an allowed named write uses the exact ref the vault checked');
   const mcpRefused = await handler.call(client, { tool: 'setAttribute', params: { selector: '#pw', attribute: 'type', value: 'text' } });
   check(mcpRefused.errorCode === 'vault_field_protected' && sent.length === 0, 'MCP\'s set_attribute on such a field is refused before it reaches the page');
   const mcpAllowed = await handler.call(client, { tool: 'set_attribute', params: { selector: '#user', attribute: 'type', value: 'email' } });
   check(mcpAllowed.success === true && sent.length === 1, 'and on any other field it goes through');
   const action = BRIDGE.slice(start);
+  // The visual-session tick starts asynchronously after the vault checks.
   const refusalAt = action.indexOf("if (toolDef.name === 'set_attribute' && secretRegistry");
-  check(refusalAt > action.indexOf('if (sheetRefusal) return sheetRefusal;') && refusalAt < action.indexOf('await this._recordVisualSessionTickIfPresent(tabId, agentId, payload);'),
+  check(refusalAt > action.indexOf('if (sheetRefusal) return sheetRefusal;') && refusalAt < action.indexOf('const visualTick = this._recordVisualSessionTickIfPresent(tabId, agentId, payload)'),
     'the refusal comes right after the tab is resolved, before anything runs');
 
   // Autopilot's executor too.
@@ -2531,7 +2542,7 @@ async function checkSheetGuard() {
   // resolved, before the visual-session tick and before anything runs.
   const action = BRIDGE.slice(BRIDGE.indexOf('  async _handleExecuteAction(payload) {'));
   const guardAt = action.indexOf('vaultFill.sheetGuard(tabId, toolDef.name, toolDef._readOnly === true)');
-  check(guardAt > action.indexOf('const tab = { id: tabId };') && guardAt < action.indexOf('await this._recordVisualSessionTickIfPresent(tabId, agentId, payload);')
+  check(guardAt > action.indexOf('const tab = { id: tabId };') && guardAt < action.indexOf('const visualTick = this._recordVisualSessionTickIfPresent(tabId, agentId, payload)')
       && guardAt < action.indexOf('const rawExecuteFn = async () => {') && action.indexOf('if (sheetRefusal) return sheetRefusal;') > guardAt,
   'manual tools on the tab are refused right after the tab is resolved, before they run');
   check(guardAt > 0 && /const vaultFill = typeof globalThis !== 'undefined' \? globalThis\.fsbVaultFill : null;/.test(action.slice(0, guardAt))

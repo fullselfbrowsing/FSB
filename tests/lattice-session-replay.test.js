@@ -160,6 +160,13 @@ async function main() {
       configurable: true
     });
   }
+  check('replay requires a new target for refs from the recorded document', () => {
+    for (const key of ['ref', 'selector', 'sourceSelector', 'targetSelector', 'sourceRef', 'targetRef']) {
+      const entry = { tool: 'click', success: true, arguments: { [key]: 'e12345' } };
+      assert.equal(replayHelpers.classifyReplayEntry(entry).availability, 'needs-input');
+    }
+    assert.equal(replayHelpers.classifyReplayEntry({ tool: 'click', arguments: { selector: '#save' } }).availability, 'approval-once');
+  });
   const idb = fakeIndexedDb();
   globalThis.indexedDB = idb;
 
