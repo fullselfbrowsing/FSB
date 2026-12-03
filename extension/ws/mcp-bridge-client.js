@@ -2218,7 +2218,7 @@ class MCPBridgeClient {
     // first owned tab; switch_tab may claim an unowned tab; navigate may need
     // to recover from chrome://newtab/ when the agent owns zero tabs.
     const agentId = (payload && payload.agentId) || null;
-    const params = payload && payload.params ? payload.params : {};
+    const params = { ...payload?.params };
     const toolName = payload && payload.tool;
     // Results leave out every value FSB filled (vault/secret-registry.js).
     const scrubbed = (value) => (globalThis.fsbSecretRegistry ? globalThis.fsbSecretRegistry.scrub(null, value) : value);
@@ -2339,8 +2339,12 @@ class MCPBridgeClient {
     // field holding a value FSB filled from the vault, whatever node it is
     // (vault/secret-registry.js attributeWriteRefusal: vault_field_protected).
     const secretRegistry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    let checkedBinding;
     if (toolDef.name === 'set_attribute' && secretRegistry && typeof secretRegistry.attributeWriteRefusal === 'function') {
-      const fieldRefusal = await secretRegistry.attributeWriteRefusal(tabId, params.selector, params.attribute);
+      const fieldRefusal = await secretRegistry.attributeWriteRefusal(tabId, params.selector || params.ref, params.attribute, undefined, bound => {
+        checkedBinding = bound;
+        params.selector = bound.ref;
+      });
       if (fieldRefusal) return fieldRefusal;
     }
 
@@ -2430,8 +2434,13 @@ class MCPBridgeClient {
     } else {
       actionResult = await executeFn();
     }
-    // Its change report included.
+    if (checkedBinding && actionResult?.success) actionResult.bound = checkedBinding;
+    // The vault may copy the result when it redacts a value. Keep the private
+    // navigation marker on that copy so it still gets the committed page's view.
+    const navigationMarker = Symbol.for('fsb.mcp.action-navigated');
+    const navigated = actionResult?.[navigationMarker] === true;
     actionResult = scrubbed(actionResult);
+    if (navigated && !actionResult[navigationMarker]) Object.defineProperty(actionResult, navigationMarker, { value: true });
 
     // Session-recorder action tap: all three routes (content, cdp,
     // background) converge here with the resolver-approved tab identity.

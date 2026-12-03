@@ -959,7 +959,9 @@ async function autopilotProtectedFieldRefusal(tabId, params) {
   if (typeof tabId !== 'number') return null;
   const registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
   if (!registry || typeof registry.attributeWriteRefusal !== 'function') return null;
-  const refusal = await registry.attributeWriteRefusal(tabId, params && params.selector, params && params.attribute);
+  const refusal = await registry.attributeWriteRefusal(tabId, params?.selector || params?.ref, params?.attribute, undefined, bound => {
+    params.selector = bound.ref;
+  });
   if (!refusal) return null;
   return makeResult({
     success: false,
@@ -1020,6 +1022,7 @@ async function executeTool(name, params, tabId, options = {}) {
   // Only set_attribute waits for this check; every other tool goes on in
   // the same turn, as before.
   if (tool.name === 'set_attribute') {
+    params = { ...params };
     const fieldRefusal = await autopilotProtectedFieldRefusal(tabId, params);
     if (fieldRefusal) return fieldRefusal;
   }

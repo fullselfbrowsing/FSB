@@ -655,6 +655,17 @@
       let field = null;
       try {
         const fsb = globalThis.FSB;
+        if (fsb && typeof fsb.parseNameSelector === 'function') {
+          const name = fsb.parseNameSelector(selector);
+          if (name !== null) {
+            const bound = fsb.bindTargetByName(name, 'setAttribute');
+            if (!bound || !bound.ok) {
+              return bound && { success: false, errorCode: bound.errorCode, error: bound.error, candidateCount: bound.candidateCount };
+            }
+            if (isField(bound.element) && holds(bound.element.value)) return true;
+            return { bound: bound.bound };
+          }
+        }
         if (fsb && typeof fsb.querySelectorWithShadow === 'function') field = fsb.querySelectorWithShadow(selector);
         if (!field && typeof selector === 'string' && selector) field = document.querySelector(selector);
       } catch (_error) {
@@ -1276,21 +1287,35 @@
      * Why set_attribute may not set `attribute` on the field `selector`
      * names in tabId, or null when it may: the type, style and value
      * attributes of a field holding a value FSB filled stay as they are
-     * while it holds it (vault_field_protected).
+     * while it holds it (vault_field_protected). For a visible name, onBound
+     * receives the checked ref to use for this write.
      */
-    async function attributeWriteRefusal(tabId, selector, attribute, scriptingApi) {
+    async function attributeWriteRefusal(tabId, selector, attribute, scriptingApi, onBound) {
       const name = String(attribute || '').trim().toLowerCase();
       if (!GUARDED_ATTRIBUTES.test(name) || !Number.isInteger(tabId) || tabs.size === 0) return null;
+      const byName = typeof selector === 'string' && /^\s*text\s*=/i.test(selector);
+      const unverified = () => byName ? {
+        success: false, errorCode: 'BIND_NOT_FOUND', hadEffect: false,
+        error: 'Could not check this named field. Take a fresh get_page_snapshot and retry with its ref.',
+      } : null;
       const api = scripting(scriptingApi);
-      if (!api) return null;
-      let holds = false;
+      if (!api) return unverified();
+      let checked;
       try {
         const plan = await pagePlan(tabId);
-        holds = !!plan && (await inTopFrame(api, tabId, ['protects', null, plan.values, String(selector || ''), plan.origin], plan.documentId)) === true;
+        if (!plan) return null;
+        checked = await inTopFrame(api, tabId, ['protects', null, plan.values, String(selector || ''), plan.origin], plan.documentId);
       } catch (_error) {
-        holds = false;
+        return unverified();
       }
-      if (!holds) return null;
+      if (checked !== true) {
+        if (!byName) return null;
+        if (checked && checked.success === false) return checked;
+        if (typeof checked?.bound?.ref !== 'string' || typeof onBound !== 'function') return unverified();
+        // Dispatch by the checked ref so a re-render cannot redirect the write.
+        onBound(checked.bound);
+        return null;
+      }
       return {
         success: false,
         errorCode: 'vault_field_protected',

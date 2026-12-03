@@ -620,6 +620,16 @@ test('a click that navigates reaches the host as a navigation with the new page\
   assert.equal(listenerCount(b), 0);
 });
 
+test('a redacted navigation result still receives its page view', async () => {
+  const b = freshBrowser();
+  const bridge = loadBridge(b);
+  bridge.context.fsbSecretRegistry = { scrub: (_tabId, result) => ({ ...result, title: '[hidden]' }) };
+  bridge.delivery.answer = () => { b.navigate(ORDER); return portClosed(); };
+  const result = await bridge.call('click', { selector: '#checkout' });
+  assert.equal(bridge.recorded[0].response.title, '[hidden]');
+  assert.equal(result.view, b.page.view);
+});
+
 test('a closed connection with no navigation reaches the host as today\'s unknown outcome', async () => {
   const b = freshBrowser();
   const bridge = loadBridge(b);

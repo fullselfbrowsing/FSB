@@ -4770,7 +4770,7 @@ const _PAGE_VIEW_TIMED_OUT = Symbol('fsb-page-view-timed-out');
 // Marks a result that runActionAcrossNavigation built from a navigation, so
 // its view is read whatever its change_report says. A Symbol key never
 // reaches the wire or storage.
-const _ACTION_NAVIGATED = Symbol('fsb-action-navigated');
+const _ACTION_NAVIGATED = Symbol.for('fsb.mcp.action-navigated');
 
 function _pageViewToolName(toolNameOrVerb) {
   try {
