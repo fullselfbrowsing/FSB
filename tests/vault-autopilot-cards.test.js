@@ -523,8 +523,10 @@ async function registryBoundary() {
   check(prompt.includes('list_payment_methods and fill_payment_method') && prompt.includes('approves every card fill')
       && prompt.includes('Never ask for a card number or security code'),
     'the system prompt says saved cards come only through these tools, approved each time');
-  check(/stillRunning: function\(\) \{\s*var live = activeSessions\.get\(sessionId\);\s*return !!live && live\.status === 'running';\s*\},/.test(LOOP_SOURCE),
-    'the agent loop tells the tools when its run has stopped');
+  // Vault approvals use the same exact-session cancellation check as model responses.
+  check(LOOP_SOURCE.includes('stillRunning: stillRunning,')
+      && LOOP_SOURCE.includes("activeSessions.get(sessionId) === session && session.status === 'running'"),
+    'the agent loop tells the tools whether the original run is still active');
 
   const world = makeWorld();
   check(world.exec.isReadOnly('list_payment_methods') === true && world.exec.isReadOnly('fill_payment_method') === false,

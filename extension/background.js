@@ -13651,14 +13651,11 @@ async function handleStopAutomation(request, sender, sendResponse) {
       const key = `session_${sessionId}`;
       const stored = await chrome.storage.session.get(key);
       if (stored[key] && stored[key].sessionId === sessionId) {
-        // Restore to activeSessions so cleanup works properly
-        session = {
+        session = activeSessions.get(sessionId) || {
           ...stored[key],
           isRestored: true,
           actionHistory: stored[key].actionHistory || []
         };
-        activeSessions.set(sessionId, session);
-        automationLogger.info('Session restored from storage for stop', { sessionId });
       }
     } catch (error) {
       automationLogger.warn('Failed to check storage for session', { sessionId, error: error.message });
@@ -13667,6 +13664,12 @@ async function handleStopAutomation(request, sender, sendResponse) {
 
   if (session) {
     automationLogger.debug('Found session to stop', { sessionId, status: session.status });
+
+    if (session.isTerminating || (!session.isReplay && session.status !== 'running')) {
+      sendResponse({ success: false, alreadyEnded: true, error: 'Already completed' });
+      return;
+    }
+    if (!activeSessions.has(sessionId)) activeSessions.set(sessionId, session);
 
     if (session.isReplay === true) {
       session.isTerminating = true;
@@ -13688,6 +13691,7 @@ async function handleStopAutomation(request, sender, sendResponse) {
     }
 
     session.status = 'stopped';
+    clearTimeout(session._nextIterationTimer);
 
     // Log and save session before cleanup
     const duration = Date.now() - session.startTime;

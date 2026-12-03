@@ -1499,6 +1499,18 @@ async function navigateTabAndWaitForCommit(tabId, url) {
   }
 }
 
+function navigationFailure(result) {
+  if (result.error !== 'The browser is shutting down.') return result;
+  return {
+    ...result,
+    errorCode: 'BROWSER_NOT_CONNECTED',
+    outcome: 'unknown',
+    mayHaveExecuted: true,
+    retryable: false,
+    recoveryHint: 'Reconnect the same browser profile and check whether navigation completed before retrying.'
+  };
+}
+
 async function handleNavigateRoute({ params, client, tab }) {
   const { agentId } = params || {};
   // Phase 240: agentId now load-bearing for the bindTab D-08 site below.
@@ -1545,7 +1557,7 @@ async function handleNavigateRoute({ params, client, tab }) {
       }
     } catch (_e) { /* best-effort */ }
     const navigation = await navigateTabAndWaitForCommit(targetTabId, params.url);
-    if (!navigation.success) return navigation;
+    if (!navigation.success) return navigationFailure(navigation);
     const updatedTab = navigation.tab;
     await activateSidePanelAgentTab(agentId, targetTabId);
 
@@ -1560,7 +1572,7 @@ async function handleNavigateRoute({ params, client, tab }) {
     if (navigation.recovered) extra.recovered = true;
     return sanitizeSingleTab('navigate', { ...updatedTab, id: targetTabId, url: updatedTab?.url || params.url }, extra);
   } catch (error) {
-    return createMcpRouteError('navigate', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
+    return navigationFailure(createMcpRouteError('navigate', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) }));
   }
 }
 
@@ -2413,11 +2425,12 @@ function isLegacyOrMissingMcpAgent(agentId) {
 
 function getAgentScopedAutomationSessions(agentId) {
   const sessions = getActiveSessionsMap();
-  if (isLegacyOrMissingMcpAgent(agentId)) return sessions;
-  return new Map(Array.from(sessions.entries()).filter((entry) => {
-    const session = entry[1];
-    return session && session.agentId === agentId;
-  }));
+  const legacy = isLegacyOrMissingMcpAgent(agentId);
+  return new Map(Array.from(sessions).filter(([, session]) =>
+    session && !session.isTerminating && (legacy || session.agentId === agentId)
+    && (session.status === 'running'
+      || (session.isReplay && (session.status === 'replaying' || session.status === 'replay_paused')))
+  ));
 }
 
 function validateRegisteredMcpAgent(agentId) {
@@ -2955,36 +2968,15 @@ async function handleStopAutomationRoute({ payload, client }) {
   if (validationError) return validationError;
   const sessions = getAgentScopedAutomationSessions(agentId);
 
-  // Phase 225-01 (Task 2): MCP stop_task tool ships no sessionId in its
-  // schema, so payload.sessionId is undefined and handleStopAutomation cannot
-  // find anything in storage. Resolve to the in-flight session via the active
-  // sessions map (same source get_task_status uses for currentSessionId).
-  let sessionId = payload && payload.sessionId;
-  if (sessionId && !sessions.has(sessionId)) {
-    return createMcpOwnershipError('TAB_NOT_OWNED', {
-      requestingAgentId: agentId || null,
-      sessionId
-    });
-  }
-  if (!sessionId) {
-    const ids = Array.from(sessions.keys());
-    if (ids.length > 0) {
-      sessionId = ids[0];
-      try {
-        const redact = (typeof globalThis !== 'undefined' && typeof globalThis.redactForLog === 'function')
-          ? globalThis.redactForLog
-          : (v) => v;
-        console.log('[FSB MCP] stop_task resolved in-flight session', redact({ sessionId }));
-      } catch (_e) { /* logging never blocks dispatch */ }
+  const sessionId = payload?.sessionId || sessions.keys().next().value;
+  const session = sessions.get(sessionId);
+  if (!session) {
+    if (payload?.sessionId) {
+      const owner = getActiveSessionsMap().get(sessionId);
+      if (!owner || (!isLegacyOrMissingMcpAgent(agentId) && owner.agentId !== agentId)) {
+        return createMcpOwnershipError('TAB_NOT_OWNED', { requestingAgentId: agentId || null, sessionId });
+      }
     }
-  }
-
-  const session = sessions.get(sessionId) || null;
-  const tab = session && Number.isFinite(session.tabId)
-    ? { id: session.tabId }
-    : await getActiveTabFromClient(client).catch(() => null);
-
-  if (!sessionId) {
     return {
       success: false,
       errorCode: 'session_not_found',
@@ -2995,6 +2987,7 @@ async function handleStopAutomationRoute({ payload, client }) {
     };
   }
 
+  const tab = Number.isFinite(session.tabId) ? { id: session.tabId } : await getActiveTabFromClient(client).catch(() => null);
   return callCallbackHandler(
     'handleStopAutomation',
     {

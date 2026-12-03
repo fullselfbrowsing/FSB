@@ -157,6 +157,12 @@ function resolveErrorKey(
   const explicitCode = typeof fsbResult?.errorCode === 'string'
     ? fsbResult.errorCode
     : (typeof fsbResult?.code === 'string' ? fsbResult.code : '');
+  // Older extensions wrap a tabs API shutdown in the generic navigation route error.
+  if (errorMsg === 'The browser is shutting down.'
+    && (explicitCode === 'navigation_failed' || (explicitCode === 'mcp_route_unavailable'
+      && fsbResult?.tool === 'navigate' && fsbResult.routeFamily === 'browser'))) {
+    return 'BROWSER_NOT_CONNECTED';
+  }
   if (FSB_ERROR_MESSAGES[explicitCode] || CODE_ONLY_ERROR_KEYS.has(explicitCode)) {
     return explicitCode;
   }
@@ -689,6 +695,21 @@ export function mapFSBError(
     return { content: [{ type: 'text', text: JSON.stringify(fsbResult, null, 2) }] };
   }
 
+  const errorMsg = String(fsbResult?.error ?? '');
+  const errorKey = resolveErrorKey(fsbResult, errorMsg);
+  if (errorKey === 'BROWSER_NOT_CONNECTED' && (fsbResult?.mayHaveExecuted === true || errorMsg === 'The browser is shutting down.')) {
+    const target = typeof fsbResult?.browser === 'string' ? fsbResult.browser.slice(0, 32) : 'the same browser profile';
+    return {
+      isError: true,
+      content: [{ type: 'text', text: [
+        'Detected: Browser disconnected',
+        `Why: The connection closed before FSB could confirm navigation. ${errorMsg}`.trim(),
+        `Next action: Reconnect ${target} and check whether navigation completed before retrying.`,
+        '',
+        JSON.stringify({ errorCode: errorKey, outcome: 'unknown', mayHaveExecuted: true }),
+      ].join('\n') }],
+    };
+  }
   if (fsbResult?.mayHaveExecuted === true) {
     // A page that stopped answering holds reads to the same deadline, so
     // inspecting it first only waits out that deadline again.
@@ -707,9 +728,7 @@ export function mapFSBError(
     };
   }
 
-  const errorMsg = String(fsbResult?.error ?? '');
   const validRecoveryTools = getValidRecoveryTools(fsbResult);
-  const errorKey = resolveErrorKey(fsbResult, errorMsg);
   const detail = buildLayeredDetail(errorKey, { ...(fsbResult || {}), ...(context || {}) }, errorMsg, validRecoveryTools);
   const vaultCode = VAULT_ERROR_CODE.test(errorKey);
   if (vaultCode) detail.nextAction = `${detail.nextAction} ${NEVER_IN_CHAT}`;

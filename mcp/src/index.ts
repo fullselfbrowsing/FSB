@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { fileURLToPath } from 'node:url';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { BrowserStdioTransport } from './stdio-transport.js';
 import { createRuntime } from './runtime.js';
 import {
   collectBridgeDiagnostics,
@@ -449,7 +449,7 @@ async function runStdioServer(): Promise<void> {
   const runtime = createRuntime({
     bridge: new WebSocketBridge({ daemonHealthPort: DEFAULT_HTTP_PORT }),
   });
-  const transport = new StdioServerTransport();
+  const transport = new BrowserStdioTransport();
   await runtime.server.connect(transport);
 
   // Keep an installed local helper current. The check runs in a detached
@@ -459,15 +459,6 @@ async function runStdioServer(): Promise<void> {
   setImmediate(() => {
     startNativeHostAutoRefresh({ entryPath: fileURLToPath(import.meta.url) });
   });
-
-  try {
-    await runtime.bridge.connect();
-    void pushMcpClientInventory(runtime.bridge);
-  } catch (err: unknown) {
-    console.error('[FSB MCP] WebSocket bridge failed to start (running in disconnected mode):', err);
-  }
-
-  console.error(`[FSB MCP] Server started (stdio + WebSocket bridge in ${runtime.bridge.currentMode} mode)`);
 
   const shutdown = (): void => {
     console.error('[FSB MCP] Shutting down...');
@@ -484,6 +475,17 @@ async function runStdioServer(): Promise<void> {
     console.error('[FSB MCP] stdin closed by the host; shutting down.');
     shutdown();
   });
+
+  try {
+    await runtime.bridge.connect();
+    void pushMcpClientInventory(runtime.bridge);
+  } catch (err: unknown) {
+    console.error('[FSB MCP] WebSocket bridge failed to start (running in disconnected mode):', err);
+  } finally {
+    transport.finishBridgeStartup();
+  }
+
+  console.error(`[FSB MCP] Server started (stdio + WebSocket bridge in ${runtime.bridge.currentMode} mode)`);
 }
 
 async function runHttpMode(flags: Record<string, FlagValue>): Promise<void> {

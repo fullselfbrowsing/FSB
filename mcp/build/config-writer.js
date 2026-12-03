@@ -1,7 +1,7 @@
 import { claudeBundleInUse, isClaudeFsbServer } from './claude-skill.js';
 import { readFile, writeFile, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -359,21 +359,25 @@ function hasClaudeCodeEntry(raw) {
     return Object.values(projects).some(hasServer);
 }
 function probeClaudeCodeCli() {
-    try {
-        execSync('claude mcp get ' + FSB_SERVER_NAME, { stdio: 'pipe', encoding: 'utf-8', timeout: 15_000 });
-        return true;
-    }
-    catch (err) {
-        const failure = err;
-        const output = String(failure.stdout ?? '') + String(failure.stderr ?? '');
-        if (/No MCP server found/i.test(output))
-            return false;
-        // No Claude Code CLI on this machine, so it cannot be starting FSB.
-        if (failure.status === 127 || /command not found|is not recognized as an internal or external command/i.test(output)) {
-            return false;
-        }
+    const probe = spawnSync('claude mcp get ' + FSB_SERVER_NAME, {
+        shell: true, encoding: 'utf8', timeout: 15_000, windowsHide: true,
+    });
+    if (probe.error || probe.signal)
         return null;
+    if (probe.status === 0)
+        return true;
+    const output = [probe.stdout, probe.stderr].filter(Boolean).join('\n').trim();
+    const missing = `No MCP server named "${FSB_SERVER_NAME}".`;
+    if (probe.status === 1 && (output === `No MCP server found with name: ${FSB_SERVER_NAME}`
+        || output === missing
+        || output === missing + ' Run `claude mcp add` to add one.'))
+        return false;
+    // No Claude Code CLI on this machine, so it cannot be starting FSB.
+    if ((probe.status === 127 && /(?:^|: )claude: (?:command )?not found$/i.test(output))
+        || /^'claude' is not recognized as an internal or external command\b/i.test(output)) {
+        return false;
     }
+    return null;
 }
 /**
  * Looks for FSB in every client config FSB knows how to write: each file

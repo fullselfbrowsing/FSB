@@ -714,6 +714,22 @@ async function main() {
     await createSession(kindBridge, { FSB_BROWSER: 'chrome' }).call('list_tabs');
     checkEqual(kindBridge.last().browser, WORK, 'FSB_BROWSER=chrome still works with two profiles: the default one');
 
+    const closing = createBridge({ roster: roster() });
+    const navigating = createSession(closing);
+    await navigating.call('list_tabs', { browser: HOME });
+    closing.responders.push(message => {
+      if (message.payload.tool !== 'navigate') return;
+      closing.roster = [profile(WORK)];
+      throw new Error('Extension disconnected');
+    });
+    const interrupted = await navigating.call('navigate', action({ url: 'https://example.com/interrupted' }));
+    const interruptedText = textOf(interrupted);
+    check(interrupted.isError && interruptedText.includes('BROWSER_NOT_CONNECTED') && interruptedText.includes(HOME),
+      'losing the socket during navigation names the profile even after it leaves the roster');
+    check(interruptedText.includes('"mayHaveExecuted":true') && interruptedText.includes('before retrying'),
+      'the navigation outcome must be checked before repeating the call');
+    checkEqual(closing.sent('mcp:execute-action').length, 1, 'the interrupted navigation is sent only once');
+
     for (const disconnect of [false, true]) {
       const concurrent = createBridge({ roster: roster() });
       const session = createSession(concurrent);
