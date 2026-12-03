@@ -1493,23 +1493,34 @@
                   <button type="button" class="save-btn secondary" id="vaultRestoreAckBtn" data-i18n="panel_5ad3dbd124">Got it</button>
                 </div>
 
-                <div class="vault-state" id="vaultEmptyState" hidden>
-                  <p class="credential-vault-helper" data-i18n="panel_2c42fa1a82">Add one here, or import a .kdbx file from KeePassXC or another KeePass app.</p>
-                  <div class="vault-actions">
-                    <button type="button" class="save-btn primary" id="vaultEmptyAddLoginBtn" data-i18n="panel_0e100ea6b0">Add login</button>
-                    <button type="button" class="save-btn secondary" id="vaultEmptyAddCardBtn" data-i18n="panel_769c53b24e">Add card</button>
-                    <button type="button" class="save-btn secondary" id="vaultEmptyImportBtn" data-i18n="panel_f6cf7fe95c">Import .kdbx</button>
+                <div class="vault-state vault-pin-block" id="vaultSetupState" hidden>
+                  <p class="vault-field-label" id="vaultSetupLengthLabel" data-i18n="panel_ac22d297f8">Choose PIN length</p>
+                  <div class="pin-length-toggle" role="group" aria-labelledby="vaultSetupLengthLabel">
+                    <button type="button" class="pin-length-btn active" id="vaultSetupLength6" aria-pressed="true" data-i18n="panel_7856e511a2">6 digits</button>
+                    <button type="button" class="pin-length-btn" id="vaultSetupLength8" aria-pressed="false" data-i18n="panel_6956733824">8 digits</button>
+                  </div>
+                  <label class="vault-field-label" for="vaultSetupPinInput" data-i18n="panel_f246c76813">Enter PIN</label>
+                  <div id="vaultSetupPin"></div>
+                  <label class="vault-field-label" for="vaultSetupConfirmInput" data-i18n="panel_4fa10c7baa">Confirm PIN</label>
+                  <div id="vaultSetupConfirm"></div>
+                  <p class="vault-error" id="vaultSetupError" role="alert" hidden></p>
+                  <p class="credential-vault-helper" data-i18n="panel_be7e07dc2b">Your PIN locks this vault. FSB asks for it once each time you open the browser.</p>
+                  <p class="credential-vault-helper" data-i18n="panel_99948a9441">FSB can't recover a forgotten PIN. Keep an export if you need a backup.</p>
+                  <button type="button" class="save-btn primary" id="vaultSetupBtn" data-i18n="panel_73134c8143">Set Up Vault</button>
+                  <div class="vault-setup-import">
+                    <h4 data-i18n="panel_a6bd365457">Import a KeePass database</h4>
+                    <div class="vault-actions">
+                      <button type="button" class="save-btn secondary" id="vaultEmptyImportBtn" data-i18n="panel_f6cf7fe95c">Import .kdbx</button>
+                    </div>
                   </div>
                 </div>
 
-                <div class="vault-state" id="vaultLockedState" hidden>
+                <div class="vault-state vault-pin-block" id="vaultLockedState" hidden>
                   <label class="vault-field-label" for="vaultUnlockPinInput" data-i18n="panel_872ac152d2">Enter your PIN to unlock</label>
-                  <div class="vault-pin-row">
-                    <div id="vaultUnlockPin"></div>
-                    <button type="button" class="save-btn primary" id="vaultUnlockBtn" data-i18n="entry_unlock">Unlock</button>
-                  </div>
+                  <div id="vaultUnlockPin"></div>
                   <p class="vault-error" id="vaultUnlockError" role="alert" hidden></p>
                   <p class="credential-vault-helper" data-i18n="panel_50c3db852a">Unlock to view, edit, autofill, or save passwords.</p>
+                  <button type="button" class="save-btn primary" id="vaultUnlockBtn" data-i18n="panel_b41986e3f5">Unlock Vault</button>
                   <div><button type="button" class="vault-link" id="vaultForgotPinBtn" data-i18n="panel_9c7eb27959">Forgot PIN?</button></div>
                 </div>
 
@@ -1533,7 +1544,7 @@
                     <button type="button" class="save-btn secondary" id="vaultGroupsBtn" data-i18n="panel_a1ed5e292c">Groups agents can use</button>
                   </div>
                   <div class="vault-actions">
-                    <button type="button" class="save-btn secondary" id="vaultLockBtn" data-i18n="panel_db44b8db4f">Lock</button>
+                    <button type="button" class="save-btn secondary" id="vaultLockBtn" data-i18n="panel_50b231118c">Lock Vault</button>
                     <button type="button" class="save-btn secondary" id="vaultChangePinBtn" data-i18n="panel_77374b2eb7">Change PIN</button>
                     <button type="button" class="save-btn secondary vault-danger" id="vaultDeleteBtn" data-i18n="panel_9fd7de7619">Delete vault</button>
                   </div>
@@ -1559,7 +1570,7 @@
                 <div class="vault-state vault-legacy" id="legacyVaultPanel" hidden>
                   <h4 data-i18n="panel_8ad381a6d1">Bring over your old FSB vault</h4>
                   <p class="credential-vault-helper" id="legacyVaultSummaryText"></p>
-                  <div class="vault-field" id="legacyVaultPinGroup" hidden>
+                  <div class="vault-field vault-pin-field" id="legacyVaultPinGroup" hidden>
                     <label class="vault-field-label" for="legacyVaultPinInput" data-i18n="panel_f3e9d9876a">Use the PIN from your old FSB vault</label>
                     <div id="legacyVaultPin"></div>
                   </div>
@@ -1803,22 +1814,22 @@
               </div>
               <div class="credential-modal-body">
                 <p class="credential-vault-helper" id="vaultPinModalIntro" hidden data-i18n="panel_be7e07dc2b">Your PIN locks this vault. FSB asks for it once each time you open the browser.</p>
-                <div class="vault-field" id="vaultPinCurrentGroup" hidden>
+                <div class="vault-field vault-pin-field" id="vaultPinCurrentGroup" hidden>
                   <label class="vault-field-label" for="vaultPinCurrentInput" id="vaultPinCurrentLabel" data-i18n="panel_f246c76813">Enter PIN</label>
                   <div id="vaultPinCurrent"></div>
                 </div>
-                <div class="vault-field" id="vaultPinLengthGroup" hidden>
+                <div class="vault-field vault-pin-field" id="vaultPinLengthGroup" hidden>
                   <p class="vault-field-label" id="vaultPinLengthLabel" data-i18n="panel_ac22d297f8">Choose PIN length</p>
                   <div class="pin-length-toggle" role="group" aria-labelledby="vaultPinLengthLabel">
                     <button type="button" class="pin-length-btn active" id="vaultPinLength6" aria-pressed="true" data-i18n="panel_7856e511a2">6 digits</button>
                     <button type="button" class="pin-length-btn" id="vaultPinLength8" aria-pressed="false" data-i18n="panel_6956733824">8 digits</button>
                   </div>
                 </div>
-                <div class="vault-field" id="vaultPinNewGroup" hidden>
+                <div class="vault-field vault-pin-field" id="vaultPinNewGroup" hidden>
                   <label class="vault-field-label" for="vaultPinNewInput" id="vaultPinNewLabel" data-i18n="panel_f246c76813">Enter PIN</label>
                   <div id="vaultPinNew"></div>
                 </div>
-                <div class="vault-field" id="vaultPinConfirmGroup" hidden>
+                <div class="vault-field vault-pin-field" id="vaultPinConfirmGroup" hidden>
                   <label class="vault-field-label" for="vaultPinConfirmInput" data-i18n="panel_4fa10c7baa">Confirm PIN</label>
                   <div id="vaultPinConfirm"></div>
                 </div>
@@ -1949,7 +1960,7 @@
                     <div class="form-help" data-i18n="panel_6c83280668">Keep it apart from the .kdbx file. Both are needed to open it.</div>
                   </div>
                   <p class="form-help" data-i18n="panel_230b4ed469">Deleted items are not marked as deleted in the file. Merging it into a KeePassXC database adds and updates entries; it never removes any.</p>
-                  <div class="vault-field">
+                  <div class="vault-field vault-pin-field">
                     <label class="vault-field-label" for="vaultExportPinInput" data-i18n="panel_4b6e5f18c3">Enter your PIN to export</label>
                     <div id="vaultExportPin"></div>
                   </div>

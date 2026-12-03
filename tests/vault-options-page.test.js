@@ -69,7 +69,7 @@ function check(cond, msg) {
   }
 }
 
-const { HTML, SECTION, THINK_MS, choosePin, makePage, read } = require('./helpers/vault-page-harness');
+const { HTML, SECTION, THINK_MS, choosePin, makePage, pinBoxes, read, setUpVault } = require('./helpers/vault-page-harness');
 
 const MIXED = JSON.parse(read('tests/fixtures/legacy-vault/mixed-vault.json'));
 
@@ -110,9 +110,13 @@ function checkWiring() {
   const pageSource = read('extension/ui/vault-page.js');
   const ids = new Set([...pageSource.matchAll(/\bel\('([A-Za-z0-9]+)'\)/g)].map((m) => m[1]));
   for (const m of pageSource.matchAll(/\bon\('([A-Za-z0-9]+)'/g)) ids.add(m[1]);
-  for (const m of pageSource.matchAll(/'(vaultTab[A-Z][a-z]+|vaultPinLength)'/g)) ids.add(m[1]);
-  ids.delete('vaultPinLength');
-  for (const length of [6, 8]) ids.add('vaultPinLength' + length);
+  for (const m of pageSource.matchAll(/'(vaultTab[A-Z][a-z]+|vaultPinLength|vaultSetupLength)'/g)) ids.add(m[1]);
+  // The PIN length buttons are named by a prefix and a length, in the setup
+  // block (vaultSetupLength) and in the PIN dialog (vaultPinLength).
+  for (const prefix of ['vaultPinLength', 'vaultSetupLength']) {
+    ids.delete(prefix);
+    for (const length of [6, 8]) ids.add(prefix + length);
+  }
   const document = createDocument(SECTION);
   const missing = [...ids].filter((id) => !document.getElementById(id));
   check(ids.size > 60 && missing.length === 0, `every id the Vault page uses is in the section (${ids.size})${missing.length ? ': ' + missing.join(', ') : ''}`);
@@ -120,8 +124,19 @@ function checkWiring() {
   const twice = sectionIds.filter((id, i) => sectionIds.indexOf(id) !== i);
   check(twice.length === 0 && HTML.split('id="vault"').length === 2, 'ids in the section are unique');
   check(!/vx-/.test(SECTION), 'the section keeps none of the old Vault page\'s vx- classes');
-  check(!/type="tel"/.test(SECTION) && !/'pin-digit'|\.pin-digit\b/.test(read('extension/ui/pin-input.js') + read('extension/ui/options.css')),
-    'no PIN digit boxes are left');
+  // Every PIN is typed into one box per digit (pin-input.js), each box a
+  // masked password input, never type="tel".
+  const pinSource = read('extension/ui/pin-input.js');
+  check(!/type="tel"|'tel'/.test(SECTION + pinSource) && /box\.type = masked \? 'password' : 'text';/.test(pinSource)
+      && /box\.maxLength = 1;/.test(pinSource) && /box\.className = 'pin-digit';/.test(pinSource)
+      && /\.pin-digit \{/.test(read('extension/ui/options.css')) && !/\.pin-field\b/.test(read('extension/ui/options.css')),
+  'PINs are typed into masked digit boxes');
+  // pin-input.js keeps no list of rows: a language change relabels the rows
+  // it finds in the document, so a row taken off the page, with any digits
+  // left in it, is held nowhere.
+  check(!/pinInputRows|new (Set|Map|WeakMap|WeakRef)\(/.test(pinSource)
+      && /document\.querySelectorAll\('\.pin-input-container'\)/.test(pinSource),
+  'pin-input.js keeps no list of rows and relabels the rows on the page');
 
   const options = read('extension/ui/options.js');
   check(!/VAULT_VIEWS|vx-path/.test(options), 'options.js holds none of the old Vault page');
@@ -130,9 +145,9 @@ function checkWiring() {
   const css = read('extension/ui/options.css');
   check(!/\.vx-/.test(css), 'options.css has no .vx-* rules left from the old Vault page');
   check(/#vault :is\(\.save-btn, \.test-btn, \.detail-btn, \.pin-length-btn, \.vault-link\) \{ min-height: 44px; \}/.test(css)
-      && /\.pin-field \{[^}]*height: 44px;/.test(css), 'controls and the PIN field are at least 44px');
-  check(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pin-field, \.pin-length-btn \{ transition: none; \}/.test(css),
-    'the PIN field honours reduced motion');
+      && /\.pin-digit \{[^}]*width: 44px;[^}]*height: 52px;/.test(css), 'controls and the PIN digit boxes are at least 44px');
+  check(/@media \(prefers-reduced-motion: reduce\) \{\s*\.pin-digit, \.pin-length-btn \{ transition: none; \}/.test(css),
+    'the PIN digit boxes honour reduced motion');
 
   const background = read('extension/background.js');
   const loads = background.match(/importScripts\(\s*'lib\/xmldom\.min\.js',[\s\S]*?\);/);
@@ -157,59 +172,129 @@ function checkWiring() {
       && /await clearRetiredSignInKeys\(\);/.test(background), 'the old Vault page\'s three storage keys are removed on install and update');
 }
 
-// ---- 2-4. States, the PIN field, the first save ------------------------------
+// ---- 2-4. States, the PIN boxes, Set Up Vault ---------------------------------
 
 async function checkFirstSave() {
-  console.log('\n--- checking, nothing to set up, and the first save ---');
+  console.log('\n--- checking, no vault, and Set Up Vault ---');
   const page = makePage();
   page.vaultPage.init();
   check(page.text('vaultStatusText') === 'Checking vault status...' && page.el('vaultPill').getAttribute('data-state') === 'connecting',
     'before the first answer the page says it is checking');
   await page.vaultPage.open();
   await page.idle();
-  check(page.text('vaultPillText') === 'Not set up' && page.text('vaultStatusText') === 'Nothing to set up · the first save asks for a PIN',
-    'with no vault: Not set up, and nothing to set up');
-  check(page.visible('vaultEmptyState') && !page.visible('vaultLockedState') && !page.visible('vaultUnlockedState')
-      && !page.visible('vaultItemsGroup') && !page.visible('legacyVaultPanel'), 'only Add login and Add card show');
+  check(page.text('vaultPillText') === 'Not set up' && page.text('vaultStatusText') === 'No vault configured. Create one to protect saved credentials.',
+    'with no vault: Not set up, and no vault configured');
+  check(page.visible('vaultSetupState') && !page.visible('vaultLockedState') && !page.visible('vaultUnlockedState')
+      && !page.visible('vaultItemsGroup') && !page.visible('legacyVaultPanel') && page.visible('vaultEmptyImportBtn')
+      && page.text('vaultSetupBtn') === 'Set Up Vault', 'only Set Up Vault and Import .kdbx show');
 
-  for (const id of ['vaultUnlockPinInput', 'legacyVaultPinInput', 'vaultPinCurrentInput', 'vaultPinNewInput', 'vaultPinConfirmInput']) {
-    const input = page.el(id);
-    const container = input && input.parentNode && input.parentNode.parentNode;
-    check(!!input && input.type === 'password' && input.inputMode === 'numeric' && input.autocomplete === 'off'
-        && input.className === 'pin-field' && container.querySelectorAll('input').length === 1,
-    `${id}: one masked numeric field`);
+  for (const id of ['vaultSetupPinInput', 'vaultSetupConfirmInput', 'vaultUnlockPinInput', 'legacyVaultPinInput',
+    'vaultPinCurrentInput', 'vaultPinNewInput', 'vaultPinConfirmInput']) {
+    const first = page.el(id);
+    const boxes = pinBoxes(first);
+    const row = first && first.parentNode;
+    check(!!first && boxes.length === 6 && boxes[0] === first && row.className === 'pin-input-container' && row.getAttribute('role') === 'group'
+        && boxes.every((box, i) => box.type === 'password' && box.inputMode === 'numeric' && box.autocomplete === 'off'
+          && box.maxLength === 1 && box.className === 'pin-digit' && box.getAttribute('aria-label') === `Digit ${i + 1} of 6`),
+    `${id}: six masked digit boxes, each labelled`);
+  }
+  // Each row is a group named by its visible label, so a screen reader tells
+  // Enter PIN from Confirm PIN. label[for] named only the first box, and that
+  // box's own "Digit 1 of 6" replaced it.
+  for (const [id, name] of [['vaultSetupPinInput', 'Enter PIN'], ['vaultSetupConfirmInput', 'Confirm PIN'],
+    ['vaultUnlockPinInput', 'Enter your PIN to unlock'], ['legacyVaultPinInput', 'Use the PIN from your old FSB vault'],
+    ['vaultPinConfirmInput', 'Confirm PIN'], ['vaultExportPinInput', 'Enter your PIN to export']]) {
+    const labelId = page.el(id).parentNode.getAttribute('aria-labelledby');
+    const label = labelId ? page.el(labelId) : null;
+    check(!!label && label.getAttribute('for') === id && page.text(labelId) === name,
+      `${id}: the row is named by its label, "${name}"`);
   }
 
-  await page.click('vaultEmptyAddLoginBtn');
-  check(page.visible('vaultPinModal') && page.text('vaultPinModalTitle') === 'Choose a PIN'
-      && page.visible('vaultPinNewGroup') && page.visible('vaultPinConfirmGroup') && page.visible('vaultPinLengthGroup')
-      && !page.visible('vaultPinCurrentGroup') && page.visible('vaultPinWarning') && page.text('vaultPinSubmit') === 'Create vault',
-  'Add login first asks to choose a PIN');
-  check(page.document.activeElement === page.el('vaultPinNewInput'), 'the new PIN field has focus');
-  check(page.el('vaultPinNewInput').maxLength === 6 && page.el('vaultPinLength6').getAttribute('aria-pressed') === 'true',
+  check(page.pinLength('vaultSetupPinInput') === 6 && page.el('vaultSetupLength6').getAttribute('aria-pressed') === 'true',
     'six digits by default');
-  await page.type('vaultPinNewInput', '12ab3');
-  check(page.el('vaultPinNewInput').value === '123', 'the PIN field keeps digits only');
-  await page.click('vaultPinSubmit');
-  check(page.text('vaultPinError') === 'Enter all 6 digits' && page.visible('vaultPinError'), 'a short PIN is refused');
-  await page.type('vaultPinNewInput', '135790');
-  await page.type('vaultPinConfirmInput', '135791');
-  check(page.text('vaultPinError') === 'PINs do not match' && page.el('vaultPinConfirmInput').value === '',
-    'PINs that differ are refused and the second is cleared');
-  await page.click('vaultPinLength8');
-  check(page.el('vaultPinNewInput').maxLength === 8 && page.el('vaultPinConfirmInput').maxLength === 8
-      && page.el('vaultPinLength8').getAttribute('aria-pressed') === 'true', 'eight digits can be chosen');
-  await page.click('vaultPinLength6');
+  await page.type('vaultSetupPinInput', '12ab3');
+  check(page.pinValue('vaultSetupPinInput') === '123', 'the boxes keep digits only');
+  check(page.document.activeElement === pinBoxes(page.el('vaultSetupPinInput'))[3], 'each digit moves on to the next box');
+  const backspaceBox = pinBoxes(page.el('vaultSetupPinInput'))[3];
+  backspaceBox.dispatchEvent(makeEvent('keydown', { key: 'Backspace' }));
+  await page.idle();
+  check(page.pinValue('vaultSetupPinInput') === '12' && page.document.activeElement === pinBoxes(page.el('vaultSetupPinInput'))[2],
+    'Backspace in an empty box clears the digit before it');
+  await page.click('vaultSetupBtn');
+  check(page.text('vaultSetupError') === 'Enter all 6 digits' && page.visible('vaultSetupError'), 'a short PIN is refused');
+  await page.type('vaultSetupPinInput', '135790');
+  check(page.document.activeElement === page.el('vaultSetupConfirmInput'), 'a full PIN moves on to Confirm PIN');
+  // Only the change that fills the row moves on: a digit corrected in the
+  // full row moves to the next box and stays in the row.
+  const setupBoxes = pinBoxes(page.el('vaultSetupPinInput'));
+  setupBoxes[2].focus();
+  setupBoxes[2].value = '9';
+  setupBoxes[2].dispatchEvent(makeEvent('input'));
+  await page.idle();
+  check(page.pinValue('vaultSetupPinInput') === '139790' && page.document.activeElement === setupBoxes[3],
+    'a digit corrected in a full row moves on to the next box, not to Confirm PIN');
+  // A paste replaces the row from the box it lands in and empties the boxes
+  // after it, so no old digit stays hidden behind the dots.
+  const paste = (box, text) => {
+    box.focus();
+    box.dispatchEvent(makeEvent('paste', { clipboardData: { getData: () => text } }));
+  };
+  paste(setupBoxes[0], '99');
+  await page.idle();
+  check(page.pinValue('vaultSetupPinInput') === '99' && setupBoxes.slice(2).every((box) => box.value === '')
+      && page.document.activeElement === setupBoxes[2], 'a short paste empties the boxes after it and does not move on');
+  await page.type('vaultSetupPinInput', '135790');
+  paste(setupBoxes[5], '246802');
+  await page.idle();
+  check(page.pinValue('vaultSetupPinInput') === '246802' && page.document.activeElement === setupBoxes[5],
+    'a whole PIN pasted into the last box replaces the whole row');
+  // A press on the box that has focus selects its digit, so the next digit
+  // replaces it; a press on another box leaves that to its focus.
+  let selections = 0;
+  setupBoxes[5].select = () => { selections += 1; };
+  setupBoxes[4].select = () => { selections += 100; };
+  const pressFocused = makeEvent('mouseup');
+  setupBoxes[5].dispatchEvent(pressFocused);
+  const pressOther = makeEvent('mouseup');
+  setupBoxes[4].dispatchEvent(pressOther);
+  delete setupBoxes[5].select;
+  delete setupBoxes[4].select;
+  check(selections === 1 && pressFocused.defaultPrevented && !pressOther.defaultPrevented,
+    'a press on the focused box keeps its digit selected');
+  await page.type('vaultSetupPinInput', '135790');
+  // A short Confirm PIN asks for the rest, from Enter or from the button,
+  // and keeps the digits typed; only a full one that differs is a mismatch.
+  await page.type('vaultSetupConfirmInput', '1357');
+  const confirmBoxes = pinBoxes(page.el('vaultSetupConfirmInput'));
+  await page.key(confirmBoxes[3], 'Enter');
+  check(page.text('vaultSetupError') === 'Enter all 6 digits' && page.pinValue('vaultSetupConfirmInput') === '1357'
+      && page.document.activeElement === confirmBoxes[4], 'Enter on a short Confirm PIN asks for every digit and keeps them');
+  await page.type('vaultSetupConfirmInput', '');
+  await page.click('vaultSetupBtn');
+  check(page.text('vaultSetupError') === 'Enter all 6 digits' && page.pinValue('vaultSetupPinInput') === '135790',
+    'Set Up Vault with Confirm PIN empty asks for every digit');
+  await page.type('vaultSetupConfirmInput', '135791');
+  check(page.portLog.every((entry) => entry.message.op !== 'setup'), 'nothing is sent before Set Up Vault');
+  await page.click('vaultSetupBtn');
+  check(page.text('vaultSetupError') === 'PINs do not match' && page.pinValue('vaultSetupConfirmInput') === ''
+      && page.pinValue('vaultSetupPinInput') === '135790', 'PINs that differ are refused and the second is cleared');
+  await page.click('vaultSetupLength8');
+  check(page.pinLength('vaultSetupPinInput') === 8 && page.pinLength('vaultSetupConfirmInput') === 8
+      && page.el('vaultSetupLength8').getAttribute('aria-pressed') === 'true', 'eight digits can be chosen');
+  await page.click('vaultSetupLength6');
   const before = page.portLog.length;
-  await choosePin(page, '135790');
+  await setUpVault(page, '135790');
   check(page.portLog.slice(before).some((entry) => entry.from === 'page' && entry.message.op === 'setup' && entry.message.args.pin === '135790'),
     'the PIN goes to the vault over the port');
-  check(!page.visible('vaultPinModal') && page.lastToast() === 'Vault created', 'the vault is made');
-  check(['vaultPinNewInput', 'vaultPinConfirmInput', 'vaultPinCurrentInput'].every((id) => page.el(id).value === ''), 'the PIN fields are cleared');
+  check(page.lastToast() === 'Vault created' && page.text('vaultPillText') === 'Unlocked' && page.visible('vaultItemsGroup')
+      && page.text('vaultSetupBtn') === 'Set Up Vault', 'Set Up Vault makes the vault, unlocked');
+  check(['vaultSetupPinInput', 'vaultSetupConfirmInput'].every((id) => page.pinValue(id) === ''), 'the PIN boxes are cleared');
+  check((await page.service.status()).pinLength === 6, 'a six-digit PIN');
+
+  await page.click('vaultAddLoginBtn');
   check(page.visible('credentialModal') && page.text('credentialModalTitle') === 'Add login'
       && page.el('credModalAllowSubdomains').checked === false && !page.visible('credModalPasswordKeep'),
-  'then the login form opens, Allow on subdomains unticked');
-  check((await page.service.status()).pinLength === 6, 'a six-digit PIN');
+  'Add login opens the login form, Allow on subdomains unticked');
 
   await page.type('credModalDomain', 'example.com');
   await page.click('credentialModalSave');
@@ -412,10 +497,12 @@ async function checkSearchDeleteLock(page) {
   await page.click('vaultLockBtn');
   check(page.text('vaultPillText') === 'Locked' && page.text('vaultStatusText') === 'Vault is locked.' && page.visible('vaultLockedState')
       && !page.visible('vaultItemsGroup') && rows(page, 'credentialsList').length === 0, 'Lock locks the vault and clears the list');
-  check(page.el('vaultUnlockPinInput').maxLength === 6 && page.visible('vaultForgotPinBtn'), 'a six-digit field and Forgot PIN');
+  check(page.lastToast() === 'Vault locked' && page.text('vaultLockBtn') === 'Lock Vault', 'Lock Vault says the vault is locked');
+  check(page.pinLength('vaultUnlockPinInput') === 6 && page.visible('vaultForgotPinBtn') && page.text('vaultUnlockBtn') === 'Unlock Vault',
+    'six digit boxes, Unlock Vault and Forgot PIN');
   await page.type('vaultUnlockPinInput', '135');
   page.vaultPage.leave();
-  check(page.el('vaultUnlockPinInput').value === '', 'leaving the section clears a partly typed PIN');
+  check(page.pinValue('vaultUnlockPinInput') === '', 'leaving the section clears a partly typed PIN');
   for (let i = 0; i < 5; i += 1) {
     await page.type('vaultUnlockPinInput', '111111');
     if (page.el('vaultUnlockPinInput').value) await page.click('vaultUnlockBtn');
@@ -438,18 +525,27 @@ async function checkSearchDeleteLock(page) {
   await page.advance(61000);
   check(page.text('vaultPillText') === 'Locked' && !page.el('vaultUnlockPinInput').disabled, 'and opens again when it ends');
   await page.type('vaultUnlockPinInput', '135790');
-  check(page.text('vaultPillText') === 'Unlocked' && rows(page, 'credentialsList').length === 1, 'the full PIN unlocks on its own');
-  check(page.el('vaultUnlockPinInput').value === '', 'the PIN field is cleared');
+  check(page.text('vaultPillText') === 'Unlocked' && rows(page, 'credentialsList').length === 1, 'the last digit unlocks on its own');
+  check(page.pinValue('vaultUnlockPinInput') === '' && page.lastToast() === 'Vault unlocked' && page.text('vaultUnlockBtn') === 'Unlock Vault',
+    'the PIN boxes are cleared, and the page says the vault is unlocked');
 
   console.log('\n--- Change PIN ---');
   await page.click('vaultChangePinBtn');
   check(page.text('vaultPinModalTitle') === 'Change PIN' && page.visible('vaultPinCurrentGroup') && page.visible('vaultPinNewGroup')
       && page.text('vaultPinCurrentLabel') === 'Current PIN' && page.text('vaultPinNewLabel') === 'New PIN', 'Change PIN asks for both');
+  check(page.el('vaultPinCurrentInput').parentNode.getAttribute('aria-labelledby') === 'vaultPinCurrentLabel'
+      && page.el('vaultPinNewInput').parentNode.getAttribute('aria-labelledby') === 'vaultPinNewLabel',
+  'the rows are named by their labels, so they read "Current PIN" and "New PIN" as the labels do');
   await page.type('vaultPinCurrentInput', '999999');
   check(page.document.activeElement === page.el('vaultPinNewInput'), 'a complete current PIN moves on to the new one');
   const changesBefore = page.portLog.filter((entry) => entry.from === 'page' && entry.message.op === 'changePin').length;
   await page.click('vaultPinLength8');
   await page.type('vaultPinNewInput', '24681357');
+  await page.type('vaultPinConfirmInput', '2468');
+  await page.click('vaultPinSubmit');
+  check(page.text('vaultPinError') === 'Enter all 8 digits' && page.pinValue('vaultPinConfirmInput') === '2468'
+      && page.portLog.filter((entry) => entry.from === 'page' && entry.message.op === 'changePin').length === changesBefore,
+  'a short Confirm PIN in Change PIN asks for every digit, keeps them, and sends nothing');
   // The last digit submits; an Enter at once, before the answer, must not.
   const confirmField = page.el('vaultPinConfirmInput');
   confirmField.value = '24681357';
@@ -465,7 +561,7 @@ async function checkSearchDeleteLock(page) {
   check(!page.visible('vaultPinModal') && page.lastToast() === 'PIN changed' && (await page.service.status()).pinLength === 8,
     'the PIN changes to eight digits');
   await page.click('vaultLockBtn');
-  check(page.el('vaultUnlockPinInput').maxLength === 8, 'the unlock field follows the new length');
+  check(page.pinLength('vaultUnlockPinInput') === 8, 'the unlock boxes follow the new length');
   await page.type('vaultUnlockPinInput', '24681357');
   check(page.text('vaultPillText') === 'Unlocked', 'the new PIN unlocks');
 
@@ -481,8 +577,8 @@ async function checkSearchDeleteLock(page) {
   check(page.text('vaultConfirmTitle') === 'Reset your vault?' && page.text('vaultConfirmBody').startsWith("FSB can't recover a forgotten PIN.")
       && page.text('vaultConfirmOk') === 'Delete everything and reset', 'Forgot PIN offers a reset, and says what it deletes');
   await page.click('vaultConfirmOk');
-  check(page.lastToast() === 'Vault reset' && page.text('vaultPillText') === 'Not set up' && page.visible('vaultEmptyState'),
-    'the reset leaves nothing to set up');
+  check(page.lastToast() === 'Vault reset' && page.text('vaultPillText') === 'Not set up' && page.visible('vaultSetupState'),
+    'the reset leaves no vault, and Set Up Vault');
   check(page.sentMessages.length === 0 && !page.holds('24681357') && !page.holds('135790'), 'no PIN left anywhere on the page');
 }
 
@@ -493,10 +589,10 @@ async function checkLegacy() {
   const page = makePage({ fixture: MIXED });
   await page.open();
   const legacy = JSON.parse(JSON.stringify(await page.service.status())).legacy;
-  check(page.text('vaultStatusText') === 'Your old FSB vault is waiting' && page.visible('legacyVaultPanel') && !page.visible('vaultEmptyState'),
+  check(page.text('vaultStatusText') === 'Your old FSB vault is waiting' && page.visible('legacyVaultPanel') && !page.visible('vaultSetupState'),
     'the earlier vault waits');
   check(page.text('legacyVaultSummaryText') === `Logins in your old FSB vault: ${legacy.logins}. Cards: ${legacy.cards}. Enter its PIN to move them into the new vault. The PIN stays the same.`
-      && page.visible('legacyVaultPinGroup') && page.el('legacyVaultPinInput').maxLength === 4, 'its PIN field has its four digits');
+      && page.visible('legacyVaultPinGroup') && page.pinLength('legacyVaultPinInput') === 4, 'its PIN has four digit boxes');
   await page.type('legacyVaultPinInput', '0000');
   await page.click('legacyVaultMoveBtn');
   check(page.text('legacyVaultError') === 'Wrong PIN · tries left: 4', 'a wrong PIN is refused');
@@ -525,7 +621,7 @@ async function checkLegacy() {
       && page.text('legacyVaultSummaryText').startsWith('Logins still in your old FSB vault: '),
   'and an unlock that moves nothing more brings no report back: the panel offers what is left in the old vault');
   await page.click('vaultPinNudgeBtn');
-  check(page.text('vaultPinModalTitle') === 'Change PIN' && page.el('vaultPinCurrentInput').maxLength === 4, 'the nudge opens Change PIN');
+  check(page.text('vaultPinModalTitle') === 'Change PIN' && page.pinLength('vaultPinCurrentInput') === 4, 'the nudge opens Change PIN');
   await page.type('vaultPinCurrentInput', MIXED.secret);
   await choosePin(page, '975310');
   check(page.lastToast() === 'PIN changed' && !page.visible('vaultPinNudge'), 'a longer PIN ends the nudge');
@@ -537,7 +633,7 @@ async function checkLegacyPauseAndLeave() {
   await page.open();
   await page.type('legacyVaultPinInput', '00');
   page.vaultPage.leave();
-  check(page.el('legacyVaultPinInput').value === '', "leaving the section clears a partly typed PIN of the old vault");
+  check(page.pinValue('legacyVaultPinInput') === '', "leaving the section clears a partly typed PIN of the old vault");
   for (let i = 0; i < 5; i += 1) {
     await page.type('legacyVaultPinInput', '0000');
     if (!page.el('legacyVaultMoveBtn').disabled) await page.click('legacyVaultMoveBtn');
@@ -657,9 +753,14 @@ async function checkSwitchesAndSpanish() {
   const page = makePage({ locale: 'es' });
   await page.open();
   check(page.text('vaultPillText') === 'Sin configurar'
-      && page.text('vaultStatusText') === 'No hay nada que configurar · al guardar por primera vez se pide un PIN', 'the states render in Spanish');
-  await page.click('vaultEmptyAddCardBtn');
-  check(page.text('vaultPinModalTitle') === 'Elige un PIN' && page.text('vaultPinSubmit') === 'Crear bóveda', 'the PIN dialog renders in Spanish');
+      && page.text('vaultStatusText') === 'No hay una bóveda configurada. Crea una para proteger las credenciales guardadas.',
+  'the states render in Spanish');
+  check(page.el('vaultSetupPinInput').getAttribute('aria-label') === 'Dígito 1 de 6', 'and so do the digit boxes');
+  await page.click('vaultSetupBtn');
+  check(page.text('vaultSetupError') === 'Introduce los 6 dígitos', 'Set Up Vault checks the PIN in Spanish');
+  await setUpVault(page, '135790');
+  await page.click('vaultChangePinBtn');
+  check(page.text('vaultPinModalTitle') === 'Cambiar PIN' && page.text('vaultPinCurrentLabel') === 'PIN actual', 'the PIN dialog renders in Spanish');
   await page.key(page.document.body, 'Escape');
   check(!page.visible('vaultPinModal'), 'Escape closes a dialog');
   page.storageListeners.forEach((fn) => fn({ enableLogin: { oldValue: false, newValue: true } }, 'local'));

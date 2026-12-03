@@ -1217,7 +1217,7 @@
     "message": "Comprobando el estado de la bóveda..."
   },
   "panel_50b231118c": {
-    "message": "Bloquear la caja"
+    "message": "Bloquear la bóveda"
   },
   "panel_ac22d297f8": {
     "message": "Elige la longitud del PIN"
@@ -1235,13 +1235,13 @@
     "message": "Confirma el PIN"
   },
   "panel_73134c8143": {
-    "message": "Configurar la caja"
+    "message": "Configurar la bóveda"
   },
   "panel_872ac152d2": {
     "message": "Introduce tu PIN para desbloquear"
   },
   "panel_b41986e3f5": {
-    "message": "Desbloquear la caja"
+    "message": "Desbloquear la bóveda"
   },
   "panel_c1dc92c680": {
     "message": "Añadir nuevo"
@@ -1535,7 +1535,7 @@
     "message": "No se puede acceder al servicio de la bóveda"
   },
   "panel_08bf951eda": {
-    "message": "No hay una caja configurada. Crea una para proteger las credenciales guardadas."
+    "message": "No hay una bóveda configurada. Crea una para proteger las credenciales guardadas."
   },
   "panel_949bcb5f38": {
     "message": "La bóveda está bloqueada."
@@ -1645,7 +1645,7 @@
     "message": "En 17 categorías"
   },
   "entry_feat_tools": {
-    "message": "70 herramientas MCP"
+    "message": "71 herramientas MCP"
   },
   "entry_feat_tools_sub": {
     "message": "Desde tu agente"
@@ -1720,7 +1720,7 @@
     "message": "FSB se escribe solo en la configuración MCP de tu agente."
   },
   "entry_mcp_2b": {
-    "message": "70 herramientas"
+    "message": "71 herramientas"
   },
   "entry_mcp_2c": {
     "message": ", sin JSON manual."
@@ -1842,7 +1842,7 @@
     "message": "Herramientas"
   },
   "entry_sum_68": {
-    "message": "70 disponibles"
+    "message": "71 disponibles"
   },
   "entry_sum_access": {
     "message": "Acceso"
@@ -5704,6 +5704,39 @@
   "copy_3e0a806bfa": {
     "message": "No se pudo cargar esta grabación."
   },
+  "copy_674fe2acd0": {
+    "message": "Pantalla completa"
+  },
+  "copy_897e0cf78b": {
+    "message": "Salir de pantalla completa"
+  },
+  "copy_4499eaf30e": {
+    "message": "Otras sesiones"
+  },
+  "copy_3d907479fa": {
+    "message": "Todavía no hay grabaciones de otras sesiones."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Mostrar más"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Grabando"
+  },
+  "copy_59700a1c28": {
+    "message": "Caduca $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Caduca pronto"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Piloto automático"
+  },
   "copy_00b3e86690": {
     "message": "Esta sesión se sigue grabando. La reproducción la muestra hasta ahora."
   },
@@ -5769,5 +5802,16 @@
   },
   "panel_01003693b8": {
     "message": "El proveedor cambió fuera de este panel. Actualiza los modelos para ver más."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Dígito $INDEX$ de $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

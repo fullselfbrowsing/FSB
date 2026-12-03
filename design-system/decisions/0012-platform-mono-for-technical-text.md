@@ -47,7 +47,7 @@ This is the stack the control panel already ships. Kept from 0004:
   - every message ID is unchanged;
   - `sync-xliff-targets.mjs` keeps every translation, with no unit marked for review.
 - **The ratchet tracks the migration.** `scripts/check-style-literals.mjs` already counts literal `font-family` stacks, so each step lowers the baseline.
-- **The pills.** The status pill and the vault pill set their labels in the platform stack and load no monospace font; shadow roots ignore `@font-face`, so none is needed. The vault pill still registers its two Poppins wordmark faces. The side panel's vault prompts (`--vp-mono`) read `--fsb-font-mono`, and so do the Vault page's PIN field and suggested export password.
+- **The pills.** The status pill and the vault pill set their labels in the platform stack and load no monospace font; shadow roots ignore `@font-face`, so none is needed. The vault pill still registers its two Poppins wordmark faces. The side panel's vault prompts (`--vp-mono`) read `--fsb-font-mono`, and so do the Vault page's PIN digit boxes and suggested export password.
 - **Poppins on the showcase.** Since PR #173 the wordmark's F and S are one-glyph `data:` faces in `fsb-wordmark.css`, which `font-src 'self' data:` admits. Space Mono needs no hosting there.
 
 ## Evidence

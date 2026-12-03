@@ -4,7 +4,7 @@ The About page embeds the public 33-second FSB trailer (uploaded September 6, 20
 
 ## 1. Project Description
 
-FSB (Full Self-Browsing) is an open-source Chrome extension that automates the browser through natural language. You describe a task in plain English; FSB plans the clicks, types, and navigation to complete it. The extension runs in your browser with your own API keys, encrypted local storage, and opt-out anonymous usage telemetry for aggregate public stats only. Multi-model AI (xAI Grok, OpenAI, Anthropic Claude, Google Gemini, OpenRouter, LM Studio, custom OpenAI-compatible endpoints), 60 browser actions, a 70-tool MCP surface, 130+ site-specific guides, reactive trigger watchers, real file uploads, and a 128-app native capability catalog for verified first-party API execution. Current release: FSB v0.9.99 (Chrome extension) with fsb-mcp-server 0.95.0 (npm MCP package). On Online-Mind2Web, FSB's AI-reviewed result (277/300) is 92.3%; see the benchmark under Comparison.
+FSB (Full Self-Browsing) is an open-source Chrome extension that automates the browser through natural language. You describe a task in plain English; FSB plans the clicks, types, and navigation to complete it. The extension runs in your browser with your own API keys, encrypted local storage, and opt-out anonymous usage telemetry for aggregate public stats only. Multi-model AI (xAI Grok, OpenAI, Anthropic Claude, Google Gemini, OpenRouter, LM Studio, custom OpenAI-compatible endpoints), 60 browser actions, a 71-tool MCP surface, 130+ site-specific guides, reactive trigger watchers, real file uploads, and a 128-app native capability catalog for verified first-party API execution. Current release: FSB v0.9.99 (Chrome extension) with fsb-mcp-server 0.95.0 (npm MCP package). On Online-Mind2Web, FSB's AI-reviewed result (277/300) is 92.3%; see the benchmark under Comparison.
 
 License: [MIT License](https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE).
 
@@ -40,8 +40,9 @@ The bring-your-own-key model is deliberate. The user picks the model -- frontier
 - Operator loop: every workflow can act on the page, observe what changed, verify the outcome, report errors, and recover when the web app shifts.
 - Reactive monitoring: arm a trigger watcher on one page element and get notified on value changes, thresholds, deltas, or regex matches instead of polling manually.
 
-### MCP tool surface (70 tools)
+### MCP tool surface (71 tools)
 - Navigation and tabs: navigate, search, refresh, go_back, go_forward, back, open_tab, close_tab, switch_tab, list_tabs
+- Browsers and profiles: list_browsers (every Chrome profile, other Chromium browser and Safari the extension is running in; pass its `browser` value to open_tab, list_tabs or run_task to work there)
 - Clicking and pointer: click, double_click, right_click, hover, click_at, double_click_at, click_and_hold, drag, drag_drop, drag_variable_speed
 - Text and keyboard: type_text, insert_text, clear_input, press_key, press_enter, select_text_range, focus
 - Forms and files: select_option, check_box, set_attribute, upload_file (real local files on `<input type="file">`), drop_file (synthetic drag/drop)
@@ -105,7 +106,7 @@ From source:
 ### MCP install for AI agents (one command per client)
 No FSB API key is needed on this path -- the MCP client's model does the reasoning:
 
-- Claude Code: `npx -y fsb-mcp-server@latest install --claude-code`
+- Claude Code: `claude plugin install fsb --marketplace fullselfbrowsing/FSB` or `npx -y fsb-mcp-server@latest install --claude-code`
 - Claude Desktop: `npx -y fsb-mcp-server@latest install --claude-desktop`
 - Cursor: `npx -y fsb-mcp-server@latest install --cursor`
 - VS Code: `npx -y fsb-mcp-server@latest install --vscode`
@@ -135,11 +136,11 @@ FSB exposes its tooling through a Model Context Protocol (MCP) server. External 
 
 The MCP surface is the best way to use FSB with coding agents and external autonomy layers. FSB handles precise single-attempt browser execution, visual feedback, observability, and verification. Long-running scheduling and personality/identity decisions belong in the calling agent layer, such as OpenClaw or Claude Routines.
 
-### OpenClaw skill
-FSB ships a dedicated OpenClaw + Hermes skill at `skills/fsb/` in the repo root. The skill is the canonical OpenClaw onboarding path: it runs the doctor flow against `fsb-mcp-server`, prints the OpenClaw stdio config block for the user to paste into OpenClaw's MCP config, and offers consent-gated install for any other MCP hosts detected on the same machine. The bare `--openclaw` flag in the FSB MCP installer stays manual / unsupported because OpenClaw's MCP config schema is still unstable across builds; the skill prints, the user pastes, no auto-write. Frontmatter ships with `name: fsb`, `version: 0.9.99`, `requires.bins: [node, npx]`, and `requires.env: []` so vault credentials never leave the FSB Chrome extension. The full marketing rundown (supported agents and hosts, MCP power story, skill features, one-line install command, grounded use cases, autopilot rules) lives at `https://full-selfbrowsing.com/agents`. Hermes users get the same skill: `node skills/fsb/scripts/print-hermes-yaml.mjs` prints the canonical `~/.hermes/config.yaml` `mcp_servers.fsb` block, and FSB v0.9.69 (PR #49) added `Hermes` to the v0.9.36 shared MCP client allowlist so action calls passing `client: "Hermes"` work without schema changes.
+### FSB Agent Skill
+FSB ships one Agent Skill for MCP clients. It covers setup, tab ownership, browser actions, vault-backed fills, error recovery and verifying task outcomes. The Claude Code plugin installs the skill and browser tools together. Install instructions are in `skills/fsb/USAGE.md`. Frontmatter ships with `name: fsb`, `version: 0.9.99` under metadata, and the project homepage.
 
 ### ClawHub install path
-The /agents page exposes a one-click install on ClawHub at `https://clawhub.ai/lakshmanturlapati/full-selfbrowsing`. ClawHub is the recommended distribution surface for OpenClaw users who want the FSB skill registered without manually pasting stdio config. The skill source remains browsable at `https://github.com/fullselfbrowsing/FSB/tree/main/skills/fsb` for users who prefer reading before installing.
+OpenClaw users can install the skill from `https://clawhub.ai/lakshmanturlapati/full-selfbrowsing` and configure the MCP server using the setup reference. The generic skill source is at `https://github.com/fullselfbrowsing/FSB/tree/main/skills/fsb`.
 
 ### Where FSB earns its keep (grounded use cases)
 The /agents page calls out the recurring browser work that vision-only agents tend to fail on inside logged-in sites. Because FSB drives the user's real Chrome (cookies, sessions, MFA state, saved logins are already there), it is the practical surface for these patterns:

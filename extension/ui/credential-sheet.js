@@ -38,7 +38,7 @@
     modes: { unlock: $('modeUnlock'), type: $('modeType'), create: $('modeCreate'), card: $('modeCard') },
     sites: [$('siteUnlock'), $('siteType'), $('siteCreate'), $('siteCard')],
     siteRows: [$('siteUnlockRow'), $('siteTypeRow'), $('siteCreateRow'), $('siteCardRow')],
-    boxes: [$('unlockPinBox'), $('userBox'), $('pwBox'), $('newPinBox'), $('repeatPinBox'), $('cardPinBox')],
+    boxes: [$('userBox'), $('pwBox')],
     unlockPin: $('unlockPin'),
     unlockOldPin: $('unlockOldPin'),
     unlockError: $('unlockError'),
@@ -81,7 +81,10 @@
     covered: $('covered'),
     pause: $('pause')
   };
-  var PIN_FIELDS = [els.unlockPin, els.newPin, els.repeatPin, els.cardPin];
+  // The PIN digit boxes (pin-input.js), built once in their holders; a
+  // new length redraws a row. A full unlock or card PIN is sent at once;
+  // a full new PIN moves on to Confirm PIN, and a full Confirm PIN saves.
+  var pins = {};
 
   var state = {
     port: null,
@@ -149,22 +152,22 @@
   function refresh() {
     var idle = state.ready && !state.busy && !state.covered && !state.paused;
     var typed = els.user.value.length > 0 && els.pw.value.length > 0;
-    var pinDone = els.unlockPin.value.length === state.pinLength;
-    var newDone = els.newPin.value.length === state.newPinLength && els.repeatPin.value.length === state.newPinLength;
+    var pinDone = pins.unlock.getValue().length === state.pinLength;
+    var newDone = pins.next.getValue().length === state.newPinLength && pins.repeat.getValue().length === state.newPinLength;
     var cardReady = state.cardLocked
-      ? els.cardPin.value.length === state.pinLength && !blocked()
+      ? pins.card.getValue().length === state.pinLength && !blocked()
       : state.armed && !!state.chosen;
     els.unlockBtn.disabled = !idle || !pinDone || blocked();
-    els.unlockPin.disabled = !state.ready || state.busy || blocked();
-    els.cardPin.disabled = !state.ready || state.busy || blocked();
+    pins.unlock.setDisabled(!state.ready || state.busy || blocked());
+    pins.card.setDisabled(!state.ready || state.busy || blocked());
     els.cardGo.disabled = !idle || !cardReady;
     els.signIn.disabled = !idle || !typed;
     els.savePin.disabled = !idle || !newDone;
     [els.cancelUnlock, els.cancelType, els.notNow, els.typeInstead, els.unlockInstead, els.declineCard].forEach(function (button) {
       button.disabled = !state.ready || state.busy;
     });
-    els.newPin.disabled = !state.ready || state.busy;
-    els.repeatPin.disabled = !state.ready || state.busy;
+    pins.next.setDisabled(!state.ready || state.busy);
+    pins.repeat.setDisabled(!state.ready || state.busy);
     els.covered.hidden = !state.covered;
     els.pause.hidden = !state.paused;
     els.boxes.forEach(function (box) {
@@ -195,12 +198,12 @@
   }
 
   function clearSecrets() {
-    els.unlockPin.value = '';
-    els.cardPin.value = '';
+    pins.unlock.clear();
+    pins.card.clear();
     els.user.value = '';
     els.pw.value = '';
-    els.newPin.value = '';
-    els.repeatPin.value = '';
+    pins.next.clear();
+    pins.repeat.clear();
   }
 
   function showSite(site) {
@@ -211,12 +214,12 @@
   }
 
   // Where the keyboard starts. In the card step that is Decline (or the
-  // PIN field while the vault is locked), so Enter never fills a card.
+  // PIN boxes while the vault is locked), so Enter never fills a card.
   function focusFirst() {
     var target = els.user;
-    if (state.mode === 'unlock') target = els.unlockPin;
-    else if (state.mode === 'create') target = els.newPin;
-    else if (state.mode === 'card') target = state.cardLocked ? els.cardPin : els.declineCard;
+    if (state.mode === 'unlock') target = pins.unlock;
+    else if (state.mode === 'create') target = pins.next;
+    else if (state.mode === 'card') target = state.cardLocked ? pins.card : els.declineCard;
     try { target.focus(); } catch (_e) { /* focus needs a click on some pages */ }
   }
 
@@ -353,7 +356,7 @@
     if (state.cardLocked) {
       var length = Number(message.pinLength);
       state.pinLength = length >= 4 && length <= 8 ? length : 6;
-      els.cardPin.maxLength = state.pinLength;
+      pins.card.setDigitCount(state.pinLength);
       els.cardOldPin.hidden = message.legacy !== true;
       els.cardPinNote.hidden = message.legacy === true;
       label(els.cardGo, 'entry_unlock', 'Unlock');
@@ -459,7 +462,7 @@
     if (mode === 'unlock') {
       var length = Number(message.pinLength);
       state.pinLength = length >= 4 && length <= 8 ? length : 6;
-      els.unlockPin.maxLength = state.pinLength;
+      pins.unlock.setDigitCount(state.pinLength);
       els.unlockOldPin.hidden = message.legacy !== true;
       state.canType = message.canType === true;
       els.typeInstead.hidden = !state.canType;
@@ -474,8 +477,8 @@
     } else if (mode === 'create') {
       var newLength = Number(message.pinLength);
       state.newPinLength = newLength >= 6 && newLength <= 8 ? newLength : 6;
-      els.newPin.maxLength = state.newPinLength;
-      els.repeatPin.maxLength = state.newPinLength;
+      pins.next.setDigitCount(state.newPinLength);
+      pins.repeat.setDigitCount(state.newPinLength);
     } else if (mode === 'card') {
       showCardStep(message);
     }
@@ -605,11 +608,35 @@
     }
   }
 
+  // ---- PIN digit boxes ----
+  function makePin(holder, length, key, english, describedBy, done) {
+    return createPinInput(holder, length, {
+      label: t(key, english),
+      labelKey: key,
+      describedBy: describedBy,
+      onInput: refresh,
+      onComplete: done,
+      onFocus: function () {
+        state.typing = true;
+        refresh();
+      },
+      onBlur: refresh
+    });
+  }
+  pins.unlock = makePin(els.unlockPin, state.pinLength, 'panel_f246c76813', 'Enter PIN', 'unlockError', function () { unlock(); });
+  pins.next = makePin(els.newPin, state.newPinLength, 'panel_d8282aa98e', 'Choose a PIN', '', function () {
+    els.createError.hidden = true;
+    try { pins.repeat.focus(); } catch (_e) { /* no focus */ }
+    refresh();
+  });
+  pins.repeat = makePin(els.repeatPin, state.newPinLength, 'panel_4fa10c7baa', 'Confirm PIN', 'createError', function () { savePin(); });
+  pins.card = makePin(els.cardPin, state.pinLength, 'panel_f246c76813', 'Enter PIN', 'cardError', function () { cardGo(); });
+
   // ---- unlock ----
   function unlock() {
     if (els.unlockBtn.disabled) return;
-    var pin = els.unlockPin.value;
-    els.unlockPin.value = '';
+    var pin = pins.unlock.getValue();
+    pins.unlock.clear();
     hideUnlockError();
     label(els.unlockBtn, 'entry_unlocking', 'Unlocking...');
     step({ type: 'unlock', pin: pin });
@@ -664,14 +691,14 @@
   // ---- create ----
   function savePin() {
     if (els.savePin.disabled) return;
-    var pin = els.newPin.value;
-    var repeat = els.repeatPin.value;
-    els.newPin.value = '';
-    els.repeatPin.value = '';
+    var pin = pins.next.getValue();
+    var repeat = pins.repeat.getValue();
+    pins.next.clear();
+    pins.repeat.clear();
     if (pin !== repeat) {
       els.createError.hidden = false;
       refresh();
-      try { els.newPin.focus(); } catch (_e) { /* no focus */ }
+      try { pins.next.focus(); } catch (_e) { /* no focus */ }
       return;
     }
     els.createError.hidden = true;
@@ -690,8 +717,8 @@
   function cardGo() {
     if (els.cardGo.disabled) return;
     if (state.cardLocked) {
-      var pin = els.cardPin.value;
-      els.cardPin.value = '';
+      var pin = pins.card.getValue();
+      pins.card.clear();
       hideUnlockError();
       label(els.cardGo, 'entry_unlocking', 'Unlocking...');
       step({ type: 'unlock', pin: pin });
@@ -702,39 +729,6 @@
   els.cardGo.addEventListener('click', cardGo);
   els.forgotPinCard.addEventListener('click', function () { send({ type: 'open_vault_page' }); });
 
-  // ---- PIN fields: digits only; a complete field moves on ----
-  function pinMax(input) {
-    return input === els.unlockPin || input === els.cardPin ? state.pinLength : state.newPinLength;
-  }
-
-  function submitPin(input) {
-    if (input === els.unlockPin) unlock();
-    else if (input === els.cardPin) cardGo();
-    else savePin();
-  }
-
-  PIN_FIELDS.forEach(function (input) {
-    input.addEventListener('input', function () {
-      var max = pinMax(input);
-      var digits = input.value.replace(/\D/g, '').slice(0, max);
-      if (digits !== input.value) input.value = digits;
-      if (input === els.newPin && digits.length === max) {
-        els.createError.hidden = true;
-        try { els.repeatPin.focus(); } catch (_e) { /* no focus */ }
-      }
-      refresh();
-      if (digits.length === max && input !== els.newPin) submitPin(input);
-    });
-    input.addEventListener('keydown', function (event) {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        submitPin(input);
-        return;
-      }
-      // Digits, and keys that edit or move (Tab, Backspace, the arrows).
-      if (event.key && event.key.length === 1 && !/\d/.test(event.key) && !event.ctrlKey && !event.metaKey) event.preventDefault();
-    });
-  });
 
   function cancel() {
     if (!state.ready || state.busy) return;
@@ -751,7 +745,7 @@
     cancel();
   });
 
-  [els.unlockPin, els.user, els.pw, els.newPin, els.repeatPin, els.cardPin].forEach(function (input) {
+  [els.user, els.pw].forEach(function (input) {
     input.addEventListener('input', refresh);
     input.addEventListener('focus', function () {
       state.typing = true;

@@ -39,7 +39,7 @@ Use this package when you want your AI client to drive the browser directly whil
 ### What's New In v0.95.0
 
 - `install --<client>`, `install --all`, and a bare `install` now register FSB's native messaging host in each browser that has FSB installed, or in Chrome when none does, so a separate `install --native-host` is no longer needed. A helper problem is printed as a warning without failing the client install, and `--dry-run` previews the step.
-- `--no-native-host` writes only the client config and pauses the automatic refresh until a later `install` without the flag.
+- `--no-native-host` skips helper installation and pauses the automatic refresh until a later `install` without the flag.
 - When an MCP client starts the server, a detached process refreshes an already registered helper that is older than the package. It never registers a helper from nothing, and `FSB_NATIVE_HOST_AUTO=0` turns it off.
 - A refresh publishes the new helper beside the old one and swaps them only after the local agent service has stopped while idle. It holds the native host's wake lock throughout, so the browser cannot start the old copy in between.
 - The long-lived local agent service owns hub port 7225. A stdio server joins it as a relay, or hands the port over once nothing is in flight.
@@ -47,6 +47,7 @@ Use this package when you want your AI client to drive the browser directly whil
 - One helper can serve several browsers, and `uninstall --native-host --browser <name>` removes only that browser's registration.
 - `fill_credential` and `use_payment_method` send `vaultProtocol: 2` and wait up to 260 seconds, so FSB extension 0.9.99 can ask the user on the page for the vault PIN, a typed login, or a card approval. `payment_method_id` is now optional: without it the user chooses the card in FSB's prompt. The vault is built into the extension, and this server stores nothing. See [The FSB vault for logins and cards](#the-fsb-vault-for-logins-and-cards).
 - A new `settings` tool reads and changes the FSB Control Panel's settings in one call each, with API keys and endpoints read-only and six safety switches that move one way only. See [Settings](#settings-1).
+- One server reaches every browser the extension is running in: each Chrome profile, other Chromium browsers, and Safari. A new `list_browsers` tool lists them by browser and profile name, and `open_tab`, `list_tabs`, and `run_task` take an optional `browser` argument, so several agents can work in different profiles at once. See [Several Browsers And Profiles On One Server](#several-browsers-and-profiles-on-one-server).
 - **Compatibility:** `fsb-mcp-server` 0.95.0 requires FSB extension 0.9.99 or newer for `mcp:task-status`. Upgrade the extension and restart the MCP host together.
 
 ### What's New In v0.11.5
@@ -159,11 +160,26 @@ Common file or CLI targets:
 
 Instruction-only or UI-driven targets include JetBrains, ChatGPT, Claude.ai, and Warp. Run `install --list` to see the current registry, config paths, and detection status on your machine.
 
-### OpenClaw
+### Agent Skill
 
-The canonical OpenClaw onboarding path is the FSB skill at `skills/FSB Skill/` in the repo root. Loading the skill into a fresh OpenClaw runs the doctor flow, prints the canonical OpenClaw stdio config block for the user to paste into OpenClaw's MCP config, and offers confirmation-based install for any other MCP hosts detected on the same machine. The bare `--openclaw` install flag in this CLI stays manual / unsupported because OpenClaw's MCP config schema is still unstable across builds; the skill prints and the user pastes, never auto-writes the OpenClaw config.
+For Claude Code, install the skill and browser tools together:
 
-To build a reproducible publish artifact for ClawHub, run `npm run package:skill` from the repo root. It zips `skills/FSB Skill/` into `dist/skill/FSB-Skill-<version>.zip` (version stamped from `SKILL.md` frontmatter). Publishing is user-gated: `clawhub login` and then `clawhub publish "skills/FSB Skill"`. See `.planning/v0.9.61-CLAWHUB-PUBLISH-QA.md` for the pre-publish QA checklist.
+```sh
+claude plugin install fsb --marketplace fullselfbrowsing/FSB
+```
+
+This command requires the MCP version pinned in the plugin manifest to be published on npm.
+The npm alternative, `npx -y fsb-mcp-server@latest install --claude-code`, places the bundle
+in the user's Claude skills directory and also sets up the native helper. It honors
+`CLAUDE_CONFIG_DIR`. Reload plugins or restart Claude Code, then check `/mcp`.
+An existing standalone registration keeps its tool names and receives the skill.
+Use `--dry-run` to preview paths or `--no-skill` to choose the standalone server.
+Uninstall with the same installer that supplied the bundle. The npm uninstaller keeps
+edited files and reports any marketplace installation managed by Claude.
+
+The [FSB Agent Skill](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/SKILL.md) covers setup, tab ownership, browser actions and verification for MCP agents. For OpenClaw, the installer flag is manual / unsupported. Configure the stdio server in the host's native format using the [setup reference](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/references/setup.md).
+
+Run `npm run package:skill` from the repository root to build `dist/skill/FSB-Skill-<version>.zip`. The archive contains the installable `fsb/` folder.
 
 ### Installer Behavior
 
@@ -174,7 +190,7 @@ command: npx
 args: -y fsb-mcp-server@latest
 ```
 
-For file-based targets, existing config files are parsed, updated, and serialized back in the platform's expected format: JSON, JSONC, TOML, or YAML. Cline entries also set `timeout: 1800`, and reinstalling keeps the `timeout`, `disabled`, and `autoApprove` settings Cline stores on the entry. For Claude Code, the installer delegates to the `claude mcp add --scope user` CLI command. For instruction-only targets, it prints steps instead of guessing at a private config path.
+For file-based targets, existing config files are parsed, updated, and serialized back in the platform's expected format: JSON, JSONC, TOML, or YAML. Cline entries also set `timeout: 1800`, and reinstalling keeps the `timeout`, `disabled`, and `autoApprove` settings Cline stores on the entry. For Claude Code, the installer places the skill and server definition in the active profile. With `--no-skill` it uses `claude mcp add --scope user` for the standalone server. For instruction-only targets, it prints steps instead of guessing at a private config path.
 
 Use `--dry-run` before `--all` when you want to see planned writes without changing files.
 
@@ -225,7 +241,7 @@ npx -y fsb-mcp-server@latest uninstall --cursor
 
 `install --list` shows all supported platform flags and whether the target config was detected.
 
-Installing into a client also sets up FSB's local helper, described in [Native Messaging Host](#native-messaging-host) below. Add `--no-native-host` to write only the client config.
+Installing into a client also sets up FSB's local helper, described in [Native Messaging Host](#native-messaging-host) below. Add `--no-native-host` to skip the helper while installing the selected client integration.
 
 ### Native Messaging Host
 
@@ -410,6 +426,8 @@ npx -y fsb-mcp-server@latest doctor
 npx -y fsb-mcp-server@latest status --watch
 ```
 
+With several browsers or profiles attached, `doctor` and `status` list each one by name, and `--browser <name>` chooses which one the detailed lines describe.
+
 `doctor` reports the primary failing layer: package, bridge, authorization, extension, active tab, content script, or configuration. Only restart or reinstall the client when the reported layer points there.
 
 `doctor` and `status` show the extension ID, extension version, persistent install instance ID, connection time, and normal-window count. The tab count comes from the diagnostic route. `NO_BROWSER_WINDOW` means the attached profile has no normal browser window; open one there. `ORIGIN_PIN_MISMATCH` means the bridge is pinned to a different extension ID; run `npx -y fsb-mcp-server@latest pair --reset` and pair again. The bridge serves one attached extension profile at a time and does not switch profiles automatically. MCP server and extension versions are released independently; compare their reported versions with each component's requirements.
@@ -521,6 +539,134 @@ The extension enforces trigger concurrency with `fsbTriggerCap`, configurable in
 
 ---
 
+## Several Browsers And Profiles On One Server
+
+One bridge on port 7225 holds every browser the extension is running in at the same time: each Chrome profile, other Chromium browsers that run the same extension (Edge, Brave, Arc), and Safari. Each one is an install, one extension in one profile, and has its own name such as `chrome-4187c196`. Agents choose between them, and several agents can work in different ones at once.
+
+Before this, the hub kept a single extension. Whichever profile connected first held it and the others were refused, so an agent could land in a profile it did not expect.
+
+### Seeing what is connected
+
+`list_browsers` returns one entry per attached browser:
+
+```json
+{
+  "browsers": [
+    {
+      "browser": "chrome-4187c196",
+      "kind": "chrome",
+      "browserName": "Chrome",
+      "profileName": "Work",
+      "profileDirectory": "Default",
+      "extensionId": "badgafnfchcihdfnjneklogedcdkmjfk",
+      "extensionVersion": "0.9.95",
+      "windows": 1,
+      "tabs": 12,
+      "activeTab": { "title": "Inbox - Gmail", "url": "https://mail.google.com/mail/u/0/" },
+      "connectedAt": "2026-11-24T21:21:21.395Z",
+      "lastFocusedAt": null,
+      "paired": false,
+      "current": false,
+      "default": true
+    }
+  ],
+  "current": null,
+  "default": "chrome-4187c196",
+  "choice": true,
+  "otherProfiles": [
+    {
+      "browserName": "Chrome",
+      "profileName": "Personal",
+      "profileDirectory": "Profile 2",
+      "extensionId": "badgafnfchcihdfnjneklogedcdkmjfk",
+      "state": "not_connected",
+      "reason": "FSB is installed here but not connected. The profile may be closed, or FSB is turned off in it."
+    }
+  ]
+}
+```
+
+- `browser` is the value that names the entry. It comes from an ID the extension makes once per profile and keeps, so it is the same after a reconnect, a browser restart, or a new hub, and can be written into a client's config.
+- `kind` is `chrome` for every Chromium browser and `safari` for Safari. `browserName` says which browser it is: Chrome, Edge, Brave or Chromium.
+- `profileName` is the name the browser shows for the profile in its profile menu, and `profileDirectory` is the profile's folder (`Default`, `Profile 2`), which tells apart two profiles with the same name. The three fields are there when the server can read them from the browser's own files on this machine (see [How profiles are named](#how-profiles-are-named)). Otherwise `activeTab`, `tabs`, and `windows` tell profiles apart.
+- `current` is the browser this session is in. `default` is where a call that names no browser would go.
+- `notConnected` lists any browser that is trying to attach and is being turned away, with the reason. A browser that stops trying drops off the list after two minutes. One refused for the pairing stays listed while that pairing stands.
+- `otherProfiles` lists profiles that have FSB installed but are not connected. `state` is `not_connected`, or `different_build` when the profile holds another build of the extension than the one connected, which cannot attach beside it. `reason` says it in words.
+
+The call is read-only: it registers no agent anywhere and does not move the session. `status` and `doctor` print the same list, one `Browser <name>:` line each.
+
+### How a call's browser is chosen
+
+Each MCP session decides the browser for every call before it registers or sends anything. The first rule that applies decides:
+
+1. The browser the call names. `open_tab`, `list_tabs`, and `run_task` take an optional `browser` argument: a `browser` value from `list_browsers`, or a kind (`"chrome"` or `"safari"`).
+2. The browser the call's tab lives in, as far as the session has seen that tab.
+3. The browser the session's last call used. Naming a browser once is therefore the switch.
+4. `FSB_BROWSER` from the client's MCP config, which sets where a new session starts.
+5. The default: a Chromium browser before Safari. Among those, the one focused most recently once each reports focus; until then, one with a window open before one without, then the one attached longest. Safari is the default only when no Chromium browser is attached, because the bridge cannot tell FSB in Safari from another Safari extension that claims focus. Name it (`"safari"`) or set `FSB_BROWSER` to work there. Reporting focus needs the extension release after 0.9.95.
+
+A kind means the browser of that kind the session is already in, and otherwise the default among them. So `"chrome"` works as it did with one Chrome and never moves a session between profiles.
+
+A decided browser that is not connected is an error. A call is never sent to a different browser than the one it belongs to.
+
+An HTTP client, which shares one server with other sessions and has no environment of its own, can name its start browser in the endpoint URL instead: `http://127.0.0.1:7226/mcp?browser=chrome-4187c196`.
+
+To keep one client in one profile without the agent choosing, set the variable in that client's config:
+
+```json
+{
+  "mcpServers": {
+    "fsb": {
+      "command": "npx",
+      "args": ["-y", "fsb-mcp-server@latest"],
+      "env": { "FSB_BROWSER": "chrome-4187c196" }
+    }
+  }
+}
+```
+
+### What an agent sees
+
+- With one browser connected nothing changes.
+- With more than one, every result carries `browser`, and `list_tabs` adds `browsers`: each connected browser, which one the listing came from, and which was focused last.
+- A session keeps a separate agent identity, and separate tab ownership, in each browser it uses. Tab IDs are numbers that belong to one browser.
+- `stop_task` and `get_task_status` go to the browser running the session's task, and `stop_trigger` and `get_trigger_status` to the browser the trigger was armed in, without moving the session there.
+- A delegated agent run starts in the profile whose side panel started it, for every provider.
+
+| Error | Meaning | What to do |
+|-------|---------|------------|
+| `BROWSER_NOT_CONNECTED` | The call belongs to a browser that is not attached. It was not sent anywhere else. | Retry when the browser is back, or call `list_browsers` and name a connected one on `open_tab` or `list_tabs`. |
+| `AMBIGUOUS_TAB_BROWSER` | The tab ID was seen in more than one browser and the session is in neither. | Call `list_tabs` with `browser` set, then retry. |
+| `BROWSER_CHOICE_UNAVAILABLE` | The bridge on this machine is run by an `fsb-mcp-server` from before this feature. It serves one Chromium browser. | Restart the MCP clients on the current version so a current server runs the bridge. |
+
+### How a browser is told apart
+
+- Two profiles of one extension connect with the same `Origin`, so the hub waits for each socket's first state frame, which carries the install ID. Every extension since 0.9.92 sends it as soon as it connects: 76 to 134 ms on a cold Chromium start, 327 ms with every CPU core busy.
+- A socket that has not sent one after 4 seconds is attached as an older build, named after its extension ID (`chrome-legacy-badgafnf`). Such a build's profiles cannot be told apart, so only one of them attaches, as before. A current build that somehow misses the 4 seconds keeps that name until it reconnects.
+- A second socket from an install that is already attached is refused unless it is paired, in which case it replaces the first. Another profile is another install and is never displaced.
+- Every attached Chromium browser runs the same extension ID. A second ID (a development build beside the store build, or any other extension that opens the socket) is turned away while the first is attached, as it was when the hub held one extension. Without this, any extension in the browser could attach beside FSB and be handed the calls that name no browser. Safari's `Origin` is random, so one Safari install attaches at a time.
+- A name stays with its install for the life of the server process and is never given to another.
+- The hub holds at most 16 browsers.
+
+### How profiles are named
+
+No extension API gives a profile's name, so the server that answers `list_browsers` reads the browser's own files on this machine:
+
+- the profile list in `<user data>/Local State`, where the browser keeps the names it shows in its profile menu. Only the names are read, never the account fields beside them;
+- FSB's own storage folder in each profile, `Local Extension Settings/<extension ID>/`, to find the install ID the extension reported. The profile that holds it is the install's profile;
+- for `otherProfiles`, whether a profile has an FSB storage or install folder (`Extensions/<extension ID>`), for the connected extension ID and the Web Store one.
+
+Nothing is written and nothing is sent anywhere: the names go only to the agent that called `list_browsers`. Links are not followed and each storage file is read only if it is under 64 MB. A failure leaves the names out and never fails the call. A profile renamed in the browser shows its new name on the next call; an install that is not found is looked for again a minute later.
+
+Chrome, Edge, Brave, and Chromium are covered, in their usual per-user folders on macOS, Windows, and Linux. Arc, Vivaldi, Safari, and snap or flatpak installs are listed without names. The server has to run on the same machine, as the same user, as the browser. Set `FSB_PROFILE_NAMES=0` in a client's MCP config to turn the lookup off.
+
+### Pairing and versions
+
+- With no pairing, every profile of the first extension ID to attach is admitted unpaired. With a pairing, only the paired extension attaches: every profile running it, and no other extension ID. Pairing closes any browser with another ID that was attached. `status`, `doctor`, and `list_browsers` show a browser that was turned away and why. Safari cannot be paired yet.
+- Whichever server binds port 7225 first is the hub, and the hub decides what is possible. A client from before this feature that connects to a current hub is given one browser and keeps it. If that browser stays away for a minute, the client is given the one that is left.
+- A current client behind an older hub sees one browser and `"choice": false`. `list_browsers` names that browser as a current hub would, so a session that was working in it carries on, and a session tied to a different profile is told so and is not moved.
+- `status` and `doctor` list every attached browser. `--browser <name>` chooses which one their detailed lines describe.
+
 ## Multi-Agent Contract (v0.8.0)
 
 Starting with `0.8.0`, FSB supports multiple concurrent MCP agents driving distinct tabs in the same Chrome profile. The contract is enforced inside the extension; MCP clients only need to know the rules.
@@ -576,7 +722,7 @@ Most tools execute on background tabs without stealing focus. Tools that genuine
 
 ## Tools
 
-`fsb-mcp-server` registers 70 tools.
+`fsb-mcp-server` registers 71 tools.
 
 ### Autopilot (3)
 
@@ -685,6 +831,14 @@ These tools use the FSB vault built into the extension (see [The FSB vault for l
 | `settings` | Read or change the FSB Control Panel settings. No arguments lists every setting; `key` shows one with its type and allowed values; `key` and `value` change it. |
 
 Writes use the same storage keys and rules as the Control Panel, so autopilot, `run_task` and an open Control Panel see the new value at once. API keys are shown only as set or empty, endpoints only as their origin, and neither can be changed over MCP. Six safety switches move only one way: auto sign-in and saved payments can be turned off but not on, session recording and page recording can be turned on but not off, the session retention can only be raised, and telemetry can only be opted out of. Delegated autopilot runs can read settings but not change them. Every change is written to the FSB logs with the client that made it.
+
+### Browsers And Profiles (1)
+
+| Tool | Purpose |
+|------|---------|
+| `list_browsers` | List every browser the extension is running in (each Chrome profile, other Chromium browsers, Safari) with the `browser` value that names it, the browser and profile name, its extension version, windows, tabs, and the tab in front, plus the profiles that have FSB installed but are not connected. |
+
+`list_browsers` is answered by the MCP server and is not part of the extension's tool registry. To work in a browser, pass its `browser` value to `open_tab`, `list_tabs`, or `run_task`. See [Several Browsers And Profiles On One Server](#several-browsers-and-profiles-on-one-server).
 
 ### Tool Count Contract
 

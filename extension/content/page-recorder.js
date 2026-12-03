@@ -49,6 +49,11 @@
     heavySnapshotMs: 500,
     heavySnapshotBytes: 8 * MIB,
     markersOnlySnapshotBytes: 16 * MIB,
+    // The capture kit's own size limits. Its defaults fit a live relay's
+    // 1 MiB frames and drop whole stylesheets from bigger snapshots; a
+    // recording stays on this device, so it keeps them.
+    captureSnapshotBudgetBytes: 4 * MIB,
+    captureMessageLimitBytes: 8 * MIB,
     overlayPollMs: 250,
     maxErrors: 3
   };
@@ -291,12 +296,24 @@
     if (state.started) scheduleReconnect();
   }
 
+  // A keyframe chunk opens with its snapshot; the events after it are
+  // ordinary changes, so only the snapshot says whether the page is too
+  // large. The capture kit empties a snapshot it cannot fit at all.
+  function snapshotTooLarge(snapshot, snapshotBytes) {
+    if (snapshotBytes > state.limits.markersOnlySnapshotBytes) return true;
+    var payload = snapshot && snapshot.payload;
+    return !!(payload && payload.truncated === true && !payload.html &&
+      Array.isArray(payload.nodeIds) && payload.nodeIds.length === 0);
+  }
+
   function queueChunk(chunk) {
     if (state.markersOnly || !chunk) return;
     var bytes = jsonBytes(chunk.events);
     if (chunk.keyframe) {
-      state.lastSnapshotBytes = bytes;
-      if (bytes > state.limits.markersOnlySnapshotBytes) {
+      var snapshot = chunk.events && chunk.events[0];
+      var snapshotBytes = jsonBytes(snapshot);
+      state.lastSnapshotBytes = snapshotBytes;
+      if (snapshotTooLarge(snapshot, snapshotBytes)) {
         // Never ship a snapshot this large; keep the timeline (markers) only.
         goMarkersOnly('snapshot-too-large');
         return;
@@ -439,7 +456,9 @@
           skipElement: isFsbOverlay,
           styleMode: 'cssom',
           maskInputs: true,
-          maskInputFn: maskInputValue
+          maskInputFn: maskInputValue,
+          snapshotBudgetBytes: state.limits.captureSnapshotBudgetBytes,
+          messageLimitBytes: state.limits.captureMessageLimitBytes
         });
         startActivityObserver();
         timedStart();

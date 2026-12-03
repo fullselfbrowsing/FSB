@@ -319,10 +319,32 @@ function makePage(options) {
       await idle();
       await advance(THINK_MS);
     },
-    // Types as a person does: up to maxLength, then an input event.
+    // Types as a person does: up to maxLength, then an input event. In a
+    // row of PIN digit boxes (pin-input.js) it starts over from the first
+    // box and types one character per box, each with its own input event,
+    // so a non-digit is dropped and the last digit completes the PIN.
     async type(id, text) {
       const node = typeof id === 'string' ? el(id) : id;
       if (!node) throw new Error('no element ' + id);
+      if (node.classList && node.classList.contains('pin-digit')) {
+        const boxes = pinBoxes(node);
+        for (const box of boxes) {
+          box.value = '';
+          box.classList.remove('filled');
+        }
+        let at = 0;
+        for (const ch of String(text)) {
+          if (at >= boxes.length) break;
+          const box = boxes[at];
+          box.focus();
+          box.value = ch;
+          box.dispatchEvent(makeEvent('input'));
+          if (box.value) at += 1;
+        }
+        await idle();
+        await advance(THINK_MS);
+        return;
+      }
       const max = Number(node.maxLength);
       node.value = Number.isInteger(max) && max > 0 ? String(text).slice(0, max) : String(text);
       node.dispatchEvent(makeEvent('input'));
@@ -340,6 +362,10 @@ function makePage(options) {
       node.dispatchEvent(makeEvent('keydown', { key }));
       await idle();
     },
+    // A PIN row, named by the id of its first box: the digits typed so far,
+    // and how many boxes it has.
+    pinValue: (id) => pinBoxes(el(id)).map((box) => box.value).join(''),
+    pinLength: (id) => pinBoxes(el(id)).length,
     text: (id) => (el(id) ? el(id).textContent : null),
     visible: (id) => {
       const node = el(id);
@@ -366,11 +392,25 @@ function makePage(options) {
   return page;
 }
 
+// The boxes of the PIN row that holds box (pin-input.js).
+function pinBoxes(box) {
+  if (!box || !box.parentNode) return [];
+  return box.parentNode.querySelectorAll('input.pin-digit');
+}
+
 // Fills the new PIN twice; the dialog submits when the second is complete.
 async function choosePin(page, pin, length) {
   if (length === 8) await page.click('vaultPinLength8');
   await page.type('vaultPinNewInput', pin);
   await page.type('vaultPinConfirmInput', pin);
+}
+
+// Set Up Vault on the page: the length, the PIN twice, then the button.
+async function setUpVault(page, pin, length) {
+  if (length === 8) await page.click('vaultSetupLength8');
+  await page.type('vaultSetupPinInput', pin);
+  await page.type('vaultSetupConfirmInput', pin);
+  await page.click('vaultSetupBtn');
 }
 
 module.exports = {
@@ -383,6 +423,8 @@ module.exports = {
   THINK_MS,
   VAULT_PAGE_SENDER,
   choosePin,
+  pinBoxes,
+  setUpVault,
   makePage,
   read,
   serviceApi,

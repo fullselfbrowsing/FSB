@@ -1645,7 +1645,7 @@
     "message": "Across 17 categories"
   },
   "entry_feat_tools": {
-    "message": "70 MCP tools"
+    "message": "71 MCP tools"
   },
   "entry_feat_tools_sub": {
     "message": "From your agent"
@@ -1720,7 +1720,7 @@
     "message": "FSB writes itself into your agent's MCP config."
   },
   "entry_mcp_2b": {
-    "message": "70 tools"
+    "message": "71 tools"
   },
   "entry_mcp_2c": {
     "message": ", zero manual JSON."
@@ -1842,7 +1842,7 @@
     "message": "Tools"
   },
   "entry_sum_68": {
-    "message": "70 available"
+    "message": "71 available"
   },
   "entry_sum_access": {
     "message": "Access"
@@ -5704,6 +5704,39 @@
   "copy_3e0a806bfa": {
     "message": "Could not load this recording."
   },
+  "copy_674fe2acd0": {
+    "message": "Full screen"
+  },
+  "copy_897e0cf78b": {
+    "message": "Exit full screen"
+  },
+  "copy_4499eaf30e": {
+    "message": "Other sessions"
+  },
+  "copy_3d907479fa": {
+    "message": "No other sessions have a recording yet."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Show more"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Recording"
+  },
+  "copy_59700a1c28": {
+    "message": "Expires $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Expires soon"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Autopilot"
+  },
   "copy_00b3e86690": {
     "message": "This session is still recording. Playback shows it up to now."
   },
@@ -5769,5 +5802,16 @@
   },
   "panel_01003693b8": {
     "message": "Provider changed outside this panel. Refresh models to list more."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Digit $INDEX$ of $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

@@ -1645,7 +1645,7 @@
     "message": "В 17 категориях"
   },
   "entry_feat_tools": {
-    "message": "70 MCP-инструментов"
+    "message": "71 MCP-инструмент"
   },
   "entry_feat_tools_sub": {
     "message": "Прямо из вашего агента"
@@ -1720,7 +1720,7 @@
     "message": "FSB сам добавляет себя в конфигурацию MCP агента."
   },
   "entry_mcp_2b": {
-    "message": "70 инструментов"
+    "message": "71 инструмент"
   },
   "entry_mcp_2c": {
     "message": ", никакого ручного JSON."
@@ -1842,7 +1842,7 @@
     "message": "Инструменты"
   },
   "entry_sum_68": {
-    "message": "доступно 70"
+    "message": "доступен 71"
   },
   "entry_sum_access": {
     "message": "Доступ"
@@ -5704,6 +5704,39 @@
   "copy_3e0a806bfa": {
     "message": "Не удалось загрузить эту запись."
   },
+  "copy_674fe2acd0": {
+    "message": "На весь экран"
+  },
+  "copy_897e0cf78b": {
+    "message": "Выйти из полноэкранного режима"
+  },
+  "copy_4499eaf30e": {
+    "message": "Другие сеансы"
+  },
+  "copy_3d907479fa": {
+    "message": "Записей других сеансов пока нет."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Показать ещё"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Идёт запись"
+  },
+  "copy_59700a1c28": {
+    "message": "Срок истекает $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Скоро истечёт"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Автопилот"
+  },
   "copy_00b3e86690": {
     "message": "Эта сессия ещё записывается. Воспроизведение показывает её до текущего момента."
   },
@@ -5769,5 +5802,16 @@
   },
   "panel_01003693b8": {
     "message": "Провайдер изменён вне этой панели. Обновите список моделей, чтобы увидеть больше."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Цифра $INDEX$ из $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

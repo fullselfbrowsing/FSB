@@ -361,11 +361,6 @@
       "reason": "product, provider, or model name"
     },
     {
-      "id": "agents.schema.software.name",
-      "sourceSha256": "cb1bfc6fb39952c8a48639a9db30492bd42e9b4e35c72e18520f875c5963af82",
-      "reason": "product, provider, or model name"
-    },
-    {
       "id": "agents.flow.core.aria",
       "sourceSha256": "83139e1a42a4c7033286d67f1c732d7067ea620fd6dbf5c5fb0df845d8b33e4a",
       "reason": "brand, package, or CLI name"
@@ -1821,14 +1816,14 @@
       },
       {
         "id": "agents.power.card.tools.stat",
-        "sourceSha256": "52c28cd61a1a54ddd6f6f65a9635ad0d0e9427ff5a5de54819578afc48bc6550",
-        "targetSha256": "23649e2b1aae1eb067b01d1c4d18fa2b42d81784623b676894687401292f902a",
+        "sourceSha256": "94984bbb54b5d6e70891b7c16565a069aa2ee78d1ec4fe066700760a6d59af95",
+        "targetSha256": "1c674eac14aa6b8b26f0a554ebc26a25db319475b3d9d60a2c557238db1589c6",
         "reason": "Tools is the standard German technical loanword, capitalized as a noun; the MCP compound uses a German hyphen."
       },
       {
         "id": "home.engine.mcp.fact.tools",
-        "sourceSha256": "37319308e6c107586593d10df290928f377e604a514441aa272744847e121bd6",
-        "targetSha256": "af2da84669a587b676d6a8dd8fe25c8c078e8fab86356775a098ebb54725f2e3",
+        "sourceSha256": "0474ce347d5401777285b1685b1b5ab54394a2b27b0e14b14974a12c80258cc9",
+        "targetSha256": "6068093ef0bf879cab2d2164a15a3afc62d0ca8b5822e110ae872c2ef10880e9",
         "reason": "Tools is the standard German technical loanword, capitalized as a noun; the MCP compound uses a German hyphen."
       },
       {

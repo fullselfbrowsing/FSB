@@ -2011,6 +2011,18 @@ body[data-sidepanel-view="history"] .author-footer {
 .vp .sp-field input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; outline: none; }
 .vp .sp-field input::placeholder { color: var(--ink-3); }
 .vp .sp-field .box:focus-within { outline: 2px solid var(--orange); outline-offset: 1px; }
+/* PIN digit boxes (ui/pin-input.js): one per digit, 44px tall, narrowing to
+   fit eight in a slim panel; a press anywhere on the row lands in the first
+   empty box, so the row is the target. */
+.vp .vp-pin .pin-input-container { display: flex; gap: 6px; }
+.vp .vp-pin input.pin-digit { flex: 1 1 0; min-width: 0; max-width: 44px; height: 44px; padding: 0; border-radius: 10px; border: 1px solid var(--line-2); background: var(--sunk); color: var(--ink); font: 600 18px/1 var(--vp-mono); text-align: center; box-sizing: border-box; transition: border-color 0.18s ease; }
+.vp .vp-pin input.pin-digit.filled { border-color: var(--orange); }
+.vp .vp-pin input.pin-digit:focus { outline: 2px solid var(--orange); outline-offset: 1px; }
+.vp .vp-pin input.pin-digit:disabled { opacity: 0.5; cursor: default; }
+.vp .vp-pin-label { margin-top: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .vp .vp-pin input.pin-digit { transition: none; }
+}
 .vp .sp-save { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 0 2px; font-size: 13px; color: var(--ink-2); }
 
 .vp.sp-row { display: flex; gap: 10px; margin: 6px 0; padding: 12px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }

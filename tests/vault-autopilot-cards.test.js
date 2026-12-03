@@ -288,6 +288,8 @@ function startPanel(world, catalog) {
   vm.createContext(context);
   vm.runInContext(read('extension/utils/ui-locale.js'), context, { filename: 'extension/utils/ui-locale.js' });
   vm.runInContext(read('extension/utils/copy-exact.js'), context, { filename: 'extension/utils/copy-exact.js' });
+  // sidepanel.html loads pin-input.js, which draws the PIN digit boxes.
+  vm.runInContext(read('extension/ui/pin-input.js'), context, { filename: 'extension/ui/pin-input.js' });
   vm.runInContext(read('extension/utils/panel-exact.js'), context, { filename: 'extension/utils/panel-exact.js' });
   context.fsbUiLocale.setCatalog('en', context.fsbUiLocale.parseMessages(EN));
   if (catalog === DE) {
@@ -345,10 +347,23 @@ ${PANEL_CASES}
     const body = row.querySelector('.sp-row-t');
     return body ? body.children.filter((part) => part.tagName === 'B' || part.tagName === 'SPAN').map(panel.text).join(' | ') : '';
   });
+  // The PIN step's digit boxes (pin-input.js) and the digits in them.
+  panel.pinBoxes = () => {
+    const holder = panel.q('[data-vp-pin]');
+    return holder ? holder.querySelectorAll('input.pin-digit') : [];
+  };
+  panel.pinValue = () => panel.pinBoxes().map((box) => box.value).join('');
+  // Starts over, then one character per box, as typing does when each
+  // digit moves focus on; a non-digit is dropped where it lands.
   panel.typePin = (value) => {
-    const input = panel.q('[data-vp-pin]');
-    input.value = value;
-    input.dispatchEvent(makeEvent('input'));
+    panel.pinBoxes().forEach((box) => { box.value = ''; box.classList.remove('filled'); });
+    for (const ch of String(value)) {
+      const box = panel.pinBoxes().find((one) => !one.value);
+      if (!box) break;
+      box.focus();
+      box.value = ch;
+      box.dispatchEvent(makeEvent('input'));
+    }
   };
   panel.portMessages = () => panel.ports.filter((entry) => entry.direction === 'to-worker').map((entry) => entry.message);
   return panel;
@@ -807,19 +822,20 @@ async function lockedVault() {
     check(prompt.mode === 'unlock' && prompt.purpose === 'fill' && prompt.paymentMethodId === id && prompt.merchantDomain === 'shop.test'
         && prompt.legacy === false && !('last4' in prompt) && !world.h.vaultCalls.slice(before).includes('describeCard'),
     'the PIN comes first; nothing about the card is read or shown yet');
-    const pin = world.panel.q('[data-vp-pin]');
+    const boxes = world.panel.pinBoxes();
+    const pin = boxes[0];
     const unlock = world.panel.q('[data-vp-unlock]');
-    check(pin.getAttribute('type') === 'password' && pin.getAttribute('inputmode') === 'numeric' && pin.getAttribute('maxlength') === '6'
-        && pin.getAttribute('autocomplete') === 'off' && pin.getAttribute('aria-describedby') === 'paymentSheetPinError'
-        && world.panel.document.activeElement === pin, 'one masked PIN field, focused');
+    check(boxes.length === 6 && boxes.every((box) => box.type === 'password' && box.inputMode === 'numeric' && box.maxLength === 1
+        && box.autocomplete === 'off' && box.getAttribute('aria-describedby') === 'paymentSheetPinError')
+        && world.panel.document.activeElement === pin, 'one masked box per digit, the first focused');
     check(world.panel.text(world.panel.sheet()).includes('Enter your vault PIN to fill it') && unlock.disabled === true,
       'it says why, and Unlock waits for every digit');
     world.panel.typePin('97x5');
-    check(pin.value === '975' && unlock.disabled === true, 'only digits are kept');
+    check(world.panel.pinValue() === '975' && unlock.disabled === true, 'only digits are kept');
     world.panel.typePin(WRONG_PIN);
     unlock.click();
     await until(() => world.panel.text(world.panel.q('[data-vp-pin-error]')).length > 0, 'the wrong-PIN line');
-    check(world.panel.text(world.panel.q('[data-vp-pin-error]')) === 'Wrong PIN · tries left: 4' && pin.value === ''
+    check(world.panel.text(world.panel.q('[data-vp-pin-error]')) === 'Wrong PIN · tries left: 4' && world.panel.pinValue() === ''
         && world.panel.q('[data-vp-pin-error]').style.display === '' && world.prompts.length === 1,
     'a wrong PIN says how many tries are left, and the step stays');
     world.panel.typePin(world.h.PIN);
@@ -875,11 +891,12 @@ async function lockedVault() {
     const pending = world.run('fill_payment_method', { paymentMethodId: id });
     await until(() => world.panel.q('[data-vp-decline]'), 'the PIN step');
     world.panel.typePin('12');
-    const field = world.panel.q('[data-vp-pin]');
+    const fieldBoxes = world.panel.pinBoxes();
     world.panel.q('[data-vp-decline]').click();
     const result = await pending;
     check(result.result.errorCode === 'payment_not_approved' && result.result.reason === 'user_declined'
-        && /did not unlock/.test(result.error) && world.panel.document.querySelectorAll('input').length === 0 && field.value === '',
+        && /did not unlock/.test(result.error) && world.panel.document.querySelectorAll('input').length === 0
+        && fieldBoxes.length === 6 && fieldBoxes.every((box) => box.value === ''),
     'declining the PIN step fails the call, and the half-typed PIN leaves with the sheet');
   }
   {
@@ -890,12 +907,12 @@ async function lockedVault() {
     const status = plain(await world.h.service.status());
     const pending = world.run('fill_payment_method', { paymentMethodId: id });
     await until(() => world.panel.q('[data-vp-pin]'), 'the PIN step');
-    check(status.state === 'blocked' && world.prompts[0].retryAfterMs > 0 && world.panel.q('[data-vp-pin]').disabled === true
+    check(status.state === 'blocked' && world.prompts[0].retryAfterMs > 0 && world.panel.pinBoxes().every((box) => box.disabled === true)
         && /^Too many tries · wait \d+ s$/.test(world.panel.text(world.panel.q('[data-vp-pin-error]'))),
-    'a paused vault shows the wait, with the field off');
+    'a paused vault shows the wait, with the boxes off');
     world.panel.clock.advance(world.prompts[0].retryAfterMs + 1000);
-    check(world.panel.q('[data-vp-pin]').disabled === false && world.panel.text(world.panel.q('[data-vp-pin-error]')) === '',
-      'the field comes back when the pause ends');
+    check(world.panel.pinBoxes().every((box) => box.disabled === false) && world.panel.text(world.panel.q('[data-vp-pin-error]')) === '',
+      'the boxes come back when the pause ends');
     world.panel.q('[data-vp-decline]').click();
     await pending;
   }
@@ -1052,7 +1069,8 @@ async function translated() {
   await world.h.chrome.storage.local.set({ enableSavedPayments: false });
   const markup = world.panel.context.paymentUnlockMarkup({ merchantDomain: 'shop.example', pinLength: 4 });
   check(markup.includes(DE[copyKey('Enter your vault PIN to fill it')].message) && markup.includes(DE[copyKey('Fill your card?')].message)
-      && markup.includes(DE.entry_unlock.message) && markup.includes('maxlength="4"') && markup.includes('<span>shop.example</span>'),
+      && markup.includes(DE.entry_unlock.message) && markup.includes('<span>shop.example</span>')
+      && world.panel.context.paymentPinLength({ pinLength: 4 }) === 4,
   'the PIN step renders in German, with the PIN length asked for');
   const legacy = world.panel.context.paymentUnlockMarkup({ legacy: true });
   check(legacy.includes(DE.panel_f3e9d9876a.message) && legacy.includes(DE[copyKey('this page')].message),

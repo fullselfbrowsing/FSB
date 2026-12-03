@@ -1217,7 +1217,7 @@
     "message": "保管庫の状態を確認しています..."
   },
   "panel_50b231118c": {
-    "message": "ボールトをロック"
+    "message": "保管庫をロック"
   },
   "panel_ac22d297f8": {
     "message": "PIN の長さを選ぶ"
@@ -1235,13 +1235,13 @@
     "message": "PIN を確認"
   },
   "panel_73134c8143": {
-    "message": "ボールトを設定"
+    "message": "保管庫を設定"
   },
   "panel_872ac152d2": {
     "message": "解除するには PIN を入力"
   },
   "panel_b41986e3f5": {
-    "message": "ボールトのロックを解除"
+    "message": "保管庫のロックを解除"
   },
   "panel_c1dc92c680": {
     "message": "新しく追加"
@@ -1535,7 +1535,7 @@
     "message": "保管庫サービスに接続できません"
   },
   "panel_08bf951eda": {
-    "message": "ボールトが未設定です。保存した資格情報を守るために作成してください。"
+    "message": "保管庫が未設定です。保存した資格情報を守るために作成してください。"
   },
   "panel_949bcb5f38": {
     "message": "保管庫はロックされています。"
@@ -1645,7 +1645,7 @@
     "message": "17 カテゴリにわたります"
   },
   "entry_feat_tools": {
-    "message": "70 個の MCP ツール"
+    "message": "71 個の MCP ツール"
   },
   "entry_feat_tools_sub": {
     "message": "エージェントから"
@@ -1720,7 +1720,7 @@
     "message": "FSB はエージェントの MCP 設定へ自分を書き込みます。"
   },
   "entry_mcp_2b": {
-    "message": "ツール 70 個"
+    "message": "ツール 71 個"
   },
   "entry_mcp_2c": {
     "message": "、手動の JSON は不要です。"
@@ -1842,7 +1842,7 @@
     "message": "ツール"
   },
   "entry_sum_68": {
-    "message": "70 個が利用可能"
+    "message": "71 個が利用可能"
   },
   "entry_sum_access": {
     "message": "アクセス"
@@ -5704,6 +5704,39 @@
   "copy_3e0a806bfa": {
     "message": "この記録を読み込めませんでした。"
   },
+  "copy_674fe2acd0": {
+    "message": "全画面表示"
+  },
+  "copy_897e0cf78b": {
+    "message": "全画面表示を終了"
+  },
+  "copy_4499eaf30e": {
+    "message": "他のセッション"
+  },
+  "copy_3d907479fa": {
+    "message": "他のセッションの録画はまだありません。"
+  },
+  "copy_f5c9bd1314": {
+    "message": "もっと見る"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "録画中"
+  },
+  "copy_59700a1c28": {
+    "message": "$WHEN$に期限切れ",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "まもなく期限切れ"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "自動操縦"
+  },
   "copy_00b3e86690": {
     "message": "このセッションはまだ記録中です。再生では現在までの内容を表示します。"
   },
@@ -5769,5 +5802,16 @@
   },
   "panel_01003693b8": {
     "message": "このパネルの外でプロバイダーが変更されました。モデルを更新すると、ほかのモデルも一覧に表示されます。"
+  },
+  "panel_b2906fe5a2": {
+    "message": "$COUNT$ 桁中 $INDEX$ 桁目",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
   }
 }

@@ -574,6 +574,7 @@ async function checkEndings() {
 const HTML = read('extension/ui/credential-sheet.html');
 const CSS = read('extension/ui/credential-sheet.css');
 const SHEET_JS = read('extension/ui/credential-sheet.js');
+const PIN_JS = read('extension/ui/pin-input.js');
 const BODY = HTML.slice(HTML.indexOf('<body>') + 6, HTML.indexOf('<script'));
 const EN = JSON.parse(read('extension/_locales/en/messages.json'));
 
@@ -636,8 +637,14 @@ function makeFrame() {
   };
   document.addEventListener = (type, fn) => { (windowListeners['document:' + type] = windowListeners['document:' + type] || []).push(fn); };
   context.globalThis = context;
-  vm.runInNewContext(SHEET_JS, context, { filename: 'ui/credential-sheet.js' });
+  // credential-sheet.html loads pin-input.js, which draws the PIN digit
+  // boxes, before the sheet's own script.
+  vm.createContext(context);
+  vm.runInContext(PIN_JS, context, { filename: 'ui/pin-input.js' });
+  vm.runInContext(SHEET_JS, context, { filename: 'ui/credential-sheet.js' });
   const el = (id) => document.getElementById(id);
+  // The digit boxes of a PIN row (a .cx-pins holder).
+  const boxes = (id) => el(id).querySelectorAll('input.pin-digit');
   const frame = {
     document,
     el,
@@ -657,7 +664,25 @@ function makeFrame() {
     },
     blurWindow() { for (const fn of windowListeners.blur || []) fn({}); },
     cover(visible) { observer.callback([{ isVisible: visible, isIntersecting: true }]); },
+    boxes,
+    pinValue: (id) => boxes(id).map((box) => box.value).join(''),
+    // A PIN row: each character goes to the first empty box, as typing
+    // does when each digit moves focus on.
     type(id, text) {
+      if (el(id).classList.contains('cx-pins')) {
+        for (const ch of text) {
+          const box = boxes(id).find((one) => !one.value);
+          if (!box) break;
+          box.focus();
+          box.dispatchEvent(makeEvent('focus', { bubbles: false }));
+          const event = makeEvent('keydown', { key: ch });
+          box.dispatchEvent(event);
+          if (event.defaultPrevented) continue;
+          box.value = ch;
+          box.dispatchEvent(makeEvent('input'));
+        }
+        return;
+      }
       const input = el(id);
       input.focus();
       input.dispatchEvent(makeEvent('focus', { bubbles: false }));
@@ -669,7 +694,7 @@ function makeFrame() {
         input.dispatchEvent(makeEvent('input'));
       }
     },
-    key(id, key) { el(id).dispatchEvent(makeEvent('keydown', { key })); },
+    key(id, key) { (el(id).classList.contains('cx-pins') ? boxes(id)[0] : el(id)).dispatchEvent(makeEvent('keydown', { key })); },
     // A key the document hears (Escape), wherever focus is.
     documentKey(key) {
       const event = makeEvent('keydown', { key });
@@ -746,14 +771,17 @@ function checkFrame() {
   }
   {
     const frame = start('unlock', { pinLength: 6, legacy: true, canType: true });
-    const pin = frame.el('unlockPin');
+    const pin = frame.boxes('unlockPin')[0];
     check(frame.visible('modeUnlock') && !frame.visible('modeType') && !frame.visible('modeCreate'), 'unlock mode shows the PIN step only');
-    check(pin.type === 'password' && pin.getAttribute('inputmode') === 'numeric' && pin.getAttribute('autocomplete') === 'off' && pin.maxLength === 6,
-      'the PIN field is one masked numeric field, as long as the PIN');
+    check(frame.boxes('unlockPin').length === 6 && frame.boxes('unlockPin').every((box) => box.type === 'password' && box.inputMode === 'numeric'
+        && box.autocomplete === 'off' && box.maxLength === 1 && box.getAttribute('aria-describedby') === 'unlockError'),
+    'the PIN has one masked numeric box per digit, as many as the PIN has');
+    check(frame.el('unlockPin').firstChild.getAttribute('role') === 'group' && frame.el('unlockPin').firstChild.getAttribute('aria-label') === 'Enter PIN',
+      'the row is a group named Enter PIN');
     check(frame.visible('unlockOldPin') && frame.visible('typeInstead'), 'it names the old vault\'s PIN and offers typing instead');
     frame.type('unlockPin', '12a3456');
     const sent = frame.posted().filter((m) => m.type === 'unlock');
-    check(sent.length === 1 && sent[0].pin === '123456' && pin.value === '', 'a complete PIN is sent once, digits only, and the field is cleared');
+    check(sent.length === 1 && sent[0].pin === '123456' && frame.pinValue('unlockPin') === '', 'a complete PIN is sent once, digits only, and the boxes are cleared');
     frame.key('unlockPin', 'Enter');
     frame.el('unlockBtn').click();
     check(frame.posted().filter((m) => m.type === 'unlock').length === 1, 'Enter or Unlock afterwards sends nothing more');
@@ -779,8 +807,8 @@ function checkFrame() {
   }
   {
     const frame = start('unlock', { pinLength: 4, legacy: false, canType: false, retryAfterMs: 5000 });
-    check(!frame.visible('typeInstead') && !frame.visible('unlockOldPin') && frame.el('unlockPin').maxLength === 4, 'a card unlock offers no typing');
-    check(frame.el('unlockPin').disabled && /wait 5 s/.test(frame.el('unlockErrorText').textContent), 'a sheet that opens during a pause counts it down');
+    check(!frame.visible('typeInstead') && !frame.visible('unlockOldPin') && frame.boxes('unlockPin').length === 4, 'a card unlock offers no typing');
+    check(frame.boxes('unlockPin').every((box) => box.disabled) && /wait 5 s/.test(frame.el('unlockErrorText').textContent), 'a sheet that opens during a pause counts it down');
   }
   {
     const frame = start('type', { canSave: true, locked: false });
@@ -794,12 +822,13 @@ function checkFrame() {
       'Sign in sends the login once, with the save choice');
     check(frame.el('user').value === '' && frame.el('pw').value === '', 'and clears the fields at once');
     frame.worker({ type: 'mode', mode: 'create', site: 'example.com', pinLength: 6 });
-    check(frame.visible('modeCreate') && frame.el('newPin').type === 'password' && frame.el('repeatPin').type === 'password',
-      'the create step asks for a new PIN twice, masked');
+    check(frame.visible('modeCreate') && frame.boxes('newPin').length === 6 && frame.boxes('repeatPin').length === 6
+        && frame.boxes('newPin').concat(frame.boxes('repeatPin')).every((box) => box.type === 'password'),
+    'the create step asks for a new PIN twice, in masked digit boxes');
     frame.type('newPin', '135792');
     frame.type('repeatPin', '135790');
-    check(!frame.posted().some((m) => m.type === 'create') && frame.visible('createError') && frame.el('newPin').value === '',
-      'PINs that do not match are not sent, and both fields clear');
+    check(!frame.posted().some((m) => m.type === 'create') && frame.visible('createError') && frame.pinValue('newPin') === ''
+        && frame.pinValue('repeatPin') === '', 'PINs that do not match are not sent, and both rows clear');
     frame.type('newPin', '135792');
     frame.type('repeatPin', '135792');
     frame.key('repeatPin', 'Enter');
@@ -835,7 +864,7 @@ function checkFrame() {
     check(frame.posted().slice(-1)[0].type === 'not_now', 'Not now sends not_now');
     frame.type('newPin', '12');
     frame.disconnect();
-    check(frame.el('newPin').value === '' && frame.el('savePin').disabled, 'a closed port clears every field and turns the buttons off');
+    check(frame.pinValue('newPin') === '' && frame.el('savePin').disabled, 'a closed port clears every field and turns the buttons off');
   }
   {
     const frame = start('unlock', { pinLength: 6 });
@@ -857,8 +886,9 @@ function checkFrame() {
     check(HTML.includes('data-i18n="' + sha('Save to FSB vault') + '"'), 'the save switch reads "Save to FSB vault"');
   }
   {
-    check(/\.os-btn \{[^}]*height: 44px;/.test(CSS) && /\.cx-in \{[^}]*height: 44px;/.test(CSS) && /\.cx-alt \{[^}]*min-height: 44px;/.test(CSS),
-      'fields, buttons and links are 44px tall');
+    check(/\.os-btn \{[^}]*height: 44px;/.test(CSS) && /\.cx-in \{[^}]*height: 44px;/.test(CSS) && /\.cx-alt \{[^}]*min-height: 44px;/.test(CSS)
+        && /\.cx-pins \.pin-digit \{[^}]*height: 44px;/.test(CSS), 'fields, PIN digit boxes, buttons and links are 44px tall');
+    check(/@media \(prefers-reduced-motion: reduce\) \{ \.cx-pins \.pin-digit \{ transition: none; \} \}/.test(CSS), 'the PIN digit boxes honour reduced motion');
     check(/\.cx-eye \{[^}]*position: relative;[^}]*width: 30px; height: 30px;/.test(CSS) && /\.cx-eye::before \{ content: ''; position: absolute; inset: -7px; \}/.test(CSS),
       'the 30px eye button takes clicks over a 44px square');
     check(/\.cx-tg \{[^}]*position: relative; width: 30px; height: 18px;/.test(CSS) && /\.cx-tg::before \{ content: ''; position: absolute; inset: -13px -7px; \}/.test(CSS)
@@ -866,7 +896,7 @@ function checkFrame() {
     check(/\.os-btn:focus-visible \{ outline: 2px solid #ffb45c;/.test(CSS) && /\.cx-alt:focus-visible \{ outline: 2px solid #ffb45c;/.test(CSS),
       'buttons and links keep a visible focus ring');
     check(/@media \(prefers-reduced-motion: reduce\) \{ \.os-pad, \.cx-pause \{ animation: none; \} \}/.test(CSS), 'the sheet honours reduced motion');
-    check(!/console\./.test(SHEET_JS) && !/localStorage|sessionStorage|chrome\.storage/.test(SHEET_JS), 'the frame logs and stores nothing');
+    check(!/console\./.test(SHEET_JS + PIN_JS) && !/localStorage|sessionStorage|chrome\.storage/.test(SHEET_JS + PIN_JS), 'the frame logs and stores nothing');
     const PILL = read('extension/content/vault-pill.js');
     const listener = PILL.slice(PILL.indexOf("  window.addEventListener('message', function (event) {"));
     check(/var MAX_HELLOS = 10;/.test(PILL) && /if \(ask\.hellos >= MAX_HELLOS\) return;\n\s+ask\.hellos \+= 1;/.test(PILL)
@@ -961,17 +991,17 @@ function checkCardFrame() {
   }
   {
     const frame = start('card', { locked: true, pinLength: 6, legacy: false });
-    const pin = frame.el('cardPin');
+    const pin = frame.boxes('cardPin')[0];
     check(frame.visible('cardPinStep') && frame.visible('cardPinNote') && !frame.visible('cardOldPin') && !frame.visible('cardOne')
         && !frame.visible('cardPick') && frame.visible('forgotPinCard') && frame.el('cardPinNote').textContent === 'Enter your FSB vault PIN to fill it',
     'locked: the vault PIN comes first, in the card step');
-    check(pin.type === 'password' && pin.getAttribute('inputmode') === 'numeric' && pin.getAttribute('autocomplete') === 'off' && pin.maxLength === 6,
-      'one masked numeric field, as long as the PIN');
-    check(frame.el('cardGo').textContent === 'Unlock' && frame.document.activeElement === pin, 'its button says Unlock, and focus starts in the field');
+    check(frame.boxes('cardPin').length === 6 && frame.boxes('cardPin').every((box) => box.type === 'password' && box.inputMode === 'numeric'
+        && box.autocomplete === 'off' && box.maxLength === 1), 'one masked numeric box per digit, as many as the PIN has');
+    check(frame.el('cardGo').textContent === 'Unlock' && frame.document.activeElement === pin, 'its button says Unlock, and focus starts in the first box');
     frame.type('cardPin', '24a6810');
     const sent = frame.posted().filter((m) => m.type === 'unlock');
-    check(sent.length === 1 && sent[0].pin === '246810' && pin.value === '' && frame.el('cardGo').textContent === 'Unlocking...',
-      'a complete PIN is sent once, digits only, and the field is cleared');
+    check(sent.length === 1 && sent[0].pin === '246810' && frame.pinValue('cardPin') === '' && frame.el('cardGo').textContent === 'Unlocking...',
+      'a complete PIN is sent once, digits only, and the boxes are cleared');
     frame.key('cardPin', 'Enter');
     check(frame.posted().filter((m) => m.type === 'unlock').length === 1, 'Enter afterwards sends nothing more');
     frame.worker({ type: 'unlock_failed', errorCode: 'vault_bad_pin', attemptsLeft: 4 });
@@ -985,7 +1015,7 @@ function checkCardFrame() {
     check(frame.posted().slice(-1)[0].type === 'open_vault_page', '"Forgot PIN?" opens the Vault page');
     frame.worker({ type: 'mode', mode: 'card', site: 'example.com', locked: false, pick: false, cards: [CARD_META] });
     check(!frame.visible('cardPinStep') && !frame.visible('cardLinks') && frame.visible('cardOne') && frame.el('cardGo').textContent === 'Fill card'
-        && frame.el('cardGo').disabled && pin.value === '', 'once the vault opens, the same step shows the card, Fill card not yet armed');
+        && frame.el('cardGo').disabled && frame.pinValue('cardPin') === '', 'once the vault opens, the same step shows the card, Fill card not yet armed');
     frame.tick(700);
     check(!frame.el('cardGo').disabled, 'and arms 700 ms later');
     frame.blurWindow();
@@ -1010,8 +1040,8 @@ function checkCardFrame() {
   }
   {
     const frame = start('card', { locked: true, pinLength: 4, legacy: true, retryAfterMs: 5000 });
-    check(frame.visible('cardOldPin') && !frame.visible('cardPinNote') && frame.el('cardPin').maxLength === 4
-        && frame.el('cardPin').disabled && /wait 5 s/.test(frame.el('cardErrorText').textContent),
+    check(frame.visible('cardOldPin') && !frame.visible('cardPinNote') && frame.boxes('cardPin').length === 4
+        && frame.boxes('cardPin').every((box) => box.disabled) && /wait 5 s/.test(frame.el('cardErrorText').textContent),
     'FSB 0.9.95\'s PIN is named, and a pause already under way counts down');
   }
   {

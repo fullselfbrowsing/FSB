@@ -23,6 +23,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The marketplace and npm release workflows start on the same push to main.
+      - name: Wait for the browser plugin's pinned npm release
+        timeout-minutes: 16
+        run: |
+          package=$(node -p "require('./skills/fsb/.mcp.json').mcpServers.fsb.args[1]")
+          for attempt in {1..30}; do
+            if [[ "$(npm view "$package" version --registry=https://registry.npmjs.org --fetch-retries=0)" == "${package##*@}" ]]; then exit 0; fi
+            sleep 30
+          done
+          echo "::error::Cannot advertise the Claude Code bundle until $package is published"
+          exit 1
+
       - uses: superfly/flyctl-actions/setup-flyctl@master
 
       - run: flyctl deploy --remote-only
