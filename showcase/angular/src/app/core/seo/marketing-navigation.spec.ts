@@ -2,15 +2,64 @@ import { LOCALE_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { routes } from '../../app.routes';
 import { AboutPageComponent } from '../../pages/about/about-page.component';
 import { HomePageComponent } from '../../pages/home/home-page.component';
 import { SupportPageComponent } from '../../pages/support/support-page.component';
+import { BLOG_POSTS } from '../blog/blog-posts';
 import { LOCALES, LOCALE_SUBPATHS } from '../i18n/locale-constants';
 import { HOST } from './locale-seo';
 import ONLINE_MIND2WEB from './online-mind2web.json';
 import TRAILER_VIDEO from './trailer-video.json';
 
 describe('marketing route metadata', () => {
+
+  it('replaces the blog index schema with each editorial article and restores it on return', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes), { provide: LOCALE_ID, useValue: 'en' }] });
+    const harness = await RouterTestingHarness.create();
+
+    for (const post of BLOG_POSTS) {
+      await harness.navigateByUrl(post.path);
+      const scripts = document.head.querySelectorAll('script[data-ld]');
+      expect(scripts.length).toBe(1);
+      const [, schema] = JSON.parse(scripts[0].textContent!)['@graph'];
+      expect(schema['@type']).toBe('BlogPosting');
+      expect(schema.url).toBe(HOST + post.path);
+    }
+
+    await harness.navigateByUrl('/blog');
+    const scripts = document.head.querySelectorAll('script[data-ld]');
+    expect(scripts.length).toBe(1);
+    const [, schema] = JSON.parse(scripts[0].textContent!)['@graph'];
+    expect(schema['@type']).toBe('Blog');
+    expect(schema.blogPost.map((post: { url: string }) => post.url))
+      .toEqual(BLOG_POSTS.map(post => HOST + post.path));
+    expect(schema.blogPost.map((post: { '@id': string }) => post['@id']))
+      .toEqual(BLOG_POSTS.map(post => HOST + post.path + '#post'));
+    expect(document.head.querySelector('meta[property="article:published_time"]')).toBeNull();
+    const cards = harness.routeNativeElement!.querySelectorAll<HTMLAnchorElement>('.bix-card');
+    expect(Array.from(cards, card => card.getAttribute('href'))).toEqual(BLOG_POSTS.map(post => post.path));
+  });
+
+  it('clears indexable route tags on legal and restores the public head when leaving', async () => {
+    TestBed.configureTestingModule({ providers: [provideRouter(routes)] });
+    const harness = await RouterTestingHarness.create();
+    for (const path of ['/lattice', '/phantom-stream', '/release-notes', '/prometheus', '/blog/fsb-is-mit', '/legal', '/blog']) {
+      await harness.navigateByUrl(path);
+      const robots = document.head.querySelector<HTMLMetaElement>('meta[name="robots"]');
+      if (path === '/legal') {
+        expect(robots?.content).toBe('noindex, nofollow');
+        expect(document.head.querySelector('script[data-ld], link[rel="canonical"], link[hreflang], meta[name^="twitter:"], meta[property^="article:"], meta[property="og:url"]')).toBeNull();
+      } else {
+        expect(robots).toBeNull();
+        expect(document.head.querySelectorAll('script[data-ld]').length).toBe(1);
+        expect(document.head.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(HOST + path);
+        expect(document.head.querySelectorAll('meta[property="og:locale"]').length).toBe(1);
+        expect(document.head.querySelectorAll('meta[property="og:locale:alternate"]').length).toBe(LOCALES.length - 1);
+      }
+    }
+  });
+
   for (const locale of LOCALES) {
   it(`replaces localized schemas across Home → About → Support → About (${locale})`, async () => {
     // The graph loads external scripts and is unrelated to route metadata.

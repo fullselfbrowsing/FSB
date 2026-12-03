@@ -53,6 +53,13 @@ Static prerender currently covers:
 - `/about`
 - `/privacy`
 - `/support`
+- `/blog`
+- `/blog/fsb-is-mit`
+- `/blog/claude-code-real-chrome`
+- `/blog/action-receipts`
+- `/blog/webwright-real-sessions`
+- `/blog/why-fsb-runs-in-chrome`
+- `/blog/grok-bot-benchmark`
 
 Research product pages also prerender:
 

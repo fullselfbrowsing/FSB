@@ -59,6 +59,13 @@ const MARKETING_ASSERTIONS = [
   { path: '/phantom-stream', titleSubstr: 'PhantomStream',      canonical: `${PROD_HOST}/phantom-stream` },
   { path: '/prometheus',     titleSubstr: 'Prometheus',         canonical: `${PROD_HOST}/prometheus` },
   { path: '/sitemaps',       titleSubstr: 'Site Maps',          canonical: `${PROD_HOST}/sitemaps` },
+  { path: '/blog',           titleSubstr: 'Blog',               canonical: `${PROD_HOST}/blog` },
+  { path: '/blog/fsb-is-mit', titleSubstr: 'FSB is MIT licensed', canonical: `${PROD_HOST}/blog/fsb-is-mit` },
+  { path: '/blog/claude-code-real-chrome', titleSubstr: 'Give Claude Code your real Chrome', canonical: `${PROD_HOST}/blog/claude-code-real-chrome` },
+  { path: '/blog/action-receipts', titleSubstr: 'What an independent researcher learned from FSB’s action receipts', canonical: `${PROD_HOST}/blog/action-receipts` },
+  { path: '/blog/webwright-real-sessions', titleSubstr: 'Webwright and the case for real sessions', canonical: `${PROD_HOST}/blog/webwright-real-sessions` },
+  { path: '/blog/why-fsb-runs-in-chrome', titleSubstr: 'Why FSB runs inside your Chrome', canonical: `${PROD_HOST}/blog/why-fsb-runs-in-chrome` },
+  { path: '/blog/grok-bot-benchmark', titleSubstr: 'Grok Bot benchmarked', canonical: `${PROD_HOST}/blog/grok-bot-benchmark` },
 ];
 
 // The sitemap declares every locale variant of every marketing route, so the

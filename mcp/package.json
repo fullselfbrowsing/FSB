@@ -44,7 +44,7 @@
   "scripts": {
     "prebuild": "node ../scripts/verify-agent-provider-flags.mjs && node ../scripts/verify-native-host-boundary.mjs --source",
     "clean": "node -e \"require('fs').rmSync('build',{recursive:true,force:true})\"",
-    "build": "npm run clean && tsc && node ../scripts/verify-native-host-boundary.mjs --compiled && cp ../extension/ai/tool-definitions.js ai/tool-definitions.cjs",
+    "build": "npm run clean && tsc && node ../scripts/verify-native-host-boundary.mjs --compiled && cp ../extension/ai/tool-definitions.js ai/tool-definitions.cjs && node ../scripts/stage-claude-skill.mjs",
     "postbuild": "node -e \"try{require('fs').chmodSync('build/index.js',0o755)}catch{}\"",
     "dev": "tsx src/index.ts",
     "doctor": "node build/index.js doctor",

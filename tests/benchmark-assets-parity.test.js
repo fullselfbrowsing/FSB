@@ -82,7 +82,9 @@ async function main() {
   const template = read('showcase/angular/src/app/pages/home/home-page.component.html');
   check('home leaderboard reads the shared JSON', home.includes("import ONLINE_MIND2WEB from '../../core/seo/online-mind2web.json';") && home.includes('= ONLINE_MIND2WEB.leaderboard;'), 'home component no longer imports the JSON');
   check('home social image is the benchmark card', home.includes('`${HOST}/assets/og/online-mind2web.png`'), 'OG_IMAGE changed');
-  check('home title leads with the score', home.includes(`${percent(fsbRows[0].score)} on ${data.name}`), 'meta title');
+  // Search previews describe the extension. The benchmark card, dataset and visible leaderboard carry the score.
+  const title = home.match(/@@home\.meta\.title:([^`]+)/)?.[1];
+  check('home search title names FSB, Chrome browser automation and MCP', title === 'Full Self-Browsing (FSB) | Chrome Browser Automation & MCP', 'meta title');
   check('home structured data restates the result', home.includes(`'@id': \`\${HOST}/#online-mind2web\``) && home.includes(`FSB: ${result}, ${percent(fsbRows[0].score)}.`), 'Dataset node');
   check('visible leaderboard links match the JSON', template.includes(`href="${data.leaderboardUrl}"`) && template.includes(`href="${data.resultsUrl}"`), 'template links drifted from the JSON');
 

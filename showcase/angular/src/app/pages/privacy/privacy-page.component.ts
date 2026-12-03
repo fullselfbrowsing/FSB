@@ -31,8 +31,8 @@ export class PrivacyPageComponent implements OnInit, OnDestroy {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
     // Marked via $localize so per-locale builds emit translated strings; embedded brand
     // tokens (FSB, Chrome) are preserved verbatim by translators per DO-NOT-TRANSLATE.md.
-    const t = $localize`:@@privacy.meta.title:Privacy Policy | FSB`;
-    const d = $localize`:@@privacy.meta.description:FSB privacy policy: runs inside your browser, API keys encrypted locally with AES-GCM, no third-party tracking, opt-out anonymous usage telemetry, open source and auditable.`;
+    const t = $localize`:@@privacy.meta.title:FSB Privacy Policy | Local storage, AI providers and telemetry`;
+    const d = $localize`:@@privacy.meta.description:Learn where FSB stores API keys and vault data, what it sends to your chosen AI provider, and how to turn off anonymous usage telemetry.`;
     this.applyMeta(t, d, url);
     this.injectPrivacyJsonLd(url);
   }

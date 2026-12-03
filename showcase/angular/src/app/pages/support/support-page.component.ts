@@ -97,8 +97,8 @@ export class SupportPageComponent implements OnInit, OnDestroy {
     // Marked via $localize so per-locale builds emit translated strings; embedded brand
     // tokens (FSB, MCP, GitHub, Chrome) are preserved verbatim by translators per
     // DO-NOT-TRANSLATE.md.
-    const t = $localize`:@@support.meta.title:FSB Support | Installation & MCP Setup`;
-    const d = $localize`:@@support.meta.description:Find FSB installation steps, Chrome requirements, model costs, privacy answers, MCP setup, and troubleshooting for browser automation.`;
+    const t = $localize`:@@support.meta.title:FSB Support | Chrome setup and MCP troubleshooting`;
+    const d = $localize`:@@support.meta.description:Find answers about installing FSB, connecting an MCP client, choosing a model provider, managing costs and resolving common setup problems.`;
     this.applyMeta(t, d, url);
     this.injectSupportFaqJsonLd();
   }

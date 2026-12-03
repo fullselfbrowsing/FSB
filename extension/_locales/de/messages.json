@@ -5704,6 +5704,39 @@
   "copy_3e0a806bfa": {
     "message": "Diese Aufzeichnung konnte nicht geladen werden."
   },
+  "copy_674fe2acd0": {
+    "message": "Vollbild"
+  },
+  "copy_897e0cf78b": {
+    "message": "Vollbild verlassen"
+  },
+  "copy_4499eaf30e": {
+    "message": "Weitere Sitzungen"
+  },
+  "copy_3d907479fa": {
+    "message": "Für die anderen Sitzungen gibt es noch keine Aufzeichnungen."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Mehr anzeigen"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Aufnahme läuft"
+  },
+  "copy_59700a1c28": {
+    "message": "Läuft $WHEN$ ab",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Läuft bald ab"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Autopilot-Modus"
+  },
   "copy_00b3e86690": {
     "message": "Diese Sitzung wird noch aufgezeichnet. Die Wiedergabe zeigt sie bis jetzt."
   },

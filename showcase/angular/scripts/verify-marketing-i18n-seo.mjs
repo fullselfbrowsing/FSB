@@ -4,9 +4,11 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { PUBLIC_PAGES } from './crawler-locale-summaries.mjs';
+
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
 export const HOST = 'https://full-selfbrowsing.com';
-export const PAGES = { home: '', about: 'about', support: 'support' };
+const PAGES = Object.fromEntries(PUBLIC_PAGES.map(({ id, route }) => [id, route.slice(1)]));
 
 export function decode(value) {
   return value.replace(/&(amp|lt|gt|quot|apos|nbsp|#\d+|#x[\da-f]+);/gi, (_, entity) => {
@@ -72,7 +74,10 @@ export function verifyPage({ html, locale, page, catalog, reviewedCopy, locales,
   assert.equal(visibleText(one([...html.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)], `${label}: title`)[1]), title, `${label}: localized title`);
   for (const key of ['og:title', 'twitter:title']) assert.equal(meta(key), title, `${label}: ${key}`);
   for (const key of ['description', 'og:description', 'twitter:description']) assert.equal(meta(key), description, `${label}: ${key}`);
-  for (const key of ['og:image:alt', 'twitter:image:alt']) assert.equal(meta(key), expected(`${page}.og.imageAlt`), `${label}: ${key}`);
+  const article = PAGES[page].startsWith('blog/');
+  const imageAltId = article ? 'blog.grok.og.imageAlt' : `${page}.og.imageAlt`;
+  for (const key of ['og:image:alt', 'twitter:image:alt']) assert.equal(meta(key), expected(imageAltId), `${label}: ${key}`);
+  assert.ok(!metas.some(tag => tag.name === 'robots' && /\b(noindex|none)\b/i.test(tag.content)), `${label}: public route is indexable`);
   assert.equal(meta('og:site_name'), expected('site.name'), `${label}: site name`);
   assert.equal(meta('og:url'), url, `${label}: localized Open Graph URL`);
   assert.equal(one(links.filter(tag => tag.rel === 'canonical'), `${label}: canonical`).href, url, `${label}: canonical URL`);
@@ -149,7 +154,7 @@ export function verifyPage({ html, locale, page, catalog, reviewedCopy, locales,
     assert.ok(video['@id'].startsWith(`${HOST}/about#demo-`), `${label}: stable video identity`);
     assert.equal(video.name, expected('about.schema.trailer.name'), `${label}: localized video name`);
     assert.equal(video.description, expected('about.schema.trailer.description'), `${label}: localized video description`);
-  } else {
+  } else if (page === 'support') {
     const questions = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/gi)]
       .filter(match => (attributes(match[1]).class || '').split(/\s+/).includes('faq-question')).map(match => visibleText(match[2]));
     const answers = [...html.matchAll(/class="faq-answer-inner"[^>]*>\s*<p[^>]*>([\s\S]*?)<\/p>/g)].map(match => visibleText(match[1]));
@@ -162,6 +167,44 @@ export function verifyPage({ html, locale, page, catalog, reviewedCopy, locales,
       assert.equal(visibleText(question.acceptedAnswer.text), expected(id.replace(/\.q$/, '.a')), `${label}: catalog FAQ answer ${id}`);
     }
   }
+  if (['lattice', 'concierge', 'phantomStream'].includes(page)) {
+    const software = one(graph.filter(node => ['SoftwareSourceCode', 'SoftwareApplication'].includes(node['@type'])), `${label}: software`);
+    assert.equal(context.mainEntity?.['@id'], software['@id'], `${label}: page describes its software`);
+  }
+  if (article) {
+    const post = one(graph.filter(node => node['@type'] === 'BlogPosting'), `${label}: BlogPosting`);
+    const heading = one([...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/gi)], `${label}: article heading`);
+    assert.equal(post.headline, visibleText(heading[1]), `${label}: article headline matches visible title`);
+    assert.equal(post['@id'], `${url}#post`, `${label}: article identity`);
+    assert.equal(post.inLanguage, locale, `${label}: article language`);
+    assert.equal(post.isPartOf?.['@id'], `${localeUrl(locale, 'blog', subpaths)}#blog`, `${label}: localized blog`);
+    assert.equal(context.mainEntity?.['@id'], post['@id'], `${label}: page identifies its article`);
+    assert.equal(post.mainEntityOfPage?.['@id'], context['@id'], `${label}: article links its page`);
+    const sections = [...html.matchAll(/<section\b[^>]*>/gi)].map(match => attributes(match[0]).id);
+    assert.ok(post.hasPart?.length, `${label}: article sections`);
+    for (const section of post.hasPart) {
+      const target = new URL(section.url);
+      assert.equal(target.origin + target.pathname, url, `${label}: section belongs to this article`);
+      assert.ok(sections.includes(target.hash.slice(1)), `${label}: visible section ${target.hash}`);
+    }
+    const anchors = [...html.matchAll(/<a\b[^>]*>/gi)].map(match => attributes(match[0]).href);
+    assert.ok(anchors.includes(post.isBasedOn), `${label}: visible primary source`);
+    assert.equal(meta('article:published_time'), post.datePublished, `${label}: article publication date`);
+    const printedDate = new Intl.DateTimeFormat(locale, {
+      year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC',
+    }).format(new Date(post.datePublished));
+    assert.ok(visibleText(html).includes(printedDate), `${label}: visible publication date`);
+  }
+  if (page === 'blog.index') {
+    const blog = one(graph.filter(node => node['@type'] === 'Blog'), `${label}: Blog`);
+    const expectedPosts = PUBLIC_PAGES.filter(({ route }) => route.startsWith('/blog/'))
+      .map(({ route }) => localeUrl(locale, route.slice(1), subpaths));
+    assert.deepEqual(blog.blogPost.map(post => post.url).sort(), expectedPosts.sort(), `${label}: index contains every article`);
+    for (const post of blog.blogPost) {
+      assert.equal(post['@id'], `${post.url}#post`, `${label}: index links article identity`);
+      assert.ok(html.includes(`href="${new URL(post.url).pathname}"`), `${label}: visible link to ${post.url}`);
+    }
+  }
 }
 
 export function main() {
@@ -171,10 +214,19 @@ export function main() {
   const subpaths = Object.fromEntries([...block.matchAll(/['"]([\w-]+)['"]\s*:\s*['"]([^'"]*)['"]/g)].map(match => [match[1], match[2]]));
   const reviewedCopy = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/marketing-copy.json'), 'utf8'));
   const dist = process.env.DIST_ROOT || join(ROOT, '..', 'dist', 'showcase-angular', 'browser');
+  const source = readCatalog(readFileSync(join(ROOT, 'src/locale/messages.xlf'), 'utf8'), 'en');
   for (const locale of locales) {
+    const seen = { title: new Set(), description: new Set() };
     const filename = locale === 'en' ? 'messages.xlf' : `messages.${locale}.xlf`;
     const catalog = readCatalog(readFileSync(join(ROOT, 'src/locale', filename), 'utf8'), locale);
     for (const page of Object.keys(PAGES)) {
+      for (const field of ['title', 'description']) {
+        const id = `${page}.meta.${field}`;
+        const value = catalog.get(id);
+        assert.ok(value && !seen[field].has(value), `${locale}: missing or duplicate ${id}`);
+        if (locale !== 'en') assert.notEqual(value, source.get(id), `${locale}: English fallback in ${id}`);
+        seen[field].add(value);
+      }
       const html = readFileSync(join(dist, subpaths[locale], PAGES[page], 'index.html'), 'utf8');
       verifyPage({ html, locale, page, catalog, reviewedCopy, locales, subpaths });
     }

@@ -5704,6 +5704,39 @@
   "copy_3e0a806bfa": {
     "message": "No se pudo cargar esta grabación."
   },
+  "copy_674fe2acd0": {
+    "message": "Pantalla completa"
+  },
+  "copy_897e0cf78b": {
+    "message": "Salir de pantalla completa"
+  },
+  "copy_4499eaf30e": {
+    "message": "Otras sesiones"
+  },
+  "copy_3d907479fa": {
+    "message": "Todavía no hay grabaciones de otras sesiones."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Mostrar más"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Grabando"
+  },
+  "copy_59700a1c28": {
+    "message": "Caduca $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Caduca pronto"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Piloto automático"
+  },
   "copy_00b3e86690": {
     "message": "Esta sesión se sigue grabando. La reproducción la muestra hasta ahora."
   },

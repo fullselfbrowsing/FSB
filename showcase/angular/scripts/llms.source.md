@@ -8,7 +8,7 @@ FSB also works as an MCP browser layer for AI agents. Claude Code, Codex, Cursor
 
 The vault boundary is explicit: logins, one-time codes, and cards come from FSB's own vault, which is built into the extension and kept encrypted on the user's device in the KeePass format (KDBX 4), so it can be exported to and imported from KeePassXC. Tools such as `fill_credential` and `use_payment_method` fill from it inside the extension: raw passwords, one-time codes, card numbers, and CVVs go only from the vault to the page, they never reach the MCP client or the model, and FSB asks the user before any card is filled. One-command install: `npx -y fsb-mcp-server@latest install --claude-code` (also `--claude-desktop`, `--cursor`, `--vscode`, `--antigravity`, `--codex`, `--all`).
 
-OpenClaw and Hermes users get a dedicated FSB skill at `skills/fsb/` in the FSB repo. The skill is the canonical OpenClaw onboarding path: it runs the doctor flow against `fsb-mcp-server`, prints the OpenClaw stdio config block for the user to paste, and offers consent-gated install for any other detected MCP hosts. Hermes users can print the canonical config block with `node skills/fsb/scripts/print-hermes-yaml.mjs`.
+FSB ships one Agent Skill for MCP clients. It covers setup, tab ownership, browser actions, vault-backed fills, error recovery and verifying task outcomes. The Claude Code plugin installs the skill and browser tools together. Install instructions are in `skills/fsb/USAGE.md`.
 
 ## Benchmark: Online-Mind2Web
 

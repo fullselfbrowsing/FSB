@@ -1,0 +1,75 @@
+# Connect FSB
+
+Install the extension in the intended Chrome, Edge or Brave profile and open a normal
+window. For an unpacked release, extract the extension zip, enable Developer mode on
+the browser's extensions page and choose Load unpacked for the folder containing the
+manifest. Record the extension ID shown there. A different path or profile may have a
+different ID. If installing the native helper for that build, use its actual ID with
+`npx -y fsb-mcp-server@latest install --native-host --extension-id <id>`.
+[Extension downloads](https://github.com/fullselfbrowsing/FSB/releases)
+
+## Claude Code
+
+Use `claude plugin install fsb --marketplace fullselfbrowsing/FSB` for the skill and
+browser tools. Reload plugins or start a new session. Check `/mcp` for the FSB server.
+The npm installer below also installs the skill and sets up the native helper.
+An existing standalone server keeps its original tool names. For a custom server,
+the installer prints the scoped removal command if you want to switch to the plugin.
+
+## Choose the host
+
+Run these on the machine running the browser, with Node 18.20 or newer and npx:
+
+```sh
+npx -y fsb-mcp-server@latest install --list
+npx -y fsb-mcp-server@latest install --claude-code
+```
+
+Replace the example flag with the one printed for the intended host. File-based flags
+include --claude-desktop, --cursor, --vscode, --antigravity, --cline, --zed, --codex,
+--gemini, --continue, --roo-code, --kilo-code, --goose, --amazon-q, --amp, --boltai
+and --opencode. Claude Code uses its CLI. Restart or reload the client after installation.
+
+JetBrains, ChatGPT, claude.ai and Warp have instructions-only flags. Run
+`npx -y fsb-mcp-server@latest setup` for the host's snippet and connection steps.
+For manual stdio hosts, including OpenClaw and Hermes, use the server entry below in
+the host's native format. The outer key varies by host. This example is for JSON clients
+that use mcpServers.
+
+```json
+{
+  "mcpServers": {
+    "fsb": {
+      "command": "npx",
+      "args": ["-y", "fsb-mcp-server@latest"]
+    }
+  }
+}
+```
+
+For a client that uses Streamable HTTP, run `npx -y fsb-mcp-server@latest serve` and
+connect it to `http://127.0.0.1:7226/mcp` on that machine. A cloud host cannot reach
+another machine's loopback address. Follow its connector setup instructions.
+
+## Diagnose a connection
+
+```sh
+npx -y fsb-mcp-server@latest doctor
+npx -y fsb-mcp-server@latest status --watch
+npx -y fsb-mcp-server@latest wait-for-extension
+```
+
+Read the first failing layer and its Next action. Status follows the connection as it
+changes. Use wait-for-extension to wait for attachment before starting a task.
+
+| Layer ID | Printed label | Action |
+|---|---|---|
+| `package` | Package / version parity | Reinstall or rebuild the MCP package whose runtime and metadata disagree. |
+| `config` | Configuration | Set a provider and model in FSB if using autopilot. Manual tools can work while doctor reports this layer. |
+| `bridge` | Bridge ownership | Keep the local bridge owner running. Check status to see whether this client is its relay. |
+| `auth` | Bridge authorization | Check that the reported extension ID is the intended one. For a stale pairing, run `npx -y fsb-mcp-server@latest pair --reset`, then fully quit and restart the browser and reconnect. |
+| `extension` | Extension attachment | Open the intended profile, enable FSB and wait for attachment. |
+| `no_browser_window` | Browser window | Open a normal browser window in the attached profile. |
+| `content_script` | Content script availability | Open a normal HTTPS page, refresh it and wait for readiness. |
+| `tool_routing` | Tool routing | Read the failing probe, check the named route, reload the extension and reconnect the client as directed. |
+| `healthy` | Healthy | Open a task tab and try a page read. |

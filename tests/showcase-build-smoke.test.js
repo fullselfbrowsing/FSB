@@ -237,15 +237,21 @@ function decodeCrawlerCopy(value) {
   }).replace(/\s+/g, ' ').trim();
 }
 
+const publicPages = require('../showcase/angular/scripts/public-pages.json');
+const crawlerCatalogs = new Map();
 function catalogMarketingCopy(locale, page, field) {
-  const filename = locale === 'en' ? 'messages.xlf' : `messages.${locale}.xlf`;
-  const catalog = fs.readFileSync(path.join(ROOT, 'showcase/angular/src/locale', filename), 'utf8');
-  const id = `${page}.meta.${field}`;
-  const block = [...catalog.matchAll(/<trans-unit\b([^>]*)>([\s\S]*?)<\/trans-unit>/g)]
-    .find((match) => match[1].includes(`id="${id}"`))?.[2];
-  const tag = locale === 'en' ? 'source' : 'target';
-  const copy = block?.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`))?.[1];
-  return copy === undefined ? undefined : decodeCrawlerCopy(copy);
+  if (!crawlerCatalogs.has(locale)) {
+    const filename = locale === 'en' ? 'messages.xlf' : `messages.${locale}.xlf`;
+    const catalog = fs.readFileSync(path.join(ROOT, 'showcase/angular/src/locale', filename), 'utf8');
+    const tag = locale === 'en' ? 'source' : 'target';
+    const units = new Map();
+    for (const match of catalog.matchAll(/<trans-unit\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/trans-unit>/g)) {
+      const copy = match[2].match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`))?.[1];
+      if (copy !== undefined) units.set(match[1], decodeCrawlerCopy(copy));
+    }
+    crawlerCatalogs.set(locale, units);
+  }
+  return crawlerCatalogs.get(locale).get(`${page}.meta.${field}`);
 }
 
 const crawlerRegistry = fs.readFileSync(path.join(ROOT, 'showcase/angular/src/app/core/i18n/locale-constants.ts'), 'utf8');
@@ -289,19 +295,19 @@ for (const pair of LLMS_FILE_PAIRS) {
   for (const section of sections) {
     const locale = section[1];
     const lines = section[2].trim().split('\n');
-    const pages = ['home', 'about', 'support'];
-    check(`${pair.generated}: ${locale} index contains exactly three marketing pages`,
-      lines.length === pages.length, `actual ${lines.length}`);
-    for (const [index, page] of pages.entries()) {
-      const entry = lines[index]?.match(/^- \[((?:\\.|[^\]])+)\]\(([^)]+)\): (.+)$/);
+    const full = pair.generated.endsWith('/llms-full.txt');
+    check(`${pair.generated}: ${locale} index contains every public route`,
+      lines.length === publicPages.length, `actual ${lines.length}`);
+    for (const [index, { id: page, route }] of publicPages.entries()) {
+      const entry = lines[index]?.match(/^- \[((?:\\.|[^\]])+)\]\(([^)]+)\)(?:: (.+))?$/);
       const unescapeMarkdown = (value) => value?.replace(/\\([\\`*_[\]<>])/g, '$1');
       const prefix = crawlerSubpaths[locale] ? `/${crawlerSubpaths[locale]}` : '';
-      const expectedUrl = `https://full-selfbrowsing.com${prefix}${page === 'home' ? '' : `/${page}`}`;
+      const expectedUrl = `https://full-selfbrowsing.com${prefix}${route}`;
       check(`${pair.generated}: ${locale}/${page} summary matches localized metadata and URL`,
         Boolean(entry)
           && unescapeMarkdown(entry[1]) === catalogMarketingCopy(locale, page, 'title')
           && entry[2] === expectedUrl
-          && unescapeMarkdown(entry[3]) === catalogMarketingCopy(locale, page, 'description'),
+          && unescapeMarkdown(entry[3]) === (full ? catalogMarketingCopy(locale, page, 'description') : undefined),
         `unexpected summary ${lines[index] || '(missing)'}`);
     }
   }

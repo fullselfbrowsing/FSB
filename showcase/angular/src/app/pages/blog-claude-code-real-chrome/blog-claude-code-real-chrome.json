@@ -1,0 +1,21 @@
+{
+  "published": "2026-12-02",
+  "readingMinutes": 4,
+  "sources": {
+    "primary": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/mcp/src/install.ts",
+    "store": "https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk",
+    "reviews": "https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews",
+    "suraj": "https://x.com/notsurajgaud/status/2112872943885980056",
+    "requirements": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/mcp/README.md#prerequisites",
+    "clients": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/README.md#one-command-install"
+  },
+  "install": "npx -y fsb-mcp-server@latest install --claude-code",
+  "quotes": {
+    "suraj": "this is genuinely good and very fast, … must have for claude.",
+    "store": "I've used it for research, filling out forms, and a few repetitive tasks, and it's already saved me a lot of time."
+  },
+  "requirements": {
+    "node": "Node.js 18.20+",
+    "browser": "Chromium 116+"
+  }
+}

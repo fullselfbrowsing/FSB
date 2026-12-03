@@ -217,8 +217,8 @@ function run() {
 
     assertIncludes(
       output,
-      'claude mcp add --scope user fsb -- npx -y fsb-mcp-server@latest',
-      'dry-run locks Claude Code user-scope delegation',
+      path.join('.claude', 'skills', 'fsb'),
+      'dry-run previews the Claude Code skill destination',
     );
     assertIncludes(output, '"servers": {', 'dry-run shows VS Code top-level servers object');
     assertIncludes(output, '"type": "stdio"', 'dry-run shows VS Code stdio transport');

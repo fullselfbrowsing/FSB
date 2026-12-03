@@ -15,7 +15,10 @@ import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
 import { APP_VERSION } from '../../core/seo/version';
+import { pageSchema } from '../../core/seo/page-schema';
+import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
+import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
 
 type PhantomSection = 'overview' | 'problem' | 'whydom' | 'architecture' | 'features' | 'security' | 'quickstart' | 'docs';
@@ -141,6 +144,7 @@ server.<span class="tk-f">listen</span>(<span class="tk-n">8787</span>);
 export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('pageRoot') private pageRoot?: ElementRef<HTMLElement>;
 
+  private readonly pageJsonLd = inject(PageJsonLdService);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly renderer = inject(Renderer2);
@@ -156,6 +160,7 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
   readonly viewerCodeHtml = VIEWER_CODE_HTML;
   readonly relayCodeHtml = RELAY_CODE_HTML;
   readonly appVersion = APP_VERSION;
+  readonly footerPosts = FOOTER_POSTS;
 
   activeSection: PhantomSection = 'overview';
   copied: CopyTarget | null = null;
@@ -193,10 +198,10 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
 
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const t = $localize`:@@phantomStream.meta.title:PhantomStream - DOM-Native Browser Mirroring`;
-    const d = $localize`:@@phantomStream.meta.description:PhantomStream is DOM-native live browser mirroring: one style-inlined snapshot, then MutationObserver diffs instead of pixels.`;
+    const t = $localize`:@@phantomStream.meta.title:PhantomStream | Live browser mirroring with the DOM`;
+    const d = $localize`:@@phantomStream.meta.description:See how PhantomStream mirrors a browser tab with an initial DOM snapshot and incremental updates, and how that differs from streaming screenshots.`;
     this.applyMeta(t, d, url);
-    this.injectPhantomStreamJsonLd();
+    this.injectPhantomStreamJsonLd(t, d);
     this.queueScrollSpySetup();
 
     if (this.browser) {
@@ -212,6 +217,7 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
   }
 
   ngOnDestroy(): void {
+    this.pageJsonLd.remove('phantom-stream-page');
     if (this.copyTimer !== undefined && this.browser) {
       window.clearTimeout(this.copyTimer);
       this.copyTimer = undefined;
@@ -263,7 +269,6 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
   }
 
   private applyMeta(t: string, d: string, url: string): void {
-    this.meta.removeTag('name="robots"');
     this.title.setTitle(t);
     this.meta.updateTag({ name: 'description', content: d });
     this.meta.updateTag({ property: 'og:title', content: t });
@@ -283,12 +288,8 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
     emitLocaleHead(this.renderer, this.doc, this.localeId, ROUTE_PATH);
   }
 
-  private injectPhantomStreamJsonLd(): void {
-    if (this.doc.head.querySelector('script[data-ld="phantom-stream-page"]')) {
-      return;
-    }
-    const payload = {
-      '@context': 'https://schema.org',
+  private injectPhantomStreamJsonLd(title: string, description: string): void {
+    const entity = {
       '@type': 'SoftwareSourceCode',
       '@id': `${HOST}/phantom-stream#phantom-stream`,
       name: 'PhantomStream',
@@ -298,13 +299,14 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
       runtimePlatform: $localize`:@@phantomStream.schema.runtimePlatform:Browser, Node.js 18+`,
       publisher: { '@id': `${HOST}/#org` },
     };
-    const json = JSON.stringify(payload).replace(/</g, '\\u003c');
-    const script = this.renderer.createElement('script') as HTMLScriptElement;
-    this.renderer.setAttribute(script, 'type', 'application/ld+json');
-    this.renderer.setAttribute(script, 'data-ld', 'phantom-stream-page');
-    const text = this.renderer.createText(json);
-    this.renderer.appendChild(script, text);
-    this.renderer.appendChild(this.doc.head, script);
+    const page = pageSchema(this.localeId, ROUTE_PATH, title, description);
+    this.pageJsonLd.set('phantom-stream-page', {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { ...page, mainEntity: { '@id': entity['@id'] } },
+        { ...entity, mainEntityOfPage: { '@id': page['@id'] } },
+      ],
+    });
   }
 
   private setupScrollSpy(): void {

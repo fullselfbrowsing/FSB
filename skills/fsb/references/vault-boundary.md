@@ -12,7 +12,6 @@ Logins and credit cards live in the FSB vault, the password vault built into the
 3. Credit cards are entered through `use_payment_method` ONLY. FSB asks the user to approve every card fill on the page, showing the merchant and the card (title, brand, last 4, expiry), and asks for the vault PIN there first if the vault is locked. Pass a `payment_method_id` from `list_payment_methods`, or omit it to let the user choose the card in that prompt. FSB's prompt is the approval, so you do not need to ask for one in chat, but tell the user which merchant you are filling a card for (and which card, if you picked one). FSB fills only https pages, only while the tab stays on the site it was on, and never submits the payment.
 4. No secrets in chat. The model MUST NOT ask for a password, PIN, one-time code, or card number in chat, MUST NOT echo one, MUST NOT pass one in tool args or `type_text`, and MUST NOT log one in narration.
 5. While FSB asks the user on a tab, do not click, type, or take screenshots there: those tools fail with `vault_sheet_open`. Wait for the pending vault call to report the outcome.
-6. `requires.env: []` is mandatory in `SKILL.md` frontmatter. The skill holds no secrets and no provider env vars. The vault needs no setup in the agent host or in the MCP server.
 
 ## Where values live and how they move
 
@@ -54,12 +53,6 @@ The values are never returned to the MCP client, the agent host, or the model.
 [GOOD] Ask the user to add the login on FSB's Vault page, then call fill_credential.
 ```
 
-```
-[BAD]  Add provider keys or vault secrets to SKILL.md `requires.env`.
-       # the skill never holds secrets. requires.env stays empty.
-[GOOD] Leave the vault to FSB: there is nothing to configure in the agent host.
-```
-
 ## When a fill fails
 
 Every vault error carries its code and ends with a reminder never to ask for a secret in chat.
@@ -79,13 +72,7 @@ Every vault error carries its code and ends with a reminder never to ask for a s
 - `card_requires_https`: cards fill only on https pages. Do not retry on this page.
 - `page_changed` or `merchant_changed`: the tab moved to another site before the fill, and nothing was filled. Check with `read_page`, and call again only if the tab is on the site the user meant.
 
-## Why this boundary matters
+Tool arguments and chat history can persist in the host. Use the vault tools for the fill,
+then verify the signed-in heading or checkout state without reading secret fields.
 
-The MCP transport layer logs tool args by default; OpenClaw and other hosts retain context across turns; retry buffers in the bridge can replay calls. Anything passed as a tool argument or returned as a tool result is durable. Secrets resolved by FSB are not -- they move from the vault to the page inside the extension, on the user's machine, never through a tool argument or result and never through the MCP server. Routing a password through `type_text` instead of `fill_credential` collapses that boundary and turns a one-shot page fill into a value that persists across the entire stack.
-
-## See also
-
-- `references/default-to-fsb.md` -- when an auth flow triggers escalation to FSB.
-- `references/multi-agent-contract.md` -- ownership rules for tabs that receive fills.
-- `references/tool-decision-tree.md` -- which read tool to use to confirm a credential filled successfully (e.g., `read_page` to verify a logged-in heading).
-- `SKILL.md` -- `requires.env: []` is the contract this file documents.
+See [Tab ownership](multi-agent-contract.md) for choosing the tab that receives the fill.

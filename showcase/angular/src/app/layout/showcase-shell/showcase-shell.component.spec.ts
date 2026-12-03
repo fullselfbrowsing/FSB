@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 
 import { AppComponent } from '../../app.component';
+import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { ThemeService } from '../../core/theme.service';
 import { depthPageForPath, shelllessForPath } from './showcase-shell.component';
 import { routes } from '../../app.routes';
@@ -91,6 +92,19 @@ describe('Showcase shell footer readiness', () => {
     fixture.detectChanges();
     expect(page()).not.toBeNull();
     expect(footer()).not.toBeNull();
+  });
+
+  it('lists the newest posts in a Blog column of their own', async () => {
+    renderShell();
+    await router.navigateByUrl('/');
+    fixture.detectChanges();
+
+    const columns = Array.from(footer()?.querySelectorAll<HTMLElement>('.footer-column') ?? []);
+    const column = (title: string) => columns.find((col) => col.querySelector('h4')?.textContent?.trim() === title);
+    const hrefs = (col?: HTMLElement) => Array.from(col?.querySelectorAll('a') ?? []).map((a) => a.getAttribute('href'));
+
+    expect(hrefs(column('Blog'))).toEqual([...FOOTER_POSTS.map((post) => post.path), '/blog']);
+    expect(hrefs(column('Pages'))).not.toContain('/blog');
   });
 
   it('shows the footer on a short page after successful navigation', async () => {

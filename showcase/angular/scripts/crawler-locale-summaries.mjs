@@ -1,8 +1,6 @@
-const MARKETING_PAGES = [
-  { id: 'home', route: '' },
-  { id: 'about', route: '/about' },
-  { id: 'support', route: '/support' },
-];
+import { readFileSync } from 'node:fs';
+
+export const PUBLIC_PAGES = JSON.parse(readFileSync(new URL('./public-pages.json', import.meta.url), 'utf8'));
 
 function decodeXml(value) {
   return value.replace(/&(amp|lt|gt|quot|apos|#\d+|#x[\da-f]+);/gi, (_, entity) => {
@@ -42,12 +40,14 @@ function escapeMarkdown(value) {
 /** Build discovery summaries from the same catalogs as the localized page heads. */
 export function buildLocalizedMarketingIndex({ locales, subpaths, sourceLocale, host, catalogForLocale }) {
   const sourceMessages = messages(catalogForLocale(sourceLocale));
-  const lines = ['## Localized marketing pages', ''];
+  const compact = ['## Localized marketing pages', ''];
+  const full = [...compact];
   for (const locale of locales) {
     if (subpaths[locale] === undefined) throw new Error(`Missing crawler locale subpath: ${locale}`);
     const localeMessages = locale === sourceLocale ? sourceMessages : messages(catalogForLocale(locale));
-    lines.push(`### ${locale}`, '');
-    for (const page of MARKETING_PAGES) {
+    compact.push(`### ${locale}`, '');
+    full.push(`### ${locale}`, '');
+    for (const page of PUBLIC_PAGES) {
       const copy = ['title', 'description'].map(field => {
         const id = `${page.id}.meta.${field}`;
         const source = plainText(sourceMessages.get(id)?.source, sourceLocale, id);
@@ -61,9 +61,12 @@ export function buildLocalizedMarketingIndex({ locales, subpaths, sourceLocale, 
       });
       const prefix = subpaths[locale] ? `/${subpaths[locale]}` : '';
       const url = `${host}${prefix}${page.route}`;
-      lines.push(`- [${escapeMarkdown(copy[0])}](${url}): ${escapeMarkdown(copy[1])}`);
+      const link = `- [${escapeMarkdown(copy[0])}](${url})`;
+      compact.push(link);
+      full.push(`${link}: ${escapeMarkdown(copy[1])}`);
     }
-    lines.push('');
+    compact.push('');
+    full.push('');
   }
-  return lines.join('\n');
+  return { compact: compact.join('\n'), full: full.join('\n') };
 }

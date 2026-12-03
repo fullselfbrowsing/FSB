@@ -1,3 +1,4 @@
+import { claudeBundleInUse, isClaudeFsbServer } from './claude-skill.js';
 import { readFile, writeFile, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -442,7 +443,7 @@ function claudeCodeConfigPath(
   return join(configDir || homeDirectory, '.claude.json');
 }
 
-function hasClaudeCodeEntry(raw: string, serverName: string): boolean {
+function hasClaudeCodeEntry(raw: string): boolean {
   const data: unknown = JSON.parse(raw);
   if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
   const hasServer = (scope: unknown): boolean => {
@@ -451,7 +452,7 @@ function hasClaudeCodeEntry(raw: string, serverName: string): boolean {
     return Boolean(servers)
       && typeof servers === 'object'
       && !Array.isArray(servers)
-      && (servers as Record<string, unknown>)[serverName] !== undefined;
+      && Object.entries(servers as Record<string, unknown>).some(([key, entry]) => isClaudeFsbServer(key, entry));
   };
   if (hasServer(data)) return true;
   const projects = (data as Record<string, unknown>).projects;
@@ -500,11 +501,20 @@ export async function isFsbConfiguredAnywhere(
     }
     if (platform.installMode === 'cli') {
       const configPath = claudeCodeConfigPath(homeDirectory, environment);
+      try {
+        if (claudeBundleInUse(environment)) {
+          findings.push({ platformKey: key, label: platform.displayName, path: null, state: 'configured' });
+          continue;
+        }
+      } catch {
+        findings.push({ platformKey: key, label: platform.displayName, path: null, state: 'unreadable' });
+        continue;
+      }
       const read = await readConfigText(configPath);
       if (read.kind === 'text') {
         let state: FsbClientFinding['state'] | null;
         try {
-          state = hasClaudeCodeEntry(read.text, FSB_SERVER_NAME) ? 'configured' : null;
+          state = hasClaudeCodeEntry(read.text) ? 'configured' : null;
         } catch {
           state = 'unreadable';
         }

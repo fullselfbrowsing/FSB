@@ -428,6 +428,13 @@
             <a routerLink="/support" i18n="@@concierge.footer.pages.support">Support</a>
           </div>
           <div class="footer-column">
+            <h4 i18n="@@shell.footer.col.blog.title">Blog</h4>
+            @for (post of footerPosts; track post.path) {
+              <a [routerLink]="post.path">{{ post.shortLabel() }}</a>
+            }
+            <a routerLink="/blog" i18n="@@shell.footer.blog.all">All posts</a>
+          </div>
+          <div class="footer-column">
             <h4 i18n="@@concierge.footer.project.title">Project</h4>
             <a href="https://github.com/fullselfbrowsing/FSB" target="_blank" rel="noopener" i18n="@@concierge.footer.project.github" [attr.translate]="'no'">GitHub</a>
             <a href="https://github.com/fullselfbrowsing/FSB/issues" target="_blank" rel="noopener" i18n="@@concierge.footer.project.issues" [attr.translate]="'no'">Issues</a>

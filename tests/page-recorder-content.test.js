@@ -151,6 +151,10 @@ test('starts capture with cssom styles, masking, and FSB overlays skipped', asyn
   assert.equal(config.styleMode, 'cssom');
   assert.equal(config.maskInputs, true);
   assert.equal(typeof config.maskInputFn, 'function');
+  // Recording-sized limits: the kit's relay defaults would drop whole
+  // stylesheets from any snapshot over about 819 KiB.
+  assert.equal(config.snapshotBudgetBytes, 4 * 1024 * 1024);
+  assert.equal(config.messageLimitBytes, 8 * 1024 * 1024);
   const overlay = { closest: (selector) => (selector === '[data-fsb-overlay]' ? {} : null) };
   const pageNode = { closest: () => null };
   assert.equal(config.skipElement(overlay), true);
@@ -248,6 +252,33 @@ test('heavy first snapshots turn keyframes off; huge ones fall back to markers o
   assert.equal(port.posted.filter((m) => m.type === 'batch').length, 0, 'the oversized snapshot never leaves the page');
   assert.ok(port.posted.some((m) => m.type === 'marker' && m.kind === 'gap' && m.data.reason === 'snapshot-too-large'));
   assert.equal(huge.sandbox.__fsbPageRecorder._state.markersOnly, true);
+});
+
+test('a burst of changes after a small snapshot is not taken for a page too large to record', async () => {
+  const { sandbox, log } = createSandbox();
+  log.ports[0].deliver(startConfig({ limits: { batchMs: 5, markersOnlySnapshotBytes: 1000 } }));
+  await tick(20);
+  // The kit snapshots again mid-stream; the changes that follow within the
+  // chunk window share that keyframe chunk.
+  log.recorder.transport.send('ext:dom-snapshot', { html: '<p>small</p>', streamSessionId: 's9', snapshotId: 9 });
+  log.capture.emitMutations([{ op: 'text', nid: '1', text: 'z'.repeat(5000) }]);
+  log.recorder.flush();
+  await tick(20);
+  assert.equal(sandbox.__fsbPageRecorder._state.markersOnly, false, 'the recording keeps going');
+  const chunks = log.ports[0].posted.filter((m) => m.type === 'batch').flatMap((batch) => batch.chunks);
+  assert.ok(chunks.some((chunk) => chunk.keyframe && chunk.events.length === 2), 'the keyframe chunk and its burst are recorded');
+  assert.ok(!log.ports[0].posted.some((m) => m.type === 'marker' && m.kind === 'gap'), 'no gap is marked');
+});
+
+test('a snapshot the capture kit had to empty falls back to markers only', async () => {
+  const { sandbox, log } = createSandbox();
+  log.ports[0].deliver(startConfig());
+  await tick(20);
+  log.recorder.transport.send('ext:dom-snapshot', { html: '', nodeIds: [], truncated: true, streamSessionId: 's9', snapshotId: 9 });
+  log.recorder.flush();
+  await tick(20);
+  assert.equal(sandbox.__fsbPageRecorder._state.markersOnly, true);
+  assert.ok(log.ports[0].posted.some((m) => m.type === 'marker' && m.kind === 'gap' && m.data.reason === 'snapshot-too-large'));
 });
 
 test('reconnects after a service-worker restart and resends unacked batches', async () => {

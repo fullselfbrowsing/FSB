@@ -82,11 +82,176 @@
     STYLE_SOURCE: "style-source"
   };
   var BODY_NID = "body";
+  var PARSER_SAFE_TAG = "ps-node";
+  var PARSER_SAFE_TAG_ATTR = "data-ps-tag";
   function createStreamSessionId(nowMs, rand) {
     return "stream_" + nowMs.toString(36) + "_" + rand;
   }
 
   // node_modules/@full-self-browsing/phantom-stream/src/capture/index.js
+  var STYLE_FULL_RECONCILE_MS = 2e3;
+  var PARSER_SAFE_HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+  var PARSER_SAFE_SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+  var PARSER_SAFE_MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
+  var PARSER_SAFE_SAME_TAG = { button: true, a: true, form: true, nobr: true };
+  var PARSER_SAFE_BLOCK_CLOSERS = {
+    address: true,
+    article: true,
+    aside: true,
+    blockquote: true,
+    center: true,
+    details: true,
+    dialog: true,
+    dir: true,
+    div: true,
+    dl: true,
+    fieldset: true,
+    figcaption: true,
+    figure: true,
+    footer: true,
+    header: true,
+    hgroup: true,
+    main: true,
+    menu: true,
+    nav: true,
+    ol: true,
+    p: true,
+    search: true,
+    section: true,
+    summary: true,
+    ul: true,
+    h1: true,
+    h2: true,
+    h3: true,
+    h4: true,
+    h5: true,
+    h6: true,
+    pre: true,
+    listing: true,
+    form: true,
+    plaintext: true,
+    xmp: true,
+    table: true,
+    hr: true,
+    li: true,
+    dd: true,
+    dt: true
+  };
+  var PARSER_SAFE_HEADINGS = { h1: true, h2: true, h3: true, h4: true, h5: true, h6: true };
+  var PARSER_SAFE_SPECIAL = {
+    address: true,
+    applet: true,
+    area: true,
+    article: true,
+    aside: true,
+    base: true,
+    basefont: true,
+    bgsound: true,
+    blockquote: true,
+    body: true,
+    br: true,
+    button: true,
+    caption: true,
+    center: true,
+    col: true,
+    colgroup: true,
+    dd: true,
+    details: true,
+    dir: true,
+    div: true,
+    dl: true,
+    dt: true,
+    embed: true,
+    fieldset: true,
+    figcaption: true,
+    figure: true,
+    footer: true,
+    form: true,
+    frame: true,
+    frameset: true,
+    h1: true,
+    h2: true,
+    h3: true,
+    h4: true,
+    h5: true,
+    h6: true,
+    head: true,
+    header: true,
+    hgroup: true,
+    hr: true,
+    html: true,
+    iframe: true,
+    img: true,
+    input: true,
+    keygen: true,
+    li: true,
+    link: true,
+    listing: true,
+    main: true,
+    marquee: true,
+    menu: true,
+    meta: true,
+    nav: true,
+    noembed: true,
+    noframes: true,
+    noscript: true,
+    object: true,
+    ol: true,
+    p: true,
+    param: true,
+    plaintext: true,
+    pre: true,
+    script: true,
+    search: true,
+    section: true,
+    select: true,
+    source: true,
+    style: true,
+    summary: true,
+    table: true,
+    tbody: true,
+    td: true,
+    template: true,
+    textarea: true,
+    tfoot: true,
+    th: true,
+    thead: true,
+    title: true,
+    tr: true,
+    track: true,
+    ul: true,
+    wbr: true,
+    xmp: true
+  };
+  var PARSER_SAFE_LIST_WALK_EXEMPT = { address: true, div: true, p: true };
+  var PARSER_SAFE_LI = { li: true };
+  var PARSER_SAFE_DD_DT = { dd: true, dt: true };
+  var PARSER_SAFE_SVG_INTEGRATION_POINTS = { foreignObject: true, desc: true, title: true };
+  var PARSER_SAFE_MATHML_INTEGRATION_POINTS = { mi: true, mo: true, mn: true, ms: true, mtext: true, "annotation-xml": true };
+  var PARSER_SAFE_SELECT_CONTENT = { option: true, optgroup: true, hr: true, script: true, template: true };
+  var PARSER_SAFE_TEXT_ONLY = { textarea: true, xmp: true, plaintext: true };
+  var PARSER_SAFE_VOID = { img: true, input: true, br: true, hr: true, wbr: true, area: true, col: true, source: true, track: true };
+  var PARSER_SAFE_TABLE_PARTS = { caption: true, colgroup: true, col: true, thead: true, tbody: true, tfoot: true, tr: true, td: true, th: true };
+  var PARSER_SAFE_TABLE_CHILDREN = { caption: true, colgroup: true, thead: true, tbody: true, tfoot: true, script: true, template: true, style: true };
+  var PARSER_SAFE_VALID_PARENTS = {
+    caption: { table: true },
+    colgroup: { table: true },
+    thead: { table: true },
+    tbody: { table: true },
+    tfoot: { table: true },
+    tr: { thead: true, tbody: true, tfoot: true },
+    td: { tr: true },
+    th: { tr: true },
+    col: { colgroup: true }
+  };
+  var PARSER_SAFE_PART_CHILDREN = {
+    thead: { tr: true, script: true, template: true },
+    tbody: { tr: true, script: true, template: true },
+    tfoot: { tr: true, script: true, template: true },
+    tr: { td: true, th: true, script: true, template: true },
+    colgroup: { col: true, template: true }
+  };
+  var PARSER_SAFE_SHELL = { html: true, head: true, body: true, frameset: true };
   var URL_ATTRS = ["src", "href", "action", "poster", "data"];
   var STYLE_DEFAULTS = {
     "display": "block",
@@ -428,6 +593,12 @@
     };
     var styleMode = cfg.styleMode === "cssom" ? "cssom" : "computed";
     var fetchStylesheet = typeof cfg.fetchStylesheet === "function" ? cfg.fetchStylesheet : null;
+    function positiveFiniteOption(value) {
+      return typeof value === "number" && isFinite(value) && value > 0 ? value : null;
+    }
+    var messageLimitBytes = positiveFiniteOption(cfg.messageLimitBytes) || RELAY_PER_MESSAGE_LIMIT_BYTES;
+    var snapshotBudgetBytes = positiveFiniteOption(cfg.snapshotBudgetBytes) || Math.floor(messageLimitBytes * SNAPSHOT_BUDGET_FRACTION);
+    snapshotBudgetBytes = Math.min(snapshotBudgetBytes, messageLimitBytes);
     var maskInputs = cfg.maskInputs === true;
     var maskTextFn = typeof cfg.maskTextFn === "function" ? cfg.maskTextFn : null;
     var maskInputFn = typeof cfg.maskInputFn === "function" ? cfg.maskInputFn : null;
@@ -516,6 +687,11 @@
     var styleSourceRegistry = /* @__PURE__ */ new Map();
     var styleOwnerToSourceKey = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
     var styleScopeRoots = /* @__PURE__ */ new Map();
+    var styleSourceFingerprints = /* @__PURE__ */ new Map();
+    var styleScopeSignatures = /* @__PURE__ */ new Map();
+    var styleSheetIdentities = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
+    var nextStyleSheetIdentity = 1;
+    var lastFullStyleReconcileAt = 0;
     var nativeCssStyleSheetMethods = null;
     var flushingMutations = false;
     var sanitizeCounters = {
@@ -551,6 +727,10 @@
       styleSourceRegistry.clear();
       styleScopeRoots.clear();
       styleOwnerToSourceKey = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
+      styleSourceFingerprints.clear();
+      styleScopeSignatures.clear();
+      styleSheetIdentities = typeof WeakMap === "function" ? /* @__PURE__ */ new WeakMap() : null;
+      lastFullStyleReconcileAt = 0;
     }
     function getCurrentStreamMetadata() {
       return {
@@ -723,6 +903,7 @@
         cloneToNid
       });
       if (subtreeResult && subtreeResult.drop) return null;
+      neutralizeParserHostileNesting(container, cloneToNid, { rootContext: "container" });
       var shadowPayload = {
         hostNid: String(hostNid),
         mode: "open",
@@ -936,6 +1117,28 @@
         approxCssBytes
       };
     }
+    function fnv1a32(text) {
+      var str = String(text || "");
+      var hash = 2166136261;
+      for (var i = 0; i < str.length; i++) {
+        hash ^= str.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+      return (hash >>> 0).toString(16);
+    }
+    function styleSourceFingerprint(source) {
+      var s = source || {};
+      var cssText = String(s.cssText || "");
+      return [
+        s.ownerKind || "",
+        s.order,
+        s.href || "",
+        s.media || "",
+        s.disabled ? 1 : 0,
+        cssText.length,
+        fnv1a32(cssText)
+      ].join("|");
+    }
     function safeStylesheetHref(href, doc) {
       if (!href) return "";
       var resolved = absolutifyUrl(String(href), doc);
@@ -1016,6 +1219,43 @@
         entries.push({ sheet: adoptedSheet, ownerNode: null, adopted: true });
       }
       return entries;
+    }
+    function styleSheetIdentity(sheet) {
+      if (!sheet || !styleSheetIdentities) return 0;
+      var identity = styleSheetIdentities.get(sheet);
+      if (!identity) {
+        identity = nextStyleSheetIdentity++;
+        styleSheetIdentities.set(sheet, identity);
+      }
+      return identity;
+    }
+    function styleScopeSignature(doc, root) {
+      var entries = styleSheetEntriesForScope(doc, root);
+      var parts = [];
+      for (var i = 0; i < entries.length; i++) {
+        var entry = entries[i] || {};
+        var sheet = entry.sheet || null;
+        var ownerNode = entry.ownerNode || null;
+        var ruleCount = -1;
+        try {
+          ruleCount = sheet && sheet.cssRules ? sheet.cssRules.length : -1;
+        } catch (err) {
+          ruleCount = -1;
+        }
+        var rawHref = "";
+        if (ownerNode && typeof ownerNode.getAttribute === "function") {
+          rawHref = ownerNode.getAttribute("href") || "";
+        }
+        if (!rawHref && sheet && sheet.href) rawHref = String(sheet.href);
+        parts.push([
+          styleSheetIdentity(sheet),
+          ruleCount,
+          styleOwnerDisabled(ownerNode, sheet) ? 1 : 0,
+          styleOwnerMedia(ownerNode, sheet),
+          rawHref
+        ].join(","));
+      }
+      return parts.join(";");
     }
     function sourceFromStyleSheetEntry(entry, scope, order, doc, root) {
       var e = entry || {};
@@ -1131,12 +1371,18 @@
       if (!sourceId) return;
       var safeSource = null;
       if (action !== "remove") {
+        var fingerprint = styleSourceFingerprint(source);
+        if (styleSourceFingerprints.get(sourceId) === fingerprint) return;
         safeSource = Object.assign({}, source, {
           sourceId,
           scope: cloneStyleScope(scope || source.scope),
           cssText: sanitizeCssTextForSource(source.cssText || "")
         });
         safeSource.approxBytes = wireByteLength(safeSource.cssText || "");
+        styleSourceFingerprints.set(sourceId, fingerprint);
+      } else {
+        if (!styleSourceFingerprints.has(sourceId)) return;
+        styleSourceFingerprints.delete(sourceId);
       }
       pendingStyleSourceChanges.set(sourceId, {
         op: DIFF_OP.STYLE_SOURCE,
@@ -1192,12 +1438,50 @@
           scope: entry ? entry.scope : cloneStyleScope(scope)
         }, entry ? entry.scope : scope, reason || "cssom-style-source-stale");
       });
+      styleScopeSignatures.set(scopeKey, styleScopeSignature(docForScope, rootForScope));
+    }
+    function resolveStyleScopeForOwner(owner) {
+      if (!owner) return null;
+      var match = null;
+      var node = owner.nodeType ? owner : owner.ownerNode;
+      if (node) {
+        var rootNode = null;
+        try {
+          rootNode = typeof node.getRootNode === "function" ? node.getRootNode() : null;
+        } catch (err) {
+          rootNode = null;
+        }
+        if (!rootNode) return null;
+        styleScopeRoots.forEach(function(info) {
+          if (!match && info && info.root === rootNode) match = info;
+        });
+        if (!match) {
+          styleScopeRoots.forEach(function(info) {
+            if (!match && info && info.doc === rootNode) match = info;
+          });
+        }
+        return match;
+      }
+      styleScopeRoots.forEach(function(info) {
+        if (match || !info || !info.root) return;
+        try {
+          var adopted = info.root.adoptedStyleSheets;
+          if (adopted && Array.prototype.indexOf.call(adopted, owner) !== -1) match = info;
+        } catch (err) {
+        }
+      });
+      return match;
     }
     function markStyleOwnerDirty(owner, reason) {
       if (styleMode !== "cssom") return;
       var key = owner && styleOwnerToSourceKey ? styleOwnerToSourceKey.get(owner) : "";
       var entry = key ? styleSourceRegistry.get(key) : null;
       if (!entry) {
+        var info = resolveStyleScopeForOwner(owner);
+        if (info) {
+          queueStyleScopeReplacement(info.scope, info.root, reason || "cssom-style-source-stale");
+          return;
+        }
         sendCssomFreshSnapshot("cssom-style-source-stale");
         return;
       }
@@ -1246,10 +1530,15 @@
       }
       nativeCssStyleSheetMethods = null;
     }
-    function reconcileAdoptedStyleSheetsForScope(root, scope) {
+    function reconcileAdoptedStyleSheetsForScope(root, scope, forceFull) {
       if (styleMode !== "cssom") return;
       try {
         if (root && root.adoptedStyleSheets) {
+          if (!forceFull) {
+            var info = styleScopeRoots.get(styleScopeKey(scope)) || {};
+            var signature = styleScopeSignature(info.doc || root.ownerDocument || document, root);
+            if (styleScopeSignatures.get(styleScopeKey(scope)) === signature) return;
+          }
           queueStyleScopeReplacement(scope, root, "adoptedStyleSheets");
         }
       } catch (err) {
@@ -1258,9 +1547,63 @@
     }
     function reconcileAllKnownStyleScopes() {
       if (styleMode !== "cssom") return;
+      var now = Date.now();
+      var forceFull = now - lastFullStyleReconcileAt >= STYLE_FULL_RECONCILE_MS;
+      if (forceFull) lastFullStyleReconcileAt = now;
       styleScopeRoots.forEach(function(info) {
         if (!info || !info.root || !info.scope) return;
-        reconcileAdoptedStyleSheetsForScope(info.root, info.scope);
+        reconcileAdoptedStyleSheetsForScope(info.root, info.scope, forceFull);
+      });
+    }
+    function forEachEmittedStyleScope(payload, visit) {
+      var p = payload || {};
+      function visitSidecars(container) {
+        var shadowRoots = Array.isArray(container.shadowRoots) ? container.shadowRoots : [];
+        for (var s = 0; s < shadowRoots.length; s++) {
+          var shadow = shadowRoots[s] || {};
+          if (Array.isArray(shadow.styleSources)) {
+            visit({ kind: "shadow", hostNid: String(shadow.hostNid) }, shadow.styleSources, shadow.styleStrategy || null);
+          }
+        }
+        var frames = Array.isArray(container.frames) ? container.frames : [];
+        for (var f = 0; f < frames.length; f++) {
+          var frame = frames[f] || {};
+          if (Array.isArray(frame.styleSources)) {
+            visit({ kind: "frame", frameNid: String(frame.frameNid) }, frame.styleSources, frame.styleStrategy || null);
+          }
+          visitSidecars(frame);
+        }
+      }
+      if (Array.isArray(p.styleSources)) {
+        visit({ kind: "document" }, p.styleSources, p.styleStrategy || null);
+      }
+      visitSidecars(p);
+    }
+    function seedStyleSourceFingerprints(payload) {
+      if (styleMode !== "cssom") return;
+      styleSourceFingerprints.clear();
+      pendingStyleSourceChanges.clear();
+      forEachEmittedStyleScope(payload, function(scope, styleSources) {
+        for (var i = 0; i < styleSources.length; i++) {
+          var source = styleSources[i];
+          if (!source || !source.sourceId) continue;
+          styleSourceFingerprints.set(String(source.sourceId), styleSourceFingerprint(source));
+        }
+      });
+      styleScopeSignatures.clear();
+      styleScopeRoots.forEach(function(info, scopeKey) {
+        if (!info || !info.root) return;
+        styleScopeSignatures.set(scopeKey, styleScopeSignature(info.doc || document, info.root));
+      });
+      lastFullStyleReconcileAt = Date.now();
+    }
+    function healPrunedStyleScopes(payload) {
+      if (styleMode !== "cssom") return;
+      forEachEmittedStyleScope(payload, function(scope, styleSources, styleStrategy) {
+        if (!styleStrategy) return;
+        if (styleSources.length < styleStrategy.sourceCount) {
+          queueStyleScopeReplacement(scope, null, "snapshot-style-pruned");
+        }
       });
     }
     function sendCssomFreshSnapshot(reason) {
@@ -1268,7 +1611,10 @@
       logger.warn("[DOM Stream] cssom resnapshot", {
         reason: reason || "cssom-style-source-stale"
       });
-      safeSend(STREAM.SNAPSHOT, serializeDOM());
+      var snapshot = serializeDOM();
+      safeSend(STREAM.SNAPSHOT, snapshot);
+      seedStyleSourceFingerprints(snapshot);
+      healPrunedStyleScopes(snapshot);
     }
     function prepareFrameDocumentClone(frameDoc, bodyClone, cloneToNid) {
       var liveDescendants = frameDoc.body && frameDoc.body.querySelectorAll ? frameDoc.body.querySelectorAll("*") : [];
@@ -1361,6 +1707,7 @@
         cloneToNid
       });
       if (subtreeResult && subtreeResult.drop) return null;
+      neutralizeParserHostileNesting(bodyClone, cloneToNid, { rootContext: "container" });
       var nodeIds = buildNodeIdSidecar(bodyClone, cloneToNid, false);
       var frameShadowRoots = collectShadowRootPayloads(frameDoc.body, nodeIds);
       var nestedFrames = collectFramePayloads(frameDoc.body, cloneToNid);
@@ -2069,6 +2416,169 @@
       cloneToNid.set(placeholder, nid);
       return placeholder;
     }
+    function neutralizeParserHostileNesting(root, cloneToNid, options) {
+      if (!root || typeof root.querySelectorAll !== "function") return root;
+      var opts = options || {};
+      var fragment = opts.rootContext === "fragment";
+      var evaluated = fragment ? [root] : [];
+      var descendants = root.querySelectorAll("*");
+      for (var d = 0; d < descendants.length; d++) evaluated.push(descendants[d]);
+      function scopedParent(el2) {
+        if (!el2 || el2 === root) return null;
+        var parent = el2.parentElement;
+        if (!parent) return null;
+        if (parent === root) return fragment ? root : null;
+        return parent;
+      }
+      function isHtmlIn(el2, names) {
+        return !!(el2 && el2.namespaceURI === PARSER_SAFE_HTML_NAMESPACE && names && names[el2.localName] === true);
+      }
+      function isHtmlTag(el2, tag2) {
+        return !!(el2 && el2.namespaceURI === PARSER_SAFE_HTML_NAMESPACE && el2.localName === tag2);
+      }
+      function hasNonWhitespaceText(el2) {
+        for (var n = el2.firstChild; n; n = n.nextSibling) {
+          if (n.nodeType === Node.TEXT_NODE && /[^ \t\n\f\r]/.test(n.data)) return true;
+        }
+        return false;
+      }
+      function stopsListWalk(el2) {
+        if (el2.namespaceURI === PARSER_SAFE_HTML_NAMESPACE) {
+          return PARSER_SAFE_SPECIAL[el2.localName] === true && PARSER_SAFE_LIST_WALK_EXEMPT[el2.localName] !== true;
+        }
+        if (el2.namespaceURI === PARSER_SAFE_SVG_NAMESPACE) return PARSER_SAFE_SVG_INTEGRATION_POINTS[el2.localName] === true;
+        if (el2.namespaceURI === PARSER_SAFE_MATHML_NAMESPACE) return PARSER_SAFE_MATHML_INTEGRATION_POINTS[el2.localName] === true;
+        return false;
+      }
+      var marked = /* @__PURE__ */ new Set();
+      var renames = [];
+      function mark(el2) {
+        if (marked.has(el2)) return;
+        marked.add(el2);
+        renames.push(el2);
+      }
+      function markTablePartsUnder(node) {
+        for (var c = node.firstElementChild; c; c = c.nextElementSibling) {
+          if (isHtmlTag(c, "table")) continue;
+          if (isHtmlIn(c, PARSER_SAFE_TABLE_PARTS)) mark(c);
+          markTablePartsUnder(c);
+        }
+      }
+      function markTable(start2) {
+        mark(start2);
+        markTablePartsUnder(start2);
+      }
+      for (var s = 0; s < evaluated.length; s++) {
+        if (evaluated[s].localName === PARSER_SAFE_TAG) evaluated[s].removeAttribute(PARSER_SAFE_TAG_ATTR);
+      }
+      for (var e = 0; e < evaluated.length; e++) {
+        var el = evaluated[e];
+        if (el.namespaceURI !== PARSER_SAFE_HTML_NAMESPACE) continue;
+        var tag = el.localName;
+        var p = null;
+        if (PARSER_SAFE_SAME_TAG[tag] === true) {
+          for (p = scopedParent(el); p; p = scopedParent(p)) {
+            if (isHtmlTag(p, tag)) {
+              mark(el);
+              break;
+            }
+          }
+        }
+        if (PARSER_SAFE_BLOCK_CLOSERS[tag] === true) {
+          for (p = scopedParent(el); p; p = scopedParent(p)) {
+            if (isHtmlTag(p, "p")) mark(p);
+          }
+        }
+        if (PARSER_SAFE_HEADINGS[tag] === true && isHtmlIn(scopedParent(el), PARSER_SAFE_HEADINGS)) mark(el);
+        if (tag === "li" || tag === "dd" || tag === "dt") {
+          var listMatch = tag === "li" ? PARSER_SAFE_LI : PARSER_SAFE_DD_DT;
+          for (p = scopedParent(el); p; p = scopedParent(p)) {
+            if (isHtmlIn(p, listMatch)) {
+              mark(el);
+              break;
+            }
+            if (stopsListWalk(p)) break;
+          }
+        }
+        if ((tag === "option" || tag === "optgroup") && isHtmlTag(scopedParent(el), "option")) mark(el);
+        if (tag === "optgroup" && isHtmlTag(scopedParent(el), "optgroup")) mark(el);
+        if (tag === "select") {
+          var selectDescendants = el.querySelectorAll("*");
+          for (var sd = 0; sd < selectDescendants.length; sd++) {
+            if (!isHtmlIn(selectDescendants[sd], PARSER_SAFE_SELECT_CONTENT)) {
+              mark(el);
+              break;
+            }
+          }
+        }
+        if (PARSER_SAFE_TEXT_ONLY[tag] === true && el.firstElementChild) mark(el);
+        if (PARSER_SAFE_VOID[tag] === true && el.firstChild) mark(el);
+        if (PARSER_SAFE_SHELL[tag] === true && el !== root) mark(el);
+        if (tag === "table") {
+          var badTable = hasNonWhitespaceText(el);
+          for (var tc = el.firstElementChild; tc && !badTable; tc = tc.nextElementSibling) {
+            if (isHtmlIn(tc, PARSER_SAFE_TABLE_CHILDREN)) continue;
+            if (isHtmlTag(tc, "input") && String(tc.getAttribute("type") || "").toLowerCase() === "hidden") continue;
+            badTable = true;
+          }
+          if (badTable) markTable(el);
+        }
+        if (PARSER_SAFE_TABLE_PARTS[tag] === true) {
+          var partParent = scopedParent(el);
+          if (!(fragment && el === root) && !isHtmlIn(partParent, PARSER_SAFE_VALID_PARENTS[tag])) {
+            markTable(el);
+          }
+          var allowedChildren = PARSER_SAFE_PART_CHILDREN[tag];
+          if (allowedChildren) {
+            var badPart = hasNonWhitespaceText(el);
+            for (var pc = el.firstElementChild; pc && !badPart; pc = pc.nextElementSibling) {
+              if (!isHtmlIn(pc, allowedChildren)) badPart = true;
+            }
+            if (badPart) {
+              var top = el;
+              for (p = partParent; p; p = scopedParent(p)) {
+                if (isHtmlTag(p, "table")) {
+                  top = p;
+                  break;
+                }
+                if (isHtmlIn(p, PARSER_SAFE_TABLE_PARTS)) top = p;
+                else break;
+              }
+              markTable(top);
+            }
+          }
+        }
+      }
+      var result = root;
+      for (var r = 0; r < renames.length; r++) {
+        var original = renames[r];
+        var placeholder = (original.ownerDocument || document).createElement(PARSER_SAFE_TAG);
+        placeholder.setAttribute(PARSER_SAFE_TAG_ATTR, String(original.localName).toLowerCase());
+        var attrs = original.attributes;
+        for (var at = 0; at < attrs.length; at++) {
+          if (String(attrs[at].name).toLowerCase() === PARSER_SAFE_TAG_ATTR) continue;
+          try {
+            placeholder.setAttribute(attrs[at].name, attrs[at].value);
+          } catch (err) {
+            try {
+              placeholder.setAttributeNode(attrs[at].cloneNode(true));
+            } catch (err2) {
+            }
+          }
+        }
+        while (original.firstChild) placeholder.appendChild(original.firstChild);
+        if (original.parentNode) {
+          original.parentNode.replaceChild(placeholder, original);
+        } else {
+          result = placeholder;
+        }
+        if (cloneToNid && cloneToNid.has(original)) {
+          cloneToNid.set(placeholder, cloneToNid.get(original));
+          cloneToNid.delete(original);
+        }
+      }
+      return result;
+    }
     function utf8ByteLength(text) {
       var str = String(text || "");
       var bytes = 0;
@@ -2152,7 +2662,7 @@
           frames: keptFrames
         }));
       }
-      while (currentWireLength() > SNAPSHOT_BUDGET_BYTES && (keptShadowRoots.length || keptFrames.length)) {
+      while (currentWireLength() > snapshotBudgetBytes && (keptShadowRoots.length || keptFrames.length)) {
         var largestKind = "";
         var largestIndex = -1;
         var largestLength = -1;
@@ -2219,45 +2729,45 @@
       if (Array.isArray(next.media)) {
         next.media = next.media.slice();
       }
-      while (wireByteLength(next) > SNAPSHOT_BUDGET_BYTES && next.inlineStyles.length) {
+      while (wireByteLength(next) > snapshotBudgetBytes && next.inlineStyles.length) {
         next.inlineStyles.pop();
         markSnapshotPayloadTruncated(next);
       }
-      while (wireByteLength(next) > SNAPSHOT_BUDGET_BYTES && next.stylesheets.length) {
+      while (wireByteLength(next) > snapshotBudgetBytes && next.stylesheets.length) {
         next.stylesheets.pop();
         markSnapshotPayloadTruncated(next);
       }
-      while (wireByteLength(next) > SNAPSHOT_BUDGET_BYTES && Array.isArray(next.styleSources) && next.styleSources.length) {
+      while (wireByteLength(next) > snapshotBudgetBytes && Array.isArray(next.styleSources) && next.styleSources.length) {
         next.styleSources.pop();
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > SNAPSHOT_BUDGET_BYTES && next.htmlStyle) {
+      if (wireByteLength(next) > snapshotBudgetBytes && next.htmlStyle) {
         next.htmlStyle = "";
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > SNAPSHOT_BUDGET_BYTES && next.bodyStyle) {
+      if (wireByteLength(next) > snapshotBudgetBytes && next.bodyStyle) {
         next.bodyStyle = "";
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > SNAPSHOT_BUDGET_BYTES && Object.keys(next.htmlAttrs).length) {
+      if (wireByteLength(next) > snapshotBudgetBytes && Object.keys(next.htmlAttrs).length) {
         next.htmlAttrs = {};
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > SNAPSHOT_BUDGET_BYTES && Object.keys(next.bodyAttrs).length) {
+      if (wireByteLength(next) > snapshotBudgetBytes && Object.keys(next.bodyAttrs).length) {
         next.bodyAttrs = {};
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > SNAPSHOT_BUDGET_BYTES && next.title) {
+      if (wireByteLength(next) > snapshotBudgetBytes && next.title) {
         next.title = "";
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > SNAPSHOT_BUDGET_BYTES && next.url) {
+      if (wireByteLength(next) > snapshotBudgetBytes && next.url) {
         next.url = "";
         markSnapshotPayloadTruncated(next);
       }
-      if (wireByteLength(next) > SNAPSHOT_BUDGET_BYTES && clone && cloneToNid) {
+      if (wireByteLength(next) > snapshotBudgetBytes && clone && cloneToNid) {
         var cloneEls = cloneElementsWithNodeIds(clone, cloneToNid);
-        for (var i = cloneEls.length - 1; i >= 0 && wireByteLength(next) > SNAPSHOT_BUDGET_BYTES; i--) {
+        for (var i = cloneEls.length - 1; i >= 0 && wireByteLength(next) > snapshotBudgetBytes; i--) {
           var nid = cloneToNid.get(cloneEls[i]);
           if (markCloneNidTruncated(clone, cloneToNid, nid, truncatedNodeIds)) {
             next.html = clone.innerHTML || "";
@@ -2270,7 +2780,7 @@
           }
         }
       }
-      if (wireByteLength(next) > RELAY_PER_MESSAGE_LIMIT_BYTES) {
+      if (wireByteLength(next) > messageLimitBytes) {
         next.html = "";
         next.nodeIds = [];
         next.shadowRoots = [];
@@ -2887,6 +3397,7 @@
           cloneToNid
         );
       }
+      neutralizeParserHostileNesting(clone, cloneToNid, { rootContext: "container" });
       var stylesheets = collectStylesheetsFrom(document);
       var inlineStyles = collectInlineStylesFrom(document);
       var documentCssom = styleMode === "cssom" ? collectCssomStyleSourcesForScope(document, { kind: "document" }, { root: document }) : null;
@@ -2914,7 +3425,7 @@
         }
       } catch (e) {
       }
-      if (wireByteLength(html) > SNAPSHOT_BUDGET_BYTES) {
+      if (wireByteLength(html) > snapshotBudgetBytes) {
         truncated = true;
         var viewportCutoff = window.innerHeight * TRUNCATION_VIEWPORT_MULTIPLIER;
         var cloneEls1 = cloneElementsWithNodeIds(clone, cloneToNid);
@@ -2931,9 +3442,9 @@
           }
         }
         html = clone.innerHTML;
-        if (wireByteLength(html) > SNAPSHOT_BUDGET_BYTES) {
+        if (wireByteLength(html) > snapshotBudgetBytes) {
           var cloneEls2 = cloneElementsWithNodeIds(clone, cloneToNid);
-          for (var u = cloneEls2.length - 1; u >= 0 && wireByteLength(clone.innerHTML) > SNAPSHOT_BUDGET_BYTES; u--) {
+          for (var u = cloneEls2.length - 1; u >= 0 && wireByteLength(clone.innerHTML) > snapshotBudgetBytes; u--) {
             var placeholder2 = replaceWithTruncatedPlaceholder(cloneEls2[u], cloneToNid);
             if (placeholder2) {
               var placeholderNid2 = cloneToNid.get(placeholder2);
@@ -3137,6 +3648,7 @@
         cloneToNid
       });
       if (subtreeResult && subtreeResult.drop) return null;
+      wireClone = neutralizeParserHostileNesting(wireClone, cloneToNid, { rootContext: "fragment" });
       var nodeIds = buildNodeIdSidecar(wireClone, cloneToNid, true);
       var shadowRoots = collectShadowRootPayloads(el, nodeIds);
       var frames = collectFramePayloads(el, cloneToNid);
@@ -3211,7 +3723,7 @@
         streamSessionId: streamSessionId || "",
         snapshotId: currentSnapshotId || 0
       }, result);
-      if (response.status === "ok" && wireByteLength(response) > RELAY_PER_MESSAGE_LIMIT_BYTES) {
+      if (response.status === "ok" && wireByteLength(response) > messageLimitBytes) {
         response = Object.assign({
           requestId: request && request.requestId != null ? String(request.requestId) : "",
           nid: request && request.nid != null ? String(request.nid) : "",
@@ -3492,13 +4004,13 @@
     }
     function boundMutationDiffForBudget(diff, options) {
       if (!diff) return null;
-      if (wireByteLength(mutationPayloadForBudget([diff], options)) <= RELAY_PER_MESSAGE_LIMIT_BYTES) return diff;
+      if (wireByteLength(mutationPayloadForBudget([diff], options)) <= messageLimitBytes) return diff;
       var bounded = null;
       if (diff.op === DIFF_OP.ADD) bounded = boundedAddPlaceholder(diff);
       if (diff.op === DIFF_OP.FRAME) bounded = boundedFramePlaceholder(diff);
       if (diff.op === DIFF_OP.SHADOW_ROOT) bounded = boundedShadowRootPlaceholder(diff);
       if (!bounded) return null;
-      return wireByteLength(mutationPayloadForBudget([bounded], options)) <= RELAY_PER_MESSAGE_LIMIT_BYTES ? bounded : null;
+      return wireByteLength(mutationPayloadForBudget([bounded], options)) <= messageLimitBytes ? bounded : null;
     }
     function sendMutationDiffs(diffs, options) {
       var chunk = [];
@@ -3514,14 +4026,14 @@
           continue;
         }
         var singlePayload = mutationPayloadForBudget([diff], options);
-        if (wireByteLength(singlePayload) > RELAY_PER_MESSAGE_LIMIT_BYTES) {
+        if (wireByteLength(singlePayload) > messageLimitBytes) {
           logger.warn("[DOM Stream] mutation diff dropped over budget", {
             op: diff && diff.op ? diff.op : ""
           });
           continue;
         }
         var nextChunk = chunk.concat([diff]);
-        if (chunk.length && wireByteLength(mutationPayloadForBudget(nextChunk, options)) > RELAY_PER_MESSAGE_LIMIT_BYTES) {
+        if (chunk.length && wireByteLength(mutationPayloadForBudget(nextChunk, options)) > messageLimitBytes) {
           safeSend(STREAM.MUTATIONS, mutationPayloadForBudget(chunk, options));
           chunk = [diff];
         } else {
@@ -3822,6 +4334,8 @@
       nextNodeId = 1;
       var snapshot = serializeDOM();
       safeSend(STREAM.SNAPSHOT, snapshot);
+      seedStyleSourceFingerprints(snapshot);
+      healPrunedStyleScopes(snapshot);
       startMutationStream();
       startValueCapture();
       startScrollTracker();

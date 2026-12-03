@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseCookieHeader } = require('./accept-language');
+const { parseCookieHeader, getQuerySuffix } = require('./accept-language');
 const {
   SOURCE_LOCALE,
   LOCALE_SUBPATHS,
@@ -59,7 +59,7 @@ function createLegacyHtmlRedirectHandler(redirects, options = {}) {
     );
     res.set('Cache-Control', 'private, no-store');
     res.vary('Cookie');
-    return res.redirect(302, target);
+    return res.redirect(302, target + getQuerySuffix(req));
   };
 }
 

@@ -4,6 +4,13 @@ import type { TaskQueue } from '../queue.js';
 import type { AgentScope } from '../agent-scope.js';
 import type { BrowserRefusal, BrowserRosterEntry, MCPMessageType } from '../types.js';
 import { browserKeyStems, resolveBrowser } from '../browser-routing.js';
+import {
+  defaultBrowserProfileFinder,
+  type BrowserProfileFinder,
+  type BrowserProfilePlace,
+  type BrowserProfileRosterEntry,
+  type OtherBrowserProfile,
+} from '../browser-profiles.js';
 import { mapFSBError } from '../errors.js';
 
 // One slow profile must not hold the whole list back for long: a browser that
@@ -14,8 +21,11 @@ const MAX_URL_LENGTH = 500;
 
 export const LIST_BROWSERS_DESCRIPTION =
   'List every browser FSB is running in on this machine: each Chrome profile that has the extension, other Chromium browsers '
-  + '(Edge, Brave, Arc), and Safari. Each entry gives the `browser` value that names it, its extension version, how many windows and tabs '
-  + 'it has open, and the tab in front there, which is how to tell one profile from another. '
+  + '(Edge, Brave, Arc), and Safari. Each entry gives the `browser` value that names it; the browser and profile as the browser shows them '
+  + '(`browserName` such as Chrome or Brave, `profileName`, and `profileDirectory`, which tells apart two profiles with the same name), '
+  + 'present when FSB can read them from the browser\'s own files on this machine, for Chrome, Edge, Brave and Chromium; its extension version; '
+  + 'how many windows and tabs it has open; and the tab in front there. '
+  + '`otherProfiles` lists profiles that have FSB installed but are not connected, and why. '
   + 'Call it before your first open_tab when the user names a browser or profile, or when the work belongs somewhere other than where you are. '
   + 'Then pass that `browser` value to open_tab, list_tabs or run_task: your later calls stay in that browser, and each agent chooses for itself, '
   + 'so several agents can work in different browsers and profiles at once. Read-only: it opens nothing and does not move you. '
@@ -89,10 +99,45 @@ function describeRefusal(refusal: BrowserRefusal): Record<string, unknown> {
   };
 }
 
+/** The browser and profile fields of an entry, or none when they could not be read. */
+function profileFields(place: BrowserProfilePlace | null | undefined): Record<string, unknown> {
+  return place
+    ? { browserName: place.browserName, profileName: place.profileName, profileDirectory: place.profileDirectory }
+    : {};
+}
+
+/** Where each attached Chromium browser is on disk. A lookup that fails only leaves names out. */
+async function placesOf(
+  profiles: BrowserProfileFinder,
+  roster: readonly BrowserProfileRosterEntry[],
+): Promise<(BrowserProfilePlace | null)[]> {
+  return Promise.all(roster.map(async (entry) => {
+    if (entry.kind !== 'chrome') return null;
+    try {
+      return await profiles.placeOf(entry.extensionId, entry.installInstanceId);
+    } catch {
+      return null;
+    }
+  }));
+}
+
+async function otherProfilesOf(
+  profiles: BrowserProfileFinder,
+  roster: readonly BrowserProfileRosterEntry[],
+): Promise<OtherBrowserProfile[]> {
+  try {
+    const others = await profiles.otherProfiles(roster);
+    return Array.isArray(others) ? others : [];
+  } catch {
+    return [];
+  }
+}
+
 /** The list_browsers result. Exported for the tests, which call it without a server. */
 export async function listBrowsers(
   bridge: WebSocketBridge,
   agentScope: AgentScope,
+  profiles: BrowserProfileFinder = defaultBrowserProfileFinder(),
 ): Promise<Record<string, unknown>> {
   const place = sessionPlace(agentScope);
   const roster = bridge.browserRoster;
@@ -103,6 +148,7 @@ export async function listBrowsers(
     // serves one Chromium browser and cannot be told which.
     const topology = bridge.topology;
     if (!topology.extensionConnected) {
+      const others = await otherProfilesOf(profiles, []);
       return {
         success: true,
         tool: 'list_browsers',
@@ -111,10 +157,18 @@ export async function listBrowsers(
         default: null,
         choice: false,
         hint: 'No browser is connected. Open a browser with the FSB extension enabled, then call list_browsers again.',
+        ...(others.length > 0 ? { otherProfiles: others } : {}),
       };
     }
     const attachment = topology.extensionAttachment;
-    const details = await readBrowserDetails(bridge, null);
+    const attached: BrowserProfileRosterEntry[] = attachment
+      ? [{ kind: 'chrome', extensionId: attachment.extensionId, installInstanceId: attachment.installInstanceId }]
+      : [];
+    const [details, places, others] = await Promise.all([
+      readBrowserDetails(bridge, null),
+      placesOf(profiles, attached),
+      otherProfilesOf(profiles, attached),
+    ]);
     // Named as a current hub would name it when the older one says which
     // install it holds, so a name written into a client's config, or held by
     // a session, means the same browser whichever server runs the bridge.
@@ -127,6 +181,7 @@ export async function listBrowsers(
       browsers: [{
         browser: name,
         kind: 'chrome',
+        ...profileFields(places[0]),
         extensionId: attachment?.extensionId ?? null,
         extensionVersion: attachment?.extensionVersion ?? null,
         windows: attachment?.normalWindowCount ?? null,
@@ -143,6 +198,7 @@ export async function listBrowsers(
       choice: false,
       hint: 'The FSB bridge on this machine is run by an older fsb-mcp-server, which serves one browser. '
         + 'Restart your MCP clients on the current one (npx -y fsb-mcp-server@latest) to see and choose between browsers and profiles.',
+      ...(others.length > 0 ? { otherProfiles: others } : {}),
     };
   }
 
@@ -155,10 +211,17 @@ export async function listBrowsers(
     ? place.current
     : null;
 
-  const details = await Promise.all(roster.map((entry) => readBrowserDetails(bridge, entry.key)));
+  // The names come from this machine's files, read alongside the browsers'
+  // own answers rather than after them.
+  const [details, places, others] = await Promise.all([
+    Promise.all(roster.map((entry) => readBrowserDetails(bridge, entry.key))),
+    placesOf(profiles, roster),
+    otherProfilesOf(profiles, roster),
+  ]);
   const browsers = roster.map((entry: BrowserRosterEntry, index) => ({
     browser: entry.key,
     kind: entry.kind,
+    ...profileFields(places[index]),
     extensionId: entry.extensionId,
     extensionVersion: entry.extensionVersion,
     windows: entry.windows,
@@ -190,6 +253,7 @@ export async function listBrowsers(
       + 'A call that names none goes to `default`.';
   }
   if (refused.length > 0) result.notConnected = refused;
+  if (others.length > 0) result.otherProfiles = others;
   return result;
 }
 

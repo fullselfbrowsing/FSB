@@ -1,4 +1,4 @@
-<!-- generated 2026-12-02 by build-crawler-files.mjs; edit llms-full.source.md -->
+<!-- generated 2026-12-03 by build-crawler-files.mjs; edit llms-full.source.md -->
 # FSB (Full Self-Browsing)
 
 The About page embeds the public 33-second FSB trailer (uploaded September 6, 2026), with a visible synopsis and YouTube link. FSB can run from natural-language instructions with a chosen model, through an agent CLI, or as an MCP browser connection for a calling agent. Chrome 116 or a compatible desktop Chromium browser is required; Firefox is not currently supported. The extension is free and MIT licensed; hosted model usage is billed by the chosen provider. MCP agents can work across tabs using agent identity and tab ownership. Setup, costs, privacy, and troubleshooting answers are at https://full-selfbrowsing.com/support.
@@ -107,7 +107,7 @@ From source:
 ### MCP install for AI agents (one command per client)
 No FSB API key is needed on this path -- the MCP client's model does the reasoning:
 
-- Claude Code: `npx -y fsb-mcp-server@latest install --claude-code`
+- Claude Code: `claude plugin install fsb --marketplace fullselfbrowsing/FSB` or `npx -y fsb-mcp-server@latest install --claude-code`
 - Claude Desktop: `npx -y fsb-mcp-server@latest install --claude-desktop`
 - Cursor: `npx -y fsb-mcp-server@latest install --cursor`
 - VS Code: `npx -y fsb-mcp-server@latest install --vscode`
@@ -137,11 +137,11 @@ FSB exposes its tooling through a Model Context Protocol (MCP) server. External 
 
 The MCP surface is the best way to use FSB with coding agents and external autonomy layers. FSB handles precise single-attempt browser execution, visual feedback, observability, and verification. Long-running scheduling and personality/identity decisions belong in the calling agent layer, such as OpenClaw or Claude Routines.
 
-### OpenClaw skill
-FSB ships a dedicated OpenClaw + Hermes skill at `skills/fsb/` in the repo root. The skill is the canonical OpenClaw onboarding path: it runs the doctor flow against `fsb-mcp-server`, prints the OpenClaw stdio config block for the user to paste into OpenClaw's MCP config, and offers consent-gated install for any other MCP hosts detected on the same machine. The bare `--openclaw` flag in the FSB MCP installer stays manual / unsupported because OpenClaw's MCP config schema is still unstable across builds; the skill prints, the user pastes, no auto-write. Frontmatter ships with `name: fsb`, `version: 0.9.99`, `requires.bins: [node, npx]`, and `requires.env: []` so vault credentials never leave the FSB Chrome extension. The supported agents and hosts, and the one-command install for each MCP client, are on the home page at `https://full-selfbrowsing.com`. Hermes users get the same skill: `node skills/fsb/scripts/print-hermes-yaml.mjs` prints the canonical `~/.hermes/config.yaml` `mcp_servers.fsb` block, and FSB v0.9.69 (PR #49) added `Hermes` to the v0.9.36 shared MCP client allowlist so action calls passing `client: "Hermes"` work without schema changes.
+### FSB Agent Skill
+FSB ships one Agent Skill for MCP clients. It covers setup, tab ownership, browser actions, vault-backed fills, error recovery and verifying task outcomes. The Claude Code plugin installs the skill and browser tools together. Install instructions are in `skills/fsb/USAGE.md`. Frontmatter ships with `name: fsb`, `version: 0.9.99` under metadata, and the project homepage.
 
 ### ClawHub install path
-The home page links a one-click install on ClawHub at `https://clawhub.ai/lakshmanturlapati/full-selfbrowsing`. ClawHub is the recommended distribution surface for OpenClaw users who want the FSB skill registered without manually pasting stdio config. The skill source remains browsable at `https://github.com/fullselfbrowsing/FSB/tree/main/skills/fsb` for users who prefer reading before installing.
+OpenClaw users can install the skill from `https://clawhub.ai/lakshmanturlapati/full-selfbrowsing` and configure the MCP server using the setup reference. The generic skill source is at `https://github.com/fullselfbrowsing/FSB/tree/main/skills/fsb`.
 
 ### Where FSB earns its keep (grounded use cases)
 FSB is built for the recurring browser work that vision-only agents tend to fail on inside logged-in sites. Because FSB drives the user's real Chrome (cookies, sessions, MFA state, saved logins are already there), it is the practical surface for these patterns:
@@ -227,48 +227,160 @@ Operator is OpenAI's agentic browser product (2025). Overlap with FSB: end-user-
 
 ### en
 
-- [Full Self-Browsing | 92.3% on Online-Mind2Web | AI Browser Automation & MCP](https://full-selfbrowsing.com): FSB on Online-Mind2Web: AI-reviewed result (277/300), 92.3%. Open-source Chrome automation that reads the actual DOM instead of relying on vision, calls APIs when it can, and connects AI agents through MCP.
-- [About FSB | Demo, Built-in Memory & Action Library](https://full-selfbrowsing.com/about): Watch the 33-second FSB demo, explore built-in memory for 130 sites, and discover 60 browser actions available to AI agents through MCP.
-- [FSB Support | Installation & MCP Setup](https://full-selfbrowsing.com/support): Find FSB installation steps, Chrome requirements, model costs, privacy answers, MCP setup, and troubleshooting for browser automation.
+- [Full Self-Browsing (FSB) | Chrome Browser Automation & MCP](https://full-selfbrowsing.com): FSB is an open-source Chrome extension. Automate tasks in plain language or connect an AI agent via MCP to work in your existing Chrome session.
+- [About FSB | Browser demo, site memory and actions](https://full-selfbrowsing.com/about): Watch FSB work in Chrome, explore the sites it knows, and see which browser actions an AI agent can use through MCP.
+- [FSB Support | Chrome setup and MCP troubleshooting](https://full-selfbrowsing.com/support): Find answers about installing FSB, connecting an MCP client, choosing a model provider, managing costs and resolving common setup problems.
+- [FSB Privacy Policy | Local storage, AI providers and telemetry](https://full-selfbrowsing.com/privacy): Learn where FSB stores API keys and vault data, what it sends to your chosen AI provider, and how to turn off anonymous usage telemetry.
+- [FSB release notes | Chrome extension and MCP updates](https://full-selfbrowsing.com/release-notes): Explore FSB releases and see how browser actions, the MCP bridge, multi-agent tab control and the extension interface have changed over time.
+- [Lattice | Capability runtime SDK for AI apps](https://full-selfbrowsing.com/lattice): Lattice helps multimodal AI apps route requests to providers, run tools and inspect execution plans. Explore typed outputs, artifacts and audit receipts.
+- [Concierge | Consent and signed actions for web apps](https://full-selfbrowsing.com/concierge): Concierge lets web apps publish typed actions for agents. See how its live catalog, consent checks and signed batches govern which actions can run.
+- [PhantomStream | Live browser mirroring with the DOM](https://full-selfbrowsing.com/phantom-stream): See how PhantomStream mirrors a browser tab with an initial DOM snapshot and incremental updates, and how that differs from streaming screenshots.
+- [Prometheus | Building a native browser for AI agents](https://full-selfbrowsing.com/prometheus): Explore the Prometheus browser project, including its native controls, MCP bridge, multi-agent tab ownership and DOM-based supervision.
+- [Community site maps for browser automation | FSB](https://full-selfbrowsing.com/sitemaps): FSB is developing community site maps to teach the browser agent how individual sites work. Explore built-in site memory and the project on GitHub.
+- [FSB Blog | Browser automation guides and research](https://full-selfbrowsing.com/blog): Read FSB setup guides, browser automation research and engineering notes on MCP, real Chrome sessions, benchmarks and the project's MIT license.
+- [FSB and the MIT license | What you can reuse](https://full-selfbrowsing.com/blog/fsb-is-mit): Learn what FSB's MIT license permits for the Chrome extension, MCP server and showcase, and how to update references to the previous license.
+- [Connect Claude Code to your Chrome profile with FSB](https://full-selfbrowsing.com/blog/claude-code-real-chrome): Install the FSB extension, register its MCP server with Claude Code and try a browser task in a Chrome session where you are already signed in.
+- [Browser MCP action receipts and prompt caching | FSB](https://full-selfbrowsing.com/blog/action-receipts): Gregory Shevchenko compared action receipts with raw HTML in a controlled browser test. See what output stability means for MCP tools and prompt caching.
+- [Webwright and FSB | Two approaches to browser sessions](https://full-selfbrowsing.com/blog/webwright-real-sessions): Compare Microsoft’s Webwright, which turns browser work into reusable scripts, with FSB, which connects an MCP client to your existing Chrome profile.
+- [Why FSB uses a Chrome extension for browser automation](https://full-selfbrowsing.com/blog/why-fsb-runs-in-chrome): Explore how FSB uses your existing Chrome session, how that differs from a headless browser or a CDP connection, and why the extension requests its permissions.
+- [Grok Bot browser benchmark | FSB and screenshot automation](https://full-selfbrowsing.com/blog/grok-bot-benchmark): Grok Bot compared FSB with its screenshot browser. Read the published summary of overall and category results, selected task results, and caveats.
 
 ### es
 
-- [Full Self-Browsing | 92,3 % en Online-Mind2Web | Automatización del navegador con IA y MCP](https://full-selfbrowsing.com/es): FSB en Online-Mind2Web: resultado revisado por IA (277/300), 92,3 %. Automatización de Chrome de código abierto que lee el DOM real en lugar de depender de la visión, llama a las API cuando puede y conecta agentes de IA mediante MCP.
-- [Acerca de FSB | Demostración, memoria integrada y biblioteca de acciones](https://full-selfbrowsing.com/es/about): Mira la demostración de FSB de 33 segundos, explora la memoria integrada para 130 sitios y descubre 60 acciones del navegador disponibles para agentes de IA mediante MCP.
-- [Soporte de FSB | Instalación y configuración de MCP](https://full-selfbrowsing.com/es/support): Consulta los pasos de instalación de FSB, los requisitos de Chrome, los costes de los modelos, respuestas sobre privacidad, la configuración de MCP y la solución de problemas de automatización del navegador.
+- [Full Self-Browsing (FSB) | Automatización del navegador Chrome y MCP](https://full-selfbrowsing.com/es): FSB es una extensión de código abierto para Chrome. Automatiza tareas con instrucciones en lenguaje natural o conecta un agente de IA mediante MCP a tu sesión actual de Chrome.
+- [Acerca de FSB | Demo, memoria de sitios y acciones](https://full-selfbrowsing.com/es/about): Mira cómo funciona FSB en Chrome, explora los sitios que conoce y descubre qué acciones puede realizar un agente de IA en el navegador mediante MCP.
+- [Soporte de FSB | Configuración de Chrome y solución de problemas con MCP](https://full-selfbrowsing.com/es/support): Encuentra respuestas sobre cómo instalar FSB, conectar un cliente MCP, elegir un proveedor de modelos, controlar los costes y resolver problemas de configuración.
+- [Política de privacidad de FSB | Datos locales, proveedores de IA y telemetría](https://full-selfbrowsing.com/es/privacy): Descubre dónde guarda FSB las claves de API y los datos de la bóveda, qué envía al proveedor de IA que eliges y cómo desactivar la telemetría de uso anónima.
+- [Notas de versión de FSB | Novedades de la extensión de Chrome y MCP](https://full-selfbrowsing.com/es/release-notes): Recorre las versiones de FSB y la evolución de las acciones del navegador, el puente MCP, el control de pestañas por varios agentes y la interfaz de la extensión.
+- [Lattice | SDK de ejecución de capacidades para aplicaciones de IA](https://full-selfbrowsing.com/es/lattice): Lattice permite a las aplicaciones de IA multimodal dirigir solicitudes a proveedores, ejecutar herramientas e inspeccionar planes. Explora las salidas tipadas, los artefactos y los registros de auditoría.
+- [Concierge | Consentimiento y acciones firmadas para aplicaciones web](https://full-selfbrowsing.com/es/concierge): Con Concierge, las aplicaciones web publican acciones tipadas para agentes. Descubre cómo el catálogo en vivo, los controles de consentimiento y los lotes firmados regulan su ejecución.
+- [PhantomStream | Réplica de pestañas en directo mediante el DOM](https://full-selfbrowsing.com/es/phantom-stream): Descubre cómo PhantomStream replica una pestaña a partir de una instantánea inicial del DOM y cambios incrementales, y en qué se diferencia de transmitir capturas de pantalla.
+- [Prometheus | Un navegador nativo para agentes de IA en desarrollo](https://full-selfbrowsing.com/es/prometheus): Explora el proyecto de navegador Prometheus, sus controles nativos, el puente MCP, la asignación de pestañas a agentes y la supervisión mediante el DOM.
+- [Mapas de sitios comunitarios para automatizar el navegador | FSB](https://full-selfbrowsing.com/es/sitemaps): FSB desarrolla mapas comunitarios para enseñar al agente cómo funciona cada sitio. Explora la memoria de sitios integrada y el proyecto en GitHub.
+- [Blog de FSB | Guías e investigación sobre automatización del navegador](https://full-selfbrowsing.com/es/blog): Lee guías de configuración de FSB, estudios y notas de ingeniería sobre MCP, sesiones reales de Chrome, pruebas comparativas y la licencia MIT del proyecto.
+- [FSB y la licencia MIT | Qué código puedes reutilizar](https://full-selfbrowsing.com/es/blog/fsb-is-mit): Descubre qué permite la licencia MIT de FSB para la extensión de Chrome, el servidor MCP y el sitio del proyecto, y cómo actualizar referencias a la licencia anterior.
+- [Conecta Claude Code a tu perfil de Chrome con FSB](https://full-selfbrowsing.com/es/blog/claude-code-real-chrome): Instala la extensión FSB, registra su servidor MCP en Claude Code y prueba una tarea en una sesión de Chrome en la que ya hayas iniciado sesión.
+- [Comprobantes de acciones MCP y caché de prompts en el navegador | FSB](https://full-selfbrowsing.com/es/blog/action-receipts): Gregory Shevchenko comparó los comprobantes de acciones con el HTML sin procesar en una prueba controlada. Descubre qué aporta una salida estable a las herramientas MCP y la caché de prompts.
+- [Webwright y FSB | Dos formas de trabajar con sesiones de navegador](https://full-selfbrowsing.com/es/blog/webwright-real-sessions): Compara Webwright de Microsoft, que convierte tareas de navegador en scripts reutilizables, con FSB, que conecta un cliente MCP a tu perfil actual de Chrome.
+- [Por qué FSB usa una extensión de Chrome para automatizar el navegador](https://full-selfbrowsing.com/es/blog/why-fsb-runs-in-chrome): Descubre cómo usa FSB tu sesión de Chrome, en qué se diferencia de un navegador sin interfaz o una conexión CDP y por qué la extensión solicita sus permisos.
+- [Prueba de Grok Bot | FSB frente a un navegador basado en capturas](https://full-selfbrowsing.com/es/blog/grok-bot-benchmark): Grok Bot comparó FSB con su navegador de capturas de pantalla. El resumen presenta los resultados globales, por categoría y de algunas tareas, junto con las limitaciones.
 
 ### de
 
-- [Full Self-Browsing | 92,3 % auf Online-Mind2Web | Browserautomatisierung mit KI und MCP](https://full-selfbrowsing.com/de): FSB auf Online-Mind2Web: KI-geprüftes Ergebnis (277/300), 92,3 %. Quelloffene Chrome-Automatisierung, die das echte DOM liest, statt sich auf Vision zu verlassen, APIs aufruft, wenn sie kann, und KI-Agenten über MCP verbindet.
-- [Über FSB | Demo, integriertes Gedächtnis und Aktionsbibliothek](https://full-selfbrowsing.com/de/about): Sehen Sie die 33 Sekunden lange FSB-Demo, erkunden Sie den integrierten Speicher für 130 Websites und entdecken Sie 60 Browseraktionen für KI-Agenten über MCP.
-- [FSB-Support | Installation und MCP-Einrichtung](https://full-selfbrowsing.com/de/support): Hier finden Sie FSB-Installationsschritte, Chrome-Anforderungen, Modellkosten, Antworten zum Datenschutz, die MCP-Einrichtung und Hilfe bei Problemen mit der Browserautomatisierung.
+- [Full Self-Browsing (FSB) | Browserautomatisierung in Chrome und MCP](https://full-selfbrowsing.com/de): FSB ist eine quelloffene Chrome-Erweiterung. Automatisiere Aufgaben in Alltagssprache oder verbinde einen KI-Agenten per MCP mit deiner bestehenden Chrome-Sitzung.
+- [Über FSB | Browser-Demo, Website-Wissen und Aktionen](https://full-selfbrowsing.com/de/about): Sieh FSB in Chrome in Aktion, erkunde die Websites, die es kennt, und finde heraus, welche Browseraktionen ein KI-Agent über MCP ausführen kann.
+- [FSB-Support | Chrome einrichten und MCP-Probleme lösen](https://full-selfbrowsing.com/de/support): Hier findest du Antworten zur Installation von FSB, zur Verbindung mit MCP-Clients, zur Wahl eines Modellanbieters, zu Kosten und zu häufigen Einrichtungsproblemen.
+- [FSB-Datenschutz | Lokale Daten, KI-Anbieter und Telemetrie](https://full-selfbrowsing.com/de/privacy): Erfahre, wo FSB API-Schlüssel und Tresordaten speichert, was an deinen KI-Anbieter geht und wie du die anonyme Nutzungstelemetrie abschaltest.
+- [FSB-Versionshinweise | Updates für Chrome-Erweiterung und MCP](https://full-selfbrowsing.com/de/release-notes): Verfolge die Entwicklung von FSB und erfahre, wie sich Browseraktionen, MCP-Brücke, Tab-Verwaltung durch mehrere Agenten und die Oberfläche verändert haben.
+- [Lattice | Laufzeit-SDK für Funktionen in KI-Anwendungen](https://full-selfbrowsing.com/de/lattice): Mit Lattice können multimodale KI-Apps Anfragen an Anbieter leiten, Werkzeuge ausführen und Pläne prüfen. Erfahre mehr über typisierte Ausgaben, Artefakte und Prüfbelege.
+- [Concierge | Einwilligung und signierte Aktionen für Web-Apps](https://full-selfbrowsing.com/de/concierge): Mit Concierge bieten Web-Apps typisierte Aktionen für Agenten an. Erfahre, wie Live-Katalog, Einwilligungsprüfung und signierte Aktionspakete die Ausführung steuern.
+- [PhantomStream | Browser-Tabs live über das DOM spiegeln](https://full-selfbrowsing.com/de/phantom-stream): Erfahre, wie PhantomStream einen Browser-Tab mit einem DOM-Abbild und schrittweisen Aktualisierungen spiegelt und wie sich das von der Übertragung von Screenshots unterscheidet.
+- [Prometheus | Ein nativer Browser für KI-Agenten in Entwicklung](https://full-selfbrowsing.com/de/prometheus): Erkunde das Browserprojekt Prometheus mit nativer Steuerung, MCP-Brücke, Tab-Zuordnung für mehrere Agenten und DOM-basierter Überwachung.
+- [Website-Karten der Community für Browserautomatisierung | FSB](https://full-selfbrowsing.com/de/sitemaps): FSB entwickelt mit der Community Website-Karten, die dem Browseragenten den Aufbau einzelner Websites vermitteln. Entdecke das integrierte Wissen und das Projekt auf GitHub.
+- [FSB-Blog | Anleitungen und Forschung zur Browserautomatisierung](https://full-selfbrowsing.com/de/blog): Lies FSB-Anleitungen, Studien und technische Beiträge über MCP, echte Chrome-Sitzungen, Benchmarks und die MIT-Lizenz des Projekts.
+- [FSB unter der MIT-Lizenz | Welchen Code du weiterverwenden kannst](https://full-selfbrowsing.com/de/blog/fsb-is-mit): Erfahre, was die MIT-Lizenz von FSB für Chrome-Erweiterung, MCP-Server und Projektwebsite erlaubt und wie du Verweise auf die frühere Lizenz aktualisierst.
+- [Claude Code mit FSB an dein Chrome-Profil anbinden](https://full-selfbrowsing.com/de/blog/claude-code-real-chrome): Installiere die FSB-Erweiterung, registriere ihren MCP-Server in Claude Code und probiere eine Browseraufgabe in deiner bereits angemeldeten Chrome-Sitzung aus.
+- [Aktionsbelege für Browser-MCP und Prompt-Caching | FSB](https://full-selfbrowsing.com/de/blog/action-receipts): Gregory Shevchenko verglich Aktionsbelege und unverarbeitetes HTML in einem kontrollierten Browsertest. Erfahre, was stabile Ausgaben für MCP-Werkzeuge und Prompt-Caching bedeuten.
+- [Webwright und FSB | Zwei Ansätze für Browsersitzungen](https://full-selfbrowsing.com/de/blog/webwright-real-sessions): Vergleiche Microsofts Webwright, das Browseraufgaben in wiederverwendbare Skripte überführt, mit FSB, das einen MCP-Client an dein bestehendes Chrome-Profil anbindet.
+- [Warum FSB für die Browserautomatisierung eine Chrome-Erweiterung nutzt](https://full-selfbrowsing.com/de/blog/why-fsb-runs-in-chrome): Erfahre, wie FSB deine Chrome-Sitzung nutzt, was sie von einem Headless-Browser oder einer CDP-Verbindung unterscheidet und wofür die Erweiterung ihre Berechtigungen braucht.
+- [Browser-Benchmark von Grok Bot | FSB und Screenshot-Automatisierung](https://full-selfbrowsing.com/de/blog/grok-bot-benchmark): Grok Bot verglich FSB mit seinem Screenshot-Browser. Die Zusammenfassung nennt Gesamtergebnisse, Ergebnisse nach Kategorie, ausgewählte Aufgabenergebnisse und Einschränkungen.
 
 ### ru
 
-- [Full Self-Browsing | 92,3% в Online-Mind2Web | Автоматизация браузера на базе AI и MCP](https://full-selfbrowsing.com/ru): FSB в Online-Mind2Web: результат по оценке AI (277/300), 92,3%. Автоматизация Chrome с открытым исходным кодом: читает настоящий DOM, а не полагается на компьютерное зрение, вызывает API, когда можно, и подключает AI-агентов через MCP.
-- [Об FSB | Демо, встроенная память и библиотека действий](https://full-selfbrowsing.com/ru/about): Посмотрите 33-секундное демо FSB, изучите встроенную память о 130 сайтах и откройте для себя 60 действий в браузере, доступных AI-агентам через MCP.
-- [Поддержка FSB | Установка и настройка MCP](https://full-selfbrowsing.com/ru/support): Инструкции по установке FSB, требования к Chrome, стоимость моделей, ответы на вопросы о конфиденциальности, настройка MCP и решение проблем с автоматизацией браузера.
+- [Full Self-Browsing (FSB) | Автоматизация браузера Chrome и MCP](https://full-selfbrowsing.com/ru): FSB — расширение Chrome с открытым исходным кодом. Автоматизируйте задачи, описывая их своими словами, или подключите ИИ-агента через MCP к своему текущему сеансу Chrome.
+- [О FSB | Демонстрация в браузере, память о сайтах и действия](https://full-selfbrowsing.com/ru/about): Посмотрите, как FSB работает в Chrome, какие сайты ему знакомы и какие действия ИИ-агент может выполнять в браузере через MCP.
+- [Поддержка FSB | Настройка Chrome и решение проблем с MCP](https://full-selfbrowsing.com/ru/support): Ответы на вопросы об установке FSB, подключении MCP-клиента, выборе поставщика моделей, расходах и решении типичных проблем с настройкой.
+- [Конфиденциальность в FSB | Локальные данные, ИИ и телеметрия](https://full-selfbrowsing.com/ru/privacy): Узнайте, где FSB хранит ключи API и данные хранилища, что передаёт выбранному поставщику ИИ и как отключить анонимную телеметрию использования.
+- [История версий FSB | Обновления расширения Chrome и MCP](https://full-selfbrowsing.com/ru/release-notes): Проследите по выпускам FSB, как менялись действия в браузере, мост MCP, управление вкладками несколькими агентами и интерфейс расширения.
+- [Lattice | SDK среды выполнения для приложений ИИ](https://full-selfbrowsing.com/ru/lattice): Lattice позволяет мультимодальным ИИ-приложениям направлять запросы поставщикам, запускать инструменты и проверять планы. Узнайте о типизированном выводе, артефактах и записях аудита.
+- [Concierge | Согласие пользователя и подписанные действия в веб-приложениях](https://full-selfbrowsing.com/ru/concierge): Concierge позволяет веб-приложениям публиковать типизированные действия для агентов. Узнайте, как каталог, проверка согласия и подписанные пакеты управляют их выполнением.
+- [PhantomStream | Зеркальное отображение вкладки через DOM](https://full-selfbrowsing.com/ru/phantom-stream): Узнайте, как PhantomStream воспроизводит вкладку по начальному снимку DOM и последовательным изменениям и чем это отличается от передачи снимков экрана.
+- [Prometheus | Разработка нативного браузера для ИИ-агентов](https://full-selfbrowsing.com/ru/prometheus): Познакомьтесь с проектом браузера Prometheus: встроенное управление, мост MCP, распределение вкладок между агентами и наблюдение за работой через DOM.
+- [Карты сайтов от сообщества для автоматизации браузера | FSB](https://full-selfbrowsing.com/ru/sitemaps): FSB разрабатывает карты, с помощью которых сообщество сможет обучать браузерного агента работе с сайтами. Изучите встроенную память и проект на GitHub.
+- [Блог FSB | Руководства и исследования по автоматизации браузера](https://full-selfbrowsing.com/ru/blog): Читайте руководства по настройке FSB, исследования и инженерные заметки о MCP, реальных сеансах Chrome, тестах браузеров и лицензии MIT проекта.
+- [FSB и лицензия MIT | Как можно использовать код](https://full-selfbrowsing.com/ru/blog/fsb-is-mit): Узнайте, что лицензия MIT проекта FSB разрешает делать с расширением Chrome, сервером MCP и сайтом проекта и как обновить ссылки на прежнюю лицензию.
+- [Как подключить Claude Code к своему профилю Chrome через FSB](https://full-selfbrowsing.com/ru/blog/claude-code-real-chrome): Установите расширение FSB, зарегистрируйте его MCP-сервер в Claude Code и попробуйте выполнить задачу в сеансе Chrome, где вы уже вошли в свои аккаунты.
+- [Отчёты о действиях в браузере через MCP и кеширование промптов | FSB](https://full-selfbrowsing.com/ru/blog/action-receipts): Грегори Шевченко сравнил отчёты о действиях с исходным HTML в контролируемом тесте. Узнайте, почему стабильный вывод важен для инструментов MCP и кеширования промптов.
+- [Webwright и FSB | Два подхода к сеансам браузера](https://full-selfbrowsing.com/ru/blog/webwright-real-sessions): Сравните Webwright от Microsoft, который превращает задачи в браузере в сценарии для повторного использования, и FSB, который подключает MCP-клиент к вашему профилю Chrome.
+- [Почему FSB использует расширение Chrome для автоматизации браузера](https://full-selfbrowsing.com/ru/blog/why-fsb-runs-in-chrome): Узнайте, как FSB работает с вашим сеансом Chrome, чем это отличается от браузера без интерфейса или подключения по CDP и зачем расширению разрешения.
+- [Тест Grok Bot | FSB и автоматизация браузера по скриншотам](https://full-selfbrowsing.com/ru/blog/grok-bot-benchmark): Grok Bot сравнил FSB со своим браузером, работающим по снимкам экрана. В сводке — общие результаты, разбивка по категориям, результаты отдельных задач и оговорки.
 
 ### ja
 
-- [Full Self-Browsing | Online-Mind2Web で 92.3% | AI ブラウザー自動化と MCP](https://full-selfbrowsing.com/ja): Online-Mind2Web での FSB: AI によるレビュー結果（277/300）、92.3%。ビジョンに頼らず実際の DOM を読み取り、可能なときは API を呼び出し、MCP で AI エージェントを接続する、オープンソースの Chrome 自動化。
-- [FSB について | デモ、組み込みメモリ、アクションライブラリ](https://full-selfbrowsing.com/ja/about): 33 秒の FSB デモを視聴し、130 サイト向けの内蔵メモリーと、MCP を通じて AI エージェントが利用できる 60 のブラウザー操作をご覧ください。
-- [FSB サポート | インストールと MCP 設定](https://full-selfbrowsing.com/ja/support): FSB のインストール手順、Chrome の要件、モデルの料金、プライバシーに関する回答、MCP 設定、ブラウザー自動化のトラブルシューティングをご覧ください。
+- [Full Self-Browsing (FSB) | Chrome ブラウザの自動化と MCP](https://full-selfbrowsing.com/ja): FSB はオープンソースの Chrome 拡張機能です。自然言語で作業を指示して自動化したり、MCP 経由で AI エージェントを今使っている Chrome セッションに接続したりできます。
+- [FSB の紹介 | ブラウザ操作のデモ、サイトの記憶とアクション](https://full-selfbrowsing.com/ja/about): Chrome で動く FSB のデモを見ながら、どのサイトの操作を記憶しているか、AI エージェントが MCP 経由でどんな操作を実行できるかを確認できます。
+- [FSB サポート | Chrome の設定と MCP のトラブルシューティング](https://full-selfbrowsing.com/ja/support): FSB のインストール、MCP クライアントの接続、モデル提供元の選択、費用の管理、よくある設定トラブルについての回答をまとめました。
+- [FSB のプライバシーポリシー | ローカル保存、AI 提供元、テレメトリ](https://full-selfbrowsing.com/ja/privacy): FSB が API キーと保管庫のデータをどこに保存するか、選択した AI 提供元に何を送信するか、匿名の利用状況データの送信を停止する方法を説明します。
+- [FSB リリースノート | Chrome 拡張機能と MCP の更新履歴](https://full-selfbrowsing.com/ja/release-notes): FSB の各リリースをたどり、ブラウザ操作、MCP ブリッジ、複数エージェントによるタブ管理、拡張機能の画面がどう変わったかを確認できます。
+- [Lattice | AI アプリ向け機能実行 SDK](https://full-selfbrowsing.com/ja/lattice): Lattice はマルチモーダル AI アプリのリクエストの振り分け、ツール実行、実行計画の確認を支援します。型付きの出力、成果物、監査記録の仕組みを紹介します。
+- [Concierge | ウェブアプリの同意確認と署名付きアクション](https://full-selfbrowsing.com/ja/concierge): Concierge を使うと、ウェブアプリはエージェント向けに型付きアクションを公開できます。最新のカタログ、同意確認、署名付きバッチが実行を制御する仕組みを紹介します。
+- [PhantomStream | DOM を使ったブラウザのライブミラーリング](https://full-selfbrowsing.com/ja/phantom-stream): PhantomStream は最初の DOM スナップショットとその後の差分でタブを再現します。スクリーンショットを連続送信する方式との違いを説明します。
+- [Prometheus | AI エージェント向けネイティブブラウザの開発](https://full-selfbrowsing.com/ja/prometheus): 開発中のブラウザ Prometheus のネイティブ制御、MCP ブリッジ、複数エージェントへのタブの割り当て、DOM を使った監視を紹介します。
+- [ブラウザ自動化のためのコミュニティサイトマップ | FSB](https://full-selfbrowsing.com/ja/sitemaps): FSB は各サイトの操作方法をブラウザエージェントに教えるためのコミュニティサイトマップを開発中です。組み込みのサイト記憶機能と GitHub のプロジェクトを紹介します。
+- [FSB ブログ | ブラウザ自動化のガイドと研究](https://full-selfbrowsing.com/ja/blog): FSB の設定ガイドと、MCP、実際の Chrome セッション、ベンチマーク、プロジェクトの MIT ライセンスに関する研究や技術記事を掲載しています。
+- [FSB と MIT ライセンス | 再利用できるコードと条件](https://full-selfbrowsing.com/ja/blog/fsb-is-mit): FSB の Chrome 拡張機能、MCP サーバー、プロジェクトサイトについて、MIT ライセンスで許可される使い方と旧ライセンス表記の更新方法を説明します。
+- [FSB で Claude Code を自分の Chrome プロファイルに接続する](https://full-selfbrowsing.com/ja/blog/claude-code-real-chrome): FSB 拡張機能をインストールし、Claude Code に MCP サーバーを登録して、ログイン済みの Chrome セッションでブラウザ操作を試します。
+- [ブラウザ MCP のアクション記録とプロンプトキャッシュ | FSB](https://full-selfbrowsing.com/ja/blog/action-receipts): Gregory Shevchenko が条件をそろえたブラウザ実験でアクション記録と生の HTML を比較しました。出力の安定性が MCP ツールとプロンプトキャッシュにとって持つ意味を解説します。
+- [Webwright と FSB | ブラウザセッションを扱う二つの方法](https://full-selfbrowsing.com/ja/blog/webwright-real-sessions): ブラウザ作業を再利用可能なスクリプトにする Microsoft の Webwright と、既存の Chrome プロファイルに MCP クライアントを接続する FSB を比較します。
+- [FSB がブラウザ自動化に Chrome 拡張機能を使う理由](https://full-selfbrowsing.com/ja/blog/why-fsb-runs-in-chrome): FSB が普段の Chrome セッションを使う仕組み、ヘッドレスブラウザや CDP 接続との違い、拡張機能が各権限を必要とする理由を解説します。
+- [Grok Bot のブラウザ比較 | FSB とスクリーンショット方式](https://full-selfbrowsing.com/ja/blog/grok-bot-benchmark): Grok Bot は FSB と自身のスクリーンショット方式のブラウザを比較しました。公開された要約から、全体とカテゴリ別の集計、一部のタスクの結果、注意点を紹介します。
 
 ### ko
 
-- [Full Self-Browsing | Online-Mind2Web 92.3% | AI 브라우저 자동화 및 MCP](https://full-selfbrowsing.com/ko): Online-Mind2Web의 FSB: AI 검토 결과(277/300), 92.3%. 비전에 의존하지 않고 실제 DOM을 읽고, 가능하면 API를 호출하며, MCP로 AI 에이전트를 연결하는 오픈 소스 Chrome 자동화.
-- [FSB 소개 | 데모, 내장 메모리, 동작 라이브러리](https://full-selfbrowsing.com/ko/about): 33초 FSB 데모를 보고, 130개 사이트를 위한 내장 메모리와 MCP를 통해 AI 에이전트가 사용할 수 있는 60가지 브라우저 작업을 살펴보세요.
-- [FSB 지원 | 설치 및 MCP 설정](https://full-selfbrowsing.com/ko/support): FSB 설치 단계, Chrome 요구 사항, 모델 비용, 개인정보 보호 답변, MCP 설정 및 브라우저 자동화 문제 해결 방법을 확인하세요.
+- [Full Self-Browsing (FSB) | Chrome 브라우저 자동화와 MCP](https://full-selfbrowsing.com/ko): FSB는 오픈 소스 Chrome 확장 프로그램입니다. 일상 언어로 작업을 지시해 자동화하거나 MCP를 통해 AI 에이전트를 현재 사용 중인 Chrome 세션에 연결하세요.
+- [FSB 소개 | 브라우저 데모, 사이트 메모리와 작업](https://full-selfbrowsing.com/ko/about): Chrome에서 FSB가 작동하는 모습을 보고, 어떤 사이트를 기억하는지, AI 에이전트가 MCP를 통해 어떤 브라우저 작업을 할 수 있는지 확인하세요.
+- [FSB 지원 | Chrome 설정 및 MCP 문제 해결](https://full-selfbrowsing.com/ko/support): FSB 설치, MCP 클라이언트 연결, 모델 제공업체 선택, 비용 관리, 자주 발생하는 설정 문제에 관한 답변을 찾아보세요.
+- [FSB 개인정보 처리방침 | 로컬 저장소, AI 제공업체 및 원격 측정](https://full-selfbrowsing.com/ko/privacy): FSB가 API 키와 금고 데이터를 저장하는 위치, 선택한 AI 제공업체로 보내는 정보, 익명 사용 통계 전송을 끄는 방법을 확인하세요.
+- [FSB 릴리스 노트 | Chrome 확장 프로그램 및 MCP 업데이트](https://full-selfbrowsing.com/ko/release-notes): FSB의 릴리스별 브라우저 작업, MCP 브리지, 여러 에이전트의 탭 제어 기능과 확장 프로그램 인터페이스가 어떻게 달라졌는지 살펴보세요.
+- [Lattice | AI 앱을 위한 기능 실행 SDK](https://full-selfbrowsing.com/ko/lattice): Lattice를 사용하면 멀티모달 AI 앱에서 요청을 제공업체로 보내고 도구를 실행하며 실행 계획을 검토할 수 있습니다. 타입이 지정된 출력과 산출물, 감사 기록을 살펴보세요.
+- [Concierge | 웹 앱의 사용자 동의와 서명된 작업](https://full-selfbrowsing.com/ko/concierge): 웹 앱은 Concierge를 통해 에이전트용 작업의 타입을 정의하고 공개할 수 있습니다. 실시간 카탈로그와 동의 확인, 서명된 배치가 작업 실행을 제어하는 방식을 알아보세요.
+- [PhantomStream | DOM 기반 실시간 브라우저 미러링](https://full-selfbrowsing.com/ko/phantom-stream): PhantomStream이 최초 DOM 스냅샷과 이후의 변경 사항으로 브라우저 탭을 복제하는 방식과 스크린샷을 전송하는 방식의 차이를 살펴보세요.
+- [Prometheus | AI 에이전트를 위한 네이티브 브라우저 개발](https://full-selfbrowsing.com/ko/prometheus): 개발 중인 Prometheus 브라우저의 네이티브 제어 기능, MCP 브리지, 에이전트별 탭 소유권과 DOM 기반 감독 기능을 소개합니다.
+- [브라우저 자동화를 위한 커뮤니티 사이트 맵 | FSB](https://full-selfbrowsing.com/ko/sitemaps): FSB는 브라우저 에이전트에게 개별 사이트의 작동 방식을 알려 주는 커뮤니티 사이트 맵을 개발 중입니다. 내장 사이트 메모리와 GitHub 프로젝트를 살펴보세요.
+- [FSB 블로그 | 브라우저 자동화 가이드와 연구](https://full-selfbrowsing.com/ko/blog): FSB 설정 가이드와 MCP, 실제 Chrome 세션, 벤치마크, 프로젝트의 MIT 라이선스에 관한 연구 및 기술 글을 읽어 보세요.
+- [FSB와 MIT 라이선스 | 재사용할 수 있는 코드](https://full-selfbrowsing.com/ko/blog/fsb-is-mit): FSB의 Chrome 확장 프로그램, MCP 서버, 프로젝트 사이트에 MIT 라이선스가 허용하는 사항과 이전 라이선스 표기를 갱신하는 방법을 알아보세요.
+- [FSB로 Claude Code를 내 Chrome 프로필에 연결하기](https://full-selfbrowsing.com/ko/blog/claude-code-real-chrome): FSB 확장 프로그램을 설치하고 Claude Code에 MCP 서버를 등록한 뒤 이미 로그인한 Chrome 세션에서 브라우저 작업을 실행해 보세요.
+- [브라우저 MCP의 작업 실행 기록과 프롬프트 캐싱 | FSB](https://full-selfbrowsing.com/ko/blog/action-receipts): Gregory Shevchenko가 통제된 브라우저 실험에서 작업 실행 기록과 원본 HTML을 비교했습니다. 출력의 안정성이 MCP 도구와 프롬프트 캐싱에 어떤 의미인지 살펴보세요.
+- [Webwright와 FSB | 브라우저 세션을 활용하는 두 방식](https://full-selfbrowsing.com/ko/blog/webwright-real-sessions): 브라우저 작업을 재사용할 수 있는 스크립트로 만드는 Microsoft의 Webwright와 기존 Chrome 프로필에 MCP 클라이언트를 연결하는 FSB를 비교합니다.
+- [FSB가 브라우저 자동화에 Chrome 확장 프로그램을 사용하는 이유](https://full-selfbrowsing.com/ko/blog/why-fsb-runs-in-chrome): FSB가 기존 Chrome 세션을 활용하는 방법, 헤드리스 브라우저나 CDP 연결과의 차이점, 확장 프로그램이 각 권한을 요청하는 이유를 살펴보세요.
+- [Grok Bot 브라우저 벤치마크 | FSB와 스크린샷 방식 비교](https://full-selfbrowsing.com/ko/blog/grok-bot-benchmark): Grok Bot이 FSB와 자체 스크린샷 브라우저를 비교했습니다. 공개된 요약에서 전체 결과와 범주별 결과, 일부 작업의 결과와 유의 사항을 확인할 수 있습니다.
 
 ### zh-CN
 
-- [Full Self-Browsing | Online-Mind2Web 92.3% | AI 浏览器自动化与 MCP](https://full-selfbrowsing.com/zh-CN): FSB 在 Online-Mind2Web 上：AI 审核结果（277/300），92.3%。开源的 Chrome 自动化：读取真实的 DOM 而不依靠视觉，能调用 API 时就调用 API，并通过 MCP 连接 AI 智能体。
-- [关于 FSB | 演示、内置内存和动作库](https://full-selfbrowsing.com/zh-CN/about): 观看 33 秒的 FSB 演示，了解适用于 130 个网站的内置记忆，以及 AI 智能体可通过 MCP 使用的 60 种浏览器操作。
-- [FSB 支持 | 安装与 MCP 配置](https://full-selfbrowsing.com/zh-CN/support): 查看 FSB 安装步骤、Chrome 要求、模型费用、隐私问题解答、MCP 配置，以及浏览器自动化故障排查方法。
+- [Full Self-Browsing (FSB) | Chrome 浏览器自动化与 MCP](https://full-selfbrowsing.com/zh-CN): FSB 是一款开源 Chrome 扩展。你可以用自然语言指示它自动执行任务，也可以通过 MCP 将 AI 智能体连接到现有的 Chrome 会话。
+- [了解 FSB | 浏览器操作演示、站点记忆与可用动作](https://full-selfbrowsing.com/zh-CN/about): 观看 FSB 在 Chrome 中的操作演示，了解它熟悉哪些网站，以及 AI 智能体可以通过 MCP 执行哪些浏览器操作。
+- [FSB 支持 | Chrome 设置与 MCP 故障排查](https://full-selfbrowsing.com/zh-CN/support): 查找有关 FSB 安装、MCP 客户端连接、模型提供商选择、费用管理和常见配置问题的解答。
+- [FSB 隐私政策 | 本地存储、AI 提供商与遥测](https://full-selfbrowsing.com/zh-CN/privacy): 了解 FSB 将 API 密钥和保管库数据存放在哪里，会向你选择的 AI 提供商发送哪些信息，以及如何关闭匿名使用情况遥测。
+- [FSB 版本说明 | Chrome 扩展与 MCP 更新](https://full-selfbrowsing.com/zh-CN/release-notes): 浏览 FSB 的历次发布，查看浏览器操作、MCP 桥接、多智能体标签页控制和扩展界面的演变过程。
+- [Lattice | 面向 AI 应用的能力运行时 SDK](https://full-selfbrowsing.com/zh-CN/lattice): Lattice 帮助多模态 AI 应用将请求路由到提供商、运行工具并检查执行计划。了解类型化输出、产物和审计记录的工作方式。
+- [Concierge | 网页应用的用户授权与签名操作](https://full-selfbrowsing.com/zh-CN/concierge): 借助 Concierge，网页应用可以向智能体公开带有类型定义的操作。了解实时目录、用户授权检查和签名批次如何控制操作执行。
+- [PhantomStream | 基于 DOM 的浏览器实时镜像](https://full-selfbrowsing.com/zh-CN/phantom-stream): 了解 PhantomStream 如何通过初始 DOM 快照和后续增量更新来镜像浏览器标签页，以及这种方式与传输屏幕截图有何不同。
+- [Prometheus | 为 AI 智能体开发原生浏览器](https://full-selfbrowsing.com/zh-CN/prometheus): 探索正在开发的 Prometheus 浏览器，了解其原生控制、MCP 桥接、多智能体标签页归属和基于 DOM 的监督机制。
+- [面向浏览器自动化的社区站点地图 | FSB](https://full-selfbrowsing.com/zh-CN/sitemaps): FSB 正在开发社区站点地图，让浏览器智能体了解不同网站的操作方式。你可以探索内置的站点记忆，并在 GitHub 上了解这个项目。
+- [FSB 博客 | 浏览器自动化指南与研究](https://full-selfbrowsing.com/zh-CN/blog): 阅读 FSB 设置指南、浏览器自动化研究和工程笔记，涵盖 MCP、真实 Chrome 会话、基准测试以及项目的 MIT 许可证。
+- [FSB 与 MIT 许可证 | 哪些代码可以复用](https://full-selfbrowsing.com/zh-CN/blog/fsb-is-mit): 了解 MIT 许可证允许如何使用 FSB 的 Chrome 扩展、MCP 服务器和项目网站代码，以及如何更新对旧许可证的引用。
+- [使用 FSB 将 Claude Code 连接到你的 Chrome 个人资料](https://full-selfbrowsing.com/zh-CN/blog/claude-code-real-chrome): 安装 FSB 扩展，在 Claude Code 中注册其 MCP 服务器，然后在已登录的 Chrome 会话中尝试运行浏览器任务。
+- [浏览器 MCP 操作回执与提示词缓存 | FSB](https://full-selfbrowsing.com/zh-CN/blog/action-receipts): Gregory Shevchenko 在受控浏览器测试中对比了操作回执和原始 HTML。了解输出的稳定性对 MCP 工具和提示词缓存意味着什么。
+- [Webwright 与 FSB | 浏览器会话的两种用法](https://full-selfbrowsing.com/zh-CN/blog/webwright-real-sessions): 比较微软的 Webwright 与 FSB：前者把浏览器任务转换为可复用的脚本，后者将 MCP 客户端连接到你已有的 Chrome 个人资料。
+- [FSB 为何通过 Chrome 扩展实现浏览器自动化](https://full-selfbrowsing.com/zh-CN/blog/why-fsb-runs-in-chrome): 了解 FSB 如何利用现有的 Chrome 会话，这与无头浏览器或 CDP 连接有何不同，以及扩展为什么需要各项权限。
+- [Grok Bot 浏览器基准测试 | FSB 与截图自动化对比](https://full-selfbrowsing.com/zh-CN/blog/grok-bot-benchmark): Grok Bot 比较了 FSB 和自己的截图浏览器。公开的摘要涵盖总体结果、各类别的结果、部分任务的结果和注意事项。
 
 ### zh-TW
 
-- [Full Self-Browsing | Online-Mind2Web 92.3% | AI 瀏覽器自動化與 MCP](https://full-selfbrowsing.com/zh-TW): FSB 在 Online-Mind2Web 上：AI 審核結果（277/300），92.3%。開源的 Chrome 自動化：讀取真實的 DOM 而不依靠視覺，能呼叫 API 時就直接呼叫，並透過 MCP 連接 AI 代理程式。
-- [關於 FSB | 示範、內建記憶與動作庫](https://full-selfbrowsing.com/zh-TW/about): 觀看 33 秒的 FSB 示範，了解適用於 130 個網站的內建記憶，以及 AI 代理程式可透過 MCP 使用的 60 種瀏覽器操作。
-- [FSB 支援 | 安裝與 MCP 設定](https://full-selfbrowsing.com/zh-TW/support): 查看 FSB 安裝步驟、Chrome 要求、模型費用、隱私問題解答、MCP 設定，以及瀏覽器自動化疑難排解方法。
+- [Full Self-Browsing (FSB) | Chrome 瀏覽器自動化與 MCP](https://full-selfbrowsing.com/zh-TW): FSB 是一款開放原始碼的 Chrome 擴充功能。用自然語言下指令即可自動執行任務，也能透過 MCP 將 AI 代理連到你目前的 Chrome 工作階段。
+- [認識 FSB | 瀏覽器示範、網站記憶與操作功能](https://full-selfbrowsing.com/zh-TW/about): 看看 FSB 如何操作 Chrome，探索它熟悉的網站，以及 AI 代理能透過 MCP 執行哪些瀏覽器操作。
+- [FSB 支援 | Chrome 設定與 MCP 疑難排解](https://full-selfbrowsing.com/zh-TW/support): 查詢安裝 FSB、連接 MCP 用戶端、選擇模型供應商、管理費用及排除常見設定問題的解答。
+- [FSB 隱私權政策 | 本機儲存、AI 供應商與遙測](https://full-selfbrowsing.com/zh-TW/privacy): 瞭解 FSB 將 API 金鑰與保管庫資料存在哪裡、哪些資訊會送往你選擇的 AI 供應商，以及如何關閉匿名使用情形遙測。
+- [FSB 版本資訊 | Chrome 擴充功能與 MCP 更新](https://full-selfbrowsing.com/zh-TW/release-notes): 回顧 FSB 各版本，瞭解瀏覽器操作、MCP 橋接、多代理分頁管理及擴充功能介面如何演進。
+- [Lattice | AI 應用程式的能力執行環境 SDK](https://full-selfbrowsing.com/zh-TW/lattice): Lattice 協助多模態 AI 應用程式將請求分派給供應商、執行工具並檢視執行計畫。認識具型別的輸出、產出檔案及稽核紀錄。
+- [Concierge | 網頁應用程式的使用者同意與動作簽章](https://full-selfbrowsing.com/zh-TW/concierge): 網頁應用程式可透過 Concierge 公開具型別的動作供代理使用。看看即時目錄、使用者同意檢查和已簽章的批次如何控管動作執行。
+- [PhantomStream | 透過 DOM 即時鏡像瀏覽器分頁](https://full-selfbrowsing.com/zh-TW/phantom-stream): 看看 PhantomStream 如何從初始 DOM 快照與後續差異更新重現瀏覽器分頁，以及這與串流傳送螢幕擷取畫面有何不同。
+- [Prometheus | 為 AI 代理打造原生瀏覽器](https://full-selfbrowsing.com/zh-TW/prometheus): 探索開發中的 Prometheus 瀏覽器，包括原生控制功能、MCP 橋接、多代理分頁歸屬與以 DOM 為基礎的監督機制。
+- [社群網站地圖與瀏覽器自動化 | FSB](https://full-selfbrowsing.com/zh-TW/sitemaps): FSB 正在開發社群網站地圖，協助瀏覽器代理學會各網站的操作方式。探索內建的網站記憶，也可前往 GitHub 瞭解專案。
+- [FSB 部落格 | 瀏覽器自動化指南與研究](https://full-selfbrowsing.com/zh-TW/blog): 閱讀 FSB 設定指南、瀏覽器自動化研究及工程筆記，主題包括 MCP、真實 Chrome 工作階段、效能測試與專案的 MIT 授權。
+- [FSB 與 MIT 授權 | 哪些程式碼可以再利用](https://full-selfbrowsing.com/zh-TW/blog/fsb-is-mit): 瞭解 MIT 授權允許如何使用 FSB 的 Chrome 擴充功能、MCP 伺服器與專案網站程式碼，以及如何更新舊授權的標示。
+- [使用 FSB 將 Claude Code 連到自己的 Chrome 設定檔](https://full-selfbrowsing.com/zh-TW/blog/claude-code-real-chrome): 安裝 FSB 擴充功能，在 Claude Code 中註冊 MCP 伺服器，接著在已登入的 Chrome 工作階段中試做瀏覽器任務。
+- [瀏覽器 MCP 的動作回執與提示快取 | FSB](https://full-selfbrowsing.com/zh-TW/blog/action-receipts): Gregory Shevchenko 在受控的瀏覽器測試中比較動作回執與原始 HTML。瞭解穩定的輸出對 MCP 工具與提示快取有何意義。
+- [Webwright 與 FSB | 運用瀏覽器工作階段的兩種方式](https://full-selfbrowsing.com/zh-TW/blog/webwright-real-sessions): 比較 Microsoft 的 Webwright 與 FSB。Webwright 將瀏覽器工作轉成可重複使用的指令碼，FSB 則將 MCP 用戶端連到既有的 Chrome 設定檔。
+- [FSB 為何選擇 Chrome 擴充功能來自動操作瀏覽器](https://full-selfbrowsing.com/zh-TW/blog/why-fsb-runs-in-chrome): 瞭解 FSB 如何使用你既有的 Chrome 工作階段、這與無頭瀏覽器或 CDP 連線的差異，以及擴充功能要求各項權限的原因。
+- [Grok Bot 瀏覽器評測 | FSB 與螢幕擷取自動化比較](https://full-selfbrowsing.com/zh-TW/blog/grok-bot-benchmark): Grok Bot 比較了 FSB 與自己的畫面擷取瀏覽器。公開的摘要涵蓋整體結果、各類別的結果、部分任務的結果及限制。
