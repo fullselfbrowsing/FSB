@@ -132,9 +132,9 @@ function extensionResourcePaths(pbx) {
     passAssert(builtFiles.some((f) => f.startsWith('test-data/json-baselines/')),
       'test-data/json-baselines survives (utils/token-comparator.js fetches it)');
 
-    console.log('\n=== 4. the Lattice IIFE bundle ships, the ESM build does not ===');
-    passAssert(builtSet.has('dist/offscreen/lattice-host.iife.js'), 'IIFE bundle present');
-    passAssert(!builtSet.has('dist/offscreen/lattice-host.js'), 'ESM bundle absent');
+    for (const omitted of ['ui/sidepanel.html', 'ui/popup.html', 'content/panel-host.js', 'dist/offscreen/lattice-host.iife.js']) {
+      passAssert(!builtSet.has(omitted), omitted + ' is absent from the Safari payload');
+    }
 
     console.log('\n=== 5. background.js transform is ANCHOR-FREE ===');
     const srcBg = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8');
@@ -143,14 +143,7 @@ function extensionResourcePaths(pbx) {
     passAssert(idx > 0, 'original background.js survives as one contiguous substring (pure prepend/append)');
     passAssert(outBg.slice(0, idx).includes('__FSB_FORCE_PLATFORM__'), 'preamble sets the platform flag');
     passAssert(outBg.slice(0, idx).includes('FsbPlatform.install()'), 'preamble calls install()');
-    passAssert(outBg.slice(idx + srcBg.length).includes('lattice-host.iife.js'),
-      'epilogue loads the Lattice IIFE bundle AFTER the original source');
-    // Without the capture scope, background.js's fsbHandleRuntimeMessage joins
-    // the loopback fan-out and answers every lattice-* envelope with
-    // { error: 'Unknown action' } before the host is ever reached.
-    passAssert(/captureLoopback\(function \(\) \{\s*importScripts\('dist\/offscreen\/lattice-host\.iife\.js'\);\s*\}\);/
-      .test(outBg.slice(idx + srcBg.length)),
-      'epilogue loads the Lattice host inside captureLoopback() so only its listeners join the fan-out');
+    passAssertEqual(outBg.slice(idx + srcBg.length), '', 'no provider host starts after the worker');
 
     console.log('\n=== 6. Chrome pins are unaffected by the transform ===');
     // Mirrors the Chrome pin after the vault and Dashboard changes in 0.9.99.

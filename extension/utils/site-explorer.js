@@ -787,7 +787,7 @@ class SiteExplorer {
     const settings = await new Promise(resolve => {
       chrome.storage.local.get(['autoRefineSiteMaps'], resolve);
     });
-    if (settings.autoRefineSiteMaps !== false && typeof refineSiteMapWithAI === 'function') {
+    if (globalThis.FsbPlatform?.caps?.builtInAI !== false && settings.autoRefineSiteMaps !== false && typeof refineSiteMapWithAI === 'function') {
       console.log('[SiteExplorer] Starting AI refinement for', this.domain);
       try {
         sitePattern = await refineSiteMapWithAI(sitePattern, research);

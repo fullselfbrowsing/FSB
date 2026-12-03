@@ -875,9 +875,6 @@ const CONTENT_SCRIPT_FILES = [
   'content/selectors.js',
   'utils/ui-locale.js',
   'content/visual-feedback.js',
-  // Safari only: the platform adapter asks it to show FSB's panel inside the
-  // page. It stays silent on Chrome, which has a side panel of its own.
-  'content/panel-host.js',
   'content/vault-pill.js',
   'content/trigger-observe.js',
   'content/accessibility.js',
@@ -3195,6 +3192,10 @@ async function fsbDelegationSnapshotCommand(request) {
 }
 
 function fsbHandleDelegationCommand(request) {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false &&
+      typeof request?.type === 'string' && request.type.startsWith('FSB_DELEGATION_')) {
+    return Promise.resolve(globalThis.FsbPlatform.aiUnavailable());
+  }
   switch (request && request.type) {
     case 'FSB_DELEGATION_PREFLIGHT': return fsbDelegationPreflightCommand(request);
     case 'FSB_DELEGATION_CONSENT': return fsbDelegationConsentCommand(request);
@@ -3352,6 +3353,13 @@ async function bootstrapDelegationController() {
       const error = new Error('delegation registry authority is unavailable');
       error.code = 'delegation_binding_rejected';
       throw error;
+    }
+    if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+      // Direct clients use the hydrated registry. Delegated identities from
+      // older installs stay blocked, including after a worker restart.
+      mcpBridgeClient.setDelegationAuthorityReady(false);
+      mcpBridgeClient.setInboundAuthorityReady(true);
+      return { controller: null };
     }
     mcpBridgeClient.setInboundAuthorityReady(false);
     mcpBridgeClient.setDelegationAuthorityReady(false);
@@ -5005,6 +5013,7 @@ async function removePersistedSession(sessionId) {
 // Restore sessions from storage on service worker startup
 // Note: Restored sessions can only be stopped, not resumed (loop state is lost)
 async function restoreSessionsFromStorage() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   try {
     const allStorage = await chrome.storage.session.get(null);
     const sessionKeys = Object.keys(allStorage).filter(k => k.startsWith('session_'));
@@ -5260,6 +5269,11 @@ chrome.runtime.onConnect.addListener((port) => {
   // what the user types (a PIN, a login), so they travel on this port, which
   // only the worker receives, and are never logged. vault/vault-fill.js
   // checks the sender and the request's nonce.
+  if (port.name === 'fsb-card-approval') {
+    if (globalThis.fsbVaultFill) globalThis.fsbVaultFill.servePaymentApprovalPort(port);
+    else port.disconnect();
+    return;
+  }
   if (port.name === 'fsb-credential-sheet') {
     const vaultFill = globalThis.fsbVaultFill;
     if (vaultFill && typeof vaultFill.serveSheetPort === 'function') vaultFill.serveSheetPort(port);
@@ -11974,6 +11988,13 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
 
   armMcpBridge('runtime.onMessage');
 
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false && [
+    'callAI', 'testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus', 'beginGrokBuildAuth',
+    'logoutGrokBuildAuth', 'testAgentProviderConnection', 'solveCaptcha'
+  ].includes(request.action)) {
+    sendResponse(globalThis.FsbPlatform.aiUnavailable());
+    return;
+  }
   const delegationCommand = fsbHandleDelegationCommand(request);
   if (delegationCommand) {
     Promise.resolve(delegationCommand).then(
@@ -13211,6 +13232,7 @@ async function handleSolveCaptcha(request, sender, sendResponse) {
 }
 
 async function handleStartAutomation(request, sender, sendResponse) {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return sendResponse(globalThis.FsbPlatform.aiUnavailable());
   const { task, tabId, conversationId, source } = request;
   const requestAgentId = (request && typeof request.agentId === 'string')
     ? request.agentId
@@ -14511,7 +14533,7 @@ const FSB_LOGIN_MAX_TYPED_LENGTH = 2048;
 const fsbLoginPromptWaiters = new Map();
 
 // Whether a message or port comes from FSB's side panel: this extension,
-// at ui/sidepanel.html in the side panel or Safari workspace window. The
+// at ui/sidepanel.html in the Chrome side panel. The
 // same rule is written out here for a vault that did not load, so a typed
 // sign-in can still be answered then.
 function fsbIsSidePanelSender(sender) {
@@ -14525,8 +14547,7 @@ function fsbIsSidePanelSender(sender) {
     const url = new URL(String(sender.url || ''));
     if (url.protocol + '//' + url.host + '/' !== base || url.pathname !== '/ui/sidepanel.html') return false;
     if (typeof sender.origin === 'string' && sender.origin + '/' !== base) return false;
-    return !sender.tab || (url.protocol === 'safari-web-extension:' && sender.frameId === 0
-      && globalThis.FsbPlatform?.isWorkspaceTab?.(sender.tab) === true);
+    return url.protocol === 'chrome-extension:' && !sender.tab;
   } catch (_error) {
     return false;
   }
@@ -16695,6 +16716,7 @@ async function fsbAutopilotSignIn(sessionId, session) {
 }
 
 async function startAutomationLoop(sessionId) {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   const session = activeSessions.get(sessionId);
 
   // RACE CONDITION FIX: Check if session is terminating before starting iteration
@@ -20896,6 +20918,9 @@ chrome.runtime.onSuspend.addListener(async () => {
 // Handle action (icon) clicks - open global side panel
 chrome.action.onClicked.addListener(async (tab) => {
   armMcpBridge('action.onClicked');
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    return globalThis.FsbPlatform.openControlPanel(tab);
+  }
   automationLogger.logInit('sidepanel', 'opening', { windowId: tab.windowId });
 
   // QT-93i-01 (redo: force-open with welcome state WITHOUT consuming the
@@ -21134,6 +21159,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 // Idempotent on both onInstalled + onStartup -- mirrors the Phase 269
 // telemetry-alarm pattern at line 13136.
 async function ensureLatticeOffscreen() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   try {
     if (typeof chrome === 'undefined' || !chrome.offscreen || typeof chrome.offscreen.hasDocument !== 'function') {
       console.warn('[FSB Lattice] chrome.offscreen unavailable; bridge will be inert');
@@ -21261,14 +21287,14 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
   // Set default UI mode if not set
   const { uiMode } = await chrome.storage.local.get(['uiMode']);
-  if (!uiMode) {
+  if (!uiMode && globalThis.FsbPlatform?.caps?.builtInAI !== false) {
     await chrome.storage.local.set({ uiMode: 'sidepanel' });
     automationLogger.debug('Default UI mode set to sidepanel', {});
   }
 
   // Configure side panel to open automatically on action click
   try {
-    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
+    await chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true });
     automationLogger.debug('Side panel behavior configured', { autoOpen: true });
   } catch (error) {
     automationLogger.debug('Side panel API not available', { chromeVersion: 'below 114' });

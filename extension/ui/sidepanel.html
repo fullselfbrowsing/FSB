@@ -136,9 +136,7 @@
     <!-- Payment fill confirmation overlay -->
   </div>
   
-  <!-- Platform capability shim. MUST be the first script: it installs the
-       Safari stand-ins for chrome.debugger / sidePanel / offscreen before
-       any page script touches them. Inert no-op on Chrome. -->
+  <!-- Load platform capabilities before the UI initializes. -->
   <script src="../utils/platform-adapter.js"></script>
   <script src="../lib/marked.min.js"></script>
   <script src="../lib/purify.min.js"></script>

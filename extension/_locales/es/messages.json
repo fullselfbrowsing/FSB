@@ -5813,5 +5813,14 @@
         "content": "$2"
       }
     }
+  },
+  "safari_ai_unavailable": {
+    "message": "La IA integrada está desactivada en Safari. Conecta tu agente a través de MCP."
+  },
+  "safari_toolbar_help": {
+    "message": "Haz clic en FSB en la barra de herramientas de Safari para abrir el panel de control."
+  },
+  "safari_card_approval": {
+    "message": "FSB te pide que confirmes la tarjeta y el comercio en la página o en el panel de control."
   }
 }

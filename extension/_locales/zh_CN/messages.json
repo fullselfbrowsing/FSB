@@ -5813,5 +5813,14 @@
         "content": "$2"
       }
     }
+  },
+  "safari_ai_unavailable": {
+    "message": "Safari 中已停用内置 AI。请通过 MCP 连接你的智能体。"
+  },
+  "safari_toolbar_help": {
+    "message": "点按 Safari 工具栏中的 FSB 即可打开控制面板。"
+  },
+  "safari_card_approval": {
+    "message": "FSB 会在页面或控制面板中请你确认银行卡和商家。"
   }
 }

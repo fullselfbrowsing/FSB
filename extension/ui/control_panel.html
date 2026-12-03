@@ -7,9 +7,7 @@
   <link rel="stylesheet" href="../assets/vendor/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="../shared/fsb-ui-core.css">
   <link rel="stylesheet" href="options.css">
-  <!-- Platform capability shim. MUST be the first script: it installs the
-       Safari stand-ins for chrome.debugger / sidePanel / offscreen before
-       any page script touches them. Inert no-op on Chrome. -->
+  <!-- Load platform capabilities before the UI initializes. -->
   <script src="../utils/platform-adapter.js"></script>
   <script src="../lib/chart.min.js"></script>
 </head>
@@ -138,12 +136,13 @@
 
         <!-- API Configuration Section -->
         <section class="content-section" id="api-config">
+          <p class="setting-hint" data-safari-ai-note hidden data-i18n="safari_ai_unavailable">Built-in AI is disabled in Safari. Connect your agent through MCP.</p>
           <div class="section-header">
             <h2 data-i18n="panel_8ad747d05c">API Configuration</h2>
             <p data-i18n="panel_5e4bc34faf">Configure your AI model provider and API settings</p>
           </div>
 
-          <div class="form-card">
+          <div class="form-card" data-builtin-ai>
             <div class="form-section">
               <h3 data-i18n="panel_9b3cf4a154">AI Model Configuration</h3>
 
@@ -418,6 +417,7 @@
 
         <!-- Advanced Settings Section -->
         <section class="content-section" id="advanced">
+          <p class="setting-hint" data-safari-ai-note hidden data-i18n="safari_ai_unavailable">Built-in AI is disabled in Safari. Connect your agent through MCP.</p>
           <div class="section-header">
             <h2 data-i18n="panel_22d4f6088b">Advanced Settings</h2>
             <p data-i18n="panel_b9f2d95fd0">Fine-tune automation behavior and performance</p>
@@ -459,7 +459,7 @@
             </div>
             <div class="adv-sub"><i class="fas fa-gauge-high"></i><span data-i18n="panel_0c2634ded4">Execution &amp; Limits</span><span class="adv-sub-rule"></span></div>
             <!-- Automation Limits Card -->
-            <div class="settings-card">
+            <div class="settings-card" data-builtin-ai>
               <div class="settings-card-header">
                 <div class="settings-card-icon">
                   <i class="fas fa-repeat"></i>
@@ -497,7 +497,7 @@
                 </div>
               </div>
               <div class="settings-card-content">
-                <div class="setting-item">
+                <div class="setting-item" data-builtin-ai>
                   <div class="setting-label">
                     <span data-i18n="panel_f239d1c5e2">Element Limit</span>
                     <div class="fsb-stepper" data-min="500" data-max="5000" data-step="500">
@@ -703,7 +703,7 @@
               </div>
               <div class="settings-card-content">
                 <div class="toggle-grid">
-                  <label class="modern-toggle">
+                  <label class="modern-toggle" data-builtin-ai>
                     <input type="checkbox" id="domOptimization" checked>
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
@@ -714,7 +714,7 @@
                     </div>
                   </label>
 
-                  <label class="modern-toggle">
+                  <label class="modern-toggle" data-builtin-ai>
                     <input type="checkbox" id="prioritizeViewport" checked>
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
@@ -725,7 +725,7 @@
                     </div>
                   </label>
 
-                  <label class="modern-toggle">
+                  <label class="modern-toggle" data-builtin-ai>
                     <input type="checkbox" id="autoRefineSiteMaps" checked>
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
@@ -763,7 +763,7 @@
                       <span class="toggle-desc" data-i18n="panel_525c3926bb">Show a pulsing glow around elements while actions are being performed</span>
                     </div>
                   </label>
-                  <label class="modern-toggle">
+                  <label class="modern-toggle" data-builtin-ai>
                     <input type="checkbox" id="showSidepanelProgress">
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
@@ -778,7 +778,7 @@
             </div>
 
             <div class="adv-sub"><i class="fas fa-user-shield"></i><span data-i18n="panel_915c0ef81c">Privacy &amp; Developer</span><span class="adv-sub-rule"></span></div>
-            <div class="settings-card full-width" id="voiceInputSettings">
+            <div class="settings-card full-width" id="voiceInputSettings" data-builtin-ai>
               <div class="settings-card-header">
                 <div class="settings-card-icon">
                   <i class="fas fa-microphone"></i>
@@ -889,12 +889,13 @@
 
         <!-- Memory Section -->
         <section class="content-section" id="memory">
+          <p class="setting-hint" data-safari-ai-note hidden data-i18n="safari_ai_unavailable">Built-in AI is disabled in Safari. Connect your agent through MCP.</p>
           <div class="section-header" style="display: flex; justify-content: space-between; align-items: flex-start;">
             <div>
               <h2 data-i18n="panel_c3963aedaa">Memory</h2>
               <p data-i18n="panel_9f83a0b7bf">Long-term memory learned from past automation sessions</p>
             </div>
-            <div class="auto-analyze-toggle">
+            <div class="auto-analyze-toggle" data-builtin-ai>
               <label class="modern-toggle compact" title="When enabled, new memories are automatically analyzed by AI for deeper insights" data-i18n-attr="title:copy_8c16fe2070">
                 <input type="checkbox" id="autoAnalyzeToggle" checked>
                 <span class="toggle-track">
@@ -2273,5 +2274,12 @@
   -->
   <script src="../utils/install-identity.js"></script>
   <script src="install-identity-ui.js"></script>
+  <dialog id="safariCardApproval" aria-labelledby="safariCardTitle" class="safari-card-approval">
+    <h3 id="safariCardTitle" data-i18n="copy_58723d2bab">Fill your card?</h3>
+    <p data-card-merchant></p>
+    <p data-card-description></p>
+    <button type="button" class="save-btn secondary" data-card-decline autofocus data-i18n="copy_a2d285b352">Decline</button>
+    <button type="button" class="save-btn primary" data-card-approve disabled data-i18n="copy_99fd8ff2d5">Fill card</button>
+  </dialog>
 </body>
 </html>

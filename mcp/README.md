@@ -30,7 +30,7 @@
 The server supports two operating styles:
 
 - **Manual mode**: the MCP client chooses each step with tools such as `navigate`, `read_page`, `get_dom_snapshot`, `click`, `type_text`, `execute_js`, and `scroll`.
-- **Autopilot mode**: the MCP client calls `run_task`, and FSB's built-in AI loop decides the browser steps.
+- **Autopilot mode (Chromium)**: Safari uses direct MCP tools. On Chromium, the MCP client calls `run_task`, and FSB's built-in AI loop decides the browser steps.
 
 It also supports trigger watchers, visible client-owned visual sessions, capability search/invoke, vault autofill tools, session logs, memory search, and diagnostic commands.
 

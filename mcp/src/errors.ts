@@ -687,6 +687,10 @@ export function mapFSBError(
     return { content: [{ type: 'text', text: JSON.stringify(fsbResult, null, 2) }] };
   }
 
+  if (fsbResult?.errorCode === 'capability_unavailable' && fsbResult.feature === 'autopilot') {
+    return { isError: true, content: [{ type: 'text', text: JSON.stringify(fsbResult) }] };
+  }
+
   if (fsbResult?.mayHaveExecuted === true) {
     // A page that stopped answering holds reads to the same deadline, so
     // inspecting it first only waits out that deadline again.

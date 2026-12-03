@@ -6277,3 +6277,21 @@ html, body {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+
+/* Keep labels readable while native disabled controls retain their semantics. */
+.safari-disabled-settings {
+  display: contents;
+}
+.safari-disabled-settings > [data-builtin-ai] {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.safari-card-approval {
+  color: var(--fsb-text-primary);
+  background: var(--fsb-surface-elevated);
+  border: 1px solid var(--fsb-border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-lg);
+}
+.safari-card-approval button { min-height: 44px; }

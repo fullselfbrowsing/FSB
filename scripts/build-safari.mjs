@@ -2,24 +2,8 @@
 /**
  * Safari build transform.
  *
- * FSB keeps ONE source tree. `extension/` targets Chrome MV3 and must stay
- * byte-identical wherever a test reads it -- 15 test files assert on extension
- * source contents, and two pin exact counts (background.js is pinned to 329
- * script-import mentions / 326 call sites; the tool registry is pinned by
- * SHA-256). So Safari behaviour is delivered by transforming the OUTPUT, never
- * the source.
- *
- * This script emits build/safari/ from extension/ with exactly three deltas:
- *   1. manifest.json  -- permissions/keys Safari does not implement removed,
- *                        nativeMessaging + CSP + strict_min_version added.
- *   2. background.js  -- platform-adapter.js PREPENDED (never script-imported,
- *                        which would break the 329/326 pins) and the Lattice
- *                        IIFE bundle loaded at EOF (Safari has no offscreen
- *                        document, so the host runs inside the SW).
- *   3. dist/offscreen/lattice-host.iife.js copied in place of the ESM build.
- *
- * Everything else is a byte-for-byte copy, enforced by
- * tests/safari-source-parity.test.js.
+ * Package the shared extension sources for Safari with native MCP transport.
+ * Omit Chromium's side panel, popup, and built-in AI host.
  *
  * Usage:
  *   node scripts/build-safari.mjs [--out=build/safari]
@@ -52,9 +36,9 @@ const PERMISSIONS_KEEP = [
 ];
 
 const PERMISSIONS_DROP = [
-  'sidePanel',      // Safari has no sidePanel API; the adapter polyfills it onto a popup window.
+  'sidePanel',      // Safari opens the control panel in a tab.
   'debugger',       // No CDP in Safari at all; the adapter installs a rejecting shim.
-  'offscreen',      // No offscreen documents; the Lattice host moves into the SW.
+  'offscreen',      // The Safari worker has no built-in AI host.
   'system.memory'   // Chrome-proprietary.
 ];
 
@@ -73,16 +57,12 @@ const MCP_BRIDGE_URL = 'ws://localhost:7225';
 // draws its animated frames from the 16 and 32.
 export const SAFARI_TOOLBAR_ICON_SIZES = [16, 19, 32, 38, 48, 64];
 
-// The page the in-page panel frames: utils/platform-adapter.js's workspace page.
-export const SAFARI_PANEL_PAGE = 'ui/sidepanel.html';
-
 // Paths never copied into the Safari build, with the reason each is excluded.
 // tests/safari-source-parity.test.js asserts this list is exhaustive.
 const EXCLUDE = [
-  'offscreen/lattice-host.html',        // no offscreen documents in Safari
-  'offscreen/lattice-host.js',          // ESM source; Safari ships the IIFE bundle
-  'dist/offscreen/lattice-host.js',     // ESM build output
-  'dist/offscreen/lattice-host.js.map'
+  'offscreen', 'dist/offscreen', 'ui/sidepanel.html', 'ui/sidepanel.js', 'ui/sidepanel.css',
+  'ui/sidepanel-message-log.js', 'ui/sidepanel-tab-conv-store.js',
+  'ui/popup.html', 'ui/popup.js', 'ui/popup.css'
 ];
 
 // NOTE: extension/test-data/ is deliberately NOT excluded despite looking like
@@ -90,8 +70,6 @@ const EXCLUDE = [
 // chrome.runtime.getURL + fetch, and manifest.web_accessible_resources
 // advertises it. Dropping 252 KB would break loadJSONBaseline().
 
-
-const LATTICE_IIFE_REL = 'dist/offscreen/lattice-host.iife.js';
 
 // ---------------------------------------------------------------------------
 // transformManifest -- pure, exported for tests
@@ -117,8 +95,7 @@ export function transformManifest(manifest) {
     if (!out.permissions.includes(p)) out.permissions.push(p);
   }
 
-  // Safari has no sidePanel API. The adapter polyfills chrome.sidePanel onto a
-  // popup-type extension window, so the key itself must not survive.
+  // The toolbar opens the options page directly.
   delete out.side_panel;
 
   // Safari tints any toolbar icon it detects as grayscale, and the black-and-
@@ -133,6 +110,7 @@ export function transformManifest(manifest) {
       SAFARI_TOOLBAR_ICON_SIZES.map((size) => [String(size), `assets/safari-toolbar-${size}.png`])
     )
   };
+  delete out.action.default_popup;
 
   // No offscreen documents -> nothing under offscreen/ is web-accessible.
   if (Array.isArray(out.web_accessible_resources)) {
@@ -144,29 +122,7 @@ export function transformManifest(manifest) {
       .filter((entry) => (entry.resources ?? []).length > 0);
   }
 
-  // Safari has no side panel, so content/panel-host.js shows the panel's own
-  // page in an iframe inside the web page, and a page can only be framed there
-  // if it is web accessible. Only the page itself needs listing: once loaded it
-  // fetches its scripts and styles as the extension. Safari hides extension
-  // URLs from page scripts, so a site cannot frame this page on its own.
-  out.web_accessible_resources = [
-    ...(out.web_accessible_resources ?? []),
-    { resources: [SAFARI_PANEL_PAGE], matches: ['<all_urls>'] }
-  ];
-
-  // The direct-WebSocket experiment: Safari refuses ws://localhost from an
-  // extension page unless connect-src names it. If this works, the transport
-  // probe pins to 'ws' on first connect and the native path never runs.
-  //
-  // `http:` is NOT optional. Chrome ships no connect-src at all, so naming one
-  // here only ever NARROWS what already works, and FSB's local-provider paths
-  // dial plain HTTP: config.js defaults lmstudioBaseUrl to
-  // http://localhost:1234, and customEndpoint is routinely an Ollama/LM Studio
-  // URL -- often on another box on the LAN, which a localhost-only allowlist
-  // would break. The scheme is not a security boundary here either: the
-  // extension already holds <all_urls>.
-  //
-  // Keep the extension's script policy, including WebAssembly for the vault.
+  // Preserve HTTP(S) for site capabilities and the extension's script policy for the vault.
   const pagePolicy = out.content_security_policy?.extension_pages || "script-src 'self'; object-src 'self';";
   out.content_security_policy = {
     ...(out.content_security_policy ?? {}),
@@ -226,14 +182,6 @@ export function buildSafari(opts = {}) {
   }
   const fileReaderSrc = readFileSync(fileReaderPath, 'utf8');
 
-  const latticeIife = join(src, LATTICE_IIFE_REL);
-  if (!existsSync(latticeIife)) {
-    throw new Error(
-      `build-safari: ${LATTICE_IIFE_REL} not found. Run \`node esbuild.config.js\` first ` +
-      '-- Safari runs the Lattice host inside the service worker and needs the IIFE bundle.'
-    );
-  }
-
   if (existsSync(out)) rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
 
@@ -287,10 +235,7 @@ export function buildSafari(opts = {}) {
   return { files: copied, out, warnings };
 }
 
-/**
- * The two background.js deltas. Both are ANCHOR-FREE (pure prepend/append) so
- * they can never mis-target one of background.js's byte-frozen regions.
- */
+/** Install the platform and native transport before the shared worker registers listeners. */
 export function transformBackground(source, opts) {
   const adapterSrc = opts.adapter;
   const modules = opts.modules || [];
@@ -319,37 +264,7 @@ export function transformBackground(source, opts) {
     ''
   ].join('\n');
 
-  // Loading the Lattice host at EOF guarantees the adapter's onMessage wrapper
-  // is already installed when the host registers its two listeners -- without
-  // that ordering the in-SW loopback would miss them and every LLM call would
-  // fail, since agent-loop.js made the Lattice bridge the unconditional path.
-  //
-  // captureLoopback() is what makes those two listeners -- and ONLY those two --
-  // join the fan-out. Capturing every onMessage listener instead would enrol
-  // background.js's fsbHandleRuntimeMessage, whose `default:` branch answers any
-  // message with no request.action (i.e. every lattice-* envelope) and, being
-  // registered first, would claim the reply before the host ever saw it.
-  const epilogue = [
-    '',
-    '// --------------------------- SAFARI BUILD EPILOGUE -------------------------',
-    '// Safari has no chrome.offscreen, so the Lattice provider bus runs inside the',
-    '// service worker. The IIFE bundle exists precisely because a SW that uses',
-    '// importScripts() can never be a module.',
-    '//',
-    '// The captureLoopback() wrapper is synchronous, so importScripts still runs',
-    '// during the service worker\'s initial evaluation as MV3 requires.',
-    '//',
-    '// NOTE: the 329/326 count pins in tests/lattice-provider-bridge-smoke.test.js',
-    '// read extension/background.js. This line only ever lands in the generated',
-    '// build/safari/background.js, so it cannot affect them.',
-    'globalThis.FsbPlatform.captureLoopback(function () {',
-    `  importScripts('${LATTICE_IIFE_REL}');`,
-    '});',
-    '// ------------------------- END SAFARI BUILD EPILOGUE -----------------------',
-    ''
-  ].join('\n');
-
-  return preamble + source + epilogue;
+  return preamble + source;
 }
 
 // ---------------------------------------------------------------------------

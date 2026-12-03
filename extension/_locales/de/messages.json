@@ -5813,5 +5813,14 @@
         "content": "$2"
       }
     }
+  },
+  "safari_ai_unavailable": {
+    "message": "Die integrierte KI ist in Safari deaktiviert. Verbinde deinen Agenten über MCP."
+  },
+  "safari_toolbar_help": {
+    "message": "Klicke in der Safari-Symbolleiste auf FSB, um das Kontrollzentrum zu öffnen."
+  },
+  "safari_card_approval": {
+    "message": "FSB bittet dich auf der Seite oder im Kontrollpanel, die Karte und den Händler zu bestätigen."
   }
 }

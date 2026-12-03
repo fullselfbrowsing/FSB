@@ -176,6 +176,7 @@
   function notApproved(reason) {
     const why = reason || 'user_declined';
     const texts = {
+      control_panel_unavailable: 'The Control Panel could not show the card approval; nothing was filled',
       sidepanel_unavailable: 'Card fills are approved in the FSB side panel, which is not open; nothing was filled',
       timeout: 'Nobody answered FSB\'s card prompt within 2 minutes; nothing was filled',
       replaced: 'Another card fill replaced this one; nothing was filled',
@@ -1255,7 +1256,57 @@
      * Asks the side panel to approve a card fill (see askSidePanel).
      * Resolves { approved, reason }.
      */
+    // Safari's legacy card protocol asks the Control Panel. Only its top-level
+    // extension page, in the specific tab we focused, can receive the prompt.
+    let panelPayment = null;
+    function servePaymentApprovalPort(port) {
+      const pending = panelPayment;
+      const sender = port.sender;
+      if (!pending || pending.port || pending.tabId == null || sender?.tab?.id !== pending.tabId ||
+          root.FsbVaultService?.pageOfSender(sender, extensionId(), chromeApi().runtime) !== 'vault_page') {
+        port.disconnect();
+        return;
+      }
+      pending.port = port;
+      const armedAt = now() + CARD_ARM_MS;
+      port.onDisconnect.addListener(() => pending.finish(false, 'closed'));
+      port.onMessage.addListener(answer => {
+        if (answer?.requestId !== pending.requestId) return;
+        if (answer.approved === false) pending.finish(false, 'user_declined');
+        if (answer.approved === true && now() >= armedAt) pending.finish(true);
+      });
+      try {
+        port.postMessage({ requestId: pending.requestId, armMs: CARD_ARM_MS, ...pending.display });
+      } catch (_) { pending.finish(false, 'closed'); }
+    }
+
+    function askControlPanel(details) {
+      if (panelPayment) panelPayment.finish(false, 'replaced');
+      return new Promise(resolve => {
+        const pending = {
+          requestId: randomToken(12), tabId: null, port: null,
+          display: { title: details.title, brand: details.cardBrand, last4: details.last4, merchant: details.merchantDomain },
+          finish(approved, reason) {
+            if (panelPayment !== pending) return;
+            panelPayment = null;
+            clearTimer(timeout);
+            if (pending.port) { try { pending.port.disconnect(); } catch (_) {} }
+            resolve({ approved, reason });
+          }
+        };
+        panelPayment = pending;
+        const timeout = setTimer(() => pending.finish(false, 'timeout'), paymentTimeoutMs);
+        root.FsbPlatform.openControlPanel().then(tab => {
+          if (panelPayment !== pending) return;
+          pending.tabId = tab.id;
+          // A newly created page connects on load. Wake an already open page.
+          chromeApi().runtime.sendMessage({ action: 'fsbCardApprovalReady' }).catch(() => {});
+        }).catch(() => pending.finish(false, 'control_panel_unavailable'));
+      });
+    }
+
     function requestPaymentConfirmation(details) {
+      if (root.FsbPlatform?.caps?.builtInAI === false) return askControlPanel(details || {});
       return askSidePanel('approve', details || {});
     }
 
@@ -1539,6 +1590,7 @@
       fillCardInTab,
       requestPaymentConfirmation,
       serveSheetPort,
+      servePaymentApprovalPort,
       sheetGuard,
       sheetOpenOn,
       paymentsEnabled,

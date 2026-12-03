@@ -76,17 +76,9 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
   passAssert(war.includes('test-data/**/*'),
     'test-data WAR entry KEPT (utils/token-comparator.js fetches it at runtime)');
 
-  console.log('\n=== 7b. the panel page can be framed inside web pages ===');
-  // Safari has no side panel, so content/panel-host.js frames ui/sidepanel.html
-  // inside the page, and only a web-accessible page can be framed there.
-  const panelEntries = (out.web_accessible_resources || []).filter((w) => (w.resources || []).includes('ui/sidepanel.html'));
-  passAssertEqual(panelEntries.length, 1, 'ui/sidepanel.html is web accessible on Safari, once');
-  passAssert(panelEntries[0] && JSON.stringify(panelEntries[0].matches) === '["<all_urls>"]'
-    && panelEntries[0].resources.length === 1, 'in an entry of its own, for every page');
-  const chromeUi = SRC.web_accessible_resources.flatMap((entry) => entry.resources).filter((r) => r.startsWith('ui/'));
-  passAssertEqual(JSON.stringify(chromeUi), JSON.stringify(['ui/credential-sheet.html']), 'Chrome exposes only the vault sheet');
-  passAssertEqual(JSON.stringify(war.filter((r) => r.startsWith('ui/'))), JSON.stringify([...chromeUi, 'ui/sidepanel.html']),
-    'Safari adds only its in-page panel');
+  passAssertEqual(JSON.stringify(war.filter(r => r.startsWith('ui/'))),
+    JSON.stringify(['ui/credential-sheet.html']), 'only the user-facing vault sheet is accessible to websites');
+  passAssertEqual(out.options_page, 'ui/control_panel.html', 'toolbar destination ships as options page');
 
   console.log('\n=== 8. content_scripts pass through byte-identical ===');
   passAssertEqual(JSON.stringify(out.content_scripts), JSON.stringify(SRC.content_scripts),

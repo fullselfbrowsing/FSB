@@ -221,6 +221,7 @@ const MAX_RATE_LIMIT_RETRIES = 3;
  */
 class UniversalProvider {
   constructor(settings) {
+    if (globalThis.FsbPlatform?.caps?.builtInAI === false) throw globalThis.FsbPlatform.unavailable('built-in AI');
     this.settings = settings;
     this.model = settings.modelName;
     this.provider = settings.modelProvider || 'xai';

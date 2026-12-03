@@ -77,13 +77,7 @@ body {
   position: relative;
 }
 
-/*
- * Safari port: there is no sidePanel API, so the workspace opens as its own
- * popup window (utils/platform-adapter.js openWorkspace). A window can be
- * resized far wider than the ~350-500px rail this layout was designed for, so
- * cap the content and centre it rather than stretching a chat column across a
- * 27" display. Inert in a Chrome docked panel, which never reaches 900px.
- */
+/* Keep the chat column readable in wide layouts. */
 @media (min-width: 900px) {
   .sidepanel-container {
     max-width: 520px;

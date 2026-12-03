@@ -411,12 +411,10 @@ async function checkPagePort() {
   check(serviceApi.pageOfSender(safariPage, EXT, safariRuntime) === 'vault_page', 'Safari uses the installed extension URL');
   check(serviceApi.pageOfSender({ ...safariPage, frameId: 2 }, EXT, safariRuntime) === null, 'a framed Safari vault page is refused');
 
-  context.FsbPlatform = { isWorkspaceTab: (tab) => tab?.id === 7 };
   const safariPanel = { ...safariPage, url: safariRuntime.getURL('ui/sidepanel.html'), tab: { id: 7 }, frameId: 0 };
-  check(serviceApi.pageOfSender(safariPanel, EXT, safariRuntime) === 'side_panel', 'the docked Safari panel can answer vault prompts');
+  check(serviceApi.pageOfSender(safariPanel, EXT, safariRuntime) === null, 'the retired Safari panel cannot answer vault prompts');
   check(serviceApi.pageOfSender({ ...safariPanel, tab: { id: 8 } }, EXT, safariRuntime) === null, 'an ordinary Safari tab cannot answer as the panel');
   check(serviceApi.pageOfSender({ ...safariPanel, frameId: 1 }, EXT, safariRuntime) === null, 'an embedded Safari panel cannot answer vault prompts');
-  delete context.FsbPlatform;
 
   const harness = makeHarness();
   const vault = harness.service;

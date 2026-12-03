@@ -5813,5 +5813,14 @@
         "content": "$2"
       }
     }
+  },
+  "safari_ai_unavailable": {
+    "message": "Built-in AI is disabled in Safari. Connect your agent through MCP."
+  },
+  "safari_toolbar_help": {
+    "message": "Click FSB in the Safari toolbar to open the Control Panel."
+  },
+  "safari_card_approval": {
+    "message": "FSB asks you to approve the card and the shop on the page or in the Control Panel."
   }
 }

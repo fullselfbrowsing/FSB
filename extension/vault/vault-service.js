@@ -2408,11 +2408,7 @@
     const ownOrigin = ownBase.replace(/\/$/, '');
     if (url.protocol + '//' + url.host !== ownOrigin) return null;
     if (typeof sender.origin === 'string' && sender.origin !== ownOrigin) return null;
-    // Safari's separate panel window has a tab. Only its top-level page
-    // can answer a vault prompt. An embedded panel stays outside this port.
-    const workspacePanel = url.protocol === 'safari-web-extension:' && sender.frameId === 0
-      && root.FsbPlatform?.isWorkspaceTab?.(sender.tab);
-    if ((!sender.tab || workspacePanel) && url.pathname === PAGE_PATHS.side_panel) return PAGES.SIDE_PANEL;
+    if (url.protocol === 'chrome-extension:' && !sender.tab && url.pathname === PAGE_PATHS.side_panel) return PAGES.SIDE_PANEL;
     if (sender.tab && sender.frameId === 0 && url.pathname === PAGE_PATHS.vault_page) return PAGES.VAULT_PAGE;
     return null;
   }

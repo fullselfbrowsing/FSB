@@ -101,9 +101,7 @@ function makeScope() {
   let code = null;
   try { await scope.chrome.debugger.attach({ tabId: 1 }, '1.3'); } catch (e) { code = e.code; }
   passAssert(code === 'capability_unavailable', 'debugger.attach() rejects capability_unavailable');
-  passAssert(await scope.chrome.offscreen.hasDocument() === true,
-    'offscreen.hasDocument() resolves true -> ensureLatticeOffscreen early-exits');
-  passAssert(typeof scope.chrome.sidePanel.open === 'function', 'sidePanel polyfill present');
+  passAssert(!scope.chrome.offscreen && !scope.chrome.sidePanel, 'worker has no AI host or panel shim');
   passAssert(typeof scope.chrome.system.memory.getInfo === 'function', 'system.memory shim present');
 
   console.log('\n=== 5. the MCP native transport is available to the bridge client ===');
@@ -111,8 +109,7 @@ function makeScope() {
     'FsbNativeBridgeSocket defined by the preamble');
   passAssert(scope.FsbNativeFileReader && typeof scope.FsbNativeFileReader.readFile === 'function',
     'FsbNativeFileReader defined by the preamble (upload_file depends on it)');
-  passAssert(scope.chrome.runtime.__fsbLoopbackInstalled === true,
-    'lattice loopback installed (the in-SW Lattice host depends on it)');
+  passAssert(!scope.chrome.runtime.__fsbLoopbackInstalled, 'provider loopback is absent');
 
   console.log('\n---');
   console.log('passed:', passed, 'failed:', failed);

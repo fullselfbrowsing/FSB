@@ -7,7 +7,7 @@ payload is generated into `build/safari/` by `npm run build:safari`.
 ```
 npm run build:safari      # esbuild -> build/safari/ -> Version.xcconfig
 npm run validate:safari   # manifest + JS syntax + Safari negative invariants
-npm run test:safari       # 1007 assertions across 17 suites (one needs macOS + swiftc)
+npm run test:safari       # includes native bridge tests on macOS
 ```
 
 ## Why there is no fork
@@ -19,7 +19,7 @@ sites, and the tool registry is pinned by SHA-256 (cross-checked against
 of preference:
 
 1. **Runtime shim** — `extension/utils/platform-adapter.js` installs stand-ins
-   for `chrome.debugger` / `sidePanel` / `offscreen` / `system.memory`. It is a
+   for `chrome.debugger` and `system.memory`. It is a
    hard no-op on Chrome.
 2. **Inert-on-Chrome guards** — gated on `globalThis.FsbPlatform`, which is
    `undefined` on Chrome and in every Node harness.
@@ -93,7 +93,7 @@ longer competes with Chrome for the one extension socket, and Chrome needs no
 update for this: its installed extension is recognised by its Origin.
 
 An agent chooses its browser with an optional `browser` argument (`"chrome"` or
-`"safari"`) on `open_tab`, `list_tabs` and `run_task`. Every other call follows
+`"safari"`) on `open_tab` and `list_tabs`. Every other call follows
 the tab it names, or the browser the agent used last, so naming a browser once
 is the switch. A client can be started in one browser with `FSB_BROWSER=safari`
 in its MCP config, which is how one agent is kept in Safari while another works
@@ -180,81 +180,17 @@ uses the light tile's screen and multiply blending. On macOS,
 `tests/safari-toolbar-icons.test.js` also checks the assets with Safari's
 own classifier.
 
-## The panel (in place of the side panel)
+## Control Panel and MCP
 
-Safari has no side panel API for extensions (checked in Safari 26 and 27), so
-the adapter polyfills `chrome.sidePanel`. `ui/sidepanel.html` is shown in one of
-two places, and `chrome.sidePanel.open()` picks: the panel inside the page
-wherever the page can hold one, the workspace window otherwise.
+Click FSB in Safari’s toolbar to open its Control Panel. Click again to focus that tab.
+Use the MCP setup in onboarding to connect an external agent. Browser actions, logs,
+recordings, consent, the vault, and basic site exploration are available in Safari.
+Built-in AI settings appear disabled. Safari rejects Autopilot tasks, including
+`run_task`, with `capability_unavailable`. Use direct MCP tools such as `open_tab`,
+`read_page` and `click`.
 
-### Inside the page
-
-`content/panel-host.js` puts the panel's page in an iframe on the left edge of
-the web page: 420 px wide, full height, in the top layer, inside a closed shadow
-root. The page's own content gets a matching `margin-left`, and the glow that
-frames the page while an agent works reads `--fsb-panel-inset` to start after
-the panel. FSB's other overlays sit in the right-hand corners and stay where
-they are. This is the only form that works
-while Safari is in full screen, where no second window can sit beside it.
-
-- **Placing it.** Only the worker places panels. A toolbar click shows it in the
-  window's active tab, and a second click closes it, as Chrome's own side panel
-  toggles. An automation that opens the panel names a tab and never closes it.
-  The window is recorded in `storage.session` under `fsbSafariPanel`.
-- **Keeping it.** The panel lives in its page, so it is gone after every
-  navigation and absent from every other tab. The worker puts it back when a
-  page finishes loading or a tab is switched to, in windows that have it on.
-  Each time the panel's page loads afresh and restores its state.
-- **What the page inside may call.** An extension page embedded in a web page
-  has the whole extension API on Safari, but a `tabs.*` or `windows.*` lookup
-  made from it takes the host page down (WebKit bug 327823; seen on Safari 26.5
-  with `tabs.query`, `tabs.getCurrent`, `windows.getCurrent`, `getAll` and
-  `getLastFocused`). Events, runtime messaging, storage and i18n work there. So
-  when the adapter loads in an embedded page it replaces the global
-  `chrome` / `browser` with a copy whose `tabs` and `windows` ask the worker,
-  over a port named `fsb-frame-rpc`, to make the call. Events and constants stay
-  the browser's own. "Current" tab and window mean the ones the panel sits in.
-  If the global cannot be replaced, the page is stopped before its scripts run.
-- **Framing.** A page can only be framed in a web page if it is web accessible,
-  so the Safari manifest lists `ui/sidepanel.html` alongside the vault credential sheet. Safari hides extension URLs from page scripts (they read
-  `webkit-masked-url://hidden/`), so a site cannot frame it on its own, and a
-  host page's `frame-src` does not block a frame the content script adds.
-- **Vault prompts.** The vault accepts panel answers from the separate workspace window. Use the Vault page to unlock or manage entries while working with the in-page panel.
-- **Limits.** A site can still cover, restyle or hide the host element, since
-  it sits in the site's own document, so a decision made in this panel deserves
-  more care than one made in a window of its own. `position: fixed` headers and
-  left-hand sidebars keep running under the panel. And the page pays for
-  loading the panel's scripts on every navigation.
-
-### The workspace window
-
-Pages that cannot hold a panel (Safari's own pages, extension pages, sites FSB
-has no access to) get a popup-type window instead, docked so that it reads as a
-side panel:
-
-- **Open.** It takes the left-hand 460 px of the browser window it was opened
-  from (the toolbar click's window, the window of the tab an automation started
-  on, or the last focused one). That window moves over and narrows by the same
-  amount, so the pair fills its original footprint and no screen size is needed.
-- **Follow.** The workspace page polls its browser window every 400 ms
-  (`windows.onBoundsChanged` is used where it exists) and moves itself to that
-  window's left edge when it moves or resizes. The page does this, not the
-  worker: it lives exactly as long as the window, and an alarm cannot fire often
-  enough. It only moves the workspace, and only in answer to the browser window
-  changing, so it cannot chase its own updates.
-- **Detach.** A workspace the user drags away stays where they put it. The next
-  toolbar click docks it again. A click in another browser window moves the dock
-  there and gives the first window its width back.
-- **Close.** The worker gives the browser window its 460 px strip back, unless
-  the user has resized it since. The dock record names the workspace window itself,
-  because a page that closes its own window clears the window id first.
-
-It does not dock, and opens wherever Safari puts it, when the browser window is
-fullscreen or minimized, when it would be left narrower than 700 px (so under
-1160 px wide), or when Safari does not apply the requested size and position
-(the adapter reads them back). The record lives in `storage.session` under
-`fsbSafariWorkspace.dock`, so it survives a worker recycle. Opening the in-page
-panel closes an open workspace window: one surface at a time.
+The current MCP protocol shows credential and payment prompts on the web page.
+Older MCP clients request card approval in the Control Panel.
 
 ## Remaining manual Xcode steps
 
@@ -418,9 +354,6 @@ of its results by design, and the app already lists the roots in its own UI.
 | V6 | Does `content_scripts.world:"MAIN"` work on Safari 26? The converter warns it does not, but MDN records support from Safari 18. | register the MAIN-world script via `scripting.registerContentScripts` (Safari 16.4+) |
 | V7 | Does `port.onDisconnect` fire on SW eviction, or only explicit disconnect? | app-side inactivity timer closes :7225 |
 | V8 | Can the **extension** process resolve a security-scoped bookmark the **app** created, via the App Group? This is the documented pattern, but it is the one part of upload_file that cannot be unit-tested. | fall back to `NSOpenPanel` per upload (worse UX, still functional) |
-| V10 | Does `resolveTargetTab` return the last content tab, and does `tabs.query` report the workspace window's `safari-web-extension://` URL? | the adapter rules out the workspace's tab by its window id as well as its URL, and a tab with no URL is never streamed |
-| V11 | Does Safari apply `left` / `top` / `width` / `height` from `windows.create` for a popup-type window and from `windows.update` for a normal one, and report them back from `windows.get`? | the adapter reads the bounds back and leaves the workspace floating, as before |
-| V12 | Does `ui/sidepanel.html` run inside a web page as the in-page panel, with its tab and window lookups routed through the worker? | the workspace window |
 | V13 | With Chrome and Safari both running, do both attach to one hub, and do two MCP clients (`FSB_BROWSER=safari` and `FSB_BROWSER=chrome`) work at once without touching each other's tabs? | none: this is the feature |
 | V14 | Does `windows.getLastFocused()` report `focused: true` only while Safari is the frontmost app, so the extension's focus time can pick the default browser? | the default stays Chrome; naming a browser and `FSB_BROWSER` do not depend on it |
 
@@ -439,8 +372,5 @@ hub on :7225.
 | V6 | Yes. `canvas-interceptor.js` ran in the page's main world (`window.__canvasInterceptorInstalled === true`). |
 | V7 | Partly. On a worker recycle the host saw the port close and :7225 was re-dialled; the extension reconnected and re-armed (`lastWakeReason: delegation-authority-ready`). After a hub restart it reconnected in about 12 s. |
 | V8 | Not verified: needs "Grant Folder Access" in the app. Without a grant, `upload_file` returns the typed `no_granted_folders` refusal. |
-| V10 | Not verified: needs the workspace window. |
-| V11 | Not verified yet: needs a toolbar click on a device, in a window that is not full screen. |
-| V12 | Yes for the page itself: `ui/sidepanel.html` loads in a frame the content script adds, on a plain page, under `frame-src 'none'` and under Trusted Types, and its own non-web-accessible scripts load. The panel rendered and reported READY inside a full-screen window, with the host page intact. The toolbar toggle and the put-back after navigation are covered by tests and still need a click on a device. |
 | V13 | Yes, against Chrome with its installed 0.9.95 extension, unchanged. Both browsers attached to one hub. Two MCP clients, one started with `FSB_BROWSER=safari` and one with `FSB_BROWSER=chrome`, each opened a tab and ran a script at the same time, and `navigator.userAgent` confirmed each ran in its own browser. One client then moved by naming a browser, and calls that named a tab kept going to that tab's browser. A client on the published `fsb-mcp-server` 0.11.5, connected as a relay, worked and stayed in one browser. Not run on a device: a browser quitting in the middle of a call (covered by `tests/mcp-bridge-topology.test.js`). |
 | V14 | Mostly. With Safari in front the focus time advanced on every keepalive (20 s apart), and it stopped advancing once another app was in front. It also read as focused once at connect while another app was in front, straight after tab operations the extension itself had made in Safari, so automation can set it as well as the user. The installed Chrome extension reports no focus time, so on this machine the default stays Chrome until Chrome's extension is updated. |

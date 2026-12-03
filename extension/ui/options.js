@@ -261,7 +261,12 @@ function initializeDashboard() {
 
   // Track the extension-origin microphone grant independently from the saved
   // FSB feature preference.
-  initializeVoiceInputSettings();
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    configureSafariSettings();
+    initializeCardApproval();
+  } else {
+    initializeVoiceInputSettings();
+  }
   
   // Initialize analytics
   analytics = new FSBAnalytics();
@@ -324,6 +329,71 @@ function initializeDashboard() {
   setTimeout(initializeSiteExplorer, 600);
 
   console.log('FSB Control Panel initialized successfully');
+}
+
+function initializeCardApproval() {
+  const dialog = document.getElementById('safariCardApproval');
+  const approve = dialog.querySelector('[data-card-approve]');
+  let port = null;
+  let requestId = null;
+  let arm = null;
+  let retry = false;
+
+  function connect() {
+    if (port) { retry = true; return; }
+    port = chrome.runtime.connect({ name: 'fsb-card-approval' });
+    port.onMessage.addListener(message => {
+      requestId = message.requestId;
+      retry = false;
+      dialog.querySelector('[data-card-merchant]').textContent = message.merchant;
+      dialog.querySelector('[data-card-description]').textContent =
+        [message.title || message.brand, '•••• ' + message.last4].join(' · ');
+      approve.disabled = true;
+      dialog.showModal();
+      arm = setTimeout(() => { approve.disabled = false; }, message.armMs);
+    });
+    port.onDisconnect.addListener(() => {
+      clearTimeout(arm);
+      if (dialog.open) dialog.close();
+      approve.disabled = true;
+      port = null;
+      requestId = null;
+      if (retry) { retry = false; connect(); }
+    });
+  }
+  function answer(approved) {
+    if (!port || !requestId || (approved && approve.disabled)) return;
+    port.postMessage({ requestId, approved });
+    approve.disabled = true;
+    dialog.close();
+  }
+  approve.addEventListener('click', () => answer(true));
+  dialog.querySelector('[data-card-decline]').addEventListener('click', () => answer(false));
+  dialog.addEventListener('cancel', event => { event.preventDefault(); answer(false); });
+  chrome.runtime.onMessage.addListener(message => {
+    if (message?.action === 'fsbCardApprovalReady') connect();
+  });
+  connect();
+}
+
+function configureSafariSettings() {
+  document.querySelectorAll('[data-safari-ai-note]').forEach(note => { note.hidden = false; });
+  document.querySelectorAll('[data-builtin-ai]').forEach(group => {
+    // A disabled fieldset also covers custom controls inserted after startup.
+    const fieldset = document.createElement('fieldset');
+    fieldset.className = 'safari-disabled-settings';
+    fieldset.disabled = true;
+    group.before(fieldset);
+    fieldset.append(group);
+    group.querySelectorAll('a').forEach(link => { link.inert = true; });
+  });
+  const rule = document.querySelector('[data-i18n="panel_8c80cec19a"]');
+  if (rule) rule.dataset.i18n = 'safari_card_approval';
+  const setup = document.querySelector('[data-i18n="panel_32623395c6"]');
+  if (setup) setup.dataset.i18n = 'entry_install_h';
+  const exposure = document.querySelector('[data-i18n="panel_107fa062ba"]');
+  if (exposure) exposure.dataset.i18n = 'entry_label_mcp';
+  globalThis.fsbUiLocale?.apply?.(document);
 }
 
 function cacheElements() {
@@ -710,6 +780,7 @@ function applyGrokBuildAuthProgress(message) {
 }
 
 async function refreshGrokBuildAuthStatus() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   if (grokBuildAuthRequest) return grokBuildAuthRequest;
   const request = (async () => {
     try {
@@ -2029,7 +2100,17 @@ function loadSettings() {
       ? settings.agentProviderId
       : settings.modelProvider;
     let discoveryResult;
-    if (providerPanelState.requiresProviderReselection) {
+    const aiDisabled = globalThis.FsbPlatform?.caps?.builtInAI === false;
+    if (aiDisabled) {
+      providerPanelState.providerKind = settings.providerKind;
+      if (elements.modelProvider) elements.modelProvider.value = activeProviderId;
+      renderProviderKind();
+      updateApiKeyVisibility(settings.modelProvider);
+      if (savedModelName && elements.modelName) {
+        elements.modelName.replaceChildren(new Option(savedModelName, savedModelName, true, true));
+        if (elements.modelSearch) elements.modelSearch.value = savedModelName;
+      }
+    } else if (providerPanelState.requiresProviderReselection) {
       providerPanelState.providerKind = 'agent';
       if (elements.modelProvider) elements.modelProvider.value = '';
       renderProviderKind();
@@ -2044,7 +2125,7 @@ function loadSettings() {
     }
     if (loadGeneration !== providerSettingsLoadGeneration) return;
 
-    if (settings.providerKind === 'api' && elements.modelName) {
+    if (!aiDisabled && settings.providerKind === 'api' && elements.modelName) {
       if (settings.modelProvider === 'lmstudio') {
         const models = discoveryResult && discoveryResult.ok && Array.isArray(discoveryResult.models)
           ? discoveryResult.models
@@ -2479,7 +2560,7 @@ function saveSettings() {
   const normalizedProviderSettings = normalizeProviderFormSelection();
   const previousVoiceInputEnabled = persistedVoiceInputEnabled;
   const selectedModelName = String(elements.modelName?.value || '').trim();
-  if (!validateProviderReselection(normalizedProviderSettings)) return false;
+  if (globalThis.FsbPlatform?.caps?.builtInAI !== false && !validateProviderReselection(normalizedProviderSettings)) return false;
   const rawLmStudioBaseUrl = (document.getElementById('lmstudioBaseUrl')?.value || 'http://localhost:1234').trim();
   const normalizedLmStudioBaseUrl = normalizeLmStudioSettingsBaseUrl(rawLmStudioBaseUrl);
   const settings = {
@@ -2543,7 +2624,7 @@ function saveSettings() {
   // Reading the form above has no side effect, so a refusal here loses nothing.
   const providerGroupWritten = !globalThis.FSBSettingsSync
     || globalThis.FSBSettingsSync.willWriteProviderGroup();
-  if (providerGroupWritten) {
+  if (providerGroupWritten && globalThis.FsbPlatform?.caps?.builtInAI !== false) {
     if (!validateLmStudioSettingsSelection(normalizedProviderSettings, selectedModelName)) return false;
     if (!validateHostedApiSettingsSelection(normalizedProviderSettings, selectedModelName)) return false;
   }
@@ -2551,6 +2632,9 @@ function saveSettings() {
   // Phase 66.1 D-16: leave out keys another writer changed that the user has
   // not touched, then record what this Save actually writes and which fields
   // it covers.
+  for (const key of Object.keys(settings)) {
+    if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) delete settings[key];
+  }
   let touchedAtSave = null;
   if (globalThis.FSBSettingsSync) {
     globalThis.FSBSettingsSync.filterForSave(settings);
@@ -2635,6 +2719,7 @@ function togglePasswordVisibility(fieldId) {
 }
 
 async function checkApiConnection() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   // Test the values currently visible in the form, including unsaved edits.
   dashboardState.connectionStatus = 'checking';
   updateConnectionStatus('checking', 'Checking connection...');
@@ -2859,6 +2944,7 @@ function agentConnectionFailureSource(message) {
 }
 
 async function runFullApiTest() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   if (!elements.fullApiTest
       || !elements.testResults
       || providerPanelState.requiresProviderReselection === true) return;
@@ -5645,7 +5731,7 @@ async function saveResearchToMemory(researchId) {
 
     // Tier 2: AI refinement if toggle is ON
     const settings = await chrome.storage.local.get(['autoRefineSiteMaps']);
-    if (settings.autoRefineSiteMaps !== false && typeof refineSiteMapWithAI === 'function') {
+    if (globalThis.FsbPlatform?.caps?.builtInAI !== false && settings.autoRefineSiteMaps !== false && typeof refineSiteMapWithAI === 'function') {
       showToast('Refining site map with AI...', 'info');
       try {
         const refined = await refineSiteMapWithAI(sitePattern, research);
@@ -5733,6 +5819,7 @@ function initializeMemorySection() {
       autoAnalyzeToggle.checked = result.autoAnalyzeMemories !== false; // default true
     });
     autoAnalyzeToggle.addEventListener('change', () => {
+      if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
       chrome.storage.local.set({ autoAnalyzeMemories: autoAnalyzeToggle.checked });
       showToast(autoAnalyzeToggle.checked ? 'Auto-analyze enabled' : 'Auto-analyze disabled', 'info');
     });
@@ -5923,7 +6010,7 @@ function renderMemoryList(memories) {
       ? `<span class="memory-badge ${isRefined ? 'refined' : 'basic'}">${fsbUiHtml(isRefined ? 'Refined' : 'Basic')}</span>`
       : '';
     const refineBtn = isSiteMap && !isRefined
-      ? `<button class="refine-btn-prominent" data-id="${memory.id}" data-recon-id="${memory.typeData?.sitePattern?.reconId || ''}" ${fsbUiTitle('Refine sitemap')}><i class="fas fa-magic"></i> ${fsbUiHtml('Refine')}</button>`
+      ? `<button class="refine-btn-prominent" ${globalThis.FsbPlatform?.caps?.builtInAI === false ? 'disabled' : ''} data-id="${memory.id}" data-recon-id="${memory.typeData?.sitePattern?.reconId || ''}" ${fsbUiTitle('Refine sitemap')}><i class="fas fa-magic"></i> ${fsbUiHtml('Refine')}</button>`
       : '';
 
     const graphAttr = isSiteMap ? ' data-has-graph="true"' : '';
@@ -6548,6 +6635,7 @@ function collapseMemoryGraph(memoryItem) {
 }
 
 async function refineMemoryWithAI(memoryId, reconId) {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   if (typeof refineSiteMapWithAI !== 'function') {
     showToast('AI refiner not available', 'error');
     return;
@@ -7035,6 +7123,7 @@ document.addEventListener('DOMContentLoaded', () => {
    *  opts.previousSelection-> id to retain in the rendered dropdown if present
    */
   async function runDiscovery(provider, opts) {
+    if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
     const options = opts || {};
     if (!IN_SCOPE_PROVIDERS[provider]) {
       // Out-of-scope provider — do nothing; legacy updateModelOptions handles it.

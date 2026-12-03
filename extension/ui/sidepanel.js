@@ -42,44 +42,13 @@ let showSidepanelProgressEnabled = true;
 var _tabRunningMap = new Map();
 var _activeTabIdSnapshot = null;
 
-/**
- * Resolve the CONTENT tab this panel should act on.
- *
- * On Chrome the panel is a docked side panel -- not a tab -- so
- * {active:true, currentWindow:true} correctly returns the page the user is
- * looking at. On Safari there is no sidePanel API and the workspace is its own
- * popup window, which makes `currentWindow` actively WRONG: it is the FSB
- * window, so the query would return this very page and the agent would target
- * its own UI (see the startAutomation call site below).
- *
- * Returns an ARRAY so every existing call site keeps its current shape.
- *
- * @param {{windowId?: number}} [opts] - windowId hint (focus-change path)
- * @returns {Promise<Array>} zero or one tab
- */
+// A Chrome side panel acts on the active content tab in its browser window.
 async function getTargetTabs(opts) {
-  var P = globalThis.FsbPlatform;
-  if (P && P.caps && P.caps.sidePanel === false) {
-    var resolved = await P.resolveTargetTab(opts);
-    return resolved ? [resolved] : [];
-  }
   var query = (opts && typeof opts.windowId === 'number')
     ? { active: true, windowId: opts.windowId }
     : { active: true, currentWindow: true };
   var found = await chrome.tabs.query(query);
   return found || [];
-}
-
-/**
- * Dismiss the panel. On Chrome window.close() collapses the docked panel; on
- * Safari the workspace is a real window, so closing it would destroy the
- * user's workspace rather than collapse a panel. FsbPlatform.closeSurface()
- * handles the difference.
- */
-function closeWorkspaceSurface() {
-  var P = globalThis.FsbPlatform;
-  if (P && typeof P.closeSurface === 'function') { P.closeSurface(); return; }
-  window.close();
 }
 
 function _getTabRunningEntry(tabId) {
@@ -5567,7 +5536,7 @@ function openSettings() {
   chrome.runtime.openOptionsPage();
 
   // Then close the side panel
-  closeWorkspaceSurface();
+  window.close();
 }
 
 async function openControlPanelSection(sectionId) {
@@ -5580,10 +5549,10 @@ async function openControlPanelSection(sectionId) {
     } else {
       chrome.runtime.openOptionsPage();
     }
-    closeWorkspaceSurface();
+    window.close();
   } catch (_error) {
     chrome.runtime.openOptionsPage();
-    closeWorkspaceSurface();
+    window.close();
   }
 }
 
