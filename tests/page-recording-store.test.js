@@ -75,6 +75,24 @@ test('appends chunks in order, marks keyframes, and flattens a track', async () 
   assert.equal(backend._state.meta.get('totalBytes').value, after.bytes);
 });
 
+test('a preview selects one keyframe and can read it again after other tabs append', async () => {
+  fresh();
+  const row = await store.createRecording({ correlation: 'preview' });
+  const other = await store.createRecording({ correlation: 'other' });
+  await store.appendChunks(row.id, [chunk('left', 0, 1, [mutationEvent(10)])]);
+  assert.equal(await store.readPreviewFrame(row.id), null);
+  await store.appendChunks(row.id, [chunk('left', 0, 2, [snapshotEvent(20, 'left'), mutationEvent(21)])]);
+  const first = await store.readPreviewFrame(row.id);
+  assert.deepEqual(first.key, [row.id, 'left', 0, 2]);
+  assert.equal(first.event.payload.html, 'left');
+  await store.appendChunks(row.id, [chunk('right', 2, 0, [snapshotEvent(30, 'right')])]);
+  assert.deepEqual(await store.readPreviewFrame(row.id, first.key), first);
+  assert.equal((await store.readPreviewFrame(row.id, [row.id, 'right', 2, 0])).event.payload.html, 'right');
+  assert.equal(await store.readPreviewFrame(other.id, first.key), null);
+  await store.deleteRecordings([row.id]);
+  assert.equal(await store.readPreviewFrame(row.id, first.key), null);
+});
+
 test('stops taking chunks past the per-recording cap but keeps markers', async () => {
   fresh({ maxRecordingBytes: 300 });
   const row = await store.createRecording({ correlation: 'mcp:a:r' });

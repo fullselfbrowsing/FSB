@@ -188,6 +188,24 @@
         );
         return clone(await requestResult(tx.objectStore(CHUNK_STORE).getAll(range)), []);
       },
+      async getPreviewChunk(recordingId, key) {
+        var db = await openDatabase();
+        var chunks = db.transaction(CHUNK_STORE, 'readonly').objectStore(CHUNK_STORE);
+        if (key) return requestResult(chunks.get(key));
+        var index = chunks.index('byKeyframe');
+        // Track IDs are strings, which sort before an array in an IndexedDB key.
+        var range = IDBKeyRange.bound([recordingId], [recordingId, []]);
+        var count = await requestResult(index.count(range));
+        if (!count) return null;
+        var ordinal = Math.floor(Math.random() * count);
+        var request = index.openKeyCursor(range);
+        var cursor = await requestResult(request);
+        if (ordinal) {
+          cursor.advance(ordinal);
+          cursor = await requestResult(request);
+        }
+        return requestResult(chunks.get(cursor.primaryKey));
+      },
       async getMarkers(recordingId) {
         var db = await openDatabase();
         var tx = db.transaction(MARKER_STORE, 'readonly');
@@ -271,6 +289,11 @@
         return clone(Array.from(chunks.values()).filter(function (row) {
           return row.recordingId === recordingId && row.trackId === trackId;
         }), []);
+      },
+      async getPreviewChunk(recordingId, key) {
+        if (key) return clone(chunks.get(JSON.stringify(key)), null);
+        var choices = Array.from(chunks.values()).filter(row => row.recordingId === recordingId && row.keyframe);
+        return clone(choices[Math.floor(Math.random() * choices.length)], null);
       },
       async getMarkers(recordingId) {
         return clone(Array.from(markers.values()).filter(function (row) {
@@ -516,6 +539,16 @@
     return rows.sort(function (a, b) { return (a.segment - b.segment) || (a.seq - b.seq); });
   }
 
+  // Only the chosen key is worth keeping between visits to a thumbnail.
+  async function readPreviewFrame(recordingId, key) {
+    if (key && key[0] !== recordingId) return null;
+    var chunk = await backend().getPreviewChunk(recordingId, key);
+    var event = chunk?.events[0];
+    if (!chunk?.keyframe || event?.type !== 'ext:dom-snapshot'
+      || typeof event.payload?.html !== 'string' || !event.payload.html) return null;
+    return { key: [recordingId, chunk.trackId, chunk.segment, chunk.seq], event: event };
+  }
+
   async function readMarkers(recordingId) {
     var rows = await backend().getMarkers(recordingId);
     return rows.sort(function (a, b) { return (a.t - b.t) || (a.mid < b.mid ? -1 : a.mid > b.mid ? 1 : 0); });
@@ -697,6 +730,7 @@
     appendChunks: appendChunks,
     appendMarkers: appendMarkers,
     readTrackChunks: readTrackChunks,
+    readPreviewFrame: readPreviewFrame,
     readTrackEvents: readTrackEvents,
     readMarkers: readMarkers,
     deleteRecordings: deleteRecordings,

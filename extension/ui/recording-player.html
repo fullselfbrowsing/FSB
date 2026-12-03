@@ -71,13 +71,15 @@
             <div class="rp-markers" id="rpMarkers" aria-hidden="true"></div>
             <input type="range" id="rpScrub" min="0" max="1" step="1" value="0" disabled data-i18n-attr="aria-label:copy_67ae3405bc" aria-label="Seek">
           </div>
-          <select class="rp-speed" id="rpSpeed" disabled data-i18n-attr="aria-label:copy_afec2b2211,title:copy_afec2b2211" aria-label="Playback speed" title="Playback speed" translate="no">
-            <option value="0.5">0.5×</option>
-            <option value="1" selected>1×</option>
-            <option value="2">2×</option>
-            <option value="4">4×</option>
-            <option value="8">8×</option>
-          </select>
+          <label class="rp-btn rp-speed-control">
+            <select class="rp-speed" id="rpSpeed" disabled data-i18n-attr="aria-label:copy_afec2b2211,title:copy_afec2b2211" aria-label="Playback speed" title="Playback speed" translate="no">
+              <option value="0.5">0.5×</option>
+              <option value="1">1×</option>
+              <option value="2" selected>2×</option>
+              <option value="4">4×</option>
+              <option value="8">8×</option>
+            </select>
+          </label>
           <button type="button" class="rp-btn" id="rpFullscreen" disabled data-i18n-attr="aria-label:copy_674fe2acd0,title:copy_674fe2acd0" aria-label="Full screen" title="Full screen">
             <i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true" id="rpFullscreenIcon"></i>
           </button>

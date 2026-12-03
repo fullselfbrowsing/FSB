@@ -20,11 +20,13 @@
   var storage = globalThis.chrome?.storage;
 
   var ASSETS_PREF_KEY = 'fsb-player-load-assets';
+  var SPEED_PREF_KEY = 'fsb-player-speed';
   var THEME_PREF_KEY = 'fsb-theme';
   var SKIP_IDLE_MS = 4000;
   var SEEK_STEP_MS = 5000;
   var ACTION_LEAD_MS = 300;
   var RAIL_PAGE_SIZE = 20;
+  var PREVIEW_LOAD_TIMEOUT_MS = 3000;
   var sessionId = new URLSearchParams(location.search).get('session') || '';
 
   // English source -> catalog key (copy_ + first 10 hex of sha256(english)).
@@ -108,7 +110,10 @@
   var catalogVersion = 0;
   var refreshTimer;
   var railLimit = RAIL_PAGE_SIZE;
-  var sites = new Map();
+  var sessionCards = new Map();
+  var previewQueue = new Set();
+  var previewObserver;
+  var preparingPreview = false;
   var focusBeforeFullscreen = null;
   var fullscreenPending = false;
   var idleTimer;
@@ -125,7 +130,7 @@
     active: null,
     follow: true,
     playing: false,
-    speed: 1,
+    speed: 2,
     position: 0,
     switching: false
   };
@@ -174,14 +179,6 @@
   // Session list
   // ---------------------------------------------------------------------------
 
-  function sessionSite(row) {
-    var cached = sites.get(row.id);
-    if (cached && cached.markerCount === row.markerCount) return cached.site;
-    var site = store.readMarkers(row.id).then(lib.siteOf).catch(function () { return ''; });
-    sites.set(row.id, { markerCount: row.markerCount, site: site });
-    return site;
-  }
-
   function span(className, text) {
     var el = document.createElement('span');
     el.className = className;
@@ -189,61 +186,161 @@
     return el;
   }
 
-  function sessionCard(row) {
-    var history = catalog.history.get(row.historySessionId);
-    var title = (history && history.task) || say('unknownTask');
-    var live = row.status === store.STATUS_RECORDING;
+  function releasePreview(card) {
+    previewQueue.delete(card);
+    if (card.player) card.player.destroy();
+    card.player = null;
+    card.poster.classList.remove('has-preview');
+  }
+
+  async function preparePreviews() {
+    if (preparingPreview) return;
+    preparingPreview = true;
+    try {
+      while (previewQueue.size) {
+        const card = previewQueue.values().next().value;
+        previewQueue.delete(card);
+        if (card.player) continue;
+        var timeout;
+        try {
+          var frame = await store.readPreviewFrame(card.id, card.frameKey);
+          if (!frame) continue;
+          card.frameKey = frame.key;
+          if (!card.nearby) continue;
+          var player = kit.createPlayer({
+            container: card.mirror, recording: [frame.event], inert: true, loadAssets: false
+          });
+          card.player = player;
+          // A broken mirror must not block the remaining visible cards.
+          timeout = setTimeout(() => releasePreview(card), PREVIEW_LOAD_TIMEOUT_MS);
+          await player.seek(0);
+          if (card.player !== player) continue;
+          var iframe = card.mirror.querySelector('iframe');
+          // The viewer unhides its iframe after its initial scroll attempt.
+          iframe.contentWindow.scrollTo({
+            left: frame.event.payload.scrollX || 0, top: frame.event.payload.scrollY || 0, behavior: 'instant'
+          });
+          iframe.contentDocument.getAnimations().forEach(animation => animation.pause());
+          iframe.contentDocument.querySelectorAll('video, audio').forEach(media => media.pause());
+          card.poster.classList.add('has-preview');
+        } catch (_error) {
+          releasePreview(card);
+        } finally {
+          clearTimeout(timeout);
+        }
+      }
+    } finally {
+      preparingPreview = false;
+    }
+  }
+
+  function queuePreview(card) {
+    if (card.nearby && !card.player) {
+      previewQueue.add(card);
+      void preparePreviews();
+    }
+  }
+
+  function createSessionCard(row) {
+    var root = document.createElement('div');
+    root.className = 'rp-session';
     var link = document.createElement('a');
-    link.className = 'rp-session';
-    link.href = 'recording-player.html?session=' + encodeURIComponent(row.historySessionId);
+    link.className = 'rp-session-title';
     var poster = span('rp-poster');
+    poster.dataset.recording = row.id;
     var globe = span('fa-solid fa-globe');
     globe.setAttribute('aria-hidden', 'true');
     var posterSite = span('rp-poster-site');
     posterSite.setAttribute('aria-hidden', 'true');
     posterSite.translate = false;
-    var duration = span('rp-duration', live ? say('recording') : lib.clock(lib.recordingDuration(row)));
-    duration.classList.toggle('is-live', live);
-    poster.append(globe, posterSite, duration);
-    if (row.truncated) {
-      var cut = span('rp-cut fa-solid fa-scissors');
-      cut.title = say('truncated');
-      cut.setAttribute('role', 'img');
-      cut.setAttribute('aria-label', cut.title);
-      poster.appendChild(cut);
-    }
-    var name = span('rp-session-title', title);
-    name.title = title;
+    var mirror = span('rp-preview');
+    mirror.inert = true;
+    mirror.setAttribute('aria-hidden', 'true');
+    var duration = span('rp-duration');
+    var cut = span('rp-cut fa-solid fa-scissors');
+    cut.setAttribute('role', 'img');
+    poster.append(globe, posterSite, mirror, duration, cut);
     var meta = span('rp-session-meta');
     var host = span('rp-meta-site');
     host.translate = false;
-    meta.append(host, span('rp-session-size', lib.formatSize(row.bytes, language())));
+    var size = span('rp-session-size');
+    var expiryLabel = span('rp-session-expiry');
+    meta.append(host, size, expiryLabel);
+    duration.id = 'duration-' + row.id;
+    meta.id = 'meta-' + row.id;
+    cut.id = 'cut-' + row.id;
+    root.append(poster, link, meta);
+    return { id: row.id, root, link, poster, posterSite, mirror, duration, cut, meta, host, size, expiryLabel };
+  }
+
+  function updateSessionCard(card, row) {
+    var history = catalog.history.get(row.historySessionId);
+    var title = (history && history.task) || say('unknownTask');
+    var live = row.status === store.STATUS_RECORDING;
+    var link = card.link;
+    link.href = 'recording-player.html?session=' + encodeURIComponent(row.historySessionId);
+    link.textContent = link.title = title;
+    link.setAttribute('aria-describedby', card.duration.id + ' ' + card.meta.id + (row.truncated ? ' ' + card.cut.id : ''));
+    card.duration.textContent = live ? say('recording') : lib.clock(lib.recordingDuration(row));
+    card.duration.classList.toggle('is-live', live);
+    card.cut.hidden = !row.truncated;
+    card.cut.title = say('truncated');
+    card.cut.setAttribute('aria-label', card.cut.title);
+    card.size.textContent = lib.formatSize(row.bytes, language());
     var expiry = lib.expiryParts(lib.expiresAt(row, history, catalog.retentionDays), Date.now());
-    if (expiry) {
-      var text = expiry.soon ? say('soon') : say('expires', {
-        when: new Intl.RelativeTimeFormat(language()).format(expiry.value, expiry.unit)
-      });
-      meta.appendChild(span('rp-session-expiry', text));
-    }
-    sessionSite(row).then(function (site) {
-      posterSite.textContent = host.textContent = site;
-      host.title = site;
+    card.expiryLabel.textContent = !expiry ? '' : expiry.soon ? say('soon') : say('expires', {
+      when: new Intl.RelativeTimeFormat(language()).format(expiry.value, expiry.unit)
     });
-    link.append(poster, name, meta);
-    return link;
+    var markerCount = row.markerCount || 0;
+    if (card.markerCount !== markerCount) {
+      card.markerCount = markerCount;
+      store.readMarkers(row.id).then(lib.siteOf).then(function (site) {
+        if (card.markerCount === markerCount) card.posterSite.textContent = card.host.textContent = card.host.title = site;
+      }).catch(function () { /* The recording can be deleted while the rail refreshes. */ });
+    }
+    if (card.chunkCount !== row.chunkCount) {
+      card.chunkCount = row.chunkCount;
+      queuePreview(card);
+    }
   }
 
   function renderRail() {
     var rows = lib.pickSessions(catalog.rows, catalog.history, sessionId);
-    var previous = document.activeElement.closest('.rp-session');
-    var links = rows.slice(0, railLimit).map(sessionCard);
-    els.sessions.replaceChildren(...links);
+    var visible = rows.slice(0, railLimit);
+    var ids = new Set(visible.map(row => row.id));
+    sessionCards.forEach(function (card, id) {
+      if (ids.has(id)) return;
+      previewObserver.unobserve(card.poster);
+      card.nearby = false;
+      releasePreview(card);
+      card.root.remove();
+      sessionCards.delete(id);
+    });
+    var next = els.sessions.firstElementChild;
+    visible.forEach(function (row) {
+      var card = sessionCards.get(row.id);
+      if (!card) {
+        card = createSessionCard(row);
+        sessionCards.set(row.id, card);
+        previewObserver.observe(card.poster);
+      }
+      if (card.root !== next) {
+        if (card.root.isConnected && els.sessions.moveBefore) {
+          els.sessions.moveBefore(card.root, next);
+        } else {
+          // insertBefore reloads a connected iframe on older browsers.
+          var restoreFocus = document.activeElement === card.link;
+          if (card.root.isConnected) releasePreview(card);
+          els.sessions.insertBefore(card.root, next);
+          if (restoreFocus) card.link.focus({ preventScroll: true });
+          queuePreview(card);
+        }
+      }
+      next = card.root.nextElementSibling;
+      updateSessionCard(card, row);
+    });
     els.railEmpty.hidden = rows.length > 0;
     els.more.hidden = rows.length <= railLimit;
-    if (previous) {
-      var next = links.find(function (link) { return link.href === previous.href; });
-      if (next) next.focus({ preventScroll: true });
-    }
   }
 
   function renderCatalog() {
@@ -283,11 +380,20 @@
   }
 
   function watchCatalog() {
+    previewObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var card = sessionCards.get(entry.target.dataset.recording);
+        if (card?.poster !== entry.target) return;
+        card.nearby = entry.isIntersecting;
+        if (card.nearby) queuePreview(card);
+        else releasePreview(card);
+      });
+    }, { rootMargin: '80px 0px' });
     els.more.addEventListener('click', function () {
       var firstNew = railLimit;
       railLimit += RAIL_PAGE_SIZE;
       renderRail();
-      els.sessions.children[firstNew]?.focus();
+      els.sessions.children[firstNew]?.querySelector('a')?.focus();
     });
     storage?.onChanged?.addListener(function (changes, area) {
       if (area !== 'local') return;
@@ -653,6 +759,7 @@
     els.fullscreenIcon.className = 'fa-solid ' + (active ? 'fa-down-left-and-up-right-to-center' : 'fa-up-right-and-down-left-from-center');
     labelButton(els.fullscreen, say(active ? 'exitFullscreen' : 'fullscreen'));
     [els.header, els.notice, els.footnote, els.rail].forEach(function (el) { el.inert = active; });
+    els.rail.hidden = active;
     if (active) {
       els.player.focus({ preventScroll: true });
     } else {
@@ -703,10 +810,6 @@
       if (model.playing && model.active) model.active.player.pause();
       seekTo(Number(els.scrub.value));
     });
-    els.speed.addEventListener('change', function () {
-      model.speed = Number(els.speed.value) || 1;
-      if (model.active) model.active.player.setSpeed(model.speed);
-    });
     document.addEventListener('keydown', onKeyDown);
   }
 
@@ -741,6 +844,19 @@
     }
   }
 
+  function initSpeedPicker() {
+    try {
+      var saved = localStorage.getItem(SPEED_PREF_KEY);
+      if (Array.from(els.speed.options).some(option => option.value === saved)) model.speed = Number(saved);
+    } catch (_error) { /* keep the default */ }
+    els.speed.value = String(model.speed);
+    els.speed.addEventListener('change', function () {
+      model.speed = Number(els.speed.value);
+      if (model.active) model.active.player.setSpeed(model.speed);
+      try { localStorage.setItem(SPEED_PREF_KEY, els.speed.value); } catch (_error) { /* keep this session's speed */ }
+    });
+  }
+
   function initAssetsSwitch() {
     try { els.loadAssets.checked = localStorage.getItem(ASSETS_PREF_KEY) !== 'off'; } catch (_error) { /* default on */ }
     els.loadAssets.addEventListener('change', function () {
@@ -755,6 +871,7 @@
 
   async function start() {
     applyTheme();
+    initSpeedPicker();
     try {
       if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
     } catch (_error) { /* older matchMedia */ }

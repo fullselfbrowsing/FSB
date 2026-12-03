@@ -189,6 +189,35 @@ test('releasing a scrub outside the range resumes playback once for the pointer 
   for (const event of ['pointerup', 'pointercancel']) assert.ok(pageJs.includes("window.addEventListener('" + event + "', finishScrub, true)"));
 });
 
+test('the speed picker restores a supported preference and changes the running player immediately', () => {
+  const options = Array.from(html.matchAll(/<option value="([\d.]+)"( selected)?>/g), m => ({ value: m[1], selected: !!m[2] }));
+  assert.deepEqual(options.map(o => o.value), ['0.5', '1', '2', '4', '8']);
+  const defaultSpeed = Number(options.find(o => o.selected).value);
+  assert.equal(defaultSpeed, 2);
+  const prefs = new Map();
+  const localStorage = { getItem: key => prefs.get(key), setItem: (key, value) => prefs.set(key, value) };
+  function open(storage = localStorage) {
+    const applied = [];
+    const model = { speed: defaultSpeed, active: { player: { setSpeed: speed => applied.push(speed) } } };
+    const picker = { options, addEventListener(event, fn) { this[event] = fn; } };
+    pageHandler('initSpeedPicker', { model, els: { speed: picker }, localStorage: storage, SPEED_PREF_KEY: 'speed' })();
+    return { picker, applied };
+  }
+  const { picker, applied } = open();
+  assert.equal(picker.value, '2');
+  picker.value = '0.5';
+  picker.change();
+  assert.deepEqual(applied, [0.5]);
+  assert.equal(open().picker.value, '0.5');
+  prefs.set('speed', '7');
+  assert.equal(open().picker.value, '2');
+  const disabledStorage = open({});
+  assert.equal(disabledStorage.picker.value, '2');
+  disabledStorage.picker.value = '8';
+  disabledStorage.picker.change();
+  assert.deepEqual(disabledStorage.applied, [8]);
+});
+
 test('posters and controls work offline and every new label is translated', () => {
   assert.doesNotMatch(html, /(?:src|href)="https?:/);
   assert.match(pageJs, /fa-solid fa-globe/);
@@ -204,6 +233,49 @@ test('posters and controls work offline and every new label is translated', () =
     assert.match(expiry.message, /\$WHEN\$/);
     assert.equal(expiry.placeholders.when.content, '$1');
   }
+});
+
+test('thumbnail preparation is serial, offline and preserves a chosen frame when released', async () => {
+  let finishSeek;
+  const loaded = [];
+  const scrolls = [];
+  let destroyed = 0;
+  const iframe = {
+    contentWindow: { scrollTo: ({ left, top }) => scrolls.push([left, top]) },
+    contentDocument: { getAnimations: () => [], querySelectorAll: () => [] }
+  };
+  const key = ['a', 'second', 1, 2];
+  const event = { t: 500, type: 'ext:dom-snapshot', payload: { html: '<p>frame</p>', scrollX: 20, scrollY: 140 } };
+  const context = vm.createContext({
+    previewQueue: new Set(), preparingPreview: false, PREVIEW_LOAD_TIMEOUT_MS: 3000, setTimeout, clearTimeout,
+    store: { async readPreviewFrame(id, cached) { loaded.push([id, cached]); return id === 'a' ? { key, event } : null; } },
+    kit: { createPlayer({ recording, inert, loadAssets }) {
+      assert.equal(recording.length, 1);
+      assert.equal(recording[0], event);
+      assert.equal(inert, true);
+      assert.equal(loadAssets, false);
+      return {
+        seek: () => new Promise(resolve => { finishSeek = resolve; }),
+        destroy: () => { destroyed++; }
+      };
+    } }
+  });
+  vm.runInContext(pageJs.slice(pageJs.indexOf('  function releasePreview('), pageJs.indexOf('  function createSessionCard(')), context);
+  const card = { id: 'a', nearby: true, mirror: { querySelector: () => iframe }, poster: { classList: { add() {}, remove() {} } } };
+  const missing = { ...card, id: 'b' };
+  context.previewQueue.add(card);
+  context.previewQueue.add(missing);
+  const ready = context.preparePreviews();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(loaded, [['a', undefined]]);
+  finishSeek();
+  await ready;
+  assert.deepEqual(loaded, [['a', undefined], ['b', undefined]]);
+  assert.deepEqual(scrolls, [[20, 140]]);
+  context.releasePreview(card);
+  assert.equal(destroyed, 1);
+  assert.equal(card.player, null);
+  assert.deepEqual(card.frameKey, key);
 });
 
 test('MCP expiry follows the earlier recording or history cutoff, including older ISO timestamps', () => {
