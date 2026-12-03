@@ -100,9 +100,10 @@ export function transformManifest(manifest) {
 
   // Safari tints any toolbar icon it detects as grayscale, and the black-and-
   // white icon*.png tiles came out as a solid square. The toolbar gets Chrome's
-  // own rounded tile under a 16% wash of FSB orange: just enough color for
-  // Safari to show the tile as drawn (scripts/generate-safari-toolbar-icons.mjs).
-  // `icons` keeps the original tile: Safari Settings shows it untinted.
+  // own rounded tile with a rim: its outermost pixel moves 16% toward FSB
+  // orange, just enough color for Safari to show the tile as drawn
+  // (scripts/generate-safari-toolbar-icons.mjs). `icons` keeps the original
+  // tile: Safari Settings shows it untinted.
   out.action = {
     ...(out.action ?? {}),
     default_icon: Object.fromEntries(

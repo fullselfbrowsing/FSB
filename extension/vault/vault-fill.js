@@ -172,10 +172,12 @@
     }
   }
 
-  // A card fill the user did not approve in the side panel, by reason.
+  // A card fill the user did not approve in the side panel, or in Safari's
+  // Control Panel, by reason.
   function notApproved(reason) {
     const why = reason || 'user_declined';
     const texts = {
+      closed: 'FSB\'s card prompt in the Control Panel closed before the user answered; nothing was filled',
       control_panel_unavailable: 'The Control Panel could not show the card approval; nothing was filled',
       sidepanel_unavailable: 'Card fills are approved in the FSB side panel, which is not open; nothing was filled',
       timeout: 'Nobody answered FSB\'s card prompt within 2 minutes; nothing was filled',
