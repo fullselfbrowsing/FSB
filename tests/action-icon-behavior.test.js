@@ -102,6 +102,17 @@ function assertClose(actual, expected, tol, msg) {
 // Stubbed service-worker environment
 // ---------------------------------------------------------------------------
 
+// chrome.storage's get: one key, a list of keys, or null for everything. Only
+// keys that are stored come back.
+function pickStored(store, keys) {
+  const list = keys == null ? Object.keys(store) : (Array.isArray(keys) ? keys : [keys]);
+  const out = {};
+  for (const k of list) {
+    if (Object.prototype.hasOwnProperty.call(store, k)) out[k] = store[k];
+  }
+  return out;
+}
+
 function makeWorker(opts) {
   opts = opts || {};
   let now = typeof opts.now === 'number' ? opts.now : 1000000;
@@ -256,7 +267,7 @@ function makeWorker(opts) {
         get: async (k) => {
           // Lets a test act at an exact point in init's sequence of reads.
           if (opts.onSessionGet) opts.onSessionGet(k);
-          return Object.prototype.hasOwnProperty.call(sessionStore, k) ? { [k]: sessionStore[k] } : {};
+          return pickStored(sessionStore, k);
         },
         set: async (rec) => { Object.assign(sessionStore, rec); }
       },
@@ -264,7 +275,7 @@ function makeWorker(opts) {
         get: async (k) => {
           // Lets a test act at an exact point in init's sequence of reads.
           if (opts.onLocalGet) opts.onLocalGet(k);
-          return Object.prototype.hasOwnProperty.call(localStore, k) ? { [k]: localStore[k] } : {};
+          return pickStored(localStore, k);
         },
         set: async (rec) => { Object.assign(localStore, rec); }
       },
@@ -382,6 +393,14 @@ function makeWorker(opts) {
       localStore[key] = value;
       const changes = { [key]: { oldValue, newValue: value } };
       for (const listener of storageChangeListeners) listener(changes, 'local');
+    },
+    // Writes storage.local and raises the change with whatever area name a
+    // browser passed, including none at all.
+    setLocalAs: (key, value, area) => {
+      const oldValue = localStore[key];
+      localStore[key] = value;
+      const changes = { [key]: { oldValue, newValue: value } };
+      for (const listener of storageChangeListeners) listener(changes, area);
     },
     // Ops for one canvas size, split into one group per rendered frame.
     groups: (size) => {
@@ -2109,6 +2128,7 @@ const cutOf = (group, size) => {
   // -------------------------------------------------------------------------
 
   const THEME_KEY = 'fsbThemePreference';
+  const EFFECTIVE_KEY = 'fsbThemeEffective';
   const PAGE_SRC = {
     'settings page (options.js)': fs.readFileSync(path.join(ROOT, 'extension/ui/options.js'), 'utf8'),
     'side panel (sidepanel.js)': fs.readFileSync(path.join(ROOT, 'extension/ui/sidepanel.js'), 'utf8'),
@@ -2123,17 +2143,6 @@ const cutOf = (group, size) => {
     const e = w.emits[w.emits.length - 1];
     return e && e.imageData && e.imageData[size];
   };
-  {
-    const w = makeWorker({ platform: { caps: { tintsGrayscaleToolbarIcon: true } } });
-    await w.api.init({ hasLiveSession: () => false });
-    w.api.noteActivity(1, 'orbit');
-    await flush();
-    w.setLocal('fsbThemePreference', 'light');
-    await flush();
-    assertEq(w.fetches.length, 2, 'Safari keeps the same artwork after a theme change');
-    assert([16, 32].every((size) => w.fetches.some((url) => url.endsWith('safari-toolbar-' + size + '.png'))),
-      'resting and animated frames use the untinted Safari toolbar tiles');
-  }
   const fromPair = (src, light, size) => typeof src === 'string'
     && src.endsWith('/assets/icon' + (size === 16 ? 16 : 128) + (light ? '_light' : '') + '.png');
   // An emitted frame's ImageData carries the plate and artwork it was drawn with.
@@ -2170,20 +2179,175 @@ const cutOf = (group, size) => {
   const motionStrokes = (frames, light) => JSON.stringify(frames.map((f) => opsOf(f, 'stroke').slice(light ? 1 : 0)));
 
   {
+    // Safari draws Chrome's frames, tiles and theme choice, plus a rim: the
+    // tile's outermost CSS pixel stroked with 16% FSB orange (TOOLBAR_RIM), in
+    // the ring the white tile's hairline uses, so Safari does not tint the
+    // black-and-white icon gray. Chrome frames carry no rim.
+    const RIM = 'rgba(255, 140, 0, 0.16)';
+    // One stroke of RIM along the tile's outline inset by half its width, after
+    // the mark and the white tile's hairline and before any motion stroke, so
+    // the motions paint over it. Nothing else is tinted.
+    const hasRim = (group, size) => {
+      const strokes = opsOf(group, 'stroke');
+      const at = strokes.findIndex((s) => s.strokeStyle === RIM);
+      const rim = strokes[at];
+      const width = size === 16 ? 1 : 2;
+      const box = edgeBox(rim);
+      const mark = (group || []).findIndex((o) => o.op === 'drawImage' && o.source === 'bitmap');
+      return !!rim && strokes.filter((s) => s.strokeStyle === RIM).length === 1
+        && strokes.slice(0, at).every((s) => s.strokeStyle === EDGE_COLOR)
+        && rim.lineWidth === width && rim.alpha === 1
+        && !!box && box.x === width / 2 && box.y === width / 2
+        && box.w === size - width && box.h === size - width
+        && Math.abs(box.r - (CORNER_RATIO * size - width / 2)) < 1e-9
+        && mark !== -1 && mark < group.indexOf(rim)
+        && opsOf(group, 'fillRect').every((f) => f.fillStyle !== RIM)
+        && !!cutOf(group, size);
+    };
+    const w = makeWorker({ platform: { caps: { tintsGrayscaleToolbarIcon: true } } });
+    await w.api.init({ hasLiveSession: () => false });
+    w.api.noteActivity(1, 'orbit');
+    await flush();
+    assert(onTile(lastShown(w, 16), false, 16) && onTile(lastShown(w, 32), false, 32),
+      'Safari draws Chrome\'s black tile by default');
+    assert(w.fetches.length === 2 && w.fetches.every((url) => /\/assets\/icon(16|128)\.png$/.test(url)),
+      'from Chrome\'s own rounded artwork, not a Safari copy of it');
+    assert([16, 32].every((size) => w.groups(size).length > 3 && w.groups(size).every((f) => hasRim(f, size))),
+      'every Safari frame, resting, watching and animated, carries the rim under its motion');
+    w.setLocal(THEME_KEY, 'light');
+    await flush();
+    assert(onTile(lastShown(w, 16), true, 16) && onTile(lastShown(w, 32), true, 32),
+      'FSB\'s Light theme moves Safari to the white tile, as it does Chrome');
+    assertEq(lightFetches(w), 2, 'Safari fetches the light pair once Light is chosen');
+    assert([16, 32].every((size) => w.groups(size).every((f) => hasRim(f, size))),
+      'the white tile carries the rim too, over its hairline');
+    assert([16, 32].every((size) => {
+      const light = w.groups(size).filter((f) => (opsOf(f, 'fillRect')[0] || {}).fillStyle === '#ffffff');
+      return light.length > 0 && light.every((f) => opsOf(f, 'stroke')[0].strokeStyle === EDGE_COLOR);
+    }), 'the white tile keeps Chrome\'s hairline beneath the rim');
+
+    const chrome = makeWorker({});
+    await chrome.api.init({ hasLiveSession: () => false });
+    chrome.api.noteActivity(1, 'orbit');
+    await flush();
+    assert([16, 32].every((size) => chrome.groups(size).length > 3
+      && chrome.groups(size).every((f) => !!cutOf(f, size) && opsOf(f, 'stroke').every((s) => s.strokeStyle !== RIM))),
+    'Chrome frames carry no rim');
+  }
+
+  {
+    // Each page copies the choice and what it resolved to. The worker shows an
+    // explicit Light or Dark as chosen, and System as it resolved, which is how
+    // System follows the OS.
+    const cases = [
+      ['system', 'light', true], ['system', 'dark', false], ['system', undefined, false],
+      ['dark', 'light', false], ['light', 'dark', true], ['light', undefined, true]
+    ];
+    for (const [preference, effective, light] of cases) {
+      const local = { [THEME_KEY]: preference };
+      if (effective !== undefined) local[EFFECTIVE_KEY] = effective;
+      const w = makeWorker({ local });
+      await w.api.init({ hasLiveSession: () => false });
+      await flush();
+      assert(onTile(lastShown(w, 16), light, 16) && onTile(lastShown(w, 32), light, 32),
+        `${preference} resolved to ${effective || 'nothing yet'} shows the ${light ? 'white' : 'black'} tile`);
+    }
+  }
+
+  {
+    // An open page copies the OS switch while System is chosen.
+    const w = makeWorker({ local: { [THEME_KEY]: 'system', [EFFECTIVE_KEY]: 'dark' } });
+    await w.api.init({ hasLiveSession: () => false });
+    await flush();
+    w.setLocal(EFFECTIVE_KEY, 'light');
+    await flush();
+    assert(onTile(lastShown(w, 32), true, 32), 'System follows the OS to light');
+    w.setLocal(EFFECTIVE_KEY, 'dark');
+    await flush();
+    assert(onTile(lastShown(w, 32), false, 32), 'and back to dark');
+  }
+
+  {
+    // WebKit has dispatched storage.local changes with no areaName.
+    const w = makeWorker();
+    await w.api.init({ hasLiveSession: () => false });
+    await flush();
+    w.setLocalAs(THEME_KEY, 'light', undefined);
+    await flush();
+    assert(onTile(lastShown(w, 16), true, 16) && onTile(lastShown(w, 32), true, 32),
+      'a change that arrives with no areaName still moves the icon');
+    w.setLocalAs(THEME_KEY, 'dark', 'sync');
+    await flush();
+    assert(onTile(lastShown(w, 32), true, 32), 'a change named for another area is ignored');
+  }
+
+  {
+    // The pages also message the worker, which reads storage itself: the icon
+    // moves even when no storage event arrives.
+    const w = makeWorker();
+    await w.api.init({ hasLiveSession: () => false });
+    await flush();
+    w.localStore[THEME_KEY] = 'system';
+    w.localStore[EFFECTIVE_KEY] = 'light';
+    await flush();
+    assert(onTile(lastShown(w, 32), false, 32), 'a write that raises no event leaves the icon as it was');
+    await w.api.syncPreferences();
+    await flush();
+    assert(onTile(lastShown(w, 16), true, 16) && onTile(lastShown(w, 32), true, 32),
+      'syncPreferences reads the stored theme and moves the icon');
+    w.localStore[ANIMATIONS_KEY] = false;
+    w.api.noteActivity(2, 'orbit');
+    await w.api.syncPreferences();
+    await flush();
+    assertEq(w.api.getMotion(2), null, 'and applies the stored animation choice with it');
+  }
+
+  {
+    // A sync whose read fails changes nothing.
+    let failReads = false;
+    const w = makeWorker({
+      local: { [THEME_KEY]: 'light' },
+      onLocalGet: () => { if (failReads) throw new Error('storage unavailable'); }
+    });
+    await w.api.init({ hasLiveSession: () => false });
+    await flush();
+    const white = lastShown(w, 32);
+    const emitted = w.emits.length;
+    failReads = true;
+    await w.api.syncPreferences();
+    await flush();
+    assert(lastShown(w, 32) === white && w.emits.length === emitted, 'a sync whose read fails leaves the icon as it was');
+  }
+
+  {
     // The pages keep the choice in localStorage, out of the worker's reach, and
-    // copy it to where the icon reads it.
-    assert(ICON_SRC.includes("var THEME_KEY = 'fsbThemePreference';"),
-      'the icon reads the theme from chrome.storage.local fsbThemePreference');
+    // copy it, with the theme it resolves to there, to where the icon reads it.
+    assert(ICON_SRC.includes("var THEME_KEY = 'fsbThemePreference';")
+      && ICON_SRC.includes("var EFFECTIVE_KEY = 'fsbThemeEffective';"),
+    'the icon reads the theme from chrome.storage.local fsbThemePreference and fsbThemeEffective');
     for (const [label, src] of Object.entries(PAGE_SRC)) {
-      assert(fnBody(src, 'function mirrorThemePreference(').includes('chrome.storage.local.set({ fsbThemePreference: preference })'),
-        `the ${label} copies the preference there`);
+      const mirror = fnBody(src, 'function mirrorThemePreference(');
+      assert(mirror.includes('chrome.storage.local.set({')
+        && mirror.includes('fsbThemePreference: preference,')
+        && mirror.includes('fsbThemeEffective: resolveEffectiveTheme(preference)'),
+      `the ${label} copies the preference and what it resolves to there`);
+      assert(mirror.includes(".then(() => chrome.runtime.sendMessage({ action: 'fsbToolbarThemeChanged' }))"),
+        `the ${label} then tells the worker to read them`);
     }
     assert(fnBody(PAGE_SRC['settings page (options.js)'], 'function setThemePreference(').includes('mirrorThemePreference(preference);'),
       'the settings toggle copies each choice as it is made');
+    assert(fnBody(PAGE_SRC['settings page (options.js)'], 'function updateSystemThemeListener(').includes("mirrorThemePreference('system');"),
+      'the settings page copies an OS switch while System is chosen');
     for (const label of ['side panel (sidepanel.js)', 'popup (popup.js)']) {
       assert(fnBody(PAGE_SRC[label], 'function applyTheme()').includes('mirrorThemePreference(preference);'),
         `the ${label} copies the stored choice whenever it applies the theme`);
+      assert(PAGE_SRC[label].includes("window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);"),
+        `the ${label} applies, and so copies, the theme again when the OS switches`);
     }
+    const background = fs.readFileSync(path.join(ROOT, 'extension/background.js'), 'utf8');
+    const routed = background.indexOf("case 'fsbToolbarThemeChanged':");
+    assert(routed !== -1 && background.slice(routed, routed + 600).includes('globalThis.fsbActionIcon.syncPreferences();'),
+      'background.js hands that message to the icon, which reads the stored theme');
   }
 
   for (const value of [undefined, 'system', 'dark', 'Light', true]) {

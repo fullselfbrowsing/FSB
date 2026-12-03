@@ -144,27 +144,43 @@
 
   // ---- Tiles --------------------------------------------------------------
   // FSB's theme setting can put the icon on a white tile: the brand's light logo,
-  // which is the dark one with its luminance inverted. Only an explicit Light
-  // choice does. The default, 'system', stays on the black tile: a worker can see
-  // neither the OS theme nor the browser's, and only an open FSB page could tell
-  // it when either changed. The pages keep the choice in localStorage, which a
-  // worker cannot read, so options.js, sidepanel.js and popup.js copy it here.
+  // which is the dark one with its luminance inverted. The icon takes the theme
+  // an FSB page shows: Light, or System while the OS is light, puts it on the
+  // white tile, and Dark or System while the OS is dark keeps the black one. A
+  // worker can see neither the OS theme nor the page's localStorage, so
+  // options.js, sidepanel.js and popup.js copy both the choice (THEME_KEY) and
+  // what it resolved to there (EFFECTIVE_KEY), and message the worker when they
+  // do. An OS switch made while no FSB page is open reaches the icon the next
+  // time one opens. Without a resolved value, as before any page has copied
+  // one, only an explicit Light moves the icon.
   //
   // tint and glow are the breathe's two blend steps (drawMarkGlow); each tile's
   // pair leaves that tile's own plate untouched. edge is the hairline drawTileEdge
   // traces round the tile; the black tile needs none.
-  // Safari tints grayscale artwork. The warm plate keeps both resting and
-  // animated frames in colour, independent of FSB's page theme.
-  var tintedToolbar = globalThis.FsbPlatform?.caps?.tintsGrayscaleToolbarIcon === true;
   var THEME_KEY = 'fsbThemePreference';
+  var EFFECTIVE_KEY = 'fsbThemeEffective';
   var TILES = {
-    safari: { glyphs: { 16: 'assets/safari-toolbar-16.png', 32: 'assets/safari-toolbar-32.png' },
-      plate: '#ffedd6', track: 'rgba(0, 0, 0, 0.1)', tint: 'screen', glow: 'multiply' },
     dark: { glyphs: GLYPH_PATHS, plate: PLATE_COLOR, track: SWEEP_TRACK_COLOR, tint: 'multiply', glow: 'lighter' },
     // The track is the dark tile's 10% white turned to 10% black; the status pill
     // it quotes has no light form to copy. The edge reads as #cccccc on the plate.
     light: { glyphs: LIGHT_GLYPH_PATHS, plate: '#ffffff', track: 'rgba(0, 0, 0, 0.1)', tint: 'screen', glow: 'multiply', edge: 'rgba(0, 0, 0, 0.2)' }
   };
+
+  // ---- Safari's rim -------------------------------------------------------
+  // Safari tints any toolbar icon it judges grayscale: it keeps only the alpha
+  // and paints it gray, or the accent colour while FSB is active on the page. A
+  // pixel counts as coloured when its channel spread is at least 25/255, and the
+  // icon keeps its colours when 3% of its visible pixels are. Both tiles are
+  // black and white, so on Safari the tile's outermost CSS pixel, the ring the
+  // white tile draws its hairline in, carries a 16% wash of FSB orange: #291600
+  // on the black tile, #d4c2ab over the white tile's hairline. The ring is about
+  // a fifth of the icon, and each of its pixels has a spread of about 41. It is
+  // drawn with the plate (drawTileEdge), so no state fades it and the motions
+  // paint over it. The tile, the lettering and every motion stay exactly what
+  // Chrome draws. scripts/generate-safari-toolbar-icons.mjs gives the static
+  // icons the same rim.
+  var tintedToolbar = globalThis.FsbPlatform?.caps?.tintsGrayscaleToolbarIcon === true;
+  var TOOLBAR_RIM = tintedToolbar ? 'rgba(255, 140, 0, 0.16)' : null;
 
   // Normalized fade width expressed within the bead's own 0..1 span.
   var FADE_SPAN = FADE_FRACTION / BEAD_FRACTION;
@@ -235,6 +251,7 @@
   var wantedTile = 'dark';            // the latest tile asked for; ahead of `tile` while it builds
   var tileExplicit = false;           // a switch arrived, so the stored value read at init is stale
   var preferenceListenerArmed = false;
+  var syncCalls = 0;                  // syncPreferences calls; only the latest applies
   var startTime = 0;
   var timerId = null;
   // chrome.action.setIcon is asynchronous. Keep one browser-process update in
@@ -430,17 +447,23 @@
   }
 
   // The white tile's hairline, inset by half its width so its outside edge is
-  // the tile's own rounded edge. It belongs to the plate: drawn right after the
-  // glyph, so the orbit, sweep and ring paint over it and the breathe never
-  // fades it. The path is closed and smooth, so cap and join never show; leaving
-  // them alone keeps the motion strokes that follow identical on either tile.
+  // the tile's own rounded edge, and on Safari the rim (TOOLBAR_RIM) over the
+  // same ring, on either tile. Both belong to the plate: drawn right after the
+  // glyph, so the orbit, sweep and ring paint over them and the breathe never
+  // fades them. The path is closed and smooth, so cap and join never show;
+  // leaving them alone keeps the motion strokes that follow identical on either
+  // tile.
   function drawTileEdge(ctx, size, look) {
-    if (!look.edge) return;
+    if (!look.edge && !TOOLBAR_RIM) return;
     var width = Math.max(EDGE_W_MIN, Math.round(EDGE_W_RATIO * size));
     ctx.lineWidth = width;
-    ctx.strokeStyle = look.edge;
-    tilePath(ctx, size, width / 2);
-    ctx.stroke();
+    var strokes = [look.edge, TOOLBAR_RIM];
+    for (var i = 0; i < strokes.length; i++) {
+      if (!strokes[i]) continue;
+      ctx.strokeStyle = strokes[i];
+      tilePath(ctx, size, width / 2);
+      ctx.stroke();
+    }
   }
 
   // The orbit's centreline: the tile's outline inset by half the stroke, so the
@@ -681,10 +704,10 @@
   // Renders one frame at every shipped size, each from its own source bitmap.
   // The only background is the artwork's own tile, rebuilt as a square under it
   // (drawGlyph). A service worker cannot read the toolbar theme, so the tile is
-  // black unless FSB's own theme is set to Light (TILES); the white tile also gets
-  // its edge (drawTileEdge). The last step cuts each frame with the artwork's
-  // alpha, so its rounded corners are pixel-for-pixel the static icon's in every
-  // state.
+  // the one FSB's own theme resolves to (TILES); the white tile also gets its
+  // edge, and on Safari either tile gets the rim that keeps it in colour
+  // (drawTileEdge). The last step cuts each frame with the artwork's alpha, so
+  // its rounded corners are pixel-for-pixel the static icon's in every state.
   //
   // Exactly one clearRect per frame, which opens it: the test harness splits its
   // recorded op log on clearRect to reconstruct frames. The glyph is the first
@@ -1144,21 +1167,46 @@
     }
   }
 
-  // Only an explicit Light choice moves the icon to the white tile.
-  function tileFor(preference) {
-    if (tintedToolbar) return 'safari';
-    return preference === 'light' ? 'light' : 'dark';
+  // The tile for the stored choice and what an FSB page resolved it to. An
+  // explicit Light or Dark decides on its own; System takes the resolved theme,
+  // which is how it follows the OS. Anything else, and System before any page
+  // has resolved it, keeps the black tile.
+  function tileFor(preference, effective) {
+    if (preference === 'light' || preference === 'dark') return preference;
+    if (preference === 'system' && (effective === 'light' || effective === 'dark')) return effective;
+    return 'dark';
+  }
+
+  // The stored theme record, or null when storage cannot be read.
+  async function readThemeRecord() {
+    try {
+      var area = chrome.storage && chrome.storage.local;
+      if (!area || typeof area.get !== 'function') return null;
+      return (await area.get([THEME_KEY, EFFECTIVE_KEY])) || {};
+    } catch (_e) {
+      return null;
+    }
   }
 
   async function readTile() {
-    try {
-      var area = chrome.storage && chrome.storage.local;
-      if (!area || typeof area.get !== 'function') return tileFor();
-      var stored = await area.get(THEME_KEY);
-      return tileFor(stored && stored[THEME_KEY]);
-    } catch (_e) {
-      return tileFor();
-    }
+    var stored = await readThemeRecord();
+    return tileFor(stored && stored[THEME_KEY], stored && stored[EFFECTIVE_KEY]);
+  }
+
+  // Applies the stored theme and animation choice. The pages ask for it through
+  // background.js ('fsbToolbarThemeChanged') each time they copy the theme,
+  // because a storage event alone did not move the icon on Safari, and a message
+  // also wakes a sleeping worker. Storage holds the truth, so this reads it
+  // rather than trusting a change record, and only the latest call applies what
+  // it read: a quick Light, Dark, Light lands on Light. A failed read changes
+  // nothing.
+  function syncPreferences() {
+    var call = ++syncCalls;
+    return Promise.all([readThemeRecord(), readAnimationsEnabled()]).then(function (read) {
+      if (call !== syncCalls || !read[0]) return;
+      setAnimationsEnabled(read[1]);
+      setTile(tileFor(read[0][THEME_KEY], read[0][EFFECTIVE_KEY]));
+    }, function () { /* the icon is presentation-only */ });
   }
 
   function armPreferenceListener() {
@@ -1167,9 +1215,11 @@
       var changed = chrome.storage && chrome.storage.onChanged;
       if (!changed || typeof changed.addListener !== 'function') return;
       changed.addListener(function (changes, area) {
-        if (area !== 'local' || !changes) return;
+        // WebKit has shipped storage events with no areaName for storage.local
+        // writes (bugs 281644, 290336), so only another named area is ignored.
+        if (!changes || (area && area !== 'local')) return;
         if (changes[ANIMATIONS_KEY]) setAnimationsEnabled(changes[ANIMATIONS_KEY].newValue !== false);
-        if (changes[THEME_KEY]) setTile(tileFor(changes[THEME_KEY].newValue));
+        if (changes[THEME_KEY] || changes[EFFECTIVE_KEY]) syncPreferences();
       });
       preferenceListenerArmed = true;
     } catch (_e) { /* preference synchronization is best-effort */ }
@@ -1636,6 +1686,7 @@
     setWatching: setWatching,
     setAsking: setAsking,
     setAnimationsEnabled: setAnimationsEnabled,
+    syncPreferences: syncPreferences,
     dropTab: dropTab,
     repair: repair,
     getMotion: getMotion,

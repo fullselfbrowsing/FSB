@@ -5814,9 +5814,6 @@
       }
     }
   },
-  "safari_ai_unavailable": {
-    "message": "La IA integrada está desactivada en Safari. Conecta tu agente a través de MCP."
-  },
   "safari_toolbar_help": {
     "message": "Haz clic en FSB en la barra de herramientas de Safari para abrir el panel de control."
   },

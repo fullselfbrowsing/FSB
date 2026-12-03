@@ -12007,6 +12007,19 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
   automationLogger.logComm(null, 'receive', request.action || request.type || 'unknown', true, { tabId: sender.tab?.id });
 
   switch (request.action) {
+    // An FSB page copied its theme to chrome.storage.local. The toolbar icon
+    // reads it from there: a storage event alone did not move it on Safari,
+    // and this message also wakes a sleeping worker.
+    case 'fsbToolbarThemeChanged': {
+      try {
+        if (globalThis.fsbActionIcon && typeof globalThis.fsbActionIcon.syncPreferences === 'function') {
+          globalThis.fsbActionIcon.syncPreferences();
+        }
+      } catch (_e) { /* the icon is presentation-only */ }
+      sendResponse({ ok: true });
+      return;
+    }
+
     case 'fsbAuditLogClearAndExport': {
       // Race-safe clear-and-export delegated from a page realm (control
       // panel / sidepanel). Running the read/set here serializes it against

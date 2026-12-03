@@ -5814,9 +5814,6 @@
       }
     }
   },
-  "safari_ai_unavailable": {
-    "message": "Safari에서는 내장 AI가 비활성화되어 있습니다. MCP를 통해 에이전트를 연결하세요."
-  },
   "safari_toolbar_help": {
     "message": "Safari 도구 막대에서 FSB를 클릭하면 제어판이 열립니다."
   },

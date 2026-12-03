@@ -5814,9 +5814,6 @@
       }
     }
   },
-  "safari_ai_unavailable": {
-    "message": "Встроенный ИИ отключён в Safari. Подключите агента через MCP."
-  },
   "safari_toolbar_help": {
     "message": "Нажмите FSB на панели инструментов Safari, чтобы открыть панель управления."
   },

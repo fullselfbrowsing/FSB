@@ -11,7 +11,7 @@ The control panel is the extension's options page: provider setup, settings, the
   - [`sidepanel.js`](../../extension/ui/sidepanel.js) `openControlPanelSection()` opens one section by hash.
   - [`options.js`](../../extension/ui/options.js) `initializeSections()` reads `location.hash`, and `switchSection()` writes it back.
 - **Files.** The stylesheet is [`options.css`](../../extension/ui/options.css); there is no control_panel.css. Behaviour is in options.js, plus helpers such as [`providers-panel.js`](../../extension/ui/providers-panel.js).
-- **Sections,** in rail order: `#dashboard`, `#api-config`, `#vault`, `#advanced`, `#memory`, `#logs` and `#help`.
+- **Sections,** in rail order: `#dashboard`, `#api-config`, `#vault`, `#advanced`, `#memory`, `#logs` and `#help`. In Safari, which has no built-in AI, `configureSafariSettings()` removes the `#api-config` rail item, and `normalizeSectionId()` sends a link or hash naming that section to `#dashboard`.
   - Vault carries a `.feature-badge.beta`. Old `#passwords` and `#payments` links land on `#vault`.
   - Entering `#advanced` also shows `#consent-audit` (`switchSection`).
 
@@ -70,7 +70,7 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 - **Connection.** `updateConnectionStatus()` sets `.status-dot.connected` (`--fsb-success`), `.disconnected` (`--fsb-danger`) or `.checking` (`--fsb-warning`, pulsing).
 - **Theme.** `#themeModeToggle` is a `role="radiogroup"` of `.detail-btn[data-theme-mode]` radios: System, Dark and Light.
   - `setThemePreference()` stores the `fsb-theme` key in `localStorage`. `setupTheme()` calls it on load with the stored value.
-  - It also calls `mirrorThemePreference()`, which copies the choice to `chrome.storage.local` as `fsbThemePreference`, where the service worker reads it for the toolbar icon. Only Light puts the icon on its white tile ([`action-icon.js`](../../extension/utils/action-icon.js) `tileFor`).
+  - It also calls `mirrorThemePreference()`. That copies the choice and the theme it resolves to (`fsbThemePreference`, `fsbThemeEffective`) to `chrome.storage.local`, then sends `fsbToolbarThemeChanged` so the service worker reads them for the toolbar icon. Light and Dark choose the icon's tile, and System follows the OS ([`action-icon.js`](../../extension/utils/action-icon.js) `tileFor`, [0024](../decisions/0024-toolbar-icon-follows-the-effective-theme.md)). While System is chosen, `updateSystemThemeListener()` copies each OS switch.
   - `applyTheme()` writes `data-theme` on `<html>`, and `renderThemeModeToggle()` updates `.active` and `aria-checked`.
   - `updateSystemThemeListener()` follows the OS only in System mode.
 - **Narrow and print.**
@@ -131,7 +131,7 @@ No test hashes these files. They pin rule bodies, markup and function bodies ins
 | [providers-panel-ui.test.js](../../tests/providers-panel-ui.test.js) | no `.provider-roster` or `.compatibility-badge`; `[hidden]` rules for `.agent-conn-actions` and `.test-btn` | yes |
 | [agent-sunset-control-panel.test.js](../../tests/agent-sunset-control-panel.test.js) | no supplementary-plane characters (emoji) in control_panel.html, options.css or options.js | yes |
 | [extension-ui-locale.test.js](../../tests/extension-ui-locale.test.js) | one `#fsbUiLocaleSelect` (`form-select`, `translate="no"`) inside `#advanced` after `#themeModeToggle`; static text matches the catalog; no inline `<script>` | yes |
-| [action-icon-behavior.test.js](../../tests/action-icon-behavior.test.js) | the body of `function mirrorThemePreference(` in options.js includes `chrome.storage.local.set({ fsbThemePreference: preference })`, and `function setThemePreference(` calls `mirrorThemePreference(preference);` | yes |
+| [action-icon-behavior.test.js](../../tests/action-icon-behavior.test.js) | the body of `function mirrorThemePreference(` in options.js sets `fsbThemePreference: preference,` and `fsbThemeEffective: resolveEffectiveTheme(preference)`, then sends `{ action: 'fsbToolbarThemeChanged' }`; `function setThemePreference(` calls `mirrorThemePreference(preference);` and `function updateSystemThemeListener(` calls `mirrorThemePreference('system');` | yes |
 
 - **First match wins.** `getCssRule()` matches the first `<selector> {` text in options.css, with no anchor. Any rule placed earlier whose text ends that way would be read instead: `.modal-body {` for `body`, or a new `.settings-card {` or `.dashboard-content {` block. Keep new rules after the pinned ones.
 - **Style ratchet.** [`check-style-literals.mjs`](../../scripts/check-style-literals.mjs) counts options.css's raw values.

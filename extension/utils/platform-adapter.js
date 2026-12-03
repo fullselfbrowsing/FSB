@@ -125,8 +125,8 @@
       networkBodies: isChrome,
       nativeMessaging: !isChrome,
       // Safari tints any toolbar icon it detects as grayscale, so
-      // utils/action-icon.js draws its frames from the warm-white copy of the
-      // tile and keeps that faint color in every frame.
+      // utils/action-icon.js lays a faint wash of FSB orange over every frame
+      // of Chrome's tile (TOOLBAR_WASH).
       tintsGrayscaleToolbarIcon: !isChrome
     };
   }

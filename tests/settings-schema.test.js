@@ -1574,6 +1574,7 @@ const COMPUTED_KEY_WRITERS = {
 // Keys the control panel's scripts write that are deliberately not settings.
 const WRITER_EXCLUSIONS = {
   fsbThemePreference: 'a mirror of each page’s localStorage theme for the toolbar icon; every page copies its own value back on load',
+  fsbThemeEffective: 'what a page resolved its theme to, so the toolbar icon can follow System; copied with fsbThemePreference',
   fsbConsentPolicies: 'capability consent: an agent must never grant itself consent',
   fsbAuditLog: 'the capability audit trail',
   fsbDiscoveryCache: 'model discovery results; writing it would let a client add model ids modelName then accepts',
@@ -1770,7 +1771,7 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const unclosed = `${OPTIONS_SOURCE.slice(0, closeAt)}\n  }; // moved${OPTIONS_SOURCE.slice(closeAt + '\n  };'.length)}`;
   check(extractSaveSettingsKeys(unclosed) === null, 'the extractor returns null when the object has no exact closing line');
 
-  for (const key of ['speedMode', 'serverSyncEnabled', 'fsbThemePreference', 'fsbConsentPolicies', 'fsbDiscoveryCache']) {
+  for (const key of ['speedMode', 'serverSyncEnabled', 'fsbThemePreference', 'fsbThemeEffective', 'fsbConsentPolicies', 'fsbDiscoveryCache']) {
     check(schema.get(key) === null, `${key} is not a schema key`);
   }
 });

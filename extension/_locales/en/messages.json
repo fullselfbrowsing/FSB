@@ -5814,9 +5814,6 @@
       }
     }
   },
-  "safari_ai_unavailable": {
-    "message": "Built-in AI is disabled in Safari. Connect your agent through MCP."
-  },
   "safari_toolbar_help": {
     "message": "Click FSB in the Safari toolbar to open the Control Panel."
   },

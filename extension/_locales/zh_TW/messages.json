@@ -5814,9 +5814,6 @@
       }
     }
   },
-  "safari_ai_unavailable": {
-    "message": "Safari 已停用內建 AI。請透過 MCP 連接你的代理程式。"
-  },
   "safari_toolbar_help": {
     "message": "按一下 Safari 工具列上的 FSB 即可開啟控制面板。"
   },

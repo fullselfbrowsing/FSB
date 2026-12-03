@@ -5814,9 +5814,6 @@
       }
     }
   },
-  "safari_ai_unavailable": {
-    "message": "Safari では内蔵 AI は無効です。MCP 経由でエージェントを接続してください。"
-  },
   "safari_toolbar_help": {
     "message": "SafariのツールバーでFSBをクリックすると、コントロールパネルが開きます。"
   },
