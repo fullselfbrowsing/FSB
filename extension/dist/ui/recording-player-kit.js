@@ -4040,8 +4040,19 @@
   ];
 
   // extension/ui/recording-player-entry.js
+  function createPlayer2({ loadAssets = true, ...options }) {
+    if (loadAssets) return createPlayer(options);
+    const player = createPlayer({ ...options, assetOriginPolicy: () => false });
+    const frame = options.container.lastElementChild?.querySelector("iframe");
+    if (!frame || !("csp" in frame)) {
+      player.destroy();
+      throw new Error("Offline playback requires iframe CSP support");
+    }
+    frame.csp = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; media-src data:; frame-src about:";
+    return player;
+  }
   globalThis.FsbRecordingPlayerKit = Object.freeze({
-    createPlayer,
+    createPlayer: createPlayer2,
     createRecording,
     validateRecording,
     RECORDING_FORMAT,

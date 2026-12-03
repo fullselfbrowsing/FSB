@@ -586,7 +586,9 @@ function buildLayeredDetail(
     case 'payment_not_approved': {
       // How the card fill went unapproved decides whether a retry can help.
       let nextAction = 'Do not retry the fill. Tell the user the card was not filled and ask how they want to continue.';
-      if (fsbResult?.reason === 'sheet_unavailable') {
+      if (fsbResult?.reason === 'vault_changed') {
+        nextAction = 'Tell the user their approval expired because the vault changed. They can start a fresh fill to review the current card.';
+      } else if (fsbResult?.reason === 'sheet_unavailable') {
         nextAction = 'FSB approves card fills on the page and could not show its prompt on this one. Check that the checkout has loaded (read_page), then call use_payment_method once more; if it fails again, tell the user and do not retry.';
       } else if (fsbResult?.reason === 'sidepanel_unavailable'
         || /^Payment confirmation requires the FSB sidepanel to be open$/.test(errorMsg)) {

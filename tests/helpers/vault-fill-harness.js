@@ -87,6 +87,13 @@ function makeHarness(options) {
     session: Object.assign({}, fixture ? fixture.session : {}),
   });
   chrome.runtime.id = fixture ? fixture.extensionId : EXT;
+  const storageListeners = [];
+  chrome.storage.onChanged = { addListener(listener) { storageListeners.push(listener); } };
+  async function setPayments(enabled) {
+    const { enableSavedPayments: oldValue } = await chrome.storage.local.get('enableSavedPayments');
+    await chrome.storage.local.set({ enableSavedPayments: enabled });
+    for (const listener of storageListeners) listener({ enableSavedPayments: { oldValue, newValue: enabled } }, 'local');
+  }
   const origin = 'chrome-extension://' + chrome.runtime.id;
   chrome.runtime.getURL = (rel) => origin + '/' + String(rel).replace(/^\//, '');
 
@@ -317,6 +324,7 @@ function makeHarness(options) {
     PIN,
     SHEET_URL,
     SIDE_PANEL,
+    setPayments,
     origin,
     clock,
     chrome,

@@ -107,7 +107,7 @@ function wordmarkWidth(size) {
   return ((GLYPH_F.advance + GLYPH_S.advance) / 1000) * size + 0.01 * size + bWidth;
 }
 
-function wordmark(x, baseline, size, fill) {
+export function wordmark(x, baseline, size, fill) {
   const unit = size / 1000;
   const bScale = (0.74 * size) / 103;
   const bLeft = x + ((GLYPH_F.advance + GLYPH_S.advance) / 1000) * size + 0.01 * size;

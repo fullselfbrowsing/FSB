@@ -272,6 +272,7 @@
     }
     if (code === 'credential_needs_https') return { phase: 'not_https' };
     if (code === 'card_requires_https') return { phase: 'card_needs_https' };
+    if (code === 'payments_disabled') return { phase: 'payments_off' };
     if (code === 'page_changed' || code === 'merchant_changed') return { phase: 'page_changed' };
     if (code === 'payment_method_not_found' && result.reason === 'no_cards') return { phase: 'no_cards' };
     if (code === 'vault_locked' || code === 'vault_unlock_throttled') return { phase: 'vault_locked' };
@@ -385,6 +386,11 @@
     function paymentsOff() {
       return failure('payments_disabled',
         'Saved cards are turned off in FSB (Enable Saved Payment Methods); nothing was read from the FSB vault');
+    }
+
+    function paymentsRevoked(hooks) {
+      if (hooks) pill(hooks, { phase: 'payments_off' });
+      return failure('payments_disabled', 'Saved payments were switched off during this request. Start a fresh fill after enabling saved payments');
     }
 
     // Whether FSB 0.9.95's vault waits for its PIN, with no vault yet.
@@ -763,6 +769,7 @@
           site,
           send,
           hooks,
+          approval: settings.approval,
           purpose: settings.purpose === 'card' ? 'card' : 'login',
           mode: settings.mode,
           pinLength: Number(settings.pinLength) || NEW_PIN_LENGTH,
@@ -859,27 +866,13 @@
         { phase: 'page_changed' });
         return null;
       }
-      let found;
-      if (entry.itemId) {
-        const described = await vaultCall('describeCard', entry.itemId);
-        if (entry.settled) return null;
-        if (!described.ok || !described.card) {
-          const missing = toFillFailure(described, 'That card is not in the FSB vault');
-          settleAsk(entry, missing, failurePhase(missing));
-          return null;
-        }
-        found = [described.card];
-      } else {
-        const listed = await vaultCall('listCards');
-        if (entry.settled) return null;
-        if (!listed.ok) {
-          const failed = toFillFailure(listed, 'The FSB vault could not list its cards');
-          settleAsk(entry, failed, failurePhase(failed));
-          return null;
-        }
-        found = Array.isArray(listed.cards) ? listed.cards : [];
+      const result = await cardsForApproval(entry.itemId, entry.approval);
+      if (entry.settled) return null;
+      if (!result.ok) {
+        settleAsk(entry, result, failurePhase(result));
+        return null;
       }
-      const cards = found.map(cardMeta).filter((card) => card.id);
+      const cards = result.cards;
       return switchMode(entry, 'card', { cardLocked: false, cards, noCards: cards.length === 0 });
     }
 
@@ -892,7 +885,7 @@
       const card = chosen ? entry.cards.find((candidate) => candidate.id === chosen) : null;
       if (!card) return { type: 'refused', errorCode: 'invalid_request' };
       entry.busy = true;
-      const out = await fillApprovedCard(entry.tabId, entry.site, card, entry.send, entry.hooks, () => entry.settled);
+      const out = await fillApprovedCard(entry.tabId, entry.site, card, entry.approval, entry.send, entry.hooks, () => entry.settled);
       if (out) settleAsk(entry, out);
       return null;
     }
@@ -1153,6 +1146,17 @@
     // ---- Cards ---------------------------------------------------------------
 
     let pendingPayment = null;
+    let paymentGeneration = 0;
+    chromeApi()?.storage?.onChanged?.addListener((changes, area) => {
+      if (area !== 'local' || !changes[SETTING_PAYMENTS] || changes[SETTING_PAYMENTS].newValue === true) return;
+      paymentGeneration++;
+      if (pendingPayment) pendingPayment({ approved: false, reason: 'payments_disabled' });
+      for (const entry of Object.values(pendingAsks)) {
+        if (entry.purpose === 'card' && !entry.approval.dispatched) {
+          settleAsk(entry, paymentsRevoked(), { phase: 'payments_off' });
+        }
+      }
+    });
 
     // Answers come only from FSB's side panel (no tab, at ui/sidepanel.html).
     function fromSidePanel(sender) {
@@ -1279,6 +1283,7 @@
         const after = await vaultCall('status');
         return after.ok && after.state === 'unlocked' ? { ok: true } : whenLocked;
       }
+      if (answer.reason === 'payments_disabled') return paymentsRevoked();
       if (answer.reason === 'sidepanel_unavailable') return whenLocked;
       return notUnlocked(answer.reason);
     }
@@ -1296,6 +1301,7 @@
      * (the on-page pill) and stillWanted, see the file comment.
      */
     async function fillCardInTab(tabId, itemId, send, options, hooks) {
+      const approval = { generation: paymentGeneration, revision: null, dispatched: false };
       const given = options || {};
       const sessionId = typeof given.sessionId === 'string' ? given.sessionId : '';
       const cardId = typeof itemId === 'string' ? itemId : (itemId == null ? '' : String(itemId));
@@ -1331,7 +1337,8 @@
         pill(hooks, failurePhase(broken));
         return broken;
       }
-      if (onPage) return askForCardOnPage(tabId, site, cardId, status, send, given, hooks);
+      if (approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
+      if (onPage) return askForCardOnPage(tabId, site, cardId, status, send, given, hooks, approval);
 
       if (status.state === 'locked' || status.state === 'blocked' || legacyPinWaiting(status)) {
         if (given.unlockInSidePanel !== true) {
@@ -1368,14 +1375,12 @@
         return none;
       }
 
-      // Metadata only until the fill is approved.
-      const described = await vaultCall('describeCard', cardId);
-      if (!described.ok || !described.card) {
-        const missing = toFillFailure(described, 'That card is not in the FSB vault');
-        pill(hooks, failurePhase(missing));
-        return missing;
+      const described = await cardsForApproval(cardId, approval);
+      if (!described.ok) {
+        pill(hooks, failurePhase(described));
+        return described;
       }
-      const card = cardMeta(described.card);
+      const card = described.cards[0];
       if (!stillWanted(hooks)) {
         pill(hooks, { phase: 'exit' });
         return notApproved('cancelled');
@@ -1390,11 +1395,23 @@
         merchantDomain: site.label,
         sessionId,
       });
+      if (approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
       if (!confirm.approved || !stillWanted(hooks)) {
         pill(hooks, { phase: 'exit' });
         return notApproved(confirm.approved ? 'cancelled' : confirm.reason);
       }
-      return fillApprovedCard(tabId, site, Object.assign(card, { id: cardId }), send, hooks);
+      return fillApprovedCard(tabId, site, card, approval, send, hooks);
+    }
+
+    async function cardsForApproval(cardId, approval) {
+      const result = cardId
+        ? await vaultCall('describeCard', cardId)
+        : await vaultCall('listCards', { forApproval: true });
+      if (approval.generation !== paymentGeneration) return paymentsRevoked();
+      if (!result.ok || (cardId && !result.card)) return toFillFailure(result, 'FSB could not find the requested card');
+      approval.revision = result.revision;
+      const cards = cardId ? [result.card] : result.cards || [];
+      return { ok: true, cards: cards.map(cardMeta).filter(card => card.id) };
     }
 
     /**
@@ -1404,9 +1421,10 @@
      * card was named. Nothing that can be answered at once opens a sheet:
      * an unknown card, or a vault with no cards in it.
      */
-    async function askForCardOnPage(tabId, site, cardId, status, send, given, hooks) {
+    async function askForCardOnPage(tabId, site, cardId, status, send, given, hooks, approval) {
       const settings = {
         purpose: 'card',
+        approval,
         mode: 'card',
         itemId: cardId || undefined,
         client: typeof given.client === 'string' ? given.client : '',
@@ -1424,30 +1442,13 @@
         pill(hooks, failurePhase(none));
         return none;
       }
-      let cards;
-      if (cardId) {
-        const described = await vaultCall('describeCard', cardId);
-        if (!described.ok || !described.card) {
-          const missing = toFillFailure(described, 'That card is not in the FSB vault');
-          pill(hooks, failurePhase(missing));
-          return missing;
-        }
-        cards = [described.card];
-      } else {
-        const listed = await vaultCall('listCards');
-        if (!listed.ok) {
-          const failed = toFillFailure(listed, 'The FSB vault could not list its cards');
-          pill(hooks, failurePhase(failed));
-          return failed;
-        }
-        cards = (Array.isArray(listed.cards) ? listed.cards : []).filter((card) => card && textOf(card.id));
-        if (!cards.length) {
-          const none = noVaultCards(status);
-          pill(hooks, failurePhase(none));
-          return none;
-        }
+      const result = await cardsForApproval(cardId, approval);
+      if (!result.ok || !result.cards.length) {
+        const failed = result.ok ? noVaultCards(status) : result;
+        pill(hooks, failurePhase(failed));
+        return failed;
       }
-      return askInTab(tabId, site, send, hooks, Object.assign(settings, { cardLocked: false, cards }));
+      return askInTab(tabId, site, send, hooks, Object.assign(settings, { cardLocked: false, cards: result.cards }));
     }
 
     // Fills an approved card into the tab. The fill was approved for this
@@ -1455,7 +1456,7 @@
     // cancelled(), when given, says the ask the approval came from has
     // ended meanwhile (replaced, or out of time): nothing more is read or
     // filled, the pill is left alone, and null resolves.
-    async function fillApprovedCard(tabId, site, card, send, hooks, cancelled) {
+    async function fillApprovedCard(tabId, site, card, approval, send, hooks, cancelled) {
       const ended = () => typeof cancelled === 'function' && cancelled() === true;
       const who = [card.title, card.last4].filter(Boolean).join(' · ');
       pill(hooks, { phase: 'filling_card', who });
@@ -1466,9 +1467,12 @@
         pill(hooks, failurePhase(merchantChanged));
         return merchantChanged;
       }
-      const resolved = await vaultCall('resolveCard', card.id);
+      const enabledBeforeRead = await paymentsEnabled();
       if (ended()) return null;
-      if (!resolved.ok || !resolved.details) {
+      if (!enabledBeforeRead || approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
+      const resolved = await vaultCall('resolveCard', card.id, approval.revision);
+      if (ended()) return null;
+      if (!resolved.ok || !resolved.details || !resolved.card) {
         const unread = toFillFailure(resolved, 'FSB could not read the card from its vault');
         pill(hooks, failurePhase(unread));
         return unread;
@@ -1481,6 +1485,11 @@
       }
       const details = resolved.details;
       const billing = details.billingAddress || {};
+      const enabledBeforeFill = await paymentsEnabled();
+      if (ended()) return null;
+      if (!enabledBeforeFill || approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
+      if (!stillWanted(hooks)) return notApproved('cancelled');
+      approval.dispatched = true;
       noteSecrets(tabId, [details.cardNumber, details.cvv, details.pin], site.origin);
       let reply;
       try {
@@ -1516,10 +1525,10 @@
       const ok = !!reply && reply.success !== false;
       const out = {
         success: ok,
-        paymentMethodId: card.id,
-        title: card.title,
-        cardBrand: card.cardBrand,
-        last4: card.last4,
+        paymentMethodId: resolved.card.id,
+        title: resolved.card.title,
+        cardBrand: resolved.card.cardBrand,
+        last4: resolved.card.last4,
         merchantDomain: site.label,
         filled: filledFields(reply),
         totalFieldsDetected: (reply && Number(reply.totalFieldsDetected)) || 0,

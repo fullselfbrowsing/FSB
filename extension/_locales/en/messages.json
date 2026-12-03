@@ -21,7 +21,7 @@
     "message": "FSB"
   },
   "ext_description": {
-    "message": "FSB is a universal AI-powered browser automation assistant."
+    "message": "FSB gives your AI agent tools to work in the browser you’re already signed into."
   },
   "shell_fast_task": {
     "message": "Fast task launch"
@@ -1672,7 +1672,7 @@
     "message": "Recommended"
   },
   "entry_agent_desc": {
-    "message": "Give Grok Bot, Muse, Dots, OpenClaw, Hermes or your coding agent a real browser over MCP. No API key, nothing to configure in the browser."
+    "message": "Connect Claude Code, Codex, Cursor, or another MCP client to the browser profile you already use."
   },
   "entry_in_browser": {
     "message": "In this browser"
@@ -1750,13 +1750,13 @@
     "message": "Choose your AI provider"
   },
   "entry_dont_need": {
-    "message": "You don't actually need this."
+    "message": "Using an MCP agent?"
   },
   "entry_best_way": {
-    "message": "The best way to run FSB is through MCP. No key, no cost ceiling."
+    "message": "Direct browser tools use the model in your MCP client."
   },
   "entry_setup_mcp": {
-    "message": "Set up MCP instead"
+    "message": "Connect your agent"
   },
   "entry_once_key": {
     "message": "Once your key is set, FSB lists every available text model automatically."
@@ -1773,7 +1773,7 @@
     "message": "This step is optional."
   },
   "entry_shines": {
-    "message": "FSB shines brightest through MCP, so you can skip the key entirely."
+    "message": "Your MCP client supplies the model for direct browser calls."
   },
   "entry_skip_use_mcp": {
     "message": "Skip and use MCP"

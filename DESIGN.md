@@ -233,6 +233,7 @@ Font Awesome 6.6 Free; showcase glyphs go through the self-hosted subset (`node 
 
 ## Voice & Content Strategy
 
+- **Product introduction.** Present FSB as the browser harness for the reader’s AI agent. Show a real task and where its answer comes from. [Decision 0024](design-system/decisions/0024-browser-harness-copy.md).
 - **Tone:** confident, technical, specific. A claim, then a mechanism or a number from its source of truth.
 - **Casing:** sentence case everywhere. Uppercase only for eyebrows, footer column titles and the `recommended` flag.
 - **Feedback:** a toast confirms an action with no visible trace. Errors appear inline, next to their control.

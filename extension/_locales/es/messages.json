@@ -21,7 +21,7 @@
     "message": "FSB"
   },
   "ext_description": {
-    "message": "FSB es un asistente universal de automatización del navegador impulsado por AI."
+    "message": "FSB permite que tu agente de IA trabaje en el navegador donde ya has iniciado sesión."
   },
   "shell_fast_task": {
     "message": "Inicio rápido de tareas"
@@ -1672,7 +1672,7 @@
     "message": "Recomendado"
   },
   "entry_agent_desc": {
-    "message": "Dale a Grok Bot, Muse, Dots, OpenClaw, Hermes o a tu agente de código un navegador real por MCP. Sin clave de API y sin configurar nada en el navegador."
+    "message": "Conecta Claude Code, Codex, Cursor u otro cliente MCP al perfil del navegador que ya usas."
   },
   "entry_in_browser": {
     "message": "En este navegador"
@@ -1750,13 +1750,13 @@
     "message": "Elige tu proveedor de AI"
   },
   "entry_dont_need": {
-    "message": "En realidad no necesitas esto."
+    "message": "¿Usas un agente MCP?"
   },
   "entry_best_way": {
-    "message": "La mejor forma de ejecutar FSB es con MCP. Sin clave y sin techo de costo."
+    "message": "Las herramientas del navegador usan el modelo de tu cliente MCP."
   },
   "entry_setup_mcp": {
-    "message": "Configurar MCP en su lugar"
+    "message": "Conectar tu agente"
   },
   "entry_once_key": {
     "message": "Cuando la clave esté lista, FSB lista solo cada modelo de texto disponible."
@@ -1773,7 +1773,7 @@
     "message": "Este paso es opcional."
   },
   "entry_shines": {
-    "message": "FSB brilla más con MCP, así que puedes omitir la clave por completo."
+    "message": "Tu cliente MCP aporta el modelo para las llamadas directas al navegador."
   },
   "entry_skip_use_mcp": {
     "message": "Omitir y usar MCP"

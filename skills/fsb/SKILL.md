@@ -10,7 +10,7 @@ metadata:
 
 # FSB: drive the user's real browser
 
-FSB works in the user's signed-in browser. Open a tab for the task and describe each
+FSB is the browser harness for the calling agent. The agent chooses a tool and FSB carries out the call in the user's signed-in browser. Open a tab for the task and describe each
 manual action in the on-page status pill. Check the user's authorization before a
 purchase, account change or message.
 

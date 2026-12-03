@@ -40,9 +40,8 @@ async function evaluate(ws, expression) {
   return result.result?.value;
 }
 
-async function openFixture(name) {
+async function openFixture(name, fixture = new URL(`./fixtures/${name}`, import.meta.url).href) {
   const profile = mkdtempSync(join(tmpdir(), 'fsb-browser-actions-'));
-  const fixture = new URL(`./fixtures/${name}`, import.meta.url).href;
   // The mock keychain keeps macOS from showing a "Keychain Not Found" dialog
   // when the suite runs with HOME pointed at a temporary folder.
   const child = spawn(chrome, [
@@ -122,6 +121,90 @@ async function openFixture(name) {
     throw error;
   }
 }
+
+// Exercise the shipped kit in Chrome so the checks include browser-initiated
+// stylesheet, nested-frame and CSS image requests during parsing and replay.
+test('recording playback enforces the asset switch across snapshots and mutations', { skip: !chrome }, async t => {
+  const requests = [];
+  const server = createServer((req, res) => {
+    if (req.url === '/playback') {
+      res.setHeader('Content-Type', 'text/html');
+      res.end('<main></main>');
+      return;
+    }
+    requests.push(req.url);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.url.endsWith('.css')) {
+      res.setHeader('Content-Type', 'text/css');
+      res.end('body { background-image: url(sheet-image.png) }');
+    } else {
+      res.end();
+    }
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const fixture = await openFixture('playback', `http://127.0.0.1:${server.address().port}/playback`);
+  try {
+    const kit = readFileSync(new URL('../extension/dist/ui/recording-player-kit.js', import.meta.url), 'utf8');
+    await evaluate(fixture.ws, kit);
+    async function exercise(loadAssets) {
+      const base = location.origin + (loadAssets ? '/on/' : '/off/');
+      const { STREAM, createPlayer } = globalThis.FsbRecordingPlayerKit;
+      const container = document.querySelector('main');
+      const payload = {
+        streamSessionId: 'test', snapshotId: 1, stylesheets: [base + 'main.css'],
+        html: '<div id="box">Recorded text</div><iframe></iframe>', nodeIds: ['box', 'frame'],
+        inlineStyles: [
+          '@import url(' + base + 'import.css);',
+          '@font-face { font-family: replay; src: url(' + base + 'text.woff2) } #box { font-family: replay; color: rgb(1, 2, 3) }',
+        ],
+        frames: [{ kind: 'same-origin', frameNid: 'frame', html: '<p>Nested text</p>', stylesheets: [base + 'nested.css'] }],
+      };
+      const recording = [
+        { t: 0, type: STREAM.SNAPSHOT, payload },
+        { t: 10, type: STREAM.MUTATIONS, payload: {
+          streamSessionId: 'test', snapshotId: 1,
+          mutations: [{ op: 'attr', nid: 'box', attr: 'style', val: 'background-image: url(' + base + 'mutation.png)' }],
+        } },
+        { t: 20, type: STREAM.SNAPSHOT, payload: { ...payload, snapshotId: 2, stylesheets: [base + 'seek.css'] } },
+      ];
+      const player = createPlayer({ container, recording, loadAssets, inert: true });
+      try {
+        await player.seek(0);
+        const doc = container.querySelector('iframe').contentDocument;
+        const color = doc.defaultView.getComputedStyle(doc.querySelector('#box')).color;
+        const embedded = new doc.defaultView.Image();
+        embedded.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+        await embedded.decode();
+        await player.seek(10);
+        const style = doc.querySelector('#box').style.backgroundImage;
+        const wait = () => new Promise(resolve => setTimeout(resolve, 100));
+        const nested = doc.querySelector('iframe');
+        for (let i = 0; i < 20 && !nested.contentDocument?.querySelector('p'); i++) await wait();
+        const text = nested.contentDocument?.querySelector('p')?.textContent;
+        await wait();
+        await player.seek(20);
+        await wait();
+        return { color, style, text, embeddedWidth: embedded.naturalWidth };
+      } finally {
+        player.destroy();
+      }
+    }
+    for (const enabled of [false, true]) {
+      const output = await evaluate(fixture.ws, `(${exercise})(${enabled})`);
+      assert.equal(output.color, 'rgb(1, 2, 3)');
+      assert.equal(output.embeddedWidth, 1);
+      assert.equal(output.text, 'Nested text');
+      assert.match(output.style, /mutation\.png/);
+    }
+    assert.deepEqual(requests.filter(url => url.startsWith('/off/')), []);
+    for (const url of ['main.css', 'import.css', 'text.woff2', 'nested.css', 'sheet-image.png', 'mutation.png', 'seek.css']) {
+      assert.ok(requests.includes('/on/' + url), 'asset-enabled playback fetched ' + url);
+    }
+  } finally {
+    await fixture.close();
+  }
+});
 
 // Runs the extension's CDP text path against the fixture tab: the injected
 // target lookup goes through Runtime.evaluate, Input commands over the socket.

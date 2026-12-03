@@ -31,8 +31,8 @@ export class PrivacyPageComponent implements OnInit, OnDestroy {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
     // Marked via $localize so per-locale builds emit translated strings; embedded brand
     // tokens (FSB, Chrome) are preserved verbatim by translators per DO-NOT-TRANSLATE.md.
-    const t = $localize`:@@privacy.meta.title:FSB Privacy Policy | Local storage, AI providers and telemetry`;
-    const d = $localize`:@@privacy.meta.description:Learn where FSB stores API keys and vault data, what it sends to your chosen AI provider, and how to turn off anonymous usage telemetry.`;
+    const t = $localize`:@@privacy.meta.title:Privacy Policy | FSB`;
+    const d = $localize`:@@privacy.meta.description:See what stays in your browser, what your agent or model provider receives, and how to turn off usage reporting or erase your data.`;
     this.applyMeta(t, d, url);
     this.injectPrivacyJsonLd(url);
   }
@@ -115,7 +115,7 @@ const PRIVACY_RAIL_INDEX = $localize`:@@depth.rail.index:Index`;
 /* The date in the page's "Last updated" line (privacy.header.updated in the template),
    in the form structured data wants. tests/showcase-privacy-page.test.js fails when
    the two disagree, so changing the policy means changing both. */
-const PRIVACY_LAST_UPDATED = '2026-11-30';
+const PRIVACY_LAST_UPDATED = '2026-12-02';
 
 // Imported at the end so the $localize calls at the top of the file keep the line numbers messages.xlf records.
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';

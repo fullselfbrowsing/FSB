@@ -21,7 +21,7 @@
     "message": "FSB"
   },
   "ext_description": {
-    "message": "FSB는 AI 기반의 범용 브라우저 자동화 도우미입니다."
+    "message": "FSB를 사용하면 AI 에이전트가 이미 로그인한 브라우저에서 작업할 수 있습니다."
   },
   "shell_fast_task": {
     "message": "빠른 작업 시작"
@@ -1672,7 +1672,7 @@
     "message": "권장"
   },
   "entry_agent_desc": {
-    "message": "Grok Bot, Muse, Dots, OpenClaw, Hermes 또는 코딩 에이전트에게 MCP로 실제 브라우저를 제공하세요. API 키 없음, 브라우저 설정 없음."
+    "message": "Claude Code, Codex, Cursor 또는 다른 MCP 클라이언트를 사용 중인 브라우저 프로필에 연결하세요."
   },
   "entry_in_browser": {
     "message": "이 브라우저에서"
@@ -1750,13 +1750,13 @@
     "message": "AI 공급자 선택"
   },
   "entry_dont_need": {
-    "message": "이것은 사실 필요 없습니다."
+    "message": "MCP 에이전트를 사용하시나요?"
   },
   "entry_best_way": {
-    "message": "FSB는 MCP로 실행하는 것이 가장 좋습니다. 키도 비용 상한도 없습니다."
+    "message": "브라우저 도구는 MCP 클라이언트의 모델을 사용합니다."
   },
   "entry_setup_mcp": {
-    "message": "대신 MCP 설정"
+    "message": "에이전트 연결"
   },
   "entry_once_key": {
     "message": "키를 설정하면 FSB가 사용 가능한 텍스트 모델을 자동으로 나열합니다."
@@ -1773,7 +1773,7 @@
     "message": "이 단계는 선택입니다."
   },
   "entry_shines": {
-    "message": "FSB는 MCP에서 가장 빛나므로 키를 완전히 건너뛸 수 있습니다."
+    "message": "브라우저를 직접 호출할 때는 MCP 클라이언트가 모델을 제공합니다."
   },
   "entry_skip_use_mcp": {
     "message": "건너뛰고 MCP 사용"

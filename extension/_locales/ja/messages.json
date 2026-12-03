@@ -21,7 +21,7 @@
     "message": "FSB"
   },
   "ext_description": {
-    "message": "FSB は、AI を活用した汎用ブラウザ自動化アシスタントです。"
+    "message": "FSB を使うと、AI エージェントがログイン済みのブラウザで作業できます。"
   },
   "shell_fast_task": {
     "message": "タスクをすばやく開始"
@@ -1672,7 +1672,7 @@
     "message": "推奨"
   },
   "entry_agent_desc": {
-    "message": "Grok Bot、Muse、Dots、OpenClaw、Hermes やコーディングエージェントに、MCP 経由で本物のブラウザを。API キー不要、ブラウザの設定も不要です。"
+    "message": "Claude Code、Codex、Cursor などの MCP クライアントを普段のブラウザプロファイルに接続します。"
   },
   "entry_in_browser": {
     "message": "このブラウザで"
@@ -1750,13 +1750,13 @@
     "message": "AI プロバイダーを選ぶ"
   },
   "entry_dont_need": {
-    "message": "これは実際には不要です。"
+    "message": "MCP エージェントをお使いですか？"
   },
   "entry_best_way": {
-    "message": "FSB は MCP で使うのが最適です。鍵も費用の上限もありません。"
+    "message": "ブラウザの直接操作には MCP クライアントのモデルを使います。"
   },
   "entry_setup_mcp": {
-    "message": "代わりに MCP を設定"
+    "message": "エージェントを接続"
   },
   "entry_once_key": {
     "message": "鍵を設定すると、FSB は使えるテキストモデルを自動で一覧します。"
@@ -1773,7 +1773,7 @@
     "message": "この手順は任意です。"
   },
   "entry_shines": {
-    "message": "FSB は MCP で最も力を発揮するので、鍵は完全に省略できます。"
+    "message": "ブラウザを直接操作するモデルは MCP クライアントが提供します。"
   },
   "entry_skip_use_mcp": {
     "message": "スキップして MCP を使う"

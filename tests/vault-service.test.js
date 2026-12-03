@@ -1211,7 +1211,8 @@ async function checkCards() {
   check(listed.cards.length === 1 && hasNoSecret(listed), 'listCards');
   const described = plain(await vault.describeCard(saved.id));
   check(described.ok && sameJson(sortedKeys(described.card), CARD_METADATA_KEYS) && hasNoSecret(described), 'describeCard: metadata only');
-  const resolved = plain(await vault.resolveCard(saved.id));
+  check(errorCode(await vault.resolveCard(saved.id)) === 'payment_not_approved', 'reading card details requires an approval revision');
+  const resolved = plain(await vault.resolveCard(saved.id, described.revision));
   check(resolved.ok && resolved.details.cardNumber === '4242424242424242' && resolved.details.cvv === '123'
       && resolved.details.expiryMonth === '07' && resolved.details.expiryYear === '2031' && resolved.details.cardholderName === 'Ann Example'
       && sameJson(resolved.details.billingAddress, { line1: '1 Main St', line2: '', city: 'Springfield', region: '', postalCode: '12345', country: 'US' }),
@@ -1219,7 +1220,7 @@ async function checkCards() {
 
   const edited = plain(await vault.updateCard(saved.id, { expiryMonth: '8', expiryYear: '2032' }));
   check(edited.ok && edited.card.expiryMonth === '08' && edited.card.expiryYearLast2 === '32'
-      && (await vault.resolveCard(saved.id)).details.cvv === '123', 'updateCard changes the expiry and keeps the rest');
+      && (await vault.resolveCard(saved.id, (await vault.describeCard(saved.id)).revision)).details.cvv === '123', 'updateCard changes the expiry and keeps the rest');
   const rev = storedVault(harness).rev;
   check(plain(await vault.updateCard(saved.id, { cardNumber: '4242 4242 4242 4241' })).reason === 'cardNumber'
       && storedVault(harness).rev === rev && (await vault.describeCard(saved.id)).card.last4 === '4242', 'a bad number changes nothing');

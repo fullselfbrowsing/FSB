@@ -1,6 +1,6 @@
 {
   "/": {
-    "hash": "1ea55f5104693c3a253debeb562cc663f4ac0a6b3e84aaf9621e939c3f1beff7",
+    "hash": "1d818ab1a736effc75d55297947e2b2990e6428fb907ec803ba832d09cf9c9f6",
     "lastmod": "2026-12-03"
   },
   "/about": {
@@ -12,7 +12,7 @@
     "lastmod": "2026-12-03"
   },
   "/privacy": {
-    "hash": "dca3b5f69a0e583488b46d54beadef3f3df1ec45bbd6451fd91f33a13a481be6",
+    "hash": "07b81c5b72186e8b9f21323d7793a2113922bc74e5ba7b7822490b0c8831349e",
     "lastmod": "2026-12-03"
   },
   "/release-notes": {
@@ -28,11 +28,11 @@
     "lastmod": "2026-12-03"
   },
   "/phantom-stream": {
-    "hash": "2a26169bbc46a18af934e933da5dde180d4f949ed77aaf48a0fe116a9df40094",
+    "hash": "d3be67061822bc4fb1c22cf557592e246e3d357efdb740b8662ed8ba62a3bbe7",
     "lastmod": "2026-12-03"
   },
   "/prometheus": {
-    "hash": "bc8150847548690b27ea02c8e802ea4df8c87a1a379071c6d80cb326a104a3ee",
+    "hash": "fbae66425be33c7889d13604e7b041229038fad8db3a06befe472a9291a34ecc",
     "lastmod": "2026-12-03"
   },
   "/sitemaps": {
@@ -64,7 +64,7 @@
     "lastmod": "2026-12-03"
   },
   "/blog/grok-bot-benchmark": {
-    "hash": "05417c307cd3f2ebdee0f1d7de8c01877734f150a78ed8f72fcebe5f43387175",
+    "hash": "ed4d4e615b4691ba8ea491606ad6607509baf107fcda781df728001cbf83dedb",
     "lastmod": "2026-12-03"
   }
 }

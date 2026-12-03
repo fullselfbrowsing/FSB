@@ -1745,7 +1745,7 @@
       const cards = viewsOfKind(open.db, model().KIND.CARD, forPage, denied)
         .map((view) => (forPage ? pageCard(view, denied) : model().cardMetadata(view)));
       await noteActivity();
-      return ok({ cards });
+      return ok(options?.forApproval ? { cards, revision: cardApprovalRevision(open) } : { cards });
     }
 
     // A login agents may use (outside the Recycle Bin, not
@@ -1911,17 +1911,24 @@
       });
     }
 
+    // A reset or restore can reuse a revision number. Bind approvals to this
+    // opened copy as well. Only the fill worker receives this value.
+    function cardApprovalRevision(open) {
+      if (!open.approvalInstanceId) open.approvalInstanceId = root.crypto.randomUUID();
+      return open.rev + '/' + open.approvalInstanceId;
+    }
+
     async function agentCard(id) {
       const open = await requireOpen();
       const view = findView(open.db, id, model().KIND.CARD, false, await deniedGroups());
       if (!view) throw vaultError('payment_method_not_found', 'No saved card has that id');
-      return view;
+      return { open, view };
     }
 
     /** What a person approving a fill sees of a card: its metadata. */
     async function describeCard(id) {
-      const view = await agentCard(id);
-      return ok({ card: model().cardMetadata(view) });
+      const { open, view } = await agentCard(id);
+      return ok({ card: model().cardMetadata(view), revision: cardApprovalRevision(open) });
     }
 
     /**
@@ -1929,8 +1936,11 @@
      * extension/content/actions.js fillPaymentFields takes) }. Secrets: see
      * the file comment. Only after the person approved the fill.
      */
-    async function resolveCard(id) {
-      const view = await agentCard(id);
+    async function resolveCard(id, revision) {
+      const { open, view } = await agentCard(id);
+      if (revision !== cardApprovalRevision(open)) {
+        throw vaultError('payment_not_approved', 'The vault changed after this card was shown. Start a fresh card fill to approve the current details', { reason: 'vault_changed' });
+      }
       await noteActivity();
       return ok({ card: model().cardMetadata(view), details: model().cardDetails(view) });
     }
@@ -2357,7 +2367,7 @@
       deleteCard: (id) => operation(() => deleteCard(id)),
       resolveLogin: (url, options) => operation(() => resolveLogin(url, options)),
       describeCard: (id) => operation(() => describeCard(id)),
-      resolveCard: (id) => operation(() => resolveCard(id)),
+      resolveCard: (id, revision) => operation(() => resolveCard(id, revision)),
       loginForEdit: (id) => operation(() => loginForEdit(id)),
       cardForEdit: (id) => operation(() => cardForEdit(id)),
       reveal: (id, kind, field, pin) => operation(() => reveal(id, kind, field, pin)),

@@ -24,7 +24,7 @@ export const LIST_BROWSERS_DESCRIPTION =
   + '(Edge, Brave, Arc), and Safari. Each entry gives the `browser` value that names it; the browser and profile as the browser shows them '
   + '(`browserName` such as Chrome or Brave, `profileName`, and `profileDirectory`, which tells apart two profiles with the same name), '
   + 'present when FSB can read them from the browser\'s own files on this machine, for Chrome, Edge, Brave and Chromium; its extension version; '
-  + 'how many windows and tabs it has open; and the tab in front there. '
+  + 'its regular window and tab counts and the front tab when it is outside Incognito. These details are null when the extension cannot confirm Incognito was excluded. '
   + '`otherProfiles` lists profiles that have FSB installed but are not connected, and why. '
   + 'Call it before your first open_tab when the user names a browser or profile, or when the work belongs somewhere other than where you are. '
   + 'Then pass that `browser` value to open_tab, list_tabs or run_task: your later calls stay in that browser, and each agent chooses for itself, '
@@ -32,6 +32,7 @@ export const LIST_BROWSERS_DESCRIPTION =
   + 'Related: list_tabs (the tabs of one browser), open_tab (start working in one).';
 
 type BrowserDetails = {
+  windows: number | null;
   tabs: number | null;
   activeTab: { title: string; url: string } | null;
 };
@@ -67,14 +68,14 @@ async function readBrowserDetails(bridge: WebSocketBridge, browser: string | nul
       browser ? { ...message, browser } : message,
       { timeout: BROWSER_DETAIL_TIMEOUT_MS },
     );
-    if (!result || result.success !== true) return null;
-    const summary = result.tabsSummary as { totalTabs?: unknown } | null | undefined;
+    if (!result || result.success !== true || result.incognitoExcluded !== true) return null;
+    const summary = result.tabsSummary as { totalTabs?: unknown; totalWindows?: unknown } | null | undefined;
     const active = result.activeTab as { id?: unknown; title?: unknown; url?: unknown } | null | undefined;
-    const totalTabs = summary?.totalTabs;
+    const count = (value: unknown) =>
+      typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
     return {
-      tabs: typeof totalTabs === 'number' && Number.isSafeInteger(totalTabs) && totalTabs >= 0
-        ? totalTabs
-        : null,
+      windows: count(summary?.totalWindows),
+      tabs: count(summary?.totalTabs),
       activeTab: active && typeof active.id === 'number'
         ? { title: clip(active.title, MAX_TITLE_LENGTH), url: clip(active.url, MAX_URL_LENGTH) }
         : null,
@@ -184,7 +185,7 @@ export async function listBrowsers(
         ...profileFields(places[0]),
         extensionId: attachment?.extensionId ?? null,
         extensionVersion: attachment?.extensionVersion ?? null,
-        windows: attachment?.normalWindowCount ?? null,
+        windows: details?.windows ?? null,
         tabs: details?.tabs ?? null,
         activeTab: details?.activeTab ?? null,
         connectedAt: attachment?.connectedAt ?? null,
@@ -224,7 +225,7 @@ export async function listBrowsers(
     ...profileFields(places[index]),
     extensionId: entry.extensionId,
     extensionVersion: entry.extensionVersion,
-    windows: entry.windows,
+    windows: details[index]?.windows ?? null,
     tabs: details[index]?.tabs ?? null,
     activeTab: details[index]?.activeTab ?? null,
     connectedAt: isoTime(entry.connectedAt),
