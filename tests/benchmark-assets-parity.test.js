@@ -79,7 +79,7 @@ async function main() {
     const name = `docs/assets/fsb-logo-${theme}.svg`;
     const logo = read(name);
     const ink = theme === 'dark' ? '#ffffff' : '#000000';
-    check(`both ${theme} README logos use the canonical wordmark`, sections.every(s => s.includes(name)) && logo.includes(assets.wordmark(0, 94, 120, ink, true)), name);
+    check(`both ${theme} README logos use the canonical wordmark`, sections.every(s => s.includes(name) && s.includes(`${name}#still`)) && logo.includes(assets.wordmark(0, 94, 120, ink, true)), name);
     check(`${theme} logo traces only the B with motion enabled`, logo.includes('prefers-reduced-motion: no-preference') && logo.includes('path[pathLength]') && logo.includes('@keyframes stroke-dashoffset') && !/<(?:image|text)\b/.test(logo), name);
     check(`${theme} wordmark ships with the package`, logo === read(`mcp/${name}`), name);
   }

@@ -28,8 +28,9 @@ function update(relativePath, contents) {
 const save = (name, svg) => update(`docs/assets/${name}.svg`, svg);
 
 function image(width, height, title, desc, body) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">
+  return `<svg xmlns="http://www.w3.org/2000/svg" id="still" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="title desc">
   <title id="title">${title}</title><desc id="desc">${desc}</desc>
+  <style>:root:target * { animation: none !important }</style>
   ${body.trim()}
 </svg>\n`;
 }
@@ -37,13 +38,15 @@ function image(width, height, title, desc, body) {
 // The home header transitions the B's dash, fill and stroke when the name folds.
 // An SVG image has no Angular host state. Play those same three property tracks on load.
 const foldStyle = read('showcase/angular/src/app/layout/brand-fold/brand-fold.component.scss');
-const traceRule = foldStyle.match(/^\.fsbx-bp\s*\{([^}]+)\}/m)[1].trim().replace('transition:', 'animation:');
+const traceRule = foldStyle.match(/^\.fsbx-bp\s*\{([^}]+)\}/m)[1].trim()
+  .replace('transition:', 'animation: soften 165ms ease-out,');
 function logo(ink) {
   return image(208, 104, 'FSB', 'Full Self Browsing', `
     <style>@media (prefers-reduced-motion: no-preference) {
-      path[pathLength] { color: ${ink}; ${traceRule} animation-fill-mode: both; }
+      path[pathLength] { color: ${ink}; ${traceRule} animation-fill-mode: forwards, both, forwards, both; }
+      @keyframes soften { from { fill-opacity: 1 } to { fill-opacity: .3 } }
       @keyframes stroke-dashoffset { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
-      @keyframes fill-opacity { from { fill-opacity: 0 } to { fill-opacity: 1 } }
+      @keyframes fill-opacity { from { fill-opacity: .3 } to { fill-opacity: 1 } }
       @keyframes stroke-opacity { from { stroke-opacity: 1 } to { stroke-opacity: 0 } }
     }</style>
     ${wordmark(0, 94, 120, ink, true)}`);
@@ -156,7 +159,7 @@ function connection(t, compact) {
       @media (prefers-reduced-motion: no-preference) { .wire {animation:agFlowWire .6s linear 3} @keyframes agFlowWire { to {stroke-dashoffset:-10} } }</style>
     <rect x="1" y="1" width="${width-2}" height="${height-2}" rx="16" fill="${t['bg-card']}" stroke="${t['border-hover']}"/>
     <g color="${t['text-primary']}">${boxes}</g>${wires}
-    <path d="${compact ? 'M75 313v19H8V40h5' : 'M721 64h16v110H23V64h15'}" fill="none" stroke="${t['text-muted']}" marker-end="url(#arrow)"/>
+    <path d="${compact ? 'M75 313v19H8V40h5' : 'M721 64h28v110H18V64h20'}" fill="none" stroke="${t['text-muted']}" marker-end="url(#arrow)"/>
     <text class="return" x="${width/2}" y="${height-12}">Page text, links or an action result</text>`);
 }
 
@@ -175,6 +178,16 @@ for (const [theme, t] of Object.entries({ dark, light })) {
   }
 }
 
+// A selected #still image also holds its resting frame in Markdown viewers that
+// apply the motion preference to <picture> but not inside the SVG document.
+function stillSources(name) {
+  return [true, false].flatMap(compact => ['dark', 'light'].map(theme => {
+    const size = compact ? '(max-width: 560px) and ' : '';
+    const file = `${name}${compact ? '-compact' : ''}-${theme}.svg#still`;
+    return `    <source media="${size}(prefers-color-scheme: ${theme}) and (prefers-reduced-motion: reduce)" srcset="docs/assets/${file}">`;
+  }));
+}
+
 function pickerMarkup() {
   const instructions = {
     'claude-code': 'Restart Claude Code, open `/mcp`, and look for `fsb`.',
@@ -189,7 +202,7 @@ function pickerMarkup() {
   const others = widget.clients.filter(client => !featured.includes(client)).map(client =>
     `**${client.name}**\n\n${block(`${widget.command} ${client.flag}`)}`);
   return [
-    '<details open>', '<summary><strong>Choose your client</strong><br>', '  <picture>',
+    '<details open>', '<summary><strong>Choose your client</strong><br>', '  <picture>', ...stillSources('install-picker'),
     '    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/install-picker-compact-dark.svg">',
     '    <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">',
     '    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">',

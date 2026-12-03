@@ -1,5 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="356" height="84" viewBox="0 0 356 84" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" id="still" width="356" height="84" viewBox="0 0 356 84" role="img" aria-labelledby="title desc">
   <title id="title">Works with all of them</title><desc id="desc">Choose Claude Code, Codex, Cursor or another MCP client. Open the picker for the install commands.</desc>
+  <style>:root:target * { animation: none !important }</style>
   <style>text { font: 15px 'SF Mono',Monaco,Consolas,monospace; fill: currentColor } .flag { fill: #ff6b35 } .dots rect { transform-box: fill-box; transform-origin: center }
       @media (prefers-reduced-motion: no-preference) {
         .dot-0-0{animation:dot-0-0 4400ms ease-in-out both}@keyframes dot-0-0{0%{opacity:0.18;transform:scale(0.82)}7.05%{opacity:1;transform:scale(1)}16.591%{opacity:1;transform:scale(1)}20.191%{opacity:0.18;transform:scale(0.82)}29.773%{opacity:0.18;transform:scale(0.82)}36.823%{opacity:1;transform:scale(1)}46.364%{opacity:1;transform:scale(1)}49.964%{opacity:0.18;transform:scale(0.82)}63.177%{opacity:0.18;transform:scale(0.82)}70.227%{opacity:1;transform:scale(1)}77.991%{opacity:1;transform:scale(1)}81.591%{opacity:0.18;transform:scale(0.82)}92.95%{opacity:0.18;transform:scale(0.82)}100%{opacity:1;transform:scale(1)}}
