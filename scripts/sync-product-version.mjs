@@ -26,6 +26,7 @@ const extensionStructuredTargets = Object.freeze([
 ]);
 
 const mcpStructuredTargets = Object.freeze([
+  'skills/fsb/.mcp.json',
   'mcp/package.json',
   'mcp/package-lock.json',
   'mcp/server.json',
@@ -402,8 +403,8 @@ function setExtensionVersion(version) {
   ));
   changed.push(replaceExactly(
     'skills/fsb/SKILL.md',
-    /^version: \d+\.\d+\.\d+$/gmu,
-    `version: ${version}`,
+    /^  version: "\d+\.\d+\.\d+"$/gmu,
+    `  version: "${version}"`,
     'skill frontmatter version',
   ));
   changed.push(replaceExactly(
@@ -423,6 +424,10 @@ function setMcpVersion(version) {
   const changed = [];
 
   changed.push(setPackageAndLock('mcp/package.json', 'mcp/package-lock.json', version));
+  changed.push(replaceExactly(
+    'skills/fsb/.mcp.json', /fsb-mcp-server@\d+\.\d+\.\d+/gu,
+    `fsb-mcp-server@${version}`, 'Claude plugin server version',
+  ));
   const server = readJson('mcp/server.json');
   server.version = version;
   if (!Array.isArray(server.packages) || server.packages.length !== 1) {
@@ -517,7 +522,7 @@ function collectParityErrors() {
   contains('mcp/src/version.ts', `FSB_MCP_VERSION = '${mcpVersion}'`, 'MCP runtime version');
   contains('mcp/build/version.js', `FSB_MCP_VERSION = '${mcpVersion}'`, 'compiled MCP runtime version');
   contains('mcp/build/version.d.ts', `FSB_MCP_VERSION = "${mcpVersion}"`, 'compiled MCP declaration version');
-  contains('skills/fsb/SKILL.md', `version: ${extensionVersion}`, 'skill frontmatter');
+  contains('skills/fsb/SKILL.md', `  version: "${extensionVersion}"`, 'skill frontmatter');
   contains(
     'showcase/angular/src/app/core/seo/version.ts',
     `APP_VERSION = '${extensionVersion}'`,

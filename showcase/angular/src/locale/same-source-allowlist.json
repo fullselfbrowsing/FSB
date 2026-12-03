@@ -361,11 +361,6 @@
       "reason": "product, provider, or model name"
     },
     {
-      "id": "agents.schema.software.name",
-      "sourceSha256": "cb1bfc6fb39952c8a48639a9db30492bd42e9b4e35c72e18520f875c5963af82",
-      "reason": "product, provider, or model name"
-    },
-    {
       "id": "agents.flow.core.aria",
       "sourceSha256": "83139e1a42a4c7033286d67f1c732d7067ea620fd6dbf5c5fb0df845d8b33e4a",
       "reason": "brand, package, or CLI name"

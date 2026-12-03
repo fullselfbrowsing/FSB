@@ -84,7 +84,7 @@ Project Mariner, Claude Computer Use, and OpenAI Operator rely heavily on visual
 
 | Client | One-command install |
 |--------|---------------------|
-| Claude Code | `npx -y fsb-mcp-server@latest install --claude-code` |
+| Claude Code | `claude plugin install fsb --marketplace fullselfbrowsing/FSB` |
 | Claude Desktop | `npx -y fsb-mcp-server@latest install --claude-desktop` |
 | Cursor | `npx -y fsb-mcp-server@latest install --cursor` |
 | VS Code | `npx -y fsb-mcp-server@latest install --vscode` |
@@ -93,9 +93,17 @@ Project Mariner, Claude Computer Use, and OpenAI Operator rely heavily on visual
 | Cline | `npx -y fsb-mcp-server@latest install --cline` |
 | All at once | `npx -y fsb-mcp-server@latest install --all` |
 
-Preview before writing: append `--dry-run`. Sanity check with `npx -y fsb-mcp-server@latest doctor`. Restart the client so the new MCP server appears.
+The Claude Code plugin pairs the skill with the MCP release pinned in its manifest. Its
+marketplace command becomes usable when that release is on npm. The npm alternative,
+`npx -y fsb-mcp-server@latest install --claude-code`, also sets up the native helper.
+Reload Claude Code and check `/mcp`. If you already have a standalone FSB server, the npm
+route adds the skill and keeps your current tool names. To switch a user-scoped `fsb`
+entry to the marketplace instead, use `claude mcp remove --scope user fsb` after
+installing the plugin.
 
-The install also registers FSB's local helper in each browser where FSB is installed. The helper is the native messaging host the extension uses to start its local agent service for delegated Claude Code and Grok Build runs, and FSB's server keeps it current when it starts. Add `--no-native-host` to skip it. Uninstalling the last client removes a helper that `install` set up, unless the extension has run delegated agents through it, and `uninstall --native-host` removes it outright. See [Native Messaging Host](./mcp/README.md#native-messaging-host).
+Preview an npm install before writing: append `--dry-run`. Sanity check with `npx -y fsb-mcp-server@latest doctor`. Restart the client so the new MCP server appears.
+
+The npm install also registers FSB's local helper in each browser where FSB is installed. The helper is the native messaging host the extension uses to start its local agent service for delegated Claude Code and Grok Build runs, and FSB's server keeps it current when it starts. Add `--no-native-host` to skip it. Uninstalling the last client removes a helper that `install` set up, unless the extension has run delegated agents through it, and `uninstall --native-host` removes it outright. See [Native Messaging Host](./mcp/README.md#native-messaging-host).
 
 **Then install the browser side** (the MCP bridge talks to the extension):
 
@@ -104,9 +112,7 @@ The install also registers FSB's local helper in each browser where FSB is insta
 
 Want to run FSB standalone from the extension popup/side panel? Open settings, paste an API key (xAI, Gemini, OpenAI, Anthropic, OpenRouter, LM Studio, or custom), and start there — no MCP needed.
 
-**On OpenClaw?** Install FSB directly from [ClawHub](https://clawhub.ai/lakshmanturlapati/full-selfbrowsing). That is the fastest onboarding route. If you need the manual fallback, the FSB skill in [`skills/fsb/`](./skills/fsb/SKILL.md) still prints the canonical OpenClaw stdio config block and runs the doctor flow. The bare `--openclaw` install flag stays manual because OpenClaw's MCP config schema is unstable across builds.
-
-**On Hermes?** Use the same skill at [`skills/fsb/`](./skills/fsb/SKILL.md). Run `node skills/fsb/scripts/print-hermes-yaml.mjs` to print the canonical `~/.hermes/config.yaml` `mcp_servers.fsb` block, or run `node skills/fsb/scripts/install-host.mjs` to detect a local Hermes config and gate the install on consent.
+**Using an MCP agent?** Install the [FSB Agent Skill](./skills/fsb/USAGE.md) for guidance on owned tabs, page actions, verification and vault-backed fills. Use `npx -y fsb-mcp-server@latest install --list` to find your client's install flag. OpenClaw and Hermes users can adapt the [manual stdio configuration](./skills/fsb/references/setup.md) to their host. The skill is also available on [ClawHub](https://clawhub.ai/lakshmanturlapati/full-selfbrowsing).
 
 **On Grok Bot?** The marketplace wrapper lives in [`plugins/grok-bot/`](./plugins/grok-bot/README.md), with a pinned npm MCP server and one FSB skill. It uses Chrome on Bot's own computer; see its setup and privacy disclosures. Marketplace listing is pending publisher review.
 
@@ -181,7 +187,7 @@ Full history is in [`CHANGELOG.md`](./CHANGELOG.md); the MCP package keeps its o
 |------|---------|
 | [`extension/`](./extension/README.md) | Chrome extension package. Load this directory as an unpacked MV3 extension. |
 | [`mcp/`](./mcp/README.md) | npm package `fsb-mcp-server`, the local MCP bridge for external AI clients. |
-| [`skills/fsb/`](./skills/fsb/SKILL.md) | OpenClaw + Hermes skill: doctor + stdio/YAML printers + consent gated install for multiple hosts. |
+| [`skills/fsb/`](./skills/fsb/SKILL.md) | Agent Skill for browser tasks through FSB MCP, with setup and tool references. |
 | [`showcase/`](./showcase/README.md) | Marketing site for full-selfbrowsing.com. Angular 20 static prerender + Express server. |
 | `showcase/server/` | Node/Express deploy backend that serves the site, telemetry ingest, public stats, and the hosted Jev gateway. |
 | `server-py/` | Legacy Python/FastAPI-style backend prototype retained for reference. |

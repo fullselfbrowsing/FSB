@@ -39,7 +39,7 @@ Use this package when you want your AI client to drive the browser directly whil
 ### What's New In v0.95.0
 
 - `install --<client>`, `install --all`, and a bare `install` now register FSB's native messaging host in each browser that has FSB installed, or in Chrome when none does, so a separate `install --native-host` is no longer needed. A helper problem is printed as a warning without failing the client install, and `--dry-run` previews the step.
-- `--no-native-host` writes only the client config and pauses the automatic refresh until a later `install` without the flag.
+- `--no-native-host` skips helper installation and pauses the automatic refresh until a later `install` without the flag.
 - When an MCP client starts the server, a detached process refreshes an already registered helper that is older than the package. It never registers a helper from nothing, and `FSB_NATIVE_HOST_AUTO=0` turns it off.
 - A refresh publishes the new helper beside the old one and swaps them only after the local agent service has stopped while idle. It holds the native host's wake lock throughout, so the browser cannot start the old copy in between.
 - The long-lived local agent service owns hub port 7225. A stdio server joins it as a relay, or hands the port over once nothing is in flight.
@@ -160,11 +160,26 @@ Common file or CLI targets:
 
 Instruction-only or UI-driven targets include JetBrains, ChatGPT, Claude.ai, and Warp. Run `install --list` to see the current registry, config paths, and detection status on your machine.
 
-### OpenClaw
+### Agent Skill
 
-The canonical OpenClaw onboarding path is the FSB skill at `skills/FSB Skill/` in the repo root. Loading the skill into a fresh OpenClaw runs the doctor flow, prints the canonical OpenClaw stdio config block for the user to paste into OpenClaw's MCP config, and offers confirmation-based install for any other MCP hosts detected on the same machine. The bare `--openclaw` install flag in this CLI stays manual / unsupported because OpenClaw's MCP config schema is still unstable across builds; the skill prints and the user pastes, never auto-writes the OpenClaw config.
+For Claude Code, install the skill and browser tools together:
 
-To build a reproducible publish artifact for ClawHub, run `npm run package:skill` from the repo root. It zips `skills/FSB Skill/` into `dist/skill/FSB-Skill-<version>.zip` (version stamped from `SKILL.md` frontmatter). Publishing is user-gated: `clawhub login` and then `clawhub publish "skills/FSB Skill"`. See `.planning/v0.9.61-CLAWHUB-PUBLISH-QA.md` for the pre-publish QA checklist.
+```sh
+claude plugin install fsb --marketplace fullselfbrowsing/FSB
+```
+
+This command requires the MCP version pinned in the plugin manifest to be published on npm.
+The npm alternative, `npx -y fsb-mcp-server@latest install --claude-code`, places the bundle
+in the user's Claude skills directory and also sets up the native helper. It honors
+`CLAUDE_CONFIG_DIR`. Reload plugins or restart Claude Code, then check `/mcp`.
+An existing standalone registration keeps its tool names and receives the skill.
+Use `--dry-run` to preview paths or `--no-skill` to choose the standalone server.
+Uninstall with the same installer that supplied the bundle. The npm uninstaller keeps
+edited files and reports any marketplace installation managed by Claude.
+
+The [FSB Agent Skill](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/SKILL.md) covers setup, tab ownership, browser actions and verification for MCP agents. For OpenClaw, the installer flag is manual / unsupported. Configure the stdio server in the host's native format using the [setup reference](https://github.com/fullselfbrowsing/FSB/blob/main/skills/fsb/references/setup.md).
+
+Run `npm run package:skill` from the repository root to build `dist/skill/FSB-Skill-<version>.zip`. The archive contains the installable `fsb/` folder.
 
 ### Installer Behavior
 
@@ -175,7 +190,7 @@ command: npx
 args: -y fsb-mcp-server@latest
 ```
 
-For file-based targets, existing config files are parsed, updated, and serialized back in the platform's expected format: JSON, JSONC, TOML, or YAML. Cline entries also set `timeout: 1800`, and reinstalling keeps the `timeout`, `disabled`, and `autoApprove` settings Cline stores on the entry. For Claude Code, the installer delegates to the `claude mcp add --scope user` CLI command. For instruction-only targets, it prints steps instead of guessing at a private config path.
+For file-based targets, existing config files are parsed, updated, and serialized back in the platform's expected format: JSON, JSONC, TOML, or YAML. Cline entries also set `timeout: 1800`, and reinstalling keeps the `timeout`, `disabled`, and `autoApprove` settings Cline stores on the entry. For Claude Code, the installer places the skill and server definition in the active profile. With `--no-skill` it uses `claude mcp add --scope user` for the standalone server. For instruction-only targets, it prints steps instead of guessing at a private config path.
 
 Use `--dry-run` before `--all` when you want to see planned writes without changing files.
 
@@ -226,7 +241,7 @@ npx -y fsb-mcp-server@latest uninstall --cursor
 
 `install --list` shows all supported platform flags and whether the target config was detected.
 
-Installing into a client also sets up FSB's local helper, described in [Native Messaging Host](#native-messaging-host) below. Add `--no-native-host` to write only the client config.
+Installing into a client also sets up FSB's local helper, described in [Native Messaging Host](#native-messaging-host) below. Add `--no-native-host` to skip the helper while installing the selected client integration.
 
 ### Native Messaging Host
 

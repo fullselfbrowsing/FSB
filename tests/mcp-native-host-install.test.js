@@ -2983,6 +2983,7 @@ async function runCliRouting() {
       ['another client config names FSB', () => fixture.write('.cursor/mcp.json', JSON.stringify({ mcpServers: { fsb: { command: 'npx' } } })), 'FSB is still configured in Cursor'],
       ['another client config cannot be parsed', () => fixture.write('.cursor/mcp.json', '{ not json'), 'Cursor (config could not be read)'],
       ['Claude Code names FSB at user scope', () => fixture.write('.claude.json', JSON.stringify({ mcpServers: { fsb: {} } })), 'FSB is still configured in Claude Code'],
+      ['Claude Code names the FSB command under an alias', () => fixture.write('.claude.json', JSON.stringify({ mcpServers: { browser: { command: 'npx', args: ['-y', 'fsb-mcp-server@latest'] } } })), 'FSB is still configured in Claude Code'],
       ['Claude Code names FSB in one project', () => fixture.write('.claude.json', JSON.stringify({ projects: { '/work/a': { mcpServers: {} }, '/work/b': { mcpServers: { fsb: {} } } } })), 'FSB is still configured in Claude Code'],
       ['Claude Code config cannot be parsed', () => fixture.write('.claude.json', '{'), 'Claude Code (config could not be read)'],
       ['the Claude Code CLI still lists FSB', () => fixture.fakeClaude('configured'), 'FSB is still configured in Claude Code'],

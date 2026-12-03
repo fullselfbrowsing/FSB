@@ -1,3 +1,4 @@
+import { claudeBundleInUse, isClaudeFsbServer } from './claude-skill.js';
 import { readFile, writeFile, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execSync } from 'node:child_process';
@@ -337,7 +338,7 @@ function claudeCodeConfigPath(homeDirectory, environment) {
     const configDir = environment.CLAUDE_CONFIG_DIR?.trim();
     return join(configDir || homeDirectory, '.claude.json');
 }
-function hasClaudeCodeEntry(raw, serverName) {
+function hasClaudeCodeEntry(raw) {
     const data = JSON.parse(raw);
     if (!data || typeof data !== 'object' || Array.isArray(data))
         return false;
@@ -348,7 +349,7 @@ function hasClaudeCodeEntry(raw, serverName) {
         return Boolean(servers)
             && typeof servers === 'object'
             && !Array.isArray(servers)
-            && servers[serverName] !== undefined;
+            && Object.entries(servers).some(([key, entry]) => isClaudeFsbServer(key, entry));
     };
     if (hasServer(data))
         return true;
@@ -396,11 +397,21 @@ export async function isFsbConfiguredAnywhere(options = {}) {
         }
         if (platform.installMode === 'cli') {
             const configPath = claudeCodeConfigPath(homeDirectory, environment);
+            try {
+                if (claudeBundleInUse(environment)) {
+                    findings.push({ platformKey: key, label: platform.displayName, path: null, state: 'configured' });
+                    continue;
+                }
+            }
+            catch {
+                findings.push({ platformKey: key, label: platform.displayName, path: null, state: 'unreadable' });
+                continue;
+            }
             const read = await readConfigText(configPath);
             if (read.kind === 'text') {
                 let state;
                 try {
-                    state = hasClaudeCodeEntry(read.text, FSB_SERVER_NAME) ? 'configured' : null;
+                    state = hasClaudeCodeEntry(read.text) ? 'configured' : null;
                 }
                 catch {
                     state = 'unreadable';

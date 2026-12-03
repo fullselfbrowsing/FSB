@@ -173,23 +173,23 @@
         <div class="container">
           <div class="section-header reveal" data-di="0">
             <h2 i18n="@@agents.skill.title">Meet the <span [attr.translate]="'no'">FSB</span> Skill</h2>
-            <p i18n="@@agents.skill.subtitle">The canonical <span [attr.translate]="'no'">OpenClaw</span> and <span [attr.translate]="'no'">Hermes</span> onboarding path. Loads cleanly into a fresh runtime, runs the full diagnostic flow, and installs the bridge for any other <span [attr.translate]="'no'">MCP</span> host on your machine.</p>
+            <p i18n="@@agents.skill.subtitle">The <span [attr.translate]="'no'">Claude Code</span> plugin installs the skill and browser tools together.</p>
           </div>
           <div class="skill-feature-grid">
             <article class="skill-feature-card reveal delay-1" data-di="0.3">
               <div class="skill-feature-icon" aria-hidden="true"><i class="ph ph-stethoscope"></i></div>
-              <h3 i18n="@@agents.skill.feature.doctor.title">Doctor first protocol</h3>
-              <p i18n="@@agents.skill.feature.doctor.desc">Runs <code [attr.translate]="'no'">npx -y fsb-mcp-server@latest doctor</code>, parses the failing layer (<code [attr.translate]="'no'">package</code>, <code [attr.translate]="'no'">bridge</code>, <code [attr.translate]="'no'">extension</code>, <code [attr.translate]="'no'">active-tab</code>, <code [attr.translate]="'no'">content-script</code>, <code [attr.translate]="'no'">config</code>), and prints the next step. Exit code surfaces failure to the host.</p>
+              <h3 i18n="@@agents.skill.feature.doctor.title">Connect your browser</h3>
+              <p i18n="@@agents.skill.feature.doctor.desc">Find the browser profile that has the extension and check its connection.</p>
             </article>
             <article class="skill-feature-card reveal delay-2" data-di="0.38">
               <div class="skill-feature-icon" aria-hidden="true"><i class="ph ph-clipboard-text"></i></div>
-              <h3 i18n="@@agents.skill.feature.stdio.title">Stdio config printer</h3>
-              <p i18n="@@agents.skill.feature.stdio.desc">Emits the canonical <span [attr.translate]="'no'">OpenClaw</span> stdio block or the <span [attr.translate]="'no'">Hermes</span>&nbsp;<code [attr.translate]="'no'">config.yaml</code> entry to paste into your <span [attr.translate]="'no'">MCP</span> config. Parity locked with <code [attr.translate]="'no'">mcp/src/install.ts</code> so it never drifts from the installer.</p>
+              <h3 i18n="@@agents.skill.feature.stdio.title">Work in a task tab</h3>
+              <p i18n="@@agents.skill.feature.stdio.desc">Open a tab for the task and verify each action on the page.</p>
             </article>
             <article class="skill-feature-card reveal delay-3" data-di="0.46">
               <div class="skill-feature-icon" aria-hidden="true"><i class="ph ph-list-checks"></i></div>
-              <h3 i18n="@@agents.skill.feature.consent.title">Consent gated host install</h3>
-              <p i18n="@@agents.skill.feature.consent.desc">Detects other <span [attr.translate]="'no'">MCP</span> hosts (<span [attr.translate]="'no'">Claude Desktop</span>, <span [attr.translate]="'no'">Cursor</span>, <span [attr.translate]="'no'">Codex</span>, etc.) and asks <code [attr.translate]="'no'">y/n</code> per host before installing. Never <code [attr.translate]="'no'">--all</code> without consent. Never auto writes the <span [attr.translate]="'no'">OpenClaw</span> config.</p>
+              <h3 i18n="@@agents.skill.feature.consent.title">Use an existing setup</h3>
+              <p i18n="@@agents.skill.feature.consent.desc">The <code [attr.translate]="'no'">npm</code> installer can add the skill to an existing browser tool setup.</p>
             </article>
           </div>
         </div>
@@ -206,7 +206,7 @@
             <div>
               <button class="ag-cmd" [class.copied]="copied" type="button" (click)="copyCommand()" aria-label="Copy install command" i18n-aria-label="@@agents.connect.copy.aria" [attr.aria-describedby]="'agents-connect-command'">
                 <span class="ag-cmd-prompt" aria-hidden="true">$</span>
-                <span class="ag-cmd-text" id="agents-connect-command" [attr.translate]="'no'">{{ baseCommand }} <span class="ag-cmd-flag">{{ selectedHost.flag }}</span></span>
+                <span class="ag-cmd-text" id="agents-connect-command" [attr.translate]="'no'">{{ installCommand }}</span>
                 <i class="ag-cmd-copy fa-regular" [class.fa-copy]="!copied" [class.fa-circle-check]="copied" aria-hidden="true"></i>
               </button>
               <span class="sr-only" role="status" aria-live="polite">
@@ -215,7 +215,7 @@
                 }
               </span>
               <div class="ag-hosts" role="group" aria-label="Choose a host" i18n-aria-label="@@agents.connect.hosts.aria">
-                @for (host of installHosts; track host.flag) {
+                @for (host of installHosts; track host.name) {
                   <button class="ag-host" [class.on]="$index === hostIndex" type="button" [attr.aria-pressed]="$index === hostIndex" (click)="pickHost($index)" [attr.translate]="'no'">{{ host.name }}</button>
                 }
               </div>

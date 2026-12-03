@@ -1,7 +1,8 @@
 import { PLATFORMS, resolvePlatformTarget, getEntryForPlatform, CLINE_TIMEOUT_SECONDS } from './platforms.js';
 import { installToConfig, isFsbConfiguredAnywhere, removeFromConfig, serializeByFormat, } from './config-writer.js';
 import { FSB_MCP_VERSION, FSB_SERVER_NAME } from './version.js';
-import { execSync, spawn } from 'node:child_process';
+import { claudeBundleInUse, configureClaudeSkill } from './claude-skill.js';
+import { spawn } from 'node:child_process';
 import { lstat, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
@@ -714,6 +715,15 @@ async function runUninstallHelperStep(flags, isAll, operations, checks) {
     }
     const reasons = [];
     let unchecked = [];
+    if (isAll) {
+        try {
+            if (claudeBundleInUse(process.env))
+                reasons.push('a Claude Code plugin still supplies FSB');
+        }
+        catch {
+            reasons.push('the Claude Code plugin configuration could not be read');
+        }
+    }
     if (!isAll) {
         let scan = null;
         try {
@@ -833,7 +843,7 @@ export function getClaudeCodeInstallCommand() {
 export function getInstallNextStep(platformKey, variant = null) {
     switch (platformKey) {
         case 'claude-code':
-            return 'Already active after add. If tools do not appear, run doctor and status --watch before retrying.';
+            return 'Reload Claude Code with /reload-plugins or start a new session, then check /mcp.';
         case 'claude-desktop':
             return 'Restart Claude Desktop after editing the MCP config.';
         case 'cursor':
@@ -954,7 +964,10 @@ export function getSetupSections(httpEndpoint, cursorDeeplink) {
         {
             title: 'Claude Code',
             lines: [
-                'User-scoped install:',
+                'Skill and browser tools:',
+                '  claude plugin install fsb --marketplace fullselfbrowsing/FSB',
+                '  npx -y fsb-mcp-server@latest install --claude-code',
+                'Standalone user-scoped server:',
                 '  ' + getClaudeCodeInstallCommand(),
                 'Next step:',
                 '  ' + getInstallNextStep('claude-code'),
@@ -1230,14 +1243,9 @@ export function getSetupSections(httpEndpoint, cursorDeeplink) {
         {
             title: 'OpenClaw',
             lines: [
-                'Canonical install: load the FSB skill from skills/fsb/ in this repo.',
-                '  The skill runs the doctor flow, prints the OpenClaw stdio config block,',
-                '  and offers consent-gated install for other detected MCP hosts.',
-                'Status of the --openclaw install flag: still manual / unsupported.',
-                'Why:',
-                '  OpenClaw MCP config schema is unstable across builds; the skill prints',
-                '  and asks the user to paste, never auto-writes the OpenClaw config.',
-                'Manual stdio fallback (if you cannot use the skill):',
+                'The FSB Agent Skill includes manual setup and browser workflows for MCP hosts.',
+                'Automatic OpenClaw configuration is unsupported. Add this stdio server',
+                'in the format your OpenClaw build supports, then reload the client:',
                 '  ' + STDIO_COMMAND,
             ],
         },
@@ -1377,7 +1385,8 @@ function printInstallUsage() {
     console.log('  --all               Install to all detected platforms');
     console.log('  --list              Show all platforms with detection status');
     console.log('  --dry-run           Preview changes without modifying files');
-    console.log('  --no-native-host    Write only the client config; skip FSB\'s local helper');
+    console.log('  --no-skill          Configure Claude Code with the standalone MCP server');
+    console.log('  --no-native-host    Skip FSB\'s local helper');
     console.log('  --extension-id <id> Extension ID the local helper allows (unpacked builds)');
 }
 /**
@@ -1421,34 +1430,14 @@ function printDryRunPreview(target, entry) {
             console.log('    ' + line);
     }
 }
-/**
- * Handle Claude Code install via CLI delegation.
- * Shells out to `claude mcp add` with --scope user (FSB is user-global).
- * Falls back to printing the manual command if the CLI is not found.
- *
- * @param dryRun - If true, only print the command without executing
- * @returns Result indicating whether install succeeded or was skipped
- */
-function handleClaudeCodeInstall(dryRun) {
-    const cmd = getClaudeCodeInstallCommand();
-    if (dryRun) {
-        console.log('[DRY RUN] Claude Code');
-        console.log('  Command: ' + cmd);
-        return { installed: false, skipped: false };
-    }
+function configureClaude(action, flags) {
     try {
-        execSync(cmd, { stdio: 'pipe', encoding: 'utf-8' });
-        console.log('\u2713 Added to Claude Code');
-        return { installed: true, skipped: false };
+        return configureClaudeSkill(action, flags['dry-run'] === true, flags['no-skill'] === true);
     }
-    catch (err) {
-        const execErr = err;
-        if (execErr.stdout?.includes('already exists') || execErr.stderr?.includes('already exists')) {
-            console.log('\u25CB Claude Code already configured');
-            return { installed: false, skipped: true };
-        }
-        console.log('\u25CB Claude CLI not found \u2014 run manually: ' + getClaudeCodeInstallCommand());
-        return { installed: false, skipped: false };
+    catch (error) {
+        console.error('Claude Code: ' + (error instanceof Error ? error.message : String(error)));
+        process.exitCode = 1;
+        return false;
     }
 }
 function getTargetPlatform(target) {
@@ -1502,19 +1491,15 @@ export async function runInstall(flags, nativeHostOperations = unavailableNative
     }
     let successCount = 0;
     let totalCount = 0;
-    // Claude Code: CLI delegation (mirrors uninstall pattern)
     if (flags['claude-code'] === true) {
-        const ccResult = handleClaudeCodeInstall(flags['dry-run'] === true);
         totalCount++;
-        if (ccResult.installed || flags['dry-run'] === true) {
+        if (configureClaude('install', flags)) {
             successCount++;
+            if (!isAll && !flags['dry-run'])
+                console.log('  Next step: ' + getInstallNextStep('claude-code'));
         }
-        if (!isAll && flags['dry-run'] !== true && (ccResult.installed || ccResult.skipped)) {
-            const nextStep = getInstallNextStep('claude-code');
-            if (nextStep) {
-                console.log('  Next step: ' + nextStep);
-            }
-        }
+        else if (!isAll)
+            process.exitCode = 1;
     }
     // Instructions-only platforms: print setup guidance
     const instructionsPlatforms = getMatchedInstructionsPlatforms(flags);
@@ -1658,31 +1643,12 @@ export async function runUninstall(flags, nativeHostOperations = unavailableNati
     }
     let successCount = 0;
     let totalCount = 0;
-    // Special case: Claude Code uninstall via CLI delegation (UNINST-05)
     if (flags['claude-code'] === true) {
-        if (flags['dry-run'] === true) {
-            console.log('[DRY RUN] Claude Code');
-            console.log('  Command: claude mcp remove ' + FSB_SERVER_NAME);
-            totalCount++;
+        totalCount++;
+        if (configureClaude('uninstall', flags))
             successCount++;
-        }
-        else {
-            try {
-                execSync('claude mcp remove ' + FSB_SERVER_NAME, { stdio: 'pipe', encoding: 'utf-8' });
-                console.log('\u2713 Removed FSB from Claude Code');
-                totalCount++;
-                successCount++;
-            }
-            catch {
-                if (isAll) {
-                    console.log('\u25CB Skipped Claude Code (CLI not found)');
-                }
-                else {
-                    console.log('\u25CB Claude Code: run manually: claude mcp remove ' + FSB_SERVER_NAME);
-                }
-                totalCount++;
-            }
-        }
+        else if (!isAll)
+            process.exitCode = 1;
     }
     // Instructions-only platforms: print manual removal message
     const instructionsPlatforms = getMatchedInstructionsPlatforms(flags);
