@@ -1552,6 +1552,7 @@ const VARIABLE_WRITERS = {
       return { keys: [], unresolved: callers.map((rel) => `config.save/update called from ${rel}`) };
     },
   },
+  'extension/utils/platform-adapter.js|payload': { why: 'Safari persists workspace, panel and content tab state by key', keys: 'assigned' },
   'extension/utils/ui-locale.js|payload': { why: 'saveOverride builds payload[STORAGE_KEY]', keys: 'assigned' },
   'extension/utils/audit-log.js|update': { why: 'the audit ring is written as update[STORAGE_KEY]', keys: 'assigned' },
   'extension/utils/consent-policy-store.js|update': { why: 'the consent envelope is written as update[STORAGE_KEY]', keys: 'assigned' },
@@ -1573,6 +1574,9 @@ const COMPUTED_KEY_WRITERS = {
 
 // Keys the control panel's scripts write that are deliberately not settings.
 const WRITER_EXCLUSIONS = {
+  fsbSafariWorkspace: 'the docked Safari workspace window and tab IDs',
+  fsbSafariContentTab: 'the last active Safari content tab ID',
+  fsbSafariPanel: 'the Safari windows where the panel is open',
   fsbThemePreference: 'a mirror of each page’s localStorage theme for the toolbar icon; every page copies its own value back on load',
   fsbConsentPolicies: 'capability consent: an agent must never grant itself consent',
   fsbAuditLog: 'the capability audit trail',
@@ -1701,10 +1705,9 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const scan = scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML));
   const report = coverageReport(scan);
   const writerFiles = new Set(scan.sites.map((site) => site.where.split(':')[0]));
-  // 33 writes in 12 files: options.js no longer stores the old sign-in keys,
-  // and ui/vault-page.js saves the Vault page's two switches as they change.
-  check(scan.sites.length === 33 && writerFiles.size === 12,
-    `the panel's scripts hold 33 storage writes in 12 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // The Safari control panel loads one additional writer for its session state.
+  check(scan.sites.length === 34 && writerFiles.size === 13,
+    `the panel's scripts hold 34 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);
