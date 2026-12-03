@@ -31,7 +31,11 @@
         </div>
         <div class="lat-orb-wrap">
           <div class="lat-orb">
-            <img src="assets/lattice/logo-mark-spin-dark.gif" i18n-alt="@@lattice.hero.orb.alt" alt="Lattice capability mesh" width="400" height="400" decoding="async">
+            <picture>
+              <source type="image/webp" [attr.media]="orbAnimating() ? 'all' : '(scripting: none)'" srcset="assets/lattice/logo-mark-spin.webp">
+              <source [attr.media]="orbAnimating() ? 'all' : '(scripting: none)'" srcset="assets/lattice/logo-mark-spin-dark.gif">
+              <img #orb src="assets/lattice/logo-mark-first.png" i18n-alt="@@lattice.hero.orb.alt" alt="Lattice capability mesh" width="400" height="400" fetchpriority="high">
+            </picture>
           </div>
         </div>
         <!-- Mobile-only scroll cue: hidden on desktop via component styles; text-free

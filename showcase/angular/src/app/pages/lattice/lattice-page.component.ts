@@ -9,7 +9,9 @@ import {
   PLATFORM_ID,
   Renderer2,
   ViewChild,
+  afterNextRender,
   inject,
+  signal,
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
@@ -85,6 +87,8 @@ const CLI_CODE_HTML = `<span class="pr">$</span> lattice --help
   styleUrl: './lattice-page.component.scss',
 })
 export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
+  readonly orbAnimating = signal(false);
+  @ViewChild('orb') private orb?: ElementRef<HTMLImageElement>;
   @ViewChild('pageRoot') private pageRoot?: ElementRef<HTMLElement>;
 
   private readonly pageJsonLd = inject(PageJsonLdService);
@@ -129,6 +133,14 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
     return this.pkg === 'npm'
       ? 'npm install -g @full-self-browsing/lattice-cli'
       : 'pnpm add -g @full-self-browsing/lattice-cli';
+  }
+
+  constructor() {
+    afterNextRender(() => {
+      // Wait for the first frame even when it was fetched before hydration.
+      const animate = () => this.orbAnimating.set(true);
+      this.orb?.nativeElement.decode().then(animate, animate);
+    });
   }
 
   ngOnInit(): void {

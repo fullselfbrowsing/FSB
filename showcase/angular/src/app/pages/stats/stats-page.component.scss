@@ -172,6 +172,10 @@
   margin-bottom: 1rem;
 }
 
+.metrics-pending {
+  visibility: hidden;
+}
+
 .stats-tab-metrics,
 .stats-headline {
   display: inline-flex;

@@ -199,6 +199,10 @@ export class StatsPageComponent implements OnInit, OnDestroy {
       this.viewState.kind === 'partial';
   }
 
+  get headlinePending(): boolean {
+    return this.sourceStates['fsb-headline'].kind === 'loading' && !this.latestFsbHeadline;
+  }
+
   get hasFsbHeadlineSnapshot(): boolean {
     if (this.latestFsbHeadline === null) return false;
     const activeState = selectedStatsViewState('fsb-active-now', this.sourceStates);

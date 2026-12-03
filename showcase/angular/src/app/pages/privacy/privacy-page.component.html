@@ -309,7 +309,9 @@
             <h2 data-depth-anchor="22" i18n="@@privacy.history.title">Policy History</h2>
             <p i18n="@@privacy.history.intro" class="policy-version-intro">Each entry below is a complete snapshot of the privacy policy as it stood on the date shown. Older versions are kept so you can audit what we promised at any point in time.</p>
 
-            <app-privacy-history-archive />
+            @defer (on immediate; hydrate on interaction) {
+              <app-privacy-history-archive />
+            }
 
           </div>
         </div>

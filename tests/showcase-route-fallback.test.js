@@ -114,6 +114,19 @@ async function verifyRealServerOrdering() {
       const response = await request(origin, shell, 'HEAD');
       assert.strictEqual(response.headers['x-robots-tag'], 'noindex, nofollow');
     }
+    // Each client-only entry is fetched from the same locale as its document.
+    const { outputs } = JSON.parse(fs.readFileSync(path.join(distPath, '..', 'stats.json'), 'utf8'));
+    for (const page of ['legal', 'stats']) {
+      const [entry] = Object.entries(outputs).find(([file, output]) =>
+        file.endsWith('.js') && output.entryPoint === `src/app/pages/${page}/${page}-page.component.ts`
+      );
+      for (const prefix of ['', '/de']) {
+        const response = await request(origin, `${prefix}/${page}`, 'HEAD');
+        assert.strictEqual(response.headers['x-robots-tag'], 'noindex, nofollow');
+        assert.ok(response.headers.link.split(', ').includes(`<${prefix}/${entry}>; rel=modulepreload`));
+        assert.strictEqual((await request(origin, `${prefix}/${entry}`, 'HEAD')).status, 200);
+      }
+    }
     const stats = await request(origin, '/stats');
     assert.strictEqual(stats.status, 200);
     assert.strictEqual(stats.headers['x-robots-tag'], 'noindex, nofollow');

@@ -350,7 +350,11 @@ function commitPunchcardLocal(commits) {
       !src.includes('fsbSummaryStatusTitle'),
     'FSB aggregate metrics / Live status pill remains visible');
   check('stats FSB summary: stale active snapshots are not labelled right now',
-    /@if\s*\(isFsbActiveSnapshotCurrent\)[\s\S]*SHOWCASE_STATS_FSB_HEADLINE_ACTIVE/.test(html),
+    // While the first snapshot loads, the localized pills reserve space but stay hidden.
+    html.includes('[class.metrics-pending]="headlinePending"') &&
+      /\.metrics-pending\s*\{\s*visibility:\s*hidden;/.test(scss) &&
+      src.includes("this.sourceStates['fsb-headline'].kind === 'loading' && !this.latestFsbHeadline") &&
+      /@if\s*\(isFsbActiveSnapshotCurrent \|\| headlinePending\)[\s\S]*SHOWCASE_STATS_FSB_HEADLINE_ACTIVE/.test(html),
     'active-right-now copy is not gated on a current active snapshot');
   check('stats FSB metrics: averages use reporting users',
     src.includes('avg_agents_per_reporting_user') &&
