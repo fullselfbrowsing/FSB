@@ -107,7 +107,7 @@ function wordmarkWidth(size) {
   return ((GLYPH_F.advance + GLYPH_S.advance) / 1000) * size + 0.01 * size + bWidth;
 }
 
-export function wordmark(x, baseline, size, fill) {
+export function wordmark(x, baseline, size, fill, traceB = false) {
   const unit = size / 1000;
   const bScale = (0.74 * size) / 103;
   const bLeft = x + ((GLYPH_F.advance + GLYPH_S.advance) / 1000) * size + 0.01 * size;
@@ -115,7 +115,7 @@ export function wordmark(x, baseline, size, fill) {
     `<g fill="${fill}" aria-hidden="true">`,
     `<path transform="translate(${num(x)} ${num(baseline)}) scale(${num(unit)})" d="${GLYPH_F.d}"/>`,
     `<path transform="translate(${num(x + (GLYPH_F.advance / 1000) * size)} ${num(baseline)}) scale(${num(unit)})" d="${GLYPH_S.d}"/>`,
-    `<path transform="translate(${num(bLeft + 3 * bScale)} ${num(baseline - 100 * bScale)}) scale(${num(bScale)})" d="${GLYPH_B}"/>`,
+    `<path transform="translate(${num(bLeft + 3 * bScale)} ${num(baseline - 100 * bScale)}) scale(${num(bScale)})" d="${GLYPH_B}"${traceB ? ' pathLength="1"' : ''}/>`,
     '</g>',
   ].join('');
 }

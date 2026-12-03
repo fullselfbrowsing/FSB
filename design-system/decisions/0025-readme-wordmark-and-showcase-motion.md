@@ -13,7 +13,7 @@ The existing header combines the logo and decorative artwork. The standalone wor
 
 ## Decision outcome
 
-Center the monochrome FSB wordmark on a transparent background. Its right half uses one breath from the toolbar icon’s watching state and settles at full opacity. Version information lives in the release guide.
+Center the monochrome FSB wordmark on a transparent background. Keep F and S still while B traces and fills once, using the home header’s stroke and fill timings. Version information lives in the release guide.
 
 ## Consequences
 
@@ -21,4 +21,4 @@ The install picker shares its pixel letters, timing, agent glyphs, and flags wit
 
 ## Evidence
 
-[Brand rules](../foundations/brand.md) · [Showcase home](../../showcase/angular/src/app/pages/home/home-page.component.html) · [Toolbar motion](../../extension/utils/action-icon.js)
+[Brand rules](../foundations/brand.md) · [Showcase home](../../showcase/angular/src/app/pages/home/home-page.component.html) · [Home wordmark transition](../../showcase/angular/src/app/layout/brand-fold/brand-fold.component.scss)

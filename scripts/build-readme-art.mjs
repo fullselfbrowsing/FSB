@@ -34,17 +34,19 @@ function image(width, height, title, desc, body) {
 </svg>\n`;
 }
 
+// The home header transitions the B's dash, fill and stroke when the name folds.
+// An SVG image has no Angular host state. Play those same three property tracks on load.
+const foldStyle = read('showcase/angular/src/app/layout/brand-fold/brand-fold.component.scss');
+const traceRule = foldStyle.match(/^\.fsbx-bp\s*\{([^}]+)\}/m)[1].trim().replace('transition:', 'animation:');
 function logo(ink) {
-  // The toolbar's watching state breathes from full opacity to .45 over 2.4 seconds.
-  // A soft mask confines one pass to the right half of the canonical letter outlines.
   return image(208, 104, 'FSB', 'Full Self Browsing', `
     <style>@media (prefers-reduced-motion: no-preference) {
-      .breathe { animation: breathe 2.4s ease-in-out .2s 1; }
-      @keyframes breathe { 50% { stop-opacity: .45; } }
+      path[pathLength] { color: ${ink}; ${traceRule} animation-fill-mode: both; }
+      @keyframes stroke-dashoffset { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+      @keyframes fill-opacity { from { fill-opacity: 0 } to { fill-opacity: 1 } }
+      @keyframes stroke-opacity { from { stroke-opacity: 1 } to { stroke-opacity: 0 } }
     }</style>
-    <defs><linearGradient id="ink"><stop offset="50%" stop-color="white"/><stop class="breathe" offset="67%" stop-color="white"/></linearGradient>
-      <mask id="right-half" maskUnits="userSpaceOnUse" x="0" y="0" width="208" height="104"><rect width="208" height="104" fill="url(#ink)"/></mask></defs>
-    <g mask="url(#right-half)">${wordmark(0, 94, 120, ink)}</g>`);
+    ${wordmark(0, 94, 120, ink, true)}`);
 }
 
 function symbol(id, path) {
@@ -54,7 +56,7 @@ function symbol(id, path) {
   return `<symbol id="${id}" viewBox="${viewBox}" fill="currentColor">${body}</symbol>`;
 }
 const providers = featured.map(c => symbol(c.id, `showcase/assets/providers/${c.logo}`)).join('\n');
-const globe = symbol('globe', 'docs/assets/fa-globe.svg');
+const browser = symbol('chrome', 'docs/assets/fa-chrome.svg');
 const percent = (time, duration) => `${Number((100 * time / duration).toFixed(3))}%`;
 
 function pixelLoader(theme) {
@@ -131,7 +133,7 @@ function connection(t, compact) {
   const nodes = [
     { name: 'MCP client', role: 'Chooses the tool', icon: featured.map((c, i) => `<use href="#${c.id}" x="${i * 30 - 40}" y="-11" width="21" height="21"/>`).join('') },
     { name: 'Local MCP server', role: 'Routes the call', icon: wordmark(-25, 11, 30, t['text-primary']) },
-    { name: 'Browser extension', role: 'Worker → task tab', icon: '<use href="#globe" x="-14" y="-14" width="28" height="28"/>' },
+    { name: 'Browser extension', role: 'Worker → task tab', icon: '<use href="#chrome" x="-14" y="-14" width="28" height="28"/>' },
   ];
   const boxes = nodes.map(({ name, role, icon }, i) => {
     const x = compact ? 75 : [100, 380, 660][i], y = compact ? 40 + i * 122 : 64;
@@ -145,13 +147,13 @@ function connection(t, compact) {
       <text class="protocol" x="${compact ? x + 13 : x + 77}" y="${compact ? y + 35 : y - 12}">${transport}</text>`;
   }).join('\n');
   return image(width, height, 'How an agent works in your browser', 'The MCP client sends a tool over stdio. The local server routes it over WebSocket to the extension. The worker dispatches the call to the task tab, then returns the result to the client.', `
-    <defs>${providers}${globe}
+    <defs>${providers}${browser}
       <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8Z" fill="${t.primary}"/></marker></defs>
     <style>text {font-family:${sans};fill:${t['text-primary']};text-anchor:${compact ? 'start' : 'middle'}}
       .node {font-size:18px;font-weight:650}.role,.protocol,.return {fill:${t['text-secondary']}}
       .role {font-size:15px}.protocol,.return {font:13px ${mono}} .return{text-anchor:middle}
       .wire {fill:none;stroke:${t.primary};stroke-width:2;stroke-dasharray:5 5}
-      @media (prefers-reduced-motion: no-preference) { .wire {animation:engWire .9s linear 3} @keyframes engWire { to {stroke-dashoffset:-10} } }</style>
+      @media (prefers-reduced-motion: no-preference) { .wire {animation:agFlowWire .6s linear 3} @keyframes agFlowWire { to {stroke-dashoffset:-10} } }</style>
     <rect x="1" y="1" width="${width-2}" height="${height-2}" rx="16" fill="${t['bg-card']}" stroke="${t['border-hover']}"/>
     <g color="${t['text-primary']}">${boxes}</g>${wires}
     <path d="${compact ? 'M75 313v19H8V40h5' : 'M721 64h16v110H23V64h15'}" fill="none" stroke="${t['text-muted']}" marker-end="url(#arrow)"/>
