@@ -159,6 +159,7 @@
   background: var(--primary-faint);
 }
 
+.ba-section h2:focus-visible,
 .ba-page a:focus-visible,
 .ba-table-wrap:focus-visible,
 .ba-copy:focus-visible {
@@ -401,6 +402,11 @@
 
 .ba-copy:hover {
   border-color: var(--text-secondary);
+}
+
+.ba-copy-status {
+  grid-column: 1 / -1;
+  color: var(--text-primary);
 }
 
 .ba-sr {

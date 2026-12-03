@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ArticlePage } from '../../core/blog/article-page';
-import { WEBWRIGHT_POST } from '../../core/blog/blog-posts';
+import { WEBWRIGHT_POST } from './blog-webwright-real-sessions.post';
 import { BrandMarkComponent } from '../../layout/brand-mark/brand-mark.component';
 import DATA from './blog-webwright-real-sessions.json';
 

@@ -88,11 +88,12 @@ function invokeHandler(request) {
 
 const localizedRedirect = invokeHandler({
   path: '/about.html',
+  originalUrl: '/about.html?ref=one&ref=two',
   headers: { cookie: 'session=abc; fsb-locale=zh-TW; theme=dark' },
 });
 assert.deepStrictEqual(
   localizedRedirect.redirectResult,
-  { status: 302, location: '/zh-TW/about' },
+  { status: 302, location: '/zh-TW/about?ref=one&ref=two' },
   'handler uses a temporary redirect while applying a validated locale cookie'
 );
 assert.strictEqual(

@@ -10,7 +10,11 @@ export class ArticleNav {
 
   readonly active;
 
-  constructor(private readonly sectionIds: readonly string[], private readonly pagePath: string) {
+  constructor(
+    private readonly sectionIds: readonly string[],
+    private readonly pagePath: string,
+    private readonly chart = { selector: '[data-ba-chart]', pending: 'ba-pending', threshold: 0 },
+  ) {
     this.active = signal(sectionIds[0]);
     const subscription = inject(Router).events.subscribe(event => {
       if (!(event instanceof Scroll) || event.position || !event.anchor || !sectionIds.includes(event.anchor)) return;
@@ -39,25 +43,38 @@ export class ArticleNav {
   jump(event: MouseEvent, id: string): void {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const win = this.doc.defaultView;
-    if (!win || !this.scrollTo(id, win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth')) return;
+    if (!win) return;
+    const reduceMotion = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!this.scrollTo(id, reduceMotion ? 'instant' : 'smooth', true)) return;
     event.preventDefault();
     const { history, location } = win;
     history.replaceState(history.state, '', `${location.pathname}${location.search}#${id}`);
     this.active.set(id);
   }
 
-  private scrollTo(id: string, behavior: ScrollBehavior): boolean {
+  private scrollTo(id: string, behavior: ScrollBehavior, focusHeading = false): boolean {
     const target = this.doc.getElementById(id);
     if (!target || !this.host.nativeElement.contains(target)) return false;
     target.scrollIntoView({ behavior, block: 'start' });
+    if (focusHeading) {
+      const heading = target.querySelector('h2');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+    }
     return true;
   }
 
   private watchSections(): void {
+    const visible = new Set<string>();
     this.sectionObserver = new IntersectionObserver(entries => {
-      const visible = entries.filter(entry => entry.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-      if (visible.length) this.active.set(visible[0].target.id);
+      for (const entry of entries) {
+        if (entry.isIntersecting) visible.add(entry.target.id);
+        else visible.delete(entry.target.id);
+      }
+      const first = this.sectionIds.find(id => visible.has(id));
+      if (first) this.active.set(first);
     }, { rootMargin: '-20% 0px -65% 0px' });
 
     for (const id of this.sectionIds) {
@@ -69,7 +86,7 @@ export class ArticleNav {
   private armCharts(): void {
     const win = this.doc.defaultView;
     if (!win || win.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const below = Array.from(this.host.nativeElement.querySelectorAll('[data-ba-chart]'))
+    const below = Array.from(this.host.nativeElement.querySelectorAll(this.chart.selector))
       .filter(node => node.getBoundingClientRect().top >= win.innerHeight);
     if (!below.length) return;
 
@@ -79,9 +96,9 @@ export class ArticleNav {
         entry.target.classList.add('is-in');
         this.chartObserver?.unobserve(entry.target);
       }
-    });
+    }, { threshold: this.chart.threshold });
     for (const node of below) {
-      node.classList.add('ba-pending');
+      node.classList.add(this.chart.pending);
       this.chartObserver.observe(node);
     }
   }

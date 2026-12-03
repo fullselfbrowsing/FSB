@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { getQuerySuffix } = require('./accept-language');
 
 // Pages name the bundles to load, so a page is checked against the server on
 // every visit; the bundles themselves are what gets kept (static-cache-policy.js).
@@ -23,13 +24,6 @@ function withoutTrailingSlash(routePath) {
   return routePath.length > 1 ? routePath.replace(/\/+$/, '') : routePath;
 }
 
-function redirectWithoutTrailingSlash(req, res) {
-  const queryAt = req.originalUrl.indexOf('?');
-  const pathname = queryAt === -1 ? req.originalUrl : req.originalUrl.slice(0, queryAt);
-  const query = queryAt === -1 ? '' : req.originalUrl.slice(queryAt);
-  res.redirect(308, pathname.replace(/\/+$/, '') + query);
-}
-
 /**
  * Serve prerendered marketing pages and the dedicated Angular CSR shell.
  * Client-only pages must never receive the prerendered Home document: doing so
@@ -49,14 +43,17 @@ function createShowcaseRouteFallback(options) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
 
     const split = splitLocaleFromPath(req.path, localeSubpaths);
-    const canonicalRoute = withoutTrailingSlash(split.routeWithinLocale);
+    const route = withoutTrailingSlash(split.routeWithinLocale);
+    const isIndexFile = route.endsWith('/index.html');
+    const canonicalRoute = isIndexFile ? route.slice(0, -'/index.html'.length) || '/' : route;
     const isMarketing = marketingRoutes.has(canonicalRoute);
-    const isSpaShell = clientShellRoutes.has(canonicalRoute);
+    const isSpaShell = !isIndexFile && clientShellRoutes.has(canonicalRoute);
 
     if (!isMarketing && !isSpaShell) return next();
-    if (split.routeWithinLocale !== canonicalRoute) {
-      redirectWithoutTrailingSlash(req, res);
-      return;
+    const localePrefix = split.localeSubPath ? '/' + split.localeSubPath : '';
+    const canonicalPath = canonicalRoute === '/' ? localePrefix || '/' : localePrefix + canonicalRoute;
+    if (req.path !== canonicalPath) {
+      return res.redirect(308, canonicalPath + getQuerySuffix(req));
     }
 
     if (!staticPath) {

@@ -9,10 +9,6 @@
           <context context-type="sourcefile">src/app/core/blog/article-code.component.ts</context>
           <context context-type="linenumber">11,13</context>
         </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">383,384</context>
-        </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.copy" datatype="html">
         <source>Copy</source>
@@ -20,10 +16,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/core/blog/article-code.component.ts</context>
           <context context-type="linenumber">13,15</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
-          <context context-type="linenumber">385,387</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.article.clipboardSuccess" datatype="html">
@@ -122,180 +114,180 @@
         <source>MIT license</source>
         <target state="translated">Лицензия MIT</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">30</context>
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit.post.ts</context>
+          <context context-type="linenumber">10</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.mit.card.kicker" datatype="html">
         <source>Open source</source>
         <target state="translated">Открытый код</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">31</context>
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit.post.ts</context>
+          <context context-type="linenumber">11</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.mit.card.title" datatype="html">
         <source>FSB is MIT licensed</source>
         <target state="translated">FSB распространяется по лицензии MIT</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">32</context>
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit.post.ts</context>
+          <context context-type="linenumber">12</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.mit.card.dek" datatype="html">
         <source>The Chrome extension, MCP server, and showcase are back under MIT. Here is what you can do with the code and how to update older references.</source>
         <target state="translated">Расширение для Chrome, MCP-сервер и сайт снова распространяются по лицензии MIT. Разбираем, как можно использовать код и что исправить в старых публикациях.</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">33</context>
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit.post.ts</context>
+          <context context-type="linenumber">13</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.claude.card.short" datatype="html">
         <source>Claude Code</source>
         <target state="translated">Claude Code</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">42</context>
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome.post.ts</context>
+          <context context-type="linenumber">10</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.claude.card.kicker" datatype="html">
         <source>Setup guide</source>
         <target state="translated">Руководство по настройке</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">43</context>
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome.post.ts</context>
+          <context context-type="linenumber">11</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.claude.card.title" datatype="html">
         <source>Give Claude Code your real Chrome</source>
         <target state="translated">Как подключить Claude Code к вашему Chrome</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">44</context>
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome.post.ts</context>
+          <context context-type="linenumber">12</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.claude.card.dek" datatype="html">
         <source>Connect Claude Code to the Chrome profile you already use. Install FSB, register the browser MCP server, and try your first signed-in workflow.</source>
         <target state="translated">Подключите Claude Code к своему профилю Chrome. Установите FSB, зарегистрируйте MCP-сервер для браузера и попробуйте выполнить задачу на сайте, где уже вошли в аккаунт.</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">45</context>
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome.post.ts</context>
+          <context context-type="linenumber">13</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.receipts.card.short" datatype="html">
         <source>Action receipts</source>
         <target state="translated">Сводки действий</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">54</context>
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts.post.ts</context>
+          <context context-type="linenumber">10</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.receipts.card.kicker" datatype="html">
         <source>Research</source>
         <target state="translated">Исследование</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">55</context>
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts.post.ts</context>
+          <context context-type="linenumber">11</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.receipts.card.title" datatype="html">
         <source>What an independent researcher learned from FSB’s action receipts</source>
         <target state="translated">Что независимый исследователь узнал из сводок действий FSB</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">56</context>
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts.post.ts</context>
+          <context context-type="linenumber">12</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.receipts.card.dek" datatype="html">
         <source>FSB’s change report inspired Gregory Shevchenko’s action receipts. His controlled browser MCP experiment shows how stable output can help prompt caching.</source>
         <target state="translated">Отчёт об изменениях FSB вдохновил Григория Шевченко на создание сводок действий. Его контролируемый эксперимент с браузерным MCP показывает, как стабильность ответов помогает кэшировать запросы к модели.</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">57</context>
+          <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts.post.ts</context>
+          <context context-type="linenumber">13</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.webwright.card.short" datatype="html">
         <source>Webwright</source>
         <target state="translated">Webwright</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">66</context>
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions.post.ts</context>
+          <context context-type="linenumber">10</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.webwright.card.kicker" datatype="html">
         <source>Browser architecture</source>
         <target state="translated">Архитектура браузера</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">67</context>
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions.post.ts</context>
+          <context context-type="linenumber">11</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.webwright.card.title" datatype="html">
         <source>Webwright and the case for real sessions</source>
         <target state="translated">Webwright и зачем агентам реальные сеансы</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">68</context>
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions.post.ts</context>
+          <context context-type="linenumber">12</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.webwright.card.dek" datatype="html">
         <source>Microsoft’s Webwright turns browser work into reusable scripts. FSB connects an MCP client to your existing Chrome profile. Each approach preserves a different kind of state.</source>
         <target state="translated">Webwright от Microsoft превращает работу в браузере в сценарии, которые можно запускать повторно. FSB подключает MCP-клиент к вашему профилю Chrome. Эти подходы сохраняют разные данные между запусками.</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">69</context>
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions.post.ts</context>
+          <context context-type="linenumber">13</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.card.short" datatype="html">
         <source>Inside Chrome</source>
         <target state="translated">Внутри Chrome</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">78</context>
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome.post.ts</context>
+          <context context-type="linenumber">10</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.card.kicker" datatype="html">
         <source>Browser architecture</source>
         <target state="translated">Архитектура браузера</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">79</context>
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome.post.ts</context>
+          <context context-type="linenumber">11</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.card.title" datatype="html">
         <source>Why FSB runs inside your Chrome</source>
         <target state="translated">Почему FSB работает в вашем Chrome</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">80</context>
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome.post.ts</context>
+          <context context-type="linenumber">12</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.card.dek" datatype="html">
         <source>FSB works through a Chrome extension in your existing browser profile. See how that compares with headless browsers and CDP attach, and what each extension permission does.</source>
         <target state="translated">FSB работает через расширение в вашем профиле Chrome. Разбираем, чем этот подход отличается от браузера без интерфейса и подключения по CDP, а также для чего нужно каждое разрешение.</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">81</context>
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome.post.ts</context>
+          <context context-type="linenumber">13</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.post.grokBotBenchmark.short" datatype="html">
         <source>Grok Bot benchmark</source>
         <target state="translated">Бенчмарк Grok Bot</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">98</context>
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark.post.ts</context>
+          <context context-type="linenumber">8</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.kicker" datatype="html">
         <source>Benchmark</source>
         <target state="translated">Бенчмарк</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">99</context>
-        </context-group>
-        <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
           <context context-type="linenumber">10,11</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark.post.ts</context>
+          <context context-type="linenumber">9</context>
         </context-group>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.html</context>
@@ -306,24 +298,16 @@
         <source>Grok Bot benchmarked FSB against its own browser</source>
         <target state="translated">Grok Bot сравнил в бенчмарке FSB со своим браузером</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">100</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">250</context>
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark.post.ts</context>
+          <context context-type="linenumber">10</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="blog.grok.meta.description" datatype="html">
-        <source>Grok Bot ran FSB and its own screenshot browser on the same tasks and published every number, caveats included. Results by category, with charts.</source>
-        <target state="translated">Grok Bot прогнал FSB и собственный браузер, работающий по снимкам экрана, на одних и тех же задачах и опубликовал все цифры вместе с оговорками. Результаты по категориям, с графиками.</target>
+      <trans-unit id="blog.grok.card.dek" datatype="html">
+        <source>Grok Bot compared FSB with its screenshot browser on the same tasks. The published summary gives overall and category results, selected task results, and caveats.</source>
+        <target state="translated">Grok Bot сравнил FSB со своим браузером, работающим по снимкам экрана, на одних и тех же задачах. В опубликованной сводке приведены общие результаты, разбивка по категориям, результаты отдельных задач и оговорки.</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/core/blog/blog-posts.ts</context>
-          <context context-type="linenumber">101</context>
-        </context-group>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">243</context>
+          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark.post.ts</context>
+          <context context-type="linenumber">11</context>
         </context-group>
       </trans-unit>
       <trans-unit id="depth.end.aria" datatype="html">
@@ -2159,16 +2143,16 @@
         </context-group>
       </trans-unit>
       <trans-unit id="about.meta.title" datatype="html">
-        <source>About FSB | Demo, Built-in Memory &amp; Action Library</source>
-        <target state="translated">Об FSB | Демо, встроенная память и библиотека действий</target>
+        <source>About FSB | Browser demo, site memory and actions</source>
+        <target state="translated">О FSB | Демонстрация в браузере, память о сайтах и действия</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">194</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.meta.description" datatype="html">
-        <source>Watch the 33-second FSB demo, explore built-in memory for 130 sites, and discover 60 browser actions available to AI agents through MCP.</source>
-        <target state="translated">Посмотрите 33-секундное демо FSB, изучите встроенную память о 130 сайтах и откройте для себя 60 действий в браузере, доступных AI-агентам через MCP.</target>
+        <source>Watch FSB work in Chrome, explore the sites it knows, and see which browser actions an AI agent can use through MCP.</source>
+        <target state="translated">Посмотрите, как FSB работает в Chrome, какие сайты ему знакомы и какие действия ИИ-агент может выполнять в браузере через MCP.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">195</context>
@@ -2799,16 +2783,16 @@
         </context-group>
       </trans-unit>
       <trans-unit id="agents.meta.title" datatype="html">
-        <source>FSB for AI Agents | MCP Browser Automation</source>
-        <target state="translated">FSB для AI-агентов | Автоматизация браузера через MCP</target>
+        <source>Connect AI agents to Chrome with MCP | FSB</source>
+        <target state="translated">Как подключить ИИ-агента к Chrome через MCP | FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/agents/agents-page.component.ts</context>
           <context context-type="linenumber">71</context>
         </context-group>
       </trans-unit>
       <trans-unit id="agents.meta.description" datatype="html">
-        <source>Give Grok Bot, Muse, Dots, OpenClaw, Hermes, Claude Code, Codex, or Cursor a real browser: the Chrome you are already signed into, 70 MCP tools, one-line install, verified with doctor.</source>
-        <target state="translated">Дайте Grok Bot, Muse, Dots, OpenClaw, Hermes, Claude Code, Codex или Cursor настоящий браузер: Chrome, в котором вы уже вошли в аккаунты, 70 MCP-инструментов, установка одной строкой и проверка командой doctor.</target>
+        <source>Connect Claude Code, Codex, Cursor or another MCP client to your signed-in Chrome session. Follow the install steps and verify the connection with doctor.</source>
+        <target state="translated">Подключите Claude Code, Codex, Cursor или другой MCP-клиент к сеансу Chrome, в котором вы уже вошли в свои аккаунты. Проверьте установку командой doctor.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/agents/agents-page.component.ts</context>
           <context context-type="linenumber">72</context>
@@ -3131,8 +3115,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="blog.receipts.report.p2" datatype="html">
-        <source>The report is on by default and can be turned off. Its size cap is <x id="INTERPOLATION" equiv-text="{{ sizeCap }}"/> bytes. The change filter drops style-only changes, animation classes, and text changes shorter than <x id="INTERPOLATION_1" equiv-text="{{ minimumText }}"/> characters.</source>
-        <target state="translated">Отчёт включён по умолчанию. Его можно отключить. Максимальный размер составляет <x id="INTERPOLATION" equiv-text="{{ sizeCap }}"/> байт. Фильтр исключает изменения только в стилях, классы анимации и изменения текста короче <x id="INTERPOLATION_1" equiv-text="{{ minimumText }}"/> символов.</target>
+        <source>The report is on by default and can be turned off. If the serialized JSON exceeds <x id="INTERPOLATION" equiv-text="{{ truncationThreshold }}"/> UTF-16 code units, FSB trims selected arrays once. The change filter drops style-only changes, animation classes, and text changes shorter than <x id="INTERPOLATION_1" equiv-text="{{ minimumText }}"/> characters.</source>
+        <target state="translated">Отчёт включён по умолчанию. Его можно отключить. Если длина сериализованного JSON превышает <x id="INTERPOLATION" equiv-text="{{ truncationThreshold }}"/> кодовых единиц UTF-16, FSB однократно обрезает некоторые массивы. Фильтр исключает изменения только в стилях, классы анимации и изменения текста короче <x id="INTERPOLATION_1" equiv-text="{{ minimumText }}"/> символов.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-action-receipts/blog-action-receipts-page.component.html</context>
           <context context-type="linenumber">44,45</context>
@@ -3699,8 +3683,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.dek" datatype="html">
-        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> can browse two ways: through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, or with its own screenshot, mouse, and keyboard browser. It ran both on the same <x id="INTERPOLATION" equiv-text="{{ view.tasksLabel }}"/> tasks, <x id="INTERPOLATION_1" equiv-text="{{ view.trialsLabel }}"/> times each, and published every number with its caveats.</source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> может работать с сайтами двумя способами: через <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> или через собственный браузер, который управляется снимками экрана, мышью и клавиатурой. Он прогнал оба варианта на одних и тех же задачах, всего их <x id="INTERPOLATION" equiv-text="{{ view.tasksLabel }}"/>, с <x id="INTERPOLATION_1" equiv-text="{{ view.trialsLabel }}"/> попытками на каждую и опубликовал все цифры вместе с оговорками.</target>
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> can browse two ways: through <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, or with its own screenshot, mouse, and keyboard browser. It ran both on the same <x id="INTERPOLATION" equiv-text="{{ view.tasksLabel }}"/> tasks, <x id="INTERPOLATION_1" equiv-text="{{ view.trialsLabel }}"/> times each, and published a summary with overall results, category results, selected task results, and caveats.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>Grok Bot<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> может работать с сайтами двумя способами: через <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> или через собственный браузер, который управляется снимками экрана, мышью и клавиатурой. Он прогнал оба варианта на одних и тех же задачах, всего их <x id="INTERPOLATION" equiv-text="{{ view.tasksLabel }}"/>, с <x id="INTERPOLATION_1" equiv-text="{{ view.trialsLabel }}"/> попытками на каждую и опубликовал сводку с общими результатами, разбивкой по категориям, результатами отдельных задач и оговорками.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
           <context context-type="linenumber">12,13</context>
@@ -4195,8 +4179,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.spread.body" datatype="html">
-        <source>A typical <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> run took <x id="INTERPOLATION" equiv-text="{{ view.fsbMedian }}"/> and a typical native run <x id="INTERPOLATION_1" equiv-text="{{ view.nativeMedian }}"/>. The native mean sits <x id="INTERPOLATION_2" equiv-text="{{ view.nativeSkew }}"/> above its median, against <x id="INTERPOLATION_3" equiv-text="{{ view.fsbSkew }}"/> for <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, so the native browser had more runs that dragged on.</source>
-        <target state="translated">Типичный прогон <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> занимал <x id="INTERPOLATION" equiv-text="{{ view.fsbMedian }}"/>, а типичный прогон встроенного браузера <x id="INTERPOLATION_1" equiv-text="{{ view.nativeMedian }}"/>. Среднее у встроенного браузера выше медианы на <x id="INTERPOLATION_2" equiv-text="{{ view.nativeSkew }}"/>, против <x id="INTERPOLATION_3" equiv-text="{{ view.fsbSkew }}"/> у <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, так что у встроенного браузера было больше затянувшихся прогонов.</target>
+        <source>A typical <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> run took <x id="INTERPOLATION" equiv-text="{{ view.fsbMedian }}"/> and a typical native run <x id="INTERPOLATION_1" equiv-text="{{ view.nativeMedian }}"/>. The native mean sits <x id="INTERPOLATION_2" equiv-text="{{ view.nativeSkew }}"/> above its median, against <x id="INTERPOLATION_3" equiv-text="{{ view.fsbSkew }}"/> for <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</source>
+        <target state="translated">Типичный прогон <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> занимал <x id="INTERPOLATION" equiv-text="{{ view.fsbMedian }}"/>, а типичный прогон встроенного браузера <x id="INTERPOLATION_1" equiv-text="{{ view.nativeMedian }}"/>. Среднее у встроенного браузера выше медианы на <x id="INTERPOLATION_2" equiv-text="{{ view.nativeSkew }}"/>, против <x id="INTERPOLATION_3" equiv-text="{{ view.fsbSkew }}"/> у <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
           <context context-type="linenumber">256,257</context>
@@ -4427,8 +4411,8 @@
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.m2w.note" datatype="html">
-        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;mind2webUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>AI-reviewed result (277/300)<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Evaluation methods differ, so this is not an official leaderboard ranking.</source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;mind2webUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>результат по оценке AI (277/300)<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Методы оценки различаются, поэтому это не официальный рейтинг таблицы лидеров.</target>
+        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;mind2webUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>AI-reviewed result (<x id="INTERPOLATION" equiv-text="{{ view.passes[0].ratio }}"/>)<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Evaluation methods differ, so this is not an official leaderboard ranking.</source>
+        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>: <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;mind2webUrl&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>результат по оценке AI (<x id="INTERPOLATION" equiv-text="{{ view.passes[0].ratio }}"/>)<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Методы оценки различаются, поэтому это не официальный рейтинг таблицы лидеров.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.html</context>
           <context context-type="linenumber">369,370</context>
@@ -4475,11 +4459,11 @@
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.meta.title" datatype="html">
-        <source>Grok Bot benchmarked FSB against its own browser | FSB</source>
-        <target state="translated">Grok Bot сравнил в бенчмарке FSB со своим браузером | FSB</target>
+        <source>Grok Bot browser benchmark | FSB and screenshot automation</source>
+        <target state="translated">Тест Grok Bot | FSB и автоматизация браузера по скриншотам</target>
         <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.ts</context>
-          <context context-type="linenumber">242</context>
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">35</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.grok.category.extraction" datatype="html">
@@ -5303,19 +5287,19 @@
         </context-group>
       </trans-unit>
       <trans-unit id="blog.index.meta.title" datatype="html">
-        <source>Blog | FSB</source>
-        <target state="translated">Блог FSB</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
-          <context context-type="linenumber">48</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="blog.index.meta.description" datatype="html">
-        <source>Browser automation guides, independent research, and engineering notes from the FSB project.</source>
-        <target state="translated">Руководства по автоматизации браузера, независимые исследования и технические заметки проекта FSB.</target>
+        <source>FSB Blog | Browser automation guides and research</source>
+        <target state="translated">Блог FSB | Руководства и исследования по автоматизации браузера</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
           <context context-type="linenumber">49</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.index.meta.description" datatype="html">
+        <source>Read FSB setup guides, browser automation research and engineering notes on MCP, real Chrome sessions, benchmarks and the project&apos;s MIT license.</source>
+        <target state="translated">Читайте руководства по настройке FSB, исследования и инженерные заметки о MCP, реальных сеансах Chrome, тестах браузеров и лицензии MIT проекта.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog/blog-index-page.component.ts</context>
+          <context context-type="linenumber">50</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.screen.label" datatype="html">
@@ -6495,19 +6479,19 @@
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.meta.title" datatype="html">
-        <source>Concierge - Safe Action Layer</source>
-        <target state="translated">Concierge — Безопасный слой действий</target>
+        <source>Concierge | Consent and signed actions for web apps</source>
+        <target state="translated">Concierge | Согласие пользователя и подписанные действия в веб-приложениях</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">134</context>
+          <context context-type="linenumber">137</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.meta.description" datatype="html">
-        <source>Concierge is the safe action layer for agent-ready web applications: typed verbs, live catalogs, consent-bound dispatch, and signed replay-protected batches.</source>
-        <target state="translated">Concierge — безопасный слой действий для веб-приложений, готовых к работе с агентами: типизированные действия, актуальные каталоги, диспетчеризация с привязкой к согласию и подписанные пакеты действий с защитой от повторной отправки.</target>
+        <source>Concierge lets web apps publish typed actions for agents. See how its live catalog, consent checks and signed batches govern which actions can run.</source>
+        <target state="translated">Concierge позволяет веб-приложениям публиковать типизированные действия для агентов. Узнайте, как каталог, проверка согласия и подписанные пакеты управляют их выполнением.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/concierge/concierge-page.component.ts</context>
-          <context context-type="linenumber">135</context>
+          <context context-type="linenumber">138</context>
         </context-group>
       </trans-unit>
       <trans-unit id="concierge.schema.subcategory" datatype="html">
@@ -7275,16 +7259,16 @@
         </context-group>
       </trans-unit>
       <trans-unit id="home.meta.title" datatype="html">
-        <source>Full Self-Browsing | 92.3% on Online-Mind2Web | AI Browser Automation &amp; MCP</source>
-        <target state="translated">Full Self-Browsing | 92,3% в Online-Mind2Web | Автоматизация браузера на базе AI и MCP</target>
+        <source>Full Self-Browsing (FSB) | Chrome Browser Automation &amp; MCP</source>
+        <target state="translated">Full Self-Browsing (FSB) | Автоматизация браузера Chrome и MCP</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
           <context context-type="linenumber">147</context>
         </context-group>
       </trans-unit>
       <trans-unit id="home.meta.description" datatype="html">
-        <source>FSB on Online-Mind2Web: AI-reviewed result (277/300), 92.3%. Open-source Chrome automation that reads the actual DOM instead of relying on vision, calls APIs when it can, and connects AI agents through MCP.</source>
-        <target state="translated">FSB в Online-Mind2Web: результат по оценке AI (277/300), 92,3%. Автоматизация Chrome с открытым исходным кодом: читает настоящий DOM, а не полагается на компьютерное зрение, вызывает API, когда можно, и подключает AI-агентов через MCP.</target>
+        <source>FSB is an open-source Chrome extension. Automate tasks in plain language or connect an AI agent via MCP to work in your existing Chrome session.</source>
+        <target state="translated">FSB — расширение Chrome с открытым исходным кодом. Автоматизируйте задачи, описывая их своими словами, или подключите ИИ-агента через MCP к своему текущему сеансу Chrome.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/home/home-page.component.ts</context>
           <context context-type="linenumber">148</context>
@@ -8475,19 +8459,19 @@
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.meta.title" datatype="html">
-        <source>Lattice - Capability Runtime SDK</source>
-        <target state="translated">Lattice — SDK среды выполнения возможностей</target>
+        <source>Lattice | Capability runtime SDK for AI apps</source>
+        <target state="translated">Lattice | SDK среды выполнения для приложений ИИ</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">133</context>
+          <context context-type="linenumber">136</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.meta.description" datatype="html">
-        <source>Lattice is the capability runtime SDK for multimodal AI applications: typed outputs, inspectable plans, provider routing, artifacts, tools, audit receipts, and replay-friendly records.</source>
-        <target state="translated">Lattice — SDK среды выполнения возможностей для мультимодальных AI-приложений: типизированные выходные данные, доступные для изучения планы, маршрутизация между провайдерами, артефакты, инструменты, квитанции аудита и записи, удобные для воспроизведения.</target>
+        <source>Lattice helps multimodal AI apps route requests to providers, run tools and inspect execution plans. Explore typed outputs, artifacts and audit receipts.</source>
+        <target state="translated">Lattice позволяет мультимодальным ИИ-приложениям направлять запросы поставщикам, запускать инструменты и проверять планы. Узнайте о типизированном выводе, артефактах и записях аудита.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/lattice/lattice-page.component.ts</context>
-          <context context-type="linenumber">134</context>
+          <context context-type="linenumber">137</context>
         </context-group>
       </trans-unit>
       <trans-unit id="lattice.schema.subcategory" datatype="html">
@@ -8983,7 +8967,7 @@
         <target state="translated">FSB — Правовые принципы и управление</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/legal/legal-page.component.ts</context>
-          <context context-type="linenumber">23</context>
+          <context context-type="linenumber">27</context>
         </context-group>
       </trans-unit>
       <trans-unit id="legal.meta.description" datatype="html">
@@ -8991,7 +8975,7 @@
         <target state="translated">Принципы автоматизации FSB, модель согласия, политика хранения журнала аудита и обоснование списка запрещённых сервисов.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/legal/legal-page.component.ts</context>
-          <context context-type="linenumber">24</context>
+          <context context-type="linenumber">28</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.screen.label" datatype="html">
@@ -10331,19 +10315,19 @@
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.meta.title" datatype="html">
-        <source>PhantomStream - DOM-Native Browser Mirroring</source>
-        <target state="translated">PhantomStream — Нативное для DOM зеркалирование браузера</target>
+        <source>PhantomStream | Live browser mirroring with the DOM</source>
+        <target state="translated">PhantomStream | Зеркальное отображение вкладки через DOM</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">198</context>
+          <context context-type="linenumber">201</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.meta.description" datatype="html">
-        <source>PhantomStream is DOM-native live browser mirroring: one style-inlined snapshot, then MutationObserver diffs instead of pixels.</source>
-        <target state="translated">PhantomStream — нативное для DOM зеркалирование браузера в реальном времени: один снимок со встроенными стилями, затем диффы MutationObserver вместо пикселей.</target>
+        <source>See how PhantomStream mirrors a browser tab with an initial DOM snapshot and incremental updates, and how that differs from streaming screenshots.</source>
+        <target state="translated">Узнайте, как PhantomStream воспроизводит вкладку по начальному снимку DOM и последовательным изменениям и чем это отличается от передачи снимков экрана.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/phantom-stream/phantom-stream-page.component.ts</context>
-          <context context-type="linenumber">199</context>
+          <context context-type="linenumber">202</context>
         </context-group>
       </trans-unit>
       <trans-unit id="phantomStream.schema.description" datatype="html">
@@ -11947,16 +11931,16 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.meta.title" datatype="html">
-        <source>Privacy Policy | FSB</source>
-        <target state="translated">Политика конфиденциальности | FSB</target>
+        <source>FSB Privacy Policy | Local storage, AI providers and telemetry</source>
+        <target state="translated">Конфиденциальность в FSB | Локальные данные, ИИ и телеметрия</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.ts</context>
           <context context-type="linenumber">34</context>
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.meta.description" datatype="html">
-        <source>FSB privacy policy: runs inside your browser, API keys encrypted locally with AES-GCM, no third-party tracking, opt-out anonymous usage telemetry, open source and auditable.</source>
-        <target state="translated">Политика конфиденциальности FSB: работает внутри вашего браузера, API-ключи шифруются локально с помощью AES-GCM, без стороннего отслеживания, анонимную телеметрию использования можно отключить, открытый исходный код, доступный для проверки.</target>
+        <source>Learn where FSB stores API keys and vault data, what it sends to your chosen AI provider, and how to turn off anonymous usage telemetry.</source>
+        <target state="translated">Узнайте, где FSB хранит ключи API и данные хранилища, что передаёт выбранному поставщику ИИ и как отключить анонимную телеметрию использования.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.ts</context>
           <context context-type="linenumber">35</context>
@@ -12115,19 +12099,19 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.meta.title" datatype="html">
-        <source>Prometheus - Autonomous Browser</source>
-        <target state="translated">Prometheus — Автономный браузер</target>
+        <source>Prometheus | Building a native browser for AI agents</source>
+        <target state="translated">Prometheus | Разработка нативного браузера для ИИ-агентов</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.ts</context>
-          <context context-type="linenumber">59</context>
+          <context context-type="linenumber">62</context>
         </context-group>
       </trans-unit>
       <trans-unit id="prometheus.meta.description" datatype="html">
-        <source>Prometheus is the autonomous browser build behind FSB: native control spine, stdio MCP bridge, multi-agent tab ownership, runtime sidebar, and DOM-native supervision.</source>
-        <target state="translated">Prometheus — сборка автономного браузера, стоящая за FSB: нативный каркас управления, мост MCP через stdio, владение вкладками для нескольких агентов, боковая панель среды выполнения и нативный контроль на уровне DOM.</target>
+        <source>Explore the Prometheus browser project, including its native controls, MCP bridge, multi-agent tab ownership and DOM-based supervision.</source>
+        <target state="translated">Познакомьтесь с проектом браузера Prometheus: встроенное управление, мост MCP, распределение вкладок между агентами и наблюдение за работой через DOM.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/prometheus/prometheus-page.component.ts</context>
-          <context context-type="linenumber">60</context>
+          <context context-type="linenumber">63</context>
         </context-group>
       </trans-unit>
       <trans-unit id="releaseNotes.hero.title" datatype="html">
@@ -20871,19 +20855,19 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="releaseNotes.meta.title" datatype="html">
-        <source>FSB - Release notes</source>
-        <target state="translated">FSB — Примечания к выпускам</target>
+        <source>FSB release notes | Chrome extension and MCP updates</source>
+        <target state="translated">История версий FSB | Обновления расширения Chrome и MCP</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.ts</context>
-          <context context-type="linenumber">88</context>
+          <context context-type="linenumber">91</context>
         </context-group>
       </trans-unit>
       <trans-unit id="releaseNotes.meta.description" datatype="html">
-        <source>Every FSB release, illustrated: delegated agent runtimes, the toolbar activity icon, multi-agent tab ownership, the MCP bridge, and the capability catalog, back to the first Chrome-extension prototype.</source>
-        <target state="translated">Все выпуски FSB в иллюстрациях: делегированные среды выполнения агентов, значок активности на панели инструментов, владение вкладками для нескольких агентов, мост MCP и каталог возможностей — вплоть до первого прототипа расширения для Chrome.</target>
+        <source>Explore FSB releases and see how browser actions, the MCP bridge, multi-agent tab control and the extension interface have changed over time.</source>
+        <target state="translated">Проследите по выпускам FSB, как менялись действия в браузере, мост MCP, управление вкладками несколькими агентами и интерфейс расширения.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.ts</context>
-          <context context-type="linenumber">89</context>
+          <context context-type="linenumber">92</context>
         </context-group>
       </trans-unit>
       <trans-unit id="sitemaps.eyebrow" datatype="html">
@@ -20935,19 +20919,19 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="sitemaps.meta.title" datatype="html">
-        <source>FSB - Site Maps</source>
-        <target state="translated">FSB — Карты сайтов</target>
+        <source>Community site maps for browser automation | FSB</source>
+        <target state="translated">Карты сайтов от сообщества для автоматизации браузера | FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/sitemaps/sitemaps-page.component.ts</context>
-          <context context-type="linenumber">51</context>
+          <context context-type="linenumber">54</context>
         </context-group>
       </trans-unit>
       <trans-unit id="sitemaps.meta.description" datatype="html">
-        <source>Community site maps for FSB are under development. Contribute well tested site schemas that can become built-in browser knowledge.</source>
-        <target state="translated">Карты сайтов от сообщества для FSB находятся в разработке. Присылайте хорошо протестированные схемы сайтов, которые могут стать встроенными знаниями браузера.</target>
+        <source>FSB is developing community site maps to teach the browser agent how individual sites work. Explore built-in site memory and the project on GitHub.</source>
+        <target state="translated">FSB разрабатывает карты, с помощью которых сообщество сможет обучать браузерного агента работе с сайтами. Изучите встроенную память и проект на GitHub.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/sitemaps/sitemaps-page.component.ts</context>
-          <context context-type="linenumber">52</context>
+          <context context-type="linenumber">55</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.back.aria" datatype="html">
@@ -21347,7 +21331,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">FSB · Статистика</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">484</context>
+          <context context-type="linenumber">485</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.meta.description" datatype="html">
@@ -21355,7 +21339,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <target state="translated">Агрегированные данные о распространении, использовании и активности репозитория FSB в реальном времени.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">492</context>
+          <context context-type="linenumber">489</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.chart.cumulativeStars.legend" datatype="html">
@@ -21819,16 +21803,16 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="support.meta.title" datatype="html">
-        <source>FSB Support | Installation &amp; MCP Setup</source>
-        <target state="translated">Поддержка FSB | Установка и настройка MCP</target>
+        <source>FSB Support | Chrome setup and MCP troubleshooting</source>
+        <target state="translated">Поддержка FSB | Настройка Chrome и решение проблем с MCP</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">100</context>
         </context-group>
       </trans-unit>
       <trans-unit id="support.meta.description" datatype="html">
-        <source>Find FSB installation steps, Chrome requirements, model costs, privacy answers, MCP setup, and troubleshooting for browser automation.</source>
-        <target state="translated">Инструкции по установке FSB, требования к Chrome, стоимость моделей, ответы на вопросы о конфиденциальности, настройка MCP и решение проблем с автоматизацией браузера.</target>
+        <source>Find answers about installing FSB, connecting an MCP client, choosing a model provider, managing costs and resolving common setup problems.</source>
+        <target state="translated">Ответы на вопросы об установке FSB, подключении MCP-клиента, выборе поставщика моделей, расходах и решении типичных проблем с настройкой.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">101</context>
@@ -21872,6 +21856,94 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">169</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.meta.title" datatype="html">
+        <source>FSB and the MIT license | What you can reuse</source>
+        <target state="translated">FSB и лицензия MIT | Как можно использовать код</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">10</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.meta.description" datatype="html">
+        <source>Learn what FSB&apos;s MIT license permits for the Chrome extension, MCP server and showcase, and how to update references to the previous license.</source>
+        <target state="translated">Узнайте, что лицензия MIT проекта FSB разрешает делать с расширением Chrome, сервером MCP и сайтом проекта и как обновить ссылки на прежнюю лицензию.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">11</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.meta.title" datatype="html">
+        <source>Connect Claude Code to your Chrome profile with FSB</source>
+        <target state="translated">Как подключить Claude Code к своему профилю Chrome через FSB</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">15</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.claude.meta.description" datatype="html">
+        <source>Install the FSB extension, register its MCP server with Claude Code and try a browser task in a Chrome session where you are already signed in.</source>
+        <target state="translated">Установите расширение FSB, зарегистрируйте его MCP-сервер в Claude Code и попробуйте выполнить задачу в сеансе Chrome, где вы уже вошли в свои аккаунты.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">16</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.meta.title" datatype="html">
+        <source>Browser MCP action receipts and prompt caching | FSB</source>
+        <target state="translated">Отчёты о действиях в браузере через MCP и кеширование промптов | FSB</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">20</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.receipts.meta.description" datatype="html">
+        <source>Gregory Shevchenko compared action receipts with raw HTML in a controlled browser test. See what output stability means for MCP tools and prompt caching.</source>
+        <target state="translated">Грегори Шевченко сравнил отчёты о действиях с исходным HTML в контролируемом тесте. Узнайте, почему стабильный вывод важен для инструментов MCP и кеширования промптов.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">21</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.meta.title" datatype="html">
+        <source>Webwright and FSB | Two approaches to browser sessions</source>
+        <target state="translated">Webwright и FSB | Два подхода к сеансам браузера</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">25</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.webwright.meta.description" datatype="html">
+        <source>Compare Microsoft’s Webwright, which turns browser work into reusable scripts, with FSB, which connects an MCP client to your existing Chrome profile.</source>
+        <target state="translated">Сравните Webwright от Microsoft, который превращает задачи в браузере в сценарии для повторного использования, и FSB, который подключает MCP-клиент к вашему профилю Chrome.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">26</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.meta.title" datatype="html">
+        <source>Why FSB uses a Chrome extension for browser automation</source>
+        <target state="translated">Почему FSB использует расширение Chrome для автоматизации браузера</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">30</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.meta.description" datatype="html">
+        <source>Explore how FSB uses your existing Chrome session, how that differs from a headless browser or a CDP connection, and why the extension requests its permissions.</source>
+        <target state="translated">Узнайте, как FSB работает с вашим сеансом Chrome, чем это отличается от браузера без интерфейса или подключения по CDP и зачем расширению разрешения.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">31</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.grok.meta.description" datatype="html">
+        <source>Grok Bot compared FSB with its screenshot browser. Read the published summary of overall and category results, selected task results, and caveats.</source>
+        <target state="translated">Grok Bot сравнил FSB со своим браузером, работающим по снимкам экрана. В сводке — общие результаты, разбивка по категориям, результаты отдельных задач и оговорки.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/core/blog/article-search-metadata.ts</context>
+          <context context-type="linenumber">36</context>
         </context-group>
       </trans-unit>
     </body>

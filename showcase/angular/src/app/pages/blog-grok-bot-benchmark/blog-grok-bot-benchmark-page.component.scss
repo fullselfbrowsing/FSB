@@ -6,6 +6,7 @@
 
 .bgb-page {
   --bgb-fsb: var(--primary);
+  --bgb-label: var(--bgb-fsb);
   --bgb-fsb-fill: linear-gradient(90deg, #e04e12, #f26a1b);
   --bgb-native: var(--text-muted);
   --bgb-native-bar: rgba(148, 163, 184, 0.38);
@@ -17,8 +18,8 @@
 }
 
 :host-context([data-theme="light"]) .bgb-page {
-  /* The brand orange is 2.84:1 on white; the leaderboard's darker orange passes AA. */
   --bgb-fsb: #e04e12;
+  --bgb-label: color-mix(in srgb, var(--bgb-fsb) 74%, var(--text-primary));
 }
 
 .bgb-article {
@@ -35,8 +36,7 @@
 .bgb-spread-val,
 .bgb-spread-gap,
 .bgb-caveats li::before,
-.bgb-loop-steps li::before,
-.bgb-install code {
+.bgb-loop-steps li::before {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
@@ -151,7 +151,7 @@
 
 .bgb-kicker {
   margin: 32px 0 14px;
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.22em;
@@ -298,7 +298,7 @@
 
 .bgb-score-value {
   margin-top: 10px;
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
   font-size: clamp(2.1rem, 4.2vw, 3rem);
   font-variant-numeric: tabular-nums;
   font-weight: 800;
@@ -346,7 +346,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--fsb-primary-soft);
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
   font-size: 0.78rem;
   font-weight: 700;
 }
@@ -383,7 +383,10 @@
 }
 
 .bgb-toc a {
-  display: block;
+  display: flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
   margin-left: -1px;
   padding: 6px 0 6px 16px;
   border-left: 2px solid transparent;
@@ -405,7 +408,7 @@
 
 .bgb-toc a:focus-visible,
 .bgb-page a:focus-visible,
-.bgb-copy:focus-visible {
+.bgb-section h2:focus-visible {
   border-radius: 4px;
   box-shadow: var(--fsb-focus-ring);
   outline: none;
@@ -496,7 +499,7 @@
 
 .bgb-takeaways i {
   margin-top: 6px;
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
   font-size: 0.85rem;
 }
 
@@ -551,7 +554,7 @@
 
 .bgb-loop-fsb .bgb-loop-icon {
   background: var(--fsb-primary-soft);
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
 }
 
 .bgb-loop-steps {
@@ -587,7 +590,7 @@
 
 .bgb-loop-fsb .bgb-loop-steps li::before {
   border-color: var(--fsb-border-accent);
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
 }
 
 /* ---------- Figures ---------- */
@@ -726,7 +729,7 @@
 .bgb-chip-fsb {
   border-color: var(--fsb-border-accent);
   background: var(--fsb-primary-soft);
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
 }
 
 /* Gridlines every --bgb-grid, with the closing line drawn by the inset shadow. */
@@ -795,7 +798,7 @@
 }
 
 .bgb-strip-label-fsb {
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
 }
 
 /* A one-task group is narrower than its label; let the label run back to the left. */
@@ -923,7 +926,7 @@
 }
 
 .bgb-gap-val-fsb {
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
   font-weight: 700;
 }
 
@@ -935,7 +938,7 @@
 }
 
 .bgb-gap-pct {
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
   font-size: 1.05rem;
   font-weight: 700;
   line-height: 1.2;
@@ -989,7 +992,7 @@
 }
 
 .bgb-spread-fsb .bgb-spread-track {
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
 }
 
 .bgb-spread-native .bgb-spread-track {
@@ -1011,7 +1014,7 @@
 }
 
 .bgb-spread-fsb .bgb-spread-val {
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
   font-weight: 700;
 }
 
@@ -1022,7 +1025,7 @@
 }
 
 .bgb-spread-fsb .bgb-spread-gap {
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
 }
 
 /* ---------- Steps ---------- */
@@ -1077,7 +1080,7 @@
 }
 
 .bgb-steps-fsb .bgb-steps-val {
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
   font-weight: 700;
 }
 
@@ -1158,7 +1161,7 @@
 }
 
 .bgb-pass-val strong {
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
   font-size: 0.9rem;
 }
 
@@ -1192,7 +1195,7 @@
 
 .bgb-callout-head i {
   margin-top: 4px;
-  color: var(--bgb-fsb);
+  color: var(--bgb-label);
   font-size: 0.85rem;
 }
 
@@ -1233,60 +1236,6 @@
 }
 
 /* ---------- Try it ---------- */
-
-.bgb-install {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 22px;
-  padding: 10px 10px 10px 18px;
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  background: var(--bg-elevated);
-}
-
-.bgb-install code {
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  color: var(--text-primary);
-  font-size: 0.9rem;
-  white-space: nowrap;
-}
-
-.bgb-install-prompt {
-  margin-right: 10px;
-  color: var(--bgb-fsb);
-  user-select: none;
-}
-
-.bgb-copy {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 8px 14px;
-  border: 1px solid var(--border-hover);
-  border-radius: var(--radius-sm);
-  background: var(--bg-card);
-  color: var(--text-primary);
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  transition: border-color var(--transition-fast), color var(--transition-fast);
-}
-
-.bgb-copy:hover {
-  border-color: var(--bgb-fsb);
-}
-
-.bgb-copy.is-copied {
-  color: var(--bgb-fsb);
-}
 
 .bgb-ctas {
   display: flex;
@@ -1591,11 +1540,4 @@
     gap: 0;
   }
 
-  .bgb-install {
-    flex-wrap: wrap;
-  }
-
-  .bgb-install code {
-    flex-basis: 100%;
-  }
 }

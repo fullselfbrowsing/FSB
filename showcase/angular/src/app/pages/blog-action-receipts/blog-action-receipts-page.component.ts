@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ArticlePage } from '../../core/blog/article-page';
-import { RECEIPTS_POST } from '../../core/blog/blog-posts';
+import { RECEIPTS_POST } from './blog-action-receipts.post';
 import { formatInt, formatPercent, widthOf } from '../../core/blog/format';
 import { BrandMarkComponent } from '../../layout/brand-mark/brand-mark.component';
 import DATA from './blog-action-receipts.json';
@@ -24,7 +24,7 @@ export class BlogActionReceiptsPageComponent {
   readonly data = DATA;
 
   readonly example = JSON.stringify(DATA.example, null, 2);
-  readonly sizeCap = formatInt(this.article.locale, DATA.reportByteCap);
+  readonly truncationThreshold = formatInt(this.article.locale, DATA.reportTruncationThreshold);
   readonly minimumText = formatInt(this.article.locale, DATA.minTextLength);
   readonly runsPerArm = formatInt(this.article.locale, DATA.runsPerArm);
   readonly bars = DATA.test.map(row => ({

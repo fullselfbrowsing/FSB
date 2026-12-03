@@ -207,38 +207,7 @@ app.use(createAcceptLanguageMiddleware({
   cookieName: 'fsb-locale',
 }));
 
-if (staticPath) {
-  const staticCacheControlFor = createStaticCachePolicy({
-    staticRoot: staticPath,
-    localeSubpaths: LOCALES.filter(l => l !== SOURCE_LOCALE).map(l => LOCALE_SUBPATHS[l]).filter(Boolean),
-  });
-  app.use(express.static(staticPath, {
-    maxAge: 0,
-    etag: true,
-    // Phase 216 SRV-01 / D-09: disable trailing-slash directory redirect so /about
-    // does NOT 301 to /about/ before our custom middleware can serve about/index.html.
-    // The custom middleware below handles marketing routes explicitly via path.join.
-    redirect: false,
-    // Content-hashed bundles are kept forever, pages and fixed-name scripts are
-    // checked on every load, crawler files for an hour: see static-cache-policy.js.
-    setHeaders: function(res, filePath) {
-      const cacheControl = staticCacheControlFor(filePath);
-      if (cacheControl) res.setHeader('Cache-Control', cacheControl);
-    }
-  }));
-}
-
-// Phase 216 SRV-01 / SRV-02 / D-09 / D-10 + locale-aware extension (2026-05-21):
-// Prefer per-route prerendered HTML for marketing routes; whitelist exact-match
-// client-shell routes (/stats, /legal) for Angular's dedicated
-// index.csr.html shell; fall through to a 404 otherwise. Client routes must not
-// receive the prerendered root index.html because it contains the Home DOM and
-// metadata. The fallback middleware also canonicalizes trailing slashes and
-// attaches X-Robots-Tag to private/noindex client routes.
-//
-// Locale extension: requests like /es/agents must serve public/es/agents/index.html.
-// express.static({ redirect: false }) intentionally suppresses directory
-// redirects. Locale splitting lets one whitelist handle every locale uniformly.
+// Match public page aliases before static files can serve duplicate documents.
 const marketingRoutes = new Set([
   '/',
   '/about',
@@ -275,6 +244,27 @@ app.use(createShowcaseRouteFallback({
   clientShellRoutes,
   noIndexClientRoutes,
 }));
+
+if (staticPath) {
+  const staticCacheControlFor = createStaticCachePolicy({
+    staticRoot: staticPath,
+    localeSubpaths: LOCALES.filter(l => l !== SOURCE_LOCALE).map(l => LOCALE_SUBPATHS[l]).filter(Boolean),
+  });
+  app.use(express.static(staticPath, {
+    maxAge: 0,
+    etag: true,
+    // Page routes own directory indexes and their canonical redirects.
+    index: false,
+    redirect: false,
+    // Content-hashed bundles are kept forever, pages and fixed-name scripts are
+    // checked on every load, crawler files for an hour: see static-cache-policy.js.
+    setHeaders: function(res, filePath) {
+      if (path.basename(filePath) === 'index.csr.html') res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const cacheControl = staticCacheControlFor(filePath);
+      if (cacheControl) res.setHeader('Cache-Control', cacheControl);
+    }
+  }));
+}
 
 // Localized 404. Without this, unmatched paths reach Express's finalhandler,
 // which emits an unstyled English "Cannot GET /x" to every reader regardless of

@@ -1,0 +1,20 @@
+[
+  {"route": "", "id": "home", "changefreq": "weekly", "priority": "1.0"},
+  {"route": "/about", "id": "about", "changefreq": "weekly", "priority": "0.9"},
+  {"route": "/agents", "id": "agents", "changefreq": "weekly", "priority": "0.9"},
+  {"route": "/support", "id": "support", "changefreq": "monthly", "priority": "0.7"},
+  {"route": "/privacy", "id": "privacy", "changefreq": "yearly", "priority": "0.5"},
+  {"route": "/release-notes", "id": "releaseNotes", "changefreq": "weekly", "priority": "0.8"},
+  {"route": "/lattice", "id": "lattice", "changefreq": "weekly", "priority": "0.8"},
+  {"route": "/concierge", "id": "concierge", "changefreq": "weekly", "priority": "0.8"},
+  {"route": "/phantom-stream", "id": "phantomStream", "changefreq": "weekly", "priority": "0.8"},
+  {"route": "/prometheus", "id": "prometheus", "changefreq": "weekly", "priority": "0.8"},
+  {"route": "/sitemaps", "id": "sitemaps", "changefreq": "monthly", "priority": "0.6"},
+  {"route": "/blog", "id": "blog.index", "changefreq": "monthly", "priority": "0.7"},
+  {"route": "/blog/fsb-is-mit", "id": "blog.mit", "changefreq": "monthly", "priority": "0.8"},
+  {"route": "/blog/claude-code-real-chrome", "id": "blog.claude", "changefreq": "monthly", "priority": "0.8"},
+  {"route": "/blog/action-receipts", "id": "blog.receipts", "changefreq": "monthly", "priority": "0.8"},
+  {"route": "/blog/webwright-real-sessions", "id": "blog.webwright", "changefreq": "monthly", "priority": "0.8"},
+  {"route": "/blog/why-fsb-runs-in-chrome", "id": "blog.chrome", "changefreq": "monthly", "priority": "0.8"},
+  {"route": "/blog/grok-bot-benchmark", "id": "blog.grok", "changefreq": "monthly", "priority": "0.8"}
+]

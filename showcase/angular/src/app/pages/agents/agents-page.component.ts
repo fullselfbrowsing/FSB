@@ -68,8 +68,8 @@ export class AgentsPageComponent implements OnInit, OnDestroy {
     // Marked via $localize so per-locale builds emit translated strings; embedded brand
     // tokens (FSB, OpenClaw, Claude, Codex, Cursor, MCP, Chrome) are preserved verbatim
     // by translators per showcase/angular/src/locale/DO-NOT-TRANSLATE.md.
-    const t = $localize`:@@agents.meta.title:FSB for AI Agents | MCP Browser Automation`;
-    const d = $localize`:@@agents.meta.description:Give Grok Bot, Muse, Dots, OpenClaw, Hermes, Claude Code, Codex, or Cursor a real browser: the Chrome you are already signed into, 70 MCP tools, one-line install, verified with doctor.`;
+    const t = $localize`:@@agents.meta.title:Connect AI agents to Chrome with MCP | FSB`;
+    const d = $localize`:@@agents.meta.description:Connect Claude Code, Codex, Cursor or another MCP client to your signed-in Chrome session. Follow the install steps and verify the connection with doctor.`;
     this.applyMeta(t, d, url);
     this.injectAgentsPageJsonLd();
 

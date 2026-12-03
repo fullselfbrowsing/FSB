@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ArticlePage } from '../../core/blog/article-page';
-import { CHROME_POST } from '../../core/blog/blog-posts';
+import { CHROME_POST } from './blog-why-fsb-runs-in-chrome.post';
 import { BrandMarkComponent } from '../../layout/brand-mark/brand-mark.component';
 import DATA from './blog-why-fsb-runs-in-chrome.json';
 

@@ -4,6 +4,7 @@ import { Title } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
 import { buildLocaleUrl } from '../seo/locale-seo';
+import { articleSearchMetadata } from './article-search-metadata';
 import { ArticlePage } from './article-page';
 
 export function testEditorialArticle(component: Type<{ article: ArticlePage }>): void {
@@ -23,16 +24,25 @@ export function testEditorialArticle(component: Type<{ article: ArticlePage }>):
         .toEqual(page.sections.map(section => section.id));
 
       const title = root.querySelector('h1')?.textContent?.trim();
-      expect(title).toBe(TestBed.inject(Title).getTitle());
+      const search = articleSearchMetadata(page.post.path);
+      expect(TestBed.inject(Title).getTitle()).toBe(search.title);
       const scripts = document.head.querySelectorAll('script[data-ld]');
       expect(scripts.length).toBe(1);
-      const payload = JSON.parse(scripts[0].textContent!);
+      const [webPage, payload] = JSON.parse(scripts[0].textContent!)['@graph'];
+      expect(webPage.description).toBe(search.description);
+      expect(webPage.mainEntity['@id']).toBe(payload['@id']);
+      expect(webPage.breadcrumb.itemListElement.map((item: { item: string }) => item.item))
+        .toEqual([buildLocaleUrl(locale, ''), buildLocaleUrl(locale, '/blog'), url]);
+      expect(payload.hasPart.map((part: { url: string }) => part.url)).toEqual(page.sections.map(section => `${url}#${section.id}`));
       expect(payload).toEqual(jasmine.objectContaining({
         '@type': 'BlogPosting',
         '@id': `${url}#post`,
         headline: title,
         inLanguage: locale,
         isBasedOn: page.post.primarySource,
+        isPartOf: { '@id': `${buildLocaleUrl(locale, '/blog')}#blog` },
+        datePublished: page.post.published,
+        articleSection: page.kicker,
       }));
       expect(document.head.querySelector('meta[property="article:published_time"]')?.getAttribute('content'))
         .toBe(page.post.published);

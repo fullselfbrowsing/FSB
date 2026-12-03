@@ -3,7 +3,7 @@ import { LOCALE_ID, inject } from '@angular/core';
 import { buildLocaleUrl } from '../seo/locale-seo';
 import { ArticleNav } from './article-nav';
 import { applyArticleHead } from './article-seo';
-import { EditorialPost } from './blog-posts';
+import type { EditorialPost } from './blog-posts';
 import { formatDate, formatInt } from './format';
 
 export interface ArticleSection {
@@ -28,6 +28,8 @@ export class ArticlePage {
       readMinutes: formatInt(this.locale, post.readingMinutes),
     };
     this.nav = new ArticleNav(sections.map(section => section.id), new URL(buildLocaleUrl(this.locale, post.path)).pathname);
-    applyArticleHead({ ...post, title: this.title, description: this.dek }, this.locale);
+    applyArticleHead({
+      ...post, headline: this.title, description: this.dek, category: this.kicker, sections,
+    }, this.locale);
   }
 }

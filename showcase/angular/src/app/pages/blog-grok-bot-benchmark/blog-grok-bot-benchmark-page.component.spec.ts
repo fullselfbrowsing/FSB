@@ -4,6 +4,8 @@ import { Title } from '@angular/platform-browser';
 import { Event as RouterEvent, NavigationEnd, Router, Scroll, provideRouter } from '@angular/router';
 import { Subject } from 'rxjs';
 
+import { articleSearchMetadata } from '../../core/blog/article-search-metadata';
+import { GROK_POST } from './blog-grok-bot-benchmark.post';
 import ONLINE_MIND2WEB from '../../core/seo/online-mind2web.json';
 import { BlogGrokBotBenchmarkPageComponent, SECTION_IDS } from './blog-grok-bot-benchmark-page.component';
 import BENCH from './grok-bot-benchmark-2026-11-24.json';
@@ -139,10 +141,13 @@ describe('BlogGrokBotBenchmarkPageComponent', () => {
   });
 
   it('uses the visible title as the BlogPosting headline', () => {
-    const script = document.head.querySelector('script[data-ld="blog-grok-bot-benchmark"]');
-    const data = JSON.parse(script?.textContent || '{}') as { headline?: string };
-    expect(data.headline).toBe('Grok Bot benchmarked FSB against its own browser');
-    expect(TestBed.inject(Title).getTitle()).toBe('Grok Bot benchmarked FSB against its own browser | FSB');
+    const script = document.head.querySelector(`script[data-ld="${GROK_POST.path}"]`);
+    const [webPage, post] = JSON.parse(script!.textContent!)['@graph'];
+    expect(post.headline).toBe(root.querySelector('h1')?.textContent?.trim());
+    expect(post.isBasedOn).toBe(BENCH.sourceUrl);
+    expect(post.hasPart.map((section: { url: string }) => new URL(section.url).hash.slice(1))).toEqual([...SECTION_IDS]);
+    expect(webPage.mainEntity['@id']).toBe(post['@id']);
+    expect(TestBed.inject(Title).getTitle()).toBe(articleSearchMetadata(GROK_POST.path).title);
   });
 
   it('states the figures and keeps the site wording for Online-Mind2Web', () => {
@@ -152,7 +157,7 @@ describe('BlogGrokBotBenchmarkPageComponent', () => {
     expect(text).toContain('41% less time');
     expect(text).toContain('34% fewer actions');
     expect(text).toContain(BENCH.installCommand);
-    expect(text).toContain('AI-reviewed result (277/300)');
+    expect(text).toContain(`AI-reviewed result (${ONLINE_MIND2WEB.fsb.passed}/${ONLINE_MIND2WEB.fsb.total})`);
     expect(text).toContain('not an official leaderboard ranking');
     expect(text).not.toContain('assisted');
   });
@@ -189,7 +194,7 @@ describe('BlogGrokBotBenchmarkPageComponent section links', () => {
     expect(scrollSpy).not.toHaveBeenCalled();
     await Promise.resolve();
     expect(scrollSpy).toHaveBeenCalledOnceWith({ behavior: 'instant', block: 'start' });
-    expect(fixture.componentInstance.active()).toBe('bgb-caveats');
+    expect(fixture.componentInstance.nav.active()).toBe('bgb-caveats');
   });
 
   it('leaves back/forward restores and unknown anchors to the router', async () => {

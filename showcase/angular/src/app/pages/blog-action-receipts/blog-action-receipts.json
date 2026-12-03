@@ -8,7 +8,7 @@
     "implementation": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/extension/utils/action-verification.js",
     "caching": "https://platform.claude.com/docs/en/build-with-claude/prompt-caching"
   },
-  "reportByteCap": 2400,
+  "reportTruncationThreshold": 2400,
   "minTextLength": 3,
   "runsPerArm": 5,
   "test": [

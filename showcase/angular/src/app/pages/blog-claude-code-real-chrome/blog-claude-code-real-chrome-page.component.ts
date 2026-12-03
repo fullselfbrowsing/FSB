@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { ArticlePage } from '../../core/blog/article-page';
-import { CLAUDE_POST } from '../../core/blog/blog-posts';
+import { CLAUDE_POST } from './blog-claude-code-real-chrome.post';
 import { ArticleCodeComponent } from '../../core/blog/article-code.component';
 import { BrandMarkComponent } from '../../layout/brand-mark/brand-mark.component';
 import DATA from './blog-claude-code-real-chrome.json';

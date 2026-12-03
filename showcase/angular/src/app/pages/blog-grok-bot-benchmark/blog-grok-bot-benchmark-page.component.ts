@@ -1,31 +1,16 @@
-import { DOCUMENT } from '@angular/common';
-import {
-  Component,
-  ElementRef,
-  LOCALE_ID,
-  OnDestroy,
-  OnInit,
-  Renderer2,
-  afterNextRender,
-  inject,
-  signal,
-} from '@angular/core';
-import { Meta, Title } from '@angular/platform-browser';
-import { Router, RouterLink, Scroll } from '@angular/router';
+import { Component, LOCALE_ID, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
 
-import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
+import { ArticleNav } from '../../core/blog/article-nav';
+import { ArticleCodeComponent } from '../../core/blog/article-code.component';
+import { applyArticleHead } from '../../core/blog/article-seo';
+import { buildLocaleUrl } from '../../core/seo/locale-seo';
 import ONLINE_MIND2WEB from '../../core/seo/online-mind2web.json';
-import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { BrandMarkComponent } from '../../layout/brand-mark/brand-mark.component';
+import { GROK_POST } from './blog-grok-bot-benchmark.post';
 import BENCH from './grok-bot-benchmark-2026-11-24.json';
 
 const ROUTE_PATH = '/blog/grok-bot-benchmark';
-const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
-const OG_IMAGE_ALT = $localize`:@@blog.grok.og.imageAlt:FSB Full Self-Browsing logo`;
-const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
-const JSON_LD_KEY = 'blog-grok-bot-benchmark';
-const PUBLISHED_TAG = "property='article:published_time'";
-
 /** Section ids in reading order. The rail links to them and highlights the one in view. */
 export const SECTION_IDS = [
   'bgb-short',
@@ -179,24 +164,12 @@ export interface BenchmarkView {
 @Component({
   selector: 'app-blog-grok-bot-benchmark-page',
   standalone: true,
-  imports: [RouterLink, BrandMarkComponent],
+  imports: [RouterLink, BrandMarkComponent, ArticleCodeComponent],
   templateUrl: './blog-grok-bot-benchmark-page.component.html',
   styleUrl: './blog-grok-bot-benchmark-page.component.scss',
 })
-export class BlogGrokBotBenchmarkPageComponent implements OnInit, OnDestroy {
-  private readonly title = inject(Title);
-  private readonly meta = inject(Meta);
-  private readonly renderer = inject(Renderer2);
-  private readonly doc = inject(DOCUMENT);
+export class BlogGrokBotBenchmarkPageComponent {
   private readonly localeId = inject(LOCALE_ID);
-  private readonly pageJsonLd = inject(PageJsonLdService);
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly router = inject(Router);
-
-  private chartObserver?: IntersectionObserver;
-  private sectionObserver?: IntersectionObserver;
-  private copiedTimer?: ReturnType<typeof setTimeout>;
-
   readonly fsbName = 'FSB';
   readonly grokName = 'Grok Bot';
   readonly installCommand = BENCH.installCommand;
@@ -212,145 +185,19 @@ export class BlogGrokBotBenchmarkPageComponent implements OnInit, OnDestroy {
   readonly t19 = BENCH.nativeWin.taskId;
   readonly view: BenchmarkView = buildBenchmarkView(this.localeId);
 
-  /** Same-page anchors that still work without JavaScript: the locale path plus the section id. */
-  readonly pagePath = new URL(buildLocaleUrl(this.localeId, ROUTE_PATH)).pathname;
-  readonly active = signal<SectionId>(SECTION_IDS[0]);
-  readonly copied = signal(false);
-
-  /* Opening a section link (shared, bookmarked, reloaded) loads the page with a #id, but the
-     router scrolls to the top after every forward navigation, which cancels the browser's own
-     jump. Back/forward restores carry a position and are left to the router. */
-  private readonly sectionLinks = this.router.events.subscribe((event) => {
-    if (!(event instanceof Scroll) || event.position || !isSectionId(event.anchor)) return;
-    const id = event.anchor;
-    // This subscriber sees the event before the router's own scroll-to-top, so go after it.
-    queueMicrotask(() => {
-      this.doc.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' });
-      this.active.set(id);
-    });
+  readonly nav = new ArticleNav(SECTION_IDS, new URL(buildLocaleUrl(this.localeId, ROUTE_PATH)).pathname, {
+    selector: '[data-bgb-chart]', pending: 'bgb-pending', threshold: 0.25,
   });
 
   constructor() {
-    afterNextRender(() => {
-      this.armCharts();
-      this.watchSections();
-    });
-  }
-
-  ngOnInit(): void {
-    const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const t = $localize`:@@blog.grok.meta.title:Grok Bot benchmarked FSB against its own browser | FSB`;
-    const d = $localize`:@@blog.grok.meta.description:Grok Bot ran FSB and its own screenshot browser on the same tasks and published every number, caveats included. Results by category, with charts.`;
-    this.applyMeta(t, d, url);
-    this.pageJsonLd.set(JSON_LD_KEY, {
-      '@context': 'https://schema.org',
-      '@type': 'BlogPosting',
-      '@id': `${url}#post`,
-      url,
-      headline: $localize`:@@blog.index.postTitle:Grok Bot benchmarked FSB against its own browser`,
-      description: d,
-      datePublished: BENCH.published,
-      dateModified: BENCH.published,
-      timeRequired: `PT${BENCH.readingMinutes}M`,
-      inLanguage: this.localeId,
-      image: OG_IMAGE,
-      author: { '@type': 'Organization', name: 'FSB', '@id': `${HOST}/#org` },
-      publisher: { '@id': `${HOST}/#org` },
-      isBasedOn: BENCH.sourceUrl,
-      mainEntityOfPage: url,
-    });
-  }
-
-  ngOnDestroy(): void {
-    this.sectionLinks.unsubscribe();
-    this.chartObserver?.disconnect();
-    this.sectionObserver?.disconnect();
-    clearTimeout(this.copiedTimer);
-    this.meta.removeTag(PUBLISHED_TAG);
-    this.pageJsonLd.remove(JSON_LD_KEY);
-  }
-
-  sectionHref(id: SectionId): string {
-    return `${this.pagePath}#${id}`;
-  }
-
-  /** Scroll without a router navigation: the router would restore the top of the page. */
-  jump(event: MouseEvent, id: SectionId): void {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const target = this.doc.getElementById(id);
-    if (!target) return;
-    event.preventDefault();
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-    // A bare '#id' would resolve against <base href> and point the address bar at the home page.
-    history.replaceState(history.state, '', `${location.pathname}${location.search}#${id}`);
-    this.active.set(id);
-  }
-
-  copyInstall(): void {
-    const done = () => {
-      this.copied.set(true);
-      clearTimeout(this.copiedTimer);
-      this.copiedTimer = setTimeout(() => this.copied.set(false), 1800);
-    };
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      void navigator.clipboard.writeText(this.installCommand).then(done, () => undefined);
-    }
-  }
-
-  private applyMeta(t: string, d: string, url: string): void {
-    this.title.setTitle(t);
-    this.meta.updateTag({ name: 'description', content: d });
-    this.meta.updateTag({ property: 'og:title', content: t });
-    this.meta.updateTag({ property: 'og:description', content: d });
-    this.meta.updateTag({ property: 'og:url', content: url });
-    this.meta.updateTag({ property: 'og:type', content: 'article' });
-    this.meta.updateTag({ property: 'article:published_time', content: BENCH.published });
-    this.meta.updateTag({ property: 'og:image', content: OG_IMAGE });
-    this.meta.updateTag({ property: 'og:image:width', content: '1000' });
-    this.meta.updateTag({ property: 'og:image:height', content: '1000' });
-    this.meta.updateTag({ property: 'og:image:alt', content: OG_IMAGE_ALT });
-    this.meta.updateTag({ property: 'og:site_name', content: SITE_NAME });
-    this.meta.updateTag({ name: 'twitter:card', content: 'summary' });
-    this.meta.updateTag({ name: 'twitter:title', content: t });
-    this.meta.updateTag({ name: 'twitter:description', content: d });
-    this.meta.updateTag({ name: 'twitter:image', content: OG_IMAGE });
-    this.meta.updateTag({ name: 'twitter:image:alt', content: OG_IMAGE_ALT });
-    emitLocaleHead(this.renderer, this.doc, this.localeId, ROUTE_PATH);
-  }
-
-  /* Charts are drawn at their final state, so the prerendered page and no-JS readers
-     see complete figures. Only charts still below the fold are hidden and revealed. */
-  private armCharts(): void {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const nodes = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>('[data-bgb-chart]'));
-    const below = nodes.filter((node) => node.getBoundingClientRect().top >= window.innerHeight);
-    if (!below.length) return;
-    this.chartObserver = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add('is-in');
-        this.chartObserver?.unobserve(entry.target);
-      }
-    }, { threshold: 0.25 });
-    for (const node of below) {
-      node.classList.add('bgb-pending');
-      this.chartObserver.observe(node);
-    }
-  }
-
-  private watchSections(): void {
-    const sections = SECTION_IDS
-      .map((id) => this.doc.getElementById(id))
-      .filter((node): node is HTMLElement => node !== null);
-    this.sectionObserver = new IntersectionObserver((entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-      const first = visible[0]?.target.id as SectionId | undefined;
-      if (first) this.active.set(first);
-    }, { rootMargin: '-20% 0px -65% 0px' });
-    for (const section of sections) this.sectionObserver.observe(section);
+    applyArticleHead({
+      ...GROK_POST,
+      headline: GROK_POST.title(),
+      description: GROK_POST.dek(),
+      category: GROK_POST.kicker(),
+      primarySource: BENCH.sourceUrl,
+      sections: SECTION_IDS.map(id => ({ id })),
+    }, this.localeId);
   }
 }
 
@@ -387,10 +234,6 @@ function difficultyLabel(id: string): string {
 function asWinner(value: string): Winner {
   if (value === 'fsb' || value === 'tie' || value === 'native') return value;
   throw new Error(`Unknown benchmark winner: ${value}`);
-}
-
-function isSectionId(value: string | null): value is SectionId {
-  return value !== null && (SECTION_IDS as readonly string[]).includes(value);
 }
 
 function formatInt(locale: string, value: number): string {

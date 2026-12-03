@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { BLOG_POSTS, EDITORIAL_POSTS } from '../../core/blog/blog-posts';
 import { BrandMarkComponent } from '../../layout/brand-mark/brand-mark.component';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
+import { blogBreadcrumbs, pageSchema } from '../../core/seo/page-schema';
 import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import BENCH from '../blog-grok-bot-benchmark/grok-bot-benchmark-2026-11-24.json';
 
@@ -45,8 +46,8 @@ export class BlogIndexPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const t = $localize`:@@blog.index.meta.title:Blog | FSB`;
-    const d = $localize`:@@blog.index.meta.description:Browser automation guides, independent research, and engineering notes from the FSB project.`;
+    const t = $localize`:@@blog.index.meta.title:FSB Blog | Browser automation guides and research`;
+    const d = $localize`:@@blog.index.meta.description:Read FSB setup guides, browser automation research and engineering notes on MCP, real Chrome sessions, benchmarks and the project's MIT license.`;
     this.title.setTitle(t);
     this.meta.updateTag({ name: 'description', content: d });
     this.meta.updateTag({ property: 'og:title', content: t });
@@ -64,8 +65,7 @@ export class BlogIndexPageComponent implements OnInit, OnDestroy {
     this.meta.updateTag({ name: 'twitter:image', content: OG_IMAGE });
     this.meta.updateTag({ name: 'twitter:image:alt', content: OG_IMAGE_ALT });
     emitLocaleHead(this.renderer, this.doc, this.localeId, ROUTE_PATH);
-    this.pageJsonLd.set(JSON_LD_KEY, {
-      '@context': 'https://schema.org',
+    const blog = {
       '@type': 'Blog',
       '@id': `${url}#blog`,
       url,
@@ -75,11 +75,20 @@ export class BlogIndexPageComponent implements OnInit, OnDestroy {
       publisher: { '@id': `${HOST}/#org` },
       blogPost: BLOG_POSTS.map(post => ({
         '@type': 'BlogPosting',
+        '@id': `${buildLocaleUrl(this.localeId, post.path)}#post`,
         headline: post.title(),
         datePublished: post.published,
         url: buildLocaleUrl(this.localeId, post.path),
         inLanguage: this.localeId,
       })),
+    };
+    const page = pageSchema(this.localeId, ROUTE_PATH, t, d);
+    this.pageJsonLd.set(JSON_LD_KEY, {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { ...page, mainEntity: { '@id': blog['@id'] }, breadcrumb: blogBreadcrumbs(this.localeId, ROUTE_PATH) },
+        { ...blog, mainEntityOfPage: { '@id': page['@id'] } },
+      ],
     });
   }
 

@@ -1,5 +1,7 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DOCUMENT, OnInit, inject } from '@angular/core';
 import { Title, Meta } from '@angular/platform-browser';
+
+import { clearPublicHead } from '../../core/seo/locale-seo';
 
 const OG_IMAGE = 'https://full-selfbrowsing.com/assets/fsb_logo_dark.png';
 const OG_IMAGE_ALT = $localize`:@@legal.og.imageAlt:FSB Full Self-Browsing logo`;
@@ -12,6 +14,7 @@ const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
   styleUrl: './legal-page.component.scss',
 })
 export class LegalPageComponent implements OnInit {
+  private readonly doc = inject(DOCUMENT);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
 
@@ -20,6 +23,7 @@ export class LegalPageComponent implements OnInit {
   readonly auditSchema = '{ timestamp, origin, capability slug, method, side-effect class, consent\ndecision, outcome, error? }';
 
   ngOnInit(): void {
+    clearPublicHead(this.doc);
     const t = $localize`:@@legal.meta.title:FSB - Legal and Governance Posture`;
     const d = $localize`:@@legal.meta.description:FSB's automation posture, consent model, audit-log retention policy, and service-denylist rationale.`;
     this.title.setTitle(t);

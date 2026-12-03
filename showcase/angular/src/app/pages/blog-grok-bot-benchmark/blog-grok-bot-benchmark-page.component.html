@@ -9,7 +9,7 @@
       </div>
       <p class="bgb-kicker" i18n="@@blog.grok.kicker">Benchmark</p>
       <h1 i18n="@@blog.grok.title"><span [attr.translate]="'no'">Grok Bot</span> benchmarked <span [attr.translate]="'no'">FSB</span> against its own browser</h1>
-      <p class="bgb-dek" i18n="@@blog.grok.dek"><span [attr.translate]="'no'">Grok Bot</span> can browse two ways: through <span [attr.translate]="'no'">FSB</span>, or with its own screenshot, mouse, and keyboard browser. It ran both on the same {{ view.tasksLabel }} tasks, {{ view.trialsLabel }} times each, and published every number with its caveats.</p>
+      <p class="bgb-dek" i18n="@@blog.grok.dek"><span [attr.translate]="'no'">Grok Bot</span> can browse two ways: through <span [attr.translate]="'no'">FSB</span>, or with its own screenshot, mouse, and keyboard browser. It ran both on the same {{ view.tasksLabel }} tasks, {{ view.trialsLabel }} times each, and published a summary with overall results, category results, selected task results, and caveats.</p>
       <div class="bgb-byline">
         <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
         <span class="mono" i18n="@@blog.grok.ran">Benchmark run {{ view.benchmarkDateLabel }}</span>
@@ -64,17 +64,17 @@
       <aside class="bgb-rail" aria-labelledby="bgb-toc-title">
         <p id="bgb-toc-title" class="bgb-rail-title" i18n="@@blog.grok.toc.title">On this page</p>
         <ol class="bgb-toc">
-          <li><a [href]="sectionHref('bgb-short')" (click)="jump($event, 'bgb-short')" [class.is-active]="active() === 'bgb-short'" i18n="@@blog.grok.short.title">The short version</a></li>
-          <li><a [href]="sectionHref('bgb-setup')" (click)="jump($event, 'bgb-setup')" [class.is-active]="active() === 'bgb-setup'" i18n="@@blog.grok.setup.title">Two ways to drive a browser</a></li>
-          <li><a [href]="sectionHref('bgb-scoring')" (click)="jump($event, 'bgb-scoring')" [class.is-active]="active() === 'bgb-scoring'" i18n="@@blog.grok.method.title">How it was scored</a></li>
-          <li><a [href]="sectionHref('bgb-outcomes')" (click)="jump($event, 'bgb-outcomes')" [class.is-active]="active() === 'bgb-outcomes'" i18n="@@blog.grok.chart.outcomes">Who won each task</a></li>
-          <li><a [href]="sectionHref('bgb-time')" (click)="jump($event, 'bgb-time')" [class.is-active]="active() === 'bgb-time'" i18n="@@blog.grok.chart.time">Time by category</a></li>
-          <li><a [href]="sectionHref('bgb-spread')" (click)="jump($event, 'bgb-spread')" [class.is-active]="active() === 'bgb-spread'" i18n="@@blog.grok.chart.spread">Typical runs and slow runs</a></li>
-          <li><a [href]="sectionHref('bgb-steps')" (click)="jump($event, 'bgb-steps')" [class.is-active]="active() === 'bgb-steps'" i18n="@@blog.grok.actions.title">Fewer steps, less waiting</a></li>
-          <li><a [href]="sectionHref('bgb-native')" (click)="jump($event, 'bgb-native')" [class.is-active]="active() === 'bgb-native'" i18n="@@blog.grok.nativeWin.title">Where the native browser won</a></li>
-          <li><a [href]="sectionHref('bgb-caveats')" (click)="jump($event, 'bgb-caveats')" [class.is-active]="active() === 'bgb-caveats'" i18n="@@blog.grok.caveats.title">Caveats</a></li>
-          <li><a [href]="sectionHref('bgb-context')" (click)="jump($event, 'bgb-context')" [class.is-active]="active() === 'bgb-context'" i18n="@@blog.grok.other.title">Other evaluations</a></li>
-          <li><a [href]="sectionHref('bgb-try')" (click)="jump($event, 'bgb-try')" [class.is-active]="active() === 'bgb-try'" i18n="@@blog.grok.try.title">Try it</a></li>
+          <li><a [href]="nav.sectionHref('bgb-short')" (click)="nav.jump($event, 'bgb-short')" [class.is-active]="nav.active() === 'bgb-short'" [attr.aria-current]="nav.active() === 'bgb-short' ? 'location' : null" i18n="@@blog.grok.short.title">The short version</a></li>
+          <li><a [href]="nav.sectionHref('bgb-setup')" (click)="nav.jump($event, 'bgb-setup')" [class.is-active]="nav.active() === 'bgb-setup'" [attr.aria-current]="nav.active() === 'bgb-setup' ? 'location' : null" i18n="@@blog.grok.setup.title">Two ways to drive a browser</a></li>
+          <li><a [href]="nav.sectionHref('bgb-scoring')" (click)="nav.jump($event, 'bgb-scoring')" [class.is-active]="nav.active() === 'bgb-scoring'" [attr.aria-current]="nav.active() === 'bgb-scoring' ? 'location' : null" i18n="@@blog.grok.method.title">How it was scored</a></li>
+          <li><a [href]="nav.sectionHref('bgb-outcomes')" (click)="nav.jump($event, 'bgb-outcomes')" [class.is-active]="nav.active() === 'bgb-outcomes'" [attr.aria-current]="nav.active() === 'bgb-outcomes' ? 'location' : null" i18n="@@blog.grok.chart.outcomes">Who won each task</a></li>
+          <li><a [href]="nav.sectionHref('bgb-time')" (click)="nav.jump($event, 'bgb-time')" [class.is-active]="nav.active() === 'bgb-time'" [attr.aria-current]="nav.active() === 'bgb-time' ? 'location' : null" i18n="@@blog.grok.chart.time">Time by category</a></li>
+          <li><a [href]="nav.sectionHref('bgb-spread')" (click)="nav.jump($event, 'bgb-spread')" [class.is-active]="nav.active() === 'bgb-spread'" [attr.aria-current]="nav.active() === 'bgb-spread' ? 'location' : null" i18n="@@blog.grok.chart.spread">Typical runs and slow runs</a></li>
+          <li><a [href]="nav.sectionHref('bgb-steps')" (click)="nav.jump($event, 'bgb-steps')" [class.is-active]="nav.active() === 'bgb-steps'" [attr.aria-current]="nav.active() === 'bgb-steps' ? 'location' : null" i18n="@@blog.grok.actions.title">Fewer steps, less waiting</a></li>
+          <li><a [href]="nav.sectionHref('bgb-native')" (click)="nav.jump($event, 'bgb-native')" [class.is-active]="nav.active() === 'bgb-native'" [attr.aria-current]="nav.active() === 'bgb-native' ? 'location' : null" i18n="@@blog.grok.nativeWin.title">Where the native browser won</a></li>
+          <li><a [href]="nav.sectionHref('bgb-caveats')" (click)="nav.jump($event, 'bgb-caveats')" [class.is-active]="nav.active() === 'bgb-caveats'" [attr.aria-current]="nav.active() === 'bgb-caveats' ? 'location' : null" i18n="@@blog.grok.caveats.title">Caveats</a></li>
+          <li><a [href]="nav.sectionHref('bgb-context')" (click)="nav.jump($event, 'bgb-context')" [class.is-active]="nav.active() === 'bgb-context'" [attr.aria-current]="nav.active() === 'bgb-context' ? 'location' : null" i18n="@@blog.grok.other.title">Other evaluations</a></li>
+          <li><a [href]="nav.sectionHref('bgb-try')" (click)="nav.jump($event, 'bgb-try')" [class.is-active]="nav.active() === 'bgb-try'" [attr.aria-current]="nav.active() === 'bgb-try' ? 'location' : null" i18n="@@blog.grok.try.title">Try it</a></li>
         </ol>
       </aside>
 
@@ -253,7 +253,7 @@
               <span></span>
             </div>
           </figure>
-          <p i18n="@@blog.grok.spread.body">A typical <span [attr.translate]="'no'">FSB</span> run took {{ view.fsbMedian }} and a typical native run {{ view.nativeMedian }}. The native mean sits {{ view.nativeSkew }} above its median, against {{ view.fsbSkew }} for <span [attr.translate]="'no'">FSB</span>, so the native browser had more runs that dragged on.</p>
+          <p i18n="@@blog.grok.spread.body">A typical <span [attr.translate]="'no'">FSB</span> run took {{ view.fsbMedian }} and a typical native run {{ view.nativeMedian }}. The native mean sits {{ view.nativeSkew }} above its median, against {{ view.fsbSkew }} for <span [attr.translate]="'no'">FSB</span>.</p>
         </section>
 
         <section id="bgb-steps" class="bgb-section" aria-labelledby="bgb-steps-title">
@@ -366,7 +366,7 @@
               <span></span>
             </div>
             <figcaption class="bgb-fig-note bgb-fig-note-lines">
-              <span i18n="@@blog.grok.m2w.note"><span [attr.translate]="'no'">FSB</span>: <a [href]="mind2webUrl" target="_blank" rel="noopener">AI-reviewed result (277/300)</a>. Evaluation methods differ, so this is not an official leaderboard ranking.</span>
+              <span i18n="@@blog.grok.m2w.note"><span [attr.translate]="'no'">FSB</span>: <a [href]="mind2webUrl" target="_blank" rel="noopener">AI-reviewed result ({{ view.passes[0].ratio }})</a>. Evaluation methods differ, so this is not an official leaderboard ranking.</span>
               <span i18n="@@blog.grok.m2w.home">The full chart, with other agents, is on the <a routerLink="/">home page</a>.</span>
             </figcaption>
           </figure>
@@ -376,16 +376,7 @@
         <section id="bgb-try" class="bgb-section bgb-try" aria-labelledby="bgb-try-title">
           <h2 id="bgb-try-title" i18n="@@blog.grok.try.title">Try it</h2>
           <p i18n="@@blog.grok.try.body">Install the <span [attr.translate]="'no'">MCP</span> server for the client you already use, then add the <span [attr.translate]="'no'">FSB</span> extension to <span [attr.translate]="'no'">Chrome</span>. Your agent does the thinking, and <span [attr.translate]="'no'">FSB</span> works in the browser you are signed in to.</p>
-          <div class="bgb-install">
-            <code [attr.translate]="'no'"><span class="bgb-install-prompt" aria-hidden="true">$</span>{{ installCommand }}</code>
-            <button type="button" class="bgb-copy" [class.is-copied]="copied()" (click)="copyInstall()">
-              @if (copied()) {
-                <i class="fa-solid fa-check" aria-hidden="true"></i><span i18n="@@blog.grok.copied">Copied</span>
-              } @else {
-                <i class="fa-regular fa-copy" aria-hidden="true"></i><span i18n="@@blog.grok.copy">Copy</span>
-              }
-            </button>
-          </div>
+          <app-article-code [value]="installCommand" />
           <div class="bgb-ctas">
             <a class="btn btn-github" [href]="githubUrl" target="_blank" rel="noopener"><i class="fa-brands fa-github" aria-hidden="true"></i><span i18n="@@blog.grok.cta.github"><span [attr.translate]="'no'">FSB</span> on <span [attr.translate]="'no'">GitHub</span></span></a>
             <a class="btn btn-outline" [href]="sourceUrl" target="_blank" rel="noopener"><span i18n="@@blog.grok.cta.discussion">Read Discussion {{ view.discussionNumber }}</span><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>

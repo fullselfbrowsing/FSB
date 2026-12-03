@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 
 @Component({
   selector: 'app-article-code',
@@ -7,13 +7,13 @@ import { Component, DestroyRef, inject, input, signal } from '@angular/core';
     <div class="ba-install">
       <code [attr.translate]="'no'">{{ value() }}</code>
       <button type="button" class="ba-copy" (click)="copy()">
-        @if (copied()) {
+        @if (state() === 'copied') {
           <span i18n="@@blog.grok.copied">Copied</span>
         } @else {
           <span i18n="@@blog.grok.copy">Copy</span>
         }
       </button>
-      <span class="ba-sr" role="status">{{ status() }}</span>
+      <span [class.ba-sr]="state() !== 'error'" class="ba-copy-status" role="status">{{ status() }}</span>
     </div>
   `,
   styleUrl: './blog-article.scss',
@@ -23,8 +23,14 @@ export class ArticleCodeComponent {
   private timer?: ReturnType<typeof setTimeout>;
 
   readonly value = input.required<string>();
-  readonly copied = signal(false);
-  readonly status = signal('');
+  readonly state = signal<'idle' | 'copied' | 'error'>('idle');
+  readonly status = computed(() => {
+    switch (this.state()) {
+      case 'copied': return $localize`:@@blog.article.clipboardSuccess:Copied to clipboard.`;
+      case 'error': return $localize`:@@blog.article.clipboardError:Select the text to copy it manually.`;
+      default: return '';
+    }
+  });
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
@@ -35,15 +41,12 @@ export class ArticleCodeComponent {
       const clipboard = this.doc.defaultView?.navigator.clipboard;
       if (!clipboard) throw new Error();
       await clipboard.writeText(this.value());
-      this.copied.set(true);
-      this.status.set($localize`:@@blog.article.clipboardSuccess:Copied to clipboard.`);
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => {
-        this.copied.set(false);
-        this.status.set('');
-      }, 1800);
+      this.state.set('copied');
+      this.timer = setTimeout(() => this.state.set('idle'), 1800);
     } catch {
-      this.status.set($localize`:@@blog.article.clipboardError:Select the text to copy it manually.`);
+      clearTimeout(this.timer);
+      this.state.set('error');
     }
   }
 }

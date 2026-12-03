@@ -4,6 +4,7 @@
 
 .bix-page {
   --bix-fsb: var(--primary);
+  --bix-label: var(--bix-fsb);
   --bix-fsb-fill: linear-gradient(90deg, #e04e12, #f26a1b);
   --bix-native-bar: rgba(148, 163, 184, 0.38);
   padding: calc(var(--nav-height) + 64px) 0 96px;
@@ -12,6 +13,7 @@
 
 :host-context([data-theme="light"]) .bix-page {
   --bix-fsb: #e04e12;
+  --bix-label: color-mix(in srgb, var(--bix-fsb) 74%, var(--text-primary));
 }
 
 .bix-wrap {
@@ -101,7 +103,7 @@
 }
 
 .bix-kicker {
-  color: var(--bix-fsb);
+  color: var(--bix-label);
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -127,7 +129,7 @@
   align-items: center;
   gap: 10px;
   margin-top: 22px;
-  color: var(--bix-fsb);
+  color: var(--bix-label);
   font-size: 0.95rem;
   font-weight: 700;
 }
@@ -217,7 +219,7 @@
 }
 
 .bix-bar-fsb .bix-val {
-  color: var(--bix-fsb);
+  color: var(--bix-label);
   font-weight: 700;
 }
 
@@ -267,7 +269,7 @@
   aspect-ratio: 1;
   border-radius: var(--radius-lg);
   background: var(--bg-elevated);
-  color: var(--bix-fsb);
+  color: var(--bix-label);
   font-size: 2rem;
 }
 

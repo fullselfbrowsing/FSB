@@ -8,7 +8,7 @@ import { ArticleNav } from './article-nav';
 const PATH = '/de/blog/fsb-is-mit';
 const SECTION = 'test-article-details';
 
-@Component({ template: '<section id="test-article-intro"></section><section id="test-article-details"></section>' })
+@Component({ template: '<section id="test-article-intro"></section><section id="test-article-details"><h2>Details</h2></section>' })
 class TestArticleComponent {
   readonly nav = new ArticleNav(['test-article-intro', SECTION], PATH);
 }
@@ -62,6 +62,9 @@ describe('ArticleNav', () => {
     const click = new MouseEvent('click', { cancelable: true });
     nav.jump(click, SECTION);
     expect(click.defaultPrevented).toBeTrue();
+    const heading = fixture.nativeElement.querySelector('h2');
+    expect(document.activeElement).toBe(heading);
+    expect(heading.getAttribute('tabindex')).toBe('-1');
     expect(scroll).toHaveBeenCalledOnceWith({ behavior: 'instant', block: 'start' });
     expect(window.history.replaceState).toHaveBeenCalledOnceWith(
       window.history.state, '', `${location.pathname}${location.search}#${SECTION}`,

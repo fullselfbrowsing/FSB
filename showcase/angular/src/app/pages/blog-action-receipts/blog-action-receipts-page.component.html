@@ -41,7 +41,7 @@
         <section id="brc-report" class="ba-section" aria-labelledby="brc-report-title">
           <h2 id="brc-report-title">{{ article.sections[1].label }}</h2>
           <p i18n="@@blog.receipts.report.p1">After a supported action and a short settling window, FSB can return a compact summary of what changed. It covers actions such as clicking, typing, navigating, dragging, pressing keys, and working with tabs. Scrolling, hovering, focusing, and read-only calls skip the report.</p>
-          <p i18n="@@blog.receipts.report.p2">The report is on by default and can be turned off. Its size cap is {{ sizeCap }} bytes. The change filter drops style-only changes, animation classes, and text changes shorter than {{ minimumText }} characters.</p>
+          <p i18n="@@blog.receipts.report.p2">The report is on by default and can be turned off. If the serialized JSON exceeds {{ truncationThreshold }} UTF-16 code units, FSB trims selected arrays once. The change filter drops style-only changes, animation classes, and text changes shorter than {{ minimumText }} characters.</p>
           <figure class="ba-figure">
             <figcaption class="ba-fig-title" i18n="@@blog.receipts.report.example">Example change report after a click</figcaption>
             <pre class="ba-code" tabindex="0"><code [attr.translate]="'no'">{{ example }}</code></pre>
