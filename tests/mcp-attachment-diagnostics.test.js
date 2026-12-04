@@ -22,8 +22,10 @@ test('extension diagnostics expose only regular windows and tabs', async () => {
     };
     const diagnostics = await vm.runInNewContext(functions + '\ncollectMcpDiagnosticsSnapshot()', {
       chrome, contentScriptPorts: new Map(), contentScriptReadyStatus: new Map(), isRestrictedURL: () => false,
+      FsbPlatform: { caps: { builtInAI: false } },
     });
     assert.equal(diagnostics.incognitoExcluded, true);
+    assert.equal(diagnostics.builtInAI, false);
     assert.equal(diagnostics.tabsSummary.totalTabs, Number(tabs.includes(regular)));
     assert.equal(diagnostics.tabsSummary.totalWindows, Number(tabs.includes(regular)));
     assert.equal(diagnostics.attachment.normalWindowCount, Number(tabs.includes(regular)));
@@ -102,7 +104,7 @@ for (const mode of ['hub', 'relay']) {
         return { success: true,
           activeTab: { id: 5, url: 'https://example.com', windowId: 1, restricted: false, pageType: 'Web page' },
           contentScript: { ready: true, portConnected: true },
-          tabsSummary: { totalTabs: 7, activeTabId: 5 }, attachment };
+          builtInAI: false, tabsSummary: { totalTabs: 7, activeTabId: 5 }, attachment };
       }
     };
     const snapshot = await diagnostics.collectBridgeDiagnostics(
@@ -111,6 +113,7 @@ for (const mode of ['hub', 'relay']) {
     );
     assert.deepEqual(calls, ['mcp:get-diagnostics']);
     assert.equal(snapshot.tabsSummary.totalTabs, 7);
+    assert.equal(snapshot.builtInAI, false);
     assert.equal(snapshot.extensionAttachment.installInstanceId, attachment.installInstanceId);
     assert.equal(snapshot.extensionAttachment.extensionId, 'a'.repeat(32));
   });

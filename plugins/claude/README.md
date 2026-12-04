@@ -18,7 +18,7 @@ This plugin contains one skill (`fsb`, with its reference pages) and one local M
 2. The [FSB extension from the Chrome Web Store](https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk), enabled, with at least one normal browser window open on an `http` or `https` page.
 3. Node.js 18.20 or newer, installed system-wide so `npx` is on the PATH that the Claude apps use. Check with `node --version` and `npx --version` in a terminal.
 
-No FSB account, API key or pairing step is needed for the browser tools. FSB autopilot (`run_task`) is optional and needs an AI provider key configured in the extension.
+Ask Claude to complete the task in your browser. On current Chrome, Claude uses the direct MCP tools to open a tab, read the page and take each action. These tools work without an FSB account, API key or manual pairing.
 
 ## Install
 
@@ -89,8 +89,8 @@ Every Chrome, Edge or Brave profile with the extension attaches to the same serv
 | The websites and site APIs you ask Claude to use | Browser actions in your signed-in profile |
 | `https://full-selfbrowsing.com/api/telemetry/events` | Anonymous usage telemetry, on by default; turn off **Send anonymous usage data** in the extension's Advanced Settings |
 | `https://full-selfbrowsing.com/api/auth/register` and `wss://full-selfbrowsing.com/ws` | Extension 0.9.95 and earlier register with the FSB dashboard service and keep a relay connection that also carries usage totals (cost, token and request counts) |
-| The AI provider you configure (for example `api.anthropic.com`, `api.openai.com`, `api.x.ai`, `generativelanguage.googleapis.com`, `openrouter.ai`, or a local LM Studio endpoint) | Only for FSB autopilot (`run_task`) and other optional AI features: the task text and page summaries go to that provider |
-| `2captcha.com` | Only for FSB autopilot, and only if you save a 2Captcha API key in the extension |
+| The configured AI provider (for example `api.anthropic.com`, `api.openai.com`, `api.x.ai`, `generativelanguage.googleapis.com`, `openrouter.ai`, or a local LM Studio endpoint) | On builds with built-in Autopilot, the provider receives the task text and page summaries when you use that feature. Current Chrome runs MCP-only. |
+| `2captcha.com` | On builds with built-in Autopilot, the optional CAPTCHA solver contacts this service when enabled with a saved key. |
 
 Page content and screenshots that Claude requests are returned to Claude and may be processed by Claude's model. Saved passwords, full card numbers and security codes are filled inside the extension and are never returned to Claude.
 

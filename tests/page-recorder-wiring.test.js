@@ -63,6 +63,38 @@ test('the bridge helpers map the MCP payload and never throw', async () => {
   ctx.fsbNotePageRecordingEnd({}, {}, 7);
 });
 
+test('page capture requires a registered visual session with an armed expiry', async () => {
+  const method = functionBody(bridge, 'async _recordVisualSessionTickIfPresent(');
+  for (const outcome of ['registered', 'refused', 'throws', 'timed-out', 'alarm-failed']) {
+    let releaseTick, expire, starts = 0;
+    const stopped = [];
+    const successful = { ok: true, alarmArmed: true };
+    const ctx = {
+      MCPVisualSessionLifecycleUtils: { async recordVisualSessionTick() {
+        if (outcome === 'throws') throw new Error('disconnected');
+        if (outcome === 'timed-out') return new Promise(resolve => { releaseTick = resolve; });
+        if (outcome === 'refused') return { ok: false, reason: 'storage_write_failed' };
+        return outcome === 'alarm-failed' ? { ok: true, alarmArmed: false } : successful;
+      } },
+      FsbPageRecorderHost: { onVisualSessionCleared(owner) { stopped.push(owner.agentId); } },
+      fsbNotePageRecordingStart() { starts++; },
+      console: { warn() {} },
+      setTimeout(resolve) { expire = resolve; return 1; },
+      clearTimeout() {}
+    };
+    const client = vm.runInNewContext('({ _noteIconActivity() {}, ' + method + ' })', ctx);
+    const action = client._recordVisualSessionTickIfPresent(5, 'A', { visualSession: { client: 'Codex' } });
+    if (outcome === 'timed-out') expire();
+    await action;
+    if (releaseTick) {
+      releaseTick(successful);
+      await Promise.resolve();
+    }
+    assert.equal(starts, outcome === 'registered' ? 1 : 0, outcome);
+    assert.deepEqual(stopped, outcome === 'registered' ? [] : ['A'], outcome);
+  }
+});
+
 test('the Autopilot loop notes each tool call around execution and finalizes after the last frame', () => {
   const startAt = agentLoop.indexOf("driver: 'autopilot',");
   const executeAt = agentLoop.indexOf('result = await _executeTool(call.name, call.args, actionOpenerTabId, {');

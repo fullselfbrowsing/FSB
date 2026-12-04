@@ -139,6 +139,24 @@ async function runGetSessionDetailMissingCase() {
   assert(result && typeof result.recoveryHint === 'string' && result.recoveryHint.includes('list_sessions') && result.recoveryHint.includes('get_task_status'), 'recovery hint suggests list_sessions and get_task_status');
 }
 
+async function runCompletedReplayLookupCase() {
+  const { dispatcher, context } = buildHarness();
+  const id = 'replay_123_test';
+  for (const status of ['replay_completed', 'replay_failed', 'replay_stopped']) {
+    context.FsbLatticeReplay = { getTerminalReplayOutcome: async requestedId => requestedId === id
+      ? { id, status, actionCount: 2, nextStep: 2, startedAt: 100, finishedAt: 200, error: null } : null };
+    const json = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-session', payload: { sessionId: id } });
+    assert(json.success && json.session.final && json.session.sessionId === id && json.session.status === status &&
+      json.session.startedAt === 100 && json.session.finishedAt === 200 && json.session.nextStep === 2,
+      'JSON returns the saved ' + status + ' outcome after worker restart');
+    const text = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-session', payload: { sessionId: id, format: 'text' } });
+    assert(text.success && text.format === 'text' && text.text.includes(status) && text.text.includes(id) &&
+      text.text.includes('Started at (Unix ms): 100') && text.text.includes('Finished at (Unix ms): 200') &&
+      text.text.includes('Next step index: 2') && text.text.includes('Recorded actions: 2'),
+      'text returns the saved ' + status + ' outcome');
+  }
+}
+
 async function runStopTaskInFlightCase() {
   console.log('\n--- stop_task resolves in-flight session when no sessionId provided ---');
 
@@ -238,6 +256,7 @@ async function runLateModelResponseCase({ rejectResponse = false, replaceSession
 async function run() {
   await runGetSessionDetailFallbackCase();
   await runGetSessionDetailMissingCase();
+  await runCompletedReplayLookupCase();
   await runStopTaskInFlightCase();
   await runStopTaskNoSessionCase();
   await runLateModelResponseCase();

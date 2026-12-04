@@ -5826,6 +5826,7 @@ async function collectMcpDiagnosticsSnapshot() {
     success: true,
     activeTab,
     incognitoExcluded: true,
+    builtInAI: globalThis.FsbPlatform?.caps?.builtInAI,
     contentScript: getContentScriptDiagnosticsForTab(activeTab?.id, activeTab?.url),
     bridgeClient,
     attachment,

@@ -206,6 +206,82 @@ test('duplicate batches are acked without writing twice', async () => {
   assert.equal((await store.getRecording(start.recordingId)).chunkCount, 1);
 });
 
+test('a failed batch keeps its successors unacknowledged until a reconnect commits the sequence', async () => {
+  const { chrome } = setup();
+  const { port, start } = await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R' });
+  let failWrite, entered;
+  const writing = new Promise(resolve => { entered = resolve; });
+  host._test.setDeps({ store: { ...store, appendChunks() {
+    entered();
+    return new Promise((_, reject) => { failWrite = reject; });
+  } } });
+  const batch = seq => ({ type: 'batch', seq, recordingId: start.recordingId, chunks: [keyframeChunk(seq, clock + seq)] });
+  const first = port.send(batch(1));
+  const second = port.send(batch(2));
+  await writing;
+  failWrite(new Error('transient IndexedDB failure'));
+  await Promise.all([first, second]);
+  assert.ok(port.disconnected);
+  assert.deepEqual(port.received.filter(m => m.type === 'ack').map(m => m.seq), [0]);
+  host._test.setDeps({ store });
+  const retry = await connect(chrome, 5, 'doc-1', { resume: {
+    recordingId: start.recordingId, trackId: start.trackId, segment: start.segment, lastAckedSeq: 0
+  } });
+  await Promise.all([retry.send(batch(1)), retry.send(batch(2))]);
+  assert.deepEqual(retry.received.filter(m => m.type === 'ack').map(m => m.seq), [1, 2]);
+  assert.deepEqual((await store.readTrackChunks(start.recordingId, start.trackId)).map(chunk => chunk.seq), [0, 1, 2]);
+});
+
+test('a document that navigates during a commit receives its own ACK and can retry a lost one', async () => {
+  const { chrome } = setup();
+  const { port, start } = await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R' });
+  let finishWrite, entered;
+  const writing = new Promise(resolve => { entered = resolve; });
+  const finish = new Promise(resolve => { finishWrite = resolve; });
+  host._test.setDeps({ store: { ...store, async appendChunks(...args) {
+    entered();
+    await finish;
+    return store.appendChunks(...args);
+  } } });
+  const batch = { type: 'batch', seq: 1, recordingId: start.recordingId, chunks: [keyframeChunk(1, clock + 1)] };
+  const pending = port.send(batch);
+  await writing;
+  const nextDocument = await connect(chrome, 5, 'doc-2');
+  finishWrite();
+  await pending;
+  await tick(5);
+  assert.ok(port.received.some(m => m.type === 'ack' && m.seq === 1));
+  assert.ok(!nextDocument.received.some(m => m.type === 'ack'));
+  const before = await store.getRecording(start.recordingId);
+  const retry = await connect(chrome, 5, 'doc-1', { resume: {
+    recordingId: start.recordingId, trackId: start.trackId, segment: start.segment, lastAckedSeq: 0
+  } });
+  await retry.send(batch);
+  assert.ok(retry.received.some(m => m.type === 'ack' && m.seq === 1));
+  const after = await store.getRecording(start.recordingId);
+  assert.equal(after.chunkCount, before.chunkCount);
+  assert.equal(after.bytes, before.bytes);
+});
+
+test('a late hello or stale resume cannot replace the accepted port for a reassigned tab', async () => {
+  const { chrome } = setup();
+  const info = { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R1' };
+  const { start } = await startTrack(chrome, info);
+  const delayed = makePort(5, 'late');
+  chrome._listeners.connect.forEach(fn => fn(delayed));
+  await host.onVisualSessionCleared({ tabId: 5, agentId: 'A' }, 'is_final');
+  const next = await startTrack(chrome, { ...info, recordingRunId: 'R2' }, 'doc-2');
+  await delayed.send({ type: 'hello', contentType: 'text/html' });
+  const stale = await connect(chrome, 5, 'doc-1', { resume: {
+    recordingId: start.recordingId, trackId: start.trackId, segment: start.segment, lastAckedSeq: 0
+  } });
+  for (const port of [delayed, stale]) {
+    assert.ok(port.received.some(m => m.type === 'stop' && m.reason === 'not-recording'));
+    assert.ok(!port.received.some(m => m.type === 'start'));
+  }
+  assert.equal(host._test.ports().get(5).port, next.port);
+});
+
 test('action end marks it, asks the page to settle, and links the journal history row', async () => {
   const { chrome } = setup({ sessionIndex: [{ id: 'hist-1', storageBackend: 'journal-v2', agentId: 'A', recordingRunId: 'R1' }] });
   const { port, start } = await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R1', actionId: 'c1' });
@@ -318,6 +394,126 @@ test('Autopilot recordings link to their session at once and finish with it', as
   assert.equal((await store.getRecording(start.recordingId)).status, store.STATUS_FINISHED);
   assert.ok(port.received.some((m) => m.type === 'stop'));
   await host.finalizeAutopilotSession('session_1'); // idempotent
+});
+
+// The write has committed, but the action has not yet received its recording.
+function holdCreatedRecording() {
+  let release, signalCreated;
+  const hold = new Promise(resolve => { release = resolve; });
+  const created = new Promise(resolve => { signalCreated = resolve; });
+  host._test.setDeps({ store: { ...store, async createRecording(input) {
+    const row = await store.createRecording(input);
+    signalCreated(row);
+    await hold;
+    return row;
+  } } });
+  return { created, release };
+}
+
+test('a pending first action cannot start capture after its switch or owner ends', async () => {
+  for (const event of ['mcp-switch', 'page-switch', 'visual-clear', 'tab-close', 'autopilot-end']) {
+    const { chrome } = setup();
+    const gate = holdCreatedRecording();
+    const input = event === 'autopilot-end'
+      ? { driver: 'autopilot', sessionId: 'session_1', tabId: 5 }
+      : { driver: 'mcp', agentId: 'A', recordingRunId: 'R', tabId: 5 };
+    const action = host.noteActionStart(input);
+    const row = await gate.created;
+    if (event === 'visual-clear') await host.onVisualSessionCleared({ tabId: 5, agentId: 'A' }, 'is_final');
+    else if (event === 'tab-close') await host._test.onTabRemoved(5);
+    else if (event === 'autopilot-end') await host.finalizeAutopilotSession(input.sessionId);
+    else {
+      const key = event === 'mcp-switch' ? 'fsbMcpSessionRecordingEnabled' : 'fsbPageRecordingEnabled';
+      await chrome.storage.local.set({ [key]: false });
+      await chrome.storage.local.set({ [key]: true });
+    }
+    gate.release();
+    await action;
+    assert.equal(chrome._injections.length, 0, event);
+    assert.equal(host._test.state().tabs[5], undefined, event);
+    assert.equal((await store.getRecording(row.id)).status, store.STATUS_FINISHED, event);
+    const latePort = await connect(chrome, 5, 'doc-late');
+    assert.ok(latePort.received.some(m => m.type === 'stop'), event);
+  }
+});
+
+test('closing one pending tab preserves a sibling starting the same recording', async () => {
+  const { chrome } = setup();
+  const gate = holdCreatedRecording();
+  const input = { driver: 'mcp', agentId: 'A', recordingRunId: 'shared' };
+  const first = host.noteActionStart({ ...input, tabId: 5 });
+  const row = await gate.created;
+  const sibling = host.noteActionStart({ ...input, tabId: 7 });
+  await host.onVisualSessionCleared({ tabId: 5, agentId: 'A' }, 'is_final');
+  gate.release();
+  await Promise.all([first, sibling]);
+  assert.deepEqual(chrome._injections.map(call => call.target.tabId), [7]);
+  assert.equal((await store.getRecording(row.id)).status, store.STATUS_RECORDING);
+  assert.ok(host._test.state().tabs[7]);
+});
+
+test('restoring a saved track observes an opt-out before future opt-in', async () => {
+  const { chrome } = setup();
+  const { start } = await startTrack(chrome, { driver: 'mcp', agentId: 'A', recordingRunId: 'R', tabId: 5 });
+  await host._test.persistNow();
+  host._test.reset();
+  Object.values(chrome._listeners).forEach(list => { list.length = 0; });
+  chrome._local.fsbMcpSessionRecordingEnabled = false;
+  host.init();
+  const nav = { tabId: 5, frameId: 0, documentId: 'later', url: 'https://docs.example/later' };
+  await host._test.onCommitted(nav);
+  await chrome.storage.local.set({ fsbMcpSessionRecordingEnabled: true });
+  await host._test.onCommitted(nav);
+  assert.equal(chrome._injections.length, 1, 'only the original page was recorded');
+  assert.equal((await store.getRecording(start.recordingId)).status, store.STATUS_FINISHED);
+});
+
+test('an immediate second recording injects a fresh recorder on the same document', async () => {
+  const { chrome } = setup();
+  const input = { driver: 'mcp', agentId: 'A', tabId: 5 };
+  const first = await startTrack(chrome, { ...input, recordingRunId: 'one' }, 'same-document');
+  await host.onVisualSessionCleared({ tabId: 5, agentId: 'A' }, 'is_final');
+  first.port.drop();
+  const second = await startTrack(chrome, { ...input, recordingRunId: 'two' }, 'same-document');
+  assert.equal(chrome._injections.length, 2);
+  assert.notEqual(first.start.recordingId, second.start.recordingId);
+  assert.equal((await store.getRecording(second.start.recordingId)).chunkCount, 1);
+});
+
+test('teardown during the tab URL lookup prevents a late injection', async () => {
+  const { chrome } = setup();
+  let release, signalLookup;
+  const held = new Promise(resolve => { release = resolve; });
+  const lookup = new Promise(resolve => { signalLookup = resolve; });
+  const get = chrome.tabs.get;
+  chrome.tabs.get = async id => { signalLookup(); await held; return get(id); };
+  const action = host.noteActionStart({ driver: 'mcp', agentId: 'A', recordingRunId: 'R', tabId: 5 });
+  await lookup;
+  await host.onVisualSessionCleared({ tabId: 5, agentId: 'A' }, 'is_final');
+  release();
+  await action;
+  assert.equal(chrome._injections.length, 0);
+});
+
+test('another agent\'s rejected visual tick leaves the current track running', async () => {
+  const { chrome } = setup();
+  const { port } = await startTrack(chrome, { driver: 'mcp', agentId: 'A', recordingRunId: 'R', tabId: 5 });
+  await host.onVisualSessionCleared({ tabId: 5, agentId: 'B', driver: 'mcp' }, 'visual-session-unavailable');
+  await host.noteActionEnd({ tabId: 5, agentId: 'B', recordingRunId: 'other', actionId: 'rejected' });
+  assert.ok(host._test.state().tabs[5]);
+  assert.equal(port.received.some(message => message.type === 'stop'), false);
+  assert.equal(port.received.some(message => message.type === 'settle' && message.actionId === 'rejected'), false);
+});
+
+test('late Autopilot events cannot stop or mark the next owner of the tab', async () => {
+  const { chrome } = setup({ mcpHistory: false });
+  const input = { driver: 'autopilot', agentId: 'B', sessionId: 'active', tabId: 5 };
+  const { port } = await startTrack(chrome, input);
+  await host.onVisualSessionCleared({ driver: 'autopilot', agentId: 'A', tabId: 5 }, 'timeout');
+  await host.noteActionEnd({ ...input, sessionId: 'ended', actionId: 'old' });
+  await host.noteActionEnd({ ...input, actionId: 'current' });
+  assert.equal(port.received.some(message => message.type === 'stop'), false);
+  assert.deepEqual(port.received.filter(message => message.type === 'settle').map(message => message.actionId), ['current']);
 });
 
 test('the off switch blocks new recordings and stops live ones', async () => {
@@ -612,7 +808,7 @@ test('a batch the read guard cannot scrub is not written and stops the document'
     const start = port.received.find((m) => m.type === 'start');
     await port.send({ type: 'batch', seq: 0, recordingId: start.recordingId, chunks: [keyframeChunk(0, clock)], bytes: 40 });
     await pending;
-    assert.ok(port.received.some((m) => m.type === 'ack' && m.seq === 0), 'the batch is acknowledged');
+    assert.ok(!port.received.some((m) => m.type === 'ack' && m.seq === 0), 'a discarded batch is never acknowledged as durable');
     assert.ok(port.received.some((m) => m.type === 'stop' && m.reason === 'scrub-failed'));
     assert.equal((await store.readTrackChunks(start.recordingId, 'primary')).length, 0, 'nothing unscrubbed is stored');
     await tick(5);

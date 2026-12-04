@@ -16,7 +16,9 @@ Install FSB in your profile, run the local MCP installer for your client, and re
 
 FSB can also watch a page element for a change, look up app-specific capabilities, and show the steps in a recorded session. Page actions show a short description in the task tab.
 
-To give the extension a task directly, choose a model provider or local endpoint in the control panel and open the side panel. FSB’s vault stores logins, one-time codes, and cards in an encrypted KeePass database on your device. The extension fills logins in the matching site and asks before filling a card. You can import or export a .kdbx file on the Vault page.
+Give your task to your connected AI agent. It uses FSB’s browser tools for each step. Open the Control Panel from the toolbar to manage settings, recordings, and your vault.
+
+FSB’s vault stores logins, one-time codes, and cards in an encrypted KeePass database on your device. The extension fills logins in the matching site and asks before filling a card. You can import or export a .kdbx file on the Vault page.
 
 ## Category
 
@@ -48,7 +50,6 @@ Leave blank unless you have a YouTube demo video ready.
 - Screenshots:
   - `screenshots/01-demo-task-input.png`
   - `screenshots/02-demo-task-result.png`
-  - `screenshots/03-api-configuration.png`
   - `screenshots/04-dashboard-analytics.png`
   - `screenshots/05-intelligence-graph.png`
 - Small promo tile: `small-promo-tile-440x280.png`

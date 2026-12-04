@@ -132,6 +132,55 @@ test('the toolbar opens one Control Panel tab across clicks, section links and w
   assert.deepEqual(focus, [[5, 'focused'], [5, 'focused']]);
 });
 
+test('Incognito and regular clicks share the regular panel, including with only a private window open', async () => {
+  const url = 'chrome-extension://installed/ui/control_panel.html';
+  const privateTab = { id: 1, windowId: 1, incognito: true };
+  const regularTab = { id: 2, windowId: 2, incognito: false };
+  const windows = [{ id: 1, incognito: true }];
+  const pages = [privateTab];
+  const focused = [];
+  const activated = [];
+  const chrome = {
+    runtime: { getURL: () => url },
+    tabs: {
+      query: async () => pages,
+      create: async options => {
+        assert.equal(options.windowId, 2);
+        const page = { id: 3, incognito: false, ...options };
+        pages.push(page);
+        return page;
+      },
+      update: async id => { activated.push(id); }
+    },
+    windows: {
+      getAll: async () => windows,
+      create: async options => {
+        assert.deepEqual(plain(options), { incognito: false, focused: true, url });
+        const page = { id: 3, windowId: 2, incognito: false, url };
+        pages.push(page);
+        const win = { id: 2, incognito: false, tabs: [page] };
+        windows.push(win);
+        return win;
+      },
+      update: async id => { focused.push(id); }
+    }
+  };
+  const open = context(chrome).FsbPlatform.openControlPanel;
+  const first = await open(privateTab);
+  assert.equal(first.windowId, 2);
+  first.pendingUrl = url + '#vault';
+  delete first.url;
+  assert.equal((await open(privateTab)).id, first.id);
+  assert.deepEqual(activated, [3]);
+  assert.deepEqual(focused, [2]);
+
+  pages.splice(pages.indexOf(first), 1, regularTab);
+  const [fromPrivate, fromRegular] = await Promise.all([open(privateTab), open(regularTab)]);
+  assert.equal(fromPrivate.id, fromRegular.id);
+  assert.equal(pages.filter(page => page.url === url).length, 1);
+  assert.deepEqual(focused, [2, 2]);
+});
+
 test('every worker start turns off the side panel and its open-on-click', async () => {
   const calls = [];
   const ctx = context({

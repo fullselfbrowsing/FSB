@@ -149,6 +149,7 @@ export type BridgeDiagnostics = {
   nativeHost: NativeHostDoctor;
   bridgeClient?: Record<string, unknown> | null;
   extensionAttachment: ExtensionAttachmentState | null;
+  builtInAI?: boolean;
   extensionConfig?: Record<string, unknown> | null;
   tabsSummary?: { totalTabs: number; activeTabId: number | null };
   probeNotes?: BridgeDiagnosticNote[];
@@ -1010,8 +1011,8 @@ export function classifyDoctorLayer(snapshot: BridgeDiagnostics): BridgeDiagnost
   }
 
   const configProbeFailed = snapshot.probeNotes?.some((note) => note.scope === 'config') ?? false;
-  const configWasProbed = configProbeFailed || snapshot.extensionConfig !== undefined;
-  if (configWasProbed && (configProbeFailed || !hasConfiguredModel(snapshot.extensionConfig))) {
+  const modelRequired = snapshot.builtInAI !== false && snapshot.extensionConfig !== undefined;
+  if (configProbeFailed || (modelRequired && !hasConfiguredModel(snapshot.extensionConfig))) {
     return 'config';
   }
 
@@ -1144,6 +1145,7 @@ export async function collectBridgeDiagnostics(options: {
     if (bridge.isConnected) {
       const { payload, note } = await runBridgeProbe(bridge, 'diagnostics', 'mcp:get-diagnostics', 5_000, probeBrowser(bridge, options.browser));
       if (note) notes.push(note);
+      if (typeof payload?.builtInAI === 'boolean') diagnostics.builtInAI = payload.builtInAI;
       diagnostics.activeTab = normalizeActiveTab(payload?.activeTab);
       diagnostics.contentScript = normalizeContentScript(payload?.contentScript);
       diagnostics.bridgeClient = toRecord(payload?.bridgeClient);

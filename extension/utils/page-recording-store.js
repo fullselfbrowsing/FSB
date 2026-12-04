@@ -179,6 +179,13 @@
         var tx = db.transaction(RECORDING_STORE, 'readonly');
         return clone(await requestResult(tx.objectStore(RECORDING_STORE).getAll()), []);
       },
+      async hasChunkKeys(keys) {
+        var db = await openDatabase();
+        var chunks = db.transaction(CHUNK_STORE, 'readonly').objectStore(CHUNK_STORE);
+        return Promise.all(keys.map(function (key) {
+          return requestResult(chunks.getKey(key)).then(function (result) { return result !== undefined; });
+        }));
+      },
       async getChunks(recordingId, trackId) {
         var db = await openDatabase();
         var tx = db.transaction(CHUNK_STORE, 'readonly');
@@ -285,6 +292,9 @@
       _state: { recordings: recordings, chunks: chunks, markers: markers, meta: meta },
       async getRecording(id) { return clone(recordings.get(id), null); },
       async listRecordings() { return clone(Array.from(recordings.values()), []); },
+      async hasChunkKeys(keys) {
+        return keys.map(function (key) { return chunks.has(JSON.stringify(key)); });
+      },
       async getChunks(recordingId, trackId) {
         return clone(Array.from(chunks.values()).filter(function (row) {
           return row.recordingId === recordingId && row.trackId === trackId;
@@ -482,7 +492,7 @@
    * recording would pass maxRecordingBytes and marks it truncated; markers
    * keep working after that.
    */
-  function appendChunks(recordingId, chunks) {
+  function appendChunks(recordingId, chunks, batch) {
     var incoming = (Array.isArray(chunks) ? chunks : []).map(function (chunk) {
       return normalizeChunk(recordingId, chunk);
     });
@@ -490,6 +500,21 @@
       var row = await backend().getRecording(recordingId);
       if (!row) return { accepted: 0, truncated: false, missing: true };
       if (row.truncated) return { accepted: 0, truncated: true };
+      var segmentKey = batch && JSON.stringify([batch.trackId, batch.segment]);
+      var committed = batch && row.batchSequences && row.batchSequences[segmentKey];
+      if (batch) {
+        var previous = Number.isSafeInteger(committed) ? committed : batch.lastAckedSeq;
+        if (batch.seq <= previous) return { accepted: 0, truncated: false };
+        if (batch.seq !== previous + 1) throw new Error('Recording batch sequence gap');
+      }
+      // Older recordings have chunks but no batch checkpoint. A lost ACK
+      // may resend those same keys after an upgrade or worker restart.
+      if (incoming.length && row.chunkCount && !Number.isSafeInteger(committed)) {
+        var exists = await backend().hasChunkKeys(incoming.map(function (chunk) {
+          return [recordingId, chunk.trackId, chunk.segment, chunk.seq];
+        }));
+        incoming = incoming.filter(function (_, index) { return !exists[index]; });
+      }
       var accepted = [];
       var addedBytes = 0;
       var truncated = false;
@@ -505,6 +530,10 @@
       row.chunkCount += accepted.length;
       row.updatedAt = now();
       if (truncated) row.truncated = true;
+      if (batch && !truncated) {
+        if (!row.batchSequences) row.batchSequences = {};
+        row.batchSequences[segmentKey] = batch.seq;
+      }
       var total = (await readTotalBytes()) + addedBytes;
       await backend().commit({ recordings: [row], chunks: accepted, meta: [totalRow(total)] });
       if (total > _limits.maxTotalBytes) await evictForBudget(recordingId);

@@ -235,7 +235,10 @@ export function formatStatus(diagnostics) {
         `Why: ${diagnostics.diagnosticWhy}`,
         `Next action: ${diagnostics.nextAction}`,
     ];
-    if (diagnostics.extensionConfig) {
+    if (diagnostics.builtInAI === false) {
+        lines.push('Extension mode: MCP-only');
+    }
+    else if (diagnostics.extensionConfig) {
         const provider = diagnostics.extensionConfig.modelProvider ?? 'unknown';
         const model = diagnostics.extensionConfig.modelName ?? 'unknown';
         lines.push(`Extension model: ${provider} / ${model}`);

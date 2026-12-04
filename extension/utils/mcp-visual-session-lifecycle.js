@@ -301,7 +301,7 @@
    * @param {number} tabId Chrome tab id (finite positive integer).
    * @param {string} agentId v0.9.60 agent identity (agent_<uuid>).
    * @param {object} fields  { visualReason: string, client: string, isFinal?: boolean }.
-   * @returns {Promise<object>} { ok: true, entry, action: 'created'|'updated' } on success;
+   * @returns {Promise<object>} { ok: true, entry, action: 'created'|'updated', alarmArmed } on success;
    *                            { ok: false, reason: string } on validation / state errors.
    */
   async function recordVisualSessionTick(tabId, agentId, fields) {
@@ -398,16 +398,11 @@
     // Always re-arm the death timer: clear any prior alarm then create the new one.
     await clearAlarm(alarmName);
     var armed = await createAlarm(alarmName, { when: deadlineAt });
-    if (!armed) {
-      // Storage is the source of truth; if alarm arming failed the entry still
-      // exists and Plan 03's SW-startup restore can re-arm on the next wake. We
-      // do not roll back the storage write because the tick is still semantically
-      // recorded. Telemetry / logging is a separate surface owned by Plan 03.
-    }
-
+    // Worker startup can restore a missing alarm from the stored visual session.
+    // Page recording needs an armed deadline before it can capture this tab.
     await broadcastRunningStatus(nextEntry);
 
-    return { ok: true, entry: nextEntry, action: action };
+    return { ok: true, entry: nextEntry, action: action, alarmArmed: armed };
   }
 
   /**

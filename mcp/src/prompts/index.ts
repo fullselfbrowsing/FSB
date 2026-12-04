@@ -22,7 +22,7 @@ export function registerPrompts(server: McpServer): void {
             type: 'text' as const,
             text: `# Work in the browser with FSB
 
-Use the model in this client to choose browser tools. Use run_task when the user explicitly delegates a whole task to the extension.
+Chrome runs MCP-only. Carry out the user's whole task from this client with the direct browser tools below. On builds with built-in Autopilot, use run_task only when the user specifically asks the extension to run the task.
 
 1. Open a task tab with open_tab. Supply the URL, a short visual_reason, and your client's supported label. Use the tab ID returned by the tool in subsequent calls.
 2. Read get_page_snapshot for an overview or get_dom_snapshot for elements and selectors. Use get_text for a heading and get_attribute for a link's href.
@@ -63,7 +63,8 @@ Use MCP tools/list for the names and input schemas available on this server. Cop
 | Fill a saved login | list_credentials, fill_credential |
 | Capture the result | capture_screenshot |
 | Inspect or replay a session | list_sessions, get_session_detail, get_session_replay, replay_session |
-| Run an explicitly delegated task | run_task, get_task_status, stop_task |
+| Complete a delegated task step by step in MCP-only Chrome | open_tab, get_dom_snapshot, click, get_text |
+| Use built-in Autopilot on a build that supports it, at the user's request | run_task, get_task_status, stop_task |
 
 For example, to return a link, use get_dom_snapshot to find its selector. Call get_attribute with that selector, the owned tab_id, and attribute set to href. Return the value to the user.`,
           },

@@ -126,6 +126,7 @@
     pendingBytes: 0,
     batchTimer: null,
     unacked: new Map(),
+    receivedAcks: new Set(),
     unackedBytes: 0,
     paused: false,
     keyframesEnabled: true,
@@ -135,6 +136,8 @@
     bytesSinceKeyframe: 0,
     lastMutationAt: 0,
     activityObserver: null,
+    bodyReadyListener: null,
+    actionTimers: new Set(),
     overlayTimer: null,
     overlayFingerprint: '',
     sceneBase: Math.floor(Math.random() * 4194304) * SCENE_ID_SPAN,
@@ -209,6 +212,16 @@
     if (!el || el.nodeType !== 1) return false;
     var type = String(el.getAttribute('type') || el.type || '').toLowerCase();
     if (type === 'password') return true;
+    if (globalThis.FSB && typeof globalThis.FSB.isSecretField === 'function') {
+      if (globalThis.FSB.isSecretField(el)) return true;
+    } else if (/^(input|textarea)$/i.test(el.tagName)) {
+      // Navigation can start capture before the other content scripts load.
+      var inlineMask = el.style && typeof el.style.getPropertyValue === 'function' && el.style.getPropertyValue('-webkit-text-security');
+      if (inlineMask && inlineMask !== 'none') return true;
+      var view = el.ownerDocument && el.ownerDocument.defaultView || window;
+      var mask = view.getComputedStyle && view.getComputedStyle(el).getPropertyValue('-webkit-text-security');
+      if (mask && mask !== 'none') return true;
+    }
     var autocomplete = String(el.getAttribute('autocomplete') || '').toLowerCase();
     if (/(^|\s)(one-time-code|current-password|new-password|cc-[a-z-]+)(\s|$)/.test(autocomplete)) return true;
     var probes = [
@@ -319,6 +332,7 @@
     state.port.onDisconnect.addListener(onPortDisconnect);
     post(hello());
     // Resend anything the service worker never acknowledged.
+    state.receivedAcks.clear();
     state.unacked.forEach(function (batch) { post(batch); });
   }
 
@@ -331,9 +345,21 @@
     state.reconnectDelayMs = Math.min(state.reconnectDelayMs * 2, 5000);
   }
 
-  function onPortDisconnect() {
+  function detachPort() {
+    var port = state.port;
     state.connected = false;
     state.port = null;
+    if (port) {
+      try {
+        port.onMessage.removeListener(onPortMessage);
+        port.onDisconnect.removeListener(onPortDisconnect);
+      } catch (_error) { /* the extension context may already be gone */ }
+    }
+    return port;
+  }
+
+  function onPortDisconnect() {
+    detachPort();
     if (!extensionAlive()) {
       shutdown('extension-unavailable');
       return;
@@ -408,16 +434,20 @@
   }
 
   function onAck(seq) {
-    var batch = state.unacked.get(seq);
-    if (!batch) return;
-    state.unacked.delete(seq);
-    state.unackedBytes = Math.max(0, state.unackedBytes - batch.bytes);
-    if (seq > state.lastAckedSeq) state.lastAckedSeq = seq;
+    if (!state.unacked.has(seq)) return;
+    state.reconnectDelayMs = 250;
+    state.receivedAcks.add(seq);
+    // Keep later batches available for retry until the whole prefix is safe.
+    while (state.receivedAcks.delete(state.lastAckedSeq + 1)) {
+      var next = ++state.lastAckedSeq;
+      state.unackedBytes -= state.unacked.get(next).bytes;
+      state.unacked.delete(next);
+    }
     applyBackpressure();
   }
 
   function applyBackpressure() {
-    if (!state.capture) return;
+    if (state.stopped || !state.capture) return;
     if (!state.paused && state.unackedBytes > state.limits.pauseUnackedBytes) {
       state.paused = true;
       try { state.capture.pause(); } catch (_error) { noteError(_error); }
@@ -445,10 +475,20 @@
       fn();
       return;
     }
-    document.addEventListener('DOMContentLoaded', function onReady() {
-      document.removeEventListener('DOMContentLoaded', onReady);
+    state.bodyReadyListener = function () {
+      document.removeEventListener('DOMContentLoaded', state.bodyReadyListener);
+      state.bodyReadyListener = null;
       fn();
-    });
+    };
+    document.addEventListener('DOMContentLoaded', state.bodyReadyListener);
+  }
+
+  function afterActionDelay(callback, delay) {
+    var timer = setTimeout(function () {
+      state.actionTimers.delete(timer);
+      if (!state.stopped) callback();
+    }, delay);
+    state.actionTimers.add(timer);
   }
 
   function startActivityObserver() {
@@ -576,9 +616,9 @@
         flushBatch();
         return;
       }
-      setTimeout(check, Math.min(100, state.limits.settleQuietMs));
+      afterActionDelay(check, Math.min(100, state.limits.settleQuietMs));
     }
-    setTimeout(check, Math.min(100, state.limits.settleQuietMs));
+    afterActionDelay(check, Math.min(100, state.limits.settleQuietMs));
   }
 
   // ---------------------------------------------------------------------------
@@ -902,11 +942,11 @@
   // ---------------------------------------------------------------------------
 
   function onPortMessage(message) {
+    if (state.stopped) return;
     var m = message || {};
     try {
       switch (m.type) {
         case 'start':
-          state.reconnectDelayMs = 250;
           startCapture(m);
           break;
         case 'ack':
@@ -918,8 +958,8 @@
         case 'mark':
           mark(String(m.kind || 'note'), m.data || {});
           if (m.kind === 'action-start') {
-            setTimeout(sampleOverlay, 50);
-            setTimeout(sampleOverlay, 200);
+            afterActionDelay(sampleOverlay, 50);
+            afterActionDelay(sampleOverlay, 200);
           }
           break;
         case 'keyframe':
@@ -948,6 +988,12 @@
   function shutdown(reason) {
     if (state.stopped) return;
     state.stopped = true;
+    window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('pageshow', onPageShow);
+    if (state.bodyReadyListener) document.removeEventListener('DOMContentLoaded', state.bodyReadyListener);
+    state.bodyReadyListener = null;
+    state.actionTimers.forEach(clearTimeout);
+    state.actionTimers.clear();
     try { if (state.capture) state.capture.stop(); } catch (_error) { /* stopping anyway */ }
     if (state.overlayTimer) clearInterval(state.overlayTimer);
     if (state.activityObserver) {
@@ -957,14 +1003,29 @@
     flushBatch();
     post({ type: 'stopped', reason: reason });
     if (state.reconnectTimer) clearTimeout(state.reconnectTimer);
-    try { if (state.port) state.port.disconnect(); } catch (_error) { /* already closed */ }
-    state.port = null;
-    state.connected = false;
+    var port = detachPort();
+    try { if (port) port.disconnect(); } catch (_error) { /* already closed */ }
+    state.capture = null;
+    state.recorder = null;
+    state.kit = null;
+    state.config = null;
+    state.activityObserver = null;
+    state.overlayTimer = null;
+    state.reconnectTimer = null;
+    state.pending.length = 0;
+    state.unacked.clear();
+    state.receivedAcks.clear();
+    state.pendingBytes = 0;
+    state.unackedBytes = 0;
+    state.sceneLayers.clear();
+    state.sceneSent.clear();
+    state.sceneKeys = new WeakMap();
+    state.overlayFingerprint = '';
   }
 
   // bfcache: flush on the way out; on restore the document is the same, so
   // reconnect and take a keyframe (the host decides whether to keep going).
-  window.addEventListener('pagehide', function (event) {
+  function onPageHide(event) {
     try {
       // Leaving for good: stop capture so its last mutations flush into the
       // recorder. Into the bfcache: keep it, a keyframe follows on restore.
@@ -973,13 +1034,15 @@
       if (state.recorder) state.recorder.flush();
       flushBatch();
     } catch (_error) { /* page is going away */ }
-  });
-  window.addEventListener('pageshow', function (event) {
+  }
+  function onPageShow(event) {
     if (event && event.persisted && !state.stopped) {
       if (!state.connected) connect();
       keyframe('bfcache-restore', true);
     }
-  });
+  }
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
 
   globalThis.__fsbPageRecorder = Object.freeze({
     version: VERSION,

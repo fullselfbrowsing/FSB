@@ -78,17 +78,16 @@
   // rediscover the page, including when it is showing a section (#vault).
   // ---------------------------------------------------------------------------
 
-  var openingPanels = new Map();
+  var openingPanel = null;
   function openControlPanel(tab) {
-    var privateWindow = tab?.incognito === true;
-    if (openingPanels.has(privateWindow)) return openingPanels.get(privateWindow);
+    if (openingPanel) return openingPanel;
     var c = api();
     var url = c.runtime.getURL('ui/control_panel.html');
-    var opening = (async function () {
+    openingPanel = (async function () {
       var tabs = await c.tabs.query({});
       var existing = tabs.find(function (candidate) {
-        return (candidate.incognito === true) === privateWindow &&
-          (candidate.url || '').split('#')[0] === url;
+        return !candidate.incognito &&
+          (candidate.pendingUrl || candidate.url || '').split('#')[0] === url;
       });
       if (existing) {
         try {
@@ -101,11 +100,23 @@
         }
       }
       var options = { url: url, active: true };
+      // A spanning extension can host its panel only in the regular profile.
+      if (tab?.incognito) {
+        var windows = await c.windows.getAll({ windowTypes: ['normal'] });
+        var regular = windows.find(function (win) { return !win.incognito; });
+        if (!regular) {
+          var opened = await c.windows.create({ incognito: false, focused: true, url: url });
+          return opened.tabs?.[0] || (await c.tabs.query({ windowId: opened.id, active: true }))[0];
+        }
+        options.windowId = regular.id;
+        var panel = await c.tabs.create(options);
+        await c.windows.update(regular.id, { focused: true });
+        return panel;
+      }
       if (Number.isInteger(tab?.windowId)) options.windowId = tab.windowId;
       return c.tabs.create(options);
-    })().finally(function () { openingPanels.delete(privateWindow); });
-    openingPanels.set(privateWindow, opening);
-    return opening;
+    })().finally(function () { openingPanel = null; });
+    return openingPanel;
   }
 
   // ---------------------------------------------------------------------------

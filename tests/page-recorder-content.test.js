@@ -19,6 +19,7 @@ const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 function makeElement(attrs, extra) {
   return Object.assign({
     nodeType: 1,
+    tagName: 'INPUT',
     getAttribute(name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; },
     labels: (extra && extra.labels) || []
   }, extra || {});
@@ -80,8 +81,8 @@ function createSandbox(options) {
     connect() {
       const port = {
         posted: [],
-        onMessage: { listeners: [], addListener(fn) { this.listeners.push(fn); } },
-        onDisconnect: { listeners: [], addListener(fn) { this.listeners.push(fn); } },
+        onMessage: portEvent(),
+        onDisconnect: portEvent(),
         postMessage(message) { port.posted.push(JSON.parse(JSON.stringify(message))); log.posted.push(message); },
         disconnect() { port.disconnected = true; },
         deliver(message) { port.onMessage.listeners.forEach((fn) => fn(message)); },
@@ -91,6 +92,13 @@ function createSandbox(options) {
       return port;
     }
   };
+  function portEvent() {
+    return {
+      listeners: [],
+      addListener(fn) { this.listeners.push(fn); },
+      removeListener(fn) { this.listeners = this.listeners.filter(listener => listener !== fn); }
+    };
+  }
   const windowListeners = {};
   // Unref'd timers: the recorder polls the overlay on an interval and the
   // test process must still be able to exit.
@@ -112,7 +120,10 @@ function createSandbox(options) {
       addEventListener() {},
       removeEventListener() {}
     },
-    window: { addEventListener(name, fn) { (windowListeners[name] = windowListeners[name] || []).push(fn); } },
+    window: {
+      addEventListener(name, fn) { (windowListeners[name] = windowListeners[name] || []).push(fn); },
+      removeEventListener(name, fn) { windowListeners[name] = windowListeners[name].filter(listener => listener !== fn); }
+    },
     performance: { timeOrigin: 1_700_000_000_000, now: () => Date.now() - 1_700_000_000_000 + (opts.clockSkew || 0) },
     MutationObserver: class { constructor(cb) { log.activity = cb; } observe() {} disconnect() {} }
   };
@@ -177,6 +188,23 @@ test('masks sensitive fields and keeps ordinary typed text', () => {
   assert.equal(mask({ type: 'text' }, { labels: [{ textContent: 'Security code' }] }), '****** **');
   assert.equal(mask({ type: 'text', name: 'shipping-address' }), 'secret 42');
   assert.equal(mask({ type: 'text', name: 'opinion' }), 'secret 42', 'pin needs token boundaries');
+});
+
+test('masking follows a field’s current inline and computed text security before content scripts load', () => {
+  const { sandbox } = createSandbox();
+  const mask = field => sandbox.__fsbPageRecorder._test.maskInputValue('sample', field);
+  const style = value => ({ getPropertyValue: key => key === '-webkit-text-security' ? value : '' });
+  const input = makeElement({ type: 'text' }, { style: style('disc') });
+  const textarea = makeElement({}, { tagName: 'TEXTAREA' });
+  let css = 'square';
+  sandbox.window.getComputedStyle = field => style(field === textarea ? css : 'none');
+  assert.equal(mask(input), '******');
+  assert.equal(mask(textarea), '******');
+  css = 'none';
+  assert.equal(mask(textarea), 'sample');
+  sandbox.FSB = { isSecretField: field => field === textarea };
+  assert.equal(mask(textarea), '******', 'loaded content scripts supply the shared guard');
+  assert.equal(mask(makeElement({ type: 'text', name: 'paymentPin' })), '******');
 });
 
 test('default patterns stay in sync with the MCP session recorder', () => {
@@ -297,6 +325,21 @@ test('reconnects after a service-worker restart and resends unacked batches', as
   assert.deepEqual(second.filter((m) => m.type === 'batch').map((m) => m.seq), firstBatches.map((m) => m.seq));
 });
 
+test('an out-of-order ACK leaves later batches available for retry until the gap closes', () => {
+  const { log, sandbox } = createSandbox();
+  const port = log.ports[0];
+  port.deliver(startConfig());
+  port.deliver({ type: 'keyframe', force: true });
+  const state = sandbox.__fsbPageRecorder._state;
+  assert.deepEqual([...state.unacked.keys()], [0, 1]);
+  port.deliver({ type: 'ack', seq: 1 });
+  assert.equal(state.lastAckedSeq, -1);
+  assert.deepEqual([...state.unacked.keys()], [0, 1]);
+  port.deliver({ type: 'ack', seq: 0 });
+  assert.equal(state.lastAckedSeq, 1);
+  assert.equal(state.unackedBytes, 0);
+});
+
 test('stops for good when the extension context is gone', async () => {
   const { log, runtime, sandbox } = createSandbox();
   log.ports[0].deliver(startConfig());
@@ -319,6 +362,27 @@ test('re-injection rebinds a running recorder and replaces a stopped one', async
   load();
   assert.notEqual(sandbox.__fsbPageRecorder, first, 'a stopped recorder is replaced');
   assert.equal(log.ports.length, 2);
+});
+
+test('stopping repeatedly on one document releases listeners, timers and recording data after its final flush', () => {
+  const { log, load, sandbox, windowListeners } = createSandbox();
+  for (let i = 0; i < 4; i++) {
+    if (i) load();
+    const state = sandbox.__fsbPageRecorder._state;
+    const port = log.ports[i];
+    port.deliver(startConfig());
+    port.deliver({ type: 'mark', kind: 'action-start' });
+    port.deliver({ type: 'settle', actionId: 'last' });
+    assert.ok(state.actionTimers.size > 0);
+    log.capture.emitMutations([{ op: 'attr', attr: 'title', value: 'last update' }]);
+    port.deliver({ type: 'stop', reason: 'track-ended' });
+    assert.ok(port.posted.some(message => message.type === 'batch' && JSON.stringify(message).includes('last update')));
+    assert.equal(state.actionTimers.size + state.unacked.size + state.pending.length, 0);
+    assert.equal(state.capture, null);
+    assert.equal(state.recorder, null);
+    assert.equal(windowListeners.pagehide.length + windowListeners.pageshow.length, 0);
+    assert.equal(port.onMessage.listeners.length + port.onDisconnect.listeners.length, 0);
+  }
 });
 
 test('leaving the page flushes the open chunk and capture before the document goes', async () => {

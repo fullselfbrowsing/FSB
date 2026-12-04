@@ -3210,6 +3210,23 @@ async function handleGetSessionMessageRoute({ payload }) {
     };
   }
 
+  const outcome = await globalThis.FsbLatticeReplay?.getTerminalReplayOutcome?.(payload.sessionId);
+  if (outcome) {
+    if (payload.format === 'text') {
+      const lines = [
+        `Replay ${outcome.id}`,
+        `Status: ${outcome.status}`,
+        `Started at (Unix ms): ${outcome.startedAt ?? 'unknown'}`,
+        `Finished at (Unix ms): ${outcome.finishedAt ?? 'unknown'}`,
+        `Next step index: ${outcome.nextStep}`,
+        `Recorded actions: ${outcome.actionCount}`
+      ];
+      if (outcome.error) lines.push(`Error: ${outcome.error}`);
+      return { success: true, format: 'text', text: lines.join('\n') };
+    }
+    return { success: true, session: { ...outcome, sessionId: outcome.id, final: true } };
+  }
+
   return {
     success: false,
     errorCode: 'session_not_found',

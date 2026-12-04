@@ -501,6 +501,11 @@ async function run() {
   const cases = [
     ['package', makeSnapshot({ versionParityOk: false, packageVersion: '0.5.2', serverJsonVersion: '0.5.2' }), 'package'],
     ['config', makeSnapshot({ probeNotes: [{ scope: 'config', status: 'error', message: 'config probe failed' }] }), 'config'],
+    ['MCP-only needs no provider', makeSnapshot({ builtInAI: false, extensionConfig: {} }), 'healthy'],
+    ['model required on an AI build', makeSnapshot({ builtInAI: true, extensionConfig: {} }), 'config'],
+    ['older extension needs its model', makeSnapshot({ extensionConfig: {} }), 'config'],
+    ['MCP-only preserves config probe errors', makeSnapshot({ builtInAI: false, probeNotes: [{ scope: 'config', status: 'error', message: 'config probe failed' }] }), 'config'],
+    ['MCP-only checks content-script state', makeSnapshot({ builtInAI: false, extensionConfig: {}, contentScript: { ready: false } }), 'content_script'],
     ['bridge', makeSnapshot({
       bridgeMode: 'relay',
       hubConnected: false,
@@ -569,6 +574,8 @@ async function run() {
   assert(authDoctor.includes('pair --reset'), 'doctor output gives the pairing reset as the next action');
 
   const formattedSnapshot = makeSnapshot();
+  const mcpOnlyStatus = indexModule.formatStatus(makeSnapshot({ builtInAI: false, extensionConfig: {} }));
+  assert(mcpOnlyStatus.includes('Extension mode: MCP-only') && !mcpOnlyStatus.includes('Extension model:'), 'MCP-only status identifies the installed mode');
   const formattedDoctor = indexModule.formatDoctor(formattedSnapshot);
   const formattedJson = JSON.parse(JSON.stringify(formattedSnapshot));
   const formattedRow = formattedJson.adapterDiagnostics[0];

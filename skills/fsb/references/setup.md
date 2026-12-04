@@ -66,7 +66,7 @@ changes. Use wait-for-extension to wait for attachment before starting a task.
 | Layer ID | Printed label | Action |
 |---|---|---|
 | `package` | Package / version parity | Reinstall or rebuild the MCP package whose runtime and metadata disagree. |
-| `config` | Configuration | Set a provider and model in FSB if using autopilot. Manual tools can work while doctor reports this layer. |
+| `config` | Configuration | For a missing model on a build with built-in Autopilot, set a provider and model if you use that feature. On MCP-only Chrome, use the direct browser tools. Older installations may still report the missing model. |
 | `bridge` | Bridge ownership | Keep the local bridge owner running. Check status to see whether this client is its relay. |
 | `auth` | Bridge authorization | Check that the reported extension ID is the intended one. For a stale pairing, run `npx -y fsb-mcp-server@latest pair --reset`, then fully quit and restart the browser and reconnect. |
 | `extension` | Extension attachment | Open the intended profile, enable FSB and wait for attachment. |

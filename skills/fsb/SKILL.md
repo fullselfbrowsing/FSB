@@ -27,9 +27,10 @@ Tool names here are bare (`click`). Hosts add a prefix, such as `mcp__fsb__click
   `npx -y fsb-mcp-server@latest install --<agent>`, and ask the user to restart the agent.
   The user also needs the FSB extension. See [references/setup.md](references/setup.md).
 - Tools fail with "Extension attachment", "Bridge ownership", "Bridge authorization" or
-  "Browser window": run `npx -y fsb-mcp-server@latest doctor` and do its Next action. If
-  doctor says "Configuration", only `run_task` is affected (FSB's own autopilot has no AI
-  model set); ignore it, and if a tool still fails, follow that tool's error.
+  "Browser window": run `npx -y fsb-mcp-server@latest doctor` and follow its Next action.
+  MCP-only Chrome uses the client's model for the entire task. If an older install reports
+  a missing Autopilot model, continue with the direct tools. Configure a provider only for
+  an extension build with built-in Autopilot when the user wants to use it.
 
 ## Fields on manual page actions
 

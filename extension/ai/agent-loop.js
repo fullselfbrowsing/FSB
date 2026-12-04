@@ -2726,6 +2726,7 @@ async function runAgentIteration(sessionId, options) {
             await globalThis.FsbPageRecorderHost.noteActionStart({
               driver: 'autopilot',
               sessionId: sessionId,
+              agentId: actionAgentId,
               tabId: actionOpenerTabId,
               actionId: call.id || null,
               tool: call.name,
@@ -2834,6 +2835,8 @@ async function runAgentIteration(sessionId, options) {
         try {
           globalThis.FsbPageRecorderHost.noteActionEnd({
             tabId: pageRecordingTabId,
+            driver: 'autopilot',
+            sessionId: sessionId,
             actionId: call.id || null,
             tool: call.name,
             success: !(result && result.success === false)

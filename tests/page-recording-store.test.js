@@ -75,6 +75,28 @@ test('appends chunks in order, marks keyframes, and flattens a track', async () 
   assert.equal(backend._state.meta.get('totalBytes').value, after.bytes);
 });
 
+test('retrying a batch across a lost ACK or an upgrade does not charge the budget twice', async () => {
+  const backend = fresh({ maxRecordingBytes: 100 });
+  const row = await store.createRecording({ correlation: 'retry' });
+  const first = { ...chunk('primary', 0, 0, [snapshotEvent(1)]), bytes: 60 };
+  const second = { ...chunk('primary', 0, 1, [mutationEvent(2)]), bytes: 40 };
+  // A pre-checkpoint worker stored a chunk and lost its ACK.
+  await store.appendChunks(row.id, [first]);
+  const batch = seq => ({ trackId: 'primary', segment: 0, seq, lastAckedSeq: -1 });
+  const resumed = await store.appendChunks(row.id, [first], batch(0));
+  assert.equal(resumed.truncated, false);
+  assert.equal(resumed.accepted, 0);
+  await assert.rejects(store.appendChunks(row.id, [second], batch(2)), /sequence gap/);
+  await store.appendChunks(row.id, [second], batch(1));
+  const duplicate = await store.appendChunks(row.id, [second], batch(1));
+  assert.equal(duplicate.accepted, 0);
+  assert.equal(duplicate.truncated, false);
+  const final = await store.getRecording(row.id);
+  assert.equal(final.chunkCount, 2);
+  assert.equal(final.bytes, 100);
+  assert.equal(backend._state.meta.get('totalBytes').value, 100);
+});
+
 test('a preview selects one keyframe and can read it again after other tabs append', async () => {
   fresh();
   const row = await store.createRecording({ correlation: 'preview' });
