@@ -1395,6 +1395,11 @@ textarea.form-input {
    right, each control at the end of its row. Inside a group a toggle is a
    plain row, not a box inside the card. Kept after the .settings-card rules
    that settings-card-select-clipping.test.js reads first.
+   While FSB runs MCP-only, a setting only the built-in AI reads sits inside a
+   fieldset.builtin-ai-off (options.js configureMcpOnlySettings). The fieldset
+   has no box, but it is still the setting's parent and its neighbours'
+   sibling, so every rule here that reaches a card, row or toggle through > or
+   + names the fieldset too (chrome-mcp-only.test.js checks this).
    ========================================== */
 
 .adv-group {
@@ -1413,7 +1418,8 @@ textarea.form-input {
   margin-top: var(--fsb-space-8);
 }
 
-.adv-group > .settings-card {
+.adv-group > .settings-card,
+.adv-group > .builtin-ai-off > .settings-card {
   display: grid;
   grid-template-columns: minmax(0, 17.5rem) minmax(0, 1fr);
   column-gap: var(--fsb-space-8);
@@ -1425,22 +1431,26 @@ textarea.form-input {
   transition: none;
 }
 
-.adv-group > .settings-card + .settings-card {
+.adv-group > :is(.settings-card, .builtin-ai-off) + .settings-card,
+.adv-group > :is(.settings-card, .builtin-ai-off) + .builtin-ai-off > .settings-card {
   border-top: 1px solid var(--border-color);
 }
 
 /* Segments stay flat: the group is the card. */
-.adv-group > .settings-card:hover {
+.adv-group > .settings-card:hover,
+.adv-group > .builtin-ai-off > .settings-card:hover {
   border-color: var(--border-color);
   box-shadow: none;
 }
 
-[data-theme="dark"] .adv-group > .settings-card {
+[data-theme="dark"] .adv-group > .settings-card,
+[data-theme="dark"] .adv-group > .builtin-ai-off > .settings-card {
   background: transparent;
 }
 
 /* Lists and the audit table take the full width under their title. */
-.adv-group > .settings-card--stack {
+.adv-group > .settings-card--stack,
+.adv-group > .builtin-ai-off > .settings-card--stack {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -1476,7 +1486,8 @@ textarea.form-input {
   padding: 0;
 }
 
-.adv-group > .settings-card--stack .settings-card-content {
+.adv-group > .settings-card--stack .settings-card-content,
+.adv-group > .builtin-ai-off > .settings-card--stack .settings-card-content {
   padding-left: calc(var(--dashboard-icon-box-size) + var(--fsb-space-3));
 }
 
@@ -1489,7 +1500,8 @@ textarea.form-input {
 }
 
 .adv-group .setting-item > .setting-label,
-.adv-group .setting-item > .modern-toggle {
+.adv-group .setting-item > .modern-toggle,
+.adv-group .setting-item > .builtin-ai-off > .modern-toggle {
   align-self: stretch;
 }
 
@@ -1584,9 +1596,11 @@ textarea.form-input {
   margin-top: var(--fsb-space-3);
 }
 
-.adv-group .setting-item + .setting-item,
+.adv-group :is(.setting-item, .builtin-ai-off) + .setting-item,
+.adv-group :is(.setting-item, .builtin-ai-off) + .builtin-ai-off > .setting-item,
 .adv-group .settings-card-content > .setting-item + .voice-permission-panel,
-.adv-group .toggle-grid > .modern-toggle + .modern-toggle {
+.adv-group .toggle-grid > :is(.modern-toggle, .builtin-ai-off) + .modern-toggle,
+.adv-group .toggle-grid > :is(.modern-toggle, .builtin-ai-off) + .builtin-ai-off > .modern-toggle {
   margin-top: var(--fsb-space-4);
   padding-top: var(--fsb-space-4);
   border-top: 1px solid var(--border-color);
@@ -1685,7 +1699,8 @@ textarea.form-input {
 }
 
 @media (max-width: 1000px) {
-  .adv-group > .settings-card {
+  .adv-group > .settings-card,
+  .adv-group > .builtin-ai-off > .settings-card {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1695,12 +1710,14 @@ textarea.form-input {
 }
 
 @media (max-width: 640px) {
-  .adv-group > .settings-card {
+  .adv-group > .settings-card,
+  .adv-group > .builtin-ai-off > .settings-card {
     padding: var(--fsb-space-4);
   }
 
   .adv-group .settings-card-content,
-  .adv-group > .settings-card--stack .settings-card-content {
+  .adv-group > .settings-card--stack .settings-card-content,
+  .adv-group > .builtin-ai-off > .settings-card--stack .settings-card-content {
     padding-left: 0;
   }
 
@@ -5872,7 +5889,9 @@ html, body {
 
 /* MCP-only (options.js configureMcpOnlySettings): settings that only the
    built-in AI reads stay visible but disabled. The fieldset keeps the native
-   disabled semantics, and display: contents keeps the card's own layout. */
+   disabled semantics, and display: contents keeps it out of the box tree.
+   Selectors still see it as a parent, so the .adv-group rules that use > or +
+   name it as well (see "Advanced settings: grouped list"). */
 .builtin-ai-off {
   display: contents;
 }

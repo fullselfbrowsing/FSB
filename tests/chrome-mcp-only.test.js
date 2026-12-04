@@ -422,6 +422,29 @@ test('the Control Panel loads the adapter, hides API Configuration and greys out
   assert.ok(options.includes("port = chrome.runtime.connect({ name: 'fsb-card-approval' });"));
 });
 
+test('a greyed-out setting keeps its row in the grouped Advanced layout', () => {
+  // configureMcpOnlySettings moves each [data-builtin-ai] group into a
+  // fieldset. display: contents drops the fieldset's box, but selectors still
+  // see it as the group's parent and its neighbours' sibling. A rule that
+  // reaches a card, row or toggle through > or + must also reach it through
+  // the fieldset, or that setting loses its layout (the Voice Input card did).
+  const css = source('ui/options.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const reach = /[>+]\s*\.(settings-card|setting-item|modern-toggle)(--[\w-]+)?(?![\w-])/;
+  let checked = 0;
+  for (const [, list] of css.matchAll(/([^{}]+)\{/g)) {
+    if (!list.includes('.adv-group')) continue;
+    const selectors = list.split(',').map(selector => selector.trim().replace(/\s+/g, ' '));
+    for (const selector of selectors) {
+      const hit = reach.exec(selector);
+      if (!hit) continue;
+      checked += 1;
+      const twin = `.builtin-ai-off > .${hit[1]}${hit[2] || ''}`;
+      assert.ok(selectors.some(other => other.includes(twin)), `${selector} needs a twin naming ${twin}`);
+    }
+  }
+  assert.ok(checked >= 8, `checked ${checked} selectors`);
+});
+
 test('the Control Panel swaps the side panel and autopilot copy, in the chosen language', () => {
   const ctx = context();
   evaluate(ctx, 'utils/ui-locale.js');
