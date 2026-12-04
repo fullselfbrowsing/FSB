@@ -10,7 +10,8 @@
  *
  * Part 1, the built-runtime contract:
  * - tool shape: exactly one `settings` tool, its short description, its
- *   host-safe inputSchema and no annotations (SC1, D-03, D-04)
+ *   host-safe inputSchema, and the title and hints every tool now carries
+ *   (SC1, D-03; mcp/src/tools/annotations.ts)
  * - fsb://config is still listed and reading it still sends exactly one
  *   mcp:get-config request (D-21). The rest of the MCP surface is guarded
  *   where it lives: the registry hash (capability-mcp-surface), the prompt
@@ -348,7 +349,12 @@ async function partContract() {
       check(properties.key && properties.key.type === 'string' && properties.value && properties.value.type === 'string',
         'both parameters are plain type string');
       check(!JSON.stringify(schema).includes('maxLength'), 'the schema carries no maxLength');
-      check(tool.annotations === undefined, 'settings carries no annotations');
+      // Every tool carries a title and hints since 0.95.0 (Claude directory policy
+      // 5.E). settings can change any writable setting, so hosts may ask first.
+      const hints = tool.annotations || {};
+      check(tool.title === 'FSB Settings' && hints.title === 'FSB Settings', 'settings is titled FSB Settings');
+      check(hints.readOnlyHint === false && hints.destructiveHint === true && hints.idempotentHint === false
+        && hints.openWorldHint === false, 'settings is annotated as a destructive, closed-world write');
 
       const offenders = tools.filter((candidate) => usesUnionOrTypeArray(candidate.inputSchema)).map((candidate) => candidate.name);
       checkDeep(offenders, [], 'no tool in tools/list uses anyOf or a type array');
