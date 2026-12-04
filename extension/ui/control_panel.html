@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-i18n="copy_7ec33c22aa">FSB - Control Panel</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" integrity="sha512-Kc323vGBEqzTmouAECnVceyQqyqdsSiqLQISBL29aUW4U/M7pSPA/gEUZQqv1cwx4OnYxTxve5UMg5GT6L4JJg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="../assets/onboarding/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="../shared/fsb-ui-core.css">
   <link rel="stylesheet" href="options.css">
   <!-- Load platform capabilities before the UI initializes. -->
@@ -893,7 +893,7 @@
             <p data-i18n="panel_2f6e353e7d">Past sessions, their recordings, and what FSB learned from them</p>
           </div>
 
-          <!-- Session History: Autopilot and MCP sessions; rows with a page recording get a Watch button -->
+          <!-- Session History: Autopilot and MCP sessions, with previews for saved recordings. -->
           <div class="session-history-section">
             <div class="section-header">
               <h3 data-i18n="panel_edeead3f19">Session History</h3>
@@ -2093,6 +2093,10 @@
   <script src="providers-panel.js"></script>
   <script src="voice-input-settings.js"></script>
   <script src="../utils/mcp-session-export-port.js"></script>
+  <script src="../utils/page-recording-store.js"></script>
+  <script src="../dist/ui/recording-player-kit.js"></script>
+  <script src="recording-player-lib.js"></script>
+  <script src="recording-preview.js"></script>
   <script src="options.js"></script>
   <script src="ui-locale-page.js"></script>
   <!--

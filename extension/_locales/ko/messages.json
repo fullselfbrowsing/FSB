@@ -5568,5 +5568,32 @@
   },
   "toolbar_opens_control_panel": {
     "message": "브라우저 도구 모음에서 FSB를 클릭하면 제어판이 열립니다."
+  },
+  "panel_4cb5690841": {
+    "message": "녹화 일시 $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "길이 $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "크기 $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
   }
 }

@@ -3802,6 +3802,8 @@ let currentViewingSession = null;
 // Session replay state
 let currentReplayData = null;
 let currentStepIndex = 0;
+let sessionListLoadVersion = 0;
+let sessionRecordingPreviews;
 
 function journalDescriptorPreview(descriptor) {
   if (!descriptor || typeof descriptor !== 'object') return null;
@@ -3939,6 +3941,7 @@ function initializeSessionHistory() {
   // Event delegation on session list for all item/button clicks
   const sessionList = document.getElementById('sessionList');
   if (sessionList) {
+    globalThis.fsbUiLocale?.onChange(() => relabelSessionRecordingMetadata(sessionList));
     sessionList.addEventListener('click', (e) => {
       const actionBtn = e.target.closest('.session-action-btn');
       const sessionItem = e.target.closest('.session-item');
@@ -3962,21 +3965,118 @@ function initializeSessionHistory() {
   loadSessionList();
 }
 
+async function loadSessionRecordings(index) {
+  const store = globalThis.FsbPageRecordingStore;
+  const lib = globalThis.FsbRecordingPlayerLib;
+  if (store && lib) {
+    try {
+      const rows = lib.newestPerSession(await store.listRecordings());
+      return new Map(Array.from(rows, ([sessionId, row]) => {
+        const live = row.status === store.STATUS_RECORDING;
+        return [sessionId, {
+          id: row.id,
+          startedAt: row.startedAt,
+          durationMs: live ? null : lib.recordingDuration(row),
+          bytes: row.bytes,
+          live
+        }];
+      }));
+    } catch (_error) {
+      // The mirrored index can still identify recordings if IndexedDB is unavailable.
+    }
+  }
+
+  const recordings = new Map();
+  for (const [sessionId, summary] of Object.entries(index || {})) {
+    if (typeof summary?.recordingId !== 'string' || !summary.recordingId) continue;
+    recordings.set(sessionId, {
+      id: summary.recordingId,
+      startedAt: summary.startedAt,
+      durationMs: summary.durationMs,
+      live: summary.state === 'recording'
+    });
+  }
+  return recordings;
+}
+
+function sessionRecordingDate(timestamp, language) {
+  if (!Number.isFinite(timestamp)) return '';
+  const date = new Date(timestamp);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' }).format(date)
+    : '';
+}
+
+function renderSessionRecordingMetadata(recording) {
+  const lib = globalThis.FsbRecordingPlayerLib;
+  const language = globalThis.fsbUiLocale?.current();
+  const when = sessionRecordingDate(recording.startedAt, language);
+  const size = lib && Number.isFinite(recording.bytes) && recording.bytes >= 0
+    ? lib.formatSize(recording.bytes, language) : '';
+  const duration = recording.live ? fsbUiHtml('Recording')
+    : lib && Number.isFinite(recording.durationMs)
+      ? fsbUiHtml('Duration $DURATION$', { duration: lib.clock(recording.durationMs) }) : '';
+
+  return `
+    ${when ? `<span><i class="fas fa-clock" aria-hidden="true"></i><span data-recording-started-at="${recording.startedAt}">${fsbUiHtml('Recorded $WHEN$', { when })}</span></span>` : ''}
+    ${duration ? `<span><i class="fas fa-hourglass-half" aria-hidden="true"></i>${duration}</span>` : ''}
+    ${size ? `<span><i class="fas fa-database" aria-hidden="true"></i><span data-recording-bytes="${recording.bytes}">${fsbUiHtml('Size $SIZE$', { size })}</span></span>` : ''}
+  `;
+}
+
+function relabelSessionRecordingMetadata(sessionList) {
+  const language = globalThis.fsbUiLocale?.current();
+  const lib = globalThis.FsbRecordingPlayerLib;
+  for (const node of sessionList.querySelectorAll('[data-recording-started-at]')) {
+    const when = sessionRecordingDate(Number(node.dataset.recordingStartedAt), language);
+    node.innerHTML = fsbUiHtml('Recorded $WHEN$', { when });
+  }
+  if (!lib) return;
+  for (const node of sessionList.querySelectorAll('[data-recording-bytes]')) {
+    const size = lib.formatSize(Number(node.dataset.recordingBytes), language);
+    node.innerHTML = fsbUiHtml('Size $SIZE$', { size });
+  }
+}
+
+function observeSessionRecordingPreviews(sessionList) {
+  const factory = globalThis.FsbRecordingPreview;
+  const store = globalThis.FsbPageRecordingStore;
+  const kit = globalThis.FsbRecordingPlayerKit;
+  if (!factory || !store || !kit) return;
+  const posters = sessionList.querySelectorAll('.session-recording-preview');
+  if (!posters.length) return;
+
+  try {
+    sessionRecordingPreviews ||= factory.create({ store, kit });
+    for (const poster of posters) {
+      sessionRecordingPreviews.observe({
+        id: poster.dataset.recordingId,
+        poster,
+        mirror: poster.querySelector('.session-recording-mirror')
+      });
+    }
+  } catch (_error) {
+    // History and Watch still work if the thumbnail renderer cannot initialize.
+    sessionRecordingPreviews?.clear();
+    sessionRecordingPreviews = null;
+  }
+}
+
 /**
  * Load and display the list of saved sessions
  */
 async function loadSessionList() {
   const sessionList = document.getElementById('sessionList');
   if (!sessionList) return;
+  const loadVersion = ++sessionListLoadVersion;
 
   try {
-    // Get the session index, and the page-recording index for Watch buttons
     const stored = await chrome.storage.local.get(['fsbSessionIndex', 'fsbPageRecordingIndex']);
-    const sessions = stored.fsbSessionIndex || [];
-    const recordings = stored.fsbPageRecordingIndex && typeof stored.fsbPageRecordingIndex === 'object'
-      ? stored.fsbPageRecordingIndex
-      : {};
-    const hasRecording = (sessionId) => Object.prototype.hasOwnProperty.call(recordings, sessionId);
+    if (loadVersion !== sessionListLoadVersion) return;
+    const sessions = Array.isArray(stored.fsbSessionIndex) ? stored.fsbSessionIndex : [];
+    const recordings = sessions.length ? await loadSessionRecordings(stored.fsbPageRecordingIndex) : new Map();
+    if (loadVersion !== sessionListLoadVersion) return;
+    sessionRecordingPreviews?.clear();
 
     if (sessions.length === 0) {
       sessionList.innerHTML = `
@@ -3988,15 +4088,24 @@ async function loadSessionList() {
       return;
     }
 
-    // Render session items (using data-action attributes, no inline onclick)
-    sessionList.innerHTML = sessions.map(session => `
-      <div class="session-item" data-session-id="${session.id}" data-storage-backend="${session.storageBackend === 'journal-v2' ? 'journal-v2' : 'legacy-v1'}">
+    sessionList.innerHTML = sessions.map(session => {
+      const recording = recordings.get(session.id);
+      return `
+      <div class="session-item${recording ? ' session-item--recorded' : ''}" data-session-id="${fsbUiEscape(session.id)}" data-storage-backend="${session.storageBackend === 'journal-v2' ? 'journal-v2' : 'legacy-v1'}">
+        ${recording ? `<div class="session-recording-preview" data-recording-id="${fsbUiEscape(recording.id)}">
+          <span class="session-recording-mirror" inert aria-hidden="true"></span>
+          <button type="button" class="session-action-btn watch session-recording-play" data-action="watch" ${fsbUiTitle('Watch session')}>
+            <i class="fas fa-play" aria-hidden="true"></i>
+            <span class="visually-hidden">${fsbUiHtml('Watch session')}</span>
+          </button>
+        </div>` : ''}
         <div class="session-item-info">
           <div class="session-item-task">${session.task ? escapeHtml(session.task) : fsbUiHtml('Unknown task')}</div>
-          <div class="session-item-meta">
-            <span><i class="fas fa-clock"></i> ${formatSessionDate(session.startTime)}</span>
+          <div class="session-item-meta${recording ? ' session-recording-meta' : ''}">
+            ${recording ? renderSessionRecordingMetadata(recording)
+              : `<span><i class="fas fa-clock"></i> ${formatSessionDate(session.startTime)}</span>`}
             <span><i class="fas fa-play-circle"></i> ${fsbUiHtml('$COUNT$ actions', { count: session.actionCount || 0 })}</span>
-            <span><i class="fas fa-hourglass-half"></i> ${formatSessionDuration(session.startTime, session.endTime)}</span>
+            ${recording ? '' : `<span><i class="fas fa-hourglass-half"></i> ${formatSessionDuration(session.startTime, session.endTime)}</span>`}
             ${session.mode === 'mcp-agent'
               ? `<span class="session-source-badge mcp">MCP · ${escapeHtml(session.mcpClient || 'Agent')}</span>`
               : `<span class="session-source-badge">${fsbUiHtml('Autopilot')}</span>`}
@@ -4006,9 +4115,6 @@ async function loadSessionList() {
           <span class="session-status-badge ${session.status}">${session.status}</span>
         </div>
         <div class="session-item-actions">
-          ${hasRecording(session.id) ? `<button class="session-action-btn watch" data-action="watch" ${fsbUiTitle('Watch session')}>
-            <i class="fas fa-play"></i>
-          </button>` : ''}
           <button class="session-action-btn view" data-action="view" ${fsbUiTitle('View logs')}>
             <i class="fas fa-eye"></i>
           </button>
@@ -4020,11 +4126,16 @@ async function loadSessionList() {
           </button>
         </div>
       </div>
-    `).join('');
+      `;
+    }).join('');
+
+    observeSessionRecordingPreviews(sessionList);
 
     addLog('info', `Loaded ${sessions.length} sessions`);
 
   } catch (error) {
+    if (loadVersion !== sessionListLoadVersion) return;
+    sessionRecordingPreviews?.clear();
     console.error('Failed to load session list:', error);
     sessionList.innerHTML = `
       <div class="session-empty-state">
@@ -4038,7 +4149,7 @@ async function loadSessionList() {
 // Look-only playback of a session's page recording opens in its own tab, in
 // the same player the side panel's History view opens.
 function openRecordingPlayer(sessionId) {
-  const url = chrome.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(sessionId));
+  const url = chrome.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(sessionId) + '&autoplay=1');
   chrome.tabs.create({ url, active: true });
 }
 

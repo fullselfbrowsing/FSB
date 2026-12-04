@@ -2575,6 +2575,70 @@ textarea.form-input {
   margin-bottom: 0;
 }
 
+.session-item--recorded {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto auto;
+  gap: var(--fsb-space-3);
+}
+
+.session-recording-preview {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-height: 44px;
+  border-radius: var(--fsb-radius-sm);
+  background: var(--fsb-surface-muted);
+}
+
+.session-recording-mirror {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  isolation: isolate;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+.session-recording-preview.has-preview .session-recording-mirror {
+  visibility: visible;
+}
+
+.session-recording-mirror iframe {
+  border: 0;
+}
+
+.session-recording-preview .session-recording-play {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 1px solid var(--fsb-border-subtle);
+  border-radius: inherit;
+  background: transparent;
+  color: var(--fsb-on-primary);
+  transition: none;
+}
+
+.session-recording-play > i {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--fsb-surface-ink);
+  font-size: 11px;
+}
+
+.session-recording-preview .session-recording-play:hover {
+  background: var(--fsb-primary-faint);
+  color: var(--fsb-on-primary);
+}
+
+.session-recording-preview .session-recording-play:focus-visible {
+  outline: 2px solid var(--fsb-primary);
+  outline-offset: 1px;
+  box-shadow: var(--fsb-focus-ring);
+}
+
 .session-item-info {
   flex: 1;
   min-width: 0;
@@ -2600,6 +2664,18 @@ textarea.form-input {
   display: flex;
   align-items: center;
   gap: var(--space-xs);
+}
+
+.session-recording-meta {
+  flex-wrap: wrap;
+  column-gap: var(--fsb-space-3);
+  row-gap: var(--fsb-space-1);
+  color: var(--fsb-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.session-recording-meta > span {
+  min-width: 0;
 }
 
 .session-item-status {
@@ -2648,6 +2724,10 @@ textarea.form-input {
   transition: opacity var(--transition-fast);
 }
 
+.session-item--recorded :is(.session-item-actions, .session-item-status) {
+  margin-left: 0;
+}
+
 /* The row buttons also show while one has keyboard focus. */
 .session-item:hover .session-item-actions,
 .session-item:focus-within .session-item-actions {
@@ -2679,11 +2759,6 @@ textarea.form-input {
   background: var(--error-light);
   border-color: var(--error-color);
   color: var(--error-color);
-}
-
-.session-action-btn.watch:hover {
-  background: var(--primary-light);
-  color: var(--primary-color);
 }
 
 .session-action-btn:focus-visible {
@@ -3059,6 +3134,17 @@ textarea.form-input {
     opacity: 1;
   }
 
+  .session-item--recorded {
+    grid-template-columns: minmax(44px, min(112px, 40%)) minmax(0, 1fr);
+    gap: var(--fsb-space-2);
+    align-items: start;
+  }
+
+  .session-item--recorded .session-item-actions {
+    justify-self: end;
+    flex-wrap: wrap;
+  }
+
   .session-detail-header {
     flex-direction: column;
     gap: var(--space-md);
@@ -3067,6 +3153,25 @@ textarea.form-input {
 
   .session-detail-meta {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .session-item--recorded .session-item-actions {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-item--recorded,
+  .session-item--recorded .session-item-actions,
+  .session-item--recorded .session-action-btn {
+    transition: none;
+  }
+
+  .session-item--recorded + .session-detail-wrapper {
+    animation: none;
   }
 }
 

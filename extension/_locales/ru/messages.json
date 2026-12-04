@@ -5568,5 +5568,32 @@
   },
   "toolbar_opens_control_panel": {
     "message": "Нажмите на FSB на панели инструментов браузера, чтобы открыть панель управления."
+  },
+  "panel_4cb5690841": {
+    "message": "Записано $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "Длительность $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "Размер $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
   }
 }

@@ -15,6 +15,7 @@ const root = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 const html = read('extension/ui/recording-player.html');
 const pageJs = read('extension/ui/recording-player.js');
+const previewJs = read('extension/ui/recording-preview.js');
 const libJs = read('extension/ui/recording-player-lib.js');
 const lib = require('../extension/ui/recording-player-lib.js');
 const overlaysJs = read('extension/ui/recording-player-overlays.js');
@@ -34,12 +35,13 @@ function pageHandler(name, context) {
   return vm.runInNewContext('(' + source + ')', context);
 }
 
-test('loads locale, store, player kit and metadata helpers before the page script', () => {
+test('loads locale, store, player kit, previews and metadata before the page script', () => {
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
   assert.deepEqual(scripts.map((m) => (m[1].match(/src="([^"]+)"/) || [])[1]), [
     '../utils/ui-locale.js',
     '../utils/page-recording-store.js',
     '../dist/ui/recording-player-kit.js',
+    'recording-preview.js',
     'recording-player-lib.js',
     'recording-player-overlays.js',
     'recording-player.js'
@@ -144,6 +146,7 @@ test('the rail links the newest playable recording for each other session', () =
   ];
   const history = new Map(['current', 'a', 'b'].map(id => [id, { id }]));
   assert.deepEqual(lib.pickSessions(rows, history, 'current').map(r => r.id), ['second', 'new', 'live']);
+  assert.equal(lib.newestPerSession(rows).get('a').id, 'new');
   assert.equal(lib.pickRecordingFor(rows, 'a').id, 'new');
   assert.equal(lib.pickRecordingFor(rows, 'missing'), null);
 });
@@ -246,47 +249,156 @@ test('posters and controls work offline and every new label is translated', () =
   }
 });
 
-test('thumbnail preparation is serial, offline and preserves a chosen frame when released', async () => {
+test('both thumbnail surfaces use a serial, offline renderer that cleans up and preserves the frame key', async () => {
+  let intersect;
   let finishSeek;
   const loaded = [];
   const scrolls = [];
-  let destroyed = 0;
+  const destroyed = [];
+  const observed = new Set();
+  const paused = [];
+  const timeouts = new Set();
   const iframe = {
     contentWindow: { scrollTo: ({ left, top }) => scrolls.push([left, top]) },
-    contentDocument: { getAnimations: () => [], querySelectorAll: () => [] }
+    contentDocument: {
+      getAnimations: () => [{ pause: () => paused.push('animation') }],
+      querySelectorAll: () => [{ pause: () => paused.push('media') }]
+    }
   };
   const key = ['a', 'second', 1, 2];
   const event = { t: 500, type: 'ext:dom-snapshot', payload: { html: '<p>frame</p>', scrollX: 20, scrollY: 140 } };
   const context = vm.createContext({
-    previewQueue: new Set(), preparingPreview: false, PREVIEW_LOAD_TIMEOUT_MS: 3000, setTimeout, clearTimeout,
-    store: { async readPreviewFrame(id, cached) { loaded.push([id, cached]); return id === 'a' ? { key, event } : null; } },
-    kit: { createPlayer({ recording, inert, loadAssets }) {
+    IntersectionObserver: class {
+      constructor(callback) { intersect = callback; }
+      observe(poster) { observed.add(poster); }
+      unobserve(poster) { observed.delete(poster); }
+    },
+    setTimeout(callback, delay, value) {
+      const expire = () => callback(value);
+      timeouts.add(expire);
+      return expire;
+    },
+    clearTimeout(expire) { timeouts.delete(expire); }
+  });
+  vm.runInContext(previewJs, context);
+  const controller = context.FsbRecordingPreview.create({
+    store: { async readPreviewFrame(id, cached) {
+      loaded.push([id, cached]);
+      if (id === 'unreadable') throw new Error('Unavailable');
+      return id === 'missing' ? null : { key, event };
+    } },
+    kit: { createPlayer({ container, recording, inert, loadAssets }) {
       assert.equal(recording.length, 1);
       assert.equal(recording[0], event);
       assert.equal(inert, true);
       assert.equal(loadAssets, false);
       return {
-        seek: () => new Promise(resolve => { finishSeek = resolve; }),
-        destroy: () => { destroyed++; }
+        seek: (position) => {
+          assert.equal(position, 0);
+          if (container.id === 'broken') return new Promise(() => {});
+          return new Promise(resolve => { finishSeek = resolve; });
+        },
+        destroy: () => destroyed.push(container.id)
       };
     } }
   });
-  vm.runInContext(pageJs.slice(pageJs.indexOf('  function releasePreview('), pageJs.indexOf('  function createSessionCard(')), context);
-  const card = { id: 'a', nearby: true, mirror: { querySelector: () => iframe }, poster: { classList: { add() {}, remove() {} } } };
-  const missing = { ...card, id: 'b' };
-  context.previewQueue.add(card);
-  context.previewQueue.add(missing);
-  const ready = context.preparePreviews();
-  await new Promise(resolve => setImmediate(resolve));
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  function makeCard(id) {
+    const attrs = new Map();
+    const classes = new Set();
+    return {
+      id, attrs, classes,
+      mirror: { id, querySelector: () => iframe, setAttribute: (name, value) => attrs.set(name, value) },
+      poster: { classList: { add: name => classes.add(name), remove: name => classes.delete(name) } }
+    };
+  }
+  const card = makeCard('a');
+  const broken = makeCard('broken');
+  const missing = makeCard('missing');
+  const unreadable = makeCard('unreadable');
+  const cards = [card, broken, missing, unreadable];
+  cards.forEach(controller.observe);
+  assert.equal(observed.size, cards.length);
+  assert.equal(card.mirror.inert, true);
+  assert.equal(card.attrs.get('aria-hidden'), 'true');
+  assert.deepEqual(loaded, [], 'observing a card does not read the recording');
+  intersect(cards.map(({ poster }) => ({ target: poster, isIntersecting: true })));
+  await settle();
   assert.deepEqual(loaded, [['a', undefined]]);
   finishSeek();
-  await ready;
-  assert.deepEqual(loaded, [['a', undefined], ['b', undefined]]);
+  await settle();
+  assert.deepEqual(loaded, [['a', undefined], ['broken', undefined]]);
   assert.deepEqual(scrolls, [[20, 140]]);
-  context.releasePreview(card);
-  assert.equal(destroyed, 1);
-  assert.equal(card.player, null);
-  assert.deepEqual(card.frameKey, key);
+  assert.deepEqual(paused, ['animation', 'media']);
+  assert.equal(card.classes.has('has-preview'), true);
+  for (const expire of timeouts) expire();
+  await settle();
+  assert.deepEqual(loaded, [['a', undefined], ['broken', undefined], ['missing', undefined], ['unreadable', undefined]]);
+  assert.deepEqual(destroyed, ['broken']);
+  for (const failed of [broken, missing, unreadable]) assert.equal(failed.classes.has('has-preview'), false);
+  intersect([{ target: card.poster, isIntersecting: false }]);
+  assert.deepEqual(destroyed, ['broken', 'a']);
+  assert.equal(card.classes.has('has-preview'), false);
+  intersect([{ target: card.poster, isIntersecting: true }]);
+  await settle();
+  assert.deepEqual(loaded.at(-1), ['a', key]);
+  controller.clear();
+  finishSeek();
+  await settle();
+  assert.equal(observed.size, 0);
+  assert.equal(card.classes.has('has-preview'), false);
+  assert.deepEqual(destroyed, ['broken', 'a', 'a']);
+  assert.equal(timeouts.size, 0);
+});
+
+test('replay starts only when autoplay=1 and the initial frame is ready', async () => {
+  const startRoute = pageJs.indexOf('  var route = ');
+  const route = pageJs.slice(startRoute, pageJs.indexOf('\n\n', startRoute));
+  const startLoad = pageJs.indexOf('  async function load()');
+  const load = pageJs.slice(startLoad, pageJs.indexOf('\n  }\n', startLoad) + 4);
+  for (const [query, duration, plays] of [
+    ['', 1000, false], ['&autoplay=0', 1000, false], ['&autoplay=true', 1000, false],
+    ['&autoplay=1', 0, false], ['&autoplay=1', 1000, true]
+  ]) {
+    const order = [];
+    let ready;
+    const recording = { id: 'r1', historySessionId: 's1', status: 'finished', tracks: { t1: {} }, chunkCount: 1 };
+    const context = vm.createContext({
+      URLSearchParams,
+      location: { search: '?session=s1' + query },
+      kit: { STREAM: { SNAPSHOT: 'snapshot' } },
+      store: {
+        async readMarkers() { return []; },
+        async readTrackEvents() { return [{ t: 10, type: 'snapshot', payload: { html: '<p>Frame</p>' } }, { t: 10 + duration }]; }
+      },
+      lib,
+      overlays: null,
+      watchCatalog() {},
+      async refreshCatalog() { return [recording]; },
+      model: {},
+      els: { empty: { hidden: false } },
+      say() {},
+      buildMarkers() {},
+      createPlayers() { order.push('players'); },
+      seekTo(at) {
+        assert.equal(at, 0);
+        order.push('seek');
+        return new Promise(resolve => { ready = resolve; });
+      },
+      togglePlay() { order.push('play'); },
+      buildTabs() {},
+      enableControls() { order.push('controls'); }
+    });
+    vm.runInContext(route + '\n' + load, context);
+    const loading = context.load();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(order, ['players', 'seek']);
+    assert.equal(context.els.empty.hidden, false);
+    ready();
+    await loading;
+    assert.deepEqual(order, plays ? ['players', 'seek', 'play', 'controls'] : ['players', 'seek', 'controls']);
+    assert.equal(context.els.empty.hidden, true);
+  }
 });
 
 test('MCP expiry follows the earlier recording or history cutoff, including older ISO timestamps', () => {

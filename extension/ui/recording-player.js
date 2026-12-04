@@ -11,6 +11,7 @@
  * them. The "Load page images" switch is hidden, so images always load.
  *
  * Route: ui/recording-player.html?session=<history session id>
+ * Append &autoplay=1 to start playback as soon as the initial frame loads.
  */
 (function () {
   'use strict';
@@ -19,6 +20,7 @@
   var lib = globalThis.FsbRecordingPlayerLib;
   var overlays = globalThis.FsbRecordingPlayerOverlays;
   var store = globalThis.FsbPageRecordingStore;
+  var previews = globalThis.FsbRecordingPreview.create({ store: store, kit: kit });
   var locale = globalThis.fsbUiLocale;
   var storage = globalThis.chrome?.storage;
 
@@ -30,8 +32,9 @@
   var SEEK_STEP_MS = 5000;
   var ACTION_LEAD_MS = 300;
   var RAIL_PAGE_SIZE = 20;
-  var PREVIEW_LOAD_TIMEOUT_MS = 3000;
-  var sessionId = new URLSearchParams(location.search).get('session') || '';
+  var route = new URLSearchParams(location.search);
+  var sessionId = route.get('session') || '';
+  var autoplay = route.get('autoplay') === '1';
 
   // English source -> catalog key (copy_ + first 10 hex of sha256(english)).
   var COPY = {
@@ -116,9 +119,6 @@
   var refreshTimer;
   var railLimit = RAIL_PAGE_SIZE;
   var sessionCards = new Map();
-  var previewQueue = new Set();
-  var previewObserver;
-  var preparingPreview = false;
   var focusBeforeFullscreen = null;
   var fullscreenPending = false;
   var idleTimer;
@@ -191,76 +191,18 @@
     return el;
   }
 
-  function releasePreview(card) {
-    previewQueue.delete(card);
-    if (card.player) card.player.destroy();
-    card.player = null;
-    card.poster.classList.remove('has-preview');
-  }
-
-  async function preparePreviews() {
-    if (preparingPreview) return;
-    preparingPreview = true;
-    try {
-      while (previewQueue.size) {
-        const card = previewQueue.values().next().value;
-        previewQueue.delete(card);
-        if (card.player) continue;
-        var timeout;
-        try {
-          var frame = await store.readPreviewFrame(card.id, card.frameKey);
-          if (!frame) continue;
-          card.frameKey = frame.key;
-          if (!card.nearby) continue;
-          var player = kit.createPlayer({
-            container: card.mirror, recording: [frame.event], inert: true, loadAssets: false
-          });
-          card.player = player;
-          // A broken mirror must not block the remaining visible cards.
-          timeout = setTimeout(() => releasePreview(card), PREVIEW_LOAD_TIMEOUT_MS);
-          await player.seek(0);
-          if (card.player !== player) continue;
-          var iframe = card.mirror.querySelector('iframe');
-          // The viewer unhides its iframe after its initial scroll attempt.
-          iframe.contentWindow.scrollTo({
-            left: frame.event.payload.scrollX || 0, top: frame.event.payload.scrollY || 0, behavior: 'instant'
-          });
-          iframe.contentDocument.getAnimations().forEach(animation => animation.pause());
-          iframe.contentDocument.querySelectorAll('video, audio').forEach(media => media.pause());
-          card.poster.classList.add('has-preview');
-        } catch (_error) {
-          releasePreview(card);
-        } finally {
-          clearTimeout(timeout);
-        }
-      }
-    } finally {
-      preparingPreview = false;
-    }
-  }
-
-  function queuePreview(card) {
-    if (card.nearby && !card.player) {
-      previewQueue.add(card);
-      void preparePreviews();
-    }
-  }
-
   function createSessionCard(row) {
     var root = document.createElement('div');
     root.className = 'rp-session';
     var link = document.createElement('a');
     link.className = 'rp-session-title';
     var poster = span('rp-poster');
-    poster.dataset.recording = row.id;
     var globe = span('fa-solid fa-globe');
     globe.setAttribute('aria-hidden', 'true');
     var posterSite = span('rp-poster-site');
     posterSite.setAttribute('aria-hidden', 'true');
     posterSite.translate = false;
     var mirror = span('rp-preview');
-    mirror.inert = true;
-    mirror.setAttribute('aria-hidden', 'true');
     var duration = span('rp-duration');
     var cut = span('rp-cut fa-solid fa-scissors');
     cut.setAttribute('role', 'img');
@@ -305,7 +247,7 @@
     }
     if (card.chunkCount !== row.chunkCount) {
       card.chunkCount = row.chunkCount;
-      queuePreview(card);
+      previews.refresh(card);
     }
   }
 
@@ -315,9 +257,7 @@
     var ids = new Set(visible.map(row => row.id));
     sessionCards.forEach(function (card, id) {
       if (ids.has(id)) return;
-      previewObserver.unobserve(card.poster);
-      card.nearby = false;
-      releasePreview(card);
+      previews.unobserve(card);
       card.root.remove();
       sessionCards.delete(id);
     });
@@ -327,7 +267,7 @@
       if (!card) {
         card = createSessionCard(row);
         sessionCards.set(row.id, card);
-        previewObserver.observe(card.poster);
+        previews.observe(card);
       }
       if (card.root !== next) {
         if (card.root.isConnected && els.sessions.moveBefore) {
@@ -335,10 +275,10 @@
         } else {
           // insertBefore reloads a connected iframe on older browsers.
           var restoreFocus = document.activeElement === card.link;
-          if (card.root.isConnected) releasePreview(card);
+          if (card.root.isConnected) previews.release(card);
           els.sessions.insertBefore(card.root, next);
           if (restoreFocus) card.link.focus({ preventScroll: true });
-          queuePreview(card);
+          previews.refresh(card);
         }
       }
       next = card.root.nextElementSibling;
@@ -385,15 +325,6 @@
   }
 
   function watchCatalog() {
-    previewObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var card = sessionCards.get(entry.target.dataset.recording);
-        if (card?.poster !== entry.target) return;
-        card.nearby = entry.isIntersecting;
-        if (card.nearby) queuePreview(card);
-        else releasePreview(card);
-      });
-    }, { rootMargin: '80px 0px' });
     els.more.addEventListener('click', function () {
       var firstNew = railLimit;
       railLimit += RAIL_PAGE_SIZE;
@@ -468,12 +399,13 @@
       track.origin = nav && nav.data ? lib.originOf(nav.data.url) : '';
     });
     model.tracks = tracks;
-    els.empty.hidden = true;
-    buildTabs();
     buildMarkers();
     createPlayers();
-    enableControls();
     await seekTo(0);
+    els.empty.hidden = true;
+    if (autoplay && model.duration > 0) await togglePlay();
+    buildTabs();
+    enableControls();
   }
 
   // ---------------------------------------------------------------------------
