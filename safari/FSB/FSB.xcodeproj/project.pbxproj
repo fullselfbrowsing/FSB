@@ -48,6 +48,8 @@
 		2AB6ADA130383AD4003322C0 /* GrantedRoots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9730383AD4003322C0 /* GrantedRoots.swift */; };
 		2AB6ADA230383AD4003322C0 /* MCPSocketSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9830383AD4003322C0 /* MCPSocketSession.swift */; };
 		2AB6ADA330383AD4003322C0 /* NativeFraming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB6AD9930383AD4003322C0 /* NativeFraming.swift */; };
+		F17100000000000000000004 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F17100000000000000000003 /* PrivacyInfo.xcprivacy */; };
+		F17100000000000000000005 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F17100000000000000000003 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -114,6 +116,7 @@
 		2AB6AD9730383AD4003322C0 /* GrantedRoots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrantedRoots.swift; sourceTree = "<group>"; };
 		2AB6AD9830383AD4003322C0 /* MCPSocketSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MCPSocketSession.swift; sourceTree = "<group>"; };
 		2AB6AD9930383AD4003322C0 /* NativeFraming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeFraming.swift; sourceTree = "<group>"; };
+		F17100000000000000000003 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		2AB6ADA530383AD4003322C0 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Version.xcconfig; path = ../Config/Version.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -154,6 +157,7 @@
 				2AB6AD9730383AD4003322C0 /* GrantedRoots.swift */,
 				2AB6AD9830383AD4003322C0 /* MCPSocketSession.swift */,
 				2AB6AD9930383AD4003322C0 /* NativeFraming.swift */,
+				F17100000000000000000003 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -322,6 +326,7 @@
 				2AB6AD4830383AC8003322C0 /* Main.html in Resources */,
 				2AB6AD5530383AC9003322C0 /* Assets.xcassets in Resources */,
 				2AB6AD4C30383AC8003322C0 /* Style.css in Resources */,
+				F17100000000000000000004 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -350,6 +355,7 @@
 				2AB6AD8130383AD4003322C0 /* BUILD-INFO.json in Resources */,
 				2AB6AD8B30383AD4003322C0 /* content in Resources */,
 				2AB6AD8530383AD4003322C0 /* background.js in Resources */,
+				F17100000000000000000005 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

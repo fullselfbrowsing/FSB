@@ -76,15 +76,29 @@ function extensionResourcePaths(pbx) {
     return [match[1], pathMatch ? (pathMatch[2] || pathMatch[3]).trim() : null];
   }));
 
-  return buildFileIds.map((buildFileId) => {
+  return buildFileIds.flatMap((buildFileId) => {
     const fileRef = buildFileToRef.get(buildFileId);
     const resourcePath = fileRef && refToPath.get(fileRef);
+    // The privacy manifest comes from Shared/ and belongs to the bundle, not the web payload.
+    if (resourcePath === 'PrivacyInfo.xcprivacy') return [];
     if (!resourcePath || !resourcePath.startsWith('Resources/')) {
       throw new Error(`could not resolve extension resource build file ${buildFileId}`);
     }
-    return resourcePath.slice('Resources/'.length);
+    return [resourcePath.slice('Resources/'.length)];
   });
 }
+
+// Apple's required-reason APIs by privacy manifest category, as calls in Swift. A category
+// whose APIs the native code calls must be declared with a reason, and only those may be.
+const REQUIRED_REASON_APIS = {
+  NSPrivacyAccessedAPICategoryFileTimestamp:
+    /\battributesOfItem\b|\.(creationDate|modificationDate|fileModificationDate)\b|\b(contentModificationDateKey|creationDateKey)\b|\bf?getattrlist(bulk|at)?\b|\b[fl]?stat(at)?\s*\(/,
+  NSPrivacyAccessedAPICategorySystemBootTime: /\bsystemUptime\b|\bmach_absolute_time\b/,
+  NSPrivacyAccessedAPICategoryDiskSpace:
+    /\bvolume(Available|Total)Capacity|\bsystem(Free)?Size\b|\bf?statv?fs\s*\(/,
+  NSPrivacyAccessedAPICategoryActiveKeyboards: /\bactiveInputModes\b/,
+  NSPrivacyAccessedAPICategoryUserDefaults: /\b(NS)?UserDefaults\b/,
+};
 
 (async function run() {
   const mod = await import('../scripts/build-safari.mjs');
@@ -419,6 +433,54 @@ function extensionResourcePaths(pbx) {
       'GrantedRoots does not persist grants through a per-process-cached UserDefaults suite');
     passAssert(/containerURL\(forSecurityApplicationGroupIdentifier:/.test(grantedRootsCode),
       'GrantedRoots stores grants in the shared App Group container');
+
+    console.log('\n=== 10. privacy manifest ===');
+    // Both binaries compile Shared/, so both bundles carry Shared/PrivacyInfo.xcprivacy. It
+    // gives a reason for each required-reason API the Swift calls, and declares what the
+    // extension's anonymous telemetry collects (utils/telemetry-collector.js: a random install
+    // id, client and model names with token counts, and the city-level region the server
+    // derives from the IP), so Xcode's privacy report matches the App Store privacy answers.
+    const privacyPath = path.join(ROOT, 'safari', 'FSB', 'Shared', 'PrivacyInfo.xcprivacy');
+    const privacy = fs.readFileSync(privacyPath, 'utf8');
+    if (fs.existsSync(pbxPath)) {
+      const pbx = fs.readFileSync(pbxPath, 'utf8');
+      passAssertEqual((pbx.match(/\/\* PrivacyInfo\.xcprivacy in Resources \*\/ = \{isa = PBXBuildFile/g) || []).length, 2,
+        'PrivacyInfo.xcprivacy is a resource of both Xcode targets');
+    }
+    if (process.platform === 'darwin') {
+      const lint = require('child_process').spawnSync('plutil', ['-lint', privacyPath], { encoding: 'utf8' });
+      passAssertEqual(lint.status, 0, 'plutil accepts PrivacyInfo.xcprivacy');
+    }
+    passAssert(/<key>NSPrivacyTracking<\/key>\s*<false\/>/.test(privacy), 'the manifest declares no tracking');
+
+    const swiftDirs = ['Shared', 'FSB', 'FSB Extension'].map((dir) => path.join(ROOT, 'safari', 'FSB', dir));
+    const swiftCode = swiftDirs
+      .flatMap((dir) => fs.readdirSync(dir).filter((name) => name.endsWith('.swift')).map((name) => path.join(dir, name)))
+      .map((file) => fs.readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, ''))
+      .join('\n');
+    const declaredApis = new Map([...privacy.matchAll(
+      /<key>NSPrivacyAccessedAPIType<\/key>\s*<string>([^<]+)<\/string>\s*<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array>([\s\S]*?)<\/array>/g
+    )].map((m) => [m[1], [...m[2].matchAll(/<string>([^<]+)<\/string>/g)].map((r) => r[1])]));
+    const usedApis = Object.keys(REQUIRED_REASON_APIS).filter((category) => REQUIRED_REASON_APIS[category].test(swiftCode));
+    passAssertEqual(JSON.stringify([...declaredApis.keys()].sort()), JSON.stringify(usedApis.sort()),
+      'the manifest declares exactly the required-reason API categories the Swift calls');
+    passAssertEqual(JSON.stringify(declaredApis.get('NSPrivacyAccessedAPICategoryFileTimestamp')), '["3B52.1"]',
+      'file metadata is read only inside folders the user granted (reason 3B52.1)');
+
+    const collected = [...privacy.matchAll(
+      /<key>NSPrivacyCollectedDataType<\/key>\s*<string>([^<]+)<\/string>\s*<key>NSPrivacyCollectedDataTypeLinked<\/key>\s*<(true|false)\/>\s*<key>NSPrivacyCollectedDataTypeTracking<\/key>\s*<(true|false)\/>\s*<key>NSPrivacyCollectedDataTypePurposes<\/key>\s*<array>([\s\S]*?)<\/array>/g
+    )].map((m) => ({ type: m[1], linked: m[2], tracking: m[3], purposes: [...m[4].matchAll(/<string>([^<]+)<\/string>/g)].map((p) => p[1]) }));
+    passAssertEqual(JSON.stringify(collected.map((c) => c.type)), JSON.stringify([
+      'NSPrivacyCollectedDataTypeDeviceID',
+      'NSPrivacyCollectedDataTypeProductInteraction',
+      'NSPrivacyCollectedDataTypeCoarseLocation',
+    ]), 'the manifest declares the telemetry: install id, usage counts and coarse region');
+    passAssert(collected.length === 3 && collected.every((c) => c.linked === 'false' && c.tracking === 'false'
+      && c.purposes.length === 1 && c.purposes[0] === 'NSPrivacyCollectedDataTypePurposeAnalytics'),
+    'each is analytics only, not linked to the user and not used for tracking');
+    const telemetry = fs.readFileSync(path.join(ROOT, 'extension', 'utils', 'telemetry-collector.js'), 'utf8');
+    passAssert(/install_uuid/.test(telemetry) && /active_agent_count/.test(telemetry),
+      'the telemetry the manifest describes still sends an install id and usage counts');
 
     console.log('\n---');
     console.log('passed:', passed, 'failed:', failed);

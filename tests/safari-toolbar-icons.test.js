@@ -29,9 +29,15 @@
  *      on those frames, and the classifier still calls the original tile
  *      grayscale (so they are the checks we think they are);
  *   6. transformManifest() points action.default_icon at exactly these files
- *      and leaves the extension icon (`icons`) on the original tile.
+ *      and leaves the extension icon (`icons`) on the original tile;
+ *   7. the Mac app's icon (AppIcon.appiconset, and the Icon.png its window
+ *      shows) is exactly what scripts/generate-safari-app-icons.mjs makes of
+ *      the dark logo: Apple's tile shape with transparent corners, the lockup
+ *      without its version tag, and RGB by one invisible level of blue, because
+ *      macOS 26 puts an icon Xcode stores as monochrome on a grey tile.
  *
- * Regenerate with node scripts/generate-safari-toolbar-icons.mjs.
+ * Regenerate with node scripts/generate-safari-toolbar-icons.mjs and
+ * node scripts/generate-safari-app-icons.mjs.
  *
  * Run: node tests/safari-toolbar-icons.test.js
  */
@@ -330,6 +336,52 @@ function luminance({ rgba }) {
   passAssert(JSON.stringify(out.icons) === JSON.stringify(src.icons), 'icons keep the original tile for Safari Settings');
   passAssert(JSON.stringify(src.action.default_icon).indexOf('safari-toolbar') === -1,
     'the Chrome manifest still uses the original tile');
+
+  console.log('\n=== 7. the Mac app icon is the logo on Apple\'s tile, without the version tag ===');
+  const appIcons = await importScript('generate-safari-app-icons.mjs');
+  const appTargets = appIcons.render();
+  const contents = JSON.parse(fs.readFileSync(path.join(ROOT, appIcons.ICON_SET, 'Contents.json'), 'utf8'));
+  passAssert(appTargets.length === contents.images.length + 1 && contents.images.length === 10,
+    `the ten slots of a macOS icon set plus the window's Icon.png (${appTargets.length} files)`);
+  for (const { file, size, bytes } of appTargets) {
+    const name = path.relative(path.join(ROOT, 'safari', 'FSB', 'FSB'), path.join(ROOT, file));
+    const full = path.join(ROOT, file);
+    passAssert(fs.existsSync(full) && samePng(fs.readFileSync(full), bytes),
+      `${name}: is what generate-safari-app-icons.mjs makes`);
+    if (!fs.existsSync(full)) continue;
+    const image = decodePng(fs.readFileSync(full));
+    const at = (x, y) => image.rgba.slice((y * size + x) * 4, (y * size + x) * 4 + 4);
+    const middle = Math.floor(size / 2);
+    passAssert(image.width === size && image.height === size, `${name}: is ${size}x${size}`);
+    passAssert([at(0, 0), at(size - 1, 0), at(0, size - 1), at(size - 1, size - 1)].every((p) => p[3] === 0),
+      `${name}: the canvas corners are transparent, outside the tile`);
+    // The tile spans 824 of 1024: opaque just inside its edge on the middle row.
+    const inside = Math.ceil((appIcons.MARGIN / appIcons.CANVAS) * size) + Math.ceil(size / 64);
+    passAssert(at(inside, middle)[3] === 255 && at(size - 1 - inside, middle)[3] === 255,
+      `${name}: opaque across the tile`);
+    let maxSpread = 0;
+    for (let i = 0; i < image.rgba.length; i += 4) {
+      maxSpread = Math.max(maxSpread, spread(image.rgba[i], image.rgba[i + 1], image.rgba[i + 2]));
+    }
+    passAssert(maxSpread === 1, `${name}: RGB by exactly one level of blue (largest channel spread ${maxSpread})`);
+  }
+  // The version tag sat under the lockup in the logo. In the 1024 px icon, light pixels form
+  // one band of rows: the lockup, centred, with nothing under it.
+  const big = decodePng(fs.readFileSync(path.join(ROOT, appIcons.ICON_SET, 'mac-icon-512@2x.png')));
+  const lightRows = [];
+  for (let y = 0; y < big.height; y++) {
+    let light = false;
+    for (let x = 0; x < big.width && !light; x++) {
+      const i = (y * big.width + x) * 4;
+      light = big.rgba[i + 3] === 255 && big.rgba[i] > 64;
+    }
+    if (light) lightRows.push(y);
+  }
+  const contiguous = lightRows.every((y, i) => i === 0 || y === lightRows[i - 1] + 1);
+  const bandMiddle = (lightRows[0] + lightRows[lightRows.length - 1] + 1) / 2;
+  passAssert(lightRows.length > 0 && contiguous,
+    `one band of light rows (${lightRows[0]}-${lightRows[lightRows.length - 1]}): the lockup and no version tag`);
+  passAssert(Math.abs(bandMiddle - big.height / 2) <= 2, `the lockup is centred on the tile (middle row ${bandMiddle})`);
 
   console.log('\n---');
   console.log('passed:', passed, 'failed:', failed);
