@@ -148,12 +148,12 @@ function buildRegistry() {
     'fsbAgentCap', 'fsbAgentCapDisplay', 'fsbTriggerCap', 'fsbTriggerCapDisplay',
     'fsbMcpSessionRetentionDays', 'modelDescription', 'modelSearch',
     'apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'openrouterApiKey',
-    'customApiKey', 'customEndpoint', 'lmstudioBaseUrl', 'captchaApiKey',
+    'customApiKey', 'customEndpoint', 'lmstudioBaseUrl',
     'serverUrl', 'serverHashKey'
   ]) reg(makeEl('input', id));
   for (const id of [
     'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
-    'showSidepanelProgress', 'enableLogin', 'enableSavedPayments', 'captchaSolverEnabled', 'sttProvider',
+    'showSidepanelProgress', 'enableLogin', 'enableSavedPayments', 'sttProvider',
     'voiceInputEnabled', 'fsbChangeReportsEnabled',
     'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut'
   ]) {
@@ -169,7 +169,7 @@ function buildRegistry() {
   reg(makeSelect('modelName', ['grok-4-1-fast', 'grok-4', 'grok-3-mini']));
   for (const id of ['xaiApiKeyGroup', 'geminiApiKeyGroup', 'openaiApiKeyGroup', 'anthropicApiKeyGroup',
     'customApiGroup', 'openrouterApiKeyGroup', 'lmstudioServerGroup', 'modelDiscoveryStatus',
-    'refreshModelsBtn', 'saveBtn', 'fullApiTest', 'captchaSolverConfig']) {
+    'refreshModelsBtn', 'saveBtn', 'fullApiTest']) {
     reg(makeEl('div', id));
   }
 }
@@ -570,7 +570,7 @@ c = simpleDeps();
 sync.applyToForm({
   debugMode: true, domOptimization: false, maxDOMElements: 3000, prioritizeViewport: false,
   animatedActionHighlights: false, showSidepanelProgress: false, enableLogin: false,
-  captchaSolverEnabled: true, fsbTriggerCap: 99,
+  fsbTriggerCap: 99,
   fsbChangeReportsEnabled: false, fsbMcpSessionRecordingEnabled: false, fsbMcpSessionRetentionDays: 400,
   autoAnalyzeMemories: false, fsbTelemetryOptOut: true
 }, c.deps);
@@ -580,8 +580,6 @@ check(String(registry.get('maxDOMElements').value) === '3000' && String(registry
   && String(registry.get('maxDOMElementsDisplay').textContent) === '3000', 'maxDOMElements triplet updated');
 check(registry.get('prioritizeViewport').checked === false && registry.get('animatedActionHighlights').checked === false
   && registry.get('showSidepanelProgress').checked === false, 'viewport, highlights and progress checkboxes updated');
-check(registry.get('captchaSolverEnabled').checked === true, 'captchaSolverEnabled checked');
-check(registry.get('captchaSolverConfig').style.display === 'block', 'the CAPTCHA config panel visibility follows (updateCaptchaSolverVisibility)');
 check(String(registry.get('fsbTriggerCap').value) === '64' && String(registry.get('fsbTriggerCapDisplay').textContent) === '64',
   'fsbTriggerCap clamps to 64 like the load path');
 check(registry.get('fsbChangeReportsEnabled').checked === false && registry.get('fsbMcpSessionRecordingEnabled').checked === false,
@@ -845,8 +843,9 @@ function between(text, startMarker, endMarker) {
 // .trim() calls in the saveSettings slice at 469907cb (8a058bdf source), measured
 // once while implementing 66.1-04: selectedModelName, the LM Studio URL, the
 // seven key/endpoint inputs and the CAPTCHA key. CI uses shallow clones, so the
-// test never calls git.
-const BASELINE_SAVE_SETTINGS_TRIM_COUNT = 10;
+// test never calls git. The CAPTCHA key went with the 2Captcha solver in
+// v0.9.99, leaving 9.
+const BASELINE_SAVE_SETTINGS_TRIM_COUNT = 9;
 
 const saveSlice = between(OPTIONS_SOURCE, 'function saveSettings() {', 'function discardChanges() {');
 check(saveSlice !== '', 'the saveSettings slice is found');

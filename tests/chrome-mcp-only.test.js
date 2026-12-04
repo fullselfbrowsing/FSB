@@ -67,8 +67,7 @@ test('only settings the built-in AI reads become read-only', () => {
   const ctx = context();
   for (const key of ['providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey', 'customEndpoint',
     'lmstudioBaseUrl', 'maxIterations', 'maxDOMElements', 'domOptimization', 'prioritizeViewport',
-    'showSidepanelProgress', 'sttProvider', 'voiceInputEnabled', 'captchaSolverEnabled', 'captchaApiKey',
-    'autoAnalyzeMemories']) {
+    'showSidepanelProgress', 'sttProvider', 'voiceInputEnabled', 'autoAnalyzeMemories']) {
     assert.equal(ctx.FsbPlatform.isUnavailableSetting(key), true, key);
   }
   for (const key of ['enableLogin', 'enableSavedPayments', 'debugMode', 'elementCacheSize',
@@ -233,7 +232,7 @@ test('the runtime router answers the built-in AI actions with the refusal', () =
   assert.ok(router.includes("armMcpBridge('runtime.onMessage');"));
   assert.ok(router.includes('globalThis.FsbPlatform?.caps?.builtInAI === false'));
   for (const action of ['callAI', 'testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus',
-    'beginGrokBuildAuth', 'logoutGrokBuildAuth', 'testAgentProviderConnection', 'solveCaptcha']) {
+    'beginGrokBuildAuth', 'logoutGrokBuildAuth', 'testAgentProviderConnection']) {
     assert.ok(router.includes(`'${action}'`), action);
   }
   assert.ok(router.includes('sendResponse(globalThis.FsbPlatform.aiUnavailable());'));

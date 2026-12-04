@@ -537,24 +537,6 @@ body {
   margin-bottom: var(--space-xl);
 }
 
-/* Reassurance copy under the CAPTCHA Solver subsection in API Configuration */
-.captcha-reassurance {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 0 0 var(--space-lg);
-  font-size: 0.85rem;
-  line-height: 1.6;
-  color: var(--text-secondary);
-  max-width: 640px;
-}
-
-.captcha-reassurance i {
-  color: var(--success-color);
-  margin-top: 3px;
-  flex-shrink: 0;
-}
-
 .form-group {
   margin-bottom: var(--space-xl);
 }
@@ -986,8 +968,7 @@ textarea.form-input {
 
 .settings-card-icon.perf,
 .settings-card-icon.dev,
-.settings-card-icon.visual,
-.settings-card-icon.captcha {
+.settings-card-icon.visual {
   background: var(--primary-color);
 }
 

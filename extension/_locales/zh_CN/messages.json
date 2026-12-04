@@ -547,21 +547,6 @@
   "panel_14e36783b5": {
     "message": "需要 OpenAI API 密钥。关闭后使用浏览器自带的语音识别。"
   },
-  "panel_e1461bf33a": {
-    "message": "CAPTCHA 求解"
-  },
-  "panel_2909841c62": {
-    "message": "启用 CAPTCHA 求解"
-  },
-  "panel_1955b2ec44": {
-    "message": "使用 2Captcha 解决 reCAPTCHA v2、hCaptcha 和 Cloudflare Turnstile"
-  },
-  "panel_5ac544cb2f": {
-    "message": "2Captcha API 密钥"
-  },
-  "panel_a003f76423": {
-    "message": "在此注册"
-  },
   "panel_b6ff7ee96e": {
     "message": "代理 CLI"
   },
@@ -660,12 +645,6 @@
   },
   "panel_0286249762": {
     "message": "自动"
-  },
-  "panel_1a3a4b99db": {
-    "message": "还没有人报告 FSB 被识别为机器人并打断工作。不过并非每天都顺利。这是为不顺利的时候准备的。"
-  },
-  "panel_1a187ac034": {
-    "message": "，充值后从仪表盘复制 API 密钥。可解决 reCAPTCHA v2、hCaptcha 和 Turnstile。"
   },
   "panel_92f1115a37": {
     "message": "FSB 使用此 CLI 现有的本地登录。测试连接会发送一个不含工具的小型验证请求。"
@@ -2988,9 +2967,6 @@
   },
   "copy_8001f1687a": {
     "message": "输入你的自定义 API 密钥"
-  },
-  "copy_ec8571e74c": {
-    "message": "输入你的 2Captcha API 密钥"
   },
   "copy_9a679edbd3": {
     "message": "减少最大迭代次数"

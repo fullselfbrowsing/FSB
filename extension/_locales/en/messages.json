@@ -547,21 +547,6 @@
   "panel_14e36783b5": {
     "message": "Requires an OpenAI API key. When disabled, uses browser's built-in speech recognition."
   },
-  "panel_e1461bf33a": {
-    "message": "CAPTCHA Solver"
-  },
-  "panel_2909841c62": {
-    "message": "Enable CAPTCHA Solving"
-  },
-  "panel_1955b2ec44": {
-    "message": "Use 2Captcha service to solve reCAPTCHA v2, hCaptcha, and Cloudflare Turnstile challenges"
-  },
-  "panel_5ac544cb2f": {
-    "message": "2Captcha API Key"
-  },
-  "panel_a003f76423": {
-    "message": "Sign up at"
-  },
   "panel_b6ff7ee96e": {
     "message": "Agent CLI"
   },
@@ -660,12 +645,6 @@
   },
   "panel_0286249762": {
     "message": "Auto"
-  },
-  "panel_1a3a4b99db": {
-    "message": "Users haven't reported a single instance of FSB being detected as a bot and interrupting their workflow. That said, not every day is sunshine. This is here for when one isn't."
-  },
-  "panel_1a187ac034": {
-    "message": ", add balance, then copy your API key from the dashboard. Solves reCAPTCHA v2, hCaptcha, and Turnstile."
   },
   "panel_92f1115a37": {
     "message": "FSB uses this CLI's existing local sign-in. Test Connection sends one small no-tools validation request."
@@ -2988,9 +2967,6 @@
   },
   "copy_8001f1687a": {
     "message": "Enter your custom API key"
-  },
-  "copy_ec8571e74c": {
-    "message": "Enter your 2Captcha API key"
   },
   "copy_9a679edbd3": {
     "message": "Decrease max iterations"

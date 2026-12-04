@@ -547,21 +547,6 @@
   "panel_14e36783b5": {
     "message": "OpenAI API 키가 필요합니다. 끄면 브라우저 기본 음성 인식을 사용합니다."
   },
-  "panel_e1461bf33a": {
-    "message": "CAPTCHA 해결"
-  },
-  "panel_2909841c62": {
-    "message": "CAPTCHA 해결 사용"
-  },
-  "panel_1955b2ec44": {
-    "message": "2Captcha로 reCAPTCHA v2, hCaptcha, Cloudflare Turnstile 문제를 풉니다"
-  },
-  "panel_5ac544cb2f": {
-    "message": "2Captcha API 키"
-  },
-  "panel_a003f76423": {
-    "message": "가입 위치"
-  },
   "panel_b6ff7ee96e": {
     "message": "에이전트 CLI"
   },
@@ -660,12 +645,6 @@
   },
   "panel_0286249762": {
     "message": "자동"
-  },
-  "panel_1a3a4b99db": {
-    "message": "FSB가 봇으로 감지되어 작업을 방해했다는 보고는 없습니다. 그래도 매일 순탄하지는 않습니다. 그렇지 않은 날을 위한 기능입니다."
-  },
-  "panel_1a187ac034": {
-    "message": ", 잔액을 충전한 뒤 대시보드에서 API 키를 복사하세요. reCAPTCHA v2, hCaptcha, Turnstile을 풉니다."
   },
   "panel_92f1115a37": {
     "message": "FSB는 이 CLI의 기존 로컬 로그인을 사용합니다. 연결 테스트는 도구 없는 작은 확인 요청을 하나 보냅니다."
@@ -2988,9 +2967,6 @@
   },
   "copy_8001f1687a": {
     "message": "사용자 지정 API 키 입력"
-  },
-  "copy_ec8571e74c": {
-    "message": "2Captcha API 키 입력"
   },
   "copy_9a679edbd3": {
     "message": "최대 반복 횟수 줄이기"

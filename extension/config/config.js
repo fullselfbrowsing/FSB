@@ -48,10 +48,6 @@ class Config {
       // Credential Manager (Beta)
       enableLogin: false,
       enableSavedPayments: false,
-
-      // CAPTCHA Solver
-      captchaSolverEnabled: false,
-      captchaApiKey: ''
     };
 
     // PERF: In-memory config cache with TTL to avoid repeated chrome.storage reads
@@ -255,12 +251,6 @@ class Config {
     return config.apiKey;
   }
   
-  // Get CAPTCHA API key (2Captcha)
-  async getCaptchaApiKey() {
-    const config = await this.loadFromStorage();
-    return config.captchaApiKey || null;
-  }
-  
   // Save configuration to storage
   async save(newConfig) {
     try {
@@ -419,8 +409,6 @@ if (typeof module !== 'undefined' && module.exports) {
     // these are on; turning them on is the user's call.
     { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
     { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
-    { key: 'captchaSolverEnabled', type: 'boolean', cls: 'writable', default: false },
-    { key: 'captchaApiKey', type: 'string', cls: 'secret', default: '' },
     { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
     // Off by default since 2026-12-04; background.js applyVoiceInputDefaultOff
     // resets the old saved default once per install.

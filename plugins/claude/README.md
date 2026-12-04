@@ -89,7 +89,6 @@ Every Chrome, Edge or Brave profile with the extension attaches to the same serv
 | The websites and site APIs you ask Claude to use | Browser actions in your signed-in profile |
 | `https://full-selfbrowsing.com/api/telemetry/events` | Anonymous usage telemetry, on by default; turn off **Send anonymous usage data** in the extension's Advanced Settings |
 | The configured AI provider (for example `api.anthropic.com`, `api.openai.com`, `api.x.ai`, `generativelanguage.googleapis.com`, `openrouter.ai`, or a local LM Studio endpoint) | On builds with built-in Autopilot, the provider receives the task text and page summaries when you use that feature. Current Chrome runs MCP-only. |
-| `2captcha.com` | On builds with built-in Autopilot, the optional CAPTCHA solver contacts this service when enabled with a saved key. |
 
 Page content and screenshots that Claude requests are returned to Claude and may be processed by Claude's model. Saved passwords, full card numbers and security codes are filled inside the extension and are never returned to Claude.
 

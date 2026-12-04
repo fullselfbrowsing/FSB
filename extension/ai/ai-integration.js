@@ -795,7 +795,7 @@ ${domState.scrollInfo?.hasMoreBelow ? 'More content below -- scroll down to see 
 
     // Add CAPTCHA warning if present
     if (domState.captchaPresent) {
-      update += `\n\nWARNING: CAPTCHA detected on page - use solveCaptcha tool to attempt solving it`;
+      update += `\n\nWARNING: CAPTCHA detected on page - do not try to solve it. Stop and hand it to the user with partial_task, naming the CAPTCHA as the blocker`;
     }
 
     // Add stuck warning if applicable
@@ -4056,7 +4056,7 @@ CAPTCHA present: ${domState.captchaPresent || false}`;
       else if (ps.hasErrors) stateDescription = 'HAS ERRORS (check messages)';
       else if (ps.hasSuccess) stateDescription = 'SUCCESS STATE (may be complete)';
       else if (ps.hasModal) stateDescription = 'MODAL/DIALOG OPEN';
-      else if (ps.hasCaptcha) stateDescription = 'CAPTCHA PRESENT (use solveCaptcha tool)';
+      else if (ps.hasCaptcha) stateDescription = 'CAPTCHA PRESENT (hand it to the user with partial_task)';
 
       context += `\nPage State: ${stateDescription}`;
 
@@ -4330,7 +4330,7 @@ CAPTCHA present: ${domState.captchaPresent || false}`;
   isValidTool(tool) {
     return [
       // Basic DOM interaction tools
-      'click', 'clickSearchResult', 'type', 'pressEnter', 'scroll', 'moveMouse', 'solveCaptcha',
+      'click', 'clickSearchResult', 'type', 'pressEnter', 'scroll', 'moveMouse',
       'navigate', 'searchGoogle', 'waitForElement', 'rightClick', 'doubleClick',
       'keyPress', 'pressKeySequence', 'typeWithKeys', 'sendSpecialKey', 
       'arrowUp', 'arrowDown', 'arrowLeft', 'arrowRight', 'gameControl',

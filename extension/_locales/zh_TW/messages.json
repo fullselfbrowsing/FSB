@@ -547,21 +547,6 @@
   "panel_14e36783b5": {
     "message": "需要 OpenAI API 金鑰。關閉後使用瀏覽器內建的語音辨識。"
   },
-  "panel_e1461bf33a": {
-    "message": "CAPTCHA 求解"
-  },
-  "panel_2909841c62": {
-    "message": "啟用 CAPTCHA 求解"
-  },
-  "panel_1955b2ec44": {
-    "message": "使用 2Captcha 解決 reCAPTCHA v2、hCaptcha 和 Cloudflare Turnstile"
-  },
-  "panel_5ac544cb2f": {
-    "message": "2Captcha API 金鑰"
-  },
-  "panel_a003f76423": {
-    "message": "在此註冊"
-  },
   "panel_b6ff7ee96e": {
     "message": "代理 CLI"
   },
@@ -660,12 +645,6 @@
   },
   "panel_0286249762": {
     "message": "自動"
-  },
-  "panel_1a3a4b99db": {
-    "message": "還沒有人回報 FSB 被辨識為機器人並打斷工作。不過並非每天都順利。這是為不順利的時候準備的。"
-  },
-  "panel_1a187ac034": {
-    "message": "，儲值後從儀表板複製 API 金鑰。可解決 reCAPTCHA v2、hCaptcha 和 Turnstile。"
   },
   "panel_92f1115a37": {
     "message": "FSB 使用此 CLI 現有的本機登入。測試連線會傳送一個不含工具的小型驗證要求。"
@@ -2988,9 +2967,6 @@
   },
   "copy_8001f1687a": {
     "message": "輸入你的自訂 API 金鑰"
-  },
-  "copy_ec8571e74c": {
-    "message": "輸入你的 2Captcha API 金鑰"
   },
   "copy_9a679edbd3": {
     "message": "減少最大反覆次數"

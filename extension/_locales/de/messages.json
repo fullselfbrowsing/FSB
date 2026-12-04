@@ -547,21 +547,6 @@
   "panel_14e36783b5": {
     "message": "Erfordert einen OpenAI-API-Schlüssel. Wenn deaktiviert, wird die Spracherkennung des Browsers verwendet."
   },
-  "panel_e1461bf33a": {
-    "message": "CAPTCHA-Löser"
-  },
-  "panel_2909841c62": {
-    "message": "CAPTCHA-Lösung aktivieren"
-  },
-  "panel_1955b2ec44": {
-    "message": "Nutzt den Dienst 2Captcha für reCAPTCHA v2, hCaptcha und Cloudflare Turnstile"
-  },
-  "panel_5ac544cb2f": {
-    "message": "2Captcha-API-Schlüssel"
-  },
-  "panel_a003f76423": {
-    "message": "Registriere dich bei"
-  },
   "panel_b6ff7ee96e": {
     "message": "Agenten-CLI"
   },
@@ -660,12 +645,6 @@
   },
   "panel_0286249762": {
     "message": "Automatisch"
-  },
-  "panel_1a3a4b99db": {
-    "message": "Es gibt keinen gemeldeten Fall, in dem FSB als Bot erkannt wurde und die Arbeit unterbrochen hat. Trotzdem ist nicht jeder Tag einfach. Das hier ist für die anderen Tage."
-  },
-  "panel_1a187ac034": {
-    "message": ", lade Guthaben auf und kopiere den API-Schlüssel aus dem Dashboard. Löst reCAPTCHA v2, hCaptcha und Turnstile."
   },
   "panel_92f1115a37": {
     "message": "FSB verwendet die vorhandene lokale Anmeldung dieser CLI. Verbindung testen sendet eine kleine Prüfanfrage ohne Werkzeuge."
@@ -2988,9 +2967,6 @@
   },
   "copy_8001f1687a": {
     "message": "Gib deinen eigenen API-Schlüssel ein"
-  },
-  "copy_ec8571e74c": {
-    "message": "Gib deinen 2Captcha-API-Schlüssel ein"
   },
   "copy_9a679edbd3": {
     "message": "Maximale Iterationen verringern"

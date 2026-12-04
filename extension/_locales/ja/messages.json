@@ -547,21 +547,6 @@
   "panel_14e36783b5": {
     "message": "OpenAI API キーが必要です。無効にすると、ブラウザ内蔵の音声認識を使います。"
   },
-  "panel_e1461bf33a": {
-    "message": "CAPTCHA ソルバー"
-  },
-  "panel_2909841c62": {
-    "message": "CAPTCHA 解決を有効にする"
-  },
-  "panel_1955b2ec44": {
-    "message": "2Captcha で reCAPTCHA v2、hCaptcha、Cloudflare Turnstile を解決します"
-  },
-  "panel_5ac544cb2f": {
-    "message": "2Captcha API キー"
-  },
-  "panel_a003f76423": {
-    "message": "登録先"
-  },
   "panel_b6ff7ee96e": {
     "message": "エージェント CLI"
   },
@@ -660,12 +645,6 @@
   },
   "panel_0286249762": {
     "message": "自動"
-  },
-  "panel_1a3a4b99db": {
-    "message": "FSB がボットとして検出され、作業を中断したという報告はありません。それでも毎日が順調とは限りません。そうでない日のための機能です。"
-  },
-  "panel_1a187ac034": {
-    "message": "、残高を追加し、ダッシュボードから API キーをコピーします。reCAPTCHA v2、hCaptcha、Turnstile を解決します。"
   },
   "panel_92f1115a37": {
     "message": "FSB はこの CLI の既存のローカルサインインを使います。接続テストはツールなしの小さな検証要求を 1 件送ります。"
@@ -2988,9 +2967,6 @@
   },
   "copy_8001f1687a": {
     "message": "カスタム API キーを入力"
-  },
-  "copy_ec8571e74c": {
-    "message": "2Captcha の API キーを入力"
   },
   "copy_9a679edbd3": {
     "message": "最大反復回数を減らす"

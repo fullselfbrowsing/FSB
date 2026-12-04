@@ -1000,12 +1000,14 @@ async function partEndToEnd() {
         checkDeep(parsed && Object.keys(parsed).sort(), ['readOnly', 'settings'], 'read-all parses to {settings, readOnly}');
         const settings = (parsed && parsed.settings) || {};
         const productionKeys = PRODUCTION_SCHEMA.keys();
-        // 35 since autoRefineSiteMaps went with the site crawler in v0.9.99.
-        check(productionKeys.length === 35 && Object.keys(settings).length === productionKeys.length,
-          'read-all returns every schema key (35 today, got ' + Object.keys(settings).length + ')');
+        // 35 since autoRefineSiteMaps went with the site crawler in v0.9.99, and
+        // 33 since captchaSolverEnabled and captchaApiKey went with the 2Captcha solver.
+        check(productionKeys.length === 33 && Object.keys(settings).length === productionKeys.length,
+          'read-all returns every schema key (33 today, got ' + Object.keys(settings).length + ')');
         checkDeep(Object.keys(settings).sort(), productionKeys.slice().sort(), 'read-all keys are the schema keys');
         check(settings.apiKey === '[set]', "the stored apiKey reads as '[set]'");
-        check(parsed && Array.isArray(parsed.readOnly) && parsed.readOnly.length === 9, 'read-all lists 9 read-only keys');
+        // 8 since captchaApiKey, a secret, went with the 2Captcha solver.
+        check(parsed && Array.isArray(parsed.readOnly) && parsed.readOnly.length === 8, 'read-all lists 8 read-only keys');
         checkDeep(parsed && parsed.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
         check(!all.text.includes('sk-E2E'), 'the stored secret never appears in read-all');
 

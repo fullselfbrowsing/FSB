@@ -4216,7 +4216,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 // Check if using encrypted configuration
 async function checkEncryptedConfig() {
   try {
-    const stored = await chrome.storage.local.get(['apiKey', 'captchaApiKey']);
+    const stored = await chrome.storage.local.get(['apiKey']);
     
     // Check if any key looks encrypted
     for (const value of Object.values(stored)) {

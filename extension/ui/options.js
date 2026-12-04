@@ -85,9 +85,6 @@ const defaultSettings = {
   enableLogin: false,
   // Vault (Beta): fill saved cards; the first saved card turns it on
   enableSavedPayments: false,
-  // CAPTCHA Solver
-  captchaSolverEnabled: false,
-  captchaApiKey: '',
   // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
   sttProvider: 'browser',
   // Extension-wide side-panel microphone feature switch, off until the user
@@ -481,11 +478,6 @@ function cacheElements() {
   // Vault switches
   elements.enableLogin = document.getElementById('enableLogin');
   elements.enableSavedPayments = document.getElementById('enableSavedPayments');
-
-  // CAPTCHA Solver
-  elements.captchaSolverEnabled = document.getElementById('captchaSolverEnabled');
-  elements.captchaApiKey = document.getElementById('captchaApiKey');
-  elements.toggleCaptchaApiKey = document.getElementById('toggleCaptchaApiKey');
 
   // Speech-to-Text
   elements.sttProvider = document.getElementById('sttProvider');
@@ -1002,8 +994,6 @@ function setupEventListeners() {
     elements.showSidepanelProgress,
     // The two vault switches are not here: ui/vault-page.js saves them as
     // soon as they change, as Save waits for an AI provider.
-    elements.captchaSolverEnabled,
-    elements.captchaApiKey,
     elements.sttProvider,
     elements.voiceInputEnabled,
     elements.fsbMcpSessionRecordingEnabled,
@@ -1371,18 +1361,6 @@ function setupEventListeners() {
     lmstudioBaseUrl.addEventListener('input', () => {
       markUnsavedChanges();
     });
-  }
-
-  // CAPTCHA Solver toggle visibility
-  if (elements.captchaSolverEnabled) {
-    elements.captchaSolverEnabled.addEventListener('change', (e) => {
-      updateCaptchaSolverVisibility(e.target.checked);
-      markUnsavedChanges();
-    });
-  }
-
-  if (elements.toggleCaptchaApiKey) {
-    elements.toggleCaptchaApiKey.addEventListener('click', () => togglePasswordVisibility('captchaApiKey'));
   }
 
   // API test
@@ -2294,13 +2272,6 @@ function loadSettings() {
       elements.enableSavedPayments.checked = settings.enableSavedPayments ?? false;
     }
 
-    // CAPTCHA Solver
-    if (elements.captchaSolverEnabled) {
-      elements.captchaSolverEnabled.checked = settings.captchaSolverEnabled ?? false;
-      updateCaptchaSolverVisibility(settings.captchaSolverEnabled ?? false);
-    }
-    if (elements.captchaApiKey) elements.captchaApiKey.value = settings.captchaApiKey || '';
-
     // Speech-to-Text provider (checkbox maps to 'whisper' | 'browser')
     if (elements.sttProvider) {
       elements.sttProvider.checked = settings.sttProvider === 'whisper';
@@ -2593,8 +2564,6 @@ function saveSettings() {
     // enableLogin and enableSavedPayments are saved by ui/vault-page.js as
     // they change; writing them here could undo one FSB turned on since
     // this page loaded.
-    captchaSolverEnabled: elements.captchaSolverEnabled?.checked ?? false,
-    captchaApiKey: (elements.captchaApiKey?.value || '').trim(),
     sttProvider: elements.sttProvider?.checked ? 'whisper' : 'browser',
     voiceInputEnabled: elements.voiceInputEnabled?.checked ?? false,
     // Phase 241 D-05 / POOL-05: Agent Concurrency cap. Defense-in-depth
@@ -5210,13 +5179,6 @@ async function exportSessionText(sessionId, storageBackend) {
 // Auto-Login and Enable Saved Payment Methods switches on that page are
 // saved by vault-page.js as soon as they change, not with the Save bar.
 
-function updateCaptchaSolverVisibility(enabled) {
-  const configPanel = document.getElementById('captchaSolverConfig');
-  if (configPanel) {
-    configPanel.style.display = enabled ? 'block' : 'none';
-  }
-}
-
 // The Memory tab's "Built-in site knowledge" graph is the showcase About page
 // graph (lib/visualization/knowledge-graph.js and its data snapshot, both
 // byte-identical copies). It shows no user data. The toolbar highlights a site
@@ -7400,10 +7362,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // change and hides its "turned on by FSB" note when one goes off.
     enableLogin: (value, deps) => setControlChecked(deps, 'enableLogin', value === true),
     enableSavedPayments: (value, deps) => setControlChecked(deps, 'enableSavedPayments', value === true),
-    captchaSolverEnabled: (value, deps) => {
-      setControlChecked(deps, 'captchaSolverEnabled', value === true);
-      if (typeof updateCaptchaSolverVisibility === 'function') updateCaptchaSolverVisibility(value === true);
-    },
     sttProvider: (value, deps) => setControlChecked(deps, 'sttProvider', value === 'whisper'),
     voiceInputEnabled: (value, deps) => {
       const enabled = value === true;

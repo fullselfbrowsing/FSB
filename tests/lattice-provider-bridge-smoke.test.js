@@ -815,7 +815,8 @@ async function loadOffscreenHandlerSource(chromeMock) {
   }
   const saveBody = optionsLines.slice(saveStart, saveEnd + 1).join('\n');
   const saveTrimCount = (saveBody.match(/\.trim\(\)/g) || []).length;
-  passAssert(saveTrimCount >= 9, 'saveSettings body has >= 9 .trim() calls (got ' + saveTrimCount + ' for all 9 input-derived string fields: 8 LLM-side + 1 CAPTCHA)');
+  // The CAPTCHA key's trim left with the 2Captcha solver in v0.9.99.
+  passAssert(saveTrimCount >= 9, 'saveSettings body has >= 9 .trim() calls (got ' + saveTrimCount + ' for the 8 LLM-side input fields and the selected model name)');
 
   // Extract checkApiConnection body
   const checkStart = optionsLines.findIndex(function (l) { return /async\s+function\s+checkApiConnection\s*\(\s*\)/.test(l); });

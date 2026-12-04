@@ -35,10 +35,6 @@ const defaultConfig = {
   enableLogin: false,
   enableSavedPayments: false,
 
-  // CAPTCHA Solver
-  captchaSolverEnabled: false,
-  captchaApiKey: '',
-
   // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
   sttProvider: 'browser'
 };

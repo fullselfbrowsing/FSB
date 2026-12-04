@@ -129,7 +129,7 @@
     'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'customApiKey', 'customEndpoint',
     'openrouterApiKey', 'lmstudioBaseUrl', 'maxIterations', 'maxDOMElements',
     'domOptimization', 'prioritizeViewport', 'showSidepanelProgress', 'sttProvider', 'voiceInputEnabled',
-    'captchaSolverEnabled', 'captchaApiKey', 'autoAnalyzeMemories'
+    'autoAnalyzeMemories'
   ]);
 
   function aiUnavailable() {

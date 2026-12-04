@@ -10,7 +10,7 @@
   const getClassName = FSB.getClassName;
 
   async function executeContentAction(tool, params) {
-    const longTimeoutTools = ['solveCaptcha', 'fillsheet', 'readsheet', 'sheetsSession'];
+    const longTimeoutTools = ['fillsheet', 'readsheet', 'sheetsSession'];
     const actionTimeout = longTimeoutTools.includes(tool) ? 120000 : 10000;
     let actionTimer;
     const timeout = new Promise((_, reject) => {

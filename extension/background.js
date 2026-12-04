@@ -1049,7 +1049,6 @@ function getActionStatus(tool, params) {
     case 'keyPress':       return `Pressing ${params?.key || 'key'}`;
     case 'selectText':     return 'Selecting text';
     case 'setAttribute':   return 'Updating page';
-    case 'solveCaptcha':   return 'Solving captcha';
     case 'openNewTab':     return 'Opening new tab';
     case 'switchToTab':    return 'Switching tab';
     case 'closeTab':       return 'Closing tab';
@@ -11876,7 +11875,7 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
 
   if (globalThis.FsbPlatform?.caps?.builtInAI === false && [
     'callAI', 'testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus', 'beginGrokBuildAuth',
-    'logoutGrokBuildAuth', 'testAgentProviderConnection', 'solveCaptcha'
+    'logoutGrokBuildAuth', 'testAgentProviderConnection'
   ].includes(request.action)) {
     sendResponse(globalThis.FsbPlatform.aiUnavailable());
     return;
@@ -12422,10 +12421,6 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       sendResponse({ success: true });
       break;
 
-    case 'solveCaptcha':
-      handleSolveCaptcha(request, sender, sendResponse);
-      return true; // Will respond asynchronously
-
     case 'spaNavigation':
       // Content script detected SPA navigation (Google, etc.)
       const spaTabId = sender.tab?.id;
@@ -12844,138 +12839,6 @@ if (typeof globalThis !== 'undefined') {
  * @returns {Promise<void>}
  */
 
-// ==========================================
-// 2Captcha CAPTCHA Solver Relay
-// ==========================================
-
-/**
- * Known 2Captcha error codes mapped to user-friendly messages
- */
-const TWOCAPTCHA_ERRORS = {
-  'ERROR_WRONG_USER_KEY': 'Invalid 2Captcha API key. Check your key in FSB settings.',
-  'ERROR_KEY_DOES_NOT_EXIST': 'Invalid 2Captcha API key. Check your key in FSB settings.',
-  'ERROR_ZERO_BALANCE': '2Captcha account has no balance. Please add funds at 2captcha.com.',
-  'ERROR_NO_SLOT_AVAILABLE': '2Captcha is busy. Please try again in a moment.',
-  'ERROR_CAPTCHA_UNSOLVABLE': 'CAPTCHA could not be solved. It may be too distorted.',
-  'ERROR_WRONG_CAPTCHA_ID': 'Internal error: invalid CAPTCHA task ID.',
-  'ERROR_BAD_DUPLICATES': 'CAPTCHA solve failed due to inconsistent results.',
-  'ERROR_PAGEURL': 'Invalid page URL provided for CAPTCHA solving.',
-  'ERROR_PROXY': 'Proxy error during CAPTCHA solving.'
-};
-
-/**
- * Handle CAPTCHA solving via 2Captcha API
- * Content scripts cannot make cross-origin requests, so this relays through the background
- */
-async function handleSolveCaptcha(request, sender, sendResponse) {
-  const { captchaType, sitekey, pageUrl, apiKey } = request;
-
-  try {
-    // Validate inputs
-    if (!apiKey) {
-      sendResponse({ success: false, error: 'No 2Captcha API key configured. Add it in FSB settings.' });
-      return;
-    }
-    if (!sitekey) {
-      sendResponse({ success: false, error: 'Could not extract sitekey from the page.' });
-      return;
-    }
-    if (!pageUrl) {
-      sendResponse({ success: false, error: 'Page URL is required for CAPTCHA solving.' });
-      return;
-    }
-
-    // Determine method based on CAPTCHA type
-    let method;
-    switch (captchaType) {
-      case 'recaptcha':
-        method = 'userrecaptcha';
-        break;
-      case 'hcaptcha':
-        method = 'hcaptcha';
-        break;
-      case 'turnstile':
-        method = 'turnstile';
-        break;
-      default:
-        sendResponse({ success: false, error: `Unsupported CAPTCHA type: ${captchaType}` });
-        return;
-    }
-
-    console.log(`[FSB] Submitting ${captchaType} CAPTCHA to 2Captcha...`);
-
-    // Step 1: Submit CAPTCHA to 2Captcha (POST to keep API key out of URL/logs)
-    const submitParams = new URLSearchParams({
-      key: apiKey,
-      method: method,
-      googlekey: sitekey,
-      pageurl: pageUrl,
-      json: '1'
-    });
-
-    const submitResponse = await fetch('https://2captcha.com/in.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: submitParams.toString()
-    });
-    const submitData = await submitResponse.json();
-
-    if (submitData.status !== 1) {
-      const errorMsg = TWOCAPTCHA_ERRORS[submitData.request] || `2Captcha error: ${submitData.request}`;
-      console.error('[FSB] 2Captcha submit failed:', submitData.request);
-      sendResponse({ success: false, error: errorMsg });
-      return;
-    }
-
-    const taskId = submitData.request;
-    console.log(`[FSB] 2Captcha task submitted: ${taskId}. Polling for result...`);
-
-    // Step 2: Poll for result (every 5s, max 30 attempts = 150s)
-    const maxAttempts = 30;
-    const pollInterval = 5000;
-
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      await new Promise(resolve => setTimeout(resolve, pollInterval));
-
-      const resultParams = new URLSearchParams({
-        key: apiKey,
-        action: 'get',
-        id: taskId,
-        json: '1'
-      });
-
-      const resultResponse = await fetch('https://2captcha.com/res.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: resultParams.toString()
-      });
-      const resultData = await resultResponse.json();
-
-      if (resultData.status === 1) {
-        console.log(`[FSB] CAPTCHA solved successfully after ${(attempt + 1) * 5}s`);
-        sendResponse({ success: true, token: resultData.request });
-        return;
-      }
-
-      if (resultData.request !== 'CAPCHA_NOT_READY') {
-        const errorMsg = TWOCAPTCHA_ERRORS[resultData.request] || `2Captcha error: ${resultData.request}`;
-        console.error('[FSB] 2Captcha solve failed:', resultData.request);
-        sendResponse({ success: false, error: errorMsg });
-        return;
-      }
-
-      // CAPCHA_NOT_READY - continue polling
-      debugLog(`2Captcha polling attempt ${attempt + 1}/${maxAttempts}...`);
-    }
-
-    // Timeout
-    sendResponse({ success: false, error: 'CAPTCHA solve timed out after 150 seconds. The CAPTCHA may be too complex.' });
-
-  } catch (error) {
-    console.error('[FSB] CAPTCHA solve error:', error);
-    sendResponse({ success: false, error: `CAPTCHA solve failed: ${error.message}` });
-  }
-}
 
 async function handleStartAutomation(request, sender, sendResponse) {
   if (globalThis.FsbPlatform?.caps?.builtInAI === false) return sendResponse(globalThis.FsbPlatform.aiUnavailable());
@@ -13732,7 +13595,7 @@ function calculateActionDelay(currentAction, nextAction, context = {}) {
   const fastActions = ['type', 'clearInput', 'selectText', 'focus', 'blur', 'pressEnter', 'keyPress'];
   const mediumActions = ['hover', 'moveMouse', 'getAttribute', 'getText'];
   const slowActions = ['click', 'rightClick', 'doubleClick', 'selectOption', 'toggleCheckbox'];
-  const verySlowActions = ['navigate', 'refresh', 'goBack', 'goForward', 'solveCaptcha', 'waitForElement'];
+  const verySlowActions = ['navigate', 'refresh', 'goBack', 'goForward', 'waitForElement'];
   
   // Base delays in milliseconds
   const delays = {
@@ -14237,7 +14100,7 @@ function checkHarmfulRepetition(actions, repeatCount, session) {
   // Check if the actions are making progress
   const hasProgressIndicators = actions.some(action => {
     // Actions that typically indicate progress
-    return ['navigate', 'searchGoogle', 'refresh', 'solveCaptcha'].includes(action.tool) ||
+    return ['navigate', 'searchGoogle', 'refresh'].includes(action.tool) ||
            (action.tool === 'type' && action.params?.pressEnter) || // Form submissions
            (action.tool === 'click' && action.params?.selector?.includes('submit'));
   });
@@ -20924,6 +20787,20 @@ async function clearRetiredSiteMapData() {
   }
 }
 
+// The optional 2Captcha solver was removed in v0.9.99: autopilot no longer
+// sends CAPTCHAs to 2captcha.com, and FSB hands them to the user instead. A
+// saved 2Captcha API key and the solver switch are deleted on install and
+// update.
+const RETIRED_CAPTCHA_STORAGE_KEYS = ['captchaSolverEnabled', 'captchaApiKey'];
+
+async function clearRetiredCaptchaSettings() {
+  try {
+    await chrome.storage.local.remove(RETIRED_CAPTCHA_STORAGE_KEYS);
+  } catch (error) {
+    console.warn('[FSB BG] Retired CAPTCHA solver cleanup failed:', error && error.message);
+  }
+}
+
 // Voice input was on by default until 2026-12-04, and every Control Panel save
 // wrote that default, so a saved true does not show that anyone chose it. Each
 // install resets it to off once; a later true is the user's own choice.
@@ -21029,6 +20906,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   await clearRetiredSignInKeys();
   await clearRetiredSiteMapData();
   await applyVoiceInputDefaultOff();
+  await clearRetiredCaptchaSettings();
 
   // Connect to local MCP bridge (auto-reconnects if server not running yet)
   armMcpBridge('runtime.onInstalled');
