@@ -82,6 +82,7 @@ The extension, showcase, skill, documentation, and store metadata align at `0.9.
 - **The site crawler is gone.** Reconnaissance (the crawler on the Memory page), its Research Results, saving a crawl as a site map and refining it with AI (a model call per crawl, on by default), the site graph of a saved site map, the in-page crawl card, and the side panel's "Run Reconnaissance" suggestion after a partial run are removed. No agent read the site maps: only the old automation loop, which nothing runs, put them in a prompt, and `search_memory` returned only their one-line summary. The AI Site Map Refinement setting goes with them.
 - **An update clears what the crawler saved.** On install and update the extension deletes the crawl results (`fsbResearchData`, `fsbResearchIndex`), the `autoRefineSiteMaps` setting, and every saved site map and cross-site pattern memory.
 - The Memory page's Import button, which was not connected to anything.
+- The slider CAPTCHA site guide (`site-guides/utilities/slider-captcha.js`). Nothing loaded it, and it described dragging CAPTCHA puzzles past bot detection.
 
 ## v0.9.95 — Multilingual Extension Interface and Official Cline Support — 2026-10-18
 
