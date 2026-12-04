@@ -168,8 +168,10 @@ check(
 // descriptions began to say that a closed side panel fails the call at once
 // (vault_locked for a locked vault); the registry itself, and so its hash in
 // the parity tests, did not change.
+// Rolled again in 0.9.99 when the drag, client and task-outcome descriptions
+// dropped CAPTCHA and retired visual-session wording; that moved the registry hash.
 check(
-  sha256('extension/ai/tool-definitions.js') === '05fb272155c11a4086260c7811127cb7f1df34773395ce5677879e35547a1bad',
+  sha256('extension/ai/tool-definitions.js') === '0d16243a6134b08125d7ba9f409944ba04000eb231e4352829d2f0c1d5b3f246',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

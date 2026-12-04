@@ -86,7 +86,8 @@ const VAULT_TOOL_NAMES = ['list_payment_methods', 'fill_payment_method'];
 const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text.';
 // The non-trigger TOOL_REGISTRY hash pinned by tool-definitions-parity,
 // capability-autopilot-parity, capability-mcp-surface and recipe-schema-lock.
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '8a7928d6f036a6bc51d03d0aeb1aa951cf2d39b60f3dab2a7ddbc1b7ac95ca94';
+// Rolled in 0.9.99: the drag, drag_variable_speed, client and task-outcome descriptions dropped CAPTCHA and retired visual-session wording.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '172306938aa28968c5e6ace992011e2c53cc82694625969b2a8f3c576aa91846';
 const TRIGGER_TOOL_NAMES = ['trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
 
 // A secret counts only where it stands on its own: random hex ids (request
