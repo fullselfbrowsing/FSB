@@ -275,6 +275,7 @@ function initializeDashboard() {
   
   // Setup event listeners
   setupEventListeners();
+  setupPillPositionPicker();
 
   // Wire up minus/value/plus numeric steppers
   initFsbSteppers();
@@ -963,6 +964,35 @@ function setProviderSelection(kind, id, { markDirty = true } = {}) {
   if (typeof syncFsbSelectLabels === 'function') syncFsbSelectLabels();
   if (markDirty) markUnsavedChanges();
   return Promise.resolve({ ok: true, provider: id, source: 'agent' });
+}
+
+function setupPillPositionPicker() {
+  const picker = document.getElementById('pillPositionPicker');
+  const preference = globalThis.FsbPillPosition;
+  if (!picker || !preference) return;
+  const caption = picker.querySelector('output');
+  const error = picker.querySelector('[role="alert"]');
+
+  function render(position) {
+    const radio = picker.querySelector(`input[value="${position}"]`);
+    radio.checked = true;
+    const label = radio.labels[0].querySelector('[data-i18n]');
+    caption.setAttribute('data-i18n', label.getAttribute('data-i18n'));
+    caption.textContent = label.textContent;
+    error.hidden = true;
+  }
+
+  preference.subscribe(render);
+  picker.addEventListener('change', async event => {
+    const position = event.target.value;
+    render(position);
+    try {
+      await preference.save(position);
+    } catch (_error) {
+      render(preference.current);
+      error.hidden = false;
+    }
+  });
 }
 
 function setupEventListeners() {

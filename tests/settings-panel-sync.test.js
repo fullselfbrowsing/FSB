@@ -1118,6 +1118,7 @@ check(writableKeys.length > 0 && sync.PROVIDER_GROUP_KEYS.every((key) => writabl
 // Keys whose open pages already follow storage on their own, so the panel
 // needs no refresher (and must not grow one that fights theirs).
 const SELF_REFRESHING_KEYS = {
+  fsbPillPosition: 'the position picker subscribes to the same storage changes as the live pills',
   fsbUiLocale: 'utils/ui-locale.js listens for fsbUiLocale changes and re-renders every open page and the language picker',
 };
 for (const [key, reason] of Object.entries(SELF_REFRESHING_KEYS)) {

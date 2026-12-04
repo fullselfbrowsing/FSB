@@ -5595,5 +5595,32 @@
         "example": "1.6 MB"
       }
     }
+  },
+  "pill_position_label": {
+    "message": "ステータス表示の位置"
+  },
+  "pill_position_hint": {
+    "message": "すべてのサイトで使う位置を選べます。実行中にドラッグして移動することもできます。"
+  },
+  "pill_position_top_left": {
+    "message": "左上"
+  },
+  "pill_position_top_center": {
+    "message": "上部中央"
+  },
+  "pill_position_top_right": {
+    "message": "右上"
+  },
+  "pill_position_bottom_left": {
+    "message": "左下"
+  },
+  "pill_position_bottom_center": {
+    "message": "下部中央"
+  },
+  "pill_position_bottom_right": {
+    "message": "右下"
+  },
+  "pill_position_error": {
+    "message": "位置を保存できませんでした。もう一度お試しください。"
   }
 }

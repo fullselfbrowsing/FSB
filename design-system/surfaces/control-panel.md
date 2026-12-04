@@ -88,6 +88,8 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
   - At 768px and below, the header wraps and the toast spans the width.
   - `@media print` hides the header, rail, save bar and toast.
 
+**Pill position** in Advanced Settings → Visual Feedback is a miniature viewport with six native radio targets. The selected pill opens inward from its slot. Two strokes stand in for the header and status line, and an orange dot pulses like the activity light in the release notes. The caption names the position. A selection takes effect immediately across tabs, and dragging the live pill updates the picker. [Pill placement](../decisions/0030-pill-placement.md)
+
 ## Motion
 
 | Motion | Selector | Timing | With reduced motion |
@@ -96,6 +98,7 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 | Neighbour widening | `initSidebarProximity()`, on `requestAnimationFrame` | follows the pointer | keeps running |
 | Save bar, toast | `.save-bar`, `.status-toast` transform | `--transition-base` | keeps running |
 | Toggle | `.toggle-track`, `.toggle-thumb` | `--transition-fast` | keeps running |
+| Pill position preview | `.pill-position-marker`, `.pill-position-dot` | opens over `--transition-base`, then rests after two activity pulses | the expanded pill and dot are still |
 | Card hover | `.settings-card`; rows inside `.adv-group` stay flat | `all var(--transition-base)` | keeps running |
 | Panel reveal | `slideDown`, `detailSlideDown` (max-height) | 200ms | keeps running |
 | Checking dot | `.status-dot.checking` (`pulse`) | 2s loop | keeps running |

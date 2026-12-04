@@ -1000,9 +1000,9 @@ async function partEndToEnd() {
         checkDeep(parsed && Object.keys(parsed).sort(), ['readOnly', 'settings'], 'read-all parses to {settings, readOnly}');
         const settings = (parsed && parsed.settings) || {};
         const productionKeys = PRODUCTION_SCHEMA.keys();
-        // 35 since autoRefineSiteMaps went with the site crawler in v0.9.99.
-        check(productionKeys.length === 35 && Object.keys(settings).length === productionKeys.length,
-          'read-all returns every schema key (35 today, got ' + Object.keys(settings).length + ')');
+        // The schema includes the profile-wide pill position.
+        check(productionKeys.length === 36 && Object.keys(settings).length === productionKeys.length,
+          'read-all returns every schema key (36 today, got ' + Object.keys(settings).length + ')');
         checkDeep(Object.keys(settings).sort(), productionKeys.slice().sort(), 'read-all keys are the schema keys');
         check(settings.apiKey === '[set]', "the stored apiKey reads as '[set]'");
         check(parsed && Array.isArray(parsed.readOnly) && parsed.readOnly.length === 9, 'read-all lists 9 read-only keys');

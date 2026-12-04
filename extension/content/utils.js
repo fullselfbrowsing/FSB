@@ -129,6 +129,16 @@
     return element.shadowRoot || null;
   }
 
+  // The status pill accepts human drags. Agent hit tests use the page element
+  // beneath it, just as the native pointer dispatcher does.
+  function pageElementFromPoint(x, y) {
+    const hit = document.elementFromPoint(x, y);
+    if (hit && hit === FSB.progressOverlay?.host) {
+      return document.elementsFromPoint(x, y).find(element => element !== hit) || null;
+    }
+    return hit;
+  }
+
   /**
    * document.elementFromPoint stops at the outermost shadow host. Follow the
    * point into each shadow root to the element that is actually under it.
@@ -137,7 +147,7 @@
    * @returns {Element|null}
    */
   function deepElementFromPoint(x, y) {
-    let hit = document.elementFromPoint(x, y);
+    let hit = pageElementFromPoint(x, y);
     let root = openOrClosedShadowRoot(hit);
     while (root) {
       const inner = root.elementFromPoint(x, y);
@@ -348,6 +358,7 @@
   FSB.FSB_HOST_IDS = FSB_HOST_IDS;
   FSB.isFsbElement = isFsbElement;
   FSB.openOrClosedShadowRoot = openOrClosedShadowRoot;
+  FSB.pageElementFromPoint = pageElementFromPoint;
   FSB.deepElementFromPoint = deepElementFromPoint;
   FSB.composedContains = composedContains;
   FSB.shallowEqual = shallowEqual;

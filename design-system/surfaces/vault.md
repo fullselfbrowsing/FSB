@@ -59,7 +59,7 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
 ## Anatomy
 
 - **Vault pill.** Host `<fsb-vault-pill>`, `data-fsb-overlay="vault-pill"`, full-viewport, closed shadow root, top layer with a `z-index: 2147483647` fallback. Only the top frame draws it (the `vaultPill` case in `extension/content/messaging.js`). While it is up, `suppressProgress` sets `visibility: hidden` on `#fsb-progress-host`, which since PR #173 hosts the [status pill](overlays.md).
-  - `.op` sits 16px from the top and right. Width by mode: seed 56, head 176, text 248, vault 272, wide 304 (more than three chips), ask 300. The height is measured from the content.
+  - `.op` uses the saved pill position with a 16px minimum edge inset. Moving the prompt preserves focus and typed input. Widths range from 56px for the seed to 176px for the head, 248px for text, 272px for the vault, 304px for more than three chips, and 300px for a prompt. The content determines the height. [Pill placement](../decisions/0030-pill-placement.md)
   - `.op-top`, 36px tall: wordmark, divider, the MCP client's name, a `M:SS` timer.
   - `.op-text`: the status, 12.5px on 17px.
   - `.op-meta`, 30px: a key icon and a "who" line (title · username, title · last 4, or "typed by you · not sent to $CLIENT$").
@@ -129,12 +129,12 @@ These rules outlast any layout. [Decision 0009](../decisions/0009-secret-input-i
 - **Pill intro.** The seed shows at once, the head at 380ms, and the latest state lands at 900ms. A phase that arrives during the intro becomes the landing state.
 - **Pill morph.** Width and height take 0.52s on `cubic-bezier(0.5, 0, 0.15, 1.22)`, the status pill's growing curve; the ring 0.4s; opacity 0.26s.
 - **Follow-up view.** The green "Filled" line lands 1100ms after its chips.
-- **Exit.** A fade with a 14px lift and scale 0.4; the host is removed 620ms later and the status pill shows again.
+- **Exit.** A fade with 16px of travel toward the docked edge and scale 0.4; the host is removed 620ms later and the status pill shows again.
 - **Loops.** The track sweeps every 1.2s; content rises in over 0.42s (`fvIn`).
 - **Side panel.** Fill card arms after 700ms, and a 2:00 countdown drains over 120000ms (`VP_PAYMENT_LIMIT_MS`).
 - **Sheet.** Fill card arms 700ms after the card shows (`CARD_ARM_MS`); the step's two minutes run in the worker, and the pill's timer counts up as for every ask.
 - **Vault page.** The status pill's dot pulses every 2s while `connecting` (checking and locked). Item cards and buttons change colour and shadow over `--transition-fast`, and so do the PIN digit boxes' borders. Nothing moves.
-- **Reduced motion.** The pill drops its transitions and the rise-in; the sheet drops its rise-in and pause animation; the side panel drops `vpIn` and the sheet's slide; the Vault page's pulse runs only under `no-preference`, and the PIN digit boxes in all three places drop their transition. Gaps are under Known issues.
+- **Reduced motion.** The pill opens immediately and holds its track still; the sheet drops its rise-in and pause animation; the side panel drops `vpIn` and the sheet's slide; the Vault page's pulse runs only under `no-preference`, and the PIN digit boxes in all three places drop their transition.
 
 ## Copy and i18n
 
@@ -180,19 +180,18 @@ These pin it:
 ## Known issues
 
 1. **The tone colour is never drawn.** Each tone sets `--c1`, but nothing reads it; only the ring shows the state.
-2. **Reduced motion still moves.** The track keeps sweeping, slowed to 2.4s.
-3. **The pill blocks clicks.** `.op` takes pointer events in every mode, so even a status line covers the page's top-right corner. The status pill is click-through except its Stop button (`.pl-stop`).
-4. **A fourth orange.** The sheet's primary button is `#ff7a1a`, in neither the product nor the overlay family.
-5. **Two field heights in the side panel.** Its PIN boxes are 44px tall, set inline, while the typed form's username and password boxes keep `.sp-field .box` at 42px; sidepanel.css is pinned by hash.
-6. **Names and labels.** The frame's title is "FSB". The sheet's fields have only an `aria-label` and a placeholder, no visible label.
-7. **Page-local palettes.** `.vp` forks the product tokens, and the credential sheet's colours are all literals; the style-literal ratchet counts them. They predate decisions [0014](../decisions/0014-product-status-colours-one-per-role.md)–[0018](../decisions/0018-brand-orange-transparencies-four-steps.md): `.vp` keeps its own red, green and amber (`#c23a3a`, `#0b7a54`, `#9a5a00`; dark `#f87171`, `#34d399`, `#f5a524`) and orange `#ff6b35` at 12%. Folding them in is a visible change with contrast trade-offs, so it waits for the owner's call. The Vault page itself reads product tokens only.
-8. **Weight.** `fsb-vault-poppins` registers the Poppins 100 file as weight 200.
-9. **Covering check.** Where `isVisible` is not supported, the check falls back to plain intersection.
-10. **Logins FSB 0.9.95 kept without a PIN are typed again.** With no vault yet, a fill on a site whose old login FSB could read still shows the type sheet. Saving the typed login makes the vault and brings the old logins over; Cancel leaves them for the Vault page.
-11. **A page can hold the sheet off.** A page that keeps posting hellos of its own can keep the frame from connecting until the step's time runs out. Nothing it posts is accepted.
-12. **A website saved without a port fills on one port.** KeePassXC fills such a website on any port, and so did FSB 0.9.95, which kept hosts without a port. FSB fills it only on pages on the default port (80 for http, 443 for https), so an imported entry or a converted login used on a dev server, router or NAS page does not fill there until its port is added on the Vault page. Most saved websites carry no port. Converted logins also become https websites (http only for IP addresses and local-network names), so one that 0.9.95 filled on a plain-http public site now gets `credential_needs_https` there until its website is changed to http. The README and the changelog say so; the Vault page does not yet, and the rule waits for the owner's call.
-13. **Import refuses more than 16 Argon2 lanes.** KeePassXC before 2.8 set a database's lanes to the machine's thread count, so a file made on a larger machine is refused (`kdf_lanes`), and the Vault page asks the person to lower Parallelism under Database Settings. The cap waits for the owner's call.
-14. **An ask that ends mid-fill says nothing was filled.** When an ask runs out of time or is replaced while the content script is already typing, the caller still reads that nothing was filled, though the fill may have landed. It cannot be taken back.
+2. **The vault pill takes pointer input.** Its card covers the page content at the chosen position in every mode.
+3. **A fourth orange.** The sheet's primary button is `#ff7a1a`, in neither the product nor the overlay family.
+4. **Two field heights in the side panel.** Its PIN boxes are 44px tall, set inline, while the typed form's username and password boxes keep `.sp-field .box` at 42px; sidepanel.css is pinned by hash.
+5. **Names and labels.** The frame's title is "FSB". The sheet's fields have only an `aria-label` and a placeholder, no visible label.
+6. **Page-local palettes.** `.vp` forks the product tokens, and the credential sheet's colours are all literals; the style-literal ratchet counts them. They predate decisions [0014](../decisions/0014-product-status-colours-one-per-role.md)–[0018](../decisions/0018-brand-orange-transparencies-four-steps.md): `.vp` keeps its own red, green and amber (`#c23a3a`, `#0b7a54`, `#9a5a00`; dark `#f87171`, `#34d399`, `#f5a524`) and orange `#ff6b35` at 12%. Folding them in is a visible change with contrast trade-offs, so it waits for the owner's call. The Vault page itself reads product tokens only.
+7. **Weight.** `fsb-vault-poppins` registers the Poppins 100 file as weight 200.
+8. **Covering check.** Where `isVisible` is not supported, the check falls back to plain intersection.
+9. **Logins FSB 0.9.95 kept without a PIN are typed again.** With no vault yet, a fill on a site whose old login FSB could read still shows the type sheet. Saving the typed login makes the vault and brings the old logins over; Cancel leaves them for the Vault page.
+10. **A page can hold the sheet off.** A page that keeps posting hellos of its own can keep the frame from connecting until the step's time runs out. Nothing it posts is accepted.
+11. **A website saved without a port fills on one port.** KeePassXC fills such a website on any port, and so did FSB 0.9.95, which kept hosts without a port. FSB fills it only on pages on the default port (80 for http, 443 for https), so an imported entry or a converted login used on a dev server, router or NAS page does not fill there until its port is added on the Vault page. Most saved websites carry no port. Converted logins also become https websites (http only for IP addresses and local-network names), so one that 0.9.95 filled on a plain-http public site now gets `credential_needs_https` there until its website is changed to http. The README and the changelog say so; the Vault page does not yet, and the rule waits for the owner's call.
+12. **Import refuses more than 16 Argon2 lanes.** KeePassXC before 2.8 set a database's lanes to the machine's thread count, so a file made on a larger machine is refused (`kdf_lanes`), and the Vault page asks the person to lower Parallelism under Database Settings. The cap waits for the owner's call.
+13. **An ask that ends mid-fill says nothing was filled.** When an ask runs out of time or is replaced while the content script is already typing, the caller still reads that nothing was filled, though the fill may have landed. It cannot be taken back.
 15. **The Vault page says less than agents read.** Agents also get each login's group name and whether a one-time code is saved for it (`loginMetadata`). The "What agents see" card names only titles, usernames and sites, and the import preview warns only of each login's title, site and username.
 
 ## Sources

@@ -5595,5 +5595,32 @@
         "example": "1.6 MB"
       }
     }
+  },
+  "pill_position_label": {
+    "message": "Pill position"
+  },
+  "pill_position_hint": {
+    "message": "Choose a position for every site, or drag the pill during a run."
+  },
+  "pill_position_top_left": {
+    "message": "Top left"
+  },
+  "pill_position_top_center": {
+    "message": "Top center"
+  },
+  "pill_position_top_right": {
+    "message": "Top right"
+  },
+  "pill_position_bottom_left": {
+    "message": "Bottom left"
+  },
+  "pill_position_bottom_center": {
+    "message": "Bottom center"
+  },
+  "pill_position_bottom_right": {
+    "message": "Bottom right"
+  },
+  "pill_position_error": {
+    "message": "Could not save the pill position. Try again."
   }
 }

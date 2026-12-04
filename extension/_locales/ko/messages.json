@@ -5595,5 +5595,32 @@
         "example": "1.6 MB"
       }
     }
+  },
+  "pill_position_label": {
+    "message": "상태 표시 위치"
+  },
+  "pill_position_hint": {
+    "message": "모든 사이트에 적용할 위치를 선택하거나 실행 중에 상태 표시를 드래그하세요."
+  },
+  "pill_position_top_left": {
+    "message": "왼쪽 위"
+  },
+  "pill_position_top_center": {
+    "message": "위쪽 가운데"
+  },
+  "pill_position_top_right": {
+    "message": "오른쪽 위"
+  },
+  "pill_position_bottom_left": {
+    "message": "왼쪽 아래"
+  },
+  "pill_position_bottom_center": {
+    "message": "아래쪽 가운데"
+  },
+  "pill_position_bottom_right": {
+    "message": "오른쪽 아래"
+  },
+  "pill_position_error": {
+    "message": "위치를 저장하지 못했습니다. 다시 시도하세요."
   }
 }

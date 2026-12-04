@@ -5595,5 +5595,32 @@
         "example": "1.6 MB"
       }
     }
+  },
+  "pill_position_label": {
+    "message": "Position der Statusanzeige"
+  },
+  "pill_position_hint": {
+    "message": "Wähle eine Position für alle Websites oder ziehe die Statusanzeige während eines Laufs an die gewünschte Stelle."
+  },
+  "pill_position_top_left": {
+    "message": "Oben links"
+  },
+  "pill_position_top_center": {
+    "message": "Oben mittig"
+  },
+  "pill_position_top_right": {
+    "message": "Oben rechts"
+  },
+  "pill_position_bottom_left": {
+    "message": "Unten links"
+  },
+  "pill_position_bottom_center": {
+    "message": "Unten mittig"
+  },
+  "pill_position_bottom_right": {
+    "message": "Unten rechts"
+  },
+  "pill_position_error": {
+    "message": "Die Position konnte nicht gespeichert werden. Versuche es erneut."
   }
 }

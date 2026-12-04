@@ -1282,3 +1282,116 @@ test('MV3 public navigation recovers owned tabs before and after keyboard input'
     rmSync(extensionDir, { recursive: true, force: true });
   }
 });
+
+// Pointer capture, popover stacking and centered width transitions require a
+// real browser. Only the extension storage and Stop message are simulated.
+test('the live pill docks at six positions and saves only completed user drags', { skip: !chrome }, async () => {
+  const url = 'data:text/html,' + encodeURIComponent('<title>pill-placement</title><button>Page control</button>');
+  const { ws, close } = await openFixture('pill-placement', url);
+  const read = file => readFileSync(new URL('../extension/' + file, import.meta.url), 'utf8');
+  const mouse = (type, x, y) => cdp(ws, 'Input.dispatchMouseEvent', {
+    type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1
+  });
+  try {
+    await cdp(ws, 'Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await evaluate(ws, `
+      window.FSB = { _modules: {}, logger: console };
+      const writes = [], messages = [];
+      let initial, changed;
+      window.chrome = {
+        storage: {
+          onChanged: { addListener(listener) { changed = listener; } },
+          local: {
+            get: () => new Promise(resolve => { initial = resolve; }),
+            async set({ fsbPillPosition }) {
+              writes.push(fsbPillPosition);
+              changed({ fsbPillPosition: { newValue: fsbPillPosition } }, 'local');
+            }
+          }
+        },
+        runtime: { sendMessage(message) { messages.push(message.action); } }
+      };
+      function choose(value) { changed({ fsbPillPosition: { newValue: value } }, 'local'); }
+      ${read('utils/pill-position.js')}
+      ${read('content/pill-placement.js')}
+      ${read('content/visual-feedback.js')}
+      const pill = FSB.progressOverlay;
+      pill.create();
+      pill.update({ lifecycle: 'running', phase: 'acting', display: { detail: 'Checking the page' }, stoppable: true });
+      const { area, dock, preview } = pill.placement;
+    `);
+    assert.equal(await evaluate(ws, 'area.hidden'), true, 'first paint waits for storage');
+    await evaluate(ws, "choose('bottom-center'); initial({ fsbPillPosition: 'top-left' });");
+    assert.equal(await evaluate(ws, 'pill.placement.position'), 'bottom-center', 'a late initial read cannot undo a change');
+
+    const rect = () => evaluate(ws, 'dock.getBoundingClientRect().toJSON()');
+    for (const position of ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right']) {
+      await evaluate(ws, `choose(${JSON.stringify(position)})`);
+      const r = await rect();
+      const a = await evaluate(ws, 'area.getBoundingClientRect().toJSON()');
+      const [edge, side] = position.split('-');
+      assert.ok(Math.abs(r[edge] - a[edge]) < 1, position);
+      const dx = side === 'center' ? r.left + r.width / 2 - a.left - a.width / 2 : r[side] - a[side];
+      assert.ok(Math.abs(dx) < 1, position);
+    }
+    await evaluate(ws, "area.style.setProperty('--pill-left', '74px'); choose('top-center');");
+    const centered = await rect();
+    const viewportWidth = await evaluate(ws, 'document.documentElement.clientWidth');
+    assert.ok(Math.abs(centered.left + centered.width / 2 - viewportWidth / 2) < 1, 'uneven safe insets keep the viewport midpoint');
+    await evaluate(ws, "area.style.removeProperty('--pill-left');");
+    await evaluate(ws, "choose('broken');");
+    assert.equal(await evaluate(ws, 'pill.placement.position'), 'top-right');
+
+    const r = await rect();
+    const x = r.x + 12, y = r.y + 16;
+    await mouse('mousePressed', x, y);
+    await mouse('mouseMoved', x - 5, y);
+    assert.equal(await evaluate(ws, 'preview.hidden'), true);
+    await mouse('mouseMoved', x - 6, y);
+    assert.equal(await evaluate(ws, 'preview.hidden'), false);
+    await cdp(ws, 'Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await mouse('mouseReleased', x - 6, y);
+    assert.deepEqual(await evaluate(ws, 'writes'), []);
+
+    await mouse('mousePressed', x, y);
+    await mouse('mouseMoved', 20, r.bottom + 55);
+    await evaluate(ws, 'pill.show()');
+    const bottom = await evaluate(ws, 'innerHeight - 24');
+    await mouse('mouseReleased', 18, bottom);
+    assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
+    assert.equal(await evaluate(ws, 'preview.hidden'), true);
+
+    const stop = await evaluate(ws, "pill.shadow.querySelector('.pl-stop').getBoundingClientRect().toJSON()");
+    await mouse('mousePressed', stop.x + stop.width / 2, stop.y + stop.height / 2);
+    await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
+    assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
+
+    // Use the service worker's actual routing wrapper around a native click
+    // at Stop's coordinates. The document under the pill should receive it.
+    const background = read('background.js');
+    const start = background.indexOf('async function withPagePointerInput(');
+    const end = background.indexOf('async function runLegacyCdpMessageWithLease(', start);
+    const route = vm.runInNewContext(background.slice(start, end) + '\nwithPagePointerInput', {
+      chrome: { scripting: { executeScript: async ({ func, args }) => [{
+        documentId: 'fixture', result: await evaluate(ws, `(${func})(...${JSON.stringify(args)})`)
+      }] } }
+    });
+    await evaluate(ws, `
+      const pageButton = document.querySelector('button');
+      pageButton.style.cssText = 'position:fixed;inset:0;width:100%;height:100%';
+      let pageClicks = 0;
+      pageButton.addEventListener('click', () => pageClicks++);
+    `);
+    await route(1, 'cdpClickAt', async () => {
+      await mouse('mousePressed', stop.x + stop.width / 2, stop.y + stop.height / 2);
+      await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
+    });
+    assert.equal(await evaluate(ws, 'pageClicks'), 1);
+    assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
+    await assert.rejects(route(1, 'cdpDrag', async () => { throw new Error('interrupted'); }), /interrupted/);
+    assert.equal(await evaluate(ws, 'getComputedStyle(dock).pointerEvents'), 'auto');
+  } finally {
+    await close();
+  }
+});

@@ -36,6 +36,8 @@ const required = [
   'content/utils.js',
   'content/dom-state.js',
   'content/selectors.js',
+  'utils/pill-position.js',
+  'content/pill-placement.js',
   'content/visual-feedback.js',
   'content/accessibility.js',
   'utils/google-sheets-ui.js',

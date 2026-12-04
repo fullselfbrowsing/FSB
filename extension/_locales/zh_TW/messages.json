@@ -5595,5 +5595,32 @@
         "example": "1.6 MB"
       }
     }
+  },
+  "pill_position_label": {
+    "message": "狀態列位置"
+  },
+  "pill_position_hint": {
+    "message": "選擇所有網站共用的位置，也可以在執行時拖曳狀態列。"
+  },
+  "pill_position_top_left": {
+    "message": "左上方"
+  },
+  "pill_position_top_center": {
+    "message": "頂部中央"
+  },
+  "pill_position_top_right": {
+    "message": "右上方"
+  },
+  "pill_position_bottom_left": {
+    "message": "左下方"
+  },
+  "pill_position_bottom_center": {
+    "message": "底部中央"
+  },
+  "pill_position_bottom_right": {
+    "message": "右下方"
+  },
+  "pill_position_error": {
+    "message": "無法儲存狀態列位置，請再試一次。"
   }
 }

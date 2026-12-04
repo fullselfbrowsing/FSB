@@ -5595,5 +5595,32 @@
         "example": "1.6 MB"
       }
     }
+  },
+  "pill_position_label": {
+    "message": "状态条位置"
+  },
+  "pill_position_hint": {
+    "message": "选择适用于所有网站的位置，也可以在运行时拖动状态条。"
+  },
+  "pill_position_top_left": {
+    "message": "左上方"
+  },
+  "pill_position_top_center": {
+    "message": "顶部居中"
+  },
+  "pill_position_top_right": {
+    "message": "右上方"
+  },
+  "pill_position_bottom_left": {
+    "message": "左下方"
+  },
+  "pill_position_bottom_center": {
+    "message": "底部居中"
+  },
+  "pill_position_bottom_right": {
+    "message": "右下方"
+  },
+  "pill_position_error": {
+    "message": "无法保存状态条位置，请重试。"
   }
 }

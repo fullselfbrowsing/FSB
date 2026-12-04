@@ -866,6 +866,8 @@ const CONTENT_SCRIPT_FILES = [
   'content/utils.js',
   'content/dom-state.js',
   'content/selectors.js',
+  'utils/pill-position.js',
+  'content/pill-placement.js',
   'utils/ui-locale.js',
   'content/visual-feedback.js',
   'content/vault-pill.js',
@@ -18768,25 +18770,66 @@ async function attachFsbDebugger(tabId, operation) {
   }
 }
 
+// Chrome's native input and a user's mouse share pointer capture. Let an
+// already-grabbed pill settle before sending the agent's gesture to the page.
+async function withPagePointerInput(tabId, verb, dispatch) {
+  const gestures = ['cdpMouseClick', 'cdpMouseClickAndHold', 'cdpMouseDrag', 'cdpMouseDragVariableSpeed',
+    'cdpMouseWheel', 'cdpClickAt', 'cdpDoubleClickAt', 'cdpClickAndHold', 'cdpDrag', 'cdpDragVariableSpeed', 'cdpScrollAt'];
+  if (!tabId || !gestures.includes(verb)) return dispatch();
+
+  // Runs in the content script's isolated world. The count also covers a pill
+  // that first appears during input. Only the main frame hosts the status pill.
+  function routePointer(active) {
+    window.__fsbPagePointerInputs = Math.max(0, (window.__fsbPagePointerInputs || 0) + (active ? 1 : -1));
+    const placement = window.FSB?.progressOverlay?.placement;
+    if (!placement) return;
+    placement.updateHitTesting();
+    if (active && placement.drag) {
+      return new Promise(resolve => placement.drag.events.signal.addEventListener('abort', () => resolve(), { once: true }));
+    }
+  }
+
+  let documentId;
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId }, injectImmediately: true, func: routePointer, args: [true]
+    });
+    documentId = injection.documentId;
+  } catch (_error) {
+    // A page that disallows content scripts cannot host the pill.
+    return dispatch();
+  }
+  try {
+    return await dispatch();
+  } finally {
+    // A navigation discards the old document's routing state with it.
+    const target = documentId ? { tabId, documentIds: [documentId] } : { tabId };
+    await chrome.scripting.executeScript({ target, injectImmediately: true, func: routePointer, args: [false] }).catch(() => {});
+  }
+}
+
 async function runLegacyCdpMessageWithLease(handler, request, sender, sendResponse) {
   const tabId = sender && sender.tab ? sender.tab.id : null;
+  const dispatch = () => handler(request, sender, sendResponse);
   if (!tabId || !globalThis.FsbCdpLease || typeof globalThis.FsbCdpLease.acquire !== 'function') {
-    return handler(request, sender, sendResponse);
+    return withPagePointerInput(tabId, request.action, dispatch);
   }
-  let lease = null;
   try {
-    if (handler !== handleCDPInsertTextUnlocked) await requireForegroundNativeInput(tabId);
-    // Content-script hold and drag requests carry the same timing fields as
-    // the direct verbs, so they get the same lease length.
-    lease = await globalThis.FsbCdpLease.acquire(tabId, {
-      timeoutMs: 10000,
-      holdMs: cdpToolLeaseHoldMs(request)
+    return await withPagePointerInput(tabId, request.action, async () => {
+      // Start the bounded debugger lease after any human drag has finished.
+      if (handler !== handleCDPInsertTextUnlocked) await requireForegroundNativeInput(tabId);
+      const lease = await globalThis.FsbCdpLease.acquire(tabId, {
+        timeoutMs: 10000,
+        holdMs: cdpToolLeaseHoldMs(request)
+      });
+      try {
+        return await dispatch();
+      } finally {
+        lease.release();
+      }
     });
-    return await handler(request, sender, sendResponse);
   } catch (error) {
     sendResponse(cdpFailureResult(error));
-  } finally {
-    if (lease) lease.release();
   }
 }
 
@@ -19684,16 +19727,15 @@ async function executeUploadFileUnlocked(tabId, selector, filePath, options = {}
  */
 async function executeCDPToolDirect(request, tabId) {
   if (!tabId) return { success: false, error: 'No tab ID available' };
+  const dispatch = () => executeCDPToolDirectUnlocked(request, tabId);
   const leaseApi = globalThis.FsbCdpLease;
   if (!leaseApi || typeof leaseApi.run !== 'function') {
-    return executeCDPToolDirectUnlocked(request, tabId);
+    return withPagePointerInput(tabId, request.tool, dispatch);
   }
   try {
-    return await leaseApi.run(
-      tabId,
-      () => executeCDPToolDirectUnlocked(request, tabId),
-      { timeoutMs: 10000, holdMs: cdpToolLeaseHoldMs(request.params) }
-    );
+    return await withPagePointerInput(tabId, request.tool, () => leaseApi.run(
+      tabId, dispatch, { timeoutMs: 10000, holdMs: cdpToolLeaseHoldMs(request.params) }
+    ));
   } catch (error) {
     return cdpFailureResult(error);
   }
