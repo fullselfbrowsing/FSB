@@ -132,12 +132,33 @@ function resolveEffectiveTheme(preference) {
   return preference;
 }
 
+// The toolbar icon is drawn by the service worker, which cannot read this page's
+// localStorage or the OS theme, so the preference and the theme it resolves to
+// here are copied where it can. utils/action-icon.js follows the resolved theme,
+// which is how System follows the OS; applyTheme runs again when the OS theme
+// changes, so the copy follows it while this page is open. The message then
+// tells the worker to read them, because a storage event alone did not move the
+// icon on Safari. Doing it here too brings a choice made before the copy existed
+// across the first time this page opens.
+function mirrorThemePreference(preference) {
+  try {
+    const result = chrome.storage.local.set({
+      fsbThemePreference: preference,
+      fsbThemeEffective: resolveEffectiveTheme(preference)
+    });
+    Promise.resolve(result)
+      .then(() => chrome.runtime.sendMessage({ action: 'fsbToolbarThemeChanged' }))
+      .catch(() => {});
+  } catch (_e) { /* the icon keeps its tile */ }
+}
+
 function applyTheme() {
   let preference = localStorage.getItem('fsb-theme');
   if (!['system', 'dark', 'light'].includes(preference)) {
     preference = 'system';
   }
   document.documentElement.setAttribute('data-theme', resolveEffectiveTheme(preference));
+  mirrorThemePreference(preference);
 }
 
 // Listen for theme changes from options page
@@ -336,26 +357,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Initialize analytics
   initializePopupAnalytics();
   
-  // Check if extension is locked (using encrypted config)
-  const hasEncryptedConfig = await checkEncryptedConfig();
-  
-  if (hasEncryptedConfig) {
-    // Check if already unlocked in this session
-    const session = await chrome.storage.session.get('masterPassword');
-    
-    if (!session.masterPassword) {
-      // Need to unlock - open unlock page
-      chrome.windows.create({
-        url: chrome.runtime.getURL('ui/unlock.html'),
-        type: 'popup',
-        width: 400,
-        height: 500
-      });
-      window.close();
-      return;
-    }
-  }
-  
   // Load saved task if any and restore it to input
   chrome.storage.local.get(['lastTask'], (data) => {
     if (data.lastTask && data.lastTask.trim()) {
@@ -391,27 +392,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Focus the input
   chatInput.focus();
 });
-
-// Check if using encrypted configuration
-async function checkEncryptedConfig() {
-  const stored = await chrome.storage.local.get(['apiKey', 'captchaApiKey']);
-  
-  // Check if any key looks encrypted
-  for (const value of Object.values(stored)) {
-    if (value && typeof value === 'string') {
-      try {
-        const parsed = JSON.parse(value);
-        if (parsed.encrypted && parsed.salt && parsed.iv) {
-          return true;
-        }
-      } catch {
-        // Not JSON, so not encrypted
-      }
-    }
-  }
-  
-  return false;
-}
 
 // Event listeners
 sendBtn.addEventListener('click', handleSendMessage);

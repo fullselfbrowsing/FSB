@@ -310,6 +310,8 @@
     'No actions were recorded in this session.': 'shell_no_actions',
     'Failed to load sessions.': 'shell_history_failed',
     'Replay session': 'shell_replay_session',
+    'Watch session': 'shell_watch_session',
+    'Run this session again': 'shell_run_session_again',
     'Delete session': 'shell_delete_session',
     'Autopilot': 'shell_autopilot',
     'Checking local agent service': 'shell_checking_local',
@@ -436,8 +438,11 @@
     return loadCatalogs(null, [code]);
   }
 
+  // Safari serves extension pages from safari-web-extension:. Taken for a
+  // content script there, a page kept its markup in the old language after the
+  // picker changed it.
   function isExtensionPage() {
-    return typeof location !== 'undefined' && location.protocol === 'chrome-extension:';
+    return typeof location !== 'undefined' && /^(chrome|safari-web|moz)-extension:$/.test(location.protocol);
   }
 
   function navigatorLanguages() {

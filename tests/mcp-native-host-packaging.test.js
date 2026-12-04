@@ -1075,7 +1075,8 @@ function testWorkflowContracts() {
     /runtime-payload:/,
     /ubuntu-latest, macos-latest/,
     /mcp-native-host-packaging\.test\.js --section workflow-and-pack/,
-    /needs: \[extension, mcp-smoke, website, native-host-windows, runtime-payload\]/,
+    // all-green waits for every job, the vault's KeePassXC interop job included.
+    /needs: \[extension, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop\]/,
   ]) {
     assert.match(ciSource, pattern);
   }
@@ -1428,7 +1429,9 @@ async function testWorkflowAndPackedArtifactContract() {
       lockBytes,
       productionClosure,
     );
-    verifyPackagedServerIcon(path.join(positiveInstall.installRoot, 'node_modules/fsb-mcp-server'));
+    const installedPackage = path.join(positiveInstall.installRoot, 'node_modules/fsb-mcp-server');
+    require('./claude-skill-package.cjs')(installedPackage, fixtureRoot);
+    verifyPackagedServerIcon(installedPackage);
 
     rmSync(path.join(extractedPackageRoot, 'node_modules/zod'), { recursive: true, force: true });
     assert.throws(

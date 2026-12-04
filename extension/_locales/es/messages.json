@@ -424,17 +424,8 @@
   "panel_8ad747d05c": {
     "message": "Configuración de API"
   },
-  "panel_8d261a372f": {
-    "message": "Sincronización"
-  },
   "panel_703390318b": {
     "message": "Versión beta"
-  },
-  "panel_be146b37a0": {
-    "message": "Contraseñas"
-  },
-  "panel_632e1c5839": {
-    "message": "Pagos"
   },
   "panel_22d4f6088b": {
     "message": "Ajustes avanzados"
@@ -657,9 +648,6 @@
   },
   "panel_eb1a70e392": {
     "message": "Descartar"
-  },
-  "panel_49e49bb440": {
-    "message": "Generar"
   },
   "panel_0e91610117": {
     "message": "Actualizar"
@@ -922,24 +910,6 @@
   "panel_9ec9376910": {
     "message": "Leer la política completa →"
   },
-  "panel_04dfac3671": {
-    "message": "Desconectado"
-  },
-  "panel_acf2db1614": {
-    "message": "Sincronización con el servidor"
-  },
-  "panel_609bbbdf07": {
-    "message": "Clave hash"
-  },
-  "panel_534803768c": {
-    "message": "Emparejar el panel"
-  },
-  "panel_9a177de63c": {
-    "message": "Escanear para emparejar"
-  },
-  "panel_43e3ece73f": {
-    "message": "restantes"
-  },
   "panel_c9b3c38247": {
     "message": "En total"
   },
@@ -984,36 +954,6 @@
   },
   "panel_509f0b9d50": {
     "message": "Desactivar la entrada de voz hace que FSB deje de usar el micrófono, pero no revoca el permiso guardado por Chrome."
-  },
-  "panel_76e917ee87": {
-    "message": "Empareja esta extensión con el panel de FSB para el control remoto y el almacenamiento de resultados"
-  },
-  "panel_c11de3bb2e": {
-    "message": "Conéctate al servidor de FSB para guardar resultados y acceder al panel"
-  },
-  "panel_097b5fa7f6": {
-    "message": "Genera una clave y empareja el panel para vincular este navegador con el servidor de FSB."
-  },
-  "panel_75d0625c55": {
-    "message": "Los agentes en segundo plano se han ido"
-  },
-  "panel_d17d0cfd98": {
-    "message": "FSB se centra en una ejecución precisa del navegador en un solo intento. El trabajo programado y recurrente encaja mejor en herramientas hechas para ello:"
-  },
-  "panel_5a694f4532": {
-    "message": "para un bucle de agente de código abierto, y"
-  },
-  "panel_6e34781c2f": {
-    "message": "para automatizaciones largas gestionadas. Elige la que encaje con tu forma de trabajar."
-  },
-  "panel_e76c360683": {
-    "message": "Probar OpenClaw"
-  },
-  "panel_1a58d9154d": {
-    "message": "Probar Claude Routines"
-  },
-  "panel_582ba53e9e": {
-    "message": "Retirado en v0.9.45rc1 · abril de 2026"
   },
   "panel_9f83a0b7bf": {
     "message": "Memoria a largo plazo aprendida de sesiones de automatización anteriores"
@@ -1274,10 +1214,10 @@
     "message": "Caja de credenciales"
   },
   "panel_07dd5f0064": {
-    "message": "Comprobando el estado de la caja..."
+    "message": "Comprobando el estado de la bóveda..."
   },
   "panel_50b231118c": {
-    "message": "Bloquear la caja"
+    "message": "Bloquear la bóveda"
   },
   "panel_ac22d297f8": {
     "message": "Elige la longitud del PIN"
@@ -1295,13 +1235,13 @@
     "message": "Confirma el PIN"
   },
   "panel_73134c8143": {
-    "message": "Configurar la caja"
+    "message": "Configurar la bóveda"
   },
   "panel_872ac152d2": {
     "message": "Introduce tu PIN para desbloquear"
   },
   "panel_b41986e3f5": {
-    "message": "Desbloquear la caja"
+    "message": "Desbloquear la bóveda"
   },
   "panel_c1dc92c680": {
     "message": "Añadir nuevo"
@@ -1535,7 +1475,7 @@
     "message": "Aún no hay métodos de pago guardados. Añade una tarjeta aquí para que FSB pueda ofrecerla en las páginas de pago después de desbloquear el acceso."
   },
   "panel_928895f662": {
-    "message": "El CVV y los datos del perfil de facturación se guardan cifrados en tu caja local. Revisa la seguridad del dispositivo local antes de usar esta función."
+    "message": "El CVV y los datos del perfil de facturación se guardan cifrados en tu bóveda local. Revisa la seguridad del dispositivo local antes de usar esta función."
   },
   "panel_39d561254a": {
     "message": "Guardar tarjeta"
@@ -1555,8 +1495,8 @@
   "panel_d2286811e6": {
     "message": "Conecta clientes MCP como Claude Code y Cursor, y verifica con el comando doctor"
   },
-  "panel_f3cb441c27": {
-    "message": "Lee cómo FSB trata los datos, el almacenamiento y la sincronización opcional con el servidor"
+  "panel_71b36c0b35": {
+    "message": "Lee cómo FSB trata los datos y el almacenamiento"
   },
   "panel_476481e410": {
     "message": "Informa de errores, pide funciones y sigue el progreso del desarrollo"
@@ -1592,16 +1532,16 @@
     "message": "Reintentar la carga de eventos"
   },
   "panel_4eee87e82f": {
-    "message": "No se puede alcanzar el servicio de la caja"
+    "message": "No se puede acceder al servicio de la bóveda"
   },
   "panel_08bf951eda": {
-    "message": "No hay una caja configurada. Crea una para proteger las credenciales guardadas."
+    "message": "No hay una bóveda configurada. Crea una para proteger las credenciales guardadas."
   },
   "panel_949bcb5f38": {
-    "message": "La caja está bloqueada."
+    "message": "La bóveda está bloqueada."
   },
   "panel_30cef3bfb8": {
-    "message": "Caja desbloqueada para esta sesión."
+    "message": "Bóveda desbloqueada para esta sesión."
   },
   "panel_05dc3c4c0a": {
     "message": "Error al comprobar el estado de la caja."
@@ -1636,20 +1576,8 @@
   "panel_22965568d2": {
     "message": "Conectado"
   },
-  "panel_ee172faa9c": {
-    "message": "Clave no válida"
-  },
   "panel_031a8f0f65": {
     "message": "Falló"
-  },
-  "panel_424a2551d3": {
-    "message": "Caducado"
-  },
-  "panel_c7730178f4": {
-    "message": "Generar un código nuevo"
-  },
-  "panel_ac116124f7": {
-    "message": "No se pudo generar el código de emparejamiento. Inténtalo de nuevo."
   },
   "panel_d03fd96d28": {
     "message": "Elige un modelo cargado..."
@@ -1717,10 +1645,10 @@
     "message": "En 17 categorías"
   },
   "entry_feat_tools": {
-    "message": "69 herramientas MCP"
+    "message": "71 herramientas MCP"
   },
   "entry_feat_tools_sub": {
-    "message": "Desde tu agente de código"
+    "message": "Desde tu agente"
   },
   "entry_get_started": {
     "message": "Empezar"
@@ -1744,7 +1672,7 @@
     "message": "Recomendado"
   },
   "entry_agent_desc": {
-    "message": "Usa FSB como servidor MCP en Claude Code, Cursor, VS Code, OpenClaw y más. 69 herramientas, sin clave de API y sin configurar nada en el navegador."
+    "message": "Dale a Grok Bot, Muse, Dots, OpenClaw, Hermes o a tu agente de código un navegador real por MCP. Sin clave de API y sin configurar nada en el navegador."
   },
   "entry_in_browser": {
     "message": "En este navegador"
@@ -1792,7 +1720,7 @@
     "message": "FSB se escribe solo en la configuración MCP de tu agente."
   },
   "entry_mcp_2b": {
-    "message": "69 herramientas"
+    "message": "71 herramientas"
   },
   "entry_mcp_2c": {
     "message": ", sin JSON manual."
@@ -1800,11 +1728,17 @@
   "entry_mcp_3": {
     "message": "Pide a tu agente que navegue. Él maneja el motor DOM de FSB."
   },
-  "entry_claw_name": {
-    "message": "Configúralo para tu Claw"
+  "entry_agents_card_name": {
+    "message": "¿Usas un agente siempre activo?"
   },
-  "entry_claw_desc": {
-    "message": "Instalación guiada de OpenClaw en el panel de control"
+  "entry_agents_card_desc": {
+    "message": "Grok Bot, Muse, Dots, OpenClaw y Hermes también controlan FSB por MCP. Mira cómo en la página de agentes."
+  },
+  "entry_clawhub_lead": {
+    "message": "¿Usas OpenClaw o Hermes? La vía más rápida es la"
+  },
+  "entry_clawhub_link": {
+    "message": "Skill de FSB en ClawHub"
   },
   "entry_prefer_key": {
     "message": "¿Prefieres tu propia clave?"
@@ -1908,7 +1842,7 @@
     "message": "Herramientas"
   },
   "entry_sum_68": {
-    "message": "69 disponibles"
+    "message": "71 disponibles"
   },
   "entry_sum_access": {
     "message": "Acceso"
@@ -2192,6 +2126,87 @@
   },
   "entry_toast_copied": {
     "message": "Comando de instalación copiado"
+  },
+  "entry_toast_panel": {
+    "message": "Abriendo el panel de control"
+  },
+  "entry_explore": {
+    "message": "Explorar FSB"
+  },
+  "entry_panel_opened": {
+    "message": "Panel de control abierto"
+  },
+  "entry_more_panel": {
+    "message": "Siempre hay mucho más que descubrir de FSB. Todo está en el panel de control."
+  },
+  "entry_connect_heading": {
+    "message": "Conecta $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_aria": {
+    "message": "Clave de API de $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_lm_url_aria": {
+    "message": "URL del servidor de LM Studio"
+  },
+  "entry_cue_begin": {
+    "message": "Empezar"
+  },
+  "entry_nudge_path": {
+    "message": "Elige un camino para continuar"
+  },
+  "entry_nudge_key": {
+    "message": "Añade una clave o salta a MCP"
+  },
+  "entry_nudge_local": {
+    "message": "Inicia LM Studio o salta a MCP"
+  },
+  "entry_stage_aria": {
+    "message": "Puesta en marcha de FSB. Desliza o usa las flechas para moverte entre los pasos."
+  },
+  "entry_rail_aria": {
+    "message": "Pasos de la puesta en marcha"
+  },
+  "entry_rail_back": {
+    "message": "Volver a $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_go": {
+    "message": "Ir a $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_current": {
+    "message": "$STEP$, paso actual",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_ahead": {
+    "message": "$STEP$, aún no alcanzado",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
   },
   "entry_onboarding_tag": {
     "message": "Puesta en marcha"
@@ -2851,9 +2866,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "Introduce tu PIN"
-  },
   "copy_d8689df745": {
     "message": "Error al bloquear la bóveda: $ERROR$",
     "placeholders": {
@@ -3080,66 +3092,6 @@
   "copy_84e9814ece": {
     "message": "No se pudieron borrar los resultados de investigación"
   },
-  "copy_491c2ddc8e": {
-    "message": "Introduce primero la URL del servidor"
-  },
-  "copy_9526d57756": {
-    "message": "Clave hash generada y guardada"
-  },
-  "copy_fdc08c5f7b": {
-    "message": "No se pudo generar la clave hash"
-  },
-  "copy_52b3b70484": {
-    "message": "No se puede conectar al servidor: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_cbdbc53db1": {
-    "message": "No hay clave hash para copiar"
-  },
-  "copy_f0b64c63d8": {
-    "message": "Clave hash copiada"
-  },
-  "copy_0cf23c4489": {
-    "message": "No se pudo copiar"
-  },
-  "copy_8cab3b4552": {
-    "message": "Introduce la URL del servidor y la clave hash"
-  },
-  "copy_271b7b0f3b": {
-    "message": "Conexión al servidor correcta"
-  },
-  "copy_3e8bcabc0b": {
-    "message": "La clave hash no es válida"
-  },
-  "copy_09f7c3ac2a": {
-    "message": "No se puede conectar al servidor"
-  },
-  "copy_0ea446a05f": {
-    "message": "El servidor no devolvió una clave hash"
-  },
-  "copy_e5697f10b5": {
-    "message": "Respuesta de emparejamiento mal formada"
-  },
-  "copy_30fa7c27e5": {
-    "message": "No se pudo generar el código de emparejamiento: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_acce51c1d3": {
-    "message": "No se pudo registrar la clave hash: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
   "copy_cb4c956be2": {
     "message": "¿Eliminar esta memoria?"
   },
@@ -3188,9 +3140,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_21ce69d58b": {
-    "message": "Control remoto activo"
   },
   "copy_23a711ebd2": {
     "message": "Ningún modelo coincide con la búsqueda"
@@ -3314,12 +3263,6 @@
   },
   "copy_f38984cf15": {
     "message": "Se están enviando datos de uso anónimos. Haz clic para detener."
-  },
-  "copy_81649d0543": {
-    "message": "Tu clave hash del servidor"
-  },
-  "copy_e4cdf160f5": {
-    "message": "Copiar clave hash"
   },
   "copy_8c16fe2070": {
     "message": "Si está activado, la IA analiza automáticamente las memorias nuevas para obtener información más profunda"
@@ -4414,9 +4357,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "en esta página"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ ya no está disponible para el piloto automático. Selecciona y guarda otro proveedor antes de empezar una tarea nueva.",
     "placeholders": {
@@ -4666,5 +4606,1218 @@
         "content": "$1"
       }
     }
+  },
+  "panel_0f5320398c": {
+    "message": "Eliminar bóveda antigua"
+  },
+  "panel_ed17465290": {
+    "message": "Bóveda antigua eliminada"
+  },
+  "panel_f44f4aefa8": {
+    "message": "Moviendo..."
+  },
+  "entry_vault_signing_typed": {
+    "message": "Iniciando sesión"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "escrito por ti · no se envía a $CLIENT$",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "escrito por ti · no se envía a tu agente"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "Rellenado · sin guardar"
+  },
+  "entry_vault_cancelled": {
+    "message": "Cancelado · no se rellenó nada"
+  },
+  "entry_vault_page_changed": {
+    "message": "La página cambió · no se rellenó nada"
+  },
+  "entry_vault_several": {
+    "message": "Coinciden $COUNT$ inicios de sesión · $CLIENT$ te preguntará",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "Coinciden $COUNT$ inicios de sesión · tu agente te preguntará",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "Usuario"
+  },
+  "entry_vault_chip_password": {
+    "message": "Contraseña"
+  },
+  "entry_vault_chip_code": {
+    "message": "Código"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "Iniciar sesión"
+  },
+  "entry_vault_sheet_user": {
+    "message": "Correo o usuario"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "Ocultar contraseña"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "En pausa"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· haz clic para seguir escribiendo"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "La página lo tapa en parte"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "Escribirlo aquí"
+  },
+  "entry_vault_entering_code": {
+    "message": "Introduciendo el código"
+  },
+  "entry_vault_one_time_code": {
+    "message": "código de un solo uso"
+  },
+  "entry_vault_not_https": {
+    "message": "Sin rellenar · la página no es https"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "Sin rellenar · las tarjetas requieren https"
+  },
+  "entry_vault_filling_card": {
+    "message": "Rellenando la tarjeta"
+  },
+  "entry_vault_card_filled": {
+    "message": "Tarjeta rellenada · revisa y paga"
+  },
+  "entry_vault_chip_number": {
+    "message": "Número"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "Caducidad"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "Código CVC"
+  },
+  "entry_vault_chip_name": {
+    "message": "Nombre"
+  },
+  "copy_e86c3bc142": {
+    "message": "¿Qué cuenta?"
+  },
+  "copy_02451a3272": {
+    "message": "Iniciar sesión como $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "maya-reyes"
+      }
+    }
+  },
+  "copy_83644bf92d": {
+    "message": "Escribirlo en su lugar"
+  },
+  "copy_bfd402b2f6": {
+    "message": "Iniciar sesión"
+  },
+  "copy_2a347f1933": {
+    "message": "Correo o usuario"
+  },
+  "copy_edfed2d184": {
+    "message": "Sesión iniciada en $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "copy_22b3467c1b": {
+    "message": "Sin guardar"
+  },
+  "copy_8a56b97150": {
+    "message": "Inicio de sesión omitido"
+  },
+  "copy_7e0ea9bb72": {
+    "message": "FSB continúa sin ello."
+  },
+  "copy_735479c991": {
+    "message": "Tarjeta rellenada en $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "shop.example.com"
+      }
+    }
+  },
+  "copy_adffcba678": {
+    "message": "$CARD$ · $LAST4$. Revisa y paga.",
+    "placeholders": {
+      "card": {
+        "content": "$1",
+        "example": "Everyday Visa"
+      },
+      "last4": {
+        "content": "$2",
+        "example": "4242"
+      }
+    }
+  },
+  "copy_007b25d9d1": {
+    "message": "Rechazaste rellenar la tarjeta"
+  },
+  "copy_db8bc38f4b": {
+    "message": "Se agotó el tiempo para rellenar la tarjeta"
+  },
+  "copy_58723d2bab": {
+    "message": "¿Rellenar tu tarjeta?"
+  },
+  "copy_a2d285b352": {
+    "message": "Rechazar"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "Rellenar tarjeta"
+  },
+  "copy_2a48c44dfa": {
+    "message": "Sin rellenar en $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "portal.example"
+      }
+    }
+  },
+  "copy_6490e5d9ad": {
+    "message": "La página no es https."
+  },
+  "copy_5decaf89b7": {
+    "message": "La página cambió, no se rellenó nada"
+  },
+  "copy_b41f042ed0": {
+    "message": "La pestaña pasó a otro sitio."
+  },
+  "copy_5cbafe67aa": {
+    "message": "Abrir ajustes de Bóveda"
+  },
+  "copy_270e420dd3": {
+    "message": "esta página"
+  },
+  "panel_5d55c415e3": {
+    "message": "Bóveda"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "Acceso"
+  },
+  "panel_07ce99bab0": {
+    "message": "Reglas de inicio de sesión"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "Solo en los sitios guardados en un inicio de sesión."
+  },
+  "panel_374082363f": {
+    "message": "Nunca de https a http."
+  },
+  "panel_059151ea45": {
+    "message": "Relleno de tarjetas"
+  },
+  "panel_33e5a068d8": {
+    "message": "Solo en páginas https."
+  },
+  "panel_e8cb2edbc4": {
+    "message": "Lo que ven los agentes"
+  },
+  "panel_107fa062ba": {
+    "message": "Por MCP y en el piloto automático"
+  },
+  "panel_ed87d52230": {
+    "message": "Nunca una contraseña, un código ni un número de tarjeta."
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "Elementos"
+  },
+  "panel_543eb6e59b": {
+    "message": "Inicios de sesión"
+  },
+  "panel_a52fcbbc33": {
+    "message": "Tarjetas"
+  },
+  "panel_3304ef1777": {
+    "message": "Buscar títulos, usuarios y sitios"
+  },
+  "panel_a424e33d90": {
+    "message": "Bloqueado"
+  },
+  "panel_14493f5f54": {
+    "message": "bloqueado"
+  },
+  "panel_ed4e942124": {
+    "message": "En todo el sitio"
+  },
+  "panel_b20197643c": {
+    "message": "Dominio exacto"
+  },
+  "panel_8b8c047cc1": {
+    "message": "$COUNT$ para este sitio",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "Código de un solo uso"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "No hay nada que configurar · al guardar por primera vez se pide un PIN"
+  },
+  "panel_32eeaf8b37": {
+    "message": "Tu antigua bóveda de FSB está esperando"
+  },
+  "panel_498e96639e": {
+    "message": "Demasiados intentos · espera $SECONDS$ s",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB no puede abrir la bóveda en este dispositivo."
+  },
+  "panel_94b768af74": {
+    "message": "Sin configurar"
+  },
+  "panel_531c7b28ab": {
+    "message": "Desbloqueado"
+  },
+  "panel_e159b06187": {
+    "message": "En pausa"
+  },
+  "panel_ca18449697": {
+    "message": "No disponible"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB restauró la copia de tu bóveda guardada el $DATE$. Se perdieron los cambios posteriores.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "Tu PIN tiene 4 dígitos y es fácil de adivinar. Elige uno más largo."
+  },
+  "panel_1d2aacfa5f": {
+    "message": "Tu PIN viene de tu antigua bóveda de FSB, que puede haber dejado copias en este dispositivo. Elige uno nuevo."
+  },
+  "panel_cd53d565b0": {
+    "message": "Última copia de seguridad: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "Aún no hay copia de seguridad"
+  },
+  "panel_3bbc12a71a": {
+    "message": "Aún no se pudo mover tu antigua bóveda de FSB. No se perdió nada; inténtalo de nuevo."
+  },
+  "panel_ad97d73457": {
+    "message": "Tu antigua bóveda de FSB está dañada, así que FSB no puede leerla."
+  },
+  "panel_8f75f321f9": {
+    "message": "Introduce la frase de contraseña de tu antigua bóveda de FSB"
+  },
+  "panel_77000c6cee": {
+    "message": "Moverlos"
+  },
+  "panel_313d6ef989": {
+    "message": "Oculto para los agentes"
+  },
+  "panel_a60a56c584": {
+    "message": "Ocultar contraseña"
+  },
+  "panel_7205b68eb3": {
+    "message": "Mostrar número de tarjeta"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Añadir inicio de sesión"
+  },
+  "panel_f10daaf20d": {
+    "message": "Editar inicio de sesión"
+  },
+  "panel_769c53b24e": {
+    "message": "Añadir tarjeta"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Editar tarjeta"
+  },
+  "panel_adb2b9d886": {
+    "message": "Introduce un sitio web, como example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Introduce una contraseña"
+  },
+  "panel_c1ac3029f1": {
+    "message": "Esa clave de código de un solo uso no es válida"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Introduce el número de tarjeta, la fecha de caducidad y el nombre del titular"
+  },
+  "panel_f39a3cebfb": {
+    "message": "El código de seguridad debe tener 3 o 4 dígitos"
+  },
+  "panel_080a86a52e": {
+    "message": "El número guardado termina en $LAST4$. Déjalo en blanco para conservarlo.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "Déjalo en blanco para conservar el código guardado"
+  },
+  "panel_d8282aa98e": {
+    "message": "Elige un PIN"
+  },
+  "panel_77374b2eb7": {
+    "message": "Cambiar PIN"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Introduce tu PIN para mostrarlo"
+  },
+  "panel_61182a643d": {
+    "message": "PIN actual"
+  },
+  "panel_6d8849e882": {
+    "message": "PIN nuevo"
+  },
+  "panel_c8c4425356": {
+    "message": "Crear bóveda"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Mostrar"
+  },
+  "panel_f743ac476d": {
+    "message": "Introduce los $COUNT$ dígitos",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Bóveda creada"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN cambiado"
+  },
+  "panel_50cabe301d": {
+    "message": "¿Restablecer tu bóveda?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB no puede recuperar un PIN olvidado. Al restablecer se eliminan todos los inicios de sesión, tarjetas y códigos de un solo uso de esta bóveda. Si exportaste un archivo .kdbx, puedes importarlo después."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Eliminar todo y restablecer"
+  },
+  "panel_15a93d44a5": {
+    "message": "Bóveda restablecida"
+  },
+  "panel_9fd7de7619": {
+    "message": "Eliminar bóveda"
+  },
+  "panel_fb68f37005": {
+    "message": "Bóveda eliminada"
+  },
+  "panel_dde7984006": {
+    "message": "Este elemento cambió desde que lo abriste. Ábrelo de nuevo."
+  },
+  "panel_1084c1b61e": {
+    "message": "Ese elemento ya no está en tu bóveda."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB no pudo guardarlo. No cambió nada."
+  },
+  "panel_c00deb9a12": {
+    "message": "Algo salió mal. No cambió nada."
+  },
+  "panel_fcf22d31ea": {
+    "message": "Inicios de sesión, códigos de un solo uso y tarjetas que FSB puede rellenar por ti. Cifrados en este dispositivo, en formato KeePass."
+  },
+  "panel_67904face6": {
+    "message": "El inicio de sesión automático está activado. FSB inicia sesión con los datos que guardes."
+  },
+  "panel_163648dbb2": {
+    "message": "Las tarjetas guardadas están activadas. FSB te pregunta antes de cada relleno."
+  },
+  "panel_1d490739ac": {
+    "message": "Bóveda de FSB"
+  },
+  "panel_5ad3dbd124": {
+    "message": "Entendido"
+  },
+  "panel_9c7eb27959": {
+    "message": "¿Olvidaste el PIN?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB vuelve a pedir tu PIN después de cerrar el navegador, actualizar FSB o pulsar Bloquear."
+  },
+  "panel_f0f335620f": {
+    "message": "Guarda una copia de seguridad ahora"
+  },
+  "panel_652f756737": {
+    "message": "FSB no puede recuperar un PIN olvidado. Exporta tu bóveda a un archivo .kdbx y guárdalo en un lugar seguro."
+  },
+  "panel_db44b8db4f": {
+    "message": "Bloquear"
+  },
+  "panel_583a21df96": {
+    "message": "Bloquear si no se usa"
+  },
+  "panel_6300ef800b": {
+    "message": "Nunca"
+  },
+  "panel_2584b3eb33": {
+    "message": "Después de 5 minutos"
+  },
+  "panel_a93357ee35": {
+    "message": "Después de 15 minutos"
+  },
+  "panel_57cc7b5eba": {
+    "message": "Después de 1 hora"
+  },
+  "panel_114660e41e": {
+    "message": "Después de 4 horas"
+  },
+  "panel_fb51785b98": {
+    "message": "Restablecer la bóveda"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Trae tu antigua bóveda de FSB"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Usa el PIN de tu antigua bóveda de FSB"
+  },
+  "panel_5162da150a": {
+    "message": "Cómo lo usa FSB"
+  },
+  "panel_6341c63d34": {
+    "message": "Según el sitio web de cada inicio de sesión"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB te pregunta primero"
+  },
+  "panel_8c80cec19a": {
+    "message": "En la página o en el panel lateral, indicando la tarjeta y la tienda."
+  },
+  "panel_b7f21c81e8": {
+    "message": "Títulos, nombres de usuario y sitios; marca de la tarjeta, últimos cuatro dígitos, nombre y caducidad."
+  },
+  "panel_c02f91d9d2": {
+    "message": "Aún no hay tarjetas guardadas. Añade una aquí para que FSB pueda ofrecerla al pagar."
+  },
+  "panel_61ddfc9809": {
+    "message": "Nada coincide con tu búsqueda"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Título (opcional)"
+  },
+  "panel_f6bb20e950": {
+    "message": "Déjalo en blanco para conservar la contraseña guardada"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "Clave de código de un solo uso (opcional)"
+  },
+  "panel_a0843de8df": {
+    "message": "La clave de configuración o el enlace otpauth:// que muestra un sitio al activar el inicio de sesión en dos pasos."
+  },
+  "panel_f93af325a4": {
+    "message": "Déjalo en blanco para conservar la clave guardada"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Quitar la clave de código de un solo uso guardada"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Código de seguridad (opcional)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "Tu PIN bloquea esta bóveda. FSB lo pide una vez cada vez que abres el navegador."
+  },
+  "panel_6956733824": {
+    "message": "8 dígitos"
+  },
+  "panel_99948a9441": {
+    "message": "FSB no puede recuperar un PIN olvidado. Guarda una exportación si necesitas una copia de seguridad."
+  },
+  "panel_c32b7aeab4": {
+    "message": "Movidos: inicios de sesión $LOGINS$, tarjetas $CARDS$. La bóveda antigua se borró.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Elementos movidos: $MOVED$. Los elementos que no se pudieron leer siguen en la bóveda antigua: $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "PIN incorrecto · intentos restantes: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Frase de contraseña incorrecta · intentos restantes: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "¿Eliminar tu bóveda? Entradas que se eliminarán de este navegador: $COUNT$. Exporta primero un archivo .kdbx si quieres conservarlas.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Abrir"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Abriendo la base de datos..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "Importando..."
+  },
+  "panel_639e45361b": {
+    "message": "Exportando..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Inicios de sesión: $LOGINS$. Tarjetas: $CARDS$. Códigos de un solo uso: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Otras entradas, como notas: $COUNT$. FSB las conserva y nunca las rellena.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Ya están en tu bóveda: $COUNT$. FSB conserva la copia más reciente de cada una, y la anterior en su historial.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Sin sitio web: $COUNT$. FSB las rellenará cuando añadas uno.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "Ocultas a las extensiones del navegador en KeePassXC: $COUNT$. FSB nunca las muestra ni las rellena.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "En la papelera de reciclaje: $COUNT$. FSB las conserva, pero nunca las muestra ni las rellena.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "En la papelera de reciclaje: $COUNT$. FSB no las importa.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Importación completada. Añadidas: $ADDED$. Actualizadas: $UPDATED$. Sin cambios: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "Fuera de cualquier grupo"
+  },
+  "panel_212a830809": {
+    "message": "Grupo sin nombre"
+  },
+  "panel_e0423c2c36": {
+    "message": "Grupos guardados"
+  },
+  "panel_262ba1b152": {
+    "message": "Contraseña o archivo de clave incorrectos. FSB no puede abrir bases de datos que necesitan una YubiKey."
+  },
+  "panel_0dcdfc9785": {
+    "message": "No se puede leer ese archivo de clave."
+  },
+  "panel_ddd928f0a2": {
+    "message": "Este archivo no es una base de datos de KeePass."
+  },
+  "panel_60ed64189b": {
+    "message": "Esta base de datos usa cifrado Twofish, que FSB no puede abrir. En KeePassXC, cámbiala a AES-256 o ChaCha20, guárdala y vuelve a intentarlo."
+  },
+  "panel_17cfc1ea55": {
+    "message": "Esta base de datos usa una configuración que FSB no puede leer. En KeePassXC, guárdala con la configuración de cifrado predeterminada y vuelve a intentarlo."
+  },
+  "panel_0deb7964a5": {
+    "message": "La configuración de clave de esta base de datos necesita más memoria o tiempo del que FSB permite. En KeePassXC, redúcela en Configuración de la base de datos y vuelve a intentarlo."
+  },
+  "panel_f41bd3e7ef": {
+    "message": "Esta base de datos pide más hilos (Paralelismo) de los que FSB permite. En KeePassXC, pon el Paralelismo en $MAX$ o menos en Configuración de la base de datos y vuelve a intentarlo.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "Este archivo es demasiado grande. FSB importa archivos de hasta $SIZE$ MB.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "Esta base de datos está dañada, así que FSB no puede leerla."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB no pudo abrir la base de datos en esta página. Vuelve a cargar la página e inténtalo de nuevo."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Guarda primero la contraseña y luego marca la casilla."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Usa al menos $COUNT$ caracteres",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "Las contraseñas no coinciden"
+  },
+  "panel_2c42fa1a82": {
+    "message": "Añade uno aquí o importa un archivo .kdbx de KeePassXC u otra aplicación de KeePass."
+  },
+  "panel_f6cf7fe95c": {
+    "message": "Importar .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "Exportar .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Grupos que pueden usar los agentes"
+  },
+  "panel_a6bd365457": {
+    "message": "Importar una base de datos de KeePass"
+  },
+  "panel_0b10185960": {
+    "message": "Contraseña de la base de datos"
+  },
+  "panel_f88e601f3c": {
+    "message": "Archivo de clave (opcional)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Elegir archivo de clave"
+  },
+  "panel_6f640f899b": {
+    "message": "Quitar archivo de clave"
+  },
+  "panel_8f70f8188e": {
+    "message": "Solo si usas uno con esta base de datos."
+  },
+  "panel_fbac192d47": {
+    "message": "Los agentes pueden ver el título, el sitio y el nombre de usuario de cada inicio de sesión que importes."
+  },
+  "panel_4f5f70029d": {
+    "message": "Los agentes solo muestran y rellenan los inicios de sesión y las tarjetas de los grupos que marques. Puedes cambiarlo más tarde en esta página."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Exportar tu bóveda"
+  },
+  "panel_c2612c33ff": {
+    "message": "Crea un archivo .kdbx que KeePassXC y otras aplicaciones de KeePass pueden abrir. Cualquiera con el archivo y su contraseña puede leer todos los inicios de sesión y tarjetas que contiene."
+  },
+  "panel_4f6674bf9a": {
+    "message": "Contraseña del archivo"
+  },
+  "panel_cd561b966b": {
+    "message": "Usar una contraseña generada"
+  },
+  "panel_5700d8c4d3": {
+    "message": "Sugerir otra"
+  },
+  "panel_a4350baaf0": {
+    "message": "Anótala o guárdala en otro gestor de contraseñas. FSB no la guarda y no puede volver a mostrarla."
+  },
+  "panel_7db7db26d9": {
+    "message": "He guardado esta contraseña"
+  },
+  "panel_cb144cccd7": {
+    "message": "Usar mi propia contraseña"
+  },
+  "panel_5ac265f396": {
+    "message": "Confirmar contraseña"
+  },
+  "panel_695e82aa1e": {
+    "message": "Al menos 14 caracteres. No reutilices tu PIN."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Crear también un archivo de clave (.keyx)"
+  },
+  "panel_6c83280668": {
+    "message": "Guárdalo separado del archivo .kdbx. Se necesitan los dos para abrirlo."
+  },
+  "panel_230b4ed469": {
+    "message": "Los elementos eliminados no aparecen marcados como eliminados en el archivo. Al combinarlo con una base de datos de KeePassXC se añaden y actualizan entradas, pero nunca se quita ninguna."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Introduce tu PIN para exportar"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Guardar el archivo de clave (.keyx)"
+  },
+  "panel_5882d522d2": {
+    "message": "Inicios de sesión en tu antigua bóveda de FSB: $LOGINS$. Tarjetas: $CARDS$. Introduce el PIN de la bóveda antigua para moverlos a la nueva. El PIN no cambia.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Inicios de sesión en tu antigua bóveda de FSB: $LOGINS$. Tarjetas: $CARDS$. Introduce la frase de contraseña de la bóveda antigua para moverlos a la nueva y luego elige un PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Inicios de sesión en tu antigua bóveda de FSB: $LOGINS$. Muévelos a la nueva bóveda y luego elige un PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Inicios de sesión que aún quedan en tu antigua bóveda de FSB: $LOGINS$. Tarjetas: $CARDS$. Introduce el PIN de la bóveda antigua para añadirlos a esta.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Inicios de sesión que aún quedan en tu antigua bóveda de FSB: $LOGINS$. Tarjetas: $CARDS$. Introduce la frase de contraseña de la bóveda antigua para añadirlos a esta.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Inicios de sesión que aún quedan en tu antigua bóveda de FSB: $LOGINS$. Añádelos a esta bóveda.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "¿Eliminar la antigua bóveda de FSB? Inicios de sesión que se perderán: $LOGINS$. Tarjetas: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Escríbela exactamente como aparece, con los guiones."
+  },
+  "panel_54b8ed6cae": {
+    "message": "El archivo .kdbx no se puede abrir sin su archivo de clave. Guarda primero el archivo de clave, o vuelve a cerrar para salir sin él."
+  },
+  "panel_716c088ff5": {
+    "message": "Esta bóveda es demasiado grande para que FSB la exporte en un solo archivo."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB no puede guardar tantos grupos desactivados. Desactiva menos y vuelve a intentarlo."
+  },
+  "panel_9223180779": {
+    "message": "Este archivo contiene más entradas o grupos de los que FSB puede importar."
+  },
+  "panel_f28662ac89": {
+    "message": "Al importar se activan el inicio de sesión automático y los métodos de pago guardados."
+  },
+  "panel_be22a6ce07": {
+    "message": "Al importar se activa el inicio de sesión automático."
+  },
+  "panel_726abc1d2a": {
+    "message": "Al importar se activan los métodos de pago guardados."
+  },
+  "panel_93bcfc41b1": {
+    "message": "Fuera de cualquier grupo, aquí o en tu bóveda"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Entradas: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "Guardado en tus descargas: busca $FILE$. Entradas que contiene: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Desbloquea tu bóveda de FSB"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "Seguirá desbloqueada hasta que cierres el navegador."
+  },
+  "entry_vault_unavailable": {
+    "message": "No se puede abrir tu bóveda de FSB"
+  },
+  "copy_9fee619d39": {
+    "message": "Guardar en la bóveda de FSB"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Sin guardar · tu bóveda de FSB está bloqueada"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Desbloquear la bóveda de FSB"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "¿Guardar este inicio de sesión?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Elige un PIN de 6 dígitos para tu bóveda de FSB. FSB lo pide una vez cada vez que abres el navegador."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Ahora no"
+  },
+  "entry_vault_checking_vault": {
+    "message": "Consultando tu bóveda de FSB"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Rellenado desde tu bóveda de FSB"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Rellenado · guardado en tu bóveda de FSB"
+  },
+  "entry_vault_locked_vault": {
+    "message": "Tu bóveda de FSB está bloqueada"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "desbloquéala en FSB"
+  },
+  "copy_eb1f34734a": {
+    "message": "Sesión iniciada desde tu bóveda"
+  },
+  "copy_f9e5257885": {
+    "message": "Guardado en tu bóveda"
+  },
+  "copy_612116595f": {
+    "message": "No se leyó nada de tu bóveda."
+  },
+  "copy_83e84fdf99": {
+    "message": "Tu bóveda está bloqueada"
+  },
+  "copy_c03af41478": {
+    "message": "Desbloquéala para iniciar sesión o rellenar tarjetas."
+  },
+  "copy_291df759f3": {
+    "message": "Las tarjetas guardadas están desactivadas"
+  },
+  "copy_1f661ced6b": {
+    "message": "Activa \"Activar métodos de pago guardados\" en la página Bóveda."
+  },
+  "copy_431e2053cd": {
+    "message": "Introduce el PIN de tu bóveda para rellenarla"
+  },
+  "copy_bb98df2b5a": {
+    "message": "Introduce el PIN de tu bóveda para ver tus tarjetas guardadas"
+  },
+  "copy_09d93fb9fa": {
+    "message": "¿Traer tus inicios de sesión antiguos?"
+  },
+  "copy_c176a62719": {
+    "message": "Puede que tu antigua bóveda de FSB aún guarde inicios de sesión de este sitio. Introduce el PIN de tu bóveda para moverlos a esta."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Elige una tarjeta"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "No hay tarjetas guardadas en tu bóveda de FSB."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Introduce el PIN de tu bóveda de FSB para rellenarla"
+  },
+  "entry_vault_declined": {
+    "message": "Rechazado · no se rellenó nada"
+  },
+  "entry_vault_payments_off": {
+    "message": "Sin rellenar · las tarjetas guardadas están desactivadas"
+  },
+  "entry_vault_no_cards": {
+    "message": "Sin rellenar · no hay tarjetas guardadas"
+  },
+  "copy_ace7956e0e": {
+    "message": "Reproducción de la sesión"
+  },
+  "copy_c7ab272787": {
+    "message": "Cargar imágenes de la página"
+  },
+  "copy_8b1e5d9990": {
+    "message": "Seguir al agente"
+  },
+  "copy_0f0309db88": {
+    "message": "Cargando la grabación…"
+  },
+  "copy_11b39c9377": {
+    "message": "Agente"
+  },
+  "copy_730c9f9f65": {
+    "message": "Acción anterior"
+  },
+  "copy_436e61016e": {
+    "message": "Reproducir"
+  },
+  "copy_858e4ba7a2": {
+    "message": "Pausar"
+  },
+  "copy_365987d015": {
+    "message": "Acción siguiente"
+  },
+  "copy_67ae3405bc": {
+    "message": "Buscar posición"
+  },
+  "copy_afec2b2211": {
+    "message": "Velocidad de reproducción"
+  },
+  "copy_7e5def23e4": {
+    "message": "La reproducción es solo para ver: nada aquí puede hacer clic, escribir ni enviar en ningún sitio."
+  },
+  "copy_3e6af86b93": {
+    "message": "No se encontró ninguna grabación de esta sesión."
+  },
+  "copy_3e0a806bfa": {
+    "message": "No se pudo cargar esta grabación."
+  },
+  "copy_674fe2acd0": {
+    "message": "Pantalla completa"
+  },
+  "copy_897e0cf78b": {
+    "message": "Salir de pantalla completa"
+  },
+  "copy_4499eaf30e": {
+    "message": "Otras sesiones"
+  },
+  "copy_3d907479fa": {
+    "message": "Todavía no hay grabaciones de otras sesiones."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Mostrar más"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Grabando"
+  },
+  "copy_59700a1c28": {
+    "message": "Caduca $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Caduca pronto"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Piloto automático"
+  },
+  "copy_00b3e86690": {
+    "message": "Esta sesión se sigue grabando. La reproducción la muestra hasta ahora."
+  },
+  "copy_f5a13d552c": {
+    "message": "Esta grabación se interrumpió porque alcanzó su límite de tamaño."
+  },
+  "copy_e7869cc29f": {
+    "message": "Esta pestaña se abre más adelante en la sesión."
+  },
+  "copy_c867f88b72": {
+    "message": "Pestaña $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "Aquí no se grabó nada: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "una página del navegador que FSB no puede grabar"
+  },
+  "copy_89a5dfdec6": {
+    "message": "esto no es una página web"
+  },
+  "copy_d2d36106ed": {
+    "message": "la página bloqueó la grabación"
+  },
+  "copy_3cb5448220": {
+    "message": "la página era demasiado grande para grabarla"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "la grabación alcanzó su límite de tamaño"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "la grabadora se quedó atrás"
+  },
+  "copy_cd9603f2cf": {
+    "message": "grabación en pausa"
+  },
+  "shell_watch_session": {
+    "message": "Ver sesión"
+  },
+  "shell_run_session_again": {
+    "message": "Volver a ejecutar esta sesión"
+  },
+  "panel_e1cebde35d": {
+    "message": "Grabar páginas para verlas como video"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "Graba las páginas en las que actúa un agente MCP o Autopilot, solo en este dispositivo, para que puedas ver una sesión más tarde sin volver a ejecutarla. Las contraseñas y los campos que parecen secretos se enmascaran. Una grabación se elimina junto con su sesión."
+  },
+  "panel_36fc19ad69": {
+    "message": "NO se están enviando datos de uso anónimos. Haz clic para volver a activarlos."
+  },
+  "panel_01003693b8": {
+    "message": "El proveedor cambió fuera de este panel. Actualiza los modelos para ver más."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Dígito $INDEX$ de $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "safari_toolbar_help": {
+    "message": "Haz clic en FSB en la barra de herramientas de Safari para abrir el panel de control."
+  },
+  "safari_card_approval": {
+    "message": "FSB te pide que confirmes la tarjeta y el comercio en la página o en el panel de control."
   }
 }

@@ -1,4 +1,4 @@
-# FSB v0.9.95 Full Self Browsing
+# FSB v0.9.99 Full Self Browsing
 
 <div align="center">
 
@@ -9,7 +9,7 @@
 </picture>
 
 ![FSB](https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge)
-![Version](https://img.shields.io/badge/version-0.9.95-0078D4?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-0.9.99-0078D4?style=for-the-badge)
 ![Manifest V3](https://img.shields.io/badge/Manifest_V3-Chrome-34A853?style=for-the-badge&logo=googlechrome&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge)
 [![Online-Mind2Web](https://img.shields.io/badge/Online--Mind2Web-92.3%25-FF6B35?style=for-the-badge)](#benchmark)
@@ -65,7 +65,7 @@ FSB: [AI-reviewed result (277/300)](https://github.com/fullselfbrowsing/FSB/blob
 
 FSB (Full Self Browsing) is an open source Chrome extension for AI powered browser automation. Describe a task in plain English; FSB reads the live DOM, builds a plan, executes browser actions, verifies results, and reports progress through the popup, side panel, or MCP.
 
-> FSB v0.9.95 is functional and production ready for supervised automation. Browser automation can still behave unpredictably on complex or sensitive sites, so monitor actions and test on non critical pages first.
+> FSB v0.9.99 is functional and production ready for supervised automation. Browser automation can still behave unpredictably on complex or sensitive sites, so monitor actions and test on non critical pages first.
 
 ### Why DOM First
 
@@ -84,7 +84,7 @@ Project Mariner, Claude Computer Use, and OpenAI Operator rely heavily on visual
 
 | Client | One-command install |
 |--------|---------------------|
-| Claude Code | `npx -y fsb-mcp-server@latest install --claude-code` |
+| Claude Code | `claude plugin install fsb --marketplace fullselfbrowsing/FSB` |
 | Claude Desktop | `npx -y fsb-mcp-server@latest install --claude-desktop` |
 | Cursor | `npx -y fsb-mcp-server@latest install --cursor` |
 | VS Code | `npx -y fsb-mcp-server@latest install --vscode` |
@@ -93,7 +93,17 @@ Project Mariner, Claude Computer Use, and OpenAI Operator rely heavily on visual
 | Cline | `npx -y fsb-mcp-server@latest install --cline` |
 | All at once | `npx -y fsb-mcp-server@latest install --all` |
 
-Preview before writing: append `--dry-run`. Sanity check with `npx -y fsb-mcp-server@latest doctor`. Restart the client so the new MCP server appears.
+The Claude Code plugin pairs the skill with the MCP release pinned in its manifest. Its
+marketplace command becomes usable when that release is on npm. The npm alternative,
+`npx -y fsb-mcp-server@latest install --claude-code`, also sets up the native helper.
+Reload Claude Code and check `/mcp`. If you already have a standalone FSB server, the npm
+route adds the skill and keeps your current tool names. To switch a user-scoped `fsb`
+entry to the marketplace instead, use `claude mcp remove --scope user fsb` after
+installing the plugin.
+
+Preview an npm install before writing: append `--dry-run`. Sanity check with `npx -y fsb-mcp-server@latest doctor`. Restart the client so the new MCP server appears.
+
+The npm install also registers FSB's local helper in each browser where FSB is installed. The helper is the native messaging host the extension uses to start its local agent service for delegated Claude Code and Grok Build runs, and FSB's server keeps it current when it starts. Add `--no-native-host` to skip it. Uninstalling the last client removes a helper that `install` set up, unless the extension has run delegated agents through it, and `uninstall --native-host` removes it outright. See [Native Messaging Host](./mcp/README.md#native-messaging-host).
 
 **Then install the browser side** (the MCP bridge talks to the extension):
 
@@ -102,9 +112,7 @@ Preview before writing: append `--dry-run`. Sanity check with `npx -y fsb-mcp-se
 
 Want to run FSB standalone from the extension popup/side panel? Open settings, paste an API key (xAI, Gemini, OpenAI, Anthropic, OpenRouter, LM Studio, or custom), and start there — no MCP needed.
 
-**On OpenClaw?** Install FSB directly from [ClawHub](https://clawhub.ai/lakshmanturlapati/full-selfbrowsing). That is the fastest onboarding route. If you need the manual fallback, the FSB skill in [`skills/fsb/`](./skills/fsb/SKILL.md) still prints the canonical OpenClaw stdio config block and runs the doctor flow. The bare `--openclaw` install flag stays manual because OpenClaw's MCP config schema is unstable across builds.
-
-**On Hermes?** Use the same skill at [`skills/fsb/`](./skills/fsb/SKILL.md). Run `node skills/fsb/scripts/print-hermes-yaml.mjs` to print the canonical `~/.hermes/config.yaml` `mcp_servers.fsb` block, or run `node skills/fsb/scripts/install-host.mjs` to detect a local Hermes config and gate the install on consent.
+**Using an MCP agent?** Install the [FSB Agent Skill](./skills/fsb/USAGE.md) for guidance on owned tabs, page actions, verification and vault-backed fills. Use `npx -y fsb-mcp-server@latest install --list` to find your client's install flag. OpenClaw and Hermes users can adapt the [manual stdio configuration](./skills/fsb/references/setup.md) to their host. The skill is also available on [ClawHub](https://clawhub.ai/lakshmanturlapati/full-selfbrowsing).
 
 **On Grok Bot?** The marketplace wrapper lives in [`plugins/grok-bot/`](./plugins/grok-bot/README.md), with a pinned npm MCP server and one FSB skill. It uses Chrome on Bot's own computer; see its setup and privacy disclosures. Marketplace listing is pending publisher review.
 
@@ -113,12 +121,12 @@ Want to run FSB standalone from the extension popup/side panel? Open settings, p
 - Runs natural language browser tasks from the popup or side panel.
 - Supports xAI, Gemini, OpenAI, Anthropic, OpenRouter, LM Studio, and custom OpenAI-compatible endpoints.
 - Discovers live provider model lists and falls back to bundled defaults.
-- Uses 57 shared definitions (53 browser tools plus 4 trigger tools) and 69 registered MCP tools for external clients.
+- Uses 57 shared definitions (53 browser tools plus 4 trigger tools) and 71 registered MCP tools for external clients.
 - Provides DOM snapshots, action verification, smart waiting, stuck detection, visual feedback, and session logs.
 - Searches a 128-app capability catalog and invokes verified signed, audited, denylist-gated first-party API capabilities through the MCP capability surface.
 - Uploads real local files to file inputs through the supervised `upload_file` tool with sensitive-path safeguards.
 - Maintains long term memory for past sites, workflows, selectors, and task outcomes.
-- Includes secure credential and payment vault flows for supervised autofill.
+- Signs in and fills checkout forms with logins, one-time codes, and cards from its built-in vault, a KeePassXC-compatible database on your device, without exposing them to the model.
 - Exposes a local MCP server so Claude Code, Codex, Cursor, VS Code, Antigravity, Cline, and other MCP clients can drive the browser.
 
 Background agents were removed in v0.9.45rc1. When the extension updates, it deletes the saved agent definitions and alarms they left behind. For scheduled or recurring work, use [OpenClaw](https://github.com/openclaw/openclaw) or [Claude Routines](https://www.anthropic.com/claude/routines).
@@ -144,13 +152,12 @@ FSB is most reliable when the task can be expressed as page structure and user a
 | Action execution | Supports clicks, typing, keys, scrolling, navigation, tabs, spreadsheet ranges, coordinate tools, direct JavaScript, and real file uploads. |
 | Capability catalog | Searches the 128-app catalog and invokes verified signed, audited, denylist-gated T1/T1b first-party API capabilities through `search_capabilities` and `invoke_capability`. Catalog-tail hits remain learn-pending, discovery-pending, or guarded fail-closed until proven. Sensitive origins are flagged, while denylisted origins remain blocked. |
 | Verification | Checks post-action state, loading behavior, DOM stability, and stuck-action repetition. |
-| UI surfaces | Popup chat, persistent side panel, options/control panel, logs, analytics, memory, vault, and sync controls. |
+| UI surfaces | Popup chat, persistent side panel, options/control panel, logs, analytics, memory, and the vault. |
 | Model support | Hosted providers, OpenRouter routing, LM Studio local models, custom endpoints, and live model discovery. |
 | Output rendering | Markdown, sanitized HTML, Mermaid diagrams, Chart.js charts, and task progress messages. |
 | Observability | Session history, action logs, token/cost accounting, diagnostics ring buffer, and MCP status probes. |
-| Security | Encrypted keys, vault unlock flows, redaction helpers, DOMPurify, capability signature/audit gates, origin denylisting, upload-path denylisting, and restricted-tab recovery messaging. |
+| Security | Encrypted keys, a built-in encrypted vault (KeePass KDBX 4) with PIN unlock and user-approved card fills, redaction helpers, DOMPurify, capability signature/audit gates, origin denylisting, upload-path denylisting, and restricted-tab recovery messaging. |
 | Trigger watchers | MCP callers can arm one-element watches with blocking or detached reporting, plus status/list/stop companions. |
-| DOM live preview | PhantomStream-backed capture, renderer, protocol, media mirroring, and relay compatibility with FSB-owned pairing, task status, overlays, and remote-control ownership. |
 
 The core design goal is to keep the browser as the source of truth. The model receives structured page context, makes a tool decision, and the extension verifies what changed before moving to the next step.
 
@@ -158,11 +165,13 @@ The core design goal is to keep the browser as the source of truth. The model re
 
 ## What's New
 
+**A built-in vault that speaks KeePass.** FSB keeps logins, one-time codes, and payment cards in a vault inside the extension, with no other app to install: set a PIN on the Vault page (or at your first save), and after that FSB asks for it once per browser session. The vault is a KeePass (KDBX 4) database, so **Export .kdbx** and **Import .kdbx** move it to and from KeePassXC. MCP clients and autopilot sign in and fill checkouts from it without ever seeing a password, one-time code, or card number, and FSB asks the user to approve every card fill. See [The FSB Vault](#the-fsb-vault-optional).
+
 **Native Capability Catalog: first-party API execution.** Beyond DOM automation, FSB can search a capability catalog covering 128 apps and invoke verified API capabilities with `search_capabilities` and `invoke_capability`. Verified capabilities run through a router that checks the origin, verifies the recipe signature, checks the denylist, serializes the action, and logs an audit record that never includes secrets. Capabilities that are not yet verified are clearly labeled instead of being presented as ready to use. Every origin is allowed by default unless it is on the denylist, and denylisted origins stay blocked. Sensitive origins are flagged in the interface and the audit trail, and reading data through network capture on a sensitive origin still asks for extra confirmation. The API integration model is inspired by **OpenTabs** (see [Acknowledgements](#acknowledgements)). Capability execution is fully supported and has been tested, including live browser testing. The automated test suite is green.
 
-**`upload_file`: real file input uploads.** MCP clients and FSB autopilot can now call `upload_file(selector, file_path, tab_id?)` to set an absolute local disk path on a real `<input type="file">` through CDP `DOM.setFileInputFiles`, including inputs hidden behind styled dropzones. Uploads pass through one shared background chokepoint with a sensitive-path denylist and audit logging that does not persist disk paths. `drop_file` remains for synthetic drag/drop cases and pure drag-only zones.
+**`upload_file`: real file input uploads.** MCP clients and FSB autopilot can now call `upload_file(selector, file_path, tab_id?)` to set an absolute local disk path on a real `<input type="file">` through CDP `DOM.setFileInputFiles`, including inputs hidden behind styled dropzones. Uploads pass through one shared background chokepoint with a sensitive-path denylist and audit logging that does not persist disk paths. `drop_file` remains for synthetic drag/drop cases and pure drag-only zones. In Safari, uploads are a known limitation in this version: an upload can fail even after a folder is granted in the FSB app, and a later update fixes this ([details](safari/README.md#known-limitation-the-grant-probably-never-reaches-the-extension)).
 
-**PhantomStream 0.2.1 media mirroring.** Dashboard DOM live preview now consumes the published PhantomStream media side channel in reference mode, so progressive `<video>` and `<audio>` nodes can mirror alongside DOM snapshots. Adaptive HLS/DASH discovery remains deferred because it would require a new `webRequest` permission; MCP tool schemas, pairing, auth, and dashboard ownership behavior are unchanged.
+**Live Dashboard retired.** The showcase Live Dashboard is gone, along with pairing, the extension's always-on relay connection to full-selfbrowsing.com, DOM live preview, and remote control from the web. v0.9.95 is the last version that has them; an update removes the hash key and relay settings they left behind. [PhantomStream](https://full-selfbrowsing.com/phantom-stream) continues as a standalone open-source library. MCP tool schemas and the local bridge are unchanged.
 
 **Engineering milestone 0.11.0 — Trigger Tool (reactive DOM monitoring).** MCP callers can arm a watch on one page element with `trigger` and manage it with `stop_trigger`, `get_trigger_status`, and `list_triggers`. Watches support `live-observe` and `refresh-poll` modes, threshold/delta/regex/compound conditions, blocking or detached reporting, and a configurable concurrency cap. See [Trigger Watchers](mcp/README.md#trigger-watchers) for the full contract.
 
@@ -178,9 +187,9 @@ Full history is in [`CHANGELOG.md`](./CHANGELOG.md); the MCP package keeps its o
 |------|---------|
 | [`extension/`](./extension/README.md) | Chrome extension package. Load this directory as an unpacked MV3 extension. |
 | [`mcp/`](./mcp/README.md) | npm package `fsb-mcp-server`, the local MCP bridge for external AI clients. |
-| [`skills/fsb/`](./skills/fsb/SKILL.md) | OpenClaw + Hermes skill: doctor + stdio/YAML printers + consent gated install for multiple hosts. |
-| [`showcase/`](./showcase/README.md) | Marketing and dashboard site for full-selfbrowsing.com. Angular 20 static prerender + Express relay. |
-| `showcase/server/` | Node/Express deploy backend for pairing, PhantomStream-compatible relay, auth, and dashboard data. |
+| [`skills/fsb/`](./skills/fsb/SKILL.md) | Agent Skill for browser tasks through FSB MCP, with setup and tool references. |
+| [`showcase/`](./showcase/README.md) | Marketing site for full-selfbrowsing.com. Angular 20 static prerender + Express server. |
+| `showcase/server/` | Node/Express deploy backend that serves the site, telemetry ingest, public stats, and the hosted Jev gateway. |
 | `server-py/` | Legacy Python/FastAPI-style backend prototype retained for reference. |
 | `tests/` | Node tests for extension modules, MCP contracts, bridge behavior, and regression coverage. |
 | `scripts/` | Repo maintenance and validation scripts. |
@@ -217,9 +226,6 @@ Top level deploy and validation files:
 
 #### API Configuration
 <img src="extension/assets/screenshots/api-configuration.png" alt="API configuration panel with provider selection and key entry" width="100%" />
-
-#### Passwords Manager
-<img src="extension/assets/screenshots/passwords-manager.png" alt="Passwords manager for storing site credentials used during automation" width="100%" />
 
 #### Memory and Site Explorer
 <img src="extension/assets/screenshots/memory-site-explorer.png" alt="Memory viewer and site explorer showing crawled site structure" width="100%" />
@@ -281,6 +287,20 @@ For an unpacked build, record the ID on `chrome://extensions/`. A different inst
 
 If a site uses heavy client rendering, custom canvas controls, or unusual shadow DOM, start by asking FSB to read the page and identify available controls. That gives the model a better first snapshot and makes failures easier to debug.
 
+### The FSB Vault (Optional)
+
+FSB has a password vault built in, so it can sign in and fill checkouts for you without showing the model a secret. There is nothing to install: no other app, no account, and no local server. Set it up on the control panel's **Vault** page by choosing a 6- or 8-digit PIN and typing it twice; if you save a login on a page first, that save asks you to choose the PIN instead.
+
+- **Saving.** Add logins and cards on the control panel's **Vault** page, import a `.kdbx` file there, or let FSB save a login you type when it asks on a page. The first login you save turns on **Enable Auto-Login**, and the first card turns on **Enable Saved Payment Methods**; the Vault page says so, and turning either off afterwards sticks. A login you save in FSB fills only on its exact host unless you tick **Allow this credential on subdomains**.
+- **One PIN per browser session.** A new vault takes a 6- or 8-digit PIN, typed into one box per digit. FSB asks for it once, then keeps the vault unlocked until you close the browser, update or reload FSB, or press **Lock Vault**; locking after a period of no use is optional. After five wrong PINs, unlocking pauses for 30 seconds, doubling with each further miss up to 15 minutes. The vault is never wiped for wrong PINs, and FSB cannot recover a forgotten one: **Forgot PIN?** deletes the vault, after which you can import an export.
+- **KeePass format.** The vault is a KeePass database (KDBX 4), encrypted with AES-256 under a random key that your PIN locks (Argon2id). It stays in the extension's own storage on this device; FSB never syncs it or sends it anywhere. **Export .kdbx** asks for the PIN again and writes a file that KeePassXC and other apps that read KDBX 4 can open, protected by its own password (a generated passphrase, or one of at least 14 characters) and, if you like, a `.keyx` key file. The export marks nothing as deleted, so merging it into a KeePassXC database adds and updates entries but never removes any. It is written as KDBX 4.0, which more apps open, so a KDBX 4.1 database you imported loses what only 4.1 keeps: where KeePassXC's Restore puts an entry back from the Recycle Bin, and the dates on custom-data items. **Import .kdbx** reads a KeePass database of up to 25 MB with its password or key file, keeps its groups, history, attachments, and one-time-code settings, and lets you choose which groups agents may use. The Recycle Bin and entries hidden from browser extensions in KeePassXC are never offered to agents.
+- **What agents see.** For logins: title, site, username, group, and whether a one-time code is saved. For cards: title, brand, last 4 digits, cardholder name, and expiry. Passwords, one-time codes, card numbers, and security codes go from the vault straight into the page inside the extension; neither they nor the PIN ever reach the model or an MCP client. On the Vault page, **Show password** and **Show card number** ask for the PIN again and show the value for 10 seconds, with no copy to the clipboard.
+- **Where FSB asks.** When an MCP client calls `fill_credential` and the vault is locked, FSB asks for the PIN in a frame on the page that the page's scripts cannot read. When nothing is saved for the site, it lets you type the login in that frame and saves it while **Save to FSB vault** stays on. Card fills over MCP are approved in the same frame, where you can also choose the card. Autopilot asks in the side panel instead, and needs it open for card fills.
+- **Honest limits.** A PIN keeps out people who use your browser. Someone who copies your browser profile could try every 6-digit PIN on another computer in a day or two, so keep your computer account locked, and keep copies of the vault as exports with their own strong password. A 4-digit PIN kept from 0.9.95 falls much faster, and the old vault may have left copies on your device that give that PIN away, so choose a new 6- or 8-digit PIN after upgrading.
+- **Upgrading from 0.9.95.** The first time you unlock with the PIN from FSB's old vault, its logins and cards move into the new vault, which keeps that PIN; the Vault page suggests choosing a new one. An old vault that used a passphrase asks for a new PIN instead. Old entries are erased only once the new vault is checked to hold them, and any that cannot be read stay where they were. 0.9.95 filled a login on any port and over plain `http://`; a converted login fills only on the default port, and over `https://` unless its site is an IP address or a local network name. A login you used on another port, such as a dev server or a NAS page, or on a plain-http site, needs its website edited on the Vault page to add the port or `http://`.
+
+FSB is not affiliated with KeePassXC or KeePass. How the vault tools behave for MCP clients is in [The FSB vault for logins and cards](mcp/README.md#the-fsb-vault-for-logins-and-cards).
+
 ### Quick Troubleshooting
 
 | Problem | Check |
@@ -292,6 +312,9 @@ If a site uses heavy client rendering, custom canvas controls, or unusual shadow
 | Typed text does not stick | Prefer `type_text` over JavaScript value assignment on controlled inputs. |
 | MCP tools are missing | Restart the host client and run `npx -y fsb-mcp-server@latest doctor`. |
 | MCP tools time out | Check `status --watch`, active tab readiness, and whether another task is queued. |
+| Forgot the vault PIN | FSB cannot recover it. **Forgot PIN?** on the Vault page deletes the vault; then import a `.kdbx` export if you have one. |
+| A saved login does not fill | Check its site on the Vault page. A login fills only on that site's host and port (subdomains only when allowed), one saved for `https://` never fills an `http://` page, and a group turned off under **Groups agents can use** is never used. |
+| `fill_credential` fails with `vault_locked` and asks nothing | Usually the MCP server is older than 0.95.0 and does not wait for FSB to ask on the page: update it and restart the MCP host, or unlock the vault on the Vault page first. With reason `sheet_unavailable`, FSB could not show its frame on that page; unlock the vault on the Vault page and try again. |
 
 Most failures are recoverable by inspecting the current page, refreshing selectors, or restarting the local MCP bridge. Reinstalling the MCP config should be the last step, not the first.
 
@@ -311,7 +334,9 @@ The extension reads bundled scripts directly from `extension/`. The MCP package 
 
 ## MCP Server
 
-FSB ships [`fsb-mcp-server`](https://www.npmjs.com/package/fsb-mcp-server), a local MCP server that lets external AI clients control the same browser extension. It exposes 69 registered tools across autopilot, trigger watchers, manual browser control, read-only page inspection, task outcome reporting, Developer/UAT capture, capability search/invoke, observability, and vault.
+FSB ships [`fsb-mcp-server`](https://www.npmjs.com/package/fsb-mcp-server), a local MCP server that lets external AI clients control the same browser extension. It exposes 71 registered tools across autopilot, trigger watchers, manual browser control, read-only page inspection, task outcome reporting, Developer/UAT capture, capability search/invoke, observability, vault, settings, and browser choice.
+
+One server reaches every browser the extension is running in: each Chrome profile, other Chromium browsers, and Safari. `list_browsers` shows them by browser and profile name, and an optional `browser` argument on `open_tab`, `list_tabs`, and `run_task` picks one, so several agents can work in different profiles at once. See [Several Browsers And Profiles On One Server](./mcp/README.md#several-browsers-and-profiles-on-one-server).
 
 The extension connects to the MCP bridge on:
 
@@ -439,11 +464,11 @@ graph TB
 ### Main Runtime Pieces
 
 - **Background worker** (`extension/background.js`): owns sessions, model calls, tool execution, MCP routing, and storage orchestration.
-- **Content scripts** (`extension/content/`): analyze the DOM, create element references, execute actions, stream DOM state through the PhantomStream capture adapter, wait for stable state, and render visual feedback.
+- **Content scripts** (`extension/content/`): analyze the DOM, create element references, execute actions, wait for stable state, and render visual feedback.
 - **AI layer** (`extension/ai/`): universal OpenAI-compatible request engine, provider settings, model discovery, tool definitions, transcripts, and action history.
 - **Memory** (`extension/lib/memory/`): stores episodic, semantic, and procedural records, then retrieves relevant prior context for later tasks.
 - **Visualization** (`extension/lib/visualization/`): D3/site graph views for guide and memory exploration.
-- **Vault** (`extension/config/secure-config.js` plus UI flows): encrypts API keys and saved user data in Chrome storage.
+- **Secrets** (`extension/config/secure-config.js`, `extension/vault/`): encrypts API keys in Chrome storage; logins and cards live in the FSB vault, a KeePass (KDBX 4) database the extension keeps on this device.
 - **MCP package** (`mcp/`): TypeScript server that translates MCP calls into extension bridge messages.
 
 ### Automation Flow
@@ -457,7 +482,7 @@ graph TB
 
 ### State And Data Flow
 
-FSB stores configuration and runtime data in Chrome storage. API keys and saved sensitive values go through the secure configuration layer. Session logs, analytics, and memory records are kept locally unless a user explicitly enables server sync or uses the showcase dashboard pairing flow.
+FSB stores configuration and runtime data in Chrome storage. API keys go through the secure configuration layer, and logins and cards live in the FSB vault, an encrypted KeePass database in the extension's own IndexedDB that only the background worker writes. Session logs, analytics, and memory records are kept locally.
 
 During a task, the background worker owns the session state and talks to three main collaborators:
 
@@ -483,7 +508,9 @@ The MCP server exposes a curated public surface around that registry plus direct
 | Developer / UAT | 1 | `capture_screenshot` |
 | Capabilities | 2 | `search_capabilities`, `invoke_capability` |
 | Observability and replay | 7 | `list_sessions`, `get_session_replay`, `replay_session` |
-| Vault | 4 | `list_credentials`, `fill_credential`, `use_payment_method` |
+| Vault | 4 | `list_credentials`, `fill_credential`, `list_payment_methods`, `use_payment_method` |
+| Settings | 1 | `settings` |
+| Browsers and profiles | 1 | `list_browsers` |
 
 Read-only tools bypass the mutation queue where safe. `capture_screenshot` is semantically read-only but remains serialized because it consumes Chromium's exclusive debugger resource. Mutation tools are serialized so two clients do not click, type, upload, invoke, or navigate at the same time. Capability tools remain outside the canonical extension registry by design; `search_capabilities` bypasses the queue, while `invoke_capability` serializes like other side-effecting tools. Search results include readiness labels so callers can distinguish `t1-ready` direct execution from `t1-guarded-fail-closed`, `learn-pending`, and `discovery-pending` catalog-tail hits.
 
@@ -581,7 +608,7 @@ Memory and site maps are especially useful for:
 ## Security And Safety
 
 - API keys are encrypted with AES-GCM and stored in Chrome storage.
-- Credential and payment vault flows avoid sending raw secrets over the MCP bridge.
+- Logins and cards resolve from FSB's built-in vault inside the extension; its tools never return passwords, one-time codes, PINs, card numbers, or security codes to MCP clients or the model. FSB removes every value it filled from what its tools return and from screenshots it takes, by matching the value itself, until the tab closes or the vault is reset; a security code or short PIN is hidden where it stands alone (a whole value, in quotes, or a JSON value), not where a script writes it into longer text. Page recordings for video playback hide those values by the same rule where a field, an attribute or a piece of text holds one; a value a page shows spread over several elements, such as a card preview with one element per group of four digits, and a short code a snapshot holds as an element's text, are stored as the page shows them. While FSB asks the user something on a tab, tools that could click, type, or take a screenshot there are refused. The page and its scripts can still read what is typed into it, a value the user or an agent edits after the fill (deleting one character with `press_key`, say) is no longer found, a script could transform a value before returning it, and a page could draw a value where FSB does not look, such as an image or a canvas; screenshots dot a value only on pages of the origin it was filled on.
 - Rendered chat output is sanitized with DOMPurify.
 - Automation is scoped to the active session tab where possible.
 - Logs can be reviewed or disabled for sensitive use cases.
@@ -595,14 +622,16 @@ Use separate API keys for development and production, rotate keys regularly, res
 - The extension can interact with the active page, tabs, and debugger-backed coordinate tools because those permissions are declared in the MV3 manifest.
 - `upload_file` requires an absolute local path, blocks known sensitive path patterns, and records audit metadata without persisting the disk path.
 - Capability invokes allow every non-denied origin under Auto and run through denylist, mutation, signature, and audit gates. Only verified T1/T1b capabilities execute directly; guarded or catalog-tail capabilities return typed pending/fallback responses. Sensitive origins are flagged for review; network-capture discovery on sensitive origins still requires extra confirmation.
-- Saved credentials and payment methods require explicit user configuration and unlock flows.
+- Logins and cards come only from the FSB vault on this device, unlocked with the user's PIN once per browser session. Every card fill waits for the user's approval in FSB's own prompt, on the page or in the side panel, and FSB never submits a payment.
 - Automation should be treated like a fast assistant operating your browser, not like an unattended production worker.
 
 ### Data Handling
 
 Provider calls receive the page/task context needed to complete the requested automation. That can include visible page text, form labels, selectors, and user-supplied task instructions. Avoid running automation on sensitive pages unless you are comfortable sending that task context to the selected model provider.
 
-FSB does not require a hosted FSB account for local extension use. The showcase backend and dashboard pairing server are separate from normal local extension operation.
+When autopilot lists saved cards, each card's title, brand, last 4 digits, cardholder name, and expiry go to the model provider too, so it can pick one; the card number and security code never do. Autopilot's own sign-in passes nothing from the vault to the model, though the page it reads afterwards can show the username that was filled.
+
+FSB does not require a hosted FSB account for local extension use. The showcase backend is separate from normal local extension operation.
 
 ---
 
@@ -677,6 +706,7 @@ The root README should describe what a new user needs to understand before insta
 ## Acknowledgements
 
 - **OpenTabs** inspired FSB's Native Capability Catalog (first-party API execution: turning authenticated browser sessions into reusable, signed, audited API capabilities). Thanks for the direction on this approach.
+- **kdbxweb**, **hash-wasm**, and **@xmldom/xmldom** read and write the FSB vault's KeePass files. They are vendored in `extension/lib/` with their licenses in `extension/lib/licenses/`; kdbxweb bundles **fflate**, whose license is there too. **KeePassXC** is the reference the vault's import, export, and one-time codes are checked against, and its site matching follows KeePassXC's rules.
 
 ## License
 

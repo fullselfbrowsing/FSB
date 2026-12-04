@@ -302,6 +302,16 @@ function buildClientHarness(options = {}) {
   if (typeof options.fsbDispatchInternalMessage === 'function') {
     context.fsbDispatchInternalMessage = options.fsbDispatchInternalMessage;
   }
+  if (options.fsbVaultFill) context.fsbVaultFill = options.fsbVaultFill;
+  if (options.fsbVault) {
+    // The real fill layer over a stand-in vault service.
+    context.fsbVault = options.fsbVault;
+    const fillSource = fs.readFileSync(path.join(__dirname, '..', 'extension', 'vault', 'vault-fill.js'), 'utf8');
+    vm.runInNewContext(fillSource, context, { filename: 'vault/vault-fill.js' });
+  }
+  if (typeof options.resolveAgentTabOrError === 'function') {
+    context.resolveAgentTabOrError = options.resolveAgentTabOrError;
+  }
 
   const source = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ws', 'mcp-bridge-client.js'), 'utf8');
   const footer = `
@@ -487,40 +497,145 @@ async function runRecordingLeaseDoesNotGateRoutingCase() {
 }
 
 async function runListCredentialsSecretStripCase() {
-  console.log('\n--- A5: mcp:list-credentials end-to-end strips secrets (MCP-01) ---');
+  console.log('\n--- A5: mcp:list-credentials end-to-end strips secrets (MCP-01, FSB vault) ---');
 
   const dispatchCalls = [];
+  const vaultCalls = [];
   const harness = buildClientHarness({
     fsbDispatchInternalMessage(request) {
       dispatchCalls.push(request);
-      if (request.action === 'getCredentialVaultStatus') {
-        return Promise.resolve({ configured: true, unlocked: true });
+      return Promise.resolve({ success: false });
+    },
+    fsbVault: {
+      async listLogins() {
+        vaultCalls.push('listLogins');
+        // Fields a list never returns, to prove the projection drops them.
+        return {
+          ok: true,
+          logins: [
+            { id: 'a'.repeat(32), title: 'Example', domain: 'example.com', domains: ['example.com'], username: 'alice', hasOneTimeCode: true, group: 'FSB', password: 'hunter2', oneTimeCode: '123456', notes: 'n' },
+            { id: 'b'.repeat(32), title: 'Shop', domain: 'shop.test', domains: ['shop.test', 'pay.shop.test'], username: 'bob', hasOneTimeCode: false, group: 'Root/Shops', password: 's3cret' }
+          ]
+        };
       }
-      return Promise.resolve({
-        success: true,
-        credentials: [
-          { domain: 'example.com', username: 'alice', password: 'hunter2' },
-          { domain: 'shop.test', username: 'bob', password: 's3cret' }
-        ]
-      });
     }
   });
   const client = harness.exports.mcpBridgeClient;
 
   const result = await client._routeMessage('mcp:list-credentials', {}, 'msg-1');
-  assertEqual(dispatchCalls.length, 2, 'list-credentials checks vault state before listing');
-  assertDeepEqual(dispatchCalls[0], { action: 'getCredentialVaultStatus' }, 'list-credentials reads vault status');
-  assertDeepEqual(dispatchCalls[1], { action: 'getAllCredentials' }, 'list-credentials sends the getAllCredentials action');
-  assertEqual(result.success, true, 'list-credentials succeeds via internal dispatch');
+  assertEqual(dispatchCalls.length, 0, 'list-credentials never asks the background for secrets');
+  assertDeepEqual(vaultCalls, ['listLogins'], 'list-credentials reads the vault\'s logins once');
+  assertEqual(result.success, true, 'list-credentials succeeds');
   assertDeepEqual(
     result.credentials,
     [
-      { domain: 'example.com', username: 'alice' },
-      { domain: 'shop.test', username: 'bob' }
+      { id: 'a'.repeat(32), title: 'Example', domain: 'example.com', domains: ['example.com'], username: 'alice', hasOneTimeCode: true, group: 'FSB' },
+      { id: 'b'.repeat(32), title: 'Shop', domain: 'shop.test', domains: ['shop.test', 'pay.shop.test'], username: 'bob', hasOneTimeCode: false, group: 'Root/Shops' }
     ],
-    'credentials reduced to domain + username'
+    'credentials reduced to id, title, domains, username, one-time-code flag and group'
   );
   assertNoSecrets(result, 'list-credentials response contains no password material');
+  assert(!JSON.stringify(result).includes('123456'), 'list-credentials response contains no one-time code');
+
+  const empty = buildClientHarness({ fsbVault: { async listLogins() { return { ok: true, logins: [], state: 'none' }; } } });
+  const none = await empty.exports.mcpBridgeClient._routeMessage('mcp:list-credentials', {}, 'msg-none');
+  assertDeepEqual(none, { success: true, credentials: [] }, 'no vault yet lists as an empty success');
+  const locked = buildClientHarness({ fsbVault: { async listLogins() { return { ok: false, errorCode: 'vault_locked', error: 'The FSB vault is locked', legacy: true }; } } });
+  const refused = await locked.exports.mcpBridgeClient._routeMessage('mcp:list-credentials', {}, 'msg-locked');
+  assertDeepEqual(refused, { success: false, errorCode: 'vault_locked', error: 'The FSB vault is locked' },
+    'a locked vault fails with vault_locked and nothing else');
+  const missing = buildClientHarness({});
+  const unloaded = await missing.exports.mcpBridgeClient._routeMessage('mcp:list-credentials', {}, 'msg-missing');
+  assertEqual(unloaded.errorCode, 'vault_unavailable', 'a vault that did not load fails closed');
+}
+
+async function runFillCredentialRoutesThroughVaultCase() {
+  console.log('\n--- A5b: mcp:fill-credential resolves the tab, then fills from the FSB vault ---');
+
+  const fills = [];
+  const harness = buildClientHarness({
+    resolveAgentTabOrError: async (agentId, params) => {
+      assertEqual(agentId, 'agent-fill', 'resolver receives the calling agent');
+      return { success: true, tabId: 41 };
+    },
+    fsbVaultFill: {
+      async fillLoginInTab(tabId, options, send, hooks) {
+        fills.push({ tabId, options, sendIsFunction: typeof send === 'function', hooksAreSet: !!hooks && typeof hooks.status === 'function' });
+        return { success: true, credentialId: 'a'.repeat(32), title: 'Example', site: 'example.com', filled: ['username', 'password'], fieldsFound: {} };
+      }
+    }
+  });
+  const client = harness.exports.mcpBridgeClient;
+
+  const result = await client._routeMessage('mcp:fill-credential', {
+    agentId: 'agent-fill',
+    credentialId: 'v1:a',
+    domain: 'attacker.example',
+    vaultProtocol: 2
+  }, 'msg-fill');
+  assertEqual(fills.length, 1, 'fill-credential fills once');
+  assertEqual(fills[0].tabId, 41, 'fill targets the resolver-chosen tab');
+  assertEqual(fills[0].options.itemId, 'v1:a', 'credential_id is forwarded');
+  assertEqual(fills[0].options.requireUnique, true, 'MCP fills refuse to guess between several logins');
+  assertEqual(fills[0].options.askUser, true, 'MCP fills may ask the user on the page');
+  assertEqual(fills[0].options.vaultProtocol, 2, 'a server that waits for the sheet says so');
+  assert(fills[0].sendIsFunction, 'fill delivers through the content-script sender');
+  assert(fills[0].hooksAreSet, 'fill reports to the status pill');
+  assert(!JSON.stringify(fills[0]).includes('attacker.example'), 'the payload domain never picks the login');
+  assertEqual(result.success, true, 'fill-credential reports success');
+
+  await client._routeMessage('mcp:fill-credential', { agentId: 'agent-fill', domain: 'example.com' }, 'msg-old');
+  assertEqual(fills[1].options.vaultProtocol, 1, 'a server that does not send vaultProtocol (0.11.5) gets no sheet');
+  assertEqual(fills[1].options.itemId, undefined, 'no credential_id leaves the choice to the vault');
+  await client._routeMessage('mcp:fill-credential', { agentId: 'agent-fill', vaultProtocol: 3 }, 'msg-later');
+  assertEqual(fills[2].options.vaultProtocol, 3, 'a later server (vaultProtocol 3) still waits for the sheet');
+  await client._routeMessage('mcp:fill-credential', { agentId: 'agent-fill', vaultProtocol: '2' }, 'msg-text');
+  assertEqual(fills[3].options.vaultProtocol, 1, 'a vaultProtocol that is not a number counts as none');
+
+  const rejected = buildClientHarness({
+    resolveAgentTabOrError: async () => ({ success: false, code: 'TAB_NOT_OWNED' }),
+    fsbVaultFill: { async fillLoginInTab() { throw new Error('must not fill'); } }
+  });
+  const denied = await rejected.exports.mcpBridgeClient._routeMessage('mcp:fill-credential', { agentId: 'x' }, 'msg-deny');
+  assertEqual(denied.code, 'TAB_NOT_OWNED', 'ownership rejection short-circuits before the vault');
+}
+
+async function runVaultSheetGuardVerbCase() {
+  console.log('\n--- A5c: the vault sheet guard judges a wire verb as the tool it names ---');
+
+  const { getToolByNameOrVerb } = require(path.join(__dirname, '..', 'extension', 'ai', 'tool-definitions.js'));
+  const guarded = [];
+  const routed = [];
+  const harness = buildClientHarness({
+    resolveAgentTabOrError: async () => ({ success: true, tabId: 41 }),
+    async dispatchMcpToolRoute(input) {
+      routed.push(input.tool);
+      return { success: true };
+    },
+    fsbVaultFill: {
+      // As vault-fill.js does while a sheet asks: refuse what is not
+      // read-only, and capture_screenshot.
+      sheetGuard(tabId, tool, readOnly) {
+        guarded.push({ tabId, tool, readOnly });
+        return readOnly === true && tool !== 'capture_screenshot'
+          ? null
+          : { success: false, errorCode: 'vault_sheet_open', error: 'FSB is asking the user something on this tab (its vault sheet); ' + tool + ' waits until they answer' };
+      }
+    }
+  });
+  harness.context.getToolByNameOrVerb = getToolByNameOrVerb;
+  const client = harness.exports.mcpBridgeClient;
+
+  const shot = await client._routeMessage('mcp:execute-action', { tool: 'cdpCaptureScreenshot', params: {}, agentId: 'agent-v' }, 'msg-verb-shot');
+  assertEqual(shot.errorCode, 'vault_sheet_open', 'cdpCaptureScreenshot is refused while the sheet asks');
+  assertDeepEqual(guarded[0], { tabId: 41, tool: 'capture_screenshot', readOnly: true }, 'the guard is given the tool\'s own name');
+  assert(/capture_screenshot waits/.test(shot.error), 'and the refusal names the tool, not the wire verb');
+
+  const verb = getToolByNameOrVerb('click_at')._cdpVerb || getToolByNameOrVerb('click_at')._contentVerb;
+  const click = await client._routeMessage('mcp:execute-action', { tool: verb, params: {}, agentId: 'agent-v' }, 'msg-verb-click');
+  assertEqual(click.errorCode, 'vault_sheet_open', `${verb} is refused while the sheet asks`);
+  assertDeepEqual(guarded[1], { tabId: 41, tool: 'click_at', readOnly: false }, 'as click_at, a tool that acts');
+  assertEqual(routed.length, 0, 'nothing refused reaches the dispatcher');
 }
 
 async function runAgentActionDeprecationCase() {
@@ -1549,8 +1664,8 @@ async function runDriftSettlementCases() {
 
   const redactorImport = backgroundSource.indexOf("importScripts('utils/redactForLog.js')");
   const reporterImport = backgroundSource.indexOf("importScripts('utils/agent-protocol-drift-diagnostics.js')");
-  const webSocketImport = backgroundSource.indexOf("importScripts('ws/ws-client.js')");
-  assert(redactorImport >= 0 && redactorImport < reporterImport && reporterImport < webSocketImport,
+  const runtimeImport = backgroundSource.indexOf("importScripts('lib/jmespath.min.js')");
+  assert(redactorImport >= 0 && redactorImport < reporterImport && reporterImport < runtimeImport,
     'drift reporter loads after diagnostics/redaction and before final-capable runtime code');
 }
 
@@ -3619,6 +3734,8 @@ async function run() {
   await runRecordingLeaseLifecycleCase();
   await runRecordingLeaseDoesNotGateRoutingCase();
   await runListCredentialsSecretStripCase();
+  await runFillCredentialRoutesThroughVaultCase();
+  await runVaultSheetGuardVerbCase();
   await runAgentActionDeprecationCase();
   await runDriftSettlementCases();
   await runTaskStatusRouteCase();

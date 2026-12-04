@@ -184,10 +184,12 @@ async function clickAtCoordinates(params) {
 
   const element = validation.element;
 
-  // Dispatch full mouse event sequence (proven pattern from existing click tool)
+  // Dispatch full mouse event sequence (proven pattern from existing click tool).
+  // The synthetic click is the only DOM activation.
   const mouseEventInit = {
     bubbles: true,
     cancelable: true,
+    composed: true,
     view: window,
     clientX: viewportCenterX,
     clientY: viewportCenterY,
@@ -264,6 +266,70 @@ function cdpRefusedBeforeInput(response) {
 // ACTION VERIFICATION UTILITIES
 // =============================================================================
 
+// ARIA attributes whose value a click on a toggle-like control is expected to flip.
+const TOGGLE_STATE_ATTRIBUTES = ['aria-checked', 'aria-pressed', 'aria-selected', 'aria-expanded'];
+
+/**
+ * Finds the element whose state a click is expected to change when that state
+ * does not live on the clicked element itself: the control of a clicked label,
+ * the details element of a clicked summary, or the nearest toggle-like ancestor
+ * of a clicked child (for example the text span inside a role="switch" row).
+ * A label with no control holds no state, so the search goes on past it.
+ * @param {Element} element - The clicked element
+ * @returns {Element|null} The associated state element, or null when there is none
+ */
+function getAssociatedStateElement(element) {
+  try {
+    let node = element;
+    for (let depth = 0; node && depth <= 5; depth++, node = node.parentElement) {
+      if (node.tagName === 'LABEL') {
+        const control = node.control;
+        if (control) return control !== element ? control : null;
+      }
+      if (node.tagName === 'SUMMARY' && node.parentElement && node.parentElement.tagName === 'DETAILS') {
+        return node.parentElement;
+      }
+      if (node !== element && typeof node.hasAttribute === 'function' &&
+          (TOGGLE_STATE_ATTRIBUTES.some(attr => node.hasAttribute(attr)) || node.hasAttribute('data-state'))) {
+        return node;
+      }
+    }
+  } catch (e) {
+    // A failed state lookup must never break the action itself
+  }
+  return null;
+}
+
+/**
+ * Summarizes the toggle state of an element as a comparable string.
+ * @param {Element|null} el - Element to describe
+ * @returns {string|null} State summary, or null when there is no element
+ */
+function describeToggleState(el) {
+  if (!el) return null;
+  try {
+    return [
+      el.checked !== undefined ? String(el.checked) : '',
+      el.open !== undefined ? String(el.open) : '',
+      ...TOGGLE_STATE_ATTRIBUTES.map(attr => el.getAttribute(attr) ?? ''),
+      el.getAttribute('data-state') ?? ''
+    ].join('|');
+  } catch (e) {
+    return null;
+  }
+}
+
+// Action results carry these states back (a click's verification.preState
+// and postState), so a field whose value FSB's reads hide (content/utils.js
+// isSecretField: a password box, a field the page draws as dots) shows
+// its value as [hidden] in them. detectChanges compares the real values,
+// which stay here and never leave the content script.
+const secretStateValues = new WeakMap();
+
+function stateValue(elementState) {
+  return secretStateValues.has(elementState) ? secretStateValues.get(elementState) : elementState.value;
+}
+
 /**
  * Captures comprehensive state before/after an action for verification
  * @param {Element|null} element - The element being acted upon (null for page-level actions)
@@ -284,11 +350,13 @@ function captureActionState(element, actionType) {
 
   // Element-specific state (if element provided)
   if (element && element.isConnected) {
+    const value = element.value !== undefined ? element.value : null;
+    const secret = typeof FSB.isSecretField === 'function' && FSB.isSecretField(element);
     state.element = {
       exists: true,
       tagName: element.tagName,
       className: FSB.getClassName(element),
-      value: element.value !== undefined ? element.value : null,
+      value: secret && value ? (FSB.HIDDEN_VALUE || '[hidden]') : value,
       textContent: element.isContentEditable ? (element.textContent || '').substring(0, 500) : null,
       checked: element.checked !== undefined ? element.checked : null,
       selectedIndex: element.selectedIndex !== undefined ? element.selectedIndex : null,
@@ -302,8 +370,11 @@ function captureActionState(element, actionType) {
       dataState: element.getAttribute('data-state'),
       // Additional element state
       open: element.open !== undefined ? element.open : null,
-      disabled: element.disabled !== undefined ? element.disabled : null
+      disabled: element.disabled !== undefined ? element.disabled : null,
+      // State of an associated control (label target, details, toggle-like ancestor)
+      controlState: describeToggleState(getAssociatedStateElement(element))
     };
+    if (secret) secretStateValues.set(state.element, value);
 
     // For click actions, capture related elements that might change
     if (actionType === 'click' || actionType === 'hover') {
@@ -352,7 +423,9 @@ function captureActionState(element, actionType) {
 const EXPECTED_EFFECTS = {
   click: {
     anyOf: ['urlChanged', 'contentChanged', 'elementCountChanged', 'ariaExpandedChanged',
-            'focusChanged', 'classChanged', 'relatedVisibilityChanged', 'loadingDetected'],
+            'focusChanged', 'classChanged', 'relatedVisibilityChanged', 'loadingDetected',
+            'checkedChanged', 'controlStateChanged', 'ariaCheckedChanged', 'ariaPressedChanged',
+            'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged'],
     timeout: 300
   },
   type: {
@@ -405,7 +478,7 @@ function detectChanges(preState, postState) {
   // Element-specific changes (only if element exists in both states)
   if (preState.element.exists && postState.element.exists) {
     changes.classChanged = preState.element.className !== postState.element.className;
-    changes.valueChanged = preState.element.value !== postState.element.value;
+    changes.valueChanged = stateValue(preState.element) !== stateValue(postState.element);
     changes.textContentChanged = preState.element.textContent !== postState.element.textContent;
     changes.checkedChanged = preState.element.checked !== postState.element.checked;
     changes.selectedIndexChanged = preState.element.selectedIndex !== postState.element.selectedIndex;
@@ -415,6 +488,8 @@ function detectChanges(preState, postState) {
     changes.ariaPressedChanged = preState.element.ariaPressed !== postState.element.ariaPressed;
     changes.dataStateChanged = preState.element.dataState !== postState.element.dataState;
     changes.openChanged = preState.element.open !== postState.element.open;
+    changes.innerTextChanged = preState.element.innerText !== postState.element.innerText;
+    changes.controlStateChanged = preState.element.controlState !== postState.element.controlState;
   } else {
     // Element became unavailable - treat as a change
     changes.elementLost = preState.element.exists && !postState.element.exists;
@@ -428,6 +503,8 @@ function detectChanges(preState, postState) {
     changes.ariaPressedChanged = false;
     changes.dataStateChanged = false;
     changes.openChanged = false;
+    changes.innerTextChanged = false;
+    changes.controlStateChanged = false;
   }
 
   // Related element visibility changes (for click/hover actions)
@@ -473,6 +550,18 @@ function verifyActionEffect(preState, postState, actionType) {
     }
     if (preState.element.ariaChecked !== postState.element.ariaChecked) {
       localChanges.push({ type: 'aria_checked_changed', detail: `aria-checked: ${preState.element.ariaChecked} -> ${postState.element.ariaChecked}` });
+    }
+    if (preState.element.ariaPressed !== postState.element.ariaPressed) {
+      localChanges.push({ type: 'aria_pressed_changed', detail: `aria-pressed: ${preState.element.ariaPressed} -> ${postState.element.ariaPressed}` });
+    }
+    if (preState.element.ariaSelected !== postState.element.ariaSelected) {
+      localChanges.push({ type: 'aria_selected_changed', detail: `aria-selected: ${preState.element.ariaSelected} -> ${postState.element.ariaSelected}` });
+    }
+    if (preState.element.checked !== postState.element.checked) {
+      localChanges.push({ type: 'checked_changed', detail: `checked: ${preState.element.checked} -> ${postState.element.checked}` });
+    }
+    if (preState.element.controlState !== postState.element.controlState) {
+      localChanges.push({ type: 'control_state_changed', detail: 'Associated control state changed' });
     }
     if (preState.element.dataState !== postState.element.dataState) {
       localChanges.push({ type: 'data_state_changed', detail: `data-state: ${preState.element.dataState} -> ${postState.element.dataState}` });
@@ -2498,6 +2587,7 @@ const tools = {
       const mouseEventInit = {
         bubbles: true,
         cancelable: true,
+        composed: true,
         view: window,
         clientX: centerX,
         clientY: centerY,
@@ -2507,7 +2597,9 @@ const tools = {
         buttons: 1
       };
 
-      // Dispatch full mouse event sequence for proper JS handler triggering
+      // Dispatch full mouse event sequence for proper JS handler triggering.
+      // The synthetic click is the only activation: a second one would flip
+      // toggles back and submit forms twice.
       clickDispatched = true;
       element.dispatchEvent(new MouseEvent('mousedown', mouseEventInit));
       element.dispatchEvent(new MouseEvent('mouseup', mouseEventInit));
@@ -2522,6 +2614,13 @@ const tools = {
 
       // Check for loading indicators (not captured by standard verification)
       const loadingDetected = !!document.querySelector('.loading, .spinner, [class*="load"], [aria-busy="true"]');
+
+      // Toggle-like controls report their effect through state, not navigation
+      const toggledState = !!(verification.changes && (
+        verification.changes.checkedChanged || verification.changes.controlStateChanged ||
+        verification.changes.ariaCheckedChanged || verification.changes.ariaPressedChanged ||
+        verification.changes.ariaSelectedChanged || verification.changes.dataStateChanged ||
+        verification.changes.openChanged));
 
       // Determine if click had an effect
       // For anchor tags, require URL change or significant DOM change (not just focus)
@@ -2550,7 +2649,7 @@ const tools = {
             : isAnchorElement
               ? (verification.changes?.urlChanged || verification.changes?.contentChanged ||
                  verification.changes?.elementCountChanged || verification.changes?.ariaExpandedChanged ||
-                 verification.changes?.relatedVisibilityChanged || loadingDetected || false)
+                 verification.changes?.relatedVisibilityChanged || loadingDetected || toggledState || false)
               : (verification.verified || loadingDetected);
 
       // CRITICAL FIX: Return success=false when click has no effect
@@ -2852,6 +2951,13 @@ const tools = {
       // Capture pre-state for verification
       const preState = captureActionState(element, 'type');
       mutationAttempted = true;
+      // A password box, or a field the page draws as dots: the text this
+      // tool reports back shows it no more than FSB's other reads do
+      // (content/utils.js readableValue). A value FSB filled from the vault
+      // is left out of the result wherever it shows (vault/secret-registry.js).
+      const secretField = typeof FSB.isSecretField === 'function' && FSB.isSecretField(element);
+      const reportedText = (text) => (secretField && typeof text === 'string' && text !== ''
+        ? (FSB.HIDDEN_VALUE || '[hidden]') : text);
 
     if (element) {
       // Check if it's a valid input element with enhanced contenteditable detection
@@ -3297,9 +3403,9 @@ const tools = {
             error: mayHaveExecuted
               ? 'Editable text changed but did not match the requested text. Inspect it before retrying.'
               : 'The editable field did not accept the text.',
-            expectedValue: expected,
-            actualValue: observed,
-            final_text: observed
+            expectedValue: reportedText(expected),
+            actualValue: reportedText(observed),
+            final_text: reportedText(observed)
           };
         }
       }
@@ -3324,9 +3430,9 @@ const tools = {
             ? 'Text insertion was attempted but could not be verified. Inspect the field before retrying.'
             : 'The field did not accept the requested text.',
           typed: params.text,
-          actualValue: insertionCheck,
-          expectedValue,
-          final_text: insertionCheck
+          actualValue: reportedText(insertionCheck),
+          expectedValue: reportedText(expectedValue),
+          final_text: reportedText(insertionCheck)
         };
       }
 
@@ -3399,8 +3505,8 @@ const tools = {
         return {
           success: true,
           typed: params.text,
-          final_text: finalCheck,
-          actualValue: finalCheck,
+          final_text: reportedText(finalCheck),
+          actualValue: reportedText(finalCheck),
           selector: currentSelector,
           hadEffect: true,
           insertionSuccess: true,
@@ -3449,8 +3555,8 @@ const tools = {
           reason: verification.reason,
           changes: verification.changes
         },
-        actualValue: finalCheck,
-        final_text: finalCheck,
+        actualValue: reportedText(finalCheck),
+        final_text: reportedText(finalCheck),
         pressedEnter: !!params.pressEnter,
         clickedFirst: !shouldSkipClick,
         focused: element.getRootNode().activeElement === element,
@@ -3459,11 +3565,11 @@ const tools = {
         insertionSuccess: isContentEditable ? insertionSuccess : true,
         amazonSpecific: isAmazonSearch,
         validationPassed: true,
-        finalTextContent: finalCheck,
+        finalTextContent: reportedText(finalCheck),
         elementInfo: {
           tag: element.tagName,
           type: isInput ? element.type : 'contenteditable',
-          previousValue: previousValue.substring(0, 20),
+          previousValue: reportedText(previousValue.substring(0, 20)),
           name: element.name || element.id || FSB.getClassName(element),
           contentEditable: isContentEditable,
           ariaLabel: element.getAttribute('aria-label'),
@@ -4775,13 +4881,19 @@ const tools = {
       selection.addRange(range);
 
       const selectedText = selection.toString();
+      // The element's whole text, as its nodes hold it and as it is drawn,
+      // is for the service worker alone: it hides the selection when that
+      // text shows a value FSB filled, and drops this field
+      // (vault/secret-registry.js scrubSelection).
+      const shownText = typeof element.innerText === 'string' ? element.innerText : '';
       return {
         success: true,
         selectedText,
         startOffset: clampedStart,
         endOffset: clampedEnd,
         totalLength: totalText.length,
-        selector
+        selector,
+        containerText: shownText && shownText !== totalText ? [totalText, shownText] : [totalText]
       };
     } catch (error) {
       return { success: false, error: error.message || 'Text range selection failed', selector };
@@ -4974,7 +5086,8 @@ const tools = {
   getText: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
     if (element) {
-      const textValue = element.innerText || element.textContent || element.value || '';
+      const fieldValue = typeof FSB.readableValue === 'function' ? FSB.readableValue(element) : element.value;
+      const textValue = element.innerText || element.textContent || fieldValue || '';
       return { success: true, text: textValue, value: textValue };
     }
     return { success: false, error: 'Element not found' };
@@ -5021,13 +5134,27 @@ const tools = {
 
   getAttribute: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
-    if (element) { return { success: true, attribute: params.attribute, value: element.getAttribute(params.attribute) }; }
+    if (element) {
+      let value = element.getAttribute(params.attribute);
+      // A page may mirror a secret field's value into its attributes
+      // (content/utils.js readableAttribute).
+      if (value && typeof FSB.readableAttribute === 'function') {
+        value = FSB.readableAttribute(element, params.attribute, value);
+      }
+      return { success: true, attribute: params.attribute, value };
+    }
     return { success: false, error: 'Element not found' };
   },
 
   setAttribute: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
-    if (element) { element.setAttribute(params.attribute, params.value); return { success: true, attribute: params.attribute, value: params.value }; }
+    if (element) {
+      // The service worker refuses this first on a field holding a value
+      // FSB filled from the vault (vault/secret-registry.js
+      // attributeWriteRefusal).
+      element.setAttribute(params.attribute, params.value);
+      return { success: true, attribute: params.attribute, value: params.value };
+    }
     return { success: false, error: 'Element not found' };
   },
 
@@ -5945,14 +6072,767 @@ const tools = {
   };
 
   // =========================================================================
+  // DOM POINTER/WHEEL FALLBACKS (Safari port)
+  //
+  // Safari Web Extensions have no chrome.debugger, so the seven _route:'cdp'
+  // tools above have no trusted-input path. These are their DOM equivalents,
+  // selected by ai/tool-executor.js when FsbPlatform.caps.trustedInput is
+  // false (the mapping lives in utils/platform-adapter.js CDP_DOM_FALLBACKS).
+  //
+  // Every one returns the SAME honest degradation shape that tools.keyPress
+  // already uses -- trusted:false, degraded:true -- because synthetic events
+  // carry isTrusted:false. Sites that gate on event.isTrusted, native HTML5
+  // file-drop targets, and canvas apps reading getCoalescedEvents() will not
+  // respond to these. That is reported, never masked as a plain success.
+  // =========================================================================
+
+  const FSB_UNTRUSTED_NOTE = 'chrome.debugger unavailable on this platform; dispatched untrusted DOM events';
+
+  function _fsbDegraded(base) {
+    return Object.assign({}, base, { trusted: false, degraded: true, cdpError: FSB_UNTRUSTED_NOTE });
+  }
+
+  function _fsbCheckPoint(x, y) {
+    if (typeof x !== 'number' || typeof y !== 'number') {
+      return 'x and y coordinates required (viewport-relative numbers)';
+    }
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    if (x < 0 || y < 0 || x > vw || y > vh) {
+      return `Coordinates (${x}, ${y}) outside viewport bounds (${vw}x${vh}). Use values within 0-${vw} for x and 0-${vh} for y.`;
+    }
+    return null;
+  }
+
+  // elementFromPoint stops at a shadow host, so descend open shadow roots to
+  // reach the element a real click would actually land on.
+  function _fsbHitTest(x, y) {
+    let el = document.elementFromPoint(x, y);
+    let guard = 0;
+    while (el && el.shadowRoot && typeof el.shadowRoot.elementFromPoint === 'function' && guard < 10) {
+      const inner = el.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === el) break;
+      el = inner;
+      guard += 1;
+    }
+    return el;
+  }
+
+  function _fsbPointerInit(x, y, extra) {
+    return Object.assign({
+      pointerId: 1,
+      pointerType: 'mouse',
+      isPrimary: true,
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      view: window,
+      clientX: x,
+      clientY: y,
+      screenX: x + (window.screenX || 0),
+      screenY: y + (window.screenY || 0),
+      button: 0,
+      buttons: 1,
+      detail: 1
+    }, extra || {});
+  }
+
+  function _fsbEventCtor(type) {
+    if (type.indexOf('pointer') === 0) return window.PointerEvent || window.MouseEvent;
+    return window.MouseEvent;
+  }
+
+  // Returns the types whose event the page cancelled with preventDefault().
+  function _fsbDispatchSeq(el, types, x, y, extra) {
+    const prevented = [];
+    for (const type of types) {
+      // buttons is a bitmask of currently-held buttons: 0 once released.
+      const released = (type === 'pointerup' || type === 'mouseup' || type === 'click' || type === 'dblclick');
+      const init = _fsbPointerInit(x, y, Object.assign({ buttons: released ? 0 : 1 }, extra || {}));
+      const Ctor = _fsbEventCtor(type);
+      try {
+        if (el.dispatchEvent(new Ctor(type, init)) === false) prevented.push(type);
+      } catch (_e) {
+        // PointerEvent is unavailable in a few embedded contexts; MouseEvent
+        // alone is still better than aborting the whole sequence.
+        try { el.dispatchEvent(new MouseEvent(type.replace(/^pointer/, 'mouse'), init)); } catch (_e2) { /* give up on this type */ }
+      }
+    }
+    return prevented;
+  }
+
+  // The parent as rendered. _fsbHitTest descends into open shadow roots, and
+  // parentElement stops at one, so the walk has to step from a shadow root to
+  // its host, and from slotted content into the slot that lays it out.
+  function _fsbComposedParent(node) {
+    if (node.assignedSlot) return node.assignedSlot;
+    if (node.parentElement) return node.parentElement;
+    const parent = node.parentNode;
+    return parent && parent.nodeType === 11 && parent.host ? parent.host : null;
+  }
+
+  function _fsbDraggableAncestor(el) {
+    for (let node = el; node; node = _fsbComposedParent(node)) {
+      if (node === document.body || node === document.documentElement) return null;
+      if (node.draggable === true
+          || (typeof node.getAttribute === 'function' && node.getAttribute('draggable') === 'true')) {
+        return node;
+      }
+    }
+    return null;
+  }
+
+  // Whether a box can still scroll by `delta` on one axis: it scrolls on that
+  // axis, overflows on it, and is not already at the edge the delta points to.
+  function _fsbCanScrollAxis(overflow, position, viewSize, contentSize, delta) {
+    if (overflow !== 'auto' && overflow !== 'scroll') return false;
+    if (!(contentSize > viewSize)) return false;
+    return delta > 0 ? position + viewSize < contentSize - 1 : position > 0;
+  }
+
+  // The box a real wheel at this point would scroll: the nearest ancestor that
+  // can still move on an axis the wheel moves on. A horizontal strip under a
+  // vertical wheel, or a list already at its end, hands the scroll on to the
+  // box around it, as the browser's own scroll chaining does.
+  function _fsbScrollableAncestor(el, deltaX, deltaY) {
+    const dx = Number(deltaX) || 0;
+    const dy = Number(deltaY) || 0;
+    let node = el;
+    while (node && node !== document.body && node !== document.documentElement) {
+      const style = window.getComputedStyle(node);
+      const canY = dy !== 0
+        && _fsbCanScrollAxis(style.overflowY, node.scrollTop, node.clientHeight, node.scrollHeight, dy);
+      const canX = dx !== 0
+        && _fsbCanScrollAxis(style.overflowX, node.scrollLeft, node.clientWidth, node.scrollWidth, dx);
+      if (canY || canX) return node;
+      node = _fsbComposedParent(node);
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+
+  function _fsbDescribe(el) {
+    if (!el) return null;
+    const id = el.id ? '#' + el.id : '';
+    return '<' + (el.tagName || '?').toLowerCase() + id + '>';
+  }
+
+  function _fsbMods(params) {
+    return {
+      shiftKey: !!params.shiftKey,
+      ctrlKey: !!params.ctrlKey,
+      altKey: !!params.altKey,
+      metaKey: !!params.metaKey
+    };
+  }
+
+  function _fsbHasAttr(node, name) {
+    return typeof node.hasAttribute === 'function' && node.hasAttribute(name);
+  }
+
+  // The element a real mousedown on `el` would focus, or null when the click
+  // lands on nothing focusable.
+  function _fsbClickFocusTarget(el) {
+    let node = el;
+    while (node && node !== document.body && node !== document.documentElement) {
+      if (node.isContentEditable) {
+        // Only the editing host, the outermost editable element, takes focus.
+        let host = node;
+        let up = _fsbComposedParent(host);
+        while (up && up.isContentEditable) {
+          host = up;
+          up = _fsbComposedParent(host);
+        }
+        return host;
+      }
+      const tag = node.tagName;
+      const focusable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON'
+        || tag === 'IFRAME' || (tag === 'A' && _fsbHasAttr(node, 'href')) || _fsbHasAttr(node, 'tabindex');
+      if (focusable && !node.disabled) return node;
+      node = _fsbComposedParent(node);
+    }
+    return null;
+  }
+
+  // A real mousedown moves focus to the focusable element under the pointer,
+  // or off the current one when there is none. An untrusted mousedown has no
+  // default action, so without this a click into a field leaves focus where it
+  // was and the typing that follows goes nowhere.
+  function _fsbFocusForClick(el) {
+    const target = _fsbClickFocusTarget(el);
+    if (target) {
+      if (document.activeElement !== target) {
+        try { target.focus({ preventScroll: true }); } catch (_e) { /* not focusable after all */ }
+      }
+      return;
+    }
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement && typeof active.blur === 'function') {
+      active.blur();
+    }
+  }
+
+  tools.pointerClickAt = async (params) => {
+    const bad = _fsbCheckPoint(params.x, params.y);
+    if (bad) return { success: false, error: bad };
+    const { x, y } = params;
+    const el = _fsbHitTest(x, y);
+    if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+
+    const mods = _fsbMods(params);
+    // The dispatched `click` already runs onclick handlers and activation
+    // behaviour (checkbox toggle, link follow). Do NOT follow it with
+    // el.click(): that is just as untrusted, so it reaches nothing new and a
+    // second click undoes every toggle.
+    const prevented = _fsbDispatchSeq(el, ['pointerover', 'pointerenter', 'pointermove', 'pointerdown', 'mousedown'], x, y, mods);
+    // Focus moves between mousedown and mouseup, and a page that cancels the
+    // mousedown keeps it where it is (custom dropdowns rely on that).
+    if (prevented.indexOf('mousedown') === -1) _fsbFocusForClick(el);
+    _fsbDispatchSeq(el, ['pointerup', 'mouseup', 'click'], x, y, mods);
+    await waitForStability('click');
+    return _fsbDegraded({ success: true, method: 'domPointerEvents', x, y, target: _fsbDescribe(el), modifiers: mods });
+  };
+
+  tools.pointerDoubleClickAt = async (params) => {
+    const bad = _fsbCheckPoint(params.x, params.y);
+    if (bad) return { success: false, error: bad };
+    const { x, y } = params;
+    const el = _fsbHitTest(x, y);
+    if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+
+    _fsbDispatchSeq(el, ['pointerover', 'pointermove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'], x, y, { detail: 1 });
+    _fsbDispatchSeq(el, ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'], x, y, { detail: 2 });
+    _fsbDispatchSeq(el, ['dblclick'], x, y, { detail: 2 });
+    await waitForStability('click');
+    return _fsbDegraded({ success: true, method: 'domPointerEvents', x, y, target: _fsbDescribe(el) });
+  };
+
+  tools.pointerClickAndHoldAt = async (params) => {
+    const bad = _fsbCheckPoint(params.x, params.y);
+    if (bad) return { success: false, error: bad };
+    const { x, y } = params;
+    const holdMs = typeof params.holdMs === 'number' ? params.holdMs : 5000;
+    const el = _fsbHitTest(x, y);
+    if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+
+    _fsbDispatchSeq(el, ['pointerover', 'pointermove', 'pointerdown', 'mousedown'], x, y);
+    await new Promise((resolve) => setTimeout(resolve, holdMs));
+    _fsbDispatchSeq(el, ['pointerup', 'mouseup', 'click'], x, y);
+    return _fsbDegraded({ success: true, method: 'domPointerEvents', x, y, holdMs, target: _fsbDescribe(el) });
+  };
+
+  // HTML5 drag-and-drop does NOT observe pointer events at all -- it is a
+  // separate event family driven by the native drag source. So when the origin
+  // element is draggable we must fire the drag sequence too, with a shared
+  // DataTransfer so the drop target can read what the source set.
+  async function _fsbPointerDragImpl(params, easing, label) {
+    const { startX, startY, endX, endY } = params;
+    for (const [n, v] of [['startX', startX], ['startY', startY], ['endX', endX], ['endY', endY]]) {
+      if (typeof v !== 'number') return { success: false, error: `${n} required (viewport-relative number)` };
+    }
+    const badStart = _fsbCheckPoint(startX, startY);
+    if (badStart) return { success: false, error: badStart };
+    const badEnd = _fsbCheckPoint(endX, endY);
+    if (badEnd) return { success: false, error: badEnd };
+
+    const steps = Math.max(2, Math.min(200, typeof params.steps === 'number' ? params.steps : 20));
+    const source = _fsbHitTest(startX, startY);
+    if (!source) return { success: false, error: `No element at (${startX}, ${startY})` };
+
+    const mods = _fsbMods(params);
+    // A browser starts an HTML5 drag from the nearest draggable ancestor of
+    // the pressed point, and the hit test usually lands on a label or icon
+    // inside the draggable card rather than on the card itself.
+    const dragSource = _fsbDraggableAncestor(source);
+    const isDraggable = dragSource !== null;
+    let dt = null;
+    if (isDraggable && typeof DataTransfer === 'function') {
+      try { dt = new DataTransfer(); } catch (_e) { dt = null; }
+    }
+
+    function fireDrag(el, type, x, y) {
+      if (!isDraggable) return;
+      try {
+        const init = _fsbPointerInit(x, y, { dataTransfer: dt });
+        el.dispatchEvent(new DragEvent(type, init));
+      } catch (_e) { /* DragEvent unsupported here; pointer events already fired */ }
+    }
+
+    _fsbDispatchSeq(source, ['pointerover', 'pointermove', 'pointerdown', 'mousedown'], startX, startY, mods);
+    fireDrag(dragSource, 'dragstart', startX, startY);
+
+    let last = source;
+    for (let i = 1; i <= steps; i += 1) {
+      const t = easing(i / steps);
+      const px = startX + (endX - startX) * t;
+      const py = startY + (endY - startY) * t;
+      const over = _fsbHitTest(px, py) || last;
+      _fsbDispatchSeq(over, ['pointermove', 'mousemove'], px, py, mods);
+      fireDrag(dragSource, 'drag', px, py);
+      if (over !== last) fireDrag(over, 'dragenter', px, py);
+      fireDrag(over, 'dragover', px, py);
+      last = over;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    const target = _fsbHitTest(endX, endY) || last;
+    fireDrag(target, 'drop', endX, endY);
+    _fsbDispatchSeq(target, ['pointerup', 'mouseup'], endX, endY, mods);
+    fireDrag(dragSource, 'dragend', endX, endY);
+    await waitForStability('click');
+
+    return _fsbDegraded({
+      success: true,
+      method: label,
+      startX, startY, endX, endY, steps,
+      html5Drag: isDraggable,
+      target: _fsbDescribe(target)
+    });
+  }
+
+  tools.pointerDrag = async (params) => _fsbPointerDragImpl(params, (t) => t, 'domPointerEvents');
+
+  tools.pointerDragVariableSpeed = async (params) => {
+    // easeInOutQuad: slow start, fast middle, slow finish.
+    const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+    const steps = typeof params.steps === 'number' ? params.steps : 30;
+    return _fsbPointerDragImpl(Object.assign({}, params, { steps }), ease, 'domPointerEventsVariableSpeed');
+  };
+
+  tools.wheelScrollAt = async (params) => {
+    const bad = _fsbCheckPoint(params.x, params.y);
+    if (bad) return { success: false, error: bad };
+    const { x, y } = params;
+    const deltaX = typeof params.deltaX === 'number' ? params.deltaX : 0;
+    const deltaY = typeof params.deltaY === 'number' ? params.deltaY : -120;
+    const el = _fsbHitTest(x, y);
+    if (!el) return { success: false, error: `No element at (${x}, ${y})` };
+
+    // An untrusted WheelEvent does NOT scroll anything -- the browser only
+    // scrolls on a real user wheel. So dispatch the event for listener parity
+    // (infinite-scroll handlers, custom zoom) and then perform the actual
+    // scroll programmatically unless a listener consumed the wheel tick with
+    // preventDefault(). dispatchEvent() returns false in that case.
+    let shouldScroll = true;
+    try {
+      shouldScroll = el.dispatchEvent(new WheelEvent('wheel', _fsbPointerInit(x, y, {
+        deltaX, deltaY, deltaMode: 0, buttons: 0
+      }))) !== false;
+    } catch (_e) { /* WheelEvent unsupported; the scrollBy below still applies */ }
+
+    const scroller = _fsbScrollableAncestor(el, deltaX, deltaY);
+    const beforeTop = scroller.scrollTop;
+    const beforeLeft = scroller.scrollLeft;
+    if (shouldScroll) {
+      scroller.scrollBy({ top: deltaY, left: deltaX, behavior: 'auto' });
+    }
+    await waitForStability('scroll');
+
+    return _fsbDegraded({
+      success: true,
+      method: 'domWheelEvent',
+      x, y, deltaX, deltaY,
+      scroller: _fsbDescribe(scroller),
+      scrolled: { top: scroller.scrollTop - beforeTop, left: scroller.scrollLeft - beforeLeft },
+      target: _fsbDescribe(el)
+    });
+  };
+
+  // Put the selection where an insert at `position` belongs, as
+  // prepareCdpTextTarget does for the CDP path: all of the field for
+  // replace_all, its end for end. False when it cannot be placed: email and
+  // number inputs throw on setSelectionRange.
+  function _fsbPlaceSelection(el, position, isFormField) {
+    try {
+      if (isFormField) {
+        if (typeof el.setSelectionRange !== 'function') return false;
+        const length = (el.value || '').length;
+        el.setSelectionRange(position === 'end' ? length : 0, length);
+        return true;
+      }
+      const selection = typeof window.getSelection === 'function' ? window.getSelection() : null;
+      if (!selection || typeof document.createRange !== 'function') return false;
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      if (position === 'end') range.collapse(false);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return true;
+    } catch (_e) {
+      return false;
+    }
+  }
+
+  tools.domInsertTextAt = async (params) => {
+    const text = typeof params.text === 'string' ? params.text : '';
+    // insert_text's `position` (caret | end | replace_all), defaulting to the
+    // caret the way cdpInsertText does. clearFirst is the older spelling of
+    // replace_all; it stays opt-in, so an insert never wipes a field unasked.
+    const position = params.position != null
+      ? params.position
+      : (params.clearFirst === true ? 'replace_all' : 'caret');
+    if (!['caret', 'end', 'replace_all'].includes(position)) {
+      return { success: false, error: 'Invalid insertion position' };
+    }
+    let el = null;
+
+    if (params.selector) {
+      el = FSB.elementCache.get(params.selector) || document.querySelector(params.selector);
+      if (!el) return { success: false, error: `Element not found: ${params.selector}` };
+    } else {
+      el = document.activeElement;
+      if (!el || el === document.body || el === document.documentElement) {
+        return { success: false, error: 'No focused element and no selector provided' };
+      }
+    }
+
+    try { el.focus(); } catch (_e) { /* already focused or not focusable */ }
+
+    const isFormField = el.tagName === 'INPUT' || el.tagName === 'TEXTAREA';
+    // With the selection over the whole field, insertText below replaces it in
+    // one edit; collapsed at the end, it appends.
+    const placed = position === 'caret' || _fsbPlaceSelection(el, position, isFormField);
+    if (!placed && position === 'replace_all') {
+      if (isFormField) {
+        el.value = '';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      } else {
+        try {
+          document.execCommand('selectAll', false, null);
+          document.execCommand('delete', false, null);
+        } catch (_e) { /* contenteditable without execCommand support */ }
+      }
+    }
+
+    // execCommand('insertText') is what makes rich editors (Slack, Notion,
+    // Google Docs) see a real edit rather than a value assignment. It is
+    // deprecated but still the only in-page path that fires the right
+    // composition/input events. Fall back to direct assignment. An end the
+    // selection could not reach goes straight to the assignment, since the
+    // caret could be anywhere in the field.
+    let inserted = false;
+    if (placed || position !== 'end') {
+      try {
+        inserted = document.execCommand('insertText', false, text);
+      } catch (_e) {
+        inserted = false;
+      }
+    }
+    if (!inserted && isFormField) {
+      el.value = position === 'replace_all' ? text : (el.value || '') + text;
+      inserted = true;
+    }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitForStability('type');
+
+    if (!inserted) {
+      return { success: false, error: 'insertText was rejected and the element is not a form field', target: _fsbDescribe(el) };
+    }
+    return _fsbDegraded({
+      success: true,
+      method: 'domInsertText',
+      textLength: text.length,
+      position,
+      clearFirst: position === 'replace_all',
+      target: _fsbDescribe(el)
+    });
+  };
+
+  function _fsbIsEditable(el) {
+    if (!el) return false;
+    if (el.isContentEditable) return true;
+    if (el.disabled || el.readOnly) return false;
+    if (el.tagName === 'TEXTAREA') return true;
+    if (el.tagName !== 'INPUT') return false;
+    return /^(text|search|url|tel|email|password|number)$/.test(String(el.type || 'text').toLowerCase());
+  }
+
+  function _fsbTabbables() {
+    const list = document.querySelectorAll(
+      'a[href], button, input, select, textarea, iframe, [tabindex], [contenteditable=""], [contenteditable="true"]'
+    );
+    return Array.prototype.filter.call(list, (el) =>
+      !el.disabled && el.tabIndex >= 0 && String(el.type || '').toLowerCase() !== 'hidden'
+      && (typeof el.getClientRects !== 'function' || el.getClientRects().length > 0));
+  }
+
+  // What the browser would do for a key the page left alone. Untrusted key
+  // events have no default action, so Backspace in a text field deletes
+  // nothing unless it is done here. Arrow keys are left out: moving a caret by
+  // hand behaves differently in every kind of control.
+  function _fsbKeyDefaultAction(key, el, mods) {
+    if (key === 'Backspace' || key === 'Delete') {
+      if (!_fsbIsEditable(el)) return null;
+      const command = key === 'Backspace' ? 'delete' : 'forwardDelete';
+      return document.execCommand(command, false, null) ? command : null;
+    }
+    if (key === 'Enter') {
+      if (!_fsbIsEditable(el)) return null;
+      if (el.tagName === 'INPUT') {
+        // Submitting through requestSubmit() runs the form's submit handlers,
+        // which is how single-page apps send a search or a message.
+        if (!el.form || typeof el.form.requestSubmit !== 'function') return null;
+        el.form.requestSubmit();
+        return 'submit';
+      }
+      const inserted = el.tagName === 'TEXTAREA'
+        ? document.execCommand('insertText', false, '\n')
+        : document.execCommand(mods.shiftKey ? 'insertLineBreak' : 'insertParagraph', false, null);
+      return inserted ? 'newline' : null;
+    }
+    if (key === 'Tab') {
+      const list = _fsbTabbables();
+      if (list.length === 0) return null;
+      const at = list.indexOf(el);
+      const next = mods.shiftKey
+        ? list[(at <= 0 ? list.length : at) - 1]
+        : list[(at + 1) % list.length];
+      next.focus();
+      return mods.shiftKey ? 'focus-previous' : 'focus-next';
+    }
+    return null;
+  }
+
+  // One key press on whatever holds focus, as keydown then keyup. Printable
+  // text goes through domInsertTextAt instead; this is for editing keys,
+  // Escape, and shortcuts that pages handle in their own keydown listeners.
+  // Legacy keyCode/which values. A synthetic KeyboardEvent carries 0 unless it
+  // is given one, and pages still test e.keyCode === 13 or e.which === 27.
+  const FSB_LEGACY_KEY_CODES = {
+    Backspace: 8, Tab: 9, Enter: 13, Shift: 16, Control: 17, Alt: 18, Pause: 19,
+    CapsLock: 20, Escape: 27, Esc: 27, ' ': 32, Spacebar: 32, PageUp: 33, PageDown: 34,
+    End: 35, Home: 36, ArrowLeft: 37, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40,
+    Insert: 45, Delete: 46, Meta: 91, ContextMenu: 93
+  };
+
+  function _fsbLegacyKeyCode(key) {
+    if (Object.prototype.hasOwnProperty.call(FSB_LEGACY_KEY_CODES, key)) return FSB_LEGACY_KEY_CODES[key];
+    const fn = /^F([1-9]|1[0-2])$/.exec(key);
+    if (fn) return 111 + Number(fn[1]);
+    if (key.length === 1 && /[a-z0-9]/i.test(key)) return key.toUpperCase().charCodeAt(0);
+    return 0;
+  }
+
+  tools.domKeyPress = async (params) => {
+    const key = typeof params.key === 'string' ? params.key : '';
+    if (!key) return { success: false, error: 'key required' };
+    const mods = _fsbMods(params);
+    const KeyEvent = window.KeyboardEvent;
+    const keyCode = _fsbLegacyKeyCode(key);
+    const init = Object.assign({
+      key,
+      code: typeof params.code === 'string' && params.code ? params.code : key,
+      keyCode,
+      which: keyCode,
+      bubbles: true,
+      cancelable: true,
+      composed: true
+    }, mods);
+    // An engine that ignores the legacy members of the init dictionary still
+    // reports 0, so the value is pinned on the event itself.
+    const keyEvent = (type) => {
+      const event = new KeyEvent(type, init);
+      if (keyCode && event.keyCode !== keyCode) {
+        try {
+          Object.defineProperty(event, 'keyCode', { get: () => keyCode });
+          Object.defineProperty(event, 'which', { get: () => keyCode });
+        } catch (_e) { /* the event keeps its own values */ }
+      }
+      return event;
+    };
+
+    const target = document.activeElement || document.body;
+    const down = keyEvent('keydown');
+    target.dispatchEvent(down);
+
+    let defaultAction = null;
+    if (!down.defaultPrevented && !mods.ctrlKey && !mods.metaKey && !mods.altKey) {
+      try {
+        defaultAction = _fsbKeyDefaultAction(key, target, mods);
+      } catch (_e) {
+        defaultAction = null;
+      }
+    }
+    // After Tab the keyup belongs to the newly focused element, as with a real press.
+    (document.activeElement || document.body).dispatchEvent(keyEvent('keyup'));
+    await waitForStability('type_keystroke');
+
+    return _fsbDegraded({
+      success: true,
+      method: 'domKeyEvents',
+      key,
+      defaultAction,
+      target: _fsbDescribe(target),
+      modifiers: mods
+    });
+  };
+
+  // =========================================================================
+  // SAFARI upload_file: set a real File on an <input type="file"> from bytes.
+  //
+  // Chrome uses CDP DOM.setFileInputFiles, which hands the browser process an
+  // absolute path. Safari has no CDP, so the container app reads the bytes (only
+  // inside a user-granted folder) and they arrive here as base64.
+  //
+  // input.files is read-only, but it is settable from a DataTransfer's FileList
+  // -- that is the one supported in-page route, and sites that read
+  // input.files see a genuine File. Sites that gate on event.isTrusted will not
+  // be satisfied, which is why the result reports trusted:false.
+  // =========================================================================
+  tools.domSetFileInput = async (params) => {
+    const { selector, name, mime, dataB64 } = params || {};
+    if (typeof selector !== 'string' || !selector.trim()) {
+      return { success: false, error: 'domSetFileInput requires a selector' };
+    }
+    if (typeof dataB64 !== 'string') {
+      return { success: false, error: 'domSetFileInput requires base64 file data' };
+    }
+    if (typeof DataTransfer !== 'function' || typeof File !== 'function') {
+      return { success: false, error: 'this browser cannot construct a FileList (no DataTransfer/File)' };
+    }
+
+    let el = FSB.elementCache.get(selector) || document.querySelector(selector);
+    if (!el) return { success: false, error: `Element not found: ${selector}` };
+
+    // Mirror the CDP path: accept a styled dropzone or <label> that wraps a
+    // hidden input, not just the input itself.
+    let input = (el.tagName === 'INPUT' && String(el.type).toLowerCase() === 'file') ? el : null;
+    if (!input) input = el.querySelector('input[type="file"]');
+    if (!input) {
+      return {
+        success: false,
+        error: `selector did not resolve to an <input type="file"> (or a container holding one): ${selector}`
+      };
+    }
+
+    // Validate the charset explicitly. Browser atob() does throw on malformed
+    // input, but relying on that leaves the behaviour at the mercy of the host's
+    // atob implementation (Node's Buffer, for instance, silently discards
+    // invalid characters and would hand us corrupt bytes).
+    if (dataB64.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(dataB64)) {
+      return { success: false, error: 'file data was not valid base64' };
+    }
+
+    let bytes;
+    try {
+      const bin = atob(dataB64);
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    } catch (_e) {
+      return { success: false, error: 'file data was not valid base64' };
+    }
+
+    const fileName = (typeof name === 'string' && name) ? name : 'upload';
+    const fileType = (typeof mime === 'string' && mime) ? mime : 'application/octet-stream';
+
+    try {
+      const file = new File([bytes], fileName, { type: fileType });
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      input.files = dt.files;
+      if (input.files.length !== 1) {
+        return { success: false, error: 'assigning input.files did not take effect' };
+      }
+    } catch (err) {
+      return { success: false, error: 'could not set input.files: ' + (err && err.message ? err.message : String(err)) };
+    }
+
+    // Frameworks listen for one or the other; fire both.
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    await waitForStability('click');
+
+    return _fsbDegraded({
+      success: true,
+      method: 'domSetFileInput',
+      selector,
+      file: fileName,
+      size: bytes.length,
+      hadEffect: true
+    });
+  };
+
+  // =========================================================================
   // VAULT FILL: fillCredentialFields -- fill login form using classified inputs
   // Uses FSB.inferElementPurpose to detect credential-input fields by role/intent.
-  // Params: { username, password } -- decrypted values from background vault lookup.
+  // Params: { username, password, oneTimeCode } -- from the FSB vault, or typed
+  // by the user in FSB's sheet, sent by the background; any of them may be
+  // empty. One-time codes go into autocomplete="one-time-code" inputs or
+  // OTP-looking fields, including split one-digit boxes.
   // Returns: { success, filled, fieldsFound } or { success: false, error }.
   // =========================================================================
+  const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|passcode|login.?code|sign.?in.?code)([^a-z]|$)/i;
+  const OTP_EXCLUDE_PATTERN = /cvv|cvc|csc|card|cc-|zip|postal|phone|promo|coupon|gift/i;
+
+  // The background resolved these values for one origin. If the tab navigated
+  // before this message landed, this is another document: refuse before any
+  // value touches the page. A missing origin is refused too.
+  function fillOriginRefusal(params, errorCode) {
+    const expected = params && typeof params.expectedOrigin === 'string' ? params.expectedOrigin : '';
+    if (expected && expected === window.location.origin) return null;
+    return { success: false, errorCode, error: 'The page changed before the fill; nothing was filled' };
+  }
+
+  function credentialSetValue(element, value) {
+    element.focus();
+    const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    if (setter) setter.call(element, value);
+    else element.value = value;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+    return element.value === value;
+  }
+
+  function isOneTimeCodeInput(input) {
+    const type = (input.getAttribute('type') || 'text').toLowerCase();
+    if (!['text', 'tel', 'number', 'password', ''].includes(type)) return false;
+    const autocomplete = (input.getAttribute('autocomplete') || '').toLowerCase();
+    if (autocomplete.includes('one-time-code')) return true;
+    if (autocomplete.startsWith('cc-')) return false;
+    // A page that marks the field as its password is believed over its label
+    // ("Passcode", "Security code").
+    if (autocomplete.includes('current-password') || autocomplete.includes('new-password')) return false;
+    const descriptor = [
+      input.name, input.id, input.getAttribute('placeholder'),
+      input.getAttribute('aria-label'), input.getAttribute('data-testid'),
+      input.labels && input.labels[0] ? input.labels[0].textContent : ''
+    ].filter(Boolean).join(' ');
+    return OTP_FIELD_PATTERN.test(descriptor) && !OTP_EXCLUDE_PATTERN.test(descriptor);
+  }
+
+  // Nearest ancestor holding every box, a few levels up at most. Boxes may be
+  // siblings or each sit in its own wrapper element.
+  const SPLIT_CODE_MAX_DEPTH = 4;
+  function splitCodeContainer(group) {
+    let node = group[0].parentElement;
+    for (let depth = 0; node && depth < SPLIT_CODE_MAX_DEPTH; depth += 1) {
+      if (node === document.body || node === document.documentElement) return null;
+      if (group.every((input) => node.contains(input))) return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  // Split code boxes: several visible, adjacent maxlength=1 inputs.
+  function findSplitCodeInputs(inputs, length) {
+    const singles = inputs.filter((input) => input.offsetParent && Number(input.getAttribute('maxlength')) === 1
+      && ['text', 'tel', 'number', 'password', ''].includes((input.getAttribute('type') || 'text').toLowerCase()));
+    if (singles.length < length) return null;
+    for (let start = 0; start + length <= singles.length; start += 1) {
+      const group = singles.slice(start, start + length);
+      if (splitCodeContainer(group)) return group;
+    }
+    return null;
+  }
+
   tools.fillCredentialFields = async (params) => {
-    const { username, password } = params;
-    if (!username && !password) {
+    const refusal = fillOriginRefusal(params, 'page_changed');
+    if (refusal) return refusal;
+    const username = params && params.username ? String(params.username) : '';
+    const password = params && params.password ? String(params.password) : '';
+    const oneTimeCode = params && /^\d{4,10}$/.test(String(params.oneTimeCode || '')) ? String(params.oneTimeCode) : '';
+    if (!username && !password && !oneTimeCode) {
       return { success: false, error: 'No credentials provided' };
     }
 
@@ -5960,9 +6840,16 @@ const tools = {
     const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"])'));
     let usernameField = null;
     let passwordField = null;
+    let codeField = null;
 
     for (const input of inputs) {
       if (!input.offsetParent && input.type !== 'password') continue; // skip invisible (except password which may be in visible form)
+      // Only with a code to fill: otherwise a password box labelled
+      // "Passcode" would be set aside and never get the password.
+      if (oneTimeCode && !codeField && input.offsetParent && isOneTimeCodeInput(input)) {
+        codeField = input;
+        continue;
+      }
       const classification = FSB.inferElementPurpose(input);
       if (!classification) continue;
 
@@ -5979,26 +6866,42 @@ const tools = {
     const filled = [];
 
     if (usernameField && username) {
-      usernameField.focus();
-      usernameField.value = username;
-      usernameField.dispatchEvent(new Event('input', { bubbles: true }));
-      usernameField.dispatchEvent(new Event('change', { bubbles: true }));
+      credentialSetValue(usernameField, username);
       filled.push('username');
     }
 
     if (passwordField && password) {
-      passwordField.focus();
-      passwordField.value = password;
-      passwordField.dispatchEvent(new Event('input', { bubbles: true }));
-      passwordField.dispatchEvent(new Event('change', { bubbles: true }));
+      credentialSetValue(passwordField, password);
       filled.push('password');
+    }
+
+    let splitCode = null;
+    if (oneTimeCode && !codeField && !passwordField) {
+      splitCode = findSplitCodeInputs(inputs, oneTimeCode.length);
+    }
+    if (oneTimeCode && codeField) {
+      credentialSetValue(codeField, oneTimeCode);
+      filled.push('one-time-code');
+    } else if (oneTimeCode && splitCode) {
+      splitCode.forEach((input, index) => {
+        credentialSetValue(input, oneTimeCode[index]);
+      });
+      filled.push('one-time-code');
     }
 
     if (filled.length === 0) {
       return { success: false, error: 'No login fields detected on this page' };
     }
 
-    return { success: true, filled, fieldsFound: { username: !!usernameField, password: !!passwordField } };
+    return {
+      success: true,
+      filled,
+      fieldsFound: {
+        username: !!usernameField,
+        password: !!passwordField,
+        oneTimeCode: !!(codeField || splitCode)
+      }
+    };
   };
 
   // =========================================================================
@@ -6009,6 +6912,8 @@ const tools = {
   // Returns: { success, filled, totalFieldsDetected } or { success: false, error }.
   // =========================================================================
   tools.fillPaymentFields = async (params) => {
+    const refusal = fillOriginRefusal(params, 'merchant_changed');
+    if (refusal) return refusal;
     const { cardNumber, cvv, expiryMonth, expiryYear, cardholderName, billingAddress } = params;
 
     const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]), select'));

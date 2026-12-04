@@ -4,13 +4,15 @@
  * Connects to the local MCP server's WebSocket bridge on ws://localhost:7225.
  * Routes incoming MCP tool requests to the extension's existing action handlers
  * and sends results back. Auto-reconnects with exponential backoff.
- *
- * This runs alongside the existing dashboard relay (ws-client.js) -- both
- * connections are independent and always-on.
  */
 
 const MCP_BRIDGE_URL = 'ws://localhost:7225';
 const MCP_BRIDGE_STATE_KEY = 'mcpBridgeState';
+// When a window of this browser last had focus. One MCP hub can hold several
+// browsers (Chrome and Safari), and a call that names none goes to the one
+// used last. Kept in session storage so a worker restart reports the true
+// last focus, not the moment it restarted.
+const MCP_BROWSER_FOCUS_KEY = 'mcpBrowserFocusedAt';
 const MCP_BRIDGE_PAIRING_KEY = 'fsbMcpBridgePairing';
 const FSB_EXT_PROTOCOL = 'fsb-ext-v1';
 const MCP_BRIDGE_PAIRING_PATTERN = /^fsb-auth\.[A-Za-z0-9_-]{43}$/;
@@ -70,12 +72,47 @@ const MCP_ICON_READ_MESSAGE_TYPES = new Set([
   'mcp:get-task-snapshot', 'mcp:get-status', 'mcp:get-config', 'mcp:get-site-guides',
   'mcp:get-memory', 'mcp:search-memory', 'mcp:list-sessions', 'mcp:get-session',
   'mcp:get-session-replay',
+  'mcp:get-settings',
   'mcp:get-logs', 'mcp:get-diagnostics', 'mcp:capabilities-search', 'mcp:list-agents',
   'mcp:list-credentials', 'mcp:list-payments'
 ]);
 const TRIGGER_HEARTBEAT_INTERVAL_MS = 30000;
 const TRIGGER_BLOCKING_TIMEOUT_DEFAULT_MS = 120000;
 const TRIGGER_BLOCKING_SAFETY_CEILING_MS = 240000;
+
+// Page recording hooks (utils/page-recorder-host.js). Plain functions rather
+// than client methods so stubbed clients in tests run unchanged; both are
+// best-effort and never affect the action itself.
+async function fsbNotePageRecordingStart(tabId, agentId, payload, sidecar) {
+  const host = globalThis.FsbPageRecorderHost;
+  if (!host || typeof host.noteActionStart !== 'function') return;
+  try {
+    await host.noteActionStart({
+      driver: 'mcp',
+      tabId,
+      agentId,
+      recordingRunId: payload && typeof payload.recordingRunId === 'string' ? payload.recordingRunId : null,
+      actionId: payload && typeof payload.recordingCallId === 'string' ? payload.recordingCallId : null,
+      tool: payload && typeof payload.tool === 'string' ? payload.tool : null,
+      reason: sidecar && typeof sidecar.visualReason === 'string' ? sidecar.visualReason : ''
+    });
+  } catch (_err) { /* recording never blocks an action */ }
+}
+
+function fsbNotePageRecordingEnd(payload, response, tabId) {
+  const host = globalThis.FsbPageRecorderHost;
+  if (!host || typeof host.noteActionEnd !== 'function') return;
+  try {
+    host.noteActionEnd({
+      tabId: Number(tabId),
+      agentId: payload && typeof payload.agentId === 'string' ? payload.agentId : null,
+      recordingRunId: payload && typeof payload.recordingRunId === 'string' ? payload.recordingRunId : null,
+      actionId: payload && typeof payload.recordingCallId === 'string' ? payload.recordingCallId : null,
+      tool: payload && typeof payload.tool === 'string' ? payload.tool : null,
+      success: !(response && response.success === false)
+    });
+  } catch (_err) { /* best-effort */ }
+}
 
 function isMcpGoogleSheetsDocumentUrl(value) {
   if (typeof value !== 'string' || value.length === 0) return false;
@@ -114,6 +151,34 @@ function isMcpSpreadsheetRecord(payload, response) {
 // SW-eviction-during-grace case via the persisted stagedReleases envelope.
 const RECONNECT_GRACE_MS = 10000;
 
+// ---------------------------------------------------------------------------
+// Safari transport selection.
+//
+// The MCP server, its port (7225) and the wire protocol are IDENTICAL on both
+// transports. Only the pipe differs:
+//   'ws'     -- new WebSocket(MCP_BRIDGE_URL). What Chrome always uses.
+//   'native' -- ws/mcp-native-transport.js, where the Safari container app
+//               holds the real socket to :7225 and relays frames over
+//               a native-messaging port.
+//
+// Which one Safari can actually use is genuinely undetermined: Apple forum
+// reports of CSP-blocked localhost WebSockets run from Safari 14 through 2025,
+// but none of them tried an explicit MV3 extension_pages connect-src (which
+// scripts/build-safari.mjs now emits). So we probe rather than guess -- try
+// direct first, pin to native after two failures, and remember the answer.
+//
+// Stored in chrome.storage.LOCAL, not session: session is wiped on browser
+// restart, which would re-probe on every launch.
+// ---------------------------------------------------------------------------
+const MCP_TRANSPORT_POLICY_KEY = 'fsbMcpTransportPolicy';
+const MCP_TRANSPORT_OVERRIDE_KEY = 'fsbMcpTransportOverride';
+const MCP_TRANSPORT_POLICY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MCP_WS_PROBE_MAX_ATTEMPTS = 2;
+const MCP_POLICY_HYDRATE_TIMEOUT_MS = 500;
+// Safari evicts idle background service workers more aggressively than Chrome,
+// so the ping sits further inside the idle window there. Chrome is unchanged.
+const MCP_PING_INTERVAL_SAFARI_MS = 20000;
+
 function isPlainMcpClientInventory(value) {
   return !!value && typeof value === 'object'
     && !Array.isArray(value)
@@ -123,6 +188,9 @@ function isPlainMcpClientInventory(value) {
 class MCPBridgeClient {
   constructor(options = {}) {
     this._ws = null;
+    this._activeTransport = 'ws';
+    this._transportPolicy = null;
+    this._policyHydrating = null;
     this._reconnectDelay = MCP_RECONNECT_BASE_MS;
     this._reconnectTimer = null;
     this._pingTimer = null;
@@ -173,6 +241,13 @@ class MCPBridgeClient {
     this._extRequestCounter = 0;
     this._replacementSockets = new Set();
     this._socketWaiters = new Set();
+    this._focusedAt = null;
+    this._focusHydrating = this._hydrateFocus();
+
+    // Fire-and-forget so _policyHydrating is already set by the time
+    // background.js arms the bridge at service-worker evaluation time.
+    // Resolves immediately to null on Chrome.
+    this._hydrateTransportPolicy();
   }
 
   getState() {
@@ -181,6 +256,9 @@ class MCPBridgeClient {
       connected: this._connected,
       pairingStatus: this._pairingStatus,
       url: MCP_BRIDGE_URL,
+      // Which pipe carried this connection. Surfaces in the diagnostics panel
+      // via chrome.storage.session.mcpBridgeState; always 'ws' on Chrome.
+      transport: this._activeTransport,
       reconnectDelayMs: this._reconnectDelay,
       maxReconnectDelayMs: MCP_RECONNECT_MAX_MS,
       nextReconnectAt: this._nextReconnectAt,
@@ -208,6 +286,16 @@ class MCPBridgeClient {
    * Start the connection. Safe to call multiple times.
    */
   connect() {
+    // background.js arms the bridge at service-worker evaluation time, before
+    // any async storage read can resolve. Without this deferral every Safari SW
+    // wake would burn one direct-WebSocket attempt (and log one CSP error)
+    // before the pinned policy loaded. Chrome never enters this branch:
+    // _policyHydrating is only ever set on Safari.
+    if (this._policyHydrating) {
+      const pending = this._policyHydrating;
+      pending.then(() => this.connect(), () => this.connect());
+      return;
+    }
     if (!this._pairingLoaded) {
       this._ensurePairingLoaded().then(() => this.connect()).catch(() => this.connect());
       return;
@@ -227,9 +315,9 @@ class MCPBridgeClient {
     // the time it closes -- see the 1008 handling in onclose.
     const openedWithCredential = !!this._pairingCode;
     try {
-      this._ws = this._pairingCode
-        ? new WebSocket(MCP_BRIDGE_URL, [FSB_EXT_PROTOCOL, this._pairingCode])
-        : new WebSocket(MCP_BRIDGE_URL);
+      this._ws = this._createSocket(this._pairingCode
+        ? [FSB_EXT_PROTOCOL, this._pairingCode]
+        : null);
     } catch (err) {
       console.log('[FSB MCP Bridge] WebSocket construction failed');
       this._ws = null;
@@ -237,6 +325,9 @@ class MCPBridgeClient {
       this._status = 'disconnected';
       this._lastDisconnectedAt = this._timestamp();
       this._lastDisconnectReason = 'construct_failed';
+      // A synchronous SecurityError is Safari's CSP refusal -- unambiguous, so
+      // pin to native immediately rather than spending a second attempt.
+      this._recordTransportOutcome('fail', this._classifyWsFailure(err));
       this._persistState();
       this._scheduleReconnect();
       this._notifySocketWaiters('offline', null);
@@ -247,7 +338,8 @@ class MCPBridgeClient {
 
     socket.onopen = () => {
       if (this._ws !== socket) return;
-      console.log('[FSB MCP Bridge] Connected to local MCP bridge');
+      console.log('[FSB MCP Bridge] Connected to local MCP bridge (transport=' + this._activeTransport + ')');
+      this._recordTransportOutcome('open');
       this._connected = true;
       this._status = 'connected';
       this._reconnectDelay = MCP_RECONNECT_BASE_MS;
@@ -333,6 +425,17 @@ class MCPBridgeClient {
       }
       this._ws = null;
       console.log('[FSB MCP Bridge] Disconnected from local MCP bridge');
+      // Scored only when the socket never reached OPEN -- a working-then-broken
+      // connection means the SERVER went away, not that the transport is wrong.
+      //
+      // Always 'socket_close': onerror hands a real WebSocket an opaque Event
+      // with no message, so there is nothing to classify here. The one failure
+      // that IS identifiable -- Safari's synchronous SecurityError from
+      // new WebSocket() under a blocking CSP -- is classified in connect()'s
+      // construct catch, which scores it as 'security' and pins immediately.
+      if (!this._connected) {
+        this._recordTransportOutcome('fail', 'socket_close');
+      }
       this._connected = false;
       this._status = 'disconnected';
       this._lastDisconnectedAt = this._timestamp();
@@ -1023,6 +1126,192 @@ class MCPBridgeClient {
   // Keepalive
   // --------------------------------------------------------------------------
 
+  // --------------------------------------------------------------------------
+  // Transport selection (Safari). Every method here is a no-op on Chrome.
+  // --------------------------------------------------------------------------
+
+  _isSafari() {
+    const p = globalThis.FsbPlatform;
+    return !!(p && p.id === 'safari');
+  }
+
+  _pingIntervalMs() {
+    return this._isSafari() ? MCP_PING_INTERVAL_SAFARI_MS : MCP_PING_INTERVAL_MS;
+  }
+
+  /**
+   * Is a recorded decision still in force?
+   *
+   * SHARED BY _transportPlan() AND _recordTransportOutcome() ON PURPOSE. When
+   * these two disagreed about what 'pinned' meant, an expired native pin was
+   * unreachable in one direction and permanent in the other: the plan reverted
+   * to ws while the recorder still saw decided === 'native' and refused to
+   * score the failure, so the probe could never re-pin and the bridge retried
+   * a transport that cannot work, forever.
+   */
+  _policyIsFresh(policy) {
+    return !!(policy && policy.decidedAt &&
+      (Date.now() - policy.decidedAt) < MCP_TRANSPORT_POLICY_TTL_MS);
+  }
+
+  /**
+   * Synchronous. Reads the memoized policy only -- connect() guarantees
+   * hydration already ran (see the _policyHydrating deferral).
+   */
+  _transportPlan() {
+    if (!this._isSafari()) return 'ws';
+    const policy = this._transportPolicy;
+    if (!policy) return 'ws';
+    if (policy.override === 'ws' || policy.override === 'native') return policy.override;
+    if (policy.decided === 'native' || policy.decided === 'ws') {
+      if (this._policyIsFresh(policy)) return policy.decided;
+    }
+    return 'ws';
+  }
+
+  /**
+   * @param {string[]|null} protocols - pairing subprotocols. The native
+   *   transport has no subprotocol channel, so a native socket always connects
+   *   unpaired; Safari has no native host to mint a pairing code anyway.
+   */
+  _createSocket(protocols) {
+    const plan = this._transportPlan();
+    this._activeTransport = plan;
+    if (plan === 'native' && typeof globalThis.FsbNativeBridgeSocket === 'function') {
+      return new globalThis.FsbNativeBridgeSocket({ url: MCP_BRIDGE_URL });
+    }
+    this._activeTransport = 'ws';
+    return protocols
+      ? new WebSocket(MCP_BRIDGE_URL, protocols)
+      : new WebSocket(MCP_BRIDGE_URL);
+  }
+
+  _classifyWsFailure(err) {
+    if (err && err.name === 'SecurityError') return 'security';
+    const msg = (err && err.message) ? String(err.message).toLowerCase() : '';
+    if (msg.indexOf('content security policy') !== -1 || msg.indexOf('insecure') !== -1) return 'security';
+    return 'construct_throw';
+  }
+
+  _hydrateTransportPolicy() {
+    if (!this._isSafari()) return Promise.resolve(null);
+    if (this._transportPolicy) return Promise.resolve(this._transportPolicy);
+
+    const storage = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) || null;
+    if (!storage || typeof storage.get !== 'function') {
+      this._transportPolicy = { decided: null, wsAttempts: 0 };
+      return Promise.resolve(this._transportPolicy);
+    }
+
+    const read = new Promise((resolve) => {
+      try {
+        const out = storage.get([MCP_TRANSPORT_POLICY_KEY, MCP_TRANSPORT_OVERRIDE_KEY], (data) => resolve(data || {}));
+        if (out && typeof out.then === 'function') out.then((d) => resolve(d || {}), () => resolve({}));
+      } catch (_e) { resolve({}); }
+    });
+
+    // Hard timeout so a wedged storage read can never hang the bridge.
+    const guarded = Promise.race([
+      read,
+      new Promise((resolve) => setTimeout(() => resolve({}), MCP_POLICY_HYDRATE_TIMEOUT_MS))
+    ]);
+
+    this._policyHydrating = guarded.then((data) => {
+      const stored = data[MCP_TRANSPORT_POLICY_KEY] || {};
+      this._transportPolicy = {
+        decided: stored.decided || null,
+        decidedAt: stored.decidedAt || 0,
+        wsAttempts: stored.wsAttempts || 0,
+        override: data[MCP_TRANSPORT_OVERRIDE_KEY] || null
+      };
+      this._policyHydrating = null;
+      return this._transportPolicy;
+    }, () => {
+      this._transportPolicy = { decided: null, wsAttempts: 0 };
+      this._policyHydrating = null;
+      return this._transportPolicy;
+    });
+
+    return this._policyHydrating;
+  }
+
+  _persistTransportPolicy() {
+    const storage = (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local) || null;
+    if (!storage || typeof storage.set !== 'function' || !this._transportPolicy) return;
+    try {
+      const payload = {};
+      payload[MCP_TRANSPORT_POLICY_KEY] = {
+        decided: this._transportPolicy.decided,
+        decidedAt: this._transportPolicy.decidedAt || 0,
+        wsAttempts: this._transportPolicy.wsAttempts || 0
+      };
+      const r = storage.set(payload);
+      if (r && typeof r.catch === 'function') r.catch(() => {});
+    } catch (_e) { /* best effort */ }
+  }
+
+  /**
+   * Two-strikes-then-pin, with one deliberate asymmetry: the pin is sticky in
+   * ONE direction only. A native failure never re-enables ws (it just feeds the
+   * normal backoff), because flapping between transports would turn a plain
+   * server outage into an unreadable reconnect storm.
+   */
+  _recordTransportOutcome(kind, detail) {
+    if (!this._isSafari() || !this._transportPolicy) return;
+    const policy = this._transportPolicy;
+
+    if (kind === 'open') {
+      if (this._activeTransport === 'ws') {
+        // Renew on EVERY successful open, not just the first. A pin that is
+        // never refreshed ages out while the transport is demonstrably
+        // working, and the next two-failure window -- a plain server restart
+        // -- then demotes it.
+        const firstTime = policy.decided !== 'ws';
+        policy.decided = 'ws';
+        policy.decidedAt = Date.now();
+        policy.wsAttempts = 0;
+        this._persistTransportPolicy();
+        if (firstTime) {
+          console.log('[FSB MCP Bridge] direct ws://localhost:7225 works on this browser; pinning transport=ws');
+        }
+      } else if (this._activeTransport === 'native' && policy.decided !== 'native') {
+        policy.decided = 'native';
+        policy.decidedAt = Date.now();
+        this._persistTransportPolicy();
+      }
+      return;
+    }
+
+    // Only a LIVE pin suppresses scoring, in EITHER direction. Once a pin ages
+    // out, _transportPlan() re-probes ws and those attempts have to be scored
+    // or the expired pin can never be renewed. While a ws pin is still live,
+    // though, a failure means the SERVER went away -- ws is already proven on
+    // this browser -- so scoring it would let a plain server restart demote a
+    // working transport for the whole TTL.
+    if (this._activeTransport !== 'ws') return;
+    if (policy.decided === 'native' && this._policyIsFresh(policy)) return;
+    if (policy.decided === 'ws' && this._policyIsFresh(policy)) return;
+
+    // An expired native pin means _transportPlan() has already gone back to
+    // probing ws. Clear it so the probe starts from zero instead of inheriting
+    // the attempt count that pinned it last time, which would re-pin on the
+    // first failure rather than the documented two.
+    if (policy.decided === 'native') {
+      policy.decided = null;
+      policy.decidedAt = 0;
+      policy.wsAttempts = 0;
+    }
+
+    policy.wsAttempts = (policy.wsAttempts || 0) + (detail === 'security' ? MCP_WS_PROBE_MAX_ATTEMPTS : 1);
+    if (policy.wsAttempts >= MCP_WS_PROBE_MAX_ATTEMPTS) {
+      policy.decided = 'native';
+      policy.decidedAt = Date.now();
+      console.log('[FSB MCP Bridge] direct WebSocket unavailable (' + (detail || 'unknown') +
+        '); pinning transport=native -- the container app will hold ws://localhost:7225');
+    }
+    this._persistTransportPolicy();
+  }
+
   _startPing() {
     this._stopPing();
     if (this._delegationHeartbeatOwners.size > 0) return;
@@ -1051,7 +1340,7 @@ class MCPBridgeClient {
       this._unansweredPings += 1;
       socket.send(JSON.stringify({ type: 'mcp:ping', ts: Date.now() }));
       this._sendExtensionState().catch(() => {});
-    }, MCP_PING_INTERVAL_MS);
+    }, this._pingIntervalMs());
   }
 
   _stopPing() {
@@ -1304,17 +1593,87 @@ class MCPBridgeClient {
 
   _send(data) {
     if (this._ws && this._ws.readyState === WebSocket.OPEN) {
-      this._ws.send(typeof data === 'string' ? data : JSON.stringify(data));
+      const safe = this._scrubSecrets(data);
+      this._ws.send(typeof safe === 'string' ? safe : JSON.stringify(safe));
     }
+  }
+
+  // Every secret value FSB filled into a tab (a password, a one-time code,
+  // a card number or security code) is left out of what goes back to the
+  // MCP server, whichever field or node holds it by then
+  // (vault/secret-registry.js). An MCP frame is not tied to one tab, so
+  // every live value counts; the frame's own id, type and method are left
+  // as they are (scrubFrame).
+  _scrubSecrets(value) {
+    const registry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    if (registry && typeof registry.scrubFrame === 'function') return registry.scrubFrame(value);
+    return registry && typeof registry.scrub === 'function' ? registry.scrub(null, value) : value;
+  }
+
+  async _hydrateFocus() {
+    try {
+      if (typeof chrome === 'undefined' || !chrome.storage?.session || typeof chrome.storage.session.get !== 'function') return;
+      const stored = await chrome.storage.session.get(MCP_BROWSER_FOCUS_KEY);
+      const value = stored ? stored[MCP_BROWSER_FOCUS_KEY] : null;
+      if (Number.isSafeInteger(value) && value > 0 && (this._focusedAt === null || value > this._focusedAt)) {
+        this._focusedAt = value;
+      }
+    } catch (_error) { /* no session storage: focus starts unknown */ }
+  }
+
+  /**
+   * When a window of this browser last had focus, or null if never seen.
+   * Sampled when the state frame is sent (on connect and on every keepalive),
+   * not from a focus listener: a listener would wake the service worker on
+   * every window switch, and Safari does not deliver one reliably.
+   */
+  async _readFocusedAt() {
+    try { await this._focusHydrating; } catch (_error) { /* starts unknown */ }
+    try {
+      if (typeof chrome !== 'undefined' && chrome.windows && typeof chrome.windows.getLastFocused === 'function') {
+        const lastFocused = await chrome.windows.getLastFocused();
+        if (lastFocused && lastFocused.focused === true) {
+          this._focusedAt = Date.now();
+          if (chrome.storage?.session && typeof chrome.storage.session.set === 'function') {
+            Promise.resolve(chrome.storage.session.set({ [MCP_BROWSER_FOCUS_KEY]: this._focusedAt })).catch(() => {});
+          }
+        }
+      }
+    } catch (_error) { /* no window to ask: the last known time stands */ }
+    return this._focusedAt;
   }
 
   async _sendExtensionState() {
     if (typeof getMcpAttachmentMetadata !== 'function') return;
-    const attachment = await getMcpAttachmentMetadata();
-    this._send({ type: 'mcp:extension-state', ...attachment, connectedAt: this._lastConnectedAt || null });
+    const [attachment, focusedAt] = await Promise.all([getMcpAttachmentMetadata(), this._readFocusedAt()]);
+    this._send({ type: 'mcp:extension-state', ...attachment, connectedAt: this._lastConnectedAt || null, focusedAt });
   }
 
   _sendResult(id, payload) {
+    // Native messaging has a per-message ceiling that a plain WebSocket does
+    // not, and FSB routinely exceeds it (read_page full:true, get_dom_snapshot
+    // with a large max_elements). Chunking removes the cap but not the cost, so
+    // refuse oversized results with something the model can act on.
+    //
+    // softPayloadLimit is an own property of the native transport and undefined
+    // on a real WebSocket, so this needs no platform branch. Truncating is NOT
+    // an option: a truncated JSON string is unparseable at the far end.
+    const cap = this._ws && this._ws.softPayloadLimit;
+    if (cap) {
+      const raw = JSON.stringify({ id, type: 'mcp:result', payload });
+      // UTF-8 bytes, not UTF-16 units: cap is a byte budget, and a CJK or
+      // emoji-heavy result runs up to 3x its character count. Constructed
+      // inline rather than at module scope -- this branch is unreachable on
+      // Chrome (softPayloadLimit is undefined on a real WebSocket), and the
+      // Node test sandbox has no TextEncoder until a case opts into one.
+      const size = new TextEncoder().encode(raw).length;
+      if (size > cap) {
+        this._sendError(id,
+          'payload_too_large: result is ' + size + ' bytes, over this transport\'s ' + cap +
+          ' byte limit. Retry with a narrower selector or a smaller max_elements.');
+        return;
+      }
+    }
     this._send({ id, type: 'mcp:result', payload });
   }
 
@@ -1394,6 +1753,7 @@ class MCPBridgeClient {
     }
     if (this._delegationAuthorityReady !== true
         && this._isDelegationScopedInbound(type, payload)) {
+      if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
       throw new Error('delegation_authority_not_ready');
     }
     // Toolbar icon: report what KIND of work is starting. Presentation-only and
@@ -1438,6 +1798,12 @@ class MCPBridgeClient {
       case 'mcp:stop-trigger':
       case 'mcp:get-trigger-status':
       case 'mcp:list-triggers':
+        return dispatchMcpMessageRoute({ type, payload, client: this, mcpMsgId: id });
+
+      // Phase 66.1 (D-06): the settings tool. Dispatcher-owned routes; the
+      // delegated-write refusal runs in handleSetSettingMessageRoute (D-20).
+      case 'mcp:get-settings':
+      case 'mcp:set-setting':
         return dispatchMcpMessageRoute({ type, payload, client: this, mcpMsgId: id });
 
       case 'mcp:trigger':
@@ -1761,8 +2127,10 @@ class MCPBridgeClient {
    * AFTER resolved.success === true).
    */
   /**
-   * Best-effort tab id for an icon claim. Falls back to null, which the icon
-   * keys as 'global' -- still ranks correctly, just not tab-scoped.
+   * Tab id for an icon claim: the tab the call names, else the agent's own tab
+   * the resolver would route it to. Hosts usually omit tab_id when they own a
+   * single tab, and a claim keyed 'global' still drives the toolbar icon but
+   * never reaches the status pill on the page. Null when neither is known.
    */
   _iconTabIdFrom(payload) {
     const bag = payload || {};
@@ -1771,6 +2139,13 @@ class MCPBridgeClient {
     for (let i = 0; i < candidates.length; i++) {
       const n = Number(candidates[i]);
       if (Number.isFinite(n) && n > 0) return n;
+    }
+    const peek = typeof globalThis !== 'undefined' ? globalThis.peekAgentTabId : null;
+    if (typeof peek === 'function') {
+      try {
+        const n = Number(peek(bag.agentId));
+        if (Number.isFinite(n) && n > 0) return n;
+      } catch (_e) { /* the icon is presentation-only */ }
     }
     return null;
   }
@@ -1808,6 +2183,10 @@ class MCPBridgeClient {
     if (!sidecar || typeof sidecar !== 'object') return;
     if (!Number.isFinite(tabId) || tabId <= 0) return;
     if (typeof agentId !== 'string' || !agentId) return;
+    // The pill this tick raises plays the icon's motion for its own tab, so the
+    // call's activity is claimed on the tab it landed on. That differs from the
+    // routed tab when open_tab or switch_tab moves the agent to another tab.
+    this._noteIconActivity('mcp:execute-action', { ...payload, tabId });
     try {
       await Promise.race([MCPVisualSessionLifecycleUtils.recordVisualSessionTick(tabId, agentId, {
         visualReason: typeof sidecar.visualReason === 'string' ? sidecar.visualReason : '',
@@ -1820,6 +2199,7 @@ class MCPBridgeClient {
       // the Phase 256 design (lifecycle is informational, not gating).
       console.warn('[FSB MCP] recordVisualSessionTick failed (non-blocking):', err && err.message);
     }
+    await fsbNotePageRecordingStart(tabId, agentId, payload, sidecar);
   }
 
   /**
@@ -1945,6 +2325,7 @@ class MCPBridgeClient {
   }
 
   _recordMcpSessionAction(payload, response, resolvedTabId, targetContext) {
+    fsbNotePageRecordingEnd(payload, response, resolvedTabId);
     try {
       if (typeof globalThis === 'undefined' ||
           !globalThis.fsbMcpSessionRecorder ||
@@ -2011,6 +2392,8 @@ class MCPBridgeClient {
     const agentId = (payload && payload.agentId) || null;
     const params = payload && payload.params ? payload.params : {};
     const toolName = payload && payload.tool;
+    // Results leave out every value FSB filled (vault/secret-registry.js).
+    const scrubbed = (value) => (globalThis.fsbSecretRegistry ? globalThis.fsbSecretRegistry.scrub(null, value) : value);
     const toolDef = typeof getToolByNameOrVerb === 'function' ? getToolByNameOrVerb(toolName) : null;
     if (!toolDef) {
       return {
@@ -2059,7 +2442,7 @@ class MCPBridgeClient {
       // dispatcher itself (open_tab mints the agent's first owned tab;
       // switch_tab passes through checkOwnershipGate's CLAIMABLE recovery
       // arm in mcp-tool-dispatcher.js line 258).
-      const dispatched = await dispatchWithoutResolvedTab(buildRouteParams());
+      const dispatched = scrubbed(await dispatchWithoutResolvedTab(buildRouteParams()));
       // Conservative success check: dispatched.success === true AND a tabId
       // on the response. open_tab returns `tabId`; switch_tab returns `tabId`.
       // Skip the tick if the dispatch failed (no overlay for a failed action).
@@ -2091,7 +2474,7 @@ class MCPBridgeClient {
         // navigate's dispatcher path; mirror the post-dispatch visual-session
         // lifecycle from lines 705-728 so the implicit visual session is
         // started/refreshed on success and final-cleared when sidecar.isFinal.
-        const dispatched = await dispatchWithoutResolvedTab(buildRouteParams());
+        const dispatched = scrubbed(await dispatchWithoutResolvedTab(buildRouteParams()));
         if (dispatched && dispatched.success === true) {
           const resolvedTabId = Number.isFinite(dispatched && dispatched.tabId) ? dispatched.tabId : null;
           if (resolvedTabId !== null) {
@@ -2114,6 +2497,24 @@ class MCPBridgeClient {
     // surfaces (Phase 240's D-02 carve-out preserved). See Pitfall 3.
     const tabId = resolved.tabId;
     const tab = { id: tabId };
+
+    // While FSB's vault sheet asks the user on this tab (a PIN, a login),
+    // nothing may click, type or take a screenshot there
+    // (vault/vault-fill.js sheetGuard). The check takes the tool's own name,
+    // so a wire verb (cdpCaptureScreenshot, say) is judged as its tool.
+    const vaultFill = typeof globalThis !== 'undefined' ? globalThis.fsbVaultFill : null;
+    const sheetRefusal = vaultFill && typeof vaultFill.sheetGuard === 'function'
+      ? vaultFill.sheetGuard(tabId, toolDef.name, toolDef._readOnly === true)
+      : null;
+    if (sheetRefusal) return sheetRefusal;
+    // set_attribute may not change the type, style or value attribute of a
+    // field holding a value FSB filled from the vault, whatever node it is
+    // (vault/secret-registry.js attributeWriteRefusal: vault_field_protected).
+    const secretRegistry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    if (toolDef.name === 'set_attribute' && secretRegistry && typeof secretRegistry.attributeWriteRefusal === 'function') {
+      const fieldRefusal = await secretRegistry.attributeWriteRefusal(tabId, params.selector, params.attribute);
+      if (fieldRefusal) return fieldRefusal;
+    }
 
     // Phase 256 Plan 03 -- implicit visual-session lifecycle tick.
     // Runs AFTER resolveAgentTabOrError approves the tab + agent pairing
@@ -2194,6 +2595,8 @@ class MCPBridgeClient {
     } else {
       actionResult = await executeFn();
     }
+    // Its change report included.
+    actionResult = scrubbed(actionResult);
 
     // Session-recorder action tap: all three routes (content, cdp,
     // background) converge here with the resolver-approved tab identity.
@@ -2287,9 +2690,39 @@ class MCPBridgeClient {
         world: 'MAIN',
         func: (userCode) => {
           try {
-            // Use Function constructor to execute in page context
-            // This allows return values and multi-statement code
-            const fn = new Function(userCode);
+            // A page that enforces Trusted Types (require-trusted-types-for
+            // 'script', e.g. YouTube) refuses to turn a plain string into code.
+            // A policy that hands back the caller's own code passes that gate
+            // and adds nothing, since this function already runs in the page.
+            // It is created once per page because a trusted-types directive
+            // can forbid duplicate names; a page whose directive forbids new
+            // names keeps the plain string and gets the page's own refusal.
+            let source = userCode;
+            let policy = null;
+            const tt = globalThis.trustedTypes;
+            if (tt && typeof tt.createPolicy === 'function') {
+              const key = Symbol.for('fsb.executeJsPolicy');
+              try {
+                if (!globalThis[key]) {
+                  Object.defineProperty(globalThis, key, {
+                    value: tt.createPolicy('fsb-execute-js', { createScript: (s) => s }),
+                    configurable: true
+                  });
+                }
+                policy = globalThis[key];
+                source = policy.createScript(userCode);
+              } catch (_policyError) { /* the page's directive refused the policy */ }
+            }
+            // Function constructor: return values and multi-statement code.
+            let fn;
+            try {
+              fn = new Function(source);
+            } catch (compileError) {
+              // An engine that accepts TrustedScript in eval but not in the
+              // Function constructor compiles the same body through eval.
+              if (!policy || !(compileError instanceof EvalError)) throw compileError;
+              fn = (0, eval)(policy.createScript('(function () {\n' + userCode + '\n})'));
+            }
             const result = fn();
             // Serialize result for message passing
             if (result === undefined) return { value: 'undefined' };
@@ -2300,7 +2733,11 @@ class MCPBridgeClient {
             }
             return { value: String(result) };
           } catch (execError) {
-            return { error: execError.message || String(execError) };
+            const message = execError.message || String(execError);
+            if (/Trusted ?Type/i.test(message)) {
+              return { error: message + ' This page enforces Trusted Types and did not allow FSB to create a policy, so execute_js cannot run code here.' };
+            }
+            return { error: message };
           }
         },
         args: [code],
@@ -2623,6 +3060,12 @@ class MCPBridgeClient {
     });
 
     if (!response || !response.success) {
+      // FSB is asking the user something on that tab (its vault sheet). The
+      // refusal goes back whole, as a result with success false, so the
+      // server maps its errorCode to the right advice (wait for the user,
+      // never ask for a PIN in chat). A thrown error would reach the agent
+      // as bare text, filed as some other failure.
+      if (response && (response.errorCode === 'vault_sheet_open' || response.errorCode === 'capability_unavailable')) return response;
       throw new Error(response?.error || 'Failed to start automation');
     }
 
@@ -3121,213 +3564,134 @@ class MCPBridgeClient {
   }
 
   // --------------------------------------------------------------------------
-  // Vault handlers (Phase 195) -- secrets never leave the extension
+  // Credential handlers -- the FSB vault built into the extension
+  // (vault/vault-service.js), filled through vault/vault-fill.js.
+  // Results carry ids, titles, hosts, usernames, groups, and card brand,
+  // last 4, cardholder name, and expiry only. Passwords, one-time codes,
+  // PINs, card numbers, and CVVs go from the vault to the page fill and are
+  // never part of a reply on this socket.
   // --------------------------------------------------------------------------
 
+  _vaultFill() {
+    return (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
+  }
+
+  _vaultMissing() {
+    return { success: false, errorCode: 'vault_unavailable', error: 'The FSB vault did not load' };
+  }
+
+  // Servers that wait long enough for FSB to ask the user on the page send
+  // vaultProtocol 2 (a later server, a higher number); without it a fill
+  // answers at once and asks nothing.
+  _vaultProtocolOf(payload) {
+    const params = (payload && payload.params) || payload || {};
+    const given = params.vaultProtocol !== undefined ? params.vaultProtocol : (payload && payload.vaultProtocol);
+    return typeof given === 'number' && Number.isFinite(given) && given >= 2 ? Math.floor(given) : 1;
+  }
+
   async _handleListCredentials() {
-    const status = await this._dispatchToBackground({ action: 'getCredentialVaultStatus' });
-    if (!status || status.success === false) {
-      return { success: false, errorCode: 'vault_status_unavailable', error: status?.error || 'Credential vault status unavailable' };
-    }
-    if (!status.configured) {
-      return { success: false, errorCode: 'vault_not_configured', error: 'Credential vault is not configured' };
-    }
-    if (!status.unlocked) {
-      return { success: false, errorCode: 'vault_locked', error: 'Credential vault is locked' };
-    }
-    const response = await this._dispatchToBackground({ action: 'getAllCredentials' });
-    if (!response || !response.success) {
-      return { success: false, error: response?.error || 'Failed to list credentials' };
-    }
-    // Strip passwords -- return domain + username only (MCP-01)
-    const credentials = (response.credentials || []).map(c => ({
-      domain: c.domain,
-      username: c.username,
-    }));
-    return { success: true, credentials };
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
+    // No vault yet lists as an empty success; a locked one fails with
+    // vault_locked, and fill_credential then asks for the PIN on the page.
+    return vaultFill.listLogins();
   }
 
   async _handleFillCredential(payload) {
-    // Phase 246 D-13 vault overturn: vault tools join the agent-scoped
-    // surface. Resolver picks the tab; URL still derived from chrome.tabs.get
-    // (we need the URL for domain derivation; resolver returns only tabId).
-    const agentId = (payload && payload.agentId) || null;
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
     const params = (payload && payload.params) || payload || {};
+    // Credential tools are agent-scoped: the resolver picks the agent's own
+    // tab, and the site is always read from that tab's URL, never the payload.
+    const agentId = (payload && payload.agentId) || null;
     const resolved = await (typeof globalThis !== 'undefined' && typeof globalThis.resolveAgentTabOrError === 'function'
       ? globalThis.resolveAgentTabOrError(agentId, params, this)
       : { success: false, code: 'AGENT_REGISTRY_UNAVAILABLE', agentId });
     if (resolved.success === false) {
       return resolved;
     }
-    let tab;
+    const itemId = typeof params.credentialId === 'string' && params.credentialId ? params.credentialId : undefined;
+    const tabId = resolved.tabId;
+    const client = await this._visualClientLabel(tabId);
+    // The user may unlock the vault, or type a login, on the page (askUser).
+    // The agent never sees what they type.
+    return vaultFill.fillLoginInTab(
+      tabId,
+      { itemId, requireUnique: true, askUser: true, client, vaultProtocol: this._vaultProtocolOf(payload) },
+      (target, message) => this._sendToContentScript(target, message),
+      this._vaultPillHooks(tabId, client),
+    );
+  }
+
+  // The MCP client's display name for the tab ("Claude", "Codex", ...), as the
+  // visual session recorded it. Credential tools carry no client of their own.
+  async _visualClientLabel(tabId) {
     try {
-      tab = await chrome.tabs.get(resolved.tabId);
+      const key = 'mcpVisualSession:' + tabId;
+      const stored = chrome.storage && chrome.storage.session ? await chrome.storage.session.get(key) : null;
+      const entry = stored && stored[key];
+      return entry && typeof entry.client === 'string' ? entry.client : '';
     } catch (_e) {
-      return { success: false, error: 'Resolved tabId ' + resolved.tabId + ' could not be loaded' };
+      return '';
     }
-    if (!tab?.url) return { success: false, error: 'No URL on resolved tab' };
+  }
 
-    let domain;
-    try {
-      domain = new URL(tab.url).hostname;
-    } catch {
-      return { success: false, error: 'Cannot determine domain from resolved tab URL' };
-    }
-
-    // Lookup credential in vault (stays in extension)
-    const credResponse = await this._dispatchToBackground({
-      action: 'getFullCredential',
-      domain,
-    });
-    if (!credResponse?.success || !credResponse.credential) {
-      return { success: false, error: 'No credential found for ' + domain };
-    }
-
-    // Send fill command to content script -- password travels bg->content only (MCP-02)
-    const result = await this._sendToContentScript(resolved.tabId, {
-      action: 'executeAction',
-      tool: 'fillCredentialFields',
-      params: {
-        username: credResponse.credential.username,
-        password: credResponse.credential.password,
-      },
-    });
-    return result || { success: false, error: 'Fill failed' };
+  // Status pill updates for vault fills on the tab, plus the toolbar key
+  // badge while the page asks the user something.
+  _vaultPillHooks(tabId, client) {
+    const icon = globalThis.fsbActionIcon;
+    return {
+      status: async (state) => {
+        const asking = !!state && state.phase === 'ask';
+        if (icon && typeof icon.setAsking === 'function') icon.setAsking(tabId, asking);
+        const reply = await this._sendToContentScript(tabId, { action: 'vaultPill', state: { ...state, client } });
+        return reply && typeof reply === 'object' ? reply : null;
+      }
+    };
   }
 
   async _handleListPayments() {
-    const status = await this._dispatchToBackground({ action: 'getPaymentVaultStatus' });
-    if (!status || status.success === false) {
-      return { success: false, errorCode: 'vault_status_unavailable', error: status?.error || 'Payment vault status unavailable' };
-    }
-    if (!status.configured) {
-      return { success: false, errorCode: 'vault_not_configured', error: 'Payment vault is not configured' };
-    }
-    if (!status.unlocked || !status.paymentUnlocked) {
-      return { success: false, errorCode: 'vault_locked', error: 'Payment vault is locked' };
-    }
-    const response = await this._dispatchToBackground({ action: 'getAllPaymentMethods' });
-    if (!response || !response.success) {
-      return { success: false, error: response?.error || 'Failed to list payment methods' };
-    }
-    // Return masked metadata only -- no full card or CVV (MCP-03)
-    const paymentMethods = (response.paymentMethods || []).map(pm => ({
-      id: pm.id,
-      cardBrand: pm.cardBrand,
-      last4: pm.last4,
-      cardholderName: pm.cardholderName,
-      expiryMonth: pm.expiryMonth,
-      expiryYearLast2: pm.expiryYearLast2,
-    }));
-    return { success: true, paymentMethods };
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
+    // payments_disabled while Enable Saved Payment Methods is off.
+    return vaultFill.listCards();
   }
 
   async _handleUsePaymentMethod(payload) {
-    const { paymentMethodId } = payload;
-    if (!paymentMethodId) return { success: false, error: 'paymentMethodId is required' };
-
-    // Phase 246 D-13 vault overturn: vault tools join the agent-scoped
-    // surface. Resolver picks the tab; URL still derived from chrome.tabs.get.
-    const agentId = (payload && payload.agentId) || null;
     const params = (payload && payload.params) || payload || {};
+    const given = params.paymentMethodId;
+    const paymentMethodId = typeof given === 'string' || typeof given === 'number' ? String(given) : '';
+    const vaultProtocol = this._vaultProtocolOf(payload);
+    // A server that waits for FSB's prompt on the page (vaultProtocol 2)
+    // may leave the card to the user; an older one must name it.
+    if (!paymentMethodId && vaultProtocol < 2) {
+      return { success: false, errorCode: 'invalid_request', error: 'paymentMethodId is required' };
+    }
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
+    // The card tool is agent-scoped too: the resolver picks the agent's own
+    // tab, and the merchant is always read from that tab's URL, never the
+    // payload.
+    const agentId = (payload && payload.agentId) || null;
     const resolved = await (typeof globalThis !== 'undefined' && typeof globalThis.resolveAgentTabOrError === 'function'
       ? globalThis.resolveAgentTabOrError(agentId, params, this)
       : { success: false, code: 'AGENT_REGISTRY_UNAVAILABLE', agentId });
     if (resolved.success === false) {
       return resolved;
     }
-    let tab;
-    try {
-      tab = await chrome.tabs.get(resolved.tabId);
-    } catch (_e) {
-      return { success: false, error: 'Resolved tabId ' + resolved.tabId + ' could not be loaded' };
-    }
-    if (!tab?.url) return { success: false, error: 'No URL on resolved tab' };
-
-    // Derive merchant domain from resolved tab (MCP-04: not from MCP payload)
-    let merchantDomain;
-    try {
-      merchantDomain = new URL(tab.url).hostname;
-    } catch {
-      merchantDomain = tab.url;
-    }
-
-    // Lookup full payment method in vault (stays in extension)
-    const pmResponse = await this._dispatchToBackground({
-      action: 'getFullPaymentMethod',
-      id: paymentMethodId,
-    });
-    if (!pmResponse?.success || !pmResponse.paymentMethod) {
-      return { success: false, error: 'Payment method not found' };
-    }
-    const pm = pmResponse.paymentMethod;
-
-    // Confirmation gate: two-phase broadcast + listener (MCP-04)
-    // Pattern: register listener FIRST, then send confirmation request
-    const confirmResult = await new Promise((resolve) => {
-      const timeoutId = setTimeout(() => {
-        chrome.runtime.onMessage.removeListener(confirmHandler);
-        resolve({ approved: false, reason: 'timeout' });
-      }, 120_000);
-
-      function confirmHandler(request, sender, sendResponse) {
-        if (request.action === 'paymentFillApproved' && request.paymentMethodId === paymentMethodId) {
-          clearTimeout(timeoutId);
-          chrome.runtime.onMessage.removeListener(confirmHandler);
-          resolve({ approved: true });
-          sendResponse({ received: true });
-        } else if (request.action === 'paymentFillDenied' && request.paymentMethodId === paymentMethodId) {
-          clearTimeout(timeoutId);
-          chrome.runtime.onMessage.removeListener(confirmHandler);
-          resolve({ approved: false, reason: 'user_declined' });
-          sendResponse({ received: true });
-        }
-      }
-
-      chrome.runtime.onMessage.addListener(confirmHandler);
-
-      chrome.runtime.sendMessage({
-        action: 'paymentFillConfirmation',
-        paymentMethodId,
-        cardBrand: pm.cardBrand || 'unknown',
-        last4: pm.last4 || (pm.cardNumber ? pm.cardNumber.slice(-4) : '****'),
-        merchantDomain,
-      }).catch(() => {
-        clearTimeout(timeoutId);
-        chrome.runtime.onMessage.removeListener(confirmHandler);
-        resolve({ approved: false, reason: 'sidepanel_unavailable' });
-      });
-    });
-    if (!confirmResult.approved) {
-      const reason = confirmResult.reason || 'user_declined';
-      const errorMsg = reason === 'sidepanel_unavailable'
-        ? 'Payment confirmation requires the FSB sidepanel to be open'
-        : reason === 'timeout'
-          ? 'Payment confirmation timed out (2 minutes)'
-          : 'User declined payment fill';
-      return { success: false, error: errorMsg };
-    }
-
-    // Fill payment fields on the resolved tab -- full card data travels bg->content only
-    const result = await this._sendToContentScript(resolved.tabId, {
-      action: 'executeAction',
-      tool: 'fillPaymentFields',
-      params: {
-        cardNumber: pm.cardNumber,
-        expiryMonth: pm.expiryMonth,
-        expiryYear: pm.expiryYear,
-        cvv: pm.cvv,
-        cardholderName: pm.cardholderName,
-        billingName: pm.billingName,
-        addressLine1: pm.addressLine1,
-        addressLine2: pm.addressLine2,
-        city: pm.city,
-        stateRegion: pm.stateRegion,
-        postalCode: pm.postalCode,
-        country: pm.country,
-      },
-    });
-    return result || { success: false, error: 'Payment fill failed' };
+    // FSB asks the user to approve the card fill before the card is read:
+    // on the page under vaultProtocol 2 (with the vault PIN in the same
+    // step when the vault is locked, and a choice of cards when none was
+    // named), and in its side panel for an older server.
+    const tabId = resolved.tabId;
+    const client = await this._visualClientLabel(tabId);
+    return vaultFill.fillCardInTab(
+      tabId,
+      paymentMethodId,
+      (target, message) => this._sendToContentScript(target, message),
+      { askUser: true, client, vaultProtocol },
+      this._vaultPillHooks(tabId, client),
+    );
   }
 }
 

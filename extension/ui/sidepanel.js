@@ -42,6 +42,15 @@ let showSidepanelProgressEnabled = true;
 var _tabRunningMap = new Map();
 var _activeTabIdSnapshot = null;
 
+// A Chrome side panel acts on the active content tab in its browser window.
+async function getTargetTabs(opts) {
+  var query = (opts && typeof opts.windowId === 'number')
+    ? { active: true, windowId: opts.windowId }
+    : { active: true, currentWindow: true };
+  var found = await chrome.tabs.query(query);
+  return found || [];
+}
+
 function _getTabRunningEntry(tabId) {
   if (typeof tabId !== 'number') return { isRunning: false, sessionId: null, startedAt: null };
   var entry = _tabRunningMap.get(tabId);
@@ -214,7 +223,7 @@ async function initTabConversationStore() {
     }
     var activeTabId = null;
     try {
-      var tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      var tabs = await getTargetTabs();
       if (tabs && tabs[0] && typeof tabs[0].id === 'number') activeTabId = tabs[0].id;
     } catch (_e) { /* swallow */ }
 
@@ -330,7 +339,7 @@ async function ensureTabConversationForActiveTab(overwrite) {
       conversationId = fallback;
       return fallback;
     }
-    var tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    var tabs = await getTargetTabs();
     var tab = tabs && tabs[0];
     if (!tab || typeof tab.id !== 'number') {
       // Phase 11 FINT-21 WR-02 fix -- surface the no-active-tab edge
@@ -3617,12 +3626,33 @@ function resolveEffectiveTheme(preference) {
   return preference;
 }
 
+// The toolbar icon is drawn by the service worker, which cannot read this page's
+// localStorage or the OS theme, so the preference and the theme it resolves to
+// here are copied where it can. utils/action-icon.js follows the resolved theme,
+// which is how System follows the OS; applyTheme runs again when the OS theme
+// changes, so the copy follows it while the panel is open. The message then
+// tells the worker to read them, because a storage event alone did not move the
+// icon on Safari. Doing it here too brings a choice made before the copy existed
+// across the first time the panel opens.
+function mirrorThemePreference(preference) {
+  try {
+    const result = chrome.storage.local.set({
+      fsbThemePreference: preference,
+      fsbThemeEffective: resolveEffectiveTheme(preference)
+    });
+    Promise.resolve(result)
+      .then(() => chrome.runtime.sendMessage({ action: 'fsbToolbarThemeChanged' }))
+      .catch(() => {});
+  } catch (_e) { /* the icon keeps its tile */ }
+}
+
 function applyTheme() {
   let preference = localStorage.getItem('fsb-theme');
   if (!['system', 'dark', 'light'].includes(preference)) {
     preference = 'system';
   }
   document.documentElement.setAttribute('data-theme', resolveEffectiveTheme(preference));
+  mirrorThemePreference(preference);
 }
 
 // Listen for theme changes from options page
@@ -3894,7 +3924,7 @@ function applyInputLockout(foreignOwned) {
 async function _isActiveTabForeignOwned() {
   try {
     if (typeof FSBOwnerChip === 'undefined') return false;
-    var tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    var tabs = await getTargetTabs();
     var tab = tabs && tabs[0];
     if (!tab || typeof tab.id !== 'number') return false;
     var stored = await chrome.storage.session.get('fsbAgentRegistry');
@@ -3932,7 +3962,7 @@ async function refreshActiveTabOwnership(tabId, surfaceGeneration) {
         return { verified: false, code: 'tab_lookup_mismatch' };
       }
     } else {
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+      const tabs = await getTargetTabs();
       tab = tabs && tabs[0];
     }
     if (!isCurrent()) return { verified: false, stale: true };
@@ -3990,10 +4020,9 @@ async function syncActiveTabSurface(tabId, windowId) {
   let incomingTabId = Number.isSafeInteger(tabId) ? tabId : null;
   try {
     if (incomingTabId === null) {
-      const query = Number.isSafeInteger(windowId)
-        ? { active: true, windowId: windowId }
-        : { active: true, currentWindow: true };
-      const tabs = await chrome.tabs.query(query);
+      const tabs = await getTargetTabs(Number.isSafeInteger(windowId)
+        ? { windowId: windowId }
+        : undefined);
       if (syncGeneration !== _activeTabSurfaceSyncGeneration) return false;
       incomingTabId = tabs && tabs[0] && Number.isSafeInteger(tabs[0].id)
         ? tabs[0].id
@@ -4246,6 +4275,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   const historyListEl = document.getElementById('historyList');
   if (historyListEl) {
     historyListEl.addEventListener('click', async (e) => {
+      const watchBtn = e.target.closest('.history-watch-btn');
+      if (watchBtn) {
+        e.stopPropagation();
+        const sessionId = watchBtn.dataset.sessionId;
+        if (sessionId) openRecordingPlayer(sessionId);
+        return;
+      }
+
       const replayBtn = e.target.closest('.history-replay-btn');
       if (replayBtn) {
         e.stopPropagation();
@@ -4548,7 +4585,7 @@ async function _handleLegacySendMessage(message) {
     updateSendButtonState();
     
     // Get current tab
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await getTargetTabs();
     
     // Note: Restriction checking is now handled by background script with smart navigation
     
@@ -5580,13 +5617,8 @@ function getSessionOutcomeDisplay(session) {
 function removeLoginPrompt() {
   const existing = document.getElementById('login-prompt');
   if (existing) {
-    existing.remove();
-  }
-}
-
-function removePaymentPrompt() {
-  const existing = document.getElementById('payment-prompt');
-  if (existing) {
+    // Stops its countdown and its in-flight unlock from acting later.
+    if (typeof existing._vpClose === 'function') existing._vpClose();
     existing.remove();
   }
 }
@@ -5673,7 +5705,7 @@ function renderAutomationCompletionPayload(payload) {
   if (outcome === 'partial') {
     (async () => {
       try {
-        const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+        const tabs = await getTargetTabs();
         const currentUrl = tabs[0]?.url;
         if (currentUrl && currentUrl.startsWith('http')) {
           const domain = new URL(currentUrl).hostname;
@@ -5932,7 +5964,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       if (isPartial && isOriginatingActive) {
         (async () => {
           try {
-            const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+            const tabs = await getTargetTabs();
             const currentUrl = tabs[0]?.url;
             if (currentUrl && currentUrl.startsWith('http')) {
               const domain = new URL(currentUrl).hostname;
@@ -6065,13 +6097,28 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         if (currentStatusMessage) {
           updateStatusMessage('Login page detected...');
         }
-        showLoginPrompt(request.domain, request.fields);
+        showLoginPrompt(request.domain, request.fields, request.canSave === true, request.candidates, {
+          locked: request.vaultLocked === true,
+          legacy: request.legacy === true,
+          pinLength: request.pinLength,
+          typeCanSave: request.typeCanSave === true,
+          create: request.createVault === true,
+          retryAfterMs: request.retryAfterMs
+        });
         sendResponse({ received: true });
       }
       return;
 
     case 'paymentFillConfirmation':
       showPaymentFillConfirmation(request);
+      // Tells the worker the prompt is on screen; without this answer it
+      // settles at once instead of waiting out the 2 minutes.
+      sendResponse({ shown: true });
+      return;
+
+    case 'vaultResultRow':
+      // Only the conversation the row belongs to shows it, as with loginDetected.
+      if (request.sessionId && request.sessionId === currentSessionId) addVaultRow(request.row);
       break;
 
     case 'sessionStateEvent': {
@@ -6136,369 +6183,834 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 });
 
-// Show inline login prompt in the chat
-function showLoginPrompt(domain, fields) {
-  // Prevent duplicate prompts if rapid loginDetected messages arrive
-  const existing = document.getElementById('login-prompt');
-  if (existing) existing.remove();
+// ---- Vault prompts and result rows (autopilot) -----------------------------
+// The sign-in prompt, the card fill check and one chat row per outcome. Every
+// element carries .vp (the design tokens in sidepanel.css). Rows and prompts
+// show metadata only: titles, usernames, sites, card brand and last 4. What
+// the user types here never travels on chrome.runtime.sendMessage, which
+// every extension page receives: a PIN goes to the FSB vault over the
+// 'fsb-vault' port (vault/vault-service.js servePort), and a typed login to
+// the worker over the 'fsb-login-answer' port (background.js
+// fsbServeLoginAnswerPort).
+const VP_SVG = {
+  lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"></rect><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"></path></svg>',
+  eye: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"></path><circle cx="12" cy="12" r="2.8"></circle></svg>',
+  ok: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"></path></svg>',
+  skip: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>',
+  card: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2.5"></rect><path d="M3 10.5h18M7 15h3"></path></svg>',
+  err: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"></path></svg>',
+  warn: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4l9 15.5H3z"></path><path d="M12 10v4.2M12 17h.01"></path></svg>',
+  moved: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"></path></svg>',
+  key: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4"></rect><circle cx="12" cy="12" r="4.2"></circle></svg>',
+  clock: '<svg class="ic s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>'
+};
 
-  // Complete any active status message
-  if (currentStatusMessage) {
-    completeStatusMessage('Login required', 'system');
-  }
+// How long one port call may take: an unlock can also bring over FSB
+// 0.9.95's vault.
+const VP_PORT_TIMEOUT_MS = 120000;
 
-  const container = document.createElement('div');
-  container.className = 'message login-prompt new';
-  container.id = 'login-prompt';
-
-  const fieldLabel = (fields && fields.usernameType === 'email') ? 'Email' : 'Username / Email';
-
-  // Escape domain for safe HTML insertion
-  const safeDomain = domain ? escapeAttr(domain) : spHtml('this site');
-  const authPrompt = null;
-  const allowSave = authPrompt?.allowSave !== false;
-  const safeSaveDisabledReason = authPrompt?.saveDisabledReason
-    ? escapeAttr(authPrompt.saveDisabledReason)
-    : spHtml('Saving is unavailable for this session.');
-
-  container.innerHTML = `
-    <div class="login-prompt-header">
-      <i class="fas fa-lock"></i>
-      <span>${spHtml('Login Required')}</span>
-    </div>
-    <div class="login-prompt-domain">${safeDomain}</div>
-    <div class="login-prompt-subtext">${spHtml('Enter your credentials to sign in. They will be encrypted and saved for future use.')}</div>
-    <div class="login-prompt-form">
-      <div class="login-prompt-field">
-        <label>${spHtml(fieldLabel)}</label>
-        <input type="text" id="loginPromptUsername" ${spAttr(fieldLabel, 'placeholder')} autocomplete="username">
-      </div>
-      <div class="login-prompt-field">
-        <label>${spHtml('Password')}</label>
-        <div class="login-prompt-password-wrapper">
-          <input type="password" id="loginPromptPassword" ${spAttr('Password', 'placeholder')} autocomplete="current-password">
-          <button type="button" class="login-prompt-eye" id="loginPromptTogglePw">
-            <i class="fas fa-eye"></i>
-          </button>
-        </div>
-      </div>
-      <label class="login-prompt-save-label">
-        <input type="checkbox" id="loginPromptSave" ${allowSave ? 'checked' : ''} ${allowSave ? '' : 'disabled'}>
-        <span>${spHtml('Save for future use')}</span>
-      </label>
-      ${allowSave ? '' : `<div class="login-prompt-subtext">${safeSaveDisabledReason}</div>`}
-      <div class="login-prompt-actions">
-        <button class="login-prompt-btn primary" id="loginPromptSubmit">${spHtml('Sign In')}</button>
-        <button class="login-prompt-btn ghost" id="loginPromptSkip">${spHtml('Skip')}</button>
-      </div>
-    </div>
-  `;
-
-  chatMessages.appendChild(container);
-  scrollToBottom();
-
-  // Remove 'new' class after animation
-  setTimeout(() => container.classList.remove('new'), 400);
-
-  // Focus username field
-  setTimeout(() => {
-    const usernameInput = document.getElementById('loginPromptUsername');
-    if (usernameInput) usernameInput.focus();
-  }, 100);
-
-  // Toggle password visibility
-  const toggleBtn = document.getElementById('loginPromptTogglePw');
-  if (toggleBtn) {
-    toggleBtn.addEventListener('click', () => {
-      const pwField = document.getElementById('loginPromptPassword');
-      if (pwField) {
-        const isPassword = pwField.type === 'password';
-        pwField.type = isPassword ? 'text' : 'password';
-        const icon = toggleBtn.querySelector('i');
-        if (icon) icon.className = isPassword ? 'fas fa-eye-slash' : 'fas fa-eye';
+// Posts one message on a port of its own to the service worker and resolves
+// its one reply. A worker that cannot be reached, closes the port without
+// answering or takes longer than VP_PORT_TIMEOUT_MS gives { ok: false,
+// errorCode: 'vault_unavailable' }. Never rejects; nothing here is logged.
+function vpPortCall(name, message) {
+  return new Promise((resolve) => {
+    const unavailable = { ok: false, errorCode: 'vault_unavailable' };
+    let port = null;
+    let done = false;
+    let timer = null;
+    const finish = (reply) => {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      try {
+        if (port) port.disconnect();
+      } catch (_error) {
+        // Already closed.
       }
+      resolve(reply);
+    };
+    try {
+      port = chrome.runtime.connect({ name });
+    } catch (_error) {
+      finish(unavailable);
+      return;
+    }
+    timer = setTimeout(() => finish(unavailable), VP_PORT_TIMEOUT_MS);
+    port.onMessage.addListener((reply) => {
+      finish(reply && typeof reply === 'object' && typeof reply.ok === 'boolean' ? reply : unavailable);
     });
-  }
-
-  // Sign In button
-  const submitBtn = document.getElementById('loginPromptSubmit');
-  if (submitBtn) {
-    submitBtn.addEventListener('click', () => {
-      const username = document.getElementById('loginPromptUsername')?.value?.trim();
-      const password = document.getElementById('loginPromptPassword')?.value;
-      const save = document.getElementById('loginPromptSave')?.checked ?? true;
-
-      if (!username && !password) {
-        return;
-      }
-
-      // Send credentials to background
-      chrome.runtime.sendMessage({
-        action: 'loginFormSubmitted',
-        sessionId: currentSessionId,
-        domain: domain,
-        credentials: { username, password },
-        save: save
-      });
-
-      // Remove prompt from chat
-      container.remove();
-
-      // Add system message
-      addMessage('Signing in...', 'system');
-      addStatusMessage('Signing in...');
+    port.onDisconnect.addListener(() => {
+      // Reading lastError keeps Chrome from reporting it as unchecked.
+      void chrome.runtime.lastError;
+      finish(unavailable);
     });
-  }
+    try {
+      port.postMessage(message);
+    } catch (_error) {
+      finish(unavailable);
+    }
+  });
+}
 
-  // Skip button
-  const skipBtn = document.getElementById('loginPromptSkip');
-  if (skipBtn) {
-    skipBtn.addEventListener('click', () => {
-      chrome.runtime.sendMessage({
-        action: 'loginSkipped',
-        sessionId: currentSessionId
-      });
+// One call to the FSB vault. The side panel may read the status, unlock,
+// set up and lock; the vault refuses anything else from it.
+function vpVaultCall(op, args) {
+  return vpPortCall('fsb-vault', { op, args: args && typeof args === 'object' ? args : {} });
+}
 
-      // Remove prompt
-      container.remove();
-      addMessage('Login skipped. Continuing automation...', 'system');
-      addStatusMessage('Continuing...');
-    });
-  }
-
-  // Handle Enter key in password field
-  const pwField = document.getElementById('loginPromptPassword');
-  if (pwField) {
-    pwField.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        submitBtn?.click();
-      }
-    });
+// A runtime message that carries no secret (a skip, a chosen login's id,
+// "the vault opened"). A worker that is gone is not an error here.
+function vpSend(message) {
+  try {
+    const sent = chrome.runtime.sendMessage(message);
+    if (sent && typeof sent.catch === 'function') sent.catch(() => {});
+  } catch (_error) {
+    // The worker is gone.
   }
 }
 
-function showPaymentPrompt(domain, paymentPrompt) {
-  removePaymentPrompt();
+function vpChip(field) {
+  if (field === 'username') return spHtml('Username');
+  if (field === 'password') return spHtml('Password');
+  if (field === 'one-time-code') return spHtml('Code');
+  return '';
+}
 
-  const methods = Array.isArray(paymentPrompt?.methods) ? paymentPrompt.methods : [];
-  const available = paymentPrompt?.available === true && methods.length > 0;
-  const state = paymentPrompt?.state || (available ? 'available' : 'unavailable');
+function vpChips(fields) {
+  const seen = {};
+  const chips = (Array.isArray(fields) ? fields : []).map(vpChip).filter((chip) => {
+    if (!chip || seen[chip]) return false;
+    seen[chip] = true;
+    return true;
+  });
+  return chips.length ? `<div class="sp-chips">${chips.map((chip) => `<span class="fv-chip ok">${chip}</span>`).join('')}</div>` : '';
+}
+
+// A login page in an autopilot run (the LOGIN DETECTION HOOK in
+// background.js). vault says what the FSB vault needs: { locked, legacy,
+// pinLength, typeCanSave, create, retryAfterMs }.
+// - Locked: its PIN first ("Use the PIN from your old FSB vault" when the
+//   PIN is FSB 0.9.95's). Once the vault opens, the worker looks the site
+//   up again. "Type it instead" signs in without it, and saves nothing
+//   unless typeCanSave (the vault is open, only FSB 0.9.95's vault waited).
+// - Several matching logins: pick one (nothing to type), each named with
+//   its username and group.
+// - Nothing saved: type it once, and save it to the vault. With no vault
+//   yet (create), saving first asks for a new 6-digit PIN, typed twice, and
+//   the worker makes the vault with it. A vault is never made for a user
+//   name alone.
+function showLoginPrompt(domain, fields, canSave, candidates, vault) {
+  const existing = document.getElementById('login-prompt');
+  if (existing) {
+    if (typeof existing._vpClose === 'function') existing._vpClose();
+    existing.remove();
+  }
+
   const container = document.createElement('div');
-  container.className = 'message payment-prompt new';
-  container.id = 'payment-prompt';
+  container.className = 'vp sp-card fv-in';
+  container.id = 'login-prompt';
+  const safeDomain = domain ? escapeHtml(domain) : spHtml('this site');
+  const asked = vault && typeof vault === 'object' ? vault : {};
+  const askedLength = Number(asked.pinLength);
+  const pinLength = askedLength >= 4 && askedLength <= 8 ? Math.floor(askedLength) : 6;
+  const newPinLength = 6;
+  const allowSave = canSave === true || asked.create === true;
+  const options = Array.isArray(candidates) ? candidates.filter((c) => c && typeof c.id === 'string' && c.id) : [];
+  let chosen = options[0] || null;
+  // Typing while the vault stays locked: nothing can be saved.
+  let lockedTyping = false;
+  let closed = false;
+  let busy = false;
+  let countdown = null;
+  chatMessages.appendChild(container);
 
-  const safeDomain = domain ? escapeHtml(domain) : spHtml('this checkout');
-  const headerText = spHtml('Checkout Detected');
-  const sentDetail = paymentPrompt?.detail || paymentPrompt?.blockedReason;
-  const detailText = sentDetail ? escapeHtml(sentDetail) : spHtml('Saved payment methods are not available for this checkout.');
-  const stateLabelMap = {
-    no_saved_methods: 'No saved cards',
-    feature_disabled: 'Payments disabled',
-    vault_not_configured: 'Vault setup required',
-    vault_locked: 'Vault locked',
-    payment_locked: 'Payment access locked'
+  const find = (id) => (typeof container.querySelector === 'function' ? container.querySelector('#' + id) : null);
+  const on = (id, type, listener) => {
+    const node = find(id);
+    if (node) node.addEventListener(type, listener);
+    return node;
   };
-  const stateLabel = spHtml(stateLabelMap[state] || 'Saved payments unavailable');
-  const primaryAction = paymentPrompt?.primaryAction || '';
-  const primaryActionLabel = paymentPrompt?.primaryActionLabel ? escapeHtml(paymentPrompt.primaryActionLabel) : spHtml('Open Payments');
 
-  if (!available) {
-    container.innerHTML = `
-      <div class="login-prompt-header">
-        <i class="fas fa-credit-card"></i>
-        <span>${headerText}</span>
-      </div>
-      <div class="login-prompt-domain">${safeDomain}</div>
-      <div class="payment-prompt-state">${stateLabel}</div>
-      <div class="login-prompt-subtext">${detailText}</div>
-      <div class="login-prompt-actions">
-        ${primaryAction ? `<button class="login-prompt-btn primary" id="paymentPromptPrimaryAction">${primaryActionLabel}</button>` : ''}
-        <button class="login-prompt-btn ghost" id="paymentPromptDismiss">${spHtml('Dismiss')}</button>
-      </div>
-    `;
+  function stopCountdown() {
+    if (countdown) clearInterval(countdown);
+    countdown = null;
+  }
 
-    chatMessages.appendChild(container);
-    scrollToBottom();
-    setTimeout(() => container.classList.remove('new'), 400);
-
-    const dismissBtn = document.getElementById('paymentPromptDismiss');
-    if (dismissBtn) {
-      dismissBtn.addEventListener('click', () => {
-        container.remove();
-      });
+  // Empties every field of the prompt: when it closes, and before a step
+  // draws over the one before (Type it instead, Unlock your FSB vault
+  // instead, the step that makes a vault), so a PIN or password typed there
+  // does not stay in fields taken off the page.
+  function wipe() {
+    if (typeof container.querySelectorAll === 'function') {
+      container.querySelectorAll('input').forEach((input) => { input.value = ''; });
     }
+  }
 
-    const primaryActionBtn = document.getElementById('paymentPromptPrimaryAction');
-    if (primaryActionBtn) {
-      primaryActionBtn.addEventListener('click', () => {
-        if (primaryAction === 'open_payments_section') {
-          openControlPanelSection('payments');
-        } else if (primaryAction === 'open_passwords_section') {
-          openControlPanelSection('passwords');
+  // Ends the prompt: nothing typed stays in its fields, and late answers
+  // (an unlock still under way, the pause countdown) do nothing.
+  function close() {
+    closed = true;
+    stopCountdown();
+    wipe();
+  }
+  container._vpClose = close;
+
+  // The prompt is done: take it away and show what FSB does next.
+  function finish(statusText) {
+    close();
+    container.remove();
+    if (statusText) addStatusMessage(statusText);
+  }
+
+  function skip() {
+    vpSend({ action: 'loginSkipped', sessionId: currentSessionId });
+    finish('');
+    addVaultRow({ outcome: 'skipped' });
+    addStatusMessage('Continuing...');
+  }
+
+  // The typed login goes to the worker over its own port, with the PIN
+  // for a new vault when the user chose one. The prompt closes at once.
+  function sendTyped(username, password, save, newPin) {
+    const answer = { sessionId: currentSessionId, username, password, save: save === true };
+    if (newPin) answer.newPin = newPin;
+    finish('Signing in...');
+    vpPortCall('fsb-login-answer', answer).then((reply) => {
+      // Nothing waited for it any more (two minutes passed, or the run
+      // ended): FSB carried on without it.
+      if (!reply || reply.ok !== true) addVaultRow({ outcome: 'skipped' });
+    });
+  }
+
+  // Keeps only digits in a PIN field, up to its length.
+  // A PIN typed into one box per digit (pin-input.js), drawn in the
+  // holder with this id. english names the row for screen readers, and its
+  // key lets a language change rename it.
+  function mountPin(id, length, english, settings) {
+    const holder = find(id);
+    if (!holder || typeof createPinInput !== 'function') return null;
+    return createPinInput(holder, length, Object.assign({ label: spLine(english), labelKey: spExactKey(english) || '' }, settings));
+  }
+
+  // The error line under a PIN field is an alert, read out as it changes;
+  // quiet keeps a change silent (the seconds of a pause, after the first).
+  function showError(line, html, quiet) {
+    if (!line) return;
+    if (quiet) line.setAttribute('aria-live', 'off');
+    else line.removeAttribute('aria-live');
+    line.innerHTML = `${VP_SVG.warn}<span>${html}</span>`;
+    line.hidden = false;
+    // .vp .sp-loc sets display, which outranks the hidden attribute.
+    line.style.display = '';
+  }
+
+  function hideError(line) {
+    if (!line) return;
+    line.hidden = true;
+    line.style.display = 'none';
+    line.innerHTML = '';
+    line.removeAttribute('aria-live');
+  }
+
+  function renderUnlock() {
+    stopCountdown();
+    busy = false;
+    let blockedUntil = 0;
+    // typeCanSave: the vault is open already, and its PIN only brings over
+    // what FSB 0.9.95's vault still holds for this site.
+    const bringOver = asked.typeCanSave === true && asked.legacy !== true;
+    const actionLabel = bringOver ? 'Move them' : 'Unlock';
+    let hint = spHtml('It stays unlocked until you close the browser.');
+    if (asked.legacy === true) hint = spHtml('Use the PIN from your old FSB vault');
+    else if (bringOver) hint = spHtml('Your old FSB vault may still hold logins for this site. Enter your vault PIN to move them into this vault.');
+    wipe();
+    container.innerHTML = `
+      <p class="sp-t">${bringOver ? spHtml('Bring over your old logins?') : spHtml('Unlock your FSB vault')}</p>
+      <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
+      <p class="sp-loc"><span>${hint}</span></p>
+      <div class="sp-field first vp-pin" id="loginPromptPin"></div>
+      <p class="sp-loc" id="loginPromptPinError" role="alert" style="display: none; color: var(--err);" hidden></p>
+      <div class="sp-acts row">
+        <button type="button" class="fv-btn ghost tall" id="loginPromptSkip">${spHtml('Skip')}</button>
+        <button type="button" class="fv-btn primary tall" id="loginPromptUnlock" disabled>${spHtml(actionLabel)}</button>
+      </div>
+      <div class="sp-acts" style="margin-top: 8px;">
+        <button type="button" class="fv-btn quiet tall" id="loginPromptTypeInstead">${spHtml('Type it instead')}</button>
+      </div>`;
+    let pinBoxes = null;
+    const unlockBtn = find('loginPromptUnlock');
+    const errorLine = find('loginPromptPinError');
+    const others = [find('loginPromptSkip'), find('loginPromptTypeInstead')];
+
+    const refresh = () => {
+      const blocked = blockedUntil > Date.now();
+      if (pinBoxes) pinBoxes.setDisabled(busy || blocked);
+      if (unlockBtn) unlockBtn.disabled = busy || blocked || !pinBoxes || pinBoxes.getValue().length !== pinLength;
+      others.forEach((button) => { if (button) button.disabled = busy; });
+    };
+    const focusPin = () => { if (pinBoxes && !busy && blockedUntil <= Date.now()) pinBoxes.focus(); };
+
+    // Too many wrong PINs: the field waits, with the seconds left.
+    const startCountdown = (retryAfterMs) => {
+      stopCountdown();
+      blockedUntil = Date.now() + Math.max(0, Number(retryAfterMs) || 0);
+      let first = true;
+      const tick = () => {
+        const left = Math.ceil((blockedUntil - Date.now()) / 1000);
+        if (left <= 0) {
+          stopCountdown();
+          blockedUntil = 0;
+          hideError(errorLine);
+          refresh();
+          focusPin();
+          return;
+        }
+        showError(errorLine, spHtml('Too many tries · wait $SECONDS$ s', { seconds: String(left) }), !first);
+        first = false;
+        refresh();
+      };
+      tick();
+      if (blockedUntil > Date.now()) countdown = setInterval(tick, 1000);
+    };
+
+    const unlock = async () => {
+      if (busy || !unlockBtn || unlockBtn.disabled) return;
+      const pin = pinBoxes.getValue();
+      pinBoxes.clear();
+      busy = true;
+      unlockBtn.innerHTML = spHtml('Unlocking...');
+      hideError(errorLine);
+      refresh();
+      const result = await vpVaultCall('unlock', { pin });
+      if (closed) return;
+      busy = false;
+      if (result.ok) {
+        // The answer only says the vault opened; the worker looks the site
+        // up again.
+        vpSend({ action: 'loginVaultUnlocked', sessionId: currentSessionId });
+        finish('Signing in...');
+        return;
+      }
+      unlockBtn.innerHTML = spHtml(actionLabel);
+      const code = result.errorCode;
+      if (code === 'vault_unlock_throttled' || Number(result.retryAfterMs) > 0) {
+        startCountdown(result.retryAfterMs);
+      } else if (code === 'vault_bad_pin' && typeof result.attemptsLeft === 'number') {
+        showError(errorLine, spHtml('Wrong PIN · tries left: $COUNT$', { count: String(result.attemptsLeft) }));
+      } else if (code === 'vault_bad_pin' || code === 'invalid_request') {
+        showError(errorLine, spHtml('Incorrect PIN'));
+      } else {
+        showError(errorLine, spHtml('Can\'t open your FSB vault'));
+      }
+      refresh();
+      focusPin();
+    };
+
+    // The last digit unlocks, and so does Enter once every box is full.
+    pinBoxes = mountPin('loginPromptPin', pinLength, 'Enter PIN', {
+      describedBy: 'loginPromptPinError',
+      onInput: refresh,
+      onComplete: () => unlock(),
+    });
+    if (unlockBtn) unlockBtn.addEventListener('click', unlock);
+    on('loginPromptSkip', 'click', () => { if (!busy) skip(); });
+    on('loginPromptTypeInstead', 'click', () => {
+      if (busy) return;
+      lockedTyping = asked.typeCanSave !== true;
+      renderTyping();
+    });
+    if (Number(asked.retryAfterMs) > 0) startCountdown(asked.retryAfterMs);
+    refresh();
+    setTimeout(focusPin, 100);
+  }
+
+  function chooseLabel() {
+    const button = find('loginPromptChoose');
+    if (!button || !chosen) return;
+    button.innerHTML = `<span>${spHtml('Sign in as $NAME$', { name: chosen.username || chosen.title || '' })}</span>`;
+  }
+
+  function renderChooser() {
+    wipe();
+    container.innerHTML = `
+      <p class="sp-t">${spHtml('Which account?')}</p>
+      <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
+      <div style="margin-top: 6px;">${options.map((c, i) => `
+        <button type="button" class="sp-opt${i === 0 ? ' on' : ''}" aria-pressed="${i === 0 ? 'true' : 'false'}" data-index="${i}">
+          <span class="fv-tile">${escapeHtml((String(c.title || c.username || '?').trim()[0] || '?').toUpperCase())}</span>
+          <span class="t"><b>${escapeHtml(c.title || '')}</b><span>${escapeHtml([c.username, c.group].filter(Boolean).join(' · '))}</span></span>
+          <span class="sp-radio"></span>
+        </button>`).join('')}</div>
+      <div class="sp-acts">
+        <button type="button" class="fv-btn primary tall" id="loginPromptChoose"><span>${spHtml('Sign in as $NAME$', { name: chosen.username || chosen.title || '' })}</span></button>
+        <button type="button" class="fv-btn quiet tall" id="loginPromptTypeInstead">${spHtml('Type it instead')}</button>
+      </div>`;
+    const optionButtons = typeof container.querySelectorAll === 'function' ? container.querySelectorAll('.sp-opt') : [];
+    optionButtons.forEach((option) => {
+      option.addEventListener('click', () => {
+        chosen = options[Number(option.dataset.index)] || chosen;
+        optionButtons.forEach((other) => {
+          const picked = other === option;
+          other.classList.toggle('on', picked);
+          other.setAttribute('aria-pressed', picked ? 'true' : 'false');
+        });
+        chooseLabel();
+      });
+    });
+    on('loginPromptChoose', 'click', () => {
+      if (!chosen) return;
+      vpSend({ action: 'loginAccountChosen', sessionId: currentSessionId, itemId: chosen.id });
+      finish('Signing in...');
+    });
+    on('loginPromptTypeInstead', 'click', renderTyping);
+  }
+
+  function renderTyping() {
+    stopCountdown();
+    const offerSave = allowSave && !lockedTyping;
+    wipe();
+    container.innerHTML = `
+      <p class="sp-t">${spHtml('Sign in')}</p>
+      <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
+      <div class="sp-field first"><div class="box"><input type="text" id="loginPromptUsername" maxlength="2048" ${spAttr('Email or username', 'placeholder')} autocomplete="username"></div></div>
+      <div class="sp-field"><div class="box"><input type="password" id="loginPromptPassword" maxlength="2048" ${spAttr('Password', 'placeholder')} autocomplete="current-password"><button type="button" class="fv-icon-btn" id="loginPromptTogglePw" ${spAttr('Show password', 'aria-label')}>${VP_SVG.eye}</button></div></div>
+      ${offerSave ? `<div class="sp-save"><span>${spHtml('Save to FSB vault')}</span><button type="button" class="fv-switch on" id="loginPromptSave" aria-pressed="true" ${spAttr('Save to FSB vault', 'aria-label')}></button></div>` : ''}
+      ${lockedTyping ? `<p class="sp-loc"><span>${spHtml('Not saved · your FSB vault is locked')}</span></p>` : ''}
+      <div class="sp-acts row">
+        <button type="button" class="fv-btn ghost tall" id="loginPromptSkip">${spHtml('Skip')}</button>
+        <button type="button" class="fv-btn primary tall" id="loginPromptSubmit">${spHtml('Sign in')}</button>
+      </div>
+      ${lockedTyping ? `<div class="sp-acts" style="margin-top: 8px;"><button type="button" class="fv-btn quiet tall" id="loginPromptUnlockInstead">${spHtml('Unlock your FSB vault instead')}</button></div>` : ''}`;
+
+    setTimeout(() => {
+      const usernameInput = find('loginPromptUsername');
+      if (usernameInput) usernameInput.focus();
+    }, 100);
+
+    on('loginPromptTogglePw', 'click', () => {
+      const pwField = find('loginPromptPassword');
+      if (pwField) pwField.type = pwField.type === 'password' ? 'text' : 'password';
+    });
+
+    const saveSwitch = on('loginPromptSave', 'click', () => {
+      const turnedOn = !saveSwitch.classList.contains('on');
+      saveSwitch.classList.toggle('on', turnedOn);
+      saveSwitch.setAttribute('aria-pressed', turnedOn ? 'true' : 'false');
+    });
+
+    const submit = () => {
+      const usernameInput = find('loginPromptUsername');
+      const passwordInput = find('loginPromptPassword');
+      const username = String((usernameInput && usernameInput.value) || '').trim();
+      const password = String((passwordInput && passwordInput.value) || '');
+      if (!username && !password) return;
+      const save = offerSave && !!(saveSwitch && saveSwitch.classList.contains('on'));
+      // No vault yet: saving makes one, with a PIN chosen first.
+      if (save && asked.create === true && password) {
+        renderCreate(username, password);
+        return;
+      }
+      sendTyped(username, password, save && password !== '', '');
+    };
+    const submitBtn = on('loginPromptSubmit', 'click', submit);
+
+    on('loginPromptSkip', 'click', skip);
+    on('loginPromptUnlockInstead', 'click', () => {
+      lockedTyping = false;
+      renderUnlock();
+    });
+
+    const pwField = find('loginPromptPassword');
+    if (pwField) {
+      pwField.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (submitBtn) submitBtn.click();
         }
       });
     }
-    return;
   }
 
-  const methodOptions = methods.map((method, index) => {
-    const brandLabelMap = {
-      visa: 'Visa',
-      mastercard: 'Mastercard',
-      amex: 'AmEx',
-      discover: 'Discover',
-      diners: 'Diners',
-      jcb: 'JCB'
+  // The first save makes the vault: a new PIN, typed twice. The typed login
+  // waits in this prompt only until Save or Not now.
+  function renderCreate(username, password) {
+    wipe();
+    container.innerHTML = `
+      <p class="sp-t">${spHtml('Save this login?')}</p>
+      <p class="sp-loc">${VP_SVG.lock}<span>${safeDomain}</span></p>
+      <p class="sp-loc"><span>${spHtml('Choose a 6-digit PIN for your FSB vault. FSB asks for it once each time you open the browser.')}</span></p>
+      <p class="sp-loc vp-pin-label"><span>${spHtml('Choose a PIN')}</span></p>
+      <div class="sp-field first vp-pin" id="loginPromptNewPin"></div>
+      <p class="sp-loc vp-pin-label"><span>${spHtml('Confirm PIN')}</span></p>
+      <div class="sp-field vp-pin" id="loginPromptRepeatPin"></div>
+      <p class="sp-loc" id="loginPromptCreateError" role="alert" style="display: none; color: var(--err);" hidden></p>
+      <div class="sp-acts row">
+        <button type="button" class="fv-btn ghost tall" id="loginPromptNotNow">${spHtml('Not now')}</button>
+        <button type="button" class="fv-btn primary tall" id="loginPromptSavePin" disabled>${spHtml('Save')}</button>
+      </div>`;
+    let newPin = null;
+    let repeatPin = null;
+    const saveBtn = find('loginPromptSavePin');
+    const errorLine = find('loginPromptCreateError');
+    const complete = (boxes) => !!boxes && boxes.getValue().length === newPinLength;
+    const refresh = () => { if (saveBtn) saveBtn.disabled = !complete(newPin) || !complete(repeatPin); };
+    const changed = () => {
+      hideError(errorLine);
+      refresh();
     };
-    const knownBrand = brandLabelMap[method.cardBrand];
-    const brandLabel = knownBrand ? escapeHtml(knownBrand) : spHtml('Unknown');
-    const title = method.nickname
-      ? escapeHtml(method.nickname)
-      : spHtml('$BRAND$ ending in $LAST$', { brand: knownBrand || { english: 'Unknown' }, last: method.last4 || '****' });
-    const expiry = method.expiryMonth && method.expiryYearLast2
-      ? ' | ' + spHtml('Exp $MONTH$/$YEAR$', { month: method.expiryMonth, year: method.expiryYearLast2 })
-      : '';
-    const subtitle = escapeHtml(method.maskedNumber || '****') + expiry;
-    const billing = method.billingSummary ? escapeHtml(method.billingSummary) : spHtml('Billing profile stored');
-    const brand = (method.cardBrand || 'unknown').replace(/[^a-z]/gi, '').toLowerCase() || 'unknown';
-    return `
-      <button class="payment-prompt-option ${index === 0 ? 'selected' : ''}" data-payment-id="${method.id}">
-        <div class="payment-prompt-option-top">
-          <span class="payment-card-brand ${brand}">${brandLabel}</span>
-          <span class="payment-prompt-option-title">${title}</span>
-        </div>
-        <div class="payment-prompt-option-subtitle">${subtitle}</div>
-        <div class="payment-prompt-option-billing">${billing}</div>
-      </button>
-    `;
-  }).join('');
+    const save = () => {
+      if (!saveBtn || saveBtn.disabled) return;
+      const pin = newPin.getValue();
+      const again = repeatPin.getValue();
+      newPin.clear();
+      repeatPin.clear();
+      if (pin !== again) {
+        showError(errorLine, spHtml('PINs do not match'));
+        refresh();
+        newPin.focus();
+        return;
+      }
+      sendTyped(username, password, true, pin);
+    };
+    // A full new PIN moves on to Confirm PIN; Enter on a full Confirm PIN
+    // saves. Nothing is sent before that.
+    newPin = mountPin('loginPromptNewPin', newPinLength, 'Choose a PIN', {
+      onInput: changed,
+      onComplete: () => { if (repeatPin) repeatPin.focus(); },
+    });
+    repeatPin = mountPin('loginPromptRepeatPin', newPinLength, 'Confirm PIN', {
+      describedBy: 'loginPromptCreateError',
+      onInput: changed,
+      onComplete: () => {},
+    });
+    const repeatHolder = find('loginPromptRepeatPin');
+    if (repeatHolder) {
+      repeatHolder.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') save();
+      });
+    }
+    if (saveBtn) saveBtn.addEventListener('click', save);
+    on('loginPromptNotNow', 'click', () => sendTyped(username, password, false, ''));
+    setTimeout(() => { if (newPin) newPin.focus(); }, 100);
+  }
 
-  container.innerHTML = `
-    <div class="login-prompt-header">
-      <i class="fas fa-credit-card"></i>
-      <span>${headerText}</span>
-    </div>
-    <div class="login-prompt-domain">${safeDomain}</div>
-    <div class="login-prompt-subtext">${detailText}</div>
-    <div class="payment-prompt-options">${methodOptions}</div>
-    <div class="login-prompt-actions">
-      <button class="login-prompt-btn primary" id="paymentPromptFill">${spHtml('Fill Saved Card')}</button>
-      <button class="login-prompt-btn ghost" id="paymentPromptSkip">${spHtml('Skip')}</button>
-    </div>
-  `;
-
-  chatMessages.appendChild(container);
+  if (asked.locked === true) renderUnlock();
+  else if (options.length > 1) renderChooser();
+  else renderTyping();
   scrollToBottom();
-  setTimeout(() => container.classList.remove('new'), 400);
+}
 
-  let selectedPaymentId = methods[0]?.id || null;
-  const optionButtons = container.querySelectorAll('.payment-prompt-option');
-  optionButtons.forEach((optionBtn) => {
-    optionBtn.addEventListener('click', () => {
-      optionButtons.forEach(btn => btn.classList.remove('selected'));
-      optionBtn.classList.add('selected');
-      selectedPaymentId = optionBtn.dataset.paymentId || null;
-    });
-  });
-
-  const fillBtn = document.getElementById('paymentPromptFill');
-  if (fillBtn) {
-    fillBtn.addEventListener('click', () => {
-      if (!selectedPaymentId) return;
-      chrome.runtime.sendMessage({
-        action: 'paymentMethodSelected',
-        sessionId: currentSessionId,
-        paymentMethodId: selectedPaymentId
-      });
-      container.remove();
-      addMessage('Saved payment method selected. FSB will fill the card details, but it will not submit the final payment for you.', 'system');
-      addStatusMessage('Filling saved card...');
-    });
+// One row in the chat per vault outcome, never a value.
+function vaultRowSpec(row) {
+  const site = typeof row.domain === 'string' && row.domain ? row.domain : { english: 'this site' };
+  switch (row.outcome) {
+    case 'signed_in_vault':
+      return { tone: 'ok', icon: VP_SVG.ok, title: spHtml('Signed in from your vault'),
+        sub: escapeHtml([row.title, row.username].filter(Boolean).join(' · ')), chips: vpChips(row.chips) };
+    case 'signed_in_typed':
+      return { tone: 'ok', icon: VP_SVG.ok, title: spHtml('Signed in on $DOMAIN$', { domain: site }),
+        sub: row.saved === true ? spHtml('Saved to your vault') : spHtml('Not saved') };
+    case 'skipped':
+      return { tone: '', icon: VP_SVG.skip, title: spHtml('Skipped the sign-in'), sub: spHtml('FSB carries on without it.') };
+    case 'card_filled':
+      return { tone: 'vault', icon: VP_SVG.card, title: spHtml('Card filled on $DOMAIN$', { domain: site }),
+        sub: spHtml('$CARD$ · $LAST4$. Review and pay.', { card: row.title || row.brand || '', last4: row.last4 || '' }) };
+    case 'card_declined':
+      return { tone: 'err', icon: VP_SVG.err, title: spHtml('You declined the card fill'), sub: spHtml('Nothing was read from your vault.') };
+    case 'card_timeout':
+      return { tone: 'err', icon: VP_SVG.err, title: spHtml('The card fill timed out'), sub: spHtml('Nothing was read from your vault.') };
+    case 'not_https':
+      return { tone: 'warn', icon: VP_SVG.warn, title: spHtml('Not filled on $DOMAIN$', { domain: site }), sub: spHtml('The page isn\'t https.') };
+    case 'page_changed':
+      return { tone: 'warn', icon: VP_SVG.moved, title: spHtml('Page changed, nothing filled'), sub: spHtml('The tab moved to another site.') };
+    case 'vault_locked':
+      return { tone: 'vault', icon: VP_SVG.key, title: spHtml('Your vault is locked'), sub: spHtml('Unlock it to sign in or fill cards.'),
+        action: spHtml('Open Vault settings'), onAction: () => openControlPanelSection('vault') };
+    case 'payments_off':
+      return { tone: 'warn', icon: VP_SVG.card, title: spHtml('Saved cards are off'), sub: spHtml('Turn on Enable Saved Payment Methods on the Vault page.'),
+        action: spHtml('Open Vault settings'), onAction: () => openControlPanelSection('vault') };
+    default:
+      return null;
   }
+}
 
-  const skipBtn = document.getElementById('paymentPromptSkip');
-  if (skipBtn) {
-    skipBtn.addEventListener('click', () => {
-      chrome.runtime.sendMessage({
-        action: 'paymentSkipped',
-        sessionId: currentSessionId
-      });
-      container.remove();
-      addMessage('Saved payment method skipped. Review the checkout form manually before any final payment step.', 'system');
-    });
+function addVaultRow(row) {
+  if (!row || typeof row !== 'object') return;
+  const spec = vaultRowSpec(row);
+  if (!spec) return;
+  // The worker gave up on a sign-in's unlock step (nobody answered in two
+  // minutes): a PIN typed there now would open the vault for nothing.
+  if (row.outcome === 'vault_locked') removeLoginPrompt();
+  const element = document.createElement('div');
+  element.className = 'vp sp-row fv-in';
+  element.innerHTML = `<span class="sp-row-ic${spec.tone ? ' ' + spec.tone : ''}">${spec.icon}</span>`
+    + `<div class="sp-row-t"><b>${spec.title}</b><span>${spec.sub}</span>${spec.chips || ''}`
+    + (spec.action ? `<button type="button" class="fv-btn ghost" data-vp-action style="height: 44px;">${spec.action}</button>` : '')
+    + '</div>';
+  chatMessages.appendChild(element);
+  if (spec.onAction) {
+    const button = element.querySelector('[data-vp-action]');
+    if (button) button.addEventListener('click', spec.onAction);
   }
+  scrollToBottom();
 }
 
 
 /**
- * Show payment fill confirmation overlay.
- * Called when AI autopilot invokes fill_payment_method -- background sends confirmation
- * request with card brand, last 4, and merchant domain. User must approve or deny.
+ * The card fill check in autopilot: a sheet that rises inside the side panel
+ * (design: SidePanel board, frame 3). The worker sends one request at a time;
+ * the answer echoes its request id, so one click answers exactly one prompt.
+ * Two kinds of prompt (request.mode):
+ * - 'approve' names the card and the site; Fill card arms after 0.7 s.
+ * - 'unlock' asks for the vault PIN first, when the vault is locked. The PIN
+ *   goes to the vault over the fsb-vault port, never in a runtime message;
+ *   the worker only hears that the vault opened, then sends the approval.
+ *   With purpose 'list' it asks only to list the saved cards, and says so.
+ * The bar drains over the 2-minute limit. Escape declines. A prompt that
+ * names an autopilot run goes away when that run ends.
  */
-function showPaymentFillConfirmation(data) {
-  const overlay = document.getElementById('paymentFillConfirmOverlay');
-  if (!overlay) return;
+let _vpPaymentSheet = null;
+const VP_PAYMENT_LIMIT_MS = 120000;
 
-  const brandLabelMap = {
-    visa: 'Visa',
-    mastercard: 'Mastercard',
-    amex: 'AmEx',
-    discover: 'Discover',
-    diners: 'Diners',
-    jcb: 'JCB'
+// Takes the sheet away. With deny, the worker also hears no; the chat gets
+// no row then (the run that owned the prompt ended).
+function closePaymentSheet(deny) {
+  const state = _vpPaymentSheet;
+  if (!state) return;
+  _vpPaymentSheet = null;
+  clearInterval(state.timer);
+  clearTimeout(state.arm);
+  if (state.countdown) clearInterval(state.countdown);
+  if (state.pinInput) state.pinInput.clear();
+  state.dim.remove();
+  state.sheet.remove();
+  if (deny === true) vpSend({ action: 'paymentFillDenied', paymentMethodId: state.paymentMethodId, requestId: state.requestId });
+}
+
+// A runtime message that ends an autopilot run takes that run's card
+// prompt with it, so a late click cannot fill a card for a stopped run.
+function vpPaymentRunEnded(message) {
+  if (!message || !_vpPaymentSheet || !_vpPaymentSheet.sessionId) return;
+  if (message.action !== 'automationComplete' && message.action !== 'automationError') return;
+  if (message.sessionId === _vpPaymentSheet.sessionId) closePaymentSheet(true);
+}
+chrome.runtime.onMessage.addListener(vpPaymentRunEnded);
+
+function paymentSheetMarkup(data) {
+  const brandNames = { visa: 'Visa', mastercard: 'Mastercard', amex: 'AmEx', discover: 'Discover', diners: 'Diners', jcb: 'JCB' };
+  const brandMarks = { visa: 'VISA', mastercard: 'MC', amex: 'AMEX', discover: 'DISC', diners: 'DC', jcb: 'JCB' };
+  const brandName = brandNames[data && data.cardBrand] || '';
+  const title = data && data.title ? escapeHtml(data.title) : (brandName ? escapeHtml(brandName) : spHtml('Card'));
+  const expiry = data && data.expiryMonth && data.expiryYearLast2
+    ? ` · ${escapeHtml(String(data.expiryMonth))}/${escapeHtml(String(data.expiryYearLast2))}` : '';
+  const merchant = data && data.merchantDomain ? escapeHtml(data.merchantDomain) : spHtml('this page');
+  return `<span class="sp-grab"></span>
+    <div class="sp-sh-top"><p class="sp-t">${spHtml('Fill your card?')}</p><span class="sp-timer">${VP_SVG.clock}<span data-vp-clock>2:00</span></span></div>
+    <p class="sp-loc">${VP_SVG.lock}<span>${merchant}</span></p>
+    <div class="sp-cardrow"><span class="sp-cc" aria-hidden="true"><span>${escapeHtml(brandMarks[data && data.cardBrand] || '')}</span></span><div><b>${title}</b><span>•••• ${escapeHtml(String((data && data.last4) || '****'))}${expiry}</span></div></div>
+    <div class="sp-acts row" style="margin-top: 16px;"><button type="button" class="fv-btn ghost tall" data-vp-decline>${spHtml('Decline')}</button><button type="button" class="fv-btn primary tall sp-arm" data-vp-fill disabled>${spHtml('Fill card')}<i></i></button></div>
+    <div class="sp-bar"><i></i></div>`;
+}
+
+// The PIN length an unlock prompt asks for: FSB 0.9.95's 4 digits up to 8.
+function paymentPinLength(data) {
+  const asked = Number(data && data.pinLength);
+  return asked >= 4 && asked <= 8 ? Math.floor(asked) : 6;
+}
+
+// Whether an unlock prompt asks for the PIN only to list the saved cards
+// (list_payment_methods), not to fill one.
+function paymentListing(data) {
+  return !!data && data.mode === 'unlock' && data.purpose === 'list';
+}
+
+// The unlock prompt: the site, the PIN digit boxes and their error line.
+function paymentUnlockMarkup(data) {
+  const merchant = data && data.merchantDomain ? escapeHtml(data.merchantDomain) : spHtml('this page');
+  const listing = paymentListing(data);
+  let hint = listing ? spHtml('Enter your vault PIN to see your saved cards') : spHtml('Enter your vault PIN to fill it');
+  if (data && data.legacy === true) hint = spHtml('Use the PIN from your old FSB vault');
+  return `<span class="sp-grab"></span>
+    <div class="sp-sh-top"><p class="sp-t">${listing ? spHtml('Unlock your FSB vault') : spHtml('Fill your card?')}</p><span class="sp-timer">${VP_SVG.clock}<span data-vp-clock>2:00</span></span></div>
+    <p class="sp-loc">${VP_SVG.lock}<span>${merchant}</span></p>
+    <p class="sp-loc"><span>${hint}</span></p>
+    <div class="sp-field first vp-pin" id="paymentSheetPin" data-vp-pin></div>
+    <p class="sp-loc" id="paymentSheetPinError" data-vp-pin-error role="alert" style="display: none; color: var(--err);"></p>
+    <div class="sp-acts row" style="margin-top: 16px;"><button type="button" class="fv-btn ghost tall" data-vp-decline>${spHtml('Decline')}</button><button type="button" class="fv-btn primary tall" data-vp-unlock disabled>${spHtml('Unlock')}</button></div>
+    <div class="sp-bar"><i></i></div>`;
+}
+
+function showPaymentFillConfirmation(data) {
+  closePaymentSheet();
+  const request = data && typeof data === 'object' ? data : {};
+  const requestId = typeof request.requestId === 'string' ? request.requestId : '';
+  const paymentMethodId = typeof request.paymentMethodId === 'string' ? request.paymentMethodId : '';
+  const unlockStep = request.mode === 'unlock';
+  const listing = paymentListing(request);
+  const dim = document.createElement('div');
+  dim.className = 'vp sp-dim';
+  const header = document.querySelector('.sidepanel-header');
+  dim.style.top = (header ? Math.round(header.getBoundingClientRect().bottom) : 0) + 'px';
+  const sheet = document.createElement('div');
+  sheet.className = 'vp sp-sheet';
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-label', spLine(listing ? 'Unlock your FSB vault' : 'Fill your card?'));
+  sheet.innerHTML = unlockStep ? paymentUnlockMarkup(request) : paymentSheetMarkup(request);
+  document.body.appendChild(dim);
+  document.body.appendChild(sheet);
+
+  const started = Date.now();
+  const clock = sheet.querySelector('[data-vp-clock]');
+  const declineBtn = sheet.querySelector('[data-vp-decline]');
+  const state = {
+    dim, sheet, timer: null, arm: null, countdown: null, pinInput: null,
+    requestId, paymentMethodId,
+    sessionId: typeof request.sessionId === 'string' ? request.sessionId : '',
+  };
+  _vpPaymentSheet = state;
+
+  const answer = (action) => {
+    if (_vpPaymentSheet !== state) return;
+    closePaymentSheet();
+    vpSend({ action, paymentMethodId, requestId });
+    // A declined fill gets its row in the conversation of the run that
+    // asked (the prompt itself shows in every open side panel). Declining
+    // the PIN for a list fills nothing, so it gets none.
+    if (action === 'paymentFillDenied' && !listing && (!state.sessionId || state.sessionId === currentSessionId)) {
+      addVaultRow({ outcome: 'card_declined' });
+    }
+  };
+  state.timer = setInterval(() => {
+    const left = Math.max(0, Math.ceil((VP_PAYMENT_LIMIT_MS - (Date.now() - started)) / 1000));
+    if (clock) clock.textContent = Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+    // The worker's own 2-minute timer started first and already reported the
+    // timeout as a chat row, so the sheet only closes here.
+    if (left <= 0 && _vpPaymentSheet === state) closePaymentSheet();
+  }, 1000);
+  if (declineBtn) declineBtn.addEventListener('click', () => answer('paymentFillDenied'));
+  sheet.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    // Escape answers this dialog; it does not also stop the run.
+    e.stopPropagation();
+    answer('paymentFillDenied');
+  });
+
+  if (!unlockStep) {
+    const fillBtn = sheet.querySelector('[data-vp-fill]');
+    // Fill card takes clicks only after it has been on screen for a moment.
+    state.arm = setTimeout(() => { if (fillBtn) fillBtn.disabled = false; }, 700);
+    if (fillBtn) fillBtn.addEventListener('click', () => answer('paymentFillApproved'));
+    // Keyboard focus starts on Decline, so Enter never fills by accident.
+    if (declineBtn) declineBtn.focus();
+    return;
+  }
+
+  const pinLength = paymentPinLength(request);
+  const pinHolder = sheet.querySelector('[data-vp-pin]');
+  const unlockBtn = sheet.querySelector('[data-vp-unlock]');
+  const errorLine = sheet.querySelector('[data-vp-pin-error]');
+  let pinBoxes = null;
+  let busy = false;
+  let blockedUntil = 0;
+
+  const refresh = () => {
+    const blocked = blockedUntil > Date.now();
+    if (pinBoxes) pinBoxes.setDisabled(busy || blocked);
+    if (unlockBtn) unlockBtn.disabled = busy || blocked || !pinBoxes || pinBoxes.getValue().length !== pinLength;
+  };
+  // The error line is an alert, read out as it changes; quiet keeps a
+  // change silent (the seconds of a pause, after the first).
+  const showError = (html, quiet) => {
+    if (!errorLine) return;
+    if (quiet) errorLine.setAttribute('aria-live', 'off');
+    else errorLine.removeAttribute('aria-live');
+    errorLine.innerHTML = `${VP_SVG.warn}<span>${html}</span>`;
+    errorLine.style.display = '';
+  };
+  const hideError = () => {
+    if (!errorLine) return;
+    errorLine.style.display = 'none';
+    errorLine.innerHTML = '';
+    errorLine.removeAttribute('aria-live');
+  };
+  const focusPin = () => { if (pinBoxes && !busy && blockedUntil <= Date.now()) pinBoxes.focus(); };
+  // Too many wrong PINs: the boxes wait, with the seconds left.
+  const startCountdown = (retryAfterMs) => {
+    if (state.countdown) clearInterval(state.countdown);
+    state.countdown = null;
+    blockedUntil = Date.now() + Math.max(0, Number(retryAfterMs) || 0);
+    let first = true;
+    const tick = () => {
+      if (_vpPaymentSheet !== state) return;
+      const left = Math.ceil((blockedUntil - Date.now()) / 1000);
+      if (left <= 0) {
+        if (state.countdown) clearInterval(state.countdown);
+        state.countdown = null;
+        blockedUntil = 0;
+        hideError();
+        refresh();
+        focusPin();
+        return;
+      }
+      showError(spHtml('Too many tries · wait $SECONDS$ s', { seconds: String(left) }), !first);
+      first = false;
+      refresh();
+    };
+    tick();
+    if (blockedUntil > Date.now()) state.countdown = setInterval(tick, 1000);
   };
 
-  const brandEl = document.getElementById('pfcBrand');
-  const last4El = document.getElementById('pfcLast4');
-  const domainEl = document.getElementById('pfcDomain');
+  const unlock = async () => {
+    if (busy || !unlockBtn || unlockBtn.disabled) return;
+    const pin = pinBoxes.getValue();
+    pinBoxes.clear();
+    busy = true;
+    unlockBtn.innerHTML = spHtml('Unlocking...');
+    hideError();
+    refresh();
+    const result = await vpVaultCall('unlock', { pin });
+    if (_vpPaymentSheet !== state) return;
+    busy = false;
+    if (result.ok) {
+      closePaymentSheet();
+      // This only says the vault opened; the worker checks it, then asks
+      // for the approval with the card named.
+      vpSend({ action: 'paymentVaultUnlocked', paymentMethodId, requestId });
+      return;
+    }
+    unlockBtn.innerHTML = spHtml('Unlock');
+    const code = result.errorCode;
+    if (code === 'vault_unlock_throttled' || Number(result.retryAfterMs) > 0) {
+      startCountdown(result.retryAfterMs);
+    } else if (code === 'vault_bad_pin' && typeof result.attemptsLeft === 'number') {
+      showError(spHtml('Wrong PIN · tries left: $COUNT$', { count: String(result.attemptsLeft) }));
+    } else if (code === 'vault_bad_pin' || code === 'invalid_request') {
+      showError(spHtml('Incorrect PIN'));
+    } else {
+      showError(spHtml('Can\'t open your FSB vault'));
+    }
+    refresh();
+    focusPin();
+  };
 
-  // Brand names and the domain stay as sent; the words around them follow the
-  // UI language, including after a switch while the confirmation is open.
-  const brandName = brandLabelMap[data.cardBrand] || data.cardBrand;
-  const canMark = !!(globalThis.fsbUiLocale && typeof fsbUiLocale.markExact === 'function');
-  if (brandEl) {
-    if (canMark) fsbUiLocale.markExact(brandEl, brandName || 'Card');
-    else brandEl.textContent = brandName || 'Card';
+  // The last digit unlocks, and so does Enter once every box is full.
+  if (pinHolder && typeof createPinInput === 'function') {
+    pinBoxes = createPinInput(pinHolder, pinLength, {
+      label: spLine('Enter PIN'),
+      labelKey: spExactKey('Enter PIN') || '',
+      describedBy: 'paymentSheetPinError',
+      onInput: refresh,
+      onComplete: () => unlock(),
+    });
   }
-  if (last4El) last4El.textContent = '****' + (data.last4 || '****');
-  if (domainEl) {
-    const domainTemplate = data.merchantDomain ? 'on $DOMAIN$' : 'on this page';
-    const domainSubs = data.merchantDomain ? { domain: data.merchantDomain } : undefined;
-    if (canMark) fsbUiLocale.markExact(domainEl, domainTemplate, domainSubs);
-    else domainEl.textContent = spLine(domainTemplate, domainSubs);
-  }
-
-  overlay.classList.remove('hidden');
-
-  // Wire Allow button
-  const allowBtn = document.getElementById('pfcAllow');
-  const denyBtn = document.getElementById('pfcDeny');
-
-  function cleanup() {
-    overlay.classList.add('hidden');
-    if (allowBtn) allowBtn.removeEventListener('click', onAllow);
-    if (denyBtn) denyBtn.removeEventListener('click', onDeny);
-  }
-
-  function onAllow() {
-    cleanup();
-    chrome.runtime.sendMessage({
-      action: 'paymentFillApproved',
-      paymentMethodId: data.paymentMethodId
-    }).catch(() => {});
-  }
-
-  function onDeny() {
-    cleanup();
-    chrome.runtime.sendMessage({
-      action: 'paymentFillDenied',
-      paymentMethodId: data.paymentMethodId
-    }).catch(() => {});
-  }
-
-  if (allowBtn) allowBtn.addEventListener('click', onAllow);
-  if (denyBtn) denyBtn.addEventListener('click', onDeny);
+  state.pinInput = pinBoxes;
+  if (unlockBtn) unlockBtn.addEventListener('click', unlock);
+  if (Number(request.retryAfterMs) > 0) startCountdown(request.retryAfterMs);
+  refresh();
+  focusPin();
 }
 
 // Handle keyboard shortcuts
@@ -6573,8 +7085,12 @@ async function loadHistoryList() {
   if (!historyList) return;
 
   try {
-    const stored = await chrome.storage.local.get(['fsbSessionIndex']);
+    const stored = await chrome.storage.local.get(['fsbSessionIndex', 'fsbPageRecordingIndex']);
     const sessions = stored.fsbSessionIndex || [];
+    // Sessions with a page recording get a Watch button (look-only playback).
+    const recordings = stored.fsbPageRecordingIndex && typeof stored.fsbPageRecordingIndex === 'object'
+      ? stored.fsbPageRecordingIndex
+      : {};
 
     if (sessions.length === 0) {
       historyList.innerHTML = '<div class="history-empty-state">' +
@@ -6606,9 +7122,13 @@ async function loadHistoryList() {
             '<span class="history-status ' + escapeHtml(statusClass) + '">' + statusLabel + '</span>' +
           '</div>' +
         '</div>' +
+        (recordings[session.id] ?
+          '<button class="history-watch-btn" data-session-id="' + escapeHtml(session.id) + '" ' + spAttr('Watch session', 'title,aria-label') + '>' +
+            '<i class="fa fa-play" aria-hidden="true"></i>' +
+          '</button>' : '') +
         (hasReplayDetails ?
-          '<button class="history-replay-btn" data-session-id="' + escapeHtml(session.id) + '" ' + spAttr('Replay session', 'title') + '>' +
-            '<i class="fa fa-play"></i>' +
+          '<button class="history-replay-btn" data-session-id="' + escapeHtml(session.id) + '" ' + spAttr('Run this session again', 'title,aria-label') + '>' +
+            '<i class="fa fa-rotate-right" aria-hidden="true"></i>' +
           '</button>' : '') +
         '<button class="history-delete-btn" data-session-id="' + escapeHtml(session.id) + '" ' + spAttr('Delete session', 'title') + '>' +
           '<i class="fa fa-trash"></i>' +
@@ -6622,6 +7142,29 @@ async function loadHistoryList() {
       '<p>' + spHtml('Failed to load sessions.') + '</p>' +
       '</div>';
   }
+}
+
+// Look-only playback of a session's page recording opens in its own tab.
+function openRecordingPlayer(sessionId) {
+  const url = chrome.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(sessionId));
+  chrome.tabs.create({ url, active: true });
+}
+
+// The history list shows a Watch button wherever the index has an entry, so
+// only a change to the set of recorded sessions needs a new render.
+function recordedSessionIds(index) {
+  return index && typeof index === 'object' ? Object.keys(index).sort().join('\n') : '';
+}
+
+// A recording can start or be deleted while the history view is open; refresh its buttons.
+if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener(function (changes, area) {
+    if (area !== 'local' || !changes.fsbPageRecordingIndex) return;
+    const change = changes.fsbPageRecordingIndex;
+    if (recordedSessionIds(change.oldValue) === recordedSessionIds(change.newValue)) return;
+    const historyView = document.getElementById('historyView');
+    if (historyView && !historyView.classList.contains('hidden')) loadHistoryList();
+  });
 }
 
 function sendReplayRuntimeMessage(message) {
@@ -7129,10 +7672,16 @@ function spHtml(english, subs) {
 
 // An attribute for an HTML template, such as a tooltip or placeholder. The
 // data-i18n-attr key lets apply() rewrite it after a language change.
+// name may list several attributes ('title,aria-label'): each gets the same
+// label, and one data-i18n-attr keeps them all live (pairs comma-separated).
 function spAttr(english, name) {
-  const attr = name + '="' + escapeAttr(spLine(english)) + '"';
+  const names = String(name).split(',');
+  const value = escapeAttr(spLine(english));
+  const attr = names.map((attrName) => attrName + '="' + value + '"').join(' ');
   const key = spExactKey(english);
-  return key ? attr + ' data-i18n-attr="' + name + ':' + escapeAttr(key) + '"' : attr;
+  return key
+    ? attr + ' data-i18n-attr="' + names.map((attrName) => attrName + ':' + escapeAttr(key)).join(',') + '"'
+    : attr;
 }
 
 // Side panel copy from the exact maps (ui-locale.js and copy-exact.js).

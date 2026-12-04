@@ -1,0 +1,141 @@
+{
+  "about": "An FSB 0.9.95 PIN vault written by tests/fixtures/legacy-vault/generate.js with the frozen 0.9.95 secure-config.js.",
+  "extensionId": "test-extension-id",
+  "secret": "4826",
+  "passphrase": false,
+  "local": {
+    "cred_192.168.1.20": "{\"encrypted\":\"5GBG17xOMPcD0En4++vdRZRtXnZyyp43PvsFZ/S23MJjzmI5jMUhrcYJnpImwLZY+IcYS8u9ynI+ult2CQFfagMCoK5LXLHXInuqCDrObKNbIR6kNFO6vLlHM+MZCmcrGy2qMADyF1KMYFRHQkxYyyT5gEVQ2TIWIoKNhBQSKNZ8yANQBkF5c7tFbEnen62X7hPg437xtnlsmx4KO9Fl4wDBqmWmJJTRrhj/\",\"salt\":\"KufZc9Pr0+GPn3Nj4loQVi+bPEHNJNglHSD/ziZBKJkzqdIhZeLWS9yBJP/iRcJ+EdthVr9q2r7CU/MxE72TlA==\",\"iv\":\"cGi3xVqxtFFyYcMmclk1/A==\"}",
+    "cred_broken.example": "{\"encrypted\":\"1kq4GN9FXcfKo/3MLHuJN8FR+7myUTtTrD6SI+fp9Ti/Ng06xEVNS1sGGc1OAuNjAvlB/e7zJhvnjfRFb7XlTBdvt2ND8Bx/BSrK/rbv9MMNJKjXDoPRGFTu0tSvaTxfT9/vIdwjZttDQDyomgfkQWOdKIRiCJJ5Zs4BJy5Mr4yD8hTfR686XySkKfHZZQ==\",\"salt\":\"sU66zAMEcJ3azT0Yv9sEGWVDhuIcVb7HXqD9fVhitlTZsKRZoEhtqvu27xkdQsDmFvDX2E5atlDmoJ7zGFZMug==\",\"iv\":\"bixqs2d/lrdUqMbj/8QCyg==\"}",
+    "cred_example.com": "{\"encrypted\":\"hoIe8S1gvGJlN5DcLcUOG2dtBbQ82tiQD6nZo59L3EyPeLvGd+jf/cPMpcbCPng+8zEvvqGXv6EW/t/YcbQ9TSjonF7v3RDfih88VcKRdD0qn1XxFj5snQQKL385/BnsnhljCP43wsAA+ITD6HaCzc8wn1tv6Rz+cYDfX3GNE/rc6paUJX1dTDYWOLuWAAl6cSQwBUKI9zxuL+qMo0QMyDMJdNukpQmURL+sj9C0AMvmUI16mdyNBLgcMziUee7S1lYER56Bj6rOC+Z7uI4CtIw=\",\"salt\":\"Yi8zemjhS31q90heIqfzITK7hRNIZMQyWfablGgr24j2k3ksP6inYWHLdBcbZ0v6xOyMBMQL8rnASNtixn4xkA==\",\"iv\":\"gF1oIQQiyBNBtUPhDLj7Iw==\"}",
+    "cred_intranet.example": "{\"encrypted\":\"8wJzzUAUEg6+h0MFetpEWdiHOaVLvzvIMUyI8zRqclzgUWMo0wPybYzD4dZ/z+8FAGxQx7BgCj2H9IbnSZAU1ujux5VyqGfTrSsryYbMUMLOUnLG2/2vNcySQtHYbnYolpFTxQ8yCQrW6QBO3t/WI459hCUX82YEygTHWBkUHfYsOxINbEsFY5JMKSk6amDuIR8vq00HQWksf5cn8Vxfk540PYFSOA==\",\"salt\":\"vL1cxQXd0zWxOa30NFsWGVDDL/ZXgUMe4jO/Vd2wQKLeRL03Mb6JjUyX3pTWAzvnNfqRj9Ia7vrZCd/CQCpgXQ==\",\"iv\":\"6/beSVqdw4Z3oEvmCW/ZmQ==\"}",
+    "cred_legacy.example": "{\"encrypted\":\"oWCcIIkBqd1Eurz8f6kBZbZvwpiOn1tGagj+e625JXTcnDL8ThKphlGqifVKPI28SFcV+DeFqxPtJsWtmtsW9JcT4aczpDG10tUCiG7y5+wCXmYptHz/Rk6ljH3vm8n8h4a/70BKr6xeC0ileDVoUg8U5NX73gTqGnuShTeDI/aXliTR79TKIxXAWMcp2hcbm79jN+mtqMLiiyaLgnxZosP+RWnT4/wNjBjLYkKcnxIsFUQeWe21lgrOeTIxhm3O71zsgA==\",\"salt\":\"O3ibcAleRz/RN6YKgJGOZUmVkfpVtlOreGKSYF3YEsqINcl4U+5VFazO16ljLNV57Y3Hi0wbuAXr+XjsbgGBVQ==\",\"iv\":\"ONmf/uQIMOVXjaBJg/k4Qw==\"}",
+    "cred_login.shop.test": "{\"encrypted\":\"tloHmzb3Pprbndnt6U+m6i1WT29VuEe2RybgINcuiJn5d4ZP66ipvAqvP+bEFAGOZ8btZJSlEbCCluW3vOAfNnmZFSrv6GyjToz5b7KHZi5lV5IEUptyfnWXnwgM5ysmBWuq6TulZ7bt3SQ8BybvLHlZuxZRQCePhRzACebluYejOuvyU4h0ovBdyP2vnZtIiSaaqdbF9dPIWGrTz56dfOlXEU9tSHcV5g==\",\"salt\":\"keQAGo5Pf1XiIaJAY4lGO0wW0ZIDchz0cSq8EMkVS97RhQdCL7cP4fC/k1iLo1dBdk87ChF46JJnY/cZ6rtolg==\",\"iv\":\"xwA18Ur+wO3zcY+CmNUZHA==\"}",
+    "cred_nas.local": "{\"encrypted\":\"wdmQ+24bAD0q94EZWhiqsnLhHtsWjShfScjsfK53M50Zax/tFC58ZzzXPDBylALaN2/UgH1tj9Q9/F2mtkFCxkGFQpa5JoBZM9wNykLf2jmv5L6YHaNT8/pgmQSABVVIMedDk+v8DbRRXYb3BKdP5C+Wd2ocjTmCQWFKeLu4kPT6sysRaNemyxM7Q5rRhzwUPGK7V1PzQ6UZwwsIqjEMji3/JXVqAASsnNksB0SKQZUWWSYWJ3OwJIo2WykEYVUjZ2RS\",\"salt\":\"prkcNrAq3AUTPPpJgTziQE9B8zKTN/CxcwDYdnl2QUH/WpZH9qPo+1iY6yVoEWnrtZOWKSxP3UKb3v8Q4gKspg==\",\"iv\":\"2F+flzaHWgcMhs7cT87KIQ==\"}",
+    "cred_truncated.example": "{\"encrypted\":\"AAAA\",\"salt\":",
+    "credentialVaultConfig": {
+      "version": 2,
+      "salt": "GggkMH8cbu2/SKtaiyYOMsM1LgU5d0ePkBmnl2rO0s8=",
+      "verifier": "{\"encrypted\":\"zHHK4AUhu7afhG7VG2esvOjPZCqXUM8EdL3q6wnU9ic+18Ypz5as\",\"salt\":\"GzFOKWXtFCur5MWgQrhsI5HwO2LSl0PVV6GaOMn3VJyhMBad35pvTqKpqMtFKd5B8dk6KuToLhOvLqdsn9bDrQ==\",\"iv\":\"rAo/NQBfhfjFPBY05bclQQ==\"}",
+      "pinLength": 4,
+      "createdAt": 1738576800000
+    },
+    "payment_method_7f1c2a9e-4b3d-4c8e-9a51-2d6f0b8e4c11": "{\"encrypted\":\"S/DONzW3m943QrKXQ5QiU8+dC3GPWHjahkuP9cAKltgOSPgnzuUx9+Jrxge5lS5aV2Th+F4+DDKQeS+KfvnOHGNAaunM+LT8sJ7pKiA2zJtYvD1GYy3PQkd01jUknJECU9M5t+mRL4nCLFsq078bUb3oIrhNJ4A8xG1FuB7/xPuGfvCzyypOjRPcyWYoC7BN7tkuMoZivRoxLKJHbxaRPYikbOPoZYLmIy54SBYWcqFPwwFrknnAL+Cj1gbkPv2BvQUJiOpArazukOgOU2MFFpfdT7RvR5xwFo3VEuMZBEv8a7bSiDdhdJtnDAN+GoOEZlse/JuGBgz666huElRCOe36Pf8qBz0DrdC240+YJPkQzszHv42hg8wVB29FQyd0fZne3xJ0zuLSHXwuoL/9obCJDmsmuWreSSoPldJDMSuC+fdPZExaqFd2MrFcVl1PElxmxFLqH89O60TVPw0d9DlKBkuTjYvrVYET5BSxoQbShfgELqEfYPelQfCyXA1tHSgGIz6cP4fZBWGuMaujeRNqEKXSAKZc8tOUsqN2P5XV/nKMqw==\",\"salt\":\"W9LpvqGpMVmlii1HWWN71piJoOYZgkiIK0rSoNd44mCDReIJxvucX8RwqSTWoYMsR00StC/XlsJUD/2ujD4oiw==\",\"iv\":\"Pii6fO0N65pzF8aFxSFmtA==\"}",
+    "payment_method_c3e8a0f4-1d2b-4f6a-8e9c-5b7d3a1f0e22": "{\"encrypted\":\"VCfdlHBciliHF0EogDxW4BAdem3WQf6jgH4ZPb3gQ/xTAggjvRwUKV1fM/YxNyhIk4c4k5hiGR1r7QOGBnJ01qFuA+IdsYaPX0J5j4DpmyBam1/AmOwZiffEZTiylYeiY/pBBCpzucF+4fP9+QUT8oN/Y0f/bOrY6SE47TM3FGOB+Cl1GrU+8mUygAS9B6NzTm7bl2UVZ/uoZg5bsFMTzEBRO1Lrtbxm/V4iQ3sNshk7JF1W03v5zZBuLHSCb0TwMakX2rpa8FlYGQI+O9st1fPpb3OKbFFjrzzvFBtGqsZU2gD3ac+x/6U7DoY0X8v5H/eOGWzvMw7NOyPo9QvSVUnjZAGe6jGAaqcZOT4OOxiFN6C+rEhczrMoDFSzrHNgFwXjL+L80MxnyWpoqZ2Kiau4DiH4K7HkJg10F2n0x07l1WKQkfRMriKDIGh5VLFUtdqyZclCn6ijHJ4vXCYM5anLMZKnaltDM2XA2x6hlvf5Kn7EqMoZExBUdYxg6SbvymYoM0vD4pxjxCqI8MrSJt8=\",\"salt\":\"uFRrC/Yg55YgLnOJGEe1Aa6rjbVpyerGzX2XKNO0851FQ2lQjk9EzDJ/J83JtTxWPi0Z3PJcuCfpV/xBzjKZWw==\",\"iv\":\"TL/Zs2i7YUMH2xV7g0j8Vw==\"}",
+    "payment_method_not-a-record": "{\"encrypted\":\"0gxFRAjEA9eVeeDiM4pG7mbqxCsbcuwZUQkamj99Eo0cxGRTKKEh6VY=\",\"salt\":\"sBSJF7PMbEB4KaPnLMi+37Y60VFBh3cXqyxwP54+dIIuOCrx71MpLPtvcOEZj2uWty4qdelg8lYyJyOk5AXK0w==\",\"iv\":\"WXuT5sU/l1pRFhcAp2xtsw==\"}"
+  },
+  "session": {
+    "fsbCredentialVaultSessionKey": "jai5fQDi5ZZZGrESK6sJGc4qZVJ5QcyN1NTtQIDBaIc=",
+    "fsbPaymentAccessUnlocked": true
+  },
+  "expected": {
+    "logins": [
+      {
+        "storageKey": "cred_192.168.1.20",
+        "username": "admin",
+        "password": "router-Pw!",
+        "notes": "",
+        "allowSubdomains": false,
+        "domain": "192.168.1.20",
+        "createdAt": 1741611600000,
+        "updatedAt": 1741611600000
+      },
+      {
+        "storageKey": "cred_example.com",
+        "username": "ann@example.com",
+        "password": "correct horse battery staple",
+        "notes": "work account",
+        "allowSubdomains": true,
+        "domain": "example.com",
+        "createdAt": 1738666800000,
+        "updatedAt": 1741521600000
+      },
+      {
+        "storageKey": "cred_intranet.example",
+        "username": "dave",
+        "password": "still on the extension key",
+        "notes": "",
+        "allowSubdomains": false,
+        "domain": "intranet.example",
+        "createdAt": 1748764800000,
+        "updatedAt": 1748764800000
+      },
+      {
+        "storageKey": "cred_legacy.example",
+        "username": "carol",
+        "password": "pre-vault pass",
+        "notes": "from before the PIN",
+        "allowSubdomains": false,
+        "domain": "legacy.example",
+        "createdAt": 1736672400000,
+        "updatedAt": 1736672400000
+      },
+      {
+        "storageKey": "cred_login.shop.test",
+        "username": "bob",
+        "password": "hunter2",
+        "notes": "",
+        "allowSubdomains": false,
+        "domain": "login.shop.test",
+        "createdAt": 1741791600000,
+        "updatedAt": 1741791600000
+      },
+      {
+        "storageKey": "cred_nas.local",
+        "username": "nas",
+        "password": "pässwörd ✓ 秘密",
+        "notes": "line one\nline two",
+        "allowSubdomains": false,
+        "domain": "nas.local",
+        "createdAt": 1741701600000,
+        "updatedAt": 1741701600000
+      }
+    ],
+    "cards": [
+      {
+        "storageKey": "payment_method_7f1c2a9e-4b3d-4c8e-9a51-2d6f0b8e4c11",
+        "id": "7f1c2a9e-4b3d-4c8e-9a51-2d6f0b8e4c11",
+        "nickname": "Work Visa",
+        "cardholderName": "Ann Example",
+        "cardNumber": "4111111111111111",
+        "cardBrand": "visa",
+        "expiryMonth": "04",
+        "expiryYear": "2031",
+        "cvv": "738",
+        "billingName": "Ann Example",
+        "addressLine1": "1 Main St",
+        "addressLine2": "Suite 6",
+        "city": "Chicago",
+        "stateRegion": "IL",
+        "postalCode": "60601",
+        "country": "US",
+        "createdAt": 1743498000000,
+        "updatedAt": 1747756800000
+      },
+      {
+        "storageKey": "payment_method_c3e8a0f4-1d2b-4f6a-8e9c-5b7d3a1f0e22",
+        "id": "c3e8a0f4-1d2b-4f6a-8e9c-5b7d3a1f0e22",
+        "nickname": "",
+        "cardholderName": "Bo Example",
+        "cardNumber": "378282246310005",
+        "cardBrand": "amex",
+        "expiryMonth": "12",
+        "expiryYear": "2032",
+        "cvv": "1234",
+        "billingName": "Bo Example",
+        "addressLine1": "9 Elm Rd",
+        "addressLine2": "",
+        "city": "Austin",
+        "stateRegion": "TX",
+        "postalCode": "73301",
+        "country": "US",
+        "createdAt": 1743588000000,
+        "updatedAt": 1743588000000
+      }
+    ],
+    "unreadableKeys": [
+      "cred_broken.example",
+      "cred_truncated.example",
+      "payment_method_not-a-record"
+    ]
+  }
+}

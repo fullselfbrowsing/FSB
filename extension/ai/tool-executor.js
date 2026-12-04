@@ -25,6 +25,11 @@ var _te_defs = (typeof TOOL_REGISTRY !== 'undefined')
   ? { TOOL_REGISTRY, getToolByName }
   : require('./tool-definitions.js');
 var _te_getToolByName = _te_defs.getToolByName;
+// Autopilot's saved-card tools, defined outside TOOL_REGISTRY (see
+// tool-definitions.js AUTOPILOT_VAULT_TOOLS).
+var _te_autopilotVaultTools = (typeof AUTOPILOT_VAULT_TOOLS !== 'undefined')
+  ? AUTOPILOT_VAULT_TOOLS
+  : (_te_defs.AUTOPILOT_VAULT_TOOLS || []);
 
 // ---------------------------------------------------------------------------
 // Structured result factory
@@ -115,11 +120,11 @@ async function executeContentTool(tool, params, tabId) {
 
   // Standard content tools: dispatch via executeAction with the _contentVerb
   try {
-    const response = await chrome.tabs.sendMessage(tabId, {
+    const response = autopilotSelectionResult(tabId, await chrome.tabs.sendMessage(tabId, {
       action: 'executeAction',
       tool: tool._contentVerb,
       params: params
-    });
+    }));
 
     // Normalize content script response into structured result.
     // Read-only tools (read_page, get_text, get_attribute, read_sheet) must
@@ -181,6 +186,38 @@ async function executeContentTool(tool, params, tabId) {
  * @returns {Promise<Object>} Structured result
  */
 async function executeCdpTool(tool, params, tabId, cdpHandler) {
+  // Safari has no chrome.debugger, so there is no trusted-input path for the
+  // seven _route:'cdp' tools. Rather than hard-fail them, route to the DOM
+  // equivalents in content/actions.js. Those return trusted:false + degraded:
+  // true, so the agent still sees honestly that the input was untrusted.
+  //
+  // The mapping lives in utils/platform-adapter.js rather than on the tool
+  // definitions because tests/tool-definitions-parity.test.js pins a SHA-256
+  // over the whole registry (cross-checked against mcp/ai/tool-definitions.cjs);
+  // adding a field there would break both files. For the same reason the tool
+  // object is SHALLOW-CLONED here -- mutating the shared registry entry would
+  // change that hash at runtime.
+  //
+  // globalThis.FsbPlatform is undefined on Chrome and in the Node test
+  // harnesses, so Chrome always falls through to the cdpHandler path below.
+  const platform = globalThis.FsbPlatform;
+  if (platform && platform.caps && platform.caps.trustedInput === false) {
+    const domVerb = platform.CDP_DOM_FALLBACKS && platform.CDP_DOM_FALLBACKS[tool._cdpVerb];
+    if (domVerb) {
+      return executeContentTool(Object.assign({}, tool, { _contentVerb: domVerb }), params, tabId);
+    }
+    // A verb whose handler carries its own non-CDP path (screenshots through
+    // tabs.captureVisibleTab) still goes to the handler below.
+    const handled = Array.isArray(platform.CDP_PLATFORM_HANDLED)
+      && platform.CDP_PLATFORM_HANDLED.indexOf(tool._cdpVerb) !== -1;
+    if (!handled) {
+      return makeResult({
+        success: false,
+        error: `capability_unavailable: ${tool.name} requires chrome.debugger, which this browser does not provide`
+      });
+    }
+  }
+
   if (typeof cdpHandler !== 'function') {
     return makeResult({
       success: false,
@@ -379,13 +416,26 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
         if (!code) {
           return makeResult({ success: false, error: 'execute_js requires code parameter' });
         }
+        // An array or a plain object comes back as JSON, as MCP's execute_js
+        // returns it, so each value in it stands in its own quotes and the
+        // worker's scrub of filled values (vault/secret-registry.js) can
+        // tell a short one from the digits of a price.
         const results = await chrome.scripting.executeScript({
           target: { tabId },
           world: 'MAIN',
           func: (jsCode) => {
             try {
               const result = eval(jsCode);
-              return { success: true, result: result !== undefined ? String(result).substring(0, 5000) : null };
+              if (result === undefined) return { success: true, result: null };
+              let text = null;
+              if (result !== null && typeof result === 'object') {
+                const proto = Object.getPrototypeOf(result);
+                if (Array.isArray(result) || proto === Object.prototype || proto === null) {
+                  try { text = JSON.stringify(result); } catch (_jsonError) { text = null; }
+                }
+              }
+              if (typeof text !== 'string') text = String(result);
+              return { success: true, result: text.substring(0, 5000) };
             } catch (e) {
               return { success: false, error: e.message };
             }
@@ -445,176 +495,43 @@ async function executeBackgroundTool(tool, params, tabId, dataHandler) {
       }
 
       case 'fill_credential': {
-        // Vault fill: look up credential by domain, send to content script for form fill.
-        // AI only sends {domain} -- actual username/password resolved here in background,
-        // never exposed in tool_use params or AI conversation.
-        const domain = params?.domain;
-        if (!domain) {
-          return makeResult({ success: false, error: 'fill_credential requires domain parameter' });
+        // A login from the FSB vault (vault/vault-fill.js). The login is
+        // chosen from the tab's real URL (any `domain` the model passes is
+        // ignored) and an optional credential_id. Username, password, and
+        // one-time code go background -> content only and never appear in
+        // tool_use params or this result. Nothing is asked on the page: a
+        // locked vault answers vault_locked. The autopilot model is not
+        // offered this tool (it is in neither TOOL_REGISTRY nor
+        // AUTOPILOT_VAULT_TOOLS): autopilot signs in through the login
+        // hook in background.js (fsbAutopilotSignIn), which the agent loop
+        // runs before each model turn.
+        const vaultFill = (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
+        if (!vaultFill) {
+          return makeResult({ success: false, error: 'The FSB vault is not available' });
         }
-
-        // secureConfig is a global in background.js context (loaded at SW startup)
-        if (typeof secureConfig === 'undefined' || !secureConfig.getFullCredential) {
-          return makeResult({ success: false, error: 'Credential vault not available' });
-        }
-
-        let credential;
-        try {
-          credential = await secureConfig.getFullCredential(domain);
-        } catch (err) {
-          return makeResult({ success: false, error: 'Vault lookup failed: ' + (err.message || err) });
-        }
-
-        if (!credential || (!credential.username && !credential.password)) {
-          return makeResult({ success: false, error: 'No saved credentials found for ' + domain });
-        }
-
-        // Send fill command to content script -- password travels background->content only
-        try {
-          const fillResult = await chrome.tabs.sendMessage(tabId, {
-            action: 'executeAction',
-            tool: 'fillCredentialFields',
-            params: {
-              username: credential.username || '',
-              password: credential.password || ''
-            }
-          });
-
-          const success = fillResult && fillResult.success !== false;
-          return makeResult({
-            success: success,
-            hadEffect: success,
-            error: fillResult?.error || null,
-            result: {
-              domain: domain,
-              filled: fillResult?.filled || [],
-              fieldsFound: fillResult?.fieldsFound || {}
-            }
-          });
-        } catch (err) {
-          return makeResult({
-            success: false,
-            error: 'Content script fill failed: ' + (err.message || err)
-          });
-        }
-      }
-
-      case 'fill_payment_method': {
-        // Vault fill: look up payment method by ID, show confirmation in sidepanel,
-        // then send to content script on approval. AI only sends {paymentMethodId}.
-        const pmId = params?.paymentMethodId;
-        if (!pmId) {
-          return makeResult({ success: false, error: 'fill_payment_method requires paymentMethodId parameter' });
-        }
-
-        if (typeof secureConfig === 'undefined' || !secureConfig.getFullPaymentMethod) {
-          return makeResult({ success: false, error: 'Payment vault not available' });
-        }
-
-        let paymentMethod;
-        try {
-          paymentMethod = await secureConfig.getFullPaymentMethod(pmId);
-        } catch (err) {
-          return makeResult({ success: false, error: 'Payment vault lookup failed: ' + (err.message || err) });
-        }
-
-        if (!paymentMethod) {
-          return makeResult({ success: false, error: 'No saved payment method found for ID ' + pmId });
-        }
-
-        // Get the active tab's domain for the confirmation dialog
-        let merchantDomain = 'unknown';
-        try {
-          const tab = await chrome.tabs.get(tabId);
-          if (tab?.url) {
-            merchantDomain = new URL(tab.url).hostname;
+        const itemId = typeof params?.credential_id === 'string' ? params.credential_id
+          : (typeof params?.credentialId === 'string' ? params.credentialId : undefined);
+        // Same contract as the MCP tool: several matching logins (personal and
+        // work, say) fail with candidates instead of typing the newest one.
+        const fill = await vaultFill.fillLoginInTab(
+          tabId,
+          { itemId, requireUnique: true },
+          sendVaultFillMessage
+        );
+        return makeResult({
+          success: fill.success === true,
+          hadEffect: fill.success === true,
+          error: fill.success ? null : (fill.error || 'Fill failed'),
+          result: {
+            site: fill.site || null,
+            credentialId: fill.credentialId || null,
+            filled: fill.filled || [],
+            fieldsFound: fill.fieldsFound || {},
+            errorCode: fill.success ? undefined : fill.errorCode,
+            // id, title, username only: pass one id back as credential_id.
+            candidates: !fill.success && Array.isArray(fill.candidates) ? fill.candidates : undefined
           }
-        } catch (_) { /* best effort */ }
-
-        // Send confirmation request to sidepanel -- show card brand, last 4, merchant domain
-        // Then wait for user approval or denial
-        const confirmationResult = await new Promise((resolve) => {
-          const timeoutId = setTimeout(() => {
-            chrome.runtime.onMessage.removeListener(handler);
-            resolve({ approved: false, reason: 'timeout' });
-          }, 120000); // 2 minute timeout
-
-          function handler(request, sender, sendResponse) {
-            if (request.action === 'paymentFillApproved' && request.paymentMethodId === pmId) {
-              clearTimeout(timeoutId);
-              chrome.runtime.onMessage.removeListener(handler);
-              resolve({ approved: true });
-              sendResponse({ received: true });
-            } else if (request.action === 'paymentFillDenied' && request.paymentMethodId === pmId) {
-              clearTimeout(timeoutId);
-              chrome.runtime.onMessage.removeListener(handler);
-              resolve({ approved: false, reason: 'user_declined' });
-              sendResponse({ received: true });
-            }
-          }
-
-          chrome.runtime.onMessage.addListener(handler);
-
-          // Send the confirmation request to sidepanel
-          chrome.runtime.sendMessage({
-            action: 'paymentFillConfirmation',
-            paymentMethodId: pmId,
-            cardBrand: paymentMethod.cardBrand || 'unknown',
-            last4: paymentMethod.last4 || '****',
-            merchantDomain: merchantDomain
-          }).catch(() => {
-            // Sidepanel may not be open -- resolve as declined
-            clearTimeout(timeoutId);
-            chrome.runtime.onMessage.removeListener(handler);
-            resolve({ approved: false, reason: 'sidepanel_unavailable' });
-          });
         });
-
-        if (!confirmationResult.approved) {
-          return makeResult({
-            success: false,
-            hadEffect: false,
-            error: null,
-            result: {
-              declined: true,
-              reason: confirmationResult.reason || 'user_declined'
-            }
-          });
-        }
-
-        // User approved -- send fill command to content script
-        try {
-          const fillResult = await chrome.tabs.sendMessage(tabId, {
-            action: 'executeAction',
-            tool: 'fillPaymentFields',
-            params: {
-              cardNumber: paymentMethod.cardNumber || '',
-              cvv: paymentMethod.cvv || '',
-              expiryMonth: paymentMethod.expiryMonth || '',
-              expiryYear: paymentMethod.expiryYear || '',
-              cardholderName: paymentMethod.cardholderName || '',
-              billingAddress: paymentMethod.billingAddress || {}
-            }
-          });
-
-          const success = fillResult && fillResult.success !== false;
-          return makeResult({
-            success: success,
-            hadEffect: success,
-            error: fillResult?.error || null,
-            result: {
-              paymentMethodId: pmId,
-              merchantDomain: merchantDomain,
-              filled: fillResult?.filled || [],
-              totalFieldsDetected: fillResult?.totalFieldsDetected || 0
-            }
-          });
-        } catch (err) {
-          return makeResult({
-            success: false,
-            error: 'Content script payment fill failed: ' + (err.message || err)
-          });
-        }
       }
 
       default: {
@@ -730,6 +647,16 @@ async function executeCapabilityToolForAutopilot(name, params, tabId, options = 
 
     let response;
     if (name === 'invoke_capability') {
+      // A capability that writes acts as the user on the tab; only one that
+      // reads may run while FSB's vault sheet asks there, as over MCP.
+      const sheetEntry = (typeof FsbCapabilityCatalog !== 'undefined' && FsbCapabilityCatalog
+        && typeof FsbCapabilityCatalog.resolve === 'function')
+        ? FsbCapabilityCatalog.resolve(finalParams.slug, origin)
+        : null;
+      const sheetRefusal = autopilotSheetRefusal(tabId, name,
+        !!(sheetEntry && sheetEntry.descriptor && sheetEntry.descriptor.sideEffectClass === 'read'));
+      if (sheetRefusal) return sheetRefusal;
+
       // Capability-call overlay treatment: same pre/post sendSessionStatus
       // instrumentation as the MCP front door (extension/ws/mcp-tool-dispatcher.js
       // handleCapabilitiesInvokeMessageRoute) -- one engine, two thin front
@@ -817,6 +744,264 @@ async function executeCapabilityToolForAutopilot(name, params, tabId, options = 
 }
 
 // ---------------------------------------------------------------------------
+// Autopilot vault tools (list_payment_methods, fill_payment_method)
+// ---------------------------------------------------------------------------
+
+// Like the capability tools, these are out of TOOL_REGISTRY, so executeTool()
+// routes them here before _te_getToolByName. They run against the FSB vault
+// (vault/vault-fill.js, self.fsbVaultFill): the model sends a card id at
+// most, and gets card metadata back, never a card number or security code.
+
+/** The autopilot vault tool named name, or null. */
+function autopilotVaultTool(name) {
+  return _te_autopilotVaultTools.find((tool) => tool && tool.name === name) || null;
+}
+
+// Every vault refusal tells the model this, as the MCP server's do.
+const VAULT_NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text.';
+
+// What the model should do next, for the refusals where that is not plain
+// from the text itself.
+const VAULT_NEXT_STEP = {
+  payments_disabled: 'Do not retry. Tell the user they can turn on Enable Saved Payment Methods on FSB\'s Vault page, or enter the card themselves.'
+};
+
+function vaultToolFailure(fill, fallback) {
+  const extra = { errorCode: (fill && typeof fill.errorCode === 'string' && fill.errorCode) || 'vault_unavailable' };
+  if (fill && typeof fill.reason === 'string') extra.reason = fill.reason;
+  if (fill && fill.declined === true) extra.declined = true;
+  // The vault layer's texts have no closing stop; each part gets one.
+  const sentence = (text) => (/[.!?]$/.test(text) ? text : text + '.');
+  const parts = [sentence(String((fill && typeof fill.error === 'string' && fill.error) || fallback).trim())];
+  if (Object.prototype.hasOwnProperty.call(VAULT_NEXT_STEP, extra.errorCode)) parts.push(VAULT_NEXT_STEP[extra.errorCode]);
+  parts.push(VAULT_NEVER_IN_CHAT);
+  return makeResult({
+    success: false,
+    hadEffect: false,
+    error: parts.join(' '),
+    result: extra
+  });
+}
+
+/**
+ * The one side-panel chat row for a card tool's outcome, metadata only, or
+ * null. A declined prompt has none here: the side panel adds its own row
+ * when the user declines there. listing: the outcome of
+ * list_payment_methods, whose only prompt asks for the vault PIN, so a PIN
+ * nobody typed leaves the vault locked rather than a card fill timed out.
+ */
+function vaultCardRow(fill, listing) {
+  if (!fill) return null;
+  if (fill.success === true) {
+    return { outcome: 'card_filled', domain: fill.merchantDomain || '', title: fill.title || '', brand: fill.cardBrand || '', last4: fill.last4 || '' };
+  }
+  if (fill.errorCode === 'payments_disabled') return { outcome: 'payments_off' };
+  if (fill.reason === 'timeout') return listing === true ? { outcome: 'vault_locked' } : { outcome: 'card_timeout' };
+  if (fill.errorCode === 'card_requires_https') return { outcome: 'not_https', domain: fill.merchantDomain || '' };
+  if (fill.errorCode === 'merchant_changed') return { outcome: 'page_changed' };
+  if (fill.errorCode === 'vault_locked') return { outcome: 'vault_locked' };
+  return null;
+}
+
+/**
+ * Sends a vault fill's message to the tab's main-frame content script.
+ * FSB injects its content script on demand, so a page autopilot has not
+ * read since it loaded has none yet, and a bare chrome.tabs.sendMessage
+ * fails there with "Receiving end does not exist". background.js
+ * sendMessageWithRetry (the same worker scope) injects it first, as MCP's
+ * fills do through mcp-bridge-client.js _sendToContentScript.
+ */
+function sendVaultFillMessage(targetTabId, message) {
+  if (typeof sendMessageWithRetry === 'function') return sendMessageWithRetry(targetTabId, message);
+  const injected = typeof ensureContentScriptInjected === 'function'
+    ? Promise.resolve(ensureContentScriptInjected(targetTabId)).catch(() => false)
+    : Promise.resolve(true);
+  return injected.then(() => chrome.tabs.sendMessage(targetTabId, message, { frameId: 0 }));
+}
+
+// Rows name the run they belong to, so only its conversation shows them.
+function postVaultRow(sessionId, row) {
+  if (!row) return;
+  try {
+    const sent = chrome.runtime.sendMessage({ action: 'vaultResultRow', sessionId: sessionId || null, row });
+    if (sent && typeof sent.catch === 'function') sent.catch(() => {});
+  } catch (_error) {
+    // No side panel is listening.
+  }
+}
+
+/**
+ * Runs an autopilot vault tool.
+ *
+ * list_payment_methods lists the saved cards as metadata. fill_payment_method
+ * fills one into the tab's checkout: https pages only, while Enable Saved
+ * Payment Methods is on, and only after the user approved it in the side
+ * panel, which also asks for the vault PIN when the vault is locked. Once
+ * options.stillRunning() answers false (the run stopped), nothing more is
+ * read or filled.
+ *
+ * @param {Object} tool - Definition from AUTOPILOT_VAULT_TOOLS
+ * @param {Object} params - Tool parameters
+ * @param {number} tabId - Chrome tab ID the autopilot is acting against
+ * @param {Object} [options={}] - sessionId and stillRunning from the agent loop
+ * @returns {Promise<Object>} makeResult-shaped result
+ */
+async function executeVaultToolForAutopilot(tool, params, tabId, options = {}) {
+  const vaultFill = (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
+  if (!vaultFill) {
+    return vaultToolFailure({ errorCode: 'vault_unavailable' }, 'The FSB vault is not available.');
+  }
+  const sessionId = typeof options.sessionId === 'string' ? options.sessionId : '';
+  const hooks = typeof options.stillRunning === 'function' ? { stillWanted: options.stillRunning } : null;
+  try {
+    if (tool.name === 'list_payment_methods') {
+      const listed = await vaultFill.listCards({ tabId, unlockInSidePanel: true, sessionId }, hooks);
+      if (!listed || listed.success !== true) {
+        postVaultRow(sessionId, vaultCardRow(listed, true));
+        return vaultToolFailure(listed, 'The FSB vault could not list its cards.');
+      }
+      return makeResult({
+        success: true,
+        hadEffect: false,
+        result: { paymentMethods: Array.isArray(listed.paymentMethods) ? listed.paymentMethods : [] }
+      });
+    }
+
+    // fill_payment_method
+    const given = params || {};
+    const rawId = typeof given.paymentMethodId === 'string' ? given.paymentMethodId
+      : (typeof given.payment_method_id === 'string' ? given.payment_method_id : '');
+    const paymentMethodId = rawId.trim();
+    if (!paymentMethodId || paymentMethodId.length > 140) {
+      return vaultToolFailure({ errorCode: 'invalid_request' },
+        'fill_payment_method needs paymentMethodId, a card id from list_payment_methods.');
+    }
+    const fill = await vaultFill.fillCardInTab(
+      tabId,
+      paymentMethodId,
+      sendVaultFillMessage,
+      { unlockInSidePanel: true, sessionId },
+      hooks
+    );
+    postVaultRow(sessionId, vaultCardRow(fill));
+    if (!fill || fill.success !== true) {
+      return vaultToolFailure(fill, 'The card was not filled.');
+    }
+    return makeResult({
+      success: true,
+      hadEffect: true,
+      result: {
+        paymentMethodId,
+        title: fill.title || '',
+        cardBrand: fill.cardBrand || '',
+        last4: fill.last4 || '',
+        merchantDomain: fill.merchantDomain || null,
+        filled: Array.isArray(fill.filled) ? fill.filled : [],
+        totalFieldsDetected: fill.totalFieldsDetected || 0
+      }
+    });
+  } catch (_error) {
+    // The message of an error from the vault layer is never passed on.
+    return vaultToolFailure({ errorCode: 'vault_unavailable' }, 'The FSB vault did not answer.');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// FSB's vault sheet
+// ---------------------------------------------------------------------------
+
+/**
+ * While FSB's vault sheet asks the user on tabId (a PIN, a login, a card
+ * to approve), autopilot may not click, type or take a screenshot there,
+ * just as MCP may not: otherwise a run could answer the sheet for the user,
+ * or see it. A refusal (errorCode vault_sheet_open) from
+ * vault/vault-fill.js sheetGuard, or null.
+ *
+ * Named apart from ws/mcp-tool-dispatcher.js vaultSheetRefusal on purpose:
+ * both files load as classic scripts into the one worker scope, where a
+ * later top-level function of the same name silently replaces the earlier
+ * one, and the two return different shapes (this one nests errorCode in
+ * result, as autopilot's results do; MCP reads it at the top level).
+ *
+ * @param {number} tabId
+ * @param {string} name - Tool name
+ * @param {boolean} readOnly - Whether the tool only reads the page
+ * @returns {Object|null} makeResult-shaped refusal, or null
+ */
+function autopilotSheetRefusal(tabId, name, readOnly) {
+  const vaultFill = (typeof globalThis !== 'undefined') ? globalThis.fsbVaultFill : null;
+  if (!vaultFill || typeof vaultFill.sheetGuard !== 'function' || typeof tabId !== 'number') return null;
+  const refusal = vaultFill.sheetGuard(tabId, name, readOnly === true);
+  if (!refusal) return null;
+  return makeResult({
+    success: false,
+    hadEffect: false,
+    error: refusal.error || 'FSB is asking the user something on this tab; wait until they answer',
+    result: { errorCode: refusal.errorCode || 'vault_sheet_open' }
+  });
+}
+
+/**
+ * A result as it leaves the executor: every secret value FSB filled into a
+ * tab left out (vault/secret-registry.js), short ones as counted on tabId,
+ * so whatever runs autopilot's tools (the agent loop, or anything else in
+ * the worker) never holds one.
+ *
+ * @param {number} tabId
+ * @param {Object} result - makeResult-shaped result
+ * @returns {Object}
+ */
+function autopilotScrubbedResult(tabId, result) {
+  const registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
+  return registry && typeof registry.scrub === 'function'
+    ? registry.scrub(typeof tabId === 'number' ? tabId : null, result)
+    : result;
+}
+
+/**
+ * A content tool's response as it comes from the page: select_text_range's
+ * carries the whole text of the element it selected in, which is taken out
+ * here, the selection reading as hidden where that text shows a value FSB
+ * filled (vault/secret-registry.js scrubSelection), as MCP's does in
+ * background.js sendMessageWithRetry.
+ *
+ * @param {number} tabId
+ * @param {Object} response - the content script's response
+ * @returns {Object}
+ */
+function autopilotSelectionResult(tabId, response) {
+  const registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
+  return registry && typeof registry.scrubSelection === 'function'
+    ? registry.scrubSelection(typeof tabId === 'number' ? tabId : null, response)
+    : response;
+}
+
+/**
+ * set_attribute may not change the type, style or value attribute of a
+ * field holding a value FSB filled from the vault, whatever node holds it
+ * now, just as MCP's may not: the refusal (vault_field_protected) from
+ * vault/secret-registry.js attributeWriteRefusal, makeResult-shaped, or
+ * null.
+ *
+ * @param {number} tabId
+ * @param {Object} params - set_attribute's parameters
+ * @returns {Promise<Object|null>}
+ */
+async function autopilotProtectedFieldRefusal(tabId, params) {
+  if (typeof tabId !== 'number') return null;
+  const registry = (typeof globalThis !== 'undefined') ? globalThis.fsbSecretRegistry : null;
+  if (!registry || typeof registry.attributeWriteRefusal !== 'function') return null;
+  const refusal = await registry.attributeWriteRefusal(tabId, params && params.selector, params && params.attribute);
+  if (!refusal) return null;
+  return makeResult({
+    success: false,
+    hadEffect: false,
+    error: refusal.error,
+    result: { errorCode: refusal.errorCode }
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
@@ -835,13 +1020,22 @@ async function executeCapabilityToolForAutopilot(name, params, tabId, options = 
  * @param {boolean} [options.animateActionIcon=true] - Whether capability invokes may animate the toolbar icon
  * @param {Function} [options.cdpHandler] - (cdpVerb, params, tabId) => Promise<result>
  * @param {Function} [options.dataHandler] - (toolName, params, tabId) => Promise<result>
+ * @param {string} [options.sessionId] - The agent session, named in side-panel vault rows and prompts
+ * @param {Function} [options.stillRunning] - () => boolean; false once the session stopped
  * @returns {Promise<Object>} Structured result: {success, hadEffect, error, navigationTriggered, result}
  */
 async function executeTool(name, params, tabId, options = {}) {
   // Capability front door (CAT-04): the two capability tools are out-of-registry,
   // so this guard MUST run BEFORE _te_getToolByName (else they die at "Unknown tool").
   if (CAPABILITY_TOOL_NAMES.has(name)) {
-    return executeCapabilityToolForAutopilot(name, params, tabId, options);
+    return autopilotScrubbedResult(tabId, await executeCapabilityToolForAutopilot(name, params, tabId, options));
+  }
+  // Autopilot vault tools: out of the registry too, so routed before it.
+  const vaultTool = autopilotVaultTool(name);
+  if (vaultTool) {
+    const sheetRefusal = autopilotSheetRefusal(tabId, name, vaultTool._readOnly === true);
+    if (sheetRefusal) return sheetRefusal;
+    return executeVaultToolForAutopilot(vaultTool, params, tabId, options);
   }
 
   const tool = _te_getToolByName(name);
@@ -853,19 +1047,28 @@ async function executeTool(name, params, tabId, options = {}) {
     });
   }
 
+  const sheetRefusal = autopilotSheetRefusal(tabId, tool.name, tool._readOnly === true);
+  if (sheetRefusal) return sheetRefusal;
+  // Only set_attribute waits for this check; every other tool goes on in
+  // the same turn, as before.
+  if (tool.name === 'set_attribute') {
+    const fieldRefusal = await autopilotProtectedFieldRefusal(tabId, params);
+    if (fieldRefusal) return fieldRefusal;
+  }
+
   // Apply parameter transforms (e.g., fill_sheet csvData -> data)
   const transform = AUTOPILOT_PARAM_TRANSFORMS[name];
   const finalParams = transform ? transform(params) : params;
 
   switch (tool._route) {
     case 'content':
-      return executeContentTool(tool, finalParams, tabId);
+      return autopilotScrubbedResult(tabId, await executeContentTool(tool, finalParams, tabId));
 
     case 'cdp':
-      return executeCdpTool(tool, finalParams, tabId, options.cdpHandler);
+      return autopilotScrubbedResult(tabId, await executeCdpTool(tool, finalParams, tabId, options.cdpHandler));
 
     case 'background':
-      return executeBackgroundTool(tool, finalParams, tabId, options.dataHandler);
+      return autopilotScrubbedResult(tabId, await executeBackgroundTool(tool, finalParams, tabId, options.dataHandler));
 
     default:
       return makeResult({
@@ -884,7 +1087,7 @@ async function executeTool(name, params, tabId, options = {}) {
  * @returns {boolean} True if tool is read-only, false otherwise
  */
 function isReadOnly(name) {
-  const tool = _te_getToolByName(name);
+  const tool = _te_getToolByName(name) || autopilotVaultTool(name);
   return tool ? tool._readOnly === true : false;
 }
 
@@ -894,5 +1097,5 @@ function isReadOnly(name) {
 
 // CommonJS for Chrome extension context and Node.js require()
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { executeTool, isReadOnly, executeCapabilityToolForAutopilot };
+  module.exports = { executeTool, isReadOnly, executeCapabilityToolForAutopilot, executeVaultToolForAutopilot };
 }

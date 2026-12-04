@@ -768,9 +768,15 @@ assert.equal((htmlSource.match(/id="delegationControlBar"/g) || []).length, 0,
 assert.equal(sha256(htmlSource
   .replace(delegationProviderScript, '')
   .replace(nativeHostInstallScript, '')),
+  // Includes the Safari shim and bundled font alongside the vault UI.
   // Rolled for the UI locale work: ui-locale.js and copy-exact.js scripts and
-  // data-i18n keys on static copy. No delegation control was added.
-  'cdd94600df72e6bfceb97c5ba55066ce5905bd958e8ddda8d1d142c9adc17369',
+  // data-i18n keys on static copy. Rolled again when the card check overlay
+  // became a sheet built by sidepanel.js. Rolled again for one script tag:
+  // pin-input.js, which draws the vault prompts' PIN digit boxes. Rolled
+  // again when Safari went MCP-only: platform-adapter.js no longer installs
+  // Safari stand-ins, so the comment above its script tag now says only that
+  // it loads first. No delegation control was added.
+  '7bbc9610fe401cd9d4485cb1e067438def6f33651924576c0bdcd480211c4c45',
   'the side-panel HTML includes only the intended helpers and tab-scoped ownership treatment');
 const replayCssStart = cssSource.indexOf('.history-status.idle-closed {');
 const replayCssEnd = cssSource.indexOf('/* Phase 11 FINT-20', replayCssStart);
@@ -779,9 +785,24 @@ assert(replayCssStart !== -1 && replayCssEnd > replayCssStart,
 const delegationCssSource = cssSource.slice(0, replayCssStart) + cssSource.slice(replayCssEnd);
 // Rolled when the prefers-reduced-motion block gained .pixel-letter coverage:
 // the block already silenced the delegation spinner and status dot, but the
-// automation loader kept animating for users who asked it not to.
+// automation loader kept animating for users who asked it not to. Rolled again
+// for the vault prompts (.vp rules) replacing the old login and card
+// prompt styles, and for the owner's colour decisions
+// (design-system/decisions/0014-0018): one red, green and amber; softer status
+// colours and the core's surfaces in dark mode; indigo folded into the brand
+// orange; four transparency steps. Every changed computed value was traced to
+// one of those decisions. Rolled again when monospace stacks moved to
+// --fsb-font-mono (decision 0012). Rolled again for a comment only: the
+// header above the .vp rules now describes the FSB vault's prompts instead
+// of the earlier credential provider's; no rule or value changed. Rolled
+// again when the vault prompts' PIN became one box per digit: new .vp
+// .vp-pin rules only, built from the .vp tokens. No delegation or ownership
+// rule changed. Includes the Safari viewport height and wide panel cap.
+// Rolled again for a comment only when Safari went MCP-only: the note above
+// the wide panel cap no longer says the workspace opens as a Safari popup
+// window; no rule or value changed.
 assert.equal(sha256(delegationCssSource),
-  'db8ee02f3ed61b84b9ced7af1e9c043460b4f8fa24ba222d79e235badb058ef7',
+  '4578eae3be56a8e3e0e79f3a721fb99c993dc4307b5eed8d21f908b2646a67a9',
   'the intentional delegated and ownership-status CSS deltas remain exact outside replay UI');
 
 {

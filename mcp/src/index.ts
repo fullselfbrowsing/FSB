@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { fileURLToPath } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createRuntime } from './runtime.js';
 import {
@@ -17,7 +18,12 @@ import {
   FSB_EXTENSION_BRIDGE_URL,
   FSB_MCP_VERSION,
 } from './version.js';
-import { getSetupSections, runInstall, runUninstall } from './install.js';
+import {
+  getSetupSections,
+  runInstall,
+  runUninstall,
+  startNativeHostAutoRefresh,
+} from './install.js';
 import {
   createProductionNativeHostCliOperations,
   inspectProductionNativeHost,
@@ -108,6 +114,12 @@ function readNumberFlag(flags: Record<string, FlagValue>, name: string, fallback
   return fallback;
 }
 
+/** The browser `status` or `doctor` should ask, when one is named. */
+function readBrowserFlag(flags: Record<string, FlagValue>): string | null {
+  const name = readStringFlag(flags, 'browser', '').trim().toLowerCase();
+  return name ? name : null;
+}
+
 function isJson(flags: Record<string, FlagValue>): boolean {
   return flags.json === true;
 }
@@ -137,6 +149,9 @@ Options:
   --watch             Continuously refresh \`status\`
   --interval <ms>     Poll interval for \`status --watch\` (default: 1000)
   --json              Emit machine-readable JSON for status or doctor
+  --browser <name>    With several browsers attached, the one \`status\` or
+                      \`doctor\` asks: a name they list (chrome-4187c196),
+                      or chrome / safari (default: where unnamed calls go)
 `);
 }
 
@@ -243,6 +258,38 @@ function formatExtensionAttachment(diagnostics: DiagnosticsSnapshot): string[] {
   ];
 }
 
+const BROWSER_REFUSAL_TEXT: Record<string, string> = {
+  extension_origin_pin_mismatch:
+    'bridge pairing is bound to another extension. Cure: npx -y fsb-mcp-server@latest pair --reset',
+  browser_limit_reached: 'too many browsers are attached',
+  another_extension_attached:
+    'another extension ID is attached, and one is served at a time. Close the browser running the other build, or disable FSB there',
+};
+
+/** Every attached browser, and any that tried to attach and was turned away. */
+function formatBrowsers(diagnostics: DiagnosticsSnapshot): string[] {
+  const topology = diagnostics.bridgeTopology;
+  const lines: string[] = [];
+  const browsers = Array.isArray(topology?.browsers) ? topology.browsers : [];
+  // One line per browser: each Chrome profile is its own, and the name at the
+  // start is what --browser, FSB_BROWSER and the `browser` argument take.
+  for (const browser of browsers) {
+    const facts = [
+      browser.extensionVersion ? `extension ${browser.extensionVersion}` : 'extension version unknown',
+      ...(typeof browser.windows === 'number'
+        ? [`${browser.windows} ${browser.windows === 1 ? 'window' : 'windows'}`]
+        : []),
+      browser.authorized ? 'paired' : 'unpaired',
+    ];
+    lines.push(`Browser ${browser.key}: ${facts.join(', ')}`);
+  }
+  for (const refusal of Array.isArray(topology?.refusedBrowsers) ? topology.refusedBrowsers : []) {
+    const who = refusal.extensionId ? `${refusal.kind} extension ${refusal.extensionId}` : refusal.kind;
+    lines.push(`Browser not attached: ${who} (${BROWSER_REFUSAL_TEXT[refusal.reason] ?? refusal.reason})`);
+  }
+  return lines;
+}
+
 function formatFieldLines(fields: Array<[string, string]>): string[] {
   return fields.map(([label, value]) => `${label}: ${value}`);
 }
@@ -268,6 +315,7 @@ export function formatStatus(diagnostics: DiagnosticsSnapshot): string {
   }
 
   lines.push(...formatExtensionAttachment(diagnostics));
+  lines.push(...formatBrowsers(diagnostics));
 
   if (diagnostics.tabsSummary) {
     lines.push(`Open tabs: ${diagnostics.tabsSummary.totalTabs}`);
@@ -298,6 +346,7 @@ export function formatWatchSnapshot(diagnostics: DiagnosticsSnapshot): string {
   }
 
   lines.push(...formatExtensionAttachment(diagnostics));
+  lines.push(...formatBrowsers(diagnostics));
 
   if (diagnostics.probeNotes && diagnostics.probeNotes.length > 0) {
     lines.push(`Note: ${diagnostics.probeNotes[0].message}`);
@@ -314,6 +363,7 @@ export function formatDoctor(diagnostics: DiagnosticsSnapshot): string {
     `Next action: ${diagnostics.nextAction}`,
     ...formatFieldLines(buildCompactStatusFields(diagnostics)),
     ...formatExtensionAttachment(diagnostics),
+    ...formatBrowsers(diagnostics),
   ];
 
   if (diagnostics.activeTab.url) {
@@ -393,9 +443,22 @@ function printSetup(): void {
 }
 
 async function runStdioServer(): Promise<void> {
-  const runtime = createRuntime();
+  // A stdio server lives only as long as its MCP client, so it gives way to
+  // the long-lived local service on DEFAULT_HTTP_PORT: it joins that
+  // service's hub as a relay, and hands the hub port over when asked.
+  const runtime = createRuntime({
+    bridge: new WebSocketBridge({ daemonHealthPort: DEFAULT_HTTP_PORT }),
+  });
   const transport = new StdioServerTransport();
   await runtime.server.connect(transport);
+
+  // Keep an installed local helper current. The check runs in a detached
+  // process that writes nothing to this server's stdio, and it starts on the
+  // next turn of the event loop so an initialize request already waiting on
+  // stdin is answered first.
+  setImmediate(() => {
+    startNativeHostAutoRefresh({ entryPath: fileURLToPath(import.meta.url) });
+  });
 
   try {
     await runtime.bridge.connect();
@@ -487,6 +550,7 @@ async function runStatus(flags: Record<string, FlagValue>): Promise<void> {
       waitForExtensionMs,
       includeConfig: true,
       includeTabs: true,
+      browser: readBrowserFlag(flags),
       onUpdate: (diagnostics) => {
         if (isJson(flags)) {
           process.stdout.write(`${JSON.stringify(diagnostics)}\n`);
@@ -505,6 +569,7 @@ async function runStatus(flags: Record<string, FlagValue>): Promise<void> {
     waitForExtensionMs,
     includeConfig: true,
     includeTabs: true,
+    browser: readBrowserFlag(flags),
   }, productionNativeHostDiagnostics);
 
   if (isJson(flags)) {
@@ -520,6 +585,7 @@ async function runDoctor(flags: Record<string, FlagValue>): Promise<void> {
     waitForExtensionMs: readNumberFlag(flags, 'timeout', 2500),
     includeConfig: true,
     includeTabs: true,
+    browser: readBrowserFlag(flags),
   }, productionNativeHostDiagnostics);
 
   if (isJson(flags)) {

@@ -1,23 +1,42 @@
 import { PLATFORMS, resolvePlatformTarget, getEntryForPlatform, CLINE_TIMEOUT_SECONDS } from './platforms.js';
 import type { PlatformConfig, PlatformTarget } from './platforms.js';
-import { installToConfig, removeFromConfig, serializeByFormat } from './config-writer.js';
-import type { ConfigResult } from './config-writer.js';
+import {
+  installToConfig,
+  isFsbConfiguredAnywhere,
+  removeFromConfig,
+  serializeByFormat,
+} from './config-writer.js';
+import type { ConfigResult, FsbClientFinding, FsbConfigurationScan } from './config-writer.js';
 import { FSB_MCP_VERSION, FSB_SERVER_NAME } from './version.js';
-import { execSync } from 'node:child_process';
+import { claudeBundleInUse, configureClaudeSkill } from './claude-skill.js';
+import { spawn } from 'node:child_process';
+import type { ChildProcess, SpawnOptions } from 'node:child_process';
+import { lstat, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { dirname, isAbsolute, join } from 'node:path';
 import {
   isNativeHostExtensionId,
 } from './native-host/constants.js';
 import {
+  compareNativeHostVersions,
   installNativeHost,
   uninstallNativeHost,
 } from './native-host-install/index.js';
-import { isNativeHostBrowser } from './native-host-install/browser.js';
+import { NATIVE_HOST_BROWSERS, isNativeHostBrowser } from './native-host-install/browser.js';
+import {
+  DELEGATION_LOG_FILENAME,
+  DELEGATION_LOG_ROTATED_FILENAME,
+} from './agent-providers/delegation-log.js';
 import { resolveNativeHostPlatformLayout } from './native-host-install/platform.js';
 import type {
+  NativeHostBrowser,
+  NativeHostEnsureOperations,
+  NativeHostEnsureRequest,
+  NativeHostEnsureResult,
   NativeHostInstallRequest,
   NativeHostInstallResult,
   NativeHostInstallTransactionDependencies,
+  NativeHostUninstallAllResult,
   NativeHostUninstallRequest,
   NativeHostUninstallResult,
 } from './native-host-install/types.js';
@@ -25,21 +44,38 @@ import type {
 /** CLI flags parsed from argv */
 export type InstallFlags = Record<string, boolean | string>;
 
-export interface NativeHostCliOperations {
+/**
+ * What the CLI needs from the native-host layer: the explicit single-browser
+ * install and uninstall, plus the ensure, uninstall-all and opt-out operations
+ * that client install and uninstall run on the user's behalf.
+ */
+export interface NativeHostCliOperations extends NativeHostEnsureOperations {
   install(request: NativeHostInstallRequest): Promise<NativeHostInstallResult>;
   uninstall(request?: NativeHostUninstallRequest): Promise<NativeHostUninstallResult>;
+}
+
+/**
+ * The facts client uninstall reads before it removes the helper. Injectable
+ * so tests never read the real home directory.
+ */
+export interface NativeHostUninstallChecks {
+  /** Every client config FSB can read, after this run's removals. */
+  scanClients(): Promise<FsbConfigurationScan>;
+  /**
+   * Agents the browser extension has run delegated work with through the
+   * helper, as the local agent service's delegation log records them (a
+   * `run_started` entry per run). Connection tests and sign-ins never count.
+   * Null when the log exists but cannot be read.
+   */
+  delegatedAgents(): Promise<readonly string[] | null>;
+  /** False only when the helper's directory is certainly not there. */
+  helperPresent(): Promise<boolean>;
 }
 
 /** Matched platform for file-based install/uninstall */
 interface MatchedPlatform {
   key: string;
   platform: PlatformConfig;
-}
-
-/** Result of Claude Code CLI delegation */
-interface ClaudeCodeResult {
-  installed: boolean;
-  skipped: boolean;
 }
 
 export interface SetupSection {
@@ -55,6 +91,8 @@ const NATIVE_HOST_UNINSTALL_USAGE =
   'Usage: fsb-mcp-server uninstall --native-host [--browser <chrome|edge|brave|chromium>]';
 const NATIVE_HOST_REFUSAL_REASONS = new Set([
   'boundary-changed',
+  'daemon-busy',
+  'daemon-unidentified',
   'foreign-state',
   'install-failed',
   'invalid-materialized-package',
@@ -62,6 +100,8 @@ const NATIVE_HOST_REFUSAL_REASONS = new Set([
   'invalid-request',
   'invalid-source-package',
   'invalid-state',
+  'lock-lost',
+  'locked',
   'network-attempted',
   'ownership-mismatch',
   'pack-failed',
@@ -72,18 +112,37 @@ const NATIVE_HOST_REFUSAL_REASONS = new Set([
   'registry-key-cleanup-failed',
   'registry-key-not-exact',
   'registry-shadow',
+  'runtime-not-exact',
   'runtime-remove-failed',
   'split-state',
   'stable-root-not-absent',
   'stage-failed',
+  'stop-request-failed',
+  'swap-failed',
   'tarball-integrity-mismatch',
   'unavailable',
   'unsupported-architecture',
   'version-mismatch',
+  'wake-in-progress',
+  'wake-lock-failed',
 ]);
+const HELPER_LABEL = "FSB's local helper (native messaging host)";
+const DOCTOR_HINT = 'Run npx -y fsb-mcp-server@latest doctor for details.';
+const NATIVE_HOST_BROWSER_LABELS: Readonly<Record<NativeHostBrowser, string>> = Object.freeze({
+  chrome: 'Chrome',
+  edge: 'Edge',
+  brave: 'Brave',
+  chromium: 'Chromium',
+});
+const BOUNDED_VERSION_PATTERN = /^\d{1,9}\.\d{1,9}\.\d{1,9}(?:-[0-9A-Za-z.-]{1,64})?$/u;
+const BOUNDED_REASON_PATTERN = /^[a-z][a-z0-9-]{0,63}$/u;
+const PROVIDER_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
+// Client install flags that leave a run "bare": with only these, install sets
+// up the helper and then prints the usage.
+const BARE_INSTALL_FLAGS = new Set(['dry-run', 'no-native-host', 'extension-id']);
 
-function expectedNativeHostLocation(): string {
-  if (!['darwin', 'linux', 'win32'].includes(process.platform)) return 'Unavailable';
+function defaultNativeHostLayout(): ReturnType<typeof resolveNativeHostPlatformLayout> | null {
+  if (!['darwin', 'linux', 'win32'].includes(process.platform)) return null;
   try {
     return resolveNativeHostPlatformLayout({
       platform: process.platform as 'darwin' | 'linux' | 'win32',
@@ -91,13 +150,43 @@ function expectedNativeHostLocation(): string {
       ...(process.platform === 'win32'
         ? { localAppData: process.env.LOCALAPPDATA }
         : {}),
-    }).manifestPath;
+    });
   } catch {
-    return 'Unavailable';
+    return null;
   }
 }
 
+function expectedNativeHostLocation(): string {
+  return defaultNativeHostLayout()?.manifestPath ?? 'Unavailable';
+}
+
+/** Where the helper's own files live, shared by every browser registration. */
+function expectedNativeHostRoot(): string {
+  return defaultNativeHostLayout()?.stableRoot ?? 'Unavailable';
+}
+
+// Compositions that only know the single-browser transactions answer the
+// ensure and uninstall-all operations as unavailable and keep no opt-out.
+const unavailableEnsureOperations: NativeHostEnsureOperations = Object.freeze({
+  ensure: async (): Promise<NativeHostEnsureResult> => Object.freeze({
+    outcome: 'unavailable',
+    reason: 'unavailable',
+    browsers: [],
+    addedBrowsers: [],
+    stableRoot: '',
+  }),
+  uninstallAll: async (): Promise<NativeHostUninstallAllResult> => Object.freeze({
+    outcome: 'unavailable',
+    reason: 'unavailable',
+    removedBrowsers: [],
+  }),
+  readOptOut: () => null,
+  writeOptOut: () => undefined,
+  clearOptOut: () => undefined,
+});
+
 const unavailableNativeHostCliOperations: NativeHostCliOperations = Object.freeze({
+  ...unavailableEnsureOperations,
   install: async (): Promise<NativeHostInstallResult> => Object.freeze({
     status: 'refused',
     reason: 'unavailable',
@@ -118,6 +207,7 @@ export function createNativeHostCliOperations(
   dependencies: NativeHostInstallTransactionDependencies,
 ): NativeHostCliOperations {
   return Object.freeze({
+    ...unavailableEnsureOperations,
     install: (request: NativeHostInstallRequest) => installNativeHost(request, dependencies),
     uninstall: (request: NativeHostUninstallRequest = {}) => {
       const browser = request.browser ?? 'chrome';
@@ -200,6 +290,15 @@ function nativeUninstallRequest(flags: InstallFlags): NativeHostUninstallRequest
   return Object.freeze({ browser: browser as NativeHostUninstallRequest['browser'] });
 }
 
+// `install --native-host --ensure [--quiet]` is the refresh a stdio server
+// starts in the background. It takes no other flag.
+function nativeEnsureFlags(flags: InstallFlags): Readonly<{ quiet: boolean }> | null {
+  const values = exactNativeFlags(flags, ['native-host', 'ensure', 'quiet']);
+  if (!values || values['native-host'] !== true || values.ensure !== true) return null;
+  if (Object.hasOwn(values, 'quiet') && values.quiet !== true) return null;
+  return Object.freeze({ quiet: values.quiet === true });
+}
+
 function rejectNativeUsage(usage: string): void {
   console.error(usage);
   process.exitCode = 1;
@@ -270,7 +369,11 @@ function exactNativeReceipt(value: unknown): Readonly<Record<string, unknown>> |
   }
 }
 
-function printNativeInstallResult(result: unknown): void {
+function boundedVersion(value: unknown): string | null {
+  return typeof value === 'string' && BOUNDED_VERSION_PATTERN.test(value) ? value : null;
+}
+
+function printNativeInstallResult(result: unknown, updatedFrom: string | null = null): void {
   const receipt = exactNativeReceipt(result);
   if (!receipt) {
     printNativeHostRefusal('unavailable', 'Unavailable');
@@ -278,6 +381,16 @@ function printNativeInstallResult(result: unknown): void {
   }
   const location = boundedNativeLocation(receipt.location);
   const origin = exactNativeOrigin(receipt.origin);
+  // A replacement can stop after the old helper is partly or wholly removed;
+  // saying nothing changed would hide that it no longer serves its browsers.
+  if (receipt.status === 'refused' && receipt.reason === 'replacement-incomplete') {
+    console.error('Native messaging host was only partly replaced: the old helper was removed in whole'
+      + ' or in part, and the new one is not installed.');
+    console.error(`Expected location: ${location}`);
+    console.error('Run the same install command again, or npx -y fsb-mcp-server@latest doctor for repair details.');
+    process.exitCode = 1;
+    return;
+  }
   if (receipt.status === 'refused') {
     printNativeHostRefusal(receipt.reason, receipt.location);
     return;
@@ -290,14 +403,19 @@ function printNativeInstallResult(result: unknown): void {
     printNativeHostRefusal('unavailable', location);
     return;
   }
-  console.log(receipt.status === 'installed'
-    ? 'Native messaging host installed.'
-    : 'Native messaging host is already installed.');
+  const version = boundedVersion(receipt.packageVersion);
+  if (updatedFrom && version) {
+    console.log(`Native messaging host updated from ${updatedFrom} to ${version}.`);
+  } else {
+    console.log(receipt.status === 'installed'
+      ? 'Native messaging host installed.'
+      : 'Native messaging host is already installed.');
+  }
   console.log(`Expected location: ${location}`);
   console.log(`Allowed origin: ${origin}`);
 }
 
-function printNativeUninstallResult(result: unknown): void {
+function printNativeUninstallResult(result: unknown, browser?: NativeHostBrowser): void {
   const receipt = exactNativeReceipt(result);
   if (!receipt) {
     printNativeHostRefusal('unavailable', 'Unavailable');
@@ -306,6 +424,16 @@ function printNativeUninstallResult(result: unknown): void {
   const location = boundedNativeLocation(receipt.location);
   if (receipt.status === 'refused') {
     printNativeHostRefusal(receipt.reason, receipt.location);
+    return;
+  }
+  // The registration went but the step after it stopped; worded like the
+  // uninstall-all case, since that browser can no longer reach the helper.
+  if (receipt.status === 'partial') {
+    console.error(`Native messaging host was only partly removed: ${stableNativeRefusalReason(receipt.reason)}`);
+    console.error(`Removed registrations: ${browser ? NATIVE_HOST_BROWSER_LABELS[browser] : 'This browser'}`);
+    console.error(`Expected location: ${location}`);
+    console.error('Run npx -y fsb-mcp-server@latest doctor for repair details.');
+    process.exitCode = 1;
     return;
   }
   if (
@@ -323,6 +451,498 @@ function printNativeUninstallResult(result: unknown): void {
     console.log('Removed: 0');
   }
   console.log(`Expected location: ${location}`);
+  // One browser's registration can go while the helper stays for the others.
+  const label = browser ? NATIVE_HOST_BROWSER_LABELS[browser] : 'This browser';
+  if (receipt.status === 'removed' && receipt.reason === 'registration-removed') {
+    console.log(`Only the ${label} registration was removed; ${HELPER_LABEL} stays installed for the other browsers.`);
+  } else if (receipt.status === 'not-installed' && typeof receipt.origin === 'string') {
+    console.log(`${label} has no registration; ${HELPER_LABEL} is still installed for other browsers.`);
+  }
+}
+
+function plainRecord(value: unknown): Readonly<Record<string, unknown>> | null {
+  try {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    if (Object.getPrototypeOf(value) !== Object.prototype) return null;
+    const fields: Record<string, unknown> = Object.create(null);
+    for (const key of Reflect.ownKeys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (typeof key !== 'string' || !descriptor || !Object.hasOwn(descriptor, 'value')) return null;
+      fields[key] = descriptor.value;
+    }
+    return fields;
+  } catch {
+    return null;
+  }
+}
+
+function boundedReason(value: unknown): string {
+  return typeof value === 'string' && BOUNDED_REASON_PATTERN.test(value) ? value : 'unavailable';
+}
+
+function browserNames(value: unknown): string | null {
+  if (!Array.isArray(value)) return null;
+  const names = NATIVE_HOST_BROWSERS
+    .filter((browser) => value.includes(browser))
+    .map((browser) => NATIVE_HOST_BROWSER_LABELS[browser]);
+  return names.length > 0 ? names.join(', ') : null;
+}
+
+function forBrowsers(value: unknown): string {
+  const names = browserNames(value);
+  return names ? ' for ' + names : '';
+}
+
+/**
+ * A browser the run meant to register beside the others but could not. The
+ * helper works for the rest, so this is a warning; the same install command
+ * plans the missing browser again.
+ */
+function printFailedRegistrations(result: Readonly<Record<string, unknown>>): void {
+  const names = browserNames(result.failedBrowsers);
+  if (!names) return;
+  console.error('\u26A0 ' + HELPER_LABEL + ' was not registered for ' + names + ': '
+    + boundedReason(result.failedReason) + '. Run the same install command again.');
+}
+
+/**
+ * One line for an ensure result. Successes go to stdout; anything that left
+ * the helper missing or stale goes to stderr as a warning. Neither changes
+ * the exit code.
+ */
+function printHelperEnsureResult(value: unknown): void {
+  const result = plainRecord(value);
+  const reason = boundedReason(result?.reason);
+  switch (result?.outcome) {
+    case 'installed':
+      console.log('\u2713 Installed ' + HELPER_LABEL + forBrowsers(result.browsers));
+      printFailedRegistrations(result);
+      return;
+    case 'refreshed': {
+      const version = boundedVersion(result.version);
+      console.log('\u2713 Updated ' + HELPER_LABEL + (version ? ' to ' + version : '') + forBrowsers(result.browsers));
+      printFailedRegistrations(result);
+      return;
+    }
+    case 'registered':
+      console.log('\u2713 Registered ' + HELPER_LABEL + forBrowsers(result.addedBrowsers));
+      printFailedRegistrations(result);
+      return;
+    case 'current':
+      console.log('\u25CB ' + HELPER_LABEL + ' is already installed' + forBrowsers(result.browsers)
+        + (result.reason === 'installed-newer' ? ' (a newer version than this package)' : ''));
+      printFailedRegistrations(result);
+      return;
+    case 'skipped-absent':
+    case 'skipped-opt-out':
+      console.log('\u25CB ' + HELPER_LABEL + ' was not changed: ' + reason);
+      return;
+    case 'deferred':
+      // `install --native-host` would record the helper as explicit and drop
+      // the extension ID and browser set this install chose, so the retry is
+      // this same command, or for an installed helper the next server start.
+      console.error('\u26A0 ' + HELPER_LABEL + ' was not updated: ' + reason + '. '
+        + (boundedVersion(result.version)
+          ? 'FSB retries this the next time an MCP client starts it, or run the same install command again'
+            + (reason === 'daemon-busy' ? ' once no delegated run is active.' : ' later.')
+          : 'Run the same install command again.'));
+      return;
+    default:
+      console.error('\u26A0 ' + HELPER_LABEL + ' was not changed: ' + reason + '. ' + DOCTOR_HINT);
+  }
+}
+
+/** An uninstall-all that removed nothing: refused, unavailable, or kept. */
+function nativeUninstallChangedNothing(value: unknown): boolean {
+  const result = plainRecord(value);
+  if (!result) return false;
+  if (result.outcome !== 'refused' && result.outcome !== 'unavailable' && result.outcome !== 'kept') return false;
+  return Array.isArray(result.removedBrowsers) && result.removedBrowsers.length === 0;
+}
+
+function printNativeUninstallAllResult(value: unknown): void {
+  const result = plainRecord(value);
+  if (result?.outcome === 'removed') {
+    console.log('Native messaging host removed.');
+    console.log('Removed registrations: ' + (browserNames(result.removedBrowsers) ?? 'none'));
+    console.log(`Expected location: ${boundedNativeLocation(expectedNativeHostRoot())}`);
+    return;
+  }
+  if (result?.outcome === 'absent') {
+    console.log('Native messaging host is not installed.');
+    console.log('Removed registrations: none');
+    console.log(`Expected location: ${boundedNativeLocation(expectedNativeHostRoot())}`);
+    return;
+  }
+  // A removal can stop after some registrations are already gone; saying
+  // nothing changed would hide that those browsers can no longer reach it.
+  const removed = browserNames(result?.removedBrowsers);
+  if (removed) {
+    console.error(`Native messaging host was only partly removed: ${stableNativeRefusalReason(result?.reason)}`);
+    console.error(`Removed registrations: ${removed}`);
+    console.error(`Expected location: ${boundedNativeLocation(expectedNativeHostRoot())}`);
+    console.error('Run npx -y fsb-mcp-server@latest doctor for repair details.');
+    process.exitCode = 1;
+    return;
+  }
+  printNativeHostRefusal(result?.reason, expectedNativeHostRoot());
+}
+
+/** The background refresh: one quiet pass that never installs. */
+async function runNativeEnsure(quiet: boolean, operations: NativeHostCliOperations): Promise<void> {
+  let result: unknown = null;
+  try {
+    result = await operations.ensure(Object.freeze({
+      mode: 'refresh-only',
+      browsers: 'auto',
+      provenance: 'auto',
+    }));
+  } catch {
+    result = null;
+  }
+  if (!quiet) printHelperEnsureResult(result);
+}
+
+/**
+ * `install --native-host`: the explicit install and repair path. It withdraws
+ * an earlier opt-out, and when this package owns an older helper it refreshes
+ * that helper in place instead of refusing. A newer helper is never replaced.
+ */
+async function runExplicitNativeInstall(
+  request: NativeHostInstallRequest,
+  operations: NativeHostCliOperations,
+): Promise<void> {
+  try {
+    operations.clearOptOut();
+  } catch {
+    // The install transaction withdraws the opt-out again under its lock.
+  }
+  let first: unknown;
+  try {
+    first = await operations.install(request);
+  } catch {
+    printNativeHostRefusal('unavailable', expectedNativeHostLocation());
+    return;
+  }
+  const receipt = exactNativeReceipt(first);
+  const installedVersion = receipt?.status === 'refused' && receipt.reason === 'version-mismatch'
+    ? boundedVersion(receipt.packageVersion)
+    : null;
+  const order = installedVersion ? compareNativeHostVersions(installedVersion, FSB_MCP_VERSION) : null;
+  if (!receipt || !installedVersion || order === null || order >= 0) {
+    printNativeInstallResult(first);
+    return;
+  }
+  const ensureRequest: NativeHostEnsureRequest = Object.freeze({
+    mode: 'install',
+    browsers: Object.freeze([request.browser ?? 'chrome']) as NativeHostBrowser[],
+    ...(request.extensionId ? { extensionId: request.extensionId } : {}),
+    provenance: 'explicit',
+  });
+  let ensured: Readonly<Record<string, unknown>> | null = null;
+  try {
+    ensured = plainRecord(await operations.ensure(ensureRequest));
+  } catch {
+    ensured = null;
+  }
+  const outcome = ensured?.outcome;
+  if (outcome !== 'refreshed' && outcome !== 'registered' && outcome !== 'current') {
+    printNativeHostRefusal(ensured?.reason, receipt.location);
+    return;
+  }
+  let second: unknown;
+  try {
+    second = await operations.install(request);
+  } catch {
+    printNativeHostRefusal('unavailable', receipt.location);
+    return;
+  }
+  printNativeInstallResult(second, outcome === 'refreshed' ? installedVersion : null);
+}
+
+/** The helper step every client install ends with. */
+async function runInstallHelperStep(
+  flags: InstallFlags,
+  operations: NativeHostCliOperations,
+): Promise<void> {
+  if (flags['dry-run'] === true) {
+    console.log('[DRY RUN] ' + HELPER_LABEL);
+    if (flags['no-native-host'] === true) {
+      console.log('  Would skip it and pause its automatic refresh (--no-native-host)');
+      return;
+    }
+    console.log('  Would install or refresh it for each browser with FSB installed (Chrome when none is found)');
+    console.log('  Files: ' + boundedNativeLocation(expectedNativeHostRoot()));
+    return;
+  }
+  if (flags['no-native-host'] === true) {
+    try {
+      operations.writeOptOut('install-no-native-host');
+    } catch {
+      // A refresh still only updates a helper that is already installed.
+    }
+    console.log('\u25CB Skipped ' + HELPER_LABEL
+      + ': --no-native-host was given. It is not set up or refreshed until you run install without that flag.');
+    return;
+  }
+  const extensionId = flags['extension-id'];
+  if (
+    extensionId !== undefined
+    && (typeof extensionId !== 'string' || !isNativeHostExtensionId(extensionId))
+  ) {
+    console.error('\u26A0 ' + HELPER_LABEL + ' was not set up: --extension-id must be the 32 lowercase'
+      + ' a-p characters shown on the browser\'s extensions page.');
+    return;
+  }
+  try {
+    operations.clearOptOut();
+  } catch {
+    // The ensure transaction withdraws the opt-out again under its lock.
+  }
+  let result: unknown = null;
+  try {
+    result = await operations.ensure(Object.freeze({
+      mode: 'install',
+      browsers: 'auto',
+      ...(typeof extensionId === 'string' ? { extensionId } : {}),
+      provenance: 'auto',
+    }));
+  } catch {
+    result = null;
+  }
+  printHelperEnsureResult(result);
+}
+
+function describeFindings(findings: readonly FsbClientFinding[]): string {
+  const labels: string[] = [];
+  for (const finding of findings) {
+    const label = finding.state === 'unreadable'
+      ? finding.label + ' (config could not be read)'
+      : finding.label;
+    if (!labels.includes(label)) labels.push(label);
+  }
+  return labels.join(', ');
+}
+
+// The log rotates at about 1 MiB; anything far past that is not the log.
+const DELEGATION_LOG_SCAN_MAX_BYTES = 8 * 1024 * 1024;
+
+/**
+ * The agent providers that have started a delegated run through the local
+ * agent service, read from its delegation log and the one rotated copy. The
+ * extension reaches that service only through the helper, so any such run
+ * means the extension still needs it. A connection test or sign-in writes no
+ * `run_started` entry and so never counts.
+ */
+async function delegatedAgentsInLog(homeDirectory: string): Promise<readonly string[] | null> {
+  const root = join(homeDirectory, '.fsb', 'agent-runtime');
+  const agents = new Set<string>();
+  let unreadable = false;
+  for (const name of [DELEGATION_LOG_FILENAME, DELEGATION_LOG_ROTATED_FILENAME]) {
+    let text: string;
+    try {
+      const fact = await lstat(join(root, name));
+      if (!fact.isFile() || fact.size > DELEGATION_LOG_SCAN_MAX_BYTES) {
+        unreadable = true;
+        continue;
+      }
+      text = await readFile(join(root, name), 'utf8');
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException)?.code;
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') unreadable = true;
+      continue;
+    }
+    for (const line of text.split('\n')) {
+      if (!line.includes('run_started')) continue;
+      try {
+        const record = JSON.parse(line) as { event?: unknown; adapterId?: unknown };
+        if (record?.event !== 'run_started') continue;
+        agents.add(typeof record.adapterId === 'string' && PROVIDER_NAME_PATTERN.test(record.adapterId)
+          ? record.adapterId
+          : 'an agent');
+      } catch {
+        // A torn line is skipped; the other lines still count.
+      }
+    }
+  }
+  if (agents.size === 0 && unreadable) return null;
+  return [...agents].sort();
+}
+
+async function nativeHostDirectoryPresent(): Promise<boolean> {
+  const root = defaultNativeHostLayout()?.stableRoot;
+  if (!root) return true;
+  try {
+    await lstat(root);
+    return true;
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code;
+    return code !== 'ENOENT' && code !== 'ENOTDIR';
+  }
+}
+
+const productionUninstallChecks: NativeHostUninstallChecks = Object.freeze({
+  scanClients: () => isFsbConfiguredAnywhere(),
+  delegatedAgents: () => delegatedAgentsInLog(homedir()),
+  helperPresent: () => nativeHostDirectoryPresent(),
+});
+
+/**
+ * The helper step client uninstall ends with. The helper goes only when no
+ * client config still names FSB (skipped for --all), the extension has never
+ * run a delegated agent through it, and `install` rather than
+ * `install --native-host` set it up. `--all` also pauses the automatic
+ * refresh, whatever happens to the helper.
+ */
+async function runUninstallHelperStep(
+  flags: InstallFlags,
+  isAll: boolean,
+  operations: NativeHostCliOperations,
+  checks: NativeHostUninstallChecks,
+): Promise<void> {
+  if (flags['dry-run'] === true) {
+    console.log('[DRY RUN] ' + HELPER_LABEL);
+    console.log(isAll
+      ? '  Would remove it if install set it up and the extension has not run a delegated agent through it, and pause its automatic refresh'
+      : '  Would remove it if install set it up, no other client uses FSB, and the extension has not run a delegated agent through it');
+    return;
+  }
+  if (isAll) {
+    try {
+      operations.writeOptOut('uninstall-all');
+    } catch {
+      // A refresh still only updates a helper that is already installed.
+    }
+  }
+  const reasons: string[] = [];
+  let unchecked: readonly string[] = [];
+  if (isAll) {
+    try {
+      if (claudeBundleInUse(process.env)) reasons.push('a Claude Code plugin still supplies FSB');
+    } catch {
+      reasons.push('the Claude Code plugin configuration could not be read');
+    }
+  }
+  if (!isAll) {
+    let scan: FsbConfigurationScan | null = null;
+    try {
+      scan = await checks.scanClients();
+    } catch {
+      scan = null;
+    }
+    if (!scan) {
+      reasons.push('the other client configs could not be checked');
+    } else {
+      unchecked = Array.isArray(scan.unchecked) ? scan.unchecked : [];
+      if (scan.configured) {
+        reasons.push('FSB is still configured in ' + (describeFindings(scan.findings ?? []) || 'another client'));
+      }
+    }
+  }
+  let agents: readonly string[] | null = null;
+  try {
+    agents = await checks.delegatedAgents();
+  } catch {
+    agents = null;
+  }
+  if (agents === null) {
+    reasons.push('the delegation log in ~/.fsb/agent-runtime could not be read');
+  } else if (agents.length > 0) {
+    const names = agents.filter((name) => PROVIDER_NAME_PATTERN.test(name));
+    reasons.push('the browser extension has run delegated agents through it'
+      + (names.length > 0 ? ' (' + names.join(', ') + ')' : ''));
+  }
+  if (reasons.length > 0) {
+    let present = true;
+    try {
+      present = await checks.helperPresent();
+    } catch {
+      present = true;
+    }
+    // Nothing to keep: say nothing, as when no reason applies and no helper exists.
+    if (!present) return;
+    console.log('\u25CB ' + HELPER_LABEL + ' was not removed: ' + reasons.join('; ')
+      + '. To remove it anyway, run npx -y fsb-mcp-server@latest uninstall --native-host');
+    return;
+  }
+  let result: Readonly<Record<string, unknown>> | null = null;
+  try {
+    result = plainRecord(await operations.uninstallAll(Object.freeze({ onlyProvenance: 'auto' })));
+  } catch {
+    result = null;
+  }
+  switch (result?.outcome) {
+    case 'removed': {
+      const names = browserNames(result.removedBrowsers);
+      console.log('\u2713 Removed ' + HELPER_LABEL + (names ? ' from ' + names : ''));
+      if (unchecked.length > 0) {
+        console.log('  Not checked, because they are set up by hand: ' + unchecked.join(', '));
+      }
+      return;
+    }
+    case 'absent':
+      return;
+    case 'kept':
+      console.log('\u25CB Kept ' + HELPER_LABEL + ': install --native-host set it up. Remove it with'
+        + ' npx -y fsb-mcp-server@latest uninstall --native-host');
+      return;
+    default: {
+      const removed = browserNames(result?.removedBrowsers);
+      console.error('\u26A0 ' + HELPER_LABEL
+        + (removed ? ' was only partly removed: ' : ' was not removed: ') + boundedReason(result?.reason) + '. '
+        + (removed ? 'Removed registrations: ' + removed + '. ' : '') + DOCTOR_HINT);
+    }
+  }
+}
+
+/** What a stdio server needs to start the background helper refresh. */
+export interface NativeHostAutoRefreshOptions {
+  /** Absolute path of the running build/index.js. */
+  entryPath: string;
+  environment?: Readonly<Record<string, string | undefined>>;
+  execPath?: string;
+  spawnChild?: (
+    command: string,
+    args: string[],
+    options: SpawnOptions,
+  ) => Pick<ChildProcess, 'on' | 'unref'>;
+}
+
+/**
+ * True when the package root (the directory above build/) sits inside a
+ * node_modules directory, as it does for npx, global and project installs.
+ * A source checkout, or the helper's own staged copy, is never under one.
+ */
+function runsFromInstalledPackage(entryPath: string): boolean {
+  if (typeof entryPath !== 'string' || !isAbsolute(entryPath)) return false;
+  return dirname(dirname(entryPath)).split(/[\\/]+/u).includes('node_modules');
+}
+
+/**
+ * Starts `install --native-host --ensure --quiet` in a detached process that
+ * outlives the client, writes nothing to this server's stdio, and only
+ * refreshes a helper that is already installed. Skipped when
+ * FSB_NATIVE_HOST_AUTO=0 or when the server runs from a source checkout, so a
+ * development build never replaces the real helper.
+ * @returns True when the refresh process was started
+ */
+export function startNativeHostAutoRefresh(options: NativeHostAutoRefreshOptions): boolean {
+  const environment = options.environment ?? process.env;
+  if (environment.FSB_NATIVE_HOST_AUTO === '0') return false;
+  if (!runsFromInstalledPackage(options.entryPath)) return false;
+  try {
+    const child = (options.spawnChild ?? spawn)(
+      options.execPath ?? process.execPath,
+      [options.entryPath, 'install', '--native-host', '--ensure', '--quiet'],
+      { detached: true, stdio: 'ignore', windowsHide: true },
+    );
+    // A spawn failure must never reach the server as an unhandled error.
+    child.on('error', () => undefined);
+    child.unref();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function getClaudeCodeInstallCommand(): string {
@@ -332,7 +952,7 @@ export function getClaudeCodeInstallCommand(): string {
 export function getInstallNextStep(platformKey: string, variant: string | null = null): string | null {
   switch (platformKey) {
     case 'claude-code':
-      return 'Already active after add. If tools do not appear, run doctor and status --watch before retrying.';
+      return 'Reload Claude Code with /reload-plugins or start a new session, then check /mcp.';
     case 'claude-desktop':
       return 'Restart Claude Desktop after editing the MCP config.';
     case 'cursor':
@@ -455,7 +1075,10 @@ export function getSetupSections(httpEndpoint: string, cursorDeeplink: string): 
     {
       title: 'Claude Code',
       lines: [
-        'User-scoped install:',
+        'Skill and browser tools:',
+        '  claude plugin install fsb --marketplace fullselfbrowsing/FSB',
+        '  npx -y fsb-mcp-server@latest install --claude-code',
+        'Standalone user-scoped server:',
         '  ' + getClaudeCodeInstallCommand(),
         'Next step:',
         '  ' + getInstallNextStep('claude-code'),
@@ -731,14 +1354,9 @@ export function getSetupSections(httpEndpoint: string, cursorDeeplink: string): 
     {
       title: 'OpenClaw',
       lines: [
-        'Canonical install: load the FSB skill from skills/fsb/ in this repo.',
-        '  The skill runs the doctor flow, prints the OpenClaw stdio config block,',
-        '  and offers consent-gated install for other detected MCP hosts.',
-        'Status of the --openclaw install flag: still manual / unsupported.',
-        'Why:',
-        '  OpenClaw MCP config schema is unstable across builds; the skill prints',
-        '  and asks the user to paste, never auto-writes the OpenClaw config.',
-        'Manual stdio fallback (if you cannot use the skill):',
+        'The FSB Agent Skill includes manual setup and browser workflows for MCP hosts.',
+        'Automatic OpenClaw configuration is unsupported. Add this stdio server',
+        'in the format your OpenClaw build supports, then reload the client:',
         '  ' + STDIO_COMMAND,
       ],
     },
@@ -889,6 +1507,9 @@ function printInstallUsage(): void {
   console.log('  --all               Install to all detected platforms');
   console.log('  --list              Show all platforms with detection status');
   console.log('  --dry-run           Preview changes without modifying files');
+  console.log('  --no-skill          Configure Claude Code with the standalone MCP server');
+  console.log('  --no-native-host    Skip FSB\'s local helper');
+  console.log('  --extension-id <id> Extension ID the local helper allows (unpacked builds)');
 }
 
 /**
@@ -932,33 +1553,13 @@ function printDryRunPreview(target: PlatformTarget, entry: Record<string, unknow
   }
 }
 
-/**
- * Handle Claude Code install via CLI delegation.
- * Shells out to `claude mcp add` with --scope user (FSB is user-global).
- * Falls back to printing the manual command if the CLI is not found.
- *
- * @param dryRun - If true, only print the command without executing
- * @returns Result indicating whether install succeeded or was skipped
- */
-function handleClaudeCodeInstall(dryRun: boolean): ClaudeCodeResult {
-  const cmd: string = getClaudeCodeInstallCommand();
-  if (dryRun) {
-    console.log('[DRY RUN] Claude Code');
-    console.log('  Command: ' + cmd);
-    return { installed: false, skipped: false };
-  }
+function configureClaude(action: 'install' | 'uninstall', flags: InstallFlags): boolean {
   try {
-    execSync(cmd, { stdio: 'pipe', encoding: 'utf-8' });
-    console.log('\u2713 Added to Claude Code');
-    return { installed: true, skipped: false };
-  } catch (err) {
-    const execErr = err as { stdout?: string; stderr?: string };
-    if (execErr.stdout?.includes('already exists') || execErr.stderr?.includes('already exists')) {
-      console.log('\u25CB Claude Code already configured');
-      return { installed: false, skipped: true };
-    }
-    console.log('\u25CB Claude CLI not found \u2014 run manually: ' + getClaudeCodeInstallCommand());
-    return { installed: false, skipped: false };
+    return configureClaudeSkill(action, flags['dry-run'] === true, flags['no-skill'] === true);
+  } catch (error) {
+    console.error('Claude Code: ' + (error instanceof Error ? error.message : String(error)));
+    process.exitCode = 1;
+    return false;
   }
 }
 
@@ -973,6 +1574,8 @@ function getTargetPlatform(target: PlatformTarget): PlatformConfig {
  * Install FSB into one or more platform config files.
  * Iterates matched platforms, resolves config paths, and calls installToConfig.
  * Platform-specific entry shapes are handled by getEntryForPlatform().
+ * Every run that writes a client config, and a bare `install`, then sets up
+ * or refreshes FSB's local helper once (skipped with --no-native-host).
  *
  * @param flags - Parsed CLI flags (platform keys mapped to boolean)
  */
@@ -981,16 +1584,21 @@ export async function runInstall(
   nativeHostOperations: NativeHostCliOperations = unavailableNativeHostCliOperations,
 ): Promise<void> {
   if (nativeHostTargetRequested(flags)) {
+    if (flags && typeof flags === 'object' && Object.hasOwn(flags, 'ensure')) {
+      const ensureFlags = nativeEnsureFlags(flags);
+      if (!ensureFlags) {
+        rejectNativeUsage(NATIVE_HOST_INSTALL_USAGE);
+        return;
+      }
+      await runNativeEnsure(ensureFlags.quiet, nativeHostOperations);
+      return;
+    }
     const request = nativeInstallRequest(flags);
     if (!request) {
       rejectNativeUsage(NATIVE_HOST_INSTALL_USAGE);
       return;
     }
-    try {
-      printNativeInstallResult(await nativeHostOperations.install(request));
-    } catch {
-      printNativeHostRefusal('unavailable', expectedNativeHostLocation());
-    }
+    await runExplicitNativeInstall(request, nativeHostOperations);
     return;
   }
 
@@ -1014,19 +1622,12 @@ export async function runInstall(
   let successCount = 0;
   let totalCount = 0;
 
-  // Claude Code: CLI delegation (mirrors uninstall pattern)
   if (flags['claude-code'] === true) {
-    const ccResult: ClaudeCodeResult = handleClaudeCodeInstall(flags['dry-run'] === true);
     totalCount++;
-    if (ccResult.installed || flags['dry-run'] === true) {
+    if (configureClaude('install', flags)) {
       successCount++;
-    }
-    if (!isAll && flags['dry-run'] !== true && (ccResult.installed || ccResult.skipped)) {
-      const nextStep = getInstallNextStep('claude-code');
-      if (nextStep) {
-        console.log('  Next step: ' + nextStep);
-      }
-    }
+      if (!isAll && !flags['dry-run']) console.log('  Next step: ' + getInstallNextStep('claude-code'));
+    } else if (!isAll) process.exitCode = 1;
   }
 
   // Instructions-only platforms: print setup guidance
@@ -1039,6 +1640,12 @@ export async function runInstall(
   const matched: MatchedPlatform[] = getMatchedPlatforms(flags);
 
   if (matched.length === 0 && !flags['claude-code'] && instructionsPlatforms.length === 0) {
+    // A bare install sets up the helper, then shows how to add a client. A
+    // mistyped or retired client flag only shows the usage.
+    if (Object.keys(flags).every((key) => BARE_INSTALL_FLAGS.has(key))) {
+      await runInstallHelperStep(flags, nativeHostOperations);
+      console.log('');
+    }
     printInstallUsage();
     return;
   }
@@ -1095,6 +1702,11 @@ export async function runInstall(
     console.log('');
     console.log(verb + ' ' + successCount + ' of ' + Object.keys(PLATFORMS).length + ' platforms');
   }
+
+  // Runs that only print setup steps write no config, so they leave the helper alone.
+  if (matched.length > 0 || flags['claude-code'] === true) {
+    await runInstallHelperStep(flags, nativeHostOperations);
+  }
 }
 
 /**
@@ -1102,12 +1714,14 @@ export async function runInstall(
  * Claude Code uses CLI delegation via execSync (UNINST-05).
  * File-based platforms use removeFromConfig.
  * Instructions-only platforms print manual removal guidance.
+ * Afterwards FSB's local helper is removed when nothing needs it any more.
  *
  * @param flags - Parsed CLI flags (platform keys mapped to boolean)
  */
 export async function runUninstall(
   flags: InstallFlags,
   nativeHostOperations: NativeHostCliOperations = unavailableNativeHostCliOperations,
+  uninstallChecks: NativeHostUninstallChecks = productionUninstallChecks,
 ): Promise<void> {
   if (nativeHostTargetRequested(flags)) {
     const request = nativeUninstallRequest(flags);
@@ -1115,11 +1729,48 @@ export async function runUninstall(
       rejectNativeUsage(NATIVE_HOST_UNINSTALL_USAGE);
       return;
     }
-    try {
-      printNativeUninstallResult(await nativeHostOperations.uninstall(request));
-    } catch {
-      printNativeHostRefusal('unavailable', expectedNativeHostLocation());
+    if (request.browser) {
+      // One browser's registration; the helper's files go with the last one.
+      try {
+        printNativeUninstallResult(await nativeHostOperations.uninstall(request), request.browser);
+      } catch {
+        printNativeHostRefusal('unavailable', expectedNativeHostLocation());
+      }
+      return;
     }
+    // Every registration and the helper's files, however they were installed.
+    // The opt-out is written first, so no automatic refresh races the removal.
+    // A removal refused before it changed anything withdraws the opt-out it
+    // wrote, so the helper it kept goes on updating at server start; an
+    // opt-out that was there before stays.
+    let optedOutBefore = true;
+    try {
+      optedOutBefore = nativeHostOperations.readOptOut() !== null;
+    } catch {
+      // Unreadable: keep whatever is there.
+    }
+    let wroteOptOut = false;
+    try {
+      nativeHostOperations.writeOptOut('uninstall-native-host');
+      wroteOptOut = true;
+    } catch {
+      // A refresh never recreates a helper that is gone.
+    }
+    let removal: NativeHostUninstallAllResult;
+    try {
+      removal = await nativeHostOperations.uninstallAll(Object.freeze({}));
+    } catch {
+      printNativeHostRefusal('unavailable', expectedNativeHostRoot());
+      return;
+    }
+    if (wroteOptOut && !optedOutBefore && nativeUninstallChangedNothing(removal)) {
+      try {
+        nativeHostOperations.clearOptOut();
+      } catch {
+        // The opt-out stays; a later install withdraws it.
+      }
+    }
+    printNativeUninstallAllResult(removal);
     return;
   }
 
@@ -1137,28 +1788,10 @@ export async function runUninstall(
   let successCount = 0;
   let totalCount = 0;
 
-  // Special case: Claude Code uninstall via CLI delegation (UNINST-05)
   if (flags['claude-code'] === true) {
-    if (flags['dry-run'] === true) {
-      console.log('[DRY RUN] Claude Code');
-      console.log('  Command: claude mcp remove ' + FSB_SERVER_NAME);
-      totalCount++;
-      successCount++;
-    } else {
-      try {
-        execSync('claude mcp remove ' + FSB_SERVER_NAME, { stdio: 'pipe', encoding: 'utf-8' });
-        console.log('\u2713 Removed FSB from Claude Code');
-        totalCount++;
-        successCount++;
-      } catch {
-        if (isAll) {
-          console.log('\u25CB Skipped Claude Code (CLI not found)');
-        } else {
-          console.log('\u25CB Claude Code: run manually: claude mcp remove ' + FSB_SERVER_NAME);
-        }
-        totalCount++;
-      }
-    }
+    totalCount++;
+    if (configureClaude('uninstall', flags)) successCount++;
+    else if (!isAll) process.exitCode = 1;
   }
 
   // Instructions-only platforms: print manual removal message
@@ -1217,5 +1850,9 @@ export async function runUninstall(
     const verb: string = flags['dry-run'] === true ? 'Would remove from' : 'Removed from';
     console.log('');
     console.log(verb + ' ' + successCount + ' of ' + Object.keys(PLATFORMS).length + ' platforms');
+  }
+
+  if (matched.length > 0 || flags['claude-code'] === true) {
+    await runUninstallHelperStep(flags, isAll, nativeHostOperations, uninstallChecks);
   }
 }

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title data-i18n="copy_26b2f925d8">FSB - Side Panel</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" integrity="sha512-Kc323vGBEqzTmouAECnVceyQqyqdsSiqLQISBL29aUW4U/M7pSPA/gEUZQqv1cwx4OnYxTxve5UMg5GT6L4JJg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="../assets/vendor/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="../shared/fsb-ui-core.css">
   <link rel="stylesheet" href="sidepanel.css">
   <link rel="stylesheet" href="markdown.css">
@@ -134,28 +134,10 @@
     </div>
 
     <!-- Payment fill confirmation overlay -->
-    <div id="paymentFillConfirmOverlay" class="payment-fill-confirm-overlay hidden">
-      <div class="payment-fill-confirm-card">
-        <div class="payment-fill-confirm-header">
-          <i class="fas fa-shield-halved"></i>
-          <span data-i18n="shell_confirm_payment">Confirm Payment Fill</span>
-        </div>
-        <div class="payment-fill-confirm-body">
-          <div class="payment-fill-confirm-detail">
-            <span class="payment-fill-confirm-brand" id="pfcBrand"></span>
-            <span class="payment-fill-confirm-last4" id="pfcLast4"></span>
-          </div>
-          <div class="payment-fill-confirm-domain" id="pfcDomain"></div>
-          <p class="payment-fill-confirm-note" data-i18n="shell_payment_note">Card details will be filled into the form fields. FSB will not submit the payment.</p>
-        </div>
-        <div class="payment-fill-confirm-actions">
-          <button class="payment-fill-confirm-btn allow" id="pfcAllow" data-i18n="shell_allow">Allow</button>
-          <button class="payment-fill-confirm-btn deny" id="pfcDeny" data-i18n="shell_deny">Deny</button>
-        </div>
-      </div>
-    </div>
   </div>
   
+  <!-- Load platform capabilities before the UI initializes. -->
+  <script src="../utils/platform-adapter.js"></script>
   <script src="../lib/marked.min.js"></script>
   <script src="../lib/purify.min.js"></script>
   <script src="../lib/mermaid.min.js"></script>
@@ -172,6 +154,7 @@
   <script src="speech-to-text.js"></script>
   <script src="../utils/ui-locale.js"></script>
   <script src="../utils/copy-exact.js"></script>
+  <script src="pin-input.js"></script>
   <script src="sidepanel.js"></script>
 </body>
 </html>

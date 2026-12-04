@@ -98,6 +98,51 @@ check('discloses PhantomStream media-by-reference fetch behavior',
     /fail-closed fetch policy/.test(html),
   'PhantomStream media-by-reference disclosure missing');
 
+// Remote Dashboard, remote control and live preview ended with v0.9.95. The
+// section keeps its disclosures as a record of how the feature worked, so it
+// must open with a paragraph that says so, ahead of the description itself.
+{
+  const retired = (html.match(/<p i18n="@@privacy\.section\.phantomStream\.retired">([\s\S]*?)<\/p>/) || [])[1] || '';
+  check('PhantomStream section opens with the retirement paragraph',
+    Boolean(retired) &&
+      html.indexOf('@@privacy.section.phantomStream.title') < html.indexOf('@@privacy.section.phantomStream.retired') &&
+      html.indexOf('@@privacy.section.phantomStream.retired') < html.indexOf('@@privacy.section.phantomStream.body'),
+    'retirement paragraph missing or not placed between the section title and its body');
+  check('retirement paragraph names v0.9.95 as the last version with the feature',
+    /Retired after .*v0\.9\.95/.test(retired) && /last version of .*FSB.* with .*Remote Dashboard.*, remote control, and live preview/.test(retired),
+    'retirement paragraph no longer says which version was the last one');
+  check('retirement paragraph says newer versions stay off the relay and clear the pairing',
+    /never open the relay connection/.test(retired) && /delete the stored hash key and server address/.test(retired),
+    'retirement paragraph no longer describes what newer versions do');
+  check('retirement paragraph says the server only answers older installs\' pings and stores nothing',
+    /keepalive pings/.test(retired) && /discards everything else they send without storing it/.test(retired),
+    'retirement paragraph no longer describes what the server does with older installs');
+}
+for (const phrase of [
+  'remote control now handled by the Sync tab',
+  'only contacted when you pair a Sync session',
+  'You must explicitly enable it in Options',
+  'If you pair <span',
+  'a relay server facilitates communication',
+]) {
+  check(`no present-tense claim about the retired relay: "${phrase}"`,
+    !html.includes(phrase),
+    'current builds have no Sync tab, pairing or server sync; word this for v0.9.95 and earlier');
+}
+// From v0.9.31 through v0.9.95 the service worker registered a key and opened
+// the relay socket at every browser start, paired or not, so the Background
+// Agents section must not say the relay was only reached after pairing.
+{
+  const deprecated = (html.match(/<p i18n="@@privacy\.section\.bgAgents\.deprecated">([\s\S]*?)<\/p>/) || [])[1] || '';
+  check('Background Agents section does not claim the relay was only contacted after pairing',
+    !/only contacted when you paired/.test(html),
+    'builds from v0.9.31 through v0.9.95 connected to the relay whether or not a Sync session was paired');
+  check('Background Agents section says v0.9.31 through v0.9.95 connected at every browser start',
+    /From <span[^>]*>v0\.9\.31<\/span> through <span[^>]*>v0\.9\.95<\/span>/.test(deprecated) &&
+      /connected to it at every browser start, whether or not you paired a Sync session/.test(deprecated),
+    'bgAgents.deprecated no longer describes the unconditional relay connection');
+}
+
 // =============================================================================
 // 2. Five collected fields enumerated.
 // =============================================================================
@@ -232,6 +277,283 @@ for (const id of REQUIRED_IDS) {
   check('privacy page emits page-level structured data',
     componentTs.includes("this.pageJsonLd.set('privacy-page'") && componentTs.includes('dateModified: PRIVACY_LAST_UPDATED'),
     'WebPage JSON-LD with dateModified missing');
+}
+
+// =============================================================================
+// 7. The September 29, 2026 policy is the first Policy History entry. The
+//    "september" id already holds the September 28 text, so this entry uses
+//    "september29". Its body is one i18n unit, so it must not nest markers.
+// =============================================================================
+const SEP29_SUMMARY = '@@privacy.archive.september29.summary';
+const SEP29_BODY = '@@privacy.archive.september29.body';
+const SEP28_SUMMARY = '@@privacy.archive.september.summary';
+check('archive has the September 29 summary unit',
+  archiveHtml.includes(SEP29_SUMMARY),
+  `${SEP29_SUMMARY} missing from the archive`);
+check('archive has the September 29 body unit',
+  archiveHtml.includes(SEP29_BODY),
+  `${SEP29_BODY} missing from the archive`);
+check('the September 29 entry is the first Policy History entry',
+  archiveHtml.indexOf('<details class="policy-version">') === 0 &&
+    archiveHtml.indexOf(SEP29_SUMMARY) >= 0 &&
+    archiveHtml.indexOf(SEP28_SUMMARY) > archiveHtml.indexOf(SEP29_BODY) &&
+    archiveHtml.indexOf('<details class="policy-version">', 1) > archiveHtml.indexOf(SEP29_BODY),
+  'the september29 entry must open the archive, ahead of the september entry');
+const sep29Start = archiveHtml.indexOf(SEP29_BODY);
+const sep29End = archiveHtml.indexOf('</details>', sep29Start);
+const sep29Body = sep29Start >= 0 && sep29End > sep29Start ? archiveHtml.slice(sep29Start, sep29End) : '';
+check('the September 29 archive note names September 29, 2026',
+  /<p class="archive-note">[^<]*September 29, 2026[^<]*<\/p>/.test(sep29Body),
+  'archive note must say the text stood from September 29, 2026');
+check('the September 29 archive note names the November 30, 2026 update that replaced it',
+  /<p class="archive-note">[^<]*before the November 30, 2026 update\.<\/p>/.test(sep29Body),
+  'the archive note must name the update that followed the archived text');
+check('the September 29 archive keeps the earlier native-host registration sentence',
+  sep29Body.includes('is registered only by an explicit action you take, by running <code [attr.translate]="\'no\'">fsb-mcp-server install --native-host</code>'),
+  'the archived body must hold the September 29 wording of the registration bullet');
+check('the September 29 archive carries no nested i18n markers',
+  !/\si18n="/.test(sep29Body.slice(sep29Body.indexOf('>') + 1)),
+  'archive bodies are one unit; nested i18n attributes break extraction');
+
+// =============================================================================
+// 8. The live registration bullet: the host is registered only by running
+//    fsb-mcp-server install, the local server never registers it, the
+//    extension cannot install it, and each registration names one origin.
+// =============================================================================
+{
+  const li1 = (html.match(/<li i18n="@@privacy\.section\.localService\.li\.1">([\s\S]*?)<\/li>/) || [])[1] || '';
+  const text = li1.replace(/<[^>]+>/g, '');
+  check('registration bullet found', Boolean(li1), 'privacy.section.localService.li.1 missing');
+  check('registration happens only when the user runs fsb-mcp-server install',
+    /registered only when you run fsb-mcp-server install\b/.test(text),
+    'the bullet must tie registration to running the install command');
+  check('the local server only refreshes an already registered host',
+    /only refreshes a host you have already registered and never registers one/.test(text),
+    'the bullet must say server start never registers the host');
+  check('the extension cannot install the host',
+    text.includes('The extension cannot install it'),
+    'the bullet must say the extension cannot install the host');
+  check('each registration names one permitted extension origin, in browsers where FSB is installed',
+    text.includes('each registration names one permitted extension origin') &&
+      /in each browser where FSB is installed/.test(text),
+    'the bullet must keep the one-origin and per-browser statements');
+  check('the bullet names the opt-out and removal commands',
+    text.includes('--no-native-host') && text.includes('fsb-mcp-server uninstall --native-host'),
+    'the bullet must say how to skip and how to remove the host');
+}
+
+// =============================================================================
+// 9. Logins, one-time codes and cards live in FSB's own vault: a KeePass
+//    database (KDBX 4) inside the extension, on this device, locked with a
+//    PIN. The policy says where it is kept, how it is locked, what leaves it
+//    (only the metadata agents see), how export, import and the conversion
+//    of the old vault work, what the read guard covers and what it does not,
+//    and that FSB approves every card fill. Nothing may still describe the
+//    password manager connection this vault replaced; its name is kept out
+//    of the page and of every catalog by tests/vault-no-onepassword.test.js.
+// =============================================================================
+{
+  const unit = (id) => ((html.match(new RegExp(`i18n="@@privacy\\.section\\.${id.replace(/\./g, '\\.')}">([\\s\\S]*?)</(?:li|p|h2)>`)) || [])[1] || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ');
+  check('the Your FSB Vault section has its stable anchor',
+    /<h2 data-depth-anchor="\d+" id="vault" i18n="@@privacy\.section\.vault\.title">Your <span[^>]*>FSB<\/span> Vault<\/h2>/.test(html),
+    'the vault section needs id="vault" on its heading');
+  const vaultIds = [...html.matchAll(/i18n="@@privacy\.section\.(vault\.[a-z0-9.]+)"/g)].map((m) => m[1]);
+  check('the vault section is built from vault.* units: title, body and its list',
+    vaultIds[0] === 'vault.title' && vaultIds[1] === 'vault.body' &&
+      vaultIds.slice(2).every((id, i) => id === `vault.li.${i + 1}`) && vaultIds.length >= 8,
+    `vault units in order: ${vaultIds.join(', ')}`);
+  check('the Data Storage bullet points readers to the vault section',
+    unit('dataStorage.li.2').includes('one encrypted vault on this device, described under Your FSB Vault below'),
+    'dataStorage.li.2 should name the vault section');
+  check('every section heading keeps its rail position in order',
+    [...html.matchAll(/<h2 data-depth-anchor="(\d+)"/g)].every((m, i) => Number(m[1]) === i),
+    'data-depth-anchor values must run 0, 1, 2, ... in page order');
+
+  const body = unit('vault.body');
+  check('the vault lives on this device, needs no other app, and is a KDBX 4 KeePass database',
+    body.includes('on this device') && body.includes('needs no other app or account') &&
+      body.includes('KeePass database (KDBX 4)') && body.includes('KeePassXC'),
+    'vault.body must say where the vault lives and that it is KeePassXC-compatible');
+  check('the vault body says the first save asks for a PIN',
+    body.includes('the first time you save something, FSB asks you to choose a PIN'),
+    'vault.body must say there is nothing to set up');
+  const li1 = unit('vault.li.1');
+  check('the vault is encrypted with AES-256 under a random key locked by the PIN through Argon2id, in IndexedDB',
+    li1.includes('AES-256') && li1.includes('random key') && li1.includes('Argon2id') &&
+      li1.includes('IndexedDB') && li1.includes('two previous versions'),
+    'vault.li.1 must describe the key hierarchy and where the file is kept');
+  const li2 = unit('vault.li.2');
+  check('the PIN is asked once per browser session, the key sits in chrome.storage.session, and the idle lock is off by default',
+    li2.includes('once per browser session') && li2.includes('chrome.storage.session') &&
+      li2.includes('press Lock') && li2.includes('off unless you choose a time'),
+    'vault.li.2 must describe unlocking, what locks it, and the optional idle lock');
+  const li3 = unit('vault.li.3');
+  check('the PIN limits are stated honestly',
+    li3.includes('6 or 8 digits') && li3.includes('cannot fully protect the vault') &&
+      li3.includes('copies your browser profile') && li3.includes('never wiped'),
+    'vault.li.3 must say what a PIN does not protect against');
+  const li4 = unit('vault.li.4');
+  // Filled values reach the page and exports leave as files, so the
+  // sentence names both before what agents see (no "only when an agent
+  // asks": autopilot's sign-in fills without one asking).
+  check('the vault does not sync and nothing of it goes to FSB servers',
+    li4.includes('stays on this device') && li4.includes('does not sync') &&
+      li4.includes("sends no part of it to FSB's servers") &&
+      li4.includes('Apart from the values FSB fills into pages and the files you export') &&
+      li4.includes('the only vault details that leave the extension are the ones agents see') && !li4.includes('only when an agent asks'),
+    'vault.li.4 must say the vault is never synced or sent, apart from fills, exports and what agents see');
+  const li5 = unit('vault.li.5');
+  check('an export is a .kdbx file with its own password, made after the PIN, and FSB keeps neither',
+    li5.includes('.kdbx') && li5.includes('password of its own') && li5.includes('at least 14 characters') &&
+      li5.includes('asks for your PIN before each export') && li5.includes('keeps neither the password nor the file'),
+    'vault.li.5 must describe how exports are protected');
+  const li6 = unit('vault.li.6');
+  check('an import opens a .kdbx file on this device, keeps all of it, and lets you choose the groups agents use',
+    li6.includes('.kdbx') && li6.includes('on this device') && li6.includes('notes and attachments') &&
+      li6.includes('keeps neither the password nor the file itself') && li6.includes('which of its groups agents may use'),
+    'vault.li.6 must describe what an import stores and who can use it');
+  const li7 = unit('vault.li.7');
+  // The Vault page shows a password or a card number; it has no Show
+  // button for a security code.
+  check('showing a saved secret needs the PIN again and never copies it',
+    li7.includes('showing a saved password or card number') && !li7.includes('security code') &&
+      li7.includes('asks for your PIN again') && li7.includes('about 10 seconds') && li7.includes('never copied to the clipboard'),
+    'vault.li.7 must describe the Vault page reveal');
+  const li8 = unit('vault.li.8');
+  check('FSB cannot recover a forgotten PIN, and deletes reach the earlier versions after two saves',
+    li8.includes('cannot recover a forgotten PIN') && li8.includes('earlier versions included') &&
+      li8.includes('after two more saves') && li8.includes('history'),
+    'vault.li.8 must say what reset, delete and edits leave behind');
+  const conversion = unit('vault.li.9');
+  check('the old vault converts with its PIN kept, and its entries are erased only once the new vault holds them',
+    conversion.includes('v0.9.95 or earlier') && conversion.includes('keeps that PIN') &&
+      conversion.includes('if the old vault had no PIN, when you set up the new one') &&
+      conversion.includes('chrome.storage.local') && conversion.includes('holds every one of them') &&
+      conversion.includes('cannot be read stay where they were'),
+    'vault.li.9 must describe the conversion of the old vault');
+  const leftover = unit('vault.li.10');
+  check('the old vault may have left copies that put a kept PIN at risk',
+    leftover.includes('may have left copies') && leftover.includes('would also open a vault that still uses it') &&
+      leftover.includes('choose a new PIN'),
+    'vault.li.10 must warn about the old vault\'s leftover copies');
+
+  check('the logins section is Saved Logins',
+    unit('autoPasswords.title') === 'Saved Logins',
+    'autoPasswords.title must read Saved Logins');
+  const logins1 = unit('autoPasswords.li.1');
+  check('an https login is never filled on an http page, and FSB-saved logins fill their own host only',
+    logins1.includes('never filled on an http page') && logins1.includes('on that host alone unless you allow its subdomains'),
+    'the logins section must keep the https and host rules');
+  const logins4 = unit('autoPasswords.li.4');
+  check('passwords and one-time codes never reach an MCP client, and hidden groups are never listed',
+    logins4.includes('never to an MCP client') && logins4.includes("title, site, username and group") &&
+      logins4.includes('turned off for agents') && logins4.includes('never listed or filled'),
+    'the logins section must say what agents see and what they never get');
+  check('a typed login is saved only with Save to FSB vault on, and the first save asks for a PIN',
+    unit('autoPasswords.li.5').includes('only if you leave Save to FSB vault on') &&
+      unit('autoPasswords.li.5').includes('first save asks you to choose a PIN'),
+    'the logins section must describe the typed-login save');
+  check('one-time codes are made inside the extension from the otp key, which stays in the vault',
+    unit('autoPasswords.li.6').includes('computed inside the extension') && unit('autoPasswords.li.6').includes('otp') &&
+      unit('autoPasswords.li.6').includes('the key stays in the vault'),
+    'the logins section must say where one-time codes are made');
+  const guard = unit('autoPasswords.li.7');
+  // The read guard decides by value: FSB removes what it filled from every
+  // tool result and screenshot, whichever field holds it, so a page that
+  // swaps or unmasks the field changes nothing. These pins followed the
+  // earlier node-tracking wording until that guard was retired, the
+  // 30-minute limit until values were kept while the tab showed them, and
+  // that until a page that took a value away and showed it again (Back, a
+  // checkout step) got it back in clear: values are now kept until the tab
+  // closes or the vault is reset, and screenshots dot them only on pages of
+  // the origin they were filled on, where FSB sends them. A short value is
+  // hidden where it stands alone, not inside longer text a script writes,
+  // and screenshots dot page text too.
+  check('the read guard is described as built: removal by value from results and screenshots, the short-value limit, and [hidden]',
+    guard.includes('removes every value it filled from what its tools return and from screenshots it takes, by matching the value itself') &&
+      guard.includes('(a security code or short PIN only where it stands alone, not inside longer text)') && guard.includes('[hidden]') &&
+      guard.includes('get_attribute') && guard.includes('execute_js results') && guard.includes('the change report an MCP tool returns') &&
+      guard.includes('whichever field holds the value by then'),
+    'autoPasswords.li.7 must say what the read guard covers');
+  check('screenshots dot those fields for the capture only, attribute writes are refused, the values stay in memory, and the sheet guard holds',
+    guard.includes('fields and page text holding one, on pages of the same origin as the one it was filled on, are drawn as dots and put back right after') &&
+      guard.includes('cannot change the type, style or value attribute of such a field') &&
+      guard.includes('kept only in memory, until the tab closes or you reset the vault') &&
+      !guard.includes('30 minutes') && !guard.includes('still shows them') &&
+      guard.includes('cannot click, type or take screenshots'),
+    'autoPasswords.li.7 must describe screenshots, attribute writes, how long the values are kept, and the sheet guard');
+  check('the read guard names what it cannot stop: the page and its scripts, and transformed values',
+    guard.includes('The page and its scripts can still read what is typed into it') &&
+      guard.includes('a script could transform a value before returning it') &&
+      !guard.includes('does not yet check') && !guard.includes('until the field is emptied or another page loads'),
+    'autoPasswords.li.7 must name the limits that remain, and no longer call execute_js unchecked');
+  check('the first saved login turns on Enable Auto-Login once',
+    unit('autoPasswords.li.8').includes('turns on Enable Auto-Login') && unit('autoPasswords.li.8').includes('only once for each vault') &&
+      unit('autoPasswords.li.8').includes('Saving or importing your first login, or moving one over from the old vault'),
+    'the logins section must disclose the switch the first save turns on');
+
+  check('the cards section is Saved Payment Cards',
+    unit('paymentMethods.title') === 'Saved Payment Cards',
+    'paymentMethods.title must read Saved Payment Cards');
+  check('cards fill only on https pages',
+    unit('paymentMethods.li.1').includes('only on https pages'),
+    'the cards section must keep the https-only rule');
+  check('agents see the expiry month and year, never the number or security code',
+    unit('paymentMethods.li.4').includes('expiry month and year') && unit('paymentMethods.li.4').includes('never its number or security code') &&
+      !/expiry are never included/.test(unit('paymentMethods.li.2')),
+    'the cards section must say what agents see about a card');
+  const approval = unit('paymentMethods.li.5');
+  check('FSB approves every card fill, on the page for MCP and in the side panel for autopilot',
+    approval.includes('nothing is filled until you approve') && approval.includes('use_payment_method') &&
+      approval.includes('asks on the page') && approval.includes("side panel") &&
+      approval.includes('nothing is filled while the side panel is closed'),
+    'the cards section must say who asks before a card is filled');
+  check('the security code is optional and encrypted with the card',
+    unit('paymentMethods.li.6').includes('is optional') && unit('paymentMethods.li.6').includes('encrypted in the vault'),
+    'the cards section must say the CVV is optional');
+  check('the first saved card turns on Enable Saved Payment Methods once',
+    unit('paymentMethods.li.7').includes('turns on Enable Saved Payment Methods') && unit('paymentMethods.li.7').includes('no saved card is listed or filled') &&
+      unit('paymentMethods.li.7').includes('Saving or importing your first card, or moving one over from the old vault'),
+    'the cards section must disclose the switch the first card turns on');
+
+  check('the External Services list no longer has the password manager bullet',
+    !html.includes('@@privacy.section.external.li.6'),
+    'external.li.6 described the password manager connection the vault replaced');
+  check('the local service records no longer mention a vault settings file',
+    !/settings file/.test(unit('localService.li.5')),
+    'localService.li.5 must list only the operational records');
+  for (const removed of ['service account', 'service-account',
+    'credential manager', 'payment-method vault', 'vault-derived key', 'PBKDF2', 'shows no prompt of its own']) {
+    check(`the current policy says nothing of "${removed}"`,
+      !html.toLowerCase().includes(removed.toLowerCase()),
+      `"${removed}" describes a vault FSB no longer has`);
+  }
+}
+
+// Policy History: the newest entry keeps the text the latest update replaced, so
+// its note must name the date the page now shows. Entry ids are unit ids and
+// must stay unique.
+{
+  const visible = (html.match(/i18n="@@privacy\.header\.updated">Last updated: ([A-Z][a-z]+ \d{1,2}, \d{4})</) || [])[1];
+  const newest = archiveHtml.slice(0, archiveHtml.indexOf('</details>'));
+  const ids = [...archiveHtml.matchAll(/i18n="@@privacy\.archive\.([A-Za-z0-9]+)\.summary"/g)].map((m) => m[1]);
+  check('Policy History entries have unique ids',
+    ids.length > 0 && new Set(ids).size === ids.length &&
+      ids.every((id) => archiveHtml.includes(`i18n="@@privacy.archive.${id}.body"`)),
+    `archive ids: ${ids.join(', ')}`);
+  check('newest Policy History entry archives the text replaced by the current update',
+    Boolean(visible) && newest.includes(`before the ${visible} update.</p>`),
+    `newest archive note does not end "before the ${visible} update."`);
+  const sep29Start = archiveHtml.indexOf('i18n="@@privacy.archive.september29.body"');
+  const sep29 = sep29Start === -1 ? '' : archiveHtml.slice(sep29Start, archiveHtml.indexOf('</details>', sep29Start));
+  check('September 29, 2026 archive keeps the Remote Dashboard wording it was written with',
+    sep29.includes('as it stood from September 29, 2026, before the November 30, 2026 update.') &&
+      sep29.includes('remote control now handled by the Sync tab') &&
+      sep29.includes('Region (city-level) metric') &&
+      !/ i18n="/.test(sep29) && !/ id="/.test(sep29),
+    'september29 archive body missing, altered, or still carrying live-page ids');
 }
 
 console.log(`\n=== showcase-privacy-page.test results: ${passed} passed, ${failed} failed ===`);

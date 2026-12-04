@@ -108,6 +108,7 @@ async function loadProviderSettings() {
  * @throws {Error} On missing API key, provider unavailability, or AI response issues
  */
 async function refineSiteMapWithAI(sitePattern, researchData, config) {
+    if (globalThis.FsbPlatform?.caps?.builtInAI === false) return sitePattern;
   if (!sitePattern) throw new Error('No site pattern provided');
 
   // Load provider settings (config override or from storage)
