@@ -15,6 +15,7 @@ Onboarding is the extension's first-run setup page. It helps the user choose bet
   - [`onboarding-depth.js`](../../extension/ui/onboarding-depth.js) is the depth engine, `FSBOnboardingDepth.create()`. It moves the planes by writing inline `translate`, `opacity`, `filter` and `visibility` on the elements onboarding.js renders.
   - [`onboarding.css`](../../extension/ui/onboarding.css) styles it.
   - [`model-discovery.js`](../../extension/ai/model-discovery.js) finds LM Studio models.
+- **MCP-only.** While the built-in AI is off (`FsbPlatform.caps.builtInAI === false`, [decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)), `STEPS` is welcome, mcp, pin, done: no path choice and no BYOK track. Tool counts are dropped, and the done step opens the control panel with `chrome.runtime.openOptionsPage()` and says that the toolbar icon opens it. [`platform-adapter.js`](../../extension/utils/platform-adapter.js) loads first in onboarding.html.
 - **Steps.** `STEPS` lists seven planes: welcome, path, mcp, provider, apikey, pin, done. `route()` returns the steps for the chosen path: welcome, path, mcp, pin, done for MCP; welcome, path, provider, apikey, pin, done for BYOK. Before a path is chosen it holds a `setup` placeholder, which has no plane.
 - **Finish.** `finishOnboarding()` stores `fsbOnboardingCompleted`, `fsbOnboardingPath`, `fsbOnboardingSkipped` and `fsbOnboardingCompletedAt`. Reaching done by Continue or by the rail finishes; `#obWelcomeSkip` finishes as a skip.
 

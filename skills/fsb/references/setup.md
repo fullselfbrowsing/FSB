@@ -11,10 +11,10 @@ different ID. If installing the native helper for that build, use its actual ID 
 ## Claude Code
 
 Run `npx -y fsb-mcp-server@latest install --claude-code` and restart the client.
-Open `/mcp` to find FSB. The release that bundles the skill also supports
-`claude plugin install fsb --marketplace fullselfbrowsing/FSB` once the marketplace
-is on the default branch and its pinned MCP version is published. That release's
-npm installer can place the skill and native helper alongside the server.
+Open `/mcp` to find FSB. The Full Self Browsing plugin is the other route:
+`claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`
+installs this skill with a pinned server. Keep one of the two. The npm installer can
+place the skill and native helper alongside the server.
 [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
 
 ## Choose the host

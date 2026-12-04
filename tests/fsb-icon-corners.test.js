@@ -94,17 +94,14 @@ async function main() {
     icon.includes("GLYPH_PATHS = { 16: 'assets/icon16.png', 32: 'assets/icon128.png' }"), 'GLYPH_PATHS changed');
 
   console.log('\n5. Rounded copies keep the same share');
-  const overlay = read('extension/content/visual-feedback.js');
   const onboardingCss = read('extension/ui/onboarding.css');
   const onboardingJs = read('extension/ui/onboarding.js');
   const microphone = read('extension/ui/microphone-permission.html');
-  const crawl = ruleBody(overlay, '.fsb-crawl-logo');
   const tbImg = ruleBody(onboardingCss, '.ob3-tb-fsb img');
   const tbSize = /class="ob3-tb-fsb[^"]*"[^>]*>\s*<img[^>]*\bwidth="(\d+)"/.exec(onboardingJs);
   const pin = ruleBody(onboardingCss, '.ob-pin-row .pi');
   const mic = ruleBody(microphone, '.brand img');
   const cssCopies = [
-    ['crawl overlay .fsb-crawl-logo', crawl && px(crawl, 'border-radius'), crawl && px(crawl, 'width')],
     ['onboarding toolbar .ob3-tb-fsb img', tbImg && px(tbImg, 'border-radius'), tbSize && Number(tbSize[1])],
     ['onboarding pin menu .ob-pin-row .pi', pin && px(pin, 'border-radius'), pin && px(pin, 'width')],
     ['microphone page .brand img', mic && px(mic, 'border-radius'), mic && px(mic, 'width')],

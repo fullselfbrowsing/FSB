@@ -2,11 +2,15 @@
 
 `extension/` is the unpacked Chrome extension package for FSB v0.9.99. Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) for automatic updates. To connect an existing agent, follow the [MCP quick start](../mcp/README.md#quick-start).
 
+## MCP-only for now
+
+This version of FSB runs MCP-only in Chrome, as the Safari build does. The side panel, the popup chat and the built-in autopilot (including MCP `run_task`) are off until the rewritten autopilot ships. Connect an agent through the [MCP quick start](../mcp/README.md#quick-start) and it drives the browser with the direct tools. Clicking FSB in the toolbar opens the control panel, which hides API Configuration and greys out the settings only the autopilot reads. To turn the autopilot back on in a build, set `CHROME_BUILT_IN_AI` in `utils/platform-adapter.js` to `true` and restore `side_panel` in `manifest.json` ([decision 0029](../design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)).
+
 ## Give the side panel a task
 
-Open FSB from the toolbar and open its side panel. In the control panel choose an AI provider, select a model, and test the connection. Hosted providers use your configured API key. LM Studio uses a reachable local model endpoint. Local CLI delegation has its own connection settings for Claude Code and Grok Build.
+While the built-in autopilot is on, open FSB from the toolbar and open its side panel. In the control panel choose an AI provider, select a model, and test the connection. Hosted providers use your configured API key. LM Studio uses a reachable local model endpoint. Local CLI delegation has its own connection settings for Claude Code and Grok Build.
 
-Try “Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.” The panel shows progress while the extension reads the page. The control panel contains the session history, site guides, memory explorer, and the Vault page. You can return to a recorded session to inspect its steps or open the recording player.
+Try “Open FSB’s About page in a new tab. Find the demo trailer and give me its title and YouTube link.” The panel shows progress while the extension reads the page. The control panel's Memory page holds your session history and what FSB has learned. Open a past session there to inspect its steps, or choose Watch to play back its page recording.
 
 The FSB vault holds logins, one-time codes, and cards. Choose **Set Up Vault** on the Vault page and keep an encrypted backup with **Export .kdbx**. The extension fills a matching login on its site. For a card, FSB presents a confirmation before filling.
 
@@ -17,7 +21,7 @@ The FSB vault holds logins, one-time codes, and cards. Choose **Set Up Vault** o
 3. Click **Load unpacked**.
 4. Select the repository's `extension/` directory.
 5. Pin FSB from Chrome's extensions menu.
-6. Right-click the extension and choose **Open side panel**.
+6. Click FSB in the toolbar to open the control panel. (While the built-in autopilot is on, right-click the extension and choose **Open side panel** instead.)
 
 After code changes, reload the extension from `chrome://extensions` and refresh any open tabs so content scripts re-inject.
 
@@ -73,7 +77,7 @@ Triggers are local and notify-only: the browser and extension must stay open, an
 
 - Inspect the service worker from `chrome://extensions` with **Inspect views: service worker**.
 - Check the active tab console for content script logs.
-- Use the options page log viewer for session history, action results, and warnings.
+- Use the control panel's Logs page for live log lines and warnings, and its Memory page for session history and each session's action results.
 - If MCP calls fail, confirm the MCP bridge is connected and the active tab is not a restricted browser page.
 
 ## Manifest Notes

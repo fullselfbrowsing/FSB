@@ -4,9 +4,10 @@ Status: shipped on main
 
 ## What it is
 
-The control panel is the extension's options page: provider setup, settings, the FSB vault ([vault.md](vault.md)), memory, logs, help and a usage dashboard.
+The control panel is the extension's options page: provider setup, settings, the FSB vault ([vault.md](vault.md)), memory (past sessions, their recordings and learned memories), logs, help and a usage dashboard.
 
 - **Entry.** [`manifest.json`](../../extension/manifest.json) `options_page` points at [`control_panel.html`](../../extension/ui/control_panel.html).
+  - While FSB runs MCP-only ([decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)), clicking the toolbar icon focuses the control panel tab, or opens one in that window (`FsbPlatform.openControlPanel()`).
   - The settings buttons in the [side panel](side-panel.md) and [popup](popup.md) call `chrome.runtime.openOptionsPage()`.
   - [`sidepanel.js`](../../extension/ui/sidepanel.js) `openControlPanelSection()` opens one section by hash.
   - [`options.js`](../../extension/ui/options.js) `initializeSections()` reads `location.hash`, and `switchSection()` writes it back.
@@ -14,6 +15,8 @@ The control panel is the extension's options page: provider setup, settings, the
 - **Sections,** in rail order: `#dashboard`, `#api-config`, `#vault`, `#advanced`, `#memory`, `#logs` and `#help`.
   - Vault carries a `.feature-badge.beta`. Old `#passwords` and `#payments` links land on `#vault`.
   - Entering `#advanced` also shows `#consent-audit` (`switchSection`).
+- **MCP-only.** [`platform-adapter.js`](../../extension/utils/platform-adapter.js) loads in `<head>`. While `FsbPlatform.caps.builtInAI` is false, `configureMcpOnlySettings()` removes the `#api-config` rail item (`hiddenSections`; its links open `#dashboard`), and wraps each `[data-builtin-ai]` group in a disabled `fieldset.builtin-ai-off` at 0.55 opacity: Automation Limits, Element Limit, DOM optimization, viewport priority, side panel progress, voice input and memory auto-analyze. `#cardApprovalDialog` approves a card fill for an MCP server older than 0.95.0 over the `fsb-card-approval` port; Fill card arms after the delay the worker names, and both buttons are 44px.
+  - Memory holds Session History (in `#logs` before v0.9.99), the memory list, and an explorable graph of FSB's built-in site knowledge with its category legend. `#logs` keeps the live log and the analytics debug tools.
 
 ## Palette and tokens
 
@@ -48,6 +51,7 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 | Rail | `aside.dashboard-sidebar` | a fixed 80px icon rail of 56×46 `li.nav-item[data-section]`; each icon has a label pill (`.nav-item > span`) that widens to 232px on hover |
 | Content | `main.dashboard-content` | the only vertical scroller; one `section.content-section` per rail item, then the `#branding` version footer |
 | Settings card | `.settings-card`, `.settings-card.full-width` | `.settings-card-header` (32px orange `.settings-card-icon` with a white glyph, `.settings-card-title`) above `.settings-card-content` |
+| Settings group | `.adv-group` (`role="group"`, labelled by its `.adv-sub` heading) | on `#advanced` and `#consent-audit`, one card per sub-heading. Each `.settings-card` inside is a row, split from the next by a hairline: the header on the left (17.5rem), the controls on the right, each control at the end of its line. `.settings-card--stack` puts the header above the content (the audit table). A toggle inside is a plain row with its switch at the end, not a box; `.adv-inline` sets a hint beside a control with no label of its own (theme, language, default for new sites). Rows stack below 1000px |
 | Form card | `.form-card` | the API configuration form, in `.form-section` blocks |
 | Toggle | `label.modern-toggle` | a hidden checkbox, a 44×24 `.toggle-track` and an 18px `.toggle-thumb`, then `.toggle-label` and `.toggle-desc` |
 | Select | `.fsb-select` | `initFsbSelects()` wraps every `.form-select` and `.chart-select` (except `.model-combobox__native`): a `.fsb-select__btn` (`aria-haspopup="listbox"`) and a `ul.fsb-select__menu` (`role="listbox"`) of `li.fsb-select__opt` (`role="option"`). The hidden native `<select>` stays the source of truth |
@@ -55,6 +59,11 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 | Dashboard hero | `.analytics-hero` | a 135° orange gradient card with `.hero-metric` values and `--shadow-glow`, above `.chart-section` (Chart.js `#usageChart`) |
 | Save bar | `#saveBar.save-bar` | fixed to the bottom: `.save-message` with `#discardBtn` and `#saveBtn` |
 | Toast | `#statusToast.status-toast` | fixed top right: `.toast-text` and a `.toast-dismiss` button |
+| Memory tab | `#memory` | three cards in order: `.session-history-section` (Session History), `.memory-list-section` (Auto-Analyze, stats, search, type filter, Export, Consolidate, Clear All and the list), `.memory-graph-section` (built-in site knowledge: `.memory-graph-toolbar`, the graph, `.memory-graph-legend`) |
+| Session row | `.session-item` in `#sessionList` | task, date, actions, duration, an Autopilot or MCP badge and the status; `.session-action-btn` Watch (only when `fsbPageRecordingIndex` has the session), View, Download and Delete |
+| Site knowledge graph | `#memoryGraph.memory-graph` | the showcase About page graph from byte-identical copies of `showcase/js/knowledge-graph.js` and `fsb-knowledge-data.js` in `extension/lib/visualization/`, 480px tall (360px at 768px and below). Drag rotates, pinch or Cmd/Ctrl + scroll zooms, hover shows the renderer's `.knowledge-graph-tooltip`; a plain scroll passes to the page. `.memory-graph-hint` names the gestures. No user data ([0028](../decisions/0028-control-panel-site-knowledge-graph.md)) |
+| Site knowledge toolbar | `.memory-graph-toolbar` | `#memoryGraphSearch` (highlight a site or category) and `#memoryGraphDetail`, a `role="group"` of two `.detail-btn` toggles with `aria-pressed`: Overview (categories) and Expanded (every site). Both 44px |
+| Site knowledge legend | `#memoryGraphLegend.memory-graph-legend` | one row per `window.__FSB_CATEGORIES` entry: a dot in the colour the canvas draws (`--kg-dot`, `--kg-dot-dark` under dark), the translated name, the site count |
 
 ## States
 
@@ -63,10 +72,11 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 - **Toggle on.** `.modern-toggle input:checked + .toggle-track` turns `--primary-color` and the thumb moves 20px.
 - **Select open.**
   - `.fsb-select__btn.is-open` takes an orange border and `--fsb-focus-ring`, and the chevron flips.
-  - `setFsbSelectCardOpen()` adds `.settings-card--select-open` (`overflow: visible`, `z-index: 20`) so the menu is not clipped.
+  - `setFsbSelectCardOpen()` adds `.settings-card--select-open` (`overflow: visible`, `z-index: 20`) so the menu is not clipped. Inside a settings group the row is the `.settings-card`, and the menu opens from the end of the row, as wide as its longest option.
   - Outside clicks call `closeFsbSelect()`.
 - **Unsaved changes.** `markUnsavedChanges()` calls `showSaveBar()`, which slides `.save-bar.show` up. `handleKeyboardShortcuts()` maps Cmd or Ctrl+S to save, Escape to discard and Cmd or Ctrl+T to the provider test.
 - **Toast.** `showToast(message, type)` sets `.status-toast` plus `success`, `info`, `warning` or `error`. The toast stays 2, 3, 4 or 6 seconds by type; success, error and warning tint the border, fill and text.
+- **Memory tab.** Entering `#memory` reloads the memories, reloads the session list unless a session's details are open, and calls `memoryGraph.enter()`, which renders the graph and its legend on the first visit, wires the toolbar, and resumes the graph after that; leaving calls `memoryGraph.leave()`, which pauses it. A panel opened on `#memory` starts the graph after its 200ms init. Watch opens `ui/recording-player.html?session=<id>` in a new tab, the look-only player the side panel's History view opens.
 - **Connection.** `updateConnectionStatus()` sets `.status-dot.connected` (`--fsb-success`), `.disconnected` (`--fsb-danger`) or `.checking` (`--fsb-warning`, pulsing).
 - **Theme.** `#themeModeToggle` is a `role="radiogroup"` of `.detail-btn[data-theme-mode]` radios: System, Dark and Light.
   - `setThemePreference()` stores the `fsb-theme` key in `localStorage`. `setupTheme()` calls it on load with the stored value.
@@ -86,11 +96,12 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 | Neighbour widening | `initSidebarProximity()`, on `requestAnimationFrame` | follows the pointer | keeps running |
 | Save bar, toast | `.save-bar`, `.status-toast` transform | `--transition-base` | keeps running |
 | Toggle | `.toggle-track`, `.toggle-thumb` | `--transition-fast` | keeps running |
-| Card hover | `.settings-card` | `all var(--transition-base)` | keeps running |
+| Card hover | `.settings-card`; rows inside `.adv-group` stay flat | `all var(--transition-base)` | keeps running |
 | Panel reveal | `slideDown`, `detailSlideDown` (max-height) | 200ms | keeps running |
 | Checking dot | `.status-dot.checking` (`pulse`) | 2s loop | keeps running |
 | Vault status pill dot | `.sync-status-pill[data-state="connecting"] .dot` | 2s pulse | runs only under `no-preference` |
 | Model discovery | `.discovery-status.loading::before` (`discovery-spin`) | 0.8s loop | stopped |
+| Site knowledge graph | `#memoryGraph` canvas (`KnowledgeGraph`, `requestAnimationFrame`) | a slow orbit while Memory is shown; paused on other sections | no orbit: one still frame, redrawn on resize, theme and language changes; the renderer draws a frame for each drag, zoom, highlight and detail switch |
 | Scrolling | `html` `scroll-behavior: smooth` | — | keeps running |
 
 - **Different timings.** The `--transition-*` names are the site's, but the values (150, 200 and 300ms `ease-in-out`) are not. See [motion.md](../foundations/motion.md).
@@ -104,7 +115,8 @@ See [voice-and-copy.md](../foundations/voice-and-copy.md).
   - [`panel-exact.js`](../../extension/utils/panel-exact.js) (`panel_*`) and [`copy-exact.js`](../../extension/utils/copy-exact.js) (`copy_*`) map English to keys.
   - `showToast()` passes its message to `fsbUiLocale.markExact()`.
   - `refreshFsbSelectOptions()`, registered with `fsbUiLocale.onChange`, re-copies translated option text into the custom menus.
-- **Language picker.** `#fsbUiLocaleSelect` in `#advanced`, right after the Theme card, is the extension's only language picker. [`ui-locale-page.js`](../../extension/ui/ui-locale-page.js) boots the locale, calls `mountSelect()` and then `refresh()`.
+  - The site knowledge graph draws category and site labels on the canvas from `window.__FSB_CATEGORY_LABELS` and `window.__FSB_SITE_LABELS`, and words its tooltip counts from `window.__FSB_GRAPH_COPY` (a singular for 1). `memoryGraph` fills all three with `fsbUiLine()` and refreshes them, and the legend, on `fsbUiLocale.onChange`.
+- **Language picker.** `#fsbUiLocaleSelect` in `#advanced`, right after the Theme row, is the extension's only language picker. [`ui-locale-page.js`](../../extension/ui/ui-locale-page.js) boots the locale, calls `mountSelect()` and then `refresh()`.
 - **Gate.** [`verify-extension-copy.mjs`](../../scripts/verify-extension-copy.mjs) lists control_panel.html and options.js in `SCOPE`.
 
 ## Accessibility
@@ -115,6 +127,8 @@ See [accessibility.md](../foundations/accessibility.md).
   - `.form-input:focus` and `.form-select:focus` swap the outline for an orange border and `--fsb-focus-ring`.
   - `.fsb-refresh-icon:focus-visible` and `.fsb-stepper:focus-within` show the ring too.
 - **Theme switch.** It is a radio group with `aria-checked`, and `renderThemeModeToggle()` keeps it current.
+- **Session rows.** Watch, View, Download and Delete are 44px targets with `--fsb-focus-ring` on `:focus-visible`. They show on hover and while one has keyboard focus (`.session-item:focus-within`).
+- **The site knowledge graph** canvas answers only to the pointer, so it stays `aria-hidden` with no focusable parts; the legend under it is its text, listing every category with its site count. The search and the Overview/Expanded toggle are keyboard controls with a visible focus outline. Under `prefers-reduced-motion` it never orbits or drifts and the toggle does not animate; input still redraws it.
 - **Model list.** The searchable `.model-combobox` is the keyboard-complete widget: arrow keys move the selection and set `aria-activedescendant`.
 - **Hidden headings.** `.visually-hidden` keeps H2 landmarks where the visible heading lives in a decorated row.
 - **Gaps.** Most other controls fail keyboard use; see Known issues.
@@ -125,7 +139,8 @@ No test hashes these files. They pin rule bodies, markup and function bodies ins
 
 | Test | What it pins | In `npm test` |
 |---|---|---|
-| [control-panel-scroll-containment.test.js](../../tests/control-panel-scroll-containment.test.js) | `getCssRule()` bodies for `html`, `body`, `.dashboard-container`, `.dashboard-main` and `.dashboard-content` (`height: 100vh`, `overflow: hidden`, `min-height: 0`, `overflow-y: auto`, `overscroll-behavior: contain`); memory and explorer rows; the print block; the `#branding` `.fsb-foot-ver` placeholder and `versionLabel.textContent` | yes |
+| [control-panel-scroll-containment.test.js](../../tests/control-panel-scroll-containment.test.js) | `getCssRule()` bodies for `html`, `body`, `.dashboard-container`, `.dashboard-main` and `.dashboard-content` (`height: 100vh`, `overflow: hidden`, `min-height: 0`, `overflow-y: auto`, `overscroll-behavior: contain`); memory rows; the print block; the `#branding` `.fsb-foot-ver` placeholder and `versionLabel.textContent` | yes |
+| [control-panel-memory-tab.test.js](../../tests/control-panel-memory-tab.test.js) | the graph files byte-identical to `showcase/js/` and loaded before options.js; `#memory` holding `#sessionList`, then `#memoryList`, then `#memoryGraph`; the toolbar, hint and legend markup; pointer input, the styled tooltip, 44px toolbar controls and their focus outline; 44px session row targets shown on keyboard focus; Watch only for indexed recordings; the `memoryGraph` lifecycle, toggle, search, legend and tooltip copy; the renderer's still frames while paused and its Expanded fit; `clearRetiredSiteMapData` | yes |
 | [settings-card-select-clipping.test.js](../../tests/settings-card-select-clipping.test.js) | `.settings-card` `overflow: hidden`; `.settings-card.settings-card--select-open` `overflow: visible`, `position: relative` and a positive `z-index`; `setFsbSelectCardOpen`, `closeFsbSelect`, `setOpen(willOpen)` | yes |
 | [model-discovery-ui.test.js](../../tests/model-discovery-ui.test.js) | the `.discovery-status` variants, `.model-combobox`, and `.fsb-refresh-icon` (`appearance: none`, `:focus-visible` with `--fsb-focus-ring`, disabled) | yes |
 | [providers-panel-ui.test.js](../../tests/providers-panel-ui.test.js) | no `.provider-roster` or `.compatibility-badge`; `[hidden]` rules for `.agent-conn-actions` and `.test-btn` | yes |
@@ -138,7 +153,7 @@ No test hashes these files. They pin rule bodies, markup and function bodies ins
 
 ## Known issues
 
-- **Filled status controls.** In dark mode the Beta badge uses dark ink on the softer amber ([0015](../decisions/0015-status-colours-soften-in-dark-mode.md)). The "Stop all" button still has white text on the softer red (2.99:1); its `#b91c1c` hover needs the white. In light mode the Beta badge's white label is 3.0:1 at 0.6rem, below AA.
+- **Filled status controls.** In dark mode the Beta badge uses dark ink on the softer amber ([0015](../decisions/0015-status-colours-soften-in-dark-mode.md)). The "Stop all" button still has white text on the softer red (2.99:1); its `#b91c1c` hover needs the white. In light mode the Beta badge's white label is 3.0:1 at 0.6rem, below AA. The consent badges (Sensitive, Blocked, write) set their fill inline; options.css gives them dark ink on amber (5.4:1) and white on red (4.8:1), and dark ink in dark mode.
 - **Light text differs from the core.** `--text-primary` is `--gray-900` (`#171312`), not `--fsb-text-primary` (`#1f1a17`); secondary and muted are darker too.
 - **Off-grid spacing.** The `.dashboard-container` scale breaks the 4px grid: 0.2rem is 3.2px and 0.6rem is 9.6px ([spacing-layout.md](../foundations/spacing-layout.md)).
 - **Fonts.** The Poppins `@font-face` rules load for nothing: no control-panel rule uses Poppins.
@@ -152,13 +167,12 @@ No test hashes these files. They pin rule bodies, markup and function bodies ins
   - `.fsb-select` opens from the keyboard, but its options cannot be reached or picked, and it sets no `aria-expanded`. That leaves the language picker mouse-only.
 - **No navigation below 1025px.** At 1024px and below the rail slides off-screen and `#menuToggle` appears, but no script references `menuToggle` or `dashboardSidebar`. A headless capture at 1000px shows the hamburger and no rail. The comment above `.menu-toggle, .sidebar-overlay` says the rail stays docked at every width.
 - **Stale comment.** options.css calls `.fsb-select` unused, but `initFsbSelects()` builds one for every select.
-- **Research pagination** uses the brand orange since [0016](../decisions/0016-indigo-folds-into-brand-orange.md); before that, an undeclared `--accent-color` fell back to indigo.
 - **Colour-only status.** The header dot shows connection by colour alone; `updateConnectionStatus(status, text)` ignores `text`.
 - **Untranslated titles.** "Toggle Menu", "Toggle visibility" and "More actions" have no keys; two-word attributes slip past the copy gate.
 
 ## Sources
 
-- [`control_panel.html`](../../extension/ui/control_panel.html): `.dashboard-header`, `#dashboardSidebar`, `.nav-item`, `.content-section`, `.modern-toggle`, `#themeModeToggle`, `#fsbUiLocaleSelect`, `#saveBar`, `#statusToast`, `#branding`
-- [`options.css`](../../extension/ui/options.css): `:root`, `[data-theme="dark"]`, `.dashboard-container`, `.dashboard-sidebar`, `.nav-item > span`, `.settings-card`, `.toggle-track`, `.fsb-select`, `.status-toast`, `.menu-toggle, .sidebar-overlay`, `@media (max-width: 1024px)`
+- [`control_panel.html`](../../extension/ui/control_panel.html): `.dashboard-header`, `#dashboardSidebar`, `.nav-item`, `.content-section`, `.adv-group`, `.modern-toggle`, `#themeModeToggle`, `#fsbUiLocaleSelect`, `#saveBar`, `#statusToast`, `#branding`
+- [`options.css`](../../extension/ui/options.css): `:root`, `[data-theme="dark"]`, `.dashboard-container`, `.dashboard-sidebar`, `.nav-item > span`, `.settings-card`, `.adv-group`, `.toggle-track`, `.fsb-select`, `.status-toast`, `.menu-toggle, .sidebar-overlay`, `@media (max-width: 1024px)`
 - [`options.js`](../../extension/ui/options.js): `switchSection`, `initializeSections`, `initSidebarProximity`, `initFsbSelects`, `refreshFsbSelectOptions`, `showToast`, `handleKeyboardShortcuts`, `setThemePreference`, `mirrorThemePreference`, `setupTheme`, `updateConnectionStatus`
 - [`ui-locale-page.js`](../../extension/ui/ui-locale-page.js), [`panel-exact.js`](../../extension/utils/panel-exact.js)

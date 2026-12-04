@@ -125,12 +125,6 @@
   "shell_install_copied": {
     "message": "Native helper install command copied"
   },
-  "shell_site_map_ready": {
-    "message": "Site map ready. Retry your task? "
-  },
-  "shell_retry_sitemap": {
-    "message": "Retry with Site Map"
-  },
   "shell_locked_ext": {
     "message": "Extension is locked. Please unlock it first by opening the popup."
   },
@@ -139,12 +133,6 @@
   },
   "shell_session_ended": {
     "message": "Session ended unexpectedly. Ready for your next task."
-  },
-  "shell_no_map": {
-    "message": "This site does not have a map yet. Reconnaissance can help FSB learn the site structure for better performance."
-  },
-  "shell_run_recon": {
-    "message": "Run Reconnaissance"
   },
   "shell_stuck": {
     "message": "The automation got stuck repeating the same actions. Here are some tips:"
@@ -835,12 +823,6 @@
   "panel_55b7c33a00": {
     "message": "Focus on visible elements for faster, more relevant results"
   },
-  "panel_56cb122532": {
-    "message": "AI Site Map Refinement"
-  },
-  "panel_bbabb56b4f": {
-    "message": "Automatically refine site maps with AI for navigation strategies and workflow detection"
-  },
   "panel_6a63ec792f": {
     "message": "Visual Feedback"
   },
@@ -931,12 +913,6 @@
   "panel_ddceb7adfd": {
     "message": "Clear All"
   },
-  "panel_6cc8519b91": {
-    "message": "Go"
-  },
-  "panel_d3f7409ad7": {
-    "message": "Stop All"
-  },
   "panel_f00611c47f": {
     "message": "Automatically recommended for your system. Range 1 to 64. Lower = predictable resource use; higher = more parallel agents. Lowering this value while active agents are running does not evict them; new claims past the new cap are rejected (grandfather behavior)."
   },
@@ -979,41 +955,8 @@
   "panel_96452046b5": {
     "message": "No memories stored yet. Memories are automatically extracted from completed automation sessions."
   },
-  "panel_ba7fab765c": {
-    "message": "Reconnaissance"
-  },
-  "panel_cf0e1ec867": {
-    "message": "Crawl a website to map its interactive structure, navigation, and selectors"
-  },
-  "panel_ad2f160b7b": {
-    "message": "Max Depth"
-  },
-  "panel_53e4d8efcc": {
-    "message": "Max Pages"
-  },
-  "panel_8ccc2c0e78": {
-    "message": "Research Results"
-  },
-  "panel_452d842e33": {
-    "message": "View and download site reconnaissance data, or save as site map memories"
-  },
-  "panel_df63a2da5f": {
-    "message": "No research results yet. Use Reconnaissance above to crawl a website."
-  },
-  "panel_30c19209ac": {
-    "message": "Consolidated Memory"
-  },
-  "panel_ba41142e62": {
-    "message": "Site Maps"
-  },
   "panel_bb501d7877": {
     "message": "Community"
-  },
-  "panel_d4b1ea5708": {
-    "message": "Overview"
-  },
-  "panel_e72d5d8d0b": {
-    "message": "Expanded"
   },
   "panel_73cde2ba51": {
     "message": "E-Commerce & Shopping"
@@ -1092,9 +1035,6 @@
   },
   "panel_edeead3f19": {
     "message": "Session History"
-  },
-  "panel_fba294fa8b": {
-    "message": "View and export logs from past automation sessions"
   },
   "panel_7a28e26099": {
     "message": "Clear All Sessions"
@@ -2096,25 +2036,6 @@
   "entry_inspector": {
     "message": "FSB Inspector Mode (Ctrl+Shift+E to exit)"
   },
-  "entry_crawling": {
-    "message": "Crawling $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "entry_pages": {
-    "message": "$COLLECTED$ / $MAX$ pages",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
   "entry_toast_ready": {
     "message": "FSB is ready. Opening the side panel"
   },
@@ -2351,30 +2272,6 @@
   },
   "copy_47220517c7": {
     "message": "FSB’s local helper is not installed. Run: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_d0b5d103f7": {
-    "message": "Starting reconnaissance on $DOMAIN$...",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_7654da628e": {
-    "message": "Reconnaissance failed to start: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_ca79bcd4d7": {
-    "message": "Reconnaissance complete! Site map saved for $DOMAIN$.",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0f654a723b": {
     "message": "The automation completed but no summary was provided. Please try again if the task wasn't completed as expected."
@@ -2988,109 +2885,8 @@
       }
     }
   },
-  "copy_4f15f65f6e": {
-    "message": "Please enter a URL to explore"
-  },
   "copy_fb05645171": {
     "message": "Invalid URL format"
-  },
-  "copy_a6215dba6d": {
-    "message": "Failed to start explorer: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_284429f90b": {
-    "message": "All crawlers stopped"
-  },
-  "copy_aee9e10eae": {
-    "message": "Crawl failed for $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d604ffed30": {
-    "message": "Research data not found"
-  },
-  "copy_600bbdc0cf": {
-    "message": "Failed to load research details"
-  },
-  "copy_b784ed64e1": {
-    "message": "Research JSON downloaded"
-  },
-  "copy_4a64e6ca83": {
-    "message": "Failed to download research"
-  },
-  "copy_1a2e7f1116": {
-    "message": "Are you sure you want to delete this research result?"
-  },
-  "copy_ec95ccc29e": {
-    "message": "Failed to delete research"
-  },
-  "copy_dc94971b24": {
-    "message": "Failed to convert research to site map"
-  },
-  "copy_382f902a79": {
-    "message": "Failed to save memory"
-  },
-  "copy_2049875d89": {
-    "message": "Saved to memory"
-  },
-  "copy_d504fbf25e": {
-    "message": "Refining site map with AI..."
-  },
-  "copy_a249e56325": {
-    "message": "Site map saved and refined for $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_237923127b": {
-    "message": "Site map saved for $DOMAIN$ (refinement returned no data)",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_35d9e0c46c": {
-    "message": "Site map saved (AI refinement failed: $ERROR$)",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c8c83ca919": {
-    "message": "Site map saved to memory for $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c32ea6d22f": {
-    "message": "Failed to save to memory: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_963ba004ea": {
-    "message": "Are you sure you want to delete ALL research results? This cannot be undone."
-  },
-  "copy_1044224528": {
-    "message": "All research results cleared"
-  },
-  "copy_84e9814ece": {
-    "message": "Failed to clear research results"
   },
   "copy_cb4c956be2": {
     "message": "Delete this memory?"
@@ -3100,32 +2896,6 @@
   },
   "copy_3d391897c3": {
     "message": "Memory not found"
-  },
-  "copy_1c461596d3": {
-    "message": "Graph engine not available"
-  },
-  "copy_d85c704af2": {
-    "message": "No site pattern data in this memory"
-  },
-  "copy_a658647978": {
-    "message": "No pages found in site map"
-  },
-  "copy_4b23a9fe70": {
-    "message": "AI refiner not available"
-  },
-  "copy_920d3a68d9": {
-    "message": "Memory not found or not a site map"
-  },
-  "copy_99a619a944": {
-    "message": "Site map refined successfully"
-  },
-  "copy_a266f3a3ce": {
-    "message": "AI refinement failed: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b0bdbabab": {
     "message": "Delete ALL memories? This cannot be undone."
@@ -3269,9 +3039,6 @@
   },
   "copy_0a221bc876": {
     "message": "Export memories as JSON"
-  },
-  "copy_70e6248096": {
-    "message": "Import memories from JSON"
   },
   "copy_1152ae520b": {
     "message": "Default consent mode for new sites"
@@ -3470,9 +3237,6 @@
   "entry_text_content": {
     "message": "Text Content"
   },
-  "entry_crawl_title": {
-    "message": "FSB Crawling"
-  },
   "panel_b2693770d3": {
     "message": "Connection Test"
   },
@@ -3581,37 +3345,6 @@
   "panel_dfa4ae555e": {
     "message": "Targeting"
   },
-  "panel_14b981a43b": {
-    "message": "Selector:"
-  },
-  "panel_9216cbad79": {
-    "message": "Element Found: Yes"
-  },
-  "panel_2dbfbc21aa": {
-    "message": "Element Found: No"
-  },
-  "panel_fe3d6f1947": {
-    "message": "Coordinates: ($X$, $Y$)",
-    "placeholders": {
-      "x": {
-        "content": "$1"
-      },
-      "y": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_4e5b548d6d": {
-    "message": "Element"
-  },
-  "panel_848bf594dd": {
-    "message": "Text: \"$TEXT$\"",
-    "placeholders": {
-      "text": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_e68b36b17c": {
     "message": "Parameters"
   },
@@ -3675,123 +3408,14 @@
   "panel_cae7d57bc0": {
     "message": "Stop"
   },
-  "panel_ada26b6a54": {
-    "message": "Starting crawl..."
-  },
-  "panel_7eae8fd81d": {
-    "message": "$COLLECTED$ / $MAX$ pages",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_a854c3e6d9": {
-    "message": "Crawling $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b837e392c5": {
-    "message": "Crawl completed: $COUNT$ pages from $DOMAIN$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      },
-      "domain": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_44761df9d9": {
-    "message": "$COUNT$ pages",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d1bf045bb5": {
-    "message": "View details"
-  },
-  "panel_6c0a28c891": {
-    "message": "Save as site map memory"
-  },
-  "panel_0f4baebaa0": {
-    "message": "Failed to load research results: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1c1944d338": {
-    "message": "$START$-$END$ of $TOTAL$",
-    "placeholders": {
-      "start": {
-        "content": "$1"
-      },
-      "end": {
-        "content": "$2"
-      },
-      "total": {
-        "content": "$3"
-      }
-    }
-  },
   "panel_9046da16ae": {
     "message": "Pages"
-  },
-  "panel_e1ff7a9061": {
-    "message": "Elements"
   },
   "panel_858451263b": {
     "message": "Forms"
   },
-  "panel_9024c197d8": {
-    "message": "Links"
-  },
-  "panel_a6d5df3737": {
-    "message": "Start URL:"
-  },
-  "panel_298d6c7549": {
-    "message": "Duration:"
-  },
-  "panel_184ab6989d": {
-    "message": "Depth:"
-  },
-  "panel_068fbd1599": {
-    "message": "Pages crawled ($COUNT$)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_59ba6ff1da": {
-    "message": "$COUNT$ elements",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d81ab3063e": {
-    "message": "Refined"
-  },
   "panel_0e35f6e974": {
     "message": "Basic"
-  },
-  "panel_6ab098444e": {
-    "message": "Refine sitemap"
-  },
-  "panel_1e7f34ee8f": {
-    "message": "Refine"
   },
   "panel_d9483244b6": {
     "message": "Toggle details"
@@ -3830,9 +3454,6 @@
   "panel_7bd31a025d": {
     "message": "Failures"
   },
-  "panel_304230dd7b": {
-    "message": "Site Map"
-  },
   "panel_f02a172a35": {
     "message": "Selector"
   },
@@ -3842,81 +3463,14 @@
   "panel_c910d474dc": {
     "message": "General"
   },
-  "panel_2502651aed": {
-    "message": "Cross-Site Pattern"
-  },
   "panel_22e2dbcfc1": {
     "message": "User Preference"
-  },
-  "panel_82ac23744f": {
-    "message": "...and $COUNT$ more",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b2fc7c1a37": {
-    "message": "($COUNT$ form)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_34a07bf033": {
-    "message": "($COUNT$ forms)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b358b78f08": {
-    "message": "($COUNT$ nav item)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_2d597de6ea": {
-    "message": "($COUNT$ nav items)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1b786c0eff": {
-    "message": "Nav Sections"
-  },
-  "panel_df71c8b46d": {
-    "message": "Crawled"
-  },
-  "panel_2521c156e7": {
-    "message": "(refined)"
-  },
-  "panel_c555ac6ba2": {
-    "message": "Pages Discovered"
-  },
-  "panel_8083e76d16": {
-    "message": "Forms Found"
   },
   "panel_3db65f8c2a": {
     "message": "Navigation"
   },
   "panel_97100721e2": {
     "message": "Selector Info"
-  },
-  "panel_041f11ea06": {
-    "message": "Domains Analyzed"
-  },
-  "panel_92f41ed9cf": {
-    "message": "Common Form Types"
-  },
-  "panel_7ea2d98ace": {
-    "message": "Shared Selector Patterns"
   },
   "panel_53e6cf4452": {
     "message": "Validated At"
@@ -3944,21 +3498,6 @@
   },
   "panel_0a30a815d6": {
     "message": "Page"
-  },
-  "panel_96a5ba634b": {
-    "message": "Discovered"
-  },
-  "panel_2e0e960ab3": {
-    "message": "Form"
-  },
-  "panel_2e2d5c5649": {
-    "message": "Workflow"
-  },
-  "panel_3fee95da5a": {
-    "message": "Simple"
-  },
-  "panel_008dacb6d1": {
-    "message": "Full"
   },
   "entry_phase_analyzing": {
     "message": "Analyzing"
@@ -5668,6 +5207,9 @@
   "copy_c7ab272787": {
     "message": "Load page images"
   },
+  "copy_2fa3c9cc3b": {
+    "message": "Show FSB overlays"
+  },
   "copy_8b1e5d9990": {
     "message": "Follow the agent"
   },
@@ -5813,5 +5355,218 @@
         "content": "$2"
       }
     }
+  },
+  "panel_5a71fc84bf": {
+    "message": "Built-in site knowledge"
+  },
+  "panel_40991aa359": {
+    "message": "The site guides FSB ships with, by category."
+  },
+  "panel_d4b1ea5708": {
+    "message": "Overview"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "Expanded"
+  },
+  "panel_420885a678": {
+    "message": "Graph detail level"
+  },
+  "panel_9554c8e9f0": {
+    "message": "Highlight a site or category..."
+  },
+  "panel_0599643f61": {
+    "message": "Knowledge by category"
+  },
+  "panel_d62c72c60e": {
+    "message": "Drag to rotate · pinch or ⌘/Ctrl + scroll to zoom · hover a node"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ site",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ sites",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ selector",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ selectors",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ workflow",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ workflows",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ warning",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ warnings",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "Generic Career / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "Demo E-Commerce Store"
+  },
+  "panel_dd799edc08": {
+    "message": "Mega-Menu Navigation"
+  },
+  "panel_2346faedd8": {
+    "message": "Nike 3D Viewer"
+  },
+  "panel_33d62ab649": {
+    "message": "Canvas Browser Game (HTML5/WebGL)"
+  },
+  "panel_bce0532db6": {
+    "message": "Podcast Audio Player"
+  },
+  "panel_80fe98a8c2": {
+    "message": "HTML5 Video Player"
+  },
+  "panel_0e54491406": {
+    "message": "Online Voice Recorder"
+  },
+  "panel_3ecf4298f7": {
+    "message": "Online Virtual Piano"
+  },
+  "panel_c2331942cb": {
+    "message": "News Feed (Infinite Scroll)"
+  },
+  "panel_c64dd05d2d": {
+    "message": "CRM HR Cross-Reference"
+  },
+  "panel_438fd7f845": {
+    "message": "Online PDF Editor"
+  },
+  "panel_d460082659": {
+    "message": "PDF Viewer (Virtualized)"
+  },
+  "panel_7cb6b660ec": {
+    "message": "SaaS Pricing Table"
+  },
+  "panel_be399141f5": {
+    "message": "Live Sports Scores"
+  },
+  "panel_c202e4d81a": {
+    "message": "Adblocker Modal Bypass"
+  },
+  "panel_93908831ba": {
+    "message": "Anti-Scrape Text Extraction"
+  },
+  "panel_5c1143b40b": {
+    "message": "Buried Login Link"
+  },
+  "panel_d25754a162": {
+    "message": "Camouflaged Close Button"
+  },
+  "panel_15bc5168c2": {
+    "message": "Horizontal Carousel"
+  },
+  "panel_ba42602c05": {
+    "message": "Color Picker"
+  },
+  "panel_38953e1ebd": {
+    "message": "Cookie Opt-Out Hidden Reject"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "File Upload Dropzone"
+  },
+  "panel_50d47d0961": {
+    "message": "Freeware Download Ad Avoidance"
+  },
+  "panel_6cfae42d64": {
+    "message": "Newsletter Uncheck Before Submit"
+  },
+  "panel_8531bd7874": {
+    "message": "Premium Highlighting Avoidance"
+  },
+  "panel_3edb49f977": {
+    "message": "Session Expiry Re-Authentication"
+  },
+  "panel_4587609333": {
+    "message": "Shuffled Cancel Button"
+  },
+  "panel_82f5e6c467": {
+    "message": "Skip Ad Countdown"
+  },
+  "panel_487e4cf005": {
+    "message": "Slider CAPTCHA"
+  },
+  "panel_76fdefeb18": {
+    "message": "Support Chatbot"
+  },
+  "panel_bc074b60af": {
+    "message": "Two-Factor Authentication"
+  },
+  "panel_2f6e353e7d": {
+    "message": "Past sessions, their recordings, and what FSB learned from them"
+  },
+  "panel_c6b43895cd": {
+    "message": "Watch, review and export past automation sessions"
+  },
+  "panel_e7218b5e4a": {
+    "message": "Memories"
+  },
+  "panel_f42bca637c": {
+    "message": "Productivity"
+  },
+  "panel_be1caf486c": {
+    "message": "Maps & Navigation"
+  },
+  "panel_75ae300911": {
+    "message": "Page: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "On the page or in the Control Panel, naming the card and the shop."
+  },
+  "toolbar_opens_control_panel": {
+    "message": "Click FSB in the browser toolbar to open the Control Panel."
   }
 }

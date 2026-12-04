@@ -164,10 +164,13 @@ function createHarness(initialStore, options) {
   assert(showToastSource.includes('}, 2600);'), 'toast still uses the 2600 ms timer');
   assert(!/\brender(?:Toast)?\s*\(/.test(persistSource), 'persistence does not render or toast');
 
+  // Rolled when onboarding.html began loading utils/platform-adapter.js ahead
+  // of its other scripts, so onboarding.js can take the MCP-only route while
+  // the built-in AI is off. No markup, copy or style changed.
   assert.strictEqual(
     sha256(ONBOARDING_HTML_PATH),
-    'c2b75c8a5ca86333e4a73200136bb118a1d5f3845d88e59cd5a7296bddd5c3e3',
-    'onboarding.html hash rolled: the stage label no longer mentions scrolling, which the wheel no longer does'
+    '5ce61a3e5d8b5eceefdab869a823ea8dd768550eb315e57875f96d5b6a9feb43',
+    'onboarding.html hash rolled: the page loads the platform adapter first, for the MCP-only route'
   );
   // Rolled when onboarding's brand-orange transparencies moved to the four
   // steps (design-system/decisions/0018); every changed computed value was

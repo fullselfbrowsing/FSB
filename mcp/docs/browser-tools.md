@@ -267,6 +267,8 @@ Most tools execute on background tabs without stealing focus. Tools that genuine
 | `stop_task` | Cancel the active automation task. |
 | `get_task_status` | Check task progress, phase, and ETA. |
 
+A browser running FSB MCP-only (Safari, and Chrome from extension 0.9.99 until the rewritten autopilot ships) refuses `run_task` with `capability_unavailable` and the advice to use the direct tools. `stop_task` and `get_task_status` then report no running task.
+
 ### Trigger Watchers (4)
 
 | Tool | Purpose |

@@ -190,7 +190,7 @@ function stillSources(name) {
 
 function pickerMarkup() {
   const instructions = {
-    'claude-code': 'Restart Claude Code, open `/mcp`, and look for `fsb`.',
+    'claude-code': 'Restart Claude Code, open `/mcp`, and look for `fsb`. Or install the [Full Self Browsing plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), which adds the FSB skill with a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use one or the other.',
     codex: 'Start a fresh Codex session. In the CLI, open `/mcp` and find `fsb`.',
     cursor: 'Reload Cursor and open MCP tools in Cursor Settings.',
   };

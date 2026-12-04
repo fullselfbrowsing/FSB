@@ -5,6 +5,9 @@
 // downstream module (analytics.js, telemetry collectors, MCP recorder)
 // can call globalThis.fsbInstallIdentity.* synchronously at boot.
 importScripts('utils/install-identity.js');
+// Browser capabilities (FsbPlatform). While caps.builtInAI is false, Chrome
+// runs MCP-only: no side panel, popup chat or built-in autopilot.
+importScripts('utils/platform-adapter.js');
 importScripts('config/config.js');
 importScripts('config/init-config.js');
 importScripts('config/secure-config.js');
@@ -114,8 +117,6 @@ try { importScripts('utils/page-recording-store.js', 'utils/page-recorder-host.j
 try { importScripts('utils/telemetry-collector.js'); } catch (e) { console.error('[FSB] Failed to load telemetry-collector.js:', e.message); }
 importScripts('utils/analytics.js');
 importScripts('utils/keyboard-emulator.js');
-importScripts('utils/site-explorer.js');
-importScripts('utils/crawler-manager.js');
 
 // Overlay state builder for sendSessionStatus -> content script overlay
 importScripts('utils/overlay-state.js');
@@ -849,14 +850,6 @@ importScripts('lib/memory/memory-retriever.js');
 importScripts('lib/memory/memory-extractor.js');
 importScripts('lib/memory/memory-manager.js');
 importScripts('lib/memory/memory-consolidator.js');
-importScripts('lib/memory/cross-site-patterns.js');
-
-// Site map intelligence modules (Tier 1 converter + Tier 2 refiner)
-importScripts('lib/memory/sitemap-converter.js');
-importScripts('lib/memory/sitemap-refiner.js');
-
-// Site map intelligence - bundled map cache
-const bundledSiteMapCache = new Map();
 
 // Content script module files in dependency order.
 // Used by all file-based chrome.scripting.executeScript injection points.
@@ -889,60 +882,6 @@ const FSB_TRIGGER_OBSERVE_WATCHDOG_PREFIX = 'fsbTriggerObserveWatchdog:';
 const FSB_TRIGGER_OBSERVE_WATCHDOG_PERIOD_MINUTES = 1;
 const FSB_TRIGGER_OBSERVE_STALE_MS = FSB_TRIGGER_OBSERVE_WATCHDOG_PERIOD_MINUTES * 60 * 1000 * 2;
 const FSB_TRIGGER_REPORTED_TEXT_MAX = 10000;
-
-async function loadBundledSiteMap(domain) {
-  if (bundledSiteMapCache.has(domain)) {
-    return bundledSiteMapCache.get(domain);
-  }
-
-  const lookupDomain = domain.replace(/^www\./, '');
-
-  for (const d of [lookupDomain, domain]) {
-    try {
-      const url = chrome.runtime.getURL(`site-maps/${d}.json`);
-      const response = await fetch(url);
-      if (response.ok) {
-        const data = await response.json();
-        bundledSiteMapCache.set(domain, data);
-        return data;
-      }
-    } catch (e) {
-      // File not found, continue
-    }
-  }
-
-  bundledSiteMapCache.set(domain, null);
-  return null;
-}
-
-/**
- * Check whether a site map exists for a given domain (bundled or memory).
- * Returns { exists: boolean, source: 'bundled' | 'memory' | null }
- */
-async function hasSiteMapForDomain(domain) {
-  // Check pre-bundled maps
-  const bundled = await loadBundledSiteMap(domain);
-  if (bundled) return { exists: true, source: 'bundled' };
-
-  // Check memory system
-  if (typeof memoryManager !== 'undefined') {
-    try {
-      const allMemories = await memoryManager.getAll();
-      const match = allMemories.find(m =>
-        m.typeData?.category === 'site_map' &&
-        m.metadata?.domain === domain
-      );
-      if (match) return { exists: true, source: 'memory' };
-    } catch (e) {
-      // Memory lookup failed, treat as not found
-    }
-  }
-
-  return { exists: false, source: null };
-}
-
-// Crawler Manager - orchestrates multiple concurrent SiteExplorer instances
-const crawlerManager = new CrawlerManager();
 
 // Debug mode flag (controlled by options page toggle)
 let fsbDebugMode = false;
@@ -3130,6 +3069,10 @@ async function fsbDelegationSnapshotCommand(request) {
 }
 
 function fsbHandleDelegationCommand(request) {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false &&
+      typeof request?.type === 'string' && request.type.startsWith('FSB_DELEGATION_')) {
+    return Promise.resolve(globalThis.FsbPlatform.aiUnavailable());
+  }
   switch (request && request.type) {
     case 'FSB_DELEGATION_PREFLIGHT': return fsbDelegationPreflightCommand(request);
     case 'FSB_DELEGATION_CONSENT': return fsbDelegationConsentCommand(request);
@@ -3287,6 +3230,13 @@ async function bootstrapDelegationController() {
       const error = new Error('delegation registry authority is unavailable');
       error.code = 'delegation_binding_rejected';
       throw error;
+    }
+    if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+      // Direct clients use the hydrated registry. Delegated identities from
+      // older installs stay blocked, including after a worker restart.
+      mcpBridgeClient.setDelegationAuthorityReady(false);
+      mcpBridgeClient.setInboundAuthorityReady(true);
+      return { controller: null };
     }
     mcpBridgeClient.setInboundAuthorityReady(false);
     mcpBridgeClient.setDelegationAuthorityReady(false);
@@ -4940,6 +4890,7 @@ async function removePersistedSession(sessionId) {
 // Restore sessions from storage on service worker startup
 // Note: Restored sessions can only be stopped, not resumed (loop state is lost)
 async function restoreSessionsFromStorage() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   try {
     const allStorage = await chrome.storage.session.get(null);
     const sessionKeys = Object.keys(allStorage).filter(k => k.startsWith('session_'));
@@ -5178,6 +5129,17 @@ const contentScriptPorts = new Map();
 chrome.runtime.onConnect.addListener((port) => {
   armMcpBridge('runtime.onConnect');
   debugLog('[FSB Background] onConnect received, port name:', port.name);
+  // With the side panel off, an older MCP server's card fill (vaultProtocol 1)
+  // is approved in the Control Panel. vault/vault-fill.js accepts only the
+  // Control Panel page in the tab it opened for the prompt.
+  if (port.name === 'fsb-card-approval') {
+    if (globalThis.fsbVaultFill && typeof globalThis.fsbVaultFill.servePaymentApprovalPort === 'function') {
+      globalThis.fsbVaultFill.servePaymentApprovalPort(port);
+    } else {
+      port.disconnect();
+    }
+    return;
+  }
   // The on-page vault sheet (ui/credential-sheet.html). Its messages carry
   // what the user types (a PIN, a login), so they travel on this port, which
   // only the worker receives, and are never logged. vault/vault-fill.js
@@ -8223,7 +8185,13 @@ function fsbReplayPublicPreparation(prepared) {
   };
 }
 
+// The worker's own start of an MCP replay while the side panel is off (see
+// fsbStartMcpReplayWithoutApproval). Only this worker holds the object, so no
+// runtime message can present it as its sender.
+const FSB_MCP_REPLAY_SENDER = Object.freeze({ id: 'fsb-mcp-replay' });
+
 function fsbReplayIsTrustedUiSender(sender) {
+  if (typeof FSB_MCP_REPLAY_SENDER !== 'undefined' && sender === FSB_MCP_REPLAY_SENDER) return true;
   const extensionPrefix = `chrome-extension://${chrome.runtime.id}/`;
   return !!(sender && sender.id === chrome.runtime.id &&
     typeof sender.url === 'string' && sender.url.startsWith(extensionPrefix));
@@ -8273,10 +8241,44 @@ async function fsbRemovePendingMcpReplayApproval(requestId) {
   });
 }
 
+// While the side panel is off (FsbPlatform.caps.builtInAI === false), nothing
+// can show the approval card, so an MCP replay starts at once with the scopes
+// that card grants. The agent asking could already run every recorded step
+// itself with the direct MCP tools, so the card added no protection there.
+async function fsbStartMcpReplayWithoutApproval(sessionId, prepared, preview) {
+  const approvedScopes = ['write'];
+  (preview.steps || [])
+    .filter((step) => step.replay?.availability === 'approval-per-step')
+    .forEach((step) => approvedScopes.push('step:' + step.id));
+  let started = null;
+  await handleReplaySession({
+    sessionId,
+    manifestHash: prepared.replay.manifestHash,
+    approvedScopes
+  }, FSB_MCP_REPLAY_SENDER, (response) => { started = response; });
+  if (!started) throw new Error('Replay startup did not return a result');
+  if (started.success !== true) return started;
+  return {
+    success: true,
+    status: 'started',
+    sessionId,
+    replaySessionId: started.sessionId,
+    tabId: started.tabId,
+    totalSteps: started.totalSteps,
+    manifestHash: started.manifestHash,
+    counts: preview.counts,
+    tabCount: Math.max(1, preview.tabs?.length || 0),
+    message: 'Verified replay started. FSB runs MCP-only in this version, so no approval is asked. FSB opens the recorded tabs itself. Follow the run with get_session_detail and the replaySessionId; a step whose outcome is unclear stops the replay.'
+  };
+}
+
 async function requestMcpSessionReplay(sessionId) {
   const prepared = await prepareSessionReplay(sessionId);
   fsbReplayAssertExecutablePreparation(prepared);
   const preview = fsbReplayPublicPreparation(prepared);
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    return fsbStartMcpReplayWithoutApproval(sessionId, prepared, preview);
+  }
   const requestId = globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function'
     ? globalThis.crypto.randomUUID()
     : `mcp-replay-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
@@ -9036,6 +9038,15 @@ async function fsbReplayWaitUntilRunnable(session, step, index) {
 }
 
 async function fsbReplayPauseForDecision(session, step, error, options = {}) {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    // Retry, Skip and Stop are offered only in the side panel, which is off,
+    // so the replay stops here as the Stop choice would.
+    const reason = error?.message || String(error || 'Replay step outcome is ambiguous');
+    const stepNumber = Number.isInteger(step?.index) ? step.index + 1 : (session.currentStep || 0) + 1;
+    await fsbReplayFinalize(session, 'replay_stopped',
+      new Error(`Replay stopped at step ${stepNumber}: ${reason}`));
+    return;
+  }
   session.status = 'replay_paused';
   fsbReplayWakePlayback(session);
   const replayError = error?.message || String(error || 'Replay step outcome is ambiguous');
@@ -11862,6 +11873,13 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
 
   armMcpBridge('runtime.onMessage');
 
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false && [
+    'callAI', 'testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus', 'beginGrokBuildAuth',
+    'logoutGrokBuildAuth', 'testAgentProviderConnection', 'solveCaptcha'
+  ].includes(request.action)) {
+    sendResponse(globalThis.FsbPlatform.aiUnavailable());
+    return;
+  }
   const delegationCommand = fsbHandleDelegationCommand(request);
   if (delegationCommand) {
     Promise.resolve(delegationCommand).then(
@@ -12590,143 +12608,6 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       })();
       return true; // Will respond asynchronously
 
-    // SM-22: Site map retrieval for AI context injection
-    case 'getSiteMap':
-      (async () => {
-        try {
-          const domain = request.domain;
-          if (!domain) {
-            sendResponse({ success: false, error: 'No domain provided' });
-            return;
-          }
-
-          // Priority 1: Pre-bundled map
-          const bundled = await loadBundledSiteMap(domain);
-          if (bundled) {
-            sendResponse({ success: true, siteMap: bundled, source: 'bundled' });
-            return;
-          }
-
-          // Priority 2: Memory-stored map (refined preferred)
-          if (typeof memoryManager !== 'undefined') {
-            try {
-              const allMemories = await memoryManager.getAll();
-              const siteMapMemories = allMemories.filter(m =>
-                m.typeData?.category === 'site_map' &&
-                m.metadata?.domain === domain
-              );
-              if (siteMapMemories.length > 0) {
-                const refined = siteMapMemories.find(m => m.typeData?.sitePattern?.refined);
-                const best = refined || siteMapMemories[0];
-                sendResponse({
-                  success: true,
-                  siteMap: best.typeData.sitePattern,
-                  source: refined ? 'memory_refined' : 'memory_basic'
-                });
-                return;
-              }
-            } catch (e) {
-              debugLog('getSiteMap memory lookup failed:', e.message);
-            }
-          }
-
-          sendResponse({ success: false });
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
-    // SM-17: Check if a site map exists for a domain
-    case 'checkSiteMap':
-      (async () => {
-        try {
-          const result = await hasSiteMapForDomain(request.domain);
-          sendResponse(result);
-        } catch (error) {
-          sendResponse({ exists: false, source: null, error: error.message });
-        }
-      })();
-      return true;
-
-    // Site Explorer message handlers
-    case 'startExplorer':
-      (async () => {
-        try {
-          const result = await crawlerManager.start(request.url, {
-            maxDepth: request.maxDepth || 3,
-            maxPages: request.maxPages || 25,
-            callerTabId: sender.tab?.id || null,
-            autoSaveToMemory: request.autoSaveToMemory || false
-          });
-          sendResponse(result);
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
-    case 'stopExplorer':
-      (async () => {
-        try {
-          const result = await crawlerManager.stop(request.crawlerId || null);
-          sendResponse(result);
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
-    case 'getExplorerStatus':
-      sendResponse(crawlerManager.getStatus(request.crawlerId || null));
-      break;
-
-    case 'getResearchList':
-      (async () => {
-        try {
-          const stored = await chrome.storage.local.get(['fsbResearchIndex']);
-          sendResponse({ success: true, list: stored.fsbResearchIndex || [] });
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
-    case 'getResearchData':
-      (async () => {
-        try {
-          const stored = await chrome.storage.local.get(['fsbResearchData']);
-          const data = (stored.fsbResearchData || {})[request.researchId];
-          if (data) {
-            sendResponse({ success: true, data });
-          } else {
-            sendResponse({ success: false, error: 'Research not found' });
-          }
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
-    case 'deleteResearch':
-      (async () => {
-        try {
-          const stored = await chrome.storage.local.get(['fsbResearchData', 'fsbResearchIndex']);
-          const researchData = stored.fsbResearchData || {};
-          const researchIndex = stored.fsbResearchIndex || [];
-          delete researchData[request.researchId];
-          const updatedIndex = researchIndex.filter(r => r.id !== request.researchId);
-          await chrome.storage.local.set({
-            fsbResearchData: researchData,
-            fsbResearchIndex: updatedIndex
-          });
-          sendResponse({ success: true });
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
     case 'prepareSessionReplay':
       handlePrepareSessionReplay(request, sender, sendResponse);
       return true;
@@ -13096,6 +12977,7 @@ async function handleSolveCaptcha(request, sender, sendResponse) {
 }
 
 async function handleStartAutomation(request, sender, sendResponse) {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return sendResponse(globalThis.FsbPlatform.aiUnavailable());
   const { task, tabId, conversationId, source } = request;
   const requestAgentId = (request && typeof request.agentId === 'string')
     ? request.agentId
@@ -16581,6 +16463,7 @@ async function fsbAutopilotSignIn(sessionId, session) {
 }
 
 async function startAutomationLoop(sessionId) {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   const session = activeSessions.get(sessionId);
 
   // RACE CONDITION FIX: Check if session is terminating before starting iteration
@@ -20705,6 +20588,12 @@ chrome.runtime.onSuspend.addListener(async () => {
 // Handle action (icon) clicks - open global side panel
 chrome.action.onClicked.addListener(async (tab) => {
   armMcpBridge('action.onClicked');
+  // MCP-only: the toolbar opens (or focuses) the Control Panel instead. Chrome
+  // fires this event only once fsbApplySidePanelAvailability() has turned off
+  // the panel's own open-on-click.
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    return globalThis.FsbPlatform.openControlPanel(tab);
+  }
   automationLogger.logInit('sidepanel', 'opening', { windowId: tab.windowId });
 
   // QT-93i-01 (redo: force-open with welcome state WITHOUT consuming the
@@ -21014,6 +20903,45 @@ async function clearRetiredSignInKeys() {
   }
 }
 
+// The site crawler (Reconnaissance), its research results, saved site maps and
+// their AI refinement were removed in v0.9.99. Their storage keys and the
+// memories they wrote (site maps and the cross-site pattern summary built from
+// them) are cleared on install and update.
+const RETIRED_SITE_MAP_STORAGE_KEYS = ['fsbResearchData', 'fsbResearchIndex', 'autoRefineSiteMaps'];
+const RETIRED_SITE_MAP_MEMORY_CATEGORIES = ['site_map', 'cross_site_pattern'];
+
+async function clearRetiredSiteMapData() {
+  try {
+    await chrome.storage.local.remove(RETIRED_SITE_MAP_STORAGE_KEYS);
+    if (typeof memoryStorage === 'undefined') return;
+    const retiredIds = (await memoryStorage.getAll())
+      .filter((memory) => RETIRED_SITE_MAP_MEMORY_CATEGORIES.includes(memory && memory.typeData && memory.typeData.category))
+      .map((memory) => memory.id);
+    for (const id of retiredIds) await memoryStorage.delete(id);
+  } catch (error) {
+    console.warn('[FSB BG] Retired site map cleanup failed:', error && error.message);
+  }
+}
+
+// The side panel exists only while the built-in autopilot does
+// (FsbPlatform.caps.builtInAI). Chrome keeps each install's "open the panel
+// on icon click" setting across updates, and while it is on the toolbar click
+// never reaches chrome.action.onClicked. So it is set on every worker start:
+// with the panel off, the click opens the Control Panel instead.
+async function fsbApplySidePanelAvailability() {
+  const panelOn = globalThis.FsbPlatform?.caps?.builtInAI !== false;
+  try {
+    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: panelOn });
+    automationLogger.debug('Side panel behavior configured', { autoOpen: panelOn });
+  } catch (error) {
+    automationLogger.debug('Side panel API not available', { chromeVersion: 'below 114' });
+  }
+  try {
+    await chrome.sidePanel.setOptions({ enabled: panelOn });
+  } catch (_error) { /* no side panel API, or no panel page to enable */ }
+}
+fsbApplySidePanelAvailability();
+
 // Set up side panel behavior
 chrome.runtime.onInstalled.addListener(async (details) => {
   automationLogger.logInit('extension', 'installed', { version: chrome.runtime.getManifest().version });
@@ -21070,24 +20998,20 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
   // Set default UI mode if not set
   const { uiMode } = await chrome.storage.local.get(['uiMode']);
-  if (!uiMode) {
+  if (!uiMode && globalThis.FsbPlatform?.caps?.builtInAI !== false) {
     await chrome.storage.local.set({ uiMode: 'sidepanel' });
     automationLogger.debug('Default UI mode set to sidepanel', {});
   }
 
-  // Configure side panel to open automatically on action click
-  try {
-    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true });
-    automationLogger.debug('Side panel behavior configured', { autoOpen: true });
-  } catch (error) {
-    automationLogger.debug('Side panel API not available', { chromeVersion: 'below 114' });
-  }
+  // Configure whether the side panel opens on action click
+  await fsbApplySidePanelAvailability();
 
   if (details && details.reason === 'update') {
     await clearRetiredBackgroundAgentData();
     await clearRetiredDashboardData();
   }
   await clearRetiredSignInKeys();
+  await clearRetiredSiteMapData();
 
   // Connect to local MCP bridge (auto-reconnects if server not running yet)
   armMcpBridge('runtime.onInstalled');

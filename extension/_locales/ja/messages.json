@@ -125,12 +125,6 @@
   "shell_install_copied": {
     "message": "ネイティブヘルパーのインストールコマンドをコピーしました"
   },
-  "shell_site_map_ready": {
-    "message": "サイトマップの準備ができました。タスクを再試行しますか？ "
-  },
-  "shell_retry_sitemap": {
-    "message": "サイトマップで再試行"
-  },
   "shell_locked_ext": {
     "message": "拡張機能はロックされています。先にポップアップを開いてロックを解除してください。"
   },
@@ -139,12 +133,6 @@
   },
   "shell_session_ended": {
     "message": "セッションが予期せず終了しました。次のタスクの準備ができています。"
-  },
-  "shell_no_map": {
-    "message": "このサイトにはまだ地図がありません。偵察すると、FSB がサイト構造を学習して性能を高められます。"
-  },
-  "shell_run_recon": {
-    "message": "偵察を実行"
   },
   "shell_stuck": {
     "message": "自動化が同じ操作を繰り返して止まっています。ヒントです:"
@@ -835,12 +823,6 @@
   "panel_55b7c33a00": {
     "message": "見える要素に集中し、より速く適切な結果を得ます"
   },
-  "panel_56cb122532": {
-    "message": "AI によるサイトマップ改善"
-  },
-  "panel_bbabb56b4f": {
-    "message": "AI でサイトマップを自動的に整え、移動方針と作業の流れを検出します"
-  },
   "panel_6a63ec792f": {
     "message": "視覚的なフィードバック"
   },
@@ -931,12 +913,6 @@
   "panel_ddceb7adfd": {
     "message": "すべて消去"
   },
-  "panel_6cc8519b91": {
-    "message": "開始"
-  },
-  "panel_d3f7409ad7": {
-    "message": "すべて停止"
-  },
   "panel_f00611c47f": {
     "message": "システムに合わせて自動で推奨されます。範囲は 1 から 64 です。低いほど資源の使い方が安定し、高いほど並列エージェントが増えます。実行中に下げても既存のエージェントは止まりません。上限を超える新しい要求は拒否されます。"
   },
@@ -979,41 +955,8 @@
   "panel_96452046b5": {
     "message": "保存されたメモリはまだありません。完了した自動化セッションから自動的に取り出されます。"
   },
-  "panel_ba7fab765c": {
-    "message": "偵察"
-  },
-  "panel_cf0e1ec867": {
-    "message": "サイトを巡回し、操作できる構造、移動、セレクターを地図にします"
-  },
-  "panel_ad2f160b7b": {
-    "message": "最大の深さ"
-  },
-  "panel_53e4d8efcc": {
-    "message": "最大ページ数"
-  },
-  "panel_8ccc2c0e78": {
-    "message": "調査結果"
-  },
-  "panel_452d842e33": {
-    "message": "サイト偵察データを表示・ダウンロードするか、サイトマップのメモリとして保存します"
-  },
-  "panel_df63a2da5f": {
-    "message": "調査結果はまだありません。上の偵察でサイトを巡回してください。"
-  },
-  "panel_30c19209ac": {
-    "message": "統合メモリ"
-  },
-  "panel_ba41142e62": {
-    "message": "サイトマップ"
-  },
   "panel_bb501d7877": {
     "message": "コミュニティ"
-  },
-  "panel_d4b1ea5708": {
-    "message": "概要"
-  },
-  "panel_e72d5d8d0b": {
-    "message": "展開"
   },
   "panel_73cde2ba51": {
     "message": "通販と買い物"
@@ -1092,9 +1035,6 @@
   },
   "panel_edeead3f19": {
     "message": "セッション履歴"
-  },
-  "panel_fba294fa8b": {
-    "message": "過去の自動化セッションのログを表示し、書き出します"
   },
   "panel_7a28e26099": {
     "message": "すべてのセッションを消去"
@@ -2096,25 +2036,6 @@
   "entry_inspector": {
     "message": "FSB インスペクターモード（終了は Ctrl+Shift+E）"
   },
-  "entry_crawling": {
-    "message": "$DOMAIN$ を巡回中",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "entry_pages": {
-    "message": "$COLLECTED$ / $MAX$ ページ",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
   "entry_toast_ready": {
     "message": "FSB の準備ができました。サイドパネルを開きます"
   },
@@ -2351,30 +2272,6 @@
   },
   "copy_47220517c7": {
     "message": "FSB のローカルヘルパーがインストールされていません。実行: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_d0b5d103f7": {
-    "message": "$DOMAIN$ の偵察を開始しています...",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_7654da628e": {
-    "message": "偵察を開始できませんでした: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_ca79bcd4d7": {
-    "message": "偵察が完了しました。$DOMAIN$ のサイトマップを保存しました。",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0f654a723b": {
     "message": "自動化は完了しましたが、要約がありません。タスクが期待どおりに完了していない場合は再試行してください。"
@@ -2988,109 +2885,8 @@
       }
     }
   },
-  "copy_4f15f65f6e": {
-    "message": "探索する URL を入力してください"
-  },
   "copy_fb05645171": {
     "message": "URL の形式が無効です"
-  },
-  "copy_a6215dba6d": {
-    "message": "エクスプローラーを開始できませんでした: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_284429f90b": {
-    "message": "すべてのクローラーを停止しました"
-  },
-  "copy_aee9e10eae": {
-    "message": "$DOMAIN$ のクロールに失敗しました",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d604ffed30": {
-    "message": "調査データが見つかりません"
-  },
-  "copy_600bbdc0cf": {
-    "message": "調査の詳細を読み込めませんでした"
-  },
-  "copy_b784ed64e1": {
-    "message": "調査 JSON をダウンロードしました"
-  },
-  "copy_4a64e6ca83": {
-    "message": "調査をダウンロードできませんでした"
-  },
-  "copy_1a2e7f1116": {
-    "message": "この調査結果を削除しますか？"
-  },
-  "copy_ec95ccc29e": {
-    "message": "調査を削除できませんでした"
-  },
-  "copy_dc94971b24": {
-    "message": "調査をサイトマップに変換できませんでした"
-  },
-  "copy_382f902a79": {
-    "message": "メモリを保存できませんでした"
-  },
-  "copy_2049875d89": {
-    "message": "メモリに保存しました"
-  },
-  "copy_d504fbf25e": {
-    "message": "AI でサイトマップを精緻化しています..."
-  },
-  "copy_a249e56325": {
-    "message": "$DOMAIN$ のサイトマップを保存して精緻化しました",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_237923127b": {
-    "message": "$DOMAIN$ のサイトマップを保存しました（精緻化はデータを返しませんでした）",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_35d9e0c46c": {
-    "message": "サイトマップを保存しました（AI の精緻化に失敗: $ERROR$）",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c8c83ca919": {
-    "message": "$DOMAIN$ のサイトマップをメモリに保存しました",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c32ea6d22f": {
-    "message": "メモリへの保存に失敗しました: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_963ba004ea": {
-    "message": "すべての調査結果を削除しますか？この操作は元に戻せません。"
-  },
-  "copy_1044224528": {
-    "message": "すべての調査結果を消去しました"
-  },
-  "copy_84e9814ece": {
-    "message": "調査結果を消去できませんでした"
   },
   "copy_cb4c956be2": {
     "message": "このメモリを削除しますか？"
@@ -3100,32 +2896,6 @@
   },
   "copy_3d391897c3": {
     "message": "メモリが見つかりません"
-  },
-  "copy_1c461596d3": {
-    "message": "グラフエンジンを利用できません"
-  },
-  "copy_d85c704af2": {
-    "message": "このメモリにサイトパターンデータがありません"
-  },
-  "copy_a658647978": {
-    "message": "サイトマップにページが見つかりません"
-  },
-  "copy_4b23a9fe70": {
-    "message": "AI リファイナーを利用できません"
-  },
-  "copy_920d3a68d9": {
-    "message": "メモリが見つからないか、サイトマップではありません"
-  },
-  "copy_99a619a944": {
-    "message": "サイトマップを精緻化しました"
-  },
-  "copy_a266f3a3ce": {
-    "message": "AI の精緻化に失敗しました: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b0bdbabab": {
     "message": "すべてのメモリを削除しますか？この操作は元に戻せません。"
@@ -3269,9 +3039,6 @@
   },
   "copy_0a221bc876": {
     "message": "メモリを JSON として書き出す"
-  },
-  "copy_70e6248096": {
-    "message": "JSON からメモリを読み込む"
   },
   "copy_1152ae520b": {
     "message": "新しいサイトの既定の同意モード"
@@ -3470,9 +3237,6 @@
   "entry_text_content": {
     "message": "テキスト内容"
   },
-  "entry_crawl_title": {
-    "message": "FSB が巡回中"
-  },
   "panel_b2693770d3": {
     "message": "接続テスト"
   },
@@ -3581,37 +3345,6 @@
   "panel_dfa4ae555e": {
     "message": "ターゲット指定"
   },
-  "panel_14b981a43b": {
-    "message": "セレクター:"
-  },
-  "panel_9216cbad79": {
-    "message": "要素の検出: あり"
-  },
-  "panel_2dbfbc21aa": {
-    "message": "要素の検出: なし"
-  },
-  "panel_fe3d6f1947": {
-    "message": "座標: ($X$, $Y$)",
-    "placeholders": {
-      "x": {
-        "content": "$1"
-      },
-      "y": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_4e5b548d6d": {
-    "message": "要素"
-  },
-  "panel_848bf594dd": {
-    "message": "テキスト: 「$TEXT$」",
-    "placeholders": {
-      "text": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_e68b36b17c": {
     "message": "パラメーター"
   },
@@ -3675,123 +3408,14 @@
   "panel_cae7d57bc0": {
     "message": "停止"
   },
-  "panel_ada26b6a54": {
-    "message": "巡回を開始しています..."
-  },
-  "panel_7eae8fd81d": {
-    "message": "$COLLECTED$ / $MAX$ ページ",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_a854c3e6d9": {
-    "message": "$DOMAIN$ を巡回中",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b837e392c5": {
-    "message": "巡回が完了しました: $DOMAIN$ から $COUNT$ ページ",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      },
-      "domain": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_44761df9d9": {
-    "message": "$COUNT$ ページ",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d1bf045bb5": {
-    "message": "詳細を表示"
-  },
-  "panel_6c0a28c891": {
-    "message": "サイトマップのメモリとして保存"
-  },
-  "panel_0f4baebaa0": {
-    "message": "調査結果を読み込めませんでした: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1c1944d338": {
-    "message": "$TOTAL$ 件中 $START$-$END$",
-    "placeholders": {
-      "start": {
-        "content": "$1"
-      },
-      "end": {
-        "content": "$2"
-      },
-      "total": {
-        "content": "$3"
-      }
-    }
-  },
   "panel_9046da16ae": {
     "message": "ページ"
-  },
-  "panel_e1ff7a9061": {
-    "message": "要素"
   },
   "panel_858451263b": {
     "message": "フォーム"
   },
-  "panel_9024c197d8": {
-    "message": "リンク"
-  },
-  "panel_a6d5df3737": {
-    "message": "開始 URL:"
-  },
-  "panel_298d6c7549": {
-    "message": "所要時間:"
-  },
-  "panel_184ab6989d": {
-    "message": "深さ:"
-  },
-  "panel_068fbd1599": {
-    "message": "巡回したページ（$COUNT$）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_59ba6ff1da": {
-    "message": "要素 $COUNT$ 件",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d81ab3063e": {
-    "message": "精緻化済み"
-  },
   "panel_0e35f6e974": {
     "message": "基本"
-  },
-  "panel_6ab098444e": {
-    "message": "サイトマップを精緻化"
-  },
-  "panel_1e7f34ee8f": {
-    "message": "精緻化"
   },
   "panel_d9483244b6": {
     "message": "詳細の表示を切り替え"
@@ -3830,9 +3454,6 @@
   "panel_7bd31a025d": {
     "message": "失敗"
   },
-  "panel_304230dd7b": {
-    "message": "サイトマップ"
-  },
   "panel_f02a172a35": {
     "message": "セレクター"
   },
@@ -3842,81 +3463,14 @@
   "panel_c910d474dc": {
     "message": "一般"
   },
-  "panel_2502651aed": {
-    "message": "サイト横断パターン"
-  },
   "panel_22e2dbcfc1": {
     "message": "ユーザー設定"
-  },
-  "panel_82ac23744f": {
-    "message": "...ほか $COUNT$ 件",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b2fc7c1a37": {
-    "message": "（フォーム $COUNT$ 件）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_34a07bf033": {
-    "message": "（フォーム $COUNT$ 件）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b358b78f08": {
-    "message": "（ナビゲーション項目 $COUNT$ 件）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_2d597de6ea": {
-    "message": "（ナビゲーション項目 $COUNT$ 件）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1b786c0eff": {
-    "message": "ナビゲーション区画"
-  },
-  "panel_df71c8b46d": {
-    "message": "巡回日時"
-  },
-  "panel_2521c156e7": {
-    "message": "（精緻化済み）"
-  },
-  "panel_c555ac6ba2": {
-    "message": "見つかったページ"
-  },
-  "panel_8083e76d16": {
-    "message": "見つかったフォーム"
   },
   "panel_3db65f8c2a": {
     "message": "ナビゲーション"
   },
   "panel_97100721e2": {
     "message": "セレクター情報"
-  },
-  "panel_041f11ea06": {
-    "message": "分析したドメイン"
-  },
-  "panel_92f41ed9cf": {
-    "message": "よくあるフォームの種類"
-  },
-  "panel_7ea2d98ace": {
-    "message": "共通のセレクターパターン"
   },
   "panel_53e6cf4452": {
     "message": "検証日時"
@@ -3944,21 +3498,6 @@
   },
   "panel_0a30a815d6": {
     "message": "ページ"
-  },
-  "panel_96a5ba634b": {
-    "message": "検出済み"
-  },
-  "panel_2e0e960ab3": {
-    "message": "フォーム"
-  },
-  "panel_2e2d5c5649": {
-    "message": "ワークフロー"
-  },
-  "panel_3fee95da5a": {
-    "message": "簡易"
-  },
-  "panel_008dacb6d1": {
-    "message": "詳細"
   },
   "entry_phase_analyzing": {
     "message": "分析中"
@@ -5668,6 +5207,9 @@
   "copy_c7ab272787": {
     "message": "ページの画像を読み込む"
   },
+  "copy_2fa3c9cc3b": {
+    "message": "FSB のオーバーレイを表示する"
+  },
   "copy_8b1e5d9990": {
     "message": "エージェントを追う"
   },
@@ -5813,5 +5355,218 @@
         "content": "$2"
       }
     }
+  },
+  "panel_5a71fc84bf": {
+    "message": "組み込みのサイト知識"
+  },
+  "panel_40991aa359": {
+    "message": "FSB に付属するサイトガイドをカテゴリ別に示します。"
+  },
+  "panel_d4b1ea5708": {
+    "message": "概要"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "展開"
+  },
+  "panel_420885a678": {
+    "message": "グラフの詳細レベル"
+  },
+  "panel_9554c8e9f0": {
+    "message": "サイトまたはカテゴリーを強調表示..."
+  },
+  "panel_0599643f61": {
+    "message": "カテゴリー別のナレッジ"
+  },
+  "panel_d62c72c60e": {
+    "message": "ドラッグで回転 · ピンチまたは ⌘/Ctrl + スクロールでズーム · ノードにカーソルを合わせて表示"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ 件のサイト",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ 件のサイト",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ 個のセレクター",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ 個のセレクター",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ 件のワークフロー",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ 件のワークフロー",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ 件の警告",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ 件の警告",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "一般的な求人サイト／ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "デモ用Eコマースストア"
+  },
+  "panel_dd799edc08": {
+    "message": "メガメニューのナビゲーション"
+  },
+  "panel_2346faedd8": {
+    "message": "Nike 3Dビューアー"
+  },
+  "panel_33d62ab649": {
+    "message": "Canvasブラウザーゲーム（HTML5/WebGL）"
+  },
+  "panel_bce0532db6": {
+    "message": "ポッドキャスト音声プレーヤー"
+  },
+  "panel_80fe98a8c2": {
+    "message": "HTML5動画プレーヤー"
+  },
+  "panel_0e54491406": {
+    "message": "オンライン音声レコーダー"
+  },
+  "panel_3ecf4298f7": {
+    "message": "オンライン仮想ピアノ"
+  },
+  "panel_c2331942cb": {
+    "message": "ニュースフィード（無限スクロール）"
+  },
+  "panel_c64dd05d2d": {
+    "message": "CRMとHRの相互参照"
+  },
+  "panel_438fd7f845": {
+    "message": "オンラインPDFエディター"
+  },
+  "panel_d460082659": {
+    "message": "PDFビューアー（仮想化）"
+  },
+  "panel_7cb6b660ec": {
+    "message": "SaaS料金表"
+  },
+  "panel_be399141f5": {
+    "message": "スポーツのライブスコア"
+  },
+  "panel_c202e4d81a": {
+    "message": "広告ブロッカーモーダルの回避"
+  },
+  "panel_93908831ba": {
+    "message": "スクレイピング対策テキストの抽出"
+  },
+  "panel_5c1143b40b": {
+    "message": "見つけにくいログインリンク"
+  },
+  "panel_d25754a162": {
+    "message": "偽装された閉じるボタン"
+  },
+  "panel_15bc5168c2": {
+    "message": "水平カルーセル"
+  },
+  "panel_ba42602c05": {
+    "message": "カラーピッカー"
+  },
+  "panel_38953e1ebd": {
+    "message": "Cookieオプトアウトの隠された拒否ボタン"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "ファイルアップロード用ドロップゾーン"
+  },
+  "panel_50d47d0961": {
+    "message": "フリーウェアダウンロード時の広告回避"
+  },
+  "panel_6cfae42d64": {
+    "message": "送信前にニュースレターのチェックを外す"
+  },
+  "panel_8531bd7874": {
+    "message": "プレミアム強調表示の回避"
+  },
+  "panel_3edb49f977": {
+    "message": "セッション期限切れ後の再認証"
+  },
+  "panel_4587609333": {
+    "message": "配置が入れ替わるキャンセルボタン"
+  },
+  "panel_82f5e6c467": {
+    "message": "広告スキップのカウントダウン"
+  },
+  "panel_487e4cf005": {
+    "message": "スライダー式CAPTCHA"
+  },
+  "panel_76fdefeb18": {
+    "message": "サポートチャットボット"
+  },
+  "panel_bc074b60af": {
+    "message": "二要素認証"
+  },
+  "panel_2f6e353e7d": {
+    "message": "過去のセッションとその記録、そこから FSB が学んだこと"
+  },
+  "panel_c6b43895cd": {
+    "message": "過去の自動化セッションを再生、確認し、書き出します"
+  },
+  "panel_e7218b5e4a": {
+    "message": "メモリ一覧"
+  },
+  "panel_f42bca637c": {
+    "message": "生産性"
+  },
+  "panel_be1caf486c": {
+    "message": "地図・ナビゲーション"
+  },
+  "panel_75ae300911": {
+    "message": "ページ: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "ページ上またはコントロールパネルで、カードとショップを示して確認します。"
+  },
+  "toolbar_opens_control_panel": {
+    "message": "ブラウザのツールバーで FSB をクリックすると、コントロールパネルが開きます。"
   }
 }

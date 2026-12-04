@@ -125,12 +125,6 @@
   "shell_install_copied": {
     "message": "Comando de instalación del asistente nativo copiado"
   },
-  "shell_site_map_ready": {
-    "message": "El mapa del sitio está listo. ¿Reintentar la tarea? "
-  },
-  "shell_retry_sitemap": {
-    "message": "Reintentar con el mapa del sitio"
-  },
   "shell_locked_ext": {
     "message": "La extensión está bloqueada. Desbloquéala primero abriendo la ventana emergente."
   },
@@ -139,12 +133,6 @@
   },
   "shell_session_ended": {
     "message": "La sesión terminó de forma inesperada. Listo para la siguiente tarea."
-  },
-  "shell_no_map": {
-    "message": "Este sitio todavía no tiene un mapa. El reconocimiento puede ayudar a FSB a aprender la estructura del sitio para un mejor rendimiento."
-  },
-  "shell_run_recon": {
-    "message": "Ejecutar reconocimiento"
   },
   "shell_stuck": {
     "message": "La automatización se quedó repitiendo las mismas acciones. Estos son algunos consejos:"
@@ -835,12 +823,6 @@
   "panel_55b7c33a00": {
     "message": "Céntrate en los elementos visibles para resultados más rápidos y pertinentes"
   },
-  "panel_56cb122532": {
-    "message": "Refinamiento del mapa del sitio con AI"
-  },
-  "panel_bbabb56b4f": {
-    "message": "Refina automáticamente los mapas del sitio con AI para estrategias de navegación y detección de flujos"
-  },
   "panel_6a63ec792f": {
     "message": "Indicación visual"
   },
@@ -931,12 +913,6 @@
   "panel_ddceb7adfd": {
     "message": "Borrar todo"
   },
-  "panel_6cc8519b91": {
-    "message": "Ir"
-  },
-  "panel_d3f7409ad7": {
-    "message": "Detener todo"
-  },
   "panel_f00611c47f": {
     "message": "Recomendado automáticamente para tu sistema. Rango de 1 a 64. Un valor menor usa recursos de forma predecible; uno mayor permite más agentes en paralelo. Bajarlo mientras hay agentes activos no los expulsa; las nuevas solicitudes por encima del tope se rechazan."
   },
@@ -979,41 +955,8 @@
   "panel_96452046b5": {
     "message": "Aún no hay memorias guardadas. Se extraen automáticamente de las sesiones de automatización completadas."
   },
-  "panel_ba7fab765c": {
-    "message": "Reconocimiento"
-  },
-  "panel_cf0e1ec867": {
-    "message": "Recorre un sitio para mapear su estructura interactiva, la navegación y los selectores"
-  },
-  "panel_ad2f160b7b": {
-    "message": "Profundidad máxima"
-  },
-  "panel_53e4d8efcc": {
-    "message": "Páginas máximas"
-  },
-  "panel_8ccc2c0e78": {
-    "message": "Resultados de la investigación"
-  },
-  "panel_452d842e33": {
-    "message": "Ve y descarga los datos de reconocimiento, o guárdalos como memorias del mapa del sitio"
-  },
-  "panel_df63a2da5f": {
-    "message": "Aún no hay resultados. Usa el reconocimiento de arriba para recorrer un sitio."
-  },
-  "panel_30c19209ac": {
-    "message": "Memoria consolidada"
-  },
-  "panel_ba41142e62": {
-    "message": "Mapas del sitio"
-  },
   "panel_bb501d7877": {
     "message": "Comunidad"
-  },
-  "panel_d4b1ea5708": {
-    "message": "Resumen"
-  },
-  "panel_e72d5d8d0b": {
-    "message": "Ampliado"
   },
   "panel_73cde2ba51": {
     "message": "Comercio y compras"
@@ -1092,9 +1035,6 @@
   },
   "panel_edeead3f19": {
     "message": "Historial de sesiones"
-  },
-  "panel_fba294fa8b": {
-    "message": "Ve y exporta los registros de sesiones de automatización anteriores"
   },
   "panel_7a28e26099": {
     "message": "Borrar todas las sesiones"
@@ -2096,25 +2036,6 @@
   "entry_inspector": {
     "message": "Modo inspector de FSB (Ctrl+Mayús+E para salir)"
   },
-  "entry_crawling": {
-    "message": "Recorriendo $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "entry_pages": {
-    "message": "$COLLECTED$ / $MAX$ páginas",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
   "entry_toast_ready": {
     "message": "FSB está listo. Abriendo el panel lateral"
   },
@@ -2351,30 +2272,6 @@
   },
   "copy_47220517c7": {
     "message": "El asistente local de FSB no está instalado. Ejecuta: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_d0b5d103f7": {
-    "message": "Iniciando reconocimiento en $DOMAIN$...",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_7654da628e": {
-    "message": "El reconocimiento no pudo iniciarse: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_ca79bcd4d7": {
-    "message": "¡Reconocimiento completo! Mapa del sitio guardado para $DOMAIN$.",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0f654a723b": {
     "message": "La automatización terminó, pero no se proporcionó un resumen. Inténtalo de nuevo si la tarea no se completó como esperabas."
@@ -2988,109 +2885,8 @@
       }
     }
   },
-  "copy_4f15f65f6e": {
-    "message": "Introduce una URL para explorar"
-  },
   "copy_fb05645171": {
     "message": "Formato de URL no válido"
-  },
-  "copy_a6215dba6d": {
-    "message": "No se pudo iniciar el explorador: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_284429f90b": {
-    "message": "Todos los rastreadores detenidos"
-  },
-  "copy_aee9e10eae": {
-    "message": "El rastreo falló para $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d604ffed30": {
-    "message": "Datos de investigación no encontrados"
-  },
-  "copy_600bbdc0cf": {
-    "message": "No se pudieron cargar los detalles de la investigación"
-  },
-  "copy_b784ed64e1": {
-    "message": "JSON de investigación descargado"
-  },
-  "copy_4a64e6ca83": {
-    "message": "No se pudo descargar la investigación"
-  },
-  "copy_1a2e7f1116": {
-    "message": "¿Seguro que quieres eliminar este resultado de investigación?"
-  },
-  "copy_ec95ccc29e": {
-    "message": "No se pudo eliminar la investigación"
-  },
-  "copy_dc94971b24": {
-    "message": "No se pudo convertir la investigación en un mapa del sitio"
-  },
-  "copy_382f902a79": {
-    "message": "No se pudo guardar la memoria"
-  },
-  "copy_2049875d89": {
-    "message": "Guardado en la memoria"
-  },
-  "copy_d504fbf25e": {
-    "message": "Refinando el mapa del sitio con IA..."
-  },
-  "copy_a249e56325": {
-    "message": "Mapa del sitio guardado y refinado para $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_237923127b": {
-    "message": "Mapa del sitio guardado para $DOMAIN$ (el refinamiento no devolvió datos)",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_35d9e0c46c": {
-    "message": "Mapa del sitio guardado (falló el refinamiento con IA: $ERROR$)",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c8c83ca919": {
-    "message": "Mapa del sitio guardado en la memoria para $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c32ea6d22f": {
-    "message": "No se pudo guardar en la memoria: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_963ba004ea": {
-    "message": "¿Seguro que quieres eliminar TODOS los resultados de investigación? Esto no se puede deshacer."
-  },
-  "copy_1044224528": {
-    "message": "Todos los resultados de investigación borrados"
-  },
-  "copy_84e9814ece": {
-    "message": "No se pudieron borrar los resultados de investigación"
   },
   "copy_cb4c956be2": {
     "message": "¿Eliminar esta memoria?"
@@ -3100,32 +2896,6 @@
   },
   "copy_3d391897c3": {
     "message": "Memoria no encontrada"
-  },
-  "copy_1c461596d3": {
-    "message": "Motor de grafos no disponible"
-  },
-  "copy_d85c704af2": {
-    "message": "No hay datos de patrones del sitio en esta memoria"
-  },
-  "copy_a658647978": {
-    "message": "No se encontraron páginas en el mapa del sitio"
-  },
-  "copy_4b23a9fe70": {
-    "message": "El refinador de IA no está disponible"
-  },
-  "copy_920d3a68d9": {
-    "message": "Memoria no encontrada o no es un mapa del sitio"
-  },
-  "copy_99a619a944": {
-    "message": "Mapa del sitio refinado correctamente"
-  },
-  "copy_a266f3a3ce": {
-    "message": "Falló el refinamiento con IA: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b0bdbabab": {
     "message": "¿Eliminar TODAS las memorias? Esto no se puede deshacer."
@@ -3269,9 +3039,6 @@
   },
   "copy_0a221bc876": {
     "message": "Exportar memorias como JSON"
-  },
-  "copy_70e6248096": {
-    "message": "Importar memorias desde JSON"
   },
   "copy_1152ae520b": {
     "message": "Modo de consentimiento predeterminado para sitios nuevos"
@@ -3470,9 +3237,6 @@
   "entry_text_content": {
     "message": "Contenido de texto"
   },
-  "entry_crawl_title": {
-    "message": "FSB recorriendo"
-  },
   "panel_b2693770d3": {
     "message": "Prueba de conexión"
   },
@@ -3581,37 +3345,6 @@
   "panel_dfa4ae555e": {
     "message": "Selección del objetivo"
   },
-  "panel_14b981a43b": {
-    "message": "Selector:"
-  },
-  "panel_9216cbad79": {
-    "message": "Elemento encontrado: Sí"
-  },
-  "panel_2dbfbc21aa": {
-    "message": "Elemento encontrado: No"
-  },
-  "panel_fe3d6f1947": {
-    "message": "Coordenadas: ($X$, $Y$)",
-    "placeholders": {
-      "x": {
-        "content": "$1"
-      },
-      "y": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_4e5b548d6d": {
-    "message": "Elemento"
-  },
-  "panel_848bf594dd": {
-    "message": "Texto: \"$TEXT$\"",
-    "placeholders": {
-      "text": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_e68b36b17c": {
     "message": "Parámetros"
   },
@@ -3675,123 +3408,14 @@
   "panel_cae7d57bc0": {
     "message": "Detener"
   },
-  "panel_ada26b6a54": {
-    "message": "Iniciando el recorrido..."
-  },
-  "panel_7eae8fd81d": {
-    "message": "$COLLECTED$ / $MAX$ páginas",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_a854c3e6d9": {
-    "message": "Recorriendo $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b837e392c5": {
-    "message": "Recorrido completado: $COUNT$ páginas de $DOMAIN$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      },
-      "domain": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_44761df9d9": {
-    "message": "$COUNT$ páginas",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d1bf045bb5": {
-    "message": "Ver detalles"
-  },
-  "panel_6c0a28c891": {
-    "message": "Guardar como memoria de mapa del sitio"
-  },
-  "panel_0f4baebaa0": {
-    "message": "No se pudieron cargar los resultados de la investigación: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1c1944d338": {
-    "message": "$START$-$END$ de $TOTAL$",
-    "placeholders": {
-      "start": {
-        "content": "$1"
-      },
-      "end": {
-        "content": "$2"
-      },
-      "total": {
-        "content": "$3"
-      }
-    }
-  },
   "panel_9046da16ae": {
     "message": "Páginas"
-  },
-  "panel_e1ff7a9061": {
-    "message": "Elementos"
   },
   "panel_858451263b": {
     "message": "Formularios"
   },
-  "panel_9024c197d8": {
-    "message": "Enlaces"
-  },
-  "panel_a6d5df3737": {
-    "message": "URL de inicio:"
-  },
-  "panel_298d6c7549": {
-    "message": "Duración:"
-  },
-  "panel_184ab6989d": {
-    "message": "Profundidad:"
-  },
-  "panel_068fbd1599": {
-    "message": "Páginas recorridas ($COUNT$)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_59ba6ff1da": {
-    "message": "$COUNT$ elementos",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d81ab3063e": {
-    "message": "Refinado"
-  },
   "panel_0e35f6e974": {
     "message": "Básico"
-  },
-  "panel_6ab098444e": {
-    "message": "Refinar el mapa del sitio"
-  },
-  "panel_1e7f34ee8f": {
-    "message": "Refinar"
   },
   "panel_d9483244b6": {
     "message": "Mostrar u ocultar detalles"
@@ -3830,9 +3454,6 @@
   "panel_7bd31a025d": {
     "message": "Fallos"
   },
-  "panel_304230dd7b": {
-    "message": "Mapa del sitio"
-  },
   "panel_f02a172a35": {
     "message": "Selector"
   },
@@ -3842,81 +3463,14 @@
   "panel_c910d474dc": {
     "message": "General"
   },
-  "panel_2502651aed": {
-    "message": "Patrón entre sitios"
-  },
   "panel_22e2dbcfc1": {
     "message": "Preferencia del usuario"
-  },
-  "panel_82ac23744f": {
-    "message": "...y $COUNT$ más",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b2fc7c1a37": {
-    "message": "($COUNT$ formulario)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_34a07bf033": {
-    "message": "($COUNT$ formularios)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b358b78f08": {
-    "message": "($COUNT$ elemento de navegación)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_2d597de6ea": {
-    "message": "($COUNT$ elementos de navegación)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1b786c0eff": {
-    "message": "Secciones de navegación"
-  },
-  "panel_df71c8b46d": {
-    "message": "Recorrido el"
-  },
-  "panel_2521c156e7": {
-    "message": "(refinado)"
-  },
-  "panel_c555ac6ba2": {
-    "message": "Páginas descubiertas"
-  },
-  "panel_8083e76d16": {
-    "message": "Formularios encontrados"
   },
   "panel_3db65f8c2a": {
     "message": "Navegación"
   },
   "panel_97100721e2": {
     "message": "Información del selector"
-  },
-  "panel_041f11ea06": {
-    "message": "Dominios analizados"
-  },
-  "panel_92f41ed9cf": {
-    "message": "Tipos de formulario comunes"
-  },
-  "panel_7ea2d98ace": {
-    "message": "Patrones de selector compartidos"
   },
   "panel_53e6cf4452": {
     "message": "Validado el"
@@ -3944,21 +3498,6 @@
   },
   "panel_0a30a815d6": {
     "message": "Página"
-  },
-  "panel_96a5ba634b": {
-    "message": "Descubierto"
-  },
-  "panel_2e0e960ab3": {
-    "message": "Formulario"
-  },
-  "panel_2e2d5c5649": {
-    "message": "Flujo de trabajo"
-  },
-  "panel_3fee95da5a": {
-    "message": "Simple"
-  },
-  "panel_008dacb6d1": {
-    "message": "Completo"
   },
   "entry_phase_analyzing": {
     "message": "Analizando"
@@ -5668,6 +5207,9 @@
   "copy_c7ab272787": {
     "message": "Cargar imágenes de la página"
   },
+  "copy_2fa3c9cc3b": {
+    "message": "Mostrar las superposiciones de FSB"
+  },
   "copy_8b1e5d9990": {
     "message": "Seguir al agente"
   },
@@ -5813,5 +5355,218 @@
         "content": "$2"
       }
     }
+  },
+  "panel_5a71fc84bf": {
+    "message": "Conocimiento integrado de sitios"
+  },
+  "panel_40991aa359": {
+    "message": "Las guías de sitios que incluye FSB, por categoría."
+  },
+  "panel_d4b1ea5708": {
+    "message": "Resumen"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "Ampliado"
+  },
+  "panel_420885a678": {
+    "message": "Nivel de detalle del gráfico"
+  },
+  "panel_9554c8e9f0": {
+    "message": "Resalta un sitio o una categoría..."
+  },
+  "panel_0599643f61": {
+    "message": "Conocimiento por categoría"
+  },
+  "panel_d62c72c60e": {
+    "message": "Arrastra para rotar · pellizca o usa ⌘/Ctrl + desplazamiento para acercar · pasa el cursor sobre un nodo"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ sitio",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ sitios",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ selector",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ selectores",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ flujo de trabajo",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ flujos de trabajo",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ advertencia",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ advertencias",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "Portal de empleo genérico / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "Tienda de comercio electrónico de demostración"
+  },
+  "panel_dd799edc08": {
+    "message": "Navegación con megamenú"
+  },
+  "panel_2346faedd8": {
+    "message": "Visor 3D de Nike"
+  },
+  "panel_33d62ab649": {
+    "message": "Juego de navegador con Canvas (HTML5/WebGL)"
+  },
+  "panel_bce0532db6": {
+    "message": "Reproductor de audio de pódcast"
+  },
+  "panel_80fe98a8c2": {
+    "message": "Reproductor de vídeo HTML5"
+  },
+  "panel_0e54491406": {
+    "message": "Grabadora de voz en línea"
+  },
+  "panel_3ecf4298f7": {
+    "message": "Piano virtual en línea"
+  },
+  "panel_c2331942cb": {
+    "message": "Fuente de noticias (desplazamiento infinito)"
+  },
+  "panel_c64dd05d2d": {
+    "message": "Referencia cruzada de CRM y HR"
+  },
+  "panel_438fd7f845": {
+    "message": "Editor de PDF en línea"
+  },
+  "panel_d460082659": {
+    "message": "Visor de PDF (virtualizado)"
+  },
+  "panel_7cb6b660ec": {
+    "message": "Tabla de precios de SaaS"
+  },
+  "panel_be399141f5": {
+    "message": "Resultados deportivos en directo"
+  },
+  "panel_c202e4d81a": {
+    "message": "Evasión del modal del bloqueador de anuncios"
+  },
+  "panel_93908831ba": {
+    "message": "Extracción de texto con protección contra scraping"
+  },
+  "panel_5c1143b40b": {
+    "message": "Enlace de inicio de sesión oculto"
+  },
+  "panel_d25754a162": {
+    "message": "Botón de cierre camuflado"
+  },
+  "panel_15bc5168c2": {
+    "message": "Carrusel horizontal"
+  },
+  "panel_ba42602c05": {
+    "message": "Selector de color"
+  },
+  "panel_38953e1ebd": {
+    "message": "Opción oculta para rechazar las cookies"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "Zona de arrastre para subir archivos"
+  },
+  "panel_50d47d0961": {
+    "message": "Evitar anuncios al descargar software gratuito"
+  },
+  "panel_6cfae42d64": {
+    "message": "Desmarcar la suscripción al boletín antes de enviar"
+  },
+  "panel_8531bd7874": {
+    "message": "Evitar el resaltado de contenido prémium"
+  },
+  "panel_3edb49f977": {
+    "message": "Reautenticación tras expirar la sesión"
+  },
+  "panel_4587609333": {
+    "message": "Botón de cancelar que cambia de posición"
+  },
+  "panel_82f5e6c467": {
+    "message": "Cuenta atrás para omitir el anuncio"
+  },
+  "panel_487e4cf005": {
+    "message": "CAPTCHA deslizante"
+  },
+  "panel_76fdefeb18": {
+    "message": "Chatbot de soporte"
+  },
+  "panel_bc074b60af": {
+    "message": "Autenticación de dos factores"
+  },
+  "panel_2f6e353e7d": {
+    "message": "Sesiones anteriores, sus grabaciones y lo que FSB aprendió de ellas"
+  },
+  "panel_c6b43895cd": {
+    "message": "Mira, revisa y exporta sesiones de automatización anteriores"
+  },
+  "panel_e7218b5e4a": {
+    "message": "Memorias"
+  },
+  "panel_f42bca637c": {
+    "message": "Productividad"
+  },
+  "panel_be1caf486c": {
+    "message": "Mapas y navegación"
+  },
+  "panel_75ae300911": {
+    "message": "Página: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "En la página o en el panel de control, indicando la tarjeta y la tienda."
+  },
+  "toolbar_opens_control_panel": {
+    "message": "Haz clic en FSB en la barra de herramientas del navegador para abrir el panel de control."
   }
 }

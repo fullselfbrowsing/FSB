@@ -9773,7 +9773,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.recordings" datatype="html">
-        <source>Your browser stores session history, which can include page addresses, actions, and ordinary text you entered. A connected agent can request details and replay steps from past sessions. Page recordings store changes to the page locally and mask fields that look like passwords or payment details. To display a recording, the player may load public images and stylesheets from their original sites. You can turn this off in the player.</source>
+        <source>Your browser stores session history, which can include page addresses, actions, and ordinary text you entered. A connected agent can request details and replay steps from past sessions. Page recordings store changes to the page locally and mask fields that look like passwords or payment details. To display a recording, the player may load public images and stylesheets from their original sites.</source>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">52,53</context>

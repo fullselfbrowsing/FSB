@@ -54,12 +54,15 @@ storage and type totals.
   `get_logs` for a bounded troubleshooting excerpt. In-flight details can be partial.
 - Inspect the verified manifest with `get_session_replay`. On an authorized replay,
   `replay_session` requests approval in the extension side panel. FSB recreates the
-  recorded tabs after approval.
+  recorded tabs after approval. While FSB runs MCP-only it has no side panel, so the
+  replay starts at once and a step whose outcome is unclear stops it; follow it with
+  `get_session_detail` and the returned `replaySessionId`.
 - `settings` with no arguments lists settings. Pass just a key to inspect the allowed
   values. To apply an authorized change, pass key and value and verify the result.
   Credentials and protected endpoints are managed in the extension.
 - `run_task` delegates to FSB's own autopilot. Use only on explicit delegation, with a
-  provider and model configured. It queues manual actions while it runs. Use
+  provider and model configured. A browser running FSB MCP-only (Safari, and Chrome while
+  the autopilot is off) answers `capability_unavailable`; use the direct tools then. It queues manual actions while it runs. Use
   `get_task_status` for progress and `stop_task` to cancel the caller's task.
   Inspect the returned status, summary and page outcome. A successful transport
   response can describe an incomplete task. After a disconnect inspect the last

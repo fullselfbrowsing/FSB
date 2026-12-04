@@ -125,12 +125,6 @@
   "shell_install_copied": {
     "message": "네이티브 도우미 설치 명령을 복사했습니다"
   },
-  "shell_site_map_ready": {
-    "message": "사이트 맵이 준비되었습니다. 작업을 다시 시도할까요? "
-  },
-  "shell_retry_sitemap": {
-    "message": "사이트 맵으로 다시 시도"
-  },
   "shell_locked_ext": {
     "message": "확장 프로그램이 잠겨 있습니다. 먼저 팝업을 열어 잠금을 해제하세요."
   },
@@ -139,12 +133,6 @@
   },
   "shell_session_ended": {
     "message": "세션이 예기치 않게 종료되었습니다. 다음 작업을 진행할 수 있습니다."
-  },
-  "shell_no_map": {
-    "message": "이 사이트에는 아직 지도가 없습니다. 정찰을 하면 FSB가 사이트 구조를 학습해 성능을 높일 수 있습니다."
-  },
-  "shell_run_recon": {
-    "message": "정찰 실행"
   },
   "shell_stuck": {
     "message": "자동화가 같은 동작을 반복하다 멈췄습니다. 몇 가지 팁입니다:"
@@ -835,12 +823,6 @@
   "panel_55b7c33a00": {
     "message": "보이는 요소에 집중해 더 빠르고 관련 있는 결과를 얻습니다"
   },
-  "panel_56cb122532": {
-    "message": "AI 사이트 맵 개선"
-  },
-  "panel_bbabb56b4f": {
-    "message": "AI로 사이트 맵을 자동으로 다듬어 탐색 전략과 작업 흐름을 찾습니다"
-  },
   "panel_6a63ec792f": {
     "message": "시각적 피드백"
   },
@@ -931,12 +913,6 @@
   "panel_ddceb7adfd": {
     "message": "모두 지우기"
   },
-  "panel_6cc8519b91": {
-    "message": "이동"
-  },
-  "panel_d3f7409ad7": {
-    "message": "모두 중지"
-  },
   "panel_f00611c47f": {
     "message": "시스템에 맞게 자동으로 권장됩니다. 범위는 1에서 64입니다. 낮을수록 자원 사용이 예측 가능하고, 높을수록 병렬 에이전트가 늘어납니다. 실행 중에 낮춰도 기존 에이전트는 종료되지 않으며, 새 상한을 넘는 요청은 거부됩니다."
   },
@@ -979,41 +955,8 @@
   "panel_96452046b5": {
     "message": "저장된 메모리가 아직 없습니다. 완료된 자동화 세션에서 자동으로 추출됩니다."
   },
-  "panel_ba7fab765c": {
-    "message": "정찰"
-  },
-  "panel_cf0e1ec867": {
-    "message": "사이트를 순회하여 상호작용 구조, 탐색, 선택자를 지도로 만듭니다"
-  },
-  "panel_ad2f160b7b": {
-    "message": "최대 깊이"
-  },
-  "panel_53e4d8efcc": {
-    "message": "최대 페이지"
-  },
-  "panel_8ccc2c0e78": {
-    "message": "조사 결과"
-  },
-  "panel_452d842e33": {
-    "message": "사이트 정찰 데이터를 보거나 내려받거나, 사이트 맵 메모리로 저장합니다"
-  },
-  "panel_df63a2da5f": {
-    "message": "조사 결과가 아직 없습니다. 위의 정찰로 사이트를 순회하세요."
-  },
-  "panel_30c19209ac": {
-    "message": "통합 메모리"
-  },
-  "panel_ba41142e62": {
-    "message": "사이트 맵"
-  },
   "panel_bb501d7877": {
     "message": "커뮤니티"
-  },
-  "panel_d4b1ea5708": {
-    "message": "개요"
-  },
-  "panel_e72d5d8d0b": {
-    "message": "펼침"
   },
   "panel_73cde2ba51": {
     "message": "전자상거래와 쇼핑"
@@ -1092,9 +1035,6 @@
   },
   "panel_edeead3f19": {
     "message": "세션 기록"
-  },
-  "panel_fba294fa8b": {
-    "message": "지난 자동화 세션의 로그를 보고 내보냅니다"
   },
   "panel_7a28e26099": {
     "message": "모든 세션 지우기"
@@ -2096,25 +2036,6 @@
   "entry_inspector": {
     "message": "FSB 검사 모드 (종료는 Ctrl+Shift+E)"
   },
-  "entry_crawling": {
-    "message": "$DOMAIN$ 순회 중",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "entry_pages": {
-    "message": "$COLLECTED$ / $MAX$ 페이지",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
   "entry_toast_ready": {
     "message": "FSB가 준비되었습니다. 사이드 패널을 엽니다"
   },
@@ -2351,30 +2272,6 @@
   },
   "copy_47220517c7": {
     "message": "FSB 로컬 도우미가 설치되어 있지 않습니다. 실행: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_d0b5d103f7": {
-    "message": "$DOMAIN$에서 정찰을 시작하는 중...",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_7654da628e": {
-    "message": "정찰을 시작하지 못했습니다: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_ca79bcd4d7": {
-    "message": "정찰이 완료되었습니다. $DOMAIN$의 사이트 맵을 저장했습니다.",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0f654a723b": {
     "message": "자동화는 완료되었지만 요약이 제공되지 않았습니다. 작업이 예상대로 끝나지 않았다면 다시 시도하세요."
@@ -2988,109 +2885,8 @@
       }
     }
   },
-  "copy_4f15f65f6e": {
-    "message": "탐색할 URL을 입력하세요"
-  },
   "copy_fb05645171": {
     "message": "URL 형식이 올바르지 않습니다"
-  },
-  "copy_a6215dba6d": {
-    "message": "탐색기를 시작하지 못했습니다: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_284429f90b": {
-    "message": "모든 크롤러를 중지했습니다"
-  },
-  "copy_aee9e10eae": {
-    "message": "$DOMAIN$ 크롤링에 실패했습니다",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d604ffed30": {
-    "message": "조사 데이터를 찾을 수 없습니다"
-  },
-  "copy_600bbdc0cf": {
-    "message": "조사 세부 정보를 불러오지 못했습니다"
-  },
-  "copy_b784ed64e1": {
-    "message": "조사 JSON을 다운로드했습니다"
-  },
-  "copy_4a64e6ca83": {
-    "message": "조사를 다운로드하지 못했습니다"
-  },
-  "copy_1a2e7f1116": {
-    "message": "이 조사 결과를 삭제할까요?"
-  },
-  "copy_ec95ccc29e": {
-    "message": "조사를 삭제하지 못했습니다"
-  },
-  "copy_dc94971b24": {
-    "message": "조사를 사이트 맵으로 변환하지 못했습니다"
-  },
-  "copy_382f902a79": {
-    "message": "메모리를 저장하지 못했습니다"
-  },
-  "copy_2049875d89": {
-    "message": "메모리에 저장했습니다"
-  },
-  "copy_d504fbf25e": {
-    "message": "AI로 사이트 맵을 다듬는 중..."
-  },
-  "copy_a249e56325": {
-    "message": "$DOMAIN$의 사이트 맵을 저장하고 다듬었습니다",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_237923127b": {
-    "message": "$DOMAIN$의 사이트 맵을 저장했습니다(다듬기에서 데이터가 반환되지 않음)",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_35d9e0c46c": {
-    "message": "사이트 맵을 저장했습니다(AI 다듬기 실패: $ERROR$)",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c8c83ca919": {
-    "message": "$DOMAIN$의 사이트 맵을 메모리에 저장했습니다",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c32ea6d22f": {
-    "message": "메모리에 저장하지 못했습니다: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_963ba004ea": {
-    "message": "모든 조사 결과를 삭제할까요? 이 작업은 취소할 수 없습니다."
-  },
-  "copy_1044224528": {
-    "message": "모든 조사 결과를 지웠습니다"
-  },
-  "copy_84e9814ece": {
-    "message": "조사 결과를 지우지 못했습니다"
   },
   "copy_cb4c956be2": {
     "message": "이 메모리를 삭제할까요?"
@@ -3100,32 +2896,6 @@
   },
   "copy_3d391897c3": {
     "message": "메모리를 찾을 수 없습니다"
-  },
-  "copy_1c461596d3": {
-    "message": "그래프 엔진을 사용할 수 없습니다"
-  },
-  "copy_d85c704af2": {
-    "message": "이 메모리에 사이트 패턴 데이터가 없습니다"
-  },
-  "copy_a658647978": {
-    "message": "사이트 맵에서 페이지를 찾지 못했습니다"
-  },
-  "copy_4b23a9fe70": {
-    "message": "AI 다듬기를 사용할 수 없습니다"
-  },
-  "copy_920d3a68d9": {
-    "message": "메모리를 찾을 수 없거나 사이트 맵이 아닙니다"
-  },
-  "copy_99a619a944": {
-    "message": "사이트 맵을 다듬었습니다"
-  },
-  "copy_a266f3a3ce": {
-    "message": "AI 다듬기 실패: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b0bdbabab": {
     "message": "모든 메모리를 삭제할까요? 이 작업은 취소할 수 없습니다."
@@ -3269,9 +3039,6 @@
   },
   "copy_0a221bc876": {
     "message": "메모리를 JSON으로 내보내기"
-  },
-  "copy_70e6248096": {
-    "message": "JSON에서 메모리 가져오기"
   },
   "copy_1152ae520b": {
     "message": "새 사이트의 기본 동의 모드"
@@ -3470,9 +3237,6 @@
   "entry_text_content": {
     "message": "텍스트 내용"
   },
-  "entry_crawl_title": {
-    "message": "FSB 순회 중"
-  },
   "panel_b2693770d3": {
     "message": "연결 테스트"
   },
@@ -3581,37 +3345,6 @@
   "panel_dfa4ae555e": {
     "message": "대상 지정"
   },
-  "panel_14b981a43b": {
-    "message": "선택자:"
-  },
-  "panel_9216cbad79": {
-    "message": "요소 찾음: 예"
-  },
-  "panel_2dbfbc21aa": {
-    "message": "요소 찾음: 아니요"
-  },
-  "panel_fe3d6f1947": {
-    "message": "좌표: ($X$, $Y$)",
-    "placeholders": {
-      "x": {
-        "content": "$1"
-      },
-      "y": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_4e5b548d6d": {
-    "message": "요소"
-  },
-  "panel_848bf594dd": {
-    "message": "텍스트: \"$TEXT$\"",
-    "placeholders": {
-      "text": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_e68b36b17c": {
     "message": "매개변수"
   },
@@ -3675,123 +3408,14 @@
   "panel_cae7d57bc0": {
     "message": "중지"
   },
-  "panel_ada26b6a54": {
-    "message": "순회를 시작하는 중..."
-  },
-  "panel_7eae8fd81d": {
-    "message": "$COLLECTED$ / $MAX$ 페이지",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_a854c3e6d9": {
-    "message": "$DOMAIN$ 순회 중",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b837e392c5": {
-    "message": "순회 완료: $DOMAIN$에서 $COUNT$페이지",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      },
-      "domain": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_44761df9d9": {
-    "message": "$COUNT$페이지",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d1bf045bb5": {
-    "message": "세부 정보 보기"
-  },
-  "panel_6c0a28c891": {
-    "message": "사이트 맵 메모리로 저장"
-  },
-  "panel_0f4baebaa0": {
-    "message": "조사 결과를 불러오지 못했습니다: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1c1944d338": {
-    "message": "$TOTAL$개 중 $START$-$END$",
-    "placeholders": {
-      "start": {
-        "content": "$1"
-      },
-      "end": {
-        "content": "$2"
-      },
-      "total": {
-        "content": "$3"
-      }
-    }
-  },
   "panel_9046da16ae": {
     "message": "페이지"
-  },
-  "panel_e1ff7a9061": {
-    "message": "요소"
   },
   "panel_858451263b": {
     "message": "양식"
   },
-  "panel_9024c197d8": {
-    "message": "링크"
-  },
-  "panel_a6d5df3737": {
-    "message": "시작 URL:"
-  },
-  "panel_298d6c7549": {
-    "message": "소요 시간:"
-  },
-  "panel_184ab6989d": {
-    "message": "깊이:"
-  },
-  "panel_068fbd1599": {
-    "message": "순회한 페이지($COUNT$)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_59ba6ff1da": {
-    "message": "요소 $COUNT$개",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d81ab3063e": {
-    "message": "다듬음"
-  },
   "panel_0e35f6e974": {
     "message": "기본"
-  },
-  "panel_6ab098444e": {
-    "message": "사이트 맵 다듬기"
-  },
-  "panel_1e7f34ee8f": {
-    "message": "다듬기"
   },
   "panel_d9483244b6": {
     "message": "세부 정보 펼치기/접기"
@@ -3830,9 +3454,6 @@
   "panel_7bd31a025d": {
     "message": "실패"
   },
-  "panel_304230dd7b": {
-    "message": "사이트 맵"
-  },
   "panel_f02a172a35": {
     "message": "선택자"
   },
@@ -3842,81 +3463,14 @@
   "panel_c910d474dc": {
     "message": "일반"
   },
-  "panel_2502651aed": {
-    "message": "사이트 간 패턴"
-  },
   "panel_22e2dbcfc1": {
     "message": "사용자 기본 설정"
-  },
-  "panel_82ac23744f": {
-    "message": "...외 $COUNT$개",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b2fc7c1a37": {
-    "message": "(양식 $COUNT$개)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_34a07bf033": {
-    "message": "(양식 $COUNT$개)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b358b78f08": {
-    "message": "(탐색 항목 $COUNT$개)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_2d597de6ea": {
-    "message": "(탐색 항목 $COUNT$개)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1b786c0eff": {
-    "message": "탐색 섹션"
-  },
-  "panel_df71c8b46d": {
-    "message": "순회 시각"
-  },
-  "panel_2521c156e7": {
-    "message": "(다듬음)"
-  },
-  "panel_c555ac6ba2": {
-    "message": "발견한 페이지"
-  },
-  "panel_8083e76d16": {
-    "message": "찾은 양식"
   },
   "panel_3db65f8c2a": {
     "message": "탐색"
   },
   "panel_97100721e2": {
     "message": "선택자 정보"
-  },
-  "panel_041f11ea06": {
-    "message": "분석한 도메인"
-  },
-  "panel_92f41ed9cf": {
-    "message": "자주 쓰는 양식 유형"
-  },
-  "panel_7ea2d98ace": {
-    "message": "공통 선택자 패턴"
   },
   "panel_53e6cf4452": {
     "message": "검증 시각"
@@ -3944,21 +3498,6 @@
   },
   "panel_0a30a815d6": {
     "message": "페이지"
-  },
-  "panel_96a5ba634b": {
-    "message": "발견됨"
-  },
-  "panel_2e0e960ab3": {
-    "message": "양식"
-  },
-  "panel_2e2d5c5649": {
-    "message": "워크플로"
-  },
-  "panel_3fee95da5a": {
-    "message": "간단히"
-  },
-  "panel_008dacb6d1": {
-    "message": "전체"
   },
   "entry_phase_analyzing": {
     "message": "분석 중"
@@ -5668,6 +5207,9 @@
   "copy_c7ab272787": {
     "message": "페이지 이미지 불러오기"
   },
+  "copy_2fa3c9cc3b": {
+    "message": "FSB 오버레이 표시하기"
+  },
   "copy_8b1e5d9990": {
     "message": "에이전트 따라가기"
   },
@@ -5813,5 +5355,218 @@
         "content": "$2"
       }
     }
+  },
+  "panel_5a71fc84bf": {
+    "message": "기본 제공 사이트 지식"
+  },
+  "panel_40991aa359": {
+    "message": "FSB에 포함된 사이트 가이드를 카테고리별로 보여 줍니다."
+  },
+  "panel_d4b1ea5708": {
+    "message": "개요"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "펼침"
+  },
+  "panel_420885a678": {
+    "message": "그래프 상세 수준"
+  },
+  "panel_9554c8e9f0": {
+    "message": "사이트나 카테고리를 강조 표시..."
+  },
+  "panel_0599643f61": {
+    "message": "카테고리별 지식"
+  },
+  "panel_d62c72c60e": {
+    "message": "드래그하여 회전 · 핀치하거나 ⌘/Ctrl + 스크롤하여 확대 · 노드에 마우스를 올려 보십시오"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$개 사이트",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$개 사이트",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$개 선택자",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$개 선택자",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$개 워크플로",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$개 워크플로",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$개 경고",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$개 경고",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "일반 채용 / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "데모 전자상거래 스토어"
+  },
+  "panel_dd799edc08": {
+    "message": "메가 메뉴 탐색"
+  },
+  "panel_2346faedd8": {
+    "message": "Nike 3D 뷰어"
+  },
+  "panel_33d62ab649": {
+    "message": "캔버스 브라우저 게임 (HTML5/WebGL)"
+  },
+  "panel_bce0532db6": {
+    "message": "팟캐스트 오디오 플레이어"
+  },
+  "panel_80fe98a8c2": {
+    "message": "HTML5 동영상 플레이어"
+  },
+  "panel_0e54491406": {
+    "message": "온라인 음성 녹음기"
+  },
+  "panel_3ecf4298f7": {
+    "message": "온라인 가상 피아노"
+  },
+  "panel_c2331942cb": {
+    "message": "뉴스 피드 (무한 스크롤)"
+  },
+  "panel_c64dd05d2d": {
+    "message": "CRM 인사 교차 조회"
+  },
+  "panel_438fd7f845": {
+    "message": "온라인 PDF 편집기"
+  },
+  "panel_d460082659": {
+    "message": "PDF 뷰어 (가상 스크롤)"
+  },
+  "panel_7cb6b660ec": {
+    "message": "SaaS 가격표"
+  },
+  "panel_be399141f5": {
+    "message": "실시간 스포츠 점수"
+  },
+  "panel_c202e4d81a": {
+    "message": "광고 차단 안내창 우회"
+  },
+  "panel_93908831ba": {
+    "message": "스크래핑 방지 텍스트 추출"
+  },
+  "panel_5c1143b40b": {
+    "message": "숨겨진 로그인 링크"
+  },
+  "panel_d25754a162": {
+    "message": "위장된 닫기 버튼"
+  },
+  "panel_15bc5168c2": {
+    "message": "가로 캐러셀"
+  },
+  "panel_ba42602c05": {
+    "message": "색상 선택기"
+  },
+  "panel_38953e1ebd": {
+    "message": "쿠키 거부 버튼 숨김"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "파일 업로드 드롭존"
+  },
+  "panel_50d47d0961": {
+    "message": "무료 소프트웨어 다운로드 광고 회피"
+  },
+  "panel_6cfae42d64": {
+    "message": "제출 전 뉴스레터 체크 해제"
+  },
+  "panel_8531bd7874": {
+    "message": "프리미엄 강조 회피"
+  },
+  "panel_3edb49f977": {
+    "message": "세션 만료 재인증"
+  },
+  "panel_4587609333": {
+    "message": "위치가 바뀌는 취소 버튼"
+  },
+  "panel_82f5e6c467": {
+    "message": "광고 건너뛰기 카운트다운"
+  },
+  "panel_487e4cf005": {
+    "message": "슬라이더 CAPTCHA"
+  },
+  "panel_76fdefeb18": {
+    "message": "고객지원 챗봇"
+  },
+  "panel_bc074b60af": {
+    "message": "2단계 인증"
+  },
+  "panel_2f6e353e7d": {
+    "message": "지난 세션과 그 녹화, 그리고 FSB가 그로부터 배운 것"
+  },
+  "panel_c6b43895cd": {
+    "message": "지난 자동화 세션을 보고, 검토하고, 내보냅니다"
+  },
+  "panel_e7218b5e4a": {
+    "message": "메모리 목록"
+  },
+  "panel_f42bca637c": {
+    "message": "생산성"
+  },
+  "panel_be1caf486c": {
+    "message": "지도 및 내비게이션"
+  },
+  "panel_75ae300911": {
+    "message": "페이지: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "페이지나 제어판에서 카드와 상점을 알려 줍니다."
+  },
+  "toolbar_opens_control_panel": {
+    "message": "브라우저 도구 모음에서 FSB를 클릭하면 제어판이 열립니다."
   }
 }

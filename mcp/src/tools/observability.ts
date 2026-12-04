@@ -88,7 +88,7 @@ export function registerObservabilityTools(
 
   server.tool(
     'replay_session',
-    'Request replay of a recorded session. FSB verifies the signed manifest and shows one approval card in the extension side panel; browser execution starts automatically only after the user approves that exact manifest hash. FSB creates the recorded tabs itself, so never ask the user to open target pages manually. Related: get_session_replay (inspect first), list_sessions (find a session).',
+    'Request replay of a recorded session. FSB verifies the signed manifest and replays that exact manifest hash. Where the extension has its side panel, execution waits for one approval card there; while FSB runs MCP-only, the replay starts at once and a step whose outcome is unclear stops it. FSB creates the recorded tabs itself, so never ask the user to open target pages manually. Related: get_session_replay (inspect first), list_sessions (find a session), get_session_detail (follow a started replay).',
     { sessionId: z.string().min(1).describe('Session ID from list_sessions') },
     async ({ sessionId }) => {
       if (!bridge.isConnected) {

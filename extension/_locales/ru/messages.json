@@ -125,12 +125,6 @@
   "shell_install_copied": {
     "message": "Команда установки вспомогательного приложения скопирована"
   },
-  "shell_site_map_ready": {
-    "message": "Карта сайта готова. Повторить задачу? "
-  },
-  "shell_retry_sitemap": {
-    "message": "Повторить с картой сайта"
-  },
   "shell_locked_ext": {
     "message": "Расширение заблокировано. Сначала разблокируйте его во всплывающем окне."
   },
@@ -139,12 +133,6 @@
   },
   "shell_session_ended": {
     "message": "Сессия неожиданно завершилась. Можно приступать к следующей задаче."
-  },
-  "shell_no_map": {
-    "message": "Для этого сайта пока нет карты. Исследование сайта поможет FSB изучить его структуру и работать эффективнее."
-  },
-  "shell_run_recon": {
-    "message": "Исследовать сайт"
   },
   "shell_stuck": {
     "message": "Автоматизация зациклилась на одних и тех же действиях. Несколько советов:"
@@ -835,12 +823,6 @@
   "panel_55b7c33a00": {
     "message": "Сосредоточиться на видимых элементах, чтобы быстрее получать более релевантные результаты"
   },
-  "panel_56cb122532": {
-    "message": "Уточнение карт сайтов с помощью AI"
-  },
-  "panel_bbabb56b4f": {
-    "message": "Автоматически уточнять карты сайтов с помощью AI для выбора стратегий навигации и выявления сценариев"
-  },
   "panel_6a63ec792f": {
     "message": "Визуальная обратная связь"
   },
@@ -931,12 +913,6 @@
   "panel_ddceb7adfd": {
     "message": "Очистить всё"
   },
-  "panel_6cc8519b91": {
-    "message": "Запустить"
-  },
-  "panel_d3f7409ad7": {
-    "message": "Остановить все"
-  },
   "panel_f00611c47f": {
     "message": "Значение подобрано автоматически для вашей системы. Диапазон — от 1 до 64. Чем меньше значение, тем предсказуемее расход ресурсов; чем больше, тем больше агентов работает параллельно. Если уменьшить значение во время работы агентов, они не будут остановлены: новый лимит применяется только к новым запускам, а запуски сверх него отклоняются."
   },
@@ -979,41 +955,8 @@
   "panel_96452046b5": {
     "message": "В памяти пока ничего нет. Записи памяти автоматически извлекаются из завершённых сессий автоматизации."
   },
-  "panel_ba7fab765c": {
-    "message": "Исследование сайтов"
-  },
-  "panel_cf0e1ec867": {
-    "message": "Обойдите сайт, чтобы составить карту его интерактивной структуры, навигации и селекторов"
-  },
-  "panel_ad2f160b7b": {
-    "message": "Макс. глубина"
-  },
-  "panel_53e4d8efcc": {
-    "message": "Макс. страниц"
-  },
-  "panel_8ccc2c0e78": {
-    "message": "Результаты исследования"
-  },
-  "panel_452d842e33": {
-    "message": "Просматривайте и скачивайте данные исследования сайтов или сохраняйте их в память как карты сайтов"
-  },
-  "panel_df63a2da5f": {
-    "message": "Результатов исследования пока нет. Обойдите сайт с помощью блока «Исследование сайтов» выше."
-  },
-  "panel_30c19209ac": {
-    "message": "Объединённая память"
-  },
-  "panel_ba41142e62": {
-    "message": "Карты сайтов"
-  },
   "panel_bb501d7877": {
     "message": "Сообщество"
-  },
-  "panel_d4b1ea5708": {
-    "message": "Кратко"
-  },
-  "panel_e72d5d8d0b": {
-    "message": "Подробно"
   },
   "panel_73cde2ba51": {
     "message": "Интернет-магазины и покупки"
@@ -1092,9 +1035,6 @@
   },
   "panel_edeead3f19": {
     "message": "История сессий"
-  },
-  "panel_fba294fa8b": {
-    "message": "Просматривайте и экспортируйте журналы прошлых сессий автоматизации"
   },
   "panel_7a28e26099": {
     "message": "Удалить все сессии"
@@ -2096,25 +2036,6 @@
   "entry_inspector": {
     "message": "Режим инспектора FSB (выход — Ctrl+Shift+E)"
   },
-  "entry_crawling": {
-    "message": "Обход: $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "entry_pages": {
-    "message": "Страниц: $COLLECTED$ / $MAX$",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
   "entry_toast_ready": {
     "message": "FSB готов к работе. Открывается боковая панель"
   },
@@ -2351,30 +2272,6 @@
   },
   "copy_47220517c7": {
     "message": "Вспомогательное приложение FSB не установлено. Выполните: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_d0b5d103f7": {
-    "message": "Исследование сайта: $DOMAIN$…",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_7654da628e": {
-    "message": "Не удалось начать исследование сайта: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_ca79bcd4d7": {
-    "message": "Исследование завершено! Карта сайта сохранена: $DOMAIN$.",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0f654a723b": {
     "message": "Автоматизация завершена, но итоговая сводка не получена. Если задача выполнена не так, как ожидалось, повторите попытку."
@@ -2988,109 +2885,8 @@
       }
     }
   },
-  "copy_4f15f65f6e": {
-    "message": "Введите URL сайта для исследования"
-  },
   "copy_fb05645171": {
     "message": "Неверный формат URL"
-  },
-  "copy_a6215dba6d": {
-    "message": "Не удалось запустить обход сайта: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_284429f90b": {
-    "message": "Все обходы остановлены"
-  },
-  "copy_aee9e10eae": {
-    "message": "Не удалось выполнить обход: $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d604ffed30": {
-    "message": "Данные исследования не найдены"
-  },
-  "copy_600bbdc0cf": {
-    "message": "Не удалось загрузить подробности исследования"
-  },
-  "copy_b784ed64e1": {
-    "message": "JSON-файл исследования скачан"
-  },
-  "copy_4a64e6ca83": {
-    "message": "Не удалось скачать результат исследования"
-  },
-  "copy_1a2e7f1116": {
-    "message": "Удалить этот результат исследования?"
-  },
-  "copy_ec95ccc29e": {
-    "message": "Не удалось удалить результат исследования"
-  },
-  "copy_dc94971b24": {
-    "message": "Не удалось преобразовать результат исследования в карту сайта"
-  },
-  "copy_382f902a79": {
-    "message": "Не удалось сохранить запись памяти"
-  },
-  "copy_2049875d89": {
-    "message": "Сохранено в памяти"
-  },
-  "copy_d504fbf25e": {
-    "message": "Уточнение карты сайта с помощью AI…"
-  },
-  "copy_a249e56325": {
-    "message": "Карта сайта сохранена и уточнена: $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_237923127b": {
-    "message": "Карта сайта сохранена: $DOMAIN$ (уточнение не дало данных)",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_35d9e0c46c": {
-    "message": "Карта сайта сохранена (ошибка уточнения с помощью AI: $ERROR$)",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c8c83ca919": {
-    "message": "Карта сайта сохранена в памяти: $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c32ea6d22f": {
-    "message": "Не удалось сохранить в память: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_963ba004ea": {
-    "message": "Удалить ВСЕ результаты исследования? Это действие нельзя отменить."
-  },
-  "copy_1044224528": {
-    "message": "Все результаты исследования удалены"
-  },
-  "copy_84e9814ece": {
-    "message": "Не удалось удалить результаты исследования"
   },
   "copy_cb4c956be2": {
     "message": "Удалить эту запись памяти?"
@@ -3100,32 +2896,6 @@
   },
   "copy_3d391897c3": {
     "message": "Запись памяти не найдена"
-  },
-  "copy_1c461596d3": {
-    "message": "Движок графа недоступен"
-  },
-  "copy_d85c704af2": {
-    "message": "В этой записи памяти нет данных о шаблонах сайта"
-  },
-  "copy_a658647978": {
-    "message": "В карте сайта не найдено страниц"
-  },
-  "copy_4b23a9fe70": {
-    "message": "Уточнение с помощью AI недоступно"
-  },
-  "copy_920d3a68d9": {
-    "message": "Запись памяти не найдена, или это не карта сайта"
-  },
-  "copy_99a619a944": {
-    "message": "Карта сайта уточнена"
-  },
-  "copy_a266f3a3ce": {
-    "message": "Ошибка уточнения с помощью AI: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b0bdbabab": {
     "message": "Удалить ВСЕ записи памяти? Это действие нельзя отменить."
@@ -3269,9 +3039,6 @@
   },
   "copy_0a221bc876": {
     "message": "Экспортировать записи памяти в JSON"
-  },
-  "copy_70e6248096": {
-    "message": "Импортировать записи памяти из JSON"
   },
   "copy_1152ae520b": {
     "message": "Режим согласия по умолчанию для новых сайтов"
@@ -3470,9 +3237,6 @@
   "entry_text_content": {
     "message": "Текстовое содержимое"
   },
-  "entry_crawl_title": {
-    "message": "FSB: обход сайта"
-  },
   "panel_b2693770d3": {
     "message": "Проверка подключения"
   },
@@ -3581,37 +3345,6 @@
   "panel_dfa4ae555e": {
     "message": "Поиск элемента"
   },
-  "panel_14b981a43b": {
-    "message": "Селектор:"
-  },
-  "panel_9216cbad79": {
-    "message": "Элемент найден: да"
-  },
-  "panel_2dbfbc21aa": {
-    "message": "Элемент найден: нет"
-  },
-  "panel_fe3d6f1947": {
-    "message": "Координаты: ($X$, $Y$)",
-    "placeholders": {
-      "x": {
-        "content": "$1"
-      },
-      "y": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_4e5b548d6d": {
-    "message": "Элемент"
-  },
-  "panel_848bf594dd": {
-    "message": "Текст: «$TEXT$»",
-    "placeholders": {
-      "text": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_e68b36b17c": {
     "message": "Параметры"
   },
@@ -3675,123 +3408,14 @@
   "panel_cae7d57bc0": {
     "message": "Остановить"
   },
-  "panel_ada26b6a54": {
-    "message": "Запуск обхода…"
-  },
-  "panel_7eae8fd81d": {
-    "message": "Страниц: $COLLECTED$ / $MAX$",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_a854c3e6d9": {
-    "message": "Обход: $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b837e392c5": {
-    "message": "Обход завершён: $DOMAIN$, страниц: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      },
-      "domain": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_44761df9d9": {
-    "message": "Страниц: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d1bf045bb5": {
-    "message": "Подробнее"
-  },
-  "panel_6c0a28c891": {
-    "message": "Сохранить в память как карту сайта"
-  },
-  "panel_0f4baebaa0": {
-    "message": "Не удалось загрузить результаты исследования: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1c1944d338": {
-    "message": "$START$–$END$ из $TOTAL$",
-    "placeholders": {
-      "start": {
-        "content": "$1"
-      },
-      "end": {
-        "content": "$2"
-      },
-      "total": {
-        "content": "$3"
-      }
-    }
-  },
   "panel_9046da16ae": {
     "message": "Страницы"
-  },
-  "panel_e1ff7a9061": {
-    "message": "Элементы"
   },
   "panel_858451263b": {
     "message": "Формы"
   },
-  "panel_9024c197d8": {
-    "message": "Ссылки"
-  },
-  "panel_a6d5df3737": {
-    "message": "Начальный URL:"
-  },
-  "panel_298d6c7549": {
-    "message": "Длительность:"
-  },
-  "panel_184ab6989d": {
-    "message": "Глубина:"
-  },
-  "panel_068fbd1599": {
-    "message": "Просмотрено страниц: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_59ba6ff1da": {
-    "message": "Элементов: $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d81ab3063e": {
-    "message": "Уточнённая"
-  },
   "panel_0e35f6e974": {
     "message": "Базовая"
-  },
-  "panel_6ab098444e": {
-    "message": "Уточнить карту сайта"
-  },
-  "panel_1e7f34ee8f": {
-    "message": "Уточнить"
   },
   "panel_d9483244b6": {
     "message": "Показать или скрыть подробности"
@@ -3830,9 +3454,6 @@
   "panel_7bd31a025d": {
     "message": "Сбои"
   },
-  "panel_304230dd7b": {
-    "message": "Карта сайта"
-  },
   "panel_f02a172a35": {
     "message": "Селектор"
   },
@@ -3842,81 +3463,14 @@
   "panel_c910d474dc": {
     "message": "Общее"
   },
-  "panel_2502651aed": {
-    "message": "Межсайтовый шаблон"
-  },
   "panel_22e2dbcfc1": {
     "message": "Предпочтение пользователя"
-  },
-  "panel_82ac23744f": {
-    "message": "…и ещё $COUNT$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b2fc7c1a37": {
-    "message": "(форм: $COUNT$)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_34a07bf033": {
-    "message": "(форм: $COUNT$)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b358b78f08": {
-    "message": "(пунктов навигации: $COUNT$)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_2d597de6ea": {
-    "message": "(пунктов навигации: $COUNT$)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1b786c0eff": {
-    "message": "Разделы навигации"
-  },
-  "panel_df71c8b46d": {
-    "message": "Дата обхода"
-  },
-  "panel_2521c156e7": {
-    "message": "(карта уточнена)"
-  },
-  "panel_c555ac6ba2": {
-    "message": "Обнаруженные страницы"
-  },
-  "panel_8083e76d16": {
-    "message": "Найденные формы"
   },
   "panel_3db65f8c2a": {
     "message": "Навигация"
   },
   "panel_97100721e2": {
     "message": "Сведения о селекторе"
-  },
-  "panel_041f11ea06": {
-    "message": "Проанализированные домены"
-  },
-  "panel_92f41ed9cf": {
-    "message": "Распространённые типы форм"
-  },
-  "panel_7ea2d98ace": {
-    "message": "Общие шаблоны селекторов"
   },
   "panel_53e6cf4452": {
     "message": "Дата проверки"
@@ -3944,21 +3498,6 @@
   },
   "panel_0a30a815d6": {
     "message": "Страница"
-  },
-  "panel_96a5ba634b": {
-    "message": "Обнаруженные"
-  },
-  "panel_2e0e960ab3": {
-    "message": "Форма"
-  },
-  "panel_2e2d5c5649": {
-    "message": "Сценарий"
-  },
-  "panel_3fee95da5a": {
-    "message": "Кратко"
-  },
-  "panel_008dacb6d1": {
-    "message": "Подробно"
   },
   "entry_phase_analyzing": {
     "message": "Анализ"
@@ -5668,6 +5207,9 @@
   "copy_c7ab272787": {
     "message": "Загружать изображения страницы"
   },
+  "copy_2fa3c9cc3b": {
+    "message": "Показывать оверлеи FSB"
+  },
   "copy_8b1e5d9990": {
     "message": "Следовать за агентом"
   },
@@ -5813,5 +5355,218 @@
         "content": "$2"
       }
     }
+  },
+  "panel_5a71fc84bf": {
+    "message": "Встроенные знания о сайтах"
+  },
+  "panel_40991aa359": {
+    "message": "Руководства по сайтам, которые входят в FSB, по категориям."
+  },
+  "panel_d4b1ea5708": {
+    "message": "Кратко"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "Подробно"
+  },
+  "panel_420885a678": {
+    "message": "Уровень детализации графа"
+  },
+  "panel_9554c8e9f0": {
+    "message": "Выделите сайт или категорию…"
+  },
+  "panel_0599643f61": {
+    "message": "Знания по категориям"
+  },
+  "panel_d62c72c60e": {
+    "message": "Перетащите, чтобы повернуть · сведите пальцы или прокрутите с ⌘/Ctrl, чтобы изменить масштаб · наведите указатель на узел"
+  },
+  "panel_5f5417f67c": {
+    "message": "Сайтов: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "Сайтов: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "Селекторов: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "Селекторов: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "Сценариев: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "Сценариев: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "Предупреждений: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "Предупреждений: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "Типовой карьерный сайт / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "Демонстрационный интернет-магазин"
+  },
+  "panel_dd799edc08": {
+    "message": "Навигация по мегаменю"
+  },
+  "panel_2346faedd8": {
+    "message": "3D-просмотрщик Nike"
+  },
+  "panel_33d62ab649": {
+    "message": "Браузерная игра на Canvas (HTML5/WebGL)"
+  },
+  "panel_bce0532db6": {
+    "message": "Аудиоплеер для подкастов"
+  },
+  "panel_80fe98a8c2": {
+    "message": "Видеоплеер HTML5"
+  },
+  "panel_0e54491406": {
+    "message": "Онлайн-диктофон"
+  },
+  "panel_3ecf4298f7": {
+    "message": "Виртуальное онлайн-пианино"
+  },
+  "panel_c2331942cb": {
+    "message": "Новостная лента (бесконечная прокрутка)"
+  },
+  "panel_c64dd05d2d": {
+    "message": "Сверка данных CRM и HR"
+  },
+  "panel_438fd7f845": {
+    "message": "Онлайн-редактор PDF"
+  },
+  "panel_d460082659": {
+    "message": "Просмотрщик PDF (виртуализированный)"
+  },
+  "panel_7cb6b660ec": {
+    "message": "Таблица тарифов SaaS"
+  },
+  "panel_be399141f5": {
+    "message": "Спортивные результаты в реальном времени"
+  },
+  "panel_c202e4d81a": {
+    "message": "Обход модального окна блокировщика рекламы"
+  },
+  "panel_93908831ba": {
+    "message": "Извлечение текста при защите от парсинга"
+  },
+  "panel_5c1143b40b": {
+    "message": "Спрятанная ссылка для входа"
+  },
+  "panel_d25754a162": {
+    "message": "Замаскированная кнопка закрытия"
+  },
+  "panel_15bc5168c2": {
+    "message": "Горизонтальная карусель"
+  },
+  "panel_ba42602c05": {
+    "message": "Выбор цвета"
+  },
+  "panel_38953e1ebd": {
+    "message": "Скрытая кнопка отказа от файлов cookie"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "Зона перетаскивания для загрузки файлов"
+  },
+  "panel_50d47d0961": {
+    "message": "Обход рекламы при скачивании бесплатных программ"
+  },
+  "panel_6cfae42d64": {
+    "message": "Снятие флажка рассылки перед отправкой"
+  },
+  "panel_8531bd7874": {
+    "message": "Обход выделенных премиум-вариантов"
+  },
+  "panel_3edb49f977": {
+    "message": "Повторная аутентификация после истечения сессии"
+  },
+  "panel_4587609333": {
+    "message": "Кнопка отмены в случайном месте"
+  },
+  "panel_82f5e6c467": {
+    "message": "Отсчёт до пропуска рекламы"
+  },
+  "panel_487e4cf005": {
+    "message": "CAPTCHA с ползунком"
+  },
+  "panel_76fdefeb18": {
+    "message": "Чат-бот поддержки"
+  },
+  "panel_bc074b60af": {
+    "message": "Двухфакторная аутентификация"
+  },
+  "panel_2f6e353e7d": {
+    "message": "Прошлые сессии, их записи и то, чему FSB на них научился"
+  },
+  "panel_c6b43895cd": {
+    "message": "Смотрите, проверяйте и экспортируйте прошлые сессии автоматизации"
+  },
+  "panel_e7218b5e4a": {
+    "message": "Записи памяти"
+  },
+  "panel_f42bca637c": {
+    "message": "Продуктивность"
+  },
+  "panel_be1caf486c": {
+    "message": "Карты и навигация"
+  },
+  "panel_75ae300911": {
+    "message": "Страница: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "На странице или в панели управления, с указанием карты и магазина."
+  },
+  "toolbar_opens_control_panel": {
+    "message": "Нажмите на FSB на панели инструментов браузера, чтобы открыть панель управления."
   }
 }

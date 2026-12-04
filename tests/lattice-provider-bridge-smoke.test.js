@@ -641,9 +641,14 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // logins and cards the vault now holds, takes it back to 327. The record
   // of secret values FSB filled (vault/secret-registry.js) loads on its own,
   // ahead of the vault, so it is there even if the vault fails to load -> 328.
-  // The page recorder (store + host, one load) -> 329.
+  // The page recorder (store + host, one load) -> 329. Removing the site
+  // crawler takes out five loads: the site explorer, the crawler manager, the
+  // cross-site pattern module and the site map converter and refiner -> 324.
+  // The platform adapter (utils/platform-adapter.js), which switches Chrome to
+  // MCP-only while the built-in AI is off, loads right after install-identity
+  // -> 325.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 329, 'background.js importScripts count includes the retained debugger session manager');
+  passAssertEqual(importScriptsCount, 325, 'background.js importScripts count includes the retained debugger session manager');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -695,9 +700,10 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // removes the three relay loads -> 324. The FSB vault's single load is
   // call site 325; deleting the credential client takes it back to 324.
   // The secret-value record's own load is call site 325. The page recorder
-  // adds one -> 326.
+  // adds one -> 326. Removing the site crawler's five loads -> 321. The
+  // platform adapter's load -> 322.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  passAssertEqual(importScriptsCallSites, 326, 'background.js importScripts() call sites include the retained debugger session manager');
+  passAssertEqual(importScriptsCallSites, 322, 'background.js importScripts() call sites include the retained debugger session manager');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));

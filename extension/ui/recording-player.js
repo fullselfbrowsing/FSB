@@ -5,8 +5,10 @@
  * tab the session acted on is a track rendered by the PhantomStream player
  * (an inert, script-free mirror), with one shared timeline of agent actions,
  * navigations and gaps. Nothing here re-runs an action or talks to a site;
- * the only network traffic is the page's own images and stylesheets, and the
- * "Load page images" switch turns those off.
+ * the only network traffic is the page's own images and stylesheets. FSB's
+ * own overlays are drawn into the mirror from the recording
+ * (recording-player-overlays.js), and the "Show FSB overlays" switch hides
+ * them. The "Load page images" switch is hidden, so images always load.
  *
  * Route: ui/recording-player.html?session=<history session id>
  */
@@ -15,11 +17,13 @@
 
   var kit = globalThis.FsbRecordingPlayerKit;
   var lib = globalThis.FsbRecordingPlayerLib;
+  var overlays = globalThis.FsbRecordingPlayerOverlays;
   var store = globalThis.FsbPageRecordingStore;
   var locale = globalThis.fsbUiLocale;
   var storage = globalThis.chrome?.storage;
 
   var ASSETS_PREF_KEY = 'fsb-player-load-assets';
+  var OVERLAYS_PREF_KEY = 'fsb-player-overlays';
   var SPEED_PREF_KEY = 'fsb-player-speed';
   var THEME_PREF_KEY = 'fsb-theme';
   var SKIP_IDLE_MS = 4000;
@@ -79,6 +83,7 @@
     more: $('rpShowMore'),
     subtitle: $('rpSubtitle'),
     loadAssets: $('rpLoadAssets'),
+    showOverlays: $('rpShowOverlays'),
     notice: $('rpNotice'),
     tabs: $('rpTabs'),
     follow: $('rpFollow'),
@@ -437,7 +442,10 @@
         events: events,
         snapshots: snapshots,
         firstT: events[0].t,
-        lastT: events[events.length - 1].t
+        lastT: events[events.length - 1].t,
+        overlays: overlays
+          ? overlays.timeline(events, kit.STREAM.OVERLAY, events[0].t)
+          : { defs: new Map(), frames: [] }
       });
     }
     if (!tracks.length) {
@@ -489,6 +497,8 @@
         track.container.hidden = true;
         els.stage.appendChild(track.container);
       }
+      // The recorded overlays stand in for the kit's simplified glow and label.
+      track.container.classList.toggle('rp-has-overlays', track.overlays.frames.length > 0);
       sizeTrack(track, track.snapshots[0]);
       track.player = kit.createPlayer({
         container: track.container,
@@ -503,6 +513,8 @@
           return (p.streamSessionId || '') === identity.streamSessionId && (p.snapshotId || 0) === identity.snapshotId;
         });
         if (snapshot) sizeTrack(track, snapshot);
+        // Each snapshot is a new mirror document, so draw the overlays again.
+        paintOverlays(track, track.player.currentTime);
       });
       track.player.on('time', function (info) { onPlayerTime(track, info); });
       track.player.on('ended', function () { onPlayerEnded(track); });
@@ -530,6 +542,30 @@
       if (candidate.chip) candidate.chip.setAttribute('aria-pressed', String(candidate === track && !model.follow));
     });
     model.active = track;
+    syncOverlayClasses();
+  }
+
+  // FSB's own overlays from the recording, drawn into the track's mirror at
+  // its local time.
+  function paintOverlays(track, local) {
+    if (!overlays || !track.overlays || !track.overlays.frames.length) return;
+    var doc = null;
+    try {
+      var mirror = track.container.querySelector('iframe');
+      doc = mirror && mirror.contentDocument;
+    } catch (_error) { /* the mirror is gone */ }
+    if (!doc) return;
+    var at = Number.isFinite(local) ? local : 0;
+    overlays.paint(doc, els.showOverlays.checked ? overlays.frameAt(track.overlays, at) : null,
+      track.overlays.defs, track.firstT + at);
+  }
+
+  // The stage hides the kit's own glow and label while the switch is off, and
+  // the full-screen caption card while the recorded pill shows.
+  function syncOverlayClasses() {
+    var on = els.showOverlays.checked;
+    els.stage.classList.toggle('rp-overlays-off', !on);
+    els.stage.classList.toggle('rp-fsb-overlays', on && !!model.active && model.active.overlays.frames.length > 0);
   }
 
   async function seekTo(position) {
@@ -552,8 +588,10 @@
   }
 
   function onPlayerTime(track, info) {
+    var local = info && Number.isFinite(info.currentTime) ? info.currentTime : 0;
+    paintOverlays(track, local);
     if (track !== model.active || model.switching) return;
-    var position = track.offset + (info && Number.isFinite(info.currentTime) ? info.currentTime : 0);
+    var position = track.offset + local;
     model.position = position;
     renderPosition(position);
     if (model.playing && model.follow) {
@@ -818,7 +856,8 @@
     var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : '';
     if (tag === 'textarea' || event.target.isContentEditable) return;
     if (event.key === 'f' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
-      if (tag === 'input' && event.target !== els.scrub && event.target !== els.loadAssets) return;
+      if (tag === 'input' && event.target !== els.scrub && event.target !== els.loadAssets &&
+        event.target !== els.showOverlays) return;
       event.preventDefault();
       toggleFullscreen();
       return;
@@ -857,8 +896,21 @@
     });
   }
 
+  function initOverlaysSwitch() {
+    try { els.showOverlays.checked = localStorage.getItem(OVERLAYS_PREF_KEY) !== 'off'; } catch (_error) { /* default on */ }
+    syncOverlayClasses();
+    els.showOverlays.addEventListener('change', function () {
+      try { localStorage.setItem(OVERLAYS_PREF_KEY, els.showOverlays.checked ? 'on' : 'off'); } catch (_error) { /* not persisted */ }
+      syncOverlayClasses();
+      if (model.active) paintOverlays(model.active, model.active.player.currentTime);
+    });
+  }
+
   function initAssetsSwitch() {
-    try { els.loadAssets.checked = localStorage.getItem(ASSETS_PREF_KEY) !== 'off'; } catch (_error) { /* default on */ }
+    // The switch is hidden, so images always load: a saved 'off' could never
+    // be switched back on.
+    els.loadAssets.checked = true;
+    try { localStorage.removeItem(ASSETS_PREF_KEY); } catch (_error) { /* nothing saved */ }
     els.loadAssets.addEventListener('change', function () {
       try { localStorage.setItem(ASSETS_PREF_KEY, els.loadAssets.checked ? 'on' : 'off'); } catch (_error) { /* not persisted */ }
       if (!model.tracks.length) return;
@@ -888,6 +940,7 @@
       });
     }
     initAssetsSwitch();
+    initOverlaysSwitch();
     try {
       await load();
     } catch (_error) {

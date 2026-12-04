@@ -37,6 +37,7 @@ const SCOPE = [
   'extension/ui/credential-sheet.js',
   'extension/ui/recording-player.html',
   'extension/ui/recording-player-lib.js',
+  'extension/ui/recording-player-overlays.js',
   'extension/ui/recording-player.js'
 ];
 

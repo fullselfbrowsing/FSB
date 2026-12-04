@@ -1479,6 +1479,7 @@ class MCPBridgeClient {
     }
     if (this._delegationAuthorityReady !== true
         && this._isDelegationScopedInbound(type, payload)) {
+      if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
       throw new Error('delegation_authority_not_ready');
     }
     // Toolbar icon: report what KIND of work is starting. Presentation-only and
@@ -2756,7 +2757,7 @@ class MCPBridgeClient {
       // server maps its errorCode to the right advice (wait for the user,
       // never ask for a PIN in chat). A thrown error would reach the agent
       // as bare text, filed as some other failure.
-      if (response && response.errorCode === 'vault_sheet_open') return response;
+      if (response && (response.errorCode === 'vault_sheet_open' || response.errorCode === 'capability_unavailable')) return response;
       throw new Error(response?.error || 'Failed to start automation');
     }
 

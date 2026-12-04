@@ -103,13 +103,20 @@ test('recordings pass through the vault\'s read guard the service worker loads',
   assert.match(background, /importScripts\('vault\/secret-registry\.js'\)/, 'the worker loads the record');
   // The vault pill holds the credential sheet's frame, where the user types a
   // PIN or a login: it is an FSB overlay before it reaches the page, so the
-  // recorder (skipElement: [data-fsb-overlay]) never records it.
+  // page capture (skipElement: [data-fsb-overlay]) never records it, and
+  // neither does the overlay scene, which takes only the roles it lists.
   const pill = read('extension/content/vault-pill.js');
   const markAt = pill.indexOf("host.setAttribute('data-fsb-overlay', 'vault-pill');");
   const attachAt = pill.indexOf('document.documentElement.appendChild(host);', markAt);
   assert.ok(markAt !== -1 && attachAt > markAt, 'the vault pill is marked as an FSB overlay before it is attached');
   assert.match(pill, /attachShadow\(\{ mode: 'closed' \}\)/, 'and its sheet sits in a closed shadow root');
-  assert.match(read('extension/content/page-recorder.js'), /skipElement: isFsbOverlay,/);
+  assert.doesNotMatch(pill, /data-fsb-overlay-role/, 'the vault pill has no role the scene could take');
+  const recorder = read('extension/content/page-recorder.js');
+  assert.match(recorder, /skipElement: isFsbOverlay,/);
+  assert.match(recorder, /if \(host\.getAttribute\('data-fsb-overlay'\) === 'vault-pill'\) return null;/);
+  const roles = recorder.match(/var SCENE_ROLES = \{([\s\S]*?)\};/)[1];
+  // The element inspector shows raw field values, passwords included.
+  assert.doesNotMatch(roles, /vault|inspector/);
 });
 
 test('clearing a visual session ends that tab\'s recording track', async () => {

@@ -15,11 +15,14 @@ manual action in the on-page status pill. Check the user's authorization before 
 purchase, account change or message.
 
 Tool names here are bare (`click`). Hosts add a prefix, such as `mcp__fsb__click`,
-`mcp_fsb_click` or `fsb__click`.
+`mcp_fsb_click` or `fsb__click`. The Full Self Browsing plugin for Claude Code names them
+`mcp__plugin_full-self-browsing_fsb__click`.
 
 ## Before the first call
 
-- No FSB tools at all: FSB is not connected to this agent. With the user's OK, run
+- No FSB tools at all: FSB is not connected to this agent. If this skill came with the Full
+  Self Browsing plugin, the plugin starts the server: ask the user to check `/mcp` and
+  restart Claude, and do not install a second server. Otherwise, with the user's OK, run
   `npx -y fsb-mcp-server@latest install --list`, then
   `npx -y fsb-mcp-server@latest install --<agent>`, and ask the user to restart the agent.
   The user also needs the FSB extension. See [references/setup.md](references/setup.md).
@@ -220,7 +223,8 @@ More: [references/errors.md](references/errors.md) and
   open.
 - `run_task`: hands the whole task to FSB's own autopilot. Use it only when the user asks. It
   needs an AI model set in FSB, holds your other actions until it ends, and reports in
-  `status`.
+  `status`. A browser running FSB MCP-only (Safari, and Chrome while the autopilot is off)
+  refuses it with a capability_unavailable error; do the task with the direct tools instead.
 
 Memory, session replay, Sheets and settings:
 [references/capabilities-and-watchers.md](references/capabilities-and-watchers.md). Every

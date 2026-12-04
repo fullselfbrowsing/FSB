@@ -2,9 +2,9 @@
   "about": "Raw style values per file, held by scripts/check-style-literals.mjs. Counts may only go down; see DESIGN.md.",
   "files": {
     "extension/content/visual-feedback.js": {
-      "colors": 167,
-      "zIndex": 10,
-      "fontFamily": 7,
+      "colors": 153,
+      "zIndex": 9,
+      "fontFamily": 6,
       "tokenForks": 0
     },
     "extension/shared/fsb-ui-core.css": {
@@ -32,9 +32,9 @@
       "tokenForks": 0
     },
     "extension/ui/options.css": {
-      "colors": 43,
+      "colors": 32,
       "zIndex": 1,
-      "fontFamily": 3,
+      "fontFamily": 0,
       "tokenForks": 3
     },
     "extension/ui/popup.css": {
@@ -50,7 +50,7 @@
       "tokenForks": 0
     },
     "extension/ui/sidepanel.css": {
-      "colors": 61,
+      "colors": 59,
       "zIndex": 2,
       "fontFamily": 2,
       "tokenForks": 66

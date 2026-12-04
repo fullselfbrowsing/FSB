@@ -49,7 +49,6 @@ colors:
     calling: "#8b5cf6"
     done: "#34d399"
     guarded: "#f5a524"
-    crawl: "#38bdf8"
 typography:
   wordmark:
     fontFamily: "'Poppins', system-ui, sans-serif"
@@ -249,9 +248,9 @@ Rules: `@design-system/foundations/voice-and-copy.md`.
 FSB has no component library. The design tool's prototyping kit lives in `design-system/components/` for canvases only. `@design-system/components/README.md` maps each prototype to the shipped CSS class or Angular template and lists where they differ. The surfaces are documented one page each:
 
 - [showcase](design-system/surfaces/showcase.md)
-- [side panel](design-system/surfaces/side-panel.md)
-- [popup](design-system/surfaces/popup.md)
-- [control panel](design-system/surfaces/control-panel.md)
+- [side panel](design-system/surfaces/side-panel.md), off in Chrome while FSB runs MCP-only ([decision 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md))
+- [popup](design-system/surfaces/popup.md), unreachable while FSB runs MCP-only
+- [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens while FSB runs MCP-only
 - [onboarding](design-system/surfaces/onboarding.md)
 - [overlays](design-system/surfaces/overlays.md)
 - [vault](design-system/surfaces/vault.md)
@@ -263,6 +262,7 @@ FSB has no component library. The design tool's prototyping kit lives in `design
 - **Silence:** after 60s without an update the page's overlays show a waiting state, and the page removes them 120s after that, 180s after the last update (the overlay watchdog in `extension/content/messaging.js`). The service worker keeps its own 60s and 120s clocks (`MCP_VISUAL_SESSION_DEGRADE_AFTER_MS`, `MCP_VISUAL_SESSION_ORPHAN_CLEAR_AFTER_MS` in `extension/utils/mcp-visual-session.js`).
 - **What raises an overlay:** action tools, which carry a visual reason and the calling client. Reads such as `read_page` stay silent.
 - **The status pill** replaced the progress card ([decision 0008](design-system/decisions/0008-status-pill-replaces-progress-card.md)). It grows from a seed in the top-right corner and plays the toolbar icon's motions on one clock.
+- **Session recordings** keep the overlays, with quoted text blanked, and the player draws them back. Its "Show FSB overlays" switch hides them. The vault pill and the element inspector are never recorded ([decision 0027](design-system/decisions/0027-session-recordings-show-overlays.md)).
 
 Detail: `@design-system/surfaces/overlays.md`.
 
@@ -315,7 +315,7 @@ These are open, or decided and not yet applied. Each has a home in a foundation 
    - The conflicts named in [0013](design-system/decisions/0013-name-values-before-changing-them.md) are settled ([0014](design-system/decisions/0014-product-status-colours-one-per-role.md) to [0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md)), except shadows, which need a scale first. Shadows and focus rings keep literal alphas.
 8. **The vault surfaces predate the colour decisions.** The side panel's `.vp` prompts and the credential sheet keep their own red, green, amber and orange (for example `.vp` `--err: #c23a3a`, `--ok: #0b7a54`, `--warn: #9a5a00`) instead of [0014](design-system/decisions/0014-product-status-colours-one-per-role.md)–[0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md). Folding them in is a visible change with contrast trade-offs, so it waits for a decision. See `@design-system/surfaces/vault.md#known-issues`.
 9. **Overlay gaps against these rules:**
-    - The viewport glow's bead keeps travelling under `prefers-reduced-motion`, and the crawl card and the element highlight ignore it.
+    - The viewport glow's bead keeps travelling under `prefers-reduced-motion`, and the element highlight ignores it.
     - The status pill overshoots as it pops in and grows, and scales new text in, against the motion rules.
 
     See `@design-system/surfaces/overlays.md#known-issues`.

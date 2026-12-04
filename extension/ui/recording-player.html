@@ -15,10 +15,15 @@
         <h1 class="rp-title" id="rpTitle" data-i18n="copy_ace7956e0e">Session playback</h1>
         <p class="rp-subtitle" id="rpSubtitle"></p>
       </div>
-      <label class="rp-switch">
+      <label class="rp-switch" hidden>
         <input type="checkbox" id="rpLoadAssets" checked>
         <span class="rp-switch-track" aria-hidden="true"><span class="rp-switch-thumb"></span></span>
         <span class="rp-switch-label" data-i18n="copy_c7ab272787">Load page images</span>
+      </label>
+      <label class="rp-switch">
+        <input type="checkbox" id="rpShowOverlays" checked>
+        <span class="rp-switch-track" aria-hidden="true"><span class="rp-switch-thumb"></span></span>
+        <span class="rp-switch-label" data-i18n="copy_2fa3c9cc3b">Show FSB overlays</span>
       </label>
     </header>
 
@@ -103,6 +108,7 @@
   <script src="../utils/page-recording-store.js"></script>
   <script src="../dist/ui/recording-player-kit.js"></script>
   <script src="recording-player-lib.js"></script>
+  <script src="recording-player-overlays.js"></script>
   <script src="recording-player.js"></script>
 </body>
 </html>

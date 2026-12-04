@@ -139,7 +139,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/mcp-session-recorder.test.js',
   'node tests/automation-logger-mcp-retention.test.js',
   'node tests/mcp-session-settings-ui.test.js',
-  'node tests/knowledge-graph-dedup.test.js',
+  'node tests/control-panel-memory-tab.test.js',
   'node tests/telemetry-registry-bootstrap.test.js',
   'node tests/server-telemetry-parser-rate-limit.test.js',
   'node tests/server-telemetry-ip-daily-budget.test.js',
@@ -213,6 +213,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/overlay-top-layer-order.test.js',
   'node tests/browser-routing.test.js',
   'node tests/browser-profiles.test.js',
+  'node tests/claude-plugin-spec.test.js',
+  'node tests/chrome-mcp-only.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

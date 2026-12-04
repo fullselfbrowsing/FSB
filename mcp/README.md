@@ -36,7 +36,7 @@ The client’s model chooses the actions. This local Model Context Protocol serv
 
 ## Which model runs the task?
 
-For direct MCP use, the model already connected to Claude Code, Codex, Cursor, or your other client does the reasoning. It chooses each tool and can inspect the result before its next call. You can also explicitly delegate a whole task to the extension’s configured provider with `run_task`. [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
+For direct MCP use, the model already connected to Claude Code, Codex, Cursor, or your other client does the reasoning. It chooses each tool and can inspect the result before its next call. You can also explicitly delegate a whole task to the extension’s configured provider with `run_task`. FSB extension 0.9.99 runs MCP-only in Chrome, as the Safari build does, so for now the extension refuses `run_task` with `capability_unavailable` and your client drives the direct tools. [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
 
 <a id="supported-clients"></a>
 <a id="openclaw"></a>
@@ -73,7 +73,7 @@ Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail
 npx -y fsb-mcp-server@latest install --claude-code
 ```
 
-Restart Claude Code, open `/mcp`, and look for `fsb`.
+Restart Claude Code, open `/mcp`, and look for `fsb`. Or install the [Full Self Browsing plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), which adds the FSB skill with a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use one or the other.
 
 </details>
 <details>

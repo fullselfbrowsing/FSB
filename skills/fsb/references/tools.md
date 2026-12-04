@@ -102,7 +102,7 @@ and element screenshot mode. For ordinary clicks and typing use CSS selectors.
 
 | Tool | Key parameters | When to use it |
 |---|---|---|
-| `run_task` | `task`, `browser` | Delegate to autopilot on explicit request. Inspect status to determine the outcome. |
+| `run_task` | `task`, `browser` | Delegate to autopilot on explicit request. Inspect status to determine the outcome. Refused with `capability_unavailable` where FSB runs MCP-only. |
 | `get_task_status` | None | Inspect progress and the active session ID. |
 | `stop_task` | None | Cancel this agent's autopilot task. |
 | `complete_task` | `summary`, `tab_id` | Record a verified success before closing the task tab. Omit the session token. |
@@ -111,7 +111,7 @@ and element screenshot mode. For ordinary clicks and typing use CSS selectors.
 | `list_sessions` | `limit` | Find session IDs and summaries. |
 | `get_session_detail` | `sessionId`, `format` | Inspect a session in structured or text format. |
 | `get_session_replay` | `sessionId` | Read the verified, redacted replay manifest. |
-| `replay_session` | `sessionId` | Request a replay. Execution requires side-panel approval. |
+| `replay_session` | `sessionId` | Request a replay. Execution requires side-panel approval; while FSB runs MCP-only it starts at once. |
 | `get_logs` | `sessionId`, `count` | Read a bounded excerpt of session logs. |
 | `search_memory` | `query`, `domain`, `type`, `topN` | Find relevant workflows from previous tasks. |
 | `get_memory_stats` | None | Inspect memory usage and type totals. |

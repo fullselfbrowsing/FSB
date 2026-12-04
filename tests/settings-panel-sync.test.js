@@ -154,7 +154,7 @@ function buildRegistry() {
   for (const id of [
     'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
     'showSidepanelProgress', 'enableLogin', 'enableSavedPayments', 'captchaSolverEnabled', 'sttProvider',
-    'voiceInputEnabled', 'autoRefineSiteMaps', 'fsbChangeReportsEnabled',
+    'voiceInputEnabled', 'fsbChangeReportsEnabled',
     'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut'
   ]) {
     const el = reg(makeEl('input', id));
@@ -570,7 +570,7 @@ c = simpleDeps();
 sync.applyToForm({
   debugMode: true, domOptimization: false, maxDOMElements: 3000, prioritizeViewport: false,
   animatedActionHighlights: false, showSidepanelProgress: false, enableLogin: false,
-  captchaSolverEnabled: true, autoRefineSiteMaps: false, fsbTriggerCap: 99,
+  captchaSolverEnabled: true, fsbTriggerCap: 99,
   fsbChangeReportsEnabled: false, fsbMcpSessionRecordingEnabled: false, fsbMcpSessionRetentionDays: 400,
   autoAnalyzeMemories: false, fsbTelemetryOptOut: true
 }, c.deps);
@@ -582,7 +582,6 @@ check(registry.get('prioritizeViewport').checked === false && registry.get('anim
   && registry.get('showSidepanelProgress').checked === false, 'viewport, highlights and progress checkboxes updated');
 check(registry.get('captchaSolverEnabled').checked === true, 'captchaSolverEnabled checked');
 check(registry.get('captchaSolverConfig').style.display === 'block', 'the CAPTCHA config panel visibility follows (updateCaptchaSolverVisibility)');
-check(registry.get('autoRefineSiteMaps').checked === false, 'autoRefineSiteMaps unchecked');
 check(String(registry.get('fsbTriggerCap').value) === '64' && String(registry.get('fsbTriggerCapDisplay').textContent) === '64',
   'fsbTriggerCap clamps to 64 like the load path');
 check(registry.get('fsbChangeReportsEnabled').checked === false && registry.get('fsbMcpSessionRecordingEnabled').checked === false,
@@ -858,8 +857,9 @@ const storageWriteAt = saveSlice.indexOf('chrome.storage.local.set(settings');
 check(lmGuardAt !== -1 && filterAt > lmGuardAt && selfWriteAt > filterAt && storageWriteAt > selfWriteAt,
   'saveSettings runs the LM guard, then filterForSave(settings), then noteSelfWrite(settings), then the storage write');
 // WR-03: both provider guards sit inside the branch that runs only when this
-// Save writes the provider group.
-check(/const providerGroupWritten = !globalThis\.FSBSettingsSync\s*\|\| globalThis\.FSBSettingsSync\.willWriteProviderGroup\(\);\s*if \(providerGroupWritten\) \{\s*if \(!validateLmStudioSettingsSelection\(normalizedProviderSettings, selectedModelName\)\) return false;\s*if \(!validateHostedApiSettingsSelection\(normalizedProviderSettings, selectedModelName\)\) return false;\s*\}/.test(saveSlice),
+// Save writes the provider group while the built-in AI is on. (MCP-only
+// builds skip both guards: their provider settings are read-only.)
+check(/const providerGroupWritten = !globalThis\.FSBSettingsSync\s*\|\| globalThis\.FSBSettingsSync\.willWriteProviderGroup\(\);\s*if \(providerGroupWritten && globalThis\.FsbPlatform\?\.caps\?\.builtInAI !== false\) \{\s*if \(!validateLmStudioSettingsSelection\(normalizedProviderSettings, selectedModelName\)\) return false;\s*if \(!validateHostedApiSettingsSelection\(normalizedProviderSettings, selectedModelName\)\) return false;\s*\}/.test(saveSlice),
   'saveSettings runs the LM and hosted guards only when willWriteProviderGroup() says the Save writes the provider group');
 check(saveSlice.split('validateLmStudioSettingsSelection(').length - 1 === 1
   && saveSlice.split('validateHostedApiSettingsSelection(').length - 1 === 1,

@@ -12,7 +12,7 @@ For Claude Code on the browser's machine, run:
 npx -y fsb-mcp-server@latest install --claude-code
 ```
 
-Reload Claude Code and check `/mcp` for the browser tools. The release that bundles the skill also installs it through this command. Once the marketplace and its pinned MCP release are published, `claude plugin install fsb --marketplace fullselfbrowsing/FSB` installs the plugin from Claude Code. [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
+Reload Claude Code and check `/mcp` for the browser tools. The release that bundles the skill also installs it through this command. Or install the Full Self Browsing plugin, which carries this skill and a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Keep one of the two. [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
 
 For other skill installations:
 

@@ -93,7 +93,6 @@ const defaultSettings = {
   // Extension-wide side-panel microphone feature switch. Chrome stores the
   // actual origin permission separately.
   voiceInputEnabled: true,
-  autoRefineSiteMaps: true,
   // Phase 241 D-05 / POOL-05: max simultaneous agents (range 1-64, fallback 8).
   fsbAgentCap: 8,
   // Max simultaneous trigger watches (range 1-64, default 8).
@@ -259,9 +258,14 @@ function initializeDashboard() {
   // Cache DOM elements
   cacheElements();
 
-  // Track the extension-origin microphone grant independently from the saved
-  // FSB feature preference.
-  initializeVoiceInputSettings();
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    configureMcpOnlySettings();
+    initializeCardApproval();
+  } else {
+    // Track the extension-origin microphone grant independently from the saved
+    // FSB feature preference.
+    initializeVoiceInputSettings();
+  }
   
   // Initialize analytics
   analytics = new FSBAnalytics();
@@ -320,10 +324,90 @@ function initializeDashboard() {
   // Initialize session history
   setTimeout(initializeSessionHistory, 500);
 
-  // Initialize site explorer
-  setTimeout(initializeSiteExplorer, 600);
-
   console.log('FSB Control Panel initialized successfully');
+}
+
+// Card approval for an older MCP server while the side panel is off
+// (vault/vault-fill.js askControlPanel). The worker sends the prompt over the
+// fsb-card-approval port, and Fill card arms only after the delay it names.
+function initializeCardApproval() {
+  const dialog = document.getElementById('cardApprovalDialog');
+  if (!dialog) return;
+  const approve = dialog.querySelector('[data-card-approve]');
+  let port = null;
+  let requestId = null;
+  let arm = null;
+  let retry = false;
+
+  function connect() {
+    if (port) { retry = true; return; }
+    port = chrome.runtime.connect({ name: 'fsb-card-approval' });
+    port.onMessage.addListener(message => {
+      requestId = message.requestId;
+      retry = false;
+      dialog.querySelector('[data-card-merchant]').textContent = message.merchant;
+      dialog.querySelector('[data-card-description]').textContent =
+        [message.title || message.brand, '•••• ' + message.last4].join(' · ');
+      approve.disabled = true;
+      if (!dialog.open) dialog.showModal();
+      clearTimeout(arm);
+      arm = setTimeout(() => { approve.disabled = false; }, message.armMs);
+    });
+    port.onDisconnect.addListener(() => {
+      clearTimeout(arm);
+      if (dialog.open) dialog.close();
+      approve.disabled = true;
+      port = null;
+      requestId = null;
+      if (retry) { retry = false; connect(); }
+    });
+  }
+  function answer(approved) {
+    if (!port || !requestId || (approved && approve.disabled)) return;
+    port.postMessage({ requestId, approved });
+    approve.disabled = true;
+    dialog.close();
+  }
+  approve.addEventListener('click', () => answer(true));
+  dialog.querySelector('[data-card-decline]').addEventListener('click', () => answer(false));
+  dialog.addEventListener('cancel', event => { event.preventDefault(); answer(false); });
+  chrome.runtime.onMessage.addListener(message => {
+    if (message?.action === 'fsbCardApprovalReady') connect();
+  });
+  connect();
+}
+
+// MCP-only (FsbPlatform.caps.builtInAI === false): the built-in AI is off, so
+// its API keys have no use. The API Configuration tab goes, and a link or hash
+// naming it opens the Dashboard (normalizeSectionId). The section stays in the
+// page because the settings code reads its inputs. The other settings only the
+// built-in AI reads stay visible but disabled.
+function configureMcpOnlySettings() {
+  hiddenSections.add('api-config');
+  document.querySelector('.nav-item[data-section="api-config"]')?.remove();
+  document.querySelectorAll('[data-builtin-ai]').forEach(group => {
+    // A disabled fieldset also covers custom controls inserted after startup.
+    const fieldset = document.createElement('fieldset');
+    fieldset.className = 'builtin-ai-off';
+    fieldset.disabled = true;
+    group.before(fieldset);
+    fieldset.append(group);
+    group.querySelectorAll('a').forEach(link => { link.inert = true; });
+  });
+  // Three lines name the side panel or autopilot. The locale pass rewrites a
+  // node only when its text is already that key's message, so each gets the
+  // new key's English first; the pass then shows it in the chosen language.
+  for (const [from, to, english] of [
+    ['panel_8c80cec19a', 'mcp_only_card_approval', 'On the page or in the Control Panel, naming the card and the shop.'],
+    ['panel_32623395c6', 'entry_install_h', 'Install the FSB MCP server'],
+    ['panel_107fa062ba', 'entry_label_mcp', 'MCP']
+  ]) {
+    const node = document.querySelector(`[data-i18n="${from}"]`);
+    if (!node) continue;
+    node.dataset.i18n = to;
+    node.textContent = english;
+  }
+  globalThis.fsbUiLocale?.apply?.(document);
 }
 
 function cacheElements() {
@@ -393,7 +477,6 @@ function cacheElements() {
   elements.prioritizeViewport = document.getElementById('prioritizeViewport');
   elements.animatedActionHighlights = document.getElementById('animatedActionHighlights');
   elements.showSidepanelProgress = document.getElementById('showSidepanelProgress');
-  elements.autoRefineSiteMaps = document.getElementById('autoRefineSiteMaps');
 
   // Vault switches
   elements.enableLogin = document.getElementById('enableLogin');
@@ -434,15 +517,6 @@ function cacheElements() {
   
   // Status toast
   elements.statusToast = document.getElementById('statusToast');
-
-  // Site Explorer
-  elements.explorerUrl = document.getElementById('explorerUrl');
-  elements.explorerGoBtn = document.getElementById('explorerGoBtn');
-  elements.explorerStopAllBtn = document.getElementById('explorerStopAllBtn');
-  elements.explorerMaxDepth = document.getElementById('explorerMaxDepth');
-  elements.explorerMaxPages = document.getElementById('explorerMaxPages');
-  elements.explorerCrawlers = document.getElementById('explorerCrawlers');
-  elements.researchList = document.getElementById('researchList');
 
   // Phase 30 (GOV-07/GOV-08): Consent & Audit section. These render/persist
   // straight to the dedicated consent + audit stores (NOT defaultSettings / the
@@ -710,6 +784,7 @@ function applyGrokBuildAuthProgress(message) {
 }
 
 async function refreshGrokBuildAuthStatus() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   if (grokBuildAuthRequest) return grokBuildAuthRequest;
   const request = (async () => {
     try {
@@ -1822,10 +1897,15 @@ function initFsbSelects() {
   }
 }
 
+// Sections this build does not offer (configureMcpOnlySettings); links to them
+// open the Dashboard.
+const hiddenSections = new Set();
+
 function normalizeSectionId(sectionId) {
   // Passwords and Payments became one Vault page; old links still land there.
   if (sectionId === 'passwords' || sectionId === 'payments') return 'vault';
-  return sectionId === 'providers' ? 'api-config' : sectionId;
+  const id = sectionId === 'providers' ? 'api-config' : sectionId;
+  return hiddenSections.has(id) ? 'dashboard' : id;
 }
 
 function switchSection(sectionId) {
@@ -2029,7 +2109,17 @@ function loadSettings() {
       ? settings.agentProviderId
       : settings.modelProvider;
     let discoveryResult;
-    if (providerPanelState.requiresProviderReselection) {
+    const aiDisabled = globalThis.FsbPlatform?.caps?.builtInAI === false;
+    if (aiDisabled) {
+      providerPanelState.providerKind = settings.providerKind;
+      if (elements.modelProvider) elements.modelProvider.value = activeProviderId;
+      renderProviderKind();
+      updateApiKeyVisibility(settings.modelProvider);
+      if (savedModelName && elements.modelName) {
+        elements.modelName.replaceChildren(new Option(savedModelName, savedModelName, true, true));
+        if (elements.modelSearch) elements.modelSearch.value = savedModelName;
+      }
+    } else if (providerPanelState.requiresProviderReselection) {
       providerPanelState.providerKind = 'agent';
       if (elements.modelProvider) elements.modelProvider.value = '';
       renderProviderKind();
@@ -2044,7 +2134,7 @@ function loadSettings() {
     }
     if (loadGeneration !== providerSettingsLoadGeneration) return;
 
-    if (settings.providerKind === 'api' && elements.modelName) {
+    if (!aiDisabled && settings.providerKind === 'api' && elements.modelName) {
       if (settings.modelProvider === 'lmstudio') {
         const models = discoveryResult && discoveryResult.ok && Array.isArray(discoveryResult.models)
           ? discoveryResult.models
@@ -2210,10 +2300,6 @@ function loadSettings() {
       updateCaptchaSolverVisibility(settings.captchaSolverEnabled ?? false);
     }
     if (elements.captchaApiKey) elements.captchaApiKey.value = settings.captchaApiKey || '';
-
-    if (elements.autoRefineSiteMaps) {
-      elements.autoRefineSiteMaps.checked = settings.autoRefineSiteMaps ?? true;
-    }
 
     // Speech-to-Text provider (checkbox maps to 'whisper' | 'browser')
     if (elements.sttProvider) {
@@ -2479,7 +2565,7 @@ function saveSettings() {
   const normalizedProviderSettings = normalizeProviderFormSelection();
   const previousVoiceInputEnabled = persistedVoiceInputEnabled;
   const selectedModelName = String(elements.modelName?.value || '').trim();
-  if (!validateProviderReselection(normalizedProviderSettings)) return false;
+  if (globalThis.FsbPlatform?.caps?.builtInAI !== false && !validateProviderReselection(normalizedProviderSettings)) return false;
   const rawLmStudioBaseUrl = (document.getElementById('lmstudioBaseUrl')?.value || 'http://localhost:1234').trim();
   const normalizedLmStudioBaseUrl = normalizeLmStudioSettingsBaseUrl(rawLmStudioBaseUrl);
   const settings = {
@@ -2511,7 +2597,6 @@ function saveSettings() {
     captchaApiKey: (elements.captchaApiKey?.value || '').trim(),
     sttProvider: elements.sttProvider?.checked ? 'whisper' : 'browser',
     voiceInputEnabled: elements.voiceInputEnabled?.checked ?? true,
-    autoRefineSiteMaps: elements.autoRefineSiteMaps?.checked ?? true,
     // Phase 241 D-05 / POOL-05: Agent Concurrency cap. Defense-in-depth
     // layer 2 (input clamp = layer 1; SW setCap on storage.onChanged = layer 3).
     // Phase 241 WR-02: clamp at the write site for symmetry with the load
@@ -2543,7 +2628,7 @@ function saveSettings() {
   // Reading the form above has no side effect, so a refusal here loses nothing.
   const providerGroupWritten = !globalThis.FSBSettingsSync
     || globalThis.FSBSettingsSync.willWriteProviderGroup();
-  if (providerGroupWritten) {
+  if (providerGroupWritten && globalThis.FsbPlatform?.caps?.builtInAI !== false) {
     if (!validateLmStudioSettingsSelection(normalizedProviderSettings, selectedModelName)) return false;
     if (!validateHostedApiSettingsSelection(normalizedProviderSettings, selectedModelName)) return false;
   }
@@ -2551,6 +2636,9 @@ function saveSettings() {
   // Phase 66.1 D-16: leave out keys another writer changed that the user has
   // not touched, then record what this Save actually writes and which fields
   // it covers.
+  for (const key of Object.keys(settings)) {
+    if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) delete settings[key];
+  }
   let touchedAtSave = null;
   if (globalThis.FSBSettingsSync) {
     globalThis.FSBSettingsSync.filterForSave(settings);
@@ -2635,6 +2723,7 @@ function togglePasswordVisibility(fieldId) {
 }
 
 async function checkApiConnection() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   // Test the values currently visible in the form, including unsaved edits.
   dashboardState.connectionStatus = 'checking';
   updateConnectionStatus('checking', 'Checking connection...');
@@ -2859,6 +2948,7 @@ function agentConnectionFailureSource(message) {
 }
 
 async function runFullApiTest() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   if (!elements.fullApiTest
       || !elements.testResults
       || providerPanelState.requiresProviderReselection === true) return;
@@ -3859,6 +3949,7 @@ function initializeSessionHistory() {
         e.stopPropagation();
         const action = actionBtn.dataset.action;
         if (action === 'view') viewSession(sessionId);
+        else if (action === 'watch') openRecordingPlayer(sessionId);
         else if (action === 'download') downloadSessionLogs(sessionId, sessionItem.dataset.storageBackend);
         else if (action === 'delete') deleteSession(sessionId);
       } else {
@@ -3879,9 +3970,13 @@ async function loadSessionList() {
   if (!sessionList) return;
 
   try {
-    // Get session index from storage
-    const stored = await chrome.storage.local.get(['fsbSessionIndex']);
+    // Get the session index, and the page-recording index for Watch buttons
+    const stored = await chrome.storage.local.get(['fsbSessionIndex', 'fsbPageRecordingIndex']);
     const sessions = stored.fsbSessionIndex || [];
+    const recordings = stored.fsbPageRecordingIndex && typeof stored.fsbPageRecordingIndex === 'object'
+      ? stored.fsbPageRecordingIndex
+      : {};
+    const hasRecording = (sessionId) => Object.prototype.hasOwnProperty.call(recordings, sessionId);
 
     if (sessions.length === 0) {
       sessionList.innerHTML = `
@@ -3911,6 +4006,9 @@ async function loadSessionList() {
           <span class="session-status-badge ${session.status}">${session.status}</span>
         </div>
         <div class="session-item-actions">
+          ${hasRecording(session.id) ? `<button class="session-action-btn watch" data-action="watch" ${fsbUiTitle('Watch session')}>
+            <i class="fas fa-play"></i>
+          </button>` : ''}
           <button class="session-action-btn view" data-action="view" ${fsbUiTitle('View logs')}>
             <i class="fas fa-eye"></i>
           </button>
@@ -3935,6 +4033,13 @@ async function loadSessionList() {
       </div>
     `;
   }
+}
+
+// Look-only playback of a session's page recording opens in its own tab, in
+// the same player the side panel's History view opens.
+function openRecordingPlayer(sessionId) {
+  const url = chrome.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(sessionId));
+  chrome.tabs.create({ url, active: true });
 }
 
 /**
@@ -4979,30 +5084,19 @@ function renderStep(index) {
   const statusClass = step.result.success ? 'success' : 'failed';
   const statusText = step.result.success ? 'OK' : 'FAILED';
 
+  // Both session stores record the page each step ran on (targeting.url);
+  // neither records a selector or element, so only the page is shown.
+  const pageUrl = step.targeting?.url;
   let html = `
     <div class="step-header">
       <span class="step-status ${statusClass}">${statusText}</span>
       <strong>${escapeHtml(step.action.tool)}</strong>
     </div>
-    <div class="step-section">
+    ${pageUrl ? `<div class="step-section">
       <h5>${fsbUiHtml('Targeting')}</h5>
-      <div class="step-detail">${fsbUiHtml('Selector:')} <code>${escapeHtml(step.targeting.selectorUsed || step.targeting.selectorTried || 'N/A')}</code></div>
-      <div class="step-detail">${fsbUiHtml(step.targeting.elementFound ? 'Element Found: Yes' : 'Element Found: No')}</div>
-      ${step.targeting.coordinatesUsed ? `<div class="step-detail">${fsbUiHtml('Coordinates: ($X$, $Y$)', { x: step.targeting.coordinatesUsed.x, y: step.targeting.coordinatesUsed.y })}</div>` : ''}
-    </div>
+      <div class="step-detail">${fsbUiHtml('Page: $URL$', { url: pageUrl })}</div>
+    </div>` : ''}
   `;
-
-  if (step.targeting.elementDetails) {
-    const el = step.targeting.elementDetails;
-    const tagDisplay = `&lt;${el.tagName || 'unknown'}${el.id ? ' id="' + escapeHtml(el.id) + '"' : ''}${el.className ? ' class="' + escapeHtml(el.className.split(' ')[0]) + '"' : ''}&gt;`;
-    html += `
-      <div class="step-section">
-        <h5>${fsbUiHtml('Element')}</h5>
-        <div class="step-detail">${tagDisplay}</div>
-        ${el.text ? `<div class="step-detail">${fsbUiHtml('Text: "$TEXT$"', { text: el.text.substring(0, 50) + (el.text.length > 50 ? '...' : '') })}</div>` : ''}
-      </div>
-    `;
-  }
 
   // Show action parameters if any
   if (step.action.params && Object.keys(step.action.params).length > 0) {
@@ -5123,6 +5217,226 @@ function updateCaptchaSolverVisibility(enabled) {
   }
 }
 
+// The Memory tab's "Built-in site knowledge" graph is the showcase About page
+// graph (lib/visualization/knowledge-graph.js and its data snapshot, both
+// byte-identical copies). It shows no user data. The toolbar highlights a site
+// or category and switches between Overview and Expanded; drag rotates, pinch
+// or Cmd/Ctrl + scroll zooms, and hovering a node shows its counts. The canvas
+// answers only to the pointer, so it is hidden from assistive technology and
+// the legend under it lists the same categories, in the same colours, as text.
+// The graph renders the first time the tab is shown and pauses while the tab
+// is hidden. With reduced motion it never orbits: it draws one still frame,
+// redrawn when the window, the theme or the language changes, and the renderer
+// redraws it after a drag, a zoom, a highlight or a detail switch.
+const memoryGraph = (() => {
+  let reducedMotionQuery = null;
+  let listening = false;
+  let rendered = false;
+  let visible = false;
+  let detail = 'simple';
+  let query = '';
+
+  const graph = () => (typeof KnowledgeGraph !== 'undefined' ? KnowledgeGraph : null);
+  const reducedMotion = () => !!(reducedMotionQuery && reducedMotionQuery.matches);
+
+  // The data snapshot names categories and sites in English, and the renderer
+  // words its tooltips from __FSB_GRAPH_COPY; the canvas draws all three in the
+  // page language.
+  function applyGraphCopy() {
+    window.__FSB_CATEGORY_LABELS = {
+      'E-Commerce & Shopping': fsbUiLine('E-Commerce & Shopping'),
+      'Social Media': fsbUiLine('Social Media'),
+      'Finance & Trading': fsbUiLine('Finance & Trading'),
+      'Travel & Booking': fsbUiLine('Travel & Booking'),
+      'Email Platforms': fsbUiLine('Email Platforms'),
+      'Coding Platforms': fsbUiLine('Coding Platforms'),
+      'Career & Job Search': fsbUiLine('Career & Job Search'),
+      'Gaming Platforms': fsbUiLine('Gaming Platforms'),
+      'Productivity Tools': fsbUiLine('Productivity Tools'),
+      'Design & Whiteboard': fsbUiLine('Design & Whiteboard'),
+      Games: fsbUiLine('Games'),
+      Media: fsbUiLine('Media'),
+      Music: fsbUiLine('Music'),
+      News: fsbUiLine('News'),
+      Productivity: fsbUiLine('Productivity'),
+      Reference: fsbUiLine('Reference'),
+      Sports: fsbUiLine('Sports'),
+      'Maps & Navigation': fsbUiLine('Maps & Navigation'),
+      Utilities: fsbUiLine('Utilities')
+    };
+    // Expanded draws every site. Brand names stay as they are; these generic
+    // ones are translated, as on the About page.
+    window.__FSB_SITE_LABELS = {
+      'Generic Career / ATS': fsbUiLine('Generic Career / ATS'),
+      'Demo E-Commerce Store': fsbUiLine('Demo E-Commerce Store'),
+      'Mega-Menu Navigation': fsbUiLine('Mega-Menu Navigation'),
+      'Nike 3D Viewer': fsbUiLine('Nike 3D Viewer'),
+      'Canvas Browser Game (HTML5/WebGL)': fsbUiLine('Canvas Browser Game (HTML5/WebGL)'),
+      'Podcast Audio Player': fsbUiLine('Podcast Audio Player'),
+      'HTML5 Video Player': fsbUiLine('HTML5 Video Player'),
+      'Online Voice Recorder': fsbUiLine('Online Voice Recorder'),
+      'Online Virtual Piano': fsbUiLine('Online Virtual Piano'),
+      'News Feed (Infinite Scroll)': fsbUiLine('News Feed (Infinite Scroll)'),
+      'CRM HR Cross-Reference': fsbUiLine('CRM HR Cross-Reference'),
+      'Online PDF Editor': fsbUiLine('Online PDF Editor'),
+      'PDF Viewer (Virtualized)': fsbUiLine('PDF Viewer (Virtualized)'),
+      'SaaS Pricing Table': fsbUiLine('SaaS Pricing Table'),
+      'Live Sports Scores': fsbUiLine('Live Sports Scores'),
+      'Adblocker Modal Bypass': fsbUiLine('Adblocker Modal Bypass'),
+      'Anti-Scrape Text Extraction': fsbUiLine('Anti-Scrape Text Extraction'),
+      'Buried Login Link': fsbUiLine('Buried Login Link'),
+      'Camouflaged Close Button': fsbUiLine('Camouflaged Close Button'),
+      'Horizontal Carousel': fsbUiLine('Horizontal Carousel'),
+      'Color Picker': fsbUiLine('Color Picker'),
+      'Cookie Opt-Out Hidden Reject': fsbUiLine('Cookie Opt-Out Hidden Reject'),
+      'File Upload Dropzone': fsbUiLine('File Upload Dropzone'),
+      'Freeware Download Ad Avoidance': fsbUiLine('Freeware Download Ad Avoidance'),
+      'Newsletter Uncheck Before Submit': fsbUiLine('Newsletter Uncheck Before Submit'),
+      'Premium Highlighting Avoidance': fsbUiLine('Premium Highlighting Avoidance'),
+      'Session Expiry Re-Authentication': fsbUiLine('Session Expiry Re-Authentication'),
+      'Shuffled Cancel Button': fsbUiLine('Shuffled Cancel Button'),
+      'Skip Ad Countdown': fsbUiLine('Skip Ad Countdown'),
+      'Slider CAPTCHA': fsbUiLine('Slider CAPTCHA'),
+      'Support Chatbot': fsbUiLine('Support Chatbot'),
+      'Two-Factor Authentication': fsbUiLine('Two-Factor Authentication')
+    };
+    // Nodes often carry a count of 1, so each count has a singular form.
+    window.__FSB_GRAPH_COPY = {
+      unknown: fsbUiLine('Unknown'),
+      siteCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ site' : '$COUNT$ sites', { count }),
+      selectorCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ selector' : '$COUNT$ selectors', { count }),
+      workflowCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ workflow' : '$COUNT$ workflows', { count }),
+      warningCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ warning' : '$COUNT$ warnings', { count })
+    };
+  }
+
+  // The legend lists __FSB_CATEGORIES in the order the renderer colours them,
+  // each dot in the colour the canvas draws for the current theme (options.css).
+  function renderLegend() {
+    const list = document.getElementById('memoryGraphLegend');
+    const categories = window.__FSB_CATEGORIES;
+    if (!list || !Array.isArray(categories)) return;
+    const labels = window.__FSB_CATEGORY_LABELS || {};
+    list.replaceChildren(...categories.map((category) => {
+      const item = document.createElement('li');
+      item.className = 'memory-graph-legend-item';
+      const dot = document.createElement('span');
+      dot.className = 'memory-graph-legend-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      dot.style.setProperty('--kg-dot', category.color);
+      dot.style.setProperty('--kg-dot-dark', category.colorDark || category.color);
+      const name = document.createElement('span');
+      name.textContent = Object.prototype.hasOwnProperty.call(labels, category.name) ? labels[category.name] : category.name;
+      const count = document.createElement('span');
+      count.className = 'memory-graph-legend-count';
+      count.setAttribute('translate', 'no');
+      count.textContent = String(category.count);
+      item.append(dot, name, count);
+      return item;
+    }));
+  }
+
+  function setDetail(level) {
+    if ((level !== 'simple' && level !== 'full') || level === detail) return;
+    detail = level;
+    document.querySelectorAll('#memoryGraphDetail .detail-btn[data-detail]').forEach((button) => {
+      const on = button.dataset.detail === level;
+      button.classList.toggle('active', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const kg = graph();
+    if (kg && rendered) kg.setDetailLevel(level);
+  }
+
+  // resume() resizes the canvas and draws a frame at once; pause() stops the
+  // loop before the next one.
+  function drawStill() {
+    const kg = graph();
+    if (!kg || !rendered) return;
+    kg.resume();
+    kg.pause();
+  }
+
+  function redrawIfStill() {
+    if (visible && rendered && reducedMotion() && !document.hidden) drawStill();
+  }
+
+  // Listeners go on when the tab is first shown, so loading the page adds none.
+  function listen() {
+    if (listening) return;
+    listening = true;
+    reducedMotionQuery = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+    if (reducedMotionQuery && typeof reducedMotionQuery.addEventListener === 'function') {
+      reducedMotionQuery.addEventListener('change', () => {
+        const kg = graph();
+        if (!kg || !rendered || !visible) return;
+        if (reducedMotion()) kg.pause();
+        else kg.resume();
+      });
+    }
+    window.addEventListener('resize', redrawIfStill);
+    document.addEventListener('visibilitychange', redrawIfStill);
+    new MutationObserver(redrawIfStill).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    if (globalThis.fsbUiLocale && typeof fsbUiLocale.onChange === 'function') {
+      fsbUiLocale.onChange(() => {
+        applyGraphCopy();
+        renderLegend();
+        const kg = graph();
+        if (!kg || !rendered) return;
+        kg.refresh();
+        redrawIfStill();
+      });
+    }
+    const toggle = document.getElementById('memoryGraphDetail');
+    if (toggle) {
+      toggle.addEventListener('click', (event) => {
+        const button = event.target && event.target.closest ? event.target.closest('.detail-btn[data-detail]') : null;
+        if (button) setDetail(button.dataset.detail);
+      });
+    }
+    const search = document.getElementById('memoryGraphSearch');
+    if (search) {
+      query = search.value || '';
+      search.addEventListener('input', () => {
+        query = search.value;
+        const kg = graph();
+        if (kg && rendered) kg.highlight(query);
+      });
+    }
+  }
+
+  function enter() {
+    visible = true;
+    const kg = graph();
+    const host = document.getElementById('memoryGraph');
+    if (!kg || !host) return;
+    listen();
+    if (!rendered) {
+      applyGraphCopy();
+      renderLegend();
+      kg.render(host, { detailLevel: detail });
+      rendered = true;
+      if (reducedMotion()) kg.pause();
+      // After pause, so a paused graph draws the highlight as a still frame.
+      if (query) kg.highlight(query);
+    } else if (reducedMotion()) {
+      drawStill();
+    } else {
+      kg.resume();
+    }
+  }
+
+  function leave() {
+    visible = false;
+    const kg = graph();
+    if (kg && rendered) kg.pause();
+  }
+
+  return { enter, leave };
+})();
+
 // Sections that read their data again each time they are shown.
 function initializeSectionRefresh() {
   const origSwitchSection = switchSection;
@@ -5136,7 +5450,12 @@ function initializeSectionRefresh() {
     }
     // Refresh memory tab when switching to it (picks up changes made while off-screen)
     if (section === 'memory') {
+      // A session whose details are open stays open; Refresh reloads the list.
+      if (!document.querySelector('#sessionList .session-item.expanded')) loadSessionList();
       loadMemoryDashboard();
+      memoryGraph.enter();
+    } else {
+      memoryGraph.leave();
     }
   };
 }
@@ -5151,546 +5470,10 @@ document.addEventListener('DOMContentLoaded', () => {
       // Opened straight onto the Vault page (URL hash): read it now.
       if (document.getElementById('vault')?.classList.contains('active')) vaultPage.open();
     }
+    // Opened straight onto the Memory tab (URL hash): start its graph now.
+    if (document.getElementById('memory')?.classList.contains('active')) memoryGraph.enter();
   }, 200);
 });
-
-// ==========================================
-// Site Explorer Functions
-// ==========================================
-
-// Track active crawler UIs: crawlerId -> DOM element
-const activeCrawlerUIs = new Map();
-
-function initializeSiteExplorer() {
-  // Go button
-  if (elements.explorerGoBtn) {
-    elements.explorerGoBtn.addEventListener('click', startExplorer);
-  }
-
-  // Stop All button
-  if (elements.explorerStopAllBtn) {
-    elements.explorerStopAllBtn.addEventListener('click', stopAllExplorers);
-  }
-
-  // Enter key on URL input
-  if (elements.explorerUrl) {
-    elements.explorerUrl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') startExplorer();
-    });
-  }
-
-  // Research list controls
-  const refreshBtn = document.getElementById('refreshResearch');
-  const clearAllBtn = document.getElementById('clearAllResearch');
-
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', () => loadResearchList(0));
-  }
-
-  if (clearAllBtn) {
-    clearAllBtn.addEventListener('click', clearAllResearchResults);
-  }
-
-  // Event delegation on research list for item/button clicks
-  if (elements.researchList) {
-    elements.researchList.addEventListener('click', (e) => {
-      const actionBtn = e.target.closest('.session-action-btn');
-      const researchItem = e.target.closest('.session-item');
-      if (!researchItem) return;
-      const researchId = researchItem.dataset.researchId;
-
-      if (actionBtn) {
-        e.stopPropagation();
-        const action = actionBtn.dataset.action;
-        if (action === 'view') viewResearch(researchId);
-        else if (action === 'download') downloadResearch(researchId);
-        else if (action === 'delete') deleteResearch(researchId);
-        else if (action === 'saveMemory') saveResearchToMemory(researchId);
-      } else {
-        viewResearch(researchId);
-      }
-    });
-  }
-
-  // Listen for explorer status broadcasts from background
-  chrome.runtime.onMessage.addListener((message) => {
-    if (message.type === 'explorerStatusUpdate') {
-      updateExplorerProgress(message.data);
-    }
-  });
-
-  // Load initial research list
-  loadResearchList();
-}
-
-async function startExplorer() {
-  const url = (elements.explorerUrl?.value || '').trim();
-  if (!url) {
-    showToast('Please enter a URL to explore', 'error');
-    return;
-  }
-
-  // Validate URL format
-  let testUrl = url;
-  if (!testUrl.startsWith('http://') && !testUrl.startsWith('https://')) {
-    testUrl = 'https://' + testUrl;
-  }
-  try {
-    new URL(testUrl);
-  } catch (e) {
-    showToast('Invalid URL format', 'error');
-    return;
-  }
-
-  const maxDepth = parseInt(elements.explorerMaxDepth?.value || '3');
-  const maxPages = parseInt(elements.explorerMaxPages?.value || '25');
-
-  try {
-    const response = await chrome.runtime.sendMessage({
-      action: 'startExplorer',
-      url: testUrl,
-      maxDepth,
-      maxPages
-    });
-
-    if (!response || !response.success) {
-      showToast(fsbUiLine('Failed to start explorer: $ERROR$', { error: response?.error || { english: 'Unknown error' } }), 'error');
-    } else {
-      addLog('info', 'Site Explorer started for ' + testUrl);
-      // Clear input for next URL, show Stop All
-      if (elements.explorerUrl) elements.explorerUrl.value = '';
-      updateStopAllVisibility();
-    }
-  } catch (error) {
-    showToast(fsbUiLine('Failed to start explorer: $ERROR$', { error: error.message }), 'error');
-  }
-}
-
-async function stopAllExplorers() {
-  try {
-    await chrome.runtime.sendMessage({ action: 'stopExplorer' });
-    addLog('info', 'All Site Explorers stopped');
-    showToast('All crawlers stopped', 'info');
-  } catch (error) {
-    console.error('Failed to stop explorers:', error);
-  }
-  // Clean up all crawler UIs
-  activeCrawlerUIs.clear();
-  if (elements.explorerCrawlers) elements.explorerCrawlers.innerHTML = '';
-  updateStopAllVisibility();
-}
-
-async function stopSingleCrawler(crawlerId) {
-  try {
-    await chrome.runtime.sendMessage({ action: 'stopExplorer', crawlerId });
-    addLog('info', 'Crawler stopped: ' + crawlerId);
-  } catch (error) {
-    console.error('Failed to stop crawler:', error);
-  }
-}
-
-function updateStopAllVisibility() {
-  if (elements.explorerStopAllBtn) {
-    elements.explorerStopAllBtn.style.display = activeCrawlerUIs.size > 0 ? '' : 'none';
-  }
-}
-
-function createCrawlerCard(crawlerId, domain, maxPages) {
-  const card = document.createElement('div');
-  card.className = 'explorer-crawler-item';
-  card.dataset.crawlerId = crawlerId;
-  card.innerHTML = `
-    <div class="crawler-header">
-      <span class="crawler-domain">${escapeHtml(domain)}</span>
-      <button class="crawler-stop-btn" data-crawler-id="${crawlerId}">
-        <i class="fas fa-stop"></i> <span class="crawler-stop-label"></span>
-      </button>
-    </div>
-    <div class="crawler-progress-info">
-      <span class="crawler-progress-text"></span>
-      <span class="crawler-progress-count"></span>
-    </div>
-    <div class="crawler-progress-bar">
-      <div class="crawler-progress-fill" style="width: 0%;"></div>
-    </div>
-    <div class="crawler-current-url"></div>
-  `;
-  // Keyed writes, so a language change redraws the card before the next event.
-  fsbUiSet(card.querySelector('.crawler-stop-label'), 'Stop');
-  fsbUiSet(card.querySelector('.crawler-progress-text'), 'Starting crawl...');
-  fsbUiSet(card.querySelector('.crawler-progress-count'), '$COLLECTED$ / $MAX$ pages', { collected: 0, max: maxPages });
-
-  // Wire up stop button
-  card.querySelector('.crawler-stop-btn').addEventListener('click', () => {
-    stopSingleCrawler(crawlerId);
-  });
-
-  return card;
-}
-
-function updateExplorerProgress(data) {
-  if (!data || !data.crawlerId) return;
-
-  const crawlerId = data.crawlerId;
-
-  if (data.status === 'crawling') {
-    // Create card if it doesn't exist
-    if (!activeCrawlerUIs.has(crawlerId)) {
-      const card = createCrawlerCard(crawlerId, data.domain || '?', data.maxPages || 0);
-      activeCrawlerUIs.set(crawlerId, card);
-      if (elements.explorerCrawlers) elements.explorerCrawlers.appendChild(card);
-      updateStopAllVisibility();
-    }
-
-    // Update card
-    const card = activeCrawlerUIs.get(crawlerId);
-    if (card) {
-      const percent = data.maxPages > 0 ? Math.round((data.pagesCollected / data.maxPages) * 100) : 0;
-      const fill = card.querySelector('.crawler-progress-fill');
-      if (fill) fill.style.width = percent + '%';
-      fsbUiSet(card.querySelector('.crawler-progress-text'), 'Crawling $DOMAIN$', { domain: data.domain || '' });
-      fsbUiSet(card.querySelector('.crawler-progress-count'), '$COLLECTED$ / $MAX$ pages', { collected: data.pagesCollected, max: data.maxPages });
-      const urlEl = card.querySelector('.crawler-current-url');
-      if (urlEl) urlEl.textContent = data.currentUrl || '';
-    }
-  } else if (data.status === 'completed' || data.status === 'stopped' || data.status === 'error') {
-    // Remove card
-    const card = activeCrawlerUIs.get(crawlerId);
-    if (card) {
-      card.remove();
-      activeCrawlerUIs.delete(crawlerId);
-      updateStopAllVisibility();
-    }
-
-    if (data.status === 'completed') {
-      showToast(fsbUiLine('Crawl completed: $COUNT$ pages from $DOMAIN$', { count: data.pagesCollected, domain: data.domain || '' }), 'success');
-      addLog('info', 'Site Explorer completed: ' + data.pagesCollected + ' pages from ' + data.domain);
-    } else if (data.status === 'error') {
-      showToast(fsbUiLine('Crawl failed for $DOMAIN$', { domain: data.domain || { english: 'Unknown' } }), 'error');
-    }
-
-    // Refresh research list
-    loadResearchList();
-  }
-}
-
-var researchPage = 0;
-var researchPageSize = 10;
-
-async function loadResearchList(page) {
-  if (!elements.researchList) return;
-
-  if (typeof page === 'number') {
-    researchPage = page;
-  }
-
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getResearchList' });
-    const list = (response && response.list) || [];
-    const total = list.length;
-
-    if (total === 0) {
-      elements.researchList.innerHTML = `
-        <div class="session-empty-state">
-          <i class="fas fa-flask"></i>
-          <p>${fsbUiHtml('No research results yet. Use Reconnaissance above to crawl a website.')}</p>
-        </div>
-      `;
-      renderResearchPagination(0, researchPageSize, 0);
-      return;
-    }
-
-    // Clamp page if out of bounds (e.g. after deletion)
-    const maxPage = Math.max(0, Math.ceil(total / researchPageSize) - 1);
-    if (researchPage > maxPage) {
-      researchPage = maxPage;
-    }
-
-    const start = researchPage * researchPageSize;
-    const end = Math.min(start + researchPageSize, total);
-    const pageItems = list.slice(start, end);
-
-    elements.researchList.innerHTML = pageItems.map(item => `
-      <div class="session-item" data-research-id="${item.id}">
-        <div class="session-item-info">
-          <div class="session-item-task">${item.domain ? escapeHtml(item.domain) : fsbUiHtml('Unknown')}</div>
-          <div class="session-item-meta">
-            <span><i class="fas fa-clock"></i> ${formatSessionDate(item.startTime)}</span>
-            <span><i class="fas fa-file-alt"></i> ${fsbUiHtml('$COUNT$ pages', { count: item.pageCount || 0 })}</span>
-            <span><i class="fas fa-hourglass-half"></i> ${formatSessionDuration(item.startTime, item.endTime)}</span>
-          </div>
-        </div>
-        <div class="session-item-status">
-          <span class="session-status-badge ${item.status}">${item.status}</span>
-        </div>
-        <div class="session-item-actions">
-          <button class="session-action-btn view" data-action="view" ${fsbUiTitle('View details')}>
-            <i class="fas fa-eye"></i>
-          </button>
-          <button class="session-action-btn download" data-action="download" ${fsbUiTitle('Download JSON')}>
-            <i class="fas fa-download"></i>
-          </button>
-          <button class="session-action-btn save-memory" data-action="saveMemory" ${fsbUiTitle('Save as site map memory')}>
-            <i class="fas fa-brain"></i>
-          </button>
-          <button class="session-action-btn delete" data-action="delete" ${fsbUiTitle('Delete')}>
-            <i class="fas fa-trash"></i>
-          </button>
-        </div>
-      </div>
-    `).join('');
-
-    renderResearchPagination(total, researchPageSize, researchPage);
-
-  } catch (error) {
-    console.error('Failed to load research list:', error);
-    elements.researchList.innerHTML = `
-      <div class="session-empty-state">
-        <i class="fas fa-exclamation-triangle"></i>
-        <p>${fsbUiHtml('Failed to load research results: $ERROR$', { error: error.message })}</p>
-      </div>
-    `;
-    renderResearchPagination(0, researchPageSize, 0);
-  }
-}
-
-function renderResearchPagination(total, pageSize, currentPage) {
-  const container = document.getElementById('researchPagination');
-  if (!container) return;
-
-  if (total <= pageSize) {
-    container.innerHTML = '';
-    return;
-  }
-
-  const totalPages = Math.ceil(total / pageSize);
-  const start = currentPage * pageSize + 1;
-  const end = Math.min((currentPage + 1) * pageSize, total);
-
-  let html = '';
-
-  // Prev button
-  html += `<button ${currentPage === 0 ? 'disabled' : ''} onclick="loadResearchList(${currentPage - 1})">${fsbUiHtml('Prev')}</button>`;
-
-  // Page number buttons
-  for (let i = 0; i < totalPages; i++) {
-    html += `<button class="${i === currentPage ? 'active' : ''}" onclick="loadResearchList(${i})">${i + 1}</button>`;
-  }
-
-  // Next button
-  html += `<button ${currentPage >= totalPages - 1 ? 'disabled' : ''} onclick="loadResearchList(${currentPage + 1})">${fsbUiHtml('Next')}</button>`;
-
-  // Info text
-  html += `<span class="pagination-info">${fsbUiHtml('$START$-$END$ of $TOTAL$', { start, end, total })}</span>`;
-
-  container.innerHTML = html;
-}
-
-async function viewResearch(researchId) {
-  if (!elements.researchList) return;
-
-  const researchItem = elements.researchList.querySelector(`.session-item[data-research-id="${researchId}"]`);
-  if (!researchItem) return;
-
-  // Toggle: collapse if already expanded
-  const existingDetail = researchItem.querySelector('.research-detail');
-  if (existingDetail) {
-    existingDetail.remove();
-    researchItem.classList.remove('expanded');
-    return;
-  }
-
-  // Collapse any other expanded items
-  elements.researchList.querySelectorAll('.research-detail').forEach(d => d.remove());
-  elements.researchList.querySelectorAll('.session-item.expanded').forEach(i => i.classList.remove('expanded'));
-
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getResearchData', researchId });
-    if (!response || !response.success || !response.data) {
-      showToast('Research data not found', 'error');
-      return;
-    }
-
-    const data = response.data;
-    const summary = data.summary || {};
-
-    const detailHtml = `
-      <div class="research-detail">
-        <div class="research-detail-grid">
-          <div class="research-stat">
-            <div class="research-stat-value">${summary.totalPages || 0}</div>
-            <div class="research-stat-label">${fsbUiHtml('Pages')}</div>
-          </div>
-          <div class="research-stat">
-            <div class="research-stat-value">${summary.totalElements || 0}</div>
-            <div class="research-stat-label">${fsbUiHtml('Elements')}</div>
-          </div>
-          <div class="research-stat">
-            <div class="research-stat-value">${summary.totalForms || 0}</div>
-            <div class="research-stat-label">${fsbUiHtml('Forms')}</div>
-          </div>
-          <div class="research-stat">
-            <div class="research-stat-value">${summary.totalLinks || 0}</div>
-            <div class="research-stat-label">${fsbUiHtml('Links')}</div>
-          </div>
-        </div>
-        <div style="font-size: 0.75rem; color: var(--text-muted);">
-          <strong>${fsbUiHtml('Start URL:')}</strong> ${escapeHtml(data.startUrl || '')}<br>
-          <strong>${fsbUiHtml('Duration:')}</strong> ${formatSessionDuration(data.startTime, data.endTime)}<br>
-          <strong>${fsbUiHtml('Depth:')}</strong> ${data.settings?.maxDepth || '?'} | <strong>${fsbUiHtml('Status:')}</strong> ${data.status}
-        </div>
-        ${data.pages && data.pages.length > 0 ? `
-          <details style="margin-top: 0.5rem;">
-            <summary style="cursor: pointer; font-size: 0.8125rem; color: var(--text-secondary);">${fsbUiHtml('Pages crawled ($COUNT$)', { count: data.pages.length })}</summary>
-            <ul style="margin: 0.25rem 0 0; padding-left: 1.25rem; font-size: 0.75rem; font-family: monospace; color: var(--text-muted); max-height: 200px; overflow-y: auto;">
-              ${data.pages.map(p => `<li>${escapeHtml(p.url)} (${fsbUiHtml('$COUNT$ elements', { count: p.interactiveElements?.length || 0 })})</li>`).join('')}
-            </ul>
-          </details>
-        ` : ''}
-      </div>
-    `;
-
-    researchItem.insertAdjacentHTML('beforeend', detailHtml);
-    researchItem.classList.add('expanded');
-
-  } catch (error) {
-    console.error('Failed to view research:', error);
-    showToast('Failed to load research details', 'error');
-  }
-}
-
-async function downloadResearch(researchId) {
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getResearchData', researchId });
-    if (!response || !response.success || !response.data) {
-      showToast('Research data not found', 'error');
-      return;
-    }
-
-    const data = response.data;
-    const jsonStr = JSON.stringify(data, null, 2);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const date = new Date(data.startTime).toISOString().split('T')[0];
-    const filename = `fsb-research-${data.domain || 'unknown'}-${date}.json`;
-
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    showToast('Research JSON downloaded', 'success');
-    addLog('info', 'Downloaded research for ' + (data.domain || researchId));
-
-  } catch (error) {
-    console.error('Failed to download research:', error);
-    showToast('Failed to download research', 'error');
-  }
-}
-
-async function deleteResearch(researchId) {
-  if (!confirm(fsbUiLine('Are you sure you want to delete this research result?'))) {
-    return;
-  }
-
-  try {
-    await chrome.runtime.sendMessage({ action: 'deleteResearch', researchId });
-    loadResearchList();
-    showToast('Research deleted', 'success');
-    addLog('info', 'Deleted research ' + researchId);
-  } catch (error) {
-    console.error('Failed to delete research:', error);
-    showToast('Failed to delete research', 'error');
-  }
-}
-
-async function saveResearchToMemory(researchId) {
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getResearchData', researchId });
-    if (!response || !response.success || !response.data) {
-      showToast('Research data not found', 'error');
-      return;
-    }
-
-    const research = response.data;
-    const sitePattern = convertToSiteMap(research);
-    if (!sitePattern) {
-      showToast('Failed to convert research to site map', 'error');
-      return;
-    }
-
-    const domain = research.domain || 'unknown';
-    const memory = createSiteMapMemory(domain, sitePattern);
-    const saved = await memoryStorage.add(memory);
-
-    if (!saved) {
-      showToast('Failed to save memory', 'error');
-      return;
-    }
-
-    // Update button to show saved state
-    const item = elements.researchList?.querySelector(`.session-item[data-research-id="${researchId}"]`);
-    if (item) {
-      const btn = item.querySelector('[data-action="saveMemory"]');
-      if (btn) {
-        btn.innerHTML = '<i class="fas fa-check"></i>';
-        btn.title = 'Saved to memory';
-        btn.disabled = true;
-        btn.classList.add('saved');
-      }
-    }
-
-    // Tier 2: AI refinement if toggle is ON
-    const settings = await chrome.storage.local.get(['autoRefineSiteMaps']);
-    if (settings.autoRefineSiteMaps !== false && typeof refineSiteMapWithAI === 'function') {
-      showToast('Refining site map with AI...', 'info');
-      try {
-        const refined = await refineSiteMapWithAI(sitePattern, research);
-        if (refined && refined.refined === true) {
-          memory.typeData.sitePattern = refined;
-          memory.metadata.confidence = 0.95;
-          memory.text = siteMapMemoryText(domain, refined, true);
-          memory.updatedAt = Date.now();
-          await memoryStorage.update(memory.id, memory);
-          showToast(fsbUiLine('Site map saved and refined for $DOMAIN$', { domain: domain }), 'success');
-          addLog('info', 'Saved and AI-refined site map for ' + domain);
-        } else {
-          showToast(fsbUiLine('Site map saved for $DOMAIN$ (refinement returned no data)', { domain: domain }), 'info');
-          addLog('info', 'Saved site map for ' + domain + ' (refinement returned no data)');
-        }
-      } catch (err) {
-        console.warn('AI refinement failed, keeping Tier 1 result:', err.message);
-        showToast(fsbUiLine('Site map saved (AI refinement failed: $ERROR$)', { error: err.message }), 'info');
-        addLog('info', 'Saved site map for ' + domain + ' (refinement failed: ' + err.message + ')');
-      }
-    } else {
-      showToast(fsbUiLine('Site map saved to memory for $DOMAIN$', { domain: domain }), 'success');
-      addLog('info', 'Saved site map memory for ' + domain);
-    }
-  } catch (error) {
-    console.error('Failed to save research to memory:', error);
-    showToast(fsbUiLine('Failed to save to memory: $ERROR$', { error: error.message }), 'error');
-  }
-}
-
-async function clearAllResearchResults() {
-  if (!confirm(fsbUiLine('Are you sure you want to delete ALL research results? This cannot be undone.'))) {
-    return;
-  }
-
-  try {
-    await chrome.storage.local.remove(['fsbResearchData', 'fsbResearchIndex']);
-    loadResearchList(0);
-    showToast('All research results cleared', 'success');
-    addLog('info', 'All research results cleared');
-  } catch (error) {
-    console.error('Failed to clear research results:', error);
-    showToast('Failed to clear research results', 'error');
-  }
-}
 
 function formatTimeAgo(timestamp) {
   const diff = Date.now() - timestamp;
@@ -5733,6 +5516,7 @@ function initializeMemorySection() {
       autoAnalyzeToggle.checked = result.autoAnalyzeMemories !== false; // default true
     });
     autoAnalyzeToggle.addEventListener('change', () => {
+      if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
       chrome.storage.local.set({ autoAnalyzeMemories: autoAnalyzeToggle.checked });
       showToast(autoAnalyzeToggle.checked ? 'Auto-analyze enabled' : 'Auto-analyze disabled', 'info');
     });
@@ -5765,9 +5549,7 @@ function initializeMemorySection() {
 async function _smartMemoryRefresh() {
   // Save expanded panel state before re-rendering
   const expandedDetail = document.querySelector('.memory-item.detail-expanded');
-  const expandedGraph = document.querySelector('.memory-item.graph-expanded');
-  const expandedMemoryId = (expandedDetail || expandedGraph)?.dataset?.memoryId || null;
-  const expandedType = expandedDetail ? 'detail' : (expandedGraph ? 'graph' : null);
+  const expandedMemoryId = expandedDetail?.dataset?.memoryId || null;
 
   // Save scroll position
   const scrollContainer = document.getElementById('memoryListContainer');
@@ -5876,14 +5658,7 @@ function renderMemoryList(memories) {
   const emptyState = document.getElementById('memoryEmptyState');
   if (!container) return;
 
-  // Clean up any active graphs and detail panels before re-render
-  const activeGraphs = container.parentElement
-    ? container.parentElement.querySelectorAll('.site-graph-container')
-    : container.querySelectorAll('.site-graph-container');
-  activeGraphs.forEach(gc => {
-    if (typeof SiteGraph !== 'undefined') SiteGraph.destroy(gc);
-    gc.remove();
-  });
+  // Clean up any open detail panels before re-render
   const activeDetails = container.parentElement
     ? container.parentElement.querySelectorAll('.memory-detail-panel')
     : container.querySelectorAll('.memory-detail-panel');
@@ -5917,31 +5692,20 @@ function renderMemoryList(memories) {
     const confidence = Math.round((memory.metadata?.confidence || 0) * 100);
     const tags = (memory.metadata?.tags || []).slice(0, 3).join(', ');
 
-    const isSiteMap = memory.typeData?.category === 'site_map';
-    const isRefined = memory.typeData?.sitePattern?.refined === true;
-    const badgeHtml = isSiteMap
-      ? `<span class="memory-badge ${isRefined ? 'refined' : 'basic'}">${fsbUiHtml(isRefined ? 'Refined' : 'Basic')}</span>`
-      : '';
-    const refineBtn = isSiteMap && !isRefined
-      ? `<button class="refine-btn-prominent" data-id="${memory.id}" data-recon-id="${memory.typeData?.sitePattern?.reconId || ''}" ${fsbUiTitle('Refine sitemap')}><i class="fas fa-magic"></i> ${fsbUiHtml('Refine')}</button>`
-      : '';
-
-    const graphAttr = isSiteMap ? ' data-has-graph="true"' : '';
     const chevronHtml = '<i class="fas fa-chevron-right detail-toggle-icon" ' + fsbUiTitle('Toggle details') + '></i>';
 
     return `
-      <div class="session-item memory-item" data-memory-id="${memory.id}" data-expandable="true"${graphAttr} style="cursor: pointer;">
+      <div class="session-item memory-item" data-memory-id="${memory.id}" data-expandable="true" style="cursor: pointer;">
         <div class="session-item-header memory-item-header">
           <i class="fas ${typeIcon} memory-item-icon" title="${typeLabel}"></i>
           <div class="memory-item-copy">
             <div class="memory-item-title">
-              ${escapeHtml(memory.text)} ${badgeHtml}
+              ${escapeHtml(memory.text)}
             </div>
             <div class="memory-item-meta">
               ${typeLabel} | ${domain ? escapeHtml(domain) : fsbUiHtml('Unknown')} | ${age} | ${fsbUiHtml('$COUNT$ accesses', { count: accesses })} | ${fsbUiHtml('$PERCENT$% conf', { percent: confidence })}${tags ? ' | ' + escapeHtml(tags) : ''}
             </div>
           </div>
-          ${refineBtn}
           ${chevronHtml}
           <button class="control-btn small memory-delete-btn" data-id="${memory.id}" ${fsbUiTitle('Delete memory')}>
             <i class="fas fa-trash"></i>
@@ -5964,21 +5728,11 @@ function renderMemoryList(memories) {
     });
   });
 
-  // Attach refine-with-AI handlers
-  container.querySelectorAll('.refine-btn-prominent').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const memoryId = btn.dataset.id;
-      const reconId = btn.dataset.reconId;
-      await refineMemoryWithAI(memoryId, reconId);
-    });
-  });
-
   // Attach click-to-expand handlers on all memory items
   container.querySelectorAll('.memory-item[data-expandable="true"]').forEach(item => {
     item.addEventListener('click', (e) => {
       // Don't trigger on button clicks
-      if (e.target.closest('.control-btn') || e.target.closest('.refine-btn-prominent')) return;
+      if (e.target.closest('.control-btn')) return;
       toggleMemoryDetail(item);
     });
   });
@@ -5989,13 +5743,9 @@ function renderMemoryList(memories) {
 async function toggleMemoryDetail(memoryItem) {
   const memoryId = memoryItem.dataset.memoryId;
 
-  // If already expanded (detail or graph), collapse
+  // If already expanded, collapse
   if (memoryItem.classList.contains('detail-expanded')) {
     collapseMemoryDetail(memoryItem);
-    return;
-  }
-  if (memoryItem.classList.contains('graph-expanded')) {
-    collapseMemoryGraph(memoryItem);
     return;
   }
 
@@ -6003,12 +5753,6 @@ async function toggleMemoryDetail(memoryItem) {
   const existingDetail = document.querySelector('.memory-item.detail-expanded');
   if (existingDetail) {
     collapseMemoryDetail(existingDetail);
-  }
-
-  // Also collapse any existing graph-expanded item (mutually exclusive)
-  const existingGraph = document.querySelector('.memory-item.graph-expanded');
-  if (existingGraph) {
-    collapseMemoryGraph(existingGraph);
   }
 
   // Fetch full memory data
@@ -6025,13 +5769,7 @@ async function toggleMemoryDetail(memoryItem) {
     return;
   }
 
-  // Site map memories show the mind map graph visualization
-  if (memory.typeData?.category === 'site_map') {
-    toggleMemoryGraph(memoryItem);
-    return;
-  }
-
-  // Build and insert the detail panel for non-sitemap memories
+  // Build and insert the detail panel
   const panelHtml = renderMemoryDetailPanel(memory);
   const panelDiv = document.createElement('div');
   panelDiv.className = 'memory-detail-panel';
@@ -6146,11 +5884,9 @@ function renderEpisodicDetail(memory) {
 function renderSemanticDetail(memory) {
   const td = memory.typeData || {};
   const categoryLabels = {
-    site_map: 'Site Map',
     selector: 'Selector',
     site_pattern: 'Site Pattern',
     general: 'General',
-    cross_site_pattern: 'Cross-Site Pattern',
     user_preference: 'User Preference'
   };
   const categoryLabel = categoryLabels[td.category]
@@ -6159,80 +5895,7 @@ function renderSemanticDetail(memory) {
 
   let categoryContent = '';
 
-  if (td.category === 'site_map' && td.sitePattern) {
-    // Read-only sitemap detail for nerds
-    const sp = td.sitePattern;
-    const pageCount = sp.pageCount || Object.keys(sp.pages || {}).length || 0;
-    const formCount = sp.formCount || Object.keys(sp.forms || {}).length || 0;
-    const navCount = Object.keys(sp.navigation || {}).length;
-    const selectorCount = Object.keys(sp.keySelectors || {}).length;
-    const linkCount = (sp.pageLinks || []).length;
-    const crawledAt = sp.crawledAt ? new Date(sp.crawledAt).toLocaleString() : '';
-
-    // Build pages list (top 15)
-    const pageEntries = Object.entries(sp.pages || {}).slice(0, 15);
-    const pagesHtml = pageEntries.length > 0
-      ? `<ul class="detail-list">${pageEntries.map(([path, info]) => {
-          const title = info.title ? ` -- ${escapeHtml(info.title)}` : '';
-          return `<li><span class="detail-code">${escapeHtml(path)}</span>${title}</li>`;
-        }).join('')}</ul>${Object.keys(sp.pages || {}).length > 15 ? `<div class="detail-muted">${fsbUiHtml('...and $COUNT$ more', { count: Object.keys(sp.pages).length - 15 })}</div>` : ''}`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-
-    // Build forms list
-    const formEntries = Object.entries(sp.forms || {});
-    const formsHtml = formEntries.length > 0
-      ? `<ul class="detail-list">${formEntries.map(([path, formList]) => {
-          const count = Array.isArray(formList) ? formList.length : 1;
-          return `<li><span class="detail-code">${escapeHtml(path)}</span> ${fsbUiHtml(count === 1 ? '($COUNT$ form)' : '($COUNT$ forms)', { count })}</li>`;
-        }).join('')}</ul>`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-
-    // Build navigation summary
-    const navEntries = Object.entries(sp.navigation || {});
-    const navHtml = navEntries.length > 0
-      ? `<ul class="detail-list">${navEntries.slice(0, 10).map(([path, navItems]) => {
-          const count = Array.isArray(navItems) ? navItems.length : 0;
-          return `<li><span class="detail-code">${escapeHtml(path)}</span> ${fsbUiHtml(count === 1 ? '($COUNT$ nav item)' : '($COUNT$ nav items)', { count })}</li>`;
-        }).join('')}</ul>`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-
-    categoryContent = `
-      <div class="detail-grid" style="grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px;">
-        <div class="detail-section">
-          <div class="detail-label">${fsbUiHtml('Pages')}</div>
-          <div class="detail-value" style="font-size: 1.2em; font-weight: 700;">${pageCount}</div>
-        </div>
-        <div class="detail-section">
-          <div class="detail-label">${fsbUiHtml('Forms')}</div>
-          <div class="detail-value" style="font-size: 1.2em; font-weight: 700;">${formCount}</div>
-        </div>
-        <div class="detail-section">
-          <div class="detail-label">${fsbUiHtml('Nav Sections')}</div>
-          <div class="detail-value" style="font-size: 1.2em; font-weight: 700;">${navCount}</div>
-        </div>
-        <div class="detail-section">
-          <div class="detail-label">${fsbUiHtml('Links')}</div>
-          <div class="detail-value" style="font-size: 1.2em; font-weight: 700;">${linkCount}</div>
-        </div>
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Crawled')}</div>
-        <div class="detail-value">${crawledAt ? escapeHtml(crawledAt) : fsbUiHtml('Unknown')}${sp.refined ? ' ' + fsbUiHtml('(refined)') : ''}</div>
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Pages Discovered')}</div>
-        ${pagesHtml}
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Forms Found')}</div>
-        ${formsHtml}
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Navigation')}</div>
-        ${navHtml}
-      </div>
-    `;
-  } else if (td.category === 'selector' && td.selectorInfo) {
+  if (td.category === 'selector' && td.selectorInfo) {
     // Render selector info as key-value table
     const rows = Object.entries(td.selectorInfo)
       .map(([key, val]) => `<tr><td class="detail-code">${escapeHtml(key)}</td><td>${escapeHtml(String(val))}</td></tr>`)
@@ -6260,31 +5923,6 @@ function renderSemanticDetail(memory) {
             <div class="detail-value">${sp.formCount || 0}</div>
           </div>
         </div>
-      </div>
-    `;
-  } else if (td.category === 'cross_site_pattern' && td.sitePattern) {
-    const sp = td.sitePattern;
-    const domainsHtml = (sp.domains && sp.domains.length > 0)
-      ? `<ul class="detail-list">${sp.domains.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ul>`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-    const formTypesHtml = (sp.commonFormTypes && sp.commonFormTypes.length > 0)
-      ? `<ul class="detail-list">${sp.commonFormTypes.map(f => `<li>${escapeHtml(String(f))}</li>`).join('')}</ul>`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-    const sharedPatternsHtml = (sp.sharedSelectorPatterns && sp.sharedSelectorPatterns.length > 0)
-      ? `<ul class="detail-list">${sp.sharedSelectorPatterns.map(p => `<li class="detail-code">${escapeHtml(String(p))}</li>`).join('')}</ul>`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-    categoryContent = `
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Domains Analyzed')}</div>
-        ${domainsHtml}
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Common Form Types')}</div>
-        ${formTypesHtml}
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Shared Selector Patterns')}</div>
-        ${sharedPatternsHtml}
       </div>
     `;
   } else {
@@ -6396,196 +6034,6 @@ function renderAIAnalysisSection(aiAnalysis) {
       ${sections}
     </div>
   `;
-}
-
-/* ── Site Graph expand/collapse for memory items ── */
-
-function toggleMemoryGraph(memoryItem) {
-  const memoryId = memoryItem.dataset.memoryId;
-
-  // If already expanded, collapse
-  if (memoryItem.classList.contains('graph-expanded')) {
-    collapseMemoryGraph(memoryItem);
-    return;
-  }
-
-  // Collapse any other expanded graph first
-  const existingExpanded = document.querySelector('.memory-item.graph-expanded');
-  if (existingExpanded) {
-    collapseMemoryGraph(existingExpanded);
-  }
-
-  // Expand the clicked item
-  expandMemoryGraph(memoryItem, memoryId);
-}
-
-async function expandMemoryGraph(memoryItem, memoryId) {
-  if (typeof SiteGraph === 'undefined') {
-    showToast('Graph engine not available', 'error');
-    return;
-  }
-
-  // Get memory data
-  let memory;
-  try {
-    const memories = await memoryManager.getAll();
-    memory = memories.find(m => m.id === memoryId);
-  } catch (err) {
-    showToast('Failed to load memory data', 'error');
-    return;
-  }
-  if (!memory) {
-    showToast('Memory not found', 'error');
-    return;
-  }
-
-  const sitePattern = memory.typeData?.sitePattern;
-  if (!sitePattern) {
-    showToast('No site pattern data in this memory', 'error');
-    return;
-  }
-
-  // Transform data for the graph
-  const graphData = SiteGraph.transformData(sitePattern);
-  if (!graphData.nodes || graphData.nodes.length === 0) {
-    showToast('No pages found in site map', 'info');
-    return;
-  }
-
-  // Mark item as expanded
-  memoryItem.classList.add('graph-expanded');
-
-  // Create wrapper container
-  const wrapper = document.createElement('div');
-  wrapper.className = 'site-graph-container';
-
-  // Build legend based on data present
-  const hasPages = graphData.nodes.some(n => n.type === 'page');
-  const hasForms = graphData.nodes.some(n => n.type === 'form');
-  const hasElements = graphData.nodes.some(n => n.type === 'element');
-  const hasWorkflowLinks = graphData.links.some(l => l.type === 'workflow');
-
-  const hasDiscovered = graphData.nodes.some(n => n.discovered);
-
-  let legendItems = '';
-  if (hasPages) legendItems += '<span class="site-graph-legend-item"><span class="site-graph-legend-dot" style="background: #4285f4; opacity: 0.7;"></span> ' + fsbUiHtml('Page') + '</span>';
-  if (hasDiscovered) legendItems += '<span class="site-graph-legend-item"><span class="site-graph-legend-dot" style="background: transparent; border: 1.5px dashed #4285f4; opacity: 0.5;"></span> ' + fsbUiHtml('Discovered') + '</span>';
-  if (hasForms) legendItems += '<span class="site-graph-legend-item"><span class="site-graph-legend-dot" style="background: #d97706; opacity: 0.7;"></span> ' + fsbUiHtml('Form') + '</span>';
-  if (hasElements) legendItems += '<span class="site-graph-legend-item"><span class="site-graph-legend-dot" style="background: var(--text-muted, #737373); opacity: 0.5; border: 1px dashed var(--text-muted, #737373); background: transparent;"></span> ' + fsbUiHtml('Element') + '</span>';
-  if (hasWorkflowLinks) legendItems += '<span class="site-graph-legend-item"><span class="site-graph-legend-dot" style="background: transparent; border: 1.5px dashed var(--success-color, #059669);"></span> ' + fsbUiHtml('Workflow') + '</span>';
-
-  if (legendItems) {
-    const legend = document.createElement('div');
-    legend.className = 'site-graph-legend';
-    legend.innerHTML = legendItems;
-    wrapper.appendChild(legend);
-  }
-
-  // Detail toggle toolbar
-  const savedLevel = localStorage.getItem('fsbGraphDetailLevel') || 'simple';
-  const toolbar = document.createElement('div');
-  toolbar.className = 'site-graph-toolbar';
-  const toggle = document.createElement('div');
-  toggle.className = 'site-graph-detail-toggle';
-  toggle.innerHTML =
-    '<button class="detail-btn' + (savedLevel === 'simple' ? ' active' : '') + '" data-level="simple">' + fsbUiHtml('Simple') + '</button>' +
-    '<button class="detail-btn' + (savedLevel === 'full' ? ' active' : '') + '" data-level="full">' + fsbUiHtml('Full') + '</button>';
-  toolbar.appendChild(toggle);
-  wrapper.appendChild(toolbar);
-
-  // Insert wrapper after the memory item
-  memoryItem.after(wrapper);
-
-  // Current detail level state
-  let currentDetailLevel = savedLevel;
-
-  function renderGraph() {
-    requestAnimationFrame(() => {
-      const rect = wrapper.getBoundingClientRect();
-      const width = Math.max(rect.width - 16, 300);
-      // Scale height based on node count for larger graphs
-      const nodeCount = graphData.nodes.length;
-      const graphHeight = nodeCount > 40 ? 600 : nodeCount > 20 ? 520 : 440;
-      SiteGraph.render(wrapper, graphData, { width, height: graphHeight, memoryId, detailLevel: currentDetailLevel });
-    });
-  }
-
-  // Toggle click handler
-  toggle.addEventListener('click', (e) => {
-    const btn = e.target.closest('.detail-btn');
-    if (!btn) return;
-    const level = btn.dataset.level;
-    if (level === currentDetailLevel) return;
-
-    currentDetailLevel = level;
-    localStorage.setItem('fsbGraphDetailLevel', level);
-
-    // Update active state
-    toggle.querySelectorAll('.detail-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-
-    // Re-render with new detail level
-    SiteGraph.destroy(wrapper);
-    renderGraph();
-  });
-
-  // Initial render
-  renderGraph();
-
-  // Scroll into view
-  memoryItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-function collapseMemoryGraph(memoryItem) {
-  memoryItem.classList.remove('graph-expanded');
-
-  // Find the graph container that follows this memory item
-  const nextSibling = memoryItem.nextElementSibling;
-  if (nextSibling && nextSibling.classList.contains('site-graph-container')) {
-    if (typeof SiteGraph !== 'undefined') SiteGraph.destroy(nextSibling);
-    nextSibling.remove();
-  }
-}
-
-async function refineMemoryWithAI(memoryId, reconId) {
-  if (typeof refineSiteMapWithAI !== 'function') {
-    showToast('AI refiner not available', 'error');
-    return;
-  }
-
-  // Get the memory
-  const memories = await memoryManager.getAll();
-  const memory = memories.find(m => m.id === memoryId);
-  if (!memory || memory.typeData?.category !== 'site_map') {
-    showToast('Memory not found or not a site map', 'error');
-    return;
-  }
-
-  // Get research data if available
-  let researchData = null;
-  if (reconId) {
-    try {
-      const response = await chrome.runtime.sendMessage({ action: 'getResearchData', researchId: reconId });
-      if (response?.success) researchData = response.data;
-    } catch (e) {
-      // Research data not available
-    }
-  }
-
-  showToast('Refining site map with AI...', 'info');
-  try {
-    const refined = await refineSiteMapWithAI(memory.typeData.sitePattern, researchData);
-    memory.typeData.sitePattern = refined;
-    memory.metadata.confidence = 0.95;
-    memory.text = memory.text.replace(/\)$/, ' (AI enhanced)').replace(/ \(AI enhanced\) \(AI enhanced\)/, ' (AI enhanced)');
-    if (!memory.text.includes('(AI enhanced)')) memory.text += ' (AI enhanced)';
-    memory.updatedAt = Date.now();
-    await memoryStorage.update(memory.id, memory);
-    showToast('Site map refined successfully', 'success');
-    loadMemoryDashboard();
-  } catch (err) {
-    showToast(fsbUiLine('AI refinement failed: $ERROR$', { error: err.message }), 'error');
-  }
 }
 
 async function searchMemories() {
@@ -7035,6 +6483,7 @@ document.addEventListener('DOMContentLoaded', () => {
    *  opts.previousSelection-> id to retain in the rendered dropdown if present
    */
   async function runDiscovery(provider, opts) {
+    if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
     const options = opts || {};
     if (!IN_SCOPE_PROVIDERS[provider]) {
       // Out-of-scope provider — do nothing; legacy updateModelOptions handles it.
@@ -7961,7 +7410,6 @@ document.addEventListener('DOMContentLoaded', () => {
       setControlChecked(deps, 'voiceInputEnabled', enabled);
       deps.setPersistedVoiceInputEnabled(enabled);
     },
-    autoRefineSiteMaps: (value, deps) => setControlChecked(deps, 'autoRefineSiteMaps', value !== false),
     fsbAgentCap: (value, deps) => deps.setAgentCap(value),
     fsbTriggerCap: (value, deps) => {
       let triggerCapValue = (typeof value === 'number' && Number.isFinite(value)) ? value : 8;

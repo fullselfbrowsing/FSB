@@ -423,7 +423,6 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'captchaApiKey', type: 'string', cls: 'secret', default: '' },
     { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
     { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: true },
-    { key: 'autoRefineSiteMaps', type: 'boolean', cls: 'writable', default: true },
     // Computed default: FsbAgentCapRecommendation, passed in through ctx at call time.
     { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
     { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
@@ -718,12 +717,12 @@ if (typeof module !== 'undefined' && module.exports) {
     // and an open control panel must refresh them.
     function isWritable(key) {
       var entry = get(key);
-      return entry !== null && !isProtectedEntry(entry);
+      return entry !== null && !isProtectedEntry(entry) && !globalThis.FsbPlatform?.isUnavailableSetting?.(key);
     }
 
     function readOnlyKeys() {
       return frozenEntries
-        .filter(function (entry) { return isProtectedEntry(entry); })
+        .filter(function (entry) { return !isWritable(entry.key); })
         .map(function (entry) { return entry.key; });
     }
 

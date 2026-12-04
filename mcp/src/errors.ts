@@ -695,6 +695,13 @@ export function mapFSBError(
     return { content: [{ type: 'text', text: JSON.stringify(fsbResult, null, 2) }] };
   }
 
+  // A browser without the built-in autopilot (Safari, or an MCP-only Chrome
+  // build) refuses run_task. Its own text already names the direct tools to
+  // use, which the generic advice below would bury.
+  if (fsbResult?.errorCode === 'capability_unavailable' && fsbResult.feature === 'autopilot') {
+    return { isError: true, content: [{ type: 'text', text: JSON.stringify(fsbResult) }] };
+  }
+
   const errorMsg = String(fsbResult?.error ?? '');
   const errorKey = resolveErrorKey(fsbResult, errorMsg);
   if (errorKey === 'BROWSER_NOT_CONNECTED' && (fsbResult?.mayHaveExecuted === true || errorMsg === 'The browser is shutting down.')) {

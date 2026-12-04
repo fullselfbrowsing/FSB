@@ -373,7 +373,12 @@ const optionsSource = read('extension/ui/options.js');
   if (!fnSource) {
     fail('options.js defines normalizeSectionId');
   } else {
-    const sandbox = {};
+    // normalizeSectionId reads the module-level set of sections this build
+    // does not offer (MCP-only builds drop api-config); the sandbox stands in
+    // for it.
+    check(optionsSource.includes('\nconst hiddenSections = new Set();\n'),
+      'options.js keeps the hidden sections in a module-level Set');
+    const sandbox = { hiddenSections: new Set() };
     vm.createContext(sandbox);
     vm.runInContext(fnSource + '\nthis.__normalize = normalizeSectionId;', sandbox);
     const normalize = sandbox.__normalize;
@@ -381,6 +386,9 @@ const optionsSource = read('extension/ui/options.js');
     check(normalize('sync') === 'sync', 'no section alias is left for the retired Sync tab');
     check(normalize('help') === 'help' && normalize('dashboard') === 'dashboard',
       'other section ids pass through unchanged');
+    sandbox.hiddenSections.add('api-config');
+    check(normalize('api-config') === 'dashboard' && normalize('providers') === 'dashboard',
+      'a hidden section, and its providers alias, open the Dashboard');
   }
 }
 

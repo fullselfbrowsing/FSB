@@ -11107,8 +11107,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.recordings" datatype="html">
-        <source>Your browser stores session history, which can include page addresses, actions, and ordinary text you entered. A connected agent can request details and replay steps from past sessions. Page recordings store changes to the page locally and mask fields that look like passwords or payment details. To display a recording, the player may load public images and stylesheets from their original sites. You can turn this off in the player.</source>
-        <target state="translated">瀏覽器儲存的工作階段紀錄可能包含網頁位址、操作和你輸入的一般文字。連接的代理程式可以要求取得先前工作階段的詳細資料及重播步驟。頁面錄製會在本機儲存頁面變化，並遮蔽看似密碼或付款資訊的欄位。播放時，播放器可能會從原始網站載入公開圖片和樣式表。你可以在播放器中關閉這項功能。</target>
+        <source>Your browser stores session history, which can include page addresses, actions, and ordinary text you entered. A connected agent can request details and replay steps from past sessions. Page recordings store changes to the page locally and mask fields that look like passwords or payment details. To display a recording, the player may load public images and stylesheets from their original sites.</source>
+        <target state="translated">瀏覽器儲存的工作階段紀錄可能包含網頁位址、操作和你輸入的一般文字。連接的代理程式可以要求取得先前工作階段的詳細資料及重播步驟。頁面錄製會在本機儲存頁面變化，並遮蔽看似密碼或付款資訊的欄位。播放時，播放器可能會從原始網站載入公開圖片和樣式表。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">52,53</context>

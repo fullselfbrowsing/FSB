@@ -28,13 +28,13 @@ Instruction-only or UI-driven targets include JetBrains, ChatGPT, Claude.ai, and
 
 ### Agent Skill
 
-When the marketplace on the default branch and its pinned npm release are available, Claude Code can install the skill and browser tools together:
+Claude Code can install the skill and browser tools together as the Full Self Browsing plugin, from its own marketplace repository:
 
 ```sh
-claude plugin install fsb --marketplace fullselfbrowsing/FSB
+claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin
 ```
 
-This command requires the MCP version pinned in the plugin manifest to be published on npm.
+The plugin launches the exact `fsb-mcp-server` release it pins. Its source is [`plugins/claude/`](../../plugins/claude/README.md) with the skill from [`skills/fsb/`](../../skills/fsb/USAGE.md).
 In the release that bundles the skill, the npm installer, `npx -y fsb-mcp-server@latest install --claude-code`, places the bundle
 in the user's Claude skills directory and also sets up the native helper. It honors
 `CLAUDE_CONFIG_DIR`. Reload plugins or restart Claude Code, then check `/mcp`.

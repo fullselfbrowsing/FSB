@@ -11107,8 +11107,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.recordings" datatype="html">
-        <source>Your browser stores session history, which can include page addresses, actions, and ordinary text you entered. A connected agent can request details and replay steps from past sessions. Page recordings store changes to the page locally and mask fields that look like passwords or payment details. To display a recording, the player may load public images and stylesheets from their original sites. You can turn this off in the player.</source>
-        <target state="translated">浏览器保存的会话历史可能包含网页地址、执行过的操作和你输入的普通文本。连接的智能体可以请求过往会话的详情和重放步骤。页面录制会在本地保存页面的变化，并遮盖疑似密码或支付信息的字段。播放时，播放器可能会从原网站加载公开图片和样式表。你可以在播放器中关闭此功能。</target>
+        <source>Your browser stores session history, which can include page addresses, actions, and ordinary text you entered. A connected agent can request details and replay steps from past sessions. Page recordings store changes to the page locally and mask fields that look like passwords or payment details. To display a recording, the player may load public images and stylesheets from their original sites.</source>
+        <target state="translated">浏览器保存的会话历史可能包含网页地址、执行过的操作和你输入的普通文本。连接的智能体可以请求过往会话的详情和重放步骤。页面录制会在本地保存页面的变化，并遮盖疑似密码或支付信息的字段。播放时，播放器可能会从原网站加载公开图片和样式表。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">52,53</context>

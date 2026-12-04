@@ -125,12 +125,6 @@
   "shell_install_copied": {
     "message": "已复制原生助手安装命令"
   },
-  "shell_site_map_ready": {
-    "message": "站点地图已就绪。要重试该任务吗？ "
-  },
-  "shell_retry_sitemap": {
-    "message": "使用站点地图重试"
-  },
   "shell_locked_ext": {
     "message": "扩展程序已锁定。请先打开弹出式窗口解锁。"
   },
@@ -139,12 +133,6 @@
   },
   "shell_session_ended": {
     "message": "会话意外结束。可以开始下一个任务。"
-  },
-  "shell_no_map": {
-    "message": "此网站还没有地图。侦察可以帮助 FSB 学习网站结构，从而提升表现。"
-  },
-  "shell_run_recon": {
-    "message": "开始侦察"
   },
   "shell_stuck": {
     "message": "自动化一直在重复同样的操作。这里有一些提示："
@@ -835,12 +823,6 @@
   "panel_55b7c33a00": {
     "message": "聚焦可见元素，获得更快、更相关的结果"
   },
-  "panel_56cb122532": {
-    "message": "AI 站点地图优化"
-  },
-  "panel_bbabb56b4f": {
-    "message": "用 AI 自动优化站点地图，以发现导航策略和工作流"
-  },
   "panel_6a63ec792f": {
     "message": "视觉反馈"
   },
@@ -931,12 +913,6 @@
   "panel_ddceb7adfd": {
     "message": "全部清除"
   },
-  "panel_6cc8519b91": {
-    "message": "开始"
-  },
-  "panel_d3f7409ad7": {
-    "message": "全部停止"
-  },
   "panel_f00611c47f": {
     "message": "按你的系统自动建议。范围 1 到 64。较低则资源使用更可预期，较高则并行代理更多。运行中降低此值不会赶走现有代理；超出新上限的新请求会被拒绝。"
   },
@@ -979,41 +955,8 @@
   "panel_96452046b5": {
     "message": "还没有保存的记忆。记忆会从已完成的自动化会话中自动提取。"
   },
-  "panel_ba7fab765c": {
-    "message": "侦察"
-  },
-  "panel_cf0e1ec867": {
-    "message": "抓取网站，绘制其交互结构、导航和选择器"
-  },
-  "panel_ad2f160b7b": {
-    "message": "最大深度"
-  },
-  "panel_53e4d8efcc": {
-    "message": "最大页数"
-  },
-  "panel_8ccc2c0e78": {
-    "message": "研究结果"
-  },
-  "panel_452d842e33": {
-    "message": "查看并下载站点侦察数据，或保存为站点地图记忆"
-  },
-  "panel_df63a2da5f": {
-    "message": "还没有研究结果。使用上方的侦察来抓取网站。"
-  },
-  "panel_30c19209ac": {
-    "message": "合并记忆"
-  },
-  "panel_ba41142e62": {
-    "message": "站点地图"
-  },
   "panel_bb501d7877": {
     "message": "社区"
-  },
-  "panel_d4b1ea5708": {
-    "message": "概览"
-  },
-  "panel_e72d5d8d0b": {
-    "message": "展开"
   },
   "panel_73cde2ba51": {
     "message": "电商与购物"
@@ -1092,9 +1035,6 @@
   },
   "panel_edeead3f19": {
     "message": "会话历史"
-  },
-  "panel_fba294fa8b": {
-    "message": "查看并导出过往自动化会话的日志"
   },
   "panel_7a28e26099": {
     "message": "清除所有会话"
@@ -2096,25 +2036,6 @@
   "entry_inspector": {
     "message": "FSB 检查模式（按 Ctrl+Shift+E 退出）"
   },
-  "entry_crawling": {
-    "message": "正在抓取 $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "entry_pages": {
-    "message": "$COLLECTED$ / $MAX$ 页",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
   "entry_toast_ready": {
     "message": "FSB 已就绪。正在打开侧边栏"
   },
@@ -2351,30 +2272,6 @@
   },
   "copy_47220517c7": {
     "message": "未安装 FSB 的本地助手。请运行：npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_d0b5d103f7": {
-    "message": "正在对 $DOMAIN$ 开始侦察...",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_7654da628e": {
-    "message": "侦察未能开始：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_ca79bcd4d7": {
-    "message": "侦察完成！已保存 $DOMAIN$ 的站点地图。",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0f654a723b": {
     "message": "自动化已完成，但没有提供摘要。如果任务未按预期完成，请重试。"
@@ -2988,109 +2885,8 @@
       }
     }
   },
-  "copy_4f15f65f6e": {
-    "message": "请输入要探索的 URL"
-  },
   "copy_fb05645171": {
     "message": "URL 格式无效"
-  },
-  "copy_a6215dba6d": {
-    "message": "无法启动探索：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_284429f90b": {
-    "message": "已停止所有爬取"
-  },
-  "copy_aee9e10eae": {
-    "message": "$DOMAIN$ 的爬取失败",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d604ffed30": {
-    "message": "未找到研究数据"
-  },
-  "copy_600bbdc0cf": {
-    "message": "无法加载研究详情"
-  },
-  "copy_b784ed64e1": {
-    "message": "已下载研究 JSON"
-  },
-  "copy_4a64e6ca83": {
-    "message": "无法下载研究数据"
-  },
-  "copy_1a2e7f1116": {
-    "message": "确定删除此研究结果吗？"
-  },
-  "copy_ec95ccc29e": {
-    "message": "无法删除研究数据"
-  },
-  "copy_dc94971b24": {
-    "message": "无法将研究数据转换为站点地图"
-  },
-  "copy_382f902a79": {
-    "message": "无法保存记忆"
-  },
-  "copy_2049875d89": {
-    "message": "已保存到记忆"
-  },
-  "copy_d504fbf25e": {
-    "message": "正在用 AI 优化站点地图..."
-  },
-  "copy_a249e56325": {
-    "message": "已保存并优化 $DOMAIN$ 的站点地图",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_237923127b": {
-    "message": "已保存 $DOMAIN$ 的站点地图（优化未返回数据）",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_35d9e0c46c": {
-    "message": "站点地图已保存（AI 优化失败：$ERROR$）",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c8c83ca919": {
-    "message": "已将 $DOMAIN$ 的站点地图保存到记忆",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c32ea6d22f": {
-    "message": "保存到记忆失败：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_963ba004ea": {
-    "message": "确定删除全部研究结果吗？此操作无法撤销。"
-  },
-  "copy_1044224528": {
-    "message": "已清除全部研究结果"
-  },
-  "copy_84e9814ece": {
-    "message": "无法清除研究结果"
   },
   "copy_cb4c956be2": {
     "message": "删除此记忆？"
@@ -3100,32 +2896,6 @@
   },
   "copy_3d391897c3": {
     "message": "未找到记忆"
-  },
-  "copy_1c461596d3": {
-    "message": "图引擎不可用"
-  },
-  "copy_d85c704af2": {
-    "message": "此记忆中没有站点模式数据"
-  },
-  "copy_a658647978": {
-    "message": "站点地图中未找到页面"
-  },
-  "copy_4b23a9fe70": {
-    "message": "AI 优化器不可用"
-  },
-  "copy_920d3a68d9": {
-    "message": "未找到记忆，或它不是站点地图"
-  },
-  "copy_99a619a944": {
-    "message": "站点地图已优化"
-  },
-  "copy_a266f3a3ce": {
-    "message": "AI 优化失败：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b0bdbabab": {
     "message": "删除全部记忆？此操作无法撤销。"
@@ -3269,9 +3039,6 @@
   },
   "copy_0a221bc876": {
     "message": "将记忆导出为 JSON"
-  },
-  "copy_70e6248096": {
-    "message": "从 JSON 导入记忆"
   },
   "copy_1152ae520b": {
     "message": "新网站的默认同意模式"
@@ -3470,9 +3237,6 @@
   "entry_text_content": {
     "message": "文本内容"
   },
-  "entry_crawl_title": {
-    "message": "FSB 正在抓取"
-  },
   "panel_b2693770d3": {
     "message": "连接测试"
   },
@@ -3581,37 +3345,6 @@
   "panel_dfa4ae555e": {
     "message": "目标定位"
   },
-  "panel_14b981a43b": {
-    "message": "选择器："
-  },
-  "panel_9216cbad79": {
-    "message": "找到元素：是"
-  },
-  "panel_2dbfbc21aa": {
-    "message": "找到元素：否"
-  },
-  "panel_fe3d6f1947": {
-    "message": "坐标：($X$, $Y$)",
-    "placeholders": {
-      "x": {
-        "content": "$1"
-      },
-      "y": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_4e5b548d6d": {
-    "message": "元素"
-  },
-  "panel_848bf594dd": {
-    "message": "文本：“$TEXT$”",
-    "placeholders": {
-      "text": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_e68b36b17c": {
     "message": "参数"
   },
@@ -3675,123 +3408,14 @@
   "panel_cae7d57bc0": {
     "message": "停止"
   },
-  "panel_ada26b6a54": {
-    "message": "正在开始抓取..."
-  },
-  "panel_7eae8fd81d": {
-    "message": "$COLLECTED$ / $MAX$ 页",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_a854c3e6d9": {
-    "message": "正在抓取 $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b837e392c5": {
-    "message": "抓取完成：来自 $DOMAIN$ 的 $COUNT$ 个页面",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      },
-      "domain": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_44761df9d9": {
-    "message": "$COUNT$ 个页面",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d1bf045bb5": {
-    "message": "查看详情"
-  },
-  "panel_6c0a28c891": {
-    "message": "保存为站点地图记忆"
-  },
-  "panel_0f4baebaa0": {
-    "message": "无法加载研究结果：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1c1944d338": {
-    "message": "第 $START$-$END$ 项，共 $TOTAL$ 项",
-    "placeholders": {
-      "start": {
-        "content": "$1"
-      },
-      "end": {
-        "content": "$2"
-      },
-      "total": {
-        "content": "$3"
-      }
-    }
-  },
   "panel_9046da16ae": {
     "message": "页面"
-  },
-  "panel_e1ff7a9061": {
-    "message": "元素"
   },
   "panel_858451263b": {
     "message": "表单"
   },
-  "panel_9024c197d8": {
-    "message": "链接"
-  },
-  "panel_a6d5df3737": {
-    "message": "起始 URL："
-  },
-  "panel_298d6c7549": {
-    "message": "时长："
-  },
-  "panel_184ab6989d": {
-    "message": "深度："
-  },
-  "panel_068fbd1599": {
-    "message": "已抓取页面（$COUNT$）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_59ba6ff1da": {
-    "message": "$COUNT$ 个元素",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d81ab3063e": {
-    "message": "已优化"
-  },
   "panel_0e35f6e974": {
     "message": "基础"
-  },
-  "panel_6ab098444e": {
-    "message": "优化站点地图"
-  },
-  "panel_1e7f34ee8f": {
-    "message": "优化"
   },
   "panel_d9483244b6": {
     "message": "展开或收起详情"
@@ -3830,9 +3454,6 @@
   "panel_7bd31a025d": {
     "message": "失败"
   },
-  "panel_304230dd7b": {
-    "message": "站点地图"
-  },
   "panel_f02a172a35": {
     "message": "选择器"
   },
@@ -3842,81 +3463,14 @@
   "panel_c910d474dc": {
     "message": "通用"
   },
-  "panel_2502651aed": {
-    "message": "跨站点模式"
-  },
   "panel_22e2dbcfc1": {
     "message": "用户偏好"
-  },
-  "panel_82ac23744f": {
-    "message": "...还有 $COUNT$ 个",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b2fc7c1a37": {
-    "message": "（$COUNT$ 个表单）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_34a07bf033": {
-    "message": "（$COUNT$ 个表单）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b358b78f08": {
-    "message": "（$COUNT$ 个导航项）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_2d597de6ea": {
-    "message": "（$COUNT$ 个导航项）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1b786c0eff": {
-    "message": "导航区块"
-  },
-  "panel_df71c8b46d": {
-    "message": "抓取时间"
-  },
-  "panel_2521c156e7": {
-    "message": "（已优化）"
-  },
-  "panel_c555ac6ba2": {
-    "message": "发现的页面"
-  },
-  "panel_8083e76d16": {
-    "message": "找到的表单"
   },
   "panel_3db65f8c2a": {
     "message": "导航"
   },
   "panel_97100721e2": {
     "message": "选择器信息"
-  },
-  "panel_041f11ea06": {
-    "message": "已分析的域名"
-  },
-  "panel_92f41ed9cf": {
-    "message": "常见表单类型"
-  },
-  "panel_7ea2d98ace": {
-    "message": "共享选择器模式"
   },
   "panel_53e6cf4452": {
     "message": "验证时间"
@@ -3944,21 +3498,6 @@
   },
   "panel_0a30a815d6": {
     "message": "页面"
-  },
-  "panel_96a5ba634b": {
-    "message": "已发现"
-  },
-  "panel_2e0e960ab3": {
-    "message": "表单"
-  },
-  "panel_2e2d5c5649": {
-    "message": "工作流"
-  },
-  "panel_3fee95da5a": {
-    "message": "简单"
-  },
-  "panel_008dacb6d1": {
-    "message": "完整"
   },
   "entry_phase_analyzing": {
     "message": "正在分析"
@@ -5668,6 +5207,9 @@
   "copy_c7ab272787": {
     "message": "加载页面图片"
   },
+  "copy_2fa3c9cc3b": {
+    "message": "显示 FSB 叠加层"
+  },
   "copy_8b1e5d9990": {
     "message": "跟随代理"
   },
@@ -5813,5 +5355,218 @@
         "content": "$2"
       }
     }
+  },
+  "panel_5a71fc84bf": {
+    "message": "内置网站知识"
+  },
+  "panel_40991aa359": {
+    "message": "FSB 自带的网站指南，按类别排列。"
+  },
+  "panel_d4b1ea5708": {
+    "message": "概览"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "展开"
+  },
+  "panel_420885a678": {
+    "message": "图表详细程度"
+  },
+  "panel_9554c8e9f0": {
+    "message": "突出显示站点或类别..."
+  },
+  "panel_0599643f61": {
+    "message": "按类别分类的知识"
+  },
+  "panel_d62c72c60e": {
+    "message": "拖动旋转·双指捏合或 ⌘/Ctrl + 滚动缩放·悬停节点"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ 个站点",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ 个站点",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ 个选择器",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ 个选择器",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ 个工作流",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ 个工作流",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ 条警告",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ 条警告",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "通用招聘 / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "演示电商网站"
+  },
+  "panel_dd799edc08": {
+    "message": "大型菜单导航"
+  },
+  "panel_2346faedd8": {
+    "message": "Nike 3D 查看器"
+  },
+  "panel_33d62ab649": {
+    "message": "Canvas 浏览器游戏（HTML5/WebGL）"
+  },
+  "panel_bce0532db6": {
+    "message": "播客音频播放器"
+  },
+  "panel_80fe98a8c2": {
+    "message": "HTML5 视频播放器"
+  },
+  "panel_0e54491406": {
+    "message": "在线录音工具"
+  },
+  "panel_3ecf4298f7": {
+    "message": "在线虚拟钢琴"
+  },
+  "panel_c2331942cb": {
+    "message": "新闻流（无限滚动）"
+  },
+  "panel_c64dd05d2d": {
+    "message": "CRM 与 HR 交叉引用"
+  },
+  "panel_438fd7f845": {
+    "message": "在线 PDF 编辑器"
+  },
+  "panel_d460082659": {
+    "message": "PDF 查看器（虚拟化）"
+  },
+  "panel_7cb6b660ec": {
+    "message": "SaaS 定价表"
+  },
+  "panel_be399141f5": {
+    "message": "实时体育比分"
+  },
+  "panel_c202e4d81a": {
+    "message": "绕过广告拦截器弹窗"
+  },
+  "panel_93908831ba": {
+    "message": "反抓取文本提取"
+  },
+  "panel_5c1143b40b": {
+    "message": "隐藏很深的登录链接"
+  },
+  "panel_d25754a162": {
+    "message": "伪装的关闭按钮"
+  },
+  "panel_15bc5168c2": {
+    "message": "横向轮播"
+  },
+  "panel_ba42602c05": {
+    "message": "颜色选择器"
+  },
+  "panel_38953e1ebd": {
+    "message": "Cookie 退出设置的隐藏拒绝按钮"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "文件上传拖放区"
+  },
+  "panel_50d47d0961": {
+    "message": "下载免费软件时避开广告"
+  },
+  "panel_6cfae42d64": {
+    "message": "提交前取消勾选新闻简报订阅"
+  },
+  "panel_8531bd7874": {
+    "message": "避开高级版高亮提示"
+  },
+  "panel_3edb49f977": {
+    "message": "会话过期后重新认证"
+  },
+  "panel_4587609333": {
+    "message": "随机换位的取消按钮"
+  },
+  "panel_82f5e6c467": {
+    "message": "跳过广告倒计时"
+  },
+  "panel_487e4cf005": {
+    "message": "滑块 CAPTCHA"
+  },
+  "panel_76fdefeb18": {
+    "message": "客服聊天机器人"
+  },
+  "panel_bc074b60af": {
+    "message": "双重身份验证"
+  },
+  "panel_2f6e353e7d": {
+    "message": "过往会话、其录制内容，以及 FSB 从中学到的东西"
+  },
+  "panel_c6b43895cd": {
+    "message": "观看、查看并导出过往的自动化会话"
+  },
+  "panel_e7218b5e4a": {
+    "message": "记忆条目"
+  },
+  "panel_f42bca637c": {
+    "message": "效率"
+  },
+  "panel_be1caf486c": {
+    "message": "地图与导航"
+  },
+  "panel_75ae300911": {
+    "message": "页面：$URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "在页面上或控制面板中询问，并注明银行卡和商家。"
+  },
+  "toolbar_opens_control_panel": {
+    "message": "点击浏览器工具栏中的 FSB，即可打开控制面板。"
   }
 }

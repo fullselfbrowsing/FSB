@@ -125,12 +125,6 @@
   "shell_install_copied": {
     "message": "已複製原生助手安裝命令"
   },
-  "shell_site_map_ready": {
-    "message": "網站地圖已就緒。要重試這項工作嗎？ "
-  },
-  "shell_retry_sitemap": {
-    "message": "使用網站地圖重試"
-  },
   "shell_locked_ext": {
     "message": "擴充功能已鎖定。請先打開彈出式視窗解鎖。"
   },
@@ -139,12 +133,6 @@
   },
   "shell_session_ended": {
     "message": "工作階段意外結束。可以開始下一個工作。"
-  },
-  "shell_no_map": {
-    "message": "此網站還沒有地圖。偵察可以幫助 FSB 學習網站結構，從而提升表現。"
-  },
-  "shell_run_recon": {
-    "message": "開始偵察"
   },
   "shell_stuck": {
     "message": "自動化一直在重複同樣的操作。這裡有一些提示："
@@ -835,12 +823,6 @@
   "panel_55b7c33a00": {
     "message": "聚焦可見元素，獲得更快、更相關的結果"
   },
-  "panel_56cb122532": {
-    "message": "AI 網站地圖最佳化"
-  },
-  "panel_bbabb56b4f": {
-    "message": "用 AI 自動最佳化網站地圖，以發現導覽策略和工作流程"
-  },
   "panel_6a63ec792f": {
     "message": "視覺回饋"
   },
@@ -931,12 +913,6 @@
   "panel_ddceb7adfd": {
     "message": "全部清除"
   },
-  "panel_6cc8519b91": {
-    "message": "開始"
-  },
-  "panel_d3f7409ad7": {
-    "message": "全部停止"
-  },
   "panel_f00611c47f": {
     "message": "依你的系統自動建議。範圍 1 到 64。較低則資源使用更可預期，較高則並行代理更多。執行中降低此值不會趕走現有代理；超出新上限的新要求會被拒絕。"
   },
@@ -979,41 +955,8 @@
   "panel_96452046b5": {
     "message": "還沒有儲存的記憶。記憶會從已完成的自動化工作階段中自動擷取。"
   },
-  "panel_ba7fab765c": {
-    "message": "偵察"
-  },
-  "panel_cf0e1ec867": {
-    "message": "爬取網站，繪製其互動結構、導覽和選擇器"
-  },
-  "panel_ad2f160b7b": {
-    "message": "最大深度"
-  },
-  "panel_53e4d8efcc": {
-    "message": "最大頁數"
-  },
-  "panel_8ccc2c0e78": {
-    "message": "研究結果"
-  },
-  "panel_452d842e33": {
-    "message": "查看並下載網站偵察資料，或儲存為網站地圖記憶"
-  },
-  "panel_df63a2da5f": {
-    "message": "還沒有研究結果。使用上方的偵察來爬取網站。"
-  },
-  "panel_30c19209ac": {
-    "message": "合併記憶"
-  },
-  "panel_ba41142e62": {
-    "message": "網站地圖"
-  },
   "panel_bb501d7877": {
     "message": "社群"
-  },
-  "panel_d4b1ea5708": {
-    "message": "概覽"
-  },
-  "panel_e72d5d8d0b": {
-    "message": "展開"
   },
   "panel_73cde2ba51": {
     "message": "電商與購物"
@@ -1092,9 +1035,6 @@
   },
   "panel_edeead3f19": {
     "message": "工作階段紀錄"
-  },
-  "panel_fba294fa8b": {
-    "message": "查看並匯出過往自動化工作階段的紀錄"
   },
   "panel_7a28e26099": {
     "message": "清除所有工作階段"
@@ -2096,25 +2036,6 @@
   "entry_inspector": {
     "message": "FSB 檢查模式（按 Ctrl+Shift+E 結束）"
   },
-  "entry_crawling": {
-    "message": "正在爬取 $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "entry_pages": {
-    "message": "$COLLECTED$ / $MAX$ 頁",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
   "entry_toast_ready": {
     "message": "FSB 已就緒。正在開啟側邊欄"
   },
@@ -2351,30 +2272,6 @@
   },
   "copy_47220517c7": {
     "message": "未安裝 FSB 的本機小幫手。請執行：npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_d0b5d103f7": {
-    "message": "正在對 $DOMAIN$ 開始偵察...",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_7654da628e": {
-    "message": "偵察未能開始：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_ca79bcd4d7": {
-    "message": "偵察完成！已儲存 $DOMAIN$ 的網站地圖。",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0f654a723b": {
     "message": "自動化已完成，但沒有提供摘要。如果工作未按預期完成，請重試。"
@@ -2988,109 +2885,8 @@
       }
     }
   },
-  "copy_4f15f65f6e": {
-    "message": "請輸入要探索的 URL"
-  },
   "copy_fb05645171": {
     "message": "URL 格式無效"
-  },
-  "copy_a6215dba6d": {
-    "message": "無法啟動探索：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_284429f90b": {
-    "message": "已停止所有爬取"
-  },
-  "copy_aee9e10eae": {
-    "message": "$DOMAIN$ 的爬取失敗",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d604ffed30": {
-    "message": "找不到研究資料"
-  },
-  "copy_600bbdc0cf": {
-    "message": "無法載入研究詳細資料"
-  },
-  "copy_b784ed64e1": {
-    "message": "已下載研究 JSON"
-  },
-  "copy_4a64e6ca83": {
-    "message": "無法下載研究資料"
-  },
-  "copy_1a2e7f1116": {
-    "message": "確定刪除此研究結果嗎？"
-  },
-  "copy_ec95ccc29e": {
-    "message": "無法刪除研究資料"
-  },
-  "copy_dc94971b24": {
-    "message": "無法將研究資料轉換為網站地圖"
-  },
-  "copy_382f902a79": {
-    "message": "無法儲存記憶"
-  },
-  "copy_2049875d89": {
-    "message": "已儲存到記憶"
-  },
-  "copy_d504fbf25e": {
-    "message": "正在用 AI 精煉網站地圖..."
-  },
-  "copy_a249e56325": {
-    "message": "已儲存並精煉 $DOMAIN$ 的網站地圖",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_237923127b": {
-    "message": "已儲存 $DOMAIN$ 的網站地圖（精煉未傳回資料）",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_35d9e0c46c": {
-    "message": "網站地圖已儲存（AI 精煉失敗：$ERROR$）",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c8c83ca919": {
-    "message": "已將 $DOMAIN$ 的網站地圖儲存到記憶",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c32ea6d22f": {
-    "message": "儲存到記憶失敗：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_963ba004ea": {
-    "message": "確定刪除全部研究結果嗎？此操作無法復原。"
-  },
-  "copy_1044224528": {
-    "message": "已清除全部研究結果"
-  },
-  "copy_84e9814ece": {
-    "message": "無法清除研究結果"
   },
   "copy_cb4c956be2": {
     "message": "刪除此記憶？"
@@ -3100,32 +2896,6 @@
   },
   "copy_3d391897c3": {
     "message": "找不到記憶"
-  },
-  "copy_1c461596d3": {
-    "message": "圖引擎無法使用"
-  },
-  "copy_d85c704af2": {
-    "message": "此記憶中沒有網站模式資料"
-  },
-  "copy_a658647978": {
-    "message": "網站地圖中找不到頁面"
-  },
-  "copy_4b23a9fe70": {
-    "message": "AI 精煉器無法使用"
-  },
-  "copy_920d3a68d9": {
-    "message": "找不到記憶，或它不是網站地圖"
-  },
-  "copy_99a619a944": {
-    "message": "網站地圖已精煉"
-  },
-  "copy_a266f3a3ce": {
-    "message": "AI 精煉失敗：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b0bdbabab": {
     "message": "刪除全部記憶？此操作無法復原。"
@@ -3269,9 +3039,6 @@
   },
   "copy_0a221bc876": {
     "message": "將記憶匯出為 JSON"
-  },
-  "copy_70e6248096": {
-    "message": "從 JSON 匯入記憶"
   },
   "copy_1152ae520b": {
     "message": "新網站的預設同意模式"
@@ -3470,9 +3237,6 @@
   "entry_text_content": {
     "message": "文字內容"
   },
-  "entry_crawl_title": {
-    "message": "FSB 正在爬取"
-  },
   "panel_b2693770d3": {
     "message": "連線測試"
   },
@@ -3581,37 +3345,6 @@
   "panel_dfa4ae555e": {
     "message": "目標定位"
   },
-  "panel_14b981a43b": {
-    "message": "選擇器："
-  },
-  "panel_9216cbad79": {
-    "message": "找到元素：是"
-  },
-  "panel_2dbfbc21aa": {
-    "message": "找到元素：否"
-  },
-  "panel_fe3d6f1947": {
-    "message": "座標：($X$, $Y$)",
-    "placeholders": {
-      "x": {
-        "content": "$1"
-      },
-      "y": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_4e5b548d6d": {
-    "message": "元素"
-  },
-  "panel_848bf594dd": {
-    "message": "文字：「$TEXT$」",
-    "placeholders": {
-      "text": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_e68b36b17c": {
     "message": "參數"
   },
@@ -3675,123 +3408,14 @@
   "panel_cae7d57bc0": {
     "message": "停止"
   },
-  "panel_ada26b6a54": {
-    "message": "正在開始爬取..."
-  },
-  "panel_7eae8fd81d": {
-    "message": "$COLLECTED$ / $MAX$ 頁",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_a854c3e6d9": {
-    "message": "正在爬取 $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b837e392c5": {
-    "message": "爬取完成：來自 $DOMAIN$ 的 $COUNT$ 個頁面",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      },
-      "domain": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_44761df9d9": {
-    "message": "$COUNT$ 個頁面",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d1bf045bb5": {
-    "message": "檢視詳細資料"
-  },
-  "panel_6c0a28c891": {
-    "message": "儲存為網站地圖記憶"
-  },
-  "panel_0f4baebaa0": {
-    "message": "無法載入研究結果：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1c1944d338": {
-    "message": "第 $START$-$END$ 項，共 $TOTAL$ 項",
-    "placeholders": {
-      "start": {
-        "content": "$1"
-      },
-      "end": {
-        "content": "$2"
-      },
-      "total": {
-        "content": "$3"
-      }
-    }
-  },
   "panel_9046da16ae": {
     "message": "頁面"
-  },
-  "panel_e1ff7a9061": {
-    "message": "元素"
   },
   "panel_858451263b": {
     "message": "表單"
   },
-  "panel_9024c197d8": {
-    "message": "連結"
-  },
-  "panel_a6d5df3737": {
-    "message": "起始 URL："
-  },
-  "panel_298d6c7549": {
-    "message": "時長："
-  },
-  "panel_184ab6989d": {
-    "message": "深度："
-  },
-  "panel_068fbd1599": {
-    "message": "已爬取頁面（$COUNT$）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_59ba6ff1da": {
-    "message": "$COUNT$ 個元素",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d81ab3063e": {
-    "message": "已精煉"
-  },
   "panel_0e35f6e974": {
     "message": "基本"
-  },
-  "panel_6ab098444e": {
-    "message": "精煉網站地圖"
-  },
-  "panel_1e7f34ee8f": {
-    "message": "精煉"
   },
   "panel_d9483244b6": {
     "message": "展開或收合詳細資料"
@@ -3830,9 +3454,6 @@
   "panel_7bd31a025d": {
     "message": "失敗"
   },
-  "panel_304230dd7b": {
-    "message": "網站地圖"
-  },
   "panel_f02a172a35": {
     "message": "選擇器"
   },
@@ -3842,81 +3463,14 @@
   "panel_c910d474dc": {
     "message": "一般"
   },
-  "panel_2502651aed": {
-    "message": "跨網站模式"
-  },
   "panel_22e2dbcfc1": {
     "message": "使用者偏好"
-  },
-  "panel_82ac23744f": {
-    "message": "...還有 $COUNT$ 個",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b2fc7c1a37": {
-    "message": "（$COUNT$ 個表單）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_34a07bf033": {
-    "message": "（$COUNT$ 個表單）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b358b78f08": {
-    "message": "（$COUNT$ 個導覽項目）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_2d597de6ea": {
-    "message": "（$COUNT$ 個導覽項目）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1b786c0eff": {
-    "message": "導覽區塊"
-  },
-  "panel_df71c8b46d": {
-    "message": "爬取時間"
-  },
-  "panel_2521c156e7": {
-    "message": "（已精煉）"
-  },
-  "panel_c555ac6ba2": {
-    "message": "發現的頁面"
-  },
-  "panel_8083e76d16": {
-    "message": "找到的表單"
   },
   "panel_3db65f8c2a": {
     "message": "導覽"
   },
   "panel_97100721e2": {
     "message": "選擇器資訊"
-  },
-  "panel_041f11ea06": {
-    "message": "已分析的網域"
-  },
-  "panel_92f41ed9cf": {
-    "message": "常見表單類型"
-  },
-  "panel_7ea2d98ace": {
-    "message": "共用選擇器模式"
   },
   "panel_53e6cf4452": {
     "message": "驗證時間"
@@ -3944,21 +3498,6 @@
   },
   "panel_0a30a815d6": {
     "message": "頁面"
-  },
-  "panel_96a5ba634b": {
-    "message": "已發現"
-  },
-  "panel_2e0e960ab3": {
-    "message": "表單"
-  },
-  "panel_2e2d5c5649": {
-    "message": "工作流程"
-  },
-  "panel_3fee95da5a": {
-    "message": "簡單"
-  },
-  "panel_008dacb6d1": {
-    "message": "完整"
   },
   "entry_phase_analyzing": {
     "message": "正在分析"
@@ -5668,6 +5207,9 @@
   "copy_c7ab272787": {
     "message": "載入網頁圖片"
   },
+  "copy_2fa3c9cc3b": {
+    "message": "顯示 FSB 疊加層"
+  },
   "copy_8b1e5d9990": {
     "message": "跟隨代理程式"
   },
@@ -5813,5 +5355,218 @@
         "content": "$2"
       }
     }
+  },
+  "panel_5a71fc84bf": {
+    "message": "內建網站知識"
+  },
+  "panel_40991aa359": {
+    "message": "FSB 內建的網站指南，依類別排列。"
+  },
+  "panel_d4b1ea5708": {
+    "message": "概覽"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "展開"
+  },
+  "panel_420885a678": {
+    "message": "圖表詳細程度"
+  },
+  "panel_9554c8e9f0": {
+    "message": "醒目顯示網站或分類…"
+  },
+  "panel_0599643f61": {
+    "message": "依分類呈現的知識"
+  },
+  "panel_d62c72c60e": {
+    "message": "拖曳以旋轉 · 雙指縮放或 ⌘/Ctrl + 捲動以縮放 · 將游標停在節點上檢視"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ 個網站",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ 個網站",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ 個選取器",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ 個選取器",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ 個工作流程",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ 個工作流程",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ 則警告",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ 則警告",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "一般職缺網站／ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "示範電子商務商店"
+  },
+  "panel_dd799edc08": {
+    "message": "大型選單導覽"
+  },
+  "panel_2346faedd8": {
+    "message": "Nike 3D 檢視器"
+  },
+  "panel_33d62ab649": {
+    "message": "Canvas 瀏覽器遊戲（HTML5/WebGL）"
+  },
+  "panel_bce0532db6": {
+    "message": "Podcast 音訊播放器"
+  },
+  "panel_80fe98a8c2": {
+    "message": "HTML5 影片播放器"
+  },
+  "panel_0e54491406": {
+    "message": "線上錄音機"
+  },
+  "panel_3ecf4298f7": {
+    "message": "線上虛擬鋼琴"
+  },
+  "panel_c2331942cb": {
+    "message": "新聞動態（無限捲動）"
+  },
+  "panel_c64dd05d2d": {
+    "message": "CRM 與 HR 交叉參照"
+  },
+  "panel_438fd7f845": {
+    "message": "線上 PDF 編輯器"
+  },
+  "panel_d460082659": {
+    "message": "PDF 檢視器（虛擬化）"
+  },
+  "panel_7cb6b660ec": {
+    "message": "SaaS 定價表"
+  },
+  "panel_be399141f5": {
+    "message": "即時體育比分"
+  },
+  "panel_c202e4d81a": {
+    "message": "略過廣告攔截器對話方塊"
+  },
+  "panel_93908831ba": {
+    "message": "反爬蟲文字擷取"
+  },
+  "panel_5c1143b40b": {
+    "message": "深藏的登入連結"
+  },
+  "panel_d25754a162": {
+    "message": "偽裝的關閉按鈕"
+  },
+  "panel_15bc5168c2": {
+    "message": "水平輪播"
+  },
+  "panel_ba42602c05": {
+    "message": "色彩選擇器"
+  },
+  "panel_38953e1ebd": {
+    "message": "Cookie 選擇退出（隱藏的拒絕按鈕）"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "檔案上傳拖放區"
+  },
+  "panel_50d47d0961": {
+    "message": "免費軟體下載（避開廣告）"
+  },
+  "panel_6cfae42d64": {
+    "message": "送出前取消勾選電子報"
+  },
+  "panel_8531bd7874": {
+    "message": "避開付費版醒目提示"
+  },
+  "panel_3edb49f977": {
+    "message": "工作階段到期後重新驗證"
+  },
+  "panel_4587609333": {
+    "message": "位置隨機變動的取消按鈕"
+  },
+  "panel_82f5e6c467": {
+    "message": "略過廣告倒數"
+  },
+  "panel_487e4cf005": {
+    "message": "滑桿 CAPTCHA"
+  },
+  "panel_76fdefeb18": {
+    "message": "客服聊天機器人"
+  },
+  "panel_bc074b60af": {
+    "message": "雙因素驗證"
+  },
+  "panel_2f6e353e7d": {
+    "message": "過往工作階段、其錄製內容，以及 FSB 從中學到的東西"
+  },
+  "panel_c6b43895cd": {
+    "message": "觀看、檢視並匯出過往的自動化工作階段"
+  },
+  "panel_e7218b5e4a": {
+    "message": "記憶條目"
+  },
+  "panel_f42bca637c": {
+    "message": "生產力"
+  },
+  "panel_be1caf486c": {
+    "message": "地圖與導覽"
+  },
+  "panel_75ae300911": {
+    "message": "頁面：$URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "在頁面上或控制面板中詢問，並註明卡片和商家。"
+  },
+  "toolbar_opens_control_panel": {
+    "message": "點按瀏覽器工具列中的 FSB，即可開啟控制面板。"
   }
 }

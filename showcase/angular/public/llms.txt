@@ -1,4 +1,4 @@
-<!-- generated 2026-12-03 by build-crawler-files.mjs; edit llms.source.md -->
+<!-- generated 2026-12-04 by build-crawler-files.mjs; edit llms.source.md -->
 # FSB (Full Self-Browsing)
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.

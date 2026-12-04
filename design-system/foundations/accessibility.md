@@ -35,7 +35,7 @@ None yet. The forms card shows focus styles: [forms](../components/forms/forms.c
 - **No automated accessibility tests.** No axe or pa11y runs anywhere; accessibility is only pinned by source tests (aria labels, focus-visible, reduced-motion media queries).
 - **Reduced motion is uneven.**
   - The popup has no reduced-motion handling, and the site has no global guard.
-  - On web pages, the viewport glow keeps its bead loop running under reduced motion, as do the crawl card and the element highlight ([overlays](../surfaces/overlays.md)).
+  - On web pages, the viewport glow keeps its bead loop running under reduced motion, as does the element highlight ([overlays](../surfaces/overlays.md)).
 - **Overlay focus and targets:**
   - The status pill's Stop button can take keyboard focus inside an `aria-hidden` host.
   - Stop is 36px square (`.pl-stop` in `visual-feedback.js`), under the 44px that new controls must meet.

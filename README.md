@@ -63,7 +63,7 @@ Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail
 npx -y fsb-mcp-server@latest install --claude-code
 ```
 
-Restart Claude Code, open `/mcp`, and look for `fsb`.
+Restart Claude Code, open `/mcp`, and look for `fsb`. Or install the [Full Self Browsing plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), which adds the FSB skill with a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use one or the other.
 
 </details>
 <details>
@@ -235,7 +235,7 @@ flowchart TB
     class BG worker
 ```
 
-The popup and side panel talk to the same worker. Direct MCP calls use your client’s model. For a whole task, `run_task` asks the extension’s configured provider to plan and execute it. The control panel keeps session history, memory, and site guides available between runs. [Extension guide](extension/README.md)
+The popup and side panel talk to the same worker. Direct MCP calls use your client’s model. For a whole task, `run_task` asks the extension’s configured provider to plan and execute it. For now Chrome runs MCP-only, as Safari does: the popup, the side panel and the built-in autopilot behind `run_task` are off until the rewritten autopilot ships, and the toolbar icon opens the control panel ([decision 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). The control panel keeps session history, memory, and site guides available between runs. [Extension guide](extension/README.md)
 
 </details>
 <details>
@@ -287,7 +287,7 @@ FSB completed **277 of 300 tasks (92.3%)** in the AI-reviewed run. The other sco
 
 ## Screenshots
 
-You can also give FSB a task directly in Chrome. The side panel below takes a request, then types the song title into YouTube. Choose your provider or local model in the control panel. [Standalone extension guide](extension/README.md)
+When the built-in autopilot is on, you can also give FSB a task directly in Chrome (it is off for now, while FSB runs MCP-only). The side panel below takes a request, then types the song title into YouTube. Choose your provider or local model in the control panel. [Standalone extension guide](extension/README.md)
 
 <p align="center">
   <a href="extension/assets/screenshots/demo-task-input.png"><img src="docs/assets/screenshots/demo-task-input.webp" alt="Before. The user asks FSB’s side panel to search YouTube for Sunflower." width="360"></a>
@@ -297,12 +297,11 @@ You can also give FSB a task directly in Chrome. The side panel below takes a re
 <div><a id="dashboard-and-analytics"></a><a id="api-configuration"></a><a id="memory-and-site-explorer"></a><a id="intelligence-knowledge-graph"></a><a id="site-intelligence-and-memory"></a><a id="guide-categories"></a><a id="memory-lifecycle"></a></div>
 
 <details>
-<summary><strong>Open the control panel gallery</strong> · dashboard, providers, memory, site guides</summary>
+<summary><strong>Open the control panel gallery</strong> · dashboard, providers, site guides</summary>
 
 <p align="center">
   <a href="extension/assets/screenshots/dashboard-analytics.png"><img src="docs/assets/screenshots/dashboard-analytics.webp" alt="Dashboard with usage and cost breakdowns by model." width="360"></a>
   <a href="extension/assets/screenshots/api-configuration.png"><img src="docs/assets/screenshots/api-configuration.webp" alt="API configuration with the provider and model settings." width="360"></a>
-  <a href="extension/assets/screenshots/memory-site-explorer.png"><img src="docs/assets/screenshots/memory-site-explorer.webp" alt="Memory and site explorer showing the structure of a crawled site." width="360"></a>
   <a href="extension/assets/screenshots/intelligence-graph.png"><img src="docs/assets/screenshots/intelligence-graph.webp" alt="Knowledge graph connecting site guides and supported domains." width="360"></a>
 </p>
 

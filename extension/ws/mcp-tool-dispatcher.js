@@ -2914,6 +2914,7 @@ async function handleAgentStatusRoute({ payload } = {}) {
 }
 
 async function handleStartAutomationRoute({ payload, client }) {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
   const { agentId } = payload || {};
   const validationError = validateRegisteredMcpAgent(agentId);
   if (validationError) return validationError;
@@ -3517,6 +3518,9 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
   try {
     return await _withSettingsWriteLock(async function () {
       const key = request.key;
+      if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) {
+        return refuse('SETTING_UNSUPPORTED', 'Built-in AI settings are off in this version of FSB.', { key });
+      }
       const stored = await _readSettingsStorage(schema.keys());
       const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
       const ctx = await _buildSettingsContext(schema, stored,

@@ -2,6 +2,8 @@
 
 Status: shipped on main
 
+**Unreachable in Chrome while FSB runs MCP-only** ([decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). The toolbar icon opens the [control panel](control-panel.md), and onboarding never calls `openPopupFallback()`.
+
 ## What it is
 
 The popup is a compact chat launcher: the [side panel](side-panel.md)'s chat without history, delegated runs or the pixel runner.

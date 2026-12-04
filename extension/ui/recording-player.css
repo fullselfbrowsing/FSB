@@ -61,7 +61,7 @@ body {
   text-overflow: ellipsis;
 }
 
-/* Switch: the page-images toggle. */
+/* Switches: Show FSB overlays. The page-images switch is hidden; images always load. */
 .rp-switch {
   display: inline-flex;
   align-items: center;
@@ -122,7 +122,8 @@ body {
   gap: var(--fsb-space-2);
 }
 
-/* display: flex above would otherwise beat the hidden attribute. */
+/* display: flex and inline-flex above would otherwise beat the hidden attribute. */
+.rp-switch[hidden],
 .rp-tabs[hidden],
 .rp-notice[hidden] { display: none; }
 
@@ -179,6 +180,11 @@ body {
 
 .rp-track[hidden] { display: none; }
 .rp-track iframe, .rp-preview iframe { border: 0; }
+
+/* FSB's own overlays, drawn from the recording, stand in for the kit's
+   simplified glow and label; the switch hides both. */
+.rp-track.rp-has-overlays :is(.ps-overlay-glow, .ps-overlay-progress),
+.rp-stage.rp-overlays-off :is(.ps-overlay-glow, .ps-overlay-progress) { display: none !important; }
 
 .rp-empty,
 .rp-slate {
@@ -598,6 +604,8 @@ body {
   transform: translateY(calc(-1 * var(--rp-bar-height)));
   transition: transform 250ms ease;
 }
+/* The card stands in for FSB's status pill, which shows itself when recorded. */
+.rp-player:fullscreen .rp-stage.rp-fsb-overlays .rp-fs-card { display: none; }
 .rp-fs-card-top { display: flex; align-items: center; gap: var(--fsb-space-2); }
 .rp-fs-badge {
   padding: 2px var(--fsb-space-2);

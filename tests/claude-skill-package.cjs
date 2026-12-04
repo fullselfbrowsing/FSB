@@ -30,7 +30,7 @@ const path = require('node:path');
 const { createHash } = require('node:crypto');
 const args = process.argv.slice(2);
 const config = path.join(process.env.CLAUDE_CONFIG_DIR, '.claude.json');
-if (args.join(' ') === 'plugin init --help') console.log('auto-loads as fsb@skills-dir');
+if (args.join(' ') === 'plugin init --help') console.log('auto-loads as full-self-browsing@skills-dir');
 else if (args.join(' ') === 'mcp add --scope user fsb -- npx -y fsb-mcp-server@latest') {
   fs.mkdirSync(path.dirname(config), {recursive:true});
   fs.writeFileSync(config, JSON.stringify({mcpServers:{fsb:{type:'stdio',command:'npx',args:args.slice(-2)}}}));
@@ -94,10 +94,21 @@ else process.exit(1);
   assert.equal(fs.readFileSync(globalConfig, 'utf8'), alias);
 
   fs.writeFileSync(globalConfig, '{}');
+  // The marketplace plugin (fullselfbrowsing/fsb-claude-plugin) keeps its skill under skills/fsb.
+  const installPath = path.join(fixture, 'marketplace-plugin');
+  for (const name of [...docs.map(doc => 'skills/fsb/' + doc), ...manifests]) {
+    fs.mkdirSync(path.dirname(path.join(installPath, name)), { recursive: true });
+    fs.copyFileSync(path.join(bundle, name.replace(/^skills\/fsb\//, '')), path.join(installPath, name));
+  }
+  const marketplaceId = 'full-self-browsing@full-self-browsing';
   fs.mkdirSync(path.join(root, 'plugins'));
   fs.writeFileSync(path.join(root, 'plugins/installed_plugins.json'),
-    JSON.stringify({ plugins: { 'fsb@fullselfbrowsing': [{ scope: 'user', installPath: bundle }] } }));
-  fs.writeFileSync(path.join(root, 'settings.json'), JSON.stringify({ enabledPlugins: { 'fsb@fullselfbrowsing': true } }));
+    JSON.stringify({ plugins: { [marketplaceId]: [{ scope: 'user', installPath }] } }));
+  fs.writeFileSync(path.join(root, 'settings.json'), JSON.stringify({ enabledPlugins: { [marketplaceId]: true } }));
   assert.match(cli('install'), /Using existing FSB marketplace plugin/);
   assert.equal(fs.existsSync(path.join(target, '.mcp.json')), false);
+  fs.unlinkSync(path.join(installPath, 'skills/fsb/SKILL.md'));
+  const incomplete = spawnSync(process.execPath,
+    [path.join(pkg, 'build/index.js'), 'install', '--claude-code', '--no-native-host'], { cwd: fixture, env, encoding: 'utf8' });
+  assert.match(incomplete.stdout, /claude plugin install full-self-browsing --marketplace fullselfbrowsing\/fsb-claude-plugin/);
 };

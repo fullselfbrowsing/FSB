@@ -794,9 +794,11 @@ const delegationCssSource = cssSource.slice(0, replayCssStart) + cssSource.slice
 // of the earlier credential provider's; no rule or value changed. Rolled
 // again when the vault prompts' PIN became one box per digit: new .vp
 // .vp-pin rules only, built from the .vp tokens. No delegation or ownership
-// rule changed.
+// rule changed. Rolled again when the Reconnaissance suggestion went with
+// the site crawler: its .recon-* rules were removed and nothing else
+// changed.
 assert.equal(sha256(delegationCssSource),
-  'c340e387d07927a3b67e6cab4dbd3c6f618701e69df0fe0a014e4550d4aad2c8',
+  '851c7b70c25736386b3f6367b08259d6f3583a3ca537f99943088b5168fc8b63',
   'the intentional delegated and ownership-status CSS deltas remain exact outside replay UI');
 
 {
