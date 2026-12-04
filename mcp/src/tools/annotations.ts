@@ -110,7 +110,7 @@ export const TOOL_ANNOTATIONS: Readonly<Record<string, ToolAnnotationEntry>> = O
  * change here. The annotation test allows these names to be missing from the
  * server; remove a name once its tool is registered.
  */
-export const PENDING_TOOL_NAMES: ReadonlySet<string> = new Set(['list_browsers', 'settings']);
+export const PENDING_TOOL_NAMES: ReadonlySet<string> = new Set<string>();
 
 /**
  * Hints for a tool with no entry above. They assume the worst, so a host asks
