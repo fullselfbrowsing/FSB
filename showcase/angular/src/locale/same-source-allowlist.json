@@ -1366,6 +1366,116 @@
       "reason": "code identifier or wire token"
     },
     {
+      "id": "releaseNotes.v0999.002.extension",
+      "sourceSha256": "e26fd023cad9f85fd17a5fa6e93c902b985bf3f15ab720391a9381de35043ac1",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v0999.003.mcp",
+      "sourceSha256": "cf8db66d2de4882c8fb7004ba47edcb5732e9abace2cee7518c7bb4510b3d795",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v0999.004.chrome",
+      "sourceSha256": "93e225f07a15e9af97ef69b4569eff842d57e9d55a14436de8ec377f8df2bc18",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v0999.006.mit",
+      "sourceSha256": "e5dcffe836b6ec8a58e492419b550e65fb8cbdc308503979e5dacb33ac7ea3b7",
+      "reason": "license identifier"
+    },
+    {
+      "id": "releaseNotes.v0999.008.kdbx4",
+      "sourceSha256": "7a838777ccf3c8a831ce2b0b5fe0f95b7a218a97de2324a903a39d7595540ccf",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.017.argon2id",
+      "sourceSha256": "92e62c82b2aa7e1f4df449d3f3bd3c86b6b219a5b0abbea18a33a3c137892c53",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.019.aes256Gcm",
+      "sourceSha256": "bf40ecdaa803f76deada27bb0e500d20e098f96d09288901ec2cf8590795727c",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.021.aes256",
+      "sourceSha256": "0f6db66713133eecbc980ed4a655761c0ee816c7b6c2e53e067711759874a95d",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.029.vaultKdbx",
+      "sourceSha256": "db5d13cfba13c6e11d000886a138894f4e2f72f092669e031e63f5befbdbc1b6",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.052.fieldPassword",
+      "sourceSha256": "38049bb7e29e8ed807347ba429cb7ec5f1cc8120d8875558257c93db78db7fe1",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.053.valueK9Lm2qX",
+      "sourceSha256": "ce9889ffdc223e3c90e4780b280a369470707248016cfbcd1af5f1d0e7ce8dec",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.054.valueDots",
+      "sourceSha256": "aaf53599f80bd6708721643ee26ed7aedcc61a03b1ffe172d5e04c5baaa8d80d",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.072.edge",
+      "sourceSha256": "0f82fe727756eb9a80e0e95581f2ef26aeaffb0bf903dcf8106d575878960fb6",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "releaseNotes.v0999.073.safari",
+      "sourceSha256": "5f0330392292a13a29ae269a1efe6f7c2a8210572d884d8c2392a9105663a41b",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "releaseNotes.v0999.074.listBrowsers",
+      "sourceSha256": "4b050f55b40a1c0ea792a4f3cf9dd921c7c3f1fc77e79fa320c46f35457bd5a6",
+      "reason": "API/action identifier"
+    },
+    {
+      "id": "releaseNotes.v0999.080.settings",
+      "sourceSha256": "cde0fb0dec1400c54a0f7e7eafa73624c53e4da258bbd34b3380a0defeba95c1",
+      "reason": "API/action identifier"
+    },
+    {
+      "id": "releaseNotes.v0999.081.keyFsbUiLocaleValue",
+      "sourceSha256": "beee1ae63d89a021dd07889cc0579414fdb216e4d302752ad4ea9bd90ce7a2c2",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.085.apiKeySet",
+      "sourceSha256": "3ab1f2a0c2f345182b55c552bcce609f9780b3b2afe9065756e5bcdeb9421fda",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.091.npxFsbMcpServer",
+      "sourceSha256": "25f41ffe79c283c0a9e5897f71d6bfa00975503fff9cfd17513604d6e329315e",
+      "reason": "literal install command"
+    },
+    {
+      "id": "releaseNotes.v0999.095.claudeCodeCowork",
+      "sourceSha256": "241ba9f3c6d775055714724a6cd915ac34716f3f3331c076bff1feb5f623ae5c",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "releaseNotes.v0999.101.claudeCode",
+      "sourceSha256": "28e174396028f226b3bead259d19749205378d9204ce12fd9b1918ab6032a15d",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.121.ariaCheckedTrue",
+      "sourceSha256": "87dc088c44bddef11403504ceee089b6f5c3e1a9938074b71bed8f29c9d5b891",
+      "reason": "code identifier or wire token"
+    },
+    {
       "id": "releaseNotes.v0995.002.extension",
       "sourceSha256": "05ef5b5eacdf3da9ed2e30b4107131895c363096d1b3895ba2b2df178892daf3",
       "reason": "version chip"

@@ -364,6 +364,7 @@ img[src*="xai"] { filter: invert(1); }
 @keyframes rnDdEv3{0%,32%{border-color:var(--line);color:var(--dim2)}36%,46%{border-color:var(--ac);color:var(--ac)}50%,100%{border-color:var(--line);color:var(--dim2)}}
 @keyframes rnDdEv4{0%,44%{border-color:var(--line);color:var(--dim2)}48%,90%{border-color:var(--ac);color:var(--ac)}96%,100%{border-color:var(--line);color:var(--dim2)}}
 @keyframes rnHcNav{0%,44%{left:0;opacity:0}48%{opacity:1}60%{left:100%;opacity:1}64%,100%{left:100%;opacity:0}}
+@keyframes rnPinDot{0%,6%{opacity:0;transform:translateY(3px)}12%,86%{opacity:1;transform:none}94%,100%{opacity:0;transform:none}}
   img[data-mono-mark] { filter: brightness(0) invert(1); }
   img[data-invert-art] { filter: invert(1); }
   :host-context([data-theme="light"]) img[data-mono-mark] { filter: brightness(0); }
@@ -718,6 +719,7 @@ img[src*="xai"] { filter: invert(1); }
 .rn-a138 { animation: rnDdEv3 6s linear infinite; }
 .rn-a139 { animation: rnDdEv4 6s linear infinite; }
 .rn-a140 { animation: rnHcNav 6s linear infinite; }
+.rn-a141 { animation: rnPinDot 6s ease-out infinite; }
 
 /* =============================================
    Responsive
