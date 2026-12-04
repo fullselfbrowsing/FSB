@@ -249,106 +249,107 @@ test('posters and controls work offline and every new label is translated', () =
   }
 });
 
-test('both thumbnail surfaces use a serial, offline renderer that cleans up and preserves the frame key', async () => {
+test('nearby rows load persisted posters independently and retain decoded images across scrolling', async () => {
   let intersect;
-  let finishSeek;
-  const loaded = [];
-  const scrolls = [];
-  const destroyed = [];
+  let finish;
   const observed = new Set();
-  const paused = [];
-  const timeouts = new Set();
-  const iframe = {
-    contentWindow: { scrollTo: ({ left, top }) => scrolls.push([left, top]) },
-    contentDocument: {
-      getAnimations: () => [{ pause: () => paused.push('animation') }],
-      querySelectorAll: () => [{ pause: () => paused.push('media') }]
-    }
-  };
-  const key = ['a', 'second', 1, 2];
-  const event = { t: 500, type: 'ext:dom-snapshot', payload: { html: '<p>frame</p>', scrollX: 20, scrollY: 140 } };
+  const reads = [];
+  const generated = [];
+  const revoked = [];
+  const saved = new Map([['warm', new Blob(['webp'])]]);
   const context = vm.createContext({
     IntersectionObserver: class {
       constructor(callback) { intersect = callback; }
       observe(poster) { observed.add(poster); }
       unobserve(poster) { observed.delete(poster); }
     },
-    setTimeout(callback, delay, value) {
-      const expire = () => callback(value);
-      timeouts.add(expire);
-      return expire;
-    },
-    clearTimeout(expire) { timeouts.delete(expire); }
+    chrome: { runtime: { async sendMessage({ recordingId }) {
+      generated.push(recordingId);
+      if (recordingId === 'legacy') {
+        await new Promise(resolve => { finish = resolve; });
+        saved.set(recordingId, new Blob(['backfilled']));
+        return true;
+      }
+      return false;
+    } } },
+    URL: { createObjectURL: () => 'blob:poster', revokeObjectURL: value => revoked.push(value) },
+    document: { createElement: () => ({ decode: async () => {} }) }
   });
   vm.runInContext(previewJs, context);
   const controller = context.FsbRecordingPreview.create({
-    store: { async readPreviewFrame(id, cached) {
-      loaded.push([id, cached]);
-      if (id === 'unreadable') throw new Error('Unavailable');
-      return id === 'missing' ? null : { key, event };
-    } },
-    kit: { createPlayer({ container, recording, inert, loadAssets }) {
-      assert.equal(recording.length, 1);
-      assert.equal(recording[0], event);
-      assert.equal(inert, true);
-      assert.equal(loadAssets, false);
-      return {
-        seek: (position) => {
-          assert.equal(position, 0);
-          if (container.id === 'broken') return new Promise(() => {});
-          return new Promise(resolve => { finishSeek = resolve; });
-        },
-        destroy: () => destroyed.push(container.id)
-      };
-    } }
+    store: { async getPoster(id) { reads.push(id); return saved.get(id); } }
   });
-  const settle = () => new Promise(resolve => setImmediate(resolve));
-  function makeCard(id) {
-    const attrs = new Map();
+  function card(id) {
     const classes = new Set();
-    return {
-      id, attrs, classes,
-      mirror: { id, querySelector: () => iframe, setAttribute: (name, value) => attrs.set(name, value) },
-      poster: { classList: { add: name => classes.add(name), remove: name => classes.delete(name) } }
-    };
+    return { id, classes, poster: { classList: { add: name => classes.add(name), remove: name => classes.delete(name) } }, mirror: {
+      setAttribute() {}, replaceChildren(image) { this.image = image; }
+    } };
   }
-  const card = makeCard('a');
-  const broken = makeCard('broken');
-  const missing = makeCard('missing');
-  const unreadable = makeCard('unreadable');
-  const cards = [card, broken, missing, unreadable];
-  cards.forEach(controller.observe);
-  assert.equal(observed.size, cards.length);
-  assert.equal(card.mirror.inert, true);
-  assert.equal(card.attrs.get('aria-hidden'), 'true');
-  assert.deepEqual(loaded, [], 'observing a card does not read the recording');
-  intersect(cards.map(({ poster }) => ({ target: poster, isIntersecting: true })));
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  const show = (c, visible = true) => intersect([{ target: c.poster, isIntersecting: visible }]);
+  const legacy = card('legacy'), warm = card('warm'), missing = card('missing');
+  [legacy, warm, missing].forEach(controller.observe);
+  assert.deepEqual(reads, []);
+  show(legacy);
+  show(warm);
+  show(missing);
   await settle();
-  assert.deepEqual(loaded, [['a', undefined]]);
-  finishSeek();
+  assert.deepEqual(generated, ['legacy', 'missing']);
+  assert.equal(warm.classes.has('has-preview'), true, 'a pending render cannot block a cache hit');
+  assert.equal(missing.classes.size, 0);
+  const image = warm.mirror.image;
+  show(warm, false);
+  show(warm);
   await settle();
-  assert.deepEqual(loaded, [['a', undefined], ['broken', undefined]]);
-  assert.deepEqual(scrolls, [[20, 140]]);
-  assert.deepEqual(paused, ['animation', 'media']);
-  assert.equal(card.classes.has('has-preview'), true);
-  for (const expire of timeouts) expire();
+  assert.equal(warm.mirror.image, image);
+  assert.equal(reads.filter(id => id === 'warm').length, 1);
+  assert.deepEqual(revoked, []);
+  controller.unobserve(legacy);
+  finish();
   await settle();
-  assert.deepEqual(loaded, [['a', undefined], ['broken', undefined], ['missing', undefined], ['unreadable', undefined]]);
-  assert.deepEqual(destroyed, ['broken']);
-  for (const failed of [broken, missing, unreadable]) assert.equal(failed.classes.has('has-preview'), false);
-  intersect([{ target: card.poster, isIntersecting: false }]);
-  assert.deepEqual(destroyed, ['broken', 'a']);
-  assert.equal(card.classes.has('has-preview'), false);
-  intersect([{ target: card.poster, isIntersecting: true }]);
+  assert.equal(legacy.mirror.image, undefined, 'late backfill does not reattach a removed card');
+  const reopened = card('legacy');
+  controller.observe(reopened);
+  show(reopened);
   await settle();
-  assert.deepEqual(loaded.at(-1), ['a', key]);
+  assert.ok(reopened.mirror.image);
+  assert.deepEqual(generated, ['legacy', 'missing']);
   controller.clear();
-  finishSeek();
-  await settle();
   assert.equal(observed.size, 0);
-  assert.equal(card.classes.has('has-preview'), false);
-  assert.deepEqual(destroyed, ['broken', 'a', 'a']);
-  assert.equal(timeouts.size, 0);
+  assert.equal(warm.mirror.image, undefined);
+  assert.equal(revoked.length, 2);
+});
+
+test('background capture and both thumbnail surfaces share one pending job per recording', async () => {
+  const source = read('extension/offscreen/recording-poster.js');
+  let receive, release;
+  const reads = [];
+  const frames = [];
+  const context = {
+    window: {}, chrome: { runtime: { id: 'fsb', onMessage: { addListener(fn) { receive = fn; } } } },
+    FsbPageRecordingStore: {
+      async getPoster(id) {
+        reads.push(id);
+        if (id === 'warm') await new Promise(resolve => { release = resolve; });
+        if (id === 'unavailable') throw new Error('database closed');
+        return id === 'warm' ? new Blob(['image']) : null;
+      },
+      async readPreviewFrame(id) { frames.push(id); return null; }
+    }
+  };
+  vm.runInNewContext(source, context);
+  const request = id => new Promise(resolve => {
+    assert.equal(receive({ target: 'recording-poster-offscreen', recordingId: id }, { id: 'fsb' }, resolve), true);
+  });
+  const jobs = ['warm', 'warm', 'unavailable', 'missing', 'missing'].map(request);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(reads, ['warm']);
+  release();
+  assert.deepEqual(await Promise.all(jobs), [true, true, false, false, false]);
+  assert.deepEqual(reads, ['warm', 'unavailable', 'missing']);
+  assert.deepEqual(frames, ['missing'], 'only a cache miss reads a saved snapshot');
+  assert.equal(await request('missing'), false, 'a live recording can retry after its next batch');
+  assert.deepEqual(frames, ['missing', 'missing']);
 });
 
 test('replay starts only when autoplay=1 and the initial frame is ready', async () => {

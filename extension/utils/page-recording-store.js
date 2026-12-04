@@ -16,11 +16,12 @@
   'use strict';
 
   var DB_NAME = 'fsb-page-recordings';
-  var DB_VERSION = 1;
+  var DB_VERSION = 2;
   var RECORDING_STORE = 'recordings';
   var CHUNK_STORE = 'chunks';
   var MARKER_STORE = 'markers';
   var META_STORE = 'meta';
+  var POSTER_STORE = 'posters';
   var TOTAL_BYTES_KEY = 'totalBytes';
 
   var MIB = 1024 * 1024;
@@ -136,6 +137,7 @@
         if (!db.objectStoreNames.contains(META_STORE)) {
           db.createObjectStore(META_STORE, { keyPath: 'key' });
         }
+        if (!db.objectStoreNames.contains(POSTER_STORE)) db.createObjectStore(POSTER_STORE);
       };
       request.onsuccess = function () {
         var db = request.result;
@@ -202,16 +204,35 @@
         var index = chunks.index('byKeyframe');
         // Track IDs are strings, which sort before an array in an IndexedDB key.
         var range = IDBKeyRange.bound([recordingId], [recordingId, []]);
-        var count = await requestResult(index.count(range));
-        if (!count) return null;
-        var ordinal = Math.floor(Math.random() * count);
-        var request = index.openKeyCursor(range);
+        // Recordings made before posters have no saved frame key.
+        var request = index.openCursor(range);
         var cursor = await requestResult(request);
-        if (ordinal) {
-          cursor.advance(ordinal);
+        while (cursor && !hasPreviewFrame(cursor.value)) {
+          cursor.continue();
           cursor = await requestResult(request);
         }
-        return requestResult(chunks.get(cursor.primaryKey));
+        return cursor?.value || null;
+      },
+      async getPoster(id) {
+        var db = await openDatabase();
+        return (await requestResult(db.transaction(POSTER_STORE).objectStore(POSTER_STORE).get(id))) || null;
+      },
+      async savePoster(id, blob) {
+        var db = await openDatabase();
+        // Deletion and a late render must never leave an orphan or overwrite a winner.
+        var tx = db.transaction([RECORDING_STORE, POSTER_STORE], 'readwrite');
+        var posters = tx.objectStore(POSTER_STORE);
+        var done = transactionDone(tx);
+        var recording = tx.objectStore(RECORDING_STORE).getKey(id);
+        recording.onsuccess = function () {
+          if (recording.result === undefined) return;
+          var existing = posters.getKey(id);
+          existing.onsuccess = function () {
+            if (existing.result === undefined) posters.put(blob, id);
+          };
+        };
+        await done;
+        return recording.result !== undefined;
       },
       async getMarkers(recordingId) {
         var db = await openDatabase();
@@ -258,7 +279,7 @@
       },
       async deleteCascade(recordingIds, metaRows) {
         var db = await openDatabase();
-        var tx = db.transaction([RECORDING_STORE, CHUNK_STORE, MARKER_STORE, META_STORE], 'readwrite');
+        var tx = db.transaction([RECORDING_STORE, CHUNK_STORE, MARKER_STORE, META_STORE, POSTER_STORE], 'readwrite');
         var done = transactionDone(tx);
         // Awaited below; the no-op handler keeps an early abort from surfacing
         // as an unhandled rejection while the cursor deletes are still pending.
@@ -266,6 +287,7 @@
         var pending = [];
         (recordingIds || []).forEach(function (id) {
           tx.objectStore(RECORDING_STORE).delete(id);
+          tx.objectStore(POSTER_STORE).delete(id);
           pending.push(deleteByIndex(tx.objectStore(CHUNK_STORE), 'byRecording', id));
           pending.push(deleteByIndex(tx.objectStore(MARKER_STORE), 'byRecording', id));
         });
@@ -284,6 +306,7 @@
     var recordings = new Map();
     var chunks = new Map();
     var markers = new Map();
+    var posters = new Map();
     var meta = new Map();
     function chunkKey(row) { return JSON.stringify([row.recordingId, row.trackId, row.segment, row.seq]); }
     function markerKey(row) { return JSON.stringify([row.recordingId, row.t, row.mid]); }
@@ -302,8 +325,13 @@
       },
       async getPreviewChunk(recordingId, key) {
         if (key) return clone(chunks.get(JSON.stringify(key)), null);
-        var choices = Array.from(chunks.values()).filter(row => row.recordingId === recordingId && row.keyframe);
-        return clone(choices[Math.floor(Math.random() * choices.length)], null);
+        return clone(Array.from(chunks.values()).find(row => row.recordingId === recordingId && hasPreviewFrame(row)), null);
+      },
+      async getPoster(id) { return posters.get(id) || null; },
+      async savePoster(id, blob) {
+        if (!recordings.has(id)) return false;
+        if (!posters.has(id)) posters.set(id, blob);
+        return true;
       },
       async getMarkers(recordingId) {
         return clone(Array.from(markers.values()).filter(function (row) {
@@ -325,7 +353,7 @@
       },
       async deleteCascade(recordingIds, metaRows) {
         var doomed = new Set(recordingIds || []);
-        doomed.forEach(function (id) { recordings.delete(id); });
+        doomed.forEach(function (id) { recordings.delete(id); posters.delete(id); });
         Array.from(chunks.keys()).forEach(function (key) {
           if (doomed.has(chunks.get(key).recordingId)) chunks.delete(key);
         });
@@ -528,6 +556,8 @@
       }
       row.bytes += addedBytes;
       row.chunkCount += accepted.length;
+      var firstFrame = !row.posterFrameKey && accepted.find(hasPreviewFrame);
+      if (firstFrame) row.posterFrameKey = [recordingId, firstFrame.trackId, firstFrame.segment, firstFrame.seq];
       row.updatedAt = now();
       if (truncated) row.truncated = true;
       if (batch && !truncated) {
@@ -537,7 +567,9 @@
       var total = (await readTotalBytes()) + addedBytes;
       await backend().commit({ recordings: [row], chunks: accepted, meta: [totalRow(total)] });
       if (total > _limits.maxTotalBytes) await evictForBudget(recordingId);
-      return { accepted: accepted.length, truncated: truncated, bytes: row.bytes };
+      var result = { accepted: accepted.length, truncated: truncated, bytes: row.bytes };
+      if (firstFrame) result.posterFrameKey = row.posterFrameKey;
+      return result;
     });
   }
 
@@ -568,14 +600,18 @@
     return rows.sort(function (a, b) { return (a.segment - b.segment) || (a.seq - b.seq); });
   }
 
-  // Only the chosen key is worth keeping between visits to a thumbnail.
+  function hasPreviewFrame(chunk) {
+    var event = chunk?.events?.[0];
+    return chunk?.keyframe && event?.type === 'ext:dom-snapshot'
+      && typeof event.payload?.html === 'string' && event.payload.html.length > 0;
+  }
+
   async function readPreviewFrame(recordingId, key) {
+    if (!key) key = (await backend().getRecording(recordingId))?.posterFrameKey;
     if (key && key[0] !== recordingId) return null;
     var chunk = await backend().getPreviewChunk(recordingId, key);
-    var event = chunk?.events[0];
-    if (!chunk?.keyframe || event?.type !== 'ext:dom-snapshot'
-      || typeof event.payload?.html !== 'string' || !event.payload.html) return null;
-    return { key: [recordingId, chunk.trackId, chunk.segment, chunk.seq], event: event };
+    if (!hasPreviewFrame(chunk)) return null;
+    return { key: [recordingId, chunk.trackId, chunk.segment, chunk.seq], event: chunk.events[0] };
   }
 
   async function readMarkers(recordingId) {
@@ -760,6 +796,11 @@
     appendMarkers: appendMarkers,
     readTrackChunks: readTrackChunks,
     readPreviewFrame: readPreviewFrame,
+    getPoster: function (id) { return backend().getPoster(id); },
+    savePoster: function (id, blob) {
+      if (!(blob instanceof Blob) || blob.type !== 'image/webp' || !blob.size) return Promise.resolve(false);
+      return backend().savePoster(id, blob);
+    },
     readTrackEvents: readTrackEvents,
     readMarkers: readMarkers,
     deleteRecordings: deleteRecordings,

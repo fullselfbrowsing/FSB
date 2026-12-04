@@ -751,7 +751,8 @@ async function loadOffscreenHandlerSource(chromeMock) {
 
   passAssert(/async function ensureLatticeOffscreen\(\)/.test(bgSource), 'ensureLatticeOffscreen declared as async function');
   passAssertEqual((bgSource.match(/chrome\.offscreen\.createDocument/g) || []).length, 1, 'chrome.offscreen.createDocument called exactly once (inside helper)');
-  passAssertEqual((bgSource.match(/reasons:\s*\['WORKERS'\]/g) || []).length, 1, 'WORKERS reason used (not IFRAME_SCRIPTING per CONTEXT.md amendment)');
+  // The shared document also rasterizes saved recording frames into local WebP blobs.
+  passAssertEqual((bgSource.match(/reasons:\s*\['WORKERS', 'BLOBS'\]/g) || []).length, 1, 'offscreen document declares provider workers and poster blobs');
   passAssertEqual((bgSource.match(/IFRAME_SCRIPTING/g) || []).length, 0, 'IFRAME_SCRIPTING placeholder removed');
   passAssertEqual((bgSource.match(/url:\s*['"]offscreen\/lattice-host\.html['"]/g) || []).length, 1, 'url: offscreen/lattice-host.html present in createDocument');
   passAssert(/chrome\.offscreen\.hasDocument/.test(bgSource), 'hasDocument idempotency guard present');

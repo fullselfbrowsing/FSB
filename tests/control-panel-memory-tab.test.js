@@ -70,10 +70,12 @@ async function main() {
   const optionsAt = scripts.indexOf('options.js');
   check(dataAt !== -1 && dataAt < graphAt && graphAt < optionsAt,
     'the panel loads the data snapshot, then the renderer, then options.js');
-  const recordingScripts = ['../utils/page-recording-store.js', '../dist/ui/recording-player-kit.js',
+  const recordingScripts = ['../utils/page-recording-store.js',
     'recording-player-lib.js', 'recording-preview.js', 'options.js'].map((src) => scripts.indexOf(src));
   check(recordingScripts[0] >= 0 && recordingScripts.every((index, i) => i === 0 || recordingScripts[i - 1] < index),
-    'the recording store, player kit, metadata library and preview helper load before options.js');
+    'the recording store, metadata library and preview helper load before options.js');
+  check(!scripts.includes('../dist/ui/recording-player-kit.js'), 'Memory can display posters without loading the replay engine');
+  check(!/setTimeout\(initializeSessionHistory/.test(options), 'history initialization does not wait for a startup timer');
   const retiredScripts = scripts.filter((src) =>
     /site-guides\/|site-guides-viewer|d3-|site-graph|sitemap-|cross-site-patterns|site-explorer|crawler-manager/.test(src));
   check(retiredScripts.length === 0, 'the panel loads no site guide, d3, site graph, site map or crawler script',
@@ -169,7 +171,6 @@ async function main() {
       chrome: { storage: { local: { get: storage } } },
       document: { getElementById: (id) => (id === 'sessionList' ? list : null) },
       FsbPageRecordingStore: { STATUS_RECORDING: 'recording', listRecordings: recordings },
-      FsbRecordingPlayerKit: {},
       FsbRecordingPreview: { create: createPreview || (() => previews) },
       escapeHtml: (value) => String(value),
       formatSessionDate: () => 'log date',
@@ -606,8 +607,11 @@ async function main() {
   }
 
   const wrapper = sliceTopLevel(options, 'function initializeSectionRefresh() {');
-  check(/if \(section === 'memory'\) \{[^}]*?if \(!document\.querySelector\('#sessionList \.session-item\.expanded'\)\) loadSessionList\(\);\s*loadMemoryDashboard\(\);\s*memoryGraph\.enter\(\);\s*\} else \{\s*memoryGraph\.leave\(\);\s*\}/.test(wrapper),
-    'entering Memory reloads the memories, the sessions unless one is open, and starts the graph; leaving it pauses the graph');
+  const switchSection = sliceTopLevel(options, 'function switchSection(sectionId) {');
+  check(/if \(sectionId === 'memory' && !document\.querySelector\('#sessionList \.session-item\.expanded'\)\) \{\s*loadSessionList\(\);/.test(switchSection),
+    'the initial hash and subsequent navigation load sessions immediately unless details are open');
+  check(/if \(section === 'memory'\) \{\s*loadMemoryDashboard\(\);\s*memoryGraph\.enter\(\);\s*\} else \{\s*memoryGraph\.leave\(\);\s*\}/.test(wrapper),
+    'entering Memory reloads the memories and starts the graph; leaving pauses the graph');
   check(options.includes("if (document.getElementById('memory')?.classList.contains('active')) memoryGraph.enter();"),
     'a panel opened straight onto Memory starts the graph');
 

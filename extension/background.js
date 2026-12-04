@@ -11874,6 +11874,16 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
     return;
   }
 
+  if (request?.target === 'recording-poster-offscreen') return false;
+  if (request?.action === 'prepareRecordingPoster') {
+    if (typeof request.recordingId !== 'string' || !sender.url?.startsWith(chrome.runtime.getURL('ui/'))) {
+      sendResponse(false);
+      return false;
+    }
+    prepareRecordingPoster(request.recordingId).then(sendResponse, () => sendResponse(false));
+    return true;
+  }
+
   armMcpBridge('runtime.onMessage');
 
   if (globalThis.FsbPlatform?.caps?.builtInAI === false && [
@@ -20866,33 +20876,32 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-// Phase 6 Plan 06-02 (FINT-07): SW-side startup wiring for the offscreen
-// Lattice host (extension/offscreen/lattice-host.js Phase 5 + 06-01).
-// Closes audit gap G3 from v0.10.0-MILESTONE-AUDIT.md: SW never opened the
-// offscreen document; D-22 deferred that to Phase 6.
-// CONTEXT.md post-research amendment: the WORKERS reason value per Chrome
-// docs (offscreen page hosts fetch + JS execution -- worker semantics).
-// Idempotent on both onInstalled + onStartup -- mirrors the Phase 269
-// telemetry-alarm pattern at line 13136.
+// Chrome allows one offscreen document per profile. Startup and a poster
+// request can arrive together, including while the document is still loading.
+let openingOffscreen;
 async function ensureLatticeOffscreen() {
-  try {
-    if (typeof chrome === 'undefined' || !chrome.offscreen || typeof chrome.offscreen.hasDocument !== 'function') {
-      console.warn('[FSB Lattice] chrome.offscreen unavailable; bridge will be inert');
-      return;
-    }
-    const has = await chrome.offscreen.hasDocument();
+  if (openingOffscreen) return openingOffscreen;
+  openingOffscreen = (async () => {
+    if (!chrome.offscreen) return;
+    const has = chrome.offscreen.hasDocument ? await chrome.offscreen.hasDocument()
+      : (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length > 0;
     if (has) return;
     await chrome.offscreen.createDocument({
       url: 'offscreen/lattice-host.html',
-      reasons: ['WORKERS'],
-      justification: 'Hosts the Lattice provider bus; calls fetch() to external AI APIs on behalf of the service worker.'
+      reasons: ['WORKERS', 'BLOBS'],
+      justification: 'Hosts the Lattice provider bus and creates local poster image blobs from saved recording frames.'
     });
-    console.log('[FSB Lattice] offscreen lattice-host opened');
-  } catch (err) {
-    console.error('[FSB Lattice] offscreen createDocument failed:', err && err.message ? err.message : err);
-  }
+  })().catch(err => {
+    console.error('[FSB Lattice] offscreen createDocument failed:', err.message);
+  }).finally(() => { openingOffscreen = null; });
+  return openingOffscreen;
 }
 globalThis.ensureLatticeOffscreen = ensureLatticeOffscreen;
+
+async function prepareRecordingPoster(recordingId) {
+  await ensureLatticeOffscreen();
+  return chrome.runtime.sendMessage({ target: 'recording-poster-offscreen', recordingId });
+}
 
 // Background agents were removed in v0.9.45rc1. Every extension update
 // deletes what they left behind: saved definitions, the server sync queue,

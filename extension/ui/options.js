@@ -297,6 +297,7 @@ function initializeDashboard() {
   refreshFsbSelectOptions();
 
   // Initialize sections
+  initializeSessionHistory();
   initializeSections();
 
   // Setup theme
@@ -321,9 +322,6 @@ function initializeDashboard() {
       console.error('Options page: Analytics initialization failed:', error);
     });
   }
-
-  // Initialize session history
-  setTimeout(initializeSessionHistory, 500);
 
   console.log('FSB Control Panel initialized successfully');
 }
@@ -1955,6 +1953,9 @@ function switchSection(sectionId) {
   });
   
   dashboardState.currentSection = sectionId;
+  if (sectionId === 'memory' && !document.querySelector('#sessionList .session-item.expanded')) {
+    loadSessionList();
+  }
 
   // Render the merged Consent & Audit cards when entering Advanced Settings (they
   // read the consent envelope + audit ring + classify on demand). The stale
@@ -3990,9 +3991,6 @@ function initializeSessionHistory() {
       }
     });
   }
-
-  // Load initial session list
-  loadSessionList();
 }
 
 async function loadSessionRecordings(index) {
@@ -4071,13 +4069,12 @@ function relabelSessionRecordingMetadata(sessionList) {
 function observeSessionRecordingPreviews(sessionList) {
   const factory = globalThis.FsbRecordingPreview;
   const store = globalThis.FsbPageRecordingStore;
-  const kit = globalThis.FsbRecordingPlayerKit;
-  if (!factory || !store || !kit) return;
+  if (!factory || !store) return;
   const posters = sessionList.querySelectorAll('.session-recording-preview');
   if (!posters.length) return;
 
   try {
-    sessionRecordingPreviews ||= factory.create({ store, kit });
+    sessionRecordingPreviews ||= factory.create({ store });
     for (const poster of posters) {
       sessionRecordingPreviews.observe({
         id: poster.dataset.recordingId,
@@ -5591,8 +5588,6 @@ function initializeSectionRefresh() {
     }
     // Refresh memory tab when switching to it (picks up changes made while off-screen)
     if (section === 'memory') {
-      // A session whose details are open stays open; Refresh reloads the list.
-      if (!document.querySelector('#sessionList .session-item.expanded')) loadSessionList();
       loadMemoryDashboard();
       memoryGraph.enter();
     } else {

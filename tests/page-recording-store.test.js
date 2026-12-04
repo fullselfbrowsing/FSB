@@ -115,6 +115,38 @@ test('a preview selects one keyframe and can read it again after other tabs appe
   assert.equal(await store.readPreviewFrame(row.id, first.key), null);
 });
 
+test('only the first committed usable frame requests a poster and legacy rows skip unusable frames', async () => {
+  const backend = fresh();
+  const row = await store.createRecording({ correlation: 'frames' });
+  const invalid = chunk('primary', 0, 0, [mutationEvent(1)], { keyframe: true });
+  const valid = chunk('primary', 0, 1, [snapshotEvent(2)]);
+  assert.equal((await store.appendChunks(row.id, [invalid])).posterFrameKey, undefined);
+  assert.deepEqual((await store.appendChunks(row.id, [valid])).posterFrameKey, [row.id, 'primary', 0, 1]);
+  assert.equal((await store.appendChunks(row.id, [chunk('a', 0, 0, [snapshotEvent(3)])])).posterFrameKey, undefined);
+  assert.equal((await store.readPreviewFrame(row.id)).event.t, 2);
+  delete backend._state.recordings.get(row.id).posterFrameKey;
+  assert.equal((await store.readPreviewFrame(row.id)).event.t, 2);
+});
+
+test('persisted posters are immutable and follow history deletion and expiry', async () => {
+  fresh();
+  const a = await store.createRecording({ historySessionId: 'one' });
+  const b = await store.createRecording({ historySessionId: 'two' });
+  const poster = new Blob(['first'], { type: 'image/webp' });
+  const other = new Blob(['later'], { type: 'image/webp' });
+  assert.equal(await store.savePoster(a.id, new Blob([])), false);
+  assert.equal(await store.getPoster(a.id), null);
+  await Promise.all([store.savePoster(a.id, poster), store.savePoster(a.id, other), store.savePoster(b.id, poster)]);
+  assert.equal(await (await store.getPoster(a.id)).text(), 'first');
+  await store.deleteByHistorySessionIds(['one']);
+  assert.equal(await store.savePoster(a.id, other), false);
+  assert.equal(await store.getPoster(a.id), null);
+  assert.equal((await store.getPoster(b.id)).size, poster.size);
+  await store.finishRecording(b.id, 100);
+  await store.pruneOlderThan(200);
+  assert.equal(await store.getPoster(b.id), null);
+});
+
 test('stops taking chunks past the per-recording cap but keeps markers', async () => {
   fresh({ maxRecordingBytes: 300 });
   const row = await store.createRecording({ correlation: 'mcp:a:r' });

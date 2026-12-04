@@ -20,7 +20,7 @@
   var lib = globalThis.FsbRecordingPlayerLib;
   var overlays = globalThis.FsbRecordingPlayerOverlays;
   var store = globalThis.FsbPageRecordingStore;
-  var previews = globalThis.FsbRecordingPreview.create({ store: store, kit: kit });
+  var previews = globalThis.FsbRecordingPreview.create({ store: store });
   var locale = globalThis.fsbUiLocale;
   var storage = globalThis.chrome?.storage;
 
@@ -273,12 +273,9 @@
         if (card.root.isConnected && els.sessions.moveBefore) {
           els.sessions.moveBefore(card.root, next);
         } else {
-          // insertBefore reloads a connected iframe on older browsers.
           var restoreFocus = document.activeElement === card.link;
-          if (card.root.isConnected) previews.release(card);
           els.sessions.insertBefore(card.root, next);
           if (restoreFocus) card.link.focus({ preventScroll: true });
-          previews.refresh(card);
         }
       }
       next = card.root.nextElementSibling;
