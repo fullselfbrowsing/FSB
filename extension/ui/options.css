@@ -3146,6 +3146,17 @@ textarea.form-input {
 .vault-small { font-size: 0.85rem; }
 .vault-link { align-self: flex-start; border: 0; background: none; padding: 0 var(--space-xs); color: var(--primary-color); font-weight: 600; font-size: 0.85rem; cursor: pointer; }
 .vault-link:hover { text-decoration: underline; }
+/* A login's more fields (a PIN, a customer number, a security question):
+   the form's list of them, and Show for each secret one in a login's row. */
+.vault-extra-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
+.vault-extra-fields > legend { padding: 0; margin-bottom: var(--space-xs); font-weight: 600; font-size: 0.88rem; color: var(--text-primary); }
+.vault-extra-list { display: flex; flex-direction: column; gap: var(--space-sm); margin: var(--space-sm) 0; }
+.vault-extra-list:empty { display: none; }
+.vault-extra-field { display: flex; flex-direction: column; gap: var(--space-xs); padding: var(--space-sm) var(--space-md); border: 1px solid var(--border-color); border-radius: var(--radius-md); background: var(--bg-secondary); }
+.vault-extra-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
+.vault-extra-kind { font-weight: 600; font-size: 0.85rem; color: var(--text-primary); }
+.vault-extra-field > label:not(.credential-checkbox) { font-size: 0.8125rem; color: var(--text-secondary); }
+.vault-extra-shows { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .vault-error { margin: 0; font-size: 0.875rem; font-weight: 500; color: var(--error-color); }
 .vault-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md); border-radius: var(--radius-md); background: color-mix(in srgb, var(--fsb-warning) 8%, transparent); border: 1px solid color-mix(in srgb, var(--fsb-warning) 18%, transparent); }
 .vault-notice p { margin: 0; color: var(--text-secondary); line-height: 1.5; }

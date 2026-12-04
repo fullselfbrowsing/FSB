@@ -194,6 +194,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/vault-fill.test.js',
   'node tests/vault-credential-sheet.test.js',
   'node tests/vault-read-guard.test.js',
+  'node tests/vault-login-fields.test.js',
+  'node tests/vault-login-extras.test.js',
   'node tests/vault-autopilot-login.test.js',
   'node tests/vault-autopilot-cards.test.js',
   'node tests/vault-no-onepassword.test.js',

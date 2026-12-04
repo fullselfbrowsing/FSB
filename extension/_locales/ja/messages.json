@@ -5544,5 +5544,146 @@
   },
   "toolbar_opens_control_panel": {
     "message": "ブラウザのツールバーで FSB をクリックすると、コントロールパネルが開きます。"
+  },
+  "panel_a3f7f563d1": {
+    "message": "その他の項目"
+  },
+  "panel_d68d486841": {
+    "message": "パスワード以外も求めるサイト向け: 暗証番号、お客さま番号、合言葉、秘密の質問など。"
+  },
+  "panel_5f42d901b6": {
+    "message": "項目を追加"
+  },
+  "panel_709e58acb6": {
+    "message": "暗証番号"
+  },
+  "panel_91cf6a48ed": {
+    "message": "お客さま番号または口座番号"
+  },
+  "panel_4195447a42": {
+    "message": "合言葉"
+  },
+  "panel_2a287e5f21": {
+    "message": "秘密の質問"
+  },
+  "panel_eb4c4e2391": {
+    "message": "生年月日"
+  },
+  "panel_0a4387d25c": {
+    "message": "郵便番号"
+  },
+  "panel_f97e9da0e3": {
+    "message": "その他"
+  },
+  "panel_289aff12b0": {
+    "message": "質問"
+  },
+  "panel_b2a3aa6027": {
+    "message": "答え"
+  },
+  "panel_2f5574bc5e": {
+    "message": "項目名"
+  },
+  "panel_8e37953d23": {
+    "message": "値"
+  },
+  "panel_7b3cbb646a": {
+    "message": "この値を隠す"
+  },
+  "panel_7afbf56864": {
+    "message": "項目を削除"
+  },
+  "panel_3943ab1388": {
+    "message": "保存済みの値を残すには空欄のまま"
+  },
+  "panel_4a1b1fb181": {
+    "message": "$NAME$ を表示",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "パスワードか他の項目を入力してください"
+  },
+  "panel_7f70a385ba": {
+    "message": "この項目に名前を付けてください"
+  },
+  "panel_72ff285e1f": {
+    "message": "新しい項目すべてに値を入力してください"
+  },
+  "panel_a3524b0931": {
+    "message": "同じ名前の項目がすでにあります"
+  },
+  "panel_452e5ea021": {
+    "message": "この名前は KeePass の標準項目用です"
+  },
+  "panel_613cc30473": {
+    "message": "1 つのログインに追加できる項目は 20 個までです"
+  },
+  "panel_34c8e37f50": {
+    "message": "生年月日を入力してください"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "残りは FSB が FSB 保管庫から入力します。"
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "このログインに追加"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "このサイトの暗証番号"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "お客さま番号または口座番号"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "合言葉"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "答え"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "生年月日"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "郵便番号"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "このサイトの質問:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "入力内容を表示"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "入力内容を隠す"
+  },
+  "entry_vault_chip_pin": {
+    "message": "暗証番号"
+  },
+  "entry_vault_chip_id": {
+    "message": "番号"
+  },
+  "entry_vault_chip_word": {
+    "message": "合言葉"
+  },
+  "entry_vault_chip_answer": {
+    "message": "答え"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "生年月日"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "郵便番号"
+  },
+  "entry_vault_chip_field": {
+    "message": "項目"
+  },
+  "entry_vault_no_fields": {
+    "message": "入力していません · ログイン項目がありません"
+  },
+  "entry_vault_needs_you": {
+    "message": "入力していません · この手順はご自身で"
   }
 }

@@ -5544,5 +5544,146 @@
   },
   "toolbar_opens_control_panel": {
     "message": "Klicke in der Symbolleiste des Browsers auf FSB, um das Kontrollzentrum zu öffnen."
+  },
+  "panel_a3f7f563d1": {
+    "message": "Weitere Felder"
+  },
+  "panel_d68d486841": {
+    "message": "Für Websites, die mehr als ein Passwort verlangen: eine PIN, eine Kundennummer, ein Merkwort oder eine Sicherheitsfrage."
+  },
+  "panel_5f42d901b6": {
+    "message": "Feld hinzufügen"
+  },
+  "panel_709e58acb6": {
+    "message": "PIN"
+  },
+  "panel_91cf6a48ed": {
+    "message": "Kunden- oder Kontonummer"
+  },
+  "panel_4195447a42": {
+    "message": "Merkwort"
+  },
+  "panel_2a287e5f21": {
+    "message": "Sicherheitsfrage"
+  },
+  "panel_eb4c4e2391": {
+    "message": "Geburtsdatum"
+  },
+  "panel_0a4387d25c": {
+    "message": "Postleitzahl"
+  },
+  "panel_f97e9da0e3": {
+    "message": "Sonstiges"
+  },
+  "panel_289aff12b0": {
+    "message": "Frage"
+  },
+  "panel_b2a3aa6027": {
+    "message": "Antwort"
+  },
+  "panel_2f5574bc5e": {
+    "message": "Feldname"
+  },
+  "panel_8e37953d23": {
+    "message": "Wert"
+  },
+  "panel_7b3cbb646a": {
+    "message": "Diesen Wert verbergen"
+  },
+  "panel_7afbf56864": {
+    "message": "Feld entfernen"
+  },
+  "panel_3943ab1388": {
+    "message": "Leer lassen, um den gespeicherten Wert zu behalten"
+  },
+  "panel_4a1b1fb181": {
+    "message": "$NAME$ anzeigen",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "Gib ein Passwort oder ein anderes Feld ein"
+  },
+  "panel_7f70a385ba": {
+    "message": "Gib diesem Feld einen Namen"
+  },
+  "panel_72ff285e1f": {
+    "message": "Gib für jedes neue Feld einen Wert ein"
+  },
+  "panel_a3524b0931": {
+    "message": "Ein anderes Feld hat bereits diesen Namen"
+  },
+  "panel_452e5ea021": {
+    "message": "Dieser Name ist für KeePass-eigene Felder reserviert"
+  },
+  "panel_613cc30473": {
+    "message": "Ein Login hat höchstens 20 weitere Felder"
+  },
+  "panel_34c8e37f50": {
+    "message": "Gib das Geburtsdatum ein"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "FSB füllt den Rest aus deinem FSB-Tresor aus."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "Zu diesem Login hinzufügen"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "PIN für diese Website"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "Kunden- oder Kontonummer"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "Merkwort"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "Antwort"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "Geburtsdatum"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "Postleitzahl"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "Diese Website fragt:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "Eingabe anzeigen"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "Eingabe verbergen"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN"
+  },
+  "entry_vault_chip_id": {
+    "message": "Kennung"
+  },
+  "entry_vault_chip_word": {
+    "message": "Merkwort"
+  },
+  "entry_vault_chip_answer": {
+    "message": "Antwort"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "Geburtsdatum"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "PLZ"
+  },
+  "entry_vault_chip_field": {
+    "message": "Feld"
+  },
+  "entry_vault_no_fields": {
+    "message": "Nicht ausgefüllt · hier keine Anmeldefelder"
+  },
+  "entry_vault_needs_you": {
+    "message": "Nicht ausgefüllt · dieser Schritt braucht dich"
   }
 }

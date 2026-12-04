@@ -5544,5 +5544,146 @@
   },
   "toolbar_opens_control_panel": {
     "message": "Click FSB in the browser toolbar to open the Control Panel."
+  },
+  "panel_a3f7f563d1": {
+    "message": "More fields"
+  },
+  "panel_d68d486841": {
+    "message": "For sites that ask for more than a password: a PIN, a customer number, a memorable word or a security question."
+  },
+  "panel_5f42d901b6": {
+    "message": "Add field"
+  },
+  "panel_709e58acb6": {
+    "message": "PIN"
+  },
+  "panel_91cf6a48ed": {
+    "message": "Customer or account number"
+  },
+  "panel_4195447a42": {
+    "message": "Memorable word"
+  },
+  "panel_2a287e5f21": {
+    "message": "Security question"
+  },
+  "panel_eb4c4e2391": {
+    "message": "Date of birth"
+  },
+  "panel_0a4387d25c": {
+    "message": "Postcode"
+  },
+  "panel_f97e9da0e3": {
+    "message": "Other"
+  },
+  "panel_289aff12b0": {
+    "message": "Question"
+  },
+  "panel_b2a3aa6027": {
+    "message": "Answer"
+  },
+  "panel_2f5574bc5e": {
+    "message": "Field name"
+  },
+  "panel_8e37953d23": {
+    "message": "Value"
+  },
+  "panel_7b3cbb646a": {
+    "message": "Hide this value"
+  },
+  "panel_7afbf56864": {
+    "message": "Remove field"
+  },
+  "panel_3943ab1388": {
+    "message": "Leave blank to keep the saved value"
+  },
+  "panel_4a1b1fb181": {
+    "message": "Show $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "Enter a password or another field"
+  },
+  "panel_7f70a385ba": {
+    "message": "Give this field a name"
+  },
+  "panel_72ff285e1f": {
+    "message": "Enter a value for each new field"
+  },
+  "panel_a3524b0931": {
+    "message": "Another field already has this name"
+  },
+  "panel_452e5ea021": {
+    "message": "This name is kept for KeePass's own fields"
+  },
+  "panel_613cc30473": {
+    "message": "A login holds up to 20 more fields"
+  },
+  "panel_34c8e37f50": {
+    "message": "Enter the date of birth"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "FSB fills the rest from your FSB vault."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "Add to this login"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "PIN for this site"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "Customer or account number"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "Memorable word"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "Answer"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "Date of birth"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "Postcode"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "Asked by this site:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "Show what you typed"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "Hide what you typed"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN"
+  },
+  "entry_vault_chip_id": {
+    "message": "ID"
+  },
+  "entry_vault_chip_word": {
+    "message": "Word"
+  },
+  "entry_vault_chip_answer": {
+    "message": "Answer"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "Birth date"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "Postcode"
+  },
+  "entry_vault_chip_field": {
+    "message": "Field"
+  },
+  "entry_vault_no_fields": {
+    "message": "Not filled · no sign-in fields here"
+  },
+  "entry_vault_needs_you": {
+    "message": "Not filled · this step needs you"
   }
 }

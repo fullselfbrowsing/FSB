@@ -872,6 +872,7 @@ const CONTENT_SCRIPT_FILES = [
   'content/trigger-observe.js',
   'content/accessibility.js',
   'utils/google-sheets-ui.js',
+  'content/login-fields.js',
   'content/actions.js',
   'content/dom-analysis.js',
   'content/messaging.js',

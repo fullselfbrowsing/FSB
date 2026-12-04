@@ -233,7 +233,7 @@
   const AUTO_ON = Object.freeze({ LOGIN: 'enableLogin', PAYMENTS: 'enableSavedPayments' });
 
   // What callers may set on a login or card; anything else is ignored.
-  const LOGIN_INPUT = Object.freeze(['title', 'username', 'password', 'url', 'notes', 'otp', 'allowSubdomains']);
+  const LOGIN_INPUT = Object.freeze(['title', 'username', 'password', 'url', 'notes', 'otp', 'allowSubdomains', 'fields']);
   const CARD_INPUT = Object.freeze([
     'nickname', 'cardholderName', 'cardNumber', 'expiryMonth', 'expiryYear', 'cvv', 'pin',
     'billingName', 'addressLine1', 'addressLine2', 'city', 'stateRegion', 'postalCode', 'country',
@@ -257,9 +257,10 @@
   // lost on the way to the page.
   const MAX_EXPORT_REPLY_CHARS = 64 * 1024 * 1024 - 64 * 1024;
 
-  // What reveal may show, by kind of entry.
+  // What reveal may show, by kind of entry. A login's 'field' is one of
+  // its secret more fields, named by reveal's name.
   const REVEALABLE = Object.freeze({
-    login: Object.freeze(['password']),
+    login: Object.freeze(['password', 'field']),
     card: Object.freeze(['cardNumber', 'cvv']),
   });
 
@@ -1705,7 +1706,18 @@
         exactOnly: siteMatch().isExactOnly(view.customData),
         // The saved websites as written, scheme and port included.
         sites: siteMatch().siteUrls(view.fields).map((url) => url.slice(0, MAX_PAGE_SITE_LENGTH)),
+        // The more fields' names and roles, never their values.
+        extraFields: model().extraFieldsOf(view).filter((field) => field.hasValue)
+          .map((field) => ({ name: field.name, role: field.role, secret: field.secret })),
       });
+    }
+
+    // Whether a login input holds anything to sign in with.
+    function loginHasValue(data) {
+      const text = (value) => typeof value === 'string' && value.trim() !== '';
+      if (text(data.username) || (typeof data.password === 'string' && data.password !== '') || text(data.otp)) return true;
+      return Array.isArray(data.fields) && data.fields.some((field) => field && field.remove !== true
+        && (text(field.value) || typeof field.value === 'number'));
     }
 
     function pageCard(view, denied) {
@@ -1762,7 +1774,10 @@
 
     /**
      * Saves a login for the site of origin (a page URL or origin), from
-     * input { username, password, title, otp, notes, allowSubdomains }. A
+     * input { username, password, title, otp, notes, allowSubdomains,
+     * fields (FsbVaultModel's more fields) }. It needs something to sign
+     * in with: a user name, password, one-time-code key or more field
+     * (reason 'empty' otherwise); a PIN-only login is one. A
      * new login fills its own host only unless allowSubdomains is true. A
      * login agents may use, already saved for this site and user name, is
      * updated instead (its old values go to history), and keeps how it
@@ -1775,14 +1790,14 @@
       const data = pick(input, LOGIN_INPUT);
       const site = siteMatch().siteUrlFor(typeof origin === 'string' ? origin : '');
       if (!site) throw invalid('An http or https website is required', 'url');
-      if (typeof data.password !== 'string' || data.password === '') throw invalid('A password is required', 'password');
+      if (!loginHasValue(data)) throw invalid('Enter a password or another field', 'empty');
       data.url = site;
       const open = await requireOpen();
       const existing = sameLogin(open.db, site, data.username, await deniedGroups());
       let id = existing ? existing.id : '';
       await mutate(open, (db) => {
         if (existing) {
-          const change = pick(data, ['password', 'title', 'otp', 'notes']);
+          const change = pick(data, ['password', 'title', 'otp', 'notes', 'fields']);
           if (data.allowSubdomains === true) change.allowSubdomains = true;
           engine().pushHistory(db, existing.entry);
           model().applyLogin(existing.entry, change);
@@ -1803,7 +1818,8 @@
 
     /**
      * Edits a login: { title, username, password, url, notes, otp ('' to
-     * remove), allowSubdomains, expectedModified }. Its old values go to
+     * remove), allowSubdomains, fields (changes to its more fields, see
+     * FsbVaultModel.applyLogin), expectedModified }. Its old values go to
      * history. expectedModified, when given, must still be the login's
      * modified time (vault_conflict otherwise).
      */
@@ -1877,7 +1893,8 @@
      * must still match the page), options.requireUnique refuses a choice
      * between several equally good matches. options.time (ms) is for
      * tests. Returns { login: { id, title, username, password,
-     * oneTimeCode, skipAutoSubmit }, tier }. Secrets: see the file comment.
+     * oneTimeCode, skipAutoSubmit, fields: [{ name, role, secret, value }]
+     * }, tier }. Secrets: see the file comment.
      */
     async function resolveLogin(url, options) {
       const opts = options || {};
@@ -1895,7 +1912,7 @@
         return fail(result.code, result.message, details);
       }
       const view = result.entry;
-      const secrets = model().loginSecrets(view);
+      const secrets = model().loginFill(view);
       const code = await model().oneTimeCode(view, opts.time === undefined ? undefined : { time: opts.time });
       await noteActivity();
       return ok({
@@ -1906,6 +1923,7 @@
           password: secrets.password,
           oneTimeCode: code || null,
           skipAutoSubmit: model().skipsAutoSubmit(view),
+          fields: secrets.fields,
         },
         tier: result.tier,
       });
@@ -1976,25 +1994,33 @@
     }
 
     /**
-     * One saved secret for the Vault page to show: a login's 'password', or
-     * a card's 'cardNumber' or 'cvv'. The vault must be unlocked, and pin
-     * must be its PIN, checked and counted as an unlock try is, so showing
-     * secrets is no way around the wrong-PIN pauses. Returns { id, field,
-     * value }. Secrets: for FSB's Vault page only.
+     * One saved secret for the Vault page to show: a login's 'password' or
+     * secret more field ('field', with its name), or a card's 'cardNumber'
+     * or 'cvv'. The vault must be unlocked, and pin must be its PIN,
+     * checked and counted as an unlock try is, so showing secrets is no way
+     * around the wrong-PIN pauses. Returns { id, field, value } (and name
+     * for a more field). Secrets: for FSB's Vault page only.
      */
-    async function reveal(id, kind, field, pin) {
+    async function reveal(id, kind, field, pin, name) {
       const shown = hasOwn(REVEALABLE, kind) ? REVEALABLE[kind] : null;
       if (!shown || shown.indexOf(field) < 0) {
-        throw invalid('FSB shows only a password, card number or security code', 'field');
+        throw invalid('FSB shows only a password, a secret field, a card number or a security code', 'field');
       }
       const open = await requireOpen();
       const view = pageView(open.db, id, kind === 'card' ? model().KIND.CARD : model().KIND.LOGIN);
+      // Which more field, before the PIN is checked: an unknown one is no
+      // unlock try.
+      const extra = field === 'field' ? model().extraFieldValue(view, typeof name === 'string' ? name : '') : null;
+      if (field === 'field' && extra === null) throw invalid('That login has no secret field by that name', 'field');
       const record = await store().readVault();
       if (!record) throw await missingVault();
       const pinText = keys().checkUnlockPin(pin, record.pinLength);
       (await vaultKeyForPin(pinText, record)).fill(0);
       await noteActivity();
       let value;
+      if (field === 'field') {
+        return ok({ id: view.id, field, name, value: extra });
+      }
       if (kind === 'login') {
         value = model().loginSecrets(view).password;
       } else {
@@ -2370,7 +2396,7 @@
       resolveCard: (id, revision) => operation(() => resolveCard(id, revision)),
       loginForEdit: (id) => operation(() => loginForEdit(id)),
       cardForEdit: (id) => operation(() => cardForEdit(id)),
-      reveal: (id, kind, field, pin) => operation(() => reveal(id, kind, field, pin)),
+      reveal: (id, kind, field, pin, name) => operation(() => reveal(id, kind, field, pin, name)),
       setIdleLock: (minutes) => operation(() => setIdleLock(minutes)),
       agentGroups: () => operation(agentGroups),
       setAgentGroups: (choices) => operation(() => setAgentGroups(choices)),
@@ -2447,7 +2473,7 @@
     saveCard: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.saveCard(args.card) },
     updateCard: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.updateCard(args.id, args.card) },
     deleteCard: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.deleteCard(args.id) },
-    reveal: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.reveal(args.id, args.kind, args.field, args.pin) },
+    reveal: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.reveal(args.id, args.kind, args.field, args.pin, args.name) },
     setIdleLock: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.setIdleLock(args.minutes) },
     agentGroups: { pages: VAULT_PAGE_ONLY, run: (vault) => vault.agentGroups() },
     setAgentGroups: { pages: VAULT_PAGE_ONLY, run: (vault, args) => vault.setAgentGroups(args.groups) },

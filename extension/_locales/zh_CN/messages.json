@@ -5544,5 +5544,146 @@
   },
   "toolbar_opens_control_panel": {
     "message": "点击浏览器工具栏中的 FSB，即可打开控制面板。"
+  },
+  "panel_a3f7f563d1": {
+    "message": "更多字段"
+  },
+  "panel_d68d486841": {
+    "message": "适用于除密码外还要求其他信息的网站：PIN 码、客户号、记忆词或安全问题。"
+  },
+  "panel_5f42d901b6": {
+    "message": "添加字段"
+  },
+  "panel_709e58acb6": {
+    "message": "PIN 码"
+  },
+  "panel_91cf6a48ed": {
+    "message": "客户号或账号"
+  },
+  "panel_4195447a42": {
+    "message": "记忆词"
+  },
+  "panel_2a287e5f21": {
+    "message": "安全问题"
+  },
+  "panel_eb4c4e2391": {
+    "message": "出生日期"
+  },
+  "panel_0a4387d25c": {
+    "message": "邮政编码"
+  },
+  "panel_f97e9da0e3": {
+    "message": "其他"
+  },
+  "panel_289aff12b0": {
+    "message": "问题"
+  },
+  "panel_b2a3aa6027": {
+    "message": "答案"
+  },
+  "panel_2f5574bc5e": {
+    "message": "字段名称"
+  },
+  "panel_8e37953d23": {
+    "message": "值"
+  },
+  "panel_7b3cbb646a": {
+    "message": "隐藏此值"
+  },
+  "panel_7afbf56864": {
+    "message": "移除字段"
+  },
+  "panel_3943ab1388": {
+    "message": "留空以保留已保存的值"
+  },
+  "panel_4a1b1fb181": {
+    "message": "显示 $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "请输入密码或其他字段"
+  },
+  "panel_7f70a385ba": {
+    "message": "请为此字段命名"
+  },
+  "panel_72ff285e1f": {
+    "message": "请为每个新字段输入值"
+  },
+  "panel_a3524b0931": {
+    "message": "已有字段使用此名称"
+  },
+  "panel_452e5ea021": {
+    "message": "此名称保留给 KeePass 自身的字段"
+  },
+  "panel_613cc30473": {
+    "message": "每个登录最多可有 20 个额外字段"
+  },
+  "panel_34c8e37f50": {
+    "message": "请输入出生日期"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "其余内容由 FSB 从你的 FSB 保险库填写。"
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "添加到此登录"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "此网站的 PIN 码"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "客户号或账号"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "记忆词"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "答案"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "出生日期"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "邮政编码"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "此网站的问题："
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "显示输入内容"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "隐藏输入内容"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN 码"
+  },
+  "entry_vault_chip_id": {
+    "message": "编号"
+  },
+  "entry_vault_chip_word": {
+    "message": "记忆词"
+  },
+  "entry_vault_chip_answer": {
+    "message": "答案"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "出生日期"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "邮编"
+  },
+  "entry_vault_chip_field": {
+    "message": "字段"
+  },
+  "entry_vault_no_fields": {
+    "message": "未填写 · 此处没有登录字段"
+  },
+  "entry_vault_needs_you": {
+    "message": "未填写 · 这一步需要你操作"
   }
 }

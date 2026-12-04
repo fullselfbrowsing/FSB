@@ -298,7 +298,9 @@ async function checkFirstSave() {
 
   await page.type('credModalDomain', 'example.com');
   await page.click('credentialModalSave');
-  check(page.text('credModalError') === 'Enter a password' && page.visible('credentialModal'), 'a login needs a password');
+  // A login needs something to sign in with: a password, or a PIN or
+  // another field instead (docs/vault-login-types.md).
+  check(page.text('credModalError') === 'Enter a password or another field' && page.visible('credentialModal'), 'a login needs a password or another field');
   await page.type('credModalOtp', 'not a key!');
   await page.type('credModalUsername', 'ann@example.com');
   await page.type('credModalPassword', 'pw-first-login');
@@ -460,6 +462,68 @@ async function checkEditAndReveal(page) {
   check(!page.holds('4242424242424242'), 'leaving the section hides it at once');
   await page.click('vaultTabLogins');
   return page;
+}
+
+// A login's more fields (docs/vault-login-types.md): added with Add field,
+// edited with secret values left empty, removed, and shown one at a time.
+async function checkMoreFields(page) {
+  console.log('\n--- more fields on a login ---');
+  const extraRows = () => Array.from(page.el('credModalExtraList').children);
+  const sent = (op, from) => page.portLog.slice(from).filter((entry) => entry.from === 'page' && entry.message.op === op).pop();
+  await page.click('vaultAddLoginBtn');
+  check(page.visible('credModalExtras') && extraRows().length === 0, 'the login form offers More fields, empty at first');
+  await page.type('credModalDomain', 'bank.example');
+  await page.select('credModalAddField', 'pin');
+  await page.select('credModalAddField', 'answer');
+  const [pinRow, answerRow] = extraRows();
+  check(extraRows().length === 2 && page.el('credModalAddField').value === ''
+      && pinRow.querySelector('input').type === 'password' && answerRow.querySelectorAll('input').length === 2,
+  'Add field adds a PIN row and a security question row (question and answer), and reads "Add field" again');
+  await page.type(pinRow.querySelector('input'), '4321');
+  await page.click('credentialModalSave');
+  check(page.text('credModalError') === 'Give this field a name' && page.visible('credentialModal'), 'a security question needs its question');
+  const [question, answer] = answerRow.querySelectorAll('input');
+  await page.type(question, 'First school?');
+  await page.type(answer, 'Hill Road');
+  const before = page.portLog.length;
+  await page.click('credentialModalSave');
+  const save = sent('saveLogin', before);
+  check(!!save && !('password' in save.message.args.login)
+      && JSON.stringify(save.message.args.login.fields) === '[{"role":"pin","value":"4321"},{"role":"answer","value":"Hill Road","name":"First school?"}]',
+  'a login with no password saves, with its PIN and answer');
+  check(!page.visible('credentialModal') && !page.holds('4321') && !page.holds('Hill Road'), 'and the form leaves no secret on the page');
+  const row = Array.from(rows(page, 'credentialsList')).find((node) => node.textContent.includes('bank.example'));
+  const links = Array.from(row.querySelectorAll('.vault-link')).map((node) => node.textContent);
+  check(row.textContent.includes('PIN') && row.textContent.includes('Security question')
+      && JSON.stringify(links) === '["Show PIN","Show First school?"]', 'its row has a chip per kind of field and Show for each secret one');
+
+  await page.click(row.querySelector('.credential-card-actions').querySelectorAll('button')[1]);
+  const edited = extraRows();
+  check(edited.length === 2 && edited.every((node) => node.querySelector('input[type="password"]').value === '')
+      && edited.every((node) => node.textContent.includes('Leave blank to keep the saved value')),
+  'Edit lists the fields with their secret values empty');
+  const unchanged = page.portLog.length;
+  await page.click('credentialModalSave');
+  check(!('fields' in sent('updateLogin', unchanged).message.args.login), 'saving with nothing changed sends no field');
+
+  await page.click(Array.from(rows(page, 'credentialsList')).find((node) => node.textContent.includes('bank.example')).querySelector('.credential-card-actions').querySelectorAll('button')[1]);
+  await page.click(extraRows()[1].querySelector('.credential-action-btn'));
+  const removal = page.portLog.length;
+  await page.click('credentialModalSave');
+  check(JSON.stringify(sent('updateLogin', removal).message.args.login.fields) === '[{"remove":true,"name":"First school?"}]',
+    'Remove field removes it');
+
+  const showPin = Array.from(rows(page, 'credentialsList')).find((node) => node.textContent.includes('bank.example')).querySelector('.vault-link');
+  await page.click(showPin);
+  await page.type('vaultPinCurrentInput', '135790');
+  const slot = Array.from(rows(page, 'credentialsList')).find((node) => node.textContent.includes('bank.example')).querySelector('.vault-secret');
+  check(slot.textContent === 'PIN: 4321', 'Show PIN asks for the vault PIN, then shows the site\'s PIN with its name');
+  await page.advance(10500);
+  check(!page.holds('4321'), 'and takes it away again');
+  // The list as the tests after this one expect it.
+  await page.click(Array.from(rows(page, 'credentialsList')).find((node) => node.textContent.includes('bank.example')).querySelector('.credential-card-actions').querySelectorAll('button')[2]);
+  await page.click('vaultConfirmOk');
+  check(!Array.from(rows(page, 'credentialsList')).some((node) => node.textContent.includes('bank.example')), 'the login with more fields is deleted again');
 }
 
 async function checkSearchDeleteLock(page) {
@@ -805,6 +869,7 @@ async function checkSwitchesSaveAtOnce() {
   const page = await checkFirstSave();
   await checkCards(page);
   await checkEditAndReveal(page);
+  await checkMoreFields(page);
   await checkSearchDeleteLock(page);
   await checkLegacy();
   await checkLegacyPauseAndLeave();

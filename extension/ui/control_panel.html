@@ -1566,6 +1566,21 @@
                     <span data-i18n="panel_ac1aaa41ef">Remove the saved one-time code key</span>
                   </label>
                 </div>
+                <fieldset class="form-group vault-extra-fields" id="credModalExtras">
+                  <legend data-i18n="panel_a3f7f563d1">More fields</legend>
+                  <div class="form-help" data-i18n="panel_d68d486841">For sites that ask for more than a password: a PIN, a customer number, a memorable word or a security question.</div>
+                  <div class="vault-extra-list" id="credModalExtraList"></div>
+                  <select id="credModalAddField" class="form-select" aria-label="Add field" data-i18n-attr="aria-label:panel_5f42d901b6">
+                    <option value="" data-i18n="panel_5f42d901b6">Add field</option>
+                    <option value="pin" data-i18n="panel_709e58acb6">PIN</option>
+                    <option value="identifier" data-i18n="panel_91cf6a48ed">Customer or account number</option>
+                    <option value="memorable" data-i18n="panel_4195447a42">Memorable word</option>
+                    <option value="answer" data-i18n="panel_2a287e5f21">Security question</option>
+                    <option value="birthdate" data-i18n="panel_eb4c4e2391">Date of birth</option>
+                    <option value="postcode" data-i18n="panel_0a4387d25c">Postcode</option>
+                    <option value="other" data-i18n="panel_f97e9da0e3">Other</option>
+                  </select>
+                </fieldset>
                 <div class="form-group">
                   <label for="credModalNotes" data-i18n="panel_6239b93e96">Notes (optional)</label>
                   <textarea id="credModalNotes" class="form-input" rows="3"></textarea>

@@ -1391,41 +1391,6 @@
       "reason": "code identifier or wire token"
     },
     {
-      "id": "releaseNotes.v0999.017.argon2id",
-      "sourceSha256": "92e62c82b2aa7e1f4df449d3f3bd3c86b6b219a5b0abbea18a33a3c137892c53",
-      "reason": "code identifier or wire token"
-    },
-    {
-      "id": "releaseNotes.v0999.019.aes256Gcm",
-      "sourceSha256": "bf40ecdaa803f76deada27bb0e500d20e098f96d09288901ec2cf8590795727c",
-      "reason": "code identifier or wire token"
-    },
-    {
-      "id": "releaseNotes.v0999.021.aes256",
-      "sourceSha256": "0f6db66713133eecbc980ed4a655761c0ee816c7b6c2e53e067711759874a95d",
-      "reason": "code identifier or wire token"
-    },
-    {
-      "id": "releaseNotes.v0999.029.vaultKdbx",
-      "sourceSha256": "db5d13cfba13c6e11d000886a138894f4e2f72f092669e031e63f5befbdbc1b6",
-      "reason": "code identifier or wire token"
-    },
-    {
-      "id": "releaseNotes.v0999.052.fieldPassword",
-      "sourceSha256": "38049bb7e29e8ed807347ba429cb7ec5f1cc8120d8875558257c93db78db7fe1",
-      "reason": "code identifier or wire token"
-    },
-    {
-      "id": "releaseNotes.v0999.053.valueK9Lm2qX",
-      "sourceSha256": "ce9889ffdc223e3c90e4780b280a369470707248016cfbcd1af5f1d0e7ce8dec",
-      "reason": "code identifier or wire token"
-    },
-    {
-      "id": "releaseNotes.v0999.054.valueDots",
-      "sourceSha256": "aaf53599f80bd6708721643ee26ed7aedcc61a03b1ffe172d5e04c5baaa8d80d",
-      "reason": "code identifier or wire token"
-    },
-    {
       "id": "releaseNotes.v0999.072.edge",
       "sourceSha256": "0f82fe727756eb9a80e0e95581f2ef26aeaffb0bf903dcf8106d575878960fb6",
       "reason": "brand, package, or CLI name"
@@ -1447,7 +1412,7 @@
     },
     {
       "id": "releaseNotes.v0999.081.keyFsbUiLocaleValue",
-      "sourceSha256": "beee1ae63d89a021dd07889cc0579414fdb216e4d302752ad4ea9bd90ce7a2c2",
+      "sourceSha256": "f5c1a41714fb448ec64554b90dba7db9acb42daf24dfa32e248c90875a75d0b9",
       "reason": "code identifier or wire token"
     },
     {
@@ -1456,24 +1421,14 @@
       "reason": "code identifier or wire token"
     },
     {
-      "id": "releaseNotes.v0999.091.npxFsbMcpServer",
-      "sourceSha256": "25f41ffe79c283c0a9e5897f71d6bfa00975503fff9cfd17513604d6e329315e",
-      "reason": "literal install command"
-    },
-    {
-      "id": "releaseNotes.v0999.095.claudeCodeCowork",
-      "sourceSha256": "241ba9f3c6d775055714724a6cd915ac34716f3f3331c076bff1feb5f623ae5c",
-      "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "releaseNotes.v0999.101.claudeCode",
-      "sourceSha256": "28e174396028f226b3bead259d19749205378d9204ce12fd9b1918ab6032a15d",
-      "reason": "code identifier or wire token"
-    },
-    {
       "id": "releaseNotes.v0999.121.ariaCheckedTrue",
       "sourceSha256": "87dc088c44bddef11403504ceee089b6f5c3e1a9938074b71bed8f29c9d5b891",
       "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.150.claude",
+      "sourceSha256": "0615570f9ea136946c5dc08a250010320707646f57f72cedab1dfb73d95eade6",
+      "reason": "brand, package, or CLI name"
     },
     {
       "id": "releaseNotes.v0995.002.extension",

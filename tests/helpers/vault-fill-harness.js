@@ -74,6 +74,11 @@ async function idle() {
  *   sidePanel     'open' (shows the card prompt and waits for answer()),
  *                 or 'closed' (no answer; the default);
  *   fillReply(params, tool)  the content script's answer to a fill;
+ *   scanReply(params)  its answer to scanLoginFields, the read fill_credential
+ *                 makes first (content/login-fields.js). The default answers
+ *                 { success: false }: the page could not say, and the fill
+ *                 goes on as it did before scans. Scans are kept in scans,
+ *                 never in fills;
  *   secretRegistry  stands in for self.fsbSecretRegistry
  *                 (vault/secret-registry.js) in the vault and the fill layer;
  *   stepTimeoutMs, paymentTimeoutMs, busyGraceMs  the fill layer's limits.
@@ -223,6 +228,7 @@ function makeHarness(options) {
 
   // ---- the content script and the pill ----
   const fills = [];
+  const scans = [];
   const pills = [];
   let lastAsk = null;
   function defaultReply(params, tool) {
@@ -244,6 +250,11 @@ function makeHarness(options) {
   // until the returned release() runs.
   let sendGate = null;
   async function send(tabId, message) {
+    if (message && message.tool === 'scanLoginFields') {
+      scans.push({ tabId, message: plain(message) });
+      const scanned = opts.scanReply ? opts.scanReply(message.params) : { success: false };
+      return scanned instanceof Error ? Promise.reject(scanned) : scanned;
+    }
     fills.push({ tabId, message: plain(message) });
     if (sendGate) {
       const gate = sendGate;
@@ -337,6 +348,7 @@ function makeHarness(options) {
     holdSend,
     tab,
     fills,
+    scans,
     pills,
     prompts,
     opened,

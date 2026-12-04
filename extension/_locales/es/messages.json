@@ -5544,5 +5544,146 @@
   },
   "toolbar_opens_control_panel": {
     "message": "Haz clic en FSB en la barra de herramientas del navegador para abrir el panel de control."
+  },
+  "panel_a3f7f563d1": {
+    "message": "Más campos"
+  },
+  "panel_d68d486841": {
+    "message": "Para sitios que piden algo más que una contraseña: un PIN, un número de cliente, una palabra secreta o una pregunta de seguridad."
+  },
+  "panel_5f42d901b6": {
+    "message": "Añadir campo"
+  },
+  "panel_709e58acb6": {
+    "message": "Código PIN"
+  },
+  "panel_91cf6a48ed": {
+    "message": "Número de cliente o de cuenta"
+  },
+  "panel_4195447a42": {
+    "message": "Palabra secreta"
+  },
+  "panel_2a287e5f21": {
+    "message": "Pregunta de seguridad"
+  },
+  "panel_eb4c4e2391": {
+    "message": "Fecha de nacimiento"
+  },
+  "panel_0a4387d25c": {
+    "message": "Código postal"
+  },
+  "panel_f97e9da0e3": {
+    "message": "Otro"
+  },
+  "panel_289aff12b0": {
+    "message": "Pregunta"
+  },
+  "panel_b2a3aa6027": {
+    "message": "Respuesta"
+  },
+  "panel_2f5574bc5e": {
+    "message": "Nombre del campo"
+  },
+  "panel_8e37953d23": {
+    "message": "Valor"
+  },
+  "panel_7b3cbb646a": {
+    "message": "Ocultar este valor"
+  },
+  "panel_7afbf56864": {
+    "message": "Quitar campo"
+  },
+  "panel_3943ab1388": {
+    "message": "Déjalo en blanco para conservar el valor guardado"
+  },
+  "panel_4a1b1fb181": {
+    "message": "Mostrar $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "Introduce una contraseña u otro campo"
+  },
+  "panel_7f70a385ba": {
+    "message": "Ponle un nombre a este campo"
+  },
+  "panel_72ff285e1f": {
+    "message": "Introduce un valor para cada campo nuevo"
+  },
+  "panel_a3524b0931": {
+    "message": "Otro campo ya tiene este nombre"
+  },
+  "panel_452e5ea021": {
+    "message": "Este nombre está reservado para los campos propios de KeePass"
+  },
+  "panel_613cc30473": {
+    "message": "Un inicio de sesión admite hasta 20 campos más"
+  },
+  "panel_34c8e37f50": {
+    "message": "Introduce la fecha de nacimiento"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "FSB rellena el resto desde tu bóveda de FSB."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "Añadir a este inicio de sesión"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "PIN de este sitio"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "Número de cliente o de cuenta"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "Palabra secreta"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "Respuesta"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "Fecha de nacimiento"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "Código postal"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "Este sitio pregunta:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "Mostrar lo escrito"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "Ocultar lo escrito"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN"
+  },
+  "entry_vault_chip_id": {
+    "message": "N.º"
+  },
+  "entry_vault_chip_word": {
+    "message": "Palabra"
+  },
+  "entry_vault_chip_answer": {
+    "message": "Respuesta"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "Fecha de nacimiento"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "C.P."
+  },
+  "entry_vault_chip_field": {
+    "message": "Campo"
+  },
+  "entry_vault_no_fields": {
+    "message": "Sin rellenar · no hay campos de inicio de sesión"
+  },
+  "entry_vault_needs_you": {
+    "message": "Sin rellenar · este paso es para ti"
   }
 }

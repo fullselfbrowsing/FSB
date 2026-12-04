@@ -9,7 +9,12 @@
 //   unlock  one masked PIN field; the PIN is sent once it is complete (or on
 //           Unlock), and the field is cleared right away;
 //   type    a login typed here, sent once on Sign in, with "Save to FSB
-//           vault";
+//           vault". When the worker read the sign-in page first, it sends
+//           the fields the page asks for (a PIN, a customer number, a
+//           memorable word, an answer, a date of birth, a postcode), and
+//           for a saved login only the ones it lacks ("Add to this login").
+//           The only page text shown is an answer's question, quoted under
+//           "Asked by this site";
 //   create  after a typed login was filled, when there is no vault yet: a
 //           new 6-digit PIN, typed twice, then Save or Not now;
 //   card    a card fill waiting for approval: the merchant, then the card
@@ -51,7 +56,10 @@
     pw: $('pw'),
     eye: $('eye'),
     saveRow: $('saveRow'),
+    saveLabel: $('saveLabel'),
     saveToggle: $('saveToggle'),
+    typeFields: $('typeFields'),
+    typeSaved: $('typeSaved'),
     lockedNoSave: $('lockedNoSave'),
     cancelType: $('cancelType'),
     signIn: $('signIn'),
@@ -107,8 +115,24 @@
     cards: [],
     chosen: '',
     armed: false,
-    armTimer: null
+    armTimer: null,
+    // The page's own fields for the type step, or null for a user name
+    // and password; extra holds the inputs built for them.
+    fields: null,
+    extra: []
   };
+
+  // What each field the page asks for is called here. A site's PIN is never
+  // just "PIN", so it cannot be taken for the FSB vault's.
+  var FIELD_LABELS = {
+    pin: ['entry_vault_sheet_field_pin', 'PIN for this site'],
+    identifier: ['entry_vault_sheet_field_identifier', 'Customer or account number'],
+    memorable: ['entry_vault_sheet_field_memorable', 'Memorable word'],
+    answer: ['entry_vault_sheet_field_answer', 'Answer'],
+    birthdate: ['entry_vault_sheet_field_birthdate', 'Date of birth'],
+    postcode: ['entry_vault_sheet_field_postcode', 'Postcode']
+  };
+  var EYE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12s-3.5 6.5-9.5 6.5S2.5 12 2.5 12z"></path><circle cx="12" cy="12" r="2.8"></circle></svg>';
 
   function locale() {
     return globalThis.fsbUiLocale || null;
@@ -149,9 +173,19 @@
     return state.blockedUntil > Date.now();
   }
 
+  // Sign in waits for every field shown.
+  function typedEnough() {
+    if (!state.fields) return els.user.value.length > 0 && els.pw.value.length > 0;
+    var ok = true;
+    if (!els.boxes[0].hidden) ok = ok && els.user.value.trim().length > 0;
+    if (!els.boxes[1].hidden) ok = ok && els.pw.value.length > 0;
+    state.extra.forEach(function (item) { ok = ok && item.input.value.trim().length > 0; });
+    return ok;
+  }
+
   function refresh() {
     var idle = state.ready && !state.busy && !state.covered && !state.paused;
-    var typed = els.user.value.length > 0 && els.pw.value.length > 0;
+    var typed = typedEnough();
     var pinDone = pins.unlock.getValue().length === state.pinLength;
     var newDone = pins.next.getValue().length === state.newPinLength && pins.repeat.getValue().length === state.newPinLength;
     var cardReady = state.cardLocked
@@ -170,7 +204,7 @@
     pins.repeat.setDisabled(!state.ready || state.busy);
     els.covered.hidden = !state.covered;
     els.pause.hidden = !state.paused;
-    els.boxes.forEach(function (box) {
+    els.boxes.concat(state.extra.map(function (item) { return item.box; })).forEach(function (box) {
       var input = box.querySelector('input');
       box.classList.toggle('focus', !state.paused && !!input && document.activeElement === input);
     });
@@ -202,6 +236,7 @@
     pins.card.clear();
     els.user.value = '';
     els.pw.value = '';
+    state.extra.forEach(function (item) { item.input.value = ''; });
     pins.next.clear();
     pins.repeat.clear();
   }
@@ -215,8 +250,19 @@
 
   // Where the keyboard starts. In the card step that is Decline (or the
   // PIN boxes while the vault is locked), so Enter never fills a card.
+  function typeInputs() {
+    var list = [];
+    if (!els.boxes[0].hidden) list.push(els.user);
+    if (!els.boxes[1].hidden) list.push(els.pw);
+    return list.concat(state.extra.map(function (item) { return item.input; }));
+  }
+
   function focusFirst() {
     var target = els.user;
+    if (state.mode === 'type') {
+      var inputs = typeInputs();
+      target = inputs.filter(function (input) { return !input.value; })[0] || inputs[0] || els.user;
+    }
     if (state.mode === 'unlock') target = pins.unlock;
     else if (state.mode === 'create') target = pins.next;
     else if (state.mode === 'card') target = state.cardLocked ? pins.card : els.declineCard;
@@ -471,6 +517,16 @@
       state.canSave = message.canSave === true;
       state.save = state.canSave;
       state.locked = message.locked === true;
+      buildTypeFields(message.fields);
+      // Completing a saved login: the vault fills the rest, and the switch
+      // adds what is typed here to that login.
+      var completing = !!state.fields && !!message.login && typeof message.login === 'object';
+      els.typeSaved.hidden = !completing;
+      show(els.saveLabel, completing ? 'entry_vault_sheet_add_to_login' : 'copy_9fee619d39',
+        completing ? 'Add to this login' : 'Save to FSB vault');
+      els.saveToggle.setAttribute('aria-label', completing
+        ? t('entry_vault_sheet_add_to_login', 'Add to this login')
+        : t('copy_9fee619d39', 'Save to FSB vault'));
       els.saveRow.hidden = !state.canSave;
       els.lockedNoSave.hidden = !state.locked;
       els.unlockInstead.hidden = !state.locked;
@@ -486,6 +542,110 @@
     els.sheet.hidden = false;
     refresh();
     focusFirst();
+  }
+
+  // The fields the worker sends: { key, role, secret, numeric, maxLength,
+  // question }, roles it knows only.
+  function readFields(list) {
+    if (!Array.isArray(list)) return null;
+    return list.filter(function (field) {
+      return field && typeof field.key === 'string' && /^f\d{1,2}$/.test(field.key)
+        && (field.role === 'username' || field.role === 'password' || Object.prototype.hasOwnProperty.call(FIELD_LABELS, field.role));
+    }).slice(0, 12);
+  }
+
+  function eyeButton(input) {
+    var button = document.createElement('button');
+    button.className = 'cx-eye';
+    button.type = 'button';
+    button.setAttribute('aria-label', t('entry_vault_sheet_show_typed', 'Show what you typed'));
+    button.innerHTML = EYE_SVG;
+    button.addEventListener('click', function () {
+      var reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      button.classList.toggle('on', reveal);
+      button.setAttribute('aria-label', reveal
+        ? t('entry_vault_sheet_hide_typed', 'Hide what you typed')
+        : t('entry_vault_sheet_show_typed', 'Show what you typed'));
+      input.focus();
+    });
+    return button;
+  }
+
+  // Builds the type step's inputs for the page's fields; without them,
+  // the user name and password boxes as before.
+  function buildTypeFields(list) {
+    state.fields = readFields(list);
+    state.extra = [];
+    while (els.typeFields.firstChild) els.typeFields.removeChild(els.typeFields.firstChild);
+    var has = function (role) { return !!state.fields && state.fields.some(function (field) { return field.role === role; }); };
+    els.boxes[0].hidden = !!state.fields && !has('username');
+    els.boxes[1].hidden = !!state.fields && !has('password');
+    els.typeFields.hidden = true;
+    if (!state.fields) return;
+    state.fields.forEach(function (field) {
+      if (field.role === 'username' || field.role === 'password') return;
+      var names = FIELD_LABELS[field.role];
+      var id = 'typeField-' + field.key;
+      var wrap = document.createElement('div');
+      wrap.className = 'cx-field';
+      var name = document.createElement('label');
+      name.className = 'cx-label';
+      name.setAttribute('for', id);
+      show(name, names[0], names[1]);
+      wrap.appendChild(name);
+      if (field.role === 'answer' && typeof field.question === 'string' && field.question) {
+        // The page's own words, quoted and set apart: never a label.
+        var asked = document.createElement('p');
+        asked.className = 'cx-dim';
+        var lead = document.createElement('span');
+        show(lead, 'entry_vault_sheet_asked', 'Asked by this site:');
+        var quote = document.createElement('q');
+        quote.setAttribute('dir', 'auto');
+        quote.setAttribute('translate', 'no');
+        quote.textContent = field.question.slice(0, 120);
+        asked.appendChild(lead);
+        asked.appendChild(document.createTextNode(' '));
+        asked.appendChild(quote);
+        wrap.appendChild(asked);
+      }
+      var box = document.createElement('div');
+      box.className = 'cx-in';
+      var input = document.createElement('input');
+      input.id = id;
+      input.type = field.secret === true ? 'password' : field.role === 'birthdate' ? 'date' : 'text';
+      input.setAttribute('autocomplete', 'off');
+      input.setAttribute('autocapitalize', 'off');
+      input.setAttribute('spellcheck', 'false');
+      var max = Number(field.maxLength);
+      input.setAttribute('maxlength', String(max >= 1 && max <= 2048 ? max : 2048));
+      if (field.numeric === true) input.setAttribute('inputmode', 'numeric');
+      box.appendChild(input);
+      if (field.secret === true) box.appendChild(eyeButton(input));
+      wrap.appendChild(box);
+      els.typeFields.appendChild(wrap);
+      state.extra.push({ key: field.key, role: field.role, input: input, box: box });
+      input.addEventListener('input', refresh);
+      input.addEventListener('focus', function () {
+        state.typing = true;
+        refresh();
+      });
+      input.addEventListener('blur', refresh);
+      input.addEventListener('keydown', function (event) {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        nextOrSignIn(input);
+      });
+    });
+    els.typeFields.hidden = state.extra.length === 0;
+  }
+
+  // Enter moves to the next field, and signs in from the last.
+  function nextOrSignIn(input) {
+    var inputs = typeInputs();
+    var at = inputs.indexOf(input);
+    if (at >= 0 && at < inputs.length - 1) inputs[at + 1].focus();
+    else signIn();
   }
 
   function stop() {
@@ -651,23 +811,30 @@
   // ---- type ----
   function signIn() {
     if (els.signIn.disabled) return;
-    var username = els.user.value;
-    var password = els.pw.value;
+    var username = els.boxes[0].hidden ? '' : els.user.value;
+    var password = els.boxes[1].hidden ? '' : els.pw.value;
+    var message = { type: 'submit', username: username, password: password, save: state.canSave && state.save };
+    if (state.fields) {
+      message.fields = state.extra.map(function (item) { return { key: item.key, value: item.input.value }; });
+    }
     els.user.value = '';
     els.pw.value = '';
-    step({ type: 'submit', username: username, password: password, save: state.canSave && state.save });
+    state.extra.forEach(function (item) { item.input.value = ''; });
+    step(message);
   }
   els.signIn.addEventListener('click', signIn);
   els.pw.addEventListener('keydown', function (event) {
     if (event.key === 'Enter') {
       event.preventDefault();
-      signIn();
+      if (state.fields) nextOrSignIn(els.pw);
+      else signIn();
     }
   });
   els.user.addEventListener('keydown', function (event) {
     if (event.key === 'Enter') {
       event.preventDefault();
-      els.pw.focus();
+      if (state.fields) nextOrSignIn(els.user);
+      else els.pw.focus();
     }
   });
   els.unlockInstead.addEventListener('click', function () {

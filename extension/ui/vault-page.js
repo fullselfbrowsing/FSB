@@ -35,7 +35,10 @@
  *
  * Secrets: PINs, passwords, one-time-code keys, notes, card numbers and
  * security codes are read from their fields only to send them, and the
- * fields are cleared when a call ends or a form closes. Edit forms start
+ * fields are cleared when a call ends or a form closes. So are a login's
+ * more fields (a site's PIN, a memorable word, an answer): the edit form
+ * lists them with secret values left empty, and Show reveals one at a
+ * time, after the PIN (docs/vault-login-types.md). Edit forms start
  * with the secret fields empty, and an empty field keeps what is saved.
  * Show asks for the PIN again and puts the value on the page for SHOW_MS,
  * as text (never in an attribute), with no copy to the clipboard. An
@@ -197,7 +200,41 @@
     exportDone: 'Saved to your downloads: look for $FILE$. Entries in it: $COUNT$.',
     keyFileUnsaved: "The .kdbx file can't be opened without its key file. Save the key file first, or close again to leave without it.",
     exportTooLarge: 'This vault is too large for FSB to export in one file.',
+    rolePin: 'PIN',
+    roleIdentifier: 'Customer or account number',
+    roleMemorable: 'Memorable word',
+    roleAnswer: 'Security question',
+    roleBirthdate: 'Date of birth',
+    rolePostcode: 'Postcode',
+    roleOther: 'Other',
+    question: 'Question',
+    answer: 'Answer',
+    fieldName: 'Field name',
+    fieldValue: 'Value',
+    hideValue: 'Hide this value',
+    removeField: 'Remove field',
+    keepValue: 'Leave blank to keep the saved value',
+    showField: 'Show $NAME$',
+    enterSomething: 'Enter a password or another field',
+    needFieldName: 'Give this field a name',
+    needFieldValue: 'Enter a value for each new field',
+    duplicateName: 'Another field already has this name',
+    reservedName: "This name is kept for KeePass's own fields",
+    tooManyFields: 'A login holds up to 20 more fields',
+    badBirthdate: 'Enter the date of birth',
   });
+
+  // A login's more fields: the copy for each role, which roles are secret
+  // whatever the person chooses, and the most a login holds
+  // (FsbVaultModel.MAX_EXTRA_FIELDS).
+  const ROLE_COPY = Object.freeze({
+    pin: 'rolePin', identifier: 'roleIdentifier', memorable: 'roleMemorable', answer: 'roleAnswer',
+    birthdate: 'roleBirthdate', postcode: 'rolePostcode', other: 'roleOther',
+  });
+  const SECRET_ROLES = Object.freeze(['pin', 'memorable', 'answer']);
+  const DEFAULT_SECRET_ROLES = Object.freeze(['pin', 'memorable', 'answer', 'birthdate', 'postcode']);
+  const MAX_EXTRA_FIELDS = 20;
+  const MAX_SHOWN_NAME = 40;
 
   // How long Show keeps a value on the page.
   const SHOW_MS = 10000;
@@ -248,6 +285,8 @@
     setupPinLength: 6,
     settingUp: false,
     loginEdit: null,
+    // The more-field rows of the open login form.
+    loginExtras: [],
     cardEdit: null,
     confirm: null,
     refreshing: null,
@@ -346,6 +385,12 @@
       case 'vault_unlock_throttled':
         return [COPY.wait, { seconds: seconds(result.retryAfterMs) }];
       case 'invalid_request':
+        if (reason === 'empty') return [COPY.enterSomething];
+        if (reason === 'fieldName') return [COPY.needFieldName];
+        if (reason === 'fieldDuplicate') return [COPY.duplicateName];
+        if (reason === 'fieldReserved') return [COPY.reservedName];
+        if (reason === 'fieldCount') return [COPY.tooManyFields];
+        if (reason === 'fieldValue') return [COPY.needFieldValue];
         if (reason === 'pin') return [COPY.allDigits, { count: String(opts.pinLength || 6) }];
         if (reason === 'passphrase') return [COPY.enterPassphrase];
         if (reason === 'url') return [COPY.website];
@@ -1068,6 +1113,20 @@
       scope.textContent = sites.join(', ');
       info.appendChild(scope);
     }
+    // Show, one secret more field at a time, after the PIN.
+    const secrets = (Array.isArray(login.extraFields) ? login.extraFields : []).filter((field) => field.secret && typeof field.name === 'string');
+    if (secrets.length) {
+      const shows = make('div', 'vault-extra-shows');
+      secrets.slice(0, MAX_EXTRA_FIELDS).forEach((field) => {
+        const button = make('button', 'vault-link');
+        button.type = 'button';
+        const name = field.name.length > MAX_SHOWN_NAME ? field.name.slice(0, MAX_SHOWN_NAME - 1) + '\u2026' : field.name;
+        say(button, COPY.showField, { name });
+        button.addEventListener('click', () => revealEntry('login', login.id, 'field', button, field.name));
+        shows.appendChild(button);
+      });
+      info.appendChild(shows);
+    }
     secretSlot(info, login.id);
     row.appendChild(info);
     const chips = make('div', 'vault-chips');
@@ -1075,6 +1134,10 @@
     const shared = Math.max(0, ...sites.map((site) => counts.get(hostOf(site)) || 0));
     if (shared > 1) chip(chips, COPY.sharedSite, { count: String(shared) }, 'warn');
     if (login.hasOneTimeCode) chip(chips, COPY.oneTimeCode, undefined, 'acc');
+    const extras = Array.isArray(login.extraFields) ? login.extraFields : [];
+    const roles = [];
+    extras.forEach((field) => { if (ROLE_COPY[field.role] && roles.indexOf(field.role) < 0) roles.push(field.role); });
+    roles.forEach((role) => chip(chips, COPY[ROLE_COPY[role]], undefined, 'acc'));
     if (sites.some((site) => /^http:\/\//i.test(site))) plainChip(chips, 'http');
     if (login.hiddenFromAgents) chip(chips, COPY.hiddenFromAgents, undefined, 'warn');
     if (login.group) plainChip(chips, login.group);
@@ -1202,21 +1265,25 @@
 
   // ---- Show a secret ------------------------------------------------------
 
-  function revealEntry(kind, id, field, opener) {
+  // name: a secret more field's name (field 'field'), shown before its
+  // value.
+  function revealEntry(kind, id, field, opener, name) {
     openPinModal({
       mode: 'reveal',
       opener,
       keep: true,
-      run: (pins) => client().reveal(id, kind, field, pins.current),
-      done: (result) => showSecret(id, result.value),
+      run: (pins) => (field === 'field'
+        ? client().reveal(id, kind, field, pins.current, name)
+        : client().reveal(id, kind, field, pins.current)),
+      done: (result) => showSecret(id, result.value, field === 'field' ? name : ''),
     });
   }
 
-  function showSecret(id, value) {
+  function showSecret(id, value, name) {
     hideSecret();
     const slot = state.secretSlots.get(id);
     if (!slot || typeof value !== 'string') return;
-    slot.textContent = value;
+    slot.textContent = name ? name + ': ' + value : value;
     slot.hidden = false;
     state.shown = { slot, timer: setTimeout(hideSecret, SHOW_MS) };
   }
@@ -1260,6 +1327,7 @@
     state.pinModal = null;
     state.confirm = null;
     state.loginEdit = null;
+    clearExtraRows();
     state.cardEdit = null;
     state.exportFlow = null;
     state.groupsEdit = null;
@@ -1498,6 +1566,195 @@
     }
   }
 
+  // ---- More fields --------------------------------------------------------
+
+  // Removes every more-field row, and the values typed in them.
+  function clearExtraRows() {
+    for (const row of state.loginExtras) {
+      if (row.value) row.value.value = '';
+      if (row.name) row.name.value = '';
+    }
+    state.loginExtras = [];
+    const list = el('credModalExtraList');
+    if (list) while (list.firstChild) list.removeChild(list.firstChild);
+  }
+
+  let extraRowCount = 0;
+
+  // One more field in the form. field: { name, role, secret, hasValue,
+  // value } from loginForm for a saved one; { role } for a new one.
+  function extraRow(field, saved) {
+    const list = el('credModalExtraList');
+    if (!list || !ROLE_COPY[field.role]) return null;
+    extraRowCount += 1;
+    const base = 'credModalExtra' + extraRowCount;
+    const row = {
+      role: field.role,
+      saved: !!saved,
+      original: saved ? field.name : '',
+      wasSecret: !!field.secret,
+      hadValue: !!field.hasValue,
+      // A plain saved value, to send it again only when it changed.
+      originalValue: saved && !field.secret && typeof field.value === 'string' ? field.value : null,
+      removed: false,
+      node: make('div', 'vault-extra-field'),
+      name: null,
+      value: null,
+      hide: null,
+    };
+    const head = make('div', 'vault-extra-head');
+    const kind = make('span', 'vault-extra-kind');
+    say(kind, COPY[ROLE_COPY[field.role]]);
+    head.appendChild(kind);
+    actionButton(head, 'fa-trash', COPY.removeField, () => removeExtraRow(row), 'delete');
+    row.node.appendChild(head);
+    // A security question and another field carry the name the person
+    // gives them; presets keep theirs.
+    if (field.role === 'answer' || field.role === 'other') {
+      const label = make('label');
+      label.setAttribute('for', base + 'Name');
+      say(label, field.role === 'answer' ? COPY.question : COPY.fieldName);
+      row.name = make('input', 'form-input');
+      row.name.type = 'text';
+      row.name.id = base + 'Name';
+      row.name.autocomplete = 'off';
+      row.name.spellcheck = false;
+      row.name.maxLength = 200;
+      row.name.value = saved ? field.name : '';
+      row.node.appendChild(label);
+      row.node.appendChild(row.name);
+    }
+    const valueLabel = make('label');
+    valueLabel.setAttribute('for', base + 'Value');
+    say(valueLabel, field.role === 'answer' ? COPY.answer : COPY.fieldValue);
+    row.node.appendChild(valueLabel);
+    const secret = SECRET_ROLES.indexOf(field.role) >= 0 || (saved ? !!field.secret : field.role === 'other' ? false : DEFAULT_SECRET_ROLES.indexOf(field.role) >= 0);
+    row.value = make('input', 'form-input');
+    row.value.id = base + 'Value';
+    row.value.autocomplete = 'off';
+    row.value.spellcheck = false;
+    row.value.maxLength = 2048;
+    if (field.role === 'birthdate') row.value.type = 'date';
+    else row.value.type = secret ? 'password' : 'text';
+    if (field.role === 'pin') row.value.inputMode = 'numeric';
+    // A secret value starts empty, and empty keeps it; a plain one is
+    // there to edit.
+    if (saved && !field.secret && typeof field.value === 'string') row.value.value = field.value;
+    if (row.value.type === 'password') {
+      const wrap = make('div', 'input-with-button');
+      wrap.appendChild(row.value);
+      const toggle = make('button', 'input-btn');
+      toggle.type = 'button';
+      toggle.setAttribute('aria-pressed', 'false');
+      sayAttr(toggle, 'aria-label', COPY.showPassword);
+      sayAttr(toggle, 'title', COPY.showPassword);
+      const glyph = make('i', 'fas fa-eye');
+      glyph.setAttribute('aria-hidden', 'true');
+      toggle.appendChild(glyph);
+      toggle.addEventListener('click', () => {
+        const shown = row.value.type === 'password';
+        row.value.type = shown ? 'text' : 'password';
+        toggle.setAttribute('aria-pressed', shown ? 'true' : 'false');
+        sayAttr(toggle, 'aria-label', shown ? COPY.hidePassword : COPY.showPassword);
+        sayAttr(toggle, 'title', shown ? COPY.hidePassword : COPY.showPassword);
+      });
+      wrap.appendChild(toggle);
+      row.node.appendChild(wrap);
+    } else {
+      row.node.appendChild(row.value);
+    }
+    if (saved && field.secret && field.hasValue) {
+      const keep = make('div', 'form-help');
+      say(keep, COPY.keepValue);
+      row.node.appendChild(keep);
+    }
+    if (field.role === 'other') {
+      const hide = make('label', 'credential-checkbox');
+      row.hide = make('input');
+      row.hide.type = 'checkbox';
+      row.hide.checked = saved ? !!field.secret : false;
+      row.hide.addEventListener('change', () => {
+        if (row.value.type !== 'date') row.value.type = row.hide.checked ? 'password' : 'text';
+      });
+      hide.appendChild(row.hide);
+      const text = make('span');
+      say(text, COPY.hideValue);
+      hide.appendChild(text);
+      row.node.appendChild(hide);
+    }
+    list.appendChild(row.node);
+    state.loginExtras.push(row);
+    return row;
+  }
+
+  function removeExtraRow(row) {
+    row.removed = true;
+    if (row.value) row.value.value = '';
+    if (row.node && row.node.parentNode) row.node.parentNode.removeChild(row.node);
+    if (!row.saved) state.loginExtras = state.loginExtras.filter((one) => one !== row);
+    const add = el('credModalAddField');
+    if (add) add.focus();
+  }
+
+  // Add field: a new row for the role chosen, then the menu reads "Add
+  // field" again.
+  function addExtraField() {
+    const select = el('credModalAddField');
+    const role = select ? select.value : '';
+    if (!role) return;
+    select.value = '';
+    syncSelect(select);
+    const row = extraRow({ role }, false);
+    const first = row && (row.name || row.value);
+    if (first) first.focus();
+  }
+
+  /**
+   * The changes the form's more fields make, as FsbVaultModel.applyLogin
+   * takes them: { fields, error (COPY to show) }. Only what changed: a
+   * saved field left as it was is not sent.
+   */
+  function extraChanges() {
+    const fields = [];
+    for (const row of state.loginExtras) {
+      if (row.removed) {
+        if (row.saved) fields.push({ remove: true, name: row.original });
+        continue;
+      }
+      const named = row.name ? row.name.value.trim() : '';
+      const typed = row.value ? row.value.value : '';
+      if ((row.role === 'answer' || row.role === 'other') && !named) return { error: COPY.needFieldName };
+      if (row.role === 'birthdate' && typed && !/^\d{4}-\d{2}-\d{2}$/.test(typed)) return { error: COPY.badBirthdate };
+      if (!row.saved) {
+        if (!typed.trim()) return { error: COPY.needFieldValue };
+        const change = { role: row.role, value: typed };
+        if (row.name) change.name = named;
+        if (row.hide) change.secret = row.hide.checked;
+        fields.push(change);
+        continue;
+      }
+      const change = { from: row.original, role: row.role };
+      let changed = false;
+      if (row.name && named !== row.original) {
+        change.name = named;
+        changed = true;
+      }
+      if (row.hide && row.hide.checked !== row.wasSecret) {
+        change.secret = row.hide.checked;
+        changed = true;
+      }
+      // An empty secret keeps what is saved; an emptied plain value
+      // removes the field.
+      const plainChanged = !row.wasSecret && row.originalValue !== null && typed !== row.originalValue;
+      if ((row.wasSecret && typed.trim()) || plainChanged || (!row.wasSecret && row.originalValue === null && typed.trim())) {
+        change.value = typed;
+        changed = true;
+      }
+      if (changed) fields.push(change);
+    }
+    return { fields };
+  }
+
   async function openLoginModal(id, opener) {
     let form = null;
     let modified;
@@ -1532,6 +1789,8 @@
     show(el('credModalOtpKeep'), !!form && form.hasOneTimeCode);
     show(el('credModalOtpRemoveRow'), !!form && form.hasOneTimeCode);
     openModal(el('credentialModal'), opener);
+    clearExtraRows();
+    if (form && Array.isArray(form.fields)) form.fields.forEach((field) => extraRow(field, true));
     state.loginEdit = form ? { id, modified, form } : null;
     const first = el(form ? 'credModalTitle' : 'credModalDomain');
     if (first) first.focus();
@@ -1557,18 +1816,27 @@
       showCopyError(errorNode, COPY.website);
       return;
     }
-    if (!edit && !entered.password) {
-      showCopyError(errorNode, COPY.enterPassword);
+    const extras = extraChanges();
+    if (extras.error) {
+      showCopyError(errorNode, extras.error);
+      return;
+    }
+    // A new login needs something to sign in with: a password, or a PIN,
+    // code key or another field instead.
+    if (!edit && !entered.password && !entered.username && !entered.otp.trim() && !extras.fields.length) {
+      showCopyError(errorNode, COPY.enterSomething);
       return;
     }
     const button = el('credentialModalSave');
     setBusy(button, true);
     let result;
     if (!edit) {
-      const login = { username: entered.username, password: entered.password, allowSubdomains: entered.allowSubdomains };
+      const login = { username: entered.username, allowSubdomains: entered.allowSubdomains };
+      if (entered.password) login.password = entered.password;
       if (entered.title.trim()) login.title = entered.title;
       if (entered.otp.trim()) login.otp = entered.otp;
       if (entered.notes) login.notes = entered.notes;
+      if (extras.fields.length) login.fields = extras.fields;
       result = await client().saveLogin(entered.url, login);
     } else {
       // Only what changed is sent; empty secret fields keep what is saved.
@@ -1582,10 +1850,14 @@
       if (entered.password) change.password = entered.password;
       if (entered.removeOtp) change.otp = '';
       else if (entered.otp.trim()) change.otp = entered.otp;
+      if (extras.fields.length) change.fields = extras.fields;
       result = await client().updateLogin(edit.id, change);
     }
     setValue('credModalPassword', '');
     setValue('credModalOtp', '');
+    for (const row of state.loginExtras) {
+      if (row.value && row.value.type === 'password') row.value.value = '';
+    }
     setBusy(button, false);
     if (!result || !result.ok) {
       showError(errorNode, result);
@@ -2457,6 +2729,7 @@
       filterItems();
     });
     on('credentialModalSave', 'click', () => saveLoginModal());
+    on('credModalAddField', 'change', () => addExtraField());
     on('toggleCredModalPassword', 'click', () => {
       const field = el('credModalPassword');
       setPasswordShown(!!field && field.type === 'password');

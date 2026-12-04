@@ -1,0 +1,326 @@
+'use strict';
+
+/**
+ * What fill_credential reads on a sign-in page before the vault is read
+ * (extension/content/login-fields.js, through actions.js scanLoginFields),
+ * and how each value then reaches the box the scan named
+ * (fillCredentialFields with a layout). The pages mirror the sign-ins in
+ * docs/vault-login-types.md: a PIN with the user name shown, customer
+ * number and PIN, identifier first, a security question, dates of birth,
+ * split code boxes, and labels in FSB's eight languages; and the steps FSB
+ * never fills (characters picked from a password, keypads, CAPTCHAs, login
+ * frames). Hostile pages: a GET form, a search box, unmasked split boxes,
+ * a form that changes between the scan and the fill.
+ *
+ * The real login-fields.js, actions.js (its vault slice) and dom-analysis.js
+ * inferElementPurpose run against tests/helpers/mini-dom.js.
+ *
+ * Run: node tests/vault-login-fields.test.js
+ */
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const { createDocument, makeEvent } = require('./helpers/mini-dom');
+
+const ROOT = path.join(__dirname, '..');
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
+const LOGIN_FIELDS = read('extension/content/login-fields.js');
+const ACTIONS = read('extension/content/actions.js');
+const DOM_ANALYSIS = read('extension/content/dom-analysis.js');
+
+let passed = 0;
+let failed = 0;
+function check(cond, msg) {
+  if (cond) {
+    passed += 1;
+    console.log('  PASS:', msg);
+  } else {
+    failed += 1;
+    console.error('  FAIL:', msg);
+  }
+}
+
+function between(source, start, end) {
+  const from = source.indexOf(start);
+  const to = source.indexOf(end, from);
+  if (from < 0 || to < 0) throw new Error('marker not found: ' + start + ' / ' + end);
+  return source.slice(from, to);
+}
+
+// dom-analysis.js's inferElementPurpose, as written, with the one helper it
+// calls.
+function inferElementPurposeSource() {
+  const start = DOM_ANALYSIS.indexOf('  function inferElementPurpose(element)');
+  let depth = 0;
+  let end = DOM_ANALYSIS.indexOf('{', start);
+  for (; end < DOM_ANALYSIS.length; end += 1) {
+    if (DOM_ANALYSIS[end] === '{') depth += 1;
+    else if (DOM_ANALYSIS[end] === '}') {
+      depth -= 1;
+      if (depth === 0) break;
+    }
+  }
+  return 'function getClassName(e) { return (e && e.getAttribute && e.getAttribute("class")) || ""; }\n'
+    + DOM_ANALYSIS.slice(start, end + 1) + '\nFSB.inferElementPurpose = inferElementPurpose;';
+}
+const INFER = inferElementPurposeSource();
+const VAULT_SLICE = between(ACTIONS, '  const OTP_FIELD_PATTERN', '  tools.fillPaymentFields = ');
+
+/** A page: html, origin and lang; returns { document, tools, FSB, scan(), fill() }. */
+function page(html, options) {
+  const opts = options || {};
+  const document = createDocument(html, { lang: opts.lang || 'en' });
+  // mini-dom reads simple selectors only; the fill without a scan asks for
+  // inputs that are not hidden, submit or button ones, which it filters too.
+  const select = document.querySelectorAll;
+  document.querySelectorAll = (selector) => select(String(selector).replace(/:not\(\[[^\]]*\]\)/g, ''))
+    .filter((node) => !/^(hidden|submit|button)$/i.test(node.getAttribute('type') || ''));
+  const ElementClass = Object.getPrototypeOf(document.createElement('input')).constructor;
+  const FSB = {};
+  const tools = {};
+  const context = {
+    window: { FSB, __FSB_SKIP_INIT__: false, location: { origin: opts.origin || 'https://bank.example' } },
+    document,
+    FSB,
+    tools,
+    console,
+    setTimeout,
+    HTMLInputElement: ElementClass,
+    HTMLTextAreaElement: class NotATextArea {},
+    Event: function Event(type, init) { return makeEvent(type, init); },
+  };
+  vm.runInNewContext(LOGIN_FIELDS, context, { filename: 'extension/content/login-fields.js' });
+  vm.runInNewContext(INFER, context, { filename: 'extension/content/dom-analysis.js' });
+  vm.runInNewContext(VAULT_SLICE, context, { filename: 'extension/content/actions.js' });
+  const origin = opts.origin || 'https://bank.example';
+  return {
+    document,
+    tools,
+    FSB,
+    scan: (params) => tools.scanLoginFields(Object.assign({ expectedOrigin: origin }, params || {})),
+    fill: (params) => tools.fillCredentialFields(Object.assign({ expectedOrigin: origin }, params || {})),
+    byId: (id) => document.getElementById(id),
+  };
+}
+
+const roles = (scan) => scan.fields.map((field) => field.role).join(',');
+
+async function scans() {
+  console.log('\n--- what the scan finds ---');
+  {
+    const p = page('<form><p>Signed in as ann@example.com</p><label for="p">PIN</label><input id="p" type="password" inputmode="numeric" maxlength="6"><button>Log in</button></form>');
+    const scan = await p.scan();
+    check(scan.success === true && scan.layout === 'pin#0' && scan.step === 'secret'
+        && scan.fields[0].secret === true && scan.fields[0].numeric === true && scan.fields[0].maxLength === 6 && scan.fields[0].masked === true,
+    'a PIN with the user name shown is one secret step: a masked, numeric PIN of 6');
+  }
+  {
+    const p = page('<form><label for="c">Customer number</label><input id="c"><label for="p">Online PIN</label><input id="p" type="password"><button>Log on</button></form>');
+    const scan = await p.scan();
+    check(roles(scan) === 'identifier,pin' && scan.step === 'combined', 'customer number and PIN');
+  }
+  {
+    const p = page('<form><label for="e">Email</label><input id="e" type="email" autocomplete="username"><input type="password" name="hiddenPassword" hidden><button>Next</button></form>');
+    const scan = await p.scan();
+    check(scan.layout === 'username#0' && scan.step === 'identifier', 'identifier first: the hidden password box is not a field, and the step is the identifier');
+  }
+  {
+    const p = page('<form><input type="email" value="ann@example.com" readonly><label for="pw">Password</label><input id="pw" type="password"><button>Sign in</button></form>');
+    const scan = await p.scan();
+    check(scan.layout === 'password#0' && scan.step === 'secret', 'the second step: a read-only user name is shown, not filled');
+  }
+  {
+    const p = page('<form><p>Signed in</p><label for="q">What was the name of your first school?\u202e\u200b</label><input id="q" type="text"><button>Continue</button></form>');
+    const scan = await p.scan();
+    check(roles(scan) === 'answer' && scan.fields[0].question === 'What was the name of your first school?',
+      'a security question, its text kept without bidi or zero-width marks');
+  }
+  {
+    const p = page('<form><label for="c">Customer number</label><input id="c"><label for="d">Date of birth</label><input id="d" placeholder="DD/MM/YYYY"><button>Log in</button></form>');
+    const scan = await p.scan();
+    check(roles(scan) === 'identifier,birthdate' && scan.fields[1].format === 'DD/MM/YYYY', 'a date of birth typed as DD/MM/YYYY');
+  }
+  {
+    const p = page('<form><label for="c">Customer number</label><input id="c"><label for="d">Date of birth</label><input id="d" type="date"><button>Log in</button></form>');
+    check((await p.scan()).fields[1].format === 'YYYY-MM-DD', 'a date box takes YYYY-MM-DD');
+  }
+  {
+    const p = page('<form><label for="c">Membership number</label><input id="c"><fieldset><legend>Date of birth</legend><select id="dd" name="day"><option>1</option></select><select id="mm" name="month"><option>Jan</option></select><select id="yy" name="year"><option>1980</option></select></fieldset><button>Log in</button></form>');
+    const scan = await p.scan();
+    check(roles(scan) === 'identifier,birthdate' && scan.fields[1].format === 'parts', 'a date of birth in day, month and year selects');
+  }
+  {
+    const p = page('<form><p>Enter characters from your memorable information</p><label for="a">Character 2</label><select id="a"><option>a</option></select><label for="b">Character 5</label><select id="b"></select><label for="c">Character 7</label><select id="c"></select></form>');
+    const scan = await p.scan();
+    check(scan.fields.length === 0 && scan.needsPerson.indexOf('partial_characters') >= 0, 'characters picked by position are the user\'s step, never filled');
+  }
+  {
+    const p = page('<form><label for="a">2nd character</label><input id="a" maxlength="1" type="password"><label for="b">5th character</label><input id="b" maxlength="1" type="password"><label for="c">8th character</label><input id="c" maxlength="1" type="password"><label for="d">Last character</label><input id="d" maxlength="1" type="password"></form>');
+    const scan = await p.scan();
+    check(scan.fields.length === 0 && scan.needsPerson.indexOf('partial_characters') >= 0, 'nor are single boxes for picked characters taken for split boxes');
+  }
+  {
+    const p = page('<form><p>Enter the code</p><div><input maxlength="1" autocomplete="one-time-code"><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"></div></form>');
+    const scan = await p.scan();
+    check(scan.layout === 'code#0' && scan.fields[0].split === 6 && scan.step === 'code', 'six one-character boxes are one code');
+  }
+  {
+    const p = page('<form><label for="z">Postcode</label><input id="z"><label for="n">Account number</label><input id="n"><button>Pay now</button></form>');
+    const scan = await p.scan();
+    check(scan.fields.length === 0, 'a checkout\'s postcode and account number are not a sign-in');
+  }
+  {
+    const p = page('<div><input type="password" readonly><div><button>3</button><button>7</button><button>1</button><button>0</button><button>9</button><button>2</button><button>8</button><button>4</button><button>6</button><button>5</button></div></div>');
+    const scan = await p.scan();
+    check(scan.fields.length === 0 && scan.needsPerson.indexOf('keypad') >= 0, 'a scrambled on-screen keypad over a read-only box is the user\'s step');
+  }
+  {
+    const p = page('<div><input type="password" readonly><div><button>1 ou 2</button><button>3 ou 4</button><button>5 ou 6</button><button>7 ou 8</button><button>9 ou 0</button></div></div>');
+    check((await p.scan()).needsPerson.indexOf('keypad') >= 0, 'so is a keypad with two digits a key');
+  }
+  {
+    const p = page('<div><p>Please verify you are human</p><iframe src="https://www.google.com/recaptcha/api2/anchor" title="reCAPTCHA"></iframe></div>');
+    check((await p.scan()).needsPerson.indexOf('captcha') >= 0, 'a CAPTCHA widget is the user\'s step');
+  }
+  {
+    const p = page('<div><iframe src="https://login.idp.example/sso/authorize" title="Sign in"></iframe></div>');
+    check((await p.scan()).needsPerson.indexOf('iframe_login') >= 0, 'a sign-in form in a frame is named, not filled');
+  }
+  {
+    const p = page('<div><h1>Log in with BankID</h1><p>Scan the QR code with the BankID app</p><img alt="QR code"></div>');
+    check((await p.scan()).needsPerson.indexOf('qr_code') >= 0, 'a QR sign-in is the user\'s step');
+  }
+  {
+    const p = page('<form><label for="s">Surname</label><input id="s"><label for="m">Membership number</label><input id="m"><button>Continue</button></form>');
+    const scan = await p.scan();
+    check(scan.layout === 'other#0,identifier#0' && scan.fields[0].label === 'Surname' && scan.step === 'identifier',
+      'a surname beside a membership number is another field, with its label for a saved field of that name');
+  }
+  {
+    const p = page('<form><input type="tel" placeholder="手机号"><input placeholder="验证码" name="sms" autocomplete="one-time-code"><button>登录</button></form>', { lang: 'zh-CN' });
+    const scan = await p.scan();
+    check(roles(scan) === 'username,code', 'a phone number beside an SMS code is the user name (验证码 alone is no CAPTCHA)');
+  }
+  {
+    const p = page('<form><label for="c">Customer number</label><input id="c" value="12345678"><label for="p">PIN</label><input id="p" type="password" value="4321"><button>Log on</button></form>');
+    const scan = await p.scan();
+    check(!/12345678|4321/.test(JSON.stringify(scan)), 'the scan reads no value');
+  }
+  {
+    const p = page('<form><label for="p">PIN</label><input id="p" type="password"></form>');
+    const scan = await p.tools.scanLoginFields({ expectedOrigin: 'https://evil.example' });
+    check(scan.success === false && scan.errorCode === 'page_changed', 'a scan meant for another origin is refused');
+  }
+
+  console.log('\n--- labels in FSB\'s languages ---');
+  const LOCALES = [
+    ['de', '<form><label for="k">Zugangsnummer</label><input id="k"><label for="p">PIN</label><input id="p" type="password"><button>Anmelden</button></form>', 'identifier,pin'],
+    ['es', '<form><label for="k">Número de cliente</label><input id="k"><label for="p">Clave</label><input id="p" type="password"><button>Entrar</button></form>', 'identifier,password'],
+    ['ja', '<form><label for="k">お客さま番号</label><input id="k"><label for="p">ログイン暗証番号</label><input id="p" type="password"><button>ログイン</button></form>', 'identifier,pin'],
+    ['ko', '<form><label for="k">고객번호</label><input id="k"><label for="p">비밀번호</label><input id="p" type="password"><button>로그인</button></form>', 'identifier,password'],
+    ['ru', '<form><label for="k">Номер клиента</label><input id="k"><label for="p">ПИН-код</label><input id="p" type="password"><button>Войти</button></form>', 'identifier,pin'],
+    ['zh-CN', '<form><label for="k">客户号</label><input id="k"><label for="p">密码</label><input id="p" type="password"><button>登录</button></form>', 'identifier,password'],
+    ['zh-TW', '<form><label for="k">客戶編號</label><input id="k"><label for="p">密碼</label><input id="p" type="password"><button>登入</button></form>', 'identifier,password'],
+    ['en', '<form><label for="k">Company ID</label><input id="k"><label for="u">Username</label><input id="u" name="username"><label for="p">Password</label><input id="p" type="password"><button>Sign in</button></form>', 'identifier,username,password'],
+  ];
+  for (const [lang, html, expected] of LOCALES) {
+    const p = page(html, { lang });
+    check(roles(await p.scan()) === expected, lang + ': ' + expected);
+  }
+}
+
+async function fills() {
+  console.log('\n--- each value into the box the scan named ---');
+  {
+    const p = page('<form><label for="c">Customer number</label><input id="c"><label for="p">PIN</label><input id="p" type="password" inputmode="numeric" maxlength="4"><button>Log on</button></form>');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [
+      { slot: 'identifier#0', value: '987654', report: 'identifier' },
+      { slot: 'pin#0', value: '4321', secret: true, report: 'pin' },
+    ] });
+    check(result.success === true && JSON.stringify(result.filled) === '["identifier","pin"]'
+        && p.byId('c').value === '987654' && p.byId('p').value === '4321', 'the customer number and the PIN go into their own boxes');
+  }
+  {
+    const p = page('<form><label for="c">Customer number</label><input id="c"><label for="p">PIN</label><input id="p" type="password"><button>Log on</button></form>');
+    const scan = await p.scan();
+    const extra = p.document.createElement('input');
+    extra.setAttribute('type', 'password');
+    p.byId('c').parentNode.appendChild(extra);
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'pin#0', value: '4321', secret: true }] });
+    check(result.success === false && result.errorCode === 'page_changed' && result.reason === 'fields_changed' && p.byId('p').value === '',
+      'a form that changed since the scan gets nothing');
+  }
+  {
+    const p = page('<form method="get"><label for="p">PIN</label><input id="p" type="password"><button>Log in</button></form>');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'pin#0', value: '4321', secret: true, report: 'pin' }] });
+    check(result.success === false && JSON.stringify(result.unfilled) === '["pin"]' && p.byId('p').value === '',
+      'a secret never goes into a form that sends by GET');
+  }
+  {
+    const p = page('<form><input type="search" placeholder="PIN"><button>Search</button></form>');
+    check((await p.scan()).fields.length === 0, 'a search box labelled PIN is not a PIN');
+  }
+  {
+    const p = page('<form><p>Enter your PIN</p><div><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"></div><button>Go</button></form>');
+    const scan = await p.scan();
+    const pin = scan.fields.find((field) => field.role === 'pin');
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: pin.slot, value: '4321', secret: true, report: 'pin' }] });
+    check(pin && pin.split === 4 && pin.masked !== true && result.success === false && JSON.stringify(result.unfilled) === '["pin"]',
+      'a PIN never goes digit by digit into boxes that show it');
+  }
+  {
+    const p = page('<form><p>Enter your PIN</p><div><input maxlength="1" type="password"><input maxlength="1" type="password"><input maxlength="1" type="password"><input maxlength="1" type="password"></div><button>Go</button></form>');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'pin#0', value: '4321', secret: true, report: 'pin' }] });
+    const boxes = p.document.querySelectorAll('input').map((box) => box.value).join('');
+    check(result.success === true && boxes === '4321', 'into masked boxes it does');
+  }
+  {
+    const p = page('<form><p>Steam Guard code</p><input autocomplete="one-time-code" type="text"></form>');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'code#0', value: 'K7BXQ', secret: true, report: 'one-time-code' }] });
+    check(result.success === true && p.document.querySelector('input').value === 'K7BXQ', 'a Steam Guard code fills a text box');
+  }
+  {
+    const p = page('<form><p>Code</p><input autocomplete="one-time-code" type="number"></form>');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'code#0', value: 'K7BXQ', secret: true, report: 'one-time-code' }] });
+    check(result.success === false && p.document.querySelector('input').value === '', 'but never a number box');
+  }
+  {
+    const p = page('<form><p>Steam</p><input autocomplete="one-time-code" type="text"></form>');
+    const legacy = await p.tools.fillCredentialFields({ oneTimeCode: 'K7BXQ', expectedOrigin: 'https://bank.example' });
+    check(legacy.success === true && p.document.querySelector('input').value === 'K7BXQ', 'and the fill without a scan takes a Steam code too');
+  }
+  {
+    const p = page('<form><label for="c">Membership number</label><input id="c"><fieldset><legend>Date of birth</legend>'
+      + '<select id="dd" name="day"><option value="">Day</option><option value="6">6</option><option value="7">7</option></select>'
+      + '<select id="mm" name="month"><option value="">Month</option><option value="a">April</option><option value="m">May</option></select>'
+      + '<select id="yy" name="year"><option value="">Year</option><option value="1979">1979</option><option value="1980">1980</option></select>'
+      + '</fieldset><button>Log in</button></form>');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [
+      { slot: 'birthdate#0', value: '1980-05-07', secret: true, report: 'birthdate', parts: { day: '07', month: '05', year: '1980' } },
+    ] });
+    check(result.success === true && p.byId('dd').value === '7' && p.byId('mm').value === 'm' && p.byId('yy').value === '1980',
+      'a date of birth fills day, month (by its name) and year selects');
+  }
+  {
+    const p = page('<form><label for="p">PIN</label><input id="p" type="password"><label for="p2">Confirm PIN</label><input id="p2" type="password"></form>');
+    const scan = await p.scan();
+    check(scan.fields.every((field) => field.role !== 'pin' || field.ambiguous === true), 'two PIN boxes are a guess, so neither is filled');
+  }
+}
+
+(async () => {
+  await scans();
+  await fills();
+  console.log(`\nvault-login-fields: ${passed} passed, ${failed} failed`);
+  if (failed) process.exit(1);
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

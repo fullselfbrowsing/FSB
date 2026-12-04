@@ -75,6 +75,13 @@ const SETTING_NEXT_ACTION_FALLBACK =
 const VAULT_ERROR_CODE = /^(vault_[a-z_]+|credential_[a-z_]+|payments?_[a-z_]+|card_[a-z_]+|multiple_credentials|page_changed|merchant_changed|invalid_request|fill_failed)$/;
 // Added to the next action of every vault code, here and in
 // multipleCredentialsResult (tools/vault.ts).
+// Steps of a sign-in only the user can take, as fill_credential names them
+// in needsPerson (docs/vault-login-types.md).
+const NEEDS_PERSON_STEPS = new Set([
+  'partial_characters', 'keypad', 'backup_code', 'grid_card', 'captcha', 'qr_code',
+  'push_approval', 'card_reader', 'passkey', 'iframe_login', 'shadow_login',
+]);
+
 export const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text.';
 
 // What FSB 0.9.95's vault tools answered without a code. A newer server
@@ -634,12 +641,42 @@ function buildLayeredDetail(
       };
     case 'page_changed':
     case 'merchant_changed':
+      // fill_credential reads the sign-in page first; its form redrew
+      // before the fill.
+      if (fsbResult?.reason === 'fields_changed') {
+        return {
+          detected: LAYER_LABELS.vaultFill,
+          why: errorMsg || 'The sign-in fields on the page changed before the fill; nothing was filled.',
+          nextAction: 'Wait for the page to settle, check it with read_page, then call fill_credential again.',
+        };
+      }
       return {
         detected: LAYER_LABELS.vaultFill,
         why: errorMsg || 'The tab moved to another site before the fill; nothing was filled.',
         nextAction: 'Check the page with read_page. Call the tool again only if the tab is on the site the user meant.',
       };
     case 'fill_failed':
+      if (fsbResult?.reason === 'no_login_fields') {
+        return {
+          detected: LAYER_LABELS.vaultFill,
+          why: errorMsg || 'No sign-in fields were found on this page; nothing was filled.',
+          nextAction: 'Check the page with read_page. Go to the sign-in page, or open its sign-in form, then call fill_credential again.',
+        };
+      }
+      if (fsbResult?.reason === 'needs_person') {
+        return {
+          detected: LAYER_LABELS.vaultFill,
+          why: errorMsg || 'This sign-in step needs the user; nothing was filled.',
+          nextAction: 'Do not retry. Tell the user what the page asks for (needsPerson below: characters picked from a password, an on-screen keypad, a CAPTCHA, a QR code, an app approval, a card reader or a passkey) and let them do that step on the page, then continue.',
+        };
+      }
+      if (fsbResult?.reason === 'nothing_to_fill') {
+        return {
+          detected: LAYER_LABELS.vaultFill,
+          why: errorMsg || 'The saved login holds nothing this page asks for; nothing was filled.',
+          nextAction: 'See unfilled below. A code sent by SMS or email comes from the user or their inbox; anything else the user can add to the login on FSB\'s Vault page.',
+        };
+      }
       return {
         detected: LAYER_LABELS.vaultFill,
         why: errorMsg || 'FSB could not fill the page.',
@@ -748,6 +785,16 @@ export function mapFSBError(
   if (vaultCode) {
     const tail: Record<string, unknown> = { errorCode: errorKey };
     if (typeof fsbResult?.reason === 'string') tail.reason = fsbResult.reason;
+    // What a sign-in page asks of the user, and what stayed empty: names
+    // of steps and fields, never values.
+    const needsPerson = fsbResult?.needsPerson;
+    if (Array.isArray(needsPerson)) {
+      const steps = needsPerson.filter((item) => typeof item === 'string' && NEEDS_PERSON_STEPS.has(item));
+      if (steps.length) tail.needsPerson = steps;
+    }
+    const unfilled = fsbResult?.unfilled;
+    if (Array.isArray(unfilled) && unfilled.length) tail.unfilled = unfilled.filter((item) => typeof item === 'string').slice(0, 12);
+    if (typeof fsbResult?.step === 'string') tail.step = fsbResult.step;
     text = `${text}\n\n${JSON.stringify(tail)}`;
   }
 

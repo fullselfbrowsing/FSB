@@ -5544,5 +5544,146 @@
   },
   "toolbar_opens_control_panel": {
     "message": "點按瀏覽器工具列中的 FSB，即可開啟控制面板。"
+  },
+  "panel_a3f7f563d1": {
+    "message": "更多欄位"
+  },
+  "panel_d68d486841": {
+    "message": "適用於除了密碼還要求其他資訊的網站：PIN 碼、客戶編號、記憶詞或安全問題。"
+  },
+  "panel_5f42d901b6": {
+    "message": "新增欄位"
+  },
+  "panel_709e58acb6": {
+    "message": "PIN 碼"
+  },
+  "panel_91cf6a48ed": {
+    "message": "客戶編號或帳號"
+  },
+  "panel_4195447a42": {
+    "message": "記憶詞"
+  },
+  "panel_2a287e5f21": {
+    "message": "安全問題"
+  },
+  "panel_eb4c4e2391": {
+    "message": "出生日期"
+  },
+  "panel_0a4387d25c": {
+    "message": "郵遞區號"
+  },
+  "panel_f97e9da0e3": {
+    "message": "其他"
+  },
+  "panel_289aff12b0": {
+    "message": "問題"
+  },
+  "panel_b2a3aa6027": {
+    "message": "答案"
+  },
+  "panel_2f5574bc5e": {
+    "message": "欄位名稱"
+  },
+  "panel_8e37953d23": {
+    "message": "值"
+  },
+  "panel_7b3cbb646a": {
+    "message": "隱藏此值"
+  },
+  "panel_7afbf56864": {
+    "message": "移除欄位"
+  },
+  "panel_3943ab1388": {
+    "message": "留空以保留已儲存的值"
+  },
+  "panel_4a1b1fb181": {
+    "message": "顯示 $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "請輸入密碼或其他欄位"
+  },
+  "panel_7f70a385ba": {
+    "message": "請為此欄位命名"
+  },
+  "panel_72ff285e1f": {
+    "message": "請為每個新欄位輸入值"
+  },
+  "panel_a3524b0931": {
+    "message": "已有欄位使用此名稱"
+  },
+  "panel_452e5ea021": {
+    "message": "此名稱保留給 KeePass 自身的欄位"
+  },
+  "panel_613cc30473": {
+    "message": "每個登入最多可有 20 個額外欄位"
+  },
+  "panel_34c8e37f50": {
+    "message": "請輸入出生日期"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "其餘內容由 FSB 從你的 FSB 保險庫填入。"
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "加入此登入"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "此網站的 PIN 碼"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "客戶編號或帳號"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "記憶詞"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "答案"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "出生日期"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "郵遞區號"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "此網站的問題："
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "顯示輸入內容"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "隱藏輸入內容"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN 碼"
+  },
+  "entry_vault_chip_id": {
+    "message": "編號"
+  },
+  "entry_vault_chip_word": {
+    "message": "記憶詞"
+  },
+  "entry_vault_chip_answer": {
+    "message": "答案"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "出生日期"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "郵遞區號"
+  },
+  "entry_vault_chip_field": {
+    "message": "欄位"
+  },
+  "entry_vault_no_fields": {
+    "message": "未填入 · 這裡沒有登入欄位"
+  },
+  "entry_vault_needs_you": {
+    "message": "未填入 · 這一步需要你操作"
   }
 }

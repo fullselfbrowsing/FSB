@@ -974,7 +974,17 @@
       const names = Object.prototype.hasOwnProperty.call(FILL_SECRET_PARAMS, message.tool) ? FILL_SECRET_PARAMS[message.tool] : null;
       const params = message.params;
       if (!names || !params || typeof params !== 'object') return;
-      note(tabId, names.map((name) => params[name]), params.expectedOrigin);
+      const values = names.map((name) => params[name]);
+      // A login's more fields: each one marked secret (a PIN, a memorable
+      // word, an answer, a protected field), as it is typed. A date typed
+      // in parts (day, month and year boxes) is not noted part by part: a
+      // year alone would hide every "1980" on the tab.
+      if (message.tool === 'fillCredentialFields' && Array.isArray(params.fields)) {
+        for (const field of params.fields) {
+          if (field && typeof field === 'object' && field.secret === true) values.push(field.value);
+        }
+      }
+      note(tabId, values, params.expectedOrigin);
     }
 
     function forgetTab(tabId) {

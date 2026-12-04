@@ -5544,5 +5544,146 @@
   },
   "toolbar_opens_control_panel": {
     "message": "Нажмите на FSB на панели инструментов браузера, чтобы открыть панель управления."
+  },
+  "panel_a3f7f563d1": {
+    "message": "Дополнительные поля"
+  },
+  "panel_d68d486841": {
+    "message": "Для сайтов, которые просят не только пароль: ПИН-код, номер клиента, кодовое слово или контрольный вопрос."
+  },
+  "panel_5f42d901b6": {
+    "message": "Добавить поле"
+  },
+  "panel_709e58acb6": {
+    "message": "ПИН-код"
+  },
+  "panel_91cf6a48ed": {
+    "message": "Номер клиента или счёта"
+  },
+  "panel_4195447a42": {
+    "message": "Кодовое слово"
+  },
+  "panel_2a287e5f21": {
+    "message": "Контрольный вопрос"
+  },
+  "panel_eb4c4e2391": {
+    "message": "Дата рождения"
+  },
+  "panel_0a4387d25c": {
+    "message": "Почтовый индекс"
+  },
+  "panel_f97e9da0e3": {
+    "message": "Другое"
+  },
+  "panel_289aff12b0": {
+    "message": "Вопрос"
+  },
+  "panel_b2a3aa6027": {
+    "message": "Ответ"
+  },
+  "panel_2f5574bc5e": {
+    "message": "Название поля"
+  },
+  "panel_8e37953d23": {
+    "message": "Значение"
+  },
+  "panel_7b3cbb646a": {
+    "message": "Скрывать это значение"
+  },
+  "panel_7afbf56864": {
+    "message": "Удалить поле"
+  },
+  "panel_3943ab1388": {
+    "message": "Оставьте пустым, чтобы сохранить прежнее значение"
+  },
+  "panel_4a1b1fb181": {
+    "message": "Показать: $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "Введите пароль или другое поле"
+  },
+  "panel_7f70a385ba": {
+    "message": "Дайте полю название"
+  },
+  "panel_72ff285e1f": {
+    "message": "Введите значение для каждого нового поля"
+  },
+  "panel_a3524b0931": {
+    "message": "Поле с таким названием уже есть"
+  },
+  "panel_452e5ea021": {
+    "message": "Это название занято собственными полями KeePass"
+  },
+  "panel_613cc30473": {
+    "message": "У входа может быть не больше 20 дополнительных полей"
+  },
+  "panel_34c8e37f50": {
+    "message": "Введите дату рождения"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "Остальное FSB заполнит из хранилища FSB."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "Добавить к этому входу"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "ПИН-код этого сайта"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "Номер клиента или счёта"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "Кодовое слово"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "Ответ"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "Дата рождения"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "Почтовый индекс"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "Вопрос сайта:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "Показать введённое"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "Скрыть введённое"
+  },
+  "entry_vault_chip_pin": {
+    "message": "ПИН-код"
+  },
+  "entry_vault_chip_id": {
+    "message": "Номер"
+  },
+  "entry_vault_chip_word": {
+    "message": "Слово"
+  },
+  "entry_vault_chip_answer": {
+    "message": "Ответ"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "Дата рождения"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "Индекс"
+  },
+  "entry_vault_chip_field": {
+    "message": "Поле"
+  },
+  "entry_vault_no_fields": {
+    "message": "Не заполнено · здесь нет полей входа"
+  },
+  "entry_vault_needs_you": {
+    "message": "Не заполнено · этот шаг за вами"
   }
 }

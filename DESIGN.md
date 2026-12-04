@@ -253,7 +253,7 @@ FSB has no component library. The design tool's prototyping kit lives in `design
 - [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens while FSB runs MCP-only
 - [onboarding](design-system/surfaces/onboarding.md)
 - [overlays](design-system/surfaces/overlays.md)
-- [vault](design-system/surfaces/vault.md)
+- [vault](design-system/surfaces/vault.md); its sheet asks for the fields a sign-in page shows, and only those a saved login lacks ([decision 0030](design-system/decisions/0030-login-fields-beyond-the-password.md))
 
 ## Overlays
 
@@ -273,7 +273,7 @@ Detail: `@design-system/surfaces/overlays.md`.
 - **Contrast:** WCAG AA in both themes of each palette.
 - **Colour** is never the only signal.
 - **Keyboard:** every action is reachable.
-- **Secrets:** never show a secret value, with one exception: Show on the Vault page asks for the PIN again, then shows one saved value as text for about 10 seconds, never in an attribute and never copied to the clipboard ([decision 0020](design-system/decisions/0020-vault-page-show-after-pin.md)). Never collect secret input in page DOM or a shadow root ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)).
+- **Secrets:** never show a secret value, with one exception: Show on the Vault page asks for the PIN again, then shows one saved value (a password, or a login's secret field such as a site PIN) as text for about 10 seconds, never in an attribute and never copied to the clipboard ([decision 0020](design-system/decisions/0020-vault-page-show-after-pin.md)). Never collect secret input in page DOM or a shadow root ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)).
 
 Rules: `@design-system/foundations/accessibility.md`.
 

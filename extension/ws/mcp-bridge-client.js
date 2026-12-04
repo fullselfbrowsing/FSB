@@ -1686,7 +1686,8 @@ class MCPBridgeClient {
     if (message.action === 'executeAction') message._fsbDeadlineAt = deliveryDeadline;
     const isAction = message.action === 'executeAction';
     const isSheet = isAction && ['fillsheet', 'readsheet', 'fill_sheet', 'read_sheet'].includes(message.tool);
-    const isMutation = isAction && !['readsheet', 'read_sheet'].includes(message.tool);
+    // scanLoginFields (the vault reading a sign-in page) changes nothing.
+    const isMutation = isAction && !['readsheet', 'read_sheet', 'scanLoginFields'].includes(message.tool);
     let dispatched = false;
     let settled = false;
     let timer;

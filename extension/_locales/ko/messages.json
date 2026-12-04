@@ -5544,5 +5544,146 @@
   },
   "toolbar_opens_control_panel": {
     "message": "브라우저 도구 모음에서 FSB를 클릭하면 제어판이 열립니다."
+  },
+  "panel_a3f7f563d1": {
+    "message": "추가 항목"
+  },
+  "panel_d68d486841": {
+    "message": "비밀번호 외에 더 묻는 사이트용: PIN 번호, 고객 번호, 기억 단어, 보안 질문 등."
+  },
+  "panel_5f42d901b6": {
+    "message": "항목 추가"
+  },
+  "panel_709e58acb6": {
+    "message": "PIN 번호"
+  },
+  "panel_91cf6a48ed": {
+    "message": "고객 번호 또는 계좌 번호"
+  },
+  "panel_4195447a42": {
+    "message": "기억 단어"
+  },
+  "panel_2a287e5f21": {
+    "message": "보안 질문"
+  },
+  "panel_eb4c4e2391": {
+    "message": "생년월일"
+  },
+  "panel_0a4387d25c": {
+    "message": "우편번호"
+  },
+  "panel_f97e9da0e3": {
+    "message": "기타"
+  },
+  "panel_289aff12b0": {
+    "message": "질문"
+  },
+  "panel_b2a3aa6027": {
+    "message": "답변"
+  },
+  "panel_2f5574bc5e": {
+    "message": "항목 이름"
+  },
+  "panel_8e37953d23": {
+    "message": "값"
+  },
+  "panel_7b3cbb646a": {
+    "message": "이 값 숨기기"
+  },
+  "panel_7afbf56864": {
+    "message": "항목 삭제"
+  },
+  "panel_3943ab1388": {
+    "message": "저장된 값을 유지하려면 비워 두세요"
+  },
+  "panel_4a1b1fb181": {
+    "message": "$NAME$ 표시",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "비밀번호나 다른 항목을 입력하세요"
+  },
+  "panel_7f70a385ba": {
+    "message": "이 항목의 이름을 입력하세요"
+  },
+  "panel_72ff285e1f": {
+    "message": "새 항목마다 값을 입력하세요"
+  },
+  "panel_a3524b0931": {
+    "message": "같은 이름의 항목이 이미 있습니다"
+  },
+  "panel_452e5ea021": {
+    "message": "이 이름은 KeePass 기본 항목용입니다"
+  },
+  "panel_613cc30473": {
+    "message": "로그인 하나에 추가 항목은 최대 20개입니다"
+  },
+  "panel_34c8e37f50": {
+    "message": "생년월일을 입력하세요"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "나머지는 FSB가 FSB 보관함에서 입력합니다."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "이 로그인에 추가"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "이 사이트의 PIN 번호"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "고객 번호 또는 계좌 번호"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "기억 단어"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "답변"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "생년월일"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "우편번호"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "이 사이트의 질문:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "입력한 내용 표시"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "입력한 내용 숨기기"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN 번호"
+  },
+  "entry_vault_chip_id": {
+    "message": "번호"
+  },
+  "entry_vault_chip_word": {
+    "message": "단어"
+  },
+  "entry_vault_chip_answer": {
+    "message": "답변"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "생년월일"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "우편번호"
+  },
+  "entry_vault_chip_field": {
+    "message": "항목"
+  },
+  "entry_vault_no_fields": {
+    "message": "입력 안 함 · 로그인 항목 없음"
+  },
+  "entry_vault_needs_you": {
+    "message": "입력 안 함 · 이 단계는 직접 해야 함"
   }
 }

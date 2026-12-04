@@ -87,6 +87,14 @@
     if (field === 'cc-exp' || field === 'cc-exp-month' || field === 'cc-exp-year') return ov('entry_vault_chip_expiry', 'Expiry');
     if (field === 'cc-csc') return ov('entry_vault_chip_cvc', 'CVC');
     if (field === 'cc-name') return ov('entry_vault_chip_name', 'Name');
+    // A login's more fields (docs/vault-login-types.md).
+    if (field === 'pin') return ov('entry_vault_chip_pin', 'PIN');
+    if (field === 'identifier') return ov('entry_vault_chip_id', 'ID');
+    if (field === 'memorable') return ov('entry_vault_chip_word', 'Word');
+    if (field === 'answer') return ov('entry_vault_chip_answer', 'Answer');
+    if (field === 'birthdate') return ov('entry_vault_chip_birthdate', 'Birth date');
+    if (field === 'postcode') return ov('entry_vault_chip_postcode', 'Postcode');
+    if (field === 'field') return ov('entry_vault_chip_field', 'Field');
     return '';
   }
 
@@ -134,6 +142,10 @@
         return { mode: 'text', tone: 'guard', text: ov('entry_vault_payments_off', 'Not filled · saved cards are off'), exitAfter: EXIT_AFTER.guard };
       case 'no_cards':
         return { mode: 'text', tone: 'guard', text: ov('entry_vault_no_cards', 'Not filled · no cards saved'), exitAfter: EXIT_AFTER.guard };
+      case 'no_fields':
+        return { mode: 'text', tone: 'guard', text: ov('entry_vault_no_fields', 'Not filled · no sign-in fields here'), exitAfter: EXIT_AFTER.guard };
+      case 'needs_you':
+        return { mode: 'text', tone: 'guard', text: ov('entry_vault_needs_you', 'Not filled · this step needs you'), exitAfter: EXIT_AFTER.guard };
       case 'vault_locked':
         return { mode: 'vault', tone: 'guard', noTrack: true, text: ov('entry_vault_locked_vault', 'Your FSB vault is locked'), who: ov('entry_vault_unlock_in_fsb', 'unlock it in FSB'), exitAfter: EXIT_AFTER.guard };
       case 'vault_error':

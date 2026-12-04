@@ -10,6 +10,21 @@
  *   subdomains); FSB_LegacyKey: the storage key a converted login had in
  *   FSB's earlier vault.
  *
+ * More fields (docs/vault-login-types.md): what a sign-in asks for beyond a
+ * user name and password, each a KeePass string field with a role:
+ *   identifier (a customer, account or company number), pin, memorable (a
+ *   memorable word), answer (a security question's answer, named by the
+ *   question), birthdate (YYYY-MM-DD), postcode, other.
+ *   Presets take fixed English names ("PIN", "Customer number", "Memorable
+ *   word", "Date of birth", "Postcode"); entry custom data FSB_Fields =
+ *   {"v":1,"fields":[{"name","role"}]} records each field's role. A field
+ *   it does not name (one another app wrote, "KPH: PIN" from
+ *   KeePassXC-Browser) gets the role its name suggests (roleFromName).
+ *   PINs, memorable words and answers are always protected. Names KeePass,
+ *   one-time codes, cards and KeePassXC use are never taken
+ *   (isReservedName), so a field can never add a website or turn a login
+ *   into a card.
+ *
  * Cards use the names proposed for KeePassXC's card layout (issue #8228):
  *   entry custom data KPEX_LayoutType=CreditCard;
  *   CardNumber (protected), CardHolderName, Expiry as MM/YYYY, CVV
@@ -39,8 +54,10 @@
  * digits, or left empty, so a number kept there does not leak.
  *
  * What FSB's own Vault page reads to edit an entry: loginForm and
- * cardForm. They add notes and billing details, for that page only, and
- * still never hold a password, one-time-code key, card number, CVV or PIN.
+ * cardForm. They add notes, billing details and the names and roles of a
+ * login's more fields (with values only for fields that are not secret),
+ * for that page only, and still never hold a password, one-time-code key,
+ * card number, CVV, PIN, memorable word or answer.
  *
  * Which entries agents may use: everything outside the Recycle Bin that is
  * not marked BrowserHideEntry, and (inDeniedGroup) not in a group the
@@ -643,7 +660,7 @@
   function normalizeName(text) {
     return String(text || '')
       .normalize('NFKD')
-      .replace(/[̀-ͯ]/g, '')
+      .replace(/[\u0300-\u036f]/g, '')
       .normalize('NFKC')
       .toLowerCase()
       .replace(/^\s*kph:\s*/, '')

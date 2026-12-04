@@ -5915,6 +5915,11 @@ const tools = {
   // by the user in FSB's sheet, sent by the background; any of them may be
   // empty. One-time codes go into autocomplete="one-time-code" inputs or
   // OTP-looking fields, including split one-digit boxes.
+  // With layout (from scanLoginFields) and fields: [{ slot, value, secret,
+  // report, parts }], each value goes into the slot the scan named
+  // (content/login-fields.js), and only if the page still shows the same
+  // fields: PINs, customer numbers, memorable words, answers, dates of
+  // birth and postcodes as well as the user name, password and code.
   // Returns: { success, filled, fieldsFound } or { success: false, error }.
   // =========================================================================
   const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|passcode|login.?code|sign.?in.?code)([^a-z]|$)/i;
@@ -5927,6 +5932,13 @@ const tools = {
     const expected = params && typeof params.expectedOrigin === 'string' ? params.expectedOrigin : '';
     if (expected && expected === window.location.origin) return null;
     return { success: false, errorCode, error: 'The page changed before the fill; nothing was filled' };
+  }
+
+  // A one-time code: 4 to 10 digits, or Steam Guard's five characters.
+  const STEAM_CODE = /^[23456789BCDFGHJKMNPQRTVWXY]{5}$/;
+  function oneTimeCodeOf(value) {
+    const text = String(value || '');
+    return /^\d{4,10}$/.test(text) || STEAM_CODE.test(text) ? text : '';
   }
 
   function credentialSetValue(element, value) {
@@ -5987,7 +5999,8 @@ const tools = {
     if (refusal) return refusal;
     const username = params && params.username ? String(params.username) : '';
     const password = params && params.password ? String(params.password) : '';
-    const oneTimeCode = params && /^\d{4,10}$/.test(String(params.oneTimeCode || '')) ? String(params.oneTimeCode) : '';
+    if (params && typeof params.layout === 'string' && FSB.loginFields) return fillLoginSlots(params);
+    const oneTimeCode = oneTimeCodeOf(params && params.oneTimeCode);
     if (!username && !password && !oneTimeCode) {
       return { success: false, error: 'No credentials provided' };
     }
@@ -6034,7 +6047,10 @@ const tools = {
     let splitCode = null;
     if (oneTimeCode && !codeField && !passwordField) {
       splitCode = findSplitCodeInputs(inputs, oneTimeCode.length);
+      // Steam's letters never go into number boxes.
+      if (splitCode && /\D/.test(oneTimeCode) && splitCode.some((input) => (input.getAttribute('type') || '').toLowerCase() === 'number')) splitCode = null;
     }
+    if (codeField && /\D/.test(oneTimeCode) && (codeField.getAttribute('type') || '').toLowerCase() === 'number') codeField = null;
     if (oneTimeCode && codeField) {
       credentialSetValue(codeField, oneTimeCode);
       filled.push('one-time-code');
@@ -6057,6 +6073,156 @@ const tools = {
         password: !!passwordField,
         oneTimeCode: !!(codeField || splitCode)
       }
+    };
+  };
+
+  // ---- Sign-in fields by slot (content/login-fields.js) ---------------------
+
+  function loginFieldDeps() {
+    return {
+      inferPurpose: (element) => (typeof FSB.inferElementPurpose === 'function' ? FSB.inferElementPurpose(element) : null),
+      isOneTimeCode: isOneTimeCodeInput,
+    };
+  }
+
+  function controlType(element) {
+    return (element.getAttribute('type') || '').toLowerCase();
+  }
+
+  function isLocked(element) {
+    const has = (name) => typeof element.hasAttribute === 'function' && element.hasAttribute(name);
+    return element.disabled === true || element.readOnly === true || has('disabled') || has('readonly');
+  }
+
+  // Where a secret may be typed: an enabled, writable text, number or
+  // password box, never a search box, never in a form that sends by GET.
+  function secretTargetOk(element) {
+    if (!element || String(element.tagName || '').toLowerCase() !== 'input') return false;
+    if (FSB.loginFields.SECRET_TYPES.indexOf(controlType(element)) < 0) return false;
+    if (isLocked(element)) return false;
+    const form = typeof element.closest === 'function' ? element.closest('form') : null;
+    if (form && String(form.getAttribute('method') || '').toLowerCase() === 'get') return false;
+    if (String(element.getAttribute('role') || '').toLowerCase() === 'searchbox') return false;
+    return true;
+  }
+
+  function fitsType(element, value) {
+    return controlType(element) !== 'number' || /^\d+$/.test(value);
+  }
+
+  function setSelectValue(select, value) {
+    select.focus();
+    select.value = value;
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return select.value === value;
+  }
+
+  // A day, month or year into a select (by value, number or month name) or
+  // a box.
+  function setDatePart(element, value, part) {
+    if (String(element.tagName || '').toLowerCase() !== 'select') {
+      return !isLocked(element) && credentialSetValue(element, value);
+    }
+    let options = [];
+    try { options = Array.from(element.querySelectorAll('option')); } catch (e) { options = []; }
+    const wanted = String(value);
+    const number = Number(wanted);
+    const label = (option) => String(option.textContent || '').trim();
+    let match = options.find((option) => option.value === wanted)
+      || options.find((option) => option.value !== '' && Number(option.value) === number)
+      || options.find((option) => label(option) === wanted)
+      || options.find((option) => label(option) !== '' && Number(label(option)) === number);
+    if (!match && part === 'month' && number >= 1 && number <= 12) {
+      const lang = (document.documentElement && document.documentElement.getAttribute('lang')) || undefined;
+      const names = [];
+      for (const style of ['long', 'short']) {
+        try {
+          names.push(new Intl.DateTimeFormat(lang, { month: style, timeZone: 'UTC' })
+            .format(new Date(Date.UTC(2000, number - 1, 15))).toLowerCase().replace(/\.$/, ''));
+        } catch (e) { /* no such locale */ }
+      }
+      match = options.find((option) => names.indexOf(label(option).toLowerCase().replace(/\.$/, '')) >= 0);
+    }
+    return !!match && setSelectValue(element, match.value);
+  }
+
+  function fillLoginSlots(params) {
+    const sorted = FSB.loginFields.classify(document, loginFieldDeps());
+    if (sorted.layout !== params.layout) {
+      return { success: false, errorCode: 'page_changed', reason: 'fields_changed', error: 'The sign-in fields on the page changed before the fill; nothing was filled' };
+    }
+    const bySlot = new Map(sorted.slots.map((slot) => [slot.slot, slot]));
+    const filled = [];
+    const unfilled = [];
+    const note = (list, name) => { if (name && list.indexOf(name) < 0) list.push(name); };
+    for (const item of (Array.isArray(params.fields) ? params.fields : [])) {
+      if (!item || typeof item !== 'object') continue;
+      const slot = bySlot.get(item.slot);
+      const report = typeof item.report === 'string' && item.report ? item.report : (slot ? slot.role : '');
+      const value = typeof item.value === 'string' ? item.value : '';
+      if (!slot || !value || slot.ambiguous) { note(unfilled, report); continue; }
+      const secret = item.secret === true || slot.secret === true;
+      let ok = false;
+      if (slot.format === 'parts' && slot.parts) {
+        const parts = item.parts && typeof item.parts === 'object' ? item.parts : null;
+        ok = !!parts && ['day', 'month', 'year'].every((part) => typeof parts[part] === 'string' && parts[part]
+          && setDatePart(slot.parts[part], parts[part], part));
+      } else if (Array.isArray(slot.element)) {
+        // One character a box. A secret other than a code goes only into
+        // masked boxes: one character alone is never hidden from what
+        // tools read back.
+        const boxes = slot.element;
+        ok = value.length === boxes.length && (slot.role === 'code' || !secret || slot.masked === true)
+          && boxes.every((box) => secretTargetOk(box) && fitsType(box, value));
+        if (ok) boxes.forEach((box, index) => credentialSetValue(box, value[index]));
+      } else {
+        const element = slot.element;
+        ok = (!secret || secretTargetOk(element)) && !isLocked(element) && fitsType(element, value)
+          && credentialSetValue(element, value);
+      }
+      note(ok ? filled : unfilled, report);
+    }
+    const roles = new Set(sorted.slots.map((slot) => slot.role));
+    const out = {
+      success: filled.length > 0,
+      filled,
+      unfilled: unfilled.filter((name) => filled.indexOf(name) < 0),
+      fieldsFound: { username: roles.has('username'), password: roles.has('password'), oneTimeCode: roles.has('code') },
+      step: sorted.step,
+      needsPerson: sorted.needsPerson,
+    };
+    if (!out.success) out.error = sorted.slots.length ? 'No saved value fits the sign-in fields on this page' : 'No login fields detected on this page';
+    return out;
+  }
+
+  // =========================================================================
+  // VAULT FILL: scanLoginFields -- what the sign-in page asks for, before
+  // the vault is read. Reads no value. Params: { expectedOrigin, waitMs (up
+  // to 5000: a page still drawing its form) }. Returns { success, step,
+  // fields: [{ slot, role, secret, maxLength, numeric, masked, split,
+  // question, format, ambiguous }], layout, needsPerson }.
+  // =========================================================================
+  tools.scanLoginFields = async (params) => {
+    const refusal = fillOriginRefusal(params, 'page_changed');
+    if (refusal) return refusal;
+    const loginFields = FSB.loginFields;
+    if (!loginFields || typeof loginFields.classify !== 'function') {
+      return { success: false, error: 'FSB cannot read the sign-in fields on this page' };
+    }
+    const waitMs = Math.min(Math.max(Number(params && params.waitMs) || 0, 0), 5000);
+    const until = Date.now() + waitMs;
+    let sorted = loginFields.classify(document, loginFieldDeps());
+    while (!sorted.slots.length && Date.now() < until && typeof setTimeout === 'function') {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      sorted = loginFields.classify(document, loginFieldDeps());
+    }
+    return {
+      success: true,
+      step: sorted.step,
+      fields: sorted.slots.map(loginFields.publicSlot),
+      layout: sorted.layout,
+      needsPerson: sorted.needsPerson,
     };
   };
 
