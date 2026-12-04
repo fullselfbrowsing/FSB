@@ -422,7 +422,9 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'captchaSolverEnabled', type: 'boolean', cls: 'writable', default: false },
     { key: 'captchaApiKey', type: 'string', cls: 'secret', default: '' },
     { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
-    { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: true },
+    // Off by default since 2026-12-04; background.js applyVoiceInputDefaultOff
+    // resets the old saved default once per install.
+    { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
     // Computed default: FsbAgentCapRecommendation, passed in through ctx at call time.
     { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
     { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },

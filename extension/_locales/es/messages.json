@@ -926,7 +926,7 @@
     "message": "Predeterminado 30. Rango de 1 a 365 días. Solo elimina automáticamente las sesiones de repetición MCP caducadas; el historial del piloto automático no se recorta con este ajuste."
   },
   "panel_77f6039567": {
-    "message": "Muestra el micrófono en el panel lateral y permite el reconocimiento de voz del navegador o OpenAI Whisper. Activado de forma predeterminada."
+    "message": "Muestra el micrófono en el panel lateral y permite el reconocimiento de voz del navegador o OpenAI Whisper. Desactivado de forma predeterminada."
   },
   "panel_509f0b9d50": {
     "message": "Desactivar la entrada de voz hace que FSB deje de usar el micrófono, pero no revoca el permiso guardado por Chrome."

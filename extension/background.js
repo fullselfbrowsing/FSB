@@ -20924,6 +20924,21 @@ async function clearRetiredSiteMapData() {
   }
 }
 
+// Voice input was on by default until 2026-12-04, and every Control Panel save
+// wrote that default, so a saved true does not show that anyone chose it. Each
+// install resets it to off once; a later true is the user's own choice.
+const VOICE_INPUT_DEFAULT_OFF_MARKER = 'voiceInputDefaultOffApplied';
+
+async function applyVoiceInputDefaultOff() {
+  try {
+    const stored = await chrome.storage.local.get(VOICE_INPUT_DEFAULT_OFF_MARKER);
+    if (stored && stored[VOICE_INPUT_DEFAULT_OFF_MARKER] === true) return;
+    await chrome.storage.local.set({ voiceInputEnabled: false, [VOICE_INPUT_DEFAULT_OFF_MARKER]: true });
+  } catch (error) {
+    console.warn('[FSB BG] Voice input default reset failed:', error && error.message);
+  }
+}
+
 // The side panel exists only while the built-in autopilot does
 // (FsbPlatform.caps.builtInAI). Chrome keeps each install's "open the panel
 // on icon click" setting across updates, and while it is on the toolbar click
@@ -21013,6 +21028,7 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   }
   await clearRetiredSignInKeys();
   await clearRetiredSiteMapData();
+  await applyVoiceInputDefaultOff();
 
   // Connect to local MCP bridge (auto-reconnects if server not running yet)
   armMcpBridge('runtime.onInstalled');

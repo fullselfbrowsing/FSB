@@ -926,7 +926,7 @@
     "message": "Default 30. Range 1 to 365 days. This automatically deletes expired MCP replay sessions only; Autopilot history is never pruned by this setting."
   },
   "panel_77f6039567": {
-    "message": "Show the microphone in the side panel and allow browser speech recognition or OpenAI Whisper. Default on."
+    "message": "Show the microphone in the side panel and allow browser speech recognition or OpenAI Whisper. Default off."
   },
   "panel_509f0b9d50": {
     "message": "Turning voice input off stops FSB from using your microphone, but does not revoke Chrome's saved permission."

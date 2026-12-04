@@ -90,9 +90,9 @@ const defaultSettings = {
   captchaApiKey: '',
   // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
   sttProvider: 'browser',
-  // Extension-wide side-panel microphone feature switch. Chrome stores the
-  // actual origin permission separately.
-  voiceInputEnabled: true,
+  // Extension-wide side-panel microphone feature switch, off until the user
+  // turns it on. Chrome stores the actual origin permission separately.
+  voiceInputEnabled: false,
   // Phase 241 D-05 / POOL-05: max simultaneous agents (range 1-64, fallback 8).
   fsbAgentCap: 8,
   // Max simultaneous trigger watches (range 1-64, default 8).
@@ -2305,7 +2305,7 @@ function loadSettings() {
     if (elements.sttProvider) {
       elements.sttProvider.checked = settings.sttProvider === 'whisper';
     }
-    const voiceInputEnabled = settings.voiceInputEnabled !== false;
+    const voiceInputEnabled = settings.voiceInputEnabled === true;
     persistedVoiceInputEnabled = voiceInputEnabled;
     if (elements.voiceInputEnabled) {
       elements.voiceInputEnabled.checked = voiceInputEnabled;
@@ -2596,7 +2596,7 @@ function saveSettings() {
     captchaSolverEnabled: elements.captchaSolverEnabled?.checked ?? false,
     captchaApiKey: (elements.captchaApiKey?.value || '').trim(),
     sttProvider: elements.sttProvider?.checked ? 'whisper' : 'browser',
-    voiceInputEnabled: elements.voiceInputEnabled?.checked ?? true,
+    voiceInputEnabled: elements.voiceInputEnabled?.checked ?? false,
     // Phase 241 D-05 / POOL-05: Agent Concurrency cap. Defense-in-depth
     // layer 2 (input clamp = layer 1; SW setCap on storage.onChanged = layer 3).
     // Phase 241 WR-02: clamp at the write site for symmetry with the load
@@ -7406,7 +7406,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     sttProvider: (value, deps) => setControlChecked(deps, 'sttProvider', value === 'whisper'),
     voiceInputEnabled: (value, deps) => {
-      const enabled = value !== false;
+      const enabled = value === true;
       setControlChecked(deps, 'voiceInputEnabled', enabled);
       deps.setPersistedVoiceInputEnabled(enabled);
     },

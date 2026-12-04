@@ -926,7 +926,7 @@
     "message": "Standard 30. Bereich 1 bis 365 Tage. Es werden nur abgelaufene MCP-Wiedergabesitzungen automatisch gelöscht; der Automatikverlauf wird durch diese Einstellung nie gekürzt."
   },
   "panel_77f6039567": {
-    "message": "Zeigt das Mikrofon im Seitenpanel und erlaubt die Spracherkennung des Browsers oder OpenAI Whisper. Standardmäßig an."
+    "message": "Zeigt das Mikrofon im Seitenpanel und erlaubt die Spracherkennung des Browsers oder OpenAI Whisper. Standardmäßig aus."
   },
   "panel_509f0b9d50": {
     "message": "Spracheingabe auszuschalten hindert FSB daran, das Mikrofon zu nutzen, widerruft aber nicht die von Chrome gespeicherte Berechtigung."

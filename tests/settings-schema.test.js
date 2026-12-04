@@ -93,7 +93,7 @@ const EXPECTED_ENTRIES = [
   { key: 'captchaSolverEnabled', type: 'boolean', cls: 'writable', default: false },
   { key: 'captchaApiKey', type: 'string', cls: 'secret', default: '' },
   { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
-  { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: true },
+  { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
   { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
   { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
   { key: 'fsbChangeReportsEnabled', type: 'boolean', cls: 'writable', default: true },
