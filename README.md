@@ -287,22 +287,46 @@ FSB completed **277 of 300 tasks (92.3%)** in the AI-reviewed run. The other sco
 
 ## Screenshots
 
-When the built-in autopilot is on, you can also give FSB a task directly in Chrome (it is off for now, while FSB runs MCP-only). The side panel below takes a request, then types the song title into YouTube. Choose your provider or local model in the control panel. [Standalone extension guide](extension/README.md)
+FSB’s onboarding walks you through connecting an MCP client to Chrome. [Standalone extension guide](extension/README.md) · [Full-size gallery images](docs/assets/screenshots/)
 
 <p align="center">
-  <a href="extension/assets/screenshots/demo-task-input.png"><img src="docs/assets/screenshots/demo-task-input.webp" alt="Before. The user asks FSB’s side panel to search YouTube for Sunflower." width="360"></a>
-  <a href="extension/assets/screenshots/demo-task-result.png"><img src="docs/assets/screenshots/demo-task-result.webp" alt="During the run. FSB types Sunflower into YouTube’s search box." width="360"></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/onboarding-dark.webp">
+    <img src="docs/assets/screenshots/onboarding.webp" alt="FSB onboarding welcome screen." width="360">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/connect-agent-dark.webp">
+    <img src="docs/assets/screenshots/connect-agent.webp" alt="MCP setup with the install command and client selector." width="360">
+  </picture>
 </p>
 
 <div><a id="dashboard-and-analytics"></a><a id="api-configuration"></a><a id="memory-and-site-explorer"></a><a id="intelligence-knowledge-graph"></a><a id="site-intelligence-and-memory"></a><a id="guide-categories"></a><a id="memory-lifecycle"></a></div>
 
 <details>
-<summary><strong>Open the control panel gallery</strong> · dashboard, providers, site guides</summary>
+<summary>Open the control panel gallery</summary>
+
+The dashboard shows example usage data. The other views show appearance and execution settings, the built-in site guide categories, and setup for the local vault.
 
 <p align="center">
-  <a href="extension/assets/screenshots/dashboard-analytics.png"><img src="docs/assets/screenshots/dashboard-analytics.webp" alt="Dashboard with usage and cost breakdowns by model." width="360"></a>
-  <a href="extension/assets/screenshots/api-configuration.png"><img src="docs/assets/screenshots/api-configuration.webp" alt="API configuration with the provider and model settings." width="360"></a>
-  <a href="extension/assets/screenshots/intelligence-graph.png"><img src="docs/assets/screenshots/intelligence-graph.webp" alt="Knowledge graph connecting site guides and supported domains." width="360"></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/dashboard-dark.webp">
+    <img src="docs/assets/screenshots/dashboard.webp" alt="Token usage over time for a sample set of requests." width="360">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/advanced-settings-dark.webp">
+    <img src="docs/assets/screenshots/advanced-settings.webp" alt="Advanced Settings with theme, language and execution limits." width="360">
+  </picture>
+</p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/site-knowledge-dark.webp">
+    <img src="docs/assets/screenshots/site-knowledge.webp" alt="Built-in site knowledge graph and category legend." width="360">
+  </picture>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/vault-dark.webp">
+    <img src="docs/assets/screenshots/vault.webp" alt="Vault setup with PIN and KeePass import options." width="360">
+  </picture>
 </p>
 
 </details>
