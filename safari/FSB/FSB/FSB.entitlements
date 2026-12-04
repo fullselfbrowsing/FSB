@@ -15,7 +15,10 @@
 	     GrantedRoots. Without this, bookmarkData(options: .withSecurityScope)
 	     throws under App Sandbox, every folder grant is silently dropped, and
 	     upload_file can only ever report no_granted_folders. The app creates
-	     the bookmarks; the extension resolves them -- both targets need it. -->
+	     the bookmarks and the extension resolves them, so both targets need it.
+	     Known limitation: the extension probably cannot resolve a bookmark the
+	     app created (GrantedRoots.swift; safari/README.md, V8). The planned
+	     handoff still needs this key on both targets. -->
 	<key>com.apple.security.files.bookmarks.app-scope</key>
 	<true/>
 	<key>com.apple.security.application-groups</key>

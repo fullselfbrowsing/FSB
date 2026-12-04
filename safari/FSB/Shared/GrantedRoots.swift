@@ -12,6 +12,19 @@
 //  This constraint applies to BOTH distribution channels, not just the App
 //  Store: the extension target is sandboxed regardless of how it ships.
 //
+//  KNOWN LIMITATION: as written, this probably does not work across the two
+//  processes. addGrant saves an app-scoped bookmark (.withSecurityScope,
+//  relativeTo: nil), and Apple lets only the executable that created an
+//  app-scoped bookmark resolve it. The container app and the extension are
+//  separate executables, so resolve() in the extension is expected to fail:
+//  the app lists the folder, but every upload reports no_granted_folders.
+//  Not yet confirmed on a device (safari/README.md, V8). The planned fix is a
+//  handoff: the app saves a bookmark with no security options into the App
+//  Group, and the extension resolves it once and saves its own app-scoped
+//  bookmark. Documented in safari/README.md under "Known gaps" and "File
+//  uploads", and in the no_granted_folders text of
+//  extension/utils/native-file-reader.js.
+//
 //  LAYERING: this is an ADDITIONAL constraint, never a replacement. The
 //  sensitive-path denylist + audit chokepoint in background.js
 //  (executeUploadFile) still runs first, in the extension, before any native

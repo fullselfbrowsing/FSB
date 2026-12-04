@@ -760,6 +760,7 @@ Notes:
 - `select_option` only targets native `<select>` elements; use click patterns for custom dropdowns.
 - `fill_sheet` can take longer than normal tools and uses a longer timeout.
 - `upload_file(selector, file_path, tab_id?)` sets an absolute local disk path on a real `<input type="file">`, including inputs hidden behind styled dropzones. It uses a sensitive-path denylist and audit record; use `drop_file` for synthetic drag/drop cases or pure drag-only zones without a file input.
+  - **Safari (known limitation):** Safari reads the file through the FSB app, only from folders granted there. In this version the grant probably does not reach the extension, so `upload_file` can fail with `no_granted_folders` even after a folder is granted. A later update fixes this. Until then, ask the user to attach the file, or use `drop_file` for text content.
 
 ### Read Only (8)
 

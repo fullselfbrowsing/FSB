@@ -366,9 +366,17 @@ as upside, not a dependency.
 
 ## Known gaps
 
-- **`upload_file`** — implemented, but **requires a folder grant**. See
-  "File uploads" below. (`drop_file` is unaffected: it is a `_route:'content'`
-  DOM tool that synthesizes dropzone content and never used CDP.)
+- **`upload_file`: known limitation, expected to fail in this version.** It
+  needs a folder granted in the FSB app, and that grant probably never reaches
+  the extension. The app saves it as an app-scoped bookmark, which Apple lets
+  only the program that created it open, and the extension is a separate
+  program. So an upload is expected to fail with `no_granted_folders` even
+  after the user grants the folder, while the app still lists it. This has not
+  been tried on a device yet (V8). The refusal text tells the agent so, and
+  suggests asking the user to attach the file, or `drop_file` for text content
+  on a drop zone. A later update fixes it; see "File uploads" below. (`drop_file`
+  is unaffected: it is a `_route:'content'` DOM tool that builds the file from
+  text the agent passes and never reads the disk.)
 - **`network_capture`** — unavailable. Capture returns
   `RECIPE_CAPTURE_UNAVAILABLE`, after the consent gate has run. Safari 18's
   `webRequest` is non-blocking and exposes no response bodies, so there is no
@@ -418,6 +426,41 @@ sandboxed either way.
 So the user grants folders once, in the FSB app ("Grant Folder Access…"). The
 grant is stored as a security-scoped bookmark in the shared App Group and
 resolved by the extension process.
+
+### Known limitation: the grant probably never reaches the extension
+
+In this version an upload is expected to fail even after the user grants the
+folder. This section describes the intended design; the steps below that guard
+which files can be read hold either way.
+
+- **Why.** `GrantedRoots.addGrant` saves an *app-scoped* bookmark
+  (`.withSecurityScope`, `relativeTo: nil`). Apple's documentation says such a
+  bookmark "fails to resolve if the caller does not have the same code signing
+  identity as the caller that created the bookmark", and Apple's developer
+  support said in 2025 that "a bookmark created by your main app can't be
+  resolved by your helper process" ([forum thread 798402](https://developer.apple.com/forums/thread/798402)).
+  The FSB app and `FSB Extension.appex` are separate executables with different
+  bundle ids.
+- **What the user and the agent see.** The app lists the granted folder, because
+  it can open its own bookmark. The extension cannot open it, finds no usable
+  grant, and every upload returns `no_granted_folders`. The refusal text
+  (`REASON_TEXT` in `extension/utils/native-file-reader.js`) names this
+  limitation. It tells the agent to ask the user to attach the file, or to use
+  `drop_file` for text content on a drop zone, instead of sending the user back
+  to "Grant Folder Access" again and again.
+- **How sure.** This follows from Apple's rules. It has not been seen on a device
+  yet: V8 below is still open.
+- **The planned fix.** A handoff, Apple's documented way to pass file access
+  from one process to another. The app saves the folder as a bookmark with no
+  security options in the App Group. The extension resolves it once, saves its
+  own app-scoped bookmark, and deletes the handoff. It is not yet known whether
+  that first bookmark still resolves after the app quits; the app can message
+  the extension while it is still open, so the extension adopts the grant at
+  once. `.planning/quick/261013-gau-*/261013-gau-RESEARCH.md` ("Critical
+  Finding 1") compares this with the other mechanism Apple supports.
+- **Before an App Store submission,** fix this or hide the window's "File
+  uploads" section. A visible feature that does not work invites a rejection
+  under guideline 2.1.
 
 **Two independent constraints apply, in this order (the first one twice):**
 
@@ -470,7 +513,7 @@ of its results by design, and the app already lists the roots in its own UI.
 | V5 | Does the `Origin` the host sets on its `URLRequest` reach the server unchanged? | none: without it the server treats the socket as a relay and refuses it as the extension |
 | V6 | Does `content_scripts.world:"MAIN"` work on Safari 26? The converter warns it does not, but MDN records support from Safari 18. | register the MAIN-world script via `scripting.registerContentScripts` (Safari 16.4+) |
 | V7 | Does `port.onDisconnect` fire on SW eviction, or only explicit disconnect? | app-side inactivity timer closes :7225 |
-| V8 | Can the **extension** process resolve a security-scoped bookmark the **app** created, via the App Group? This is the documented pattern, but it is the one part of upload_file that cannot be unit-tested. | fall back to `NSOpenPanel` per upload (worse UX, still functional) |
+| V8 | Can the **extension** process resolve a security-scoped bookmark the **app** created, via the App Group? Apple's rules say an app-scoped one cannot, so this is expected to fail (see "Known limitation" under File uploads). It is the one part of upload_file that cannot be unit-tested. | the handoff described there: the app leaves a bookmark with no security options, and the extension saves its own from it |
 | V13 | With Chrome and Safari both running, do both attach to one hub, and do two MCP clients (`FSB_BROWSER=safari` and `FSB_BROWSER=chrome`) work at once without touching each other's tabs? | none: this is the feature |
 | V14 | Does `windows.getLastFocused()` report `focused: true` only while Safari is the frontmost app, so the extension's focus time can pick the default browser? | the default stays Chrome; naming a browser and `FSB_BROWSER` do not depend on it |
 | V15 | Where FSB can't act (the Start Page, a new tab, `about:blank`, a site not allowed), does the toolbar show the gray tile with white FSB letters in dark and light appearance, while allowed sites and the Control Panel tab keep the black tile? Does allowing a site turn it black without a tab switch, and does the icon follow the focused window? | adjust `canActOn` in `utils/action-icon.js` to what Safari reports; without tracking, the black tile shows as a plain square there |
@@ -489,7 +532,7 @@ hub on :7225.
 | V5 | Yes. The hub registered the host's socket as the extension, not as an Origin-less relay. |
 | V6 | Yes. `canvas-interceptor.js` ran in the page's main world (`window.__canvasInterceptorInstalled === true`). |
 | V7 | Partly. On a worker recycle the host saw the port close and :7225 was re-dialled; the extension reconnected and re-armed (`lastWakeReason: delegation-authority-ready`). After a hub restart it reconnected in about 12 s. |
-| V8 | Not verified: needs "Grant Folder Access" in the app. Without a grant, `upload_file` returns the typed `no_granted_folders` refusal. |
+| V8 | Not verified, and expected to fail: see "Known limitation" under File uploads. Without a grant, `upload_file` returns the typed `no_granted_folders` refusal, and with one it is expected to return the same. A later update replaces the grant with the handoff. |
 | V13 | Yes, against Chrome with its installed 0.9.95 extension, unchanged. Both browsers attached to one hub. Two MCP clients, one started with `FSB_BROWSER=safari` and one with `FSB_BROWSER=chrome`, each opened a tab and ran a script at the same time, and `navigator.userAgent` confirmed each ran in its own browser. One client then moved by naming a browser, and calls that named a tab kept going to that tab's browser. A client on the published `fsb-mcp-server` 0.11.5, connected as a relay, worked and stayed in one browser. Not run on a device: a browser quitting in the middle of a call (covered by `tests/mcp-bridge-topology.test.js`). |
 | V14 | Mostly. With Safari in front the focus time advanced on every keepalive (20 s apart), and it stopped advancing once another app was in front. It also read as focused once at connect while another app was in front, straight after tab operations the extension itself had made in Safari, so automation can set it as well as the user. The installed Chrome extension reports no focus time, so on this machine the default stays Chrome until Chrome's extension is updated. |
 | V15 | Partly. In dark appearance a new tab showed the gray tile with the FSB letters, and a website FSB is allowed on kept the black tile. Not yet checked on a device: light appearance, a site not allowed, the Control Panel tab, two windows, and allowing a site. Offline, every frame of the three tiles was rendered with the real `utils/action-icon.js` in WebKit and put through Safari's own greyed-out drawing. The black tile is a plain square in idle, orbit, sweep and breathe (luminance 0.034 to 0.067), and every lifted frame keeps its letters (0.121 to 0.279). Safari's classifier tints none of them. |

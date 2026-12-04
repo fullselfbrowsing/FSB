@@ -38,10 +38,21 @@
   const MAX_FILE_BYTES = 32 * 1024 * 1024;
   const MAX_CHUNKS = 512;
 
-  /** Human-readable text for each typed reason the native host can return. */
+  /**
+   * Human-readable text for each typed reason the native host can return.
+   *
+   * KNOWN LIMITATION: no_granted_folders is expected even after the user grants a folder.
+   * The FSB app saves each grant as an app-scoped bookmark, and Apple lets only the
+   * program that created one open it, so the extension process cannot. The text names the
+   * limitation, so an agent does not keep sending the user back to "Grant Folder Access".
+   * Not yet confirmed on a device; see safari/README.md, "Known gaps" and V8.
+   */
   const REASON_TEXT = {
     no_granted_folders:
-      'no folders have been granted to FSB yet. Open the FSB app and use "Grant Folder Access" to choose a folder to upload from.',
+      'no granted folder could be opened. If no folder has been granted, open the FSB app and use "Grant Folder Access". ' +
+      'Known limitation: in this version FSB for Safari can refuse even after a folder is granted, because the extension ' +
+      'cannot open the grants the FSB app saves. A later update fixes this. Until then, ask the user to attach the file, ' +
+      'or use drop_file for text content on a drop zone.',
     outside_granted_folders:
       'the file is outside every folder granted to FSB. Open the FSB app to grant the folder that contains it.',
     path_not_absolute: 'the path is not absolute.',
