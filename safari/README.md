@@ -181,23 +181,77 @@ the margin: the same color measures about 14% less on a wide-gamut display.
   `icon48.png` and `icon128.png`. 16/32 and 19/38 are the toolbar's 1x and 2x,
   depending on the macOS version. `icons` keeps the original tile, which Safari
   Settings shows untinted.
-- The animated toolbar draws exactly Chrome's frames: the same tiles, corners,
-  motions and theme choice. `utils/action-icon.js` adds the same rim
-  (`TOOLBAR_RIM`) to either tile. On the white tile it lies over Chrome's
-  hairline and reads `#d4c2ab`. The rim is drawn with the plate, so no state
-  fades it, the motions paint over it, and even the breathe's dimmest frame
-  stays in color.
+- The animated toolbar draws Chrome's frames: the same tiles, corners, motions
+  and theme choice, plus the black tile's lifted twin, shown only where FSB
+  can't act (below). `utils/action-icon.js` adds the same rim (`TOOLBAR_RIM`)
+  to every tile. On the white tile it lies over Chrome's hairline and reads
+  `#d4c2ab`. The rim is drawn with the plate, so no state fades it, the motions
+  paint over it, and even the breathe's dimmest frame stays in color.
 - The icon follows FSB's theme as on Chrome. Light and Dark choose the tile,
   and System follows the OS theme an open FSB page sees. The Control Panel
   copies its choice to `chrome.storage.local` and then messages the worker
   (`fsbToolbarThemeChanged`), because the storage event alone did not move the
   icon on Safari.
 
+### Where FSB can't act
+
+On a tab FSB can't act on, Safari greys the icon out: the Start Page, an empty
+new tab, `about:` pages, other extensions' pages, local files, and sites the
+user has not allowed FSB on. Safari decides this with
+`hasPermissionToAccessURL:inTab:`. The greyed-out icon
+(`ExtensionIconTintedImageRep`) fills the icon's shape with the label color. It
+draws the icon's own brightness back over it only when the icon's average
+luminance (`-[NSImage safari_computeAverageLuminance]`, Rec.709 luma over a 4x4
+reduction) is above 0.1.
+
+| Tile | Average luminance | Greyed out |
+|---|---|---|
+| Black | 0.050, or 0.034 at the breathe's dimmest | a plain square: white in dark appearance, black in light |
+| Black lifted to `#1a1a1a` | 0.138, or 0.123 | a gray tile with white FSB letters |
+| White | 0.92 | the white tile with its letters |
+
+Safari draws that brightness back at 70% in dark appearance and 90% in light,
+over the label color. So in dark appearance no greyed-out tile can be darker
+than about 30% gray, and in light appearance the lifted tile looks almost like
+the normal black icon.
+
+So while the focused tab is one FSB can't act on, `utils/action-icon.js` shows
+the black tile's lifted twin (`TILES.lifted`, `LIFT_FLOOR`). Every channel is
+raised to `#1a1a1a` right after the mark is drawn, so the letters, the motions
+and the rim (`#3f2c16` here) stay as they are. Tabs FSB can act on keep the
+black tile. The white tile needs no twin.
+
+- **When it checks.** The worker asks `tabs.query` for the active tab on these
+  events:
+  - `tabs.onActivated`;
+  - `tabs.onUpdated`, when the active tab's URL or status changes;
+  - `windows.onFocusChanged`, asking about the window that gained focus;
+  - `permissions.onAdded` and `permissions.onRemoved`.
+
+  The listeners are added as the module loads, so Safari wakes the worker for
+  them.
+- **What counts.** FSB can act on its own pages, and on an http or https site
+  that `permissions.contains` reports allowed. That call asks by scheme and
+  host, because a match pattern takes no port. No URL, any other scheme, or a
+  site not allowed counts as a tab FSB can't act on. When the worker can't
+  tell, the black tile stays.
+- **A tab switch keeps the clock.** A running motion carries on from where it
+  was, so neither the icon nor the status pill starts over.
+- **Known costs:**
+  - The icon is global, so with two windows it follows the focused one.
+  - On a new tab the plain square shows until the worker repaints.
+  - The static `safari-toolbar-*.png` stay black.
+
+Chrome draws its icon in color on every page, so it tracks nothing.
+
 `tests/safari-toolbar-icons.test.js` checks that the files are what the script
 makes: every pixel off the rim is Chrome's own. It checks that the script and
-`TOOLBAR_RIM` agree, and that both tiles stay in color at full strength and at
-the breathe's dimmest. On macOS it also runs Safari's own classifier on the
-files and on those frames.
+`TOOLBAR_RIM` agree, and that all three tiles stay in color at full strength and
+at the breathe's dimmest. A plain-JS port of the average luminance keeps the
+black tile under 0.1, and the lifted and white tiles over it. On macOS it also
+runs Safari's own classifier and luminance on the files and on those frames.
+`tests/action-icon-behavior.test.js` (ICON-25) covers which tab gets which
+tile, the events, and the clock kept across a swap.
 
 ## Control Panel and MCP
 
@@ -376,6 +430,7 @@ of its results by design, and the app already lists the roots in its own UI.
 | V8 | Can the **extension** process resolve a security-scoped bookmark the **app** created, via the App Group? This is the documented pattern, but it is the one part of upload_file that cannot be unit-tested. | fall back to `NSOpenPanel` per upload (worse UX, still functional) |
 | V13 | With Chrome and Safari both running, do both attach to one hub, and do two MCP clients (`FSB_BROWSER=safari` and `FSB_BROWSER=chrome`) work at once without touching each other's tabs? | none: this is the feature |
 | V14 | Does `windows.getLastFocused()` report `focused: true` only while Safari is the frontmost app, so the extension's focus time can pick the default browser? | the default stays Chrome; naming a browser and `FSB_BROWSER` do not depend on it |
+| V15 | Where FSB can't act (the Start Page, a new tab, `about:blank`, a site not allowed), does the toolbar show the gray tile with white FSB letters in dark and light appearance, while allowed sites and the Control Panel tab keep the black tile? Does allowing a site turn it black without a tab switch, and does the icon follow the focused window? | adjust `canActOn` in `utils/action-icon.js` to what Safari reports; without tracking, the black tile shows as a plain square there |
 
 ### Results (Safari 26.5, macOS 26.6, ad-hoc signed Debug build)
 
@@ -394,3 +449,4 @@ hub on :7225.
 | V8 | Not verified: needs "Grant Folder Access" in the app. Without a grant, `upload_file` returns the typed `no_granted_folders` refusal. |
 | V13 | Yes, against Chrome with its installed 0.9.95 extension, unchanged. Both browsers attached to one hub. Two MCP clients, one started with `FSB_BROWSER=safari` and one with `FSB_BROWSER=chrome`, each opened a tab and ran a script at the same time, and `navigator.userAgent` confirmed each ran in its own browser. One client then moved by naming a browser, and calls that named a tab kept going to that tab's browser. A client on the published `fsb-mcp-server` 0.11.5, connected as a relay, worked and stayed in one browser. Not run on a device: a browser quitting in the middle of a call (covered by `tests/mcp-bridge-topology.test.js`). |
 | V14 | Mostly. With Safari in front the focus time advanced on every keepalive (20 s apart), and it stopped advancing once another app was in front. It also read as focused once at connect while another app was in front, straight after tab operations the extension itself had made in Safari, so automation can set it as well as the user. The installed Chrome extension reports no focus time, so on this machine the default stays Chrome until Chrome's extension is updated. |
+| V15 | Partly. In dark appearance a new tab showed the gray tile with the FSB letters, and a website FSB is allowed on kept the black tile. Not yet checked on a device: light appearance, a site not allowed, the Control Panel tab, two windows, and allowing a site. Offline, every frame of the three tiles was rendered with the real `utils/action-icon.js` in WebKit and put through Safari's own greyed-out drawing. The black tile is a plain square in idle, orbit, sweep and breathe (luminance 0.034 to 0.067), and every lifted frame keeps its letters (0.121 to 0.279). Safari's classifier tints none of them. |

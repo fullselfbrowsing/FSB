@@ -16,14 +16,19 @@
  *      rim is washed, the corners are Chrome's (the source's own alpha at the
  *      hand-drawn 16 and 48), and it is in colour by a wide margin;
  *   2. the script and action-icon.js draw the same rim, in the same ring as
- *      the white tile's hairline, and Safari otherwise draws Chrome's tiles;
- *   3. every frame the toolbar can show stays in colour: both tiles, at full
- *      strength and at the breathe's dimmest mark, while the same frames
+ *      the white tile's hairline, and Safari otherwise draws Chrome's tiles,
+ *      plus the black tile's lifted twin (every channel raised to #1a1a1a);
+ *   3. every frame the toolbar can show stays in colour: all three tiles, at
+ *      full strength and at the breathe's dimmest mark, while the same frames
  *      without the rim would be tinted;
- *   4. on macOS, Safari's own classifier agrees on the files and on those
- *      frames, and still calls the original tile grayscale (so it is the check
- *      we think it is);
- *   5. transformManifest() points action.default_icon at exactly these files
+ *   4. on a tab FSB cannot act on, Safari greys the icon out and draws its
+ *      letters back only above an average luminance of 0.1: the black tile is
+ *      under it (a plain square there), and the lifted and white tiles are over
+ *      it, by a plain-JS port of safari_computeAverageLuminance;
+ *   5. on macOS, Safari's own classifier and luminance agree on the files and
+ *      on those frames, and the classifier still calls the original tile
+ *      grayscale (so they are the checks we think they are);
+ *   6. transformManifest() points action.default_icon at exactly these files
  *      and leaves the extension icon (`icons`) on the original tile.
  *
  * Regenerate with node scripts/generate-safari-toolbar-icons.mjs.
@@ -89,6 +94,50 @@ function safariIsGrayscale(files) {
   const res = spawnSync('osascript', ['-l', 'JavaScript', '-e', SAFARI_CHECK, ...files], { encoding: 'utf8', timeout: 60000 });
   if (res.status !== 0) return null;
   try { return JSON.parse(res.stdout.trim()); } catch (_e) { return null; }
+}
+
+// Safari's own average luminance, -[NSImage safari_computeAverageLuminance]
+// (SafariSharedUI), which decides whether a greyed-out icon keeps its letters.
+// Null when it cannot run here.
+const SAFARI_LUMINANCE = `
+ObjC.import('AppKit');
+function run(argv) {
+  ['SafariCore', 'SafariFoundation', 'SafariShared', 'SafariSharedUI'].forEach(function (name) {
+    var bundle = $.NSBundle.bundleWithPath('/System/Library/PrivateFrameworks/' + name + '.framework');
+    if (bundle && !bundle.isNil()) bundle.load;
+  });
+  if (!$.NSImage.instancesRespondToSelector($.NSSelectorFromString('safari_computeAverageLuminance'))) return 'null';
+  var out = {};
+  argv.forEach(function (file) {
+    var img = $.NSImage.alloc.initWithContentsOfFile(file);
+    out[file] = img.isNil() ? null : img.safari_computeAverageLuminance;
+  });
+  return JSON.stringify(out);
+}`;
+
+function safariLuminance(files) {
+  if (process.platform !== 'darwin') return null;
+  const res = spawnSync('osascript', ['-l', 'JavaScript', '-e', SAFARI_LUMINANCE, ...files], { encoding: 'utf8', timeout: 60000 });
+  if (res.status !== 0) return null;
+  try { return JSON.parse(res.stdout.trim()); } catch (_e) { return null; }
+}
+
+// Safari draws a greyed-out icon's letters back only above this average
+// luminance (ExtensionIconTintedImageRep). LUMA_MARGIN keeps every frame
+// clear of it, and bounds how far the port may sit from Safari's own value.
+const LUMA_CUTOFF = 0.1;
+const LUMA_MARGIN = 0.01;
+
+// The port of safari_computeAverageLuminance: Safari draws the icon into a 4x4
+// premultiplied bitmap and averages Rec.709 luma over its 16 pixels. Averaging
+// each 4x4 cell and then the cells is the mean over every pixel, so the port
+// takes that mean. On the shipped icons it lands within 0.0012 of Safari.
+function luminance({ rgba }) {
+  let sum = 0;
+  for (let i = 0; i < rgba.length; i += 4) {
+    sum += (0.2126 * rgba[i] + 0.7152 * rgba[i + 1] + 0.0722 * rgba[i + 2]) * (rgba[i + 3] / 255);
+  }
+  return sum / ((rgba.length / 4) * 255);
 }
 
 (async function run() {
@@ -158,21 +207,40 @@ function safariIsGrayscale(files) {
     'drawTileEdge strokes the rim along the hairline\'s path, after the hairline');
   const renderFrameBody = (/function renderFrame\(bitmaps, spec, look\) \{([\s\S]*?)\n  \}\n/.exec(iconSrc) || [])[1] || '';
   passAssert(!/fillRect/.test(renderFrameBody) && !/TOOLBAR_WASH/.test(iconSrc),
-    'no frame is washed as a whole: the tile and lettering keep Chrome\'s black and white');
+    'renderFrame washes no frame as a whole: off the rim, the black and white tiles keep Chrome\'s black and white');
   passAssert(!/assets\/safari-toolbar/.test(iconSrc) && !/tintedToolbar\) return/.test(iconSrc),
     'the frames use no Safari artwork, and Safari takes FSB\'s theme as Chrome does');
+  const floorDecl = /var LIFT_FLOOR = '#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})';/.exec(iconSrc);
+  const LIFT = floorDecl ? parseInt(floorDecl[1], 16) : NaN;
+  passAssert(!!floorDecl && floorDecl[1] === floorDecl[2] && floorDecl[2] === floorDecl[3] && LIFT === 26,
+    `the lifted tile raises every channel to a neutral #1a1a1a (${LIFT})`);
+  const tilesSrc = (/var TILES = \{([\s\S]*?)\n  \};/.exec(iconSrc) || [])[1] || '';
+  const tileLine = (name) => (new RegExp('^\\s{4}' + name + ': \\{(.*)\\},?$', 'm').exec(tilesSrc) || [])[1] || '';
+  passAssert(/art: 'dark'/.test(tileLine('lifted')) && /floor: LIFT_FLOOR/.test(tileLine('lifted')),
+    'the lifted tile draws the black tile\'s artwork and carries the floor');
+  passAssert(/art: 'dark'/.test(tileLine('dark')) && /art: 'light'/.test(tileLine('light'))
+    && !/floor/.test(tileLine('dark')) && !/floor/.test(tileLine('light')),
+    'the black and white tiles draw their own artwork and have no floor');
+  passAssert(/drawGlyph\(ctx, size, bitmaps\[size\], spec, look\);\s*drawTileFloor\(ctx, size, look\);\s*drawTileEdge\(ctx, size, look\);/.test(renderFrameBody),
+    'renderFrame floors the lifted tile right after the mark, before the hairline and the rim');
+  const floorBody = (/function drawTileFloor\(ctx, size, look\) \{([\s\S]*?)\n  \}\n/.exec(iconSrc) || [])[1] || '';
+  passAssert(/^\s*if \(!look\.floor\) return;/.test(floorBody) && /'lighten'/.test(floorBody)
+    && /fillRect\(0, 0, size, size\)/.test(floorBody),
+    'drawTileFloor leaves a tile without a floor alone and lightens the lifted tile to it');
 
   console.log('\n=== 3. every frame stays in colour ===');
   // A frame as renderFrame draws it, in plain pixels: the plate as a full
-  // square, the mark over it at `markAlpha`, the white tile's hairline, the
-  // rim, then the corner cut.
+  // square, the mark over it at `markAlpha`, the lifted tile's floor, the white
+  // tile's hairline, the rim, then the corner cut.
   const markMin = Number((/var BREATHE_MIN_ALPHA = ([\d.]+);/.exec(iconSrc) || [])[1]);
   passAssert(markMin > 0 && markMin < 1, `the breathe's dimmest mark is ${markMin}`);
   const hairline = Number((/edge: 'rgba\(0, 0, 0, ([\d.]+)\)'/.exec(iconSrc) || [])[1]);
   passAssert(hairline > 0 && hairline < 1, `the white tile's hairline is ${hairline} black`);
   const tiles = {
-    dark: { plate: 0, edge: 0, art: { 16: 'icon16.png', 32: 'icon128.png' } },
-    light: { plate: 255, edge: hairline, art: { 16: 'icon16_light.png', 32: 'icon128_light.png' } }
+    dark: { plate: 0, edge: 0, floor: 0, art: { 16: 'icon16.png', 32: 'icon128.png' } },
+    light: { plate: 255, edge: hairline, floor: 0, art: { 16: 'icon16_light.png', 32: 'icon128_light.png' } },
+    // The black tile, every channel raised to LIFT_FLOOR after the mark.
+    lifted: { plate: 0, edge: 0, floor: LIFT, art: { 16: 'icon16.png', 32: 'icon128.png' } }
   };
   function frame(tile, size, markAlpha, withRim) {
     const art = generator.reduce(decodePng(fs.readFileSync(path.join(ASSETS, tiles[tile].art[size]))), size);
@@ -183,6 +251,7 @@ function safariIsGrayscale(files) {
       const cover = ring[p] / 255;
       for (let c = 0; c < 3; c++) {
         let v = plate + (art.rgba[p * 4 + c] - plate) * markAlpha;
+        v = Math.max(v, tiles[tile].floor);
         v -= v * tiles[tile].edge * cover;
         rgba[p * 4 + c] = withRim ? generator.washChannel(v, c, generator.WASH * cover) : Math.round(v);
       }
@@ -199,22 +268,36 @@ function safariIsGrayscale(files) {
         const off = frame(tile, size, markAlpha, false);
         passAssert(colouredShare(on) >= MIN_SHARE, `${label}: ${(colouredShare(on) * 100).toFixed(1)}% coloured with the rim`);
         passAssert(colouredShare(off) < 0.03, `${label}: without it, ${(colouredShare(off) * 100).toFixed(1)}%, so Safari would tint it`);
-        frames.push({ label, on, off });
+        frames.push({ label, tile, on, off });
       }
     }
   }
 
-  console.log('\n=== 4. Safari\'s own classifier agrees ===');
+  console.log('\n=== 4. greyed out, the lifted and white tiles keep their letters ===');
+  // Safari greys the icon out on a tab FSB cannot act on. The black tile sits
+  // under the cutoff, which is why the worker swaps in its lifted twin there.
+  const clearsCutoff = (tile, value) => (tile === 'dark'
+    ? value <= LUMA_CUTOFF - LUMA_MARGIN
+    : value >= LUMA_CUTOFF + LUMA_MARGIN);
+  for (const f of frames) {
+    const value = luminance(f.on);
+    passAssert(clearsCutoff(f.tile, value), f.tile === 'dark'
+      ? `${f.label}: luminance ${value.toFixed(3)}, under Safari's ${LUMA_CUTOFF}, so greyed out it is a plain square`
+      : `${f.label}: luminance ${value.toFixed(3)}, over Safari's ${LUMA_CUTOFF}, so greyed out it keeps its letters`);
+  }
+
+  console.log('\n=== 5. Safari\'s own classifier and luminance agree ===');
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'fsb-safari-icons-'));
   const frameFiles = frames.map((f, i) => {
     const on = path.join(scratch, `frame-${i}-rim.png`);
     const off = path.join(scratch, `frame-${i}-plain.png`);
     fs.writeFileSync(on, encodePng(f.on));
     fs.writeFileSync(off, encodePng(f.off));
-    return { label: f.label, on, off };
+    return { label: f.label, tile: f.tile, image: f.on, on, off };
   });
   const originals = ['icon16.png', 'icon48.png', 'icon128.png'].map((f) => path.join(ASSETS, f));
   const verdicts = safariIsGrayscale(files.concat(originals, frameFiles.flatMap((f) => [f.on, f.off])));
+  const lumas = safariLuminance(frameFiles.map((f) => f.on));
   fs.rmSync(scratch, { recursive: true, force: true });
   if (!verdicts) {
     console.log('  SKIP: -[NSImage safari_isGrayscale] is not available here (needs macOS with Safari)');
@@ -226,8 +309,18 @@ function safariIsGrayscale(files) {
         `${f.label}: Safari keeps the frame's colours with the rim and would tint it without`);
     }
   }
+  if (!lumas) {
+    console.log('  SKIP: -[NSImage safari_computeAverageLuminance] is not available here (needs macOS with Safari)');
+  } else {
+    for (const f of frameFiles) {
+      const value = lumas[f.on];
+      const port = luminance(f.image);
+      passAssert(typeof value === 'number' && clearsCutoff(f.tile, value) && Math.abs(value - port) <= LUMA_MARGIN,
+        `${f.label}: Safari measures ${typeof value === 'number' ? value.toFixed(3) : value}, on the same side of ${LUMA_CUTOFF} as the port's ${port.toFixed(3)}`);
+    }
+  }
 
-  console.log('\n=== 5. the Safari manifest uses them for the toolbar only ===');
+  console.log('\n=== 6. the Safari manifest uses them for the toolbar only ===');
   const src = JSON.parse(fs.readFileSync(path.join(ROOT, 'extension', 'manifest.json'), 'utf8'));
   const out = transformManifest(src);
   const expected = Object.fromEntries(SAFARI_TOOLBAR_ICON_SIZES.map((s) => [String(s), `assets/safari-toolbar-${s}.png`]));

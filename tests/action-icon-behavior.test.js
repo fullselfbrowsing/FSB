@@ -30,6 +30,9 @@
  *   ICON-22: each tab reports its motion and start time to the status pill
  *   ICON-23: FSB's Light theme puts every state on the white tile, edged so it shows on a
  *            white toolbar; nothing else does
+ *   ICON-24: the status pill keeps the icon's clock
+ *   ICON-25: on Safari, where FSB cannot act on the focused tab, the black tile gives way
+ *            to its lifted twin, which Safari's greyed-out icon still shows with letters
  *
  * ICON-01 reads the canonical sources directly, so a timing or palette change in
  * visual-feedback.js that the icon does not follow fails here. ICON-14/15 derive
@@ -77,6 +80,8 @@ const BREATHE_GLOW_RATIO = 0.15625;
 const BREATHE_GLOW_ALPHA = 0.95;
 const INTENT_KEY = 'fsbActionIconIntent';
 const ANIMATIONS_KEY = 'animatedActionHighlights';
+// The level the lifted tile raises every channel to (TILES.lifted).
+const LIFT_FLOOR = '#1a1a1a';
 
 let passed = 0;
 let failed = 0;
@@ -111,6 +116,101 @@ function pickStored(store, keys) {
     if (Object.prototype.hasOwnProperty.call(store, k)) out[k] = store[k];
   }
   return out;
+}
+
+// Safari's tab, window and permission APIs, for the icon's page-access tracking
+// (ICON-25). Only a worker given opts.browser gets them; every other worker keeps
+// a chrome object without them. `tabs` lists { id, windowId, active, url },
+// `focused` names the last focused window and `granted` the allowed site
+// patterns. A query for the active tab answers from the tabs as they were when
+// it was asked, so deferred queries can be settled in any order.
+function makeBrowserMock(spec) {
+  spec = spec || {};
+  const state = {
+    tabs: (spec.tabs || [{ id: 1, windowId: 1, active: true, url: 'https://allowed.example/' }])
+      .map((t) => Object.assign({}, t)),
+    focused: typeof spec.focused === 'number' ? spec.focused : 1,
+    granted: (spec.granted || []).slice()
+  };
+  const queries = [];
+  const containsCalls = [];
+  const deferred = [];
+  const makeEvent = () => {
+    const listeners = [];
+    return { listeners, addListener(fn) { listeners.push(fn); } };
+  };
+  const events = {
+    activated: makeEvent(),
+    updated: makeEvent(),
+    focus: makeEvent(),
+    added: makeEvent(),
+    removed: makeEvent()
+  };
+  const activeTab = (windowId) => state.tabs.find((t) => t.active && t.windowId === windowId) || null;
+  const api = {
+    tabs: {
+      query(q) {
+        queries.push(q);
+        if (spec.queryFails) return Promise.reject(new Error('tabs.query failed'));
+        // pruneClosedTabClaims asks for every tab.
+        if (!q || !q.active) return Promise.resolve(state.tabs.map((t) => Object.assign({}, t)));
+        const windowId = typeof q.windowId === 'number' ? q.windowId : state.focused;
+        const answer = state.tabs.filter((t) => t.active && t.windowId === windowId).map((t) => Object.assign({}, t));
+        if (!spec.deferQueries) return Promise.resolve(answer);
+        return new Promise((resolve) => { deferred.push(() => resolve(answer)); });
+      },
+      onActivated: events.activated,
+      onUpdated: events.updated
+    },
+    windows: { WINDOW_ID_NONE: -1, onFocusChanged: events.focus }
+  };
+  if (spec.permissions !== false) {
+    api.permissions = {
+      contains(p) {
+        containsCalls.push(p);
+        if (spec.containsFails) return Promise.reject(new Error('permissions.contains failed'));
+        const origins = (p && p.origins) || [];
+        return Promise.resolve(origins.length > 0 && origins.every((o) => state.granted.includes(o)));
+      },
+      onAdded: events.added,
+      onRemoved: events.removed
+    };
+  }
+  return {
+    api,
+    state,
+    queries,
+    containsCalls,
+    // Queries about the active tab, not pruneClosedTabClaims' query for every tab.
+    activeQueries: () => queries.filter((q) => q && q.active).length,
+    resolveQuery: (i) => { if (deferred[i]) deferred[i](); },
+    listenerCounts: () => Object.fromEntries(Object.entries(events).map(([k, e]) => [k, e.listeners.length])),
+    // The active tab of the focused window (or of `windowId`) now shows `url`;
+    // undefined is the Start Page.
+    show(url, windowId) {
+      const id = typeof windowId === 'number' ? windowId : state.focused;
+      const tab = activeTab(id);
+      if (tab) tab.url = url;
+      else state.tabs.push({ id: 100 + state.tabs.length, windowId: id, active: true, url });
+    },
+    fire: {
+      activated() {
+        const tab = activeTab(state.focused);
+        for (const fn of events.activated.listeners) fn({ tabId: tab ? tab.id : 1, windowId: state.focused });
+      },
+      // A change on the focused window's active tab, or on `tab` when given.
+      updated(change, tab) {
+        const target = tab || activeTab(state.focused) || { id: 1, active: true };
+        for (const fn of events.updated.listeners) fn(target.id, change, Object.assign({}, target));
+      },
+      focus(windowId) {
+        if (windowId !== -1) state.focused = windowId;
+        for (const fn of events.focus.listeners) fn(windowId);
+      },
+      added() { for (const fn of events.added.listeners) fn({ origins: [] }); },
+      removed() { for (const fn of events.removed.listeners) fn({ origins: [] }); }
+    }
+  };
 }
 
 function makeWorker(opts) {
@@ -185,6 +285,8 @@ function makeWorker(opts) {
       clip() { ops.push({ op: 'clip', path: path.slice() }); },
       fillRect(x, y, w, h) {
         if (!frameInfo.plate) frameInfo.plate = ctx.fillStyle;
+        // The lifted tile's floor is the only fill drawn with 'lighten'.
+        if (ctx.globalCompositeOperation === 'lighten' && !frameInfo.floor) frameInfo.floor = ctx.fillStyle;
         ops.push({
           op: 'fillRect', x, y, w, h, fillStyle: ctx.fillStyle,
           composite: ctx.globalCompositeOperation
@@ -212,6 +314,7 @@ function makeWorker(opts) {
       getImageData() {
         imageSeq += 1;
         const image = { __img: true, size, seq: imageSeq, plate: frameInfo.plate, src: frameInfo.src };
+        if (frameInfo.floor) image.floor = frameInfo.floor;
         if (opts.identicalPixels) image.data = new Uint8ClampedArray(size * size * 4);
         return image;
       }
@@ -288,9 +391,13 @@ function makeWorker(opts) {
       clear(name) { alarmLog.cleared.push(name); return Promise.resolve(true); }
     }
   };
+  // Tabs, windows and permissions, only for a worker that asks for them (ICON-25).
+  const browser = opts.browser ? makeBrowserMock(opts.browser) : null;
+  if (browser) Object.assign(chrome, browser.api);
 
   const sandbox = {
     chrome,
+    URL,
     OffscreenCanvas: OffscreenCanvasStub,
     createImageBitmap: async (blob) => ({ __bitmap: blob.__url, closed: false, close() { this.closed = true; } }),
     fetch: async (url) => {
@@ -338,6 +445,7 @@ function makeWorker(opts) {
     sessionStore,
     localStore,
     errors,
+    browser,
     timerCount: () => timers.size + Array.from(timeouts.values()).filter((t) => t.ms < 1000).length,
     timeoutCount: () => Array.from(timeouts.values()).filter((t) => t.ms >= ACTIVITY_TTL_MS).length,
     retryTimerCount: () => Array.from(timeouts.values()).filter((t) => t.ms >= 1000 && t.ms < ACTIVITY_TTL_MS).length,
@@ -2145,9 +2253,11 @@ const cutOf = (group, size) => {
   };
   const fromPair = (src, light, size) => typeof src === 'string'
     && src.endsWith('/assets/icon' + (size === 16 ? 16 : 128) + (light ? '_light' : '') + '.png');
-  // An emitted frame's ImageData carries the plate and artwork it was drawn with.
-  const onTile = (image, light, size) => !!image && image.plate === (light ? '#ffffff' : '#000000')
-    && fromPair(image.src, light, size);
+  // An emitted frame's ImageData carries the plate and artwork it was drawn with,
+  // and the floor when it is the black tile's lifted twin (ICON-25). Without
+  // `lifted` it must carry no floor at all.
+  const onTile = (image, light, size, lifted) => !!image && image.plate === (light ? '#ffffff' : '#000000')
+    && fromPair(image.src, light, size) && image.floor === (lifted ? LIFT_FLOOR : undefined);
   const lightFetches = (w) => w.fetches.filter((u) => /_light\.png$/.test(u)).length;
   // The white tile's edge: a neutral hairline, 1px at 16 and 2px at 32, traced
   // as the tile's rounded outline inset by half its width (roundRectPath records
@@ -2605,6 +2715,311 @@ const cutOf = (group, size) => {
     assert(orbits.every((h) => h.motion.startedAt >= orbitAt),
       'while the orbit frames build, the pill never gets the sweep\'s start time');
     assert(w.api.getMotion(7).startedAt >= orbitAt, 'and the orbit starts no earlier than its claim');
+  }
+
+  // -------------------------------------------------------------------------
+  console.log('\nICON-25: on Safari, where FSB cannot act, the black tile gives way to its lifted twin');
+  // -------------------------------------------------------------------------
+  // Safari greys the icon out on a tab FSB cannot act on and keeps its letters
+  // only above an average luminance of 0.1. The black tile is under it, so on
+  // such a tab the icon shows the black tile with every channel raised to
+  // LIFT_FLOOR. Websites FSB can act on keep the black tile.
+
+  const SAFARI = { caps: { tintsGrayscaleToolbarIcon: true } };
+  const RIM_STROKE = 'rgba(255, 140, 0, 0.16)';
+  const OWN_PAGE = 'chrome-extension://test/ui/control_panel.html';
+  const ALLOWED = 'https://allowed.example/a?b';
+  const ALLOWED_PATTERN = 'https://allowed.example/*';
+  const onBlack = (w) => onTile(lastShown(w, 16), false, 16) && onTile(lastShown(w, 32), false, 32);
+  const onLifted = (w) => onTile(lastShown(w, 16), false, 16, true) && onTile(lastShown(w, 32), false, 32, true);
+  const onWhite = (w) => onTile(lastShown(w, 16), true, 16) && onTile(lastShown(w, 32), true, 32);
+  const blackPairOnly = (w) => w.fetches.length === 2 && w.fetches.every((url) => /\/assets\/icon(16|128)\.png$/.test(url));
+  // The lifted tile's floor: its one fill drawn with 'lighten'.
+  const isFloorOp = (o) => o.op === 'fillRect' && o.composite === 'lighten';
+  // A Safari worker whose focused window shows `url`; undefined is the Start Page.
+  const safariOn = (url, browser, more) => makeWorker(Object.assign({
+    platform: SAFARI,
+    browser: Object.assign({ tabs: [{ id: 1, windowId: 1, active: true, url }], granted: [ALLOWED_PATTERN] }, browser || {})
+  }, more || {}));
+
+  assert(ICON_SRC.includes("var LIFT_FLOOR = '#1a1a1a';"), `the module floors the lifted tile at ${LIFT_FLOOR}, as this file expects`);
+
+  {
+    const w = safariOn(ALLOWED);
+    const counts = w.browser.listenerCounts();
+    assert(Object.keys(counts).length === 5 && Object.values(counts).every((n) => n === 1),
+      'Safari adds one listener for each tab, window and permission event as the module loads, before init');
+    const chrome = makeWorker({ browser: { tabs: [{ id: 1, windowId: 1, active: true, url: undefined }] } });
+    await chrome.api.init({ hasLiveSession: () => false });
+    await flush();
+    assert(Object.values(chrome.browser.listenerCounts()).every((n) => n === 0), 'Chrome adds none of them');
+    assert(chrome.browser.activeQueries() === 0 && chrome.browser.containsCalls.length === 0,
+      'and never asks about the focused tab');
+    assert(onBlack(chrome), 'so Chrome shows the black tile even on the Start Page');
+  }
+
+  {
+    // [label, focused tab URL (null: no tab at all), browser overrides, lifted]
+    const cases = [
+      ['the Start Page, which has no URL', undefined, {}, true],
+      ['an empty URL', '', {}, true],
+      ['about:blank', 'about:blank', {}, true],
+      ['a local file', 'file:///Users/someone/page.html', {}, true],
+      ['another extension\'s page', 'chrome-extension://other/page.html', {}, true],
+      ['a site FSB is not allowed on', 'https://other.example/', {}, true],
+      ['FSB\'s own page', OWN_PAGE, {}, false],
+      ['a site FSB is allowed on', ALLOWED, {}, false],
+      ['a local server allowed by host alone', 'http://localhost:3000/x', { granted: ['http://localhost/*'] }, false],
+      ['a site, with no permissions API to ask', 'https://other.example/', { permissions: false }, false],
+      ['a site, when asking fails', 'https://other.example/', { containsFails: true }, false],
+      ['no active tab', null, { tabs: [] }, false],
+      ['a tab query that fails', undefined, { queryFails: true }, false]
+    ];
+    for (const [label, url, browser, lifted] of cases) {
+      const w = safariOn(url === null ? undefined : url, browser);
+      await w.api.init({ hasLiveSession: () => false });
+      await flush();
+      assertEq(w.emits.length, 1, `${label}: init paints once`);
+      assert(lifted ? onLifted(w) : onBlack(w),
+        `${label}: shows the ${lifted ? 'lifted' : 'black'} tile from its first frame`);
+      assert(blackPairOnly(w), `${label}: drawn from the black tile's own two PNGs`);
+    }
+  }
+
+  {
+    const own = safariOn(OWN_PAGE);
+    await own.api.init({ hasLiveSession: () => false });
+    await flush();
+    assertEq(own.browser.containsCalls.length, 0, 'FSB\'s own page needs no permission check');
+    const site = safariOn(ALLOWED);
+    await site.api.init({ hasLiveSession: () => false });
+    await flush();
+    assertEq(JSON.stringify(site.browser.containsCalls), JSON.stringify([{ origins: [ALLOWED_PATTERN] }]),
+      'a site is checked once, by its scheme and host');
+    const local = safariOn('http://localhost:3000/x', { granted: ['http://localhost/*'] });
+    await local.api.init({ hasLiveSession: () => false });
+    await flush();
+    assertEq(JSON.stringify(local.browser.containsCalls), JSON.stringify([{ origins: ['http://localhost/*'] }]),
+      'without the port, which a match pattern cannot carry');
+  }
+
+  {
+    const w = safariOn(undefined, {}, { local: { [THEME_KEY]: 'light' } });
+    await w.api.init({ hasLiveSession: () => false });
+    await flush();
+    assert(onWhite(w), 'with FSB\'s Light theme the Start Page keeps the white tile, which Safari already shows with its letters');
+    assertEq(lightFetches(w), 2, 'drawn from the light pair');
+    assertEq(w.fetches.filter((u) => /icon(16|128)\.png$/.test(u)).length, 0, 'without fetching the black pair');
+    w.setLocal(THEME_KEY, 'dark');
+    await flush();
+    assert(onLifted(w), 'choosing Dark on the Start Page shows the lifted tile');
+    w.setLocal(THEME_KEY, 'light');
+    await flush();
+    assert(onWhite(w), 'and choosing Light again, the white one');
+  }
+
+  {
+    const w = safariOn(ALLOWED);
+    await w.api.init({ hasLiveSession: () => false });
+    await flush();
+    const blackIdle = lastShown(w, 32);
+    assert(onBlack(w), 'a site FSB is allowed on shows the black tile');
+    const fetched = w.fetches.length;
+    w.browser.show(undefined);
+    w.browser.fire.activated();
+    await flush();
+    assert(onLifted(w), 'activating a tab on the Start Page lifts it');
+    assertEq(w.fetches.length, fetched, 'without fetching anything');
+    const asked = w.browser.activeQueries();
+    w.browser.fire.updated({ title: 'Inbox (2)' });
+    w.browser.fire.updated({ url: ALLOWED }, { id: 7, windowId: 1, active: false, url: ALLOWED });
+    await flush();
+    assertEq(w.browser.activeQueries(), asked, 'a title change, or a tab behind it navigating, asks nothing');
+    w.browser.show(ALLOWED);
+    w.browser.fire.updated({ url: ALLOWED });
+    await flush();
+    assert(lastShown(w, 32) === blackIdle, 'navigating the tab to an allowed site brings back the same black frame');
+    w.browser.fire.focus(-1);
+    await flush();
+    assertEq(w.browser.activeQueries(), asked + 1, 'focus leaving Safari asks nothing');
+    w.browser.state.tabs.push({ id: 9, windowId: 2, active: true, url: undefined });
+    w.browser.fire.focus(2);
+    await flush();
+    const last = w.browser.queries[w.browser.queries.length - 1];
+    assert(!!last && last.active === true && last.windowId === 2, 'focusing another window asks about that window\'s tab');
+    assert(onLifted(w), 'and the icon follows it to its Start Page');
+  }
+
+  {
+    const w = safariOn('https://other.example/page');
+    await w.api.init({ hasLiveSession: () => false });
+    await flush();
+    assert(onLifted(w), 'a site FSB is not allowed on shows the lifted tile');
+    w.browser.state.granted.push('https://other.example/*');
+    w.browser.fire.added();
+    await flush();
+    assert(onBlack(w), 'allowing FSB there turns the tile black without a tab switch');
+    w.browser.state.granted.pop();
+    w.browser.fire.removed();
+    await flush();
+    assert(onLifted(w), 'and taking the permission back lifts it again');
+  }
+
+  {
+    const w = safariOn(ALLOWED, { deferQueries: true });
+    const started = w.api.init({ hasLiveSession: () => false });
+    await flush();
+    assertEq(w.emits.length, 0, 'init waits for its own read of the focused tab before painting');
+    w.browser.resolveQuery(0);
+    await started;
+    await flush();
+    assert(onBlack(w) && w.emits.length === 1, 'then paints the black tile once');
+    w.browser.show(undefined);
+    w.browser.fire.activated();
+    w.browser.show(ALLOWED);
+    w.browser.fire.activated();
+    await flush();
+    w.browser.resolveQuery(2);
+    await flush();
+    w.browser.resolveQuery(1);
+    await flush();
+    assert(onBlack(w), 'two quick tab switches land on the later one, though its read finished first');
+    assertEq(w.emits.length, 1, 'and nothing was repainted in between');
+  }
+
+  {
+    // A worker woken on the Start Page whose tab read is slow.
+    const w = safariOn(undefined, { deferQueries: true });
+    const started = w.api.init({ hasLiveSession: () => false });
+    await flush();
+    assertEq(w.emits.length, 0, 'a slow read of the Start Page holds the first paint back');
+    w.browser.resolveQuery(0);
+    await started;
+    await flush();
+    assert(onLifted(w) && w.emits.length === 1, 'which is then painted lifted, once');
+    assert([16, 32].every((size) => w.groups(size).length > 0 && w.groups(size).every((g) => g.some(isFloorOp))),
+      'without drawing a single black frame on the way');
+  }
+
+  {
+    // A read that a tab switch starts late in init holds the first paint back too.
+    let w = null;
+    let fired = false;
+    w = safariOn(ALLOWED, { deferQueries: true }, {
+      onSessionGet: (key) => {
+        if (fired || key !== INTENT_KEY) return;
+        fired = true;
+        w.browser.show(undefined);
+        w.browser.fire.activated();
+      }
+    });
+    const started = w.api.init({ hasLiveSession: () => false });
+    await flush();
+    w.browser.resolveQuery(0);
+    await flush();
+    assert(fired && w.emits.length === 0, 'a tab switch late in init holds the first paint back until its read is in');
+    w.browser.resolveQuery(1);
+    await started;
+    await flush();
+    assert(onLifted(w) && w.emits.length === 1, 'and the read says Start Page, so that paint is lifted');
+  }
+
+  // A tab switch can wake the worker or reach it while init is under way, at
+  // two points: while it reads the stored choices, and after the resting frames
+  // exist but before it is done. Either way the first paint is already lifted.
+  for (const [moment, hook, at] of [
+    ['while init reads the stored choices', 'onLocalGet', () => true],
+    ['after the resting frames exist, before init is done', 'onSessionGet', (key) => key === INTENT_KEY]
+  ]) {
+    let w = null;
+    let fired = false;
+    w = safariOn(ALLOWED, {}, {
+      [hook]: (arg) => {
+        if (fired || !at(arg)) return;
+        fired = true;
+        w.browser.show(undefined);
+        w.browser.fire.activated();
+      }
+    });
+    await w.api.init({ hasLiveSession: () => false });
+    await flush();
+    assert(fired && onLifted(w), `a new tab opened ${moment} is lifted when init is done`);
+    assertEq(w.emits.length, 1, `${moment}: one paint, never the black tile first`);
+  }
+
+  {
+    // The twin is the black tile plus one floor: the same frames, op for op,
+    // in every state, with one lighten fill after the mark.
+    const drive = async (w) => {
+      await w.api.init({ hasLiveSession: () => false });
+      await flush();
+      w.api.noteActivity(1, 'orbit');
+      await flush();
+      w.api.noteActivity(1, 'sweep');
+      await flush();
+      w.api.beginCapability(1);
+      await flush();
+      w.api.setWatching(true, 1);
+      await flush();
+      w.api.setAsking(1, true);
+      await flush();
+      return w;
+    };
+    const black = await drive(safariOn(ALLOWED));
+    const lifted = await drive(safariOn(undefined));
+    const isFloor = isFloorOp;
+    for (const size of [16, 32]) {
+      const b = black.groups(size);
+      const l = lifted.groups(size);
+      assert(b.length > 40 && l.length === b.length, `${size}: both tiles render the same ${b.length} frames`);
+      assert(JSON.stringify(l.map((g) => g.filter((o) => !isFloor(o)))) === JSON.stringify(b),
+        `${size}: with its floor taken out, every lifted frame is the black frame, op for op`);
+      assert(l.every((g) => {
+        const floors = g.filter(isFloor);
+        const at = g.indexOf(floors[0]);
+        const mark = g.findIndex((o) => o.op === 'drawImage' && o.source === 'bitmap');
+        const firstStroke = g.findIndex((o) => o.op === 'stroke');
+        return floors.length === 1 && floors[0].fillStyle === LIFT_FLOOR
+          && floors[0].x === 0 && floors[0].y === 0 && floors[0].w === size && floors[0].h === size
+          && mark !== -1 && mark < at && (firstStroke === -1 || at < firstStroke);
+      }), `${size}: each lifted frame has one ${LIFT_FLOOR} lighten fill over the tile, after the mark and before any stroke`);
+      assert(l.every((g) => opsOf(g, 'stroke').filter((s) => s.strokeStyle === RIM_STROKE).length === 1 && !!cutOf(g, size)),
+        `${size}: and keeps the rim and the corner cut`);
+      assert(JSON.stringify(lifted.scratchOps(size)) === JSON.stringify(black.scratchOps(size)),
+        `${size}: the breathe's glow is built the same on either tile`);
+    }
+  }
+
+  {
+    // A tab switch while an agent works must not restart the motion: the
+    // swap keeps the icon's clock, so the status pill never starts over.
+    const w = safariOn(ALLOWED);
+    await w.api.init({ hasLiveSession: () => true });
+    await flush();
+    const heard = [];
+    w.api.onMotionChange((tabId, motion) => heard.push({ tabId, motion }));
+    w.api.noteActivity(4, 'orbit');
+    await flush();
+    const before = w.api.getMotion(4);
+    assert(!!before && before.form === 'orbit' && onBlack(w), 'orbiting on the black tile');
+    w.advance(500);
+    const heardAt = heard.length;
+    w.browser.show(undefined);
+    w.browser.fire.activated();
+    await flush();
+    const during = w.api.getMotion(4);
+    assert(!!during && during.startedAt === before.startedAt, 'switching to the Start Page keeps the orbit\'s start time');
+    assert(onLifted(w), 'while its frames now come from the lifted tile');
+    w.advance(500);
+    w.browser.show(ALLOWED);
+    w.browser.fire.activated();
+    await flush();
+    const after = w.api.getMotion(4);
+    assert(!!after && after.startedAt === before.startedAt && onBlack(w), 'and switching back carries on in black, on the same clock');
+    assert(!heard.slice(heardAt).some((h) => h.tabId === 4 && h.motion && h.motion.startedAt !== before.startedAt),
+      'so the status pill is never told to start over');
+    assertEq(w.timerCount(), 1, 'one animation scheduler throughout');
+    assert(blackPairOnly(w), 'and only the black pair was ever fetched');
   }
 
   // -------------------------------------------------------------------------
