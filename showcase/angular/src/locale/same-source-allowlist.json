@@ -1446,11 +1446,6 @@
       "reason": "API/action identifier"
     },
     {
-      "id": "releaseNotes.v0999.081.keyFsbUiLocaleValue",
-      "sourceSha256": "beee1ae63d89a021dd07889cc0579414fdb216e4d302752ad4ea9bd90ce7a2c2",
-      "reason": "code identifier or wire token"
-    },
-    {
       "id": "releaseNotes.v0999.085.apiKeySet",
       "sourceSha256": "3ab1f2a0c2f345182b55c552bcce609f9780b3b2afe9065756e5bcdeb9421fda",
       "reason": "code identifier or wire token"

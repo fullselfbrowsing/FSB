@@ -293,8 +293,9 @@ async function checkPageReads() {
   }));
   const form = plain(await vault.loginForEdit(login.id));
   check(form.ok && form.id === login.id && typeof form.modified === 'number' && sameJson(sortedKeys(form.login),
-    ['allowSubdomains', 'hasOneTimeCode', 'hasPassword', 'notes', 'title', 'url', 'username']),
+    ['allowSubdomains', 'fields', 'hasOneTimeCode', 'hasPassword', 'notes', 'title', 'url', 'username']),
   'loginForEdit: the edit form fields');
+  check(sameJson(form.login.fields, []), 'loginForEdit lists no extra fields for a basic login');
   check(form.login.title === 'Example' && form.login.username === 'ann' && form.login.url === 'https://example.com:8443'
       && form.login.notes === 'line one\nline two  ' && form.login.allowSubdomains === false
       && form.login.hasPassword === true && form.login.hasOneTimeCode === true,
