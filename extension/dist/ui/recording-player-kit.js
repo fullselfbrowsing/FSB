@@ -495,7 +495,7 @@
     }).map(function(source) {
       var sourceId = escapeStyleSourceId(source.sourceId || "");
       if (source.href && !hasDangerousStylesheetUrl(source.href)) {
-        return '<link rel="stylesheet" data-ps-style-source-id="' + sourceId + '" href="' + String(source.href).replace(/"/g, "&quot;") + '">';
+        return '<link rel="fsb-recorded-stylesheet" data-ps-style-source-id="' + sourceId + '" href="' + String(source.href).replace(/"/g, "&quot;") + '">';
       }
       return '<style data-ps-style-source-id="' + sourceId + '">' + scrubCssText(source.cssText || "") + "</style>";
     }).join("\n");
@@ -524,7 +524,7 @@
     var stylesheetLinks = (p.stylesheets || []).filter(function(url) {
       return !hasDangerousStylesheetUrl(url);
     }).map(function(url) {
-      return '<link rel="stylesheet" href="' + url.replace(/"/g, "&quot;") + '">';
+      return '<link rel="fsb-recorded-stylesheet" href="' + url.replace(/"/g, "&quot;") + '">';
     }).join("\n");
     var inlineStyleTags = (p.inlineStyles || []).map(function(css) {
       return "<style>" + scrubCssText(css) + "</style>";
@@ -2178,39 +2178,77 @@
     if (sandboxTokens.length !== 1 || sandboxTokens[0] !== "allow-same-origin") {
       throw new Error("viewer-sandbox-invalid");
     }
-    iframe.addEventListener("load", function() {
-      try {
-        var scrubDoc = iframe.contentDocument;
-        if (scrubDoc && scrubDoc.body) {
-          restoreParserSafePlaceholders(scrubDoc.body, { filterUrl: restoreUrlFilter });
-          sanitizeFragment(scrubDoc.body, sanitizeCounters, logger);
-          gateFragmentAssets(scrubDoc.body);
-          if (lastSnapshotPayload) {
-            resetIdentityIndex(scrubDoc, lastSnapshotPayload.nodeIds || [], lastSnapshotPayload.bodyNid);
-            installStyleSources(scrubDoc, lastSnapshotPayload.styleSources || [], { kind: "document" });
-            installShadowRoots(scrubDoc, lastSnapshotPayload.shadowRoots || []);
-            installFrames(scrubDoc, lastSnapshotPayload.frames || []);
-            applyMediaBaseline(lastSnapshotPayload.media);
-          }
-        }
-      } catch (e) {
-        logger.warn("[Renderer] post-parse scrub failed", e);
-      }
-    });
-    iframe.addEventListener("load", function() {
-      if (!lastSnapshotPayload) return;
+    var pendingDocuments = /* @__PURE__ */ new Map();
+    var snapshotPending = false;
+    function cancelDocumentReads() {
+      pendingDocuments.forEach(function(cancel) {
+        cancel();
+      });
+      snapshotPending = false;
+    }
+    function completeSnapshot() {
+      if (!snapshotPending || pendingDocuments.size) return;
+      snapshotPending = false;
       updateScale();
-      try {
-        iframe.contentWindow.scrollTo(
-          lastSnapshotPayload.scrollX || 0,
-          lastSnapshotPayload.scrollY || 0
-        );
-      } catch (e) {
-      }
-      viewerState = "streaming";
       iframe.style.display = "";
+      iframe.style.visibility = "";
+      iframe.contentWindow.scrollTo(lastSnapshotPayload.scrollX || 0, lastSnapshotPayload.scrollY || 0);
+      viewerState = "streaming";
       notifyLoaded();
-    });
+    }
+    function writeReplayDocument(frame, html, initialize) {
+      var previous = frame.contentDocument;
+      var scheduled = null;
+      var cancelPrevious = pendingDocuments.get(frame);
+      if (cancelPrevious) cancelPrevious();
+      function cancel() {
+        frame.removeEventListener("load", check);
+        if (scheduled !== null) win.cancelAnimationFrame(scheduled);
+        pendingDocuments.delete(frame);
+      }
+      function check() {
+        if (pendingDocuments.get(frame) !== cancel) return;
+        if (!frame.isConnected) {
+          cancel();
+          completeSnapshot();
+          return;
+        }
+        var parsed = frame.contentDocument;
+        if (parsed && parsed !== previous && parsed.URL === "about:srcdoc" && parsed.readyState !== "loading" && parsed.body) {
+          cancel();
+          try {
+            initialize(parsed);
+            for (var link of parsed.head.querySelectorAll('link[rel="fsb-recorded-stylesheet"]')) {
+              link.rel = "stylesheet";
+            }
+          } catch (error) {
+            parsed.body.replaceChildren();
+            logger.warn("[Renderer] recording document could not be restored", error);
+          }
+          completeSnapshot();
+        } else if (scheduled === null) {
+          scheduled = win.requestAnimationFrame(function() {
+            scheduled = null;
+            check();
+          });
+        }
+      }
+      pendingDocuments.set(frame, cancel);
+      frame.addEventListener("load", check);
+      frame.srcdoc = html;
+      check();
+    }
+    function initializeSnapshot(parsed) {
+      var p = lastSnapshotPayload;
+      restoreParserSafePlaceholders(parsed.body, { filterUrl: restoreUrlFilter });
+      sanitizeFragment(parsed.body, sanitizeCounters, logger);
+      gateFragmentAssets(parsed.body);
+      resetIdentityIndex(parsed, p.nodeIds || [], p.bodyNid);
+      installStyleSources(parsed, p.styleSources || [], { kind: "document" });
+      installShadowRoots(parsed, p.shadowRoots || []);
+      installFrames(parsed, p.frames || []);
+      applyMediaBaseline(p.media);
+    }
     root.appendChild(iframe);
     var overlays = createOverlays({ document: doc, logger });
     root.appendChild(overlays.layer);
@@ -2268,7 +2306,6 @@
     var nidToNode = /* @__PURE__ */ new Map();
     var nodeToNid = /* @__PURE__ */ new WeakMap();
     var mediaFirstBind = /* @__PURE__ */ new Set();
-    var frameLoadHandlers = /* @__PURE__ */ new WeakMap();
     var nodeHighlightEl = null;
     var pendingSubtreeRequests = /* @__PURE__ */ new Map();
     var nextSubtreeRequestId = 1;
@@ -2808,15 +2845,6 @@
         installOneShadowRoot(targetDoc, shadowRoots[i]);
       }
     }
-    function setFrameLoadHandler(frameEl, handler) {
-      if (!frameEl || typeof frameEl.addEventListener !== "function") return;
-      var existing = frameLoadHandlers.get(frameEl);
-      if (existing && typeof frameEl.removeEventListener === "function") {
-        frameEl.removeEventListener("load", existing);
-      }
-      frameEl.addEventListener("load", handler);
-      frameLoadHandlers.set(frameEl, handler);
-    }
     function indexFrameDocument(frameEl, framePayload) {
       var p = framePayload || {};
       try {
@@ -2864,27 +2892,15 @@
       frameEl.removeAttribute("src");
       frameEl.setAttribute("sandbox", "allow-same-origin");
       if (p.kind === "same-origin") {
-        setFrameLoadHandler(frameEl, function() {
+        writeReplayDocument(frameEl, buildSnapshotHtml(p), function() {
           indexFrameDocument(frameEl, p);
         });
-        frameEl.setAttribute("srcdoc", buildSnapshotHtml(p));
-        indexFrameDocument(frameEl, p);
         return true;
       }
       if (p.kind === "cross-origin") {
-        setFrameLoadHandler(frameEl, function() {
-          try {
-            var placeholderDoc = frameEl.contentDocument;
-            if (placeholderDoc && placeholderDoc.body) {
-              sanitizeFragment(placeholderDoc.body, sanitizeCounters, logger);
-            }
-          } catch (err) {
-            logger.warn("[Renderer] frame placeholder sanitize failed", {
-              frameNid: p.frameNid || ""
-            });
-          }
+        writeReplayDocument(frameEl, buildFramePlaceholderHtml(p), function(parsed) {
+          sanitizeFragment(parsed.body, sanitizeCounters, logger);
         });
-        frameEl.setAttribute("srcdoc", buildFramePlaceholderHtml(p));
         return true;
       }
       logger.warn("[Renderer] frame kind unsupported", {
@@ -3008,7 +3024,11 @@
       var gatedPayload = Object.assign({}, p, {
         html: gateSnapshotAssets(p.html, gateAsset)
       });
-      iframe.srcdoc = buildSnapshotHtml(gatedPayload);
+      cancelDocumentReads();
+      snapshotPending = true;
+      iframe.style.visibility = "hidden";
+      viewerState = "waiting";
+      writeReplayDocument(iframe, buildSnapshotHtml(gatedPayload), initializeSnapshot);
       markLive("snapshot");
     }
     function handleMutations(payload) {
@@ -3434,6 +3454,7 @@
     function detach() {
       if (detached) return;
       detached = true;
+      cancelDocumentReads();
       try {
         if (typeof unsubscribe === "function") unsubscribe();
       } catch (err) {
@@ -3465,7 +3486,6 @@
       clearHighlight();
       nodeHighlightEl = null;
       clearIdentityIndex();
-      frameLoadHandlers = /* @__PURE__ */ new WeakMap();
       lastSnapshotPayload = null;
       active.streamSessionId = "";
       active.snapshotId = 0;
@@ -3663,6 +3683,7 @@
     var loadedKeyframe = -1;
     var loadedIdentity = null;
     var pending = null;
+    var recovery = null;
     var seekToken = 0;
     var playing = false;
     var speed = 1;
@@ -3820,17 +3841,22 @@
       if (destroyed) return Promise.resolve();
       var target = isFiniteNumber2(ms) ? ms : 0;
       target = Math.max(0, Math.min(duration, target));
-      resyncedKeyframes.clear();
+      if (target < position) resyncedKeyframes.clear();
       if (state === "ended") setState("paused");
-      return seekTo(target, false);
+      return seekTo(target, false).then(function() {
+        return recovery;
+      });
     }
     function requestResync() {
       if (destroyed || loadedKeyframe < 0 || resyncedKeyframes.has(loadedKeyframe)) return;
       resyncedKeyframes.add(loadedKeyframe);
-      Promise.resolve().then(function() {
-        if (!destroyed) return seekTo(position, true);
-        return void 0;
+      var token = seekToken;
+      var task = Promise.resolve().then(function() {
+        if (!destroyed && token === seekToken) return seekTo(position, true);
+      }).finally(function() {
+        if (recovery === task) recovery = null;
       });
+      recovery = task;
     }
     function frameWindow() {
       var doc = container.ownerDocument || cfg.document;

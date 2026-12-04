@@ -109,6 +109,7 @@
     "@full-self-browsing/lattice-cli": "1.4.0",
     "@full-self-browsing/phantom-stream": "0.3.0",
     "@opentabs-dev/plugin-sdk": "0.0.113",
+    "diff": "8.0.4",
     "esbuild": "0.24.2",
     "tsx": "^4.22.4",
     "zod": "^4.4.3"

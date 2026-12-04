@@ -2,7 +2,7 @@
 
 Researched 2026-12-04. Banks and governments change their sign-in steps often, and several changes were under way when this was written (noted below). Check a site's own help page before relying on a row.
 
-A login in the FSB vault used to hold a user name or email, a password and an optional one-time-code key. Many sign-ins ask for something else: a PIN with the user name already shown, a customer number, a memorable word, the answer to a security question, a date of birth. This page lists the sign-in patterns in use worldwide, what each asks for, and what FSB does with it. [Decision 0030](../design-system/decisions/0030-login-fields-beyond-the-password.md) records the design, and the [vault surface page](../design-system/surfaces/vault.md) the rules it follows.
+A login in the FSB vault used to hold a user name or email, a password and an optional one-time-code key. Many sign-ins ask for something else: a PIN with the user name already shown, a customer number, a memorable word, the answer to a security question, a date of birth. This page lists the sign-in patterns in use worldwide, what each asks for, and what FSB does with it. [Decision 0031](../design-system/decisions/0031-login-fields-beyond-the-password.md) records the design, and the [vault surface page](../design-system/surfaces/vault.md) the rules it follows.
 
 ## How FSB signs in
 

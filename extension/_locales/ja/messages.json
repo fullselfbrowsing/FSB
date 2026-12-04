@@ -5685,5 +5685,59 @@
   },
   "entry_vault_needs_you": {
     "message": "入力していません · この手順はご自身で"
+  },
+  "panel_4cb5690841": {
+    "message": "録画日時 $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "再生時間 $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "サイズ $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "ステータス表示の位置"
+  },
+  "pill_position_hint": {
+    "message": "すべてのサイトで使う位置を選べます。実行中にドラッグして移動することもできます。"
+  },
+  "pill_position_top_left": {
+    "message": "左上"
+  },
+  "pill_position_top_center": {
+    "message": "上部中央"
+  },
+  "pill_position_top_right": {
+    "message": "右上"
+  },
+  "pill_position_bottom_left": {
+    "message": "左下"
+  },
+  "pill_position_bottom_center": {
+    "message": "下部中央"
+  },
+  "pill_position_bottom_right": {
+    "message": "右下"
+  },
+  "pill_position_error": {
+    "message": "位置を保存できませんでした。もう一度お試しください。"
   }
 }

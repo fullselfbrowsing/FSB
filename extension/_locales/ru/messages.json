@@ -5685,5 +5685,59 @@
   },
   "entry_vault_needs_you": {
     "message": "Не заполнено · этот шаг за вами"
+  },
+  "panel_4cb5690841": {
+    "message": "Записано $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "Длительность $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "Размер $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "Положение индикатора"
+  },
+  "pill_position_hint": {
+    "message": "Выберите положение для всех сайтов или перетащите индикатор во время работы."
+  },
+  "pill_position_top_left": {
+    "message": "Сверху слева"
+  },
+  "pill_position_top_center": {
+    "message": "Сверху по центру"
+  },
+  "pill_position_top_right": {
+    "message": "Сверху справа"
+  },
+  "pill_position_bottom_left": {
+    "message": "Снизу слева"
+  },
+  "pill_position_bottom_center": {
+    "message": "Снизу по центру"
+  },
+  "pill_position_bottom_right": {
+    "message": "Снизу справа"
+  },
+  "pill_position_error": {
+    "message": "Не удалось сохранить положение индикатора. Попробуйте ещё раз."
   }
 }

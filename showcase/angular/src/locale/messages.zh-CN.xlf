@@ -12104,7 +12104,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.011.aVaultOfYour" datatype="html">
         <source>A vault of your own, built into FSB</source>
-        <target state="translated">内置于 FSB 的专属保险库</target>
+        <target state="translated">FSB 内置的专属保险库</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">237,238</context>
@@ -12144,7 +12144,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.043.fillYourCard" datatype="html">
         <source>Fill your card?</source>
-        <target state="translated">填写你的银行卡？</target>
+        <target state="translated">要填写你的卡片信息吗？</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">268,270</context>
@@ -12168,7 +12168,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.056.secretsStayOutOf" datatype="html">
         <source>Secrets stay out of the conversation</source>
-        <target state="translated">机密信息不会进入对话</target>
+        <target state="translated">敏感信息不会进入对话</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">291,292</context>
@@ -12200,7 +12200,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.059.aLoginFillsOnly" datatype="html">
         <source>A login fills only on the site and port it was saved for, and a login saved for https never fills on plain http. Cards fill only on https pages, on the origin you approved.</source>
-        <target state="translated">登录信息只会在保存时对应的网站和端口上填写，为 https 保存的登录信息绝不会在普通 http 上填写。卡片只会在 https 页面上、你批准的来源中填写。</target>
+        <target state="translated">登录信息只会填入保存时对应的站点和端口。为 HTTPS 保存的登录信息不会填到 HTTP 页面上。卡片信息只会填入你批准的来源下的 HTTPS 页面。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">296,301</context>
@@ -12232,7 +12232,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.064.watchAnySessionLike" datatype="html">
         <source>Watch any session like a video</source>
-        <target state="translated">像看视频一样观看任意会话</target>
+        <target state="translated">像看视频一样回看任意会话</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">344,345</context>
@@ -12304,7 +12304,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.075.everyBrowserAndProfile" datatype="html">
         <source>Every browser and profile on one server</source>
-        <target state="translated">所有浏览器和个人资料共用一个服务器</target>
+        <target state="translated">一个服务器连接所有浏览器和个人资料</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">381,382</context>
@@ -12312,7 +12312,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.076.theMcpHubNow" datatype="html">
         <source>The MCP hub now keeps one slot per install, so every Chrome profile with FSB, other Chromium browsers and Safari stay connected at the same time.</source>
-        <target state="translated">MCP 中枢现在为每个安装保留一个连接位，因此每个装有 FSB 的 Chrome 个人资料、其他 Chromium 浏览器和 Safari 都能同时保持连接。</target>
+        <target state="translated">MCP 集线器现在为每个安装实例保留一个连接位置。所有安装了 FSB 的 Chrome 个人资料、其他 Chromium 浏览器和 Safari 都能同时保持连接。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">383,384</context>
@@ -12328,7 +12328,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.079.aCallIsNever" datatype="html">
         <source>A call is never sent to a different browser than the one it belongs to, and one browser disconnecting fails only its own calls.</source>
-        <target state="translated">调用绝不会被发送到它所属浏览器以外的浏览器；某个浏览器断开连接时，也只有它自己的调用会失败。</target>
+        <target state="translated">调用只会发给它所归属的浏览器。一个浏览器断开连接时，只有它自己的调用会失败。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">385,390</context>
@@ -12340,14 +12340,6 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">398,400</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="releaseNotes.v0999.081.keyFsbUiLocaleValue" datatype="html">
-        <source>key: &quot;fsbUiLocale&quot;, value: &quot;de&quot;</source>
-        <target state="translated">key: &quot;fsbUiLocale&quot;, value: &quot;de&quot;</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
-          <context context-type="linenumber">401,402</context>
         </context-group>
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.082.allowedValue" datatype="html">
@@ -12368,7 +12360,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.084.changeLogged" datatype="html">
         <source>change logged</source>
-        <target state="translated">更改已记录</target>
+        <target state="translated">已记录更改</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">411,412</context>
@@ -12400,7 +12392,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.089.apiKeysReadOnly" datatype="html">
         <source>API keys read only as set or empty, and endpoints only as their origin. Neither can be changed over MCP.</source>
-        <target state="translated">API 密钥只会显示为已设置或为空，端点只会显示其来源。两者都无法通过 MCP 更改。</target>
+        <target state="translated">API 密钥只能读取已设置或为空的状态，端点只显示来源。两者都不能通过 MCP 更改。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">427,428</context>
@@ -12408,7 +12400,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.090.safetySwitchesMoveOnly" datatype="html">
         <source>Safety switches move only the safe way: auto-login and saved payments can be turned off but not on, and session recording can be turned on but not off.</source>
-        <target state="translated">安全开关只能朝安全的方向切换：自动登录和已保存的付款方式只能关闭、不能开启，会话录制只能开启、不能关闭。</target>
+        <target state="translated">安全开关只能向更安全的方向切换。自动登录和已保存的支付功能只能关闭，会话录制只能开启。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">428,433</context>
@@ -12472,7 +12464,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.114.nearBlackDarkOne" datatype="html">
         <source>near-black dark · one red, green and amber</source>
-        <target state="translated">近黑深色 · 红、绿、琥珀色各一种</target>
+        <target state="translated">接近黑色的深色主题 · 红、绿和琥珀色各一种</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">476,479</context>
@@ -12512,7 +12504,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.120.emailAlerts" datatype="html">
         <source>Email alerts</source>
-        <target state="translated">邮件提醒</target>
+        <target state="translated">电子邮件提醒</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">494,495</context>
@@ -12528,7 +12520,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.122.oneClickVerified" datatype="html">
         <source>one click, verified</source>
-        <target state="translated">点击一次，已验证</target>
+        <target state="translated">点击一次，状态已验证</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">501,504</context>
@@ -12544,7 +12536,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.124.oneClickOnA" datatype="html">
         <source>One click on a switch now counts as its effect. FSB reads the toggle&apos;s own state, so a correct click is never repeated and flipped back.</source>
-        <target state="translated">现在点击开关一次，就以它产生的效果来判定。FSB 会读取开关自身的状态，因此正确的点击绝不会被重复执行而把开关又切回去。</target>
+        <target state="translated">现在，点击一次开关即可确认它是否生效。FSB 读取开关自身的状态，因此不会重复一次已成功的点击而把状态切回去。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">508,509</context>
@@ -12552,7 +12544,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.125.mcpClientsSeeFsbs" datatype="html">
         <source>MCP clients see FSB&apos;s tools at once while the server finishes connecting, and a call made in that moment waits for the browser instead of failing.</source>
-        <target state="translated">服务器仍在完成连接时，MCP 客户端就能立即看到 FSB 的工具；在这期间发出的调用会等待浏览器，而不会直接失败。</target>
+        <target state="translated">服务器还在连接时，MCP 客户端就能看到 FSB 工具。此时发起的调用会等待浏览器连接，不会立即失败。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">509,510</context>
@@ -12560,7 +12552,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.126.fsbsOwnPagesAre" datatype="html">
         <source>FSB&apos;s own pages are off-limits to browser tools, so an agent cannot change your settings or grant itself access to a site by clicking.</source>
-        <target state="translated">浏览器工具无法操作 FSB 自身的页面，因此智能体无法通过点击来更改你的设置，或给自己授予某个网站的访问权限。</target>
+        <target state="translated">浏览器工具无法访问 FSB 自身的页面。代理不能通过点击修改你的设置或为自己授予站点访问权限。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">510,515</context>
@@ -12576,7 +12568,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.129.theLiveDashboardIs" datatype="html">
         <source>The Live Dashboard is deprecated. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot; style=&quot;font-family: var(--font-mono); font-size: .9em;&quot;&gt;"/>/dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> now opens the home page, and the extension no longer keeps a background connection to this site, so its service worker can rest when idle.</source>
-        <target state="translated">实时仪表板已弃用。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot; style=&quot;font-family: var(--font-mono); font-size: .9em;&quot;&gt;"/>/dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 现在会打开首页，扩展程序也不再与本站保持后台连接，因此它的 service worker 可以在空闲时休息。</target>
+        <target state="translated">实时控制台已弃用。<x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot; style=&quot;font-family: var(--font-mono); font-size: .9em;&quot;&gt;"/>/dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 现在会打开首页。扩展不再与本站维持后台连接，空闲时服务工作线程可以休眠。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">519,520</context>
@@ -12584,7 +12576,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.130.theSiteCrawlerIs" datatype="html">
         <source>The site crawler is deprecated. An update clears the crawl results and site maps it saved.</source>
-        <target state="translated">网站爬虫已弃用。更新时会清除它保存的爬取结果和站点地图。</target>
+        <target state="translated">站点爬虫已弃用。更新后会清除它保存的抓取结果和站点地图。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">520,525</context>
@@ -12592,7 +12584,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.131.thisReleasePairsExtension" datatype="html">
         <source>This release pairs extension and showcase version 0.9.99 with MCP package 0.95.0 and its 71 tools. The extension asks for no new permissions, and its content security policy adds <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&apos;wasm-unsafe-eval&apos;<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> so Argon2 can run as WebAssembly. Autopilot has been temporarily disabled for maintenance. After updating, restart your MCP client.</source>
-        <target state="translated">此版本将扩展程序和展示站点版本 0.9.99 与 MCP 软件包 0.95.0 及其 71 个工具配套提供。扩展程序没有请求任何新权限，其内容安全策略新增了 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&apos;wasm-unsafe-eval&apos;<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>，让 Argon2 能以 WebAssembly 形式运行。自动驾驶因维护已暂时停用。更新后，请重启你的 MCP 客户端。</target>
+        <target state="translated">本次发布包含 0.9.99 版扩展和展示网站，以及提供 71 个工具的 MCP 软件包 0.95.0。扩展不请求新权限，并在内容安全策略中加入 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&apos;wasm-unsafe-eval&apos;<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>，使 Argon2 可以作为 WebAssembly 运行。自动驾驶在维护期间暂时停用。更新后请重启 MCP 客户端。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">526,528</context>

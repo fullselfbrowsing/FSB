@@ -5685,5 +5685,59 @@
   },
   "entry_vault_needs_you": {
     "message": "입력 안 함 · 이 단계는 직접 해야 함"
+  },
+  "panel_4cb5690841": {
+    "message": "녹화 일시 $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "길이 $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "크기 $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "상태 표시 위치"
+  },
+  "pill_position_hint": {
+    "message": "모든 사이트에 적용할 위치를 선택하거나 실행 중에 상태 표시를 드래그하세요."
+  },
+  "pill_position_top_left": {
+    "message": "왼쪽 위"
+  },
+  "pill_position_top_center": {
+    "message": "위쪽 가운데"
+  },
+  "pill_position_top_right": {
+    "message": "오른쪽 위"
+  },
+  "pill_position_bottom_left": {
+    "message": "왼쪽 아래"
+  },
+  "pill_position_bottom_center": {
+    "message": "아래쪽 가운데"
+  },
+  "pill_position_bottom_right": {
+    "message": "오른쪽 아래"
+  },
+  "pill_position_error": {
+    "message": "위치를 저장하지 못했습니다. 다시 시도하세요."
   }
 }

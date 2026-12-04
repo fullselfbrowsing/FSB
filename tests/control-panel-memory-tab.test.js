@@ -4,8 +4,8 @@
  * The control panel's Memory tab after the site crawler was removed:
  *
  *   - Session History lives in Memory, ahead of the memory list. A row whose
- *     session has a page recording gets a Watch button that opens the
- *     look-only recording player in its own tab.
+ *     session has a page recording shows a compact preview and recording
+ *     details. Watch starts the look-only player in its own tab.
  *   - "Built-in site knowledge" draws the showcase About page graph from
  *     byte-identical copies of its renderer and data snapshot, with a
  *     highlight search, an Overview/Expanded toggle (44px, focus visible), a
@@ -70,6 +70,12 @@ async function main() {
   const optionsAt = scripts.indexOf('options.js');
   check(dataAt !== -1 && dataAt < graphAt && graphAt < optionsAt,
     'the panel loads the data snapshot, then the renderer, then options.js');
+  const recordingScripts = ['../utils/page-recording-store.js',
+    'recording-player-lib.js', 'recording-preview.js', 'options.js'].map((src) => scripts.indexOf(src));
+  check(recordingScripts[0] >= 0 && recordingScripts.every((index, i) => i === 0 || recordingScripts[i - 1] < index),
+    'the recording store, metadata library and preview helper load before options.js');
+  check(!scripts.includes('../dist/ui/recording-player-kit.js'), 'Memory can display posters without loading the replay engine');
+  check(!/setTimeout\(initializeSessionHistory/.test(options), 'history initialization does not wait for a startup timer');
   const retiredScripts = scripts.filter((src) =>
     /site-guides\/|site-guides-viewer|d3-|site-graph|sitemap-|cross-site-patterns|site-explorer|crawler-manager/.test(src));
   check(retiredScripts.length === 0, 'the panel loads no site guide, d3, site graph, site map or crawler script',
@@ -149,37 +155,122 @@ async function main() {
   check(/box-shadow:\s*var\(--fsb-focus-ring\)/.test(ruleBody('.session-action-btn:focus-visible')),
     'session row buttons show the focus ring');
 
-  console.log('\n--- Session History rows with a recording get a Watch button ---');
-  async function renderSessions(index, recordings) {
-    const list = { innerHTML: '' };
+  console.log('\n--- Session History previews and recording details ---');
+  function sessionHarness({ storage, recordings, createPreview } = {}) {
+    const observed = [];
+    const previews = { observe: (card) => observed.push(card), clear: () => { observed.length = 0; } };
+    const list = {
+      innerHTML: '',
+      querySelectorAll(selector) {
+        if (selector !== '.session-recording-preview') return [];
+        return Array.from(this.innerHTML.matchAll(/class="session-recording-preview" data-recording-id="([^"]+)"/g),
+          ([, recordingId]) => ({ dataset: { recordingId }, querySelector: () => ({ inert: true }) }));
+      }
+    };
     const ctx = {
-      chrome: { storage: { local: { get: async () => ({ fsbSessionIndex: index, fsbPageRecordingIndex: recordings }) } } },
+      chrome: { storage: { local: { get: storage } } },
       document: { getElementById: (id) => (id === 'sessionList' ? list : null) },
-      fsbUiHtml: (english, subs) => english.replace(/\$([A-Z]+)\$/g, (all, name) => String(subs && subs[name.toLowerCase()])),
-      fsbUiTitle: (english) => 'title="' + english + '"',
+      FsbPageRecordingStore: { STATUS_RECORDING: 'recording', listRecordings: recordings },
+      FsbRecordingPreview: { create: createPreview || (() => previews) },
       escapeHtml: (value) => String(value),
-      formatSessionDate: () => 'date',
-      formatSessionDuration: () => 'duration',
+      formatSessionDate: () => 'log date',
+      formatSessionDuration: () => 'log duration',
       addLog: () => {},
       console
     };
     vm.createContext(ctx);
-    vm.runInContext(sliceTopLevel(options, 'async function loadSessionList() {'), ctx);
-    await ctx.loadSessionList();
-    return list.innerHTML;
+    for (const script of ['utils/ui-locale.js', 'utils/panel-exact.js', 'utils/copy-exact.js', 'ui/recording-player-lib.js']) {
+      vm.runInContext(read('extension/' + script), ctx);
+    }
+    vm.runInContext('let sessionListLoadVersion = 0; let sessionRecordingPreviews;', ctx);
+    for (const signature of [
+      'function fsbUiLine(', 'function fsbUiEscape(', 'function fsbUiExactKey(', 'function fsbUiSubsJson(',
+      'function fsbUiHtml(', 'function fsbUiTitle(', 'async function loadSessionRecordings(',
+      'function sessionRecordingDate(', 'function renderSessionRecordingMetadata(',
+      'function relabelSessionRecordingMetadata(', 'function observeSessionRecordingPreviews(', 'async function loadSessionList('
+    ]) vm.runInContext(sliceTopLevel(options, signature), ctx);
+    return { ctx, list, observed };
   }
-  const rowsOf = (markup) => Object.fromEntries(markup.split('<div class="session-item" ').slice(1)
-    .map((row) => [(/data-session-id="([^"]*)"/.exec(row) || [])[1], row.includes('data-action="watch"')]));
-  const sessions = ['session_recorded', 'session_plain', 'constructor'].map((id) =>
-    ({ id, task: id, startTime: 1, endTime: 2, actionCount: 1, status: 'completed' }));
-  const rows = rowsOf(await renderSessions(sessions, { session_recorded: { recordingId: 'r1', state: 'ready' } }));
-  check(rows.session_recorded === true && rows.session_plain === false,
-    'only a session with an indexed recording gets a Watch button');
-  check(Object.prototype.hasOwnProperty.call(rows, 'constructor') && rows.constructor === false,
-    'a session id that names an Object.prototype property gets no Watch button');
-  const unindexed = rowsOf(await renderSessions(sessions, null));
-  check(Object.keys(unindexed).length === 3 && Object.values(unindexed).every((watch) => watch === false),
-    'with no recording index no row gets a Watch button');
+  const rowsOf = (markup) => new Map(markup.split(/<div class="session-item(?: session-item--recorded)?" /).slice(1)
+    .map((row) => [(/data-session-id="([^"]*)"/.exec(row) || [])[1], row]));
+  const makeSession = (id) => ({ id, task: id, startTime: 1, endTime: 2, actionCount: 1, status: 'completed' });
+  const sessions = ['session_recorded', 'session_plain', 'session_live', 'constructor'].map(makeSession);
+  const startedAt = Date.UTC(2026, 11, 4, 15, 20, 5);
+  const savedRow = {
+    id: 'r1', historySessionId: 'session_recorded', status: 'finished', chunkCount: 4,
+    startedAt, endedAt: startedAt + 75_000, tracks: { t1: { endedAt: startedAt + 15_000 } }, bytes: 1_600_000
+  };
+  const liveRow = { ...savedRow, id: 'live', historySessionId: 'session_live', status: 'recording' };
+  const index = { session_recorded: { recordingId: 'not-newest', state: 'ready', startedAt, durationMs: 80_000 },
+    session_plain: { recordingId: 'stale', state: 'ready' } };
+  const savedBag = { fsbSessionIndex: sessions, fsbPageRecordingIndex: index };
+  const saved = sessionHarness({ storage: async () => savedBag, recordings: async () => [
+    savedRow, { ...savedRow, id: 'old', startedAt: startedAt - 1000 },
+    { ...savedRow, id: 'empty', chunkCount: 0, startedAt: startedAt + 1000 }, liveRow
+  ] });
+  await saved.ctx.loadSessionList();
+  const rows = rowsOf(saved.list.innerHTML);
+  const recorded = rows.get('session_recorded');
+  const live = rows.get('session_live');
+  const plain = rows.get('session_plain');
+  const localDate = (language) => new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' }).format(startedAt);
+  check(recorded.includes('data-recording-id="r1"') && !recorded.includes('old') && !recorded.includes('empty'),
+    'the preview uses the newest playable recording, even when the mirrored index points to an older one');
+  check(/session-recording-mirror" inert aria-hidden="true"/.test(recorded)
+      && /data-action="watch"[\s\S]*?visually-hidden[\s\S]*?Watch session/.test(recorded),
+    'the preview is inert and its Play control has an accessible name');
+  check(recorded.includes('Recorded ' + localDate('en')) && recorded.includes('Duration 0:15') && recorded.includes('Size 1.6 MB')
+      && !recorded.includes('log date') && !recorded.includes('log duration'),
+    'the recorded row shows its precise start time, tab duration and stored size');
+  check(live.includes('>Recording</span>') && !live.includes('data-i18n-en="Duration'),
+    'a live row describes recording state while there is no final duration');
+  check(plain.includes('log date') && plain.includes('log duration') && !plain.includes('data-action="watch"')
+      && !rows.get('constructor').includes('data-action="watch"'),
+    'log-only rows keep their details without a preview even when the mirrored index is stale');
+  check(saved.observed.map((card) => card.id).join() === 'r1,live'
+      && saved.observed.every((card) => card.mirror.inert),
+    'only playable recordings are observed by the lazy thumbnail renderer');
+
+  const de = JSON.parse(read('extension/_locales/de/messages.json'));
+  saved.ctx.fsbUiLocale.setCatalog('de', saved.ctx.fsbUiLocale.parseMessages(de));
+  saved.ctx.fsbUiLocale.setOverride('de');
+  const dateNode = { dataset: { recordingStartedAt: String(startedAt) } };
+  const sizeNode = { dataset: { recordingBytes: String(savedRow.bytes) } };
+  saved.ctx.relabelSessionRecordingMetadata({ querySelectorAll: (selector) =>
+    selector === '[data-recording-started-at]' ? [dateNode] : [sizeNode] });
+  check(dateNode.innerHTML.includes('Aufgenommen am ' + localDate('de')) && sizeNode.innerHTML.includes('Größe 1,6'),
+    'switching language refreshes the recording labels, date and size in place');
+
+  const unavailable = sessionHarness({
+    storage: async () => savedBag,
+    recordings: async () => { throw new Error('IndexedDB unavailable'); },
+    createPreview() { throw new Error('Previews unavailable'); }
+  });
+  await unavailable.ctx.loadSessionList();
+  const fallbackRows = rowsOf(unavailable.list.innerHTML);
+  const fallback = fallbackRows.get('session_recorded');
+  check(fallback.includes('data-recording-id="not-newest"') && fallback.includes('data-action="watch"')
+      && fallback.includes('Recorded ' + localDate('en')) && fallback.includes('Duration 1:20')
+      && !fallback.includes('data-recording-bytes') && !fallbackRows.get('constructor').includes('data-action="watch"'),
+    'the mirrored index keeps Watch and known metadata when storage or preview rendering fails');
+
+  let finishOldRead;
+  let calls = 0;
+  const refreshed = sessionHarness({ storage: async () => savedBag, recordings: () => {
+    calls += 1;
+    if (calls === 1) return new Promise((resolve) => { finishOldRead = resolve; });
+    return Promise.resolve([savedRow]);
+  } });
+  const oldLoad = refreshed.ctx.loadSessionList();
+  await new Promise((resolve) => setImmediate(resolve));
+  if (!finishOldRead) throw new Error('Expected the older recording read to be pending');
+  await refreshed.ctx.loadSessionList();
+  finishOldRead([]);
+  await oldLoad;
+  check(refreshed.observed.map((card) => card.id).join() === 'r1',
+    'an older asynchronous refresh cannot replace a newer set of preview rows');
+  await refreshed.ctx.loadSessionList();
+  check(refreshed.observed.length === 1, 'refresh releases the previous set of thumbnail observers');
 
   const clicks = {};
   const opened = [];
@@ -216,11 +307,11 @@ async function main() {
   vm.runInContext(sliceTopLevel(options, 'function openRecordingPlayer(sessionId) {'), playerCtx);
   playerCtx.openRecordingPlayer('session_1 & co/x?y');
   check(tabs.length === 1 && tabs[0].active === true
-      && tabs[0].url === 'chrome-extension://fsb/ui/recording-player.html?session=' + encodeURIComponent('session_1 & co/x?y'),
-    'Watch opens the look-only recording player for that session in a new tab');
-  const playerUrl = "chrome.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(sessionId))";
+      && tabs[0].url === 'chrome-extension://fsb/ui/recording-player.html?session=' + encodeURIComponent('session_1 & co/x?y') + '&autoplay=1',
+    'Watch opens and starts the look-only recording player for that session in a new tab');
+  const playerUrl = "chrome.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(sessionId)";
   check(options.includes(playerUrl) && sidepanel.includes(playerUrl),
-    'the control panel and the side panel open the same player URL');
+    'the control panel and the side panel open the same player route');
 
   console.log('\n--- the graph controller ---');
   const controller = sliceTopLevel(options, 'const memoryGraph = (() => {', '\n})();\n');
@@ -516,8 +607,11 @@ async function main() {
   }
 
   const wrapper = sliceTopLevel(options, 'function initializeSectionRefresh() {');
-  check(/if \(section === 'memory'\) \{[^}]*?if \(!document\.querySelector\('#sessionList \.session-item\.expanded'\)\) loadSessionList\(\);\s*loadMemoryDashboard\(\);\s*memoryGraph\.enter\(\);\s*\} else \{\s*memoryGraph\.leave\(\);\s*\}/.test(wrapper),
-    'entering Memory reloads the memories, the sessions unless one is open, and starts the graph; leaving it pauses the graph');
+  const switchSection = sliceTopLevel(options, 'function switchSection(sectionId) {');
+  check(/if \(sectionId === 'memory' && !document\.querySelector\('#sessionList \.session-item\.expanded'\)\) \{\s*loadSessionList\(\);/.test(switchSection),
+    'the initial hash and subsequent navigation load sessions immediately unless details are open');
+  check(/if \(section === 'memory'\) \{\s*loadMemoryDashboard\(\);\s*memoryGraph\.enter\(\);\s*\} else \{\s*memoryGraph\.leave\(\);\s*\}/.test(wrapper),
+    'entering Memory reloads the memories and starts the graph; leaving pauses the graph');
   check(options.includes("if (document.getElementById('memory')?.classList.contains('active')) memoryGraph.enter();"),
     'a panel opened straight onto Memory starts the graph');
 

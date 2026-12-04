@@ -5685,5 +5685,59 @@
   },
   "entry_vault_needs_you": {
     "message": "Not filled · this step needs you"
+  },
+  "panel_4cb5690841": {
+    "message": "Recorded $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "Duration $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "Size $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "Pill position"
+  },
+  "pill_position_hint": {
+    "message": "Choose a position for every site, or drag the pill during a run."
+  },
+  "pill_position_top_left": {
+    "message": "Top left"
+  },
+  "pill_position_top_center": {
+    "message": "Top center"
+  },
+  "pill_position_top_right": {
+    "message": "Top right"
+  },
+  "pill_position_bottom_left": {
+    "message": "Bottom left"
+  },
+  "pill_position_bottom_center": {
+    "message": "Bottom center"
+  },
+  "pill_position_bottom_right": {
+    "message": "Bottom right"
+  },
+  "pill_position_error": {
+    "message": "Could not save the pill position. Try again."
   }
 }

@@ -295,6 +295,7 @@ async function checkPageReads() {
   check(form.ok && form.id === login.id && typeof form.modified === 'number' && sameJson(sortedKeys(form.login),
     ['allowSubdomains', 'fields', 'hasOneTimeCode', 'hasPassword', 'notes', 'title', 'url', 'username']),
   'loginForEdit: the edit form fields (fields: the more fields, names and roles)');
+  check(sameJson(form.login.fields, []), 'loginForEdit lists no extra fields for a basic login');
   check(form.login.title === 'Example' && form.login.username === 'ann' && form.login.url === 'https://example.com:8443'
       && form.login.notes === 'line one\nline two  ' && form.login.allowSubdomains === false
       && form.login.hasPassword === true && form.login.hasOneTimeCode === true,

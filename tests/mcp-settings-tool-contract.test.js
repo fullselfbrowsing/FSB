@@ -1000,10 +1000,10 @@ async function partEndToEnd() {
         checkDeep(parsed && Object.keys(parsed).sort(), ['readOnly', 'settings'], 'read-all parses to {settings, readOnly}');
         const settings = (parsed && parsed.settings) || {};
         const productionKeys = PRODUCTION_SCHEMA.keys();
-        // 35 since autoRefineSiteMaps went with the site crawler in v0.9.99, and
-        // 33 since captchaSolverEnabled and captchaApiKey went with the 2Captcha solver.
-        check(productionKeys.length === 33 && Object.keys(settings).length === productionKeys.length,
-          'read-all returns every schema key (33 today, got ' + Object.keys(settings).length + ')');
+        // 34: captchaSolverEnabled and captchaApiKey left with the 2Captcha solver,
+        // and fsbPillPosition joined with pill placement.
+        check(productionKeys.length === 34 && Object.keys(settings).length === productionKeys.length,
+          'read-all returns every schema key (34 today, got ' + Object.keys(settings).length + ')');
         checkDeep(Object.keys(settings).sort(), productionKeys.slice().sort(), 'read-all keys are the schema keys');
         check(settings.apiKey === '[set]', "the stored apiKey reads as '[set]'");
         // 8 since captchaApiKey, a secret, went with the 2Captcha solver.

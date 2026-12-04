@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-i18n="copy_7ec33c22aa">FSB - Control Panel</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css" integrity="sha512-Kc323vGBEqzTmouAECnVceyQqyqdsSiqLQISBL29aUW4U/M7pSPA/gEUZQqv1cwx4OnYxTxve5UMg5GT6L4JJg==" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <link rel="stylesheet" href="../assets/onboarding/fontawesome/css/all.min.css">
   <link rel="stylesheet" href="../shared/fsb-ui-core.css">
   <link rel="stylesheet" href="options.css">
   <!-- Load platform capabilities before the UI initializes. -->
@@ -737,6 +737,47 @@
                     </div>
                   </label>
                 </div>
+                <fieldset class="pill-position-picker" id="pillPositionPicker" aria-describedby="pillPositionHint">
+                  <legend data-i18n="pill_position_label">Pill position</legend>
+                  <p id="pillPositionHint" class="setting-hint" data-i18n="pill_position_hint">Choose a position for every site, or drag the pill during a run.</p>
+                  <div class="pill-position-browser">
+                    <div class="pill-position-toolbar" aria-hidden="true"></div>
+                    <div class="pill-position-slots">
+                        <label class="pill-position-slot" title="Top left" data-i18n-attr="title:pill_position_top_left">
+                          <input type="radio" name="fsbPillPosition" value="top-left">
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_top_left">Top left</span>
+                        </label>
+                        <label class="pill-position-slot" title="Top center" data-i18n-attr="title:pill_position_top_center">
+                          <input type="radio" name="fsbPillPosition" value="top-center">
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_top_center">Top center</span>
+                        </label>
+                        <label class="pill-position-slot" title="Top right" data-i18n-attr="title:pill_position_top_right">
+                          <input type="radio" name="fsbPillPosition" value="top-right" checked>
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_top_right">Top right</span>
+                        </label>
+                        <label class="pill-position-slot" title="Bottom left" data-i18n-attr="title:pill_position_bottom_left">
+                          <input type="radio" name="fsbPillPosition" value="bottom-left">
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_bottom_left">Bottom left</span>
+                        </label>
+                        <label class="pill-position-slot" title="Bottom center" data-i18n-attr="title:pill_position_bottom_center">
+                          <input type="radio" name="fsbPillPosition" value="bottom-center">
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_bottom_center">Bottom center</span>
+                        </label>
+                        <label class="pill-position-slot" title="Bottom right" data-i18n-attr="title:pill_position_bottom_right">
+                          <input type="radio" name="fsbPillPosition" value="bottom-right">
+                          <span class="pill-position-marker" aria-hidden="true"><span class="pill-position-dot"></span></span>
+                          <span class="visually-hidden" data-i18n="pill_position_bottom_right">Bottom right</span>
+                        </label>
+                    </div>
+                  </div>
+                  <output class="pill-position-caption" data-i18n="pill_position_top_right">Top right</output>
+                  <p class="pill-position-error" role="alert" data-i18n="pill_position_error" hidden>Could not save the pill position. Try again.</p>
+                </fieldset>
               </div>
             </div>
 
@@ -860,7 +901,7 @@
             <p data-i18n="panel_2f6e353e7d">Past sessions, their recordings, and what FSB learned from them</p>
           </div>
 
-          <!-- Session History: Autopilot and MCP sessions; rows with a page recording get a Watch button -->
+          <!-- Session History: Autopilot and MCP sessions, with previews for saved recordings. -->
           <div class="session-history-section">
             <div class="section-header">
               <h3 data-i18n="panel_edeead3f19">Session History</h3>
@@ -2033,14 +2074,13 @@
   </div>
 
   <script src="../utils/ui-locale.js"></script>
+  <script src="../utils/pill-position.js"></script>
   <script src="../utils/panel-exact.js"></script>
   <script src="../utils/copy-exact.js"></script>
   <script src="../config/config.js"></script>
   <script src="../utils/automation-logger.js"></script>
   <script src="../ai/universal-provider.js"></script>
   <script src="../ai/model-discovery.js"></script>
-  <script src="../ai/ai-providers.js"></script>
-  <script src="../ai/ai-integration.js"></script>
   <script src="../utils/analytics.js"></script>
   <script src="../lib/memory/memory-schemas.js"></script>
   <script src="../lib/memory/memory-storage.js"></script>
@@ -2075,6 +2115,9 @@
   <script src="providers-panel.js"></script>
   <script src="voice-input-settings.js"></script>
   <script src="../utils/mcp-session-export-port.js"></script>
+  <script src="../utils/page-recording-store.js"></script>
+  <script src="recording-player-lib.js"></script>
+  <script src="recording-preview.js"></script>
   <script src="options.js"></script>
   <script src="ui-locale-page.js"></script>
   <!--

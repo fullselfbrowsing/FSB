@@ -775,6 +775,10 @@
       sendToPort(entry, { type: 'stop', reason: 'not-recording' });
       return;
     }
+    if (result.posterFrameKey && globalScope.prepareRecordingPoster) {
+      // Poster encoding is best effort and must not delay the recorder's ACK.
+      globalScope.prepareRecordingPoster(entry.recordingId).catch(error => warn('poster unavailable', error));
+    }
     if (result && result.truncated) {
       // Remembered so later documents are neither injected nor started.
       var full = recordingById(entry.recordingId);

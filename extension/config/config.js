@@ -428,6 +428,8 @@ if (typeof module !== 'undefined' && module.exports) {
     { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
     // MCP may opt out of telemetry but never opt the user back in.
     { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
+    { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'top-right',
+      values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
     // The interface language (utils/ui-locale.js). 'auto' follows the browser
     // and is stored as no key at all, so writing it removes the key. Keep the
     // list in step with PUBLIC_LOCALES there (a parity test pins it).
@@ -740,9 +742,9 @@ if (typeof module !== 'undefined' && module.exports) {
       if (entry.cls === 'endpoint') {
         return originOnly(has ? stored[entry.key] : effectiveDefault(entry.key, ctx));
       }
-      // The consumer of an enum with an unset value ignores anything that is
-      // not one of its values (ui-locale.js follows the browser then).
-      if (entry.unset !== undefined && has && entry.values.indexOf(stored[entry.key]) === -1) return entry.unset;
+      // Match the effective language and pill position shown by their pickers.
+      if (has && entry.type === 'enum' && (entry.unset !== undefined || entry.key === 'fsbPillPosition') &&
+          entry.values.indexOf(stored[entry.key]) === -1) return entry.default;
       return has ? stored[entry.key] : effectiveDefault(entry.key, ctx);
     }
 

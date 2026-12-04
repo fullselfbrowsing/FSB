@@ -80,7 +80,7 @@ function validateCoordinates(x, y) {
     return { valid: false, reason: 'coordinates_outside_viewport' };
   }
 
-  const element = document.elementFromPoint(x, y);
+  const element = FSB.pageElementFromPoint(x, y);
   if (!element) {
     return { valid: false, reason: 'no_element_at_coordinates' };
   }
@@ -3879,7 +3879,7 @@ const tools = {
 
   // Move mouse to coordinates (simulated)
   moveMouse: (params) => {
-    const element = document.elementFromPoint(params.x, params.y);
+    const element = FSB.pageElementFromPoint(params.x, params.y);
     if (element) {
       element.dispatchEvent(new MouseEvent('mouseover', {
         bubbles: true,
@@ -5769,7 +5769,7 @@ const tools = {
       try {
         await chrome.runtime.sendMessage({ action: 'cdpMouseClick', x: cbX, y: cbY });
       } catch (e) {
-        const pointEl = document.elementFromPoint(cbX, cbY);
+        const pointEl = FSB.pageElementFromPoint(cbX, cbY);
         if (pointEl) pointEl.click();
       }
       await delay(400);

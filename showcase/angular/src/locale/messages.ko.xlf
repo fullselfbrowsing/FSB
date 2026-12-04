@@ -11452,7 +11452,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.005.tools" datatype="html">
         <source>71 tools</source>
-        <target state="translated">71개 도구</target>
+        <target state="translated">도구 71개</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">18,19</context>
@@ -12144,7 +12144,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.043.fillYourCard" datatype="html">
         <source>Fill your card?</source>
-        <target state="translated">카드를 입력할까요?</target>
+        <target state="translated">카드 정보를 입력할까요?</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">268,270</context>
@@ -12168,7 +12168,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.056.secretsStayOutOf" datatype="html">
         <source>Secrets stay out of the conversation</source>
-        <target state="translated">비밀 정보는 대화에 들어가지 않습니다</target>
+        <target state="translated">민감한 정보는 대화에 남지 않습니다</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">291,292</context>
@@ -12200,7 +12200,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.059.aLoginFillsOnly" datatype="html">
         <source>A login fills only on the site and port it was saved for, and a login saved for https never fills on plain http. Cards fill only on https pages, on the origin you approved.</source>
-        <target state="translated">로그인 정보는 저장된 사이트와 포트에서만 입력되며, https용으로 저장된 로그인 정보는 일반 http에서 절대 입력되지 않습니다. 카드는 승인한 출처의 https 페이지에서만 입력됩니다.</target>
+        <target state="translated">로그인 정보는 저장할 때 지정한 사이트와 포트에서만 입력합니다. HTTPS에 저장한 로그인 정보는 HTTP에서 입력되지 않습니다. 카드 정보는 승인한 출처의 HTTPS 페이지에서만 입력합니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">296,301</context>
@@ -12232,7 +12232,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.064.watchAnySessionLike" datatype="html">
         <source>Watch any session like a video</source>
-        <target state="translated">모든 세션을 동영상처럼 다시 보기</target>
+        <target state="translated">모든 세션을 영상처럼 다시 보기</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">344,345</context>
@@ -12304,7 +12304,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.075.everyBrowserAndProfile" datatype="html">
         <source>Every browser and profile on one server</source>
-        <target state="translated">모든 브라우저와 프로필을 하나의 서버로</target>
+        <target state="translated">서버 하나로 모든 브라우저와 프로필 연결</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">381,382</context>
@@ -12312,7 +12312,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.076.theMcpHubNow" datatype="html">
         <source>The MCP hub now keeps one slot per install, so every Chrome profile with FSB, other Chromium browsers and Safari stay connected at the same time.</source>
-        <target state="translated">이제 MCP 허브가 설치마다 슬롯을 하나씩 유지하므로, FSB가 설치된 모든 Chrome 프로필과 다른 Chromium 브라우저, Safari가 동시에 연결된 상태를 유지합니다.</target>
+        <target state="translated">이제 MCP 허브가 설치마다 연결 슬롯을 하나씩 유지합니다. FSB가 설치된 모든 Chrome 프로필, 다른 Chromium 브라우저, Safari를 동시에 연결할 수 있습니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">383,384</context>
@@ -12328,7 +12328,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.079.aCallIsNever" datatype="html">
         <source>A call is never sent to a different browser than the one it belongs to, and one browser disconnecting fails only its own calls.</source>
-        <target state="translated">호출은 자신이 속한 브라우저가 아닌 다른 브라우저로 절대 전송되지 않으며, 한 브라우저의 연결이 끊겨도 그 브라우저의 호출만 실패합니다.</target>
+        <target state="translated">각 호출은 해당하는 브라우저에만 전달됩니다. 브라우저 하나의 연결이 끊겨도 해당 브라우저로 향하는 호출만 실패합니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">385,390</context>
@@ -12342,17 +12342,9 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">398,400</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="releaseNotes.v0999.081.keyFsbUiLocaleValue" datatype="html">
-        <source>key: &quot;fsbUiLocale&quot;, value: &quot;de&quot;</source>
-        <target state="translated">key: &quot;fsbUiLocale&quot;, value: &quot;de&quot;</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
-          <context context-type="linenumber">401,402</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="releaseNotes.v0999.082.allowedValue" datatype="html">
         <source>allowed value</source>
-        <target state="translated">허용 값</target>
+        <target state="translated">허용된 값</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">403,404</context>
@@ -12360,7 +12352,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.083.controlPanelUpdated" datatype="html">
         <source>Control Panel updated</source>
-        <target state="translated">제어판 업데이트됨</target>
+        <target state="translated">제어판 업데이트 완료</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">407,408</context>
@@ -12368,7 +12360,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.084.changeLogged" datatype="html">
         <source>change logged</source>
-        <target state="translated">변경 사항 기록됨</target>
+        <target state="translated">변경 사항 기록 완료</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">411,412</context>
@@ -12384,7 +12376,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.086.oneToolForEvery" datatype="html">
         <source>One tool for every setting</source>
-        <target state="translated">모든 설정을 도구 하나로</target>
+        <target state="translated">하나의 도구로 모든 설정 관리</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">424,425</context>
@@ -12400,7 +12392,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.089.apiKeysReadOnly" datatype="html">
         <source>API keys read only as set or empty, and endpoints only as their origin. Neither can be changed over MCP.</source>
-        <target state="translated">API 키는 ‘설정됨’ 또는 ‘비어 있음’으로만, 엔드포인트는 출처로만 읽힙니다. 둘 다 MCP를 통해 변경할 수 없습니다.</target>
+        <target state="translated">API 키는 설정 여부만 읽을 수 있고 엔드포인트는 출처만 보입니다. 둘 다 MCP에서 변경할 수 없습니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">427,428</context>
@@ -12408,7 +12400,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.090.safetySwitchesMoveOnly" datatype="html">
         <source>Safety switches move only the safe way: auto-login and saved payments can be turned off but not on, and session recording can be turned on but not off.</source>
-        <target state="translated">안전 스위치는 안전한 방향으로만 바뀝니다. 자동 로그인과 저장된 결제 정보는 끌 수만 있고 켤 수는 없으며, 세션 녹화는 켤 수만 있고 끌 수는 없습니다.</target>
+        <target state="translated">안전 스위치는 더 안전한 방향으로만 바꿀 수 있습니다. 자동 로그인과 저장된 결제는 끄기만 가능하며, 세션 녹화는 켜기만 가능합니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">428,433</context>
@@ -12472,7 +12464,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.114.nearBlackDarkOne" datatype="html">
         <source>near-black dark · one red, green and amber</source>
-        <target state="translated">검정에 가까운 다크 · 빨강, 초록, 호박색 하나씩</target>
+        <target state="translated">검은색에 가까운 어두운 테마 · 빨간색, 초록색, 호박색을 하나씩</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">476,479</context>
@@ -12528,7 +12520,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.122.oneClickVerified" datatype="html">
         <source>one click, verified</source>
-        <target state="translated">한 번 클릭, 확인됨</target>
+        <target state="translated">한 번 클릭, 확인 완료</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">501,504</context>
@@ -12536,7 +12528,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.123.steadierAutomation" datatype="html">
         <source>Steadier automation</source>
-        <target state="translated">더 안정적인 자동화</target>
+        <target state="translated">한층 안정적인 자동화</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">506,507</context>
@@ -12544,7 +12536,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.124.oneClickOnA" datatype="html">
         <source>One click on a switch now counts as its effect. FSB reads the toggle&apos;s own state, so a correct click is never repeated and flipped back.</source>
-        <target state="translated">이제 스위치를 한 번 클릭하면 그 효과가 반영된 것으로 판단합니다. FSB는 토글 자체의 상태를 읽으므로, 올바른 클릭이 반복되어 다시 원래대로 바뀌는 일이 없습니다.</target>
+        <target state="translated">스위치를 한 번 클릭하면 그 결과를 확인합니다. FSB가 스위치 자체의 상태를 읽으므로 제대로 전환된 스위치를 다시 눌러 되돌리는 일이 없습니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">508,509</context>
@@ -12552,7 +12544,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.125.mcpClientsSeeFsbs" datatype="html">
         <source>MCP clients see FSB&apos;s tools at once while the server finishes connecting, and a call made in that moment waits for the browser instead of failing.</source>
-        <target state="translated">서버가 연결을 마치는 동안에도 MCP 클라이언트는 FSB의 도구를 바로 볼 수 있으며, 그 사이에 이루어진 호출은 실패하지 않고 브라우저를 기다립니다.</target>
+        <target state="translated">MCP 클라이언트에는 서버가 연결을 완료하기 전부터 FSB 도구가 표시됩니다. 그사이에 호출하면 실패하는 대신 브라우저가 연결될 때까지 기다립니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">509,510</context>
@@ -12560,7 +12552,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.126.fsbsOwnPagesAre" datatype="html">
         <source>FSB&apos;s own pages are off-limits to browser tools, so an agent cannot change your settings or grant itself access to a site by clicking.</source>
-        <target state="translated">FSB 자체 페이지는 브라우저 도구가 접근할 수 없으므로, 에이전트가 클릭으로 설정을 바꾸거나 스스로 사이트 접근 권한을 부여할 수 없습니다.</target>
+        <target state="translated">브라우저 도구는 FSB 자체 페이지에 접근할 수 없습니다. 에이전트가 클릭으로 설정을 바꾸거나 스스로 사이트 접근 권한을 얻을 수 없습니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">510,515</context>
@@ -12568,7 +12560,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.128.deprecated" datatype="html">
         <source>Deprecated</source>
-        <target state="translated">지원 중단</target>
+        <target state="translated">지원 중단 예정</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">517,518</context>
@@ -12576,7 +12568,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.129.theLiveDashboardIs" datatype="html">
         <source>The Live Dashboard is deprecated. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot; style=&quot;font-family: var(--font-mono); font-size: .9em;&quot;&gt;"/>/dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> now opens the home page, and the extension no longer keeps a background connection to this site, so its service worker can rest when idle.</source>
-        <target state="translated">라이브 대시보드는 지원 중단되었습니다. 이제 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot; style=&quot;font-family: var(--font-mono); font-size: .9em;&quot;&gt;"/>/dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>는 홈페이지를 열며, 확장 프로그램이 더 이상 이 사이트와 백그라운드 연결을 유지하지 않으므로 유휴 상태에서는 서비스 워커가 쉴 수 있습니다.</target>
+        <target state="translated">실시간 대시보드는 사용 중단 예정입니다. 이제 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot; style=&quot;font-family: var(--font-mono); font-size: .9em;&quot;&gt;"/>/dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>는 홈페이지를 열고, 확장 프로그램은 이 사이트와 백그라운드 연결을 유지하지 않습니다. 사용하지 않을 때 서비스 워커가 쉴 수 있습니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">519,520</context>
@@ -12584,7 +12576,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.130.theSiteCrawlerIs" datatype="html">
         <source>The site crawler is deprecated. An update clears the crawl results and site maps it saved.</source>
-        <target state="translated">사이트 크롤러는 지원 중단되었습니다. 업데이트하면 크롤러가 저장한 크롤링 결과와 사이트 맵이 삭제됩니다.</target>
+        <target state="translated">사이트 크롤러는 사용 중단 예정입니다. 업데이트하면 크롤러가 저장한 크롤링 결과와 사이트맵이 삭제됩니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">520,525</context>
@@ -12592,7 +12584,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.131.thisReleasePairsExtension" datatype="html">
         <source>This release pairs extension and showcase version 0.9.99 with MCP package 0.95.0 and its 71 tools. The extension asks for no new permissions, and its content security policy adds <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&apos;wasm-unsafe-eval&apos;<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> so Argon2 can run as WebAssembly. Autopilot has been temporarily disabled for maintenance. After updating, restart your MCP client.</source>
-        <target state="translated">이번 릴리스는 확장 프로그램과 소개 사이트 버전 0.9.99를 MCP 패키지 0.95.0 및 그 71개 도구와 함께 제공합니다. 확장 프로그램은 새 권한을 요구하지 않으며, Argon2를 WebAssembly로 실행할 수 있도록 콘텐츠 보안 정책에 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&apos;wasm-unsafe-eval&apos;<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>을 추가합니다. 오토파일럿은 유지 보수를 위해 일시적으로 비활성화되었습니다. 업데이트한 뒤 MCP 클라이언트를 다시 시작하세요.</target>
+        <target state="translated">이 릴리스에는 확장 프로그램과 소개 사이트 버전 0.9.99, 그리고 도구 71개를 제공하는 MCP 패키지 0.95.0이 포함됩니다. 확장 프로그램은 새 권한을 요구하지 않습니다. Argon2를 WebAssembly로 실행할 수 있도록 콘텐츠 보안 정책에 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&apos;wasm-unsafe-eval&apos;<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>를 추가했습니다. 유지 보수를 위해 자동 조종을 일시적으로 비활성화했습니다. 업데이트가 끝나면 MCP 클라이언트를 다시 시작하세요.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">526,528</context>

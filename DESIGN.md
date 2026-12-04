@@ -253,7 +253,7 @@ FSB has no component library. The design tool's prototyping kit lives in `design
 - [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens while FSB runs MCP-only
 - [onboarding](design-system/surfaces/onboarding.md)
 - [overlays](design-system/surfaces/overlays.md)
-- [vault](design-system/surfaces/vault.md); its sheet asks for the fields a sign-in page shows, and only those a saved login lacks ([decision 0030](design-system/decisions/0030-login-fields-beyond-the-password.md))
+- [vault](design-system/surfaces/vault.md); its sheet asks for the fields a sign-in page shows, and only those a saved login lacks ([decision 0031](design-system/decisions/0031-login-fields-beyond-the-password.md))
 
 ## Overlays
 
@@ -261,7 +261,7 @@ FSB has no component library. The design tool's prototyping kit lives in `design
 - **Fonts** inside a shadow root are ignored, so overlays use the system stack or draw outlines. The status pill sets its labels in the platform monospace stack.
 - **Silence:** after 60s without an update the page's overlays show a waiting state, and the page removes them 120s after that, 180s after the last update (the overlay watchdog in `extension/content/messaging.js`). The service worker keeps its own 60s and 120s clocks (`MCP_VISUAL_SESSION_DEGRADE_AFTER_MS`, `MCP_VISUAL_SESSION_ORPHAN_CLEAR_AFTER_MS` in `extension/utils/mcp-visual-session.js`).
 - **What raises an overlay:** action tools, which carry a visual reason and the calling client. Reads such as `read_page` stay silent.
-- **The status pill** replaced the progress card ([decision 0008](design-system/decisions/0008-status-pill-replaces-progress-card.md)). It grows from a seed in the top-right corner and plays the toolbar icon's motions on one clock.
+- **The status pill** replaced the progress card ([decision 0008](design-system/decisions/0008-status-pill-replaces-progress-card.md)). It grows inward from one of six positions along the top and bottom edges. A drag or the control panel sets the position for every site and for vault prompts. Top right is the default. The pill plays the toolbar icon's motions on one clock. [Pill placement](design-system/decisions/0030-pill-placement.md)
 - **Session recordings** keep the overlays, with quoted text blanked, and the player draws them back. Its "Show FSB overlays" switch hides them. The vault pill and the element inspector are never recorded ([decision 0027](design-system/decisions/0027-session-recordings-show-overlays.md)).
 
 Detail: `@design-system/surfaces/overlays.md`.

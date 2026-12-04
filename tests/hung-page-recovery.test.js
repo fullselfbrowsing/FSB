@@ -156,7 +156,7 @@ test('content-script hold and drag requests size their lease like the direct ver
     }
   };
   const run = vm.runInNewContext(
-    `async ${pick('runLegacyCdpMessageWithLease')}\n${pick('cdpToolLeaseHoldMs')}\nrunLegacyCdpMessageWithLease`,
+    `async ${pick('withPagePointerInput')}\nasync ${pick('runLegacyCdpMessageWithLease')}\n${pick('cdpToolLeaseHoldMs')}\nrunLegacyCdpMessageWithLease`,
     context);
   const sender = { tab: { id: 4 } };
   await run(async () => {}, { x: 1, y: 2, holdMs: 30000 }, sender, () => {});

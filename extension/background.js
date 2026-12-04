@@ -866,6 +866,8 @@ const CONTENT_SCRIPT_FILES = [
   'content/utils.js',
   'content/dom-state.js',
   'content/selectors.js',
+  'utils/pill-position.js',
+  'content/pill-placement.js',
   'utils/ui-locale.js',
   'content/visual-feedback.js',
   'content/vault-pill.js',
@@ -11872,6 +11874,16 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
     return;
   }
 
+  if (request?.target === 'recording-poster-offscreen') return false;
+  if (request?.action === 'prepareRecordingPoster') {
+    if (typeof request.recordingId !== 'string' || !sender.url?.startsWith(chrome.runtime.getURL('ui/'))) {
+      sendResponse(false);
+      return false;
+    }
+    prepareRecordingPoster(request.recordingId).then(sendResponse, () => sendResponse(false));
+    return true;
+  }
+
   armMcpBridge('runtime.onMessage');
 
   if (globalThis.FsbPlatform?.caps?.builtInAI === false && [
@@ -18632,25 +18644,66 @@ async function attachFsbDebugger(tabId, operation) {
   }
 }
 
+// Chrome's native input and a user's mouse share pointer capture. Let an
+// already-grabbed pill settle before sending the agent's gesture to the page.
+async function withPagePointerInput(tabId, verb, dispatch) {
+  const gestures = ['cdpMouseClick', 'cdpMouseClickAndHold', 'cdpMouseDrag', 'cdpMouseDragVariableSpeed',
+    'cdpMouseWheel', 'cdpClickAt', 'cdpDoubleClickAt', 'cdpClickAndHold', 'cdpDrag', 'cdpDragVariableSpeed', 'cdpScrollAt'];
+  if (!tabId || !gestures.includes(verb)) return dispatch();
+
+  // Runs in the content script's isolated world. The count also covers a pill
+  // that first appears during input. Only the main frame hosts the status pill.
+  function routePointer(active) {
+    window.__fsbPagePointerInputs = Math.max(0, (window.__fsbPagePointerInputs || 0) + (active ? 1 : -1));
+    const placement = window.FSB?.progressOverlay?.placement;
+    if (!placement) return;
+    placement.updateHitTesting();
+    if (active && placement.drag) {
+      return new Promise(resolve => placement.drag.events.signal.addEventListener('abort', () => resolve(), { once: true }));
+    }
+  }
+
+  let documentId;
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId }, injectImmediately: true, func: routePointer, args: [true]
+    });
+    documentId = injection.documentId;
+  } catch (_error) {
+    // A page that disallows content scripts cannot host the pill.
+    return dispatch();
+  }
+  try {
+    return await dispatch();
+  } finally {
+    // A navigation discards the old document's routing state with it.
+    const target = documentId ? { tabId, documentIds: [documentId] } : { tabId };
+    await chrome.scripting.executeScript({ target, injectImmediately: true, func: routePointer, args: [false] }).catch(() => {});
+  }
+}
+
 async function runLegacyCdpMessageWithLease(handler, request, sender, sendResponse) {
   const tabId = sender && sender.tab ? sender.tab.id : null;
+  const dispatch = () => handler(request, sender, sendResponse);
   if (!tabId || !globalThis.FsbCdpLease || typeof globalThis.FsbCdpLease.acquire !== 'function') {
-    return handler(request, sender, sendResponse);
+    return withPagePointerInput(tabId, request.action, dispatch);
   }
-  let lease = null;
   try {
-    if (handler !== handleCDPInsertTextUnlocked) await requireForegroundNativeInput(tabId);
-    // Content-script hold and drag requests carry the same timing fields as
-    // the direct verbs, so they get the same lease length.
-    lease = await globalThis.FsbCdpLease.acquire(tabId, {
-      timeoutMs: 10000,
-      holdMs: cdpToolLeaseHoldMs(request)
+    return await withPagePointerInput(tabId, request.action, async () => {
+      // Start the bounded debugger lease after any human drag has finished.
+      if (handler !== handleCDPInsertTextUnlocked) await requireForegroundNativeInput(tabId);
+      const lease = await globalThis.FsbCdpLease.acquire(tabId, {
+        timeoutMs: 10000,
+        holdMs: cdpToolLeaseHoldMs(request)
+      });
+      try {
+        return await dispatch();
+      } finally {
+        lease.release();
+      }
     });
-    return await handler(request, sender, sendResponse);
   } catch (error) {
     sendResponse(cdpFailureResult(error));
-  } finally {
-    if (lease) lease.release();
   }
 }
 
@@ -19548,16 +19601,15 @@ async function executeUploadFileUnlocked(tabId, selector, filePath, options = {}
  */
 async function executeCDPToolDirect(request, tabId) {
   if (!tabId) return { success: false, error: 'No tab ID available' };
+  const dispatch = () => executeCDPToolDirectUnlocked(request, tabId);
   const leaseApi = globalThis.FsbCdpLease;
   if (!leaseApi || typeof leaseApi.run !== 'function') {
-    return executeCDPToolDirectUnlocked(request, tabId);
+    return withPagePointerInput(tabId, request.tool, dispatch);
   }
   try {
-    return await leaseApi.run(
-      tabId,
-      () => executeCDPToolDirectUnlocked(request, tabId),
-      { timeoutMs: 10000, holdMs: cdpToolLeaseHoldMs(request.params) }
-    );
+    return await withPagePointerInput(tabId, request.tool, () => leaseApi.run(
+      tabId, dispatch, { timeoutMs: 10000, holdMs: cdpToolLeaseHoldMs(request.params) }
+    ));
   } catch (error) {
     return cdpFailureResult(error);
   }
@@ -20688,33 +20740,32 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-// Phase 6 Plan 06-02 (FINT-07): SW-side startup wiring for the offscreen
-// Lattice host (extension/offscreen/lattice-host.js Phase 5 + 06-01).
-// Closes audit gap G3 from v0.10.0-MILESTONE-AUDIT.md: SW never opened the
-// offscreen document; D-22 deferred that to Phase 6.
-// CONTEXT.md post-research amendment: the WORKERS reason value per Chrome
-// docs (offscreen page hosts fetch + JS execution -- worker semantics).
-// Idempotent on both onInstalled + onStartup -- mirrors the Phase 269
-// telemetry-alarm pattern at line 13136.
+// Chrome allows one offscreen document per profile. Startup and a poster
+// request can arrive together, including while the document is still loading.
+let openingOffscreen;
 async function ensureLatticeOffscreen() {
-  try {
-    if (typeof chrome === 'undefined' || !chrome.offscreen || typeof chrome.offscreen.hasDocument !== 'function') {
-      console.warn('[FSB Lattice] chrome.offscreen unavailable; bridge will be inert');
-      return;
-    }
-    const has = await chrome.offscreen.hasDocument();
+  if (openingOffscreen) return openingOffscreen;
+  openingOffscreen = (async () => {
+    if (!chrome.offscreen) return;
+    const has = chrome.offscreen.hasDocument ? await chrome.offscreen.hasDocument()
+      : (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length > 0;
     if (has) return;
     await chrome.offscreen.createDocument({
       url: 'offscreen/lattice-host.html',
-      reasons: ['WORKERS'],
-      justification: 'Hosts the Lattice provider bus; calls fetch() to external AI APIs on behalf of the service worker.'
+      reasons: ['WORKERS', 'BLOBS'],
+      justification: 'Hosts the Lattice provider bus and creates local poster image blobs from saved recording frames.'
     });
-    console.log('[FSB Lattice] offscreen lattice-host opened');
-  } catch (err) {
-    console.error('[FSB Lattice] offscreen createDocument failed:', err && err.message ? err.message : err);
-  }
+  })().catch(err => {
+    console.error('[FSB Lattice] offscreen createDocument failed:', err.message);
+  }).finally(() => { openingOffscreen = null; });
+  return openingOffscreen;
 }
 globalThis.ensureLatticeOffscreen = ensureLatticeOffscreen;
+
+async function prepareRecordingPoster(recordingId) {
+  await ensureLatticeOffscreen();
+  return chrome.runtime.sendMessage({ target: 'recording-poster-offscreen', recordingId });
+}
 
 // Background agents were removed in v0.9.45rc1. Every extension update
 // deletes what they left behind: saved definitions, the server sync queue,

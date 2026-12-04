@@ -12104,7 +12104,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.011.aVaultOfYour" datatype="html">
         <source>A vault of your own, built into FSB</source>
-        <target state="translated">Ein eigener Tresor, direkt in FSB</target>
+        <target state="translated">Dein eigener Tresor, direkt in FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">237,238</context>
@@ -12144,7 +12144,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.043.fillYourCard" datatype="html">
         <source>Fill your card?</source>
-        <target state="translated">Karte ausfüllen?</target>
+        <target state="translated">Kartendaten eintragen?</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">268,270</context>
@@ -12168,7 +12168,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.056.secretsStayOutOf" datatype="html">
         <source>Secrets stay out of the conversation</source>
-        <target state="translated">Geheimnisse bleiben aus der Unterhaltung heraus</target>
+        <target state="translated">Geheime Daten bleiben aus dem Gespräch</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">291,292</context>
@@ -12200,7 +12200,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.059.aLoginFillsOnly" datatype="html">
         <source>A login fills only on the site and port it was saved for, and a login saved for https never fills on plain http. Cards fill only on https pages, on the origin you approved.</source>
-        <target state="translated">Ein Login wird nur auf der Website und dem Port ausgefüllt, für die er gespeichert wurde, und ein für https gespeicherter Login wird nie auf einfachem http ausgefüllt. Karten werden nur auf https-Seiten ausgefüllt, auf dem Ursprung, den Sie bestätigt haben.</target>
+        <target state="translated">Zugangsdaten werden nur für die Website und den Port eingetragen, für die sie gespeichert wurden. Für HTTPS gespeicherte Daten werden nie über HTTP eingetragen. Kartendaten werden nur auf HTTPS-Seiten der von dir freigegebenen Herkunft eingetragen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">296,301</context>
@@ -12216,7 +12216,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.062.clickingAddToCart" datatype="html">
         <source>Clicking &quot;Add to cart&quot;</source>
-        <target state="translated">Klickt auf „In den Warenkorb“</target>
+        <target state="translated">Klick auf „In den Warenkorb“</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">318,320</context>
@@ -12232,7 +12232,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.064.watchAnySessionLike" datatype="html">
         <source>Watch any session like a video</source>
-        <target state="translated">Jede Sitzung wie ein Video ansehen</target>
+        <target state="translated">Sieh dir jede Sitzung wie ein Video an</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">344,345</context>
@@ -12272,7 +12272,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.071.chromePersonal" datatype="html">
         <source>Chrome · Personal</source>
-        <target state="translated">Chrome · Persönlich</target>
+        <target state="translated">Chrome · Privat</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">371,372</context>
@@ -12304,7 +12304,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.075.everyBrowserAndProfile" datatype="html">
         <source>Every browser and profile on one server</source>
-        <target state="translated">Alle Browser und Profile auf einem Server</target>
+        <target state="translated">Ein Server für alle Browser und Profile</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">381,382</context>
@@ -12312,7 +12312,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.076.theMcpHubNow" datatype="html">
         <source>The MCP hub now keeps one slot per install, so every Chrome profile with FSB, other Chromium browsers and Safari stay connected at the same time.</source>
-        <target state="translated">Der MCP-Hub hat jetzt einen Platz pro Installation, sodass jedes Chrome-Profil mit FSB, andere Chromium-Browser und Safari gleichzeitig verbunden bleiben.</target>
+        <target state="translated">Der MCP-Hub hält jetzt für jede Installation einen eigenen Platz frei. So bleiben alle Chrome-Profile mit FSB, andere Chromium-Browser und Safari gleichzeitig verbunden.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">383,384</context>
@@ -12328,7 +12328,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.079.aCallIsNever" datatype="html">
         <source>A call is never sent to a different browser than the one it belongs to, and one browser disconnecting fails only its own calls.</source>
-        <target state="translated">Ein Aufruf wird nie an einen anderen Browser gesendet als den, zu dem er gehört, und wenn ein Browser die Verbindung verliert, schlagen nur seine eigenen Aufrufe fehl.</target>
+        <target state="translated">Aufrufe gehen ausschließlich an den Browser, zu dem sie gehören. Wird ein Browser getrennt, schlagen nur seine eigenen Aufrufe fehl.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">385,390</context>
@@ -12340,14 +12340,6 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">398,400</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="releaseNotes.v0999.081.keyFsbUiLocaleValue" datatype="html">
-        <source>key: &quot;fsbUiLocale&quot;, value: &quot;de&quot;</source>
-        <target state="translated">key: &quot;fsbUiLocale&quot;, value: &quot;de&quot;</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
-          <context context-type="linenumber">401,402</context>
         </context-group>
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.082.allowedValue" datatype="html">
@@ -12384,7 +12376,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.086.oneToolForEvery" datatype="html">
         <source>One tool for every setting</source>
-        <target state="translated">Ein Werkzeug für jede Einstellung</target>
+        <target state="translated">Ein Werkzeug für alle Einstellungen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">424,425</context>
@@ -12400,7 +12392,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.089.apiKeysReadOnly" datatype="html">
         <source>API keys read only as set or empty, and endpoints only as their origin. Neither can be changed over MCP.</source>
-        <target state="translated">API-Schlüssel sind nur als gesetzt oder leer lesbar, Endpunkte nur als ihr Ursprung. Keines von beiden lässt sich über MCP ändern.</target>
+        <target state="translated">Für API-Schlüssel ist nur sichtbar, ob sie gesetzt oder leer sind. Bei Endpunkten ist nur die Herkunft sichtbar. Beides lässt sich über MCP nicht ändern.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">427,428</context>
@@ -12408,7 +12400,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.090.safetySwitchesMoveOnly" datatype="html">
         <source>Safety switches move only the safe way: auto-login and saved payments can be turned off but not on, and session recording can be turned on but not off.</source>
-        <target state="translated">Sicherheitsschalter bewegen sich nur in die sichere Richtung: Automatische Anmeldung und gespeicherte Zahlungen lassen sich aus-, aber nicht einschalten, und die Sitzungsaufzeichnung lässt sich ein-, aber nicht ausschalten.</target>
+        <target state="translated">Sicherheitsschalter lassen sich nur in die sichere Richtung umlegen. Automatische Anmeldung und gespeicherte Zahlungen können deaktiviert werden, Sitzungsaufzeichnungen können aktiviert werden.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">428,433</context>
@@ -12424,7 +12416,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.102.readingThePage" datatype="html">
         <source>Reading the page</source>
-        <target state="translated">Liest die Seite</target>
+        <target state="translated">Seite wird gelesen</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">448,449</context>
@@ -12432,7 +12424,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.103.clickingSignIn" datatype="html">
         <source>Clicking &quot;Sign in&quot;</source>
-        <target state="translated">Klickt auf „Anmelden“</target>
+        <target state="translated">Klick auf „Anmelden“</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">449,450</context>
@@ -12440,7 +12432,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.104.typingTheAddress" datatype="html">
         <source>Typing the address</source>
-        <target state="translated">Gibt die Adresse ein</target>
+        <target state="translated">Adresse wird eingegeben</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">450,451</context>
@@ -12472,7 +12464,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.114.nearBlackDarkOne" datatype="html">
         <source>near-black dark · one red, green and amber</source>
-        <target state="translated">fast schwarzes Dunkel · ein Rot, ein Grün, ein Bernstein</target>
+        <target state="translated">fast schwarzes Design · je ein Rot, Grün und Bernstein</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">476,479</context>
@@ -12528,7 +12520,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.122.oneClickVerified" datatype="html">
         <source>one click, verified</source>
-        <target state="translated">ein Klick, geprüft</target>
+        <target state="translated">ein Klick, überprüft</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">501,504</context>
@@ -12536,7 +12528,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.123.steadierAutomation" datatype="html">
         <source>Steadier automation</source>
-        <target state="translated">Stabilere Automatisierung</target>
+        <target state="translated">Zuverlässigere Automatisierung</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">506,507</context>
@@ -12544,7 +12536,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.124.oneClickOnA" datatype="html">
         <source>One click on a switch now counts as its effect. FSB reads the toggle&apos;s own state, so a correct click is never repeated and flipped back.</source>
-        <target state="translated">Ein Klick auf einen Schalter zählt jetzt nach seiner Wirkung. FSB liest den eigenen Zustand des Schalters, sodass ein korrekter Klick nie wiederholt und dadurch wieder zurückgeschaltet wird.</target>
+        <target state="translated">Ein Klick auf einen Schalter zählt jetzt als dessen Wirkung. FSB liest den Zustand des Schalters, damit ein erfolgreicher Klick nicht wiederholt und die Einstellung dabei zurückgesetzt wird.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">508,509</context>
@@ -12552,7 +12544,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.125.mcpClientsSeeFsbs" datatype="html">
         <source>MCP clients see FSB&apos;s tools at once while the server finishes connecting, and a call made in that moment waits for the browser instead of failing.</source>
-        <target state="translated">MCP-Clients sehen die Werkzeuge von FSB sofort, während der Server noch die Verbindung herstellt, und ein Aufruf in diesem Moment wartet auf den Browser, statt fehlzuschlagen.</target>
+        <target state="translated">MCP-Clients sehen die Werkzeuge von FSB sofort, während der Server die Verbindung aufbaut. Ein Aufruf in dieser Zeit wartet auf den Browser, statt fehlzuschlagen.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">509,510</context>
@@ -12560,7 +12552,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.126.fsbsOwnPagesAre" datatype="html">
         <source>FSB&apos;s own pages are off-limits to browser tools, so an agent cannot change your settings or grant itself access to a site by clicking.</source>
-        <target state="translated">Die eigenen Seiten von FSB sind für Browser-Werkzeuge tabu, sodass ein Agent weder Ihre Einstellungen ändern noch sich per Klick Zugriff auf eine Website gewähren kann.</target>
+        <target state="translated">Browserwerkzeuge haben keinen Zugriff auf die eigenen Seiten von FSB. Ein Agent kann daher nicht per Klick deine Einstellungen ändern oder sich Zugriff auf eine Website geben.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">510,515</context>
@@ -12576,7 +12568,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.129.theLiveDashboardIs" datatype="html">
         <source>The Live Dashboard is deprecated. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot; style=&quot;font-family: var(--font-mono); font-size: .9em;&quot;&gt;"/>/dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> now opens the home page, and the extension no longer keeps a background connection to this site, so its service worker can rest when idle.</source>
-        <target state="translated">Das Live-Dashboard gilt als veraltet. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot; style=&quot;font-family: var(--font-mono); font-size: .9em;&quot;&gt;"/>/dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> öffnet jetzt die Startseite, und die Erweiterung hält keine Hintergrundverbindung zu dieser Website mehr, sodass ihr Service Worker im Leerlauf ruhen kann.</target>
+        <target state="translated">Das Live-Dashboard ist veraltet. <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot; style=&quot;font-family: var(--font-mono); font-size: .9em;&quot;&gt;"/>/dashboard<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> öffnet jetzt die Startseite. Die Erweiterung hält zu dieser Website keine Hintergrundverbindung mehr offen, sodass ihr Service Worker im Leerlauf ruhen kann.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">519,520</context>
@@ -12584,7 +12576,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.130.theSiteCrawlerIs" datatype="html">
         <source>The site crawler is deprecated. An update clears the crawl results and site maps it saved.</source>
-        <target state="translated">Der Website-Crawler gilt als veraltet. Ein Update löscht die Crawl-Ergebnisse und Sitemaps, die er gespeichert hat.</target>
+        <target state="translated">Der Website-Crawler ist veraltet. Ein Update löscht die gespeicherten Crawling-Ergebnisse und Sitemaps.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">520,525</context>
@@ -12592,7 +12584,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.131.thisReleasePairsExtension" datatype="html">
         <source>This release pairs extension and showcase version 0.9.99 with MCP package 0.95.0 and its 71 tools. The extension asks for no new permissions, and its content security policy adds <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&apos;wasm-unsafe-eval&apos;<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> so Argon2 can run as WebAssembly. Autopilot has been temporarily disabled for maintenance. After updating, restart your MCP client.</source>
-        <target state="translated">Diese Version kombiniert die Erweiterung und die Showcase-Version 0.9.99 mit dem MCP-Paket 0.95.0 und seinen 71 Werkzeugen. Die Erweiterung fordert keine neuen Berechtigungen an, und ihre Content Security Policy ergänzt <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&apos;wasm-unsafe-eval&apos;<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, damit Argon2 als WebAssembly laufen kann. Der Autopilot wurde vorübergehend für Wartungsarbeiten deaktiviert. Starten Sie nach dem Update Ihren MCP-Client neu.</target>
+        <target state="translated">Diese Version kombiniert die Erweiterung und die Website in Version 0.9.99 mit dem MCP-Paket 0.95.0 und seinen 71 Werkzeugen. Die Erweiterung fordert keine neuen Berechtigungen an. Ihre Inhaltssicherheitsrichtlinie ergänzt <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>&apos;wasm-unsafe-eval&apos;<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>, damit Argon2 als WebAssembly ausgeführt werden kann. Autopilot wurde für Wartungsarbeiten vorübergehend deaktiviert. Starte deinen MCP-Client nach dem Update neu.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">526,528</context>

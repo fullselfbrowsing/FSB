@@ -44,14 +44,14 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 | Overlay | Host | Where and size | Shadow root | Pointer events |
 |---|---|---|---|---|
 | Highlight | none; inline `!important` styles on the element | 3px solid outline, three-layer glow, `z-index: 2147483646`, `position: relative` if static | none | the element's own |
-| Status pill | `#fsb-progress-host` | fixed 16px from top and right; `.pl-host` grows from its top-right corner, at most 248px wide (`PILL_MAX_W`) | open | host and pill none; only `.pl-stop` takes clicks |
+| Status pill | `#fsb-progress-host` | at the saved edge position with a 16px minimum inset, up to 248px wide (`PILL_MAX_W`) | open | drag the pill body, click Stop |
 | Replay player | `#fsb-replay-player-host` | bottom centre at `max(16px, env(safe-area-inset-bottom))`, `min(560px, calc(100vw - 32px))` | open | `.fsb-replay-shell` takes clicks; none while collapsed or fading |
 | Viewport glow | `#fsb-viewport-glow-host` | full viewport; four 6.5px edge bars over an inset ambient glow | closed | none |
 | Trigger badge | `#fsb-trigger-badge-host` | `.badge-root` pill 14px from bottom and right | closed | none |
 | Action glow | `#fsb-action-glow-host` | full-viewport host; `.box-overlay` or `.text-highlight` rects over the target | closed | none |
 | Inspector | `#fsb-inspector-overlay`, `#fsb-inspector-panel`, `#fsb-inspector-indicator` | dashed hover box; panel 20px from bottom and right, 350px wide, up to 400px tall; pill 10px from the top, centred | panel only, open | hover box and pill none; the panel takes clicks |
 
-`markOverlayElement` gives every host but the replay player `data-fsb-overlay="true"`, `aria-hidden="true"` and a `data-fsb-overlay-role`.
+`markOverlayElement` identifies FSB hosts by role. The status pill and replay player expose their controls to assistive technology.
 
 - **Status pill** (`.pl-body`): black, radius 18 at every size, and a 1px ring in the state colour drawn by its shadow, `0 8px 32px` black at 40%. Widths and heights are set in px so they ease.
   - **Top row,** 36px: the wordmark (Poppins F at 200 and S at 900 at 17px, white, the B a drawn path, 32px wide and 12 from the left); a 1×14 divider in white at 16% with 10px each side; the agent name (9.6px mono, 0.16em, capitals, `#94a3b8`, never cut); a check mark when done; the timer (10.5px mono, `M:SS`, 14 from the right); and a 36px round Stop. The divider and the name are left out for FSB's own autopilot (`.anon`).
@@ -105,8 +105,8 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 | Overlay | Timing |
 |---|---|
 | Pill text | a change waits at least 400ms (`PROGRESS_TEXT_DEBOUNCE_MS`) and every line stays at least 1200ms (`MIN_DISPLAY_DURATION_MS`). The first write and `final` skip both. A generic thinking label is held back for the first 1000ms. A new line scales in from 110% and unblurs from 4px over 0.42s, `cubic-bezier(0.16, 1, 0.3, 1)` (`plInA`, `plInB`); the old one shrinks to 90% and blurs out over 0.3s (`plOutA`, `plOutB`) |
-| Pill shape | the host pops in over 0.4s, `cubic-bezier(0.3, 1.5, 0.5, 1)`, from 30% scale, 16px up and a 6px blur (`plPop`), as the seed. The top line opens at 240ms and the status at 560ms (`PILL_SPAWN_BEATS`). Growing eases width and height over 0.52s, `cubic-bezier(0.5, 0, 0.15, 1.22)`; shrinking takes 0.42s after 0.08s, `cubic-bezier(0.5, 0, 0.2, 1)`. Content leaves before a shape shrinks and arrives after it starts to grow |
-| Pill end | done holds 3000ms (`PILL_FINAL_HOLD_MS`). The exit runs the spawn backwards: the status folds, the pill draws back to the seed at 300ms, lifts away at 760ms and is removed at 1080ms (`PILL_EXIT_BEATS`). A new call during the exit morphs it back |
+| Pill shape | the host pops in over 0.4s, `cubic-bezier(0.3, 1.5, 0.5, 1)`, from 30% scale, 16px toward the docked edge and a 6px blur (`plPop`), as the seed. The top line opens at 240ms and the status at 560ms (`PILL_SPAWN_BEATS`). Growing eases width and height over 0.52s, `cubic-bezier(0.5, 0, 0.15, 1.22)`; shrinking takes 0.42s after 0.08s, `cubic-bezier(0.5, 0, 0.2, 1)`. Content leaves before a shape shrinks and arrives after it starts to grow |
+| Pill end | done holds 3000ms (`PILL_FINAL_HOLD_MS`). The exit runs the spawn backwards: the status folds, the pill draws back to the seed at 300ms, exits toward its edge at 760ms and is removed at 1080ms (`PILL_EXIT_BEATS`). A new call during the exit morphs it back |
 | Pill and icon | the toolbar icon's four motions play on one clock (`PILL_FORMS`): sweep 1.2s, orbit 4s, ring 1.6s, breathe 2.4s. The service worker picks one: breathe, then ring, then orbit or sweep |
 | Viewport glow | fades in over 0.6s (`vgIn`) and out over 0.5s (`VIEWPORT_GLOW_FADE_OUT_MS`). One requestAnimationFrame bead, 12% of the perimeter with a 2% fade at each end, at even speed on every edge; a state change keeps the bead in place; ambient and filter ease over 0.5s |
 | Action glow | `fsbActionGlow` 1.5s pulse with `fsbGlowAppear` 0.3s (scale 1 to 1.03 and back); `fsbTextGlow` 1.3s; `fsb-trigger-pulse` 2.4s (opacity 0.55 to 0.92, scale 1.025); fades 0.25s box, 0.18s text; `hide()` removes it after 250ms |
@@ -141,8 +141,8 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 
 ## Accessibility
 
-- **Click-through.** The pill and its host ignore pointer events, so a click the agent sends to that corner still reaches the page; Stop is the only target. Hover is found by comparing the pointer with the pill's rectangle (`_trackPointer`). The glows and the badge never take pointer events. The replay shell and the inspector panel do.
-- **Hidden from assistive tech.** Every host but the replay player is `aria-hidden="true"` (`markOverlayElement`).
+- **Placement.** Drag the pill body 6px to start moving it. The outline marks the nearest slot. Release to save or press Escape to cancel. The six radio controls in the control panel give keyboard and single-click access to the same positions. The page receives automated pointer gestures beneath the pill. [Pill placement](../decisions/0030-pill-placement.md)
+- **Assistive technology.** The status pill exposes Stop and the replay player exposes its playback controls. Decorative overlays are hidden.
 - **Replay player.** `role="group"` named "Replay controls", native buttons, a named range input, a speed button whose name gives the next speed. Toggle and speed show a focus-visible border, the scrubber thumb appears on focus, and focus holds the controls open.
 - **Keyboard.** Ctrl+Shift+E toggles the inspector (the `keydown` listener checks `e.key === 'E'`). The replay controls work by keyboard.
 - **Not colour alone.** Every state also changes text or shape: the status line, "Done" and its check mark, the third row, the note.
@@ -171,7 +171,7 @@ Several pins match exact source text, comments included.
 3. **The highlight has no caller.** Nothing sends `highlightElement`; only `hide()` calls remain. When used, it rewrites the element's inline `outline`, `box-shadow`, `z-index` and `position`.
 4. **Reduced motion is partly ignored.** The viewport glow's bead keeps travelling, though its fade and transitions stop; the highlight ignores the setting. The only off switch for the glow is Animated Action Highlights, and MCP manual actions light it regardless.
 5. **The pill overshoots.** The spawn pop (`cubic-bezier(0.3, 1.5, 0.5, 1)` from 30% scale), the grow curve (`1.22`) and the status line's scale-in from 110% go against the no-bounce and no scale-in rules in the [motion foundation](../foundations/motion.md). They come from the PillMotion board, so they need a recorded exception or a change.
-6. **Focusable but hidden.** The pill's Stop can take keyboard focus inside an `aria-hidden` host. The inspector's close button, "x", has no name.
+6. **Inspector close button.** The inspector's close button, "x", has no name.
 7. **8× reads as 1×.** The player and `FSB_REPLAY_SPEEDS` in `background.js` allow 8×, but `buildReplayControl` in `overlay-state.js` accepts 0.5, 1, 2 and 4 and falls back to 1, so the next status redraws 8× as 1×.
 8. **Two pause glyphs.** `create()` writes `&#10074;&#10074;`; `update()` writes U+2161.
 9. **English left over.** "Waiting for next automation update" and "Reconnecting to the active page" come from `messaging.js`, outside the gate and `OVERLAY_LABELS`, and show in the pill's status line. The inspector's "OK", "FAIL", "[unique]" and "x" have no keys.

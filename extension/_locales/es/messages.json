@@ -5685,5 +5685,59 @@
   },
   "entry_vault_needs_you": {
     "message": "Sin rellenar · este paso es para ti"
+  },
+  "panel_4cb5690841": {
+    "message": "Grabada el $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "Duración $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "Tamaño $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "Posición del indicador"
+  },
+  "pill_position_hint": {
+    "message": "Elige una posición para todos los sitios o arrastra el indicador durante una tarea."
+  },
+  "pill_position_top_left": {
+    "message": "Arriba a la izquierda"
+  },
+  "pill_position_top_center": {
+    "message": "Arriba en el centro"
+  },
+  "pill_position_top_right": {
+    "message": "Arriba a la derecha"
+  },
+  "pill_position_bottom_left": {
+    "message": "Abajo a la izquierda"
+  },
+  "pill_position_bottom_center": {
+    "message": "Abajo en el centro"
+  },
+  "pill_position_bottom_right": {
+    "message": "Abajo a la derecha"
+  },
+  "pill_position_error": {
+    "message": "No se pudo guardar la posición del indicador. Inténtalo de nuevo."
   }
 }

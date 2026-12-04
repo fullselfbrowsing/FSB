@@ -11,6 +11,7 @@
  * them. The "Load page images" switch is hidden, so images always load.
  *
  * Route: ui/recording-player.html?session=<history session id>
+ * Append &autoplay=1 to start playback as soon as the initial frame loads.
  */
 (function () {
   'use strict';
@@ -19,6 +20,7 @@
   var lib = globalThis.FsbRecordingPlayerLib;
   var overlays = globalThis.FsbRecordingPlayerOverlays;
   var store = globalThis.FsbPageRecordingStore;
+  var previews = globalThis.FsbRecordingPreview.create({ store: store });
   var locale = globalThis.fsbUiLocale;
   var storage = globalThis.chrome?.storage;
 
@@ -26,12 +28,12 @@
   var OVERLAYS_PREF_KEY = 'fsb-player-overlays';
   var SPEED_PREF_KEY = 'fsb-player-speed';
   var THEME_PREF_KEY = 'fsb-theme';
-  var SKIP_IDLE_MS = 4000;
   var SEEK_STEP_MS = 5000;
   var ACTION_LEAD_MS = 300;
   var RAIL_PAGE_SIZE = 20;
-  var PREVIEW_LOAD_TIMEOUT_MS = 3000;
-  var sessionId = new URLSearchParams(location.search).get('session') || '';
+  var route = new URLSearchParams(location.search);
+  var sessionId = route.get('session') || '';
+  var autoplay = route.get('autoplay') === '1';
 
   // English source -> catalog key (copy_ + first 10 hex of sha256(english)).
   var COPY = {
@@ -116,14 +118,12 @@
   var refreshTimer;
   var railLimit = RAIL_PAGE_SIZE;
   var sessionCards = new Map();
-  var previewQueue = new Set();
-  var previewObserver;
-  var preparingPreview = false;
   var focusBeforeFullscreen = null;
   var fullscreenPending = false;
   var idleTimer;
   var scrubPointer = null;
-  var seekVersion = 0;
+  var clockFrame = null;
+  var clockAnchor = null;
 
   var model = {
     recording: null,
@@ -134,10 +134,10 @@
     actions: [], // action-start markers
     active: null,
     follow: true,
+    pinned: null,
     playing: false,
     speed: 2,
-    position: 0,
-    switching: false
+    position: 0
   };
 
   function say(id, subs) {
@@ -191,76 +191,18 @@
     return el;
   }
 
-  function releasePreview(card) {
-    previewQueue.delete(card);
-    if (card.player) card.player.destroy();
-    card.player = null;
-    card.poster.classList.remove('has-preview');
-  }
-
-  async function preparePreviews() {
-    if (preparingPreview) return;
-    preparingPreview = true;
-    try {
-      while (previewQueue.size) {
-        const card = previewQueue.values().next().value;
-        previewQueue.delete(card);
-        if (card.player) continue;
-        var timeout;
-        try {
-          var frame = await store.readPreviewFrame(card.id, card.frameKey);
-          if (!frame) continue;
-          card.frameKey = frame.key;
-          if (!card.nearby) continue;
-          var player = kit.createPlayer({
-            container: card.mirror, recording: [frame.event], inert: true, loadAssets: false
-          });
-          card.player = player;
-          // A broken mirror must not block the remaining visible cards.
-          timeout = setTimeout(() => releasePreview(card), PREVIEW_LOAD_TIMEOUT_MS);
-          await player.seek(0);
-          if (card.player !== player) continue;
-          var iframe = card.mirror.querySelector('iframe');
-          // The viewer unhides its iframe after its initial scroll attempt.
-          iframe.contentWindow.scrollTo({
-            left: frame.event.payload.scrollX || 0, top: frame.event.payload.scrollY || 0, behavior: 'instant'
-          });
-          iframe.contentDocument.getAnimations().forEach(animation => animation.pause());
-          iframe.contentDocument.querySelectorAll('video, audio').forEach(media => media.pause());
-          card.poster.classList.add('has-preview');
-        } catch (_error) {
-          releasePreview(card);
-        } finally {
-          clearTimeout(timeout);
-        }
-      }
-    } finally {
-      preparingPreview = false;
-    }
-  }
-
-  function queuePreview(card) {
-    if (card.nearby && !card.player) {
-      previewQueue.add(card);
-      void preparePreviews();
-    }
-  }
-
   function createSessionCard(row) {
     var root = document.createElement('div');
     root.className = 'rp-session';
     var link = document.createElement('a');
     link.className = 'rp-session-title';
     var poster = span('rp-poster');
-    poster.dataset.recording = row.id;
     var globe = span('fa-solid fa-globe');
     globe.setAttribute('aria-hidden', 'true');
     var posterSite = span('rp-poster-site');
     posterSite.setAttribute('aria-hidden', 'true');
     posterSite.translate = false;
     var mirror = span('rp-preview');
-    mirror.inert = true;
-    mirror.setAttribute('aria-hidden', 'true');
     var duration = span('rp-duration');
     var cut = span('rp-cut fa-solid fa-scissors');
     cut.setAttribute('role', 'img');
@@ -305,7 +247,7 @@
     }
     if (card.chunkCount !== row.chunkCount) {
       card.chunkCount = row.chunkCount;
-      queuePreview(card);
+      previews.refresh(card);
     }
   }
 
@@ -315,9 +257,7 @@
     var ids = new Set(visible.map(row => row.id));
     sessionCards.forEach(function (card, id) {
       if (ids.has(id)) return;
-      previewObserver.unobserve(card.poster);
-      card.nearby = false;
-      releasePreview(card);
+      previews.unobserve(card);
       card.root.remove();
       sessionCards.delete(id);
     });
@@ -327,18 +267,15 @@
       if (!card) {
         card = createSessionCard(row);
         sessionCards.set(row.id, card);
-        previewObserver.observe(card.poster);
+        previews.observe(card);
       }
       if (card.root !== next) {
         if (card.root.isConnected && els.sessions.moveBefore) {
           els.sessions.moveBefore(card.root, next);
         } else {
-          // insertBefore reloads a connected iframe on older browsers.
           var restoreFocus = document.activeElement === card.link;
-          if (card.root.isConnected) releasePreview(card);
           els.sessions.insertBefore(card.root, next);
           if (restoreFocus) card.link.focus({ preventScroll: true });
-          queuePreview(card);
         }
       }
       next = card.root.nextElementSibling;
@@ -385,15 +322,6 @@
   }
 
   function watchCatalog() {
-    previewObserver = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        var card = sessionCards.get(entry.target.dataset.recording);
-        if (card?.poster !== entry.target) return;
-        card.nearby = entry.isIntersecting;
-        if (card.nearby) queuePreview(card);
-        else releasePreview(card);
-      });
-    }, { rootMargin: '80px 0px' });
     els.more.addEventListener('click', function () {
       var firstNew = railLimit;
       railLimit += RAIL_PAGE_SIZE;
@@ -452,28 +380,39 @@
       showEmpty(say('missing'));
       return;
     }
-    var allTimes = [];
-    tracks.forEach(function (track) { allTimes.push(track.firstT, track.lastT); });
-    markers.forEach(function (marker) { if (Number.isFinite(marker.t)) allTimes.push(marker.t); });
-    model.t0 = Math.min.apply(null, allTimes);
-    model.duration = Math.max(0, Math.max.apply(null, allTimes) - model.t0);
+    model.t0 = Math.min(...tracks.map(track => track.firstT));
+    var end = Math.max(...tracks.map(track => track.lastT));
+    for (const marker of markers) {
+      if (!Number.isFinite(marker.t)) continue;
+      model.t0 = Math.min(model.t0, marker.t);
+      end = Math.max(end, marker.t);
+    }
+    model.duration = end - model.t0;
     model.markers = markers.map(function (marker) {
       return Object.assign({}, marker, { at: marker.t - model.t0 });
     });
     model.actions = model.markers.filter(function (marker) { return marker.kind === 'action-start'; });
     tracks.forEach(function (track, index) {
       track.offset = track.firstT - model.t0;
+      track.end = track.lastT - model.t0;
+      track.actions = model.actions.filter(marker => marker.trackId === track.trackId);
+      track.gaps = model.markers.filter(marker => marker.trackId === track.trackId &&
+        (marker.kind === 'gap' || marker.kind === 'navigation'));
       track.label = say('tab', { number: index + 1 });
       var nav = model.markers.find(function (m) { return m.kind === 'navigation' && m.trackId === track.trackId; });
       track.origin = nav && nav.data ? lib.originOf(nav.data.url) : '';
     });
+    var lastVisual = Math.max(...tracks.map(track => track.end));
+    model.tailGaps = model.markers.filter(marker => marker.at >= lastVisual &&
+      (marker.kind === 'gap' || marker.kind === 'navigation'));
     model.tracks = tracks;
-    els.empty.hidden = true;
-    buildTabs();
     buildMarkers();
     createPlayers();
-    enableControls();
     await seekTo(0);
+    els.empty.hidden = true;
+    if (autoplay && model.duration > 0) await togglePlay();
+    buildTabs();
+    enableControls();
   }
 
   // ---------------------------------------------------------------------------
@@ -503,37 +442,59 @@
       track.player = kit.createPlayer({
         container: track.container,
         recording: track.events,
-        skipIdleMs: SKIP_IDLE_MS,
         inert: true,
         loadAssets: els.loadAssets.checked,
         logger: { info: function () {}, warn: function () {}, error: function () {} }
       });
+      track.render = { drawn: -1, target: -1, pending: null, snapshot: null };
       track.player.on('loaded', function (identity) {
-        var snapshot = track.snapshots.find(function (p) {
+        track.render.snapshot = track.snapshots.find(function (p) {
           return (p.streamSessionId || '') === identity.streamSessionId && (p.snapshotId || 0) === identity.snapshotId;
         });
-        if (snapshot) sizeTrack(track, snapshot);
-        // Each snapshot is a new mirror document, so draw the overlays again.
-        paintOverlays(track, track.player.currentTime);
+        // The mirror can restore its own keyframe while the session is paused.
+        if (track === model.active && !track.render.pending && track.render.drawn === track.render.target) {
+          presentTrack(track);
+        }
       });
-      track.player.on('time', function (info) { onPlayerTime(track, info); });
-      track.player.on('ended', function () { onPlayerEnded(track); });
     });
   }
 
-  function trackById(trackId) {
-    return model.tracks.find(function (track) { return track.trackId === trackId; }) || null;
+  function lastAtOrBefore(rows, key, time) {
+    var lo = 0;
+    var hi = rows.length;
+    while (lo < hi) {
+      var mid = Math.floor((lo + hi) / 2);
+      if (rows[mid][key] <= time) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo - 1;
   }
 
-  // In follow mode the stage shows the tab of the most recent agent action.
   function trackForTime(position) {
-    if (!model.follow && model.active) return model.active;
-    var latest = null;
-    model.actions.forEach(function (marker) {
-      if (marker.at <= position && marker.trackId) latest = marker;
-    });
-    var track = latest ? trackById(latest.trackId) : null;
-    return track || model.tracks[0];
+    if (!model.follow && model.pinned) return model.pinned;
+    var available = null;
+    var latestAction = -Infinity;
+    var ended = null;
+    var endedAction = -Infinity;
+    var first = model.tracks[0];
+    for (const track of model.tracks) {
+      if (track.offset < first.offset) first = track;
+      if (track.offset > position) continue;
+      var action = track.actions[lastAtOrBefore(track.actions, 'at', Math.min(position, track.end))];
+      var at = action ? action.at : -Infinity;
+      if (track.end <= position) {
+        if (!ended || track.end > ended.end || (track.end === ended.end && at > endedAction)) {
+          ended = track;
+          endedAction = at;
+        }
+        continue;
+      }
+      if (!available || at > latestAction) {
+        available = track;
+        latestAction = at;
+      }
+    }
+    return available || ended || first;
   }
 
   function showTrack(track) {
@@ -568,63 +529,80 @@
     els.stage.classList.toggle('rp-fsb-overlays', on && !!model.active && model.active.overlays.frames.length > 0);
   }
 
-  async function seekTo(position) {
-    var version = ++seekVersion;
-    position = Math.max(0, Math.min(model.duration, position));
-    model.position = position;
-    var track = trackForTime(position);
-    if (model.active && model.active !== track) model.active.player.pause();
-    showTrack(track);
-    var local = position - track.offset;
-    if (local < 0) {
-      setSlate(say('notStarted'));
-      await track.player.seek(0);
-    } else {
-      await track.player.seek(Math.min(local, track.player.duration));
-    }
-    if (version !== seekVersion || model.active !== track) return;
-    renderPosition(position);
-    if (model.playing && scrubPointer === null && local >= 0) track.player.play({ speed: model.speed });
-  }
-
-  function onPlayerTime(track, info) {
-    var local = info && Number.isFinite(info.currentTime) ? info.currentTime : 0;
-    paintOverlays(track, local);
-    if (track !== model.active || model.switching) return;
-    var position = track.offset + local;
-    model.position = position;
-    renderPosition(position);
-    if (model.playing && model.follow) {
-      var wanted = trackForTime(position);
-      if (wanted !== track) switchWhilePlaying(wanted, position);
-    }
-  }
-
-  async function switchWhilePlaying(track, position) {
-    model.switching = true;
+  // A track changes its DOM only when the session crosses a recorded event.
+  // While a snapshot parses, retain just the most recent target for this mirror.
+  async function drawTrack(track, render) {
     try {
-      model.active.player.pause();
-      showTrack(track);
-      await track.player.seek(Math.max(0, position - track.offset));
-      if (model.playing) track.player.play({ speed: model.speed });
+      while (track.render === render && model.active === track && render.drawn !== render.target) {
+        var target = render.target;
+        await track.player.seek(render.local);
+        render.drawn = target;
+      }
+      if (track.render === render && model.active === track) presentTrack(track);
     } finally {
-      model.switching = false;
+      render.pending = null;
     }
   }
 
-  function onPlayerEnded(track) {
-    if (track !== model.active) return;
-    var position = track.offset + track.player.duration;
-    // Another tab may still have more to show after this one ends.
-    var later = model.tracks.filter(function (candidate) {
-      return candidate !== track && candidate.offset + candidate.player.duration > position + 50;
-    });
-    if (model.playing && later.length && model.follow) {
-      switchWhilePlaying(later[0], Math.max(position, later[0].offset));
-      return;
+  function presentTrack(track) {
+    if (track.render.snapshot) sizeTrack(track, track.render.snapshot);
+    track.render.snapshot = null;
+    paintOverlays(track, model.position - track.offset);
+    if (track.container.style.visibility) track.container.style.visibility = '';
+  }
+
+  function displayPosition(position, refreshTabs) {
+    model.position = Math.max(0, Math.min(model.duration, position));
+    var track = trackForTime(model.position);
+    var switching = track !== model.active;
+    if (switching || refreshTabs) showTrack(track);
+    renderPosition(model.position);
+    var render = track.render;
+    var target = Math.max(0, lastAtOrBefore(track.events, 't', model.t0 + model.position));
+    if ((switching && target !== render.drawn) || (render.pending && target !== render.target)) {
+      track.container.style.visibility = 'hidden';
     }
-    setPlaying(false);
-    renderPosition(Math.min(model.duration, position));
+    render.target = target;
+    render.local = Math.min(track.end - track.offset,
+      Math.max(track.events[target].t - track.firstT, model.position - track.offset));
+    if (!render.pending && render.drawn !== target) {
+      render.pending = drawTrack(track, render);
+    } else if (!render.pending) {
+      presentTrack(track);
+    }
+    return render.pending;
+  }
+
+  function seekTo(position) {
+    if (clockAnchor !== null) clockAnchor = performance.now();
+    return displayPosition(position);
+  }
+
+  function settleClock() {
+    if (clockAnchor === null) return;
+    var now = performance.now();
+    var elapsed = now - clockAnchor;
+    clockAnchor = now;
+    displayPosition(model.position + elapsed * model.speed);
+    if (model.position >= model.duration) setPlaying(false);
+  }
+
+  function tick() {
+    clockFrame = null;
+    settleClock();
+    if (clockAnchor !== null) clockFrame = requestAnimationFrame(tick);
+  }
+
+  function stopClock() {
+    if (clockFrame !== null) cancelAnimationFrame(clockFrame);
+    clockFrame = null;
+    clockAnchor = null;
+  }
+
+  function startClock() {
+    if (!model.playing || scrubPointer !== null || clockAnchor !== null) return;
+    clockAnchor = performance.now();
+    clockFrame = requestAnimationFrame(tick);
   }
 
   // ---------------------------------------------------------------------------
@@ -632,17 +610,15 @@
   // ---------------------------------------------------------------------------
 
   function setSlate(text) {
-    els.slateText.textContent = text || '';
-    els.slate.hidden = !text;
+    if (els.slateText.textContent !== text) els.slateText.textContent = text;
+    if (els.slate.hidden !== !text) els.slate.hidden = !text;
   }
 
   function gapTextAt(position) {
     if (!model.active) return '';
-    var latest = null;
-    model.markers.forEach(function (marker) {
-      if (marker.trackId !== model.active.trackId || marker.at > position) return;
-      if (marker.kind === 'gap' || marker.kind === 'navigation') latest = marker;
-    });
+    var tail = model.tailGaps;
+    var gaps = model.follow && tail.length && position >= tail[0].at ? tail : model.active.gaps;
+    var latest = gaps[lastAtOrBefore(gaps, 'at', position)];
     if (!latest || latest.kind !== 'gap') return '';
     var reasonId = GAP_REASONS[latest.data && latest.data.reason] || 'reasonUnknown';
     return say('gap', { reason: say(reasonId) });
@@ -650,11 +626,11 @@
 
   function renderPosition(position) {
     els.scrub.value = String(Math.round(position));
-    els.time.textContent = lib.clock(position) + ' / ' + lib.clock(model.duration);
+    var time = lib.clock(position) + ' / ' + lib.clock(model.duration);
+    if (els.time.textContent !== time) els.time.textContent = time;
     var local = model.active ? position - model.active.offset : 0;
     setSlate(local < 0 ? say('notStarted') : gapTextAt(position));
-    var current = null;
-    model.actions.forEach(function (marker) { if (marker.at <= position) current = marker; });
+    var current = model.actions[lastAtOrBefore(model.actions, 'at', position)] || null;
     if (model.captionAction !== current) {
       model.captionAction = current;
       var data = current && current.data ? current.data : {};
@@ -686,10 +662,8 @@
       chip.addEventListener('click', function () {
         model.follow = false;
         els.follow.setAttribute('aria-pressed', 'false');
-        // seekTo only pauses a track it replaces, and it cannot see this one.
-        if (model.active && model.active !== track) model.active.player.pause();
-        model.active = track;
-        seekTo(model.position);
+        model.pinned = track;
+        displayPosition(model.position, true);
       });
       track.chip = chip;
       els.tabs.appendChild(chip);
@@ -697,7 +671,8 @@
     els.follow.addEventListener('click', function () {
       model.follow = true;
       els.follow.setAttribute('aria-pressed', 'true');
-      seekTo(model.position);
+      model.pinned = null;
+      displayPosition(model.position, true);
     });
   }
 
@@ -723,23 +698,22 @@
 
   function setPlaying(playing) {
     model.playing = playing;
+    if (playing) startClock();
+    else stopClock();
     els.playIcon.className = 'fa-solid ' + (playing ? 'fa-pause' : 'fa-play');
     labelButton(els.play, say(playing ? 'pause' : 'play'));
     revealControls();
   }
 
-  async function togglePlay() {
-    if (!model.active) return;
+  function togglePlay() {
+    if (!model.active || !model.duration) return;
     if (model.playing) {
+      settleClock();
       setPlaying(false);
-      model.active.player.pause();
       return;
     }
-    if (model.position >= model.duration - 50) await seekTo(0);
+    if (model.position === model.duration) seekTo(0);
     setPlaying(true);
-    var local = model.position - model.active.offset;
-    if (local < 0) await seekTo(model.active.offset);
-    model.active.player.play({ speed: model.speed });
   }
 
   function stepAction(direction) {
@@ -817,7 +791,7 @@
   function finishScrub(event) {
     if (scrubPointer === null || (event.pointerId != null && event.pointerId !== scrubPointer)) return;
     scrubPointer = null;
-    if (model.playing && model.active) model.active.player.play({ speed: model.speed });
+    startClock();
     revealControls();
   }
 
@@ -837,15 +811,15 @@
     els.next.addEventListener('click', function () { stepAction(1); });
     els.scrub.addEventListener('pointerdown', function (event) {
       if (!event.isPrimary || event.button !== 0) return;
+      settleClock();
+      stopClock();
       scrubPointer = event.pointerId;
-      if (model.playing && model.active) model.active.player.pause();
       revealControls();
     });
     window.addEventListener('pointerup', finishScrub, true);
     window.addEventListener('pointercancel', finishScrub, true);
     window.addEventListener('blur', finishScrub);
     els.scrub.addEventListener('input', function () {
-      if (model.playing && model.active) model.active.player.pause();
       seekTo(Number(els.scrub.value));
     });
     document.addEventListener('keydown', onKeyDown);
@@ -890,8 +864,8 @@
     } catch (_error) { /* keep the default */ }
     els.speed.value = String(model.speed);
     els.speed.addEventListener('change', function () {
+      settleClock();
       model.speed = Number(els.speed.value);
-      if (model.active) model.active.player.setSpeed(model.speed);
       try { localStorage.setItem(SPEED_PREF_KEY, els.speed.value); } catch (_error) { /* keep this session's speed */ }
     });
   }
@@ -902,7 +876,7 @@
     els.showOverlays.addEventListener('change', function () {
       try { localStorage.setItem(OVERLAYS_PREF_KEY, els.showOverlays.checked ? 'on' : 'off'); } catch (_error) { /* not persisted */ }
       syncOverlayClasses();
-      if (model.active) paintOverlays(model.active, model.active.player.currentTime);
+      if (model.active && !model.active.render.pending) presentTrack(model.active);
     });
   }
 

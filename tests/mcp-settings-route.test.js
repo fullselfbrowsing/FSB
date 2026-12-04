@@ -359,8 +359,8 @@ async function partA() {
     const response = await getSettings({ agentId: 'agent_ok' });
     check(response && response.success === true, 'read-all succeeds');
     const settings = (response && response.settings) || {};
-    // 33 keys and 8 read-only since the 2Captcha solver's two settings left in v0.9.99.
-    check(Object.keys(settings).length === 33, 'read-all returns the 33 schema keys (got ' + Object.keys(settings).length + ')');
+    // 34 keys: the 2Captcha solver's two settings left, and pill position joined.
+    check(Object.keys(settings).length === 34, 'read-all returns the 34 schema keys (got ' + Object.keys(settings).length + ')');
     check(Array.isArray(response.readOnly) && response.readOnly.length === 8, 'read-all lists the 8 read-only keys');
     checkDeep(response.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
     for (const key of SECRET_KEYS.filter((k) => k !== 'openrouterApiKey')) {

@@ -206,6 +206,23 @@ test('duplicate batches are acked without writing twice', async () => {
   assert.equal((await store.getRecording(start.recordingId)).chunkCount, 1);
 });
 
+test('the host schedules a poster from the first committed snapshot without holding the ACK', async (t) => {
+  const { chrome } = setup();
+  const requests = [];
+  let finish;
+  globalThis.prepareRecordingPoster = id => {
+    requests.push(id);
+    return new Promise(resolve => { finish = resolve; });
+  };
+  t.after(() => { delete globalThis.prepareRecordingPoster; });
+  const { port, start } = await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R' });
+  await port.send({ type: 'batch', seq: 1, recordingId: start.recordingId, chunks: [keyframeChunk(1, clock + 1)] });
+  assert.ok(port.received.some(message => message.type === 'ack' && message.seq === 1));
+  assert.deepEqual(requests, [start.recordingId]);
+  assert.ok(await store.readPreviewFrame(start.recordingId));
+  finish();
+});
+
 test('a failed batch keeps its successors unacknowledged until a reconnect commits the sequence', async () => {
   const { chrome } = setup();
   const { port, start } = await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R' });

@@ -40,7 +40,7 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 - **Density scale.** `.dashboard-container` sets a 14px base and re-declares `--space-*` smaller (0.2rem to 1.85rem). It adds `--dashboard-heading-xl/lg/md/sm` (1.5, 1.15, 1 and 0.88rem), `--dashboard-body-lg/md/sm` (0.92, 0.8 and 0.72rem), `--dashboard-sidebar-width` (80px) and `--dashboard-content-max-width` (1120px).
 - **Dark surfaces.** A `[data-theme="dark"] body, .dashboard-container, ...` rule paints six regions `#050505`.
 - **Fonts.** options.css self-hosts Poppins (100, 900) with `@font-face`, from `../assets/onboarding/fonts/`. `.version-tag`, logs and code read `--fsb-font-mono`, the platform stack ([typography.md](../foundations/typography.md), [0012](../decisions/0012-platform-mono-for-technical-text.md)).
-- **Icons.** Font Awesome loads from cdnjs through the `<link>` in the control_panel.html head ([iconography.md](../foundations/iconography.md)).
+- **Icons.** The control panel uses the bundled Font Awesome 6.6 alongside the recording player ([iconography.md](../foundations/iconography.md)).
 
 ## Anatomy
 
@@ -60,7 +60,7 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 | Save bar | `#saveBar.save-bar` | fixed to the bottom: `.save-message` with `#discardBtn` and `#saveBtn` |
 | Toast | `#statusToast.status-toast` | fixed top right: `.toast-text` and a `.toast-dismiss` button |
 | Memory tab | `#memory` | three cards in order: `.session-history-section` (Session History), `.memory-list-section` (Auto-Analyze, stats, search, type filter, Export, Consolidate, Clear All and the list), `.memory-graph-section` (built-in site knowledge: `.memory-graph-toolbar`, the graph, `.memory-graph-legend`) |
-| Session row | `.session-item` in `#sessionList` | task, date, actions, duration, an Autopilot or MCP badge and the status; `.session-action-btn` Watch (only when `fsbPageRecordingIndex` has the session), View, Download and Delete |
+| Session row | `.session-item` in `#sessionList` | task, action count, source and status, with View logs, Download logs and Delete actions. A recorded row adds a 112×63 Play thumbnail and shows the local recording date and time, playback duration, and stored size. Log-only rows show the session date and duration. |
 | Site knowledge graph | `#memoryGraph.memory-graph` | the showcase About page graph from byte-identical copies of `showcase/js/knowledge-graph.js` and `fsb-knowledge-data.js` in `extension/lib/visualization/`, 480px tall (360px at 768px and below). Drag rotates, pinch or Cmd/Ctrl + scroll zooms, hover shows the renderer's `.knowledge-graph-tooltip`; a plain scroll passes to the page. `.memory-graph-hint` names the gestures. No user data ([0028](../decisions/0028-control-panel-site-knowledge-graph.md)) |
 | Site knowledge toolbar | `.memory-graph-toolbar` | `#memoryGraphSearch` (highlight a site or category) and `#memoryGraphDetail`, a `role="group"` of two `.detail-btn` toggles with `aria-pressed`: Overview (categories) and Expanded (every site). Both 44px |
 | Site knowledge legend | `#memoryGraphLegend.memory-graph-legend` | one row per `window.__FSB_CATEGORIES` entry: a dot in the colour the canvas draws (`--kg-dot`, `--kg-dot-dark` under dark), the translated name, the site count |
@@ -76,7 +76,7 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
   - Outside clicks call `closeFsbSelect()`.
 - **Unsaved changes.** `markUnsavedChanges()` calls `showSaveBar()`, which slides `.save-bar.show` up. `handleKeyboardShortcuts()` maps Cmd or Ctrl+S to save, Escape to discard and Cmd or Ctrl+T to the provider test.
 - **Toast.** `showToast(message, type)` sets `.status-toast` plus `success`, `info`, `warning` or `error`. The toast stays 2, 3, 4 or 6 seconds by type; success, error and warning tint the border, fill and text.
-- **Memory tab.** Entering `#memory` reloads the memories, reloads the session list unless a session's details are open, and calls `memoryGraph.enter()`, which renders the graph and its legend on the first visit, wires the toolbar, and resumes the graph after that; leaving calls `memoryGraph.leave()`, which pauses it. A panel opened on `#memory` starts the graph after its 200ms init. Watch opens `ui/recording-player.html?session=<id>` in a new tab, the look-only player the side panel's History view opens.
+- **Memory tab.** Entering `#memory` reloads the memories, reloads the session list unless a session's details are open, and calls `memoryGraph.enter()`, which renders the graph and its legend on the first visit, wires the toolbar, and resumes the graph after that. Leaving calls `memoryGraph.leave()`, which pauses it. A panel opened on `#memory` starts the graph after its 200ms init. A thumbnail shows a still frame when its row is near the viewport and a Play placeholder if the frame is unavailable. Play opens the look-only player in a new tab and starts playback.
 - **Connection.** `updateConnectionStatus()` sets `.status-dot.connected` (`--fsb-success`), `.disconnected` (`--fsb-danger`) or `.checking` (`--fsb-warning`, pulsing).
 - **Theme.** `#themeModeToggle` is a `role="radiogroup"` of `.detail-btn[data-theme-mode]` radios: System, Dark and Light.
   - `setThemePreference()` stores the `fsb-theme` key in `localStorage`. `setupTheme()` calls it on load with the stored value.
@@ -88,6 +88,8 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
   - At 768px and below, the header wraps and the toast spans the width.
   - `@media print` hides the header, rail, save bar and toast.
 
+**Pill position** in Advanced Settings → Visual Feedback is a miniature viewport with six native radio targets. The selected pill opens inward from its slot. Two strokes stand in for the header and status line, and an orange dot pulses like the activity light in the release notes. The caption names the position. A selection takes effect immediately across tabs, and dragging the live pill updates the picker. [Pill placement](../decisions/0030-pill-placement.md)
+
 ## Motion
 
 | Motion | Selector | Timing | With reduced motion |
@@ -96,6 +98,7 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 | Neighbour widening | `initSidebarProximity()`, on `requestAnimationFrame` | follows the pointer | keeps running |
 | Save bar, toast | `.save-bar`, `.status-toast` transform | `--transition-base` | keeps running |
 | Toggle | `.toggle-track`, `.toggle-thumb` | `--transition-fast` | keeps running |
+| Pill position preview | `.pill-position-marker`, `.pill-position-dot` | opens over `--transition-base`, then rests after two activity pulses | the expanded pill and dot are still |
 | Card hover | `.settings-card`; rows inside `.adv-group` stay flat | `all var(--transition-base)` | keeps running |
 | Panel reveal | `slideDown`, `detailSlideDown` (max-height) | 200ms | keeps running |
 | Checking dot | `.status-dot.checking` (`pulse`) | 2s loop | keeps running |
@@ -127,7 +130,7 @@ See [accessibility.md](../foundations/accessibility.md).
   - `.form-input:focus` and `.form-select:focus` swap the outline for an orange border and `--fsb-focus-ring`.
   - `.fsb-refresh-icon:focus-visible` and `.fsb-stepper:focus-within` show the ring too.
 - **Theme switch.** It is a radio group with `aria-checked`, and `renderThemeModeToggle()` keeps it current.
-- **Session rows.** Watch, View, Download and Delete are 44px targets with `--fsb-focus-ring` on `:focus-visible`. They show on hover and while one has keyboard focus (`.session-item:focus-within`).
+- **Session rows.** The thumbnail Play button is always visible and has a target of at least 44×44px. View, Download and Delete appear on hover, when a row action has keyboard focus, and in narrow layouts. The buttons use `--fsb-focus-ring` on `:focus-visible`.
 - **The site knowledge graph** canvas answers only to the pointer, so it stays `aria-hidden` with no focusable parts; the legend under it is its text, listing every category with its site count. The search and the Overview/Expanded toggle are keyboard controls with a visible focus outline. Under `prefers-reduced-motion` it never orbits or drifts and the toggle does not animate; input still redraws it.
 - **Model list.** The searchable `.model-combobox` is the keyboard-complete widget: arrow keys move the selection and set `aria-activedescendant`.
 - **Hidden headings.** `.visually-hidden` keeps H2 landmarks where the visible heading lives in a decorated row.
