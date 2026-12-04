@@ -105,13 +105,6 @@ test('the side panel opens the player for the session it lists', () => {
   assert.match(sidepanelJs, /fsbPageRecordingIndex/);
 });
 
-test('picking a tab pauses the tab that was playing', () => {
-  const start = pageJs.indexOf("chip.addEventListener('click'");
-  const handler = pageJs.slice(start, pageJs.indexOf('track.chip = chip;', start));
-  // seekTo pauses only a track it replaces; the handler has already swapped model.active.
-  assert.match(handler, /if \(model\.active && model\.active !== track\) model\.active\.player\.pause\(\);\s*model\.active = track;/);
-});
-
 test('the history list re-renders only when the set of recorded sessions changes', () => {
   const start = sidepanelJs.indexOf('function recordedSessionIds(');
   assert.ok(start !== -1, 'recordedSessionIds is defined');
@@ -191,7 +184,7 @@ test('releasing a scrub outside the range resumes playback once for the pointer 
   let revealed = 0;
   const finish = pageHandler('finishScrub', {
     scrubPointer: 5,
-    model: { playing: true, speed: 2, active: { player: { play({ speed }) { assert.equal(speed, 2); resumed++; } } } },
+    startClock() { resumed++; },
     revealControls() { revealed++; }
   });
   finish({ pointerId: 3 });
@@ -212,16 +205,17 @@ test('the speed picker restores a supported preference and changes the running p
   const localStorage = { getItem: key => prefs.get(key), setItem: (key, value) => prefs.set(key, value) };
   function open(storage = localStorage) {
     const applied = [];
-    const model = { speed: defaultSpeed, active: { player: { setSpeed: speed => applied.push(speed) } } };
+    const model = { speed: defaultSpeed };
     const picker = { options, addEventListener(event, fn) { this[event] = fn; } };
-    pageHandler('initSpeedPicker', { model, els: { speed: picker }, localStorage: storage, SPEED_PREF_KEY: 'speed' })();
-    return { picker, applied };
+    pageHandler('initSpeedPicker', { model, els: { speed: picker }, localStorage: storage, SPEED_PREF_KEY: 'speed', settleClock() { applied.push(model.speed); } })();
+    return { picker, applied, model };
   }
-  const { picker, applied } = open();
+  const { picker, applied, model } = open();
   assert.equal(picker.value, '2');
   picker.value = '0.5';
   picker.change();
-  assert.deepEqual(applied, [0.5]);
+  assert.deepEqual(applied, [2], 'settle elapsed time at the previous speed');
+  assert.equal(model.speed, 0.5);
   assert.equal(open().picker.value, '0.5');
   prefs.set('speed', '7');
   assert.equal(open().picker.value, '2');
@@ -229,7 +223,7 @@ test('the speed picker restores a supported preference and changes the running p
   assert.equal(disabledStorage.picker.value, '2');
   disabledStorage.picker.value = '8';
   disabledStorage.picker.change();
-  assert.deepEqual(disabledStorage.applied, [8]);
+  assert.equal(disabledStorage.model.speed, 8);
 });
 
 test('posters and controls work offline and every new label is translated', () => {
@@ -659,10 +653,8 @@ test('the page draws its recorded overlays, and the switch shows or hides them a
   assert.match(html, /<label class="rp-switch" hidden>\s*<input type="checkbox" id="rpLoadAssets" checked>/);
   assert.match(html, /<input type="checkbox" id="rpShowOverlays" checked>[\s\S]*?data-i18n="copy_2fa3c9cc3b">Show FSB overlays</);
   assert.match(pageJs, /overlays\.timeline\(events, kit\.STREAM\.OVERLAY, events\[0\]\.t\)/);
-  assert.match(pageJs, /function onPlayerTime\(track, info\) \{\n\s+var local = [^\n]+\n\s+paintOverlays\(track, local\);\n\s+if \(track !== model\.active \|\| model\.switching\) return;/,
-    'every tick paints, also while switching tabs');
-  assert.match(pageJs, /if \(snapshot\) sizeTrack\(track, snapshot\);\n\s+\/\/ [^\n]+\n\s+paintOverlays\(track, track\.player\.currentTime\);/,
-    'each loaded snapshot is a new mirror document');
+  // The session clock owns the overlays, including gaps beyond the final frame.
+  assert.match(pageJs, /paintOverlays\(track, model\.position - track\.offset\)/);
   assert.match(pageJs, /event\.target !== els\.showOverlays\) return;/, 'f toggles full screen from the switch too');
 
   const prefs = new Map();
@@ -674,14 +666,15 @@ test('the page draws its recorded overlays, and the switch shows or hides them a
   const classList = () => ({ names: new Set(), toggle(name, on) { if (on) this.names.add(name); else this.names.delete(name); } });
   function open() {
     const painted = [];
-    const active = { overlays: { frames: [{}] }, player: { currentTime: 1234 } };
+    const active = { overlays: { frames: [{}] }, render: {}, offset: 100, container: { style: {} } };
     const ctx = {
       localStorage,
       OVERLAYS_PREF_KEY: 'overlays',
-      model: { active },
+      model: { active, position: 1334 },
       els: { stage: { classList: classList() }, showOverlays: { checked: true, addEventListener(event, fn) { this[event] = fn; } } },
       paintOverlays: (track, local) => painted.push([track, local])
     };
+    ctx.presentTrack = pageHandler('presentTrack', ctx);
     ctx.syncOverlayClasses = pageHandler('syncOverlayClasses', ctx);
     pageHandler('initOverlaysSwitch', ctx)();
     return { ctx, painted, active, stage: ctx.els.stage.classList.names, toggle: ctx.els.showOverlays };
@@ -706,4 +699,97 @@ test('the page draws its recorded overlays, and the switch shows or hides them a
   pageHandler('initAssetsSwitch', { localStorage, ASSETS_PREF_KEY: 'assets', els: { loadAssets } })();
   assert.equal(loadAssets.checked, true);
   assert.equal(prefs.has('assets'), false);
+});
+
+test('the session clock drives tab handoffs, pending scrubs, quiet periods and marker-only endings', async () => {
+  let now = 0;
+  let scheduled = null;
+  function element() {
+    return {
+      style: {}, classList: { toggle() {}, remove() {} },
+      options: [{ value: '1' }, { value: '2' }], children: [],
+      setAttribute(key, value) { this[key] = value; },
+      addEventListener(key, handler) { this[key] = handler; },
+      appendChild(child) { this.children.push(child); }
+    };
+  }
+  const context = {
+    URLSearchParams, location: { search: '' }, document: { getElementById: element, createElement: element },
+    FsbRecordingPlayerLib: lib, FsbRecordingPreview: { create() {} },
+    performance: { now: () => now }, localStorage: { getItem: () => '1', setItem() {} },
+    requestAnimationFrame(callback) { assert.equal(scheduled, null); scheduled = callback; return 1; },
+    cancelAnimationFrame() { scheduled = null; }, clearTimeout() {}
+  };
+  const api = vm.runInNewContext(pageJs.replace('  start();', '  return { model, els, seekTo, togglePlay, buildTabs, initSpeedPicker };'), context);
+  const { model, els } = api;
+  let release;
+  const makeTrack = (trackId, times) => ({
+    trackId, firstT: times[0], offset: times[0], end: times.at(-1), actions: [], gaps: [],
+    container: element(), overlays: { frames: [] }, events: times.map(t => ({ t })),
+    seeks: [], render: { drawn: -1, target: -1, pending: null },
+    player: { seek(t) {
+      const track = model.active;
+      track.seeks.push(t);
+      if (trackId === 'B' && track.seeks.length === 1) return new Promise(resolve => { release = resolve; });
+      return Promise.resolve();
+    } }
+  });
+  const a = makeTrack('A', [0, 1000]);
+  const b = makeTrack('B', [0, 1500, 2000, 3000, 4000]);
+  a.actions = [{ trackId: 'A', at: 100, data: { label: 'Read A' } }];
+  b.gaps = [{ kind: 'gap', at: 9000, data: { reason: 'recording-full' } }];
+  Object.assign(model, { t0: 0, duration: 20000, tracks: [a, b], tailGaps: b.gaps, actions: [...a.actions, { at: 12000, data: { label: 'Finished' } }] });
+  function advance(ms) {
+    now += ms;
+    const frame = scheduled;
+    scheduled = null;
+    if (frame) frame();
+  }
+  api.initSpeedPicker();
+  api.buildTabs();
+  await api.seekTo(0);
+  api.togglePlay();
+  advance(1000);
+  assert.equal(model.active, b, 'the last action on the ended tab cannot take focus back');
+  els.speed.value = '2';
+  els.speed.change();
+  advance(300);
+  api.togglePlay();
+  els.speed.value = '1';
+  els.speed.change();
+  advance(1000);
+  assert.equal(model.position, 1600, 'pausing a pending handoff freezes the session');
+  a.chip.click();
+  await api.seekTo(1800);
+  assert.equal(model.active, a, 'a manually pinned tab holds its final frame');
+  els.follow.click();
+  api.seekTo(2100);
+  const latest = api.seekTo(3300);
+  assert.deepEqual(b.seeks, [1000], 'only the first seek is in flight');
+  release();
+  await latest;
+  assert.deepEqual(b.seeks, [1000, 3300], 'only the latest requested state is drawn');
+  assert.equal(model.position, 3300);
+  await api.seekTo(500);
+  assert.equal(model.active, a);
+  api.togglePlay();
+  advance(10000);
+  assert.equal(model.position, 10500, 'ten quiet seconds at 1× are ten recorded seconds');
+  assert.equal(model.active, b);
+  assert.match(els.slateText.textContent, /size limit/);
+  now += 500;
+  els.speed.value = '2';
+  els.speed.change();
+  advance(500);
+  assert.equal(model.position, 12000);
+  assert.equal(els.captionText.textContent, 'Finished');
+  advance(5000);
+  assert.equal(model.position, 20000);
+  assert.equal(els.time.textContent, '0:20 / 0:20');
+  assert.equal(model.playing, false);
+  assert.equal(scheduled, null);
+  api.togglePlay();
+  assert.equal(model.position, 0);
+  advance(100);
+  assert.equal(model.position, 200);
 });

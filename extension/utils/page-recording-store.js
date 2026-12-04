@@ -195,7 +195,8 @@
           [recordingId, trackId, -Infinity, -Infinity],
           [recordingId, trackId, Infinity, Infinity]
         );
-        return clone(await requestResult(tx.objectStore(CHUNK_STORE).getAll(range)), []);
+        // IndexedDB already gives each read its own structured clone.
+        return requestResult(tx.objectStore(CHUNK_STORE).getAll(range));
       },
       async getPreviewChunk(recordingId, key) {
         var db = await openDatabase();
