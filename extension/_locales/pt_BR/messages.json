@@ -1597,7 +1597,7 @@
     "message": "Neste navegador"
   },
   "entry_byok": {
-    "message": "BYOK"
+    "message": "Chave própria"
   },
   "entry_byok_desc": {
     "message": "Converse com o FSB no painel lateral. Use sua própria chave do xAI, da Anthropic ou do Google, ou execute um modelo local sem chave."
@@ -4232,7 +4232,7 @@
     "message": "Validade"
   },
   "entry_vault_chip_cvc": {
-    "message": "CVC"
+    "message": "Código CVC"
   },
   "entry_vault_chip_name": {
     "message": "Nome"
@@ -5663,7 +5663,7 @@
     "message": "PIN"
   },
   "entry_vault_chip_id": {
-    "message": "ID"
+    "message": "Número"
   },
   "entry_vault_chip_word": {
     "message": "Palavra"

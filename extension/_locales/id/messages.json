@@ -1597,7 +1597,7 @@
     "message": "Di browser ini"
   },
   "entry_byok": {
-    "message": "BYOK"
+    "message": "Kunci sendiri"
   },
   "entry_byok_desc": {
     "message": "Chat dengan FSB di panel samping. Gunakan kunci Anda sendiri dari xAI, Anthropic, atau Google, atau jalankan model lokal tanpa kunci."
@@ -4232,7 +4232,7 @@
     "message": "Masa berlaku"
   },
   "entry_vault_chip_cvc": {
-    "message": "CVC"
+    "message": "Kode CVC"
   },
   "entry_vault_chip_name": {
     "message": "Nama"
@@ -5663,7 +5663,7 @@
     "message": "PIN"
   },
   "entry_vault_chip_id": {
-    "message": "ID"
+    "message": "Nomor"
   },
   "entry_vault_chip_word": {
     "message": "Kata"
