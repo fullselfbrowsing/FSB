@@ -140,13 +140,15 @@ function digest(entries) {
   return createHash('sha256').update(JSON.stringify(entries)).digest('hex');
 }
 
-// These fingerprints come from the outgoing November 30 policy. Keep its text in
+// These fingerprints pin the November 30 policy and its translations. Keep its text in
 // reading order for every language, independent of layout and rebased local links.
 const november = archive.match(/<details\b[^>]*>\s*<summary i18n="@@privacy\.archive\.november30\.summary"[\s\S]*?<\/details>/)[0];
 const snapshot = messages(november).filter(([id]) => id !== 'privacy.archive.november30.note');
 const hashes = {
   es: '1026b1b1e75fa8bd2ef00ddc4664fb389f70f70b950322b074845ceed09aec90',
   de: 'e5d22ba39ac857a7ee9731e037da1c74fa5da17125ff272c4b3f7484ac7eebf4',
+  'pt-BR': '2cf4d927f65e650a59cdb93b3e25417c03f21e033c076f626ed4b0521cb2ae17',
+  id: '027dd7e4409492123e26fc73d189430dbf51742113772223760b918a2e3ff29c',
   ru: '2af21b34942ab74bc7b64f93ec4498889c55d2d51a07bcf3586c9dcc8b920a88',
   ja: 'aec9ba28d6676289e5fdf73f3b1d090b31286b7cf7bfc12375454d3efc7d6f99',
   ko: 'e9eb633a4a4e2e3da751e47c3fe9313a629e0524fd022d9aa4d2688b128f0a13',

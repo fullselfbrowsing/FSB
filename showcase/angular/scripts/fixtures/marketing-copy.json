@@ -4,6 +4,8 @@
     "targets": {
       "es": "Agentes siempre activos como Grok Bot, Muse y Dots incluyen un ordenador en la nube. FSB les da acceso al tuyo: el Chrome donde ya has iniciado sesión, 71 herramientas MCP y un resultado verificado después de cada acción.",
       "de": "Ständig aktive Agenten wie Grok Bot, Muse und Dots bringen einen Cloud-Computer mit. FSB gibt ihnen Zugang zu deinem: deinem bereits angemeldeten Chrome, 71 MCP-Tools und einem überprüften Ergebnis nach jeder Aktion.",
+      "pt-BR": "Agentes sempre ativos como Grok Bot, Muse e Dots vêm com um computador na nuvem. Com o FSB, eles usam o Chrome em que você já fez login no seu computador, com 71 ferramentas MCP e um resultado verificado após cada ação.",
+      "id": "Agen yang selalu aktif seperti Grok Bot, Muse, dan Dots memiliki komputer cloud. FSB memberi mereka akses ke Chrome di komputer Anda, dengan sesi yang sudah login, 71 alat MCP, dan hasil yang diverifikasi setelah tiap tindakan.",
       "ru": "Всегда активные агенты вроде Grok Bot, Muse и Dots поставляются с облачным компьютером. А расширение FSB даёт им ваш: Chrome, в котором вы уже вошли в аккаунты, 71 MCP-инструмент и проверенный результат после каждого действия.",
       "ja": "常時稼働するエージェントの Grok Bot、Muse、Dots にはクラウドコンピュータが付属しています。FSB は、あなたの環境を使えるようにします。ログイン済みの Chrome、71 個の MCP ツール、そして操作ごとに検証された結果を提供します。",
       "ko": "항상 실행되는 에이전트인 Grok Bot, Muse, Dots에는 클라우드 컴퓨터가 함께 제공됩니다. FSB는 여러분의 컴퓨터를 연결해 줍니다. 이미 로그인한 Chrome, MCP 도구 71개, 그리고 동작마다 검증된 결과를 이용할 수 있습니다.",

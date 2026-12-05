@@ -302,7 +302,7 @@ async function run() {
     ['LLM full source', llmsFullSource],
     ['generated LLM summary', llmsPublic],
     ['generated LLM full text', llmsFullPublic],
-    ...['messages.xlf', 'messages.de.xlf', 'messages.es.xlf', 'messages.ru.xlf', 'messages.ja.xlf', 'messages.ko.xlf', 'messages.zh-CN.xlf', 'messages.zh-TW.xlf']
+    ...['messages.xlf', 'messages.es.xlf', 'messages.de.xlf', 'messages.pt-BR.xlf', 'messages.id.xlf', 'messages.ru.xlf', 'messages.ja.xlf', 'messages.ko.xlf', 'messages.zh-CN.xlf', 'messages.zh-TW.xlf']
       .map((file) => [`showcase locale ${file}`, readText(`showcase/angular/src/locale/${file}`)]),
   ];
 

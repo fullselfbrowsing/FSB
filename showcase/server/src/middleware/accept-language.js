@@ -21,14 +21,12 @@ function aliasTag(rawTag, supportedLower) {
   if (lower.startsWith('zh-hant') || ZH_HANT_TARGETS.has(lower)) {
     return supportedLower.has('zh-tw') ? 'zh-TW' : null;
   }
-  // zh-XX (HK, MO, TW already handled; CN, SG already handled). Catch other zh-* as Hant if explicitly Taiwan-leaning region tags exist.
-  // Exact-case match against supported (case-insensitive) wins next.
-  for (const code of supportedLower) {
-    if (code === lower) return supportedLower.get(code);
-  }
-  // Primary subtag fallback: `es-MX` -> `es`.
+  if (supportedLower.has(lower)) return supportedLower.get(lower);
+
   const primary = lower.split('-')[0];
   if (supportedLower.has(primary)) return supportedLower.get(primary);
+  if (primary === 'pt' && supportedLower.has('pt-br')) return supportedLower.get('pt-br');
+  if (primary === 'in' && supportedLower.has('id')) return supportedLower.get('id');
   return null;
 }
 

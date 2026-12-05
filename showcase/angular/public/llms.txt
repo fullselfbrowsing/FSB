@@ -1,4 +1,4 @@
-<!-- generated 2026-12-04 by build-crawler-files.mjs; edit llms.source.md -->
+<!-- generated 2026-12-05 by build-crawler-files.mjs; edit llms.source.md -->
 # FSB (Full Self-Browsing)
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
@@ -114,6 +114,46 @@ More demos on the YouTube channel:
 - [Webwright und FSB | Zwei Ansätze für Browsersitzungen](https://full-selfbrowsing.com/de/blog/webwright-real-sessions)
 - [Warum FSB für die Browserautomatisierung eine Chrome-Erweiterung nutzt](https://full-selfbrowsing.com/de/blog/why-fsb-runs-in-chrome)
 - [Browser-Benchmark von Grok Bot | FSB und Screenshot-Automatisierung](https://full-selfbrowsing.com/de/blog/grok-bot-benchmark)
+
+### pt-BR
+
+- [Full Self-Browsing (FSB) | Automação do navegador Chrome e MCP](https://full-selfbrowsing.com/pt-BR)
+- [Sobre o FSB | Demonstração no navegador, memória de sites e ações](https://full-selfbrowsing.com/pt-BR/about)
+- [Suporte do FSB | Configuração no Chrome e solução de problemas com MCP](https://full-selfbrowsing.com/pt-BR/support)
+- [Política de privacidade | FSB](https://full-selfbrowsing.com/pt-BR/privacy)
+- [Notas de versão do FSB | Atualizações da extensão do Chrome e do MCP](https://full-selfbrowsing.com/pt-BR/release-notes)
+- [Lattice | SDK de execução de recursos para aplicações de IA](https://full-selfbrowsing.com/pt-BR/lattice)
+- [Concierge | Consentimento e ações assinadas em aplicações web](https://full-selfbrowsing.com/pt-BR/concierge)
+- [PhantomStream | Espelhamento ao vivo do navegador com o DOM](https://full-selfbrowsing.com/pt-BR/phantom-stream)
+- [Prometheus | Um navegador nativo em desenvolvimento para agentes de IA](https://full-selfbrowsing.com/pt-BR/prometheus)
+- [Mapas de sites da comunidade para automação do navegador | FSB](https://full-selfbrowsing.com/pt-BR/sitemaps)
+- [Blog do FSB | Guias e pesquisas sobre automação de navegador](https://full-selfbrowsing.com/pt-BR/blog)
+- [FSB e a licença MIT | O que você pode reutilizar](https://full-selfbrowsing.com/pt-BR/blog/fsb-is-mit)
+- [Conecte o Claude Code ao seu perfil do Chrome com o FSB](https://full-selfbrowsing.com/pt-BR/blog/claude-code-real-chrome)
+- [Comprovantes de ação no navegador via MCP e cache de prompts | FSB](https://full-selfbrowsing.com/pt-BR/blog/action-receipts)
+- [Webwright e FSB | Duas abordagens para sessões no navegador](https://full-selfbrowsing.com/pt-BR/blog/webwright-real-sessions)
+- [Por que o FSB usa uma extensão do Chrome para automatizar o navegador](https://full-selfbrowsing.com/pt-BR/blog/why-fsb-runs-in-chrome)
+- [Benchmark de navegação do Grok Bot | FSB e automação por capturas de tela](https://full-selfbrowsing.com/pt-BR/blog/grok-bot-benchmark)
+
+### id
+
+- [Full Self-Browsing (FSB) | Otomatisasi browser Chrome dan MCP](https://full-selfbrowsing.com/id)
+- [Tentang FSB | Demo browser, memori situs, dan tindakan](https://full-selfbrowsing.com/id/about)
+- [Dukungan FSB | Penyiapan Chrome dan pemecahan masalah MCP](https://full-selfbrowsing.com/id/support)
+- [Kebijakan privasi | FSB](https://full-selfbrowsing.com/id/privacy)
+- [Catatan rilis FSB | Pembaruan ekstensi Chrome dan MCP](https://full-selfbrowsing.com/id/release-notes)
+- [Lattice | SDK untuk menjalankan kemampuan aplikasi AI](https://full-selfbrowsing.com/id/lattice)
+- [Concierge | Persetujuan dan tanda tangan digital untuk tindakan aplikasi web](https://full-selfbrowsing.com/id/concierge)
+- [PhantomStream | Pencerminan browser langsung lewat DOM](https://full-selfbrowsing.com/id/phantom-stream)
+- [Prometheus | Membangun browser native untuk agen AI](https://full-selfbrowsing.com/id/prometheus)
+- [Peta situs dari komunitas untuk otomatisasi browser | FSB](https://full-selfbrowsing.com/id/sitemaps)
+- [Blog FSB | Panduan dan riset otomatisasi browser](https://full-selfbrowsing.com/id/blog)
+- [FSB dan lisensi MIT | Bagian yang dapat Anda gunakan kembali](https://full-selfbrowsing.com/id/blog/fsb-is-mit)
+- [Hubungkan Claude Code ke profil Chrome Anda dengan FSB](https://full-selfbrowsing.com/id/blog/claude-code-real-chrome)
+- [Bukti tindakan dan cache prompt untuk MCP browser | FSB](https://full-selfbrowsing.com/id/blog/action-receipts)
+- [Webwright dan FSB | Dua pendekatan untuk sesi browser](https://full-selfbrowsing.com/id/blog/webwright-real-sessions)
+- [Alasan FSB memakai ekstensi Chrome untuk otomatisasi browser](https://full-selfbrowsing.com/id/blog/why-fsb-runs-in-chrome)
+- [Tolok ukur browser Grok Bot | FSB dan otomatisasi berbasis tangkapan layar](https://full-selfbrowsing.com/id/blog/grok-bot-benchmark)
 
 ### ru
 

@@ -7,7 +7,7 @@
  *     names it;
  *   - no showcase template links to /agents, and the shell's depth list and nav cue
  *     have no Agents entry;
- *   - the Agents-only i18n units are gone from all eight catalogs, while the Home
+ *   - the Agents-only i18n units are gone from all ten catalogs, while the Home
  *     planes that came from the page keep their agents.* ids and translations;
  *   - fsb-server no longer serves it as a marketing route, and a spawned server
  *     answers /agents, /agents/, /agents.html and /<locale>/agents with a 301 to
@@ -31,7 +31,7 @@ const ROOT = path.resolve(__dirname, '..');
 const ANGULAR = 'showcase/angular';
 const ANGULAR_SRC = ANGULAR + '/src';
 const SERVER_DIR = 'showcase/server';
-const LOCALE_FILES = ['messages.xlf', 'messages.es.xlf', 'messages.de.xlf', 'messages.ru.xlf', 'messages.ja.xlf',
+const LOCALE_FILES = ['messages.xlf', 'messages.es.xlf', 'messages.de.xlf', 'messages.pt-BR.xlf', 'messages.id.xlf', 'messages.ru.xlf', 'messages.ja.xlf',
   'messages.ko.xlf', 'messages.zh-CN.xlf', 'messages.zh-TW.xlf'];
 
 let passed = 0;
@@ -132,8 +132,8 @@ for (const rel of [
     for (const id of RETIRED_IDS) if (xml.includes('<trans-unit id="' + id + '"')) leftovers.push(file + ':' + id);
     for (const id of KEPT_IDS) if (!xml.includes('<trans-unit id="' + id + '"')) missing.push(file + ':' + id);
   }
-  check(leftovers.length === 0, 'retired Agents and old Home units are gone from all eight catalogs', leftovers.join(', '));
-  check(missing.length === 0, 'the planes Home took from Agents keep their agents.* units in all eight catalogs', missing.join(', '));
+  check(leftovers.length === 0, 'retired Agents and old Home units are gone from all ten catalogs', leftovers.join(', '));
+  check(missing.length === 0, 'the planes Home took from Agents keep their agents.* units in all ten catalogs', missing.join(', '));
 }
 
 // ---- 4. fsb-server: not a marketing route, redirected home ----

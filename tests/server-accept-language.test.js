@@ -9,7 +9,7 @@ const { pickBestLocale, createAcceptLanguageMiddleware, parseCookieHeader } = re
   path.join(__dirname, '..', 'showcase', 'server', 'src', 'middleware', 'accept-language')
 );
 
-const SUPPORTED = ['es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+const SUPPORTED = ['es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
 let passed = 0;
 let failed = 0;
 
@@ -41,6 +41,15 @@ check('zh-MO -> zh-TW', 'zh-TW', pickBestLocale('zh-MO', SUPPORTED));
 check('zh-SG -> zh-CN', 'zh-CN', pickBestLocale('zh-SG', SUPPORTED));
 check('es-MX,en;q=0.9 -> es', 'es', pickBestLocale('es-MX,en;q=0.9', SUPPORTED));
 check('de-AT;q=0.9,en;q=0.5 -> de', 'de', pickBestLocale('de-AT;q=0.9,en;q=0.5', SUPPORTED));
+for (const [tag, locale] of [
+  ['pt', 'pt-BR'], ['pt-PT', 'pt-BR'], ['pt-br', 'pt-BR'],
+  ['in', 'id'], ['in-ID', 'id'], ['id-ID', 'id'], ['ms', null],
+]) {
+  check('locale negotiation: ' + tag, locale, pickBestLocale(tag, SUPPORTED));
+}
+check('Portuguese without a supported Brazilian locale has no match', null, pickBestLocale('pt', ['es', 'id']));
+check('legacy Indonesian without a supported Indonesian locale has no match', null, pickBestLocale('in-ID', ['es', 'pt-BR']));
+check('the dialect itself wins when supported', 'pt-PT', pickBestLocale('pt-pt', ['pt-BR', 'pt-PT']));
 check('en-US,en;q=0.9 -> null (EN not in SUPPORTED list -> falls through; let middleware decide)', null, pickBestLocale('en-US,en;q=0.9', SUPPORTED));
 check('fr,it -> null', null, pickBestLocale('fr,it', SUPPORTED));
 check('empty string -> null', null, pickBestLocale('', SUPPORTED));
@@ -118,6 +127,26 @@ check(
   { nextCalled: false, redirectArgs: { status: 302, location: '/es' } },
   mockReqRes('GET', '/', { 'cookie': 'fsb-locale=es' })
 );
+
+check(
+  'GET / + Accept-Language pt-PT redirects to the canonical Brazilian locale',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/pt-BR' } },
+  mockReqRes('GET', '/', { 'accept-language': 'pt-PT,es;q=0.9' })
+);
+
+check(
+  'GET / + Accept-Language in-ID redirects to the canonical Indonesian locale',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/id' } },
+  mockReqRes('GET', '/', { 'accept-language': 'in-ID,pt-BR;q=0.8' })
+);
+
+for (const locale of ['pt-BR', 'id']) {
+  check(
+    'canonical locale cookie overrides language preference: ' + locale,
+    { nextCalled: false, redirectArgs: { status: 302, location: '/' + locale } },
+    mockReqRes('GET', '/', { 'accept-language': 'de', cookie: 'fsb-locale=' + locale })
+  );
+}
 
 check(
   'GET /?utm_source=ad&ref=abc + Cookie fsb-locale=de -> 302 /de?utm_source=ad&ref=abc',

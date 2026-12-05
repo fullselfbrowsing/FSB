@@ -1,70 +1,70 @@
 {
   "/": {
-    "hash": "43dbddaf213b8ab564119dbb9f09ac3b8a7ffca99300d5fe7b12dea8c4bcb45f",
-    "lastmod": "2026-12-03"
+    "hash": "4b882dff0687a2edf46428c61074e4c81eb2f91486564d33b09e5746e324dcb5",
+    "lastmod": "2026-12-05"
   },
   "/about": {
-    "hash": "2de37266c90e04ab5ab7483bb47bef5d18a1063da6e05b2ec2a0b38e6af69d6d",
-    "lastmod": "2026-12-03"
+    "hash": "19cd91cb86d5adbeb8c57e33203f55a575c65e71e35c7bfb2cd42050ae55003b",
+    "lastmod": "2026-12-05"
   },
   "/support": {
-    "hash": "0fd877f52cf34a9d514a1e3dcdcdb72234dcf42a3ef29aa55a0ebf18c09992b7",
-    "lastmod": "2026-12-03"
+    "hash": "4d3fc1a5519abc7aa4ef01da0a75d28a4e4b16102bd9168ce6e0546621c285cb",
+    "lastmod": "2026-12-05"
   },
   "/privacy": {
-    "hash": "29dd147f48130c5ff951b4578dec6a5a9bd9c9d6ca1c204e2986f4996fb68bc7",
-    "lastmod": "2026-12-04"
+    "hash": "0c9011a5cd1b41996f01c5409a105113aeb1f3432dc7ddc3253332909afb36f9",
+    "lastmod": "2026-12-05"
   },
   "/release-notes": {
-    "hash": "2a3ba2db916ce2c54943f674bb3b0d5d1f85f399c4ff0c326178a32aae461e3d",
-    "lastmod": "2026-12-04"
+    "hash": "b1ee0775cbdd1bdb7764f0603f8327651cfa423b44475200f0c724d75b1c2f22",
+    "lastmod": "2026-12-05"
   },
   "/lattice": {
-    "hash": "984692ad90c0103d4c4a74a52d54ee268cd127365a2a7bf3d36940267f514a3e",
-    "lastmod": "2026-12-03"
+    "hash": "4f0908d9e70ac64b13bbf6066eba3ac17b42cbebee17fc0d13f342d6dfbf55da",
+    "lastmod": "2026-12-05"
   },
   "/concierge": {
-    "hash": "36263add775a4dc91ff2942e74d468cf236c1fc9018276db6bfb0a5051fd20a4",
-    "lastmod": "2026-12-03"
+    "hash": "44ffa08a73d6920df5a301067fe524ca0ad6e361530bd09e76a0f78657dc8d19",
+    "lastmod": "2026-12-05"
   },
   "/phantom-stream": {
-    "hash": "d3be67061822bc4fb1c22cf557592e246e3d357efdb740b8662ed8ba62a3bbe7",
-    "lastmod": "2026-12-03"
+    "hash": "c4caaf4236b7f9d615dd11d633305865b98271a8ca12e7b26d07ed13c90010b2",
+    "lastmod": "2026-12-05"
   },
   "/prometheus": {
-    "hash": "fbae66425be33c7889d13604e7b041229038fad8db3a06befe472a9291a34ecc",
-    "lastmod": "2026-12-03"
+    "hash": "44a363470a5b6e78747d0392077de00139750adc91b5b43ec3dda1cf5f5d45e7",
+    "lastmod": "2026-12-05"
   },
   "/sitemaps": {
-    "hash": "d8a3350d7f5d4549cd833a6e60eaef2a55894ab524fdd4e83ded7185f38897fb",
-    "lastmod": "2026-12-03"
+    "hash": "eb0ba5b36addb66c0b18f2836670349fea68411482a1084f3cde662637f483c5",
+    "lastmod": "2026-12-05"
   },
   "/blog": {
-    "hash": "87f16bb38a2fa829ac93706068b0e903bf98a087134df27dc5c229975f4bdd78",
-    "lastmod": "2026-12-03"
+    "hash": "ac21aca36c5d2388faf07a0b55bb45ab045a4b2c25062713b241f13fddbd46b8",
+    "lastmod": "2026-12-05"
   },
   "/blog/fsb-is-mit": {
-    "hash": "21d65760a0bdc03e357cc8b88b5605bedeccbef92d518dfd2ce79dc9d93dee02",
-    "lastmod": "2026-12-03"
+    "hash": "7eb767cad88111ea4d89eb847170ab88a5fe72432ceaab62471cca51fb76b227",
+    "lastmod": "2026-12-05"
   },
   "/blog/claude-code-real-chrome": {
-    "hash": "3291937db6cbc3c69b92063ed17c41372d113c5aaefa0e6896482e262a367444",
-    "lastmod": "2026-12-03"
+    "hash": "9ed80cc977a489f976aeb26dfe25ff2ae1dfc6738cc3bafb781ca01aea1ad05a",
+    "lastmod": "2026-12-05"
   },
   "/blog/action-receipts": {
-    "hash": "70d7c38b8374a72e09e0163f0c406c7e567acc6df1b95b7872b358600d1dbfd3",
-    "lastmod": "2026-12-03"
+    "hash": "b4f1fc8c65afb3b1987461f60b213dea8c8dfe669229d1a9cbf1b7ccbd714094",
+    "lastmod": "2026-12-05"
   },
   "/blog/webwright-real-sessions": {
-    "hash": "e9180dab22b6c2b0738a35cb671b9cfa420db9779cf52fdb94220ceadef39827",
-    "lastmod": "2026-12-03"
+    "hash": "35eebfab852dd542e9c9310c77b29fdb70811b5e7a9a927033342619debb8809",
+    "lastmod": "2026-12-05"
   },
   "/blog/why-fsb-runs-in-chrome": {
-    "hash": "8f580f6fafbc7620c8d2d73407ea9443d3c496138e753280f7dd8001978bf4f4",
-    "lastmod": "2026-12-03"
+    "hash": "04f4f6779b5f27b555c7ae2c79016089d697895660296c3c1e1d3628eeb19058",
+    "lastmod": "2026-12-05"
   },
   "/blog/grok-bot-benchmark": {
-    "hash": "ed4d4e615b4691ba8ea491606ad6607509baf107fcda781df728001cbf83dedb",
-    "lastmod": "2026-12-03"
+    "hash": "849460ce8196cb46c33685433700e3b76e5dea85b581f8b023ce1d6bda52b425",
+    "lastmod": "2026-12-05"
   }
 }
