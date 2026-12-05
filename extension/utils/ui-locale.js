@@ -4,7 +4,7 @@
  * Extension UI locale resolver.
  *
  * Public codes match the showcase registry. Chrome catalog folders use
- * zh_CN and zh_TW. chrome.i18n.getMessage follows the browser UI language,
+ * pt_BR, zh_CN and zh_TW. chrome.i18n.getMessage follows the browser UI language,
  * so the language picked here is applied from the loaded catalogs instead.
  *
  * This module does not read cookies. The language is a saved choice in
@@ -20,13 +20,15 @@
     return;
   }
 
-  var PUBLIC_LOCALES = ['en', 'es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+  var PUBLIC_LOCALES = ['en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
   var SOURCE_LOCALE = 'en';
   var STORAGE_KEY = 'fsbUiLocale';
   var FOLDERS = {
     en: 'en',
     es: 'es',
     de: 'de',
+    'pt-BR': 'pt_BR',
+    id: 'id',
     ru: 'ru',
     ja: 'ja',
     ko: 'ko',
@@ -76,6 +78,8 @@
     for (i = 0; i < PUBLIC_LOCALES.length; i++) {
       if (PUBLIC_LOCALES[i].toLowerCase() === primary) return PUBLIC_LOCALES[i];
     }
+    if (primary === 'pt') return 'pt-BR';
+    if (primary === 'in') return 'id';
     return null;
   }
 
@@ -504,6 +508,8 @@
     en: 'English',
     es: 'Español',
     de: 'Deutsch',
+    'pt-BR': 'Português (Brasil)',
+    id: 'Bahasa Indonesia',
     ru: 'Русский',
     ja: '日本語',
     ko: '한국어',

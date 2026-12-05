@@ -7,7 +7,7 @@
  * (fillCredentialFields with a layout). The pages mirror the sign-ins in
  * docs/vault-login-types.md: a PIN with the user name shown, customer
  * number and PIN, identifier first, a security question, dates of birth,
- * split code boxes, and labels in FSB's eight languages; and the steps FSB
+ * split code boxes, and labels in FSB's languages; and the steps FSB
  * never fills (characters picked from a password, keypads, CAPTCHAs, login
  * frames). Hostile pages: a GET form, a search box, unmasked split boxes,
  * a form that changes between the scan and the fill.
@@ -217,6 +217,8 @@ async function scans() {
   const LOCALES = [
     ['de', '<form><label for="k">Zugangsnummer</label><input id="k"><label for="p">PIN</label><input id="p" type="password"><button>Anmelden</button></form>', 'identifier,pin'],
     ['es', '<form><label for="k">Número de cliente</label><input id="k"><label for="p">Clave</label><input id="p" type="password"><button>Entrar</button></form>', 'identifier,password'],
+    ['pt-BR', '<form><label for="u">Usuário</label><input id="u"><label for="p">Senha</label><input id="p" type="password"><label for="c">CEP</label><input id="c"><button>Entrar</button></form>', 'username,password,postcode'],
+    ['id', '<form><label for="u">Nama pengguna</label><input id="u"><label for="p">Kata sandi</label><input id="p" type="password"><label for="c">Kode pos</label><input id="c"><button>Masuk</button></form>', 'username,password,postcode'],
     ['ja', '<form><label for="k">お客さま番号</label><input id="k"><label for="p">ログイン暗証番号</label><input id="p" type="password"><button>ログイン</button></form>', 'identifier,pin'],
     ['ko', '<form><label for="k">고객번호</label><input id="k"><label for="p">비밀번호</label><input id="p" type="password"><button>로그인</button></form>', 'identifier,password'],
     ['ru', '<form><label for="k">Номер клиента</label><input id="k"><label for="p">ПИН-код</label><input id="p" type="password"><button>Войти</button></form>', 'identifier,pin'],

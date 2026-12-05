@@ -30,15 +30,15 @@ Each more field is a KeePass string field. Its role is recorded in the entry's c
 
 | Role | Holds | Saved as | Protected | How FSB finds it on a page |
 | --- | --- | --- | --- | --- |
-| User name | User name, email or phone number | `UserName` | No | `autocomplete="username"`, `type="email"`, a label such as "Username", a phone box beside a code |
+| User name | User name, email or phone number | `UserName` | No | `autocomplete="username"`, `type="email"`, a label such as "Username", "Usuário" or "Nama pengguna", a phone box beside a code |
 | Password | The password | `Password` | Yes | `type="password"` |
 | One-time code | The TOTP key (6 to 10 digits, or a Steam Guard code) | `otp` | Yes | `autocomplete="one-time-code"`, a code label, split one-character boxes |
-| PIN | A site's PIN or passcode | `PIN` | Always | A PIN label in eight languages; a masked numeric box of 4 to 8 digits |
+| PIN | A site's PIN or passcode | `PIN` | Always | A PIN label in ten languages; a masked numeric box of 4 to 8 digits |
 | Identifier | A customer, client, account, contract or company number | `Customer number`, or the page's own label | No (can be) | Labels such as "Customer number", "Zugangsnummer", "お客さま番号" |
 | Memorable word | A memorable word asked whole | `Memorable word` | Always | "Memorable word", "Merkwort", "合言葉" |
 | Answer | A security question's answer | Named by the question | Always | A security-question label, or a label ending in "?" |
 | Date of birth | `YYYY-MM-DD` | `Date of birth` | By default | `autocomplete="bday"`, `type="date"`, a DOB label; day, month and year boxes or selects |
-| Postcode | A postal code | `Postcode` | By default | `autocomplete="postal-code"`, a postcode label, on a sign-in form only |
+| Postcode | A postal code | `Postcode` | By default | `autocomplete="postal-code"`, a postcode label such as "CEP" or "Kode pos", on a sign-in form only |
 | Other | Anything else, named by the person | Its own name | If they choose | A box on a sign-in form whose label is exactly that name |
 
 A date of birth is typed in the page's own format: `DD/MM/YYYY`, `MM/DD/YYYY`, `DD.MM.YYYY` or `YYYY-MM-DD`, read from the box's placeholder, else the page's language. Answers fill only the same question, or one clearly closest to it. A field named only "Security question" never fills a question.

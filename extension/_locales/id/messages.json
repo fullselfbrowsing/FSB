@@ -1,0 +1,5743 @@
+{
+  "locale_seed_greeting": {
+    "message": "FSB siap",
+    "description": "Seed string that proves a locale catalog can replace English."
+  },
+  "locale_seed_replay": {
+    "message": "Kecepatan putar ulang $SPEED$",
+    "description": "Seed string with one placeholder.",
+    "placeholders": {
+      "speed": {
+        "content": "$1",
+        "example": "1x"
+      }
+    }
+  },
+  "locale_seed_brand": {
+    "message": "FSB",
+    "description": "Allowlisted invariant brand token."
+  },
+  "ext_name": {
+    "message": "FSB"
+  },
+  "ext_description": {
+    "message": "FSB memberi agen AI Anda alat untuk bekerja di browser tempat Anda sudah masuk."
+  },
+  "shell_fast_task": {
+    "message": "Mulai tugas dengan cepat"
+  },
+  "shell_workspace": {
+    "message": "Ruang kerja tetap terbuka"
+  },
+  "shell_ready": {
+    "message": "Siap"
+  },
+  "shell_pin_window": {
+    "message": "Sematkan jendela"
+  },
+  "shell_test_api": {
+    "message": "Uji koneksi API"
+  },
+  "shell_settings": {
+    "message": "Setelan"
+  },
+  "shell_ask": {
+    "message": "Minta saya mengotomatiskan sesuatu..."
+  },
+  "shell_stop": {
+    "message": "Hentikan otomatisasi"
+  },
+  "shell_voice": {
+    "message": "Input suara"
+  },
+  "shell_send": {
+    "message": "Kirim pesan"
+  },
+  "shell_pin_hint": {
+    "message": "Sematkan agar jendela tetap terbuka"
+  },
+  "shell_lockout": {
+    "message": "Input panel samping dinonaktifkan selama otomatisasi berjalan di tab ini"
+  },
+  "shell_history": {
+    "message": "Riwayat sesi"
+  },
+  "shell_delete_all": {
+    "message": "Hapus semua sesi"
+  },
+  "shell_clear_all": {
+    "message": "Hapus semua"
+  },
+  "shell_running": {
+    "message": "Otomatisasi berjalan"
+  },
+  "shell_confirm_payment": {
+    "message": "Konfirmasi pengisian data pembayaran"
+  },
+  "shell_payment_note": {
+    "message": "FSB akan mengisi kolom formulir dengan data kartu. FSB tidak akan melakukan pembayaran."
+  },
+  "shell_allow": {
+    "message": "Izinkan"
+  },
+  "shell_deny": {
+    "message": "Tolak"
+  },
+  "shell_new_chat": {
+    "message": "Mulai percakapan baru"
+  },
+  "shell_welcome": {
+    "message": "Selamat datang di FSB. Ada yang bisa saya bantu?"
+  },
+  "shell_no_automation": {
+    "message": "Tidak ada otomatisasi aktif untuk dihentikan."
+  },
+  "shell_stopped": {
+    "message": "Otomatisasi dihentikan. Beri tahu saya jika Anda perlu bantuan lain!"
+  },
+  "shell_partial": {
+    "message": "Hasil sebagian"
+  },
+  "shell_try_again": {
+    "message": "Ingin mencoba lagi? "
+  },
+  "shell_retry": {
+    "message": "Coba lagi"
+  },
+  "shell_switched_popup": {
+    "message": "Beralih ke mode pop-up. Ekstensi akan menutup saat Anda mengklik di luar."
+  },
+  "shell_persistent": {
+    "message": "Sedang berjalan dalam mode jendela tetap."
+  },
+  "shell_try_again_help": {
+    "message": "Beri tahu saya jika Anda ingin mencoba lagi atau perlu bantuan lain."
+  },
+  "shell_locked_tab": {
+    "message": "Dinonaktifkan selama otomatisasi berjalan di tab ini"
+  },
+  "shell_doctor_copied": {
+    "message": "Perintah doctor disalin"
+  },
+  "shell_pair_copied": {
+    "message": "Perintah setel ulang penyandingan disalin"
+  },
+  "shell_install_copied": {
+    "message": "Perintah instalasi komponen native disalin"
+  },
+  "shell_locked_ext": {
+    "message": "Ekstensi terkunci. Buka pop-up untuk membukanya terlebih dahulu."
+  },
+  "shell_already_done": {
+    "message": "Sudah selesai"
+  },
+  "shell_session_ended": {
+    "message": "Sesi berakhir secara tak terduga. Siap untuk tugas Anda berikutnya."
+  },
+  "shell_stuck": {
+    "message": "Otomatisasi terjebak mengulangi tindakan yang sama. Coba beberapa langkah ini:"
+  },
+  "shell_tip_specific": {
+    "message": "Jelaskan hasil yang Anda inginkan dengan lebih spesifik"
+  },
+  "shell_tip_captcha": {
+    "message": "Periksa apakah halaman memerlukan tindakan manual seperti menyelesaikan CAPTCHA"
+  },
+  "shell_tip_loaded": {
+    "message": "Pastikan halaman telah dimuat sepenuhnya sebelum memulai"
+  },
+  "shell_no_worries": {
+    "message": "Panel samping tetap tersedia. Coba lagi atau minta bantuan untuk hal lain."
+  },
+  "shell_password": {
+    "message": "Kata sandi"
+  },
+  "shell_signing_in": {
+    "message": "Sedang masuk..."
+  },
+  "shell_login_skipped": {
+    "message": "Login dilewati. Melanjutkan otomatisasi..."
+  },
+  "shell_payment_selected": {
+    "message": "Metode pembayaran tersimpan dipilih. FSB akan mengisi data kartu, tetapi tidak akan menyelesaikan pembayaran untuk Anda."
+  },
+  "shell_payment_skipped": {
+    "message": "Metode pembayaran tersimpan dilewati. Tinjau formulir pembayaran secara manual sebelum menyelesaikan pembayaran."
+  },
+  "shell_replay_preview": {
+    "message": "Pratinjau putar ulang terverifikasi"
+  },
+  "shell_fresh_tab_fallback": {
+    "message": "Tab baru untuk situs yang direkam"
+  },
+  "shell_approve_replay": {
+    "message": "Setujui pemutaran ulang"
+  },
+  "shell_cancel": {
+    "message": "Batal"
+  },
+  "shell_replay_busy": {
+    "message": "Tidak dapat memutar ulang selama otomatisasi lain berjalan. Hentikan tugas saat ini terlebih dahulu."
+  },
+  "shell_replay_cancelled_request": {
+    "message": "Permintaan putar ulang dibatalkan. Tidak ada tab tujuan yang dibuka."
+  },
+  "shell_replay_inspect_only": {
+    "message": "Rekaman ini terverifikasi untuk diperiksa, tetapi tidak memiliki langkah yang dapat dijalankan."
+  },
+  "shell_replay_cancelled": {
+    "message": "Pemutaran ulang dibatalkan. Rekaman asli tetap utuh."
+  },
+  "shell_session_missing": {
+    "message": "Data sesi tidak ditemukan."
+  },
+  "shell_no_actions": {
+    "message": "Tidak ada tindakan yang direkam dalam sesi ini."
+  },
+  "shell_history_failed": {
+    "message": "Gagal memuat sesi."
+  },
+  "shell_replay_session": {
+    "message": "Putar ulang sesi"
+  },
+  "shell_delete_session": {
+    "message": "Hapus sesi"
+  },
+  "shell_autopilot": {
+    "message": "Pilot otomatis"
+  },
+  "shell_checking_local": {
+    "message": "Memeriksa layanan agen lokal"
+  },
+  "shell_checking_local_sent": {
+    "message": "Sedang memeriksa layanan agen lokal. Pesan Anda belum dikirim."
+  },
+  "shell_wake_body": {
+    "message": "FSB sedang mencoba mengaktifkan layanan agen lokal. Pesan Anda belum dikirim."
+  },
+  "shell_checking_agent": {
+    "message": "Memeriksa layanan agen"
+  },
+  "shell_agent_offline": {
+    "message": "Agen offline"
+  },
+  "shell_offline_body": {
+    "message": "FSB tidak dapat menghubungi layanan agen lokal. Jalankan perintah doctor, lalu coba kirim pesan ini lagi."
+  },
+  "shell_copy_doctor": {
+    "message": "Salin perintah doctor"
+  },
+  "shell_open_provider": {
+    "message": "Buka penyiapan penyedia"
+  },
+  "shell_needs_helper": {
+    "message": "Koneksi otomatis memerlukan komponen native"
+  },
+  "shell_install_body": {
+    "message": "Instal atau perbarui komponen native FSB, lalu coba kirim pesan ini lagi. FSB akan menghubungkan browser ini secara otomatis."
+  },
+  "shell_copy_install": {
+    "message": "Salin perintah instalasi"
+  },
+  "shell_back_to_message": {
+    "message": "Kembali ke pesan"
+  },
+  "shell_checking_provider": {
+    "message": "Memeriksa penyedia"
+  },
+  "shell_checking_provider_body": {
+    "message": "FSB sedang memeriksa penyedia AI Anda sebelum mengirim pesan."
+  },
+  "shell_starting_agent": {
+    "message": "Memulai agen"
+  },
+  "shell_starting_agent_body": {
+    "message": "FSB sedang meneruskan pesan Anda ke agen."
+  },
+  "shell_owned_by": {
+    "message": "Dikendalikan oleh $LABEL$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_owned_title": {
+    "message": "Dinonaktifkan selama tab dikendalikan oleh $LABEL$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_encountered": {
+    "message": "Saya mengalami error: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_generic": {
+    "message": "Terjadi error: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_background": {
+    "message": "Gagal berkomunikasi dengan skrip latar belakang: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_stop": {
+    "message": "Gagal menghentikan otomatisasi: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_starting": {
+    "message": "Memulai otomatisasi..."
+  },
+  "shell_continuing": {
+    "message": "Melanjutkan..."
+  },
+  "shell_connecting": {
+    "message": "Menghubungkan ke halaman..."
+  },
+  "shell_connected_analyzing": {
+    "message": "Terhubung. Menganalisis halaman..."
+  },
+  "shell_analyzing": {
+    "message": "Menganalisis halaman..."
+  },
+  "shell_starting_plain": {
+    "message": "Memulai otomatisasi"
+  },
+  "shell_completed": {
+    "message": "Selesai"
+  },
+  "shell_run_ended": {
+    "message": "Proses berakhir"
+  },
+  "shell_stopping_plain": {
+    "message": "Menghentikan otomatisasi"
+  },
+  "shell_paused": {
+    "message": "Otomatisasi dijeda"
+  },
+  "shell_resuming": {
+    "message": "Melanjutkan otomatisasi"
+  },
+  "shell_pausing": {
+    "message": "Menjeda otomatisasi"
+  },
+  "shell_resumed": {
+    "message": "Otomatisasi dilanjutkan"
+  },
+  "shell_testing_api": {
+    "message": "Menguji koneksi API $NAME$...",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_ok": {
+    "message": "Koneksi API $NAME$ berhasil.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_model": {
+    "message": "Terhubung ke model: $MODEL$",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_failed": {
+    "message": "Koneksi API $NAME$ gagal. Periksa setelan Anda.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_status": {
+    "message": "Status: $STATUS$ - $DETAIL$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      },
+      "detail": {
+        "content": "$2"
+      }
+    }
+  },
+  "shell_api_details": {
+    "message": "Detail: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_details": {
+    "message": "Detail error: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_working": {
+    "message": "Sedang bekerja"
+  },
+  "shell_error_status": {
+    "message": "Galat"
+  },
+  "panel_67b6964686": {
+    "message": "Dasbor"
+  },
+  "panel_8ad747d05c": {
+    "message": "Konfigurasi API"
+  },
+  "panel_703390318b": {
+    "message": "Beta"
+  },
+  "panel_22d4f6088b": {
+    "message": "Setelan lanjutan"
+  },
+  "panel_c3963aedaa": {
+    "message": "Memori"
+  },
+  "panel_480d3c119a": {
+    "message": "Log dan debug"
+  },
+  "panel_2ccff1d108": {
+    "message": "Bantuan dan dokumentasi"
+  },
+  "panel_db17c74beb": {
+    "message": "Pantau penggunaan AI, biaya, dan performa otomatisasi Anda"
+  },
+  "panel_cd41bf0d3e": {
+    "message": "Jumlah token"
+  },
+  "panel_dfa5cc738d": {
+    "message": "Total biaya"
+  },
+  "panel_ada27592c9": {
+    "message": "Permintaan"
+  },
+  "panel_5068c6c343": {
+    "message": "Tingkat keberhasilan"
+  },
+  "panel_d909750b1b": {
+    "message": "Otomatisasi"
+  },
+  "panel_cddf50281d": {
+    "message": "Tren penggunaan token"
+  },
+  "panel_615c5daff4": {
+    "message": "24 jam terakhir"
+  },
+  "panel_b84372e5cb": {
+    "message": "7 hari terakhir"
+  },
+  "panel_e9ddf63b38": {
+    "message": "30 hari terakhir"
+  },
+  "panel_5e4bc34faf": {
+    "message": "Atur penyedia model AI dan setelan API Anda"
+  },
+  "panel_9b3cf4a154": {
+    "message": "Konfigurasi model AI"
+  },
+  "panel_84e1ec2c5b": {
+    "message": "Penyedia AI"
+  },
+  "panel_994f468aae": {
+    "message": "Pilih penyedia lain"
+  },
+  "panel_e65d5614f4": {
+    "message": "Kustom (kompatibel dengan OpenAI)"
+  },
+  "panel_e69daa3849": {
+    "message": "Penyedia API menggunakan kunci lokal. CLI agen menggunakan login lokal yang sudah ada."
+  },
+  "panel_daa5fed227": {
+    "message": "Pilih penyedia AI lain"
+  },
+  "panel_822a9fabc1": {
+    "message": "Penyedia ini tidak lagi tersedia untuk Pilot otomatis. Pilih dan simpan penyedia lain sebelum memulai tugas baru."
+  },
+  "panel_5e2c614c23": {
+    "message": "Model"
+  },
+  "panel_dfa17046ae": {
+    "message": "Masukkan kunci API untuk melihat daftar model"
+  },
+  "panel_00889a77ec": {
+    "message": "Pilih model AI yang akan digunakan"
+  },
+  "panel_bc3286fa36": {
+    "message": "Kunci API xAI"
+  },
+  "panel_a3fb46f4c6": {
+    "message": "Dapatkan kunci API Anda dari"
+  },
+  "panel_8e9faa30de": {
+    "message": ". Kunci Anda disimpan secara lokal di browser."
+  },
+  "panel_53bca734db": {
+    "message": "Kunci API Gemini"
+  },
+  "panel_8418bdbdcd": {
+    "message": "Kunci API OpenAI"
+  },
+  "panel_e07165f5ce": {
+    "message": "OpenAI Platform"
+  },
+  "panel_959bc25166": {
+    "message": "Kunci API Anthropic"
+  },
+  "panel_c481af39b2": {
+    "message": "Konsol Anthropic"
+  },
+  "panel_36e0497429": {
+    "message": "Kunci API OpenRouter"
+  },
+  "panel_84de34181d": {
+    "message": ". Akses 200+ model dengan satu kunci."
+  },
+  "panel_018833a024": {
+    "message": "URL server LM Studio"
+  },
+  "panel_3efaf1b1c1": {
+    "message": "Menggunakan server lokal LM Studio yang kompatibel dengan OpenAI. Kunci API tidak diperlukan. Model ditemukan langsung dari"
+  },
+  "panel_83419f15b8": {
+    "message": "Endpoint API kustom"
+  },
+  "panel_cfb67fffe3": {
+    "message": "Masukkan URL lengkap endpoint API yang kompatibel dengan OpenAI"
+  },
+  "panel_acb781f972": {
+    "message": "Kunci API kustom"
+  },
+  "panel_5e2e7207a6": {
+    "message": "Kunci Anda disimpan secara lokal di browser."
+  },
+  "panel_abfe6d40e5": {
+    "message": "Ucapan ke teks"
+  },
+  "panel_5303c4374c": {
+    "message": "Gunakan OpenAI Whisper"
+  },
+  "panel_14e36783b5": {
+    "message": "Memerlukan kunci API OpenAI. Jika dinonaktifkan, FSB menggunakan pengenalan ucapan bawaan browser."
+  },
+  "panel_b6ff7ee96e": {
+    "message": "CLI agen"
+  },
+  "panel_a1272b91cf": {
+    "message": "Memeriksa status login..."
+  },
+  "panel_d696a35bdd": {
+    "message": "Profil"
+  },
+  "panel_3ac8bbca9a": {
+    "message": "Penagihan"
+  },
+  "panel_cec3a9b89b": {
+    "message": "Data"
+  },
+  "panel_ccf75fb483": {
+    "message": "Hubungkan SuperGrok"
+  },
+  "panel_acfc5be785": {
+    "message": "Putuskan sambungan"
+  },
+  "panel_1771a5d0f6": {
+    "message": "Lanjutkan login"
+  },
+  "panel_888a2f4fc6": {
+    "message": "Tinjau penggunaan SuperGrok"
+  },
+  "panel_d334745b85": {
+    "message": "Panduan instalasi"
+  },
+  "panel_adadface01": {
+    "message": "Tidak dilaporkan"
+  },
+  "panel_5bbbe53187": {
+    "message": "Login"
+  },
+  "panel_774bf7db76": {
+    "message": "Status autentikasi"
+  },
+  "panel_2e5f79bb94": {
+    "message": "Sedang memeriksa..."
+  },
+  "panel_02600e6189": {
+    "message": "Memverifikasi koneksi API"
+  },
+  "panel_c02977b07e": {
+    "message": "Uji koneksi"
+  },
+  "panel_3907fa7f80": {
+    "message": "Tampilan"
+  },
+  "panel_efb52e7172": {
+    "message": "Tema"
+  },
+  "panel_6725e7bbcd": {
+    "message": "Sistem"
+  },
+  "panel_60acc53f13": {
+    "message": "Gelap"
+  },
+  "panel_dbcd5e7bb7": {
+    "message": "Terang"
+  },
+  "panel_19766ed6cc": {
+    "message": "Batal"
+  },
+  "panel_1509f561f2": {
+    "message": "Simpan"
+  },
+  "panel_35322b5bb5": {
+    "message": "Simpan perubahan"
+  },
+  "panel_eb1a70e392": {
+    "message": "Buang"
+  },
+  "panel_0e91610117": {
+    "message": "Muat ulang"
+  },
+  "panel_3664895579": {
+    "message": "Ekspor"
+  },
+  "panel_2cff9baabf": {
+    "message": "Impor"
+  },
+  "panel_78b7d0379d": {
+    "message": "Berikan izin"
+  },
+  "panel_05a2d7332e": {
+    "message": "Tolak"
+  },
+  "panel_ca7981b46e": {
+    "message": "Nonaktif"
+  },
+  "panel_b8c209cdea": {
+    "message": "Tanya"
+  },
+  "panel_0286249762": {
+    "message": "Otomatis"
+  },
+  "panel_92f1115a37": {
+    "message": "FSB menggunakan login lokal yang sudah ada untuk CLI ini. Uji koneksi mengirim satu permintaan validasi ringan tanpa menggunakan alat."
+  },
+  "panel_cfaa352b86": {
+    "message": "xAI · perangkat kendali lokal"
+  },
+  "panel_fd05c3a95a": {
+    "message": "FSB memverifikasi kemampuan yang diperlukan terkait protokol Grok, isolasi, dan OAuth dari cache tanpa mengirim prompt."
+  },
+  "panel_ce4f452059": {
+    "message": "Menggunakan akun Grok yang sudah Anda gunakan untuk login. Penggunaan SuperGrok diperhitungkan dalam kuota mingguan bersama. Penggunaan tambahan mungkin berlaku."
+  },
+  "panel_ba5c14963d": {
+    "message": "Teks tugas browser dan hasil MCP FSB dikirim ke Grok untuk inferensi. FSB menonaktifkan telemetri tambahan dan pengunggahan jejak eksekusi untuk profil privat ini."
+  },
+  "panel_baf4338a6f": {
+    "message": "Anthropic · perangkat kendali lokal"
+  },
+  "panel_7b14b6ca11": {
+    "message": "Menggunakan akun yang dipakai untuk login ke Claude Code. FSB tidak memerlukan kredensial Anthropic Anda."
+  },
+  "panel_8cceeb4d83": {
+    "message": "Penggunaan dan biaya mengikuti paket Claude atau konfigurasi API akun tersebut."
+  },
+  "panel_d9daa99f67": {
+    "message": "Claude Code tidak melaporkan status autentikasi yang dapat dibaca FSB dengan aman."
+  },
+  "panel_00604d2592": {
+    "message": "Tinjau paket dan penagihan Claude"
+  },
+  "panel_b9f2d95fd0": {
+    "message": "Sesuaikan perilaku dan performa otomatisasi"
+  },
+  "panel_d987fa1b93": {
+    "message": "Tampilan panel kontrol"
+  },
+  "panel_1b0daa3cbf": {
+    "message": "Opsi Sistem mengikuti tampilan sistem operasi Anda dan merupakan pilihan bawaan."
+  },
+  "panel_0c2634ded4": {
+    "message": "Eksekusi dan batas"
+  },
+  "panel_a429108292": {
+    "message": "Batas otomatisasi"
+  },
+  "panel_a6db09cd31": {
+    "message": "Atur batas eksekusi tugas"
+  },
+  "panel_7f9bd64777": {
+    "message": "Iterasi maksimum"
+  },
+  "panel_efb8da8405": {
+    "message": "Mencegah perulangan otomatisasi tanpa kendali"
+  },
+  "panel_217a08135e": {
+    "message": "Analisis DOM"
+  },
+  "panel_f57d34cd62": {
+    "message": "Optimalkan pemrosesan elemen halaman"
+  },
+  "panel_f239d1c5e2": {
+    "message": "Batas elemen"
+  },
+  "panel_a0981cec31": {
+    "message": "Seimbangkan cakupan dan kecepatan"
+  },
+  "panel_44551744d4": {
+    "message": "Ukuran cache elemen"
+  },
+  "panel_bc63ff6878": {
+    "message": "50 (Minimal - halaman sederhana)"
+  },
+  "panel_6e13b13acc": {
+    "message": "100 (Ringan - halaman standar)"
+  },
+  "panel_f5e5f028c7": {
+    "message": "200 (Standar - disarankan)"
+  },
+  "panel_51a4656787": {
+    "message": "500 (Berat - SPA kompleks)"
+  },
+  "panel_b497c0b77d": {
+    "message": "Kustom..."
+  },
+  "panel_3bba622285": {
+    "message": "Cache pencarian elemen mempercepat kueri berulang. Nilai yang lebih tinggi mempercepat pemrosesan halaman kompleks, tetapi memakai lebih banyak memori."
+  },
+  "panel_964b6d2feb": {
+    "message": "Agen serentak"
+  },
+  "panel_93bdf716dc": {
+    "message": "Jumlah maksimum agen yang berjalan bersamaan"
+  },
+  "panel_05f46c29ed": {
+    "message": "Batas serentak"
+  },
+  "panel_599bc7e4ae": {
+    "message": "Kembalikan ke nilai yang disarankan (8)"
+  },
+  "panel_26f41aac5c": {
+    "message": "Harus antara 1 dan 64"
+  },
+  "panel_dd39c865d3": {
+    "message": "0 dari 8 aktif"
+  },
+  "panel_8b2e97f4e5": {
+    "message": "Batas pemicu serentak"
+  },
+  "panel_1844d05c26": {
+    "message": "Jumlah maksimum pemicu yang dapat dipantau bersamaan"
+  },
+  "panel_5aa4aff46c": {
+    "message": "Kembalikan ke nilai bawaan (8)"
+  },
+  "panel_4f6e909317": {
+    "message": "Perilaku otomatisasi"
+  },
+  "panel_87fb620509": {
+    "message": "Laporan perubahan per tindakan"
+  },
+  "panel_8807532414": {
+    "message": "Perbandingan perubahan disertakan pada setiap tindakan"
+  },
+  "panel_5d2f08be69": {
+    "message": "Sertakan laporan perubahan per tindakan (disarankan)"
+  },
+  "panel_814f4c658e": {
+    "message": "Putar ulang sesi MCP"
+  },
+  "panel_d93120e9c3": {
+    "message": "Riwayat lokal yang merekam persis tindakan agen MCP"
+  },
+  "panel_e3d0d26ac8": {
+    "message": "Rekam sesi MCP untuk diputar ulang"
+  },
+  "panel_8c338dcb22": {
+    "message": "Masa simpan putar ulang MCP (hari)"
+  },
+  "panel_a3a33e657a": {
+    "message": "Pengoptimalan performa"
+  },
+  "panel_318ba4fefb": {
+    "message": "Aktifkan fitur cerdas untuk meningkatkan kecepatan dan akurasi"
+  },
+  "panel_718ec50194": {
+    "message": "Deteksi perubahan saja"
+  },
+  "panel_4df3ccd4f7": {
+    "message": "Kirim hanya perubahan DOM setelah pemindaian pertama (mengurangi konteks 70-90%)"
+  },
+  "panel_386c10cfbb": {
+    "message": "Prioritas area tampilan"
+  },
+  "panel_55b7c33a00": {
+    "message": "Fokus pada elemen yang terlihat agar hasil lebih cepat dan relevan"
+  },
+  "panel_6a63ec792f": {
+    "message": "Umpan balik visual"
+  },
+  "panel_d9db4fd5a6": {
+    "message": "Atur indikator visual selama otomatisasi"
+  },
+  "panel_882726c86c": {
+    "message": "Animasi sorotan tindakan"
+  },
+  "panel_525c3926bb": {
+    "message": "Tampilkan pendar berdenyut di sekeliling elemen saat tindakan berlangsung"
+  },
+  "panel_b8c545e36f": {
+    "message": "Progres langkah di panel samping"
+  },
+  "panel_cd7487b136": {
+    "message": "Tampilkan langkah tindakan di panel samping selama otomatisasi"
+  },
+  "panel_915c0ef81c": {
+    "message": "Privasi dan pengembang"
+  },
+  "panel_02d7d5cfae": {
+    "message": "Input suara"
+  },
+  "panel_936f490e8e": {
+    "message": "Atur input mikrofon di panel samping FSB"
+  },
+  "panel_92f7b96921": {
+    "message": "Aktifkan input suara dari mikrofon"
+  },
+  "panel_e007c1f5fd": {
+    "message": "Memeriksa izin mikrofon…"
+  },
+  "panel_7df7702416": {
+    "message": "Chrome mengelola izin mikrofon untuk seluruh ekstensi."
+  },
+  "panel_5e09a0b0eb": {
+    "message": "Aktifkan mikrofon"
+  },
+  "panel_2c0acdeddf": {
+    "message": "Buka setelan Chrome"
+  },
+  "panel_d7de9cfa12": {
+    "message": "Opsi pengembang"
+  },
+  "panel_fef2fc10ae": {
+    "message": "Alat untuk debug dan pemecahan masalah"
+  },
+  "panel_5f75368293": {
+    "message": "Mode debug"
+  },
+  "panel_64b2d259ae": {
+    "message": "Aktifkan log konsol terperinci untuk mengatasi masalah otomatisasi"
+  },
+  "panel_38d35a351e": {
+    "message": "Privasi dan telemetri"
+  },
+  "panel_21bf1bebea": {
+    "message": "Data penggunaan anonim"
+  },
+  "panel_451d787c00": {
+    "message": "Kirim data penggunaan anonim"
+  },
+  "panel_57f9a109d4": {
+    "message": "Token yang digunakan, nama klien MCP, dan jumlah agen aktif. Tanpa URL, prompt, atau DOM."
+  },
+  "panel_9ec9376910": {
+    "message": "Baca kebijakan lengkap →"
+  },
+  "panel_c9b3c38247": {
+    "message": "Jumlah"
+  },
+  "panel_a69c4dece1": {
+    "message": "Penyimpanan"
+  },
+  "panel_ae65d09655": {
+    "message": "Kapasitas"
+  },
+  "panel_a039dfb962": {
+    "message": "Token"
+  },
+  "panel_4bc74b2135": {
+    "message": "Tugas"
+  },
+  "panel_2f36130ebc": {
+    "message": "Gabungkan"
+  },
+  "panel_ddceb7adfd": {
+    "message": "Hapus semua"
+  },
+  "panel_f00611c47f": {
+    "message": "Rekomendasi ditentukan secara otomatis untuk sistem Anda. Rentang 1 hingga 64. Nilai lebih rendah membuat pemakaian sumber daya lebih mudah diprediksi. Nilai lebih tinggi memungkinkan lebih banyak agen berjalan bersamaan. Menurunkan batas tidak menghentikan agen aktif. Permintaan baru yang melampaui batas baru akan ditolak."
+  },
+  "panel_bfd6b0808c": {
+    "message": "Bawaan 8. Rentang 1 hingga 64. Nilai lebih rendah membuat pemakaian sumber daya lebih mudah diprediksi. Nilai lebih tinggi memungkinkan lebih banyak pemantauan bersamaan. Menurunkan batas tidak menghentikan pemantauan yang aktif. Pemicu baru yang melampaui batas baru akan ditolak."
+  },
+  "panel_552aa7152b": {
+    "message": "Mengembalikan ringkasan perubahan tiap tindakan sehingga AI tidak perlu membaca ulang halaman. Aktif secara bawaan."
+  },
+  "panel_bb0522a484": {
+    "message": "Bawaan 30. Rentang 1 hingga 365 hari. Setelan ini otomatis menghapus sesi putar ulang MCP yang kedaluwarsa saja. Riwayat Pilot otomatis selalu dipertahankan oleh setelan ini."
+  },
+  "panel_77f6039567": {
+    "message": "Tampilkan mikrofon di panel samping dan izinkan pengenalan ucapan browser atau OpenAI Whisper. Nonaktif secara bawaan."
+  },
+  "panel_509f0b9d50": {
+    "message": "Menonaktifkan input suara mencegah FSB menggunakan mikrofon Anda, tetapi tidak mencabut izin yang disimpan Chrome."
+  },
+  "panel_9f83a0b7bf": {
+    "message": "Memori jangka panjang yang dipelajari dari sesi otomatisasi sebelumnya"
+  },
+  "panel_76a6bcf157": {
+    "message": "Analisis otomatis"
+  },
+  "panel_50d0c5511b": {
+    "message": "Episodik"
+  },
+  "panel_9c11c99c77": {
+    "message": "Semantik"
+  },
+  "panel_2e3e91ffbd": {
+    "message": "Prosedural"
+  },
+  "panel_ee6cfab445": {
+    "message": "Biaya (30 hari)"
+  },
+  "panel_bc01325482": {
+    "message": "Semua jenis"
+  },
+  "panel_96452046b5": {
+    "message": "Belum ada memori tersimpan. Memori diambil secara otomatis dari sesi otomatisasi yang telah selesai."
+  },
+  "panel_bb501d7877": {
+    "message": "Komunitas"
+  },
+  "panel_73cde2ba51": {
+    "message": "E-commerce dan belanja"
+  },
+  "panel_8dfdbc2ef4": {
+    "message": "Media sosial"
+  },
+  "panel_6c335e2a76": {
+    "message": "Keuangan dan perdagangan"
+  },
+  "panel_822c302ddc": {
+    "message": "Perjalanan dan pemesanan"
+  },
+  "panel_7b1b7b315b": {
+    "message": "Platform email"
+  },
+  "panel_cbb811ada2": {
+    "message": "Platform pengodean"
+  },
+  "panel_c47f423a0a": {
+    "message": "Karier dan pencarian kerja"
+  },
+  "panel_08cf7301b0": {
+    "message": "Platform gim"
+  },
+  "panel_2d995d5860": {
+    "message": "Alat produktivitas"
+  },
+  "panel_95bfe584eb": {
+    "message": "Desain dan papan tulis"
+  },
+  "panel_d9dae78103": {
+    "message": "Gim"
+  },
+  "panel_d357175cfe": {
+    "message": "Media"
+  },
+  "panel_6eb00b4b26": {
+    "message": "Musik"
+  },
+  "panel_69752f2313": {
+    "message": "Berita"
+  },
+  "panel_71bf90935f": {
+    "message": "Referensi"
+  },
+  "panel_9b1f5daf0a": {
+    "message": "Olahraga"
+  },
+  "panel_0a035c2b85": {
+    "message": "Utilitas"
+  },
+  "panel_4b7ef9d8cd": {
+    "message": "Pantau aktivitas otomatisasi dan atasi masalah"
+  },
+  "panel_65e5078378": {
+    "message": "Kosongkan log"
+  },
+  "panel_5ddbf16ab1": {
+    "message": "Ekspor log"
+  },
+  "panel_03f1acb9e6": {
+    "message": "Semua log"
+  },
+  "panel_ee585cc4bd": {
+    "message": "Hanya error"
+  },
+  "panel_0b3ff2c6ee": {
+    "message": "Peringatan dan error"
+  },
+  "panel_2d9e112fc2": {
+    "message": "Info dan tingkat di atasnya"
+  },
+  "panel_122df75095": {
+    "message": "Panel kontrol FSB berhasil dimuat"
+  },
+  "panel_edeead3f19": {
+    "message": "Riwayat sesi"
+  },
+  "panel_7a28e26099": {
+    "message": "Hapus semua sesi"
+  },
+  "panel_600cf8138b": {
+    "message": "Belum ada sesi yang direkam. Jalankan tugas otomatisasi untuk melihat log sesi di sini."
+  },
+  "panel_e38737d4e5": {
+    "message": "Alat debug analitik"
+  },
+  "panel_c0b1dd0e52": {
+    "message": "Uji dan verifikasi pengumpulan data analitik"
+  },
+  "panel_bc93dddbb3": {
+    "message": "Uji pelacakan token"
+  },
+  "panel_4267998cbe": {
+    "message": "Lihat data penyimpanan"
+  },
+  "panel_056a9215e5": {
+    "message": "Hapus data analitik"
+  },
+  "panel_2ed2274015": {
+    "message": "Ekspor data"
+  },
+  "panel_a239457076": {
+    "message": "Keluaran debug:"
+  },
+  "panel_38b6a17864": {
+    "message": "Persetujuan dan audit"
+  },
+  "panel_94ef5e0fd6": {
+    "message": "Setelan bawaan di bawah berlaku untuk setiap situs yang belum Anda atur. Di daftar per origin, Anda dapat menonaktifkan otomatisasi untuk situs tertentu."
+  },
+  "panel_6e133ee86d": {
+    "message": "Bawaan untuk situs baru"
+  },
+  "panel_9693a6dbf3": {
+    "message": "Layanan keuangan dan pemerintah selalu diblokir, apa pun setelan ini. Setelan awal adalah Otomatis. Pilih Nonaktif agar izin eksplisit kembali diwajibkan."
+  },
+  "panel_01914d2038": {
+    "message": "Persetujuan per origin"
+  },
+  "panel_96db3ff001": {
+    "message": "Setiap situs mengikuti nilai bawaan di atas, kecuali jika Anda mengubahnya di sini. Atur situs ke Nonaktif agar FSB tidak bertindak di situs itu."
+  },
+  "panel_48cfb671aa": {
+    "message": "Belum ada situs. Semua situs tempat FSB bertindak akan muncul di sini agar Anda dapat mengaturnya ke Nonaktif. Situs baru mengikuti nilai bawaan di atas."
+  },
+  "panel_2c64c030d4": {
+    "message": "Sensitif"
+  },
+  "panel_18f2a0947f": {
+    "message": "Diblokir"
+  },
+  "panel_5f351832fd": {
+    "message": "Izinkan panggilan yang mengubah data (tulis)"
+  },
+  "panel_45a8c38cdf": {
+    "message": "Metadata kompatibilitas untuk POST/PUT/PATCH/DELETE. Dalam mode Otomatis, FSB dapat membaca dan menulis di origin yang tidak diblokir."
+  },
+  "panel_87b1794408": {
+    "message": "Permintaan tertunda"
+  },
+  "panel_0334c4fb39": {
+    "message": "0 tertunda"
+  },
+  "panel_10fd874b68": {
+    "message": "tulis"
+  },
+  "panel_47751f88ed": {
+    "message": "Log audit"
+  },
+  "panel_818cb91030": {
+    "message": "Ekspor log"
+  },
+  "panel_533e26bdcc": {
+    "message": "Kosongkan log"
+  },
+  "panel_33b93476cf": {
+    "message": "Waktu"
+  },
+  "panel_d3e1c5f8a6": {
+    "message": "Origin situs"
+  },
+  "panel_5faf58a69d": {
+    "message": "Kemampuan"
+  },
+  "panel_52a0f9b65b": {
+    "message": "Metode"
+  },
+  "panel_bce87826df": {
+    "message": "Efek samping"
+  },
+  "panel_d37e0cd00f": {
+    "message": "Persetujuan"
+  },
+  "panel_4e80abb5b1": {
+    "message": "Hasil"
+  },
+  "panel_5934628d0f": {
+    "message": "Kebijakan hukum dan layanan"
+  },
+  "panel_fea0aab06e": {
+    "message": "Baca ketentuan hukum →"
+  },
+  "panel_4fc14539b2": {
+    "message": "Lihat layanan yang diblokir →"
+  },
+  "panel_efc0b9cac2": {
+    "message": "Kebijakan privasi →"
+  },
+  "panel_bfe73827c5": {
+    "message": "Aktifkan login otomatis"
+  },
+  "panel_bbf6a83734": {
+    "message": "Brankas kredensial"
+  },
+  "panel_07dd5f0064": {
+    "message": "Memeriksa status brankas..."
+  },
+  "panel_50b231118c": {
+    "message": "Kunci brankas"
+  },
+  "panel_ac22d297f8": {
+    "message": "Pilih panjang PIN"
+  },
+  "panel_3e785bbc44": {
+    "message": "4 digit"
+  },
+  "panel_7856e511a2": {
+    "message": "6 digit"
+  },
+  "panel_f246c76813": {
+    "message": "Masukkan PIN"
+  },
+  "panel_4fa10c7baa": {
+    "message": "Konfirmasi PIN"
+  },
+  "panel_73134c8143": {
+    "message": "Siapkan brankas"
+  },
+  "panel_872ac152d2": {
+    "message": "Masukkan PIN Anda untuk membuka kunci"
+  },
+  "panel_b41986e3f5": {
+    "message": "Buka kunci brankas"
+  },
+  "panel_c1dc92c680": {
+    "message": "Tambah baru"
+  },
+  "panel_35d74dfd8d": {
+    "message": "Tambah kredensial"
+  },
+  "panel_85a85dc9a2": {
+    "message": "Situs web / domain"
+  },
+  "panel_657144f3f7": {
+    "message": "Nama pengguna / email"
+  },
+  "panel_e7cf3ef4f1": {
+    "message": "Kata sandi"
+  },
+  "panel_6239b93e96": {
+    "message": "Catatan (opsional)"
+  },
+  "panel_9caa27b9d0": {
+    "message": "Izinkan kredensial ini di subdomain"
+  },
+  "panel_8816182605": {
+    "message": "Contoh: kredensial yang disimpan untuk"
+  },
+  "panel_eb1c90412b": {
+    "message": "juga dapat digunakan di"
+  },
+  "panel_195ab9772f": {
+    "message": "Aktifkan metode pembayaran tersimpan"
+  },
+  "panel_b45d64e4a3": {
+    "message": "Metode pembayaran tersimpan"
+  },
+  "panel_a92743920d": {
+    "message": "Memeriksa status metode pembayaran..."
+  },
+  "panel_bbc3d7eb41": {
+    "message": "Kunci metode pembayaran"
+  },
+  "panel_24e06db48e": {
+    "message": "Buka bagian Kata sandi"
+  },
+  "panel_186f818f5f": {
+    "message": "Buka kunci metode pembayaran tersimpan"
+  },
+  "panel_82f87079c6": {
+    "message": "Tambah kartu"
+  },
+  "panel_b610b1ecca": {
+    "message": "Tambah metode pembayaran"
+  },
+  "panel_7cbcb92acd": {
+    "message": "Nama panggilan kartu (opsional)"
+  },
+  "panel_85dfa9ba97": {
+    "message": "Ditampilkan di pemilih kartu dan daftar kartu tersimpan."
+  },
+  "panel_d6bc26851d": {
+    "message": "Nama pemegang kartu"
+  },
+  "panel_4566e068a2": {
+    "message": "Nomor kartu"
+  },
+  "panel_b764cdc0ea": {
+    "message": "Tidak diketahui"
+  },
+  "panel_25ec19a82f": {
+    "message": "Merek kartu terdeteksi secara otomatis saat Anda mengetik."
+  },
+  "panel_43533009b2": {
+    "message": "Bulan kedaluwarsa"
+  },
+  "panel_310ca503ef": {
+    "message": "Bulan"
+  },
+  "panel_ca7aaef8c5": {
+    "message": "Tahun kedaluwarsa"
+  },
+  "panel_8a944d3d0e": {
+    "message": "Nama penagihan"
+  },
+  "panel_1b77352e0b": {
+    "message": "Baris alamat penagihan 1"
+  },
+  "panel_ff2bc02380": {
+    "message": "Baris alamat penagihan 2 (opsional)"
+  },
+  "panel_fc33f73246": {
+    "message": "Kota"
+  },
+  "panel_9630a4b030": {
+    "message": "Negara bagian / wilayah"
+  },
+  "panel_8198b202a8": {
+    "message": "Kode pos"
+  },
+  "panel_701d021d08": {
+    "message": "Negara"
+  },
+  "panel_d00eca1bae": {
+    "message": "Mulai menggunakan"
+  },
+  "panel_c772928cb0": {
+    "message": "Pelajari dasar otomatisasi browser dengan FSB"
+  },
+  "panel_584aa47f13": {
+    "message": "Kunjungi situs web"
+  },
+  "panel_b50c780ec8": {
+    "message": "Penyiapan terpandu"
+  },
+  "panel_01c470e51f": {
+    "message": "Ulangi penyiapan"
+  },
+  "panel_c205924de0": {
+    "message": "Dokumentasi"
+  },
+  "panel_ed16cec106": {
+    "message": "Lihat repositori"
+  },
+  "panel_4c4a152a2b": {
+    "message": "Bantuan dan FAQ"
+  },
+  "panel_7302582a6f": {
+    "message": "Buka bantuan"
+  },
+  "panel_d4a48a753a": {
+    "message": "Penyiapan MCP"
+  },
+  "panel_2df575344e": {
+    "message": "Lihat panduan MCP"
+  },
+  "panel_506ff39462": {
+    "message": "Kebijakan privasi"
+  },
+  "panel_377733b622": {
+    "message": "Lihat kebijakan privasi"
+  },
+  "panel_666067dd37": {
+    "message": "Masalah"
+  },
+  "panel_cf82dd02e8": {
+    "message": "Lihat laporan masalah"
+  },
+  "panel_bc47da663d": {
+    "message": "Kode sumber"
+  },
+  "panel_6209d4d395": {
+    "message": "Lihat di GitHub"
+  },
+  "panel_bd4702c187": {
+    "message": "Catatan rilis"
+  },
+  "panel_1705ccc5a5": {
+    "message": "Lihat rilis"
+  },
+  "panel_c011d6097b": {
+    "message": "Lisensi"
+  },
+  "panel_b392d33f2e": {
+    "message": "Lihat lisensi"
+  },
+  "panel_a4b17bc7db": {
+    "message": "Ada perubahan yang belum Anda simpan"
+  },
+  "panel_8e0f9288e2": {
+    "message": "Cara FSB menangani situs yang belum Anda atur. Otomatis mengizinkan FSB memanggil API terautentikasi pada situs yang tidak diblokir (baca dan tulis). Nonaktif mengharuskan Anda mengaktifkan tiap situs terlebih dahulu. Tanya memasukkan permintaan ke antrean persetujuan Anda."
+  },
+  "panel_811f8544eb": {
+    "message": "Permintaan yang menunggu keputusan Anda. Memberikan izin memungkinkan pemanggil mencoba lagi. FSB tidak bertindak tanpa persetujuan Anda."
+  },
+  "panel_b04eb08367": {
+    "message": "Tidak ada permintaan tertunda. Jika alat memerlukan persetujuan, permintaannya muncul di sini. Anda juga dapat memberikan izin terlebih dahulu dari daftar di atas."
+  },
+  "panel_1fdd802663": {
+    "message": "Catatan pemanggilan kemampuan yang disamarkan dan hanya dapat ditambahi. Argumen, token, cookie, dan isi respons tidak pernah disimpan."
+  },
+  "panel_787513f4fd": {
+    "message": "Belum ada entri audit. Pemanggilan kemampuan dicatat di sini setelah Anda mengizinkan suatu origin. Entri disamarkan dan hanya disimpan secara lokal."
+  },
+  "panel_323d6ff1f1": {
+    "message": "Ketentuan otomatisasi FSB, masa simpan audit, dan model persetujuan didokumentasikan di LEGAL.md. Otomatisasi untuk beberapa origin diblokir oleh daftar layanan terlarang."
+  },
+  "panel_e31b2a3d3f": {
+    "message": "Kelola kredensial tersimpan dan brankas kredensial bersama untuk bantuan login"
+  },
+  "panel_93f508370d": {
+    "message": "Jika diaktifkan, FSB akan mendeteksi halaman login dan menawarkan login otomatis dengan kredensial tersimpan"
+  },
+  "panel_10f7c25d31": {
+    "message": "Pilih PIN untuk melindungi kredensial tersimpan. Kredensial lama akan dipindahkan secara otomatis."
+  },
+  "panel_50c3db852a": {
+    "message": "Buka kunci untuk melihat, mengedit, mengisi otomatis, atau menyimpan kata sandi."
+  },
+  "panel_b6680d54b2": {
+    "message": "Brankas tidak terkunci selama sesi browser ini. Kredensial tersimpan tersedia di bawah."
+  },
+  "panel_8d5ab0fe44": {
+    "message": "Login otomatis sedang nonaktif. Anda masih dapat mengelola kredensial tersimpan di sini. FSB baru akan menggunakannya atau menyimpannya secara otomatis setelah Anda mengaktifkan fitur ini."
+  },
+  "panel_c533cc0b87": {
+    "message": "Belum ada kredensial tersimpan. Kredensial akan disimpan secara otomatis saat Anda masuk selama otomatisasi atau dapat Anda tambahkan secara manual."
+  },
+  "panel_0153e2da59": {
+    "message": "Masukkan domain situs web (misalnya github.com, mail.google.com)"
+  },
+  "panel_83c6ad5aef": {
+    "message": "Kelola kartu tersimpan untuk bantuan pembayaran. Metode pembayaran menggunakan brankas yang sama dengan yang disiapkan di Kata sandi."
+  },
+  "panel_ff7378d58d": {
+    "message": "Jika diaktifkan, FSB dapat menawarkan pengisian data kartu tersimpan di halaman pembayaran. FSB tidak pernah menyelesaikan pembayaran secara otomatis."
+  },
+  "panel_7d1624ea92": {
+    "message": "Buka kunci brankas kredensial sebelum mengelola metode pembayaran tersimpan."
+  },
+  "panel_ad5f8e8263": {
+    "message": "Masukkan PIN brankas untuk membuka kunci metode pembayaran"
+  },
+  "panel_2035e1f48d": {
+    "message": "Kartu tersimpan menggunakan brankas terenkripsi yang sama. Anda perlu membuka kunci akses pembayaran secara terpisah sebelum FSB dapat mengisi data kartu pada sesi browser ini."
+  },
+  "panel_0ec4dc2534": {
+    "message": "Kunci metode pembayaran tersimpan sudah dibuka untuk sesi browser ini. FSB dapat menawarkan pengisian data kartu tersimpan pada halaman pembayaran yang terdeteksi, tetapi tidak akan menyelesaikan pembayaran secara otomatis."
+  },
+  "panel_5d38d8a7cf": {
+    "message": "Metode pembayaran tersimpan sedang nonaktif. Anda masih dapat mengelola kartu yang tersimpan di sini. FSB baru akan menawarkannya saat pembayaran setelah fitur ini diaktifkan."
+  },
+  "panel_2fd67f06e0": {
+    "message": "Belum ada metode pembayaran tersimpan. Tambahkan kartu di sini agar FSB dapat menawarkannya di halaman pembayaran setelah Anda membuka kunci akses pembayaran."
+  },
+  "panel_928895f662": {
+    "message": "CVV dan data profil penagihan disimpan dalam bentuk terenkripsi di brankas lokal Anda. Tinjau keamanan perangkat lokal sebelum menggunakan fitur ini."
+  },
+  "panel_39d561254a": {
+    "message": "Simpan kartu"
+  },
+  "panel_e4d896bcce": {
+    "message": "Dapatkan bantuan dan pelajari fitur FSB lebih lanjut"
+  },
+  "panel_32623395c6": {
+    "message": "Jalankan kembali panduan penyiapan untuk mengganti penyedia atau pengaturan MCP"
+  },
+  "panel_db4cec18bf": {
+    "message": "Dokumentasi lengkap dan panduan penyiapan untuk FSB"
+  },
+  "panel_63dfe63d28": {
+    "message": "Lihat FAQ dan atasi masalah koneksi umum"
+  },
+  "panel_d2286811e6": {
+    "message": "Hubungkan klien MCP seperti Claude Code dan Cursor, lalu lakukan verifikasi dengan perintah doctor"
+  },
+  "panel_71b36c0b35": {
+    "message": "Baca cara FSB menangani dan menyimpan data"
+  },
+  "panel_476481e410": {
+    "message": "Laporkan bug, minta fitur, dan pantau perkembangan"
+  },
+  "panel_89b47ad370": {
+    "message": "Lihat kode sumber dan berkontribusi pada pengembangan FSB"
+  },
+  "panel_f775bb5cbf": {
+    "message": "Lihat fitur dan perubahan di setiap rilis FSB"
+  },
+  "panel_8abc0aef4e": {
+    "message": "FSB bersumber terbuka dengan lisensi MIT"
+  },
+  "panel_e235f8135c": {
+    "message": "Bergabunglah dengan pengguna FSB lain dan ikuti kabar terbaru"
+  },
+  "panel_53e5555e9a": {
+    "message": "Menyimpan data putar ulang secara lokal sambil menyamarkan kolom yang berisi rahasia dan input sensitif. Teks biasa yang diketik dan hasil tindakan tetap tersedia untuk putar ulang. Klien MCP dapat menyimpan memori tugas lokal dengan memberikan ringkasan bebas rahasia tentang hasil yang selesai, sebagian, atau gagal. Tidak ada panggilan terpisah ke penyedia AI. Menonaktifkan fitur ini menghentikan perekaman MCP berikutnya dan menyimpan rekaman yang sedang berjalan. Riwayat putar ulang MCP yang ada menyimpan hingga 50 sesi terbaru, dan setiap sesi dihapus setelah melewati masa simpan yang ditetapkan. Riwayat Pilot otomatis tidak terpengaruh."
+  },
+  "panel_65b7096b6d": {
+    "message": "Otomatisasi dilarang untuk origin ini. "
+  },
+  "panel_d50f8b527c": {
+    "message": "Origin sensitif. Pemanggilan kemampuan dapat berjalan dalam mode Otomatis. Penemuan melalui tangkapan jaringan tetap memerlukan konfirmasi."
+  },
+  "panel_47d2a515ef": {
+    "message": "Memuat..."
+  },
+  "panel_90e89ecfe7": {
+    "message": "Muat 500 peristiwa berikutnya"
+  },
+  "panel_935f2565d7": {
+    "message": "Coba muat peristiwa lagi"
+  },
+  "panel_4eee87e82f": {
+    "message": "Tidak dapat menghubungi layanan brankas"
+  },
+  "panel_08bf951eda": {
+    "message": "Brankas belum disiapkan. Buat brankas untuk melindungi kredensial tersimpan."
+  },
+  "panel_949bcb5f38": {
+    "message": "Brankas terkunci."
+  },
+  "panel_30cef3bfb8": {
+    "message": "Brankas dibuka untuk sesi ini."
+  },
+  "panel_05dc3c4c0a": {
+    "message": "Gagal memeriksa status brankas."
+  },
+  "panel_890a216b7c": {
+    "message": "Membuka kunci..."
+  },
+  "panel_def70944c9": {
+    "message": "Membuat..."
+  },
+  "panel_93ad91e855": {
+    "message": "Buka kunci brankas kredensial terlebih dahulu."
+  },
+  "panel_8221f05f8b": {
+    "message": "Metode pembayaran terkunci."
+  },
+  "panel_0b4ba676b0": {
+    "message": "Metode pembayaran dibuka untuk sesi ini."
+  },
+  "panel_b82d31b688": {
+    "message": "Gagal memeriksa status metode pembayaran."
+  },
+  "panel_b197ab1d9b": {
+    "message": "Atur PIN brankas di Kata sandi terlebih dahulu."
+  },
+  "panel_160419ae70": {
+    "message": "Metode pembayaran sudah dibuka."
+  },
+  "panel_6c02a28421": {
+    "message": "Menguji..."
+  },
+  "panel_22965568d2": {
+    "message": "Terhubung"
+  },
+  "panel_031a8f0f65": {
+    "message": "Gagal"
+  },
+  "panel_d03fd96d28": {
+    "message": "Pilih model yang sudah dimuat..."
+  },
+  "panel_e189657f5a": {
+    "message": "Tidak ada model yang cocok"
+  },
+  "entry_step": {
+    "message": "Langkah $CURRENT$ dari $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_label_welcome": {
+    "message": "Selamat datang"
+  },
+  "entry_label_path": {
+    "message": "Cara penggunaan"
+  },
+  "entry_label_mcp": {
+    "message": "MCP"
+  },
+  "entry_label_provider": {
+    "message": "Penyedia"
+  },
+  "entry_label_apikey": {
+    "message": "Kunci API"
+  },
+  "entry_label_setup": {
+    "message": "Penyiapan"
+  },
+  "entry_label_pin": {
+    "message": "Sematkan"
+  },
+  "entry_label_done": {
+    "message": "Selesai"
+  },
+  "entry_future_lead": {
+    "message": "Masa depan"
+  },
+  "entry_future_word": {
+    "message": "penjelajahan"
+  },
+  "entry_future_tail": {
+    "message": "otonom."
+  },
+  "entry_welcome_sub": {
+    "message": "Pilihan Anda tepat. Agen Anda akan segera merasakan mesin penjelajahan otonom terbaik yang pernah mereka gunakan. Bekerja langsung dengan DOM, presisi tanpa mengandalkan tampilan atau tebakan. Agen Anda tak akan kembali mengklik tanpa tahu sasarannya."
+  },
+  "entry_feat_api": {
+    "message": "API langsung"
+  },
+  "entry_feat_api_sub": {
+    "message": "Berinteraksi langsung dengan aplikasi, lebih dari sekadar mengklik"
+  },
+  "entry_feat_guides": {
+    "message": "130+ panduan"
+  },
+  "entry_feat_guides_sub": {
+    "message": "Mencakup 17 kategori"
+  },
+  "entry_feat_tools": {
+    "message": "71 alat MCP"
+  },
+  "entry_feat_tools_sub": {
+    "message": "Dari agen Anda"
+  },
+  "entry_get_started": {
+    "message": "Mulai"
+  },
+  "entry_skip_setup": {
+    "message": "Lewati dulu"
+  },
+  "entry_pick_path": {
+    "message": "Pilih cara penggunaan"
+  },
+  "entry_how_run": {
+    "message": "Bagaimana Anda ingin menjalankan FSB?"
+  },
+  "entry_two_ways": {
+    "message": "Ada dua cara. Siapkan salah satunya sekarang. Anda bisa menambahkan yang lain kapan saja di Setelan."
+  },
+  "entry_agent": {
+    "message": "Agen"
+  },
+  "entry_recommended": {
+    "message": "Disarankan"
+  },
+  "entry_agent_desc": {
+    "message": "Hubungkan Claude Code, Codex, Cursor, atau klien MCP lain ke profil browser yang sudah Anda gunakan."
+  },
+  "entry_in_browser": {
+    "message": "Di browser ini"
+  },
+  "entry_byok": {
+    "message": "BYOK"
+  },
+  "entry_byok_desc": {
+    "message": "Chat dengan FSB di panel samping. Gunakan kunci Anda sendiri dari xAI, Anthropic, atau Google, atau jalankan model lokal tanpa kunci."
+  },
+  "entry_most_people": {
+    "message": "Kebanyakan pengguna memulai dengan MCP, cara tercepat dan paling hemat untuk menggunakan FSB."
+  },
+  "entry_skip_mcp": {
+    "message": "Langsung ke MCP"
+  },
+  "entry_mcp_eyebrow": {
+    "message": "Cara yang disarankan / MCP"
+  },
+  "entry_install_h": {
+    "message": "Instal server MCP FSB"
+  },
+  "entry_one_command": {
+    "message": "Satu perintah. Pilih agen Anda. FSB akan mendaftarkan dirinya secara otomatis. Kunci API tidak diperlukan."
+  },
+  "entry_one_command_short": {
+    "message": "Satu perintah. Pilih agen Anda."
+  },
+  "entry_copy_command": {
+    "message": "Salin perintah"
+  },
+  "entry_copy_install": {
+    "message": "Salin perintah instalasi"
+  },
+  "entry_mcp_1a": {
+    "message": "Jalankan perintah di terminal Anda."
+  },
+  "entry_mcp_1b": {
+    "message": "Arahkan kursor ke tombol salin"
+  },
+  "entry_mcp_1c": {
+    "message": "untuk memilih klien tertentu."
+  },
+  "entry_mcp_2a": {
+    "message": "FSB menambahkan dirinya ke konfigurasi MCP agen Anda."
+  },
+  "entry_mcp_2b": {
+    "message": "71 alat"
+  },
+  "entry_mcp_2c": {
+    "message": ", tanpa edit JSON."
+  },
+  "entry_mcp_3": {
+    "message": "Minta agen Anda menjelajahi web. Agen akan mengendalikan mesin DOM FSB untuk Anda."
+  },
+  "entry_agents_card_name": {
+    "message": "Menjalankan agen yang selalu aktif?"
+  },
+  "entry_agents_card_desc": {
+    "message": "Grok Bot, Muse, Dots, OpenClaw, dan Hermes juga dapat mengendalikan FSB melalui MCP. Lihat caranya di halaman Agen."
+  },
+  "entry_clawhub_lead": {
+    "message": "Menggunakan OpenClaw atau Hermes? Cara tercepat adalah dengan"
+  },
+  "entry_clawhub_link": {
+    "message": "Skill FSB di ClawHub"
+  },
+  "entry_prefer_key": {
+    "message": "Lebih suka memakai kunci sendiri?"
+  },
+  "entry_byok_eyebrow": {
+    "message": "Di browser / BYOK"
+  },
+  "entry_choose_provider": {
+    "message": "Pilih penyedia AI Anda"
+  },
+  "entry_dont_need": {
+    "message": "Menggunakan agen MCP?"
+  },
+  "entry_best_way": {
+    "message": "Alat browser langsung menggunakan model di klien MCP Anda."
+  },
+  "entry_setup_mcp": {
+    "message": "Hubungkan agen Anda"
+  },
+  "entry_once_key": {
+    "message": "Setelah kunci diatur, FSB otomatis menampilkan semua model teks yang tersedia."
+  },
+  "entry_key_heading": {
+    "message": "Tambahkan kunci $NAME$ Anda",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_optional": {
+    "message": "Langkah ini opsional."
+  },
+  "entry_shines": {
+    "message": "Klien MCP Anda menyediakan model untuk pemanggilan alat browser langsung."
+  },
+  "entry_skip_use_mcp": {
+    "message": "Lewati dan gunakan MCP"
+  },
+  "entry_checking": {
+    "message": "Sedang memeriksa..."
+  },
+  "entry_continue": {
+    "message": "Lanjutkan"
+  },
+  "entry_almost": {
+    "message": "Hampir selesai"
+  },
+  "entry_pin_h": {
+    "message": "Sematkan FSB agar mudah dibuka dengan sekali klik"
+  },
+  "entry_pin_sub": {
+    "message": "Cukup itu saja. Izin FSB aktif otomatis saat Chrome menginstalnya. Anda tidak perlu mengubah setelan apa pun."
+  },
+  "entry_other_ext": {
+    "message": "Ekstensi lain"
+  },
+  "entry_pinned": {
+    "message": "FSB disematkan"
+  },
+  "entry_ive_pinned": {
+    "message": "Saya sudah menyematkan FSB"
+  },
+  "entry_skip_step": {
+    "message": "Lewati langkah ini"
+  },
+  "entry_all_set": {
+    "message": "Semua siap."
+  },
+  "entry_ready_sub": {
+    "message": "FSB siap. Ini pengaturan Anda. Anda dapat mengubahnya nanti di Setelan."
+  },
+  "entry_running": {
+    "message": "FSB sedang berjalan"
+  },
+  "entry_open": {
+    "message": "Buka FSB"
+  },
+  "entry_more": {
+    "message": "Masih banyak yang bisa Anda jelajahi di FSB. Lihat selengkapnya di"
+  },
+  "entry_control_panel": {
+    "message": "Panel kontrol"
+  },
+  "entry_docs": {
+    "message": "Dokumentasi"
+  },
+  "entry_back": {
+    "message": "Kembali"
+  },
+  "entry_sum_setup": {
+    "message": "Penyiapan"
+  },
+  "entry_sum_mcp": {
+    "message": "Server MCP"
+  },
+  "entry_sum_command": {
+    "message": "Perintah"
+  },
+  "entry_sum_tools": {
+    "message": "Alat"
+  },
+  "entry_sum_68": {
+    "message": "71 tersedia"
+  },
+  "entry_sum_access": {
+    "message": "Akses"
+  },
+  "entry_sum_granted": {
+    "message": "Diberikan saat instalasi"
+  },
+  "entry_sum_version": {
+    "message": "Versi"
+  },
+  "entry_sum_byok": {
+    "message": "BYOK di browser"
+  },
+  "entry_sum_provider": {
+    "message": "Penyedia"
+  },
+  "entry_sum_apikey": {
+    "message": "Kunci API"
+  },
+  "entry_sum_none": {
+    "message": "Belum dikonfigurasi"
+  },
+  "entry_sum_tip": {
+    "message": "Kiat"
+  },
+  "entry_sum_finish": {
+    "message": "Selesaikan penyiapan di Setelan"
+  },
+  "entry_free_tier": {
+    "message": "Paket gratis"
+  },
+  "entry_local_nokey": {
+    "message": "Lokal / Tanpa kunci"
+  },
+  "entry_all_clients": {
+    "message": "Semua klien"
+  },
+  "entry_discovering": {
+    "message": "Mencari model chat yang dimuat..."
+  },
+  "entry_waiting_url": {
+    "message": "Menunggu URL server siap..."
+  },
+  "entry_choose_model": {
+    "message": "Pilih model yang sudah dimuat..."
+  },
+  "entry_paste_key": {
+    "message": "Tempel kunci API $NAME$ Anda",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_toggle_key": {
+    "message": "Tampilkan atau sembunyikan kunci"
+  },
+  "entry_key_valid": {
+    "message": "Kunci berakhiran $LAST$ valid",
+    "placeholders": {
+      "last": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_required": {
+    "message": "Kunci API $NAME$ diperlukan",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_discovering_models": {
+    "message": "Mencari model..."
+  },
+  "entry_no_models": {
+    "message": "Tidak ada model yang kompatibel"
+  },
+  "entry_get_key": {
+    "message": "Dapatkan kunci Anda dari"
+  },
+  "entry_stored_locally": {
+    "message": "disimpan secara lokal di browser Anda."
+  },
+  "entry_paste_clip": {
+    "message": "Tempel dari papan klip"
+  },
+  "entry_unlock_title": {
+    "message": "Buka kunci FSB"
+  },
+  "entry_unlock_h": {
+    "message": "Buka kunci brankas"
+  },
+  "entry_unlock_sub": {
+    "message": "Masukkan PIN Anda untuk membuka kunci"
+  },
+  "entry_unlock": {
+    "message": "Buka kunci"
+  },
+  "entry_unlocking": {
+    "message": "Membuka kunci..."
+  },
+  "entry_unlock_failed": {
+    "message": "Gagal membuka kunci"
+  },
+  "entry_no_vault": {
+    "message": "Brankas belum disiapkan. Jalankan penyiapan terlebih dahulu."
+  },
+  "entry_bad_pin": {
+    "message": "PIN salah"
+  },
+  "entry_comm_error": {
+    "message": "Terjadi error komunikasi. Coba lagi."
+  },
+  "entry_first_setup": {
+    "message": "Pertama kali? Jalankan penyiapan"
+  },
+  "entry_mic_title": {
+    "message": "Aktifkan mikrofon untuk FSB"
+  },
+  "entry_mic_brand": {
+    "message": "Input suara FSB"
+  },
+  "entry_mic_h": {
+    "message": "Aktifkan mikrofon Anda"
+  },
+  "entry_mic_intro": {
+    "message": "Chrome memerlukan persetujuan mikrofon pertama di tab ekstensi biasa. Setelah itu, input suara dapat digunakan dari panel samping FSB di semua situs."
+  },
+  "entry_mic_instruction_lead": {
+    "message": "Pada dialog Chrome, pilih"
+  },
+  "entry_mic_instruction_action": {
+    "message": "Izinkan saat mengunjungi situs"
+  },
+  "entry_mic_instruction_tail": {
+    "message": "agar FSB selalu memiliki izin."
+  },
+  "entry_mic_waiting": {
+    "message": "Menunggu dialog izin mikrofon dari Chrome…"
+  },
+  "entry_mic_allow": {
+    "message": "Izinkan mikrofon"
+  },
+  "entry_mic_settings": {
+    "message": "Buka setelan mikrofon"
+  },
+  "entry_mic_footnote": {
+    "message": "Izin ini berlaku untuk ekstensi FSB, bukan untuk situs di tab aktif."
+  },
+  "entry_mic_try": {
+    "message": "Coba lagi"
+  },
+  "entry_mic_no_api": {
+    "message": "Versi Chrome ini tidak menyediakan akses mikrofon untuk ekstensi."
+  },
+  "entry_mic_enabled": {
+    "message": "Mikrofon aktif. Kembali ke FSB…"
+  },
+  "entry_mic_blocked": {
+    "message": "Akses mikrofon untuk FSB diblokir. Buka setelan mikrofon Chrome, hapus entri FSB yang diblokir, lalu coba lagi."
+  },
+  "entry_mic_none": {
+    "message": "Mikrofon tidak ditemukan. Sambungkan atau aktifkan perangkat input, lalu coba lagi."
+  },
+  "entry_mic_busy": {
+    "message": "Mikrofon sedang digunakan atau tidak tersedia. Tutup aplikasi perekam lain, lalu coba lagi."
+  },
+  "entry_mic_macos": {
+    "message": "Chrome tidak dapat mengakses mikrofon. Di macOS, aktifkan Google Chrome di Pengaturan Sistem → Privasi & Keamanan → Mikrofon, lalu coba lagi."
+  },
+  "entry_mic_generic": {
+    "message": "FSB tidak dapat mengakses mikrofon. Periksa setelan mikrofon Chrome dan macOS, lalu coba lagi."
+  },
+  "entry_mic_manual": {
+    "message": "Buka chrome://settings/content/microphone di kolom alamat, lalu hapus entri FSB yang diblokir."
+  },
+  "entry_automating": {
+    "message": "Otomatisasi FSB berjalan"
+  },
+  "entry_stop": {
+    "message": "Hentikan"
+  },
+  "entry_planning": {
+    "message": "Merencanakan"
+  },
+  "entry_initializing": {
+    "message": "Menginisialisasi..."
+  },
+  "entry_done_pill": {
+    "message": "Selesai"
+  },
+  "entry_actions": {
+    "message": "Tindakan: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_replay_controls": {
+    "message": "Kontrol putar ulang"
+  },
+  "entry_pause_replay": {
+    "message": "Jeda putar ulang"
+  },
+  "entry_play_replay": {
+    "message": "Lanjutkan putar ulang"
+  },
+  "entry_replay_position": {
+    "message": "Posisi putar ulang, hanya dapat dimajukan"
+  },
+  "entry_seek_forward": {
+    "message": "Majukan posisi putar ulang"
+  },
+  "entry_replay_speed": {
+    "message": "Kecepatan putar ulang $SPEED$. Aktifkan untuk mengubahnya ke $NEXT$",
+    "placeholders": {
+      "speed": {
+        "content": "$1"
+      },
+      "next": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_replay_speed_title": {
+    "message": "Kecepatan putar ulang: $SPEED$ (klik untuk mengubah)",
+    "placeholders": {
+      "speed": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_inspect": {
+    "message": "Klik elemen untuk memeriksanya"
+  },
+  "entry_selectors": {
+    "message": "Selektor yang akan dicoba FSB"
+  },
+  "entry_attributes": {
+    "message": "Atribut"
+  },
+  "entry_interact": {
+    "message": "Kemampuan interaksi"
+  },
+  "entry_position": {
+    "message": "Posisi"
+  },
+  "entry_inspector": {
+    "message": "Mode pemeriksa FSB (Ctrl+Shift+E untuk keluar)"
+  },
+  "entry_toast_ready": {
+    "message": "FSB siap. Membuka panel samping"
+  },
+  "entry_toast_opened": {
+    "message": "Panel samping FSB dibuka"
+  },
+  "entry_toast_popup": {
+    "message": "Membuka FSB di jendela pop-up"
+  },
+  "entry_toast_copied": {
+    "message": "Perintah instalasi disalin"
+  },
+  "entry_toast_panel": {
+    "message": "Membuka panel kontrol"
+  },
+  "entry_explore": {
+    "message": "Jelajahi FSB"
+  },
+  "entry_panel_opened": {
+    "message": "Panel kontrol dibuka"
+  },
+  "entry_more_panel": {
+    "message": "Masih banyak yang bisa Anda jelajahi di FSB. Semuanya tersedia di panel kontrol."
+  },
+  "entry_connect_heading": {
+    "message": "Hubungkan $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_aria": {
+    "message": "Kunci API $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_lm_url_aria": {
+    "message": "URL server LM Studio"
+  },
+  "entry_cue_begin": {
+    "message": "Mulai"
+  },
+  "entry_nudge_path": {
+    "message": "Pilih cara untuk melanjutkan"
+  },
+  "entry_nudge_key": {
+    "message": "Tambahkan kunci atau langsung ke MCP"
+  },
+  "entry_nudge_local": {
+    "message": "Jalankan LM Studio atau langsung ke MCP"
+  },
+  "entry_stage_aria": {
+    "message": "Penyiapan FSB. Geser atau gunakan tombol panah untuk berpindah langkah."
+  },
+  "entry_rail_aria": {
+    "message": "Langkah penyiapan"
+  },
+  "entry_rail_back": {
+    "message": "Kembali ke $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_go": {
+    "message": "Buka $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_current": {
+    "message": "$STEP$, langkah saat ini",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_ahead": {
+    "message": "$STEP$, belum tercapai",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_onboarding_tag": {
+    "message": "Penyiapan awal"
+  },
+  "copy_26b2f925d8": {
+    "message": "FSB - Panel samping"
+  },
+  "copy_9ca9c869e9": {
+    "message": "Agen tidak dapat menyunting file, menjalankan perintah shell, atau mengambil data dari sembarang URL."
+  },
+  "copy_65974683e8": {
+    "message": "Percayai $NAME$ untuk proses berikutnya",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_a9780e01fc": {
+    "message": "Ini menonaktifkan konfirmasi untuk proses $NAME$ berikutnya di browser ini.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_88cad98751": {
+    "message": "Preferensi konfirmasi tidak dapat disimpan. Coba lagi atau lanjutkan tanpa memberikan kepercayaan."
+  },
+  "copy_b6b3428299": {
+    "message": "Agen tidak dapat dimulai. Tinjau izin dan coba lagi."
+  },
+  "copy_02df469915": {
+    "message": "Izinkan dan mulai $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_63b90cc26c": {
+    "message": "Komponen native disandingkan dengan ekstensi lain"
+  },
+  "copy_606b6c7b99": {
+    "message": "Setel ulang penyandingan komponen native, lalu coba kirim pesan ini lagi. FSB akan menyandingkan ekstensi ini secara otomatis."
+  },
+  "copy_4662e7e99e": {
+    "message": "Salin perintah setel ulang"
+  },
+  "copy_7d6ee224d7": {
+    "message": "Sesi agen lokal tidak tersedia"
+  },
+  "copy_abc3c6a9b5": {
+    "message": "Jalankan perintah doctor, mulai ulang layanan FSB lokal jika diminta, lalu coba kirim pesan ini lagi."
+  },
+  "copy_392182513b": {
+    "message": "Penyedia yang dipilih tidak mendukung agen yang mengendalikan tab browser. Pilih penyedia agen yang didukung, lalu coba kirim pesan ini lagi."
+  },
+  "copy_664ba782e6": {
+    "message": "Masuk ke $NAME$ secara lokal, lalu coba kirim pesan ini lagi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_1c5510dd75": {
+    "message": "Uji koneksi masih bisa berhasil karena tidak memulai proses delegasi. Coba kirim pesan lagi atau tinjau penyiapan penyedia."
+  },
+  "copy_266c761925": {
+    "message": "Agen tidak dapat memulai tugas ini"
+  },
+  "copy_6271a1aa0b": {
+    "message": "Biarkan pesan ini di kotak penulisan, tinjau setelan penyedia, lalu coba lagi."
+  },
+  "copy_07eab3e346": {
+    "message": "Proses agen berakhir setelah daemon dimulai ulang"
+  },
+  "copy_00143d759f": {
+    "message": "Agen tidak dapat menyelesaikan tugas ini"
+  },
+  "copy_81dfbf1a8a": {
+    "message": "Koneksi agen terputus"
+  },
+  "copy_c1db132cee": {
+    "message": "Pembersihan proses agen perlu ditangani"
+  },
+  "copy_66defff597": {
+    "message": "Agen tidak dapat mengambil alih kendali lagi"
+  },
+  "copy_f5bb81be63": {
+    "message": "FSB menerima proses ini tetapi tidak dapat menyimpannya, dan penghentian belum dikonfirmasi."
+  },
+  "copy_1c86e2b334": {
+    "message": "Proses agen sebelumnya telah dihentikan dan tidak disambungkan kembali. Mulai tugas baru saat layanan lokal siap."
+  },
+  "copy_1a103bf447": {
+    "message": "Mulai tugas baru"
+  },
+  "copy_6c845be6a5": {
+    "message": "FSB tidak menerima tiga balasan dari layanan agen lokal. Proses tidak dapat dilanjutkan dengan aman."
+  },
+  "copy_4cf5603fc8": {
+    "message": "Instal atau perbarui komponen native FSB, lalu coba lagi. FSB akan menghubungkan browser ini secara otomatis."
+  },
+  "copy_87db7a3927": {
+    "message": "FSB tidak dapat menyerahkan kembali tab ini ke $NAME$. Proses berakhir dan tab tetap dalam kendali Anda. Mulai tugas baru saat Anda siap.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d1708202db": {
+    "message": "Coba kirim pesan lagi"
+  },
+  "copy_39ccfe7853": {
+    "message": "Otomatisasi sedang berjalan"
+  },
+  "copy_e609da84a5": {
+    "message": "Kontrol otomatisasi tidak lagi tersedia untuk tab ini."
+  },
+  "copy_a6b6ef6c4e": {
+    "message": "Penghentian tidak dapat dikonfirmasi. Status agen sebelumnya masih ditampilkan."
+  },
+  "copy_ba4af741ad": {
+    "message": "Pesan asli Anda masih ada. Coba hentikan lagi untuk menyelesaikan pembersihan."
+  },
+  "copy_e71b7995e6": {
+    "message": "FSB tidak dapat menyimpan proses agen ini. Penghentian untuk proses tersebut telah dikonfirmasi, dan pesan Anda tetap tersimpan. Coba lagi."
+  },
+  "copy_ee776a7565": {
+    "message": "Selesaikan pembersihan agen yang tertunda di tab dan percakapan asalnya sebelum memulai tugas lain. Pesan Anda tetap tersimpan."
+  },
+  "copy_b3715a6900": {
+    "message": "FSB tidak dapat menyerahkan kembali tab ini ke $NAME$. Proses berakhir dan tab tetap dalam kendali Anda.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_47220517c7": {
+    "message": "Komponen lokal FSB belum diinstal. Jalankan: npx -y fsb-mcp-server@latest install --native-host"
+  },
+  "copy_0f654a723b": {
+    "message": "Otomatisasi selesai tanpa ringkasan. Coba lagi jika tugas belum selesai sesuai harapan."
+  },
+  "copy_b6c7f59d4f": {
+    "message": "Halaman login terdeteksi..."
+  },
+  "copy_43d71bc905": {
+    "message": "Metode pembayaran tersimpan tidak tersedia untuk pembayaran ini."
+  },
+  "copy_e46796d601": {
+    "message": "Tidak ada kartu tersimpan"
+  },
+  "copy_40a0d5700e": {
+    "message": "Brankas perlu disiapkan"
+  },
+  "copy_eef91deafe": {
+    "message": "Akses pembayaran terkunci"
+  },
+  "copy_583fe8b004": {
+    "message": "Metode pembayaran tersimpan tidak tersedia"
+  },
+  "copy_5932e9b23f": {
+    "message": "Profil penagihan tersimpan"
+  },
+  "copy_fbbc8ab36d": {
+    "message": "Mengisi data kartu tersimpan..."
+  },
+  "copy_e09653448c": {
+    "message": "Pemutaran ulang dijeda sebelum perubahan yang mungkin diterapkan dua kali."
+  },
+  "copy_a378a72986": {
+    "message": "Keputusan putar ulang gagal"
+  },
+  "copy_aacf80d079": {
+    "message": "Mencoba ulang langkah putar ulang..."
+  },
+  "copy_8e731074ee": {
+    "message": "Melewati langkah putar ulang..."
+  },
+  "copy_2d7848007e": {
+    "message": "Keputusan putar ulang tidak dapat diterapkan: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0d3db7357d": {
+    "message": "Diblokir · input disamarkan"
+  },
+  "copy_4916a64c38": {
+    "message": "Klien MCP meminta pemutaran ulang ini di $COUNT$ tab baru.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c15b9f2acd": {
+    "message": "Klien MCP meminta pemutaran ulang ini di $COUNT$ tab baru.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_552d4905b4": {
+    "message": "Satu persetujuan hanya mencakup manifes terverifikasi tersebut, termasuk $COUNT$ langkah berdampak besar.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4c946b4834": {
+    "message": "Satu persetujuan hanya mencakup manifes terverifikasi tersebut, termasuk $COUNT$ langkah berdampak besar.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_9240c9c130": {
+    "message": "Satu persetujuan hanya mencakup manifes terverifikasi tersebut."
+  },
+  "copy_b0802ca35d": {
+    "message": "Membuka tab untuk putar ulang rekaman..."
+  },
+  "copy_c8a00bd3b5": {
+    "message": "Gagal memulai pemutaran ulang"
+  },
+  "copy_1a0ef83852": {
+    "message": "Gagal memulai pemutaran ulang yang diminta: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_98db9dc8c5": {
+    "message": "Pembatalan putar ulang gagal"
+  },
+  "copy_4ed0e5ecba": {
+    "message": "Tidak dapat membatalkan permintaan putar ulang: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0d9f4051eb": {
+    "message": "Verifikasi putar ulang gagal"
+  },
+  "copy_fc1f569fa7": {
+    "message": "Rekaman ini hanya dapat diperiksa karena yang tersedia hanya $LATEST$ panggilan terbaru dari total $TOTAL$ panggilan yang direkam. Keadaan browser sebelumnya tidak dapat direkonstruksi dengan aman.",
+    "placeholders": {
+      "latest": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_a2f62124e7": {
+    "message": "Putar ulang linimasa terverifikasi ini di $COUNT$ tab baru?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4c55f6bc6e": {
+    "message": "Putar ulang linimasa terverifikasi ini di $COUNT$ tab baru?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_dea4fcd3a0": {
+    "message": "Persetujuan ini mencakup manifes bertanda tangan tersebut: $DETAIL$.",
+    "placeholders": {
+      "detail": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_82e80a0531": {
+    "message": "Linimasa hanya berisi langkah pembacaan dan navigasi."
+  },
+  "copy_99b908db8f": {
+    "message": "Membuka tab baru untuk putar ulang..."
+  },
+  "copy_b33e852b38": {
+    "message": "Gagal memulai pemutaran ulang."
+  },
+  "copy_816797656b": {
+    "message": "Gagal memulai pemutaran ulang: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6a7fdeaea6": {
+    "message": "Gagal menghapus riwayat sesi"
+  },
+  "copy_f50146d7ac": {
+    "message": "Verifikasi tangkapan gagal"
+  },
+  "copy_8249b3f554": {
+    "message": "Tangkapan menunggu verifikasi"
+  },
+  "copy_712090559d": {
+    "message": "Gagal memuat sesi: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c249c35164": {
+    "message": "Hapus semua riwayat sesi? Tindakan ini tidak dapat diurungkan."
+  },
+  "copy_357bab7911": {
+    "message": "Gagal mengosongkan riwayat sesi"
+  },
+  "copy_0d3875c352": {
+    "message": "Tugas selesai sebagian"
+  },
+  "copy_2786eaaa0e": {
+    "message": "Kembalikan ke nilai yang disarankan ($COUNT$)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_03cea39622": {
+    "message": "Masukkan nama model Anda di bawah"
+  },
+  "copy_df3a34abef": {
+    "message": "FSB menggunakan profil Grok privat yang terpisah. Hubungkan SuperGrok melalui OAuth di browser tanpa kunci API atau pemilihan model."
+  },
+  "copy_5eb9258e1b": {
+    "message": "Terhubung melalui OAuth di browser"
+  },
+  "copy_4ebee382f9": {
+    "message": "Status login tidak tersedia"
+  },
+  "copy_ee531932b4": {
+    "message": "Membuka halaman login Grok..."
+  },
+  "copy_e591c14068": {
+    "message": "Menunggu login di browser..."
+  },
+  "copy_82d261c870": {
+    "message": "Sambungan Grok Build tidak dapat diputus saat ada tugas aktif"
+  },
+  "copy_ab442992e8": {
+    "message": "Grok Build tidak merespons permintaan pemutusan sambungan tepat waktu. Periksa status login sebelum mencoba lagi."
+  },
+  "copy_10e5c2a8ad": {
+    "message": "Sambungan Grok Build tidak dapat diputus. Coba lagi."
+  },
+  "copy_2becee5507": {
+    "message": "Sambungan Grok Build tidak dapat diputus: layanan agen lokal tidak tersedia"
+  },
+  "copy_1d29342190": {
+    "message": "Grok Build tidak menanggapi permintaan login tepat waktu. Muat ulang status sebelum mencoba lagi."
+  },
+  "copy_b0fca87a8b": {
+    "message": "Grok Build tidak dapat masuk: layanan agen lokal tidak tersedia"
+  },
+  "copy_90ac4e0d62": {
+    "message": "Login Grok Build diblokir karena versi Grok CLI yang terinstal tidak didukung FSB. Akun Anda baik-baik saja. Periksa indikator kompatibilitas, lalu instal CLI yang didukung."
+  },
+  "copy_9144f84f5c": {
+    "message": "Grok Build tidak dapat masuk saat tugas sedang berjalan. Tunggu proses selesai, lalu coba lagi."
+  },
+  "copy_ca4a99be2b": {
+    "message": "Grok Build tidak dapat membersihkan sesi sebelumnya sehingga login diblokir. Muat ulang status untuk mencoba pembersihan lagi."
+  },
+  "copy_28c4c69520": {
+    "message": "Grok CLI tidak dapat memulai sandbox ketat yang diperlukan FSB. Atasi masalah lingkungan sandbox lokal, lalu coba lagi."
+  },
+  "copy_0b9a54a7f8": {
+    "message": "FSB tidak dapat menjalankan Grok CLI. Pastikan CLI terinstal, lalu muat ulang status."
+  },
+  "copy_3f7ae97289": {
+    "message": "Login Grok Build dibatalkan"
+  },
+  "copy_6725ea7cca": {
+    "message": "Login Grok Build tidak selesai"
+  },
+  "copy_80d9a75cd7": {
+    "message": "Grok Build terhubung ke profil privat FSB"
+  },
+  "copy_ec4c183761": {
+    "message": "Login Grok Build gagal"
+  },
+  "copy_53296a80a3": {
+    "message": "Putuskan sambungan profil privat FSB untuk Grok Build? Login Grok yang biasa Anda gunakan tidak akan berubah."
+  },
+  "copy_ca0786266f": {
+    "message": "Sambungan Grok Build ke FSB diputus"
+  },
+  "copy_eb14344a7c": {
+    "message": "Menggunakan model yang dimuat"
+  },
+  "copy_97e5afb52c": {
+    "message": "Pilih dan simpan penyedia AI lain sebelum memulai tugas baru"
+  },
+  "copy_682cc533d5": {
+    "message": "Penyedia AI diperlukan"
+  },
+  "copy_0947800d1f": {
+    "message": "Muat dan pilih model chat LM Studio sebelum menyimpan"
+  },
+  "copy_eec68a3001": {
+    "message": "Model LM Studio diperlukan"
+  },
+  "copy_79b57ba0c8": {
+    "message": "Jalankan LM Studio, muat model chat, lalu muat ulang daftar dan pilih model tersebut."
+  },
+  "copy_6dd8239043": {
+    "message": "Masukkan kunci API sebelum menyimpan penyedia ini"
+  },
+  "copy_14249339ac": {
+    "message": "Muat model yang tersedia dari penyedia ini sebelum menyimpan"
+  },
+  "copy_3b855d546e": {
+    "message": "Kunci API diperlukan"
+  },
+  "copy_32afa3cc46": {
+    "message": "Daftar model diperlukan"
+  },
+  "copy_954e78bbdc": {
+    "message": "Kunci API diperlukan"
+  },
+  "copy_074a372298": {
+    "message": "Setelan berhasil disimpan"
+  },
+  "copy_cdb46a2041": {
+    "message": "Muat dan pilih model chat LM Studio sebelum menguji koneksi."
+  },
+  "copy_8332d4b3d9": {
+    "message": "Kunci API belum dikonfigurasi"
+  },
+  "copy_6bec306893": {
+    "message": "Tanpa kunci API"
+  },
+  "copy_ec6c5d7132": {
+    "message": "Atur kunci API $NAME$ Anda untuk memulai",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_59b831ea1c": {
+    "message": "Kunci API diperlukan"
+  },
+  "copy_7e4840a26d": {
+    "message": "Muat daftar model terkini sebelum menguji koneksi."
+  },
+  "copy_220b5a97ab": {
+    "message": "Galat tak dikenal pada penghubung"
+  },
+  "copy_a45a37ddcc": {
+    "message": "Uji koneksi gagal"
+  },
+  "copy_ad0770f1aa": {
+    "message": "Protokol Grok, isolasi, dan status OAuth dari cache berhasil diverifikasi tanpa mengirim prompt."
+  },
+  "copy_aab517a207": {
+    "message": "Pemeriksaan kompatibilitas gagal: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b33e732cc1": {
+    "message": "Log berhasil diekspor"
+  },
+  "copy_11eb704622": {
+    "message": "Mode persetujuan untuk $ORIGIN$",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_7655b9531e": {
+    "message": "Log audit tidak tersedia"
+  },
+  "copy_07856dc7ea": {
+    "message": "Log audit diekspor"
+  },
+  "copy_1945edab68": {
+    "message": "Ekspor log audit gagal"
+  },
+  "copy_27efbed83b": {
+    "message": "Kosongkan log audit: tindakan ini menghapus semua entri audit lokal secara permanen. Ekspor terlebih dahulu jika Anda ingin menyimpan salinan. Lanjutkan?"
+  },
+  "copy_1b9414c45e": {
+    "message": "Log audit dikosongkan"
+  },
+  "copy_5e4c340bf4": {
+    "message": "Log audit tidak dapat dikosongkan"
+  },
+  "copy_e55422c604": {
+    "message": "Otomatisasi diblokir untuk origin ini"
+  },
+  "copy_74f10b929e": {
+    "message": "Akses diberikan (origin sensitif)"
+  },
+  "copy_8378642189": {
+    "message": "Kosongkan semua data analitik? Tindakan ini tidak dapat diurungkan."
+  },
+  "copy_a58a92d42a": {
+    "message": "Data analitik dikosongkan"
+  },
+  "copy_53dd8a177f": {
+    "message": "Data analitik diekspor"
+  },
+  "copy_f5db4312c2": {
+    "message": "Data sesi JSON"
+  },
+  "copy_b0e3e5d7c3": {
+    "message": "Ekspor sesi secara streaming memerlukan browser yang mendukung Simpan sebagai"
+  },
+  "copy_0eecfd3ae0": {
+    "message": "Jalur pengiriman ekspor sesi tidak tersedia"
+  },
+  "copy_0969eab862": {
+    "message": "Sesi tidak ditemukan"
+  },
+  "copy_fe13bdd0d0": {
+    "message": "Gagal memuat detail sesi"
+  },
+  "copy_3096433e6f": {
+    "message": "Peristiwa sesi tidak dapat dimuat"
+  },
+  "copy_952bb703c9": {
+    "message": "Gagal memuat peristiwa sesi lainnya: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_ce10cc25bb": {
+    "message": "Tidak ada sesi yang dipilih"
+  },
+  "copy_d633c264e7": {
+    "message": "JSON sesi diunduh"
+  },
+  "copy_19404e5435": {
+    "message": "Coba ekspor jurnal lagi melalui tombol unduh di riwayat sesi"
+  },
+  "copy_f431c1057b": {
+    "message": "Gagal mengunduh log sesi"
+  },
+  "copy_ac475c80e9": {
+    "message": "Hapus sesi ini? Tindakan ini tidak dapat diurungkan."
+  },
+  "copy_5c9c6608b4": {
+    "message": "Gagal menghapus sesi"
+  },
+  "copy_1a0b431718": {
+    "message": "Hapus seluruh riwayat sesi? Tindakan ini tidak dapat diurungkan."
+  },
+  "copy_40260f861d": {
+    "message": "Semua sesi dihapus"
+  },
+  "copy_ed9e6fe6eb": {
+    "message": "Gagal menghapus semua sesi"
+  },
+  "copy_14d37a14df": {
+    "message": "Tidak ada log yang direkam untuk sesi ini."
+  },
+  "copy_c892490bc5": {
+    "message": "Laporan sesi otomatisasi FSB"
+  },
+  "copy_76eb674a8c": {
+    "message": "LOG PERCAKAPAN AI"
+  },
+  "copy_5a60378692": {
+    "message": "Kategori | Jumlah | Rerata (ms) | Min | Maks | Total"
+  },
+  "copy_87968c8b4f": {
+    "message": "RINGKASAN PENGGUNAAN TOKEN"
+  },
+  "copy_09ed6ac4d2": {
+    "message": "Laporan sesi diekspor"
+  },
+  "copy_cc1e1981fb": {
+    "message": "Coba ekspor jurnal lagi melalui tombol Ekspor teks di riwayat sesi"
+  },
+  "copy_c183663b5c": {
+    "message": "Gagal mengekspor sesi"
+  },
+  "copy_30784a43b1": {
+    "message": "Gagal membuka kunci brankas: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b621934f80": {
+    "message": "PIN tidak cocok"
+  },
+  "copy_038efc029d": {
+    "message": "Brankas kredensial dibuat"
+  },
+  "copy_b27730b0ad": {
+    "message": "Gagal membuat brankas"
+  },
+  "copy_be90a4301c": {
+    "message": "Gagal membuat brankas: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d8689df745": {
+    "message": "Gagal mengunci brankas: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_025f3d105c": {
+    "message": "Domain diperlukan"
+  },
+  "copy_f0413d8913": {
+    "message": "Nama pengguna atau kata sandi diperlukan"
+  },
+  "copy_9afaa0cd06": {
+    "message": "Gagal menyimpan: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_161d5eb702": {
+    "message": "Gagal menyimpan kredensial: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_2be1559933": {
+    "message": "Hapus kredensial tersimpan untuk \"$DOMAIN$\"? Tindakan ini tidak dapat diurungkan.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_742e696153": {
+    "message": "Gagal menghapus: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_f91e85ab50": {
+    "message": "Gagal menghapus kredensial: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6ddb0ed270": {
+    "message": "Kunci metode pembayaran dibuka"
+  },
+  "copy_c75e2cc897": {
+    "message": "Gagal membuka kunci metode pembayaran: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b69b2dc301": {
+    "message": "Metode pembayaran dikunci"
+  },
+  "copy_454a57b219": {
+    "message": "Gagal mengunci metode pembayaran"
+  },
+  "copy_af2ea4b480": {
+    "message": "Gagal mengunci metode pembayaran: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_38c2cc72e3": {
+    "message": "Masukkan PIN Anda yang hanya berisi angka"
+  },
+  "copy_97334b1737": {
+    "message": "Edit metode pembayaran"
+  },
+  "copy_f8ab13ff2a": {
+    "message": "Semua kolom wajib diisi, kecuali Nama panggilan kartu dan Baris alamat penagihan 2"
+  },
+  "copy_2389d7d2a2": {
+    "message": "Nomor kartu tidak valid"
+  },
+  "copy_cc08ac8162": {
+    "message": "Kartu sudah kedaluwarsa atau masa berlaku tidak valid"
+  },
+  "copy_0aed24cdfa": {
+    "message": "Metode pembayaran diperbarui"
+  },
+  "copy_8fb5f3db97": {
+    "message": "Metode pembayaran disimpan"
+  },
+  "copy_58adb591be": {
+    "message": "Gagal menyimpan metode pembayaran: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_f03b63954b": {
+    "message": "Hapus metode pembayaran ini? Tindakan ini tidak dapat diurungkan."
+  },
+  "copy_62dd24dab7": {
+    "message": "Metode pembayaran dihapus"
+  },
+  "copy_2a0de92af3": {
+    "message": "Gagal menghapus metode pembayaran: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_fb05645171": {
+    "message": "Format URL tidak valid"
+  },
+  "copy_cb4c956be2": {
+    "message": "Hapus memori ini?"
+  },
+  "copy_7402b5cdc1": {
+    "message": "Gagal memuat data memori"
+  },
+  "copy_3d391897c3": {
+    "message": "Memori tidak ditemukan"
+  },
+  "copy_0b0bdbabab": {
+    "message": "Hapus semua memori? Tindakan ini tidak dapat diurungkan."
+  },
+  "copy_58589924e2": {
+    "message": "Semua memori dihapus"
+  },
+  "copy_e158cd5a5e": {
+    "message": "Gagal menghapus memori: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_23a711ebd2": {
+    "message": "Tidak ada model yang cocok dengan pencarian"
+  },
+  "copy_a5a9895b02": {
+    "message": "Tidak ada model yang tersedia"
+  },
+  "copy_df9da4e214": {
+    "message": "Kunci API tidak valid"
+  },
+  "copy_e93db4ad9a": {
+    "message": "Kunci API tidak valid untuk penyedia ini"
+  },
+  "copy_7b582d9989": {
+    "message": "Tidak ada model LM Studio yang kompatibel"
+  },
+  "copy_5742edc9d8": {
+    "message": "Jalankan LM Studio, muat model chat, lalu muat ulang daftar model"
+  },
+  "copy_4b1527fd68": {
+    "message": "Pencarian model LM Studio tidak tersedia"
+  },
+  "copy_bd94818b82": {
+    "message": "Model tidak dapat dimuat"
+  },
+  "copy_11c964536c": {
+    "message": "Pencarian model tidak tersedia"
+  },
+  "copy_c77feaa41e": {
+    "message": "Tidak dapat terhubung ke LM Studio"
+  },
+  "copy_bdaaf4fde3": {
+    "message": "Tidak dapat memuat model dari penyedia ini"
+  },
+  "copy_6b3e293f22": {
+    "message": "Daftar model penyedia tidak dapat dimuat ulang"
+  },
+  "copy_9aed9949c4": {
+    "message": "Tidak ada model chat yang kompatibel dimuat di LM Studio"
+  },
+  "copy_d068f8bbe0": {
+    "message": "Tidak ada model yang tersedia"
+  },
+  "copy_ec819bcca6": {
+    "message": "Penyedia tidak mengembalikan model teks yang tersedia"
+  },
+  "copy_3329b92927": {
+    "message": "Model LM Studio yang disimpan tidak tersedia. Pilih model yang dimuat, lalu simpan."
+  },
+  "copy_5cb6d3f4e6": {
+    "message": "Waktu pencarian model habis. Muat ulang untuk mencoba lagi."
+  },
+  "copy_e21ca6d204": {
+    "message": "Cari dan pilih model"
+  },
+  "copy_d6699494ff": {
+    "message": "Buka atau tutup daftar model"
+  },
+  "copy_9606bfc49e": {
+    "message": "Muat ulang daftar model"
+  },
+  "copy_881bf7079c": {
+    "message": "Masukkan kunci API xAI Anda"
+  },
+  "copy_1e9720ad1e": {
+    "message": "Masukkan kunci API Gemini Anda"
+  },
+  "copy_699e26dc48": {
+    "message": "Masukkan kunci API OpenAI Anda"
+  },
+  "copy_e73283ba69": {
+    "message": "Masukkan kunci API Anthropic Anda"
+  },
+  "copy_c545294348": {
+    "message": "Masukkan kunci API OpenRouter Anda"
+  },
+  "copy_8001f1687a": {
+    "message": "Masukkan kunci API kustom Anda"
+  },
+  "copy_9a679edbd3": {
+    "message": "Kurangi batas iterasi"
+  },
+  "copy_7ff25a6879": {
+    "message": "Tambah batas iterasi"
+  },
+  "copy_1da98f8734": {
+    "message": "Kurangi batas elemen"
+  },
+  "copy_396f15bbfe": {
+    "message": "Tambah batas elemen"
+  },
+  "copy_8418bb6be8": {
+    "message": "Kurangi ukuran cache elemen"
+  },
+  "copy_4d09f69eb1": {
+    "message": "Tambah ukuran cache elemen"
+  },
+  "copy_8afc6eb606": {
+    "message": "Kurangi batas agen serentak"
+  },
+  "copy_484366fe68": {
+    "message": "Tambah batas agen serentak"
+  },
+  "copy_cffeed4c47": {
+    "message": "Kurangi batas pemicu serentak"
+  },
+  "copy_3816b69dee": {
+    "message": "Tambah batas pemicu serentak"
+  },
+  "copy_2a1df07657": {
+    "message": "Kurangi masa simpan putar ulang MCP"
+  },
+  "copy_a346fdf291": {
+    "message": "Masa simpan putar ulang MCP dalam hari"
+  },
+  "copy_71c20adba6": {
+    "message": "Tambah masa simpan putar ulang MCP"
+  },
+  "copy_f38984cf15": {
+    "message": "Data penggunaan anonim sedang dikirim. Klik untuk menghentikannya."
+  },
+  "copy_8c16fe2070": {
+    "message": "Jika diaktifkan, AI otomatis menganalisis memori baru untuk memberi wawasan yang lebih mendalam"
+  },
+  "copy_0a221bc876": {
+    "message": "Ekspor memori sebagai JSON"
+  },
+  "copy_1152ae520b": {
+    "message": "Mode persetujuan bawaan untuk situs baru"
+  },
+  "copy_f5af3ff4e6": {
+    "message": "Mode persetujuan untuk origin"
+  },
+  "copy_8371bee1a3": {
+    "message": "Cari kartu, merek, atau detail penagihan..."
+  },
+  "copy_18bf091ea7": {
+    "message": "Nama pada kartu"
+  },
+  "copy_eb59dcee20": {
+    "message": "Nama profil penagihan"
+  },
+  "copy_e151fee074": {
+    "message": "Apartemen, suite, unit"
+  },
+  "copy_7ec33c22aa": {
+    "message": "FSB - Panel kontrol"
+  },
+  "copy_34c70e4722": {
+    "message": "FSB - Penyiapan awal"
+  },
+  "copy_1398385080": {
+    "message": "Langkah 1 dari 5"
+  },
+  "copy_b51e205a4a": {
+    "message": "Pilih model chat LM Studio yang sudah dimuat"
+  },
+  "copy_434171c580": {
+    "message": "LM Studio berhasil merespons"
+  },
+  "copy_900b7aa263": {
+    "message": "Papan klip tidak berisi kunci API"
+  },
+  "copy_8d78737e31": {
+    "message": "Gagal membaca papan klip"
+  },
+  "copy_08aae6eb74": {
+    "message": "Dilewati untuk saat ini"
+  },
+  "lang_choose": {
+    "message": "Bahasa"
+  },
+  "lang_follow_browser": {
+    "message": "Otomatis"
+  },
+  "lang_extensions_page": {
+    "message": "Nama FSB di chrome://extensions mengikuti bahasa browser."
+  },
+  "lang_auto_hint": {
+    "message": "FSB mengikuti daftar bahasa pilihan Anda di Chrome. Pilih bahasa FSB secara manual di sini."
+  },
+  "copy_9a19a25438": {
+    "message": "$COUNT$ tindakan selesai",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5bb3cc9bbc": {
+    "message": "$COUNT$ tindakan selesai",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_89858f87f6": {
+    "message": "Perlu masuk"
+  },
+  "copy_969ccbd3cf": {
+    "message": "Alamat email"
+  },
+  "copy_657144f3f7": {
+    "message": "Nama pengguna / email"
+  },
+  "copy_fb625242db": {
+    "message": "situs ini"
+  },
+  "copy_3a4ba4367b": {
+    "message": "Penyimpanan tidak tersedia untuk sesi ini."
+  },
+  "copy_88712c434b": {
+    "message": "Perlu masuk"
+  },
+  "copy_9a15079bb0": {
+    "message": "Masukkan kredensial Anda untuk masuk. Kredensial akan dienkripsi dan disimpan untuk digunakan lagi."
+  },
+  "copy_5c4fb64721": {
+    "message": "Simpan untuk digunakan lagi"
+  },
+  "copy_bcc0bcc914": {
+    "message": "Masuk"
+  },
+  "copy_28d03596d2": {
+    "message": "Lewati"
+  },
+  "copy_71b27d1772": {
+    "message": "pembayaran ini"
+  },
+  "copy_3953987f92": {
+    "message": "Halaman pembayaran terdeteksi"
+  },
+  "copy_0fa359b5b5": {
+    "message": "Metode pembayaran nonaktif"
+  },
+  "copy_22a8f98173": {
+    "message": "Brankas terkunci"
+  },
+  "copy_869a552f3f": {
+    "message": "Buka metode pembayaran"
+  },
+  "copy_48845bff33": {
+    "message": "Tutup"
+  },
+  "copy_b764cdc0ea": {
+    "message": "Tidak diketahui"
+  },
+  "copy_23f19f7bd3": {
+    "message": "$BRAND$ berakhiran $LAST$",
+    "placeholders": {
+      "brand": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_9a09841b76": {
+    "message": "Berlaku hingga $MONTH$/$YEAR$",
+    "placeholders": {
+      "month": {
+        "content": "$1"
+      },
+      "year": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_e73906185a": {
+    "message": "Isi dengan kartu tersimpan"
+  },
+  "copy_297f2fc07e": {
+    "message": "Belum ada sesi. Jalankan otomatisasi untuk melihat riwayatnya di sini."
+  },
+  "copy_1369c6877b": {
+    "message": "Ditutup karena tidak aktif"
+  },
+  "copy_a5fbb5c6ed": {
+    "message": "Tugas tidak diketahui"
+  },
+  "copy_a147891596": {
+    "message": "$COUNT$ tindakan",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_loaded_model": {
+    "message": "Model chat yang dimuat"
+  },
+  "entry_watching": {
+    "message": "$COUNT$ dipantau",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_fired": {
+    "message": "$COUNT$ terpicu",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_check_visible": {
+    "message": "Terlihat"
+  },
+  "entry_check_enabled": {
+    "message": "Aktif"
+  },
+  "entry_check_viewport": {
+    "message": "Dalam area tampilan"
+  },
+  "entry_check_pointer": {
+    "message": "Peristiwa penunjuk"
+  },
+  "entry_text_content": {
+    "message": "Konten teks"
+  },
+  "panel_b2693770d3": {
+    "message": "Uji koneksi"
+  },
+  "panel_672f1efd8b": {
+    "message": "Penyedia:"
+  },
+  "panel_755c8b2a9f": {
+    "message": "Status:"
+  },
+  "panel_c88a0b9074": {
+    "message": "Berhasil"
+  },
+  "panel_11a931060d": {
+    "message": "Model:"
+  },
+  "panel_8f6bed11e7": {
+    "message": "Waktu respons:"
+  },
+  "panel_5e1834d89d": {
+    "message": "$MS$ ms",
+    "placeholders": {
+      "ms": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6170629067": {
+    "message": "Galat:"
+  },
+  "panel_9ec41ffd77": {
+    "message": "Lihat log"
+  },
+  "panel_9af63d68f9": {
+    "message": "Unduh log"
+  },
+  "panel_1c01ad70fe": {
+    "message": "Gagal memuat sesi: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_aaa0442372": {
+    "message": "Ekspor sebagai teks yang mudah dibaca"
+  },
+  "panel_52a0e8b87e": {
+    "message": "Ekspor teks"
+  },
+  "panel_2e80d6e9a5": {
+    "message": "Unduh log JSON"
+  },
+  "panel_49e0e6d56e": {
+    "message": "Unduh JSON"
+  },
+  "panel_7d9eb7acb1": {
+    "message": "Tutup"
+  },
+  "panel_cb9ac5c561": {
+    "message": "ID sesi"
+  },
+  "panel_ecbc89cd37": {
+    "message": "Dimulai"
+  },
+  "panel_7cdc804e69": {
+    "message": "Berakhir"
+  },
+  "panel_4fc52a3c4c": {
+    "message": "Durasi"
+  },
+  "panel_ff8059dc67": {
+    "message": "Tindakan"
+  },
+  "panel_4740b57371": {
+    "message": "Iterasi"
+  },
+  "panel_73912999fa": {
+    "message": "Sebelumnya"
+  },
+  "panel_1ff57a29d7": {
+    "message": "Berikutnya"
+  },
+  "panel_f03788e116": {
+    "message": "Langkah $CURRENT$ dari $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_a75ab6920d": {
+    "message": "Memuat data putar ulang..."
+  },
+  "panel_881c9fdb90": {
+    "message": "Tampilkan log mentah"
+  },
+  "panel_57df179c4f": {
+    "message": "Sembunyikan log mentah"
+  },
+  "panel_51cbb3bf88": {
+    "message": "Tidak ada data putar ulang untuk sesi ini"
+  },
+  "panel_dfa4ae555e": {
+    "message": "Penentuan sasaran"
+  },
+  "panel_e68b36b17c": {
+    "message": "Parameter"
+  },
+  "panel_b1fa878a98": {
+    "message": "Diagnostik"
+  },
+  "panel_27c2ccd962": {
+    "message": "Error tidak dikenal"
+  },
+  "panel_407fab696b": {
+    "message": "Saran:"
+  },
+  "panel_4de32d57f8": {
+    "message": "$COUNT$ terbaru dari $TOTAL$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_23e0248aa9": {
+    "message": "Ringkasan:"
+  },
+  "panel_d6f290028c": {
+    "message": "$DONE$ dari $TOTAL$ langkah berhasil",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ba5c173754": {
+    "message": "$COUNT$ gagal",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_af3c60331d": {
+    "message": "Tanpa nama pengguna"
+  },
+  "panel_6aeaa6a53d": {
+    "message": "Tampilkan kata sandi"
+  },
+  "panel_464c4ffd01": {
+    "message": "Ubah"
+  },
+  "panel_e2d0a54968": {
+    "message": "Hapus"
+  },
+  "panel_be3702e3f1": {
+    "message": "Kartu"
+  },
+  "panel_cae7d57bc0": {
+    "message": "Hentikan"
+  },
+  "panel_9046da16ae": {
+    "message": "Halaman"
+  },
+  "panel_858451263b": {
+    "message": "Formulir"
+  },
+  "panel_0e35f6e974": {
+    "message": "Dasar"
+  },
+  "panel_d9483244b6": {
+    "message": "Buka/tutup detail"
+  },
+  "panel_cdf8d330f5": {
+    "message": "$COUNT$ kali diakses",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_008de64db2": {
+    "message": "Keyakinan $PERCENT$%",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_3aba541421": {
+    "message": "Hapus memori"
+  },
+  "panel_aab6c5e605": {
+    "message": "Tidak ada yang direkam"
+  },
+  "panel_dc937b5989": {
+    "message": "Tidak ada"
+  },
+  "panel_060b7c4116": {
+    "message": "URL akhir"
+  },
+  "panel_e7dcad8673": {
+    "message": "Langkah selesai"
+  },
+  "panel_7bd31a025d": {
+    "message": "Kegagalan"
+  },
+  "panel_f02a172a35": {
+    "message": "Selektor"
+  },
+  "panel_217baacf82": {
+    "message": "Pola situs"
+  },
+  "panel_c910d474dc": {
+    "message": "Umum"
+  },
+  "panel_22e2dbcfc1": {
+    "message": "Preferensi pengguna"
+  },
+  "panel_3db65f8c2a": {
+    "message": "Navigasi"
+  },
+  "panel_97100721e2": {
+    "message": "Info selektor"
+  },
+  "panel_53e6cf4452": {
+    "message": "Waktu validasi"
+  },
+  "panel_292c06f004": {
+    "message": "Kategori"
+  },
+  "panel_7baf29fa69": {
+    "message": "Belum ada rekaman langkah"
+  },
+  "panel_5b341c960f": {
+    "message": "URL sasaran"
+  },
+  "panel_4ccf1d74a7": {
+    "message": "Total eksekusi"
+  },
+  "panel_1de3df70dd": {
+    "message": "Langkah"
+  },
+  "panel_01b7cdd40d": {
+    "message": "Selektor yang digunakan"
+  },
+  "panel_e70d8eb905": {
+    "message": "Analisis"
+  },
+  "panel_0a30a815d6": {
+    "message": "Halaman"
+  },
+  "entry_phase_analyzing": {
+    "message": "Menganalisis"
+  },
+  "entry_phase_acting": {
+    "message": "Bertindak"
+  },
+  "entry_phase_recovering": {
+    "message": "Memulihkan"
+  },
+  "entry_phase_writing": {
+    "message": "Menulis"
+  },
+  "entry_phase_switching": {
+    "message": "Beralih tab"
+  },
+  "entry_phase_calling": {
+    "message": "Memanggil API"
+  },
+  "entry_phase_watching": {
+    "message": "Memantau pemicu"
+  },
+  "entry_phase_complete": {
+    "message": "Selesai"
+  },
+  "entry_phase_partial": {
+    "message": "Sebagian"
+  },
+  "entry_phase_waiting": {
+    "message": "Menunggu"
+  },
+  "entry_phase_searching": {
+    "message": "Mencari"
+  },
+  "entry_phase_formatting": {
+    "message": "Memformat"
+  },
+  "entry_phase_formatted": {
+    "message": "Diformat"
+  },
+  "entry_detail_error": {
+    "message": "Tugas berakhir dengan error"
+  },
+  "entry_detail_stopped": {
+    "message": "Tugas dihentikan"
+  },
+  "entry_detail_reviewing": {
+    "message": "Memeriksa keadaan halaman"
+  },
+  "entry_detail_planning": {
+    "message": "Merencanakan langkah berikutnya"
+  },
+  "entry_detail_planning_browser": {
+    "message": "Merencanakan langkah browser berikutnya"
+  },
+  "entry_detail_acting": {
+    "message": "Menjalankan tindakan di browser"
+  },
+  "entry_detail_recovering": {
+    "message": "Memulihkan proses setelah gangguan"
+  },
+  "entry_detail_updating": {
+    "message": "Memperbarui halaman"
+  },
+  "entry_detail_switching": {
+    "message": "Beralih ke tab lain"
+  },
+  "entry_detail_watching": {
+    "message": "Memantau perubahan DOM"
+  },
+  "entry_detail_ready": {
+    "message": "Siap memulai"
+  },
+  "entry_detail_calling_model": {
+    "message": "Memanggil model"
+  },
+  "entry_detail_dispatching": {
+    "message": "Mengirim panggilan alat"
+  },
+  "entry_detail_scheduling": {
+    "message": "Menjadwalkan langkah berikutnya"
+  },
+  "copy_26de247a57": {
+    "message": "Menghentikan otomatisasi…"
+  },
+  "copy_5143a201f5": {
+    "message": "Terjadi error"
+  },
+  "copy_71fea45d26": {
+    "message": "Tugas selesai"
+  },
+  "copy_3d3a79831e": {
+    "message": "Tugas selesai"
+  },
+  "copy_b1482165c8": {
+    "message": "Otomatisasi dihentikan"
+  },
+  "copy_f88249eba2": {
+    "message": "Error saat putar ulang"
+  },
+  "copy_890ab358a5": {
+    "message": "Detail teknis"
+  },
+  "copy_d6786d701f": {
+    "message": "Langkah $NUMBER$ selesai",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_1f78c9a474": {
+    "message": "Memutar ulang..."
+  },
+  "copy_b93900bded": {
+    "message": "Sedang bekerja..."
+  },
+  "copy_84a657bcf3": {
+    "message": "Mencoba lagi..."
+  },
+  "copy_5044c249a6": {
+    "message": "Galat: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_8e136c1237": {
+    "message": "Model diperlukan"
+  },
+  "copy_cdfea2ae82": {
+    "message": "Model diperlukan"
+  },
+  "copy_42aa4e7bc5": {
+    "message": "Koneksi gagal"
+  },
+  "copy_ddb621f87c": {
+    "message": "Error koneksi"
+  },
+  "copy_58726e5dd9": {
+    "message": "Pengujian gagal"
+  },
+  "copy_6fb7a46510": {
+    "message": "Perubahan dibuang"
+  },
+  "copy_0cd1f5ed36": {
+    "message": "Log dikosongkan"
+  },
+  "copy_3c0cf36859": {
+    "message": "Sesi dihapus"
+  },
+  "copy_47d615a399": {
+    "message": "Kunci brankas dibuka"
+  },
+  "copy_f76f82ec1f": {
+    "message": "PIN salah"
+  },
+  "copy_f0341f8dbc": {
+    "message": "Kredensial disimpan"
+  },
+  "copy_c3f91ad26c": {
+    "message": "Kredensial diperbarui"
+  },
+  "copy_76287e726f": {
+    "message": "Kredensial dihapus"
+  },
+  "copy_3a6a2dbef5": {
+    "message": "Akses diberikan"
+  },
+  "copy_1d01fc5159": {
+    "message": "Permintaan ditolak"
+  },
+  "copy_1b372d29f6": {
+    "message": "Memori dihapus"
+  },
+  "copy_705ac60c9e": {
+    "message": "Memori diekspor"
+  },
+  "copy_994f468aae": {
+    "message": "Pilih penyedia lain"
+  },
+  "copy_765876fb76": {
+    "message": "Izinkan $NAME$ mengendalikan browser ini?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_ae0c803d28": {
+    "message": "$NAME$ dapat menggunakan alat browser FSB untuk tugas ini.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6e6a3e06fc": {
+    "message": "$NAME$ tidak dapat menjalankan tugas browser",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d48cf39ab9": {
+    "message": "$NAME$ tidak dapat memulai tugas ini",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_838ef605c4": {
+    "message": "Status login $NAME$ tidak dapat diverifikasi. Gunakan Uji koneksi di Konfigurasi API, lalu coba lagi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_fdfc35d2bb": {
+    "message": "$NAME$ gagal dalam pemeriksaan akhir FSB untuk memulai proses delegasi browser. Uji koneksi masih bisa berhasil karena tidak memulai proses delegasi. Coba kirim pesan lagi atau tinjau penyiapan penyedia.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_01c144a3f7": {
+    "message": "$NAME$ tidak dapat memulai proses delegasi browser karena $REASON$ ($CODE$). Uji koneksi masih bisa berhasil karena tidak memulai proses delegasi. Coba kirim pesan lagi atau tinjau penyiapan penyedia.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      },
+      "code": {
+        "content": "$3"
+      }
+    }
+  },
+  "copy_943864cd7f": {
+    "message": "$NAME$ tidak dapat dijeda untuk menyerahkan kendali kepada Anda.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5fdcceef8a": {
+    "message": "Penyedia yang dipilih"
+  },
+  "copy_d3a5554e33": {
+    "message": "$NAME$ melaporkan error sebelum menyelesaikan tugas ini. Keluaran mentah penyedia tidak disimpan. Coba kirim pesan yang sama lagi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_a6d2f8de32": {
+    "message": "$NAME$ berhenti sebelum tugas selesai. Coba kirim pesan yang sama lagi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0b5a71f512": {
+    "message": "$NAME$ melaporkan error sebelum menyelesaikan tugas ini. Keluaran mentah penyedia tidak disimpan.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5c07e2e840": {
+    "message": "$NAME$ melampaui batas waktu tugas ini.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_40bf459a21": {
+    "message": "$NAME$ berhenti mengirim pembaruan sehingga FSB mengakhiri prosesnya.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5e1a9ee287": {
+    "message": "$NAME$ tidak dapat dihubungi. Jalankan layanan FSB lokal, lalu coba kirim pesan ini lagi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c346b6861e": {
+    "message": "$NAME$ tidak dapat menjalankan tugas browser. Pilih penyedia agen yang didukung di Setelan.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_871ae6eaaf": {
+    "message": "$NAME$ berhenti sebelum tugas selesai.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_750a4ad2a8": {
+    "message": "Agen"
+  },
+  "copy_4341282a29": {
+    "message": "penyedia tidak lagi tersedia"
+  },
+  "copy_b4616517a1": {
+    "message": "proses agen tidak dapat dimulai"
+  },
+  "copy_ff5ac3b107": {
+    "message": "proses agen tidak dapat diverifikasi"
+  },
+  "copy_3025330480": {
+    "message": "agen menggunakan protokol yang tidak diharapkan"
+  },
+  "copy_d93f623f9d": {
+    "message": "koneksi ke layanan agen lokal terputus"
+  },
+  "copy_32995a6f7d": {
+    "message": "layanan agen lokal berhenti"
+  },
+  "copy_2c6fa99ffc": {
+    "message": "proses agen sebelumnya belum berhenti"
+  },
+  "copy_66be2e3182": {
+    "message": "proses agen sebelumnya belum dibersihkan"
+  },
+  "copy_2403d17dd7": {
+    "message": "proses dibatalkan saat dimulai"
+  },
+  "panel_c54a41f6d6": {
+    "message": "Token input"
+  },
+  "panel_a0a1074faa": {
+    "message": "Token output"
+  },
+  "panel_88cc87e3a4": {
+    "message": "$COUNT$ token",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_70dc20bbb2": {
+    "message": "Agen dihentikan, $COUNT$ tab dilepas",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4b8cbffa31": {
+    "message": "Agen dihentikan, $COUNT$ tab dilepas",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_2b4b8c0560": {
+    "message": "$NAME$ tidak dapat memulai tugas ini. Biarkan pesan ini di kotak tulis, lalu coba lagi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_62c33d7a6c": {
+    "message": "Pemeriksaan kompatibilitas gagal. Instalasi, versi, isolasi, ACP, atau status OAuth dari cache tidak dapat diverifikasi."
+  },
+  "copy_9fabe26076": {
+    "message": "di $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cce75d8bcd": {
+    "message": "$NAME$ tidak lagi tersedia untuk Pilot otomatis. Pilih dan simpan penyedia lain sebelum memulai tugas baru.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0126b6243e": {
+    "message": "Koneksi $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_7b94920f6d": {
+    "message": "FSB menggunakan login lokal $NAME$ yang sudah ada. Uji koneksi mengirim satu permintaan validasi ringan tanpa menggunakan alat.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14deccb47b": {
+    "message": "$ACTIVE$ dari $CAP$ aktif",
+    "placeholders": {
+      "active": {
+        "content": "$1"
+      },
+      "cap": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_grok_verified": {
+    "message": "Terverifikasi"
+  },
+  "copy_grok_verified_detail": {
+    "message": "FSB memverifikasi bahwa CLI ini memiliki kemampuan protokol dan isolasi yang diperlukan."
+  },
+  "copy_grok_unverified": {
+    "message": "Muat ulang status untuk memverifikasi CLI ini sebelum memulai tugas."
+  },
+  "copy_grok_capability_missing": {
+    "message": "CLI ini tidak memiliki kemampuan yang diperlukan FSB."
+  },
+  "copy_grok_isolation_unavailable": {
+    "message": "FSB tidak dapat memverifikasi bahwa CLI ini terisolasi dari konfigurasi dan alat eksternal."
+  },
+  "copy_grok_sandbox_unavailable": {
+    "message": "Grok tidak dapat menerapkan sandbox ketat yang diwajibkan. Periksa konfigurasi soket Docker lokal, lalu muat ulang status."
+  },
+  "copy_grok_protocol_drift": {
+    "message": "CLI ini mengembalikan respons protokol yang tidak kompatibel."
+  },
+  "copy_grok_binary_changed": {
+    "message": "CLI berubah saat diverifikasi. Muat ulang status untuk memverifikasi berkas eksekusi yang diperbarui."
+  },
+  "copy_grok_task_sandbox": {
+    "message": "sandbox yang diwajibkan tidak dapat dimulai"
+  },
+  "copy_grok_task_capability": {
+    "message": "CLI tidak memiliki kemampuan yang diperlukan"
+  },
+  "copy_grok_task_isolation": {
+    "message": "konfigurasi agen privat tidak dapat diverifikasi"
+  },
+  "copy_grok_task_binary": {
+    "message": "CLI berubah saat diperiksa"
+  },
+  "panel_0303e18246": {
+    "message": "Belum terhubung"
+  },
+  "panel_5ee01ca9e6": {
+    "message": "Login gagal"
+  },
+  "panel_2de1d14a0b": {
+    "message": "Login dibatalkan"
+  },
+  "panel_6f5bbfed56": {
+    "message": "$NAME$ belum terinstal atau tidak ada di PATH.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_86dc0fd216": {
+    "message": "$NAME$ harus diperbarui ke versi yang didukung.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_36ba29572c": {
+    "message": "Versi $NAME$ yang didukung ditemukan, tetapi profil isolasi atau protokolnya tidak dapat diverifikasi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d3ed6a15f2": {
+    "message": "$NAME$ tidak dapat memulai sandbox ketat yang diperlukan. Atasi masalah lingkungan sandbox lokal dan coba lagi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_766cce4889": {
+    "message": "$NAME$ tidak memiliki kemampuan yang diperlukan FSB.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_7ae4eb6279": {
+    "message": "Kemampuan $NAME$ belum diverifikasi. Muat ulang status penyedia dan pastikan komponen native sudah terbaru.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b3e0c7aece": {
+    "message": "Konfigurasi privat $NAME$ tidak dapat diverifikasi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_fbbe98fc39": {
+    "message": "$NAME$ mengembalikan respons protokol yang tidak kompatibel.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d126638cde": {
+    "message": "$NAME$ berubah saat diperiksa. Coba lagi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_53f086de2f": {
+    "message": "Masuk ke $NAME$ secara lokal, lalu coba lagi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a43f3c4388": {
+    "message": "Hubungkan SuperGrok ke profil privat FSB untuk Grok Build, lalu coba lagi."
+  },
+  "panel_5ed48f0f17": {
+    "message": "$NAME$ tidak merespons dalam 60 detik.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c3fa2db456": {
+    "message": "Uji koneksi $NAME$ dibatalkan.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_621f130e52": {
+    "message": "$NAME$ mengembalikan respons yang tidak valid.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cfaf21eb87": {
+    "message": "$NAME$ mencoba menggunakan alat selama validasi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e6821e184d": {
+    "message": "$NAME$ tidak dapat menyelesaikan permintaan validasi.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2864938790": {
+    "message": "Pembersihan proses validasi $NAME$ tidak tuntas dengan aman.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_481e3360a0": {
+    "message": "Instal komponen native FSB, lalu coba lagi: $COMMAND$",
+    "placeholders": {
+      "command": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_614bccf590": {
+    "message": "Komponen native FSB disandingkan dengan ekstensi lain. Setel ulang penyandingan dengan $COMMAND$. Lalu coba lagi agar FSB dapat menyandingkan ekstensi ini secara otomatis.",
+    "placeholders": {
+      "command": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c79e5bdc3e": {
+    "message": "Layanan FSB lokal tidak menyediakan sesi yang dapat digunakan. Mulai ulang layanan lalu coba lagi."
+  },
+  "panel_bdb665fec7": {
+    "message": "Layanan agen FSB lokal tidak dapat dihubungi. Coba lagi."
+  },
+  "panel_d4e7a8bb52": {
+    "message": "Instal komponen native FSB untuk browser dan ekstensi ini, lalu coba lagi."
+  },
+  "panel_262861193c": {
+    "message": "Pilih penyedia agen yang didukung."
+  },
+  "panel_00896ee08f": {
+    "message": "Ubah kredensial"
+  },
+  "panel_1bffbc03dc": {
+    "message": "$COUNT$ tertunda",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0f5320398c": {
+    "message": "Hapus brankas lama"
+  },
+  "panel_ed17465290": {
+    "message": "Brankas lama dihapus"
+  },
+  "panel_f44f4aefa8": {
+    "message": "Memindahkan..."
+  },
+  "entry_vault_signing_typed": {
+    "message": "Sedang masuk"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "Diketik sendiri · tak dikirim ke $CLIENT$",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "Diketik sendiri · tak dikirim ke agen Anda"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "Diisi · tidak disimpan"
+  },
+  "entry_vault_cancelled": {
+    "message": "Dibatalkan · tidak ada yang diisi"
+  },
+  "entry_vault_page_changed": {
+    "message": "Halaman berubah · tidak ada yang diisi"
+  },
+  "entry_vault_several": {
+    "message": "$COUNT$ login cocok · $CLIENT$ akan bertanya",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "$COUNT$ login cocok · agen akan bertanya",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "Nama pengguna"
+  },
+  "entry_vault_chip_password": {
+    "message": "Kata sandi"
+  },
+  "entry_vault_chip_code": {
+    "message": "Kode"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "Masuk"
+  },
+  "entry_vault_sheet_user": {
+    "message": "Email atau nama pengguna"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "Sembunyikan kata sandi"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "Dijeda"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· klik untuk terus mengetik"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "Sebagian tertutup halaman"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "Ketik di sini"
+  },
+  "entry_vault_entering_code": {
+    "message": "Memasukkan kode"
+  },
+  "entry_vault_one_time_code": {
+    "message": "kode sekali pakai"
+  },
+  "entry_vault_not_https": {
+    "message": "Tidak diisi · halaman tidak memakai https"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "Tidak diisi · perlu halaman https"
+  },
+  "entry_vault_filling_card": {
+    "message": "Mengisi data kartu"
+  },
+  "entry_vault_card_filled": {
+    "message": "Data kartu diisi · periksa dan bayar"
+  },
+  "entry_vault_chip_number": {
+    "message": "Nomor"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "Masa berlaku"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "CVC"
+  },
+  "entry_vault_chip_name": {
+    "message": "Nama"
+  },
+  "copy_e86c3bc142": {
+    "message": "Akun yang mana?"
+  },
+  "copy_02451a3272": {
+    "message": "Masuk sebagai $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "maya-reyes"
+      }
+    }
+  },
+  "copy_83644bf92d": {
+    "message": "Ketik sendiri"
+  },
+  "copy_bfd402b2f6": {
+    "message": "Masuk"
+  },
+  "copy_2a347f1933": {
+    "message": "Email atau nama pengguna"
+  },
+  "copy_edfed2d184": {
+    "message": "Berhasil masuk di $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "copy_22b3467c1b": {
+    "message": "Tidak disimpan"
+  },
+  "copy_8a56b97150": {
+    "message": "Login dilewati"
+  },
+  "copy_7e0ea9bb72": {
+    "message": "FSB tetap melanjutkan."
+  },
+  "copy_735479c991": {
+    "message": "Data kartu diisi di $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "shop.example.com"
+      }
+    }
+  },
+  "copy_adffcba678": {
+    "message": "$CARD$ · $LAST4$. Periksa dan bayar.",
+    "placeholders": {
+      "card": {
+        "content": "$1",
+        "example": "Everyday Visa"
+      },
+      "last4": {
+        "content": "$2",
+        "example": "4242"
+      }
+    }
+  },
+  "copy_007b25d9d1": {
+    "message": "Anda menolak pengisian data kartu"
+  },
+  "copy_db8bc38f4b": {
+    "message": "Waktu pengisian data kartu habis"
+  },
+  "copy_58723d2bab": {
+    "message": "Isi data kartu Anda?"
+  },
+  "copy_a2d285b352": {
+    "message": "Tolak"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "Isi data kartu"
+  },
+  "copy_2a48c44dfa": {
+    "message": "Tidak diisi di $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "portal.example"
+      }
+    }
+  },
+  "copy_6490e5d9ad": {
+    "message": "Halaman ini tidak menggunakan https."
+  },
+  "copy_5decaf89b7": {
+    "message": "Halaman berubah, tidak ada yang diisi"
+  },
+  "copy_b41f042ed0": {
+    "message": "Tab berpindah ke situs lain."
+  },
+  "copy_5cbafe67aa": {
+    "message": "Buka setelan brankas"
+  },
+  "copy_270e420dd3": {
+    "message": "halaman ini"
+  },
+  "panel_5d55c415e3": {
+    "message": "Brankas"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "Akses"
+  },
+  "panel_07ce99bab0": {
+    "message": "Aturan login"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "Hanya di situs yang tercantum dalam login tersebut."
+  },
+  "panel_374082363f": {
+    "message": "Tidak pernah dari https ke http."
+  },
+  "panel_059151ea45": {
+    "message": "Pengisian data kartu"
+  },
+  "panel_33e5a068d8": {
+    "message": "Khusus halaman https."
+  },
+  "panel_e8cb2edbc4": {
+    "message": "Yang dapat dilihat agen"
+  },
+  "panel_107fa062ba": {
+    "message": "Melalui MCP dan Pilot otomatis"
+  },
+  "panel_ed87d52230": {
+    "message": "Kata sandi, kode, dan nomor kartu tidak pernah ditampilkan."
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "Item tersimpan"
+  },
+  "panel_543eb6e59b": {
+    "message": "Login tersimpan"
+  },
+  "panel_a52fcbbc33": {
+    "message": "Kartu"
+  },
+  "panel_3304ef1777": {
+    "message": "Cari judul, nama pengguna, dan situs"
+  },
+  "panel_a424e33d90": {
+    "message": "Terkunci"
+  },
+  "panel_14493f5f54": {
+    "message": "terkunci"
+  },
+  "panel_ed4e942124": {
+    "message": "Di mana saja di situs"
+  },
+  "panel_b20197643c": {
+    "message": "Hanya domain ini"
+  },
+  "panel_8b8c047cc1": {
+    "message": "$COUNT$ untuk situs ini",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "Kode sekali pakai"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "Tanpa penyiapan · FSB meminta PIN saat pertama kali menyimpan"
+  },
+  "panel_32eeaf8b37": {
+    "message": "Brankas FSB lama Anda siap dipindahkan"
+  },
+  "panel_498e96639e": {
+    "message": "Terlalu banyak percobaan · tunggu $SECONDS$ dtk",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB tidak dapat membuka brankas di perangkat ini."
+  },
+  "panel_94b768af74": {
+    "message": "Belum disiapkan"
+  },
+  "panel_531c7b28ab": {
+    "message": "Tidak terkunci"
+  },
+  "panel_e159b06187": {
+    "message": "Dijeda"
+  },
+  "panel_ca18449697": {
+    "message": "Tidak tersedia"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB memulihkan salinan brankas yang disimpan pada $DATE$. Perubahan setelah tanggal itu hilang.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "PIN Anda terdiri dari 4 digit sehingga mudah ditebak. Pilih PIN yang lebih panjang."
+  },
+  "panel_1d2aacfa5f": {
+    "message": "PIN Anda berasal dari brankas FSB lama yang mungkin meninggalkan salinan di perangkat ini. Pilih PIN baru."
+  },
+  "panel_cd53d565b0": {
+    "message": "Cadangan terakhir: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "Belum ada cadangan"
+  },
+  "panel_3bbc12a71a": {
+    "message": "Brankas FSB lama belum dapat dipindahkan. Data tetap utuh. Coba lagi."
+  },
+  "panel_ad97d73457": {
+    "message": "Brankas FSB lama Anda rusak sehingga tidak dapat dibaca FSB."
+  },
+  "panel_8f75f321f9": {
+    "message": "Masukkan frasa sandi brankas FSB lama Anda"
+  },
+  "panel_77000c6cee": {
+    "message": "Pindahkan"
+  },
+  "panel_313d6ef989": {
+    "message": "Tersembunyi dari agen"
+  },
+  "panel_a60a56c584": {
+    "message": "Sembunyikan kata sandi"
+  },
+  "panel_7205b68eb3": {
+    "message": "Tampilkan nomor kartu"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Tambah login"
+  },
+  "panel_f10daaf20d": {
+    "message": "Ubah login"
+  },
+  "panel_769c53b24e": {
+    "message": "Tambah kartu"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Ubah kartu"
+  },
+  "panel_adb2b9d886": {
+    "message": "Masukkan situs web, misalnya example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Masukkan kata sandi"
+  },
+  "panel_c1ac3029f1": {
+    "message": "Kunci kode sekali pakai tersebut tidak valid"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Masukkan nomor kartu, masa berlaku, dan nama pemegang kartu"
+  },
+  "panel_f39a3cebfb": {
+    "message": "Kode keamanan harus terdiri dari 3 atau 4 digit"
+  },
+  "panel_080a86a52e": {
+    "message": "Nomor yang disimpan berakhiran $LAST4$. Biarkan kosong untuk mempertahankannya.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "Biarkan kosong untuk mempertahankan kode tersimpan"
+  },
+  "panel_d8282aa98e": {
+    "message": "Pilih PIN"
+  },
+  "panel_77374b2eb7": {
+    "message": "Ubah PIN"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Masukkan PIN untuk menampilkannya"
+  },
+  "panel_61182a643d": {
+    "message": "PIN saat ini"
+  },
+  "panel_6d8849e882": {
+    "message": "PIN baru"
+  },
+  "panel_c8c4425356": {
+    "message": "Buat brankas"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Tampilkan"
+  },
+  "panel_f743ac476d": {
+    "message": "Masukkan semua $COUNT$ digit",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Brankas dibuat"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN diubah"
+  },
+  "panel_50cabe301d": {
+    "message": "Setel ulang brankas Anda?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB tidak dapat memulihkan PIN yang terlupa. Menyetel ulang akan menghapus semua login, kartu, dan kode sekali pakai di brankas ini. Jika Anda pernah mengekspor file .kdbx, Anda dapat mengimpornya setelah penyetelan ulang."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Hapus semua dan setel ulang"
+  },
+  "panel_15a93d44a5": {
+    "message": "Brankas disetel ulang"
+  },
+  "panel_9fd7de7619": {
+    "message": "Hapus brankas"
+  },
+  "panel_fb68f37005": {
+    "message": "Brankas dihapus"
+  },
+  "panel_dde7984006": {
+    "message": "Item ini berubah sejak dibuka. Buka lagi."
+  },
+  "panel_1084c1b61e": {
+    "message": "Item itu sudah tidak ada di brankas Anda."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB tidak dapat menyimpannya. Data tetap sama."
+  },
+  "panel_c00deb9a12": {
+    "message": "Terjadi kesalahan. Data tetap sama."
+  },
+  "panel_fcf22d31ea": {
+    "message": "FSB dapat mengisi login, kode sekali pakai, dan data kartu untuk Anda. Semua dienkripsi di perangkat ini dalam format KeePass."
+  },
+  "panel_67904face6": {
+    "message": "Login otomatis aktif. FSB masuk dengan login yang Anda simpan."
+  },
+  "panel_163648dbb2": {
+    "message": "Pengisian kartu tersimpan aktif. FSB meminta persetujuan Anda setiap kali akan mengisi data kartu."
+  },
+  "panel_1d490739ac": {
+    "message": "Brankas FSB"
+  },
+  "panel_5ad3dbd124": {
+    "message": "Paham"
+  },
+  "panel_9c7eb27959": {
+    "message": "Lupa PIN?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB meminta PIN lagi setelah Anda menutup browser, memperbarui FSB, atau menekan Kunci."
+  },
+  "panel_f0f335620f": {
+    "message": "Simpan cadangan sekarang"
+  },
+  "panel_652f756737": {
+    "message": "FSB tidak dapat memulihkan PIN yang terlupa. Ekspor brankas ke file .kdbx dan simpan di tempat aman."
+  },
+  "panel_db44b8db4f": {
+    "message": "Kunci"
+  },
+  "panel_583a21df96": {
+    "message": "Kunci saat tidak digunakan"
+  },
+  "panel_6300ef800b": {
+    "message": "Tidak pernah"
+  },
+  "panel_2584b3eb33": {
+    "message": "Setelah 5 menit"
+  },
+  "panel_a93357ee35": {
+    "message": "Setelah 15 menit"
+  },
+  "panel_57cc7b5eba": {
+    "message": "Setelah 1 jam"
+  },
+  "panel_114660e41e": {
+    "message": "Setelah 4 jam"
+  },
+  "panel_fb51785b98": {
+    "message": "Setel ulang brankas"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Pindahkan brankas FSB lama"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Gunakan PIN dari brankas FSB lama Anda"
+  },
+  "panel_5162da150a": {
+    "message": "Cara FSB menggunakannya"
+  },
+  "panel_6341c63d34": {
+    "message": "Dari situs web setiap login"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB meminta izin terlebih dahulu"
+  },
+  "panel_8c80cec19a": {
+    "message": "Di halaman atau di panel samping, dengan menyebutkan kartu dan toko."
+  },
+  "panel_b7f21c81e8": {
+    "message": "Judul, nama pengguna, dan situs. Merek kartu, empat digit terakhir, nama, dan masa berlaku."
+  },
+  "panel_c02f91d9d2": {
+    "message": "Belum ada kartu tersimpan. Tambahkan kartu agar FSB dapat menawarkannya saat pembayaran."
+  },
+  "panel_61ddfc9809": {
+    "message": "Tidak ada yang cocok dengan pencarian Anda"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Judul (opsional)"
+  },
+  "panel_f6bb20e950": {
+    "message": "Biarkan kosong untuk mempertahankan kata sandi tersimpan"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "Kunci kode sekali pakai (opsional)"
+  },
+  "panel_a0843de8df": {
+    "message": "Kunci penyiapan atau tautan otpauth:// yang ditampilkan situs saat Anda mengaktifkan login dua faktor."
+  },
+  "panel_f93af325a4": {
+    "message": "Biarkan kosong untuk mempertahankan kunci tersimpan"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Hapus kunci kode sekali pakai tersimpan"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Kode keamanan (opsional)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "PIN mengunci brankas ini. FSB memintanya sekali setiap kali Anda membuka browser."
+  },
+  "panel_6956733824": {
+    "message": "8 digit"
+  },
+  "panel_99948a9441": {
+    "message": "FSB tidak dapat memulihkan PIN yang terlupa. Simpan hasil ekspor jika memerlukan cadangan."
+  },
+  "panel_c32b7aeab4": {
+    "message": "Login dipindahkan: $LOGINS$, kartu: $CARDS$. Brankas lama dihapus.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Item dipindahkan: $MOVED$. Item yang tidak dapat dibaca tetap berada di brankas lama: $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "PIN salah · sisa percobaan: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Frasa sandi salah · sisa percobaan: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "Hapus brankas Anda? Entri yang akan dihapus dari browser ini: $COUNT$. Ekspor file .kdbx terlebih dahulu jika ingin menyimpannya.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Buka"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Membuka database..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "Mengimpor..."
+  },
+  "panel_639e45361b": {
+    "message": "Mengekspor..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Login: $LOGINS$. Kartu: $CARDS$. Kode sekali pakai: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Entri lain, seperti catatan: $COUNT$. FSB menyimpannya dan tidak pernah mengisikannya.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Sudah ada di brankas Anda: $COUNT$. FSB menyimpan salinan yang lebih baru untuk setiap entri dan menyimpan salinan lama di riwayatnya.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Tanpa situs web: $COUNT$. FSB dapat mengisinya setelah Anda menambahkan situs.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "Disembunyikan dari ekstensi browser di KeePassXC: $COUNT$. FSB tidak pernah menampilkan atau mengisinya.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "Di keranjang sampah: $COUNT$. FSB menyimpannya dan tidak pernah menampilkan atau mengisinya.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "Di keranjang sampah: $COUNT$. FSB tidak mengimpornya.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Impor selesai. Ditambahkan: $ADDED$. Diperbarui: $UPDATED$. Tetap sama: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "Tanpa grup"
+  },
+  "panel_212a830809": {
+    "message": "Grup tanpa nama"
+  },
+  "panel_e0423c2c36": {
+    "message": "Grup disimpan"
+  },
+  "panel_262ba1b152": {
+    "message": "Kata sandi atau file kunci salah. Database yang memerlukan YubiKey tidak dapat dibuka di FSB."
+  },
+  "panel_0dcdfc9785": {
+    "message": "File kunci tersebut tidak dapat dibaca."
+  },
+  "panel_ddd928f0a2": {
+    "message": "File ini bukan database KeePass."
+  },
+  "panel_60ed64189b": {
+    "message": "Database ini menggunakan enkripsi Twofish yang tidak dapat dibuka FSB. Di KeePassXC, ubah ke AES-256 atau ChaCha20, simpan, lalu coba lagi."
+  },
+  "panel_17cfc1ea55": {
+    "message": "Database ini menggunakan setelan yang tidak dapat dibaca FSB. Di KeePassXC, simpan dengan setelan enkripsi bawaan, lalu coba lagi."
+  },
+  "panel_0deb7964a5": {
+    "message": "Setelan kunci database ini memerlukan memori atau waktu melebihi batas FSB. Di KeePassXC, turunkan nilainya di Database Settings, lalu coba lagi."
+  },
+  "panel_f41bd3e7ef": {
+    "message": "Database ini meminta lebih banyak thread (Parallelism) daripada yang diizinkan FSB. Di KeePassXC, atur Parallelism ke $MAX$ atau kurang di Database Settings, lalu coba lagi.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "File ini terlalu besar. FSB dapat mengimpor file hingga $SIZE$ MB.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "Database ini rusak sehingga FSB tidak dapat membacanya."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB tidak dapat membuka database di halaman ini. Muat ulang halaman dan coba lagi."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Simpan kata sandi terlebih dahulu, lalu centang kotaknya."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Gunakan setidaknya $COUNT$ karakter",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "Kata sandi tidak cocok"
+  },
+  "panel_2c42fa1a82": {
+    "message": "Tambahkan di sini atau impor file .kdbx dari KeePassXC atau aplikasi KeePass lainnya."
+  },
+  "panel_f6cf7fe95c": {
+    "message": "Impor .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "Ekspor .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Grup yang dapat digunakan agen"
+  },
+  "panel_a6bd365457": {
+    "message": "Impor database KeePass"
+  },
+  "panel_0b10185960": {
+    "message": "Kata sandi database"
+  },
+  "panel_f88e601f3c": {
+    "message": "File kunci (opsional)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Pilih file kunci"
+  },
+  "panel_6f640f899b": {
+    "message": "Hapus file kunci"
+  },
+  "panel_8f70f8188e": {
+    "message": "Hanya jika file kunci digunakan untuk database ini."
+  },
+  "panel_fbac192d47": {
+    "message": "Agen dapat melihat judul, situs, dan nama pengguna setiap login yang Anda impor."
+  },
+  "panel_4f5f70029d": {
+    "message": "Agen hanya dapat menampilkan dan mengisi data login dan kartu dari grup yang Anda centang. Anda dapat mengubahnya nanti di halaman ini."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Ekspor brankas Anda"
+  },
+  "panel_c2612c33ff": {
+    "message": "Membuat file .kdbx yang dapat dibuka KeePassXC dan aplikasi KeePass lainnya. Siapa pun yang memiliki file dan kata sandinya dapat membaca semua login dan kartu di dalamnya."
+  },
+  "panel_4f6674bf9a": {
+    "message": "Kata sandi file"
+  },
+  "panel_cd561b966b": {
+    "message": "Gunakan kata sandi buatan FSB"
+  },
+  "panel_5700d8c4d3": {
+    "message": "Buat kata sandi lain"
+  },
+  "panel_a4350baaf0": {
+    "message": "Catat atau simpan di pengelola kata sandi lain. FSB tidak menyimpannya dan tidak dapat menampilkannya lagi."
+  },
+  "panel_7db7db26d9": {
+    "message": "Saya sudah menyimpan kata sandi ini"
+  },
+  "panel_cb144cccd7": {
+    "message": "Gunakan kata sandi saya sendiri"
+  },
+  "panel_5ac265f396": {
+    "message": "Konfirmasi kata sandi"
+  },
+  "panel_695e82aa1e": {
+    "message": "Setidaknya 14 karakter. Jangan gunakan PIN Anda sebagai kata sandi ekspor."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Buat juga file kunci (.keyx)"
+  },
+  "panel_6c83280668": {
+    "message": "Simpan terpisah dari file .kdbx. Kedua file diperlukan untuk membuka database."
+  },
+  "panel_230b4ed469": {
+    "message": "Item yang dihapus tidak ditandai sebagai terhapus di file. Menggabungkan file ini ke database KeePassXC akan menambah dan memperbarui entri tanpa menghapus entri yang ada."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Masukkan PIN untuk mengekspor"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Simpan file kunci (.keyx)"
+  },
+  "panel_5882d522d2": {
+    "message": "Login di brankas FSB lama: $LOGINS$. Kartu: $CARDS$. Masukkan PIN-nya untuk memindahkan semuanya ke brankas baru. PIN tetap sama.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Login di brankas FSB lama: $LOGINS$. Kartu: $CARDS$. Masukkan frasa sandinya untuk memindahkan semuanya ke brankas baru, lalu pilih PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Login di brankas FSB lama: $LOGINS$. Pindahkan ke brankas baru, lalu pilih PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Login yang masih ada di brankas FSB lama: $LOGINS$. Kartu: $CARDS$. Masukkan PIN-nya untuk menambahkannya ke brankas ini.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Login yang masih ada di brankas FSB lama: $LOGINS$. Kartu: $CARDS$. Masukkan frasa sandinya untuk menambahkannya ke brankas ini.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Login yang masih ada di brankas FSB lama: $LOGINS$. Tambahkan ke brankas ini.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "Hapus brankas FSB lama? Login yang akan hilang: $LOGINS$. Kartu: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Ketik persis seperti yang ditampilkan, termasuk tanda hubung."
+  },
+  "panel_54b8ed6cae": {
+    "message": "File .kdbx tidak dapat dibuka tanpa file kunci. Simpan file kunci terlebih dahulu atau tutup sekali lagi untuk keluar tanpa menyimpannya."
+  },
+  "panel_716c088ff5": {
+    "message": "Brankas ini terlalu besar untuk diekspor FSB dalam satu file."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB tidak dapat menonaktifkan sebanyak ini grup. Kurangi jumlah grup yang dinonaktifkan, lalu coba lagi."
+  },
+  "panel_9223180779": {
+    "message": "File ini berisi lebih banyak entri atau grup daripada yang dapat diimpor FSB."
+  },
+  "panel_f28662ac89": {
+    "message": "Impor mengaktifkan login otomatis dan metode pembayaran tersimpan."
+  },
+  "panel_be22a6ce07": {
+    "message": "Impor mengaktifkan login otomatis."
+  },
+  "panel_726abc1d2a": {
+    "message": "Impor mengaktifkan metode pembayaran tersimpan."
+  },
+  "panel_93bcfc41b1": {
+    "message": "Tanpa grup, baik di sini maupun di brankas Anda"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Entri: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "Tersimpan di unduhan Anda. Cari $FILE$. Jumlah entri: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Buka kunci brankas FSB Anda"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "Brankas tetap tidak terkunci hingga Anda menutup browser."
+  },
+  "entry_vault_unavailable": {
+    "message": "Brankas FSB Anda tidak dapat dibuka"
+  },
+  "copy_9fee619d39": {
+    "message": "Simpan ke brankas FSB"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Tidak disimpan · brankas FSB terkunci"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Atau buka kunci brankas FSB"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "Simpan login ini?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Pilih PIN 6 digit untuk brankas FSB Anda. FSB memintanya sekali setiap kali Anda membuka browser."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Nanti saja"
+  },
+  "entry_vault_checking_vault": {
+    "message": "Memeriksa brankas FSB Anda"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Diisi dari brankas FSB Anda"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Diisi · disimpan ke brankas FSB"
+  },
+  "entry_vault_locked_vault": {
+    "message": "Brankas FSB Anda terkunci"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "buka kuncinya di FSB"
+  },
+  "copy_eb1f34734a": {
+    "message": "Masuk dengan data brankas Anda"
+  },
+  "copy_f9e5257885": {
+    "message": "Disimpan di brankas Anda"
+  },
+  "copy_612116595f": {
+    "message": "Tidak ada data yang dibaca dari brankas Anda."
+  },
+  "copy_83e84fdf99": {
+    "message": "Brankas Anda terkunci"
+  },
+  "copy_c03af41478": {
+    "message": "Buka kuncinya untuk masuk atau mengisi data kartu."
+  },
+  "copy_291df759f3": {
+    "message": "Pengisian kartu tersimpan nonaktif"
+  },
+  "copy_1f661ced6b": {
+    "message": "Di halaman Brankas, nyalakan opsi “Aktifkan metode pembayaran tersimpan”."
+  },
+  "copy_431e2053cd": {
+    "message": "Masukkan PIN brankas untuk mengisi data kartu"
+  },
+  "copy_bb98df2b5a": {
+    "message": "Masukkan PIN brankas untuk melihat kartu tersimpan"
+  },
+  "copy_09d93fb9fa": {
+    "message": "Pindahkan login lama Anda?"
+  },
+  "copy_c176a62719": {
+    "message": "Brankas FSB lama mungkin masih menyimpan login untuk situs ini. Masukkan PIN brankas untuk memindahkannya ke brankas ini."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Pilih kartu"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "Tidak ada kartu yang tersimpan di brankas FSB Anda."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Masukkan PIN brankas FSB untuk mengisi data kartu"
+  },
+  "entry_vault_declined": {
+    "message": "Ditolak · tidak ada yang diisi"
+  },
+  "entry_vault_payments_off": {
+    "message": "Tidak diisi · kartu tersimpan nonaktif"
+  },
+  "entry_vault_no_cards": {
+    "message": "Tidak diisi · tidak ada kartu tersimpan"
+  },
+  "copy_ace7956e0e": {
+    "message": "Pemutaran sesi"
+  },
+  "copy_c7ab272787": {
+    "message": "Muat gambar halaman"
+  },
+  "copy_2fa3c9cc3b": {
+    "message": "Tampilkan lapisan FSB"
+  },
+  "copy_8b1e5d9990": {
+    "message": "Ikuti agen"
+  },
+  "copy_0f0309db88": {
+    "message": "Memuat rekaman…"
+  },
+  "copy_11b39c9377": {
+    "message": "Agen"
+  },
+  "copy_730c9f9f65": {
+    "message": "Tindakan sebelumnya"
+  },
+  "copy_436e61016e": {
+    "message": "Putar"
+  },
+  "copy_858e4ba7a2": {
+    "message": "Jeda"
+  },
+  "copy_365987d015": {
+    "message": "Tindakan berikutnya"
+  },
+  "copy_67ae3405bc": {
+    "message": "Geser posisi"
+  },
+  "copy_afec2b2211": {
+    "message": "Kecepatan pemutaran"
+  },
+  "copy_7e5def23e4": {
+    "message": "Pemutaran hanya untuk melihat. Tidak ada tindakan klik, pengetikan, atau pengiriman formulir di situs mana pun."
+  },
+  "copy_3e6af86b93": {
+    "message": "Rekaman untuk sesi ini tidak ditemukan."
+  },
+  "copy_3e0a806bfa": {
+    "message": "Rekaman ini tidak dapat dimuat."
+  },
+  "copy_674fe2acd0": {
+    "message": "Layar penuh"
+  },
+  "copy_897e0cf78b": {
+    "message": "Keluar dari layar penuh"
+  },
+  "copy_4499eaf30e": {
+    "message": "Sesi lain"
+  },
+  "copy_3d907479fa": {
+    "message": "Belum ada rekaman dari sesi lain."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Tampilkan lainnya"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Rekaman"
+  },
+  "copy_59700a1c28": {
+    "message": "Berakhir $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Segera berakhir"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Pilot otomatis"
+  },
+  "copy_00b3e86690": {
+    "message": "Sesi ini masih direkam. Pemutaran menampilkan rekaman hingga saat ini."
+  },
+  "copy_f5a13d552c": {
+    "message": "Rekaman terpotong karena mencapai batas ukuran."
+  },
+  "copy_e7869cc29f": {
+    "message": "Tab ini dibuka nanti dalam sesi."
+  },
+  "copy_c867f88b72": {
+    "message": "Tab ke-$NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "Tidak ada rekaman di sini: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "halaman browser tidak dapat direkam FSB"
+  },
+  "copy_89a5dfdec6": {
+    "message": "ini bukan halaman web"
+  },
+  "copy_d2d36106ed": {
+    "message": "halaman memblokir perekaman"
+  },
+  "copy_3cb5448220": {
+    "message": "halaman terlalu besar untuk direkam"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "rekaman mencapai batas ukuran"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "perekam tidak mampu mengimbangi"
+  },
+  "copy_cd9603f2cf": {
+    "message": "perekaman dijeda"
+  },
+  "shell_watch_session": {
+    "message": "Tonton sesi"
+  },
+  "shell_run_session_again": {
+    "message": "Jalankan sesi ini lagi"
+  },
+  "panel_e1cebde35d": {
+    "message": "Rekam halaman agar bisa ditonton"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "Merekam halaman tempat agen MCP atau Pilot otomatis bertindak, hanya di perangkat ini, sehingga Anda dapat menonton sesi nanti tanpa menjalankannya lagi. Kata sandi dan kolom yang tampak berisi rahasia disamarkan. Rekaman terhapus bersama sesinya."
+  },
+  "panel_36fc19ad69": {
+    "message": "Data penggunaan anonim tidak dikirim. Klik untuk mengaktifkan kembali."
+  },
+  "panel_01003693b8": {
+    "message": "Penyedia berubah di luar panel ini. Muat ulang daftar model untuk melihat lebih banyak."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Digit ke-$INDEX$ dari $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5a71fc84bf": {
+    "message": "Pengetahuan situs bawaan"
+  },
+  "panel_40991aa359": {
+    "message": "Panduan situs yang disediakan FSB, menurut kategori."
+  },
+  "panel_d4b1ea5708": {
+    "message": "Ringkasan"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "Diperluas"
+  },
+  "panel_420885a678": {
+    "message": "Tingkat detail graf"
+  },
+  "panel_9554c8e9f0": {
+    "message": "Sorot situs atau kategori..."
+  },
+  "panel_0599643f61": {
+    "message": "Pengetahuan menurut kategori"
+  },
+  "panel_d62c72c60e": {
+    "message": "Seret untuk memutar · cubit atau ⌘/Ctrl + gulir untuk mengatur perbesaran · arahkan kursor ke simpul"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ situs",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ situs",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ selektor",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ selektor",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ alur kerja",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ alur kerja",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ peringatan",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ peringatan",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "Karier umum / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "Toko demo e-commerce"
+  },
+  "panel_dd799edc08": {
+    "message": "Navigasi mega menu"
+  },
+  "panel_2346faedd8": {
+    "message": "Penampil Nike 3D"
+  },
+  "panel_33d62ab649": {
+    "message": "Gim browser Canvas (HTML5/WebGL)"
+  },
+  "panel_bce0532db6": {
+    "message": "Pemutar audio podcast"
+  },
+  "panel_80fe98a8c2": {
+    "message": "Pemutar video HTML5"
+  },
+  "panel_0e54491406": {
+    "message": "Perekam suara online"
+  },
+  "panel_3ecf4298f7": {
+    "message": "Piano virtual online"
+  },
+  "panel_c2331942cb": {
+    "message": "Umpan berita (gulir tanpa batas)"
+  },
+  "panel_c64dd05d2d": {
+    "message": "Referensi silang CRM dan SDM"
+  },
+  "panel_438fd7f845": {
+    "message": "Editor PDF online"
+  },
+  "panel_d460082659": {
+    "message": "Penampil PDF (virtualisasi)"
+  },
+  "panel_7cb6b660ec": {
+    "message": "Tabel harga SaaS"
+  },
+  "panel_be399141f5": {
+    "message": "Skor olahraga langsung"
+  },
+  "panel_c202e4d81a": {
+    "message": "Lewati dialog pemblokir iklan"
+  },
+  "panel_93908831ba": {
+    "message": "Ekstraksi teks dengan proteksi anti-scraping"
+  },
+  "panel_5c1143b40b": {
+    "message": "Tautan login tersembunyi"
+  },
+  "panel_d25754a162": {
+    "message": "Tombol tutup tersamar"
+  },
+  "panel_15bc5168c2": {
+    "message": "Karusel horizontal"
+  },
+  "panel_ba42602c05": {
+    "message": "Pemilih warna"
+  },
+  "panel_38953e1ebd": {
+    "message": "Tolak cookie lewat tombol tersembunyi"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "Area seret dan lepas untuk unggahan"
+  },
+  "panel_50d47d0961": {
+    "message": "Hindari iklan unduhan freeware"
+  },
+  "panel_6cfae42d64": {
+    "message": "Hapus centang buletin sebelum mengirim"
+  },
+  "panel_8531bd7874": {
+    "message": "Hindari opsi premium yang disorot"
+  },
+  "panel_3edb49f977": {
+    "message": "Autentikasi ulang saat sesi kedaluwarsa"
+  },
+  "panel_4587609333": {
+    "message": "Tombol batal yang berpindah"
+  },
+  "panel_82f5e6c467": {
+    "message": "Hitung mundur untuk melewati iklan"
+  },
+  "panel_487e4cf005": {
+    "message": "CAPTCHA penggeser"
+  },
+  "panel_76fdefeb18": {
+    "message": "Chatbot bantuan"
+  },
+  "panel_bc074b60af": {
+    "message": "Autentikasi dua faktor"
+  },
+  "panel_2f6e353e7d": {
+    "message": "Sesi terdahulu, rekamannya, dan hal yang dipelajari FSB"
+  },
+  "panel_c6b43895cd": {
+    "message": "Tonton, tinjau, dan ekspor sesi otomatisasi terdahulu"
+  },
+  "panel_e7218b5e4a": {
+    "message": "Memori tersimpan"
+  },
+  "panel_f42bca637c": {
+    "message": "Produktivitas"
+  },
+  "panel_be1caf486c": {
+    "message": "Peta dan navigasi"
+  },
+  "panel_75ae300911": {
+    "message": "Halaman: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "Di halaman atau di Panel kontrol, dengan menyebutkan kartu dan toko."
+  },
+  "toolbar_opens_control_panel": {
+    "message": "Klik FSB di toolbar browser untuk membuka Panel kontrol."
+  },
+  "panel_a3f7f563d1": {
+    "message": "Kolom tambahan"
+  },
+  "panel_d68d486841": {
+    "message": "Untuk situs yang meminta informasi selain kata sandi, seperti PIN, nomor pelanggan, kata yang mudah diingat, atau pertanyaan keamanan."
+  },
+  "panel_5f42d901b6": {
+    "message": "Tambah kolom"
+  },
+  "panel_709e58acb6": {
+    "message": "PIN"
+  },
+  "panel_91cf6a48ed": {
+    "message": "Nomor pelanggan atau nomor akun"
+  },
+  "panel_4195447a42": {
+    "message": "Kata yang mudah diingat"
+  },
+  "panel_2a287e5f21": {
+    "message": "Pertanyaan keamanan"
+  },
+  "panel_eb4c4e2391": {
+    "message": "Tanggal lahir"
+  },
+  "panel_0a4387d25c": {
+    "message": "Kode pos"
+  },
+  "panel_f97e9da0e3": {
+    "message": "Lainnya"
+  },
+  "panel_289aff12b0": {
+    "message": "Pertanyaan"
+  },
+  "panel_b2a3aa6027": {
+    "message": "Jawaban"
+  },
+  "panel_2f5574bc5e": {
+    "message": "Nama kolom"
+  },
+  "panel_8e37953d23": {
+    "message": "Nilai"
+  },
+  "panel_7b3cbb646a": {
+    "message": "Sembunyikan nilai ini"
+  },
+  "panel_7afbf56864": {
+    "message": "Hapus kolom"
+  },
+  "panel_3943ab1388": {
+    "message": "Biarkan kosong untuk mempertahankan nilai yang tersimpan"
+  },
+  "panel_4a1b1fb181": {
+    "message": "Tampilkan $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "Masukkan kata sandi atau isi kolom lain"
+  },
+  "panel_7f70a385ba": {
+    "message": "Beri nama kolom ini"
+  },
+  "panel_72ff285e1f": {
+    "message": "Masukkan nilai untuk setiap kolom baru"
+  },
+  "panel_a3524b0931": {
+    "message": "Kolom lain sudah menggunakan nama ini"
+  },
+  "panel_452e5ea021": {
+    "message": "Nama ini dicadangkan untuk kolom bawaan KeePass"
+  },
+  "panel_613cc30473": {
+    "message": "Satu login bisa memuat hingga 20 kolom tambahan"
+  },
+  "panel_34c8e37f50": {
+    "message": "Masukkan tanggal lahir"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "FSB mengisi sisanya dari brankas FSB Anda."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "Tambahkan ke login ini"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "PIN untuk situs ini"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "Nomor pelanggan atau nomor akun"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "Kata yang mudah diingat"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "Jawaban"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "Tanggal lahir"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "Kode pos"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "Diminta oleh situs ini:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "Tampilkan ketikan Anda"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "Sembunyikan ketikan Anda"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN"
+  },
+  "entry_vault_chip_id": {
+    "message": "ID"
+  },
+  "entry_vault_chip_word": {
+    "message": "Kata"
+  },
+  "entry_vault_chip_answer": {
+    "message": "Jawaban"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "Tgl. lahir"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "Kode pos"
+  },
+  "entry_vault_chip_field": {
+    "message": "Kolom"
+  },
+  "entry_vault_no_fields": {
+    "message": "Tidak diisi · tidak ada kolom login"
+  },
+  "entry_vault_needs_you": {
+    "message": "Tidak diisi · perlu tindakan Anda"
+  },
+  "panel_4cb5690841": {
+    "message": "Direkam $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "Durasi $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "Ukuran $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "Posisi indikator status"
+  },
+  "pill_position_hint": {
+    "message": "Pilih posisi yang berlaku untuk semua situs atau seret indikator saat proses berjalan."
+  },
+  "pill_position_top_left": {
+    "message": "Kiri atas"
+  },
+  "pill_position_top_center": {
+    "message": "Tengah atas"
+  },
+  "pill_position_top_right": {
+    "message": "Kanan atas"
+  },
+  "pill_position_bottom_left": {
+    "message": "Kiri bawah"
+  },
+  "pill_position_bottom_center": {
+    "message": "Tengah bawah"
+  },
+  "pill_position_bottom_right": {
+    "message": "Kanan bawah"
+  },
+  "pill_position_error": {
+    "message": "Posisi indikator tidak dapat disimpan. Coba lagi."
+  }
+}

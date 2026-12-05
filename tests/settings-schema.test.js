@@ -103,7 +103,7 @@ const EXPECTED_ENTRIES = [
   { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'top-right',
     values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
   { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
-    values: ['auto', 'en', 'es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
+    values: ['auto', 'en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
 ];
 const EXPECTED_KEYS = EXPECTED_ENTRIES.map((entry) => entry.key);
 const SECRET_KEYS = ['apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'openrouterApiKey', 'customApiKey'];
@@ -432,7 +432,7 @@ check(schema.describe('fsbMcpSessionRetentionDays', {}, {}).range.min === 30, 'a
 check(schema.describe('fsbMcpSessionRetentionDays', { fsbMcpSessionRetentionDays: 900 }, {}).range.min === 365,
   'an out-of-bounds stored retention never widens the range past the maximum');
 checkDeep(schema.describe('fsbUiLocale', {}, {}),
-  { key: 'fsbUiLocale', value: 'auto', type: 'enum', writable: true, values: ['auto', 'en', 'es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'] },
+  { key: 'fsbUiLocale', value: 'auto', type: 'enum', writable: true, values: ['auto', 'en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'] },
   'describe(fsbUiLocale) lists auto and the eight interface languages');
 check(schema.projectValue('fsbUiLocale', { fsbUiLocale: 'de' }, {}) === 'de', 'a stored interface language is read as-is');
 check(schema.projectValue('fsbUiLocale', { fsbUiLocale: 'xx' }, {}) === 'auto',
@@ -1241,7 +1241,7 @@ runSection('planWrite: an enum unset value removes the key (fsbUiLocale auto)', 
   expectPlanOk(plan('fsbUiLocale', 'de', { fsbUiLocale: 'de' }),
     { key: 'fsbUiLocale', value: 'de', previous: 'de', patch: {}, changed: [] }, 're-stating the stored language is a no-op');
   const bad = expectPlanFail(plan('fsbUiLocale', 'fr', {}), 'SETTING_VALUE_INVALID', 'planWrite(fsbUiLocale, fr)');
-  check(endsWith(bad.error, ' Allowed: auto, en, es, de, ru, ja, ko, zh-CN, zh-TW.'), 'an unknown language lists the allowed values');
+  check(endsWith(bad.error, ' Allowed: auto, en, es, de, pt-BR, id, ru, ja, ko, zh-CN, zh-TW.'), 'an unknown language lists the allowed values');
   check(planSuccesses.filter((result) => Array.isArray(result.remove)).every((result) => result.key === 'fsbUiLocale'
     && result.remove.every((key) => key === 'fsbUiLocale')), 'only fsbUiLocale ever plans a removal, and only of itself');
 });

@@ -46,6 +46,14 @@ const catalogs = {
 
 for (const code of Object.keys(catalogs)) locale.setCatalog(code, catalogs[code]);
 
+for (const [tag, code] of [
+  ['pt', 'pt-BR'], ['pt-BR', 'pt-BR'], ['Pt_bR', 'pt-BR'], ['pt-PT', 'pt-BR'],
+  ['id', 'id'], ['id-ID', 'id'], ['in', 'id'], ['in-ID', 'id'], ['ms-MY', 'en'],
+]) {
+  check(locale.resolveLocale(tag) === code, 'browser tag ' + tag + ' resolves to ' + code);
+}
+check(locale.folderFor('pt-BR') === 'pt_BR', 'Brazilian Portuguese folder is pt_BR');
+check(locale.folderFor('id') === 'id', 'Indonesian folder is id');
 check(locale.resolveLocale('de') === 'de', 'exact German tag');
 check(locale.resolveLocale('de-AT') === 'de', 'German region falls back to de');
 check(locale.resolveLocale('es-MX') === 'es', 'es-MX falls back to es');
@@ -85,7 +93,7 @@ for (const [input, expected, label] of [
   [{ accept: ['en-US', 'ja'], ui: 'ja' }, 'en', 'English first stays English'],
   [{ accept: ['fr', 'de'] }, 'de', 'an unsupported language is skipped'],
   [{ accept: ['fr'], ui: 'ko' }, 'ko', 'no supported entry falls back to the UI language'],
-  [{ accept: ['fr'], ui: 'pt-BR' }, 'en', 'no supported entry or UI language falls back to English'],
+  [{ accept: ['fr'], ui: 'it-IT' }, 'en', 'no supported entry or UI language falls back to English'],
   [{ accept: [], ui: 'de-AT' }, 'de', 'an empty list falls back to the UI language'],
   [{ accept: ['zh', 'zh-TW'] }, 'zh-TW', 'a bare zh takes its script from a later zh-TW'],
   [{ accept: ['zh', 'en', 'zh-HK'], timeZone: 'Asia/Shanghai' }, 'zh-TW', 'a later regional zh beats the time zone'],
@@ -95,6 +103,8 @@ for (const [input, expected, label] of [
   [{ accept: ['zh'] }, 'zh-CN', 'a bare zh with no time zone is Simplified'],
   [{ accept: ['zh-MO'] }, 'zh-TW', 'zh-MO is Traditional'],
   [{ accept: ['zh-Hans-HK'], timeZone: 'Asia/Hong_Kong' }, 'zh-CN', 'an explicit script beats the region and time zone'],
+  [{ accept: ['pt-PT', 'id'] }, 'pt-BR', 'Portuguese preference uses the Brazilian catalog'],
+  [{ accept: ['ms', 'in-ID', 'en'] }, 'id', 'an Indonesian alias is supported after an unsupported tag'],
   [{ accept: ['es-MX'] }, 'es', 'es-MX resolves to es'],
   [{ accept: ['ko_KR'] }, 'ko', 'underscore tags resolve'],
   [{ accept: ['ru-RU', 'en'] }, 'ru', 'ru-RU resolves to ru'],
@@ -186,8 +196,8 @@ for (const name of ['bad-missing', 'bad-empty', 'bad-placeholder', 'bad-undefine
   check(result.status === 1, `${name} fixture fails the gate`);
 }
 
-const autonyms = ['English', 'Español', 'Deutsch', 'Русский', '日本語', '한국어', '简体中文', '繁體中文'];
-check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the eight native autonyms');
+const autonyms = ['English', 'Español', 'Deutsch', 'Português (Brasil)', 'Bahasa Indonesia', 'Русский', '日本語', '한국어', '简体中文', '繁體中文'];
+check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the ten native autonyms');
 locale.setBrowserTag('en');
 locale.setPreferredLanguages(['ja-JP', 'en']);
 locale.saveOverride('de');
@@ -2506,9 +2516,9 @@ async function asyncChecks() {
     const picker = fakeSelect();
     shipped.mountSelect(picker);
     const automatic = picker.options[0];
-    check(picker.options.length === 9 && automatic.value === ''
+    check(picker.options.length === 11 && automatic.value === ''
         && automatic.attrs['data-i18n'] === 'lang_follow_browser' && automatic.textContent === 'Automatic',
-      'the picker lists Automatic, keyed for translation, before the eight languages');
+      'the picker lists Automatic, keyed for translation, before the ten languages');
     check(JSON.stringify(picker.options.slice(1).map((o) => o.textContent)) === JSON.stringify(autonyms),
       'the picker lists each language by its own name');
     check(shippedCatalogs.ja.lang_follow_browser === '自動' && shippedCatalogs.de.lang_follow_browser === 'Automatisch',
