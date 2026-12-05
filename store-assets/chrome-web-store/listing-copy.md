@@ -47,11 +47,7 @@ Leave blank unless you have a YouTube demo video ready.
 ## Asset Upload Map
 
 - Store icon: `store-icon-128.png`
-- Screenshots:
-  - `screenshots/01-demo-task-input.png`
-  - `screenshots/02-demo-task-result.png`
-  - `screenshots/04-dashboard-analytics.png`
-  - `screenshots/05-intelligence-graph.png`
+- Choose up to five 1280 × 800 screenshots per listing from the [light set](screenshots/light/) or [dark set](screenshots/dark/).
 - Small promo tile: `small-promo-tile-440x280.png`
 - Marquee promo tile: `marquee-promo-tile-1400x560.png`
 
