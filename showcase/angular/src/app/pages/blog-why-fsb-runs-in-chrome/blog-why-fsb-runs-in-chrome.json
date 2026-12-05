@@ -1,0 +1,47 @@
+{
+  "published": "2026-12-02",
+  "readingMinutes": 5,
+  "sources": {
+    "primary": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/extension/manifest.json",
+    "architecture": "https://github.com/fullselfbrowsing/FSB/blob/79e3da0fe/mcp/README.md#architecture",
+    "playwright": "https://playwright.dev/docs/browser-contexts",
+    "cdp": "https://developer.chrome.com/blog/remote-debugging-port",
+    "fuse": "https://github.com/fusengine/fuse-browser/blob/main/ROADMAP.md",
+    "banner": "https://github.com/BannerBye/BannerBye/blob/HEAD/src/lib/cmp/trustarc.ts",
+    "webbrain": "https://github.com/webbrain-one/webbrain/pull/67"
+  },
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "windows",
+    "sidePanel",
+    "debugger",
+    "webNavigation",
+    "alarms",
+    "clipboardWrite",
+    "offscreen",
+    "nativeMessaging",
+    "system.memory",
+    "<all_urls>"
+  ],
+  "lanes": [
+    "sandbox",
+    "cdp",
+    "extension"
+  ],
+  "dimensions": [
+    "signins",
+    "setup",
+    "visibility",
+    "isolation"
+  ],
+  "flow": [
+    "client",
+    "server",
+    "extension",
+    "page"
+  ]
+}

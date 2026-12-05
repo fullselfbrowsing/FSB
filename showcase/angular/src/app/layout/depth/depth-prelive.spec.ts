@@ -3,7 +3,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { AboutPageComponent } from '../../pages/about/about-page.component';
-import { AgentsPageComponent } from '../../pages/agents/agents-page.component';
 import { HomePageComponent } from '../../pages/home/home-page.component';
 import { PrivacyPageComponent } from '../../pages/privacy/privacy-page.component';
 import { SupportPageComponent } from '../../pages/support/support-page.component';
@@ -19,7 +18,6 @@ describe('depth pages before the engine starts', () => {
   const pages: [string, Type<unknown>][] = [
     ['home', HomePageComponent],
     ['about', AboutPageComponent],
-    ['agents', AgentsPageComponent],
     ['privacy', PrivacyPageComponent],
     ['support', SupportPageComponent],
   ];

@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { PassThrough } = require('node:stream');
 // Bridge pairing is machine-local. Keep smoke sockets independent of the
 // developer's active extension pin and credential.
 const smokeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'fsb-bridge-smoke-'));
@@ -14,6 +15,7 @@ const {
   createBridgePair,
   createChromeMock,
   getFreePort,
+  loadBuildModule,
   sleep,
   startBridgeHarness,
   waitFor,
@@ -238,7 +240,46 @@ async function runRelayRecoveryCase() {
   }
 }
 
+async function runStdioStartupCase() {
+  const { BrowserStdioTransport } = await loadBuildModule('stdio-transport.js');
+  const input = new PassThrough();
+  const transport = new BrowserStdioTransport(input, new PassThrough());
+  const received = [];
+  transport.onmessage = message => received.push(message.id);
+  const send = message => input.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n');
+  await transport.start();
+  try {
+    send({ id: 1, method: 'initialize' });
+    send({ id: 2, method: 'tools/call', params: { name: 'list_browsers' } });
+    send({ id: 3, method: 'tools/call', params: { name: 'open_tab' } });
+    send({ id: 4, method: 'tools/list' });
+    send({ method: 'notifications/cancelled', params: { requestId: 3 } });
+    send({ id: 5, method: 'resources/read' });
+    assertEqual(received.join(','), '1,4', 'initialize and discovery respond while browser requests wait');
+
+    transport.finishBridgeStartup();
+    assertEqual(received.join(','), '1,4,2,5', 'queued reads resume in order and a cancelled open_tab never executes');
+    send({ id: 6, method: 'tools/call', params: { name: 'open_tab' } });
+    assertEqual(received.join(','), '1,4,2,5,6', 'subsequent calls proceed immediately');
+  } finally {
+    await transport.close();
+    input.destroy();
+  }
+
+  const abandonedInput = new PassThrough();
+  const abandoned = new BrowserStdioTransport(abandonedInput, new PassThrough());
+  let dispatched = false;
+  abandoned.onmessage = () => { dispatched = true; };
+  await abandoned.start();
+  abandonedInput.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call' }) + '\n');
+  await abandoned.close();
+  abandoned.finishBridgeStartup();
+  assert(!dispatched, 'closing the transport drops an outstanding browser action');
+  abandonedInput.destroy();
+}
+
 async function run() {
+  await runCase('stdio dispatch during the initial bridge handshake', runStdioStartupCase);
   await runCase('server before extension', runServerBeforeExtensionCase);
   await runCase('extension before server', runExtensionBeforeServerCase);
   await runCase('server restart', runServerRestartCase);

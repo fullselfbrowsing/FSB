@@ -80,7 +80,7 @@ function validateCoordinates(x, y) {
     return { valid: false, reason: 'coordinates_outside_viewport' };
   }
 
-  const element = document.elementFromPoint(x, y);
+  const element = FSB.pageElementFromPoint(x, y);
   if (!element) {
     return { valid: false, reason: 'no_element_at_coordinates' };
   }
@@ -184,10 +184,12 @@ async function clickAtCoordinates(params) {
 
   const element = validation.element;
 
-  // Dispatch full mouse event sequence (proven pattern from existing click tool)
+  // Dispatch full mouse event sequence (proven pattern from existing click tool).
+  // The synthetic click is the only DOM activation.
   const mouseEventInit = {
     bubbles: true,
     cancelable: true,
+    composed: true,
     view: window,
     clientX: viewportCenterX,
     clientY: viewportCenterY,
@@ -264,6 +266,70 @@ function cdpRefusedBeforeInput(response) {
 // ACTION VERIFICATION UTILITIES
 // =============================================================================
 
+// ARIA attributes whose value a click on a toggle-like control is expected to flip.
+const TOGGLE_STATE_ATTRIBUTES = ['aria-checked', 'aria-pressed', 'aria-selected', 'aria-expanded'];
+
+/**
+ * Finds the element whose state a click is expected to change when that state
+ * does not live on the clicked element itself: the control of a clicked label,
+ * the details element of a clicked summary, or the nearest toggle-like ancestor
+ * of a clicked child (for example the text span inside a role="switch" row).
+ * A label with no control holds no state, so the search goes on past it.
+ * @param {Element} element - The clicked element
+ * @returns {Element|null} The associated state element, or null when there is none
+ */
+function getAssociatedStateElement(element) {
+  try {
+    let node = element;
+    for (let depth = 0; node && depth <= 5; depth++, node = node.parentElement) {
+      if (node.tagName === 'LABEL') {
+        const control = node.control;
+        if (control) return control !== element ? control : null;
+      }
+      if (node.tagName === 'SUMMARY' && node.parentElement && node.parentElement.tagName === 'DETAILS') {
+        return node.parentElement;
+      }
+      if (node !== element && typeof node.hasAttribute === 'function' &&
+          (TOGGLE_STATE_ATTRIBUTES.some(attr => node.hasAttribute(attr)) || node.hasAttribute('data-state'))) {
+        return node;
+      }
+    }
+  } catch (e) {
+    // A failed state lookup must never break the action itself
+  }
+  return null;
+}
+
+/**
+ * Summarizes the toggle state of an element as a comparable string.
+ * @param {Element|null} el - Element to describe
+ * @returns {string|null} State summary, or null when there is no element
+ */
+function describeToggleState(el) {
+  if (!el) return null;
+  try {
+    return [
+      el.checked !== undefined ? String(el.checked) : '',
+      el.open !== undefined ? String(el.open) : '',
+      ...TOGGLE_STATE_ATTRIBUTES.map(attr => el.getAttribute(attr) ?? ''),
+      el.getAttribute('data-state') ?? ''
+    ].join('|');
+  } catch (e) {
+    return null;
+  }
+}
+
+// Action results carry these states back (a click's verification.preState
+// and postState), so a field whose value FSB's reads hide (content/utils.js
+// isSecretField: a password box, a field the page draws as dots) shows
+// its value as [hidden] in them. detectChanges compares the real values,
+// which stay here and never leave the content script.
+const secretStateValues = new WeakMap();
+
+function stateValue(elementState) {
+  return secretStateValues.has(elementState) ? secretStateValues.get(elementState) : elementState.value;
+}
+
 /**
  * Captures comprehensive state before/after an action for verification
  * @param {Element|null} element - The element being acted upon (null for page-level actions)
@@ -284,11 +350,13 @@ function captureActionState(element, actionType) {
 
   // Element-specific state (if element provided)
   if (element && element.isConnected) {
+    const value = element.value !== undefined ? element.value : null;
+    const secret = typeof FSB.isSecretField === 'function' && FSB.isSecretField(element);
     state.element = {
       exists: true,
       tagName: element.tagName,
       className: FSB.getClassName(element),
-      value: element.value !== undefined ? element.value : null,
+      value: secret && value ? (FSB.HIDDEN_VALUE || '[hidden]') : value,
       textContent: element.isContentEditable ? (element.textContent || '').substring(0, 500) : null,
       checked: element.checked !== undefined ? element.checked : null,
       selectedIndex: element.selectedIndex !== undefined ? element.selectedIndex : null,
@@ -302,8 +370,11 @@ function captureActionState(element, actionType) {
       dataState: element.getAttribute('data-state'),
       // Additional element state
       open: element.open !== undefined ? element.open : null,
-      disabled: element.disabled !== undefined ? element.disabled : null
+      disabled: element.disabled !== undefined ? element.disabled : null,
+      // State of an associated control (label target, details, toggle-like ancestor)
+      controlState: describeToggleState(getAssociatedStateElement(element))
     };
+    if (secret) secretStateValues.set(state.element, value);
 
     // For click actions, capture related elements that might change
     if (actionType === 'click' || actionType === 'hover') {
@@ -352,7 +423,9 @@ function captureActionState(element, actionType) {
 const EXPECTED_EFFECTS = {
   click: {
     anyOf: ['urlChanged', 'contentChanged', 'elementCountChanged', 'ariaExpandedChanged',
-            'focusChanged', 'classChanged', 'relatedVisibilityChanged', 'loadingDetected'],
+            'focusChanged', 'classChanged', 'relatedVisibilityChanged', 'loadingDetected',
+            'checkedChanged', 'controlStateChanged', 'ariaCheckedChanged', 'ariaPressedChanged',
+            'ariaSelectedChanged', 'dataStateChanged', 'openChanged', 'innerTextChanged'],
     timeout: 300
   },
   type: {
@@ -405,7 +478,7 @@ function detectChanges(preState, postState) {
   // Element-specific changes (only if element exists in both states)
   if (preState.element.exists && postState.element.exists) {
     changes.classChanged = preState.element.className !== postState.element.className;
-    changes.valueChanged = preState.element.value !== postState.element.value;
+    changes.valueChanged = stateValue(preState.element) !== stateValue(postState.element);
     changes.textContentChanged = preState.element.textContent !== postState.element.textContent;
     changes.checkedChanged = preState.element.checked !== postState.element.checked;
     changes.selectedIndexChanged = preState.element.selectedIndex !== postState.element.selectedIndex;
@@ -415,6 +488,8 @@ function detectChanges(preState, postState) {
     changes.ariaPressedChanged = preState.element.ariaPressed !== postState.element.ariaPressed;
     changes.dataStateChanged = preState.element.dataState !== postState.element.dataState;
     changes.openChanged = preState.element.open !== postState.element.open;
+    changes.innerTextChanged = preState.element.innerText !== postState.element.innerText;
+    changes.controlStateChanged = preState.element.controlState !== postState.element.controlState;
   } else {
     // Element became unavailable - treat as a change
     changes.elementLost = preState.element.exists && !postState.element.exists;
@@ -428,6 +503,8 @@ function detectChanges(preState, postState) {
     changes.ariaPressedChanged = false;
     changes.dataStateChanged = false;
     changes.openChanged = false;
+    changes.innerTextChanged = false;
+    changes.controlStateChanged = false;
   }
 
   // Related element visibility changes (for click/hover actions)
@@ -473,6 +550,18 @@ function verifyActionEffect(preState, postState, actionType) {
     }
     if (preState.element.ariaChecked !== postState.element.ariaChecked) {
       localChanges.push({ type: 'aria_checked_changed', detail: `aria-checked: ${preState.element.ariaChecked} -> ${postState.element.ariaChecked}` });
+    }
+    if (preState.element.ariaPressed !== postState.element.ariaPressed) {
+      localChanges.push({ type: 'aria_pressed_changed', detail: `aria-pressed: ${preState.element.ariaPressed} -> ${postState.element.ariaPressed}` });
+    }
+    if (preState.element.ariaSelected !== postState.element.ariaSelected) {
+      localChanges.push({ type: 'aria_selected_changed', detail: `aria-selected: ${preState.element.ariaSelected} -> ${postState.element.ariaSelected}` });
+    }
+    if (preState.element.checked !== postState.element.checked) {
+      localChanges.push({ type: 'checked_changed', detail: `checked: ${preState.element.checked} -> ${postState.element.checked}` });
+    }
+    if (preState.element.controlState !== postState.element.controlState) {
+      localChanges.push({ type: 'control_state_changed', detail: 'Associated control state changed' });
     }
     if (preState.element.dataState !== postState.element.dataState) {
       localChanges.push({ type: 'data_state_changed', detail: `data-state: ${preState.element.dataState} -> ${postState.element.dataState}` });
@@ -2498,6 +2587,7 @@ const tools = {
       const mouseEventInit = {
         bubbles: true,
         cancelable: true,
+        composed: true,
         view: window,
         clientX: centerX,
         clientY: centerY,
@@ -2507,7 +2597,9 @@ const tools = {
         buttons: 1
       };
 
-      // Dispatch full mouse event sequence for proper JS handler triggering
+      // Dispatch full mouse event sequence for proper JS handler triggering.
+      // The synthetic click is the only activation: a second one would flip
+      // toggles back and submit forms twice.
       clickDispatched = true;
       element.dispatchEvent(new MouseEvent('mousedown', mouseEventInit));
       element.dispatchEvent(new MouseEvent('mouseup', mouseEventInit));
@@ -2522,6 +2614,13 @@ const tools = {
 
       // Check for loading indicators (not captured by standard verification)
       const loadingDetected = !!document.querySelector('.loading, .spinner, [class*="load"], [aria-busy="true"]');
+
+      // Toggle-like controls report their effect through state, not navigation
+      const toggledState = !!(verification.changes && (
+        verification.changes.checkedChanged || verification.changes.controlStateChanged ||
+        verification.changes.ariaCheckedChanged || verification.changes.ariaPressedChanged ||
+        verification.changes.ariaSelectedChanged || verification.changes.dataStateChanged ||
+        verification.changes.openChanged));
 
       // Determine if click had an effect
       // For anchor tags, require URL change or significant DOM change (not just focus)
@@ -2550,7 +2649,7 @@ const tools = {
             : isAnchorElement
               ? (verification.changes?.urlChanged || verification.changes?.contentChanged ||
                  verification.changes?.elementCountChanged || verification.changes?.ariaExpandedChanged ||
-                 verification.changes?.relatedVisibilityChanged || loadingDetected || false)
+                 verification.changes?.relatedVisibilityChanged || loadingDetected || toggledState || false)
               : (verification.verified || loadingDetected);
 
       // CRITICAL FIX: Return success=false when click has no effect
@@ -2852,6 +2951,13 @@ const tools = {
       // Capture pre-state for verification
       const preState = captureActionState(element, 'type');
       mutationAttempted = true;
+      // A password box, or a field the page draws as dots: the text this
+      // tool reports back shows it no more than FSB's other reads do
+      // (content/utils.js readableValue). A value FSB filled from the vault
+      // is left out of the result wherever it shows (vault/secret-registry.js).
+      const secretField = typeof FSB.isSecretField === 'function' && FSB.isSecretField(element);
+      const reportedText = (text) => (secretField && typeof text === 'string' && text !== ''
+        ? (FSB.HIDDEN_VALUE || '[hidden]') : text);
 
     if (element) {
       // Check if it's a valid input element with enhanced contenteditable detection
@@ -3297,9 +3403,9 @@ const tools = {
             error: mayHaveExecuted
               ? 'Editable text changed but did not match the requested text. Inspect it before retrying.'
               : 'The editable field did not accept the text.',
-            expectedValue: expected,
-            actualValue: observed,
-            final_text: observed
+            expectedValue: reportedText(expected),
+            actualValue: reportedText(observed),
+            final_text: reportedText(observed)
           };
         }
       }
@@ -3324,9 +3430,9 @@ const tools = {
             ? 'Text insertion was attempted but could not be verified. Inspect the field before retrying.'
             : 'The field did not accept the requested text.',
           typed: params.text,
-          actualValue: insertionCheck,
-          expectedValue,
-          final_text: insertionCheck
+          actualValue: reportedText(insertionCheck),
+          expectedValue: reportedText(expectedValue),
+          final_text: reportedText(insertionCheck)
         };
       }
 
@@ -3399,8 +3505,8 @@ const tools = {
         return {
           success: true,
           typed: params.text,
-          final_text: finalCheck,
-          actualValue: finalCheck,
+          final_text: reportedText(finalCheck),
+          actualValue: reportedText(finalCheck),
           selector: currentSelector,
           hadEffect: true,
           insertionSuccess: true,
@@ -3449,8 +3555,8 @@ const tools = {
           reason: verification.reason,
           changes: verification.changes
         },
-        actualValue: finalCheck,
-        final_text: finalCheck,
+        actualValue: reportedText(finalCheck),
+        final_text: reportedText(finalCheck),
         pressedEnter: !!params.pressEnter,
         clickedFirst: !shouldSkipClick,
         focused: element.getRootNode().activeElement === element,
@@ -3459,11 +3565,11 @@ const tools = {
         insertionSuccess: isContentEditable ? insertionSuccess : true,
         amazonSpecific: isAmazonSearch,
         validationPassed: true,
-        finalTextContent: finalCheck,
+        finalTextContent: reportedText(finalCheck),
         elementInfo: {
           tag: element.tagName,
           type: isInput ? element.type : 'contenteditable',
-          previousValue: previousValue.substring(0, 20),
+          previousValue: reportedText(previousValue.substring(0, 20)),
           name: element.name || element.id || FSB.getClassName(element),
           contentEditable: isContentEditable,
           ariaLabel: element.getAttribute('aria-label'),
@@ -3773,7 +3879,7 @@ const tools = {
 
   // Move mouse to coordinates (simulated)
   moveMouse: (params) => {
-    const element = document.elementFromPoint(params.x, params.y);
+    const element = FSB.pageElementFromPoint(params.x, params.y);
     if (element) {
       element.dispatchEvent(new MouseEvent('mouseover', {
         bubbles: true,
@@ -3783,169 +3889,6 @@ const tools = {
       return { success: true, movedTo: { x: params.x, y: params.y } };
     }
     return { success: false, error: 'No element at coordinates' };
-  },
-
-  // CAPTCHA solving via 2Captcha service
-  solveCaptcha: async (params) => {
-    const settings = await new Promise(resolve => {
-      chrome.storage.local.get(['captchaSolverEnabled', 'captchaApiKey'], resolve);
-    });
-
-    if (!settings.captchaSolverEnabled) {
-      return { success: false, error: 'CAPTCHA solving is disabled. Enable it in FSB settings (Advanced > CAPTCHA Solver).' };
-    }
-    if (!settings.captchaApiKey) {
-      return { success: false, error: 'No 2Captcha API key configured. Add it in FSB settings (Advanced > CAPTCHA Solver).' };
-    }
-
-    let captchaType = null;
-    let sitekey = null;
-
-    // reCAPTCHA v2
-    const recaptchaEl = document.querySelector('.g-recaptcha, [data-sitekey]');
-    const recaptchaIframe = document.querySelector('iframe[src*="recaptcha"]');
-    if (recaptchaEl) {
-      captchaType = 'recaptcha';
-      sitekey = recaptchaEl.getAttribute('data-sitekey');
-    } else if (recaptchaIframe) {
-      captchaType = 'recaptcha';
-      try {
-        const iframeSrc = new URL(recaptchaIframe.src);
-        sitekey = iframeSrc.searchParams.get('k');
-      } catch (e) { /* URL parse failed */ }
-    }
-
-    // hCaptcha
-    if (!captchaType) {
-      const hcaptchaEl = document.querySelector('.h-captcha, [data-hcaptcha-sitekey]');
-      const hcaptchaIframe = document.querySelector('iframe[src*="hcaptcha"]');
-      if (hcaptchaEl) {
-        captchaType = 'hcaptcha';
-        sitekey = hcaptchaEl.getAttribute('data-sitekey') || hcaptchaEl.getAttribute('data-hcaptcha-sitekey');
-      } else if (hcaptchaIframe) {
-        captchaType = 'hcaptcha';
-        try {
-          const iframeSrc = new URL(hcaptchaIframe.src);
-          sitekey = iframeSrc.searchParams.get('sitekey');
-        } catch (e) { /* URL parse failed */ }
-      }
-    }
-
-    // Cloudflare Turnstile
-    if (!captchaType) {
-      const turnstileEl = document.querySelector('.cf-turnstile, [data-turnstile-sitekey]');
-      const turnstileIframe = document.querySelector('iframe[src*="challenges.cloudflare.com"]');
-      if (turnstileEl) {
-        captchaType = 'turnstile';
-        sitekey = turnstileEl.getAttribute('data-sitekey') || turnstileEl.getAttribute('data-turnstile-sitekey');
-      } else if (turnstileIframe) {
-        captchaType = 'turnstile';
-        try {
-          const iframeSrc = new URL(turnstileIframe.src);
-          sitekey = iframeSrc.searchParams.get('k');
-        } catch (e) { /* URL parse failed */ }
-      }
-    }
-
-    if (!captchaType) {
-      return { success: false, error: 'No supported CAPTCHA found on page (supports reCAPTCHA v2, hCaptcha, Turnstile).' };
-    }
-    if (!sitekey) {
-      return { success: false, error: `Found ${captchaType} CAPTCHA but could not extract sitekey from the page.` };
-    }
-
-    try {
-      const response = await new Promise((resolve, reject) => {
-        chrome.runtime.sendMessage({
-          action: 'solveCaptcha',
-          captchaType: captchaType,
-          sitekey: sitekey,
-          pageUrl: window.location.href,
-          apiKey: settings.captchaApiKey
-        }, (result) => {
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
-          } else {
-            resolve(result);
-          }
-        });
-      });
-
-      if (!response || !response.success) {
-        return { success: false, error: response?.error || 'CAPTCHA solve failed' };
-      }
-
-      const token = response.token;
-
-      try {
-        if (captchaType === 'recaptcha') {
-          const textarea = document.querySelector('#g-recaptcha-response, textarea[name="g-recaptcha-response"]');
-          if (textarea) {
-            textarea.style.display = 'block';
-            textarea.value = token;
-            textarea.style.display = 'none';
-          }
-          const recaptchaWidget = document.querySelector('.g-recaptcha, [data-sitekey]');
-          const callbackName = recaptchaWidget?.getAttribute('data-callback');
-          if (callbackName && typeof window[callbackName] === 'function') {
-            window[callbackName](token);
-          } else if (typeof window.___grecaptcha_cfg !== 'undefined') {
-            try {
-              const clients = window.___grecaptcha_cfg?.clients;
-              if (clients) {
-                for (const clientKey of Object.keys(clients)) {
-                  const client = clients[clientKey];
-                  for (const key of Object.keys(client)) {
-                    const obj = client[key];
-                    if (obj && typeof obj === 'object') {
-                      for (const innerKey of Object.keys(obj)) {
-                        if (typeof obj[innerKey] === 'function') {
-                          obj[innerKey](token);
-                          break;
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            } catch (e) { /* callback trigger failed, token still set */ }
-          }
-        } else if (captchaType === 'hcaptcha') {
-          const textarea = document.querySelector('textarea[name="h-captcha-response"], textarea[name="g-recaptcha-response"]');
-          if (textarea) {
-            textarea.style.display = 'block';
-            textarea.value = token;
-            textarea.style.display = 'none';
-          }
-          const hcaptchaWidget = document.querySelector('.h-captcha, [data-hcaptcha-sitekey]');
-          const callbackName = hcaptchaWidget?.getAttribute('data-callback');
-          if (callbackName && typeof window[callbackName] === 'function') {
-            window[callbackName](token);
-          }
-        } else if (captchaType === 'turnstile') {
-          const input = document.querySelector('input[name="cf-turnstile-response"]');
-          if (input) {
-            input.value = token;
-          }
-          const turnstileWidget = document.querySelector('.cf-turnstile, [data-turnstile-sitekey]');
-          const callbackName = turnstileWidget?.getAttribute('data-callback');
-          if (callbackName && typeof window[callbackName] === 'function') {
-            window[callbackName](token);
-          }
-        }
-
-        return { success: true, captchaType: captchaType, message: `${captchaType} CAPTCHA solved and token injected` };
-      } catch (injectError) {
-        return {
-          success: false,
-          error: `Token injection failed: ${injectError.message}. Raw token available for manual use.`,
-          token: token,
-          captchaType: captchaType
-        };
-      }
-    } catch (error) {
-      return { success: false, error: `CAPTCHA solve request failed: ${error.message}` };
-    }
   },
 
   // Navigate to a URL
@@ -4775,13 +4718,19 @@ const tools = {
       selection.addRange(range);
 
       const selectedText = selection.toString();
+      // The element's whole text, as its nodes hold it and as it is drawn,
+      // is for the service worker alone: it hides the selection when that
+      // text shows a value FSB filled, and drops this field
+      // (vault/secret-registry.js scrubSelection).
+      const shownText = typeof element.innerText === 'string' ? element.innerText : '';
       return {
         success: true,
         selectedText,
         startOffset: clampedStart,
         endOffset: clampedEnd,
         totalLength: totalText.length,
-        selector
+        selector,
+        containerText: shownText && shownText !== totalText ? [totalText, shownText] : [totalText]
       };
     } catch (error) {
       return { success: false, error: error.message || 'Text range selection failed', selector };
@@ -4974,7 +4923,8 @@ const tools = {
   getText: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
     if (element) {
-      const textValue = element.innerText || element.textContent || element.value || '';
+      const fieldValue = typeof FSB.readableValue === 'function' ? FSB.readableValue(element) : element.value;
+      const textValue = element.innerText || element.textContent || fieldValue || '';
       return { success: true, text: textValue, value: textValue };
     }
     return { success: false, error: 'Element not found' };
@@ -5021,13 +4971,27 @@ const tools = {
 
   getAttribute: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
-    if (element) { return { success: true, attribute: params.attribute, value: element.getAttribute(params.attribute) }; }
+    if (element) {
+      let value = element.getAttribute(params.attribute);
+      // A page may mirror a secret field's value into its attributes
+      // (content/utils.js readableAttribute).
+      if (value && typeof FSB.readableAttribute === 'function') {
+        value = FSB.readableAttribute(element, params.attribute, value);
+      }
+      return { success: true, attribute: params.attribute, value };
+    }
     return { success: false, error: 'Element not found' };
   },
 
   setAttribute: (params) => {
     const element = FSB.querySelectorWithShadow(params.selector);
-    if (element) { element.setAttribute(params.attribute, params.value); return { success: true, attribute: params.attribute, value: params.value }; }
+    if (element) {
+      // The service worker refuses this first on a field holding a value
+      // FSB filled from the vault (vault/secret-registry.js
+      // attributeWriteRefusal).
+      element.setAttribute(params.attribute, params.value);
+      return { success: true, attribute: params.attribute, value: params.value };
+    }
     return { success: false, error: 'Element not found' };
   },
 
@@ -5805,7 +5769,7 @@ const tools = {
       try {
         await chrome.runtime.sendMessage({ action: 'cdpMouseClick', x: cbX, y: cbY });
       } catch (e) {
-        const pointEl = document.elementFromPoint(cbX, cbY);
+        const pointEl = FSB.pageElementFromPoint(cbX, cbY);
         if (pointEl) pointEl.click();
       }
       await delay(400);
@@ -5947,12 +5911,97 @@ const tools = {
   // =========================================================================
   // VAULT FILL: fillCredentialFields -- fill login form using classified inputs
   // Uses FSB.inferElementPurpose to detect credential-input fields by role/intent.
-  // Params: { username, password } -- decrypted values from background vault lookup.
+  // Params: { username, password, oneTimeCode } -- from the FSB vault, or typed
+  // by the user in FSB's sheet, sent by the background; any of them may be
+  // empty. One-time codes go into autocomplete="one-time-code" inputs or
+  // OTP-looking fields, including split one-digit boxes.
+  // With layout (from scanLoginFields) and fields: [{ slot, value, secret,
+  // report, parts }], each value goes into the slot the scan named
+  // (content/login-fields.js), and only if the page still shows the same
+  // fields: PINs, customer numbers, memorable words, answers, dates of
+  // birth and postcodes as well as the user name, password and code.
   // Returns: { success, filled, fieldsFound } or { success: false, error }.
   // =========================================================================
+  const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|passcode|login.?code|sign.?in.?code)([^a-z]|$)/i;
+  const OTP_EXCLUDE_PATTERN = /cvv|cvc|csc|card|cc-|zip|postal|phone|promo|coupon|gift/i;
+
+  // The background resolved these values for one origin. If the tab navigated
+  // before this message landed, this is another document: refuse before any
+  // value touches the page. A missing origin is refused too.
+  function fillOriginRefusal(params, errorCode) {
+    const expected = params && typeof params.expectedOrigin === 'string' ? params.expectedOrigin : '';
+    if (expected && expected === window.location.origin) return null;
+    return { success: false, errorCode, error: 'The page changed before the fill; nothing was filled' };
+  }
+
+  // A one-time code: 4 to 10 digits, or Steam Guard's five characters.
+  const STEAM_CODE = /^[23456789BCDFGHJKMNPQRTVWXY]{5}$/;
+  function oneTimeCodeOf(value) {
+    const text = String(value || '');
+    return /^\d{4,10}$/.test(text) || STEAM_CODE.test(text) ? text : '';
+  }
+
+  function credentialSetValue(element, value) {
+    element.focus();
+    const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+    if (setter) setter.call(element, value);
+    else element.value = value;
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+    return element.value === value;
+  }
+
+  function isOneTimeCodeInput(input) {
+    const type = (input.getAttribute('type') || 'text').toLowerCase();
+    if (!['text', 'tel', 'number', 'password', ''].includes(type)) return false;
+    const autocomplete = (input.getAttribute('autocomplete') || '').toLowerCase();
+    if (autocomplete.includes('one-time-code')) return true;
+    if (autocomplete.startsWith('cc-')) return false;
+    // A page that marks the field as its password is believed over its label
+    // ("Passcode", "Security code").
+    if (autocomplete.includes('current-password') || autocomplete.includes('new-password')) return false;
+    const descriptor = [
+      input.name, input.id, input.getAttribute('placeholder'),
+      input.getAttribute('aria-label'), input.getAttribute('data-testid'),
+      input.labels && input.labels[0] ? input.labels[0].textContent : ''
+    ].filter(Boolean).join(' ');
+    return OTP_FIELD_PATTERN.test(descriptor) && !OTP_EXCLUDE_PATTERN.test(descriptor);
+  }
+
+  // Nearest ancestor holding every box, a few levels up at most. Boxes may be
+  // siblings or each sit in its own wrapper element.
+  const SPLIT_CODE_MAX_DEPTH = 4;
+  function splitCodeContainer(group) {
+    let node = group[0].parentElement;
+    for (let depth = 0; node && depth < SPLIT_CODE_MAX_DEPTH; depth += 1) {
+      if (node === document.body || node === document.documentElement) return null;
+      if (group.every((input) => node.contains(input))) return node;
+      node = node.parentElement;
+    }
+    return null;
+  }
+
+  // Split code boxes: several visible, adjacent maxlength=1 inputs.
+  function findSplitCodeInputs(inputs, length) {
+    const singles = inputs.filter((input) => input.offsetParent && Number(input.getAttribute('maxlength')) === 1
+      && ['text', 'tel', 'number', 'password', ''].includes((input.getAttribute('type') || 'text').toLowerCase()));
+    if (singles.length < length) return null;
+    for (let start = 0; start + length <= singles.length; start += 1) {
+      const group = singles.slice(start, start + length);
+      if (splitCodeContainer(group)) return group;
+    }
+    return null;
+  }
+
   tools.fillCredentialFields = async (params) => {
-    const { username, password } = params;
-    if (!username && !password) {
+    const refusal = fillOriginRefusal(params, 'page_changed');
+    if (refusal) return refusal;
+    const username = params && params.username ? String(params.username) : '';
+    const password = params && params.password ? String(params.password) : '';
+    if (params && typeof params.layout === 'string' && FSB.loginFields) return fillLoginSlots(params);
+    const oneTimeCode = oneTimeCodeOf(params && params.oneTimeCode);
+    if (!username && !password && !oneTimeCode) {
       return { success: false, error: 'No credentials provided' };
     }
 
@@ -5960,9 +6009,16 @@ const tools = {
     const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"])'));
     let usernameField = null;
     let passwordField = null;
+    let codeField = null;
 
     for (const input of inputs) {
       if (!input.offsetParent && input.type !== 'password') continue; // skip invisible (except password which may be in visible form)
+      // Only with a code to fill: otherwise a password box labelled
+      // "Passcode" would be set aside and never get the password.
+      if (oneTimeCode && !codeField && input.offsetParent && isOneTimeCodeInput(input)) {
+        codeField = input;
+        continue;
+      }
       const classification = FSB.inferElementPurpose(input);
       if (!classification) continue;
 
@@ -5979,26 +6035,195 @@ const tools = {
     const filled = [];
 
     if (usernameField && username) {
-      usernameField.focus();
-      usernameField.value = username;
-      usernameField.dispatchEvent(new Event('input', { bubbles: true }));
-      usernameField.dispatchEvent(new Event('change', { bubbles: true }));
+      credentialSetValue(usernameField, username);
       filled.push('username');
     }
 
     if (passwordField && password) {
-      passwordField.focus();
-      passwordField.value = password;
-      passwordField.dispatchEvent(new Event('input', { bubbles: true }));
-      passwordField.dispatchEvent(new Event('change', { bubbles: true }));
+      credentialSetValue(passwordField, password);
       filled.push('password');
+    }
+
+    let splitCode = null;
+    if (oneTimeCode && !codeField && !passwordField) {
+      splitCode = findSplitCodeInputs(inputs, oneTimeCode.length);
+      // Steam's letters never go into number boxes.
+      if (splitCode && /\D/.test(oneTimeCode) && splitCode.some((input) => (input.getAttribute('type') || '').toLowerCase() === 'number')) splitCode = null;
+    }
+    if (codeField && /\D/.test(oneTimeCode) && (codeField.getAttribute('type') || '').toLowerCase() === 'number') codeField = null;
+    if (oneTimeCode && codeField) {
+      credentialSetValue(codeField, oneTimeCode);
+      filled.push('one-time-code');
+    } else if (oneTimeCode && splitCode) {
+      splitCode.forEach((input, index) => {
+        credentialSetValue(input, oneTimeCode[index]);
+      });
+      filled.push('one-time-code');
     }
 
     if (filled.length === 0) {
       return { success: false, error: 'No login fields detected on this page' };
     }
 
-    return { success: true, filled, fieldsFound: { username: !!usernameField, password: !!passwordField } };
+    return {
+      success: true,
+      filled,
+      fieldsFound: {
+        username: !!usernameField,
+        password: !!passwordField,
+        oneTimeCode: !!(codeField || splitCode)
+      }
+    };
+  };
+
+  // ---- Sign-in fields by slot (content/login-fields.js) ---------------------
+
+  function loginFieldDeps() {
+    return {
+      inferPurpose: (element) => (typeof FSB.inferElementPurpose === 'function' ? FSB.inferElementPurpose(element) : null),
+      isOneTimeCode: isOneTimeCodeInput,
+    };
+  }
+
+  function controlType(element) {
+    return (element.getAttribute('type') || '').toLowerCase();
+  }
+
+  function isLocked(element) {
+    const has = (name) => typeof element.hasAttribute === 'function' && element.hasAttribute(name);
+    return element.disabled === true || element.readOnly === true || has('disabled') || has('readonly');
+  }
+
+  // Where a secret may be typed: an enabled, writable text, number or
+  // password box, never a search box, never in a form that sends by GET.
+  function secretTargetOk(element) {
+    if (!element || String(element.tagName || '').toLowerCase() !== 'input') return false;
+    if (FSB.loginFields.SECRET_TYPES.indexOf(controlType(element)) < 0) return false;
+    if (isLocked(element)) return false;
+    const form = typeof element.closest === 'function' ? element.closest('form') : null;
+    if (form && String(form.getAttribute('method') || '').toLowerCase() === 'get') return false;
+    if (String(element.getAttribute('role') || '').toLowerCase() === 'searchbox') return false;
+    return true;
+  }
+
+  function fitsType(element, value) {
+    return controlType(element) !== 'number' || /^\d+$/.test(value);
+  }
+
+  function setSelectValue(select, value) {
+    select.focus();
+    select.value = value;
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return select.value === value;
+  }
+
+  // A day, month or year into a select (by value, number or month name) or
+  // a box.
+  function setDatePart(element, value, part) {
+    if (String(element.tagName || '').toLowerCase() !== 'select') {
+      return !isLocked(element) && credentialSetValue(element, value);
+    }
+    let options = [];
+    try { options = Array.from(element.querySelectorAll('option')); } catch (e) { options = []; }
+    const wanted = String(value);
+    const number = Number(wanted);
+    const label = (option) => String(option.textContent || '').trim();
+    let match = options.find((option) => option.value === wanted)
+      || options.find((option) => option.value !== '' && Number(option.value) === number)
+      || options.find((option) => label(option) === wanted)
+      || options.find((option) => label(option) !== '' && Number(label(option)) === number);
+    if (!match && part === 'month' && number >= 1 && number <= 12) {
+      const lang = (document.documentElement && document.documentElement.getAttribute('lang')) || undefined;
+      const names = [];
+      for (const style of ['long', 'short']) {
+        try {
+          names.push(new Intl.DateTimeFormat(lang, { month: style, timeZone: 'UTC' })
+            .format(new Date(Date.UTC(2000, number - 1, 15))).toLowerCase().replace(/\.$/, ''));
+        } catch (e) { /* no such locale */ }
+      }
+      match = options.find((option) => names.indexOf(label(option).toLowerCase().replace(/\.$/, '')) >= 0);
+    }
+    return !!match && setSelectValue(element, match.value);
+  }
+
+  function fillLoginSlots(params) {
+    const sorted = FSB.loginFields.classify(document, loginFieldDeps());
+    if (sorted.layout !== params.layout) {
+      return { success: false, errorCode: 'page_changed', reason: 'fields_changed', error: 'The sign-in fields on the page changed before the fill; nothing was filled' };
+    }
+    const bySlot = new Map(sorted.slots.map((slot) => [slot.slot, slot]));
+    const filled = [];
+    const unfilled = [];
+    const note = (list, name) => { if (name && list.indexOf(name) < 0) list.push(name); };
+    for (const item of (Array.isArray(params.fields) ? params.fields : [])) {
+      if (!item || typeof item !== 'object') continue;
+      const slot = bySlot.get(item.slot);
+      const report = typeof item.report === 'string' && item.report ? item.report : (slot ? slot.role : '');
+      const value = typeof item.value === 'string' ? item.value : '';
+      if (!slot || !value || slot.ambiguous) { note(unfilled, report); continue; }
+      const secret = item.secret === true || slot.secret === true;
+      let ok = false;
+      if (slot.format === 'parts' && slot.parts) {
+        const parts = item.parts && typeof item.parts === 'object' ? item.parts : null;
+        ok = !!parts && ['day', 'month', 'year'].every((part) => typeof parts[part] === 'string' && parts[part]
+          && setDatePart(slot.parts[part], parts[part], part));
+      } else if (Array.isArray(slot.element)) {
+        // One character a box. A secret other than a code goes only into
+        // masked boxes: one character alone is never hidden from what
+        // tools read back.
+        const boxes = slot.element;
+        ok = value.length === boxes.length && (slot.role === 'code' || !secret || slot.masked === true)
+          && boxes.every((box) => secretTargetOk(box) && fitsType(box, value));
+        if (ok) boxes.forEach((box, index) => credentialSetValue(box, value[index]));
+      } else {
+        const element = slot.element;
+        ok = (!secret || secretTargetOk(element)) && !isLocked(element) && fitsType(element, value)
+          && credentialSetValue(element, value);
+      }
+      note(ok ? filled : unfilled, report);
+    }
+    const roles = new Set(sorted.slots.map((slot) => slot.role));
+    const out = {
+      success: filled.length > 0,
+      filled,
+      unfilled: unfilled.filter((name) => filled.indexOf(name) < 0),
+      fieldsFound: { username: roles.has('username'), password: roles.has('password'), oneTimeCode: roles.has('code') },
+      step: sorted.step,
+      needsPerson: sorted.needsPerson,
+    };
+    if (!out.success) out.error = sorted.slots.length ? 'No saved value fits the sign-in fields on this page' : 'No login fields detected on this page';
+    return out;
+  }
+
+  // =========================================================================
+  // VAULT FILL: scanLoginFields -- what the sign-in page asks for, before
+  // the vault is read. Reads no value. Params: { expectedOrigin, waitMs (up
+  // to 5000: a page still drawing its form) }. Returns { success, step,
+  // fields: [{ slot, role, secret, maxLength, numeric, masked, split,
+  // question, format, ambiguous }], layout, needsPerson }.
+  // =========================================================================
+  tools.scanLoginFields = async (params) => {
+    const refusal = fillOriginRefusal(params, 'page_changed');
+    if (refusal) return refusal;
+    const loginFields = FSB.loginFields;
+    if (!loginFields || typeof loginFields.classify !== 'function') {
+      return { success: false, error: 'FSB cannot read the sign-in fields on this page' };
+    }
+    const waitMs = Math.min(Math.max(Number(params && params.waitMs) || 0, 0), 5000);
+    const until = Date.now() + waitMs;
+    let sorted = loginFields.classify(document, loginFieldDeps());
+    while (!sorted.slots.length && Date.now() < until && typeof setTimeout === 'function') {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      sorted = loginFields.classify(document, loginFieldDeps());
+    }
+    return {
+      success: true,
+      step: sorted.step,
+      fields: sorted.slots.map(loginFields.publicSlot),
+      layout: sorted.layout,
+      needsPerson: sorted.needsPerson,
+    };
   };
 
   // =========================================================================
@@ -6009,6 +6234,8 @@ const tools = {
   // Returns: { success, filled, totalFieldsDetected } or { success: false, error }.
   // =========================================================================
   tools.fillPaymentFields = async (params) => {
+    const refusal = fillOriginRefusal(params, 'merchant_changed');
+    if (refusal) return refusal;
     const { cardNumber, cvv, expiryMonth, expiryYear, cardholderName, billingAddress } = params;
 
     const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]), select'));

@@ -51,10 +51,10 @@ const bundledProductionDependencies = Object.freeze([
 ]);
 
 const exactProductionDependencies = Object.freeze({
-  '@modelcontextprotocol/sdk': '1.29.0',
-  'smol-toml': '1.6.1',
+  '@modelcontextprotocol/sdk': '1.32.2',
+  'smol-toml': '1.9.1',
   'strip-json-comments': '5.0.3',
-  ws: '8.19.0',
+  ws: '8.23.0',
   yaml: '2.8.3',
   zod: '3.25.76',
 });
@@ -1075,7 +1075,8 @@ function testWorkflowContracts() {
     /runtime-payload:/,
     /ubuntu-latest, macos-latest/,
     /mcp-native-host-packaging\.test\.js --section workflow-and-pack/,
-    /needs: \[extension, mcp-smoke, website, native-host-windows, runtime-payload\]/,
+    // all-green waits for every job, the vault's KeePassXC interop job included.
+    /needs: \[extension, mcp-smoke, website, native-host-windows, runtime-payload, kdbx-interop\]/,
   ]) {
     assert.match(ciSource, pattern);
   }
@@ -1428,7 +1429,9 @@ async function testWorkflowAndPackedArtifactContract() {
       lockBytes,
       productionClosure,
     );
-    verifyPackagedServerIcon(path.join(positiveInstall.installRoot, 'node_modules/fsb-mcp-server'));
+    const installedPackage = path.join(positiveInstall.installRoot, 'node_modules/fsb-mcp-server');
+    require('./claude-skill-package.cjs')(installedPackage, fixtureRoot);
+    verifyPackagedServerIcon(installedPackage);
 
     rmSync(path.join(extractedPackageRoot, 'node_modules/zod'), { recursive: true, force: true });
     assert.throws(

@@ -179,7 +179,7 @@ function buildDispatcher(injection) {
     '_persistMessageToConversation', '_renderCompletionDomOnly',
     'completeStatusMessage', 'addMessage', 'addCompletionMessage', 'addActionMessage',
     'updateStatusMessage', 'showLoginPrompt', 'showPaymentFillConfirmation',
-    'loadHistoryList', 'showChatView', 'startReconFromSidepanel',
+    'loadHistoryList', 'showChatView',
     // Misc flags.
     'isHistoryViewActive', 'historySessionId', 'lastRenderedTerminalSessionId',
     'showSidepanelProgressEnabled',
@@ -206,7 +206,7 @@ function buildDispatcher(injection) {
       injection.persistMessageToConversation, injection.renderCompletionDomOnly,
       injection.completeStatusMessage, injection.addMessage, injection.addCompletionMessage, injection.addActionMessage,
       injection.updateStatusMessage, injection.showLoginPrompt, injection.showPaymentFillConfirmation,
-      injection.loadHistoryList, injection.showChatView, injection.startReconFromSidepanel,
+      injection.loadHistoryList, injection.showChatView,
       injection.isHistoryViewActive, injection.historySessionId, injection.lastRenderedTerminalSessionId,
       injection.showSidepanelProgressEnabled,
       injection.chatMessages, injection.scrollToBottom,
@@ -324,7 +324,6 @@ function makeInjection(opts) {
   function showPaymentFillConfirmation() { /* no-op */ }
   function loadHistoryList() { /* no-op */ }
   function showChatView() { /* no-op */ }
-  function startReconFromSidepanel() { /* no-op */ }
 
   // currentStatusMessage spy: if opts says non-null, provide a stub with
   // a tracked remove() and a querySelector that returns null (so loader
@@ -370,7 +369,6 @@ function makeInjection(opts) {
     showPaymentFillConfirmation: showPaymentFillConfirmation,
     loadHistoryList: loadHistoryList,
     showChatView: showChatView,
-    startReconFromSidepanel: startReconFromSidepanel,
     isHistoryViewActive: false,
     historySessionId: null,
     lastRenderedTerminalSessionId: null,

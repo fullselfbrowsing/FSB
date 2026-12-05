@@ -356,6 +356,7 @@
   //   always reflects the provider's current response.
   // ---------------------------------------------------------------------------
   async function discoverModels(provider, apiKey, opts) {
+    if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
     const options = opts || {};
     const timeoutMs = typeof options.timeoutMs === 'number' ? options.timeoutMs : 5000;
 

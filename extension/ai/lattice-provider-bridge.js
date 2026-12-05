@@ -105,6 +105,12 @@
    * @throws Error with .code in {'aborted','adapter_error','host_unreachable','invalid_provider','fetch_error'}
    */
   async function executeViaBridge(providerKey, config, requestBody, opts) {
+    // MCP-only builds have no built-in AI. The offscreen host stays up for
+    // session replay, so provider calls are refused here instead.
+    const platform = globalScope.FsbPlatform;
+    if (platform && platform.caps && platform.caps.builtInAI === false) {
+      throw platform.unavailable('built-in AI');
+    }
     opts = opts || {};
     const callerSignal = opts.signal;
     const mode = opts.mode || 'autopilot';

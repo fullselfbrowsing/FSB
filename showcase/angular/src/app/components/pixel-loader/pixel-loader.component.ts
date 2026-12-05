@@ -11,28 +11,19 @@ import {
   ViewChildren,
   inject,
 } from '@angular/core';
+import SEQUENCE from './pixel-sequence.json';
 
 type LoaderTheme = 'light' | 'dark';
 type DotShape = 'square' | 'rounded' | 'circle';
-type LetterPattern = readonly string[];
 type DirectionFn = (row: number, col: number) => number;
 
-const GRID_ROWS = 5;
-const GRID_COLS = 3;
+const LETTERS = SEQUENCE.letters;
+const GRID_ROWS = LETTERS[0].length;
+const GRID_COLS = LETTERS[0][0].length;
 const DOT_COUNT = GRID_ROWS * GRID_COLS;
 const BASE_SIZE = 60;
-const REVEAL_MS = 470;
-const HOLD_MS = 260;
-const EXIT_MS = 240;
-const BLANK_MS = 340;
+const { revealMs: REVEAL_MS, holdMs: HOLD_MS, exitMs: EXIT_MS, blankMs: BLANK_MS, stagger: FADE } = SEQUENCE;
 const LETTER_MS = REVEAL_MS + HOLD_MS + EXIT_MS + BLANK_MS;
-const FADE = 0.34;
-
-const LETTERS: readonly LetterPattern[] = [
-  ['###', '#..', '###', '#..', '#..'],
-  ['###', '#..', '###', '..#', '###'],
-  ['###', '#.#', '###', '#.#', '###'],
-];
 
 const DIRECTIONS: readonly DirectionFn[] = [
   (row) => row / (GRID_ROWS - 1),

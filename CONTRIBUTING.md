@@ -10,7 +10,23 @@ Small documentation corrections and focused fixes can be submitted directly as a
 
 ## Set Up Locally
 
-Follow the Local Development Setup section in the README. It covers prerequisites, installation, and how to run FSB during development.
+Load [`extension/` as an unpacked extension](extension/README.md#load-unpacked). To work on the server or run the repository checks, install dependencies from the repository root:
+
+```sh
+npm ci
+npm --prefix mcp ci
+npm --prefix showcase/server install
+npm --prefix showcase/angular ci
+npm --prefix mcp run build
+```
+
+[Showcase development](showcase/README.md#develop) covers the site and local serving. [MCP compatibility and releases](mcp/docs/releases.md) covers packaging and the independent version setters.
+
+### Documentation
+
+Keep install instructions in the two quick starts and client-specific settings in the [packaged client guide](mcp/docs/clients.md). Update the [documentation index](docs/README.md) when moving a topic.
+
+The two READMEs share the showcase’s [install clients](showcase/angular/src/app/pages/home/install-widget.json), [pixel animation](showcase/angular/src/app/components/pixel-loader/pixel-sequence.json), provider glyphs, and FSB wordmark. Run `node scripts/build-readme-art.mjs` after changing those sources, the site palette, or benchmark data. It updates the SVGs, copyable client menus, score badge, and results table. Run `node scripts/build-benchmark-assets.mjs` to refresh the leaderboard chart. The screenshot gallery links its 760-pixel WebP previews to the original extension PNGs.
 
 ## Before Opening a Pull Request
 
@@ -25,6 +41,10 @@ npm run test:mcp-smoke
 ```
 
 4. Link the related Issue and describe what you tested in the pull request.
+
+## Design Changes
+
+Anything people see follows [DESIGN.md](DESIGN.md) and the design system in [design-system/](design-system/README.md): the palettes, tokens, type, motion, icons and copy rules, plus one page per surface. Run `npm run test:design` (part of `npm test`) before opening a pull request that changes a stylesheet, a token or the design docs. If a change alters a rule that several surfaces follow, update the matching page and add a decision record in `design-system/decisions/`.
 
 ## Security
 

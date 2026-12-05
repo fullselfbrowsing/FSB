@@ -1,0 +1,33 @@
+<span class="fsbx" aria-hidden="true" [attr.translate]="'no'">
+  <span class="fsbx-word fsbx-wf">
+    <span class="fsbx-cap fsbx-cf">
+      <span class="fsbx-t">{{ words[0].initial }}</span>
+      <span class="fsbx-m fsb-row"><span class="fsb-f"></span></span>
+    </span>
+    <span class="fsbx-tail"><span class="fsbx-in">@for (letter of words[0].tail; track $index) {<span class="fsbx-l" [style.--j]="$index">{{ letter }}</span>}</span></span>
+  </span>
+  <span class="fsbx-word fsbx-ws">
+    <span class="fsbx-cap fsbx-cs">
+      <span class="fsbx-t">{{ words[1].initial }}</span>
+      <span class="fsbx-m fsb-row"><span class="fsb-s"></span></span>
+    </span>
+    <span class="fsbx-tail"><span class="fsbx-in">@for (letter of words[1].tail; track $index) {<span class="fsbx-l" [class.fsbx-g]="isGradient(words[1], $index)" [style.--j]="$index">{{ letter }}</span>}</span></span>
+  </span>
+  <span class="fsbx-word fsbx-wb">
+    <span class="fsbx-cap fsbx-cb">
+      <span class="fsbx-t">{{ words[2].initial }}</span>
+      <span class="fsbx-m fsb-row"><svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z" class="fsbx-bp" pathLength="1"></path></svg></span>
+    </span>
+    <span class="fsbx-tail"><span class="fsbx-in">@for (letter of words[2].tail; track $index) {<span class="fsbx-l" [style.--j]="$index">{{ letter }}</span>}</span></span>
+  </span>
+</span>
+<!-- The whole mark, never shown: the folded B lands where this one's B sits. -->
+<span class="fsb-mark fsbx-ref" aria-hidden="true">
+  <span class="fsb-row">
+    <span class="fsb-f"></span>
+    <span class="fsb-s"></span>
+    <svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true">
+      <path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path>
+    </svg>
+  </span>
+</span>

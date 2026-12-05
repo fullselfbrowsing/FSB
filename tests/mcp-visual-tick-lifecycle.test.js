@@ -175,6 +175,7 @@ async function caseA() {
   const after = Date.now();
 
   check(result && result.ok === true && result.action === 'created', 'A.1 recordVisualSessionTick returned ok=true action=created');
+  check(result.alarmArmed === true, 'a new recording can rely on the expiry alarm');
   const stored = await chromeMock.storage.session.get(['mcpVisualSession:42']);
   const entry = stored['mcpVisualSession:42'];
   check(entry && entry.tabId === 42, 'A.2 entry persisted under mcpVisualSession:42');
@@ -193,6 +194,11 @@ async function caseA() {
   check(capturedStatusBroadcasts.length === 1, 'A.11 sendSessionStatus broadcast fired once');
   check(capturedStatusBroadcasts[0] && capturedStatusBroadcasts[0].tabId === 42, 'A.12 broadcast went to tabId 42');
   check(capturedStatusBroadcasts[0] && capturedStatusBroadcasts[0].statusData && capturedStatusBroadcasts[0].statusData.clientLabel === 'Claude', 'A.13 broadcast carries clientLabel=Claude');
+  // The status pill shows the agent id on hover, for when two agents share a client.
+  check(capturedStatusBroadcasts[0] && capturedStatusBroadcasts[0].statusData && capturedStatusBroadcasts[0].statusData.agentId === 'agent_abc', 'A.14 broadcast carries the caller agentId for the pill hover row');
+  chromeMock.alarms.create = async () => { throw new Error('alarm unavailable'); };
+  const refreshed = await lc.recordVisualSessionTick(42, 'agent_abc', { visualReason: 'Next step', client: 'Claude' });
+  check(refreshed.ok === true && refreshed.alarmArmed === false, 'a stored visual tick reports a missing capture expiry');
 }
 
 async function caseB() {

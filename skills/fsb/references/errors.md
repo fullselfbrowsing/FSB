@@ -1,0 +1,61 @@
+# Diagnose a failed call
+
+Read Detected, Why and Next action together. The label describes a layer; Why can
+contain the underlying code and site-specific detail. An MCP input validation error
+(-32602) happens before dispatch. Check required fields, JSON types and spelling;
+`switch_tab` needs `tabId`, and manual actions need `visual_reason` and `client`.
+
+## When execution is uncertain
+
+**Action outcome unknown** with mayHaveExecuted true means FSB dispatched the action.
+Wait if it may still be running. Read the same owned tab for a receipt, status or
+changed value. For an unresponsive page, recover the tab with `navigate` or `close_tab`
+first, then inspect the site's state. A missing receipt on a stalled page is inconclusive.
+Repeat an irreversible action only after establishing it did not happen. If the evidence
+is ambiguous, report that to the user and leave the action pending.
+
+| Detected | Meaning and next action |
+|---|---|
+| Package / version parity | Package metadata and runtime disagree. Reinstall the MCP package or rebuild it. |
+| Configuration | If the Autopilot model is missing, configure it only on builds with built-in Autopilot. MCP-only Chrome uses the calling client's model for browser tasks. |
+| Bridge ownership | The local bridge has no usable owner. Check doctor and status for the owner and relay. |
+| Bridge authorization | Check the browser's extension ID and its pairing. See [Setup](setup.md). |
+| Extension attachment | Open the intended browser profile with FSB enabled and wait for attachment. |
+| Healthy | Doctor found the connection ready. Continue with a read on an owned tab. |
+| Browser window | Open a normal window in the connected profile. |
+| Content script availability | Move to an injectable page or reload the owned tab and wait for readiness. |
+| Page responsiveness | PAGE_UNRESPONSIVE means reads have hit their deadline. Check for dialogs, foreground the tab or recover it through navigation. |
+| Action response deadline | ACTION_RESPONSE_TIMEOUT means work may still be running. Inspect its effect before retrying. |
+| Action outcome unknown | Verify the actual state using the protocol above. |
+| Tool routing | The direct route is unavailable. Read the recovery hint. For "No current window", open a normal window. |
+| Agent scope | Supply an owned tab, disambiguate multiple tabs, or use foreground input as directed. For an agent cap, release an idle session. |
+| Tab ownership | Choose an owned tab in the session's normal window. |
+| Browser choice | Inspect `list_browsers` and choose the requested profile. See [Browser routing](multi-agent-contract.md). |
+| Restricted page | Browser and extension pages block injection. Open a normal HTTP(S) site. |
+| Page navigation | This can describe an unreachable URL, stale selector, CSP denial, download or active-tab close refusal. Read Why before choosing a recovery. |
+| Visual session contract | Fix the client label or missing reason. Omit stale tokens. If autopilot owns the surface, wait for it or cancel your own task when appropriate. |
+| Session lookup | Get a fresh ID from `list_sessions` or check the running task. |
+| Settings | Read the setting with only its key and inspect its type and allowed values. |
+| FSB vault | Follow the on-page prompt or the code in [Vault errors](vault-boundary.md). A declined fill ends that attempt. |
+| FSB vault fill refused | Verify the origin and HTTPS, and check if a vault sheet or protected field is involved. Never provide secrets via typing. |
+| Several saved logins match this site | Pick a candidate by metadata and pass its ID. Ask which one if the candidates are indistinguishable. |
+
+## Codes in Why or the returned result
+
+- INVALID_SCREENSHOT_ARGUMENTS or SCREENSHOT_REGION_OUT_OF_BOUNDS: check mode and
+  CSS-pixel bounds. For a section, use element mode. SCREENSHOT_TARGET_NOT_FOUND:
+  refresh its selector. SCREENSHOT_TOO_LARGE: narrow the region. SCREENSHOT_DEBUGGER_BUSY:
+  resolve the debugger conflict. SCREENSHOT_CAPTURE_FAILED: inspect the target and
+  foreground it before a fresh capture.
+- RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING or RECIPE_EXPIRED: continue with
+  the site's UI. RECIPE_CONSENT_REQUIRED and RECIPE_CONSENT_MUTATING_REQUIRED: check
+  origin and consent. Respect any denial. See [Capabilities](capabilities-and-watchers.md).
+- SETTING_UNKNOWN_KEY: list the keys. SETTING_VALUE_INVALID: read the allowed values.
+  SETTING_PROTECTED_KEY: leave it to the extension. SETTING_PROVIDER_NOT_READY: check
+  the selected provider before changing its model.
+- TRIGGER_SELECTOR_INVALID or TRIGGER_READ_FAILED: inspect the selector and live value.
+  TRIGGER_CONDITION_INVALID: fix the condition. TRIGGER_TAB_WATCH_CONFLICT: inspect the
+  existing watcher. TRIGGER_CAP_REACHED: retire finished work before arming more.
+  REFRESH_POLL_INTERVAL_TOO_LOW: lengthen the interval. TRIGGER_NOT_FOUND: list watchers.
+- `vault_locked`, `vault_sheet_open`, `credential_not_provided` and `payment_not_approved`
+  have distinct recovery paths in the [vault reference](vault-boundary.md).

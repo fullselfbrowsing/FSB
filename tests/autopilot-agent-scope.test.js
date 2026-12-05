@@ -48,8 +48,11 @@ function installHarness() {
     }
   };
   globalThis.activeSessions = new Map([
-    ['session_a', { agentId: 'agent_a', tabId: 2, task: 'A task', startTime: 10, iterationCount: 2, maxIterations: 8, actionHistory: [1] }],
-    ['session_b', { agentId: 'agent_b', tabId: 3, task: 'B task', startTime: 20, iterationCount: 4, maxIterations: 9, actionHistory: [1, 2] }]
+    ['completed_a', { agentId: 'agent_a', tabId: 2, status: 'completed' }],
+    ['idle_b', { agentId: 'agent_b', tabId: 3, status: 'idle' }],
+    ['closing_b', { agentId: 'agent_b', tabId: 3, status: 'running', isTerminating: true }],
+    ['session_a', { agentId: 'agent_a', tabId: 2, status: 'running', task: 'A task', startTime: 10, iterationCount: 2, maxIterations: 8, actionHistory: [1] }],
+    ['session_b', { agentId: 'agent_b', tabId: 3, status: 'running', task: 'B task', startTime: 20, iterationCount: 4, maxIterations: 9, actionHistory: [1, 2] }]
   ]);
   globalThis.handleStartAutomation = (request, sender, respond) => {
     calls.starts.push({ request, sender });
@@ -158,6 +161,15 @@ async function testStopCannotCrossAgentBoundary() {
     assert.strictEqual(denied.success, false);
     assert.strictEqual(denied.code, 'TAB_NOT_OWNED');
     assert.strictEqual(harness.calls.stops.length, 1, 'cross-agent stop has no side effect');
+
+    const completed = await dispatchMcpMessageRoute({
+      type: 'mcp:stop-automation',
+      payload: { agentId: 'agent_a', sessionId: 'completed_a' },
+      client: harness.client
+    });
+    assert.strictEqual(completed.errorCode, 'session_not_found');
+    assert.strictEqual(harness.calls.stops.length, 1, 'an explicitly named finished task cannot stop another task');
+    assert.strictEqual(globalThis.activeSessions.get('completed_a').status, 'completed');
   } finally {
     harness.restore();
   }

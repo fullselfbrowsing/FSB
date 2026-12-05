@@ -204,7 +204,6 @@ function showLoginPrompt() { /* no-op */ }
 function showPaymentFillConfirmation() { /* no-op */ }
 function loadHistoryList() { /* no-op */ }
 function showChatView() { /* no-op */ }
-function startReconFromSidepanel() { /* no-op */ }
 
 // Mock chrome.* APIs.
 var chromeMock = {
@@ -243,7 +242,7 @@ function dispatchMessage(request) {
     '_persistMessageToConversation', '_renderCompletionDomOnly',
     'completeStatusMessage', 'addMessage', 'addCompletionMessage', 'addActionMessage',
     'updateStatusMessage', 'showLoginPrompt', 'showPaymentFillConfirmation', 'spLine',
-    'loadHistoryList', 'showChatView', 'startReconFromSidepanel',
+    'loadHistoryList', 'showChatView',
     // Misc flags referenced by the handler.
     'isHistoryViewActive', 'historySessionId', 'lastRenderedTerminalSessionId',
     'showSidepanelProgressEnabled',
@@ -261,7 +260,7 @@ function dispatchMessage(request) {
     completeStatusMessage, addMessage, addCompletionMessage, addActionMessage,
     updateStatusMessage, showLoginPrompt, showPaymentFillConfirmation,
     function (english, subs) { return english.replace('$NUMBER$', () => String(subs.number)); },
-    loadHistoryList, showChatView, startReconFromSidepanel,
+    loadHistoryList, showChatView,
     /* isHistoryViewActive */ false, /* historySessionId */ null, /* lastRenderedTerminalSessionId */ null,
     /* showSidepanelProgressEnabled */ true
   );

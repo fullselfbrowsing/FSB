@@ -80,39 +80,6 @@ assert(/white-space\s*:\s*nowrap\s*;/.test(memoryTextRule)
   && /text-overflow\s*:\s*ellipsis\s*;/.test(memoryTextRule),
   'memory title and metadata truncate on one line');
 
-const explorerOptionRule = getCssRule('.explorer-option');
-assert(/grid-template-columns\s*:\s*max-content\s+7\.5rem\s*;/.test(explorerOptionRule),
-  'desktop reconnaissance options reserve stable label and select columns');
-assert(/flex\s*:\s*0\s+0\s+auto\s*;/.test(explorerOptionRule),
-  'reconnaissance options do not shrink into one another');
-
-const explorerLabelRule = getCssRule('.explorer-option > span');
-assert(/white-space\s*:\s*nowrap\s*;/.test(explorerLabelRule),
-  'reconnaissance option labels stay on one line');
-
-const explorerSelectRule = getCssRule('.explorer-option .form-select.small');
-assert(/width\s*:\s*7\.5rem\s*;/.test(explorerSelectRule)
-  && /min-width\s*:\s*7\.5rem\s*;/.test(explorerSelectRule),
-  'reconnaissance selects override the shared wide small-select minimum');
-
-const explorerStylesStart = css.indexOf('Site Explorer Styles');
-const explorerResponsiveStart = css.indexOf('@media (max-width: 768px)', explorerStylesStart);
-const explorerResponsiveEnd = css.indexOf('/* ==========================================', explorerResponsiveStart);
-const explorerResponsiveCss = css.slice(explorerResponsiveStart, explorerResponsiveEnd);
-assert(explorerStylesStart >= 0 && explorerResponsiveStart > explorerStylesStart
-  && explorerResponsiveEnd > explorerResponsiveStart,
-  'reconnaissance responsive stylesheet block exists');
-
-const responsiveExplorerRowRule = getCssRule('.explorer-options-row', explorerResponsiveCss);
-assert(/flex-direction\s*:\s*column\s*;/.test(responsiveExplorerRowRule)
-  && /align-items\s*:\s*stretch\s*;/.test(responsiveExplorerRowRule),
-  'narrow reconnaissance options stack as full-width rows');
-
-const responsiveExplorerOptionRule = getCssRule('.explorer-option', explorerResponsiveCss);
-assert(/grid-template-columns\s*:\s*minmax\(0,\s*1fr\)\s+7\.5rem\s*;/.test(responsiveExplorerOptionRule)
-  && /width\s*:\s*100%\s*;/.test(responsiveExplorerOptionRule),
-  'narrow reconnaissance labels and selects remain aligned');
-
 const printStart = css.indexOf('@media print');
 const printEnd = css.indexOf('/* ==========================================', printStart);
 const printCss = css.slice(printStart, printEnd);
