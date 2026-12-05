@@ -5739,5 +5739,20 @@
   },
   "pill_position_error": {
     "message": "Posisi indikator tidak dapat disimpan. Coba lagi."
+  },
+  "panel_3843971dcf": {
+    "message": "ID"
+  },
+  "panel_3a2860ece5": {
+    "message": "Kata"
+  },
+  "panel_5164b24512": {
+    "message": "Tanggal lahir"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "Kolom"
+  },
+  "panel_892fbc4ebe": {
+    "message": "Tampilkan jawaban"
   }
 }

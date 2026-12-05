@@ -494,8 +494,11 @@ async function checkMoreFields(page) {
   check(!page.visible('credentialModal') && !page.holds('4321') && !page.holds('Hill Road'), 'and the form leaves no secret on the page');
   const row = Array.from(rows(page, 'credentialsList')).find((node) => node.textContent.includes('bank.example'));
   const links = Array.from(row.querySelectorAll('.vault-link')).map((node) => node.textContent);
-  check(row.textContent.includes('PIN') && row.textContent.includes('Security question')
-      && JSON.stringify(links) === '["Show PIN","Show First school?"]', 'its row has a chip per kind of field and Show for each secret one');
+  const chipWords = Array.from(row.querySelectorAll('.vault-chip')).map((node) => node.textContent);
+  const answerLink = row.querySelector('.vault-extra-shows').querySelectorAll('.vault-link')[1];
+  check(chipWords.includes('PIN') && chipWords.includes('Answer') && JSON.stringify(links) === '["Show PIN","Show answer"]'
+      && answerLink.title === 'First school?' && answerLink.parentNode.parentNode === row && row.classList.contains('has-extras'),
+  'its row has a short chip per kind of field, and Show for each secret one on a line of its own; an answer names its question in the tooltip');
 
   await page.click(row.querySelector('.credential-card-actions').querySelectorAll('button')[1]);
   const edited = extraRows();

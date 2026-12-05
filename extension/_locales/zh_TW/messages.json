@@ -5739,5 +5739,20 @@
   },
   "pill_position_error": {
     "message": "無法儲存狀態列位置，請再試一次。"
+  },
+  "panel_3843971dcf": {
+    "message": "編號"
+  },
+  "panel_3a2860ece5": {
+    "message": "記憶詞"
+  },
+  "panel_5164b24512": {
+    "message": "出生日期"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "欄位"
+  },
+  "panel_892fbc4ebe": {
+    "message": "顯示答案"
   }
 }

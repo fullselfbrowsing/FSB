@@ -5739,5 +5739,20 @@
   },
   "pill_position_error": {
     "message": "위치를 저장하지 못했습니다. 다시 시도하세요."
+  },
+  "panel_3843971dcf": {
+    "message": "번호"
+  },
+  "panel_3a2860ece5": {
+    "message": "단어"
+  },
+  "panel_5164b24512": {
+    "message": "생년월일"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "항목"
+  },
+  "panel_892fbc4ebe": {
+    "message": "답변 표시"
   }
 }

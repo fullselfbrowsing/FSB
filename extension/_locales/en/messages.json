@@ -5739,5 +5739,20 @@
   },
   "pill_position_error": {
     "message": "Could not save the pill position. Try again."
+  },
+  "panel_3843971dcf": {
+    "message": "ID"
+  },
+  "panel_3a2860ece5": {
+    "message": "Word"
+  },
+  "panel_5164b24512": {
+    "message": "Birth date"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "Field"
+  },
+  "panel_892fbc4ebe": {
+    "message": "Show answer"
   }
 }

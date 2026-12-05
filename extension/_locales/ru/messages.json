@@ -5739,5 +5739,20 @@
   },
   "pill_position_error": {
     "message": "Не удалось сохранить положение индикатора. Попробуйте ещё раз."
+  },
+  "panel_3843971dcf": {
+    "message": "Номер"
+  },
+  "panel_3a2860ece5": {
+    "message": "Слово"
+  },
+  "panel_5164b24512": {
+    "message": "Дата рождения"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "Поле"
+  },
+  "panel_892fbc4ebe": {
+    "message": "Показать ответ"
   }
 }

@@ -5739,5 +5739,20 @@
   },
   "pill_position_error": {
     "message": "Die Position konnte nicht gespeichert werden. Versuche es erneut."
+  },
+  "panel_3843971dcf": {
+    "message": "Kennung"
+  },
+  "panel_3a2860ece5": {
+    "message": "Merkwort"
+  },
+  "panel_5164b24512": {
+    "message": "Geburtsdatum"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "Feld"
+  },
+  "panel_892fbc4ebe": {
+    "message": "Antwort anzeigen"
   }
 }

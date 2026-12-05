@@ -5739,5 +5739,20 @@
   },
   "pill_position_error": {
     "message": "无法保存状态条位置，请重试。"
+  },
+  "panel_3843971dcf": {
+    "message": "编号"
+  },
+  "panel_3a2860ece5": {
+    "message": "记忆词"
+  },
+  "panel_5164b24512": {
+    "message": "出生日期"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "字段"
+  },
+  "panel_892fbc4ebe": {
+    "message": "显示答案"
   }
 }

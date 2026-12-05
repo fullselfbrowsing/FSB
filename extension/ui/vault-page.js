@@ -222,6 +222,11 @@
     reservedName: "This name is kept for KeePass's own fields",
     tooManyFields: 'A login holds up to 20 more fields',
     badBirthdate: 'Enter the date of birth',
+    chipIdentifier: 'ID',
+    chipMemorable: 'Word',
+    chipBirthdate: 'Birth date',
+    chipOther: 'Field',
+    showAnswer: 'Show answer',
   });
 
   // A login's more fields: the copy for each role, which roles are secret
@@ -231,10 +236,15 @@
     pin: 'rolePin', identifier: 'roleIdentifier', memorable: 'roleMemorable', answer: 'roleAnswer',
     birthdate: 'roleBirthdate', postcode: 'rolePostcode', other: 'roleOther',
   });
+  // A login row's chips: one short word for each kind of more field.
+  const CHIP_COPY = Object.freeze({
+    pin: 'rolePin', identifier: 'chipIdentifier', memorable: 'chipMemorable', answer: 'answer',
+    birthdate: 'chipBirthdate', postcode: 'rolePostcode', other: 'chipOther',
+  });
   const SECRET_ROLES = Object.freeze(['pin', 'memorable', 'answer']);
   const DEFAULT_SECRET_ROLES = Object.freeze(['pin', 'memorable', 'answer', 'birthdate', 'postcode']);
   const MAX_EXTRA_FIELDS = 20;
-  const MAX_SHOWN_NAME = 40;
+  const MAX_SHOWN_NAME = 24;
 
   // How long Show keeps a value on the page.
   const SHOW_MS = 10000;
@@ -1113,20 +1123,6 @@
       scope.textContent = sites.join(', ');
       info.appendChild(scope);
     }
-    // Show, one secret more field at a time, after the PIN.
-    const secrets = (Array.isArray(login.extraFields) ? login.extraFields : []).filter((field) => field.secret && typeof field.name === 'string');
-    if (secrets.length) {
-      const shows = make('div', 'vault-extra-shows');
-      secrets.slice(0, MAX_EXTRA_FIELDS).forEach((field) => {
-        const button = make('button', 'vault-link');
-        button.type = 'button';
-        const name = field.name.length > MAX_SHOWN_NAME ? field.name.slice(0, MAX_SHOWN_NAME - 1) + '\u2026' : field.name;
-        say(button, COPY.showField, { name });
-        button.addEventListener('click', () => revealEntry('login', login.id, 'field', button, field.name));
-        shows.appendChild(button);
-      });
-      info.appendChild(shows);
-    }
     secretSlot(info, login.id);
     row.appendChild(info);
     const chips = make('div', 'vault-chips');
@@ -1137,7 +1133,7 @@
     const extras = Array.isArray(login.extraFields) ? login.extraFields : [];
     const roles = [];
     extras.forEach((field) => { if (ROLE_COPY[field.role] && roles.indexOf(field.role) < 0) roles.push(field.role); });
-    roles.forEach((role) => chip(chips, COPY[ROLE_COPY[role]], undefined, 'acc'));
+    roles.forEach((role) => chip(chips, COPY[CHIP_COPY[role]], undefined, 'acc'));
     if (sites.some((site) => /^http:\/\//i.test(site))) plainChip(chips, 'http');
     if (login.hiddenFromAgents) chip(chips, COPY.hiddenFromAgents, undefined, 'warn');
     if (login.group) plainChip(chips, login.group);
@@ -1147,7 +1143,34 @@
     actionButton(actions, 'fa-pen', COPY.edit, (button) => openLoginModal(login.id, button));
     actionButton(actions, 'fa-trash', COPY.remove, (button) => deleteEntry('login', login, button), 'delete');
     row.appendChild(actions);
+    showLinks(row, login);
     return row;
+  }
+
+  // Show for each secret more field, one at a time after the PIN, on a line
+  // of its own under the row. An answer reads "Show answer", with its
+  // question in the tooltip; a long name is cut short.
+  function showLinks(row, login) {
+    const secrets = (Array.isArray(login.extraFields) ? login.extraFields : []).filter((field) => field.secret && typeof field.name === 'string');
+    if (!secrets.length) return;
+    row.classList.add('has-extras');
+    const shows = make('div', 'vault-extra-shows');
+    secrets.slice(0, MAX_EXTRA_FIELDS).forEach((field) => {
+      const button = make('button', 'vault-link');
+      button.type = 'button';
+      if (field.role === 'answer') {
+        say(button, COPY.showAnswer);
+        button.title = field.name;
+        button.setAttribute('aria-label', fsbUiLine(COPY.showField, { name: field.name }));
+      } else {
+        const name = field.name.length > MAX_SHOWN_NAME ? field.name.slice(0, MAX_SHOWN_NAME - 1) + '\u2026' : field.name;
+        say(button, COPY.showField, { name });
+        if (name !== field.name) button.title = field.name;
+      }
+      button.addEventListener('click', () => revealEntry('login', login.id, 'field', button, field.name));
+      shows.appendChild(button);
+    });
+    row.appendChild(shows);
   }
 
   function cardRow(card) {

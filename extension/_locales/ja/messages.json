@@ -5739,5 +5739,20 @@
   },
   "pill_position_error": {
     "message": "位置を保存できませんでした。もう一度お試しください。"
+  },
+  "panel_3843971dcf": {
+    "message": "番号"
+  },
+  "panel_3a2860ece5": {
+    "message": "合言葉"
+  },
+  "panel_5164b24512": {
+    "message": "生年月日"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "項目"
+  },
+  "panel_892fbc4ebe": {
+    "message": "答えを表示"
   }
 }

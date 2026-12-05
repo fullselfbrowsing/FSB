@@ -3264,7 +3264,12 @@ textarea.form-input {
 .vault-extra-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .vault-extra-kind { font-weight: 600; font-size: 0.85rem; color: var(--text-primary); }
 .vault-extra-field > label:not(.credential-checkbox) { font-size: 0.8125rem; color: var(--text-secondary); }
-.vault-extra-shows { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
+.vault-extra-field > .credential-checkbox { display: flex; margin: 0; font-weight: 500; }
+/* A login row with secret more fields: its Show links take a line of their
+   own, lined up under the title (past the 40px icon and the row's gap). */
+.credential-card.has-extras { flex-wrap: wrap; row-gap: 0; }
+.vault-extra-shows { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 var(--space-md); padding-left: calc(40px + var(--space-md)); }
+.vault-extra-shows .vault-link { padding: 0; }
 .vault-error { margin: 0; font-size: 0.875rem; font-weight: 500; color: var(--error-color); }
 .vault-notice { display: flex; align-items: center; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; padding: var(--space-md); border-radius: var(--radius-md); background: color-mix(in srgb, var(--fsb-warning) 8%, transparent); border: 1px solid color-mix(in srgb, var(--fsb-warning) 18%, transparent); }
 .vault-notice p { margin: 0; color: var(--text-secondary); line-height: 1.5; }

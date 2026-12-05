@@ -5739,5 +5739,20 @@
   },
   "pill_position_error": {
     "message": "No se pudo guardar la posición del indicador. Inténtalo de nuevo."
+  },
+  "panel_3843971dcf": {
+    "message": "N.º"
+  },
+  "panel_3a2860ece5": {
+    "message": "Palabra"
+  },
+  "panel_5164b24512": {
+    "message": "Fecha de nacimiento"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "Campo"
+  },
+  "panel_892fbc4ebe": {
+    "message": "Mostrar respuesta"
   }
 }
