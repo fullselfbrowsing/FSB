@@ -12560,7 +12560,7 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
       </trans-unit>
       <trans-unit id="releaseNotes.v0999.151.languages" datatype="html">
         <source>Brazilian Portuguese and Indonesian are now available in the Chrome extension and on this site.</source>
-        <target state="translated">Agora você pode usar a extensão do Chrome e este site em Português (Brasil) e Bahasa Indonesia.</target>
+        <target state="translated">O português do Brasil e o indonésio agora estão disponíveis na extensão do Chrome e neste site.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
           <context context-type="linenumber">515,517</context>
