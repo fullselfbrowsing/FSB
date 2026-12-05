@@ -851,16 +851,6 @@
       "reason": "literal path, selector, or sample address"
     },
     {
-      "id": "releaseNotes.v091.003.toolClick",
-      "sourceSha256": "40ef4bb56c5bac17ab00acc2dfb7acae3de0e2dc0d9739bf330e99d6106afd52",
-      "reason": "code identifier or wire token"
-    },
-    {
-      "id": "releaseNotes.v091.004.selectorBtn",
-      "sourceSha256": "9c3f95ba5ac8d5d2af781d9015a60f4c6711452131fdf59254314c2c7ae4825d",
-      "reason": "code identifier or wire token"
-    },
-    {
       "id": "releaseNotes.v091.009.checkout",
       "sourceSha256": "49e25fe950c5a900d518b75eccad0347cce6da462b3ca69db6fe33180fa7fa35",
       "reason": "literal path, selector, or sample address"

@@ -22,7 +22,7 @@ import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
-
+import { SectionNavigation } from '../../core/section-navigation';
 type PackageManager = 'pnpm' | 'npm';
 type CopyTarget = 'resolve' | 'cli';
 type LatticeSection = 'install' | 'capabilities' | 'quickstart' | 'modules' | 'providers' | 'audit' | 'cli';
@@ -261,8 +261,7 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
         break;
       }
     }
-    this.activeSection = current;
-    this.syncActiveLink(current);
+    this.setActiveSection(current);
   }
 
   private refreshScrollSpyTargets(): boolean {
@@ -271,7 +270,7 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.sections = Array.from(root.querySelectorAll<HTMLElement>('section[id]'))
       .filter((section): section is HTMLElement => this.isLatticeSection(section.id));
-    this.subnavLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.lat-subnav a[href^="#"]'));
+    this.subnavLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.lat-subnav a'));
     return this.sections.length > 0;
   }
 
@@ -327,9 +326,19 @@ export class LatticePageComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  private syncActiveLink(section: LatticeSection): void {
+  readonly sectionNav = new SectionNavigation(
+    () => this.pageRoot?.nativeElement,
+    (id): id is LatticeSection => this.isLatticeSection(id),
+    (section) => {
+      this.refreshScrollSpyTargets();
+      this.setActiveSection(section);
+    },
+  );
+
+  private setActiveSection(section: LatticeSection): void {
+    this.activeSection = section;
     for (const link of this.subnavLinks) {
-      const active = link.getAttribute('href') === `#${section}`;
+      const active = link.hash === `#${section}`;
       link.classList.toggle('on', active);
       if (active) {
         link.setAttribute('aria-current', 'true');

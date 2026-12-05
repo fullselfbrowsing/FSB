@@ -19294,22 +19294,6 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">3804,3808</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="releaseNotes.v091.003.toolClick" datatype="html">
-        <source>{&quot;tool&quot;:&quot;click&quot;,</source>
-        <target state="translated">{&quot;tool&quot;:&quot;click&quot;,</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
-          <context context-type="linenumber">3812,3813</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="releaseNotes.v091.004.selectorBtn" datatype="html">
-        <source> &quot;selector&quot;:&quot;#btn&quot;}</source>
-        <target state="translated">&quot;selector&quot;:&quot;#btn&quot;}</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/release-notes/release-notes-page.component.html</context>
-          <context context-type="linenumber">3813,3815</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="releaseNotes.v091.005.clickE" datatype="html">
         <source>click e7</source>
         <target state="translated">clic e7</target>

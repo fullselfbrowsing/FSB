@@ -20,7 +20,7 @@ import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { LanguagePickerComponent } from '../../layout/language-picker/language-picker.component';
-
+import { SectionNavigation } from '../../core/section-navigation';
 type PhantomSection = 'overview' | 'problem' | 'whydom' | 'architecture' | 'features' | 'security' | 'quickstart' | 'docs';
 type QuickstartTab = 'capture' | 'viewer' | 'relay';
 type CopyTarget = 'install' | 'code';
@@ -30,7 +30,7 @@ const OG_IMAGE = `${HOST}/assets/fsb_logo_dark.png`;
 const OG_IMAGE_ALT = $localize`:@@phantomStream.og.imageAlt:FSB Full Self-Browsing logo`;
 const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
 const COPY_RESET_MS = 1600;
-const SCROLL_SPY_OFFSET = 360;
+const SCROLL_SPY_OFFSET = 90;
 const INSTALL_COMMAND = 'npm install @full-self-browsing/phantom-stream';
 
 function escapeCodeHtml(value: string): string {
@@ -336,8 +336,7 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
       current = this.sections[this.sections.length - 1].id as PhantomSection;
     }
 
-    this.activeSection = current;
-    this.syncActiveLinks(current);
+    this.setActiveSection(current);
   }
 
   private refreshScrollSpyTargets(): boolean {
@@ -346,7 +345,7 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
 
     this.sections = Array.from(root.querySelectorAll<HTMLElement>('section[id]'))
       .filter((section): section is HTMLElement => this.isPhantomSection(section.id));
-    this.navLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.ps-side-link[href^="#"], .ps-toc a[href^="#"]'));
+    this.navLinks = Array.from(root.querySelectorAll<HTMLAnchorElement>('.ps-side-link, .ps-toc a'));
     return this.sections.length > 0;
   }
 
@@ -403,9 +402,19 @@ export class PhantomStreamPageComponent implements OnInit, AfterViewInit, OnDest
     });
   }
 
-  private syncActiveLinks(section: PhantomSection): void {
+  readonly sectionNav = new SectionNavigation(
+    () => this.pageRoot?.nativeElement,
+    (id): id is PhantomSection => this.isPhantomSection(id),
+    (section) => {
+      this.refreshScrollSpyTargets();
+      this.setActiveSection(section);
+    },
+  );
+
+  private setActiveSection(section: PhantomSection): void {
+    this.activeSection = section;
     for (const link of this.navLinks) {
-      const active = link.getAttribute('href') === `#${section}`;
+      const active = link.hash === `#${section}`;
       link.classList.toggle('on', active);
       if (active) {
         link.setAttribute('aria-current', 'true');

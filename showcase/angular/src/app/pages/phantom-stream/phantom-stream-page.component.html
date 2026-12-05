@@ -77,7 +77,7 @@
       </div>
       <!-- Mobile-only scroll cue: hidden on desktop via component styles; text-free
            and aria-hidden so it adds no i18n surface (messages.xlf must not change). -->
-      <a href="#overview" class="ps-scroll-cue" aria-hidden="true" tabindex="-1">
+      <a href="phantom-stream#overview" (click)="sectionNav.jump($event, 'overview')" class="ps-scroll-cue" aria-hidden="true" tabindex="-1">
         <span class="ps-cue-chevron"></span>
       </a>
     </div>
@@ -87,20 +87,20 @@
     <aside class="ps-side">
       <div class="ps-side-group">
         <div class="ps-side-label" i18n="@@phantomStream.side.overview">Overview</div>
-        <a href="#overview" class="ps-side-link" [class.on]="activeSection === 'overview'" i18n="@@phantomStream.side.introduction">Introduction</a>
-        <a href="#problem" class="ps-side-link" [class.on]="activeSection === 'problem'" i18n="@@phantomStream.side.problem">The problem</a>
-        <a href="#whydom" class="ps-side-link" [class.on]="activeSection === 'whydom'" i18n="@@phantomStream.side.whyDom">Why <span [attr.translate]="'no'">DOM</span> streaming</a>
+        <a href="phantom-stream#overview" (click)="sectionNav.jump($event, 'overview')" class="ps-side-link" [class.on]="activeSection === 'overview'" i18n="@@phantomStream.side.introduction">Introduction</a>
+        <a href="phantom-stream#problem" (click)="sectionNav.jump($event, 'problem')" class="ps-side-link" [class.on]="activeSection === 'problem'" i18n="@@phantomStream.side.problem">The problem</a>
+        <a href="phantom-stream#whydom" (click)="sectionNav.jump($event, 'whydom')" class="ps-side-link" [class.on]="activeSection === 'whydom'" i18n="@@phantomStream.side.whyDom">Why <span [attr.translate]="'no'">DOM</span> streaming</a>
       </div>
       <div class="ps-side-group">
         <div class="ps-side-label" i18n="@@phantomStream.side.how">How it works</div>
-        <a href="#architecture" class="ps-side-link" [class.on]="activeSection === 'architecture'" i18n="@@phantomStream.side.architecture">Architecture</a>
-        <a href="#features" class="ps-side-link" [class.on]="activeSection === 'features'" i18n="@@phantomStream.side.features">Features</a>
-        <a href="#security" class="ps-side-link" [class.on]="activeSection === 'security'" i18n="@@phantomStream.side.security">Security model</a>
+        <a href="phantom-stream#architecture" (click)="sectionNav.jump($event, 'architecture')" class="ps-side-link" [class.on]="activeSection === 'architecture'" i18n="@@phantomStream.side.architecture">Architecture</a>
+        <a href="phantom-stream#features" (click)="sectionNav.jump($event, 'features')" class="ps-side-link" [class.on]="activeSection === 'features'" i18n="@@phantomStream.side.features">Features</a>
+        <a href="phantom-stream#security" (click)="sectionNav.jump($event, 'security')" class="ps-side-link" [class.on]="activeSection === 'security'" i18n="@@phantomStream.side.security">Security model</a>
       </div>
       <div class="ps-side-group">
         <div class="ps-side-label" i18n="@@phantomStream.side.build">Build</div>
-        <a href="#quickstart" class="ps-side-link" [class.on]="activeSection === 'quickstart'" i18n="@@phantomStream.side.quickstart">Quickstart</a>
-        <a href="#docs" class="ps-side-link" [class.on]="activeSection === 'docs'" i18n="@@phantomStream.side.docs">Documentation</a>
+        <a href="phantom-stream#quickstart" (click)="sectionNav.jump($event, 'quickstart')" class="ps-side-link" [class.on]="activeSection === 'quickstart'" i18n="@@phantomStream.side.quickstart">Quickstart</a>
+        <a href="phantom-stream#docs" (click)="sectionNav.jump($event, 'docs')" class="ps-side-link" [class.on]="activeSection === 'docs'" i18n="@@phantomStream.side.docs">Documentation</a>
       </div>
     </aside>
 
@@ -270,14 +270,14 @@
 
     <nav class="ps-toc" i18n-aria-label="@@phantomStream.toc.aria" aria-label="On this page">
       <div class="ps-toc-label" i18n="@@phantomStream.toc.label">On this page</div>
-      <a href="#overview" [class.on]="activeSection === 'overview'" i18n="@@phantomStream.toc.overview">Overview</a>
-      <a href="#problem" [class.on]="activeSection === 'problem'" i18n="@@phantomStream.toc.problem">The problem</a>
-      <a href="#whydom" [class.on]="activeSection === 'whydom'" i18n="@@phantomStream.toc.whyDom">Why <span [attr.translate]="'no'">DOM</span> streaming</a>
-      <a href="#architecture" [class.on]="activeSection === 'architecture'" i18n="@@phantomStream.toc.architecture">Architecture</a>
-      <a href="#features" [class.on]="activeSection === 'features'" i18n="@@phantomStream.toc.features">Features</a>
-      <a href="#security" [class.on]="activeSection === 'security'" i18n="@@phantomStream.toc.security">Security model</a>
-      <a href="#quickstart" [class.on]="activeSection === 'quickstart'" i18n="@@phantomStream.toc.quickstart">Quickstart</a>
-      <a href="#docs" [class.on]="activeSection === 'docs'" i18n="@@phantomStream.toc.docs">Documentation</a>
+      <a href="phantom-stream#overview" (click)="sectionNav.jump($event, 'overview')" [class.on]="activeSection === 'overview'" i18n="@@phantomStream.toc.overview">Overview</a>
+      <a href="phantom-stream#problem" (click)="sectionNav.jump($event, 'problem')" [class.on]="activeSection === 'problem'" i18n="@@phantomStream.toc.problem">The problem</a>
+      <a href="phantom-stream#whydom" (click)="sectionNav.jump($event, 'whydom')" [class.on]="activeSection === 'whydom'" i18n="@@phantomStream.toc.whyDom">Why <span [attr.translate]="'no'">DOM</span> streaming</a>
+      <a href="phantom-stream#architecture" (click)="sectionNav.jump($event, 'architecture')" [class.on]="activeSection === 'architecture'" i18n="@@phantomStream.toc.architecture">Architecture</a>
+      <a href="phantom-stream#features" (click)="sectionNav.jump($event, 'features')" [class.on]="activeSection === 'features'" i18n="@@phantomStream.toc.features">Features</a>
+      <a href="phantom-stream#security" (click)="sectionNav.jump($event, 'security')" [class.on]="activeSection === 'security'" i18n="@@phantomStream.toc.security">Security model</a>
+      <a href="phantom-stream#quickstart" (click)="sectionNav.jump($event, 'quickstart')" [class.on]="activeSection === 'quickstart'" i18n="@@phantomStream.toc.quickstart">Quickstart</a>
+      <a href="phantom-stream#docs" (click)="sectionNav.jump($event, 'docs')" [class.on]="activeSection === 'docs'" i18n="@@phantomStream.toc.docs">Documentation</a>
     </nav>
   </div>
 

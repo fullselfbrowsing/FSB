@@ -16,11 +16,11 @@
     "lastmod": "2026-12-05"
   },
   "/release-notes": {
-    "hash": "3f7a832a929128fa2bbf5ee63dedb45751990b5fb10e061bfec5fdbaa5c5040a",
+    "hash": "63fd23beabf71dd0659908311648d964ee77bf4d902d88c1fd4edcc95e83c037",
     "lastmod": "2026-12-05"
   },
   "/lattice": {
-    "hash": "4f0908d9e70ac64b13bbf6066eba3ac17b42cbebee17fc0d13f342d6dfbf55da",
+    "hash": "3d2e4b6739f52e3c079e8a0e11b0d80591ae6d4313611c8c3722fefb78e3946c",
     "lastmod": "2026-12-05"
   },
   "/concierge": {
@@ -28,7 +28,7 @@
     "lastmod": "2026-12-05"
   },
   "/phantom-stream": {
-    "hash": "c4caaf4236b7f9d615dd11d633305865b98271a8ca12e7b26d07ed13c90010b2",
+    "hash": "f55c31be0d19492bcd9e9c02156e0b51168ad64ec7055a11557eed635658f28b",
     "lastmod": "2026-12-05"
   },
   "/prometheus": {
