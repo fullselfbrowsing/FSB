@@ -133,6 +133,9 @@ async function checkModel() {
     ['DOB', 'birthdate'], ['Fecha de nacimiento', 'birthdate'], ['ZIP', 'postcode'], ['Postleitzahl', 'postcode'],
     ['Kundennummer', 'identifier'], ['お客さま番号', 'identifier'], ['고객번호', 'identifier'], ['Номер клиента', 'identifier'], ['客户号', 'identifier'],
     ['Company ID', 'identifier'], ['Mother\'s maiden name?', 'answer'], ['Sicherheitsfrage', 'answer'], ['API key', 'other'],
+    ['Data de nascimento', 'birthdate'], ['CEP', 'postcode'], ['Número da conta', 'identifier'], ['Pergunta de segurança', 'answer'],
+    ['Palavra secreta', 'memorable'], ['Tanggal lahir', 'birthdate'], ['Kode pos', 'postcode'], ['Nomor rekening', 'identifier'],
+    ['Pertanyaan keamanan', 'answer'], ['Kata rahasia', 'memorable'],
   ];
   for (const [name, role] of ROLES) check(model.roleFromName(name) === role, name + ' reads as ' + role);
 

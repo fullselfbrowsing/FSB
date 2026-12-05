@@ -165,12 +165,12 @@
   // A field name's role when FSB_Fields does not give one, read from the
   // name with accents, case and punctuation set aside.
   const ROLE_NAME_PATTERNS = Object.freeze([
-    ['answer', /(security|secret|memorable|challenge) (question|answer)|geheimfrage|sicherheitsfrage|pregunta (de seguridad|secreta)|respuesta (de seguridad|secreta)|秘密の質問|보안 ?질문|секретн\S* вопрос|контрольн\S* вопрос|密保|安全问题|安全問題/u],
-    ['memorable', /memorable (word|information|info|data|name|place|date)|secret (word|phrase)|passphrase|palabra (secreta|clave memorable)|merkwort|secret word|合言葉|秘密の言葉|кодов\S* слово|секретн\S* слово|密语|暗语/u],
-    ['birthdate', /date of birth|birth ?date|birthday|^dob$|(^| )dob( |$)|geburtsdatum|fecha de nacimiento|生年月日|생년월일|дата рождения|出生日期|生日/u],
-    ['postcode', /post ?code|postal code|^zip( code)?$|(^| )zip( |$)|^plz$|postleitzahl|codigo postal|郵便番号|우편 ?번호|почтов\S* индекс|^индекс$|邮编|邮政编码|郵遞區號|郵政編碼/u],
+    ['answer', /(security|secret|memorable|challenge) (question|answer)|geheimfrage|sicherheitsfrage|pregunta (de seguridad|secreta)|respuesta (de seguridad|secreta)|pergunta (de seguranca|secreta)|resposta (de seguranca|secreta)|pertanyaan (keamanan|rahasia)|jawaban (keamanan|rahasia)|秘密の質問|보안 ?질문|секретн\S* вопрос|контрольн\S* вопрос|密保|安全问题|安全問題/u],
+    ['memorable', /memorable (word|information|info|data|name|place|date)|secret (word|phrase)|passphrase|palabra (secreta|clave memorable)|palavra (secreta|memoravel)|frase secreta|kata rahasia|frasa rahasia|merkwort|secret word|合言葉|秘密の言葉|кодов\S* слово|секретн\S* слово|密语|暗语/u],
+    ['birthdate', /date of birth|birth ?date|birthday|^dob$|(^| )dob( |$)|geburtsdatum|fecha de nacimiento|data de nascimento|tanggal lahir|生年月日|생년월일|дата рождения|出生日期|生日/u],
+    ['postcode', /post ?code|postal code|^zip( code)?$|(^| )zip( |$)|^plz$|postleitzahl|codigo postal|(^| )cep( |$)|kode pos|郵便番号|우편 ?번호|почтов\S* индекс|^индекс$|邮编|邮政编码|郵遞區號|郵政編碼/u],
     ['pin', /(^| )(pin|pins|pin code|pincode|mpin|passcode|pass code|passnumber|security number|geheimzahl|pin nummer)( |$)|暗証|пин|핀 ?번호|pin码|pin碼/u],
-    ['identifier', /(^| )(customer|client|member|membership|account|contract|access|company|employer|organi[sz]ation|org|tenant|workspace|school|district|branch|library card|crn|policy|subscriber|registration|personal|user|login|logon) ?(number|no|nr|num|id|code|identifier)( |$)|kundennummer|zugangsnummer|anmeldename|legitimations ?id|vertragsnummer|kontonummer|filiale|numero de (cliente|cuenta|contrato|socio)|お客さま番号|お客様番号|契約者番号|契約番号|店番号|口座番号|고객 ?번호|계좌 ?번호|이용자 ?번호|номер (клиента|договора|счета|счёта)|客户号|客户编号|客戶編號|客戶號碼|帐号|帳號|账号/u],
+    ['identifier', /(^| )(customer|client|member|membership|account|contract|access|company|employer|organi[sz]ation|org|tenant|workspace|school|district|branch|library card|crn|policy|subscriber|registration|personal|user|login|logon) ?(number|no|nr|num|id|code|identifier)( |$)|kundennummer|zugangsnummer|anmeldename|legitimations ?id|vertragsnummer|kontonummer|filiale|numero de (cliente|cuenta|contrato|socio)|(numero|codigo|id) (do|da|de) (cliente|conta|contrato|empresa|assinante|associado)|(nomor|id) (pelanggan|rekening|kontrak|anggota|perusahaan)|お客さま番号|お客様番号|契約者番号|契約番号|店番号|口座番号|고객 ?번호|계좌 ?번호|이용자 ?번호|номер (клиента|договора|счета|счёта)|客户号|客户编号|客戶編號|客戶號碼|帐号|帳號|账号/u],
   ]);
   const CARD_LAYOUT = 'CreditCard';
   const EXACT_MATCH = 'exact';
