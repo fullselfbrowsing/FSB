@@ -35,6 +35,13 @@ Arbitrary text supplied by users, web pages, extensions, or AI providers remains
 producer-owned and is not rewritten. Known runtime status values are localized
 before presentation.
 
+## Catalogs
+
+The English source is `messages.xlf`. The target catalogs are
+`messages.es.xlf`, `messages.de.xlf`, `messages.pt-BR.xlf`, `messages.id.xlf`,
+`messages.ru.xlf`, `messages.ja.xlf`, `messages.ko.xlf`,
+`messages.zh-CN.xlf` and `messages.zh-TW.xlf`.
+
 ## Related docs
 
 - `DO-NOT-TRANSLATE.md` — brand/term rules for XLIFF targets

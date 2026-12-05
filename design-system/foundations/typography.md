@@ -16,7 +16,7 @@ System font for reading, Poppins for the wordmark, the platform monospace stack 
 - **Site body** is 1rem at line height 1.6, and paragraphs at 1.7 in the secondary text colour.
 - **SHOULD** use sentence case everywhere. Uppercase is only for eyebrows (tracked `0.22em`), footer column titles and the `recommended` flag.
 - **Product pages** use a small set of sizes and two weights. Recent product work stayed within 11, 12, 14 and 16px at weights 400 and 600, and its reviews checked against that set. Pick from the sizes the surface already uses before adding one.
-- **Locales:** the showcase sets per-locale font overrides for Japanese, Korean and Chinese with `:lang()`. Check new text in German and Russian, which run longer than English.
+- **Locales:** the showcase sets per-locale font overrides for Japanese, Korean and Chinese with `:lang()`. Check new text in German, Brazilian Portuguese, Indonesian and Russian, where labels can run longer than English.
 
 ## Tokens
 

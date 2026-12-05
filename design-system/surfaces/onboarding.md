@@ -210,7 +210,7 @@ The design checks hold it too.
 - **Ignores the theme setting.** `setupTheme()` follows the OS only. A user who picked Dark or Light in the control panel (`fsb-theme` in `localStorage`, `fsbThemePreference` in storage) still gets the OS theme here.
 - **Theme scope.** The theme attribute sits on `.ob`, not `<html>`, so `body` keeps the dark `--bg-body` in light theme.
 - **Site status colours.** Onboarding uses the site's success `#22c55e` and danger `#ef4444`, not the product's `#10b981` and `#dc2626`. The site palette was outside [0014](../decisions/0014-product-status-colours-one-per-role.md).
-- **Counts in copy.** `entry_feat_tools`, `entry_feat_guides`, `entry_feat_guides_sub`, `entry_mcp_2b` and the Tools row of `getSummary()` (`entry_sum_68`, whose key and English already disagree on the count) hard-code counts. [`mcp-version-parity.test.js`](../../tests/mcp-version-parity.test.js) holds the tool counts in onboarding.js's English to the built server. Nothing checks the eight catalogs, which are what the page shows, or the guide and category counts.
+- **Counts in copy.** `entry_feat_tools`, `entry_feat_guides`, `entry_feat_guides_sub`, `entry_mcp_2b` and the Tools row of `getSummary()` (`entry_sum_68`, whose key and English already disagree on the count) hard-code counts. [`mcp-version-parity.test.js`](../../tests/mcp-version-parity.test.js) holds the tool counts in onboarding.js's English to the built server. Nothing checks the ten catalogs, which are what the page shows, or the guide and category counts.
 - **English outside the catalog.**
   - `discoverLmStudioModels()` builds `'Loaded model: '` and `' chat models found — choose one'`.
   - `getSummary()` writes `'Local endpoint'`.

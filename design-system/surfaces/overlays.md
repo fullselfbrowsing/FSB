@@ -126,7 +126,7 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 
 ## Copy and i18n
 
-- **Helper.** Every string goes through `ov(key, english, subs)`, which asks `fsbUiLocale.text` and falls back to the English with `$NAME$` substitution. Keys live in the eight catalogs under `extension/_locales/` ([English](../../extension/_locales/en/messages.json)).
+- **Helper.** Every string goes through `ov(key, english, subs)`, which asks `fsbUiLocale.text` and falls back to the English with `$NAME$` substitution. Keys live in the ten catalogs under `extension/_locales/` ([English](../../extension/_locales/en/messages.json)).
 - **Labels from the worker.** `OVERLAY_LABELS` translates only exact English labels ("Acting…" keeps its ellipsis). Task titles, model summaries and AI status text show as sent.
 - **Language change.** `writeLabel` and `writeKeyed` remember each source string; `refreshOwnedChrome` redraws them on `fsbUiLocale.onChange` and sets `lang` on the root.
 
@@ -175,7 +175,7 @@ Several pins match exact source text, comments included.
 7. **8× reads as 1×.** The player and `FSB_REPLAY_SPEEDS` in `background.js` allow 8×, but `buildReplayControl` in `overlay-state.js` accepts 0.5, 1, 2 and 4 and falls back to 1, so the next status redraws 8× as 1×.
 8. **Two pause glyphs.** `create()` writes `&#10074;&#10074;`; `update()` writes U+2161.
 9. **English left over.** "Waiting for next automation update" and "Reconnecting to the active page" come from `messaging.js`, outside the gate and `OVERLAY_LABELS`, and show in the pill's status line. The inspector's "OK", "FAIL", "[unique]" and "x" have no keys.
-10. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the eight catalogs, but no script reads them.
+10. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the ten catalogs, but no script reads them.
 11. **Silence differs by layer.** The page removes the pill 180s after the last status, while the worker's replay plan clears a stored session after 120s. The pill boards say 120s. No test pins the page watchdog.
 12. **Recordings play frame-painted motion at rest.** The viewport glow's bead and the pill's sweep, orbit, ring and breathe are painted on every animation frame, so a recording leaves them out. CSS animations and transitions replay. The replay player's clock is recorded at most once a second.
 

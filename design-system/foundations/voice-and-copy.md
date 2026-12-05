@@ -13,7 +13,7 @@ Confident, technical, specific. Make a claim, then back it.
 
   **MUST NOT** type a version, a count of tools or a benchmark figure into a page by hand; tests pin several of them to their sources.
 - **Staccato rhythm** for emphasis, sparingly. *"Faster. Cheaper. More accurate."*
-- **Second person, active.** Speak to the user. *"Tell it what to do, and watch it browse for you."*
+- **Second person, active.** Speak to the user. *"Tell it what to do, and watch it browse for you."* Use **você** in Brazilian Portuguese and **Anda** in Indonesian.
 - **Casing.** Sentence case for headings, buttons and labels. Uppercase is only for eyebrows, footer column titles and the `recommended` flag, always letter-spaced.
 - **MUST** set product names, model names, selectors, tool calls and version strings in mono, and mark them `translate="no"`.
 - **MUST NOT** use emoji.
