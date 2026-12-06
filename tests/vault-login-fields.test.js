@@ -137,6 +137,21 @@ async function scans() {
       'a security question, its text kept without bidi or zero-width marks');
   }
   {
+    // A heading over the form that ends in "?" is not the question of the
+    // user name or password boxes under it.
+    const p = page('<form><h2>Have an account?</h2><div><input name="username" placeholder="Username"></div><div><input type="password" name="password"></div><button>Sign in</button></form>');
+    check(roles(await p.scan()) === 'username,password', 'a "Have an account?" heading leaves the password box a password');
+    const q = page('<form><h2>Already have an account?</h2><div><input type="email"></div><div><input type="password"></div><button>Sign in</button></form>');
+    check(roles(await q.scan()) === 'username,password', 'and leaves unlabelled email and password boxes a user name and a password');
+  }
+  {
+    const p = page('<form><p>What is your mother\'s maiden name?</p><div><input name="secret"></div><button>Continue</button></form>');
+    const scan = await p.scan();
+    check(roles(scan) === 'answer' && scan.fields[0].question === 'What is your mother\'s maiden name?', 'a question beside a plain box is still its question');
+    const q = page('<form><label for="a">What was your first pet?</label><input id="a" type="password"><button>Continue</button></form>');
+    check(roles(await q.scan()) === 'answer', 'and a masked box labelled with a question is still an answer');
+  }
+  {
     const p = page('<form><label for="c">Customer number</label><input id="c"><label for="d">Date of birth</label><input id="d" placeholder="DD/MM/YYYY"><button>Log in</button></form>');
     const scan = await p.scan();
     check(roles(scan) === 'identifier,birthdate' && scan.fields[1].format === 'DD/MM/YYYY', 'a date of birth typed as DD/MM/YYYY');
@@ -309,6 +324,16 @@ async function fills() {
     ] });
     check(result.success === true && p.byId('dd').value === '7' && p.byId('mm').value === 'm' && p.byId('yy').value === '1980',
       'a date of birth fills day, month (by its name) and year selects');
+  }
+  {
+    const p = page('<form><label for="c">Customer number</label><input id="c"><label for="d">Date of birth</label><input id="d" type="date"><button>Log in</button></form>');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [
+      { slot: 'identifier#0', value: '987654', report: 'identifier' },
+      { slot: 'birthdate#0', value: '1980-05-07', secret: true, report: 'birthdate' },
+    ] });
+    check(result.success === true && JSON.stringify(result.unfilled) === '[]' && p.byId('d').value === '1980-05-07',
+      'a date of birth, secret by default, fills a date box');
   }
   {
     const p = page('<form><label for="p">PIN</label><input id="p" type="password"><label for="p2">Confirm PIN</label><input id="p2" type="password"></form>');

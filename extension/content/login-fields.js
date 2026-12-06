@@ -442,10 +442,24 @@
       const near = label ? '' : nearbyText(el);
       info.set(el, {
         label: label || near,
+        ownLabel: !!label,
         text: norm((label || near) + ' ' + attrText(el)),
         visibleText: norm(label || near),
       });
     }
+    // A box that reads as a user name, email or password (its type, its
+    // autocomplete, or what inferElementPurpose makes of it). Text near it
+    // that ends in "?" is a heading over the form ("Have an account?"),
+    // not its security question.
+    const credentialShaped = (el) => {
+      const type = typeOf(el);
+      if (type === 'password' || type === 'email') return true;
+      if (/(^|\s)(username|email|current-password)(\s|$)/.test(attr(el, 'autocomplete').toLowerCase())) return true;
+      let purpose = null;
+      try { purpose = infer(el); } catch (error) { purpose = null; }
+      return !!purpose && ((purpose.role === 'credential-input' && (purpose.intent === 'password' || purpose.intent === 'username'))
+        || (purpose.role === 'contact-input' && purpose.intent === 'email'));
+    };
     const claimed = new Set();
     const found = [];
     const needs = new Set();
@@ -506,7 +520,7 @@
     const dateParts = [];
     for (const el of controls) {
       if (claimed.has(el)) continue;
-      const { text, label } = info.get(el);
+      const { text, label, ownLabel } = info.get(el);
       const auto = attr(el, 'autocomplete').toLowerCase();
       const type = typeOf(el);
       if (/(^|\s)cc-/.test(auto) || type === 'search' || type === 'textarea') continue;
@@ -539,7 +553,8 @@
       if (tagOf(el) === 'select') continue;
       if (/(^|\s)postal-code/.test(auto) || WORDS.postcode.test(text)) { add('postcode', el); continue; }
       if (isCode(el)) { add('code', el, { numeric: isNumeric(el), maxLength: maxLengthOf(el) }); continue; }
-      if (WORDS.answer.test(text) || (/[?？]\s*$/.test(label) && label.length >= 8 && !WORDS.password.test(norm(label)))) {
+      const asksQuestion = /[?？]\s*$/.test(label) && label.length >= 8 && !WORDS.password.test(norm(label));
+      if (WORDS.answer.test(text) || (asksQuestion && (ownLabel || !credentialShaped(el)))) {
         add('answer', el, { question: cleanQuestion(label) });
         continue;
       }

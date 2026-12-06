@@ -6096,9 +6096,12 @@ const tools = {
 
   // Where a secret may be typed: an enabled, writable text, number or
   // password box, never a search box, never in a form that sends by GET.
-  function secretTargetOk(element) {
+  // A date of birth (secret by default) also goes into a date box, the one
+  // box type the scan reads as a date of birth on its own.
+  function secretTargetOk(element, role) {
     if (!element || String(element.tagName || '').toLowerCase() !== 'input') return false;
-    if (FSB.loginFields.SECRET_TYPES.indexOf(controlType(element)) < 0) return false;
+    const type = controlType(element);
+    if (FSB.loginFields.SECRET_TYPES.indexOf(type) < 0 && !(role === 'birthdate' && type === 'date')) return false;
     if (isLocked(element)) return false;
     const form = typeof element.closest === 'function' ? element.closest('form') : null;
     if (form && String(form.getAttribute('method') || '').toLowerCase() === 'get') return false;
@@ -6178,7 +6181,7 @@ const tools = {
         if (ok) boxes.forEach((box, index) => credentialSetValue(box, value[index]));
       } else {
         const element = slot.element;
-        ok = (!secret || secretTargetOk(element)) && !isLocked(element) && fitsType(element, value)
+        ok = (!secret || secretTargetOk(element, slot.role)) && !isLocked(element) && fitsType(element, value)
           && credentialSetValue(element, value);
       }
       note(ok ? filled : unfilled, report);

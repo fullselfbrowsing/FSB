@@ -265,6 +265,59 @@ async function checkWorker() {
     const result = plain(await h.fillLogin());
     check(result.success === true && fillFields(h)[0].value === 'Rex' && !h.phases().includes('ask'), 'an answer fills a question worded a little differently');
   }
+  for (const [saved, asked] of [
+    ['What is the name of your first pet?', 'What is the name of your first school?'],
+    ['What was your first job?', 'What was your first car?'],
+  ]) {
+    // Another question on the same pattern shares most of its words: its
+    // words do not nest with the saved one, so the saved answer never fills it.
+    const h = makeHarness({ scanReply: scanned([{ slot: 'answer#0', role: 'answer', secret: true, question: asked }]) });
+    await h.setupVault();
+    await h.saveLogin('https://example.com', { username: 'ann', fields: [{ role: 'answer', name: saved, value: 'Rex' }] });
+    h.fillLogin();
+    for (let i = 0; i < 50 && !h.lastAsk(); i += 1) await new Promise((resolve) => setImmediate(resolve));
+    check(h.phases().includes('ask') && h.fills.length === 0, `"${asked}" is asked, never answered with the answer to "${saved}"`);
+  }
+  {
+    // Two saved identifiers, neither named like the box: a guess, so asked.
+    const h = makeHarness({ scanReply: scanned([
+      { slot: 'identifier#0', role: 'identifier', secret: false, label: 'Organisation code' },
+      { slot: 'pin#0', role: 'pin', secret: true, numeric: true },
+    ]) });
+    await h.setupVault();
+    await h.saveLogin('https://example.com', { username: 'ann', fields: [
+      { role: 'identifier', name: 'Customer number', value: '98765432' }, { role: 'identifier', name: 'Company ID', value: 'ACME-7' }, { role: 'pin', value: '2468' },
+    ] });
+    h.fillLogin();
+    for (let i = 0; i < 50 && !h.lastAsk(); i += 1) await new Promise((resolve) => setImmediate(resolve));
+    const sheet = h.openSheet();
+    await sheet.ready();
+    const init = sheet.messages.find((message) => message.type === 'init');
+    check(init && init.fields.length === 1 && init.fields[0].role === 'identifier' && h.fills.length === 0,
+      'of several saved identifiers, none named like the box fills it: the sheet asks for it');
+  }
+  {
+    // A postcode typed in the sheet is noted as the saved one would be.
+    const notes = [];
+    const registry = { note: (tabId, values) => notes.push(values.slice()) };
+    const h = makeHarness({ secretRegistry: registry, scanReply: scanned([
+      { slot: 'identifier#0', role: 'identifier', secret: false, label: 'Customer number' },
+      { slot: 'postcode#0', role: 'postcode', secret: false },
+    ]) });
+    await h.setupVault();
+    await h.saveLogin('https://example.com', { username: 'ann', fields: [{ role: 'identifier', value: '98765432' }, { role: 'pin', value: '2468' }] });
+    const pending = h.fillLogin();
+    for (let i = 0; i < 50 && !h.lastAsk(); i += 1) await new Promise((resolve) => setImmediate(resolve));
+    const sheet = h.openSheet();
+    await sheet.ready();
+    const init = sheet.messages.find((message) => message.type === 'init');
+    const key = init && init.fields.find((field) => field.role === 'postcode');
+    await sheet.post({ type: 'submit', username: '', password: '', fields: [{ key: key ? key.key : 'f0', value: 'SW1A 1AA' }], save: false });
+    await pending;
+    const sent = (fillFields(h) || []).find((item) => item.slot === 'postcode#0');
+    check(sent && sent.value === 'SW1A 1AA' && sent.secret === true && notes.some((values) => values.includes('SW1A 1AA')),
+      'a postcode typed in the sheet is filled as a secret and noted, as a saved postcode is');
+  }
   {
     const h = makeHarness({ scanReply: scanned([{ slot: 'answer#0', role: 'answer', secret: true, question: 'In what city were you born?\u202e' }]) });
     await h.setupVault();

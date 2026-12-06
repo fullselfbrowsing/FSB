@@ -36,12 +36,12 @@ Each more field is a KeePass string field. Its role is recorded in the entry's c
 | PIN | A site's PIN or passcode | `PIN` | Always | A PIN label in ten languages; a masked numeric box of 4 to 8 digits |
 | Identifier | A customer, client, account, contract or company number | `Customer number`, or the page's own label | No (can be) | Labels such as "Customer number", "Zugangsnummer", "お客さま番号" |
 | Memorable word | A memorable word asked whole | `Memorable word` | Always | "Memorable word", "Merkwort", "合言葉" |
-| Answer | A security question's answer | Named by the question | Always | A security-question label, or a label ending in "?" |
+| Answer | A security question's answer | Named by the question | Always | A security-question label, or a label ending in "?" (text above a user name, email or password box, such as "Have an account?", is not its question) |
 | Date of birth | `YYYY-MM-DD` | `Date of birth` | By default | `autocomplete="bday"`, `type="date"`, a DOB label; day, month and year boxes or selects |
 | Postcode | A postal code | `Postcode` | By default | `autocomplete="postal-code"`, a postcode label such as "CEP" or "Kode pos", on a sign-in form only |
 | Other | Anything else, named by the person | Its own name | If they choose | A box on a sign-in form whose label is exactly that name |
 
-A date of birth is typed in the page's own format: `DD/MM/YYYY`, `MM/DD/YYYY`, `DD.MM.YYYY` or `YYYY-MM-DD`, read from the box's placeholder, else the page's language. Answers fill only the same question, or one clearly closest to it. A field named only "Security question" never fills a question.
+A date of birth is typed in the page's own format: `DD/MM/YYYY`, `MM/DD/YYYY`, `DD.MM.YYYY` or `YYYY-MM-DD`, read from the box's placeholder, else the page's language. Answers fill only the same question, or one worded around the same words and clearly closest to it: "What was your first pet?" answers "What was your first pet's name?", never "What was your first school?". A field named only "Security question" never fills a question. Of several saved identifiers, one fills a box only when its name is like the box's label; otherwise the sheet asks.
 
 Fields that other apps wrote get the role their name suggests: `PIN`, `Passcode`, `KPH: Customer number` (KeePassXC-Browser's prefix), `DOB`, `Postleitzahl`, `お客さま番号` and so on. Names KeePass and FSB use for other things are refused: `Title`, `UserName`, `Password`, `URL`, `Notes`, `otp`, `KP2A_URL*`, `TOTP *`, `TimeOtp-*`, `HmacOtp-*`, `KPEX_*`, `KPXC_*`, and card field names. A field can therefore never add a website to a login or turn it into a card.
 

@@ -139,6 +139,11 @@
   // cannot save one) and never a field it cannot name.
   const ASKABLE = Object.freeze(['username', 'password', 'pin', 'identifier', 'memorable', 'answer', 'birthdate', 'postcode']);
   const SHEET_SECRET_ROLES = Object.freeze(['password', 'pin', 'memorable', 'answer']);
+  // A value typed in the sheet is filled as a secret (noted, so FSB's tools
+  // never read it back) for the password and for every role the vault
+  // saves protected by default (DEFAULT_SECRET_ROLES in vault-model.js), so
+  // it is hidden the same way before and after it is saved.
+  const TYPED_SECRET_ROLES = Object.freeze(['password', 'pin', 'memorable', 'answer', 'birthdate', 'postcode']);
   // A value saved for a login only with one of these; a vault is never
   // made, and a login never saved, for a user name alone.
   const SAVE_NEEDS_ONE_OF = Object.freeze(['password', 'pin', 'memorable', 'answer']);
@@ -240,22 +245,37 @@
     return true;
   }
 
+  // Whether every word of one text is also a word of the other: the same
+  // question worded around it ("your first pet" and "your first pet's
+  // name"), not another question on the same pattern ("your first pet" and
+  // "your first school", which share most of their words).
+  function wordsNest(a, b) {
+    const left = matchWords(a);
+    const right = matchWords(b);
+    if (!left.size || !right.size) return false;
+    const [fewer, more] = left.size <= right.size ? [left, right] : [right, left];
+    for (const word of fewer) if (!more.has(word)) return false;
+    return true;
+  }
+
   // The saved answer for the page's question: the same question as saved,
-  // or one clearly closer than any other. A field named only "Security
-  // question" never matches a question.
+  // or one whose words nest with it and that is clearly closer than any
+  // other. A field named only "Security question" never matches a question.
   function answerFor(slot, answers) {
     const asked = matchText(slot.question);
     if (!asked) return null;
     const same = answers.find((field) => matchText(field.name) === asked);
     if (same) return same;
-    const scored = answers.map((field) => ({ field, score: similarity(field.name, slot.question) }))
+    const scored = answers.filter((field) => wordsNest(field.name, slot.question))
+      .map((field) => ({ field, score: similarity(field.name, slot.question) }))
       .sort((a, b) => b.score - a.score);
     if (scored.length && scored[0].score >= 0.6 && (scored.length === 1 || scored[0].score > scored[1].score)) return scored[0].field;
     return null;
   }
 
   // Which saved identifier goes into the page's identifier box: the only
-  // one, or the one named like the box's label.
+  // one, or the one named like the box's label. Of several, none named like
+  // the label is a guess, so none fills and the slot is asked for.
   function identifierFor(slot, identifiers) {
     if (!identifiers.length) return null;
     if (identifiers.length === 1) return identifiers[0];
@@ -264,7 +284,7 @@
     if (same) return same;
     const scored = identifiers.map((field) => ({ field, score: similarity(field.name, slot.label) }))
       .sort((a, b) => b.score - a.score);
-    return scored[0].score > 0 ? scored[0].field : identifiers[0];
+    return scored[0].score > 0 ? scored[0].field : null;
   }
 
   /**
@@ -326,11 +346,12 @@
           missing.push(slot);
         }
       } else if (slot.role === 'identifier') {
-        const own = identifierFor(slot, free('identifier'));
+        const identifiers = free('identifier');
+        const own = identifierFor(slot, identifiers);
         if (own) {
           used.add(own);
           put(slot, own.value, 'identifier', own.secret);
-        } else if (username && !roles.has('username') && first) {
+        } else if (!identifiers.length && username && !roles.has('username') && first) {
           put(slot, username, 'username', false);
         } else {
           missing.push(slot);
@@ -399,7 +420,7 @@
   // A typed value as the fill message carries it, or null when it does
   // not fit the slot (a date that is not one, a PIN of the wrong length).
   function typedItem(field, slot, value) {
-    const secret = SHEET_SECRET_ROLES.indexOf(field.role) >= 0 || field.role === 'birthdate';
+    const secret = TYPED_SECRET_ROLES.indexOf(field.role) >= 0;
     const report = field.role;
     if (field.role === 'birthdate') {
       const date = formatDate(value, slot.format);
