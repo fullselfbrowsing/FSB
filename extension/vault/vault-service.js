@@ -101,9 +101,11 @@
  *     vault had a PIN. While the vault keeps the earlier vault's own PIN,
  *     status().legacyPinKept is true, until Change PIN sets another.
  *   - unlock(pin) of an existing vault also brings over what the earlier
- *     vault still holds when the same PIN opens it. convertLegacy(secret)
- *     does it on request, into an unlocked vault, with the earlier vault's
- *     own PIN or passphrase.
+ *     vault still holds when the same PIN opens it. When the vault was
+ *     locked, that try counts as a try of the earlier vault's PIN in its
+ *     own record (below) and is made only while that record holds no
+ *     wrong try. convertLegacy(secret) does it on request, into an
+ *     unlocked vault, with the earlier vault's own PIN or passphrase.
  *   - Wrong tries of the earlier vault's PIN or passphrase also count in a
  *     record of their own, which only that vault's correct secret (or
  *     erasing it) clears, so a correct PIN of this vault in between buys
@@ -122,7 +124,8 @@
  *     of the browser session. Once it has settled, neither happens, and
  *     neither reads the earlier vault, since nothing is left, or what is
  *     left does not open with this vault's PIN, did not open at all, or
- *     could not be stored; an unlock of a locked vault still tries again.
+ *     could not be stored; an unlock of a locked vault still tries again,
+ *     counted as above, so Change PIN, or reset and setup, buys no guess.
  *     An earlier vault that opens with a passphrase, or with a PIN other
  *     than this vault's, converts after the first try only through
  *     convertLegacy with its own secret, which the Vault page offers while
@@ -1349,24 +1352,52 @@
     /**
      * Converts what the earlier vault still holds into the open vault
      * after it was unlocked with secret, if secret opens the earlier vault
-     * too. Not counted as a PIN try (secret has just opened this vault),
-     * and never fails the unlock: returns the report, null when secret
-     * does not open the earlier vault, or { conversionError: { code,
-     * reason } } when the conversion failed, as convertIntoNew reports it.
-     * A secret that does not open it, or an earlier vault that cannot be
-     * read, settles it for this vault; a failure that may pass does not.
+     * too. Never fails the unlock: returns the report, null when secret
+     * does not open the earlier vault (or was not tried), or
+     * { conversionError: { code, reason } } when the conversion failed, as
+     * convertIntoNew reports it. A secret that does not open it, or an
+     * earlier vault that cannot be read, settles it for this vault; a
+     * failure that may pass does not.
+     *
+     * Not counted as a try of this vault's PIN (secret has just opened
+     * it). options.counted (an unlock of a locked vault, which tries again
+     * whether or not the earlier vault has settled) counts it as a try of
+     * the earlier vault's PIN, in that vault's own record alone, and tries
+     * only while that record holds no wrong try. Otherwise Change PIN,
+     * lock and unlock, or reset and setup, would each buy one more guess
+     * at the old PIN, past the count convertLegacy keeps. A PIN of the
+     * wrong shape for it is no guess, and leaves the record as it was.
      */
-    async function convertAfterUnlock(secret, legacy) {
+    async function convertAfterUnlock(secret, legacy, options) {
+      const counted = !!(options && options.counted === true) && !!legacy.pinProtected;
+      let legacyBefore = null;
+      let pending = false;
       try {
+        if (counted) {
+          legacyBefore = await store().readLegacyThrottle();
+          if (keys().throttleStatus(legacyBefore, now()).failures > 0) return null;
+          // Counted before the read, so stopping the worker halfway still
+          // counts it (as countedTry does).
+          await store().writeThrottle(null, keys().afterFailure(legacyBefore, now()));
+          pending = true;
+        }
         const reader = legacyReader();
         const read = await reader.readLegacyVault(legacy.pinProtected ? secret : '');
         // Another PIN (or one of another shape) brings nothing over.
         if (read && read.success !== true && read.errorCode === 'invalid_pin') {
+          if (pending && read.reason === 'format') await store().writeThrottle(null, legacyBefore);
+          else if (pending) await announceCountChange();
+          pending = false;
           await noteLegacySettled();
           return null;
         }
+        if (pending && read && read.success === true) {
+          await store().writeThrottle(null, keys().CLEAR_THROTTLE);
+          pending = false;
+        }
         return await convertInto(await requireOpen(), legacyEntriesOf(read, legacy));
       } catch (error) {
+        if (pending) await store().writeThrottle(null, legacyBefore).catch(noop);
         const info = failureFrom(error);
         console.warn('[FSB vault] the earlier vault was not converted:', errorLabel(error));
         if (info.reason === 'legacy_damaged') await noteLegacySettled();
@@ -1547,7 +1578,7 @@
       const restored = await currentNotice(cache);
       if (restored) result.storageError = restored;
       const legacy = await legacySummary();
-      if (legacy && legacy.present) Object.assign(result, await convertAfterUnlock(pinText, legacy));
+      if (legacy && legacy.present) Object.assign(result, await convertAfterUnlock(pinText, legacy, { counted: true }));
       return ok(result);
     }
 
