@@ -780,7 +780,8 @@
       focusBeforeFullscreen = null;
       if (target && !target.isConnected && target.href) {
         var href = target.href;
-        target = Array.from(els.sessions.children).find(function (link) { return link.href === href; });
+        // The rail's children are session cards; the link sits inside each.
+        target = Array.from(els.sessions.querySelectorAll('a.rp-session-title')).find(function (link) { return link.href === href; });
       }
       if (target === document.body) document.activeElement.blur();
       else (target && target.isConnected ? target : els.fullscreen).focus({ preventScroll: true });

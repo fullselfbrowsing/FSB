@@ -14,7 +14,10 @@
  * The overlays a viewer should see (the status pill, the glows, the trigger
  * badge and the replay controls) are written separately into the overlay
  * events, with quoted text blanked; the vault pill and the element inspector
- * are never recorded.
+ * are never recorded. Nor are the page's alert, confirm and prompt dialogs:
+ * the capture kit's dialog interceptor stays off (it would wrap them in the
+ * page's own world), and a dialog event the page fakes is dropped, so a
+ * prompt() answer, which input masking never sees, is not stored.
  *
  * State lives on globalThis.__fsbPageRecorder, not window.FSB, because the
  * main content-script injection resets window.FSB.
@@ -33,6 +36,8 @@
 
   var PORT_NAME = 'fsb-page-recorder';
   var MIB = 1024 * 1024;
+  // The capture kit's page-dialog event (STREAM.DIALOG), never recorded.
+  var DIALOG_EVENT_TYPE = 'ext:dom-dialog';
 
   // Mirrors SENSITIVE_TARGET_PATTERN and SENSITIVE_PIN_TOKEN_PATTERN in
   // utils/mcp-session-recorder.js; the host sends the authoritative copies in
@@ -531,9 +536,13 @@
           chunkMaxMs: 1000
         });
         var recorderTransport = state.recorder.transport;
+        // capture.start() injects a main-world script wrapping alert, confirm
+        // and prompt unless this is set; see the file comment.
+        globalThis.__phantomStreamDisableDialogInterceptor = true;
         state.capture = state.kit.createCapture({
           transport: {
             send: function (type, payload) {
+              if (type === DIALOG_EVENT_TYPE) return;
               recorderTransport.send(type, stripFsbAttributeOps(type, payload));
             },
             flush: function () { recorderTransport.flush(); }

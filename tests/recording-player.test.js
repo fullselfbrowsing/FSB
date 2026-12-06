@@ -179,6 +179,35 @@ test('fullscreen uses the native exit, recorded snapshot dimensions and scoped o
   assert.match(reduced, /transition: none/);
 });
 
+test('leaving full screen focuses the rebuilt session link, not the full-screen button', () => {
+  const focused = [];
+  const freshLink = { href: 'chrome-extension://id/ui/recording-player.html#r2', isConnected: true, focus() { focused.push('link'); } };
+  // The rail was rebuilt in full screen: the link that had focus is gone,
+  // and the rail's children are session cards holding the new links.
+  const card = { className: 'rp-session', isConnected: true };
+  const plain = () => ({});
+  const onFullscreenChange = pageHandler('onFullscreenChange', {
+    inFullscreen: () => false,
+    labelButton() {},
+    say: (key) => key,
+    revealControls() {},
+    document: { body: {}, activeElement: { blur() {} } },
+    focusBeforeFullscreen: { href: freshLink.href, isConnected: false },
+    els: {
+      fullscreenIcon: {},
+      fullscreen: { focus() { focused.push('fullscreen'); } },
+      player: { dataset: { theme: 'dark' }, focus() {} },
+      header: plain(), notice: plain(), footnote: plain(), rail: plain(),
+      sessions: {
+        children: [card],
+        querySelectorAll: (selector) => (selector === 'a.rp-session-title' ? [freshLink] : [])
+      }
+    }
+  });
+  onFullscreenChange();
+  assert.deepEqual(focused, ['link']);
+});
+
 test('releasing a scrub outside the range resumes playback once for the pointer that started it', () => {
   let resumed = 0;
   let revealed = 0;

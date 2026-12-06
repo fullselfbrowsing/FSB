@@ -103,6 +103,7 @@
   function restored() {
     if (_restorePromise) return _restorePromise;
     _restorePromise = (async function () {
+      var bootAt = now();
       try {
         var api = chromeApi();
         if (api && api.storage && api.storage.session) {
@@ -113,6 +114,7 @@
             _state.tabs = saved.tabs && typeof saved.tabs === 'object' ? saved.tabs : {};
             closeInterruptedAutopilot();
           }
+          closeAbandonedLive(bootAt);
         }
         if (api && api.storage && api.storage.local) {
           var settings = await api.storage.local.get([ENABLED_KEY, MCP_HISTORY_KEY]);
@@ -197,6 +199,36 @@
       return store().finishRecording(recordingId, now(), INTERRUPTED)
         .catch(function (error) { warn('interrupted finish failed', error); });
     })).then(indexSoon);
+  }
+
+  // A live row the restored state does not hold was left behind: by a browser
+  // restart, an extension reload or an update (each clears
+  // chrome.storage.session), or by a worker that stopped before it saved the
+  // row's state. Nothing records into it again, since a later start makes a
+  // new row or reopens a finished one, so it closes now, at its last write.
+  // Left live it would read as recording in the player and stay out of reach
+  // of pruning, eviction and Clear history until the daily sweep found it six
+  // hours quiet. Rows made since this worker started are never touched. Not
+  // awaited, as in closeInterruptedAutopilot.
+  function closeAbandonedLive(bootAt) {
+    var db = store();
+    if (!db || typeof db.listRecordings !== 'function' || typeof db.finishRecording !== 'function') return;
+    db.listRecordings().then(function (rows) {
+      var live = {};
+      Object.keys(_state.recordings).forEach(function (correlation) {
+        var rec = _state.recordings[correlation];
+        if (rec && rec.recordingId) live[rec.recordingId] = true;
+      });
+      var abandoned = rows.filter(function (row) {
+        return row && row.status === db.STATUS_RECORDING && !live[row.id] &&
+          !_creating.has(row.correlation) && (row.startedAt || 0) < bootAt;
+      });
+      if (!abandoned.length) return null;
+      return Promise.all(abandoned.map(function (row) {
+        return db.finishRecording(row.id, row.updatedAt || row.startedAt || bootAt, INTERRUPTED)
+          .catch(function (error) { warn('abandoned finish failed', error); });
+      })).then(indexSoon);
+    }).catch(function (error) { warn('abandoned live sweep failed', error); });
   }
 
   // ---------------------------------------------------------------------------
@@ -1158,6 +1190,7 @@
       onTabRemoved: onTabRemoved,
       followSessionIndex: followSessionIndex,
       persistNow: persistNow,
+      restored: restored,
       writeIndexNow: writeIndexNow,
       state: function () { return _state; },
       ports: function () { return _ports; },

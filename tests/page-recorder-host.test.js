@@ -685,6 +685,27 @@ test('a restarted service worker closes Autopilot recordings instead of resuming
   assert.equal((await store.getRecording(mcp.start.recordingId)).status, store.STATUS_RECORDING);
 });
 
+test('a browser restart closes live recordings whose state it cleared, and only those', async () => {
+  const { chrome } = setup();
+  const lost = await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R1' });
+  await host._test.persistNow();
+  // A browser restart, an extension reload or an update clears chrome.storage.session.
+  Object.keys(chrome._session).forEach((key) => { delete chrome._session[key]; });
+  clock += 60_000;
+  host._test.reset();
+  host._test.setDeps({ chrome, store, now: () => clock, setTimeout: (fn, ms) => setTimeout(fn, ms) });
+  Object.keys(chrome._listeners).forEach((key) => { chrome._listeners[key].length = 0; });
+  host.init();
+  await host._test.restored();
+  // A session that starts in the new browser session is left recording.
+  const fresh = await startTrack(chrome, { driver: 'mcp', tabId: 7, agentId: 'B', recordingRunId: 'R2' }, 'doc-7');
+  await tick(10);
+  const closed = await store.getRecording(lost.start.recordingId);
+  assert.equal(closed.status, store.STATUS_FINISHED, 'the recording no state holds any more is closed at once');
+  assert.equal(closed.endReason, 'session-interrupted');
+  assert.equal((await store.getRecording(fresh.start.recordingId)).status, store.STATUS_RECORDING);
+});
+
 test('MCP sessions are not recorded while MCP session recording is off', async () => {
   const { chrome } = setup({ mcpHistory: false });
   await host.noteActionStart({ driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R1' });

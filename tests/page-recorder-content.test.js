@@ -177,6 +177,17 @@ test('starts capture with cssom styles, masking, and FSB overlays skipped', asyn
   assert.equal(batch.chunks[0].trackId, 'primary');
 });
 
+test('page dialogs are never recorded: the interceptor stays off and dialog events are dropped', () => {
+  const { sandbox, log } = createSandbox();
+  log.ports[0].deliver(startConfig());
+  assert.equal(sandbox.__phantomStreamDisableDialogInterceptor, true,
+    'set before capture starts, so the kit does not wrap alert, confirm and prompt in the page');
+  const sentBefore = log.sent.length;
+  log.captureConfig.transport.send('ext:dom-dialog', { dialog: { type: 'prompt', result: 'my-passphrase', state: 'closed' } });
+  assert.equal(log.sent.length, sentBefore, 'a dialog event, real or faked by the page, never reaches the recorder');
+  assert.ok(!JSON.stringify(log.sent).includes('my-passphrase'));
+});
+
 test('masks sensitive fields and keeps ordinary typed text', () => {
   const { sandbox } = createSandbox();
   const t = sandbox.__fsbPageRecorder._test;
