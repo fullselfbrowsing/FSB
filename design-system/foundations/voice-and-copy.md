@@ -4,6 +4,8 @@ Confident, technical, specific. Make a claim, then back it.
 
 ## Rules
 
+- Introduce FSB through the calling agent, the browser profile, and an observable result. Explain setup or consent at the step that uses it. [Decision 0024](../decisions/0024-browser-harness-copy.md).
+
 - **Declarative confidence.** Short, certain claims. *"Better than all of them. Without vision."*
 - **Benefit first, proof second.** Pair each claim with a mechanism or a number, and take the number from its source of truth:
   - the benchmark comes from `showcase/angular/src/app/core/seo/online-mind2web.json`;
@@ -11,7 +13,7 @@ Confident, technical, specific. Make a claim, then back it.
 
   **MUST NOT** type a version, a count of tools or a benchmark figure into a page by hand; tests pin several of them to their sources.
 - **Staccato rhythm** for emphasis, sparingly. *"Faster. Cheaper. More accurate."*
-- **Second person, active.** Speak to the user. *"Tell it what to do, and watch it browse for you."*
+- **Second person, active.** Speak to the user. *"Tell it what to do, and watch it browse for you."* Use **você** in Brazilian Portuguese and **Anda** in Indonesian.
 - **Casing.** Sentence case for headings, buttons and labels. Uppercase is only for eyebrows, footer column titles and the `recommended` flag, always letter-spaced.
 - **MUST** set product names, model names, selectors, tool calls and version strings in mono, and mark them `translate="no"`.
 - **MUST NOT** use emoji.

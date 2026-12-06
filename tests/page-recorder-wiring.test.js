@@ -63,6 +63,38 @@ test('the bridge helpers map the MCP payload and never throw', async () => {
   ctx.fsbNotePageRecordingEnd({}, {}, 7);
 });
 
+test('page capture requires a registered visual session with an armed expiry', async () => {
+  const method = functionBody(bridge, 'async _recordVisualSessionTickIfPresent(');
+  for (const outcome of ['registered', 'refused', 'throws', 'timed-out', 'alarm-failed']) {
+    let releaseTick, expire, starts = 0;
+    const stopped = [];
+    const successful = { ok: true, alarmArmed: true };
+    const ctx = {
+      MCPVisualSessionLifecycleUtils: { async recordVisualSessionTick() {
+        if (outcome === 'throws') throw new Error('disconnected');
+        if (outcome === 'timed-out') return new Promise(resolve => { releaseTick = resolve; });
+        if (outcome === 'refused') return { ok: false, reason: 'storage_write_failed' };
+        return outcome === 'alarm-failed' ? { ok: true, alarmArmed: false } : successful;
+      } },
+      FsbPageRecorderHost: { onVisualSessionCleared(owner) { stopped.push(owner.agentId); } },
+      fsbNotePageRecordingStart() { starts++; },
+      console: { warn() {} },
+      setTimeout(resolve) { expire = resolve; return 1; },
+      clearTimeout() {}
+    };
+    const client = vm.runInNewContext('({ _noteIconActivity() {}, ' + method + ' })', ctx);
+    const action = client._recordVisualSessionTickIfPresent(5, 'A', { visualSession: { client: 'Codex' } });
+    if (outcome === 'timed-out') expire();
+    await action;
+    if (releaseTick) {
+      releaseTick(successful);
+      await Promise.resolve();
+    }
+    assert.equal(starts, outcome === 'registered' ? 1 : 0, outcome);
+    assert.deepEqual(stopped, outcome === 'registered' ? [] : ['A'], outcome);
+  }
+});
+
 test('the Autopilot loop notes each tool call around execution and finalizes after the last frame', () => {
   const startAt = agentLoop.indexOf("driver: 'autopilot',");
   const executeAt = agentLoop.indexOf('result = await _executeTool(call.name, call.args, actionOpenerTabId, {');
@@ -103,13 +135,20 @@ test('recordings pass through the vault\'s read guard the service worker loads',
   assert.match(background, /importScripts\('vault\/secret-registry\.js'\)/, 'the worker loads the record');
   // The vault pill holds the credential sheet's frame, where the user types a
   // PIN or a login: it is an FSB overlay before it reaches the page, so the
-  // recorder (skipElement: [data-fsb-overlay]) never records it.
+  // page capture (skipElement: [data-fsb-overlay]) never records it, and
+  // neither does the overlay scene, which takes only the roles it lists.
   const pill = read('extension/content/vault-pill.js');
   const markAt = pill.indexOf("host.setAttribute('data-fsb-overlay', 'vault-pill');");
   const attachAt = pill.indexOf('document.documentElement.appendChild(host);', markAt);
   assert.ok(markAt !== -1 && attachAt > markAt, 'the vault pill is marked as an FSB overlay before it is attached');
   assert.match(pill, /attachShadow\(\{ mode: 'closed' \}\)/, 'and its sheet sits in a closed shadow root');
-  assert.match(read('extension/content/page-recorder.js'), /skipElement: isFsbOverlay,/);
+  assert.doesNotMatch(pill, /data-fsb-overlay-role/, 'the vault pill has no role the scene could take');
+  const recorder = read('extension/content/page-recorder.js');
+  assert.match(recorder, /skipElement: isFsbOverlay,/);
+  assert.match(recorder, /if \(host\.getAttribute\('data-fsb-overlay'\) === 'vault-pill'\) return null;/);
+  const roles = recorder.match(/var SCENE_ROLES = \{([\s\S]*?)\};/)[1];
+  // The element inspector shows raw field values, passwords included.
+  assert.doesNotMatch(roles, /vault|inspector/);
 });
 
 test('clearing a visual session ends that tab\'s recording track', async () => {

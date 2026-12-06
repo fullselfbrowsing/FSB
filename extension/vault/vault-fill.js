@@ -120,6 +120,365 @@
   const BLOCKED_READ_TOOLS = Object.freeze(['capture_screenshot']);
   const SETTING_PAYMENTS = 'enableSavedPayments';
 
+  // ---- Reading the sign-in page first ---------------------------------------
+  // fill_credential asks the page what it shows (content/actions.js
+  // scanLoginFields, sorted by content/login-fields.js) before the vault is
+  // read: a page with nothing to fill answers at once, a saved login fills
+  // what it holds, and the sheet asks only for what is missing.
+  // docs/vault-login-types.md lists the sign-ins behind these roles.
+  // How long a page may take to draw its sign-in form.
+  const SCAN_WAIT_MS = 2500;
+  const SCAN_ROLES = Object.freeze(['username', 'password', 'pin', 'identifier', 'memorable', 'answer',
+    'birthdate', 'postcode', 'code', 'other']);
+  const SCAN_STEPS = Object.freeze(['identifier', 'secret', 'combined', 'code', 'none']);
+  const NEEDS_PERSON = Object.freeze(['partial_characters', 'keypad', 'backup_code', 'grid_card', 'captcha',
+    'qr_code', 'push_approval', 'card_reader', 'passkey', 'iframe_login', 'shadow_login']);
+  const DATE_FORMATS = Object.freeze(['YYYY-MM-DD', 'DD/MM/YYYY', 'MM/DD/YYYY', 'DD.MM.YYYY', 'YYYY/MM/DD',
+    'DD-MM-YYYY', 'YYYY.MM.DD', 'YYYYMMDD', 'DDMMYYYY', 'MMDDYYYY', 'parts']);
+  // What the sheet may ask a person to type. Never a one-time code (FSB
+  // cannot save one) and never a field it cannot name.
+  const ASKABLE = Object.freeze(['username', 'password', 'pin', 'identifier', 'memorable', 'answer', 'birthdate', 'postcode']);
+  const SHEET_SECRET_ROLES = Object.freeze(['password', 'pin', 'memorable', 'answer']);
+  // A value typed in the sheet is filled as a secret (noted, so FSB's tools
+  // never read it back) for the password and for every role the vault
+  // saves protected by default (DEFAULT_SECRET_ROLES in vault-model.js), so
+  // it is hidden the same way before and after it is saved.
+  const TYPED_SECRET_ROLES = Object.freeze(['password', 'pin', 'memorable', 'answer', 'birthdate', 'postcode']);
+  // A value saved for a login only with one of these; a vault is never
+  // made, and a login never saved, for a user name alone.
+  const SAVE_NEEDS_ONE_OF = Object.freeze(['password', 'pin', 'memorable', 'answer']);
+  const MAX_QUESTION = 120;
+  const MAX_FIELD_LABEL = 80;
+  const MAX_SCAN_FIELDS = 40;
+
+  // Page text kept for matching or showing: no control or format
+  // characters (bidi overrides, zero-width marks), clipped.
+  function cleanText(text, max) {
+    let value = typeof text === 'string' ? text : '';
+    value = value.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/g, ' ').trim();
+    return value.length > max ? value.slice(0, max).trim() : value;
+  }
+
+  // Text set up for comparing a page's question or label with a saved
+  // field's name.
+  function matchText(text) {
+    return String(text || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').normalize('NFKC')
+      .toLowerCase().replace(/^\s*kph:\s*/, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  }
+
+  function matchWords(text) {
+    const words = new Set();
+    for (const word of matchText(text).split(' ')) {
+      if (!word) continue;
+      // Han, kana and hangul run together without spaces: pairs of
+      // characters stand in for words.
+      if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(word) && word.length > 1) {
+        for (let i = 0; i + 1 < word.length; i += 1) words.add(word.slice(i, i + 2));
+      } else if (word.length > 1) {
+        words.add(word);
+      }
+    }
+    return words;
+  }
+
+  function similarity(a, b) {
+    const left = matchWords(a);
+    const right = matchWords(b);
+    if (!left.size || !right.size) return 0;
+    let shared = 0;
+    left.forEach((word) => { if (right.has(word)) shared += 1; });
+    return shared / (left.size + right.size - shared);
+  }
+
+  // What the page reported, kept to known roles and plain values. Null
+  // when the page could not say (no answer, an older content script): the
+  // fill then goes on as it did before scans.
+  function scanOf(reply) {
+    if (!reply || reply.success !== true || typeof reply.layout !== 'string' || !Array.isArray(reply.fields)) return null;
+    const count = (value, max) => (Number.isInteger(value) && value > 0 && value <= max ? value : 0);
+    const fields = reply.fields.slice(0, MAX_SCAN_FIELDS)
+      .filter((field) => field && typeof field.slot === 'string' && SCAN_ROLES.indexOf(field.role) >= 0)
+      .map((field) => {
+        const out = {
+          slot: field.slot.slice(0, 40),
+          role: field.role,
+          secret: field.secret === true,
+          maxLength: count(field.maxLength, 4096),
+          numeric: field.numeric === true,
+          masked: field.masked === true,
+          split: count(field.split, 16),
+          ambiguous: field.ambiguous === true,
+        };
+        if (field.role === 'answer') out.question = cleanText(field.question, MAX_QUESTION);
+        if (field.role === 'identifier' || field.role === 'other') out.label = cleanText(field.label, MAX_FIELD_LABEL);
+        if (field.role === 'birthdate') out.format = DATE_FORMATS.indexOf(field.format) >= 0 ? field.format : 'YYYY-MM-DD';
+        return out;
+      });
+    return {
+      fields,
+      layout: reply.layout.slice(0, 2000),
+      step: SCAN_STEPS.indexOf(reply.step) >= 0 ? reply.step : 'none',
+      needsPerson: (Array.isArray(reply.needsPerson) ? reply.needsPerson : []).filter((name) => NEEDS_PERSON.indexOf(name) >= 0),
+    };
+  }
+
+  // Whether the scan found anything to sign in with (another field alone
+  // is not a sign-in).
+  function scanHasFields(scan) {
+    return scan.fields.some((field) => field.role !== 'other');
+  }
+
+  function formatDate(iso, format) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
+    if (!match) return null;
+    if (format === 'parts') return { value: match[0], parts: { day: match[3], month: match[2], year: match[1] } };
+    return { value: (format || 'YYYY-MM-DD').replace('YYYY', match[1]).replace('MM', match[2]).replace('DD', match[3]) };
+  }
+
+  // A PIN or code must fit its box: digits for a numeric one, no longer
+  // than it takes, one character a box for split boxes.
+  function fitsSlot(slot, value) {
+    if (!value) return false;
+    if (slot.split) return value.length === slot.split && (!slot.numeric || /^\d+$/.test(value));
+    if (slot.maxLength && value.length > slot.maxLength) return false;
+    if (slot.numeric && !/^\d+$/.test(value)) return false;
+    return true;
+  }
+
+  // Whether every word of one text is also a word of the other: the same
+  // question worded around it ("your first pet" and "your first pet's
+  // name"), not another question on the same pattern ("your first pet" and
+  // "your first school", which share most of their words).
+  function wordsNest(a, b) {
+    const left = matchWords(a);
+    const right = matchWords(b);
+    if (!left.size || !right.size) return false;
+    const [fewer, more] = left.size <= right.size ? [left, right] : [right, left];
+    for (const word of fewer) if (!more.has(word)) return false;
+    return true;
+  }
+
+  // The saved answer for the page's question: the same question as saved,
+  // or one whose words nest with it and that is clearly closer than any
+  // other. A field named only "Security question" never matches a question.
+  function answerFor(slot, answers) {
+    const asked = matchText(slot.question);
+    if (!asked) return null;
+    const same = answers.find((field) => matchText(field.name) === asked);
+    if (same) return same;
+    const scored = answers.filter((field) => wordsNest(field.name, slot.question))
+      .map((field) => ({ field, score: similarity(field.name, slot.question) }))
+      .sort((a, b) => b.score - a.score);
+    if (scored.length && scored[0].score >= 0.6 && (scored.length === 1 || scored[0].score > scored[1].score)) return scored[0].field;
+    return null;
+  }
+
+  // Which saved identifier goes into the page's identifier box: the only
+  // one, or the one named like the box's label. Of several, none named like
+  // the label is a guess, so none fills and the slot is asked for.
+  function identifierFor(slot, identifiers) {
+    if (!identifiers.length) return null;
+    if (identifiers.length === 1) return identifiers[0];
+    const label = matchText(slot.label);
+    const same = identifiers.find((field) => matchText(field.name) === label);
+    if (same) return same;
+    const scored = identifiers.map((field) => ({ field, score: similarity(field.name, slot.label) }))
+      .sort((a, b) => b.score - a.score);
+    return scored[0].score > 0 ? scored[0].field : null;
+  }
+
+  /**
+   * What a saved login fills on the scanned page: { items (the fill
+   * message's fields), missing (slots a person can type), unfilled (what
+   * stays empty: reported, never asked) }. A PIN box gets the password
+   * when the login keeps no PIN and the page asks for no password; an
+   * identifier box gets the user name when the login keeps no identifier
+   * and the page asks for no user name, as logins saved before more fields
+   * keep them.
+   */
+  function planFill(login, scan) {
+    const saved = Array.isArray(login && login.fields) ? login.fields.filter((field) => field && field.value) : [];
+    const used = new Set();
+    const free = (role) => saved.filter((field) => field.role === role && !used.has(field));
+    const roles = new Set(scan.fields.map((field) => field.role));
+    const items = [];
+    const missing = [];
+    const unfilled = [];
+    const put = (slot, value, report, secret, extra) => {
+      items.push(Object.assign({ slot: slot.slot, value, report, secret: secret === true }, extra || {}));
+    };
+    const username = textOf(login && login.username);
+    const password = textOf(login && login.password);
+    const code = textOf(login && login.oneTimeCode);
+    for (const slot of scan.fields) {
+      const first = /#0$/.test(slot.slot);
+      if (slot.role === 'username') {
+        if (!first) continue;
+        const asId = !username && !roles.has('identifier') ? free('identifier')[0] : null;
+        if (username) put(slot, username, 'username', false);
+        else if (asId) {
+          // A login that keeps its customer number as an identifier, on a
+          // page that calls it the user name.
+          used.add(asId);
+          put(slot, asId.value, 'identifier', asId.secret);
+        } else missing.push(slot);
+      } else if (slot.role === 'password') {
+        if (!first) continue;
+        if (password) put(slot, password, 'password', true);
+        else missing.push(slot);
+      } else if (slot.role === 'code') {
+        if (!first) continue;
+        if (code && fitsSlot(slot, code)) put(slot, code, 'one-time-code', true);
+        else unfilled.push('one-time-code');
+      } else if (slot.role === 'pin' || slot.role === 'memorable') {
+        if (slot.ambiguous) { unfilled.push(slot.role); continue; }
+        const own = free(slot.role)[0];
+        if (own) {
+          used.add(own);
+          if (slot.role === 'memorable' || fitsSlot(slot, own.value)) put(slot, own.value, slot.role, true);
+          else unfilled.push(slot.role);
+        } else if (slot.role === 'pin' && password && !roles.has('password') && fitsSlot(slot, password)) {
+          put(slot, password, 'password', true);
+        } else if (slot.split && !slot.masked) {
+          // One character a box, shown as typed: never filled with a secret.
+          unfilled.push(slot.role);
+        } else {
+          missing.push(slot);
+        }
+      } else if (slot.role === 'identifier') {
+        const identifiers = free('identifier');
+        const own = identifierFor(slot, identifiers);
+        if (own) {
+          used.add(own);
+          put(slot, own.value, 'identifier', own.secret);
+        } else if (!identifiers.length && username && !roles.has('username') && first) {
+          put(slot, username, 'username', false);
+        } else {
+          missing.push(slot);
+        }
+      } else if (slot.role === 'answer') {
+        const own = answerFor(slot, free('answer'));
+        if (own) {
+          used.add(own);
+          put(slot, own.value, 'answer', true);
+        } else {
+          missing.push(slot);
+        }
+      } else if (slot.role === 'birthdate') {
+        const own = free('birthdate')[0];
+        const date = own ? formatDate(own.value, slot.format) : null;
+        if (own) used.add(own);
+        if (date) put(slot, date.value, 'birthdate', own.secret, date.parts ? { parts: date.parts } : null);
+        else if (own) unfilled.push('birthdate');
+        else missing.push(slot);
+      } else if (slot.role === 'postcode') {
+        const own = free('postcode')[0];
+        if (own) {
+          used.add(own);
+          put(slot, own.value, 'postcode', own.secret);
+        } else {
+          missing.push(slot);
+        }
+      } else if (slot.role === 'other' && slot.label) {
+        // Another field fills only a box labelled with its exact name.
+        const own = saved.find((field) => !used.has(field) && matchText(field.name) === matchText(slot.label));
+        if (own) {
+          used.add(own);
+          put(slot, own.value, 'field', own.secret);
+        }
+      }
+    }
+    return { items, missing: missing.filter((slot) => ASKABLE.indexOf(slot.role) >= 0), unfilled };
+  }
+
+  // The sheet's fields for slots a person is to type: keys the worker
+  // made, the role, and at most the page's question for an answer.
+  function sheetFieldsOf(slots) {
+    return slots.filter((slot) => ASKABLE.indexOf(slot.role) >= 0).map((slot, index) => {
+      const field = { key: 'f' + index, slot: slot.slot, role: slot.role, secret: SHEET_SECRET_ROLES.indexOf(slot.role) >= 0 };
+      if (slot.numeric && (slot.role === 'pin' || slot.role === 'identifier')) field.numeric = true;
+      if (slot.split) field.maxLength = slot.split;
+      else if (slot.maxLength && slot.maxLength <= 64) field.maxLength = slot.maxLength;
+      if (slot.role === 'answer' && slot.question) field.question = slot.question;
+      if (slot.label) field.label = slot.label;
+      if (slot.format) field.format = slot.format;
+      return field;
+    });
+  }
+
+  // What the sheet is sent of a field: never the slot or a label, only
+  // the question an answer is for.
+  function sheetFieldOut(field) {
+    const out = { key: field.key, role: field.role };
+    if (field.secret) out.secret = true;
+    if (field.numeric) out.numeric = true;
+    if (field.maxLength) out.maxLength = field.maxLength;
+    if (field.question) out.question = field.question;
+    return out;
+  }
+
+  // A typed value as the fill message carries it, or null when it does
+  // not fit the slot (a date that is not one, a PIN of the wrong length).
+  function typedItem(field, slot, value) {
+    const secret = TYPED_SECRET_ROLES.indexOf(field.role) >= 0;
+    const report = field.role;
+    if (field.role === 'birthdate') {
+      const date = formatDate(value, slot.format);
+      if (!date) return null;
+      return Object.assign({ slot: slot.slot, value: date.value, report, secret }, date.parts ? { parts: date.parts } : {});
+    }
+    if (field.role === 'pin' && !fitsSlot(slot, value)) return null;
+    return { slot: slot.slot, value, report, secret };
+  }
+
+  // The more fields a typed value is saved as (FsbVaultModel's changes).
+  function savedFieldOf(field, value) {
+    if (field.role === 'answer') return { role: 'answer', name: field.question, value };
+    // The page's own label names an identifier ("Company ID"), unless it
+    // reads like one of KeePass's own fields.
+    if (field.role === 'identifier' && field.label
+        && !/^\s*(title|user ?name|password|url|notes|otp|kp2a|totp|timeotp|hmacotp|kpex|kpxc)/i.test(field.label)) {
+      return { role: 'identifier', name: field.label, value };
+    }
+    return { role: field.role, value };
+  }
+
+  function reportOf(role) {
+    if (role === 'code') return 'one-time-code';
+    if (role === 'other') return 'field';
+    return role;
+  }
+
+  // What a fill from a read page adds to its result: the step, what stayed
+  // empty (roles only), and what needs the user.
+  function scanReport(planned, reply, filled) {
+    const unfilled = [];
+    const addAll = (list) => (Array.isArray(list) ? list : []).forEach((name) => {
+      if (typeof name === 'string' && filled.indexOf(name) < 0 && unfilled.indexOf(name) < 0) unfilled.push(name);
+    });
+    addAll(planned.unfilled);
+    addAll((planned.missing || []).map((slot) => reportOf(slot.role)));
+    addAll(reply && reply.unfilled);
+    const needs = [];
+    planned.scan.needsPerson.concat(Array.isArray(reply && reply.needsPerson) ? reply.needsPerson : []).forEach((name) => {
+      if (NEEDS_PERSON.indexOf(name) >= 0 && needs.indexOf(name) < 0) needs.push(name);
+    });
+    const out = { step: planned.scan.step };
+    if (unfilled.length) out.unfilled = unfilled;
+    if (needs.length) out.needsPerson = needs;
+    return out;
+  }
+
+  // The fill answered for a page with nothing FSB can fill.
+  function noFieldsFailure(scan) {
+    if (scan.needsPerson.length) {
+      return failure('fill_failed', 'This sign-in step needs the user (' + scan.needsPerson.join(', ') + '); nothing was filled',
+        { reason: 'needs_person', needsPerson: scan.needsPerson.slice(), step: scan.step });
+    }
+    return failure('fill_failed', 'No sign-in fields were found on this page; nothing was filled',
+      { reason: 'no_login_fields', step: 'none' });
+  }
+
   function failure(errorCode, error, extra) {
     return Object.assign({ success: false, errorCode, error }, extra || {});
   }
@@ -145,6 +504,8 @@
     };
     if (result && typeof result.reason === 'string') out.reason = result.reason;
     if (result && typeof result.retryAfterMs === 'number' && result.retryAfterMs > 0) out.retryAfterMs = result.retryAfterMs;
+    if (result && Array.isArray(result.needsPerson)) out.needsPerson = result.needsPerson.filter((name) => NEEDS_PERSON.indexOf(name) >= 0);
+    if (result && SCAN_STEPS.indexOf(result.step) >= 0) out.step = result.step;
     if (result && Array.isArray(result.candidates)) {
       out.candidates = result.candidates.map((candidate) => {
         const described = {
@@ -172,8 +533,8 @@
     }
   }
 
-  // A card fill the user did not approve in the side panel, or in Safari's
-  // Control Panel, by reason.
+  // A card fill the user did not approve in the side panel, or in the Control
+  // Panel while the side panel is off, by reason.
   function notApproved(reason) {
     const why = reason || 'user_declined';
     const texts = {
@@ -275,10 +636,13 @@
     }
     if (code === 'credential_needs_https') return { phase: 'not_https' };
     if (code === 'card_requires_https') return { phase: 'card_needs_https' };
+    if (code === 'payments_disabled') return { phase: 'payments_off' };
     if (code === 'page_changed' || code === 'merchant_changed') return { phase: 'page_changed' };
     if (code === 'payment_method_not_found' && result.reason === 'no_cards') return { phase: 'no_cards' };
     if (code === 'vault_locked' || code === 'vault_unlock_throttled') return { phase: 'vault_locked' };
     if (code === 'vault_unavailable' || code === 'vault_storage_error') return { phase: 'vault_error' };
+    if (code === 'fill_failed' && result.reason === 'no_login_fields') return { phase: 'no_fields' };
+    if (code === 'fill_failed' && (result.reason === 'needs_person' || result.reason === 'nothing_to_fill')) return { phase: 'needs_you' };
     return { phase: 'exit' };
   }
 
@@ -388,6 +752,11 @@
     function paymentsOff() {
       return failure('payments_disabled',
         'Saved cards are turned off in FSB (Enable Saved Payment Methods); nothing was read from the FSB vault');
+    }
+
+    function paymentsRevoked(hooks) {
+      if (hooks) pill(hooks, { phase: 'payments_off' });
+      return failure('payments_disabled', 'Saved payments were switched off during this request. Start a fresh fill after enabling saved payments');
     }
 
     // Whether FSB 0.9.95's vault waits for its PIN, with no vault yet.
@@ -524,22 +893,69 @@
       const site = await tabSite(tabId);
       if (site.error) return toFillFailure(site.error, 'Tab unavailable');
       pill(hooks, { phase: 'checking', site: site.label });
+      // The page first: with nothing to fill, nothing is asked or read.
+      const scan = await scanPage(tabId, site, send);
+      if (scan && !scanHasFields(scan)) {
+        const none = noFieldsFailure(scan);
+        pill(hooks, failurePhase(none));
+        return none;
+      }
+      const canAsk = waitsForSheet(given);
+      const itemId = typeof given.itemId === 'string' && given.itemId ? given.itemId : undefined;
+      const client = typeof given.client === 'string' ? given.client : '';
       const plan = await planLogin(site, {
-        itemId: typeof given.itemId === 'string' && given.itemId ? given.itemId : undefined,
+        itemId,
         requireUnique: given.requireUnique === true,
         askUser: given.askUser === true,
-        canAsk: waitsForSheet(given),
+        canAsk,
       });
-      if (plan.login) return fillResolvedLogin(tabId, site, plan.login, send, hooks);
+      if (plan.login) {
+        if (!scan) return fillResolvedLogin(tabId, site, plan.login, send, hooks);
+        const planned = planFill(plan.login, scan);
+        if (planned.missing.length && canAsk) {
+          // The login holds part of what the page asks: the sheet asks
+          // for the rest, and the fill waits for it.
+          return askInTab(tabId, site, send, hooks, {
+            purpose: 'login', mode: 'type', canSave: true, itemId, client, scan,
+            loginId: textOf(plan.login.id),
+            loginLabel: { title: textOf(plan.login.title), username: textOf(plan.login.username) },
+            typeFields: sheetFieldsOf(planned.missing),
+          });
+        }
+        return fillResolvedLogin(tabId, site, plan.login, send, hooks, undefined, Object.assign({ scan }, planned));
+      }
       if (plan.ask) {
-        return askInTab(tabId, site, send, hooks, Object.assign({
-          purpose: 'login',
-          itemId: typeof given.itemId === 'string' && given.itemId ? given.itemId : undefined,
-          client: typeof given.client === 'string' ? given.client : '',
-        }, plan.ask));
+        const settings = { purpose: 'login', itemId, client, scan };
+        if (scan && plan.ask.mode === 'type') {
+          // Nothing saved: the sheet asks for what the page shows. A page
+          // that shows nothing a person can type here (a code alone) is
+          // answered as nothing saved.
+          settings.typeFields = sheetFieldsOf(scan.fields);
+          if (!settings.typeFields.length) {
+            const none = failure('credential_not_found', 'No login is saved for ' + site.hostname + ' in the FSB vault');
+            pill(hooks, failurePhase(none));
+            return none;
+          }
+        }
+        return askInTab(tabId, site, send, hooks, Object.assign(settings, plan.ask));
       }
       pill(hooks, failurePhase(plan.failure));
       return plan.failure;
+    }
+
+    // What the sign-in page asks for (scanOf), or null when it cannot say.
+    async function scanPage(tabId, site, send) {
+      let reply;
+      try {
+        reply = await send(tabId, {
+          action: 'executeAction',
+          tool: 'scanLoginFields',
+          params: { expectedOrigin: site.origin, waitMs: SCAN_WAIT_MS },
+        });
+      } catch (_error) {
+        return null;
+      }
+      return scanOf(reply);
     }
 
     // Types one login from the vault into the tab. cancelled(), when given,
@@ -549,8 +965,17 @@
     // ask can also end while the page is being filled; the fill cannot be
     // taken back, but the pill is still left alone (a pill state would take
     // down the sheet of the ask that replaced this one) and null resolves.
-    async function fillResolvedLogin(tabId, site, login, send, hooks, cancelled) {
+    // planned, when the page was read first: { scan, items, unfilled } from
+    // planFill, and each value goes into the box the scan named.
+    async function fillResolvedLogin(tabId, site, login, send, hooks, cancelled, planned) {
       const ended = () => typeof cancelled === 'function' && cancelled() === true;
+      if (planned && !planned.items.length) {
+        const nothing = failure('fill_failed', 'The saved login holds nothing this page asks for; nothing was filled',
+          { reason: 'nothing_to_fill', step: planned.scan.step, unfilled: planned.unfilled.slice() });
+        if (planned.scan.needsPerson.length) nothing.needsPerson = planned.scan.needsPerson.slice();
+        if (!ended()) pill(hooks, failurePhase(nothing));
+        return ended() ? null : nothing;
+      }
       const who = [login.title, login.username].filter(Boolean).join(' · ');
       pill(hooks, { phase: 'signing_vault', who });
       const stillOnSite = await sameOrigin(tabId, site.origin);
@@ -559,18 +984,22 @@
         pill(hooks, { phase: 'page_changed' });
         return failure('page_changed', 'The page changed before the login was filled; nothing was filled');
       }
-      noteSecrets(tabId, [login.password, login.oneTimeCode], site.origin);
+      noteSecrets(tabId, planned
+        ? planned.items.filter((item) => item.secret).map((item) => item.value)
+        : [login.password, login.oneTimeCode], site.origin);
       let reply;
       try {
         reply = await send(tabId, {
           action: 'executeAction',
           tool: 'fillCredentialFields',
-          params: {
-            username: login.username || '',
-            password: login.password || '',
-            oneTimeCode: login.oneTimeCode || '',
-            expectedOrigin: site.origin,
-          },
+          params: planned
+            ? { username: '', password: '', oneTimeCode: '', expectedOrigin: site.origin, layout: planned.scan.layout, fields: planned.items }
+            : {
+              username: login.username || '',
+              password: login.password || '',
+              oneTimeCode: login.oneTimeCode || '',
+              expectedOrigin: site.origin,
+            },
         });
       } catch (error) {
         if (ended()) return null;
@@ -587,9 +1016,11 @@
         filled: filledFields(reply),
         fieldsFound: (reply && reply.fieldsFound && typeof reply.fieldsFound === 'object') ? reply.fieldsFound : {},
       };
+      if (planned) Object.assign(out, scanReport(planned, reply, out.filled));
       if (!ok) {
         out.errorCode = (reply && typeof reply.errorCode === 'string' && reply.errorCode) || 'fill_failed';
         out.error = (reply && typeof reply.error === 'string' && reply.error) || 'Fill failed';
+        if (reply && typeof reply.reason === 'string') out.reason = reply.reason;
       }
       const codeOnly = out.filled.length === 1 && out.filled[0] === 'one-time-code';
       pill(hooks, ok
@@ -710,6 +1141,14 @@
       } else if (entry.mode === 'type') {
         message.canSave = entry.canSave === true;
         message.locked = entry.lockedTyping === true;
+        // The fields the page asks for (from its scan), and the saved
+        // login they complete. Only an answer's question is page text.
+        if (entry.typeFields) {
+          message.fields = entry.typeFields.map(sheetFieldOut);
+          message.login = entry.loginLabel
+            ? { title: textOf(entry.loginLabel.title), username: textOf(entry.loginLabel.username) }
+            : null;
+        }
       } else if (entry.mode === 'create') {
         message.pinLength = NEW_PIN_LENGTH;
       } else if (entry.mode === 'card') {
@@ -766,6 +1205,7 @@
           site,
           send,
           hooks,
+          approval: settings.approval,
           purpose: settings.purpose === 'card' ? 'card' : 'login',
           mode: settings.mode,
           pinLength: Number(settings.pinLength) || NEW_PIN_LENGTH,
@@ -775,6 +1215,13 @@
           typeCanSave: settings.typeCanSave === true,
           lockedTyping: false,
           itemId: settings.itemId,
+          // The page as it was read (null: not read), the fields the type
+          // step asks for, and the saved login they complete. The ask never
+          // holds a saved secret: the login is read again on submit.
+          scan: settings.scan || null,
+          typeFields: Array.isArray(settings.typeFields) ? settings.typeFields : null,
+          loginId: typeof settings.loginId === 'string' && settings.loginId ? settings.loginId : null,
+          loginLabel: settings.loginLabel || null,
           client: settings.client || '',
           cardLocked: settings.cardLocked === true,
           cards: Array.isArray(settings.cards) ? settings.cards.map(cardMeta) : [],
@@ -833,17 +1280,46 @@
     // card, show it.
     async function afterUnlock(entry) {
       if (entry.purpose === 'card') return cardsAfterUnlock(entry);
+      // The page may have moved on while the user unlocked: read it again.
+      let scan = null;
+      if (entry.scan) {
+        entry.busy = true;
+        scan = await scanPage(entry.tabId, entry.site, entry.send);
+        if (entry.settled) return null;
+        if (scan && !scanHasFields(scan)) {
+          const none = noFieldsFailure(scan);
+          settleAsk(entry, none, failurePhase(none));
+          return null;
+        }
+        entry.busy = false;
+        entry.scan = scan;
+      }
       const resolved = await vaultCall('resolveLogin', entry.site.url, { itemId: entry.itemId, requireUnique: true });
       if (entry.settled) return null;
       if (resolved.ok && resolved.login) {
+        const planned = scan ? planFill(resolved.login, scan) : null;
+        if (planned && planned.missing.length) {
+          return switchMode(entry, 'type', {
+            canSave: true, lockedTyping: false,
+            loginId: textOf(resolved.login.id),
+            loginLabel: { title: textOf(resolved.login.title), username: textOf(resolved.login.username) },
+            typeFields: sheetFieldsOf(planned.missing),
+          });
+        }
         entry.busy = true;
         const out = await fillResolvedLogin(entry.tabId, entry.site, resolved.login, entry.send, entry.hooks,
-          () => entry.settled);
+          () => entry.settled, planned ? Object.assign({ scan }, planned) : undefined);
         if (out) settleAsk(entry, out);
         return null;
       }
       if (resolved.errorCode === 'credential_not_found' && !entry.itemId) {
-        return switchMode(entry, 'type', { canSave: true, lockedTyping: false });
+        const typeFields = scan ? sheetFieldsOf(scan.fields) : null;
+        if (typeFields && !typeFields.length) {
+          const none = failure('credential_not_found', 'No login is saved for ' + entry.site.hostname + ' in the FSB vault');
+          settleAsk(entry, none, failurePhase(none));
+          return null;
+        }
+        return switchMode(entry, 'type', { canSave: true, lockedTyping: false, loginId: null, loginLabel: null, typeFields });
       }
       const failed = toFillFailure(resolved, 'No login is saved for ' + entry.site.hostname + ' in the FSB vault');
       settleAsk(entry, failed, failurePhase(failed));
@@ -862,27 +1338,13 @@
         { phase: 'page_changed' });
         return null;
       }
-      let found;
-      if (entry.itemId) {
-        const described = await vaultCall('describeCard', entry.itemId);
-        if (entry.settled) return null;
-        if (!described.ok || !described.card) {
-          const missing = toFillFailure(described, 'That card is not in the FSB vault');
-          settleAsk(entry, missing, failurePhase(missing));
-          return null;
-        }
-        found = [described.card];
-      } else {
-        const listed = await vaultCall('listCards');
-        if (entry.settled) return null;
-        if (!listed.ok) {
-          const failed = toFillFailure(listed, 'The FSB vault could not list its cards');
-          settleAsk(entry, failed, failurePhase(failed));
-          return null;
-        }
-        found = Array.isArray(listed.cards) ? listed.cards : [];
+      const result = await cardsForApproval(entry.itemId, entry.approval);
+      if (entry.settled) return null;
+      if (!result.ok) {
+        settleAsk(entry, result, failurePhase(result));
+        return null;
       }
-      const cards = found.map(cardMeta).filter((card) => card.id);
+      const cards = result.cards;
       return switchMode(entry, 'card', { cardLocked: false, cards, noCards: cards.length === 0 });
     }
 
@@ -895,7 +1357,7 @@
       const card = chosen ? entry.cards.find((candidate) => candidate.id === chosen) : null;
       if (!card) return { type: 'refused', errorCode: 'invalid_request' };
       entry.busy = true;
-      const out = await fillApprovedCard(entry.tabId, entry.site, card, entry.send, entry.hooks, () => entry.settled);
+      const out = await fillApprovedCard(entry.tabId, entry.site, card, entry.approval, entry.send, entry.hooks, () => entry.settled);
       if (out) settleAsk(entry, out);
       return null;
     }
@@ -931,8 +1393,13 @@
       return 'locked';
     }
 
-    async function saveTyped(entry, out, username, password) {
-      const saved = await vaultCall('saveLogin', entry.site.url, { username, password });
+    // Saves what the user typed: into the saved login the ask completes
+    // (entry.loginId), or as a login for the site. data: { username,
+    // password, fields (FsbVaultModel's more fields) }.
+    async function saveTyped(entry, out, data) {
+      const saved = entry.loginId
+        ? await vaultCall('updateLogin', entry.loginId, data)
+        : await vaultCall('saveLogin', entry.site.url, data);
       out.saved = !!saved.ok;
       if (saved.ok && typeof saved.id === 'string' && saved.id) out.credentialId = saved.id;
       if (!saved.ok) out.saveErrorCode = saved.errorCode === 'vault_locked' ? 'vault_locked' : 'save_failed';
@@ -943,17 +1410,57 @@
       settleAsk(entry, out, { phase: out.saved ? 'filled_saved' : 'filled_not_saved', chips: out.filled });
     }
 
+    // The values of a sheet that asked for the page's own fields: {
+    // username, password, typed: [{ field, slot, value }] }, or null when
+    // the message holds a key this ask did not give out, a value too long,
+    // or one that does not fit its box.
+    function typedValuesOf(entry, message) {
+      const byKey = new Map(entry.typeFields.map((field) => [field.key, field]));
+      const slots = new Map(entry.scan.fields.map((slot) => [slot.slot, slot]));
+      const given = Array.isArray(message.fields) ? message.fields : [];
+      if (given.length > byKey.size) return null;
+      const asks = (role) => entry.typeFields.some((field) => field.role === role);
+      const values = {
+        username: asks('username') && typeof message.username === 'string' ? message.username.trim() : '',
+        password: asks('password') && typeof message.password === 'string' ? message.password : '',
+        typed: [],
+      };
+      if (values.username.length > MAX_TYPED_LENGTH || values.password.length > MAX_TYPED_LENGTH) return null;
+      const seen = new Set();
+      for (const item of given) {
+        if (!item || typeof item.key !== 'string' || !byKey.has(item.key) || seen.has(item.key)) return null;
+        if (typeof item.value !== 'string' || item.value.length > MAX_TYPED_LENGTH) return null;
+        seen.add(item.key);
+        const field = byKey.get(item.key);
+        if (field.role === 'username' || field.role === 'password') continue;
+        const value = item.value.trim();
+        if (!value) continue;
+        const slot = slots.get(field.slot);
+        if (!slot || !typedItem(field, slot, value)) return null;
+        values.typed.push({ field, slot, value });
+      }
+      return values;
+    }
+
     async function submitTypedLogin(entry, message) {
-      const username = typeof message.username === 'string' ? message.username : '';
-      const password = typeof message.password === 'string' ? message.password : '';
-      if ((!username && !password) || username.length > MAX_TYPED_LENGTH || password.length > MAX_TYPED_LENGTH) {
+      const asked = !!(entry.typeFields && entry.scan);
+      const values = asked ? typedValuesOf(entry, message) : {
+        username: typeof message.username === 'string' ? message.username : '',
+        password: typeof message.password === 'string' ? message.password : '',
+        typed: [],
+      };
+      if (!values || (!values.username && !values.password && !values.typed.length)
+          || values.username.length > MAX_TYPED_LENGTH || values.password.length > MAX_TYPED_LENGTH) {
         return { type: 'refused', errorCode: 'invalid_request' };
       }
+      const { username, password } = values;
       const site = entry.site;
       const wantsSave = message.save === true;
-      // A login is saved only with its password; a vault is never made for
-      // a user name alone.
-      const save = wantsSave && entry.canSave && password !== '';
+      // A new login is saved only with a secret (a password, PIN, memorable
+      // word or answer); a vault is never made for a user name alone. What
+      // completes a saved login is added to it.
+      const secretTyped = password !== '' || values.typed.some((item) => SAVE_NEEDS_ONE_OF.indexOf(item.field.role) >= 0);
+      const save = wantsSave && entry.canSave && (entry.loginId ? true : secretTyped);
       entry.busy = true;
       // A login saved into a vault that does not exist yet needs the sheet
       // again for the PIN, so the pill keeps the sheet up meanwhile; any
@@ -970,13 +1477,40 @@
           { phase: 'page_changed' });
         return null;
       }
-      noteSecrets(entry.tabId, [password], site.origin);
+      // With the page's own fields: the saved login (read again now, never
+      // kept by the ask) fills what it holds, and the typed values the rest.
+      let planned = null;
+      if (asked) {
+        let base = {};
+        if (entry.loginId) {
+          const resolved = await vaultCall('resolveLogin', site.url, { itemId: entry.loginId, requireUnique: true });
+          if (entry.settled) return null;
+          if (resolved.ok && resolved.login) base = resolved.login;
+        }
+        planned = planFill({
+          username: username || textOf(base.username),
+          password: password || textOf(base.password),
+          oneTimeCode: textOf(base.oneTimeCode),
+          fields: Array.isArray(base.fields) ? base.fields : [],
+        }, entry.scan);
+        for (const item of values.typed) {
+          const typedFill = typedItem(item.field, item.slot, item.value);
+          planned.items = planned.items.filter((one) => one.slot !== typedFill.slot).concat(typedFill);
+        }
+        planned.missing = planned.missing.filter((slot) => !planned.items.some((one) => one.slot === slot.slot));
+        planned.scan = entry.scan;
+      }
+      noteSecrets(entry.tabId, planned
+        ? planned.items.filter((item) => item.secret).map((item) => item.value)
+        : [password], site.origin);
       let reply;
       try {
         reply = await entry.send(entry.tabId, {
           action: 'executeAction',
           tool: 'fillCredentialFields',
-          params: { username, password, oneTimeCode: '', expectedOrigin: site.origin },
+          params: planned
+            ? { username: '', password: '', oneTimeCode: '', expectedOrigin: site.origin, layout: entry.scan.layout, fields: planned.items }
+            : { username, password, oneTimeCode: '', expectedOrigin: site.origin },
         });
       } catch (error) {
         if (entry.settled) return null;
@@ -996,9 +1530,16 @@
         fieldsFound: (reply && reply.fieldsFound && typeof reply.fieldsFound === 'object') ? reply.fieldsFound : {},
         saved: false,
       };
+      if (planned) {
+        Object.assign(out, scanReport(planned, reply, out.filled));
+        out.typed = [username ? 'username' : '', password ? 'password' : ''].filter(Boolean)
+          .concat(values.typed.map((item) => item.field.role));
+        if (entry.loginId) out.credentialId = entry.loginId;
+      }
       if (!ok) {
         out.errorCode = (reply && typeof reply.errorCode === 'string' && reply.errorCode) || 'fill_failed';
         out.error = (reply && typeof reply.error === 'string' && reply.error) || 'Fill failed';
+        if (reply && typeof reply.reason === 'string') out.reason = reply.reason;
         settleAsk(entry, out, { phase: out.errorCode === 'page_changed' ? 'page_changed' : 'exit' });
         return null;
       }
@@ -1010,14 +1551,18 @@
         finishTyped(entry, out);
         return null;
       }
+      const data = {};
+      if (username) data.username = username;
+      if (password) data.password = password;
+      if (values.typed.length) data.fields = values.typed.map((item) => savedFieldOf(item.field, item.value));
       if (route === 'save') {
-        finishTyped(entry, await saveTyped(entry, out, username, password));
+        finishTyped(entry, await saveTyped(entry, out, data));
         return null;
       }
       if (route === 'create') {
         // The vault is made at this first save: the typed values wait here
         // for the PIN, and nowhere else.
-        entry.held = { username, password };
+        entry.held = data;
         return switchMode(entry, 'create');
       }
       out.saveErrorCode = route === 'locked' ? 'vault_locked' : 'save_failed';
@@ -1051,7 +1596,7 @@
           return null;
         }
       }
-      finishTyped(entry, await saveTyped(entry, out, held.username, held.password));
+      finishTyped(entry, await saveTyped(entry, out, held));
       return null;
     }
 
@@ -1081,7 +1626,12 @@
       if (mode === 'unlock' && message.type === 'type_instead' && entry.purpose === 'login' && !entry.itemId) {
         // Typing while the vault stays locked: nothing can be saved, unless
         // the vault is open and only FSB 0.9.95's vault waited.
-        return switchMode(entry, 'type', { canSave: entry.typeCanSave, lockedTyping: !entry.typeCanSave });
+        const typeFields = entry.scan && !entry.typeFields ? sheetFieldsOf(entry.scan.fields) : entry.typeFields;
+        return switchMode(entry, 'type', {
+          canSave: entry.typeCanSave,
+          lockedTyping: !entry.typeCanSave,
+          typeFields: typeFields && typeFields.length ? typeFields : null,
+        });
       }
       if (mode === 'type' && message.type === 'submit') return submitTypedLogin(entry, message);
       if (mode === 'type' && message.type === 'unlock_instead' && entry.lockedTyping) {
@@ -1156,6 +1706,17 @@
     // ---- Cards ---------------------------------------------------------------
 
     let pendingPayment = null;
+    let paymentGeneration = 0;
+    chromeApi()?.storage?.onChanged?.addListener((changes, area) => {
+      if (area !== 'local' || !changes[SETTING_PAYMENTS] || changes[SETTING_PAYMENTS].newValue === true) return;
+      paymentGeneration++;
+      if (pendingPayment) pendingPayment({ approved: false, reason: 'payments_disabled' });
+      for (const entry of Object.values(pendingAsks)) {
+        if (entry.purpose === 'card' && !entry.approval.dispatched) {
+          settleAsk(entry, paymentsRevoked(), { phase: 'payments_off' });
+        }
+      }
+    });
 
     // Answers come only from FSB's side panel (no tab, at ui/sidepanel.html).
     function fromSidePanel(sender) {
@@ -1254,25 +1815,28 @@
       });
     }
 
-    /**
-     * Asks the side panel to approve a card fill (see askSidePanel).
-     * Resolves { approved, reason }.
-     */
-    // Safari's legacy card protocol asks the Control Panel. Only its top-level
-    // extension page, in the specific tab we focused, can receive the prompt.
+    // With the side panel off (FsbPlatform.caps.builtInAI === false), a card
+    // fill for an older MCP server (no vaultProtocol 2) is approved in the
+    // Control Panel instead. Only its top-level page, in the tab FSB opened or
+    // focused for this prompt, receives the prompt and may answer it, and Fill
+    // card counts only CARD_ARM_MS after the prompt is shown.
     let panelPayment = null;
     function servePaymentApprovalPort(port) {
       const pending = panelPayment;
-      const sender = port.sender;
-      if (!pending || pending.port || pending.tabId == null || sender?.tab?.id !== pending.tabId ||
-          root.FsbVaultService?.pageOfSender(sender, extensionId(), chromeApi().runtime) !== 'vault_page') {
+      const sender = port && port.sender;
+      const service = root.FsbVaultService;
+      const page = service && typeof service.pageOfSender === 'function'
+        ? service.pageOfSender(sender, extensionId())
+        : null;
+      if (!pending || pending.port || pending.tabId == null || sender?.tab?.id !== pending.tabId
+          || page !== 'vault_page') {
         port.disconnect();
         return;
       }
       pending.port = port;
       const armedAt = now() + CARD_ARM_MS;
       port.onDisconnect.addListener(() => pending.finish(false, 'closed'));
-      port.onMessage.addListener(answer => {
+      port.onMessage.addListener((answer) => {
         if (answer?.requestId !== pending.requestId) return;
         if (answer.approved === false) pending.finish(false, 'user_declined');
         if (answer.approved === true && now() >= armedAt) pending.finish(true);
@@ -1284,7 +1848,7 @@
 
     function askControlPanel(details) {
       if (panelPayment) panelPayment.finish(false, 'replaced');
-      return new Promise(resolve => {
+      return new Promise((resolve) => {
         const pending = {
           requestId: randomToken(12), tabId: null, port: null,
           display: { title: details.title, brand: details.cardBrand, last4: details.last4, merchant: details.merchantDomain },
@@ -1298,15 +1862,22 @@
         };
         panelPayment = pending;
         const timeout = setTimer(() => pending.finish(false, 'timeout'), paymentTimeoutMs);
-        root.FsbPlatform.openControlPanel().then(tab => {
+        root.FsbPlatform.openControlPanel().then((tab) => {
           if (panelPayment !== pending) return;
           pending.tabId = tab.id;
           // A newly created page connects on load. Wake an already open page.
-          chromeApi().runtime.sendMessage({ action: 'fsbCardApprovalReady' }).catch(() => {});
+          try {
+            Promise.resolve(chromeApi().runtime.sendMessage({ action: 'fsbCardApprovalReady' })).catch(() => {});
+          } catch (_) { /* the page connects when it loads */ }
         }).catch(() => pending.finish(false, 'control_panel_unavailable'));
       });
     }
 
+    /**
+     * Asks the side panel to approve a card fill (see askSidePanel), or the
+     * Control Panel while the side panel is off (see askControlPanel).
+     * Resolves { approved, reason }.
+     */
     function requestPaymentConfirmation(details) {
       if (root.FsbPlatform?.caps?.builtInAI === false) return askControlPanel(details || {});
       return askSidePanel('approve', details || {});
@@ -1332,6 +1903,7 @@
         const after = await vaultCall('status');
         return after.ok && after.state === 'unlocked' ? { ok: true } : whenLocked;
       }
+      if (answer.reason === 'payments_disabled') return paymentsRevoked();
       if (answer.reason === 'sidepanel_unavailable') return whenLocked;
       return notUnlocked(answer.reason);
     }
@@ -1349,6 +1921,7 @@
      * (the on-page pill) and stillWanted, see the file comment.
      */
     async function fillCardInTab(tabId, itemId, send, options, hooks) {
+      const approval = { generation: paymentGeneration, revision: null, dispatched: false };
       const given = options || {};
       const sessionId = typeof given.sessionId === 'string' ? given.sessionId : '';
       const cardId = typeof itemId === 'string' ? itemId : (itemId == null ? '' : String(itemId));
@@ -1384,7 +1957,8 @@
         pill(hooks, failurePhase(broken));
         return broken;
       }
-      if (onPage) return askForCardOnPage(tabId, site, cardId, status, send, given, hooks);
+      if (approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
+      if (onPage) return askForCardOnPage(tabId, site, cardId, status, send, given, hooks, approval);
 
       if (status.state === 'locked' || status.state === 'blocked' || legacyPinWaiting(status)) {
         if (given.unlockInSidePanel !== true) {
@@ -1421,14 +1995,12 @@
         return none;
       }
 
-      // Metadata only until the fill is approved.
-      const described = await vaultCall('describeCard', cardId);
-      if (!described.ok || !described.card) {
-        const missing = toFillFailure(described, 'That card is not in the FSB vault');
-        pill(hooks, failurePhase(missing));
-        return missing;
+      const described = await cardsForApproval(cardId, approval);
+      if (!described.ok) {
+        pill(hooks, failurePhase(described));
+        return described;
       }
-      const card = cardMeta(described.card);
+      const card = described.cards[0];
       if (!stillWanted(hooks)) {
         pill(hooks, { phase: 'exit' });
         return notApproved('cancelled');
@@ -1443,11 +2015,23 @@
         merchantDomain: site.label,
         sessionId,
       });
+      if (approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
       if (!confirm.approved || !stillWanted(hooks)) {
         pill(hooks, { phase: 'exit' });
         return notApproved(confirm.approved ? 'cancelled' : confirm.reason);
       }
-      return fillApprovedCard(tabId, site, Object.assign(card, { id: cardId }), send, hooks);
+      return fillApprovedCard(tabId, site, card, approval, send, hooks);
+    }
+
+    async function cardsForApproval(cardId, approval) {
+      const result = cardId
+        ? await vaultCall('describeCard', cardId)
+        : await vaultCall('listCards', { forApproval: true });
+      if (approval.generation !== paymentGeneration) return paymentsRevoked();
+      if (!result.ok || (cardId && !result.card)) return toFillFailure(result, 'FSB could not find the requested card');
+      approval.revision = result.revision;
+      const cards = cardId ? [result.card] : result.cards || [];
+      return { ok: true, cards: cards.map(cardMeta).filter(card => card.id) };
     }
 
     /**
@@ -1457,9 +2041,10 @@
      * card was named. Nothing that can be answered at once opens a sheet:
      * an unknown card, or a vault with no cards in it.
      */
-    async function askForCardOnPage(tabId, site, cardId, status, send, given, hooks) {
+    async function askForCardOnPage(tabId, site, cardId, status, send, given, hooks, approval) {
       const settings = {
         purpose: 'card',
+        approval,
         mode: 'card',
         itemId: cardId || undefined,
         client: typeof given.client === 'string' ? given.client : '',
@@ -1477,30 +2062,13 @@
         pill(hooks, failurePhase(none));
         return none;
       }
-      let cards;
-      if (cardId) {
-        const described = await vaultCall('describeCard', cardId);
-        if (!described.ok || !described.card) {
-          const missing = toFillFailure(described, 'That card is not in the FSB vault');
-          pill(hooks, failurePhase(missing));
-          return missing;
-        }
-        cards = [described.card];
-      } else {
-        const listed = await vaultCall('listCards');
-        if (!listed.ok) {
-          const failed = toFillFailure(listed, 'The FSB vault could not list its cards');
-          pill(hooks, failurePhase(failed));
-          return failed;
-        }
-        cards = (Array.isArray(listed.cards) ? listed.cards : []).filter((card) => card && textOf(card.id));
-        if (!cards.length) {
-          const none = noVaultCards(status);
-          pill(hooks, failurePhase(none));
-          return none;
-        }
+      const result = await cardsForApproval(cardId, approval);
+      if (!result.ok || !result.cards.length) {
+        const failed = result.ok ? noVaultCards(status) : result;
+        pill(hooks, failurePhase(failed));
+        return failed;
       }
-      return askInTab(tabId, site, send, hooks, Object.assign(settings, { cardLocked: false, cards }));
+      return askInTab(tabId, site, send, hooks, Object.assign(settings, { cardLocked: false, cards: result.cards }));
     }
 
     // Fills an approved card into the tab. The fill was approved for this
@@ -1508,7 +2076,7 @@
     // cancelled(), when given, says the ask the approval came from has
     // ended meanwhile (replaced, or out of time): nothing more is read or
     // filled, the pill is left alone, and null resolves.
-    async function fillApprovedCard(tabId, site, card, send, hooks, cancelled) {
+    async function fillApprovedCard(tabId, site, card, approval, send, hooks, cancelled) {
       const ended = () => typeof cancelled === 'function' && cancelled() === true;
       const who = [card.title, card.last4].filter(Boolean).join(' · ');
       pill(hooks, { phase: 'filling_card', who });
@@ -1519,9 +2087,12 @@
         pill(hooks, failurePhase(merchantChanged));
         return merchantChanged;
       }
-      const resolved = await vaultCall('resolveCard', card.id);
+      const enabledBeforeRead = await paymentsEnabled();
       if (ended()) return null;
-      if (!resolved.ok || !resolved.details) {
+      if (!enabledBeforeRead || approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
+      const resolved = await vaultCall('resolveCard', card.id, approval.revision);
+      if (ended()) return null;
+      if (!resolved.ok || !resolved.details || !resolved.card) {
         const unread = toFillFailure(resolved, 'FSB could not read the card from its vault');
         pill(hooks, failurePhase(unread));
         return unread;
@@ -1534,6 +2105,11 @@
       }
       const details = resolved.details;
       const billing = details.billingAddress || {};
+      const enabledBeforeFill = await paymentsEnabled();
+      if (ended()) return null;
+      if (!enabledBeforeFill || approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
+      if (!stillWanted(hooks)) return notApproved('cancelled');
+      approval.dispatched = true;
       noteSecrets(tabId, [details.cardNumber, details.cvv, details.pin], site.origin);
       let reply;
       try {
@@ -1569,10 +2145,10 @@
       const ok = !!reply && reply.success !== false;
       const out = {
         success: ok,
-        paymentMethodId: card.id,
-        title: card.title,
-        cardBrand: card.cardBrand,
-        last4: card.last4,
+        paymentMethodId: resolved.card.id,
+        title: resolved.card.title,
+        cardBrand: resolved.card.cardBrand,
+        last4: resolved.card.last4,
         merchantDomain: site.label,
         filled: filledFields(reply),
         totalFieldsDetected: (reply && Number(reply.totalFieldsDetected)) || 0,

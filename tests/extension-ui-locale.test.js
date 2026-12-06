@@ -46,6 +46,14 @@ const catalogs = {
 
 for (const code of Object.keys(catalogs)) locale.setCatalog(code, catalogs[code]);
 
+for (const [tag, code] of [
+  ['pt', 'pt-BR'], ['pt-BR', 'pt-BR'], ['Pt_bR', 'pt-BR'], ['pt-PT', 'pt-BR'],
+  ['id', 'id'], ['id-ID', 'id'], ['in', 'id'], ['in-ID', 'id'], ['ms-MY', 'en'],
+]) {
+  check(locale.resolveLocale(tag) === code, 'browser tag ' + tag + ' resolves to ' + code);
+}
+check(locale.folderFor('pt-BR') === 'pt_BR', 'Brazilian Portuguese folder is pt_BR');
+check(locale.folderFor('id') === 'id', 'Indonesian folder is id');
 check(locale.resolveLocale('de') === 'de', 'exact German tag');
 check(locale.resolveLocale('de-AT') === 'de', 'German region falls back to de');
 check(locale.resolveLocale('es-MX') === 'es', 'es-MX falls back to es');
@@ -85,7 +93,7 @@ for (const [input, expected, label] of [
   [{ accept: ['en-US', 'ja'], ui: 'ja' }, 'en', 'English first stays English'],
   [{ accept: ['fr', 'de'] }, 'de', 'an unsupported language is skipped'],
   [{ accept: ['fr'], ui: 'ko' }, 'ko', 'no supported entry falls back to the UI language'],
-  [{ accept: ['fr'], ui: 'pt-BR' }, 'en', 'no supported entry or UI language falls back to English'],
+  [{ accept: ['fr'], ui: 'it-IT' }, 'en', 'no supported entry or UI language falls back to English'],
   [{ accept: [], ui: 'de-AT' }, 'de', 'an empty list falls back to the UI language'],
   [{ accept: ['zh', 'zh-TW'] }, 'zh-TW', 'a bare zh takes its script from a later zh-TW'],
   [{ accept: ['zh', 'en', 'zh-HK'], timeZone: 'Asia/Shanghai' }, 'zh-TW', 'a later regional zh beats the time zone'],
@@ -95,6 +103,8 @@ for (const [input, expected, label] of [
   [{ accept: ['zh'] }, 'zh-CN', 'a bare zh with no time zone is Simplified'],
   [{ accept: ['zh-MO'] }, 'zh-TW', 'zh-MO is Traditional'],
   [{ accept: ['zh-Hans-HK'], timeZone: 'Asia/Hong_Kong' }, 'zh-CN', 'an explicit script beats the region and time zone'],
+  [{ accept: ['pt-PT', 'id'] }, 'pt-BR', 'Portuguese preference uses the Brazilian catalog'],
+  [{ accept: ['ms', 'in-ID', 'en'] }, 'id', 'an Indonesian alias is supported after an unsupported tag'],
   [{ accept: ['es-MX'] }, 'es', 'es-MX resolves to es'],
   [{ accept: ['ko_KR'] }, 'ko', 'underscore tags resolve'],
   [{ accept: ['ru-RU', 'en'] }, 'ru', 'ru-RU resolves to ru'],
@@ -168,8 +178,10 @@ check(
 // descriptions began to say that a closed side panel fails the call at once
 // (vault_locked for a locked vault); the registry itself, and so its hash in
 // the parity tests, did not change.
+// Rolled again in 0.9.99 when the drag, client and task-outcome descriptions
+// dropped CAPTCHA and retired visual-session wording; that moved the registry hash.
 check(
-  sha256('extension/ai/tool-definitions.js') === '05fb272155c11a4086260c7811127cb7f1df34773395ce5677879e35547a1bad',
+  sha256('extension/ai/tool-definitions.js') === '0d16243a6134b08125d7ba9f409944ba04000eb231e4352829d2f0c1d5b3f246',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 
@@ -184,8 +196,8 @@ for (const name of ['bad-missing', 'bad-empty', 'bad-placeholder', 'bad-undefine
   check(result.status === 1, `${name} fixture fails the gate`);
 }
 
-const autonyms = ['English', 'Español', 'Deutsch', 'Русский', '日本語', '한국어', '简体中文', '繁體中文'];
-check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the eight native autonyms');
+const autonyms = ['English', 'Español', 'Deutsch', 'Português (Brasil)', 'Bahasa Indonesia', 'Русский', '日本語', '한국어', '简体中文', '繁體中文'];
+check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the ten native autonyms');
 locale.setBrowserTag('en');
 locale.setPreferredLanguages(['ja-JP', 'en']);
 locale.saveOverride('de');
@@ -1045,58 +1057,49 @@ function sidepanelMessageContext(api) {
   check(status.textContent === 'Clicked the Submit button' && stopAttrs['aria-label'] === ja.entry_stop,
     'a language change leaves pill text that was replaced since its label was written');
 
-  // The trigger badge, the crawl overlay lines and the replay speed labels are
-  // written from a template and its subs, so a switch redraws them too.
+  // The trigger badge and the replay speed labels are written from a template
+  // and its subs, so a switch redraws them too.
   const watchingEl = fakeNode({}, '');
   const firedEl = fakeNode({}, '');
-  const crawlDomain = fakeNode({}, '');
-  const crawlPages = fakeNode({}, '');
   const speedButton = fakeNode({}, '2×');
   const keyedRoot = {
     querySelector: (selector) => ({
-      '.badge-watching': watchingEl, '.badge-fired': firedEl,
-      '.fsb-crawl-domain': crawlDomain, '.fsb-crawl-pages': crawlPages, '.fsb-replay-speed': speedButton
+      '.badge-watching': watchingEl, '.badge-fired': firedEl, '.fsb-replay-speed': speedButton
     })[selector] || null,
     querySelectorAll: () => []
   };
   overlay.writeKeyed(watchingEl, 'entry_watching', '$COUNT$ watching', { count: 2 });
   overlay.writeKeyed(firedEl, 'entry_fired', '$COUNT$ fired', { count: 1 });
-  overlay.writeKeyed(crawlDomain, 'entry_crawling', 'Crawling $DOMAIN$', { domain: 'shop.example' });
-  overlay.writeKeyed(crawlPages, 'entry_pages', '$COLLECTED$ / $MAX$ pages', { collected: 3, max: 10 });
   overlay.writeKeyed(speedButton, 'entry_replay_speed', 'Replay speed $SPEED$. Activate to change to $NEXT$', { speed: '2×', next: '4×' }, 'aria-label');
   overlay.writeKeyed(speedButton, 'entry_replay_speed_title', 'Replay speed: $SPEED$ (click to change)', { speed: '2×' }, 'title');
   const keyedIn = (cat) => ({
     watching: cat.entry_watching.replace('$COUNT$', '2'),
     fired: cat.entry_fired.replace('$COUNT$', '1'),
-    domain: cat.entry_crawling.replace('$DOMAIN$', 'shop.example'),
-    pages: cat.entry_pages.replace('$COLLECTED$', '3').replace('$MAX$', '10'),
     speed: cat.entry_replay_speed.replace('$SPEED$', '2×').replace('$NEXT$', '4×'),
     speedTitle: cat.entry_replay_speed_title.replace('$SPEED$', '2×')
   });
   const keyedNow = () => ({
-    watching: watchingEl.textContent, fired: firedEl.textContent, domain: crawlDomain.textContent, pages: crawlPages.textContent,
+    watching: watchingEl.textContent, fired: firedEl.textContent,
     speed: speedButton.getAttribute('aria-label'), speedTitle: speedButton.getAttribute('title')
   });
-  check(JSON.stringify(keyedNow()) === JSON.stringify(keyedIn(ja)), 'badge, crawl and replay speed labels render in the active language');
+  check(JSON.stringify(keyedNow()) === JSON.stringify(keyedIn(ja)), 'badge and replay speed labels render in the active language');
   shipped.setOverride('de');
   overlay.refreshOwnedChrome(keyedRoot);
   check(JSON.stringify(keyedNow()) === JSON.stringify(keyedIn(de)) && speedButton.textContent === '2×',
-    'a language change redraws the trigger badge, the crawl overlay lines and the replay speed labels');
-  crawlDomain.textContent = '--';
+    'a language change redraws the trigger badge and the replay speed labels');
+  firedEl.textContent = '--';
   speedButton.setAttribute('title', 'set elsewhere');
   shipped.setOverride('ja');
   overlay.refreshOwnedChrome(keyedRoot);
-  check(crawlDomain.textContent === '--' && speedButton.getAttribute('title') === 'set elsewhere'
+  check(firedEl.textContent === '--' && speedButton.getAttribute('title') === 'set elsewhere'
       && speedButton.getAttribute('aria-label') === keyedIn(ja).speed && watchingEl.textContent === keyedIn(ja).watching,
     'a language change leaves keyed text and attributes that were replaced since');
   check(overlaySource.includes("writeKeyed(this.watchingEl, 'entry_watching', '$COUNT$ watching', { count: watching })")
       && overlaySource.includes("writeKeyed(this.firedEl, 'entry_fired', '$COUNT$ fired', { count: fired })")
       && /this\.firedSepEl = [^\n]+\n\s*watchChrome\(this\.root\);/.test(overlaySource)
-      && overlaySource.includes("writeKeyed(this.container.querySelector('.fsb-crawl-domain'), 'entry_crawling', 'Crawling $DOMAIN$'")
-      && overlaySource.includes("writeKeyed(this.container.querySelector('.fsb-crawl-pages'), 'entry_pages', '$COLLECTED$ / $MAX$ pages'")
       && overlaySource.includes("writeKeyed(button, 'entry_replay_speed', ")
       && overlaySource.includes("writeKeyed(button, 'entry_replay_speed_title', "),
-    'the trigger badge, crawl overlay and replay speed write through writeKeyed(), and the badge is a watched root');
+    'the trigger badge and replay speed write through writeKeyed(), and the badge is a watched root');
 
   const englishCatalogMessages = JSON.parse(fs.readFileSync(path.join(root, 'extension/_locales/en/messages.json'), 'utf8'));
   const labelMisses = Object.entries(overlay.OVERLAY_LABELS)
@@ -1115,7 +1118,7 @@ function sidepanelMessageContext(api) {
     const entry = englishCatalogMessages[match[1]];
     if (!entry || entry.message !== match[2].replace(/\\'/g, "'")) keyedMisses.push(match[1]);
   }
-  check(keyedCalls >= 7 && keyedMisses.length === 0,
+  check(keyedCalls >= 5 && keyedMisses.length === 0,
     `overlay writeKeyed() fallbacks match the English catalog${keyedMisses.length ? ': ' + keyedMisses.join(', ') : ''}`);
 
   // Drift guard: every label and default detail overlay-state.js builds is mapped.
@@ -1405,13 +1408,13 @@ function sidepanelMessageContext(api) {
   const de = shippedCatalogs.de;
   const ja = shippedCatalogs.ja;
   shipped.setOverride('de');
-  check(shipped.line('Reconnaissance complete! Site map saved for $DOMAIN$.', { domain: { english: 'this site' } })
-      === de.copy_ca79bcd4d7.replace('$DOMAIN$', de.copy_fb625242db),
+  check(shipped.line('Signed in on $DOMAIN$', { domain: { english: 'this site' } })
+      === de.copy_edfed2d184.replace('$DOMAIN$', de.copy_fb625242db),
     'line() translates a substitution marked as a catalog source');
-  check(shipped.line('Reconnaissance failed to start: $ERROR$', { error: { english: 'Unknown error' } })
-      === de.copy_7654da628e.replace('$ERROR$', de.panel_27c2ccd962),
+  check(shipped.line('Failed to start replay: $ERROR$', { error: { english: 'Unknown error' } })
+      === de.copy_816797656b.replace('$ERROR$', de.panel_27c2ccd962),
     'the side panel map resolves the Unknown error fallback');
-  check(shipped.line('Starting reconnaissance on $DOMAIN$...', { domain: 'shop.example' }).includes('shop.example')
+  check(shipped.line('Card filled on $DOMAIN$', { domain: 'shop.example' }).includes('shop.example')
       && shipped.line('$NAME$ cannot run browser tasks', { name: 'Grok Build' }).includes('Grok Build'),
     'line() leaves domains and provider names as sent');
 
@@ -1479,16 +1482,13 @@ function sidepanelMessageContext(api) {
   check(badge.textContent === ja.copy_62c33d7a6c,
     'a language change re-renders a Grok Build result instead of the idle hint');
 
-  check(panelSource.includes("addMessage('Reconnaissance failed to start: $ERROR$', 'system', undefined, { error: error.message || { english: 'Unknown error' } })")
-      && !panelSource.includes("'Reconnaissance failed: '"),
-    'an explorer exception uses the failed-to-start template');
   check(!panelSource.includes("+ ' could not start this task."),
     'the start-failure line is not concatenated');
 }
 
-// The side panel action count and the control panel crawl card keep their
-// keys across a switch, and a fallback word inside a sentence is the
-// cataloged one rather than a lowercase English literal.
+// The side panel action count keeps its keys across a switch, and a fallback
+// word inside a sentence is the cataloged one rather than a lowercase English
+// literal.
 {
   const sandbox = freshLocale();
   vm.runInContext(fs.readFileSync(path.join(root, 'extension/utils/panel-exact.js'), 'utf8'), sandbox);
@@ -1515,56 +1515,8 @@ function sidepanelMessageContext(api) {
     'each action writes the count through setActionCount()');
 
   const optionsSource = fs.readFileSync(path.join(root, 'extension/ui/options.js'), 'utf8');
-  const toasts = [];
-  const cards = [];
-  function fakeCrawlerCard() {
-    const parts = {
-      '.crawler-stop-btn': { addEventListener() {} },
-      '.crawler-stop-label': fakeNode({}, ''),
-      '.crawler-progress-text': fakeNode({}, ''),
-      '.crawler-progress-count': fakeNode({}, ''),
-      '.crawler-progress-fill': { style: {} },
-      '.crawler-current-url': fakeNode({}, '')
-    };
-    return { dataset: {}, innerHTML: '', parts, querySelector: (selector) => parts[selector] || null, remove() {} };
-  }
-  const optionsContext = {
-    fsbUiLocale: shipped,
-    activeCrawlerUIs: new Map(),
-    elements: { explorerCrawlers: { appendChild: (card) => cards.push(card) } },
-    document: { createElement: fakeCrawlerCard },
-    escapeHtml: (value) => String(value),
-    updateStopAllVisibility() {},
-    addLog() {},
-    loadResearchList() {},
-    showToast: (message, type) => toasts.push({ message, type })
-  };
-  optionsContext.globalThis = optionsContext;
-  vm.createContext(optionsContext);
-  for (const name of ['fsbUiLine', 'fsbUiSet', 'createCrawlerCard', 'updateExplorerProgress']) {
-    vm.runInContext(extractNamedFunction(optionsSource, name), optionsContext);
-  }
-  const fresh = optionsContext.createCrawlerCard('c0', 'shop.example', 10);
-  check(fresh.parts['.crawler-stop-label'].textContent === de.panel_cae7d57bc0
-      && fresh.parts['.crawler-progress-text'].textContent === de.panel_ada26b6a54
-      && fresh.parts['.crawler-progress-count'].textContent === de.panel_7eae8fd81d.replace('$COLLECTED$', '0').replace('$MAX$', '10'),
-    'a new crawl card renders Stop, the starting line and the count in the active language');
-  optionsContext.updateExplorerProgress({ crawlerId: 'c1', status: 'crawling', domain: 'shop.example', pagesCollected: 3, maxPages: 10 });
-  const card = cards[0].parts;
-  check(card['.crawler-progress-text'].textContent === de.panel_a854c3e6d9.replace('$DOMAIN$', 'shop.example')
-      && card['.crawler-progress-count'].textContent === de.panel_7eae8fd81d.replace('$COLLECTED$', '3').replace('$MAX$', '10'),
-    'crawl progress renders in the active language');
-  optionsContext.updateExplorerProgress({ crawlerId: 'c2', status: 'error' });
-  check(toasts.length === 1 && toasts[0].message === de.copy_aee9e10eae.replace('$DOMAIN$', de.copy_b764cdc0ea)
-      && !toasts[0].message.includes('unknown'),
-    'a crawl failure with no domain uses the translated Unknown');
-
   shipped.setOverride('ja');
-  shipped.apply(fakeDoc([card['.crawler-stop-label'], card['.crawler-progress-text'], card['.crawler-progress-count'], oneAction, threeActions]));
-  check(card['.crawler-stop-label'].textContent === ja.panel_cae7d57bc0
-      && card['.crawler-progress-text'].textContent === ja.panel_a854c3e6d9.replace('$DOMAIN$', 'shop.example')
-      && card['.crawler-progress-count'].textContent === ja.panel_7eae8fd81d.replace('$COLLECTED$', '3').replace('$MAX$', '10'),
-    'a language change re-renders the crawl card before the next status event');
+  shipped.apply(fakeDoc([oneAction, threeActions]));
   check(oneAction.textContent === ja.copy_9a19a25438.replace('$COUNT$', '1')
       && threeActions.textContent === ja.copy_5bb3cc9bbc.replace('$COUNT$', '3'),
     'a language change re-renders the side panel action count before the next action');
@@ -1855,17 +1807,18 @@ function sidepanelMessageContext(api) {
     'raw and non-finite substitutions survive a language change');
 
   // A substitution is shown as given even when it matches a catalog sentence:
-  // it can be recorded page text. Only an explicit source is FSB's own copy.
-  const textTemplate = 'Text: "$TEXT$"';
+  // it can be something recorded from a page. Only an explicit source is FSB's
+  // own copy.
+  const textTemplate = 'Page: $URL$';
   for (const word of ['Ready', 'Password', 'Cancel']) {
-    const expected = (code) => shippedCatalogs[code][key(textTemplate)].replace('$TEXT$', () => word);
+    const expected = (code) => shippedCatalogs[code][key(textTemplate)].replace('$URL$', () => word);
     shipped.setOverride('es');
-    const recorded = parseSpan(ctx.fsbUiHtml(textTemplate, { text: word }));
+    const recorded = parseSpan(ctx.fsbUiHtml(textTemplate, { url: word }));
     const written = fakeNode({}, '');
-    shipped.markExact(written, textTemplate, { text: word });
-    check(shipped.exact[word] && expected('es') !== textTemplate.replace('$TEXT$', word)
-        && shipped.line(textTemplate, { text: word }) === expected('es')
-        && shipped.text(key(textTemplate), textTemplate, { text: word }) === expected('es')
+    shipped.markExact(written, textTemplate, { url: word });
+    check(shipped.exact[word] && expected('es') !== textTemplate.replace('$URL$', word)
+        && shipped.line(textTemplate, { url: word }) === expected('es')
+        && shipped.text(key(textTemplate), textTemplate, { url: word }) === expected('es')
         && recorded.textContent === expected('es') && written.textContent === expected('es'),
       `recorded text "${word}" keeps its captured words while its label translates`);
     shipped.setOverride('de');
@@ -1874,31 +1827,38 @@ function sidepanelMessageContext(api) {
       `recorded text "${word}" keeps its captured words after a language change`);
   }
 
-  // The real replay step, as the control panel renders it.
+  // The real replay step, as the control panel renders it: the page the step
+  // ran on, as recorded.
   const replayContext = makeContext(true);
   vm.runInContext(extractNamedFunction(optionsSource, 'renderStep'), replayContext);
   const replayNodes = {};
   replayContext.escapeHtml = (value) => ctx.fsbUiEscape(value);
   replayContext.document = { getElementById: (id) => (replayNodes[id] = replayNodes[id] || fakeNode({}, '')) };
+  const recordedUrl = 'https://shop.example/search?q=Ready&page=$&';
   replayContext.currentReplayData = { steps: [{ action: { tool: 'click', params: {} }, result: { success: true },
-    targeting: { selectorUsed: '#go', elementFound: true, elementDetails: { tagName: 'button', text: 'Ready' } } }] };
+    targeting: { url: recordedUrl, origin: 'https://shop.example', logicalTab: 'primary' } }] };
   shipped.setOverride('es');
   replayContext.renderStep(0);
-  const recordedMarkup = replayNodes.replayStepContent.innerHTML.match(/<span [^>]*data-i18n-en="Text: [^>]*>[^<]*<\/span>/);
+  const recordedMarkup = replayNodes.replayStepContent.innerHTML.match(/<span [^>]*data-i18n-en="Page: [^>]*>[^<]*<\/span>/);
   const recordedRow = recordedMarkup && parseSpan(recordedMarkup[0]);
-  const expectedRow = (code) => shippedCatalogs[code][key(textTemplate)].replace('$TEXT$', () => 'Ready');
+  const expectedRow = (code) => shippedCatalogs[code][key(textTemplate)].replace('$URL$', () => recordedUrl);
   check(recordedRow && recordedRow.textContent === expectedRow('es')
-      && JSON.parse(recordedRow.getAttribute('data-i18n-subs')).text === 'Ready',
-    'renderStep shows recorded element text as captured');
+      && JSON.parse(recordedRow.getAttribute('data-i18n-subs')).url === recordedUrl,
+    'renderStep shows the recorded page as captured');
   shipped.setOverride('de');
   shipped.apply(fakeDoc([recordedRow]));
-  check(recordedRow.textContent === expectedRow('de'), 'a replay step keeps recorded text as captured after a language change');
+  check(recordedRow.textContent === expectedRow('de'), 'a replay step keeps the recorded page as captured after a language change');
+  replayContext.currentReplayData = { steps: [{ action: { tool: 'click', params: {} }, result: { success: true }, targeting: {} }] };
+  replayContext.renderStep(0);
+  check(!replayNodes.replayStepContent.innerHTML.includes('data-i18n-en="Page: ')
+      && !/Selector:|Element Found/.test(replayNodes.replayStepContent.innerHTML),
+    'a step with no recorded page shows no page row and no selector or element rows');
 
   shipped.setOverride('es');
   const typedDomain = ctx.fsbUiLine('Delete saved credential for "$DOMAIN$"? This cannot be undone.', { domain: 'Email' });
   check(typedDomain.includes('Email') && !typedDomain.includes(shippedCatalogs.es[shipped.exact.Email]),
     'a domain the user typed stays as typed even when it matches catalog copy');
-  check(shipped.line('Reconnaissance complete! Site map saved for $DOMAIN$.', { domain: { english: 'this site' } })
+  check(shipped.line('Signed in on $DOMAIN$', { domain: { english: 'this site' } })
       .includes(shippedCatalogs.es[shipped.exact['this site']]),
     'an explicit source translates with its template');
   check(shipped.line('Compatibility check failed: $ERROR$', { error: { english: 'socket closed $& <raw>' } })
@@ -1916,13 +1876,11 @@ function sidepanelMessageContext(api) {
     [name, fs.readFileSync(path.join(root, `extension/ui/${name}.js`), 'utf8')]));
   const occurrences = (source, text) => source.split(text).length - 1;
   for (const [file, text, count] of [
-    ['options', "'Failed to start explorer: $ERROR$', { error: response?.error || { english: 'Unknown error' } }", 1],
     ['options', "'Failed to load more session events: $ERROR$', { error: { english: error.message } }", 1],
     ['sidepanel', "var providerSubs = { name: provider ? provider.label : { english: 'Selected provider' } };", 1],
     ['sidepanel', "headingSubs = { name: snapshot.provider ? snapshot.provider.label : { english: 'Selected provider' } };", 1],
     ['sidepanel', "reason: startDetail ? { english: startDetail.reason } : '',", 1],
-    ['sidepanel', "{ domain: data?.domain || { english: 'this site' } }", 1],
-    ['sidepanel', "'Reconnaissance failed to start: $ERROR$', 'system', undefined, { error: response?.error || { english: 'Unknown error' } }", 1],
+    ['sidepanel', "const site = typeof row.domain === 'string' && row.domain ? row.domain : { english: 'this site' };", 1],
     ['sidepanel', "'I encountered an error: $ERROR$', 'error', undefined, { error: response?.error || { english: 'Unknown error' } }", 1],
     ['sidepanel', "'Error stopping automation: $ERROR$', 'error', undefined, { error: { english: errorMsg } }", 1],
     ['sidepanel', "'Could not apply replay decision: $ERROR$', 'error', undefined, { error: { english: error.message } }", 1],
@@ -2245,7 +2203,7 @@ async function asyncChecks() {
     api.setOverride(code);
     const { context, log, storage, metrics } = sidepanelMessageContext(api);
     const english = 'No active automation to stop.';
-    const template = 'Starting reconnaissance on $DOMAIN$...';
+    const template = 'Signed in on $DOMAIN$';
     const domain = 'shop.$&<example>';
     context.addMessage(english, 'system');
     context.currentStatusMessage = messageNode();
@@ -2558,9 +2516,9 @@ async function asyncChecks() {
     const picker = fakeSelect();
     shipped.mountSelect(picker);
     const automatic = picker.options[0];
-    check(picker.options.length === 9 && automatic.value === ''
+    check(picker.options.length === 11 && automatic.value === ''
         && automatic.attrs['data-i18n'] === 'lang_follow_browser' && automatic.textContent === 'Automatic',
-      'the picker lists Automatic, keyed for translation, before the eight languages');
+      'the picker lists Automatic, keyed for translation, before the ten languages');
     check(JSON.stringify(picker.options.slice(1).map((o) => o.textContent)) === JSON.stringify(autonyms),
       'the picker lists each language by its own name');
     check(shippedCatalogs.ja.lang_follow_browser === '自動' && shippedCatalogs.de.lang_follow_browser === 'Automatisch',

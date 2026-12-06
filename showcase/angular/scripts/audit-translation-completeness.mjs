@@ -57,7 +57,6 @@ const DATA_OUT = join(PHASE_DIR, '52-audit-data.json');
 const ROUTE_TABLE = [
   { path: '', componentDir: 'pages/home', shellless: false, outOfScope: null },
   { path: 'about', componentDir: 'pages/about', shellless: false, outOfScope: null },
-  { path: 'agents', componentDir: 'pages/agents', shellless: false, outOfScope: null },
   { path: 'privacy', componentDir: 'pages/privacy', shellless: false, outOfScope: null },
   { path: 'release-notes', componentDir: 'pages/release-notes', shellless: false, outOfScope: null },
   { path: 'support', componentDir: 'pages/support', shellless: false, outOfScope: null },
@@ -68,6 +67,13 @@ const ROUTE_TABLE = [
   { path: 'prometheus', componentDir: 'pages/prometheus', shellless: true, outOfScope: null },
   { path: 'sitemaps', componentDir: 'pages/sitemaps', shellless: false, outOfScope: null },
   { path: 'legal', componentDir: 'pages/legal', shellless: false, outOfScope: null },
+  { path: 'blog', componentDir: 'pages/blog', shellless: false, outOfScope: null },
+  { path: 'blog/fsb-is-mit', componentDir: 'pages/blog-fsb-is-mit', shellless: false, outOfScope: null },
+  { path: 'blog/claude-code-real-chrome', componentDir: 'pages/blog-claude-code-real-chrome', shellless: false, outOfScope: null },
+  { path: 'blog/action-receipts', componentDir: 'pages/blog-action-receipts', shellless: false, outOfScope: null },
+  { path: 'blog/webwright-real-sessions', componentDir: 'pages/blog-webwright-real-sessions', shellless: false, outOfScope: null },
+  { path: 'blog/why-fsb-runs-in-chrome', componentDir: 'pages/blog-why-fsb-runs-in-chrome', shellless: false, outOfScope: null },
+  { path: 'blog/grok-bot-benchmark', componentDir: 'pages/blog-grok-bot-benchmark', shellless: false, outOfScope: null },
 ];
 
 function displayName(routePath) {
@@ -440,8 +446,8 @@ function buildReport(ctx) {
     'confirmed by direct read of `showcase-shell.component.ts`). `app.component.html` ' +
     'wraps every route\'s `<router-outlet>` in `<app-showcase-shell>` unconditionally, ' +
     'so shell membership is controlled entirely by the `shellless` route-data flag, not ' +
-    'by which routes happen to be named in prior planning documents. This yields **8** ' +
-    'shell-rendering routes -- home, about, agents, privacy, release-notes, support, ' +
+    'by which routes happen to be named in prior planning documents. This yields **7** ' +
+    'shell-rendering routes -- home, about, privacy, release-notes, support, ' +
     '`sitemaps`, and `legal` -- not 6; `sitemaps` and `legal` also lack `shellless: true` ' +
     'in `app.routes.ts` and therefore also render the shared nav/footer (and hence the ' +
     '`shell.*`/`picker.*` marker set). See 52-01-SUMMARY.md for the full deviation note.'

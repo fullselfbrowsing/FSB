@@ -291,7 +291,6 @@ assertEqual(overlayStateUtils.sanitizeActionText('blur #input'), 'Focusing eleme
 assertEqual(overlayStateUtils.sanitizeActionText('refresh'), 'Refreshing page', 'refresh maps to Refreshing page');
 assertEqual(overlayStateUtils.sanitizeActionText('goBack'), 'Going back', 'goBack maps to Going back');
 assertEqual(overlayStateUtils.sanitizeActionText('goForward'), 'Going forward', 'goForward maps to Going forward');
-assertEqual(overlayStateUtils.sanitizeActionText('solveCaptcha'), 'Handling verification', 'solveCaptcha maps to Handling verification');
 
 console.log('\n--- sanitizeActionText preserves human-readable text ---');
 

@@ -17,7 +17,7 @@ is ambiguous, report that to the user and leave the action pending.
 | Detected | Meaning and next action |
 |---|---|
 | Package / version parity | Package metadata and runtime disagree. Reinstall the MCP package or rebuild it. |
-| Configuration | The provider or model used by autopilot is missing. Manual browser tools can still work. |
+| Configuration | If the Autopilot model is missing, configure it only on builds with built-in Autopilot. MCP-only Chrome uses the calling client's model for browser tasks. |
 | Bridge ownership | The local bridge has no usable owner. Check doctor and status for the owner and relay. |
 | Bridge authorization | Check the browser's extension ID and its pairing. See [Setup](setup.md). |
 | Extension attachment | Open the intended browser profile with FSB enabled and wait for attachment. |

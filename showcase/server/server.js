@@ -172,16 +172,20 @@ const NON_SOURCE_LOCALE_SUBPATHS = LOCALES
   .map(function(loc) { return LOCALE_SUBPATHS[loc]; })
   .filter(Boolean);
 
-// The retired Live Dashboard: /dashboard, /dashboard/ and /dashboard.html go
-// to the home page, and /<locale>/dashboard to that locale's home. The target
-// depends only on the path, so the redirect is permanent; the bare / still
-// applies the locale cookie and Accept-Language. Paths that merely start with
-// "dashboard" (/dashboards, /dashboard-x) are not matched.
-const RETIRED_DASHBOARD_ROUTES = new Set(['/dashboard', '/dashboard.html']);
+// Retired pages: /<page>, /<page>/ and /<page>.html go to the home page, and
+// /<locale>/<page> to that locale's home. The target depends only on the path,
+// so the redirect is permanent; the bare / still applies the locale cookie and
+// Accept-Language. Paths that merely start with a page's name (/dashboards,
+// /agents-x) are not matched.
+//   /dashboard  the Live Dashboard, retired.
+//   /agents     merged into the home page, which now opens with its intro, its
+//               agents and its get-started section. Shipped extensions still
+//               link here (onboarding, the control panel's MCP guide).
+const RETIRED_PAGE_ROUTES = new Set(['/dashboard', '/dashboard.html', '/agents', '/agents.html']);
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') return next();
   const { localeSubPath, routeWithinLocale } = splitLocaleFromPath(req.path, NON_SOURCE_LOCALE_SUBPATHS);
-  if (!RETIRED_DASHBOARD_ROUTES.has(withoutTrailingSlash(routeWithinLocale))) return next();
+  if (!RETIRED_PAGE_ROUTES.has(withoutTrailingSlash(routeWithinLocale))) return next();
   res.redirect(301, localeSubPath ? `/${localeSubPath}` : '/');
 });
 
@@ -207,42 +211,10 @@ app.use(createAcceptLanguageMiddleware({
   cookieName: 'fsb-locale',
 }));
 
-if (staticPath) {
-  const staticCacheControlFor = createStaticCachePolicy({
-    staticRoot: staticPath,
-    localeSubpaths: LOCALES.filter(l => l !== SOURCE_LOCALE).map(l => LOCALE_SUBPATHS[l]).filter(Boolean),
-  });
-  app.use(express.static(staticPath, {
-    maxAge: 0,
-    etag: true,
-    // Phase 216 SRV-01 / D-09: disable trailing-slash directory redirect so /about
-    // does NOT 301 to /about/ before our custom middleware can serve about/index.html.
-    // The custom middleware below handles marketing routes explicitly via path.join.
-    redirect: false,
-    // Content-hashed bundles are kept forever, pages and fixed-name scripts are
-    // checked on every load, crawler files for an hour: see static-cache-policy.js.
-    setHeaders: function(res, filePath) {
-      const cacheControl = staticCacheControlFor(filePath);
-      if (cacheControl) res.setHeader('Cache-Control', cacheControl);
-    }
-  }));
-}
-
-// Phase 216 SRV-01 / SRV-02 / D-09 / D-10 + locale-aware extension (2026-05-21):
-// Prefer per-route prerendered HTML for marketing routes; whitelist exact-match
-// client-shell routes (/stats, /legal) for Angular's dedicated
-// index.csr.html shell; fall through to a 404 otherwise. Client routes must not
-// receive the prerendered root index.html because it contains the Home DOM and
-// metadata. The fallback middleware also canonicalizes trailing slashes and
-// attaches X-Robots-Tag to private/noindex client routes.
-//
-// Locale extension: requests like /es/agents must serve public/es/agents/index.html.
-// express.static({ redirect: false }) intentionally suppresses directory
-// redirects. Locale splitting lets one whitelist handle every locale uniformly.
+// Match public page aliases before static files can serve duplicate documents.
 const marketingRoutes = new Set([
   '/',
   '/about',
-  '/agents',
   '/privacy',
   '/release-notes',
   '/support',
@@ -250,7 +222,14 @@ const marketingRoutes = new Set([
   '/concierge',
   '/phantom-stream',
   '/prometheus',
-  '/sitemaps'
+  '/sitemaps',
+  '/blog',
+  '/blog/fsb-is-mit',
+  '/blog/claude-code-real-chrome',
+  '/blog/action-receipts',
+  '/blog/webwright-real-sessions',
+  '/blog/why-fsb-runs-in-chrome',
+  '/blog/grok-bot-benchmark'
 ]);
 const clientShellRoutes = new Set([
   '/stats',
@@ -269,6 +248,27 @@ app.use(createShowcaseRouteFallback({
   noIndexClientRoutes,
 }));
 
+if (staticPath) {
+  const staticCacheControlFor = createStaticCachePolicy({
+    staticRoot: staticPath,
+    localeSubpaths: LOCALES.filter(l => l !== SOURCE_LOCALE).map(l => LOCALE_SUBPATHS[l]).filter(Boolean),
+  });
+  app.use(express.static(staticPath, {
+    maxAge: 0,
+    etag: true,
+    // Page routes own directory indexes and their canonical redirects.
+    index: false,
+    redirect: false,
+    // Content-hashed bundles are kept forever, pages and fixed-name scripts are
+    // checked on every load, crawler files for an hour: see static-cache-policy.js.
+    setHeaders: function(res, filePath) {
+      if (path.basename(filePath) === 'index.csr.html') res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      const cacheControl = staticCacheControlFor(filePath);
+      if (cacheControl) res.setHeader('Cache-Control', cacheControl);
+    }
+  }));
+}
+
 // Localized 404. Without this, unmatched paths reach Express's finalhandler,
 // which emits an unstyled English "Cannot GET /x" to every reader regardless of
 // locale. The copy lives here rather than in the XLIFF catalog because this
@@ -277,6 +277,8 @@ const NOT_FOUND_COPY = {
   'en': { title: 'Page not found', home: 'Go to the home page' },
   'es': { title: 'Página no encontrada', home: 'Ir a la página de inicio' },
   'de': { title: 'Seite nicht gefunden', home: 'Zur Startseite' },
+  'pt-BR': { title: 'Página não encontrada', home: 'Ir para a página inicial' },
+  'id': { title: 'Halaman tidak ditemukan', home: 'Buka beranda' },
   'ru': { title: 'Страница не найдена', home: 'На главную' },
   'ja': { title: 'ページが見つかりません', home: 'ホームページへ移動' },
   'ko': { title: '페이지를 찾을 수 없습니다', home: '홈페이지로 이동' },

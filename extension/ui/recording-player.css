@@ -61,7 +61,7 @@ body {
   text-overflow: ellipsis;
 }
 
-/* Switch: the page-images toggle. */
+/* Switches: Show FSB overlays. The page-images switch is hidden; images always load. */
 .rp-switch {
   display: inline-flex;
   align-items: center;
@@ -122,7 +122,8 @@ body {
   gap: var(--fsb-space-2);
 }
 
-/* display: flex above would otherwise beat the hidden attribute. */
+/* display: flex and inline-flex above would otherwise beat the hidden attribute. */
+.rp-switch[hidden],
 .rp-tabs[hidden],
 .rp-notice[hidden] { display: none; }
 
@@ -179,6 +180,12 @@ body {
 
 .rp-track[hidden] { display: none; }
 .rp-track iframe { border: 0; }
+.rp-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* FSB's own overlays, drawn from the recording, stand in for the kit's
+   simplified glow and label; the switch hides both. */
+.rp-track.rp-has-overlays :is(.ps-overlay-glow, .ps-overlay-progress),
+.rp-stage.rp-overlays-off :is(.ps-overlay-glow, .ps-overlay-progress) { display: none !important; }
 
 .rp-empty,
 .rp-slate {
@@ -263,9 +270,9 @@ body {
   transition: border-color 150ms ease, background-color 150ms ease;
 }
 
-.rp-btn:hover:not(:disabled) { border-color: var(--fsb-border-strong); }
+.rp-btn:hover:not(:disabled, :has(:disabled)) { border-color: var(--fsb-border-strong); }
 .rp-btn:focus-visible { outline: none; box-shadow: var(--fsb-focus-ring); }
-.rp-btn:disabled { opacity: 0.45; cursor: default; }
+.rp-btn:disabled, .rp-btn:has(:disabled) { opacity: 0.45; cursor: default; }
 
 .rp-btn-primary {
   border-color: var(--fsb-primary);
@@ -327,14 +334,21 @@ body {
 .rp-marker.gap { background: var(--fsb-warning); height: 8px; }
 
 .rp-speed {
-  min-height: 44px;
-  padding: 0 var(--fsb-space-3);
-  border: 1px solid var(--fsb-border-subtle);
-  border-radius: var(--fsb-radius-sm);
-  background: var(--fsb-surface-elevated);
-  color: var(--fsb-text-primary);
+  appearance: none;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  cursor: inherit;
   font-family: var(--fsb-font-mono);
   font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  text-align-last: center;
 }
 
 .rp-speed:focus-visible { outline: none; box-shadow: var(--fsb-focus-ring); }
@@ -367,6 +381,7 @@ body {
 .rp-rail-empty { margin: 0; color: var(--fsb-text-secondary); font-size: 13px; }
 
 .rp-session {
+  position: relative;
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
   align-items: center;
@@ -381,7 +396,7 @@ body {
 }
 
 .rp-session:hover { transform: translateY(-4px); box-shadow: var(--fsb-shadow-sm); }
-.rp-session:focus-visible,
+.rp-session:has(.rp-session-title:focus-visible),
 .rp-more:focus-visible { outline: 2px solid var(--fsb-primary); outline-offset: 1px; box-shadow: var(--fsb-focus-ring); }
 
 .rp-poster {
@@ -399,6 +414,17 @@ body {
 }
 
 .rp-poster > .fa-globe { font-size: 22px; }
+.rp-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  visibility: hidden;
+  background: var(--fsb-surface-muted);
+}
+.rp-poster.has-preview .rp-preview { visibility: visible; }
+.rp-poster.has-preview > :is(.fa-globe, .rp-poster-site) { visibility: hidden; }
 .rp-poster-site,
 .rp-meta-site {
   overflow: hidden;
@@ -431,7 +457,10 @@ body {
   vertical-align: middle;
 }
 .rp-cut { left: var(--fsb-space-1); top: var(--fsb-space-1); }
+.rp-cut[hidden] { display: none; }
 .rp-session-title {
+  color: inherit;
+  text-decoration: none;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -441,6 +470,8 @@ body {
   line-height: 1.4;
   font-weight: 600;
 }
+.rp-session-title::after { content: ''; position: absolute; inset: 0; }
+.rp-session-title:focus-visible { outline: none; }
 
 .rp-session-meta {
   grid-column: 1 / -1;
@@ -452,7 +483,7 @@ body {
 }
 .rp-meta-site { min-width: 0; }
 .rp-meta-site:not(:empty) + span::before,
-.rp-session-expiry::before { content: ' · ' / ''; white-space: pre; }
+.rp-session-expiry:not(:empty)::before { content: ' · ' / ''; white-space: pre; }
 
 .rp-more {
   width: 100%;
@@ -543,14 +574,9 @@ body {
 .rp-player:fullscreen .rp-btn-primary::before { background: var(--fsb-primary); }
 .rp-player:fullscreen .rp-btn-primary:hover::before { background: var(--fsb-primary-hover); }
 .rp-player:fullscreen .rp-btn-primary { color: var(--fsb-on-primary); }
+.rp-player:fullscreen .rp-speed:focus-visible,
 .rp-player:fullscreen .rp-btn:focus-visible,
 .rp-player:fullscreen .rp-chip:focus-visible { outline: 2px solid var(--fsb-primary); outline-offset: -2px; }
-.rp-player:fullscreen .rp-speed {
-  border: 6px solid transparent;
-  background: color-mix(in srgb, var(--fsb-surface-elevated) 72%, transparent) padding-box;
-  backdrop-filter: blur(4px);
-  color: var(--fsb-text-primary);
-}
 .rp-player:fullscreen .rp-fs-top { display: inline-flex; position: absolute; top: 6px; right: 6px; }
 .rp-player:fullscreen .rp-fs-top::before {
   border: 0;
@@ -579,6 +605,8 @@ body {
   transform: translateY(calc(-1 * var(--rp-bar-height)));
   transition: transform 250ms ease;
 }
+/* The card stands in for FSB's status pill, which shows itself when recorded. */
+.rp-player:fullscreen .rp-stage.rp-fsb-overlays .rp-fs-card { display: none; }
 .rp-fs-card-top { display: flex; align-items: center; gap: var(--fsb-space-2); }
 .rp-fs-badge {
   padding: 2px var(--fsb-space-2);
@@ -620,9 +648,9 @@ body {
 }
 
 @media (max-width: 420px) {
-  .rp-transport { display: grid; grid-template-columns: 44px 44px 44px 1fr auto; }
+  .rp-transport { display: grid; grid-template-columns: repeat(3, 44px) 1fr 44px; }
   .rp-scrub { grid-column: 1 / -1; grid-row: 1; }
-  .rp-speed { justify-self: end; }
+  .rp-speed-control { justify-self: end; }
   .rp-player:fullscreen { --rp-bar-height: calc(88px + var(--fsb-space-5)); }
 }
 

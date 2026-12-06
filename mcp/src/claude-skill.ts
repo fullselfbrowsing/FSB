@@ -8,7 +8,12 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const marketplaceId = 'fsb@fullselfbrowsing';
+// The Full Self Browsing plugin, from its own marketplace repository and as the
+// skills-dir bundle this installer writes. Both carry the same plugin name.
+const pluginName = 'full-self-browsing';
+const marketplaceId = pluginName + '@full-self-browsing';
+const marketplaceSource = 'fullselfbrowsing/fsb-claude-plugin';
+const skillsDirId = pluginName + '@skills-dir';
 const bundle = fileURLToPath(new URL('./skills/fsb/', import.meta.url));
 const manifest = '.claude-plugin/plugin.json';
 const receiptName = '.fsb-install.json';
@@ -230,9 +235,9 @@ function changeClaudeProfile({ root, action, preview, noSkill, supportsBundle }:
       console.log('  FSB is disabled. To use it: claude plugin enable ' + marketplaceId);
       return false;
     }
-    if (![manifest, '.mcp.json', 'SKILL.md'].every(name => existsSync(join(marketplace.installPath, name)))) {
+    if (![manifest, '.mcp.json', 'skills/fsb/SKILL.md'].every(name => existsSync(join(marketplace.installPath, name)))) {
       console.log('  The installed FSB plugin is incomplete. Run claude plugin uninstall ' + marketplaceId
-        + ' and then claude plugin install fsb --marketplace fullselfbrowsing/FSB.');
+        + ' and then claude plugin install ' + pluginName + ' --marketplace ' + marketplaceSource + '.');
       return false;
     }
     console.log('  Using existing FSB marketplace plugin (' + marketplace.scope + ').');
@@ -241,8 +246,8 @@ function changeClaudeProfile({ root, action, preview, noSkill, supportsBundle }:
   }
   const personalSkill = existsSync(join(target, 'SKILL.md'));
   if (!noSkill && !entries.length && supportsBundle && !personalSkill) {
-    if (enabled['fsb@skills-dir'] === false) {
-      console.log('  FSB is disabled. To use it: claude plugin enable fsb@skills-dir');
+    if (enabled[skillsDirId] === false) {
+      console.log('  FSB is disabled. To use it: claude plugin enable ' + skillsDirId);
       return false;
     }
     syncFiles(root, 'bundle', preview);

@@ -965,7 +965,7 @@ export function getSetupSections(httpEndpoint, cursorDeeplink) {
             title: 'Claude Code',
             lines: [
                 'Skill and browser tools:',
-                '  claude plugin install fsb --marketplace fullselfbrowsing/FSB',
+                '  claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin',
                 '  npx -y fsb-mcp-server@latest install --claude-code',
                 'Standalone user-scoped server:',
                 '  ' + getClaudeCodeInstallCommand(),

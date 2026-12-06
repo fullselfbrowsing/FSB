@@ -15,7 +15,7 @@
             Describe a job, attach artifacts, declare outputs, set policy constraints. <span [attr.translate]="'no'">Lattice</span> returns typed outputs, an inspectable execution plan, optional signed receipts, and the provider evidence to understand what happened.
           </p>
           <div class="lat-cta-row">
-            <a href="#install" class="btn lat-btn-light" i18n="@@lattice.hero.quickStart">
+            <a href="lattice#install" (click)="sectionNav.jump($event, 'install')" class="btn lat-btn-light" i18n="@@lattice.hero.quickStart">
               <i class="fa-solid fa-bolt" aria-hidden="true"></i> Quick start
             </a>
             <a href="https://github.com/fullselfbrowsing/Lattice" target="_blank" rel="noopener" class="btn lat-btn-ghost" i18n="@@lattice.hero.github">
@@ -31,12 +31,16 @@
         </div>
         <div class="lat-orb-wrap">
           <div class="lat-orb">
-            <img src="assets/lattice/logo-mark-spin-dark.gif" i18n-alt="@@lattice.hero.orb.alt" alt="Lattice capability mesh" width="400" height="400" decoding="async">
+            <picture>
+              <source type="image/webp" [attr.media]="orbAnimating() ? 'all' : '(scripting: none)'" srcset="assets/lattice/logo-mark-spin.webp">
+              <source [attr.media]="orbAnimating() ? 'all' : '(scripting: none)'" srcset="assets/lattice/logo-mark-spin-dark.gif">
+              <img #orb src="assets/lattice/logo-mark-first.png" i18n-alt="@@lattice.hero.orb.alt" alt="Lattice capability mesh" width="400" height="400" fetchpriority="high">
+            </picture>
           </div>
         </div>
         <!-- Mobile-only scroll cue: hidden on desktop via component styles; text-free
              and aria-hidden so it adds no i18n surface (messages.xlf must not change). -->
-        <a href="#install" class="lat-scroll-cue" aria-hidden="true" tabindex="-1">
+        <a href="lattice#install" (click)="sectionNav.jump($event, 'install')" class="lat-scroll-cue" aria-hidden="true" tabindex="-1">
           <span class="lat-cue-chevron"></span>
         </a>
       </div>
@@ -44,13 +48,13 @@
 
     <div class="lat-subnav">
       <div class="lat-subnav-inner">
-        <a href="#install" [class.on]="activeSection === 'install'" i18n="@@lattice.subnav.install">Install</a>
-        <a href="#capabilities" [class.on]="activeSection === 'capabilities'" i18n="@@lattice.subnav.capabilities">Capabilities</a>
-        <a href="#quickstart" [class.on]="activeSection === 'quickstart'" i18n="@@lattice.subnav.quickstart">Quick start</a>
-        <a href="#modules" [class.on]="activeSection === 'modules'" i18n="@@lattice.subnav.modules">Modules</a>
-        <a href="#providers" [class.on]="activeSection === 'providers'" i18n="@@lattice.subnav.providers">Providers</a>
-        <a href="#audit" [class.on]="activeSection === 'audit'" i18n="@@lattice.subnav.audit">Audit</a>
-        <a href="#cli" [class.on]="activeSection === 'cli'" i18n="@@lattice.subnav.cli" [attr.translate]="'no'">CLI</a>
+        <a href="lattice#install" (click)="sectionNav.jump($event, 'install')" [class.on]="activeSection === 'install'" i18n="@@lattice.subnav.install">Install</a>
+        <a href="lattice#capabilities" (click)="sectionNav.jump($event, 'capabilities')" [class.on]="activeSection === 'capabilities'" i18n="@@lattice.subnav.capabilities">Capabilities</a>
+        <a href="lattice#quickstart" (click)="sectionNav.jump($event, 'quickstart')" [class.on]="activeSection === 'quickstart'" i18n="@@lattice.subnav.quickstart">Quick start</a>
+        <a href="lattice#modules" (click)="sectionNav.jump($event, 'modules')" [class.on]="activeSection === 'modules'" i18n="@@lattice.subnav.modules">Modules</a>
+        <a href="lattice#providers" (click)="sectionNav.jump($event, 'providers')" [class.on]="activeSection === 'providers'" i18n="@@lattice.subnav.providers">Providers</a>
+        <a href="lattice#audit" (click)="sectionNav.jump($event, 'audit')" [class.on]="activeSection === 'audit'" i18n="@@lattice.subnav.audit">Audit</a>
+        <a href="lattice#cli" (click)="sectionNav.jump($event, 'cli')" [class.on]="activeSection === 'cli'" i18n="@@lattice.subnav.cli" [attr.translate]="'no'">CLI</a>
       </div>
     </div>
 
@@ -346,9 +350,15 @@
             <h4 i18n="@@lattice.footer.pages.title">Pages</h4>
             <a routerLink="/" i18n="@@lattice.footer.pages.home">Home</a>
             <a routerLink="/about" i18n="@@lattice.footer.pages.about">About</a>
-            <a routerLink="/agents" i18n="@@lattice.footer.pages.agents">Agents</a>
             <a routerLink="/privacy" i18n="@@lattice.footer.pages.privacy">Privacy</a>
             <a routerLink="/support" i18n="@@lattice.footer.pages.support">Support</a>
+          </div>
+          <div class="footer-column">
+            <h4 i18n="@@shell.footer.col.blog.title">Blog</h4>
+            @for (post of footerPosts; track post.path) {
+              <a [routerLink]="post.path">{{ post.shortLabel() }}</a>
+            }
+            <a routerLink="/blog" i18n="@@shell.footer.blog.all">All posts</a>
           </div>
           <div class="footer-column">
             <h4 i18n="@@lattice.footer.project.title">Project</h4>

@@ -2,6 +2,8 @@
 
 Status: shipped on main
 
+**Unreachable in Chrome while FSB runs MCP-only** ([decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). The toolbar icon opens the [control panel](control-panel.md), and onboarding never calls `openPopupFallback()`.
+
 ## What it is
 
 The popup is a compact chat launcher: the [side panel](side-panel.md)'s chat without history, delegated runs or the pixel runner.
@@ -26,7 +28,7 @@ The popup uses the product palette ([0002](../decisions/0002-three-palettes-one-
   - `.message.partial-result` is `#fffbeb` with a `--fsb-warning` rule;
   - `.retry-btn` reads `--fsb-primary` with `--fsb-on-primary` text.
 - **Type** matches the side panel: the system stack on `body`, a 16px/700 `.brand-row h1`, an 11px uppercase `.status-text` and 14px `.message` ([typography.md](../foundations/typography.md)).
-- **Icons.** Font Awesome loads from cdnjs through the `<link>` in the popup.html head ([iconography.md](../foundations/iconography.md)).
+- **Icons.** Font Awesome loads from the vendored copy in `extension/assets/vendor/fontawesome` through the `<link>` in the popup.html head ([iconography.md](../foundations/iconography.md)).
 
 ## Anatomy
 

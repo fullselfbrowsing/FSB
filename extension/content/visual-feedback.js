@@ -102,13 +102,11 @@
     if (!root || typeof root.querySelector !== 'function') return;
     var locale = globalThis.fsbUiLocale;
     if (locale && typeof locale.current === 'function' && typeof root.setAttribute === 'function') root.setAttribute('lang', locale.current());
-    var crawlTitle = root.querySelector('.fsb-crawl-title');
-    if (crawlTitle && ownedText(crawlTitle.textContent, 'entry_crawl_title', 'FSB Crawling')) crawlTitle.textContent = ov('entry_crawl_title', 'FSB Crawling');
     var stop = root.querySelector('.pl-stop');
     if (stop && ownedText(stop.getAttribute('aria-label'), 'entry_stop', 'Stop')) stop.setAttribute('aria-label', ov('entry_stop', 'Stop'));
     // The pill's status line; the outgoing copy behind it is only ever animating out.
     rewriteLabel(root.querySelector('.pl-in'));
-    ['.fsb-crawl-domain', '.fsb-crawl-pages', '.fsb-replay-speed', '.badge-watching', '.badge-fired'].forEach(function (selector) {
+    ['.fsb-replay-speed', '.badge-watching', '.badge-fired'].forEach(function (selector) {
       rewriteKeyed(root.querySelector(selector));
     });
     if (root.getAttribute && ownedText(root.getAttribute('aria-label'), 'entry_replay_controls', 'Replay controls')) {
@@ -342,7 +340,7 @@
   function markOverlayElement(element, role) {
     if (!element) return element;
     element.setAttribute('data-fsb-overlay', 'true');
-    element.setAttribute('aria-hidden', 'true');
+    if (role !== 'progress-host') element.setAttribute('aria-hidden', 'true');
     if (role) {
       element.setAttribute('data-fsb-overlay-role', role);
     }
@@ -350,7 +348,7 @@
   }
 
   /**
-   * ProgressOverlay - the compact status pill in the top-right corner.
+   * ProgressOverlay - the compact, dockable status pill.
    *
    * While FSB works it reads on two lines: the wordmark, the agent name and the
    * elapsed time on top, the status underneath. Between calls it folds to the
@@ -364,9 +362,8 @@
    * and the pill move together.
    *
    * Shadow DOM keeps the page's styles out. The host is promoted to the top
-   * layer through the Popover API and never takes pointer events. Only the Stop
-   * button does, so a click the agent sends to that corner still reaches the
-   * page; hover is found by comparing the pointer with the pill's rectangle.
+   * layer through the Popover API. A separate dock handles positioning and
+   * dragging while the pill continues to render live status.
    */
   // Phase 229-01: minimum interval (ms) between visible status-text writes.
   // Rapid bursts of update() inside this window coalesce to the latest payload.
@@ -412,7 +409,7 @@
       :host { all: initial; }
       *, *::before, *::after { box-sizing: border-box; }
 
-      @keyframes plPop { from { opacity: 0; transform: translateY(-16px) scale(0.3); filter: blur(6px); } }
+      @keyframes plPop { from { opacity: 0; transform: translateY(var(--pill-enter-y)) scale(0.3); filter: blur(6px); } }
       @keyframes plInA { from { opacity: 0; transform: scale(1.1); filter: blur(4px); } }
       @keyframes plInB { from { opacity: 0; transform: scale(1.1); filter: blur(4px); } }
       @keyframes plOutA { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: scale(0.9); filter: blur(4px); } }
@@ -422,10 +419,11 @@
          overshoot, then settle. Content leaves before a shape shrinks and arrives
          after it starts to grow. */
       .pl-host {
-        position: absolute; top: 0; right: 0;
+        position: relative; max-width: 100%;
+        max-height: calc(100dvh - var(--pill-top) - var(--pill-bottom) - var(--pill-lift));
         --c1: #ff8c00; --ring: rgba(255, 140, 0, 0.3);
         --morph: cubic-bezier(0.5, 0, 0.15, 1.22);
-        transform-origin: calc(100% - 28px) 0;
+        transform-origin: var(--pill-origin-x) var(--pill-origin-y);
         transition: width 0.52s var(--morph), height 0.52s var(--morph), opacity 0.26s ease-in, transform 0.3s cubic-bezier(0.5, 0, 0.9, 0.5), filter 0.26s ease-in;
         animation: plPop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
       }
@@ -441,7 +439,7 @@
       .pl-host.done { --c1: #34d399; --ring: rgba(52, 211, 153, 0.55); }
       .pl-host.error { --c1: #f87171; --ring: rgba(248, 113, 113, 0.55); }
       .pl-host.waiting, .pl-host.stopped { --c1: #94a3b8; --ring: rgba(255, 255, 255, 0.22); }
-      .pl-host.gone { opacity: 0; transform: translateY(-16px) scale(0.3); filter: blur(6px); }
+      .pl-host.gone { opacity: 0; transform: translateY(var(--pill-enter-y)) scale(0.3); filter: blur(6px); }
 
       .pl-body {
         position: relative; display: flex; flex-direction: column; align-items: stretch;
@@ -456,12 +454,12 @@
       .pl-wm { display: block; width: 27.05px; height: 17px; overflow: visible; fill: currentColor; }
       .pl-host.waiting .pl-mark { opacity: 0.5; }
       .pl-div { flex: none; width: 1px; height: 14px; margin: 0 10px; background: rgba(255, 255, 255, 0.16); }
-      /* The top line slides out from behind the right cap as the seed stretches,
+      /* The top line slides out from the docked edge as the seed stretches,
          and tucks back in first on the way out. */
       .pl-div, .pl-time, .pl-ok, .pl-stop { transition: opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s; }
       .pl-time { transition-delay: 0.24s, 0.16s; }
       .pl-host.seed .pl-div, .pl-host.seed .pl-agent, .pl-host.seed .pl-time, .pl-host.seed .pl-ok, .pl-host.seed .pl-stop {
-        opacity: 0; transform: translateX(10px); transition: opacity 0.14s ease, transform 0.2s ease;
+        opacity: 0; transform: translateX(var(--pill-reveal-x)); transition: opacity 0.14s ease, transform 0.2s ease;
       }
       .pl-agent {
         flex: none; height: 36px; overflow: hidden;
@@ -479,7 +477,7 @@
       .pl-stop {
         display: none; flex: none; align-items: center; justify-content: center;
         width: 36px; height: 36px; margin: 0 -12px 0 2px; padding: 0; border: 0; border-radius: 50%;
-        background: none; color: #ffffff; font: inherit; cursor: pointer; pointer-events: auto;
+        background: none; color: #ffffff; font: inherit; cursor: pointer; pointer-events: var(--fsb-pill-hit, auto);
       }
       .pl-host.stoppable .pl-stop { display: flex; }
       .pl-stop span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); transition: background 0.15s ease; }
@@ -501,10 +499,10 @@
       .pl-text.split { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
       .pl-text.split .pl-in { display: block; flex: 1 1 auto; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
       .pl-text.split .pl-count { display: block; }
-      .pl-host.head .pl-text, .pl-host.seed .pl-text { opacity: 0; transform: translateY(-6px); transition: opacity 0.14s ease, transform 0.2s ease; }
+      .pl-host.head .pl-text, .pl-host.seed .pl-text { opacity: 0; transform: translateY(var(--pill-detail-y)); transition: opacity 0.14s ease, transform 0.2s ease; }
 
       /* The third row: a capability call, a blocked site, or the agent id. */
-      .pl-more { flex: none; display: block; margin-top: -6px; padding: 0 14px 0 12px; opacity: 0; transform: translateY(-6px); transition: opacity 0.14s ease, transform 0.2s ease; }
+      .pl-more { flex: none; display: block; margin-top: -6px; padding: 0 14px 0 12px; opacity: 0; transform: translateY(var(--pill-detail-y)); transition: opacity 0.14s ease, transform 0.2s ease; }
       .pl-host.more .pl-more { opacity: 1; transform: none; transition: opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s; }
       .pl-meta { display: none; align-items: center; gap: 10px; height: 26px; padding-bottom: 8px; font: 400 10px/1 ${PILL_MONO}; letter-spacing: 0.18em; text-transform: uppercase; color: #94a3b8; white-space: nowrap; }
       .pl-host.k-who .pl-meta, .pl-host.k-cap .pl-meta { display: flex; }
@@ -1070,9 +1068,9 @@
       all: initial !important;
       display: block !important;
       position: fixed !important;
-      inset: auto !important;
-      top: 16px !important;
-      right: 16px !important;
+      inset: 0 !important;
+      width: auto !important; height: auto !important;
+      max-width: none !important; max-height: none !important; overflow: visible !important;
       z-index: 2147483647 !important;
       pointer-events: none !important;
       margin: 0 !important;
@@ -1107,7 +1105,7 @@
         });
       }
 
-      this.shadow.appendChild(this.container);
+      this.placement = new FSB.PillPlacement(this.shadow, this.container, true);
       watchChrome(this.container);
 
       this._reduced = pillReducedMotion();
@@ -1364,6 +1362,8 @@
      * Show the overlay: re-promote it so it stays above newly opened popovers.
      */
     show() {
+      // Hiding a popover or reparenting its host releases pointer capture.
+      if (this.placement?.drag) return;
       if (this.host && this.host.parentNode) {
         if (this._inTopLayer) {
           // Re-promote to top layer to ensure we're on top of any newly opened popovers
@@ -1450,6 +1450,8 @@
      * Remove the pill from the page at once (page unload, port disconnect).
      */
     destroy() {
+      this.placement?.destroy();
+      this.placement = null;
       this._stopTimerLoop();
       this._clearBeats();
       this._clearFold();
@@ -1595,6 +1597,7 @@
       this._controlsVisible = visible !== false;
       if (this.container) {
         this.container.classList.toggle('controls-hidden', !this._controlsVisible);
+        FSB.setPillObstacle('replay', this._controlsVisible ? this.container : this.container.querySelector('.fsb-replay-minimal-track'));
       }
     }
 
@@ -2201,6 +2204,7 @@
     }
 
     destroy() {
+      FSB.setPillObstacle('replay', null);
       this._stopReplayClock();
       this._clearAutoHideTimer();
       this._cancelTerminalRemoval();
@@ -2755,6 +2759,7 @@
         this.root.classList.add('visible');
       }
 
+      FSB.setPillObstacle('trigger', this.root);
       writeKeyed(this.watchingEl, 'entry_watching', '$COUNT$ watching', { count: watching });
       if (this.firedEl) {
         writeKeyed(this.firedEl, 'entry_fired', '$COUNT$ fired', { count: fired });
@@ -2779,6 +2784,7 @@
     }
 
     destroy() {
+      FSB.setPillObstacle('trigger', null);
       if (this.host) {
         try { demoteFromTopLayer(this.host); } catch (_e) { /* best-effort */ }
         try { this.host.remove(); } catch (_e) { /* best-effort */ }
@@ -3664,221 +3670,6 @@
     }
   });
 
-  /**
-   * CrawlProgressOverlay - In-page progress indicator for site crawler
-   *
-   * Uses Shadow DOM for complete style isolation from host page.
-   * Shows domain, page count, progress bar, and current pathname.
-   * Positioned in bottom-right corner to avoid conflict with ProgressOverlay (top-right).
-   * Blue accent color (#38bdf8) to distinguish from automation's orange.
-   * Promoted to top layer via Popover API.
-   */
-  class CrawlProgressOverlay {
-    constructor() {
-      this.host = null;
-      this.shadow = null;
-      this.container = null;
-    }
-
-    /**
-     * Create the overlay in Shadow DOM if not already created
-     */
-    create() {
-      if (this.host) return;
-
-      this.host = markOverlayElement(document.createElement('div'), 'crawl-progress-host');
-      this.host.id = 'fsb-crawl-progress-host';
-      this.host.style.cssText = `
-      all: initial !important;
-      display: block !important;
-      position: fixed !important;
-      inset: auto !important;
-      bottom: 16px !important;
-      right: 16px !important;
-      z-index: 2147483647 !important;
-      pointer-events: none !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      border: none !important;
-      background: none !important;
-    `;
-
-      this.shadow = this.host.attachShadow({ mode: 'open' });
-
-      const style = document.createElement('style');
-      style.textContent = `
-      :host {
-        display: block !important;
-      }
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      .fsb-crawl-overlay {
-        width: 280px;
-        background: rgba(15, 23, 42, 0.92);
-        color: #ffffff;
-        padding: 12px 16px;
-        border-radius: 10px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        font-size: 13px;
-        line-height: 1.4;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(56, 189, 248, 0.3);
-        pointer-events: auto;
-        opacity: 1;
-        transition: opacity 0.2s ease-out;
-        contain: paint;
-      }
-      .fsb-crawl-overlay.hidden {
-        opacity: 0;
-        pointer-events: none;
-      }
-      .fsb-crawl-header {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 8px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      }
-      .fsb-crawl-logo {
-        width: 18px;
-        height: 18px;
-        border-radius: 4px;
-        object-fit: contain;
-      }
-      .fsb-crawl-title {
-        font-weight: 600;
-        color: #38bdf8;
-        font-size: 12px;
-      }
-      .fsb-crawl-domain {
-        color: rgba(255, 255, 255, 0.8);
-        font-size: 12px;
-        margin-bottom: 6px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .fsb-crawl-count {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 6px;
-      }
-      .fsb-crawl-pages {
-        color: rgba(255, 255, 255, 0.7);
-        font-size: 11px;
-      }
-      .fsb-crawl-percent {
-        background: rgba(56, 189, 248, 0.2);
-        color: #38bdf8;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 11px;
-        font-weight: 600;
-      }
-      .fsb-crawl-progress-bar {
-        height: 4px;
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 2px;
-        overflow: hidden;
-        margin-bottom: 6px;
-      }
-      .fsb-crawl-progress-fill {
-        height: 100%;
-        background: linear-gradient(90deg, #0ea5e9, #38bdf8);
-        border-radius: 2px;
-        transition: width 0.3s ease-out;
-      }
-      .fsb-crawl-path {
-        color: rgba(255, 255, 255, 0.5);
-        font-size: 10px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-    `;
-      this.shadow.appendChild(style);
-
-      this.container = document.createElement('div');
-      this.container.className = 'fsb-crawl-overlay';
-      this.container.innerHTML = `
-      <div class="fsb-crawl-header">
-        <img class="fsb-crawl-logo" src="" alt="FSB">
-        <span class="fsb-crawl-title">${ov('entry_crawl_title', 'FSB Crawling')}</span>
-      </div>
-      <div class="fsb-crawl-domain">--</div>
-      <div class="fsb-crawl-count">
-        <span class="fsb-crawl-pages">${ov('entry_pages', '$COLLECTED$ / $MAX$ pages', { collected: 0, max: 0 })}</span>
-        <span class="fsb-crawl-percent">0%</span>
-      </div>
-      <div class="fsb-crawl-progress-bar">
-        <div class="fsb-crawl-progress-fill" style="width: 0%"></div>
-      </div>
-      <div class="fsb-crawl-path"></div>
-    `;
-
-      // Set logo
-      const logoImg = this.container.querySelector('.fsb-crawl-logo');
-      logoImg.src = chrome.runtime.getURL('assets/icon48.png');
-
-      this.shadow.appendChild(this.container);
-      watchChrome(this.container);
-
-      this._inTopLayer = promoteToTopLayer(this.host);
-      if (!this._inTopLayer) {
-        document.documentElement.appendChild(this.host);
-      }
-    }
-
-    /**
-     * Update overlay content
-     * @param {Object} data
-     * @param {string} data.domain
-     * @param {number} data.pagesCollected
-     * @param {number} data.maxPages
-     * @param {string} data.currentPath
-     * @param {number} data.percent
-     */
-    update(data) {
-      if (!this.container) return;
-
-      if (data.domain !== undefined) {
-        writeKeyed(this.container.querySelector('.fsb-crawl-domain'), 'entry_crawling', 'Crawling $DOMAIN$', { domain: data.domain });
-      }
-      if (data.pagesCollected !== undefined && data.maxPages !== undefined) {
-        writeKeyed(this.container.querySelector('.fsb-crawl-pages'), 'entry_pages', '$COLLECTED$ / $MAX$ pages', { collected: data.pagesCollected, max: data.maxPages });
-      }
-      if (data.percent !== undefined) {
-        const clamped = Math.min(100, Math.max(0, data.percent));
-        this.container.querySelector('.fsb-crawl-percent').textContent = clamped + '%';
-        this.container.querySelector('.fsb-crawl-progress-fill').style.width = clamped + '%';
-      }
-      if (data.currentPath !== undefined) {
-        this.container.querySelector('.fsb-crawl-path').textContent = data.currentPath || '';
-      }
-    }
-
-    /**
-     * Remove overlay from DOM completely
-     */
-    destroy() {
-      if (this.host) {
-        demoteFromTopLayer(this.host);
-        this.host.remove();
-        this.host = null;
-        this.shadow = null;
-        this.container = null;
-        this._inTopLayer = false;
-      }
-    }
-  }
-
-  // Singleton instance for crawl progress overlay
-  const crawlProgressOverlay = new CrawlProgressOverlay();
-
   // VIS-07: Clean up visual feedback on page navigation/unload
   // PERF: Also disconnect MutationObservers to prevent orphaned observers on BFCache navigation
   window.addEventListener('beforeunload', () => {
@@ -3893,7 +3684,6 @@
       highlightManager.cleanup();
       progressOverlay.destroy();
       replayPlayerOverlay.destroy();
-      crawlProgressOverlay.destroy();
       elementInspector.disable();
       FSB.overlayState = null;
       // Disconnect MutationObservers to prevent leaks on BFCache/re-injection
@@ -3907,6 +3697,10 @@
   });
 
   window.addEventListener('pagehide', (e) => {
+    // Returning through the back-forward cache starts with normal pointer routing.
+    window.__fsbPagePointerInputs = 0;
+    progressOverlay.placement?.finish(false);
+    progressOverlay.placement?.updateHitTesting();
     if (e.persisted) return;
     try {
       actionGlowOverlay.destroy();
@@ -3926,7 +3720,6 @@
   FSB.ActionGlowOverlay = ActionGlowOverlay;
   FSB.TriggerBadge = TriggerBadge;
   FSB.ElementInspector = ElementInspector;
-  FSB.CrawlProgressOverlay = CrawlProgressOverlay;
 
   // Singleton instances
   FSB.highlightManager = highlightManager;
@@ -3936,7 +3729,6 @@
   FSB.actionGlowOverlay = actionGlowOverlay;
   FSB.triggerBadge = triggerBadge;
   FSB.elementInspector = elementInspector;
-  FSB.crawlProgressOverlay = crawlProgressOverlay;
 
   // Utility functions
   FSB.promoteToTopLayer = promoteToTopLayer;

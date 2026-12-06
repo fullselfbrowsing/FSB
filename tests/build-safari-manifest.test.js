@@ -49,7 +49,12 @@ function passAssertEqual(a, b, msg) { passAssert(a === b, msg + ' (got ' + JSON.
 
   console.log('\n=== 3. side_panel key removed ===');
   passAssertEqual(out.side_panel, undefined, 'side_panel key deleted');
-  passAssert(!!SRC.side_panel, 'source manifest still has side_panel (Chrome untouched)');
+  // The Chrome manifest drops side_panel while Chrome runs MCP-only. One that
+  // declares it again must still lose it in the Safari build.
+  passAssertEqual(
+    transformManifest({ ...SRC, side_panel: { default_path: 'ui/sidepanel.html' } }).side_panel,
+    undefined,
+    'a side_panel key in the Chrome manifest is still deleted');
 
   console.log('\n=== 4. no action.default_popup ===');
   passAssertEqual(out.action && out.action.default_popup, undefined,

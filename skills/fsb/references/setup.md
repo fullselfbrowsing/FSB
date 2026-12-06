@@ -10,11 +10,12 @@ different ID. If installing the native helper for that build, use its actual ID 
 
 ## Claude Code
 
-Use `claude plugin install fsb --marketplace fullselfbrowsing/FSB` for the skill and
-browser tools. Reload plugins or start a new session. Check `/mcp` for the FSB server.
-The npm installer below also installs the skill and sets up the native helper.
-An existing standalone server keeps its original tool names. For a custom server,
-the installer prints the scoped removal command if you want to switch to the plugin.
+Run `npx -y fsb-mcp-server@latest install --claude-code` and restart the client.
+Open `/mcp` to find FSB. The Full Self Browsing plugin is the other route:
+`claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`
+installs this skill with a pinned server. Keep one of the two. The npm installer can
+place the skill and native helper alongside the server.
+[Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
 
 ## Choose the host
 
@@ -65,7 +66,7 @@ changes. Use wait-for-extension to wait for attachment before starting a task.
 | Layer ID | Printed label | Action |
 |---|---|---|
 | `package` | Package / version parity | Reinstall or rebuild the MCP package whose runtime and metadata disagree. |
-| `config` | Configuration | Set a provider and model in FSB if using autopilot. Manual tools can work while doctor reports this layer. |
+| `config` | Configuration | For a missing model on a build with built-in Autopilot, set a provider and model if you use that feature. On MCP-only Chrome, use the direct browser tools. Older installations may still report the missing model. |
 | `bridge` | Bridge ownership | Keep the local bridge owner running. Check status to see whether this client is its relay. |
 | `auth` | Bridge authorization | Check that the reported extension ID is the intended one. For a stale pairing, run `npx -y fsb-mcp-server@latest pair --reset`, then fully quit and restart the browser and reconnect. |
 | `extension` | Extension attachment | Open the intended profile, enable FSB and wait for attachment. |

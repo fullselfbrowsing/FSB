@@ -1,6 +1,6 @@
 # Vault boundary
 
-Logins and credit cards live in the FSB vault, the password vault built into the FSB Chrome extension: a KeePass (KDBX 4) database on the user's device, locked with a PIN that FSB asks for once per browser session. It needs no other app and no setup, and KeePassXC users can import and export `.kdbx` files on FSB's Vault page. Passwords, one-time codes, PINs, card numbers, and CVVs never cross into chat, tool arguments, or tool results. The model only ever sees ids, titles, site domains, usernames, group names, and whether a login has a one-time code, and for cards the title, brand, last 4 digits, cardholder name, and expiry month and year.
+Logins and credit cards live in the FSB vault, the password vault built into the FSB Chrome extension: a KeePass (KDBX 4) database on the user's device, locked with a PIN that FSB asks for once per browser session. It needs no other app and no setup, and KeePassXC users can import and export `.kdbx` files on FSB's Vault page. Passwords, one-time codes, PINs, memorable words, security answers, card numbers, and CVVs never cross into chat, tool arguments, or tool results. The model only ever sees ids, titles, site domains, usernames, group names, and whether a login has a one-time code, and for cards the title, brand, last 4 digits, cardholder name, and expiry month and year.
 
 ## The rule
 
@@ -8,9 +8,12 @@ Logins and credit cards live in the FSB vault, the password vault built into the
    - If the vault is locked, FSB asks the user for the vault PIN on the page, in an FSB frame the page cannot read, and then fills.
    - If nothing is saved for the site, FSB asks the user on the page to type a login, fills it, and saves it to the FSB vault unless they turn Save to FSB vault off (the first save also asks them to choose a PIN). A success reports `by: "you"` and `saved`, never the values. If the user declines, the call fails with `credential_not_provided`.
    - Each of those steps waits up to 2 minutes, so one call can take about 4 minutes.
+   - FSB reads the page first, so a login can also fill the other fields a sign-in asks for: a site PIN, a customer, account or company number, a memorable word, a security-question answer, a date of birth or a postcode. When the saved login lacks one, FSB asks the user for just that field on the page and can add it to the login.
+   - Two-step sign-ins take one call per page: the first result says `step: "identifier"`; submit, then call `fill_credential` again on the next page.
+   - `unfilled` lists fields left empty (an SMS code, for example). `needsPerson` names a step only the user can take: `partial_characters` (characters picked from a password), `keypad`, `captcha`, `qr_code`, `push_approval`, `card_reader`, `passkey`, `backup_code`, `grid_card`, or a sign-in form FSB cannot reach (`iframe_login`, `shadow_login`). Tell the user and let them do it on the page.
 2. One-time (TOTP) codes use the same tool. When the page shows a two-factor code field and the saved login has a one-time code (`hasOneTimeCode` in `list_credentials`), `fill_credential` fills the current code. Call it again on the code page after submitting the password.
 3. Credit cards are entered through `use_payment_method` ONLY. FSB asks the user to approve every card fill on the page, showing the merchant and the card (title, brand, last 4, expiry), and asks for the vault PIN there first if the vault is locked. Pass a `payment_method_id` from `list_payment_methods`, or omit it to let the user choose the card in that prompt. FSB's prompt is the approval, so you do not need to ask for one in chat, but tell the user which merchant you are filling a card for (and which card, if you picked one). FSB fills only https pages, only while the tab stays on the site it was on, and never submits the payment.
-4. No secrets in chat. The model MUST NOT ask for a password, PIN, one-time code, or card number in chat, MUST NOT echo one, MUST NOT pass one in tool args or `type_text`, and MUST NOT log one in narration.
+4. No secrets in chat. The model MUST NOT ask for a password, PIN, one-time code, memorable word, security answer, or card number in chat, MUST NOT echo one, MUST NOT pass one in tool args or `type_text`, and MUST NOT log one in narration.
 5. While FSB asks the user on a tab, do not click, type, or take screenshots there: those tools fail with `vault_sheet_open`. Wait for the pending vault call to report the outcome.
 
 ## Where values live and how they move
@@ -70,7 +73,8 @@ Every vault error carries its code and ends with a reminder never to ask for a s
 - `payments_disabled`: saved cards are turned off in FSB. Do not retry; the user can turn on Enable Saved Payment Methods on the Vault page, or enter the card themselves.
 - `payment_method_not_found`: that card is not in the vault. Call `list_payment_methods`, or call `use_payment_method` without `payment_method_id` so the user chooses. With `reason: "no_cards"`, no card is saved at all. With `reason: "legacy_waiting"`, the user's cards are still in an earlier FSB version's vault: tell the user they can move them in on FSB's Vault page.
 - `card_requires_https`: cards fill only on https pages. Do not retry on this page.
-- `page_changed` or `merchant_changed`: the tab moved to another site before the fill, and nothing was filled. Check with `read_page`, and call again only if the tab is on the site the user meant.
+- `page_changed` or `merchant_changed`: the tab moved to another site before the fill, and nothing was filled. Check with `read_page`, and call again only if the tab is on the site the user meant. With `reason: "fields_changed"`, the sign-in form redrew while FSB filled it: let the page settle, then call again.
+- `fill_failed` with `reason: "no_login_fields"`: the page shows no sign-in field. Go to the sign-in page or open its form, then call again. With `reason: "needs_person"`: the step needs the user (see `needsPerson` under rule 1); do not retry. With `reason: "nothing_to_fill"`: the saved login holds nothing this page asks for (see `unfilled`); a code sent by SMS or email comes from the user or their inbox.
 
 Tool arguments and chat history can persist in the host. Use the vault tools for the fill,
 then verify the signed-in heading or checkout state without reading secret fields.

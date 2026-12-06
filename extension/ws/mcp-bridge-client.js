@@ -1960,7 +1960,8 @@ class MCPBridgeClient {
     if (message.action === 'executeAction') message._fsbDeadlineAt = deliveryDeadline;
     const isAction = message.action === 'executeAction';
     const isSheet = isAction && ['fillsheet', 'readsheet', 'fill_sheet', 'read_sheet'].includes(message.tool);
-    const isMutation = isAction && !['readsheet', 'read_sheet'].includes(message.tool);
+    // scanLoginFields (the vault reading a sign-in page) changes nothing.
+    const isMutation = isAction && !['readsheet', 'read_sheet', 'scanLoginFields'].includes(message.tool);
     let dispatched = false;
     let settled = false;
     let timer;
@@ -2187,17 +2188,29 @@ class MCPBridgeClient {
     // call's activity is claimed on the tab it landed on. That differs from the
     // routed tab when open_tab or switch_tab moves the agent to another tab.
     this._noteIconActivity('mcp:execute-action', { ...payload, tabId });
+    let tick;
+    let timer;
     try {
-      await Promise.race([MCPVisualSessionLifecycleUtils.recordVisualSessionTick(tabId, agentId, {
+      tick = await Promise.race([MCPVisualSessionLifecycleUtils.recordVisualSessionTick(tabId, agentId, {
         visualReason: typeof sidecar.visualReason === 'string' ? sidecar.visualReason : '',
         client: typeof sidecar.client === 'string' ? sidecar.client : '',
         isFinal: sidecar.isFinal === true
-      }), new Promise((resolve) => setTimeout(resolve, 750))]);
+      }), new Promise((resolve) => { timer = setTimeout(resolve, 750); })]);
     } catch (err) {
       // Non-blocking: lifecycle failures must not break the underlying action.
       // The overlay simply does not light up. The action still executes per
       // the Phase 256 design (lifecycle is informational, not gating).
       console.warn('[FSB MCP] recordVisualSessionTick failed (non-blocking):', err && err.message);
+    } finally {
+      clearTimeout(timer);
+    }
+    if (tick?.ok !== true || tick.alarmArmed !== true) {
+      // A failed refresh may have cleared the previous inactivity alarm.
+      // Stop this agent's capture even when its browser action goes ahead.
+      globalThis.FsbPageRecorderHost?.onVisualSessionCleared?.(
+        { tabId, agentId, driver: 'mcp' }, 'visual-session-unavailable'
+      );
+      return;
     }
     await fsbNotePageRecordingStart(tabId, agentId, payload, sidecar);
   }

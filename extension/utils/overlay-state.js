@@ -48,7 +48,7 @@
     if (!str) return '';
 
     // Tool command regex from UI-SPEC L124
-    var toolPattern = /^(click|rightClick|doubleClick|hover|type|clearInput|selectText|pressEnter|keyPress|selectOption|toggleCheckbox|navigate|searchGoogle|scroll|waitForElement|getText|getAttribute|setAttribute|moveMouse|focus|blur|refresh|goBack|goForward|solveCaptcha)\b/i;
+    var toolPattern = /^(click|rightClick|doubleClick|hover|type|clearInput|selectText|pressEnter|keyPress|selectOption|toggleCheckbox|navigate|searchGoogle|scroll|waitForElement|getText|getAttribute|setAttribute|moveMouse|focus|blur|refresh|goBack|goForward)\b/i;
     var match = str.match(toolPattern);
     if (!match) return str; // Already human-readable
 
@@ -77,8 +77,7 @@
       blur: 'Focusing element',
       refresh: 'Refreshing page',
       goback: 'Going back',
-      goforward: 'Going forward',
-      solvecaptcha: 'Handling verification'
+      goforward: 'Going forward'
     };
 
     return replacements[tool] || str;

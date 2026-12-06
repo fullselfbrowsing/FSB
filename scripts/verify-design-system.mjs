@@ -114,7 +114,6 @@ export const FRONTMATTER_TOKENS = {
   'colors.overlay.calling': { scope: 'overlay', token: '--fsb-ov-calling-1' },
   'colors.overlay.done': { scope: 'overlay', token: '--fsb-ov-done' },
   'colors.overlay.guarded': { scope: 'overlay', token: '--fsb-ov-guarded' },
-  'colors.overlay.crawl': { scope: 'overlay', token: '--fsb-ov-crawl' },
   'typography.wordmark.fontFamily': { scope: 'site', token: '--font-brand' },
   'typography.wordmark.fontWeight': { scope: 'site', token: '--weight-hairline' },
   'typography.body-md.fontFamily': { scope: 'site', token: '--font-sans' },

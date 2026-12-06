@@ -800,9 +800,12 @@ const delegationCssSource = cssSource.slice(0, replayCssStart) + cssSource.slice
 // rule changed. Includes the Safari viewport height and wide panel cap.
 // Rolled again for a comment only when Safari went MCP-only: the note above
 // the wide panel cap no longer says the workspace opens as a Safari popup
-// window; no rule or value changed.
+// window; no rule or value changed. Rolled again when the Reconnaissance
+// suggestion went with the site crawler: its .recon-* rules were removed and
+// nothing else changed. Rolled again when PR #173 merged into the Safari
+// port: the file holds both changes above and nothing else.
 assert.equal(sha256(delegationCssSource),
-  '4578eae3be56a8e3e0e79f3a721fb99c993dc4307b5eed8d21f908b2646a67a9',
+  'bc19dc9afdfa162b95860b990f5e7f5120e6e370d579b58b3e95130195ec136b',
   'the intentional delegated and ownership-status CSS deltas remain exact outside replay UI');
 
 {

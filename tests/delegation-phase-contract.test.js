@@ -139,7 +139,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/mcp-session-recorder.test.js',
   'node tests/automation-logger-mcp-retention.test.js',
   'node tests/mcp-session-settings-ui.test.js',
-  'node tests/knowledge-graph-dedup.test.js',
+  'node tests/control-panel-memory-tab.test.js',
   'node tests/telemetry-registry-bootstrap.test.js',
   'node tests/server-telemetry-parser-rate-limit.test.js',
   'node tests/server-telemetry-ip-daily-budget.test.js',
@@ -183,6 +183,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node --test tests/content-click-single-activation.test.js',
   'node tests/onboarding-depth-adopt.test.js',
   'node tests/dashboard-sunset.test.js',
+  'node tests/agents-page-retired.test.js',
   'node tests/vault-vendored-libs.test.js',
   'node tests/vault-site-match.test.js',
   'node tests/vault-totp.test.js',
@@ -195,6 +196,8 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/vault-fill.test.js',
   'node tests/vault-credential-sheet.test.js',
   'node tests/vault-read-guard.test.js',
+  'node tests/vault-login-fields.test.js',
+  'node tests/vault-login-extras.test.js',
   'node tests/vault-autopilot-login.test.js',
   'node tests/vault-autopilot-cards.test.js',
   'node tests/vault-no-onepassword.test.js',
@@ -214,6 +217,9 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/overlay-top-layer-order.test.js',
   'node tests/browser-routing.test.js',
   'node tests/browser-profiles.test.js',
+  'node tests/claude-plugin-spec.test.js',
+  'node tests/chrome-mcp-only.test.js',
+  'node tests/mcp-tool-annotations.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

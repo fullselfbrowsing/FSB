@@ -1713,6 +1713,11 @@ async function runAgentIteration(sessionId, options) {
   // a. Retrieve session
   var session = activeSessions.get(sessionId);
 
+  // A provider, permission prompt, or tool can finish after stop_task releases the run.
+  function stillRunning() {
+    return activeSessions.get(sessionId) === session && session.status === 'running' && !session.isTerminating;
+  }
+
   // b. Guard: session must exist and be running
   if (!session) {
     console.warn('[agent-loop] runAgentIteration: session not found for sessionId=' + sessionId + '. Sending blind automationComplete.');
@@ -1867,6 +1872,7 @@ async function runAgentIteration(sessionId, options) {
       session: session, sessionId: sessionId,
       iteration: iterNum
     });
+    if (!stillRunning()) return;
     if (beforeIterResult.stopped) {
       var safetyReason1 = mapSafetyReasonToConstant(beforeIterResult.stoppedBy);
       var safetyTerminal1 = createTerminalOutcome('stopped', {
@@ -1920,7 +1926,7 @@ async function runAgentIteration(sessionId, options) {
         console.warn('[AgentLoop] Sign-in step failed (non-fatal):', signInError && signInError.message);
       }
       // The run may have stopped while the side panel asked the user.
-      if (activeSessions.get(sessionId) !== session || session.status !== 'running') return;
+      if (!stillRunning()) return;
       if (signInNote) session.messages.push({ role: 'user', content: String(signInNote) });
     }
 
@@ -1966,6 +1972,7 @@ async function runAgentIteration(sessionId, options) {
       resolveOverlayDetail(session, null),
       { indeterminate: true, progressLabel: 'Planning' }
     );
+    if (!stillRunning()) return;
 
     // g. Make API call with tool definitions
     // DIAG: Log API call start/end to automationLogger so MCP get_logs can surface
@@ -1992,6 +1999,7 @@ async function runAgentIteration(sessionId, options) {
           providerInstance, model, null, outboundTurnMessages, session.tools, providerKey
         );
       } catch (imageRequestError) {
+        if (!stillRunning()) return;
         var imageFallbackCode = pendingScreenshotAttachments.length > 0
           && _al_ScreenshotAttachments
           && typeof _al_ScreenshotAttachments.classifyImageRejection === 'function'
@@ -2008,12 +2016,14 @@ async function runAgentIteration(sessionId, options) {
           imageFallbackCode
         );
         await persist(sessionId, session);
+        if (!stillRunning()) return;
         var textOnlyRetryMessages = buildTurnMessages(session);
         response = await callProviderWithTools(
           providerInstance, model, null, textOnlyRetryMessages, session.tools, providerKey
         );
         pendingScreenshotAttachments = [];
       }
+      if (!stillRunning()) return;
       if (pendingScreenshotAttachments.length > 0
           && _al_ScreenshotAttachments
           && typeof _al_ScreenshotAttachments.markDelivered === 'function') {
@@ -2100,6 +2110,7 @@ async function runAgentIteration(sessionId, options) {
     }
 
     // i. Check if AI is done (end_turn) or wants to call tools
+    if (!stillRunning()) return;
     if (!_isToolCallResponse(response, providerKey)) {
       // AI is done -- extract final text
       var finalText = '';
@@ -2206,6 +2217,7 @@ async function runAgentIteration(sessionId, options) {
       console.warn('[AgentLoop] isToolCallResponse=true but no tool calls parsed', { sessionId: sessionId, iteration: iterNum });
       session.messages.push({ role: 'user', content: 'No tool calls were detected. Please either call a tool or provide your final answer.' });
       await persist(sessionId, session);
+      if (!stillRunning()) return;
       session._nextIterationTimer = setTimeout(function() { runAgentIteration(sessionId, options); }, 100);
       return;
     }
@@ -2249,6 +2261,7 @@ async function runAgentIteration(sessionId, options) {
     var toolResults = [];
     var lastNonProgressToolCall = null;
     for (var ci = 0; ci < toolCalls.length; ci++) {
+      if (!stillRunning()) return;
       var call = toolCalls[ci];
       var result;
       // Tab whose page recording saw this call start; its end is noted there.
@@ -2299,6 +2312,7 @@ async function runAgentIteration(sessionId, options) {
           session: session, sessionId: sessionId,
           iteration: iterNum
         });
+        if (!stillRunning()) return;
         // If permission denied, skip tool execution and return denial as result
         var denialResult = (permResult.results || []).find(function(r) { return r && r.denied; });
         if (denialResult && denialResult.denial) {
@@ -2543,6 +2557,7 @@ async function runAgentIteration(sessionId, options) {
             });
           }
 
+          if (!stillRunning()) return;
           if (authResolution && authResolution.resume) {
             resumeInlineContinuation(session, {
               kind: 'auth_resolution',
@@ -2711,6 +2726,7 @@ async function runAgentIteration(sessionId, options) {
             await globalThis.FsbPageRecorderHost.noteActionStart({
               driver: 'autopilot',
               sessionId: sessionId,
+              agentId: actionAgentId,
               tabId: actionOpenerTabId,
               actionId: call.id || null,
               tool: call.name,
@@ -2720,16 +2736,14 @@ async function runAgentIteration(sessionId, options) {
           pageRecordingTabId = actionOpenerTabId;
         }
         try {
+          if (!stillRunning()) return;
           result = await _executeTool(call.name, call.args, actionOpenerTabId, {
             animateActionIcon: session.animatedActionHighlights,
             cdpHandler: executeCDPToolDirect
               ? function(verb, params, tabId) { return executeCDPToolDirect({ tool: verb, params: params }, tabId); }
               : null,
             // A card fill the user approves after this run stopped does nothing.
-            stillRunning: function() {
-              var live = activeSessions.get(sessionId);
-              return !!live && live.status === 'running';
-            },
+            stillRunning: stillRunning,
             dataHandler: handleDataTool,
             // Side-panel rows a tool posts (vault outcomes) name their session.
             sessionId: sessionId
@@ -2821,6 +2835,8 @@ async function runAgentIteration(sessionId, options) {
         try {
           globalThis.FsbPageRecorderHost.noteActionEnd({
             tabId: pageRecordingTabId,
+            driver: 'autopilot',
+            sessionId: sessionId,
             actionId: call.id || null,
             tool: call.name,
             success: !(result && result.success === false)
@@ -2895,6 +2911,7 @@ async function runAgentIteration(sessionId, options) {
     }
 
     // m2. Update session progress fields
+    if (!stillRunning()) return;
     session.currentTool = toolResults.length > 0 ? toolResults[toolResults.length - 1].name : null;
     if (!session.lastAiReasoning) session.lastAiReasoning = null; // Reset if not set by report_progress
 
@@ -2977,6 +2994,7 @@ async function runAgentIteration(sessionId, options) {
         totalCost: session.agentState.totalCost,
         inputTokens: inputTokens, outputTokens: outputTokens
       });
+      if (!stillRunning()) return;
       // Check if stuck detection hook returned a hint
       var stuckResult = (afterIterResult.results || []).find(function(r) { return r && r.isStuck; });
       if (stuckResult && stuckResult.hint) {
@@ -3054,9 +3072,11 @@ async function runAgentIteration(sessionId, options) {
       ? describeToolCall(lastNonProgressToolCall.name, lastNonProgressToolCall.args)
       : session.lastAiReasoning;
     await refreshCanonicalOverlay(postIterationPhase, postIterationDetail);
+    if (!stillRunning()) return;
 
     // o. Persist session state after every iteration (per SAFE-04, D-09)
     await persist(sessionId, session);
+    if (!stillRunning()) return;
     // Phase 9 FINT-14 -- additive sidecar: SurvivabilityAdapter.serialize() at normal-iteration
     // in-flight tail (Site B per 09-CONTEXT.md D-02). Reuses session._latticeAdapter stashed
     // by Plan 09-01. Defensive guard + try/catch fire-and-forget.
@@ -3101,6 +3121,7 @@ async function runAgentIteration(sessionId, options) {
 
   } catch (error) {
     // Error handling for API call failures
+    if (!stillRunning()) return;
     var errMsg = error.message || String(error);
     var errStatus = error.status;
 
@@ -3117,6 +3138,7 @@ async function runAgentIteration(sessionId, options) {
         errorStatus: errStatus,
         totalCost: (session.agentState && session.agentState.totalCost) || 0
       });
+      if (!stillRunning()) return;
     }
 
     // ADOPT-03: Construct error turn result (used by all error exit paths)

@@ -246,7 +246,10 @@ sandbox.globalThis = sandbox;
 sandbox.self = sandbox;
 sandbox.HTMLElement = function HTMLElement() {};
 
-vm.runInContext(visualFeedbackSource, vm.createContext(sandbox), { filename: visualFeedbackPath });
+const ctx = vm.createContext(sandbox);
+sandbox.ResizeObserver = class { observe() {} unobserve() {} };
+vm.runInContext(fs.readFileSync(path.join(path.dirname(visualFeedbackPath), 'pill-placement.js'), 'utf8'), ctx);
+vm.runInContext(visualFeedbackSource, ctx, { filename: visualFeedbackPath });
 const {
   ReplayPlayerOverlay,
   REPLAY_PLAYER_HIDE_DELAY_MS,

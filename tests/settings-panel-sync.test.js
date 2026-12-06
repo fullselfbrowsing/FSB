@@ -148,13 +148,13 @@ function buildRegistry() {
     'fsbAgentCap', 'fsbAgentCapDisplay', 'fsbTriggerCap', 'fsbTriggerCapDisplay',
     'fsbMcpSessionRetentionDays', 'modelDescription', 'modelSearch',
     'apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'openrouterApiKey',
-    'customApiKey', 'customEndpoint', 'lmstudioBaseUrl', 'captchaApiKey',
+    'customApiKey', 'customEndpoint', 'lmstudioBaseUrl',
     'serverUrl', 'serverHashKey'
   ]) reg(makeEl('input', id));
   for (const id of [
     'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
-    'showSidepanelProgress', 'enableLogin', 'enableSavedPayments', 'captchaSolverEnabled', 'sttProvider',
-    'voiceInputEnabled', 'autoRefineSiteMaps', 'fsbChangeReportsEnabled',
+    'showSidepanelProgress', 'enableLogin', 'enableSavedPayments', 'sttProvider',
+    'voiceInputEnabled', 'fsbChangeReportsEnabled',
     'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut'
   ]) {
     const el = reg(makeEl('input', id));
@@ -169,7 +169,7 @@ function buildRegistry() {
   reg(makeSelect('modelName', ['grok-4-1-fast', 'grok-4', 'grok-3-mini']));
   for (const id of ['xaiApiKeyGroup', 'geminiApiKeyGroup', 'openaiApiKeyGroup', 'anthropicApiKeyGroup',
     'customApiGroup', 'openrouterApiKeyGroup', 'lmstudioServerGroup', 'modelDiscoveryStatus',
-    'refreshModelsBtn', 'saveBtn', 'fullApiTest', 'captchaSolverConfig']) {
+    'refreshModelsBtn', 'saveBtn', 'fullApiTest']) {
     reg(makeEl('div', id));
   }
 }
@@ -570,7 +570,7 @@ c = simpleDeps();
 sync.applyToForm({
   debugMode: true, domOptimization: false, maxDOMElements: 3000, prioritizeViewport: false,
   animatedActionHighlights: false, showSidepanelProgress: false, enableLogin: false,
-  captchaSolverEnabled: true, autoRefineSiteMaps: false, fsbTriggerCap: 99,
+  fsbTriggerCap: 99,
   fsbChangeReportsEnabled: false, fsbMcpSessionRecordingEnabled: false, fsbMcpSessionRetentionDays: 400,
   autoAnalyzeMemories: false, fsbTelemetryOptOut: true
 }, c.deps);
@@ -580,9 +580,6 @@ check(String(registry.get('maxDOMElements').value) === '3000' && String(registry
   && String(registry.get('maxDOMElementsDisplay').textContent) === '3000', 'maxDOMElements triplet updated');
 check(registry.get('prioritizeViewport').checked === false && registry.get('animatedActionHighlights').checked === false
   && registry.get('showSidepanelProgress').checked === false, 'viewport, highlights and progress checkboxes updated');
-check(registry.get('captchaSolverEnabled').checked === true, 'captchaSolverEnabled checked');
-check(registry.get('captchaSolverConfig').style.display === 'block', 'the CAPTCHA config panel visibility follows (updateCaptchaSolverVisibility)');
-check(registry.get('autoRefineSiteMaps').checked === false, 'autoRefineSiteMaps unchecked');
 check(String(registry.get('fsbTriggerCap').value) === '64' && String(registry.get('fsbTriggerCapDisplay').textContent) === '64',
   'fsbTriggerCap clamps to 64 like the load path');
 check(registry.get('fsbChangeReportsEnabled').checked === false && registry.get('fsbMcpSessionRecordingEnabled').checked === false,
@@ -846,8 +843,9 @@ function between(text, startMarker, endMarker) {
 // .trim() calls in the saveSettings slice at 469907cb (8a058bdf source), measured
 // once while implementing 66.1-04: selectedModelName, the LM Studio URL, the
 // seven key/endpoint inputs and the CAPTCHA key. CI uses shallow clones, so the
-// test never calls git.
-const BASELINE_SAVE_SETTINGS_TRIM_COUNT = 10;
+// test never calls git. The CAPTCHA key went with the 2Captcha solver in
+// v0.9.99, leaving 9.
+const BASELINE_SAVE_SETTINGS_TRIM_COUNT = 9;
 
 const saveSlice = between(OPTIONS_SOURCE, 'function saveSettings() {', 'function discardChanges() {');
 check(saveSlice !== '', 'the saveSettings slice is found');
@@ -858,7 +856,8 @@ const storageWriteAt = saveSlice.indexOf('chrome.storage.local.set(settings');
 check(lmGuardAt !== -1 && filterAt > lmGuardAt && selfWriteAt > filterAt && storageWriteAt > selfWriteAt,
   'saveSettings runs the LM guard, then filterForSave(settings), then noteSelfWrite(settings), then the storage write');
 // WR-03: both provider guards sit inside the branch that runs only when this
-// Save writes the provider group on a platform with built-in AI.
+// Save writes the provider group while the built-in AI is on. (MCP-only
+// builds skip both guards: their provider settings are read-only.)
 check(/const providerGroupWritten = !globalThis\.FSBSettingsSync\s*\|\| globalThis\.FSBSettingsSync\.willWriteProviderGroup\(\);\s*if \(providerGroupWritten && globalThis\.FsbPlatform\?\.caps\?\.builtInAI !== false\) \{\s*if \(!validateLmStudioSettingsSelection\(normalizedProviderSettings, selectedModelName\)\) return false;\s*if \(!validateHostedApiSettingsSelection\(normalizedProviderSettings, selectedModelName\)\) return false;\s*\}/.test(saveSlice),
   'saveSettings runs the LM and hosted guards only when willWriteProviderGroup() says the Save writes the provider group');
 check(saveSlice.split('validateLmStudioSettingsSelection(').length - 1 === 1
@@ -1118,6 +1117,7 @@ check(writableKeys.length > 0 && sync.PROVIDER_GROUP_KEYS.every((key) => writabl
 // Keys whose open pages already follow storage on their own, so the panel
 // needs no refresher (and must not grow one that fights theirs).
 const SELF_REFRESHING_KEYS = {
+  fsbPillPosition: 'the position picker subscribes to the same storage changes as the live pills',
   fsbUiLocale: 'utils/ui-locale.js listens for fsbUiLocale changes and re-renders every open page and the language picker',
 };
 for (const [key, reason] of Object.entries(SELF_REFRESHING_KEYS)) {

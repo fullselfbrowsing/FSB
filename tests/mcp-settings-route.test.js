@@ -236,7 +236,7 @@ const dispatcher = require(path.join(ROOT, 'extension', 'ws', 'mcp-tool-dispatch
 
 const SECRET_KEYS = [
   'apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey',
-  'customApiKey', 'openrouterApiKey', 'captchaApiKey'
+  'customApiKey', 'openrouterApiKey'
 ];
 const ENDPOINT_KEYS = ['customEndpoint', 'lmstudioBaseUrl'];
 const HINT_PANEL = 'Change this setting in the FSB Control Panel.';
@@ -359,8 +359,9 @@ async function partA() {
     const response = await getSettings({ agentId: 'agent_ok' });
     check(response && response.success === true, 'read-all succeeds');
     const settings = (response && response.settings) || {};
-    check(Object.keys(settings).length === 36, 'read-all returns the 36 schema keys (got ' + Object.keys(settings).length + ')');
-    check(Array.isArray(response.readOnly) && response.readOnly.length === 9, 'read-all lists the 9 read-only keys');
+    // 34 keys: the 2Captcha solver's two settings left, and pill position joined.
+    check(Object.keys(settings).length === 34, 'read-all returns the 34 schema keys (got ' + Object.keys(settings).length + ')');
+    check(Array.isArray(response.readOnly) && response.readOnly.length === 8, 'read-all lists the 8 read-only keys');
     checkDeep(response.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
     for (const key of SECRET_KEYS.filter((k) => k !== 'openrouterApiKey')) {
       check(settings[key] === '[set]', key + ' reads as [set]');
@@ -1415,7 +1416,9 @@ const SWEEP_SENTINEL = 'sk-SENTINEL-ALL-9';
 // [label, key, submitted value, expected code, extra payload fields, logged key]
 const REFUSAL_SWEEP_CASES = Object.freeze([
   ['apiKey', 'apiKey', SWEEP_SENTINEL, 'SETTING_PROTECTED_KEY', null, 'apiKey'],
-  ['captchaApiKey', 'captchaApiKey', SWEEP_SENTINEL, 'SETTING_PROTECTED_KEY', null, 'captchaApiKey'],
+  ['openrouterApiKey', 'openrouterApiKey', SWEEP_SENTINEL, 'SETTING_PROTECTED_KEY', null, 'openrouterApiKey'],
+  // The 2Captcha key left with the solver in v0.9.99 and is now an unknown key.
+  ['the retired captchaApiKey', 'captchaApiKey', SWEEP_SENTINEL, 'SETTING_UNKNOWN_KEY', null, 'captchaApiKey'],
   ['customEndpoint', 'customEndpoint', 'https://' + SWEEP_SENTINEL + '.example.test/v1?token=' + SWEEP_SENTINEL,
     'SETTING_PROTECTED_KEY', null, 'customEndpoint'],
   ['lmstudioBaseUrl', 'lmstudioBaseUrl', 'http://user:' + SWEEP_SENTINEL + '@127.0.0.1:1234/v1',
@@ -1690,7 +1693,7 @@ async function partC() {
       check(write && write.success === true, 'the journaled write succeeds');
       const all = await getSettings({ agentId: 'agent_ok', recordingRunId: RECORDING_RUN_ID, recordingCallId: 'recording-call-journal-2' });
       check(all && all.success === true, 'the journaled read-all succeeds');
-      const refused = await setSetting(recordedPayload('captchaApiKey', 'sk-SENTINEL-6', 'recording-call-journal-3'));
+      const refused = await setSetting(recordedPayload('openrouterApiKey', 'sk-SENTINEL-6', 'recording-call-journal-3'));
       check(isFailure(refused, 'SETTING_PROTECTED_KEY'), 'the journaled refusal is SETTING_PROTECTED_KEY');
       for (const entry of capture.entries) recorder.recordDispatch(entry);
       await recorder._drainForTests();
@@ -1707,7 +1710,7 @@ async function partC() {
       check(readEvent && readEvent.resultProjection === 'journal-full-v1', 'the read uses the full-result journal projection');
       checkDeep(readEvent && readEvent.response, { success: true, keyCount: PRODUCTION_SCHEMA.keys().length },
         'the journal read result is the key count');
-      checkDeep(refusedEvent && refusedEvent.response, { success: false, code: 'SETTING_PROTECTED_KEY', key: 'captchaApiKey' },
+      checkDeep(refusedEvent && refusedEvent.response, { success: false, code: 'SETTING_PROTECTED_KEY', key: 'openrouterApiKey' },
         'the journal refusal result is code and key');
       check(journal.dispatches.every((event) => !sinkText(event).includes('SENTINEL')), 'no journal event contains a SENTINEL value');
     } finally {

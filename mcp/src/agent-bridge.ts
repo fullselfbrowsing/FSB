@@ -319,6 +319,15 @@ async function sendBridgeAttempt(
 ): Promise<Record<string, unknown>> {
   try {
     return await bridge.sendAndWait(browser ? { type, payload, browser } : { type, payload }, sendOptions);
+  } catch (error) {
+    if (type === 'mcp:execute-action' && payload.tool === 'navigate'
+      && error instanceof Error && error.message === 'Extension disconnected') {
+      return {
+        success: false, errorCode: 'BROWSER_NOT_CONNECTED', error: error.message,
+        outcome: 'unknown', mayHaveExecuted: true,
+      };
+    }
+    throw error;
   } finally {
     const runId = payload.recordingRunId;
     if (typeof runId === 'string' && supportsRecordingCallLifecycle(agentScope)) {
@@ -381,17 +390,17 @@ export async function sendAgentScopedBridgeMessage(
     if (typeof scope.rotateRecordingRun === 'function') scope.rotateRecordingRun();
   }
   settleBrowserPlace(agentScope, routed, options.targetTabId, result, { moveSession: !returning });
-  // With more than one browser attached, every result says which one it came
-  // from. With one, nothing changes for the caller.
+  // A failed navigation names its target even when it just left the roster.
+  const failedNavigation = type === 'mcp:execute-action' && basePayload.tool === 'navigate' && result?.success === false;
   if (
-    browser
+    routed.place
     && result
     && typeof result === 'object'
     && !Array.isArray(result)
     && result.browser === undefined
-    && (rosterOf(bridge)?.length ?? 0) > 1
+    && (failedNavigation || (rosterOf(bridge)?.length ?? 0) > 1)
   ) {
-    result.browser = browser;
+    result.browser = routed.place;
   }
   return result;
 }

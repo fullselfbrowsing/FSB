@@ -9,8 +9,7 @@ class SecureConfig {
       'openaiApiKey',
       'geminiApiKey',
       'anthropicApiKey',
-      'customApiKey',
-      'captchaApiKey'
+      'customApiKey'
     ];
 
     // Runtime decrypted values (never persisted)

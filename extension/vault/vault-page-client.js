@@ -113,7 +113,7 @@
     saveCard: (card) => call('saveCard', { card }),
     updateCard: (id, card) => call('updateCard', { id, card }),
     deleteCard: (id) => call('deleteCard', { id }),
-    reveal: (id, kind, field, pin) => call('reveal', { id, kind, field, pin }),
+    reveal: (id, kind, field, pin, name) => call('reveal', name === undefined ? { id, kind, field, pin } : { id, kind, field, pin, name }),
     setIdleLock: (minutes) => call('setIdleLock', { minutes }),
     legacySummary: () => call('legacySummary'),
     convertLegacy: (secret, newPin) => call('convertLegacy', { secret, newPin }),

@@ -2,11 +2,13 @@
 
 Status: shipped on main
 
+**Off in Chrome while FSB runs MCP-only** ([decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). The manifest declares no `side_panel`, the worker turns off open-on-click on every start, and clicking the toolbar icon opens the [control panel](control-panel.md) instead. The rest of this page describes the panel as it returns with the built-in autopilot.
+
 ## What it is
 
 The side panel is FSB's main extension surface: chat with the in-browser agent, delegated agent runs, session history and replay.
 
-- **How it opens.** Clicking the toolbar icon opens it. [`background.js`](../../extension/background.js) calls `chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })`. When `chrome.sidePanel.open` fails, its `chrome.action.onClicked` listener opens the [popup](popup.md) in a 400×600 window instead. [`manifest.json`](../../extension/manifest.json) `side_panel.default_path` names the page.
+- **How it opens.** While the built-in autopilot is on, clicking the toolbar icon opens it. [`background.js`](../../extension/background.js) `fsbApplySidePanelAvailability()` calls `chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })`. When `chrome.sidePanel.open` fails, its `chrome.action.onClicked` listener opens the [popup](popup.md) in a 400×600 window instead. [`manifest.json`](../../extension/manifest.json) `side_panel.default_path` names the page.
 - **Files.** [`sidepanel.html`](../../extension/ui/sidepanel.html) holds the markup, [`sidepanel.css`](../../extension/ui/sidepanel.css) the styles and [`sidepanel.js`](../../extension/ui/sidepanel.js) the behaviour. [`delegation-feed.js`](../../extension/ui/delegation-feed.js) renders delegated-run entries, and [`markdown-renderer.js`](../../extension/ui/markdown-renderer.js) with [`markdown.css`](../../extension/ui/markdown.css) renders agent answers.
 - **Width.** Chrome sets the panel's width and the user can drag it. The CSS adapts at `@media (max-width: 350px)` and `@media (min-width: 500px)` instead of designing for one size.
 
@@ -35,7 +37,7 @@ The side panel uses the product palette ([0002](../decisions/0002-three-palettes
   - `.brand-row h1` is plain 16px/700 text, not the wordmark;
   - `.status-text` is 11px uppercase, `.message` 14px (15px at 500px and wider), `.message.action` 12px in the platform mono stack (`--fsb-font-mono`);
   - no Poppins or Space Mono.
-- **Icons.** Font Awesome loads from cdnjs through the `<link>` in the sidepanel.html head ([iconography.md](../foundations/iconography.md), [0005](../decisions/0005-font-awesome-icons-no-emoji.md)).
+- **Icons.** Font Awesome loads from the vendored copy in `extension/assets/vendor/fontawesome` through the `<link>` in the sidepanel.html head ([iconography.md](../foundations/iconography.md), [0005](../decisions/0005-font-awesome-icons-no-emoji.md)).
 
 ## Anatomy
 
@@ -61,7 +63,7 @@ The side panel uses the product palette ([0002](../decisions/0002-three-palettes
 | `.message.status-message` | `addStatusMessage()` creates it only as a hidden `.status-anchor`; progress shows in the header and the runner | `--status-bg` (never painted) |
 | `.message.ai` | no side panel code path renders it; `renderPersistedMessage()` maps restored messages to the classes above | `--ai-*` |
 
-Inline cards in the list: the vault prompts and result rows (`.vp.sp-card`, `.vp.sp-row`; see [vault.md](vault.md)), `.replay-preview-card`, `.replay-decision-card`, `.action-summary-group` and `.recon-suggestion`.
+Inline cards in the list: the vault prompts and result rows (`.vp.sp-card`, `.vp.sp-row`; see [vault.md](vault.md)), `.replay-preview-card`, `.replay-decision-card` and `.action-summary-group`.
 
 ## States
 
@@ -71,7 +73,7 @@ Inline cards in the list: the vault prompts and result rows (`.vp.sp-card`, `.vp
 - **History.** `showHistoryView()` hides the messages and composer, shows `#historyView` and marks `#historyBtn` `.active`. `.history-status` has six variants: `completed`, `partial`, `stopped`, `error`, `stuck` and `idle-closed`.
 - **Microphone.** `.mic-btn.recording` is solid `#dc2626`, distinct from the pale stop button. `.transcribing` and `.error` are the other two states.
 - **Theme.** `applyTheme()` reads `localStorage` key `fsb-theme` (`system`, `dark` or `light`; anything else counts as `system`). It resolves `system` with `resolveEffectiveTheme()` and writes `data-theme` on `<html>`. It re-runs on `storage` events and on `prefers-color-scheme` changes.
-- **Toolbar icon tile.** Each `applyTheme()` run, including the one an OS theme switch triggers, also calls `mirrorThemePreference()`. That copies the preference and the theme it resolves to (`fsbThemePreference`, `fsbThemeEffective`) to `chrome.storage.local`, then sends `fsbToolbarThemeChanged`. The service worker draws the toolbar icon and cannot read `localStorage` or the OS theme. `light` and `dark` choose the tile, and `system` follows the OS as the page resolved it ([`action-icon.js`](../../extension/utils/action-icon.js) `tileFor`, [0024](../decisions/0024-toolbar-icon-follows-the-effective-theme.md)).
+- **Toolbar icon tile.** Each `applyTheme()` run, including the one an OS theme switch triggers, also calls `mirrorThemePreference()`. That copies the preference and the theme it resolves to (`fsbThemePreference`, `fsbThemeEffective`) to `chrome.storage.local`, then sends `fsbToolbarThemeChanged`. The service worker draws the toolbar icon and cannot read `localStorage` or the OS theme. `light` and `dark` choose the tile, and `system` follows the OS as the page resolved it ([`action-icon.js`](../../extension/utils/action-icon.js) `tileFor`, [0034](../decisions/0034-toolbar-icon-follows-the-effective-theme.md)).
 - **Delegated run.** `_applyDelegationSnapshotTone()` writes `data-delegation-state` and `data-delegation-tone`, and each tone draws a 4px left rule:
 
 | Tone | When | Rule colour | Icon (`_delegationSemanticIcon`) |
@@ -156,7 +158,7 @@ The design checks also hold this surface. [`check-style-literals.mjs`](../../scr
 - **Off-brand colours.**
   - `--text-tertiary` is undeclared and falls back to `#666`.
   - The vault prompts bring their own palette in `.vp` (see [vault.md](vault.md), known issue 7).
-  - The recon button uses the brand orange, not indigo ([0016](../decisions/0016-indigo-folds-into-brand-orange.md)). Card-network labels (Amex, Discover) are fixed literals.
+  - Card-network labels (Amex, Discover) are fixed literals.
 - **Dead selectors.** `body[data-ui-state="running"]`, `body[data-ui-state="error"]` and `body[data-sidepanel-view="history"]` style states that no script sets. `.message.ai`, the visible `.message.status-message` and `.message.completed` have no caller in sidepanel.js, so the `--ai-*` and `--status-bg` tokens paint nothing.
 - **Restricted-page notice.** `showChromepageError()` appends to `#messages`, which does not exist (the list is `#chatMessages`). The notice throws instead of rendering, and its styles are inline.
 - **Accessibility gaps.**

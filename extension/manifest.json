@@ -43,16 +43,12 @@
       "128": "assets/icon128.png"
     }
   },
-  "side_panel": {
-    "default_path": "ui/sidepanel.html"
-  },
   "options_page": "ui/control_panel.html",
   "web_accessible_resources": [
     {
       "resources": [
         "assets/icon48.png",
         "_locales/*/messages.json",
-        "site-maps/*.json",
         "test-data/**/*",
         "utils/redactForLog.js",
         "utils/diagnostics-ring-buffer.js",

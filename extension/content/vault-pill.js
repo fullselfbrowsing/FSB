@@ -10,7 +10,7 @@
 // receives a keystroke, and the frame talks only to the worker.
 // The pill lives in a closed shadow root in the top layer, and hides the
 // progress card while it is up.
-// Depends on: init.js (FSB namespace), ui-locale.js (fsbUiLocale, optional).
+// Depends on init.js, pill-placement.js and the optional ui-locale.js.
 
 (function () {
   if (window.__FSB_SKIP_INIT__) return;
@@ -39,13 +39,13 @@
     ':host { all: initial; }',
     '.dim { position: fixed; inset: 0; background: rgba(20, 18, 14, 0.18); opacity: 0; transition: opacity 0.3s ease; pointer-events: none; }',
     '.dim.on { opacity: 1; }',
-    '.op { position: fixed; top: 16px; right: 16px; pointer-events: auto; --c1: #ff8c00; --ring: rgba(255, 140, 0, 0.32); --morph: cubic-bezier(0.5, 0, 0.15, 1.22); border-radius: 18px; background: #000000; color: #f1f5f9; font: 500 12.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 10px 36px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--ring); overflow: hidden; transform-origin: calc(100% - 28px) 0; transition: width 0.52s var(--morph), height 0.52s var(--morph), box-shadow 0.4s ease, border-radius 0.52s var(--morph), opacity 0.26s ease, transform 0.36s cubic-bezier(0.3, 1.4, 0.5, 1); }',
+    '.op { position: relative; max-width: 100%; max-height: calc(100dvh - var(--pill-top) - var(--pill-bottom) - var(--pill-lift)); pointer-events: auto; --c1: #ff8c00; --ring: rgba(255, 140, 0, 0.32); --morph: cubic-bezier(0.5, 0, 0.15, 1.22); border-radius: 18px; background: #000000; color: #f1f5f9; font: 500 12.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 10px 36px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--ring); overflow: hidden; transform-origin: var(--pill-origin-x) var(--pill-origin-y); transition: width 0.52s var(--morph), height 0.52s var(--morph), box-shadow 0.4s ease, border-radius 0.52s var(--morph), opacity 0.26s ease, transform 0.36s cubic-bezier(0.3, 1.4, 0.5, 1); }',
     '.op.vault { --c1: #e4e4e7; --ring: rgba(255, 255, 255, 0.26); }',
-    '.op.ask { --c1: #ff8c00; --ring: rgba(255, 140, 0, 0.6); border-radius: 20px; }',
+    '.op.ask { overflow-y: auto; --c1: #ff8c00; --ring: rgba(255, 140, 0, 0.6); border-radius: 20px; }',
     '.op.guard { --c1: #f5a524; --ring: rgba(245, 165, 36, 0.65); }',
     '.op.done { --c1: #34d399; --ring: rgba(52, 211, 153, 0.55); }',
     '.op.err { --c1: #f87171; --ring: rgba(248, 113, 113, 0.55); }',
-    '.inner { position: relative; }',
+    '.inner, .op-frame { max-width: calc(100vw - var(--pill-left) - var(--pill-right)); } .inner { position: relative; }',
     '.op-top { display: flex; align-items: center; height: 36px; padding: 0 14px 0 12px; }',
     '.op-mark { flex: none; width: 32px; font-size: 17px; color: #ffffff; }',
     '.fsb-mark { display: inline-block; line-height: 1; }',
@@ -70,9 +70,9 @@
     '.op.vault .op-track i { background: linear-gradient(90deg, rgba(255, 255, 255, 0.35), #ffffff); }',
     '.op-frame { display: block; width: 300px; height: 236px; border: 0; margin: 0; padding: 0; background: #000000; color-scheme: dark; }',
     '.fv-in { animation: fvIn 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards; }',
-    '@keyframes fvIn { from { opacity: 0; transform: translateY(6px); } }',
+    '@keyframes fvIn { from { opacity: 0; transform: translateY(calc(-1 * var(--pill-detail-y))); } }',
     '@keyframes opSweep { from { transform: translateX(-120%); } to { transform: translateX(320%); } }',
-    '@media (prefers-reduced-motion: reduce) { .op, .dim { transition: none; } .fv-in { animation: none; } .op-track i { animation-duration: 2.4s; } }'
+    '@media (prefers-reduced-motion: reduce) { .op, .dim { transition: none; } .fv-in { animation: none; } .op-track i { animation: none; } }'
   ].join('\n');
 
   var MARK_SVG = '<svg class="fsb-b" viewBox="-3 -3 78 103" aria-hidden="true"><path d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z"></path></svg>';
@@ -87,6 +87,14 @@
     if (field === 'cc-exp' || field === 'cc-exp-month' || field === 'cc-exp-year') return ov('entry_vault_chip_expiry', 'Expiry');
     if (field === 'cc-csc') return ov('entry_vault_chip_cvc', 'CVC');
     if (field === 'cc-name') return ov('entry_vault_chip_name', 'Name');
+    // A login's more fields (docs/vault-login-types.md).
+    if (field === 'pin') return ov('entry_vault_chip_pin', 'PIN');
+    if (field === 'identifier') return ov('entry_vault_chip_id', 'ID');
+    if (field === 'memorable') return ov('entry_vault_chip_word', 'Word');
+    if (field === 'answer') return ov('entry_vault_chip_answer', 'Answer');
+    if (field === 'birthdate') return ov('entry_vault_chip_birthdate', 'Birth date');
+    if (field === 'postcode') return ov('entry_vault_chip_postcode', 'Postcode');
+    if (field === 'field') return ov('entry_vault_chip_field', 'Field');
     return '';
   }
 
@@ -134,6 +142,10 @@
         return { mode: 'text', tone: 'guard', text: ov('entry_vault_payments_off', 'Not filled · saved cards are off'), exitAfter: EXIT_AFTER.guard };
       case 'no_cards':
         return { mode: 'text', tone: 'guard', text: ov('entry_vault_no_cards', 'Not filled · no cards saved'), exitAfter: EXIT_AFTER.guard };
+      case 'no_fields':
+        return { mode: 'text', tone: 'guard', text: ov('entry_vault_no_fields', 'Not filled · no sign-in fields here'), exitAfter: EXIT_AFTER.guard };
+      case 'needs_you':
+        return { mode: 'text', tone: 'guard', text: ov('entry_vault_needs_you', 'Not filled · this step needs you'), exitAfter: EXIT_AFTER.guard };
       case 'vault_locked':
         return { mode: 'vault', tone: 'guard', noTrack: true, text: ov('entry_vault_locked_vault', 'Your FSB vault is locked'), who: ov('entry_vault_unlock_in_fsb', 'unlock it in FSB'), exitAfter: EXIT_AFTER.guard };
       case 'vault_error':
@@ -201,6 +213,7 @@
 
   // ---- the pill ---------------------------------------------------------------
   var host = null;
+  var placement = null;
   var shadow = null;
   var els = null;
   var current = null;      // the view on screen
@@ -223,12 +236,17 @@
   function suppressProgress(on) {
     var card = progressHost();
     if (!card) return;
-    if (on) card.style.setProperty('visibility', 'hidden', 'important');
-    else card.style.removeProperty('visibility');
+    if (on) {
+      FSB.progressOverlay?.placement?.finish(false);
+      card.style.setProperty('visibility', 'hidden', 'important');
+    } else {
+      card.style.removeProperty('visibility');
+    }
   }
 
   function ensureHost() {
     if (host && host.isConnected) return;
+    if (placement) placement.destroy();
     host = document.createElement('fsb-vault-pill');
     host.setAttribute('data-fsb-overlay', 'vault-pill');
     host.style.cssText = 'all: initial !important; position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: transparent !important; overflow: visible !important; pointer-events: none !important; z-index: 2147483647 !important; display: block !important;';
@@ -247,13 +265,13 @@
     inner.className = 'inner';
     op.appendChild(inner);
     shadow.appendChild(dim);
-    shadow.appendChild(op);
+    placement = new FSB.PillPlacement(shadow, op);
     els = { dim: dim, op: op, inner: inner };
-    // Start collapsed and invisible so the first view grows out of the corner.
+    // The first view grows out of the seed at the saved position.
     op.style.width = WIDTH.seed + 'px';
     op.style.height = '36px';
     op.style.opacity = '0';
-    op.style.transform = 'translateY(-14px) scale(0.4)';
+    op.style.transform = 'translateY(var(--pill-enter-y)) scale(0.4)';
     document.documentElement.appendChild(host);
     if (typeof host.showPopover === 'function') {
       try {
@@ -456,12 +474,14 @@
     removeFrame();
     els.dim.classList.remove('on');
     els.op.style.opacity = '0';
-    els.op.style.transform = 'translateY(-14px) scale(0.4)';
+    els.op.style.transform = 'translateY(var(--pill-enter-y)) scale(0.4)';
     var leaving = host;
     later(620, function () {
       if (tick) { clearInterval(tick); tick = null; }
       if (leaving && leaving === host) {
         try { if (typeof leaving.hidePopover === 'function' && leaving.hasAttribute('popover')) leaving.hidePopover(); } catch (_e) { /* already hidden */ }
+        placement.destroy();
+        placement = null;
         leaving.remove();
         host = null;
         shadow = null;
@@ -508,10 +528,12 @@
     ensureHost();
     suppressProgress(true);
     if (fresh) {
-      // Grow out of the corner: seed, head, then whatever state is latest.
-      clearIntro();
       startedAt = Date.now();
       startTick();
+    }
+    if (fresh && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      // Open from the saved position, landing on the latest state.
+      clearIntro();
       target = view;
       render({ mode: 'seed', tone: '' });
       introUntil = Date.now() + 900;

@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { getQuerySuffix } = require('./accept-language');
 
 // Pages name the bundles to load, so a page is checked against the server on
 // every visit; the bundles themselves are what gets kept (static-cache-policy.js).
@@ -23,11 +24,28 @@ function withoutTrailingSlash(routePath) {
   return routePath.length > 1 ? routePath.replace(/\/+$/, '') : routePath;
 }
 
-function redirectWithoutTrailingSlash(req, res) {
-  const queryAt = req.originalUrl.indexOf('?');
-  const pathname = queryAt === -1 ? req.originalUrl : req.originalUrl.slice(0, queryAt);
-  const query = queryAt === -1 ? '' : req.originalUrl.slice(queryAt);
-  res.redirect(308, pathname.replace(/\/+$/, '') + query);
+// Angular's build metadata identifies each lazy entry before locale inlining.
+// Browsers resolve the same hashed filename under the requested locale's base.
+function clientRouteBundles(staticPath, routes) {
+  const bundles = new Map();
+  if (!staticPath) return bundles;
+  const metadata = path.join(staticPath, '..', 'stats.json');
+  if (!fs.existsSync(metadata)) return bundles;
+  const { outputs } = JSON.parse(fs.readFileSync(metadata, 'utf8'));
+  const entries = Object.entries(outputs);
+  const main = entries.find(([file, entry]) => file.endsWith('.js') && entry.entryPoint === 'src/main.ts');
+  if (!main) return bundles;
+  for (const [file, output] of entries) {
+    const page = output.entryPoint?.match(/^src\/app\/pages\/([^/]+)\/[^/]+-page\.component\.ts$/);
+    if (page && routes.has('/' + page[1]) && /^chunk-[A-Z0-9]+\.js$/.test(file)) {
+      const imports = [...main[1].imports, ...output.imports]
+        .filter(item => item.kind === 'import-statement' && /^chunk-[A-Z0-9]+\.js$/.test(item.path))
+        .map(item => item.path);
+      const files = [...new Set([file, ...imports])];
+      bundles.set('/' + page[1], files.sort((a, b) => outputs[b].bytes - outputs[a].bytes));
+    }
+  }
+  return bundles;
 }
 
 /**
@@ -45,18 +63,23 @@ function createShowcaseRouteFallback(options) {
     noIndexClientRoutes,
   } = options;
 
+  const bundles = clientRouteBundles(staticPath, clientShellRoutes);
+
   return function showcaseRouteFallback(req, res, next) {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
 
     const split = splitLocaleFromPath(req.path, localeSubpaths);
-    const canonicalRoute = withoutTrailingSlash(split.routeWithinLocale);
+    const route = withoutTrailingSlash(split.routeWithinLocale);
+    const isIndexFile = route.endsWith('/index.html');
+    const canonicalRoute = isIndexFile ? route.slice(0, -'/index.html'.length) || '/' : route;
     const isMarketing = marketingRoutes.has(canonicalRoute);
-    const isSpaShell = clientShellRoutes.has(canonicalRoute);
+    const isSpaShell = !isIndexFile && clientShellRoutes.has(canonicalRoute);
 
     if (!isMarketing && !isSpaShell) return next();
-    if (split.routeWithinLocale !== canonicalRoute) {
-      redirectWithoutTrailingSlash(req, res);
-      return;
+    const localePrefix = split.localeSubPath ? '/' + split.localeSubPath : '';
+    const canonicalPath = canonicalRoute === '/' ? localePrefix || '/' : localePrefix + canonicalRoute;
+    if (req.path !== canonicalPath) {
+      return res.redirect(308, canonicalPath + getQuerySuffix(req));
     }
 
     if (!staticPath) {
@@ -85,6 +108,10 @@ function createShowcaseRouteFallback(options) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     }
     res.setHeader('Cache-Control', PAGE_CACHE_CONTROL);
+    const preloads = bundles.get(canonicalRoute);
+    if (preloads) {
+      res.setHeader('Link', preloads.map(file => `<${localePrefix}/${file}>; rel=modulepreload`).join(', '));
+    }
     res.sendFile(shellCandidate, { cacheControl: false });
   };
 }

@@ -115,6 +115,11 @@
   margin-bottom: 32px;
 }
 
+.privacy-callout h2:first-child {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
 .privacy-callout p {
   color: var(--text-primary);
   font-weight: 500;
@@ -136,6 +141,11 @@
   word-break: break-all;
 }
 
+.privacy-content p code {
+  display: inline-block;
+  max-width: 100%;
+}
+
 .privacy-content pre {
   background: var(--bg-elevated);
   border: 1px solid var(--border-color);
@@ -149,7 +159,8 @@
   background: transparent;
   border: 0;
   padding: 0;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   word-break: normal;
   font-size: 0.82rem;
   line-height: 1.6;

@@ -641,9 +641,14 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // logins and cards the vault now holds, takes it back to 327. The record
   // of secret values FSB filled (vault/secret-registry.js) loads on its own,
   // ahead of the vault, so it is there even if the vault fails to load -> 328.
-  // The page recorder (store + host, one load) -> 329.
+  // The page recorder (store + host, one load) -> 329. Removing the site
+  // crawler takes out five loads: the site explorer, the crawler manager, the
+  // cross-site pattern module and the site map converter and refiner -> 324.
+  // The platform adapter (utils/platform-adapter.js), which switches Chrome to
+  // MCP-only while the built-in AI is off, loads right after install-identity
+  // -> 325.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 329, 'background.js importScripts count includes the retained debugger session manager');
+  passAssertEqual(importScriptsCount, 325, 'background.js importScripts count includes the retained debugger session manager');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -695,9 +700,10 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // removes the three relay loads -> 324. The FSB vault's single load is
   // call site 325; deleting the credential client takes it back to 324.
   // The secret-value record's own load is call site 325. The page recorder
-  // adds one -> 326.
+  // adds one -> 326. Removing the site crawler's five loads -> 321. The
+  // platform adapter's load -> 322.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  passAssertEqual(importScriptsCallSites, 326, 'background.js importScripts() call sites include the retained debugger session manager');
+  passAssertEqual(importScriptsCallSites, 322, 'background.js importScripts() call sites include the retained debugger session manager');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));
@@ -745,7 +751,8 @@ async function loadOffscreenHandlerSource(chromeMock) {
 
   passAssert(/async function ensureLatticeOffscreen\(\)/.test(bgSource), 'ensureLatticeOffscreen declared as async function');
   passAssertEqual((bgSource.match(/chrome\.offscreen\.createDocument/g) || []).length, 1, 'chrome.offscreen.createDocument called exactly once (inside helper)');
-  passAssertEqual((bgSource.match(/reasons:\s*\['WORKERS'\]/g) || []).length, 1, 'WORKERS reason used (not IFRAME_SCRIPTING per CONTEXT.md amendment)');
+  // The shared document also rasterizes saved recording frames into local WebP blobs.
+  passAssertEqual((bgSource.match(/reasons:\s*\['WORKERS', 'BLOBS'\]/g) || []).length, 1, 'offscreen document declares provider workers and poster blobs');
   passAssertEqual((bgSource.match(/IFRAME_SCRIPTING/g) || []).length, 0, 'IFRAME_SCRIPTING placeholder removed');
   passAssertEqual((bgSource.match(/url:\s*['"]offscreen\/lattice-host\.html['"]/g) || []).length, 1, 'url: offscreen/lattice-host.html present in createDocument');
   passAssert(/chrome\.offscreen\.hasDocument/.test(bgSource), 'hasDocument idempotency guard present');
@@ -809,7 +816,8 @@ async function loadOffscreenHandlerSource(chromeMock) {
   }
   const saveBody = optionsLines.slice(saveStart, saveEnd + 1).join('\n');
   const saveTrimCount = (saveBody.match(/\.trim\(\)/g) || []).length;
-  passAssert(saveTrimCount >= 9, 'saveSettings body has >= 9 .trim() calls (got ' + saveTrimCount + ' for all 9 input-derived string fields: 8 LLM-side + 1 CAPTCHA)');
+  // The CAPTCHA key's trim left with the 2Captcha solver in v0.9.99.
+  passAssert(saveTrimCount >= 9, 'saveSettings body has >= 9 .trim() calls (got ' + saveTrimCount + ' for the 8 LLM-side input fields and the selected model name)');
 
   // Extract checkApiConnection body
   const checkStart = optionsLines.findIndex(function (l) { return /async\s+function\s+checkApiConnection\s*\(\s*\)/.test(l); });

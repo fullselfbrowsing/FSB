@@ -1,18 +1,10 @@
 # FSB Legal and Governance Posture
 
-This document records FSB's legal/Terms-of-Service posture, its consent model, the
-audit-log retention policy, and the service-denylist rationale. It is the
-human-readable companion to the runtime controls shipped in Phase 30 (consent
-governance, recipe signature verification, the no-secrets audit log, and the
-service denylist).
-
-Scope note: this is an engineering governance document, not legal advice. It
-describes how FSB is built to behave and the boundaries it enforces.
+This engineering reference explains the site permissions, consent settings, audit records, and recipe verification used by FSB’s capability runtime.
 
 ## Automation Posture
 
-FSB (Full Self-Browsing) is a **supervised, local-first** browser-automation
-capability layer. The posture is deliberately conservative:
+FSB runs browser tools in the profile you choose. Site permissions, consent settings, and the audit log govern capability calls.
 
 - **Opt-out per origin.** The shipped default is Auto for non-denied origins, with
   per-origin Off / Ask / Auto controls. The user can opt any origin out, and can
@@ -252,9 +244,10 @@ changes, captured with PhantomStream), not video.
 ### What is recorded
 
 Only tabs an automation session acts on, only while it acts on them: the page
-DOM and its changes, form values, scroll position, the agent's highlight and
-status, and a timeline of actions (tool name and a caption from the agent's own
-status text) and navigations (origin and path only).
+DOM and its changes, form values, scroll position, FSB's own overlays on the
+page (the status pill, the glows, the trigger badge and the replay controls),
+and a timeline of actions (tool name and a caption from the agent's own status
+text) and navigations (origin and path only).
 
 ### What is never recorded
 
@@ -269,9 +262,10 @@ field, attribute or piece of text at a time, so a value a page shows spread
 over several elements, such as a card preview with one element per group of
 four digits, is recorded as the page shows it, and so is a security code or
 short PIN that a snapshot of the page holds as an element's text. Quoted text
-is removed from captions, so typed values never appear there. FSB's own
-overlays, including the vault's sheet, are left out, and pages FSB cannot
-script (browser pages, the Chrome Web Store, PDFs) are recorded only as a gap.
+is removed from captions and from the text of FSB's overlays, so typed values
+never appear there. The vault's pill and sheet and the element inspector are
+never recorded, and pages FSB cannot script (browser pages, the Chrome Web
+Store, PDFs) are recorded only as a gap.
 
 ### Storage and retention
 
@@ -287,9 +281,9 @@ recording is kept with its history row.
 
 The player renders recordings in a sandboxed frame with no script execution and
 no pointer or keyboard input, so watching never clicks, types or submits
-anything. To show a page as it looked, it may load that page's public images and
-stylesheets from their original sites; private-network hosts are always blocked,
-and a switch in the player turns all such loading off.
+anything. To show a page as it looked, it loads that page's public images and
+stylesheets from their original sites; private-network hosts are always blocked.
+A switch in the player shows or hides FSB's overlays.
 
 ## Contact
 

@@ -6,12 +6,19 @@
  * it reads the same categories from showcase/js/fsb-knowledge-data.js at runtime.
  * The two lists must stay identical, or the legend changes after the script loads.
  *
+ * The graph itself (showcase/js/knowledge-graph.js, shipped byte-identical in the
+ * extension, whose Memory tab draws the same legend) colours each category by its
+ * place in the renderer's CATEGORY_ORDER. Its draw order and colours must equal the
+ * data's, or a legend dot names a different colour from the canvas.
+ *
  * Run: node tests/about-knowledge-categories-parity.test.js
  */
 
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
+
+const vm = require('vm');
 
 const repoRoot = path.resolve(__dirname, '..');
 const data = fs.readFileSync(path.join(repoRoot, 'showcase/js/fsb-knowledge-data.js'), 'utf8');
@@ -35,4 +42,31 @@ assert.deepStrictEqual(fromComponent, fromData,
 assert.ok(/categories: KnowledgeCategory\[\] = localizedCategories\(KNOWLEDGE_CATEGORIES\);/.test(component),
   'the legend starts from the constant, so it is prerendered');
 
-console.log(`about knowledge categories parity: PASS (${fromData.length} categories)`);
+// The categories in the order the renderer draws them, with the colours it uses:
+// CATEGORY_ORDER first, then any category it does not list, as buildKnowledgeGraphData does.
+const renderer = fs.readFileSync(path.join(repoRoot, 'showcase/js/knowledge-graph.js'), 'utf8');
+const literal = (name) => {
+  const m = renderer.match(new RegExp('var ' + name + ' = (\\[[\\s\\S]*?\\]);'));
+  assert.ok(m, `knowledge-graph.js defines ${name}`);
+  return Array.from(vm.runInNewContext(m[1])); // an array of this realm, for deepStrictEqual
+};
+const order = literal('CATEGORY_ORDER');
+const colors = literal('COLORS');
+const colorsDark = literal('COLORS_DARK');
+const dataCtx = { window: {} };
+dataCtx.self = dataCtx;
+vm.createContext(dataCtx);
+vm.runInContext(data, dataCtx);
+const grouped = dataCtx.getSiteGuidesByCategory();
+const drawn = order.filter((name) => grouped[name])
+  .concat(Object.keys(grouped).filter((name) => order.indexOf(name) === -1));
+const canvas = drawn.map((name, i) => ({
+  name,
+  color: colors[i % colors.length],
+  colorDark: colorsDark[i % colorsDark.length],
+  count: grouped[name].length
+}));
+assert.deepStrictEqual(canvas, fromData,
+  'the renderer draws window.__FSB_CATEGORIES in its order, colours and counts (keep CATEGORY_ORDER in step with the data)');
+
+console.log(`about knowledge categories parity: PASS (${fromData.length} categories, legend and canvas colours match)`);

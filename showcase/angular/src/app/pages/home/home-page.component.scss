@@ -1,5 +1,7 @@
 /* =============================================
    FSB Showcase - Home Page Styles
+   Intro (agent -> FSB -> browser), your agents, the Online-Mind2Web leaderboard,
+   works with all (install), native APIs, get started
    ============================================= */
 
 .highlight {
@@ -9,75 +11,424 @@
   -webkit-text-fill-color: transparent;
 }
 
-/* --- Hero Section --- */
-.hero {
-  min-height: 100vh;
-  display: flex;
+/* --- Shared --- */
+/* Neither button variant is defined globally, so without these the hero and CTA
+   links render as bare orange text. */
+.btn-secondary {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+.btn-secondary:hover {
+  background: var(--text-muted);
+  color: var(--text-primary);
+  transform: translateY(-2px);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+}
+
+.btn-ghost:hover {
+  color: var(--text-primary);
+}
+
+/* Monochrome provider logo: a currentColor box masked by the file bound to
+   --ag-logo, so every mark follows the theme without per-theme assets. */
+.ag-glyph {
+  display: block;
+  flex-shrink: 0;
+  background-color: currentColor;
+  -webkit-mask-image: var(--ag-logo);
+  mask-image: var(--ag-logo);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- Page Hero --- */
+.agents-hero {
+  padding: var(--section-padding);
+  padding-top: calc(var(--nav-height) + 72px);
+  padding-bottom: 40px;
+  text-align: center;
+}
+
+.agents-hero h1 {
+  max-width: 100%;
+  margin-bottom: 18px;
+  font-size: clamp(2.3rem, 5.2vw, 3.6rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.agents-hero p {
+  max-width: 680px;
+  margin: 0 auto 30px;
+  font-size: 1.08rem;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.agents-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px 7px 10px;
+  margin-bottom: 26px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-card);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.agents-hero-badge .ag-glyph {
+  width: 18px;
+  height: 18px;
+}
+
+.agents-hero-mark {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding-top: var(--nav-height);
+  width: 22px;
+  height: 22px;
+  color: var(--text-primary);
+}
+
+@keyframes agents-hero-glitch {
+  0%   { transform: translate(0, 0) scale(1); opacity: 1; filter: blur(0); }
+  10%  { transform: translate(1px, -1px) scale(1.08); opacity: 0.85; filter: blur(0.5px); }
+  25%  { transform: translate(-1px, 1px) scale(0.94); opacity: 0.6; filter: blur(1.5px); }
+  40%  { transform: translate(2px, 0) scale(1.12); opacity: 0.4; filter: blur(2px); }
+  55%  { transform: translate(-1px, -1px) scale(0.92); opacity: 0.7; filter: blur(1.5px); }
+  70%  { transform: translate(0, 1px) scale(1.06); opacity: 0.85; filter: blur(1px); }
+  85%  { transform: translate(1px, 0) scale(1.02); opacity: 0.95; filter: blur(0.5px); }
+  100% { transform: translate(0, 0) scale(1); opacity: 1; filter: blur(0); }
+}
+
+.agents-hero-mark.is-morphing {
+  animation: agents-hero-glitch 700ms steps(14, end);
+}
+
+.agents-hero-morph {
+  display: inline-block;
+  min-width: 6.2em;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.agents-hero-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+}
+
+.agents-hero-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 4px;
+}
+
+/* --- Flow Strip --- */
+.ag-flow-wrap {
+  padding: 0 24px 72px;
+}
+
+.ag-flow {
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px auto 72px minmax(0, 1fr);
+  align-items: center;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 30px 36px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--text-muted) 22%, transparent) 1px, transparent 1.2px);
+  background-size: 14px 14px;
   overflow: hidden;
 }
 
-@keyframes heroGlow {
-  0%, 100% {
-    transform: scale(1) translate(0, 0);
-    opacity: 1;
-  }
-
-  33% {
-    transform: scale(1.08) translate(2%, -3%);
-    opacity: 0.85;
-  }
-
-  66% {
-    transform: scale(0.95) translate(-2%, 2%);
-    opacity: 0.9;
-  }
-}
-
-.hero-bg {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 80% 60% at 50% 20%, var(--primary-soft) 0%, transparent 70%),
-    radial-gradient(ellipse 50% 40% at 80% 80%, rgba(255, 140, 66, 0.12) 0%, transparent 60%);
-  pointer-events: none;
-  animation: heroGlow 12s ease-in-out infinite;
-}
-
-.hero-content {
-  text-align: center;
-  width: 100%;
-  min-width: 0;
-  max-width: 800px;
-  padding: 48px 24px;
-  position: relative;
-  z-index: 1;
-}
-
-.hero h1 {
-  font-size: 4rem;
-  font-weight: 800;
-  letter-spacing: 0;
-  margin-bottom: 20px;
-}
-
-.hero-subtitle {
-  font-size: 1.35rem;
-  color: var(--text-secondary);
-  max-width: 560px;
-  margin: 0 auto 36px;
-  line-height: 1.6;
-}
-
-.hero-actions {
+.ag-node {
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-align: center;
+}
+
+.ag-node-box {
+  display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 14px 18px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-body);
+  color: var(--text-primary);
+}
+
+.ag-node-box .ag-glyph {
+  width: 22px;
+  height: 22px;
+}
+
+.ag-node-box > i {
+  font-size: 1.3rem;
+}
+
+.ag-node-box .agents-hero-mark {
+  width: 24px;
+  height: 24px;
+}
+
+.ag-node-core .ag-node-box {
+  padding: 14px 22px;
+  border: 2px solid var(--primary);
+  box-shadow: var(--shadow-glow);
+}
+
+.ag-node-label {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+.ag-node-core .ag-node-label {
+  color: var(--primary);
+}
+
+/* The bottom margin lifts the wire to the centre of the node boxes, above the
+   labels. */
+.ag-wire {
+  position: relative;
+  height: 2px;
+  margin-bottom: 26px;
+  background-image: linear-gradient(90deg, var(--primary) 50%, transparent 50%);
+  background-size: 10px 2px;
+  opacity: 0.85;
+  animation: agFlowWire 600ms linear infinite;
+}
+
+.ag-wire::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  border-left: 7px solid var(--primary);
+}
+
+@keyframes agFlowWire {
+  to { background-position: 10px 0; }
+}
+
+.ag-node-core .fsb-highlight-wordmark {
+  font-size: 1.6rem;
+}
+
+/* --- Works With --- */
+.agents-with {
+  background: var(--bg-card);
+}
+
+.ag-featured {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 40px;
+}
+
+.ag-agent {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 26px 26px 22px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-body);
+  transition: border-color var(--transition-base), box-shadow var(--transition-base), transform var(--transition-base);
+  overflow: hidden;
+}
+
+.ag-agent::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 2px;
+  background: var(--primary);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 320ms ease;
+}
+
+.ag-agent:hover {
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-3px);
+}
+
+.ag-agent:hover::after {
+  transform: scaleX(1);
+}
+
+.ag-agent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ag-agent-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text-primary);
+}
+
+.ag-agent-mark .ag-glyph {
+  width: 24px;
+  height: 24px;
+}
+
+.ag-agent-maker {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ag-agent h3 {
+  margin: 0;
+  font-size: 1.3rem;
+  letter-spacing: -0.01em;
+}
+
+.ag-agent p {
+  flex: 1;
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.ag-agent-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-color);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.ag-agent-foot i {
+  font-size: 0.8rem;
+}
+
+.ag-more {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 28px;
+}
+
+.ag-more-label {
+  width: 100%;
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-body);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  transition: border-color var(--transition-fast);
+}
+
+.ag-chip:hover {
+  border-color: var(--border-hover);
+}
+
+.ag-chip .ag-glyph {
+  width: 15px;
+  height: 15px;
+  color: var(--text-secondary);
+}
+
+.ag-chip > i {
+  width: 15px;
+  font-size: 0.8rem;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+.ag-chip-muted {
+  border-style: dashed;
+  color: var(--text-secondary);
 }
 
 /* --- Install Widget --- */
@@ -617,94 +968,9 @@
   }
 }
 
-/* --- Competitor Comparison --- */
+/* --- Works with all: FSB highlight + MCP install --- */
 .comparison {
   background: var(--bg-card);
-}
-
-.comparison .section-header h2 {
-  max-width: 700px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-.competitors-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-  margin-bottom: 32px;
-}
-
-.competitor-card {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-  padding: 24px 16px;
-  text-align: center;
-  transition: all var(--transition-base);
-  opacity: 0.7;
-}
-
-.competitor-logo {
-  width: 40px;
-  height: 40px;
-  margin: 0 auto 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-secondary);
-}
-
-.competitor-logo img {
-  width: 36px;
-  height: 36px;
-  object-fit: contain;
-  filter: invert(1);
-  opacity: 0.7;
-}
-
-.competitor-logo img[alt="OpenClaw"] {
-  filter: grayscale(1) brightness(2);
-}
-
-:host-context([data-theme="light"]) .competitor-logo img {
-  filter: none;
-  opacity: 0.7;
-}
-
-:host-context([data-theme="light"]) .competitor-logo img[alt="OpenClaw"] {
-  filter: grayscale(1) brightness(0.4);
-  opacity: 0.7;
-}
-
-.competitor-logo svg {
-  width: 32px;
-  height: 32px;
-  fill: currentColor;
-  opacity: 0.7;
-}
-
-.competitor-card h4 {
-  font-size: 0.95rem;
-  font-weight: 600;
-  margin-bottom: 8px;
-  color: var(--text-primary);
-}
-
-.competitor-tag {
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--danger);
-  background: var(--danger-wash);
-  padding: 3px 10px;
-  border-radius: 10px;
-  letter-spacing: 0.02em;
-}
-
-.competitor-tag i {
-  margin-right: 4px;
-  font-size: 0.65rem;
 }
 
 .fsb-highlight-card {
@@ -966,392 +1232,58 @@
   color: var(--text-primary);
 }
 
-/* --- Engine: MCP, Agent CLI, or your own key --- */
-.providers {
-  background: var(--bg-body);
-}
-
-.eng {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  max-width: 1060px;
-  margin: 0 auto;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  box-shadow: var(--shadow-md);
-}
-
-.eng-tabs {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px;
-  border-right: 1px solid var(--border-color);
+/* --- CTA Band --- */
+.agents-cta {
   background: var(--bg-card);
 }
 
-.eng-tab {
-  position: relative;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 4px 14px;
-  align-items: baseline;
-  width: 100%;
-  padding: 16px;
-  text-align: left;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  font: inherit;
-  cursor: pointer;
-  overflow: hidden;
-  transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
-}
-
-.eng-tab:hover {
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-}
-
-.eng-tab.on {
-  background: var(--bg-elevated);
-  border-color: var(--primary-glow-strong);
-  color: var(--text-primary);
-  box-shadow: var(--shadow-glow);
-}
-
-/* Countdown to the next auto-advance. It restarts whenever .on moves to another
-   tab, and pauses together with the rotation (hover, or keyboard focus inside the
-   panel). The focus hold is the component's own flag rather than :focus-within,
-   which also matches the focus a mouse click leaves on a tab. */
-.eng-tab.on::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  height: 2px;
-  background: var(--primary);
-  transform-origin: left center;
-  animation: engProg 3s linear both;
-}
-
-.eng:hover .eng-tab.on::after,
-.eng.key-focus .eng-tab.on::after {
-  animation-play-state: paused;
-}
-
-@keyframes engProg {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-
-.eng-num {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-
-.eng-tab.on .eng-num {
-  color: var(--primary);
-}
-
-.eng-kind {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.eng-rec {
-  padding: 1px 7px;
-  background: var(--primary);
-  border-radius: 10px;
-  color: var(--on-primary);
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  letter-spacing: 0.06em;
-}
-
-.eng-tab-title {
-  grid-column: 2;
-  font-size: 0.98rem;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.eng-tab-meta {
-  grid-column: 2;
-  font-size: 0.78rem;
-  color: var(--text-muted);
-}
-
-.eng-tabs-foot {
-  margin-top: auto;
-  padding: 14px 16px 6px;
-  border-top: 1px dashed var(--border-color);
-  font-size: 0.78rem;
-  line-height: 1.55;
-  color: var(--text-muted);
-}
-
-.eng-stage {
-  position: relative;
-  display: grid;
-  min-width: 0;
-  padding: 32px 36px 34px;
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--text-muted) 22%, transparent) 1px, transparent 1.2px);
-  background-size: 18px 18px;
-  background-position: -9px -9px;
-}
-
-/* All three panels stay in the DOM so the prerendered page carries every panel's
-   copy, and they share one grid cell so the stage is always as tall as the tallest
-   panel: nothing below the section moves when the panels rotate. */
-.eng-panel {
-  grid-area: 1 / 1;
-  min-width: 0;
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.eng-panel.is-active {
-  visibility: inherit;
-  pointer-events: auto;
-  animation: engIn 320ms ease-out both;
-}
-
-.eng-stage.leaving .eng-panel.is-active {
-  animation: engOut 220ms ease-in both;
-}
-
-@keyframes engIn {
-  from {
-    opacity: 0;
-    filter: blur(8px);
-  }
-
-  to {
-    opacity: 1;
-    filter: blur(0);
-  }
-}
-
-@keyframes engOut {
-  from {
-    opacity: 1;
-    filter: blur(0);
-  }
-
-  to {
-    opacity: 0;
-    filter: blur(8px);
-  }
-}
-
-.eng-flow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 64px auto 64px minmax(0, 1fr);
-  align-items: center;
-  margin-bottom: 30px;
-}
-
-.eng-node {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
+.agents-cta-band {
   text-align: center;
+  padding: 56px 32px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  background: var(--bg-body);
 }
 
-.eng-node-box {
+.agents-cta-logos {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
-  min-height: 64px;
-  padding: 14px 18px;
-  background: var(--bg-body);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-md);
-}
-
-.eng-node-box .install-glyph {
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  color: var(--text-primary);
-}
-
-.eng-node-box > i {
-  font-size: 1.3rem;
-  color: var(--text-primary);
-}
-
-.eng-node-core .eng-node-box {
-  padding: 14px 22px;
-  border: 2px solid var(--primary);
-  box-shadow: var(--shadow-glow);
-}
-
-.eng-node-core .fsb-highlight-wordmark {
-  font-size: 1.6rem;
-}
-
-.eng-node-label {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  gap: 18px;
+  margin-bottom: 26px;
   color: var(--text-muted);
 }
 
-.eng-node-core .eng-node-label {
-  color: var(--primary);
+.agents-cta-logos .ag-glyph {
+  width: 20px;
+  height: 20px;
 }
 
-.eng-wire {
-  position: relative;
-  height: 2px;
-  margin-bottom: 26px;
-  background-image: linear-gradient(90deg, var(--primary) 50%, transparent 50%);
-  background-size: 10px 2px;
-  opacity: 0.85;
+.agents-cta-band h2 {
+  margin-bottom: 12px;
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  letter-spacing: -0.01em;
 }
 
-/* Only the visible panel's wires run, so hidden panels cost no repaints. */
-.eng-panel.is-active .eng-wire {
-  animation: engWire 0.9s linear infinite;
-}
-
-.eng-wire::after {
-  content: '';
-  position: absolute;
-  right: -2px;
-  top: -4px;
-  border-left: 7px solid var(--primary);
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
-}
-
-@keyframes engWire {
-  to { background-position: 10px 0; }
-}
-
-.eng-panel h3 {
-  font-size: 1.45rem;
-  margin-bottom: 10px;
-}
-
-.eng-desc {
-  max-width: 600px;
-  font-size: 0.95rem;
-  line-height: 1.65;
+.agents-cta-band > p {
+  max-width: 640px;
+  margin: 0 auto 26px;
+  font-size: 1rem;
   color: var(--text-secondary);
   text-wrap: pretty;
 }
 
-.eng-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 18px 0 22px;
-}
-
-.eng-fact {
+.agents-cta-actions {
   display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 10px;
-  background: var(--primary-faint);
-  border: 1px solid var(--primary-glow);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  color: var(--text-primary);
-}
-
-.eng-fact i {
-  font-size: 0.72rem;
-  color: var(--primary);
-}
-
-.eng-chips {
-  display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 20px;
-  border-top: 1px solid var(--border-color);
+  gap: 12px;
+  justify-content: center;
 }
 
-.eng-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  background: var(--bg-body);
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  white-space: nowrap;
-}
-
-.eng-chip .install-glyph {
-  flex-shrink: 0;
-  width: 15px;
-  height: 15px;
-  color: var(--text-secondary);
-}
-
-.eng-chip > i {
-  width: 15px;
-  text-align: center;
-  font-size: 0.8rem;
-  color: var(--text-secondary);
-}
-
-.eng-chip small {
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  color: var(--primary);
-}
-
-.eng-chip-muted {
-  background: transparent;
-  border-style: dashed;
-  color: var(--text-secondary);
-}
-
-/* --- Open Source CTA --- */
-.cta-section {
-  background: var(--bg-card);
-  text-align: center;
-}
-
-.cta-section h2 {
-  margin-bottom: 12px;
-}
-
-.cta-section p {
-  font-size: 1.1rem;
-  margin-bottom: 32px;
-  max-width: 500px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
+/* --- Motion --- */
 @media (prefers-reduced-motion: reduce) {
-  .hero-bg,
+  .agents-hero-mark.is-morphing,
+  .ag-wire,
   .install-mark.is-morphing .install-glyph,
   .cap-track,
   .lb-row-fsb .lb-bar,
@@ -1360,11 +1292,8 @@
     animation: none;
   }
 
-  .eng-panel.is-active,
-  .eng-stage.leaving .eng-panel.is-active,
-  .eng-panel.is-active .eng-wire,
-  .eng-tab.on::after {
-    animation: none;
+  .agents-hero-morph {
+    transition: none;
   }
 
   /* Without the loop, the rest of each row would be out of sight. The apps of both
@@ -1390,71 +1319,130 @@
 }
 
 /* --- Responsive --- */
-@media (max-width: 1024px) {
-  .eng {
-    grid-template-columns: 1fr;
+/* Your agents keeps its three cards side by side down to 761px, a little tighter,
+   so the plane still fits without scrolling. */
+@media (min-width: 761px) and (max-width: 1024px) {
+  .ag-featured {
+    gap: 12px;
   }
 
-  .eng-tabs {
-    flex-direction: row;
-    border-right: none;
-    border-bottom: 1px solid var(--border-color);
+  .ag-agent {
+    gap: 10px;
+    padding: 20px 18px 16px;
   }
 
-  .eng-tab {
-    min-width: 220px;
+  .fsb-depth-layer section.agents-with .section-header {
+    margin-bottom: 28px;
   }
 
-  .eng-tabs-foot {
-    display: none;
-  }
-
-  .competitors-row {
-    grid-template-columns: repeat(2, 1fr);
+  .ag-more {
+    margin-top: 18px;
   }
 }
 
-/* Three tabs of 220px stop fitting side by side below about 730px. From there
-   down they share the row equally, so the strip never has to be scrolled. */
+/* From 760px down each agent is a short row: its mark on the left, name and maker on
+   one line, the description under the name. The footer says the same on all three
+   cards, so it is left out here. */
 @media (max-width: 760px) {
-  .eng-tab {
-    flex: 1 1 0;
-    min-width: 0;
+  .fsb-depth-layer section.agents-with .section-header {
+    margin-bottom: 20px;
+  }
+
+  .fsb-depth-layer section.agents-with .section-header h2 {
+    margin-bottom: 10px;
+  }
+
+  .ag-featured {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .ag-agent {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 12px;
+    padding: 12px 14px;
+  }
+
+  .ag-agent-head {
+    display: contents;
+  }
+
+  .ag-agent-mark {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 40px;
+    height: 40px;
+  }
+
+  .ag-agent h3 {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .ag-agent-maker {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+  }
+
+  .ag-agent p {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+
+  .ag-agent-foot {
+    display: none;
+  }
+
+  .ag-more {
+    gap: 6px;
+    margin-top: 12px;
+  }
+
+  .ag-more-label {
+    margin-bottom: 2px;
+  }
+}
+
+@media (max-width: 720px) {
+  .ag-flow {
+    grid-template-columns: minmax(0, 1fr) 28px auto 28px minmax(0, 1fr);
+    padding: 20px 14px;
+  }
+
+  .ag-node-box {
+    gap: 6px;
+    min-height: 52px;
+    padding: 10px;
+  }
+
+  .ag-node-core .ag-node-box {
+    padding: 10px 12px;
+  }
+
+  /* Labels wrap between words only: a one-word label such as Russian "Браузер" is
+     wider than its column at phone widths and would otherwise split mid-word (the
+     body allows breaking anywhere). It overflows its column evenly instead. */
+  .ag-node-label {
+    font-size: 0.58rem;
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  .ag-wire::after {
+    display: none;
+  }
+
+  .ag-node-core .fsb-highlight-wordmark {
+    font-size: 1.2rem;
   }
 }
 
 @media (max-width: 768px) {
-  .hero {
-    min-height: auto;
-    padding-top: calc(var(--nav-height) + 40px);
-    padding-bottom: 40px;
-  }
-
-  .hero h1 {
-    font-size: 2.5rem;
-  }
-
-  .hero-subtitle {
-    font-size: 1.1rem;
-  }
-
-  .hero-actions {
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .hero-actions .btn {
-    width: 100%;
-    max-width: 280px;
-    text-align: center;
-  }
-
-  .competitors-row {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
-  }
-
   .fsb-highlight-card {
     padding: 28px 20px;
   }
@@ -1470,10 +1458,26 @@
     align-items: center;
   }
 
-  /* Four glyphs in one row outgrow the flow's side column below ~700px. */
-  .eng-node-glyphs {
-    display: grid;
-    grid-template-columns: repeat(2, auto);
+  .features {
+    scroll-margin-top: var(--nav-height);
+  }
+
+  /* The fan is a tap-toggled dropdown on touch; pills keep the blur but get
+     a near-opaque tint so overlapped content cannot be read through them,
+     and the desktop deck offsets/rotations collapse into a neat right-aligned
+     column so the pills don't scatter across the following section. */
+  .install-fan {
+    gap: 8px;
+    z-index: 60;
+  }
+
+  .install-fan-item {
+    background: color-mix(in srgb, var(--bg-elevated) 93%, transparent);
+    transform: none;
+  }
+
+  .install-fan-item:hover {
+    transform: none;
   }
 }
 
@@ -1507,12 +1511,6 @@
     right: 0;
   }
 
-  /* An auto-sized centre column would take the core label's full width and
-     squeeze the side nodes to almost nothing; equal thirds let that label wrap. */
-  .eng-flow {
-    grid-template-columns: minmax(0, 1fr) 28px minmax(0, 1fr) 28px minmax(0, 1fr);
-  }
-
   /* Side by side, the name column keeps up to 190px and the bar column ends up
      narrower than its 64px label gutter, so every bar collapses to nothing.
      Stacking each bar under its name gives it the full card width. */
@@ -1540,10 +1538,6 @@
 }
 
 @media (max-width: 480px) {
-  .competitor-card {
-    padding: 16px 12px;
-  }
-
   .fsb-highlight-card {
     padding: 24px 16px;
   }
@@ -1555,104 +1549,37 @@
   .mcp-callout {
     padding: 20px;
   }
-
-  .eng-stage {
-    padding: 24px 18px;
-  }
-
-  .eng-node-box {
-    gap: 6px;
-    min-height: 52px;
-    padding: 10px;
-  }
-
-  .eng-node-core .eng-node-box {
-    padding: 10px 12px;
-  }
-
-  .eng-node-core .fsb-highlight-wordmark {
-    font-size: 1.2rem;
-  }
-
-  .eng-node-box .install-glyph {
-    width: 18px;
-    height: 18px;
-  }
-
-  /* Translated catch-all chips can be wider than a phone's stage. */
-  .eng-chip-muted {
-    white-space: normal;
-  }
-}
-
-/* Mobile-native hero: first phone viewport holds only the FSB title, the two
-   CTAs, and the scroll cue. These rules override the broader mobile block
-   above by source order. */
-@media (max-width: 768px) {
-  .hero {
-    min-height: 100vh;
-    min-height: 100svh;
-    padding-top: var(--nav-height);
-    padding-bottom: 0;
-  }
-
-  .hero-content {
-    padding: 24px 24px 88px;
-  }
-
-  .hero h1 {
-    /* Keep the English wordmark on one line when it fits, while allowing
-       longer translations and unbroken locale text to wrap before clipping. */
-    font-size: clamp(1.75rem, 11.2vw - 0.4rem, 3.2rem);
-    line-height: 1.1;
-    max-width: 100%;
-    margin-bottom: 36px;
-    overflow-wrap: anywhere;
-    text-wrap: balance;
-    white-space: normal;
-  }
-
-  .hero-subtitle {
-    display: none;
-  }
-
-  .hero-actions {
-    gap: 14px;
-    margin-bottom: 0;
-  }
-
-  .hero-actions .btn {
-    font-size: 1rem;
-    max-width: 320px;
-    padding: 14px 24px;
-  }
-
-  .features {
-    scroll-margin-top: var(--nav-height);
-  }
-
-  /* The fan is a tap-toggled dropdown on touch; pills keep the blur but get
-     a near-opaque tint so overlapped content cannot be read through them,
-     and the desktop deck offsets/rotations collapse into a neat right-aligned
-     column so nine pills don't scatter across the following section. */
-  .install-fan {
-    gap: 8px;
-    z-index: 60;
-  }
-
-  .install-fan-item {
-    background: color-mix(in srgb, var(--bg-elevated) 93%, transparent);
-    transform: none;
-  }
-
-  .install-fan-item:hover {
-    transform: none;
-  }
 }
 
 /* =============================================
    Depth page (layout/depth): each section is a plane.
    ============================================= */
+
+/* Intro badge: the name box is as wide as the name on screen. The badge font is
+   monospaced, so n characters take n * (1ch + letter-spacing); a new name eases the
+   width while it scrambles in (--n is set from the first scrambled frame). */
+.fsb-depth-layer .agents-hero-morph {
+  width: calc(var(--n, 8) * (1ch + 0.08em));
+  min-width: 0;
+  overflow-x: clip;
+  overflow-y: visible;
+  white-space: pre;
+  transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Get Started and Install now in the solid brand orange (the orange of "browser."
+   in the intro), not the gradient whose light end left the white label hard to read. */
+.btn-primary,
+.btn-primary:hover {
+  background: var(--primary);
+}
+
+/* Get started: the block sits on the plane itself, no card. */
+.fsb-depth-layer .agents-cta-band {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
 
 /* The leaderboard is the tallest plane; tighter spacing keeps it at full size
    on a desktop-height window instead of scaling it down. */
@@ -1805,14 +1732,41 @@
     font-size: 0.66rem;
   }
 
-  /* Competitors stay two by two. */
-  .competitors-row {
-    gap: 10px;
-    margin-bottom: 0;
+  /* Intro. */
+  .agents-hero h1 {
+    margin-bottom: 12px;
   }
 
-  .competitor-card {
-    padding: 14px 10px;
+  .agents-hero p {
+    margin-bottom: 20px;
+    font-size: 0.95rem;
+  }
+
+  .agents-hero-badge {
+    margin-bottom: 16px;
+  }
+
+  /* The space under the flow strip separated it from the next section of a
+     scrolling page; a plane ends there. */
+  .ag-flow-wrap {
+    padding-bottom: 0;
+  }
+
+  /* Your agents: smaller type in the short rows, and the other hosts wrap under
+     their label. */
+  .ag-agent h3 {
+    font-size: 1.05rem;
+  }
+
+  .ag-agent p {
+    font-size: 0.82rem;
+    line-height: 1.5;
+  }
+
+  .ag-chip {
+    gap: 6px;
+    padding: 4px 9px;
+    font-size: 0.74rem;
   }
 
   /* FSB card: the three numbers side by side. */
@@ -1856,69 +1810,5 @@
   .mcp-callout-content p {
     font-size: 0.82rem;
     line-height: 1.5;
-  }
-
-  /* Engine: three equal tabs showing their number and kind; the title and the
-     detail of the chosen one are in the panel below. */
-  .eng-tabs {
-    gap: 4px;
-    padding: 8px;
-    overflow: visible;
-  }
-
-  .eng-tab {
-    flex: 1 1 0;
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-    padding: 8px;
-  }
-
-  .eng-kind {
-    flex-wrap: wrap;
-    gap: 4px;
-  }
-
-  .eng-tab-title,
-  .eng-tab-meta {
-    display: none;
-  }
-
-  .eng-stage {
-    padding: 16px 14px;
-  }
-
-  .eng-flow {
-    margin-bottom: 14px;
-  }
-
-  .eng-panel h3 {
-    margin-bottom: 6px;
-    font-size: 1.1rem;
-  }
-
-  .eng-desc {
-    font-size: 0.84rem;
-    line-height: 1.5;
-  }
-
-  .eng-facts {
-    gap: 6px;
-    margin: 10px 0 12px;
-  }
-
-  .eng-fact {
-    padding: 4px 8px;
-    font-size: 0.72rem;
-  }
-
-  .eng-chips {
-    gap: 6px;
-    padding-top: 12px;
-  }
-
-  .eng-chip {
-    gap: 6px;
-    padding: 4px 9px;
-    font-size: 0.72rem;
   }
 }

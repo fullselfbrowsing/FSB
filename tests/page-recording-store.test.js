@@ -75,6 +75,78 @@ test('appends chunks in order, marks keyframes, and flattens a track', async () 
   assert.equal(backend._state.meta.get('totalBytes').value, after.bytes);
 });
 
+test('retrying a batch across a lost ACK or an upgrade does not charge the budget twice', async () => {
+  const backend = fresh({ maxRecordingBytes: 100 });
+  const row = await store.createRecording({ correlation: 'retry' });
+  const first = { ...chunk('primary', 0, 0, [snapshotEvent(1)]), bytes: 60 };
+  const second = { ...chunk('primary', 0, 1, [mutationEvent(2)]), bytes: 40 };
+  // A pre-checkpoint worker stored a chunk and lost its ACK.
+  await store.appendChunks(row.id, [first]);
+  const batch = seq => ({ trackId: 'primary', segment: 0, seq, lastAckedSeq: -1 });
+  const resumed = await store.appendChunks(row.id, [first], batch(0));
+  assert.equal(resumed.truncated, false);
+  assert.equal(resumed.accepted, 0);
+  await assert.rejects(store.appendChunks(row.id, [second], batch(2)), /sequence gap/);
+  await store.appendChunks(row.id, [second], batch(1));
+  const duplicate = await store.appendChunks(row.id, [second], batch(1));
+  assert.equal(duplicate.accepted, 0);
+  assert.equal(duplicate.truncated, false);
+  const final = await store.getRecording(row.id);
+  assert.equal(final.chunkCount, 2);
+  assert.equal(final.bytes, 100);
+  assert.equal(backend._state.meta.get('totalBytes').value, 100);
+});
+
+test('a preview selects one keyframe and can read it again after other tabs append', async () => {
+  fresh();
+  const row = await store.createRecording({ correlation: 'preview' });
+  const other = await store.createRecording({ correlation: 'other' });
+  await store.appendChunks(row.id, [chunk('left', 0, 1, [mutationEvent(10)])]);
+  assert.equal(await store.readPreviewFrame(row.id), null);
+  await store.appendChunks(row.id, [chunk('left', 0, 2, [snapshotEvent(20, 'left'), mutationEvent(21)])]);
+  const first = await store.readPreviewFrame(row.id);
+  assert.deepEqual(first.key, [row.id, 'left', 0, 2]);
+  assert.equal(first.event.payload.html, 'left');
+  await store.appendChunks(row.id, [chunk('right', 2, 0, [snapshotEvent(30, 'right')])]);
+  assert.deepEqual(await store.readPreviewFrame(row.id, first.key), first);
+  assert.equal((await store.readPreviewFrame(row.id, [row.id, 'right', 2, 0])).event.payload.html, 'right');
+  assert.equal(await store.readPreviewFrame(other.id, first.key), null);
+  await store.deleteRecordings([row.id]);
+  assert.equal(await store.readPreviewFrame(row.id, first.key), null);
+});
+
+test('only the first committed usable frame requests a poster and legacy rows skip unusable frames', async () => {
+  const backend = fresh();
+  const row = await store.createRecording({ correlation: 'frames' });
+  const invalid = chunk('primary', 0, 0, [mutationEvent(1)], { keyframe: true });
+  const valid = chunk('primary', 0, 1, [snapshotEvent(2)]);
+  assert.equal((await store.appendChunks(row.id, [invalid])).posterFrameKey, undefined);
+  assert.deepEqual((await store.appendChunks(row.id, [valid])).posterFrameKey, [row.id, 'primary', 0, 1]);
+  assert.equal((await store.appendChunks(row.id, [chunk('a', 0, 0, [snapshotEvent(3)])])).posterFrameKey, undefined);
+  assert.equal((await store.readPreviewFrame(row.id)).event.t, 2);
+  delete backend._state.recordings.get(row.id).posterFrameKey;
+  assert.equal((await store.readPreviewFrame(row.id)).event.t, 2);
+});
+
+test('persisted posters are immutable and follow history deletion and expiry', async () => {
+  fresh();
+  const a = await store.createRecording({ historySessionId: 'one' });
+  const b = await store.createRecording({ historySessionId: 'two' });
+  const poster = new Blob(['first'], { type: 'image/webp' });
+  const other = new Blob(['later'], { type: 'image/webp' });
+  assert.equal(await store.savePoster(a.id, new Blob([])), false);
+  assert.equal(await store.getPoster(a.id), null);
+  await Promise.all([store.savePoster(a.id, poster), store.savePoster(a.id, other), store.savePoster(b.id, poster)]);
+  assert.equal(await (await store.getPoster(a.id)).text(), 'first');
+  await store.deleteByHistorySessionIds(['one']);
+  assert.equal(await store.savePoster(a.id, other), false);
+  assert.equal(await store.getPoster(a.id), null);
+  assert.equal((await store.getPoster(b.id)).size, poster.size);
+  await store.finishRecording(b.id, 100);
+  await store.pruneOlderThan(200);
+  assert.equal(await store.getPoster(b.id), null);
+});
+
 test('stops taking chunks past the per-recording cap but keeps markers', async () => {
   fresh({ maxRecordingBytes: 300 });
   const row = await store.createRecording({ correlation: 'mcp:a:r' });

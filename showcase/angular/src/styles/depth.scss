@@ -122,6 +122,20 @@ html:has(.fsb-depth) body {
   height: 100%;
 }
 
+/* The site index can fill the plane or grow into its scrollable area. */
+.fsb-depth-layer[data-full][data-scroll] .fsb-depth-fit {
+  display: grid;
+  height: auto;
+  min-height: 100%;
+}
+
+@media (min-width: 901px) and (min-height: 721px) {
+  .fsb-depth-layer[data-full][data-scroll] {
+    mask-image: none;
+    padding-block: 0;
+  }
+}
+
 /* A plane holds a section, not a page: the sections' own vertical padding and
    full-height minimums would push them off-centre. */
 .fsb-depth-layer:not([data-full]) .fsb-depth-fit > section,

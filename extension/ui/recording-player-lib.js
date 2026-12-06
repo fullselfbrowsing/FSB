@@ -96,7 +96,7 @@
     };
   }
 
-  const api = { clock, pickRecordingFor, pickSessions, clampRetentionDays, expiresAt, expiryParts, formatSize, recordingDuration, originOf, siteOf, snapshotSize };
+  const api = { clock, newestPerSession, pickRecordingFor, pickSessions, clampRetentionDays, expiresAt, expiryParts, formatSize, recordingDuration, originOf, siteOf, snapshotSize };
   root.FsbRecordingPlayerLib = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(globalThis);

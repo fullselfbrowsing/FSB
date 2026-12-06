@@ -49,7 +49,6 @@ colors:
     calling: "#8b5cf6"
     done: "#34d399"
     guarded: "#f5a524"
-    crawl: "#38bdf8"
 typography:
   wordmark:
     fontFamily: "'Poppins', system-ui, sans-serif"
@@ -170,7 +169,7 @@ There are three palettes, each tied to where it ships ([decision 0002](design-sy
 ## Typography
 
 - **System stack** for every readable word.
-- **Poppins 100 and 900** only in the wordmark.
+- **Poppins 100 and 900** only in the wordmark. The GitHub and npm READMEs center the version-free mark and draw on the showcase’s pixel loader and browser connection diagram. [README wordmark and motion](design-system/decisions/0025-readme-wordmark-and-showcase-motion.md)
 - **The platform monospace stack** (`--font-mono`: SF Mono, Monaco, Cascadia Code and on) for code, selectors, tool names, version tags and eyebrows, marked `translate="no"`. No web font; Chrome on a Mac draws it in Monaco ([decision 0012](design-system/decisions/0012-platform-mono-for-technical-text.md)).
 - **Site headings** are 700 and fluid; pages that track them use -0.02em (home, about and support do not):
 
@@ -192,8 +191,8 @@ Rules: `@design-system/foundations/typography.md`.
 - **Nav.** 64px tall; 56px on phones.
 - **Spacing.** A 4px grid: 4, 8, 12, 16, 20, 24, 32, 48.
 - **Side panel.** It holds at 350px and 500px wide.
-- **Depth pages** (home, about, agents, privacy, support) are fixed 3D stages. On phones:
-  - on home, about, agents and support, every plane fits one screen (privacy stays a scrolling document);
+- **Depth pages** (home, about, privacy, support) are fixed 3D stages. On phones:
+  - on home, about and support, every plane fits one screen (privacy stays a scrolling document);
   - nothing scrolls sideways;
   - content that opens inside a plane scrolls there rather than shrinking it.
 
@@ -233,6 +232,7 @@ Font Awesome 6.6 Free; showcase glyphs go through the self-hosted subset (`node 
 
 ## Voice & Content Strategy
 
+- **Product introduction.** Present FSB as the browser harness for the reader’s AI agent. Show a real task and where its answer comes from. [Decision 0024](design-system/decisions/0024-browser-harness-copy.md).
 - **Tone:** confident, technical, specific. A claim, then a mechanism or a number from its source of truth.
 - **Casing:** sentence case everywhere. Uppercase only for eyebrows, footer column titles and the `recommended` flag.
 - **Feedback:** a toast confirms an action with no visible trace. Errors appear inline, next to their control.
@@ -248,12 +248,12 @@ Rules: `@design-system/foundations/voice-and-copy.md`.
 FSB has no component library. The design tool's prototyping kit lives in `design-system/components/` for canvases only. `@design-system/components/README.md` maps each prototype to the shipped CSS class or Angular template and lists where they differ. The surfaces are documented one page each:
 
 - [showcase](design-system/surfaces/showcase.md)
-- [side panel](design-system/surfaces/side-panel.md)
-- [popup](design-system/surfaces/popup.md)
-- [control panel](design-system/surfaces/control-panel.md)
+- [side panel](design-system/surfaces/side-panel.md), off in Chrome while FSB runs MCP-only ([decision 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md))
+- [popup](design-system/surfaces/popup.md), unreachable while FSB runs MCP-only
+- [control panel](design-system/surfaces/control-panel.md), which the toolbar icon opens while FSB runs MCP-only
 - [onboarding](design-system/surfaces/onboarding.md)
 - [overlays](design-system/surfaces/overlays.md)
-- [vault](design-system/surfaces/vault.md)
+- [vault](design-system/surfaces/vault.md); its sheet asks for the fields a sign-in page shows, and only those a saved login lacks ([decision 0031](design-system/decisions/0031-login-fields-beyond-the-password.md))
 
 ## Overlays
 
@@ -261,7 +261,8 @@ FSB has no component library. The design tool's prototyping kit lives in `design
 - **Fonts** inside a shadow root are ignored, so overlays use the system stack or draw outlines. The status pill sets its labels in the platform monospace stack.
 - **Silence:** after 60s without an update the page's overlays show a waiting state, and the page removes them 120s after that, 180s after the last update (the overlay watchdog in `extension/content/messaging.js`). The service worker keeps its own 60s and 120s clocks (`MCP_VISUAL_SESSION_DEGRADE_AFTER_MS`, `MCP_VISUAL_SESSION_ORPHAN_CLEAR_AFTER_MS` in `extension/utils/mcp-visual-session.js`).
 - **What raises an overlay:** action tools, which carry a visual reason and the calling client. Reads such as `read_page` stay silent.
-- **The status pill** replaced the progress card ([decision 0008](design-system/decisions/0008-status-pill-replaces-progress-card.md)). It grows from a seed in the top-right corner and plays the toolbar icon's motions on one clock.
+- **The status pill** replaced the progress card ([decision 0008](design-system/decisions/0008-status-pill-replaces-progress-card.md)). It grows inward from one of six positions along the top and bottom edges. A drag or the control panel sets the position for every site and for vault prompts. Top right is the default. The pill plays the toolbar icon's motions on one clock. [Pill placement](design-system/decisions/0030-pill-placement.md)
+- **Session recordings** keep the overlays, with quoted text blanked, and the player draws them back. Its "Show FSB overlays" switch hides them. The vault pill and the element inspector are never recorded ([decision 0027](design-system/decisions/0027-session-recordings-show-overlays.md)).
 
 Detail: `@design-system/surfaces/overlays.md`.
 
@@ -272,7 +273,7 @@ Detail: `@design-system/surfaces/overlays.md`.
 - **Contrast:** WCAG AA in both themes of each palette.
 - **Colour** is never the only signal.
 - **Keyboard:** every action is reachable.
-- **Secrets:** never show a secret value, with one exception: Show on the Vault page asks for the PIN again, then shows one saved value as text for about 10 seconds, never in an attribute and never copied to the clipboard ([decision 0020](design-system/decisions/0020-vault-page-show-after-pin.md)). Never collect secret input in page DOM or a shadow root ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)).
+- **Secrets:** never show a secret value, with one exception: Show on the Vault page asks for the PIN again, then shows one saved value (a password, or a login's secret field such as a site PIN) as text for about 10 seconds, never in an attribute and never copied to the clipboard ([decision 0020](design-system/decisions/0020-vault-page-show-after-pin.md)). Never collect secret input in page DOM or a shadow root ([decision 0009](design-system/decisions/0009-secret-input-in-extension-frame.md)).
 
 Rules: `@design-system/foundations/accessibility.md`.
 
@@ -314,7 +315,7 @@ These are open, or decided and not yet applied. Each has a home in a foundation 
    - The conflicts named in [0013](design-system/decisions/0013-name-values-before-changing-them.md) are settled ([0014](design-system/decisions/0014-product-status-colours-one-per-role.md) to [0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md)), except shadows, which need a scale first. Shadows and focus rings keep literal alphas.
 8. **The vault surfaces predate the colour decisions.** The side panel's `.vp` prompts and the credential sheet keep their own red, green, amber and orange (for example `.vp` `--err: #c23a3a`, `--ok: #0b7a54`, `--warn: #9a5a00`) instead of [0014](design-system/decisions/0014-product-status-colours-one-per-role.md)–[0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md). Folding them in is a visible change with contrast trade-offs, so it waits for a decision. See `@design-system/surfaces/vault.md#known-issues`.
 9. **Overlay gaps against these rules:**
-    - The viewport glow's bead keeps travelling under `prefers-reduced-motion`, and the crawl card and the element highlight ignore it.
+    - The viewport glow's bead keeps travelling under `prefers-reduced-motion`, and the element highlight ignores it.
     - The status pill overshoots as it pops in and grows, and scales new text in, against the motion rules.
 
     See `@design-system/surfaces/overlays.md#known-issues`.

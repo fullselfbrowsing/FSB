@@ -43,7 +43,9 @@
  *   6. Logins from before the earlier vault had a PIN convert on setup.
  *   7. With a vault already there: setup waits for the earlier vault unless
  *      told otherwise, convertLegacy brings it over with its own PIN, and
- *      unlocking with a PIN that opens both brings it over too.
+ *      unlocking with a PIN that opens both brings it over too. That try
+ *      counts against the old PIN and is made only while its count is
+ *      clean, so Change PIN, or reset and setup, buys no run of guesses.
  *   8. Entries FSB cannot store stay, listed; deleteLegacy erases all after
  *      a confirmation; reset keeps the wrong-PIN count while an earlier
  *      vault waits behind a PIN.
@@ -378,7 +380,7 @@ async function checkMixedConversion() {
   const visaCard = cards.find((card) => card.cardBrand === 'visa');
   check(cards.length === 2 && visaCard && visaCard.title === 'Work Visa' && visaCard.last4 === '1111',
     'the cards list for agents, by title and last four');
-  const filled = await call(vault.resolveCard(visaCard.id));
+  const filled = await call(vault.resolveCard(visaCard.id, (await call(vault.describeCard(visaCard.id))).revision));
   check(filled.ok && filled.details.cvv === visa.cvv && filled.details.billingAddress.line2 === visa.addressLine2,
     'a converted card fills with its edited CVV and address');
 
@@ -963,6 +965,35 @@ async function checkExistingVault() {
   const after = await call(cycle.service.convertLegacy(MIXED.secret));
   check(after.ok && sameJson(after.converted, { logins: 6, cards: 2 }) && storedLegacyThrottle(cycle).failures === 0,
     'after the wait the right old PIN converts and clears its count');
+
+  // An unlock of a locked vault tries its PIN at the earlier vault's,
+  // counted in that vault's own record and only while it holds no wrong
+  // try: Change PIN, lock and unlock again buys no run of guesses.
+  const guessing = makeHarness(null, { local: STORAGE.pinVault });
+  const waiting = legacyKeys(local(guessing)).length;
+  await call(guessing.service.setup('135790', { keepLegacy: true }));
+  let current = '135790';
+  const unlocks = [];
+  for (const next of ['111111', '222222', STORAGE.pin]) {
+    await call(guessing.service.changePin(current, next));
+    current = next;
+    await call(guessing.service.lock());
+    unlocks.push(await call(guessing.service.unlock(next)));
+  }
+  check(unlocks.every((result) => result.ok && !result.converted) && legacyKeys(local(guessing)).length === waiting
+      && storedLegacyThrottle(guessing).failures === 1 && storedThrottle(guessing).failures === 0,
+    'only the first unlock tries the old PIN, and counts it; the right PIN, reached by Change PIN, converts nothing');
+  const resetAndSetup = makeHarness(null, { local: STORAGE.pinVault });
+  for (const pin of ['333333', '444444']) {
+    await call(resetAndSetup.service.reset());
+    await call(resetAndSetup.service.setup(pin, { keepLegacy: true }));
+    await call(resetAndSetup.service.lock());
+    await call(resetAndSetup.service.unlock(pin));
+  }
+  check(storedLegacyThrottle(resetAndSetup).failures === 1, 'nor does reset and setup: the old PIN\'s count outlives the vault');
+  const own = await call(guessing.service.convertLegacy(STORAGE.pin));
+  check(own.ok && own.converted.logins > 0 && storedLegacyThrottle(guessing).failures === 0,
+    'convertLegacy with the old PIN still converts, and clears its count');
 }
 
 // ---- 8. Leftovers ----------------------------------------------------------
@@ -1015,10 +1046,12 @@ function checkAcrossRuns() {
   const all = harnesses.flatMap((harness) => harness.chrome.runtime.sent);
   check(all.length > 20 && all.every((message) => sameJson(sortedKeys(message), ['action', 'rev']) && message.action === 'vaultChanged'
       && Number.isInteger(message.rev) && message.rev >= 0), `all ${all.length} vaultChanged messages are { action, rev } alone`);
-  // Entry ids are random hex, which can hold a short CVV such as "321" by
-  // chance, so they are blanked before the search.
+  // Entry ids and card revisions ("2/<uuid>") are random hex, which can hold
+  // a short CVV such as "321" by chance (about 1 run in 75 did), so they
+  // are blanked before the search.
   const text = JSON.stringify(results.filter((result) => !(result && result.login && result.login.password))
-    .filter((result) => !(result && result.details))).replace(/"[0-9a-f]{32}"/g, '""');
+    .filter((result) => !(result && result.details))).replace(/"[0-9a-f]{32}"/g, '""')
+    .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '');
   check(results.length > 50 && SECRETS.every((secret) => !text.includes(secret)), 'no result but a fill holds a secret');
   check(harnesses.filter((harness) => hasVault(harness)).every((harness) => {
     const names = sortedKeys(harness.chrome.storage.session.snapshot());

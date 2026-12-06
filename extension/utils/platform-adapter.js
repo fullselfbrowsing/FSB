@@ -1,8 +1,37 @@
-/** Browser capabilities used by the Safari worker and extension pages. */
+/**
+ * Browser capabilities used by FSB's worker and extension pages.
+ *
+ * One global (FsbPlatform) does two jobs:
+ *
+ *   - The Safari port. caps names what each browser can do, and install()
+ *     puts stand-ins where Safari lacks a Chrome API. scripts/build-safari.mjs
+ *     inlines this file at the top of Safari's worker and calls install()
+ *     before any listener registers.
+ *   - The built-in AI switch. Safari never has built-in AI, and Chrome runs
+ *     MCP-only while CHROME_BUILT_IN_AI is false, so every gate reads the same
+ *     on both browsers:
+ *
+ *   if (globalThis.FsbPlatform?.caps?.builtInAI === false) { ... }
+ *
+ * A context that never loads this file sees no FsbPlatform and keeps the
+ * full behaviour. Tests that cut functions out of background.js rely on that.
+ */
 'use strict';
 
 (function (globalScope) {
   var TAG = '[FSB Platform]';
+
+  // ---------------------------------------------------------------------------
+  // The switch
+  //
+  // Chrome runs MCP-only for now: no side panel, no popup chat and no built-in
+  // autopilot (run_task included), until the rewritten autopilot ships. To turn
+  // them back on, set this to true AND restore "side_panel" in manifest.json;
+  // background.js then sets the toolbar icon to open the side panel again.
+  // See design-system/decisions (Chrome MCP-only until the autopilot returns).
+  // ---------------------------------------------------------------------------
+  var CHROME_BUILT_IN_AI = false;
+
   // ---------------------------------------------------------------------------
   // chrome/browser handle
   // ---------------------------------------------------------------------------
@@ -116,7 +145,8 @@
   function buildCaps(id) {
     var isChrome = id === 'chrome';
     return {
-      builtInAI: isChrome,
+      // Safari has no built-in AI at all; Chrome follows the switch above.
+      builtInAI: isChrome && CHROME_BUILT_IN_AI === true,
       cdp: isChrome,
       trustedInput: isChrome,
       sidePanel: isChrome,
@@ -159,11 +189,20 @@
   // tabs.captureVisibleTab when chrome.debugger is missing.
   var CDP_PLATFORM_HANDLED = ['cdpCaptureScreenshot'];
 
-  // Serialize toolbar clicks until the requested tab exists. A worker restart
-  // can rediscover the page, including when it is showing the Vault section.
+  // ---------------------------------------------------------------------------
+  // The toolbar opens the Control Panel while the side panel is off
+  //
+  // Clicks are serialized until the requested tab exists. A worker restart can
+  // rediscover the page, including when it is showing a section (#vault).
+  // Chrome's extension is spanning: its pages live only in the regular
+  // profile, so a click from an Incognito window shares the regular panel.
+  // Safari keeps a private window's panel apart from the regular one.
+  // ---------------------------------------------------------------------------
+
   var openingPanels = new Map();
   function openControlPanel(tab) {
-    var privateWindow = tab?.incognito === true;
+    var spanning = FsbPlatform.id !== 'safari';
+    var privateWindow = !spanning && tab?.incognito === true;
     if (openingPanels.has(privateWindow)) return openingPanels.get(privateWindow);
     var c = api();
     var url = c.runtime.getURL('ui/control_panel.html');
@@ -171,7 +210,7 @@
       var tabs = await c.tabs.query({});
       var existing = tabs.find(function (candidate) {
         return (candidate.incognito === true) === privateWindow &&
-          (candidate.url || '').split('#')[0] === url;
+          (candidate.pendingUrl || candidate.url || '').split('#')[0] === url;
       });
       if (existing) {
         try {
@@ -184,6 +223,19 @@
         }
       }
       var options = { url: url, active: true };
+      // A spanning extension can host its panel only in the regular profile.
+      if (spanning && tab?.incognito) {
+        var windows = await c.windows.getAll({ windowTypes: ['normal'] });
+        var regular = windows.find(function (win) { return !win.incognito; });
+        if (!regular) {
+          var opened = await c.windows.create({ incognito: false, focused: true, url: url });
+          return opened.tabs?.[0] || (await c.tabs.query({ windowId: opened.id, active: true }))[0];
+        }
+        options.windowId = regular.id;
+        var panel = await c.tabs.create(options);
+        await c.windows.update(regular.id, { focused: true });
+        return panel;
+      }
       if (Number.isInteger(tab?.windowId)) options.windowId = tab.windowId;
       return c.tabs.create(options);
     })().finally(function () { openingPanels.delete(privateWindow); });
@@ -191,16 +243,24 @@
     return opening;
   }
 
+  // ---------------------------------------------------------------------------
+  // Settings that only the built-in AI reads. While it is off they are
+  // read-only over MCP and greyed out in the Control Panel.
+  // ---------------------------------------------------------------------------
+
   var aiSettings = new Set([
     'providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey',
     'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'customApiKey', 'customEndpoint',
     'openrouterApiKey', 'lmstudioBaseUrl', 'maxIterations', 'maxDOMElements',
     'domOptimization', 'prioritizeViewport', 'showSidepanelProgress', 'sttProvider', 'voiceInputEnabled',
-    'captchaSolverEnabled', 'captchaApiKey', 'autoRefineSiteMaps', 'autoAnalyzeMemories'
+    'autoAnalyzeMemories'
   ]);
+
   function aiUnavailable() {
-    return { ok: false, success: false, errorCode: 'capability_unavailable', feature: 'autopilot',
-      error: 'Safari has no built-in Autopilot. Use the direct MCP browser tools, such as open_tab, read_page and click.' };
+    var error = FsbPlatform.id === 'safari'
+      ? 'Safari has no built-in Autopilot. Use the direct MCP browser tools, such as open_tab, read_page and click.'
+      : 'FSB\'s built-in autopilot is off in this version. Use the direct MCP browser tools, such as open_tab, read_page and click.';
+    return { ok: false, success: false, errorCode: 'capability_unavailable', feature: 'autopilot', error: error };
   }
 
   var _installed = false;

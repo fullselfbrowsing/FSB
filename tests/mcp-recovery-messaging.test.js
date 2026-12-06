@@ -92,6 +92,20 @@ async function run() {
         assert(text.includes('https://example.com'), 'navigation fixture mentions URL');
       },
     },
+    ...[
+      { errorCode: 'mcp_route_unavailable', tool: 'navigate', routeFamily: 'browser' },
+      { errorCode: 'navigation_failed', outcome: 'failed', mayHaveExecuted: false },
+      { errorCode: 'BROWSER_NOT_CONNECTED', outcome: 'unknown', mayHaveExecuted: true },
+    ].map(details => ({
+      label: `navigation interrupted (${details.errorCode})`,
+      input: { success: false, browser: 'chrome-12345678', error: 'The browser is shutting down.', ...details },
+      checks(text) {
+        assert(text.includes('BROWSER_NOT_CONNECTED'), 'shutdown exposes the browser disconnect code');
+        assert(text.includes('Reconnect chrome-12345678'), 'shutdown names the profile to reconnect');
+        assert(text.includes('check whether navigation completed before retrying'), 'shutdown requires an outcome check');
+        assert(text.includes('"mayHaveExecuted":true'), 'shutdown retains ambiguous navigation outcome');
+      },
+    })),
     {
       label: 'NO_OWNED_TAB',
       input: {

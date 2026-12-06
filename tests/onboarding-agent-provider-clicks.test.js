@@ -164,10 +164,13 @@ function createHarness(initialStore, options) {
   assert(showToastSource.includes('}, 2600);'), 'toast still uses the 2600 ms timer');
   assert(!/\brender(?:Toast)?\s*\(/.test(persistSource), 'persistence does not render or toast');
 
+  // Rolled when onboarding.html began loading utils/platform-adapter.js ahead
+  // of its other scripts, so onboarding.js can take the MCP-only route while
+  // the built-in AI is off. No markup, copy or style changed.
   assert.strictEqual(
     sha256(ONBOARDING_HTML_PATH),
-    '1594570ddca5d513246406fda9d7b631f0550917df29b317baf81091bc141b92',
-    'onboarding.html hash rolled: the Safari platform shim and bundled font accompany the depth-stage markup'
+    '66f18d4861d223eefe305bb842570c9ea6246fc5285eb513251b8ee4c3d54857',
+    'onboarding.html hash rolled: PR #173 merged into the Safari port, so the page loads the platform adapter first, for the MCP-only route, beside the bundled Font Awesome path'
   );
   // Rolled when onboarding's brand-orange transparencies moved to the four
   // steps (design-system/decisions/0018); every changed computed value was

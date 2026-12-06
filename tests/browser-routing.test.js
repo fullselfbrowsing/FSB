@@ -132,6 +132,7 @@ async function main() {
   const { matchBrowser, browserKeyCandidates, browserKeyStems, compactInstallId, endpointStartingIn } = routing;
   const { lastFocusedBrowser } = routing;
   const browsers = await load('tools/browsers.js');
+  const settings = await load('tools/settings.js');
   const CLIENT = visual.getAllowedMcpVisualClientLabels()[0];
   const action = (params) => ({ visual_reason: 'test', client: CLIENT, ...params });
 
@@ -151,6 +152,7 @@ async function main() {
     vault.registerVaultTools(server, bridge, queue, agentScope);
     autopilot.registerAutopilotTools(server, bridge, queue, agentScope);
     browsers.registerBrowserTools(server, bridge, queue, agentScope);
+    settings.registerSettingsTool(server, bridge, queue, agentScope);
     return {
       tools,
       agentScope,
@@ -649,7 +651,8 @@ async function main() {
       ? {
           success: true,
           activeTab: { id: 5, title: `Inbox ${message.browser}`, url: `https://mail.example/${message.browser}` },
-          tabsSummary: { totalTabs: 4, activeTabId: 5 },
+          incognitoExcluded: true,
+          tabsSummary: { totalTabs: 4, totalWindows: 2, activeTabId: 5 },
         }
       : undefined);
 
@@ -721,6 +724,57 @@ async function main() {
     const kindBridge = createBridge({ roster: roster() });
     await createSession(kindBridge, { FSB_BROWSER: 'chrome' }).call('list_tabs');
     checkEqual(kindBridge.last().browser, WORK, 'FSB_BROWSER=chrome still works with two profiles: the default one');
+
+    const closing = createBridge({ roster: roster() });
+    const navigating = createSession(closing);
+    await navigating.call('list_tabs', { browser: HOME });
+    closing.responders.push(message => {
+      if (message.payload.tool !== 'navigate') return;
+      closing.roster = [profile(WORK)];
+      throw new Error('Extension disconnected');
+    });
+    const interrupted = await navigating.call('navigate', action({ url: 'https://example.com/interrupted' }));
+    const interruptedText = textOf(interrupted);
+    check(interrupted.isError && interruptedText.includes('BROWSER_NOT_CONNECTED') && interruptedText.includes(HOME),
+      'losing the socket during navigation names the profile even after it leaves the roster');
+    check(interruptedText.includes('"mayHaveExecuted":true') && interruptedText.includes('before retrying'),
+      'the navigation outcome must be checked before repeating the call');
+    checkEqual(closing.sent('mcp:execute-action').length, 1, 'the interrupted navigation is sent only once');
+
+    for (const disconnect of [false, true]) {
+      const concurrent = createBridge({ roster: roster() });
+      const session = createSession(concurrent);
+      await session.call('list_tabs', { browser: WORK });
+      concurrent.responders.push(async message => {
+        if (message.type === 'mcp:set-setting' && concurrent.sent(message.type).length === 1) {
+          return { success: false, code: 'AGENT_NOT_REGISTERED' };
+        }
+        if (message.type !== 'mcp:get-settings') return undefined;
+        checkEqual(message.browser, WORK, 'the preflight goes to the chosen profile');
+        await session.call('list_tabs', { browser: HOME });
+        if (disconnect) concurrent.roster = [roster()[1]];
+        return { success: true, writable: true };
+      });
+      const result = await session.call('settings', { key: 'debugMode', value: 'true' });
+      const writes = concurrent.sent('mcp:set-setting');
+      if (disconnect) {
+        check(result.isError && /not connected/.test(textOf(result)) && writes.length === 0, 'a disconnected settings destination stops the write');
+      } else {
+        check(!result.isError && writes.length === 2 && writes.every(write => write.browser === WORK),
+          'the write and registration retry stay with the preflight');
+      }
+      checkEqual(session.agentScope.browserSession().current, HOME, 'the concurrent list_tabs selection survives');
+    }
+
+    const unfiltered = createBridge({ roster: roster() });
+    unfiltered.responders.push(message => {
+      const details = describes(message);
+      if (details) delete details.incognitoExcluded;
+      return details;
+    });
+    const older = JSON.parse(textOf(await createSession(unfiltered).call('list_browsers')));
+    check(older.browsers.length === 2 && older.browsers.every(browser =>
+      browser.activeTab === null && browser.tabs === null && browser.windows === null), 'an older extension supplies the roster without unverified tab or window details');
 
     const slowBridge = createBridge({ roster: roster() });
     slowBridge.responders.push((message) => {

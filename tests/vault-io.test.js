@@ -536,7 +536,7 @@ async function checkExport() {
   const filled = plain(await fresh.service.resolveLogin('https://bank.example.com/'));
   check(filled.ok && filled.login.id === login.id && filled.login.password === 'pw-bank-ann' && /^\d{6}$/.test(filled.login.oneTimeCode || ''),
     'its login fills with the same id, password and one-time code');
-  const details = plain(await fresh.service.resolveCard(card.id));
+  const details = plain(await fresh.service.resolveCard(card.id, (await fresh.service.describeCard(card.id)).revision));
   check(details.ok && details.details.cardNumber === '4242424242424242' && details.details.cvv === '321', 'and its card with the same id');
 
   console.log('\n--- two pages exporting at once: only the newer export is recorded ---');

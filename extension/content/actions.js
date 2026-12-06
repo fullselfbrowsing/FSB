@@ -80,7 +80,7 @@ function validateCoordinates(x, y) {
     return { valid: false, reason: 'coordinates_outside_viewport' };
   }
 
-  const element = document.elementFromPoint(x, y);
+  const element = FSB.pageElementFromPoint(x, y);
   if (!element) {
     return { valid: false, reason: 'no_element_at_coordinates' };
   }
@@ -3879,7 +3879,7 @@ const tools = {
 
   // Move mouse to coordinates (simulated)
   moveMouse: (params) => {
-    const element = document.elementFromPoint(params.x, params.y);
+    const element = FSB.pageElementFromPoint(params.x, params.y);
     if (element) {
       element.dispatchEvent(new MouseEvent('mouseover', {
         bubbles: true,
@@ -3889,169 +3889,6 @@ const tools = {
       return { success: true, movedTo: { x: params.x, y: params.y } };
     }
     return { success: false, error: 'No element at coordinates' };
-  },
-
-  // CAPTCHA solving via 2Captcha service
-  solveCaptcha: async (params) => {
-    const settings = await new Promise(resolve => {
-      chrome.storage.local.get(['captchaSolverEnabled', 'captchaApiKey'], resolve);
-    });
-
-    if (!settings.captchaSolverEnabled) {
-      return { success: false, error: 'CAPTCHA solving is disabled. Enable it in FSB settings (Advanced > CAPTCHA Solver).' };
-    }
-    if (!settings.captchaApiKey) {
-      return { success: false, error: 'No 2Captcha API key configured. Add it in FSB settings (Advanced > CAPTCHA Solver).' };
-    }
-
-    let captchaType = null;
-    let sitekey = null;
-
-    // reCAPTCHA v2
-    const recaptchaEl = document.querySelector('.g-recaptcha, [data-sitekey]');
-    const recaptchaIframe = document.querySelector('iframe[src*="recaptcha"]');
-    if (recaptchaEl) {
-      captchaType = 'recaptcha';
-      sitekey = recaptchaEl.getAttribute('data-sitekey');
-    } else if (recaptchaIframe) {
-      captchaType = 'recaptcha';
-      try {
-        const iframeSrc = new URL(recaptchaIframe.src);
-        sitekey = iframeSrc.searchParams.get('k');
-      } catch (e) { /* URL parse failed */ }
-    }
-
-    // hCaptcha
-    if (!captchaType) {
-      const hcaptchaEl = document.querySelector('.h-captcha, [data-hcaptcha-sitekey]');
-      const hcaptchaIframe = document.querySelector('iframe[src*="hcaptcha"]');
-      if (hcaptchaEl) {
-        captchaType = 'hcaptcha';
-        sitekey = hcaptchaEl.getAttribute('data-sitekey') || hcaptchaEl.getAttribute('data-hcaptcha-sitekey');
-      } else if (hcaptchaIframe) {
-        captchaType = 'hcaptcha';
-        try {
-          const iframeSrc = new URL(hcaptchaIframe.src);
-          sitekey = iframeSrc.searchParams.get('sitekey');
-        } catch (e) { /* URL parse failed */ }
-      }
-    }
-
-    // Cloudflare Turnstile
-    if (!captchaType) {
-      const turnstileEl = document.querySelector('.cf-turnstile, [data-turnstile-sitekey]');
-      const turnstileIframe = document.querySelector('iframe[src*="challenges.cloudflare.com"]');
-      if (turnstileEl) {
-        captchaType = 'turnstile';
-        sitekey = turnstileEl.getAttribute('data-sitekey') || turnstileEl.getAttribute('data-turnstile-sitekey');
-      } else if (turnstileIframe) {
-        captchaType = 'turnstile';
-        try {
-          const iframeSrc = new URL(turnstileIframe.src);
-          sitekey = iframeSrc.searchParams.get('k');
-        } catch (e) { /* URL parse failed */ }
-      }
-    }
-
-    if (!captchaType) {
-      return { success: false, error: 'No supported CAPTCHA found on page (supports reCAPTCHA v2, hCaptcha, Turnstile).' };
-    }
-    if (!sitekey) {
-      return { success: false, error: `Found ${captchaType} CAPTCHA but could not extract sitekey from the page.` };
-    }
-
-    try {
-      const response = await new Promise((resolve, reject) => {
-        chrome.runtime.sendMessage({
-          action: 'solveCaptcha',
-          captchaType: captchaType,
-          sitekey: sitekey,
-          pageUrl: window.location.href,
-          apiKey: settings.captchaApiKey
-        }, (result) => {
-          if (chrome.runtime.lastError) {
-            reject(new Error(chrome.runtime.lastError.message));
-          } else {
-            resolve(result);
-          }
-        });
-      });
-
-      if (!response || !response.success) {
-        return { success: false, error: response?.error || 'CAPTCHA solve failed' };
-      }
-
-      const token = response.token;
-
-      try {
-        if (captchaType === 'recaptcha') {
-          const textarea = document.querySelector('#g-recaptcha-response, textarea[name="g-recaptcha-response"]');
-          if (textarea) {
-            textarea.style.display = 'block';
-            textarea.value = token;
-            textarea.style.display = 'none';
-          }
-          const recaptchaWidget = document.querySelector('.g-recaptcha, [data-sitekey]');
-          const callbackName = recaptchaWidget?.getAttribute('data-callback');
-          if (callbackName && typeof window[callbackName] === 'function') {
-            window[callbackName](token);
-          } else if (typeof window.___grecaptcha_cfg !== 'undefined') {
-            try {
-              const clients = window.___grecaptcha_cfg?.clients;
-              if (clients) {
-                for (const clientKey of Object.keys(clients)) {
-                  const client = clients[clientKey];
-                  for (const key of Object.keys(client)) {
-                    const obj = client[key];
-                    if (obj && typeof obj === 'object') {
-                      for (const innerKey of Object.keys(obj)) {
-                        if (typeof obj[innerKey] === 'function') {
-                          obj[innerKey](token);
-                          break;
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            } catch (e) { /* callback trigger failed, token still set */ }
-          }
-        } else if (captchaType === 'hcaptcha') {
-          const textarea = document.querySelector('textarea[name="h-captcha-response"], textarea[name="g-recaptcha-response"]');
-          if (textarea) {
-            textarea.style.display = 'block';
-            textarea.value = token;
-            textarea.style.display = 'none';
-          }
-          const hcaptchaWidget = document.querySelector('.h-captcha, [data-hcaptcha-sitekey]');
-          const callbackName = hcaptchaWidget?.getAttribute('data-callback');
-          if (callbackName && typeof window[callbackName] === 'function') {
-            window[callbackName](token);
-          }
-        } else if (captchaType === 'turnstile') {
-          const input = document.querySelector('input[name="cf-turnstile-response"]');
-          if (input) {
-            input.value = token;
-          }
-          const turnstileWidget = document.querySelector('.cf-turnstile, [data-turnstile-sitekey]');
-          const callbackName = turnstileWidget?.getAttribute('data-callback');
-          if (callbackName && typeof window[callbackName] === 'function') {
-            window[callbackName](token);
-          }
-        }
-
-        return { success: true, captchaType: captchaType, message: `${captchaType} CAPTCHA solved and token injected` };
-      } catch (injectError) {
-        return {
-          success: false,
-          error: `Token injection failed: ${injectError.message}. Raw token available for manual use.`,
-          token: token,
-          captchaType: captchaType
-        };
-      }
-    } catch (error) {
-      return { success: false, error: `CAPTCHA solve request failed: ${error.message}` };
-    }
   },
 
   // Navigate to a URL
@@ -5932,7 +5769,7 @@ const tools = {
       try {
         await chrome.runtime.sendMessage({ action: 'cdpMouseClick', x: cbX, y: cbY });
       } catch (e) {
-        const pointEl = document.elementFromPoint(cbX, cbY);
+        const pointEl = FSB.pageElementFromPoint(cbX, cbY);
         if (pointEl) pointEl.click();
       }
       await delay(400);
@@ -6105,9 +5942,13 @@ const tools = {
   }
 
   // elementFromPoint stops at a shadow host, so descend open shadow roots to
-  // reach the element a real click would actually land on.
+  // reach the element a real click would actually land on. Start from the page
+  // element under the point: the status pill takes pointer events for human
+  // drags, and an agent's click goes to what lies beneath it.
   function _fsbHitTest(x, y) {
-    let el = document.elementFromPoint(x, y);
+    let el = typeof FSB.pageElementFromPoint === 'function'
+      ? FSB.pageElementFromPoint(x, y)
+      : document.elementFromPoint(x, y);
     let guard = 0;
     while (el && el.shadowRoot && typeof el.shadowRoot.elementFromPoint === 'function' && guard < 10) {
       const inner = el.shadowRoot.elementFromPoint(x, y);
@@ -6759,6 +6600,11 @@ const tools = {
   // by the user in FSB's sheet, sent by the background; any of them may be
   // empty. One-time codes go into autocomplete="one-time-code" inputs or
   // OTP-looking fields, including split one-digit boxes.
+  // With layout (from scanLoginFields) and fields: [{ slot, value, secret,
+  // report, parts }], each value goes into the slot the scan named
+  // (content/login-fields.js), and only if the page still shows the same
+  // fields: PINs, customer numbers, memorable words, answers, dates of
+  // birth and postcodes as well as the user name, password and code.
   // Returns: { success, filled, fieldsFound } or { success: false, error }.
   // =========================================================================
   const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|passcode|login.?code|sign.?in.?code)([^a-z]|$)/i;
@@ -6771,6 +6617,13 @@ const tools = {
     const expected = params && typeof params.expectedOrigin === 'string' ? params.expectedOrigin : '';
     if (expected && expected === window.location.origin) return null;
     return { success: false, errorCode, error: 'The page changed before the fill; nothing was filled' };
+  }
+
+  // A one-time code: 4 to 10 digits, or Steam Guard's five characters.
+  const STEAM_CODE = /^[23456789BCDFGHJKMNPQRTVWXY]{5}$/;
+  function oneTimeCodeOf(value) {
+    const text = String(value || '');
+    return /^\d{4,10}$/.test(text) || STEAM_CODE.test(text) ? text : '';
   }
 
   function credentialSetValue(element, value) {
@@ -6831,7 +6684,8 @@ const tools = {
     if (refusal) return refusal;
     const username = params && params.username ? String(params.username) : '';
     const password = params && params.password ? String(params.password) : '';
-    const oneTimeCode = params && /^\d{4,10}$/.test(String(params.oneTimeCode || '')) ? String(params.oneTimeCode) : '';
+    if (params && typeof params.layout === 'string' && FSB.loginFields) return fillLoginSlots(params);
+    const oneTimeCode = oneTimeCodeOf(params && params.oneTimeCode);
     if (!username && !password && !oneTimeCode) {
       return { success: false, error: 'No credentials provided' };
     }
@@ -6878,7 +6732,10 @@ const tools = {
     let splitCode = null;
     if (oneTimeCode && !codeField && !passwordField) {
       splitCode = findSplitCodeInputs(inputs, oneTimeCode.length);
+      // Steam's letters never go into number boxes.
+      if (splitCode && /\D/.test(oneTimeCode) && splitCode.some((input) => (input.getAttribute('type') || '').toLowerCase() === 'number')) splitCode = null;
     }
+    if (codeField && /\D/.test(oneTimeCode) && (codeField.getAttribute('type') || '').toLowerCase() === 'number') codeField = null;
     if (oneTimeCode && codeField) {
       credentialSetValue(codeField, oneTimeCode);
       filled.push('one-time-code');
@@ -6901,6 +6758,159 @@ const tools = {
         password: !!passwordField,
         oneTimeCode: !!(codeField || splitCode)
       }
+    };
+  };
+
+  // ---- Sign-in fields by slot (content/login-fields.js) ---------------------
+
+  function loginFieldDeps() {
+    return {
+      inferPurpose: (element) => (typeof FSB.inferElementPurpose === 'function' ? FSB.inferElementPurpose(element) : null),
+      isOneTimeCode: isOneTimeCodeInput,
+    };
+  }
+
+  function controlType(element) {
+    return (element.getAttribute('type') || '').toLowerCase();
+  }
+
+  function isLocked(element) {
+    const has = (name) => typeof element.hasAttribute === 'function' && element.hasAttribute(name);
+    return element.disabled === true || element.readOnly === true || has('disabled') || has('readonly');
+  }
+
+  // Where a secret may be typed: an enabled, writable text, number or
+  // password box, never a search box, never in a form that sends by GET.
+  // A date of birth (secret by default) also goes into a date box, the one
+  // box type the scan reads as a date of birth on its own.
+  function secretTargetOk(element, role) {
+    if (!element || String(element.tagName || '').toLowerCase() !== 'input') return false;
+    const type = controlType(element);
+    if (FSB.loginFields.SECRET_TYPES.indexOf(type) < 0 && !(role === 'birthdate' && type === 'date')) return false;
+    if (isLocked(element)) return false;
+    const form = typeof element.closest === 'function' ? element.closest('form') : null;
+    if (form && String(form.getAttribute('method') || '').toLowerCase() === 'get') return false;
+    if (String(element.getAttribute('role') || '').toLowerCase() === 'searchbox') return false;
+    return true;
+  }
+
+  function fitsType(element, value) {
+    return controlType(element) !== 'number' || /^\d+$/.test(value);
+  }
+
+  function setSelectValue(select, value) {
+    select.focus();
+    select.value = value;
+    select.dispatchEvent(new Event('input', { bubbles: true }));
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    return select.value === value;
+  }
+
+  // A day, month or year into a select (by value, number or month name) or
+  // a box.
+  function setDatePart(element, value, part) {
+    if (String(element.tagName || '').toLowerCase() !== 'select') {
+      return !isLocked(element) && credentialSetValue(element, value);
+    }
+    let options = [];
+    try { options = Array.from(element.querySelectorAll('option')); } catch (e) { options = []; }
+    const wanted = String(value);
+    const number = Number(wanted);
+    const label = (option) => String(option.textContent || '').trim();
+    let match = options.find((option) => option.value === wanted)
+      || options.find((option) => option.value !== '' && Number(option.value) === number)
+      || options.find((option) => label(option) === wanted)
+      || options.find((option) => label(option) !== '' && Number(label(option)) === number);
+    if (!match && part === 'month' && number >= 1 && number <= 12) {
+      const lang = (document.documentElement && document.documentElement.getAttribute('lang')) || undefined;
+      const names = [];
+      for (const style of ['long', 'short']) {
+        try {
+          names.push(new Intl.DateTimeFormat(lang, { month: style, timeZone: 'UTC' })
+            .format(new Date(Date.UTC(2000, number - 1, 15))).toLowerCase().replace(/\.$/, ''));
+        } catch (e) { /* no such locale */ }
+      }
+      match = options.find((option) => names.indexOf(label(option).toLowerCase().replace(/\.$/, '')) >= 0);
+    }
+    return !!match && setSelectValue(element, match.value);
+  }
+
+  function fillLoginSlots(params) {
+    const sorted = FSB.loginFields.classify(document, loginFieldDeps());
+    if (sorted.layout !== params.layout) {
+      return { success: false, errorCode: 'page_changed', reason: 'fields_changed', error: 'The sign-in fields on the page changed before the fill; nothing was filled' };
+    }
+    const bySlot = new Map(sorted.slots.map((slot) => [slot.slot, slot]));
+    const filled = [];
+    const unfilled = [];
+    const note = (list, name) => { if (name && list.indexOf(name) < 0) list.push(name); };
+    for (const item of (Array.isArray(params.fields) ? params.fields : [])) {
+      if (!item || typeof item !== 'object') continue;
+      const slot = bySlot.get(item.slot);
+      const report = typeof item.report === 'string' && item.report ? item.report : (slot ? slot.role : '');
+      const value = typeof item.value === 'string' ? item.value : '';
+      if (!slot || !value || slot.ambiguous) { note(unfilled, report); continue; }
+      const secret = item.secret === true || slot.secret === true;
+      let ok = false;
+      if (slot.format === 'parts' && slot.parts) {
+        const parts = item.parts && typeof item.parts === 'object' ? item.parts : null;
+        ok = !!parts && ['day', 'month', 'year'].every((part) => typeof parts[part] === 'string' && parts[part]
+          && setDatePart(slot.parts[part], parts[part], part));
+      } else if (Array.isArray(slot.element)) {
+        // One character a box. A secret other than a code goes only into
+        // masked boxes: one character alone is never hidden from what
+        // tools read back.
+        const boxes = slot.element;
+        ok = value.length === boxes.length && (slot.role === 'code' || !secret || slot.masked === true)
+          && boxes.every((box) => secretTargetOk(box) && fitsType(box, value));
+        if (ok) boxes.forEach((box, index) => credentialSetValue(box, value[index]));
+      } else {
+        const element = slot.element;
+        ok = (!secret || secretTargetOk(element, slot.role)) && !isLocked(element) && fitsType(element, value)
+          && credentialSetValue(element, value);
+      }
+      note(ok ? filled : unfilled, report);
+    }
+    const roles = new Set(sorted.slots.map((slot) => slot.role));
+    const out = {
+      success: filled.length > 0,
+      filled,
+      unfilled: unfilled.filter((name) => filled.indexOf(name) < 0),
+      fieldsFound: { username: roles.has('username'), password: roles.has('password'), oneTimeCode: roles.has('code') },
+      step: sorted.step,
+      needsPerson: sorted.needsPerson,
+    };
+    if (!out.success) out.error = sorted.slots.length ? 'No saved value fits the sign-in fields on this page' : 'No login fields detected on this page';
+    return out;
+  }
+
+  // =========================================================================
+  // VAULT FILL: scanLoginFields -- what the sign-in page asks for, before
+  // the vault is read. Reads no value. Params: { expectedOrigin, waitMs (up
+  // to 5000: a page still drawing its form) }. Returns { success, step,
+  // fields: [{ slot, role, secret, maxLength, numeric, masked, split,
+  // question, format, ambiguous }], layout, needsPerson }.
+  // =========================================================================
+  tools.scanLoginFields = async (params) => {
+    const refusal = fillOriginRefusal(params, 'page_changed');
+    if (refusal) return refusal;
+    const loginFields = FSB.loginFields;
+    if (!loginFields || typeof loginFields.classify !== 'function') {
+      return { success: false, error: 'FSB cannot read the sign-in fields on this page' };
+    }
+    const waitMs = Math.min(Math.max(Number(params && params.waitMs) || 0, 0), 5000);
+    const until = Date.now() + waitMs;
+    let sorted = loginFields.classify(document, loginFieldDeps());
+    while (!sorted.slots.length && Date.now() < until && typeof setTimeout === 'function') {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      sorted = loginFields.classify(document, loginFieldDeps());
+    }
+    return {
+      success: true,
+      step: sorted.step,
+      fields: sorted.slots.map(loginFields.publicSlot),
+      layout: sorted.layout,
+      needsPerson: sorted.needsPerson,
     };
   };
 

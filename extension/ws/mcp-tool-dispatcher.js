@@ -1257,33 +1257,44 @@ function isRestrictedMcpUrl(url) {
 const MCP_EXTENSION_PAGE_ERROR = 'Extension pages cannot be opened or driven over MCP. '
   + 'Use the settings tool to read or change FSB settings, and a full https:// URL to open a web page.';
 
-function resolveMcpTargetUrl(raw) {
+// The URLs a target may be read as: as sent, which is how Chrome resolves
+// it (the URL parser strips the same ASCII spaces Chrome does), and
+// trimmed. trim() also strips Unicode spaces (U+00A0, U+FEFF, U+3000) the
+// parser keeps: " https://x/../ui/control_panel.html" reads as https
+// once trimmed, yet Chrome, finding no scheme in it, resolves it against
+// the extension's root. A target is judged by both.
+function resolveMcpTargetUrls(raw) {
   // A blank URL names no page: open_tab falls back to about:blank, and a tab
   // that has not committed yet reports url '' beside its pendingUrl. Resolved
   // against the base it would read as the extension's own root.
-  if (typeof raw !== 'string' || raw.trim() === '') return null;
+  if (typeof raw !== 'string' || raw.trim() === '') return [];
   let base = 'chrome-extension://invalid/';
   try {
     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
       base = chrome.runtime.getURL('');
     }
   } catch (_e) { /* keep the placeholder base: relative input still resolves to an extension page */ }
-  try {
-    return new URL(raw.trim(), base);
-  } catch (_e) {
-    return null;
+  const resolved = [];
+  for (const form of [raw, raw.trim()]) {
+    try {
+      resolved.push(new URL(form, base));
+    } catch (_e) { /* a form that does not parse opens nothing */ }
   }
+  return resolved;
 }
 
+// An extension's own pages, as Chrome, Safari and Firefox spell their scheme.
+const MCP_EXTENSION_PAGE_PROTOCOLS = ['chrome-extension:', 'safari-web-extension:', 'moz-extension:'];
+
 function isMcpExtensionPageTarget(raw) {
-  const resolved = resolveMcpTargetUrl(raw);
-  return !!resolved && ['chrome-extension:', 'safari-web-extension:', 'moz-extension:'].includes(resolved.protocol);
+  return resolveMcpTargetUrls(raw).some((resolved) => MCP_EXTENSION_PAGE_PROTOCOLS.includes(resolved.protocol));
 }
 
 function refuseMcpExtensionPage(tool, url) {
+  const page = resolveMcpTargetUrls(url).find((resolved) => MCP_EXTENSION_PAGE_PROTOCOLS.includes(resolved.protocol));
   return buildRestrictedMcpResponse({
     currentUrl: typeof url === 'string' ? url : '',
-    pageType: getPageTypeDescriptionForMcp(resolveMcpTargetUrl(url)?.href || url),
+    pageType: getPageTypeDescriptionForMcp(page ? page.href : (typeof url === 'string' ? url : '')),
     tool,
     error: MCP_EXTENSION_PAGE_ERROR
   });
@@ -1500,6 +1511,18 @@ async function navigateTabAndWaitForCommit(tabId, url) {
   }
 }
 
+function navigationFailure(result) {
+  if (result.error !== 'The browser is shutting down.') return result;
+  return {
+    ...result,
+    errorCode: 'BROWSER_NOT_CONNECTED',
+    outcome: 'unknown',
+    mayHaveExecuted: true,
+    retryable: false,
+    recoveryHint: 'Reconnect the same browser profile and check whether navigation completed before retrying.'
+  };
+}
+
 async function handleNavigateRoute({ params, client, tab }) {
   const { agentId } = params || {};
   // Phase 240: agentId now load-bearing for the bindTab D-08 site below.
@@ -1546,7 +1569,7 @@ async function handleNavigateRoute({ params, client, tab }) {
       }
     } catch (_e) { /* best-effort */ }
     const navigation = await navigateTabAndWaitForCommit(targetTabId, params.url);
-    if (!navigation.success) return navigation;
+    if (!navigation.success) return navigationFailure(navigation);
     const updatedTab = navigation.tab;
     await activateSidePanelAgentTab(agentId, targetTabId);
 
@@ -1561,7 +1584,7 @@ async function handleNavigateRoute({ params, client, tab }) {
     if (navigation.recovered) extra.recovered = true;
     return sanitizeSingleTab('navigate', { ...updatedTab, id: targetTabId, url: updatedTab?.url || params.url }, extra);
   } catch (error) {
-    return createMcpRouteError('navigate', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
+    return navigationFailure(createMcpRouteError('navigate', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) }));
   }
 }
 
@@ -2414,11 +2437,12 @@ function isLegacyOrMissingMcpAgent(agentId) {
 
 function getAgentScopedAutomationSessions(agentId) {
   const sessions = getActiveSessionsMap();
-  if (isLegacyOrMissingMcpAgent(agentId)) return sessions;
-  return new Map(Array.from(sessions.entries()).filter((entry) => {
-    const session = entry[1];
-    return session && session.agentId === agentId;
-  }));
+  const legacy = isLegacyOrMissingMcpAgent(agentId);
+  return new Map(Array.from(sessions).filter(([, session]) =>
+    session && !session.isTerminating && (legacy || session.agentId === agentId)
+    && (session.status === 'running'
+      || (session.isReplay && (session.status === 'replaying' || session.status === 'replay_paused')))
+  ));
 }
 
 function validateRegisteredMcpAgent(agentId) {
@@ -2957,36 +2981,15 @@ async function handleStopAutomationRoute({ payload, client }) {
   if (validationError) return validationError;
   const sessions = getAgentScopedAutomationSessions(agentId);
 
-  // Phase 225-01 (Task 2): MCP stop_task tool ships no sessionId in its
-  // schema, so payload.sessionId is undefined and handleStopAutomation cannot
-  // find anything in storage. Resolve to the in-flight session via the active
-  // sessions map (same source get_task_status uses for currentSessionId).
-  let sessionId = payload && payload.sessionId;
-  if (sessionId && !sessions.has(sessionId)) {
-    return createMcpOwnershipError('TAB_NOT_OWNED', {
-      requestingAgentId: agentId || null,
-      sessionId
-    });
-  }
-  if (!sessionId) {
-    const ids = Array.from(sessions.keys());
-    if (ids.length > 0) {
-      sessionId = ids[0];
-      try {
-        const redact = (typeof globalThis !== 'undefined' && typeof globalThis.redactForLog === 'function')
-          ? globalThis.redactForLog
-          : (v) => v;
-        console.log('[FSB MCP] stop_task resolved in-flight session', redact({ sessionId }));
-      } catch (_e) { /* logging never blocks dispatch */ }
+  const sessionId = payload?.sessionId || sessions.keys().next().value;
+  const session = sessions.get(sessionId);
+  if (!session) {
+    if (payload?.sessionId) {
+      const owner = getActiveSessionsMap().get(sessionId);
+      if (!owner || (!isLegacyOrMissingMcpAgent(agentId) && owner.agentId !== agentId)) {
+        return createMcpOwnershipError('TAB_NOT_OWNED', { requestingAgentId: agentId || null, sessionId });
+      }
     }
-  }
-
-  const session = sessions.get(sessionId) || null;
-  const tab = session && Number.isFinite(session.tabId)
-    ? { id: session.tabId }
-    : await getActiveTabFromClient(client).catch(() => null);
-
-  if (!sessionId) {
     return {
       success: false,
       errorCode: 'session_not_found',
@@ -2997,6 +3000,7 @@ async function handleStopAutomationRoute({ payload, client }) {
     };
   }
 
+  const tab = Number.isFinite(session.tabId) ? { id: session.tabId } : await getActiveTabFromClient(client).catch(() => null);
   return callCallbackHandler(
     'handleStopAutomation',
     {
@@ -3216,6 +3220,23 @@ async function handleGetSessionMessageRoute({ payload }) {
       session: buildInFlightSessionSnapshot(payload.sessionId, liveSession),
       inFlight: true
     };
+  }
+
+  const outcome = await globalThis.FsbLatticeReplay?.getTerminalReplayOutcome?.(payload.sessionId);
+  if (outcome) {
+    if (payload.format === 'text') {
+      const lines = [
+        `Replay ${outcome.id}`,
+        `Status: ${outcome.status}`,
+        `Started at (Unix ms): ${outcome.startedAt ?? 'unknown'}`,
+        `Finished at (Unix ms): ${outcome.finishedAt ?? 'unknown'}`,
+        `Next step index: ${outcome.nextStep}`,
+        `Recorded actions: ${outcome.actionCount}`
+      ];
+      if (outcome.error) lines.push(`Error: ${outcome.error}`);
+      return { success: true, format: 'text', text: lines.join('\n') };
+    }
+    return { success: true, session: { ...outcome, sessionId: outcome.id, final: true } };
   }
 
   return {
@@ -3527,7 +3548,9 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
     return await _withSettingsWriteLock(async function () {
       const key = request.key;
       if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) {
-        return refuse('SETTING_UNSUPPORTED', 'Built-in AI settings are disabled in Safari.', { key });
+        return refuse('SETTING_UNSUPPORTED', globalThis.FsbPlatform?.id === 'safari'
+          ? 'Built-in AI settings are disabled in Safari.'
+          : 'Built-in AI settings are off in this version of FSB.', { key });
       }
       const stored = await _readSettingsStorage(schema.keys());
       const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';

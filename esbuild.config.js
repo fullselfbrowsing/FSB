@@ -208,6 +208,7 @@ const ENTRIES = [
   {
     // Recording player page: the PhantomStream player for ui/recording-player.html.
     name: 'ui-recording-player',
+    plugins: [require('./scripts/recording-player-build.cjs')],
     entryPoints: [path.join(SRC_ROOT, 'ui', 'recording-player-entry.js')],
     outfile: path.join(OUT_ROOT, 'ui', 'recording-player-kit.js'),
     format: 'iife',

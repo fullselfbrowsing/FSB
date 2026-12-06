@@ -50,6 +50,8 @@ interface PendingRequest {
   // Hub mode: the browser this request went to. Only that browser may answer
   // it, and only that browser going away fails it. Null in relay mode.
   browser: string | null;
+  // Relay requests use the hub's roster to learn that their target went away.
+  relayBrowser?: string | null;
 }
 
 /**
@@ -704,6 +706,7 @@ export class WebSocketBridge {
         reject,
         timeout: timer,
         browser: slot ? slot.key : null,
+        ...(this.mode === 'relay' ? { relayBrowser: browser } : {}),
       });
 
       if (options?.onProgress) {
@@ -1637,19 +1640,13 @@ export class WebSocketBridge {
       // Fail only what this browser was holding. Calls in another browser go on.
       for (const [id, pending] of this.pendingRequests) {
         if (pending.browser !== key) continue;
-        clearTimeout(pending.timeout);
-        const error = new Error('Extension disconnected') as BridgeDisconnectError;
-        error.bridgeDisconnectReason = cause;
-        pending.reject(error);
-        this.pendingRequests.delete(id);
-        this.progressListeners.delete(id);
+        this._rejectOnBrowserDisconnect(id, pending, cause);
       }
 
       this._abortRoutesForOrigin(ws);
 
-      // Nothing this browser was sent can be answered any more: relays find
-      // out when their calls time out, and its local calls were rejected
-      // above. An entry left here would keep isIdle() false for good,
+      // Nothing this browser was sent can be answered any more. Relays see
+      // the updated roster below. An entry left here would keep isIdle() false,
       // blocking step-down, uninstall and hub handover. Routes held by
       // another browser are left alone.
       for (const [msgId, route] of this.messageOrigin) {
@@ -2487,6 +2484,8 @@ export class WebSocketBridge {
     this.activeHubInstanceId = state.hubInstanceId;
     // Replaced whole on every state: a roster is never merged with an older
     // one, and a hub that sends none leaves it null.
+    const previousRoster = this.relayBrowsers;
+    const previouslyConnected = this.relayExtensionConnected;
     this.relayBrowsers = parseRoster(state.browsers);
     this.relayRefusedBrowsers = parseRefusals(state.refusedBrowsers);
     this.relayHubVersion = typeof state.hubVersion === 'string' && state.hubVersion.length <= 32
@@ -2504,6 +2503,23 @@ export class WebSocketBridge {
       : null;
     this.relayExtensionAttachment = state.extensionAttachment ?? null;
     this.connected = this.relayExtensionConnected;
+    for (const [id, pending] of this.pendingRequests) {
+      if (pending.relayBrowser === undefined) continue;
+      const lostBrowser = pending.relayBrowser && previousRoster?.some(entry => entry.key === pending.relayBrowser)
+        && this.relayBrowsers && !this.relayBrowsers.some(entry => entry.key === pending.relayBrowser);
+      if (lostBrowser || (previouslyConnected && !this.connected)) {
+        this._rejectOnBrowserDisconnect(id, pending, this.lastDisconnectReason);
+      }
+    }
+  }
+
+  private _rejectOnBrowserDisconnect(id: string, pending: PendingRequest, cause: string | null): void {
+    clearTimeout(pending.timeout);
+    this.pendingRequests.delete(id);
+    this.progressListeners.delete(id);
+    const error = new Error('Extension disconnected') as BridgeDisconnectError;
+    if (cause) error.bridgeDisconnectReason = cause;
+    pending.reject(error);
   }
 
   /**

@@ -11,8 +11,8 @@
  *      catalog summaries, and carry the canonical MIT License URL.
  *   3. BUILD: `npm --prefix showcase/angular run build --silent` exits 0
  *      and `npm --prefix showcase/angular run verify:hreflang` exits 0. The
- *      prerendered home, agents, and concierge pages expose the canonical MIT
- *      license URL in SoftwareApplication JSON-LD for English and all 7 locales.
+ *      prerendered home and concierge pages expose the canonical MIT
+ *      license URL in SoftwareApplication JSON-LD for English and all 9 translated locales.
  *   4. CRAWLER INVARIANT (Easter-egg posture): /stats does NOT appear in
  *      prerender-routes.txt, public/sitemap.xml, public/llms.txt, or
  *      public/llms-full.txt. The angular dist/ folder MUST NOT contain a
@@ -79,13 +79,6 @@ function checkPrerenderedLicenseJsonLd(distRoot) {
       directory: '',
       findSoftware: (nodes) => nodes.find((node) =>
         node['@type'] === 'SoftwareApplication' && node.name === 'FSB'),
-    },
-    {
-      label: 'agents',
-      directory: 'agents',
-      findSoftware: (nodes) => nodes.find((node) =>
-        node['@type'] === 'SoftwareApplication'
-          && node['@id'] === 'https://full-selfbrowsing.com/agents#fsb-skill'),
     },
     {
       label: 'concierge',
@@ -173,24 +166,22 @@ check('source: retired Issues/Sankey Stats messages are absent',
   RETIRED_STATS_ISSUES_IDS.every((id) => !sourceXlf.includes(`<trans-unit id="${id}"`)),
   'one or more retired Issues/Sankey translation units remain');
 
-const heroContentRule = homeStyle.match(/\.hero-content\s*\{([^}]*)\}/);
-const heroTitleRules = [...homeStyle.matchAll(/\.hero h1\s*\{([^}]*)\}/g)].map((match) => match[1]);
+// Home opens on the agents intro (.agents-hero). Its title is translated, so a long
+// locale word must wrap inside the content box instead of pushing the plane wider.
+const heroTitleRules = [...homeStyle.matchAll(/\.agents-hero h1\s*\{([^}]*)\}/g)].map((match) => match[1]);
 const localizedHeroTitleRule = heroTitleRules.find((rule) => /overflow-wrap:\s*anywhere/.test(rule));
-check('source: hero content is constrained to the viewport width',
-  heroContentRule !== null && /width:\s*100%/.test(heroContentRule[1]) && /min-width:\s*0/.test(heroContentRule[1]),
-  '.hero-content must have width: 100% and min-width: 0');
-check('source: localized mobile hero titles can wrap safely',
+check('source: localized intro titles can wrap safely',
   localizedHeroTitleRule !== undefined
     && /white-space:\s*normal/.test(localizedHeroTitleRule)
     && /max-width:\s*100%/.test(localizedHeroTitleRule),
-  'mobile .hero h1 must allow wrapping within its content box');
-check('source: no hero title rule forces translated text onto one line',
-  heroTitleRules.every((rule) => !/white-space:\s*nowrap/.test(rule)),
-  'remove white-space: nowrap from .hero h1');
+  '.agents-hero h1 must allow wrapping within its content box');
+check('source: no intro title rule forces translated text onto one line',
+  heroTitleRules.length > 0 && heroTitleRules.every((rule) => !/white-space:\s*nowrap/.test(rule)),
+  'remove white-space: nowrap from .agents-hero h1');
 
 // Each non-en locale must have a <target state="translated"> block for every
 // SHOWCASE_STATS_FSB_* id in the source.
-const LOCALES = ['es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+const LOCALES = ['es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
 for (const lang of LOCALES) {
   const targetXlfPath = path.join(ROOT, `showcase/angular/src/locale/messages.${lang}.xlf`);
   if (!fs.existsSync(targetXlfPath)) {
@@ -246,15 +237,21 @@ function decodeCrawlerCopy(value) {
   }).replace(/\s+/g, ' ').trim();
 }
 
+const publicPages = require('../showcase/angular/scripts/public-pages.json');
+const crawlerCatalogs = new Map();
 function catalogMarketingCopy(locale, page, field) {
-  const filename = locale === 'en' ? 'messages.xlf' : `messages.${locale}.xlf`;
-  const catalog = fs.readFileSync(path.join(ROOT, 'showcase/angular/src/locale', filename), 'utf8');
-  const id = `${page}.meta.${field}`;
-  const block = [...catalog.matchAll(/<trans-unit\b([^>]*)>([\s\S]*?)<\/trans-unit>/g)]
-    .find((match) => match[1].includes(`id="${id}"`))?.[2];
-  const tag = locale === 'en' ? 'source' : 'target';
-  const copy = block?.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`))?.[1];
-  return copy === undefined ? undefined : decodeCrawlerCopy(copy);
+  if (!crawlerCatalogs.has(locale)) {
+    const filename = locale === 'en' ? 'messages.xlf' : `messages.${locale}.xlf`;
+    const catalog = fs.readFileSync(path.join(ROOT, 'showcase/angular/src/locale', filename), 'utf8');
+    const tag = locale === 'en' ? 'source' : 'target';
+    const units = new Map();
+    for (const match of catalog.matchAll(/<trans-unit\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/trans-unit>/g)) {
+      const copy = match[2].match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`))?.[1];
+      if (copy !== undefined) units.set(match[1], decodeCrawlerCopy(copy));
+    }
+    crawlerCatalogs.set(locale, units);
+  }
+  return crawlerCatalogs.get(locale).get(`${page}.meta.${field}`);
 }
 
 const crawlerRegistry = fs.readFileSync(path.join(ROOT, 'showcase/angular/src/app/core/i18n/locale-constants.ts'), 'utf8');
@@ -298,19 +295,19 @@ for (const pair of LLMS_FILE_PAIRS) {
   for (const section of sections) {
     const locale = section[1];
     const lines = section[2].trim().split('\n');
-    const pages = ['home', 'about', 'agents', 'support'];
-    check(`${pair.generated}: ${locale} index contains exactly four marketing pages`,
-      lines.length === pages.length, `actual ${lines.length}`);
-    for (const [index, page] of pages.entries()) {
-      const entry = lines[index]?.match(/^- \[((?:\\.|[^\]])+)\]\(([^)]+)\): (.+)$/);
+    const full = pair.generated.endsWith('/llms-full.txt');
+    check(`${pair.generated}: ${locale} index contains every public route`,
+      lines.length === publicPages.length, `actual ${lines.length}`);
+    for (const [index, { id: page, route }] of publicPages.entries()) {
+      const entry = lines[index]?.match(/^- \[((?:\\.|[^\]])+)\]\(([^)]+)\)(?:: (.+))?$/);
       const unescapeMarkdown = (value) => value?.replace(/\\([\\`*_[\]<>])/g, '$1');
       const prefix = crawlerSubpaths[locale] ? `/${crawlerSubpaths[locale]}` : '';
-      const expectedUrl = `https://full-selfbrowsing.com${prefix}${page === 'home' ? '' : `/${page}`}`;
+      const expectedUrl = `https://full-selfbrowsing.com${prefix}${route}`;
       check(`${pair.generated}: ${locale}/${page} summary matches localized metadata and URL`,
         Boolean(entry)
           && unescapeMarkdown(entry[1]) === catalogMarketingCopy(locale, page, 'title')
           && entry[2] === expectedUrl
-          && unescapeMarkdown(entry[3]) === catalogMarketingCopy(locale, page, 'description'),
+          && unescapeMarkdown(entry[3]) === (full ? catalogMarketingCopy(locale, page, 'description') : undefined),
         `unexpected summary ${lines[index] || '(missing)'}`);
     }
   }

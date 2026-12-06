@@ -12,11 +12,11 @@ System font for reading, Poppins for the wordmark, the platform monospace stack 
   - h1 `clamp(2rem, 5vw, 3.5rem)`;
   - h2 `clamp(1.5rem, 3.5vw, 2.5rem)`;
   - h3 `clamp(1.125rem, 2.5vw, 1.5rem)`.
-- **Heading tracking** is set page by page; styles.scss sets no `letter-spacing`. The agents, privacy, legal and release-notes headings (`.agents-hero h1`, `.privacy-header h1`, `.privacy-content h2`, `.legal-header h1`, `.legal-content h2`, `.rn-hero h1`) use `-0.02em`. Lattice, Concierge and PhantomStream track `h1` to `h4` at `-0.02em`, with the Lattice and Concierge `h1` at `-0.035em`. Home, about and support headings are not tracked.
+- **Heading tracking** is set page by page; styles.scss sets no `letter-spacing`. The home intro, privacy, legal and release-notes headings (`.agents-hero h1`, `.privacy-header h1`, `.privacy-content h2`, `.legal-header h1`, `.legal-content h2`, `.rn-hero h1`) use `-0.02em`. Lattice, Concierge and PhantomStream track `h1` to `h4` at `-0.02em`, with the Lattice and Concierge `h1` at `-0.035em`. Home's other headings, about and support are not tracked.
 - **Site body** is 1rem at line height 1.6, and paragraphs at 1.7 in the secondary text colour.
 - **SHOULD** use sentence case everywhere. Uppercase is only for eyebrows (tracked `0.22em`), footer column titles and the `recommended` flag.
 - **Product pages** use a small set of sizes and two weights. Recent product work stayed within 11, 12, 14 and 16px at weights 400 and 600, and its reviews checked against that set. Pick from the sizes the surface already uses before adding one.
-- **Locales:** the showcase sets per-locale font overrides for Japanese, Korean and Chinese with `:lang()`. Check new text in German and Russian, which run longer than English.
+- **Locales:** the showcase sets per-locale font overrides for Japanese, Korean and Chinese with `:lang()`. Check new text in German, Brazilian Portuguese, Indonesian and Russian, where labels can run longer than English.
 
 ## Tokens
 

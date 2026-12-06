@@ -4,7 +4,7 @@
  * Extension UI locale resolver.
  *
  * Public codes match the showcase registry. Chrome catalog folders use
- * zh_CN and zh_TW. chrome.i18n.getMessage follows the browser UI language,
+ * pt_BR, zh_CN and zh_TW. chrome.i18n.getMessage follows the browser UI language,
  * so the language picked here is applied from the loaded catalogs instead.
  *
  * This module does not read cookies. The language is a saved choice in
@@ -20,13 +20,15 @@
     return;
   }
 
-  var PUBLIC_LOCALES = ['en', 'es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+  var PUBLIC_LOCALES = ['en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
   var SOURCE_LOCALE = 'en';
   var STORAGE_KEY = 'fsbUiLocale';
   var FOLDERS = {
     en: 'en',
     es: 'es',
     de: 'de',
+    'pt-BR': 'pt_BR',
+    id: 'id',
     ru: 'ru',
     ja: 'ja',
     ko: 'ko',
@@ -76,6 +78,8 @@
     for (i = 0; i < PUBLIC_LOCALES.length; i++) {
       if (PUBLIC_LOCALES[i].toLowerCase() === primary) return PUBLIC_LOCALES[i];
     }
+    if (primary === 'pt') return 'pt-BR';
+    if (primary === 'in') return 'id';
     return null;
   }
 
@@ -281,13 +285,9 @@
     'Doctor command copied': 'shell_doctor_copied',
     'Pairing reset command copied': 'shell_pair_copied',
     'Native helper install command copied': 'shell_install_copied',
-    'Site map ready. Retry your task? ': 'shell_site_map_ready',
-    'Retry with Site Map': 'shell_retry_sitemap',
     'Extension is locked. Please unlock it first by opening the popup.': 'shell_locked_ext',
     'Already completed': 'shell_already_done',
     'Session ended unexpectedly. Ready for your next task.': 'shell_session_ended',
-    'This site does not have a map yet. Reconnaissance can help FSB learn the site structure for better performance.': 'shell_no_map',
-    'Run Reconnaissance': 'shell_run_recon',
     'The automation got stuck repeating the same actions. Here are some tips:': 'shell_stuck',
     'Try being more specific about what you want to achieve': 'shell_tip_specific',
     'Check if the page requires manual steps like CAPTCHA solving': 'shell_tip_captcha',
@@ -511,6 +511,8 @@
     en: 'English',
     es: 'Español',
     de: 'Deutsch',
+    'pt-BR': 'Português (Brasil)',
+    id: 'Bahasa Indonesia',
     ru: 'Русский',
     ja: '日本語',
     ko: '한국어',

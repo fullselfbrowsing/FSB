@@ -27,24 +27,19 @@
    *   - D-03 sideEffectClass is surfaced in every search hit.
    *   - D-04 this is the NEW service-worker module; it is on the recipe-path
    *          allowlist and is free of dynamic-code constructs even in comments.
-   *   - D-05 toJSON/loadJSON snapshot under 'fsbCapabilityIndex' with catalogVersion.
+   *   - D-05 versioned MiniSearch snapshot under 'fsbCapabilityIndex'.
    *   - D-08 schema-on-hit: every hit carries the matched recipe's params schema.
    *   - D-11 owned-tab origin bias via a per-document boost; the origin is resolved
    *          service-worker-side in the dispatcher and passed IN as an arg (this
    *          module never reads chrome.tabs).
    *
-   * LOAD-BEARING (Pitfall 3): MiniSearch.loadJSON(json, options) THROWS
-   * 'loadJSON should be given the same options used when serializing the index'
-   * unless given the SAME options object used at construction. INDEX_OPTIONS is a
-   * single module-level constant passed to BOTH new MiniSearch(INDEX_OPTIONS) and
-   * MiniSearch.loadJSON(json, INDEX_OPTIONS), and is EXPORTED so the eval test
-   * reuses it (no options drift). toJSON() returns an object; loadJSON wants a JSON
-   * string -> JSON.stringify the snapshot before restoring.
+   * Construction and restore share INDEX_OPTIONS so stored fields and queries
+   * keep the same meaning after a worker restart.
    *
    * NO EMOJIS, ASCII-only source.
    */
 
-  // ---- The load-bearing construction options (reused verbatim at loadJSON) ----
+  // ---- Shared index options -------------------------------------------------
   var INDEX_OPTIONS = {
     idField: 'slug',
     fields: ['intentSynonyms', 'description', 'service', 'actionVerb'], // searchable
@@ -1563,8 +1558,8 @@
         var snap = stored && stored[STORAGE_KEY];
         var storedBase = String((snap && snap.catalogVersion) || '').split('+learned')[0];
         if (snap && storedBase === catalogVersion && snap.index) {
-          // loadJSON wants a JSON string and the SAME options used at serialize.
-          _ms = MS.loadJSON(JSON.stringify(snap.index), INDEX_OPTIONS);
+          // Chrome storage already returns the parsed MiniSearch snapshot.
+          _ms = MS.loadJS(snap.index, INDEX_OPTIONS);
           // Re-seed the learned-add bookkeeping from the restored suffix so the next
           // addLearnedRecipe keeps the '+learnedN' counter strictly monotonic across
           // the restart (a fresh module starts _learnedAddSeq at 0 otherwise, which
@@ -1590,15 +1585,8 @@
   // ---- A deterministic catalogVersion stamp (count + slug-content hash) -------
   function _computeCatalogVersion(descriptors, recipes, declaredVersion) {
     var parts = (descriptors || []).map(function(d) { return d && d.slug ? d.slug : ''; }).sort();
-    // LOW-01 (37-REVIEW): fold the INDEX shape (the searchable `fields` + the
-    // returned-on-hit `storeFields`) into the version seed. MiniSearch.loadJSON does
-    // NOT validate storeFields, so a snapshot serialized BEFORE a storeFields-only
-    // edit (e.g. before `backing` was added) whose slug set still matches would
-    // restore cleanly and carry the field as `undefined` -- a stale snapshot with
-    // backing===undefined mis-annotating an invocable head slug. Including the shape
-    // here makes any fields/storeFields change shift the version -> the stale snapshot
-    // is rejected and the index rebuilds. INV-01: ONLY the seed string widens; the
-    // djb2 loop and the IIFE wrapper shape are byte-stable.
+    // Include searchable and stored fields so a schema change rebuilds the index
+    // even when the catalog still contains the same slugs.
     var seed = parts.join('|') + '#' + (recipes ? recipes.length : 0) + '#' + (declaredVersion || '')
              + '#' + INDEX_OPTIONS.storeFields.join(',') + '#' + INDEX_OPTIONS.fields.join(',');
     // Simple, dependency-free 32-bit string hash (djb2). Pure arithmetic -- no
@@ -1728,13 +1716,8 @@
   // ---- LEARN-03 / D-14: feed a learned recipe into the ONE index + slug map ---
   //
   // addLearnedRecipe(recipe, descriptor) makes the learned slug findable via
-  // search() AND getRecipeBySlug on this and the next visit. It MUTATES the
-  // EXISTING _ms instance (built with INDEX_OPTIONS) and NEVER constructs a fresh
-  // MiniSearch (Pitfall 5) -- a second index with a divergent options object would
-  // make a later MiniSearch.loadJSON(snapshot, INDEX_OPTIONS) throw "loadJSON
-  // should be given the same options". When _ms is not yet built it is built via
-  // the same buildIndex path first; when MiniSearch is absent (Node harness without
-  // the constructor) it no-op-degrades and returns false.
+  // search() AND getRecipeBySlug on this and the next visit. Learned documents
+  // use the same index and options as the built-in catalog.
   //
   // The indexed document mirrors buildIndex's addAll mapper EXACTLY, including the
   // D-02 integrity rule: the recipe method derives sideEffectClass and WINS over a

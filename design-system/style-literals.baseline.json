@@ -2,9 +2,9 @@
   "about": "Raw style values per file, held by scripts/check-style-literals.mjs. Counts may only go down; see DESIGN.md.",
   "files": {
     "extension/content/visual-feedback.js": {
-      "colors": 167,
-      "zIndex": 10,
-      "fontFamily": 7,
+      "colors": 153,
+      "zIndex": 9,
+      "fontFamily": 6,
       "tokenForks": 0
     },
     "extension/shared/fsb-ui-core.css": {
@@ -32,9 +32,9 @@
       "tokenForks": 0
     },
     "extension/ui/options.css": {
-      "colors": 43,
+      "colors": 32,
       "zIndex": 1,
-      "fontFamily": 3,
+      "fontFamily": 0,
       "tokenForks": 3
     },
     "extension/ui/popup.css": {
@@ -50,13 +50,25 @@
       "tokenForks": 0
     },
     "extension/ui/sidepanel.css": {
-      "colors": 61,
+      "colors": 59,
       "zIndex": 2,
       "fontFamily": 2,
       "tokenForks": 66
     },
     "showcase/angular/src/app/components/pixel-loader/pixel-loader.component.scss": {
       "colors": 1,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 0
+    },
+    "showcase/angular/src/app/core/blog/blog-article.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 1
+    },
+    "showcase/angular/src/app/layout/brand-fold/brand-fold.component.scss": {
+      "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
       "tokenForks": 0
@@ -91,11 +103,17 @@
       "fontFamily": 0,
       "tokenForks": 0
     },
-    "showcase/angular/src/app/pages/agents/agents-page.component.scss": {
+    "showcase/angular/src/app/pages/blog-grok-bot-benchmark/blog-grok-bot-benchmark-page.component.scss": {
       "colors": 0,
       "zIndex": 0,
       "fontFamily": 0,
-      "tokenForks": 0
+      "tokenForks": 4
+    },
+    "showcase/angular/src/app/pages/blog/blog-index-page.component.scss": {
+      "colors": 0,
+      "zIndex": 0,
+      "fontFamily": 0,
+      "tokenForks": 4
     },
     "showcase/angular/src/app/pages/concierge/concierge-page.component.scss": {
       "colors": 98,
@@ -104,7 +122,7 @@
       "tokenForks": 9
     },
     "showcase/angular/src/app/pages/home/home-page.component.scss": {
-      "colors": 12,
+      "colors": 11,
       "zIndex": 2,
       "fontFamily": 0,
       "tokenForks": 0

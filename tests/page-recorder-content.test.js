@@ -19,6 +19,7 @@ const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 function makeElement(attrs, extra) {
   return Object.assign({
     nodeType: 1,
+    tagName: 'INPUT',
     getAttribute(name) { return Object.prototype.hasOwnProperty.call(attrs, name) ? attrs[name] : null; },
     labels: (extra && extra.labels) || []
   }, extra || {});
@@ -80,8 +81,8 @@ function createSandbox(options) {
     connect() {
       const port = {
         posted: [],
-        onMessage: { listeners: [], addListener(fn) { this.listeners.push(fn); } },
-        onDisconnect: { listeners: [], addListener(fn) { this.listeners.push(fn); } },
+        onMessage: portEvent(),
+        onDisconnect: portEvent(),
         postMessage(message) { port.posted.push(JSON.parse(JSON.stringify(message))); log.posted.push(message); },
         disconnect() { port.disconnected = true; },
         deliver(message) { port.onMessage.listeners.forEach((fn) => fn(message)); },
@@ -91,6 +92,13 @@ function createSandbox(options) {
       return port;
     }
   };
+  function portEvent() {
+    return {
+      listeners: [],
+      addListener(fn) { this.listeners.push(fn); },
+      removeListener(fn) { this.listeners = this.listeners.filter(listener => listener !== fn); }
+    };
+  }
   const windowListeners = {};
   // Unref'd timers: the recorder polls the overlay on an interval and the
   // test process must still be able to exit.
@@ -112,7 +120,10 @@ function createSandbox(options) {
       addEventListener() {},
       removeEventListener() {}
     },
-    window: { addEventListener(name, fn) { (windowListeners[name] = windowListeners[name] || []).push(fn); } },
+    window: {
+      addEventListener(name, fn) { (windowListeners[name] = windowListeners[name] || []).push(fn); },
+      removeEventListener(name, fn) { windowListeners[name] = windowListeners[name].filter(listener => listener !== fn); }
+    },
     performance: { timeOrigin: 1_700_000_000_000, now: () => Date.now() - 1_700_000_000_000 + (opts.clockSkew || 0) },
     MutationObserver: class { constructor(cb) { log.activity = cb; } observe() {} disconnect() {} }
   };
@@ -166,6 +177,17 @@ test('starts capture with cssom styles, masking, and FSB overlays skipped', asyn
   assert.equal(batch.chunks[0].trackId, 'primary');
 });
 
+test('page dialogs are never recorded: the interceptor stays off and dialog events are dropped', () => {
+  const { sandbox, log } = createSandbox();
+  log.ports[0].deliver(startConfig());
+  assert.equal(sandbox.__phantomStreamDisableDialogInterceptor, true,
+    'set before capture starts, so the kit does not wrap alert, confirm and prompt in the page');
+  const sentBefore = log.sent.length;
+  log.captureConfig.transport.send('ext:dom-dialog', { dialog: { type: 'prompt', result: 'my-passphrase', state: 'closed' } });
+  assert.equal(log.sent.length, sentBefore, 'a dialog event, real or faked by the page, never reaches the recorder');
+  assert.ok(!JSON.stringify(log.sent).includes('my-passphrase'));
+});
+
 test('masks sensitive fields and keeps ordinary typed text', () => {
   const { sandbox } = createSandbox();
   const t = sandbox.__fsbPageRecorder._test;
@@ -177,6 +199,23 @@ test('masks sensitive fields and keeps ordinary typed text', () => {
   assert.equal(mask({ type: 'text' }, { labels: [{ textContent: 'Security code' }] }), '****** **');
   assert.equal(mask({ type: 'text', name: 'shipping-address' }), 'secret 42');
   assert.equal(mask({ type: 'text', name: 'opinion' }), 'secret 42', 'pin needs token boundaries');
+});
+
+test('masking follows a field’s current inline and computed text security before content scripts load', () => {
+  const { sandbox } = createSandbox();
+  const mask = field => sandbox.__fsbPageRecorder._test.maskInputValue('sample', field);
+  const style = value => ({ getPropertyValue: key => key === '-webkit-text-security' ? value : '' });
+  const input = makeElement({ type: 'text' }, { style: style('disc') });
+  const textarea = makeElement({}, { tagName: 'TEXTAREA' });
+  let css = 'square';
+  sandbox.window.getComputedStyle = field => style(field === textarea ? css : 'none');
+  assert.equal(mask(input), '******');
+  assert.equal(mask(textarea), '******');
+  css = 'none';
+  assert.equal(mask(textarea), 'sample');
+  sandbox.FSB = { isSecretField: field => field === textarea };
+  assert.equal(mask(textarea), '******', 'loaded content scripts supply the shared guard');
+  assert.equal(mask(makeElement({ type: 'text', name: 'paymentPin' })), '******');
 });
 
 test('default patterns stay in sync with the MCP session recorder', () => {
@@ -297,6 +336,21 @@ test('reconnects after a service-worker restart and resends unacked batches', as
   assert.deepEqual(second.filter((m) => m.type === 'batch').map((m) => m.seq), firstBatches.map((m) => m.seq));
 });
 
+test('an out-of-order ACK leaves later batches available for retry until the gap closes', () => {
+  const { log, sandbox } = createSandbox();
+  const port = log.ports[0];
+  port.deliver(startConfig());
+  port.deliver({ type: 'keyframe', force: true });
+  const state = sandbox.__fsbPageRecorder._state;
+  assert.deepEqual([...state.unacked.keys()], [0, 1]);
+  port.deliver({ type: 'ack', seq: 1 });
+  assert.equal(state.lastAckedSeq, -1);
+  assert.deepEqual([...state.unacked.keys()], [0, 1]);
+  port.deliver({ type: 'ack', seq: 0 });
+  assert.equal(state.lastAckedSeq, 1);
+  assert.equal(state.unackedBytes, 0);
+});
+
 test('stops for good when the extension context is gone', async () => {
   const { log, runtime, sandbox } = createSandbox();
   log.ports[0].deliver(startConfig());
@@ -319,6 +373,27 @@ test('re-injection rebinds a running recorder and replaces a stopped one', async
   load();
   assert.notEqual(sandbox.__fsbPageRecorder, first, 'a stopped recorder is replaced');
   assert.equal(log.ports.length, 2);
+});
+
+test('stopping repeatedly on one document releases listeners, timers and recording data after its final flush', () => {
+  const { log, load, sandbox, windowListeners } = createSandbox();
+  for (let i = 0; i < 4; i++) {
+    if (i) load();
+    const state = sandbox.__fsbPageRecorder._state;
+    const port = log.ports[i];
+    port.deliver(startConfig());
+    port.deliver({ type: 'mark', kind: 'action-start' });
+    port.deliver({ type: 'settle', actionId: 'last' });
+    assert.ok(state.actionTimers.size > 0);
+    log.capture.emitMutations([{ op: 'attr', attr: 'title', value: 'last update' }]);
+    port.deliver({ type: 'stop', reason: 'track-ended' });
+    assert.ok(port.posted.some(message => message.type === 'batch' && JSON.stringify(message).includes('last update')));
+    assert.equal(state.actionTimers.size + state.unacked.size + state.pending.length, 0);
+    assert.equal(state.capture, null);
+    assert.equal(state.recorder, null);
+    assert.equal(windowListeners.pagehide.length + windowListeners.pageshow.length, 0);
+    assert.equal(port.onMessage.listeners.length + port.onDisconnect.listeners.length, 0);
+  }
 });
 
 test('leaving the page flushes the open chunk and capture before the document goes', async () => {
@@ -375,4 +450,226 @@ test('stamps events on the wall clock when the page clock lags it', async () => 
   const later = log.ports[0].posted.filter((m) => m.type === 'batch').pop();
   const event = later.chunks[0].events.find((e) => e.type === 'ext:dom-mutations');
   assert.ok(event && near(event.t), 'events after the sleep stay on the wall clock');
+});
+
+// ---------------------------------------------------------------------------
+// FSB's overlays as a scene in the overlay events
+// ---------------------------------------------------------------------------
+
+// Read-only stand-ins for FSB's overlay hosts on <html> and their shadow roots.
+function node(name, attrs, children, extra) {
+  const attributes = Object.entries(attrs || {}).map(([attrName, value]) => ({ name: attrName, value: String(value) }));
+  return Object.assign({
+    nodeType: 1,
+    localName: name,
+    namespaceURI: 'http://www.w3.org/1999/xhtml',
+    attributes,
+    childNodes: children || [],
+    getAttribute(attrName) { const a = attributes.find((x) => x.name === attrName); return a ? a.value : null; },
+    hasAttribute(attrName) { return attributes.some((x) => x.name === attrName); },
+    get textContent() { return this.childNodes.map((c) => (c.nodeType === 3 ? c.data : c.textContent)).join(''); }
+  }, extra || {});
+}
+const textNode = (data) => ({ nodeType: 3, data });
+function overlayHost(role, rootChildren, options) {
+  const opts = options || {};
+  const attrs = Object.assign({ 'data-fsb-overlay': 'true', style: 'all:initial!important;position:fixed!important' },
+    role ? { 'data-fsb-overlay-role': role } : {}, opts.attrs || {});
+  const root = { childNodes: rootChildren };
+  const host = node('div', attrs, [], { matches: (selector) => selector === ':popover-open' && !opts.hiddenPopover });
+  if (opts.closed) host.closedRoot = root;
+  else host.shadowRoot = root;
+  return host;
+}
+const pillCss = node('style', {}, [textNode('.pl-in::after { content: "x"; } .pl-host { color: #f1f5f9; }')]);
+function pillRoot(status) {
+  return [pillCss, node('div', { class: 'pl-host thinking' }, [
+    node('span', { class: 'pl-in a', title: status }, [textNode(status)]),
+    node('span', { class: 'pl-time' }, [textNode('0:05')])
+  ])];
+}
+
+async function startedSandbox(options) {
+  const env = createSandbox(options);
+  env.log.ports[0].deliver(startConfig());
+  await tick(20);
+  env.sandbox.chrome.dom = { openOrClosedShadowRoot: (host) => host.closedRoot || null };
+  env.scene = (children) => { env.sandbox.document.documentElement = { children }; };
+  env.api = env.sandbox.__fsbPageRecorder._test;
+  // The vm's objects carry its own prototypes: compare their JSON.
+  env.json = (value) => JSON.parse(JSON.stringify(value));
+  return env;
+}
+
+test('records FSB\'s overlays as ranked layers, never the vault pill, the inspector or a hidden popover', async () => {
+  const { scene, api, json } = await startedSandbox();
+  const pill = overlayHost('progress-host', pillRoot('Typing "hunter2" into Email'));
+  const glow = overlayHost('viewport-glow-host', [node('div', { class: 'viewport-glow-root state-acting' })], { closed: true });
+  scene([
+    node('head', {}, []), node('body', {}, []),
+    pill,
+    overlayHost(null, [node('div', { class: 'op' }, [textNode('alice@example.com')])], { attrs: { 'data-fsb-overlay': 'vault-pill' }, closed: true }),
+    overlayHost('inspector-panel', [node('div', {}, [textNode('value: hunter2')])]),
+    overlayHost('action-glow-host', [node('div', { class: 'box-overlay' })], { hiddenPopover: true, attrs: { popover: 'manual' } }),
+    glow
+  ]);
+  const built = json(api.buildScene());
+  const { layers, defs } = built.fsb;
+  assert.deepEqual(layers.map((l) => l.z), [api.SCENE_ROLES['viewport-glow-host'], api.SCENE_ROLES['progress-host']],
+    'the glow under the pill; no vault pill, inspector or hidden popover');
+  layers.forEach((layer) => Object.keys(layer).forEach((field) => assert.equal(typeof layer[field], 'number', field)));
+  const pillLayer = layers[1];
+  assert.equal(defs[pillLayer.host], 'all:initial!important;position:fixed!important');
+  assert.equal(defs[pillLayer.css], '.pl-in::after { content: "x"; } .pl-host { color: #f1f5f9; }', 'CSS is never redacted');
+  const markup = defs[pillLayer.html];
+  assert.ok(markup.includes('<span class="pl-in a" title="Typing &quot;…&quot; into Email">Typing "…" into Email</span>'), markup);
+  assert.ok(!JSON.stringify(built).includes('hunter2'), 'typed text never reaches the scene');
+  assert.ok(!JSON.stringify(built).includes('alice@example.com'), 'nor does the vault pill');
+  assert.equal(defs[layers[0].html], '<div class="viewport-glow-root state-acting"></div>', 'a closed root is read through chrome.dom');
+});
+
+test('keeps per-frame motion at rest, a range\'s live position and no other live value', async () => {
+  const { scene, api, json } = await startedSandbox();
+  const svg = node('svg', { viewBox: '0 0 10 10' }, [node('rect', { class: 'pl-bead', style: 'opacity: 1; stroke-dasharray: 9 90' })],
+    { namespaceURI: 'http://www.w3.org/2000/svg' });
+  scene([overlayHost('replay-player-host', [
+    node('div', { class: 'bar bar-top', style: 'opacity: 1; background: linear-gradient(90deg, red, blue)' }),
+    node('span', { class: 'pl-fill', style: 'transform: translateX(42%)' }),
+    node('span', { class: 'pl-fill', style: 'transform: scaleX(0.5)' }),
+    node('span', { class: 'pl-mark', style: 'opacity: 0.6; filter: drop-shadow(0 0 2px orange)' }),
+    svg,
+    node('br', {}),
+    node('input', { type: 'range', class: 'fsb-replay-scrubber', value: '0' }, [], { value: '1200' }),
+    node('input', { type: 'text' }, [], { value: 'typed by the page' }),
+    node('span', {}, [textNode('a < b & "c"')])
+  ])]);
+  const { fsb } = json(api.buildScene());
+  const markup = fsb.defs[fsb.layers[0].html];
+  assert.equal(markup, [
+    '<div class="bar bar-top"></div>',
+    '<span class="pl-fill"></span>',
+    '<span class="pl-fill" style="transform: scaleX(0.5)"></span>',
+    '<span class="pl-mark"></span>',
+    '<svg viewBox="0 0 10 10"><rect class="pl-bead"></rect></svg>',
+    '<br>',
+    '<input type="range" class="fsb-replay-scrubber" value="1200">',
+    '<input type="text">',
+    '<span>a &lt; b &amp; "…"</span>'
+  ].join(''));
+});
+
+test('runs the pill\'s timer from a clock while it runs and keeps a finished time as text', async () => {
+  const { scene, api, json, sandbox } = await startedSandbox();
+  const pill = overlayHost('progress-host', pillRoot('Thinking'));
+  scene([pill]);
+  sandbox.FSB = { progressOverlay: { host: pill, _startTime: sandbox.performance.now() - 5000, _frozen: false } };
+  let { fsb } = json(api.buildScene());
+  assert.ok(Math.abs(fsb.layers[0].clock - (Date.now() - 5000)) < 100, 'the recording time the timer read 0:00');
+  assert.ok(fsb.defs[fsb.layers[0].html].includes('<span class="pl-time" data-fsb-replay-clock=""></span>'));
+  sandbox.FSB.progressOverlay._frozen = true;
+  ({ fsb } = json(api.buildScene()));
+  assert.equal(fsb.layers[0].clock, undefined);
+  assert.ok(fsb.defs[fsb.layers[0].html].includes('<span class="pl-time">0:05</span>'));
+  sandbox.FSB.progressOverlay = { host: overlayHost('progress-host', []), _startTime: 1, _frozen: false };
+  ({ fsb } = json(api.buildScene()));
+  assert.equal(fsb.layers[0].clock, undefined, 'only the pill FSB is running has a clock');
+});
+
+test('sends a scene only when it changes, each string once, and only what the recorder took', async () => {
+  const opts = {};
+  const { scene, api, json, log, sandbox } = await startedSandbox(opts);
+  let status = 'Clicking';
+  const pill = overlayHost('progress-host', []);
+  const replay = overlayHost('replay-player-host', []);
+  let replayTime = '0:01';
+  Object.defineProperty(pill.shadowRoot, 'childNodes', { get: () => pillRoot(status) });
+  Object.defineProperty(replay.shadowRoot, 'childNodes', { get: () => [node('span', { class: 'fsb-replay-time' }, [textNode(replayTime)])] });
+  scene([pill, replay]);
+  const sent = () => log.overlays.map(json).filter((o) => o.fsb);
+  const before = sent().length;
+  api.sampleOverlay();
+  const first = sent().slice(before);
+  assert.equal(first.length, 1);
+  // Six references, five strings: both hosts share one style; the pill's CSS,
+  // the replay controls' empty CSS and the two markups.
+  assert.equal(Object.keys(first[0].fsb.defs).length, 5);
+  const [pillFirst, replayFirst] = first[0].fsb.layers;
+  assert.equal(pillFirst.host, replayFirst.host, 'the shared host style travels once');
+  api.sampleOverlay();
+  assert.equal(sent().length, before + 1, 'nothing changed, nothing sent');
+
+  status = 'Typing';
+  api.sampleOverlay();
+  const second = sent().pop();
+  const [pillBefore, pillAfter] = [first[0], second].map((o) => o.fsb.layers.find((l) => l.z === api.SCENE_ROLES['progress-host']));
+  assert.equal(pillAfter.css, pillBefore.css, 'the CSS keeps its id');
+  assert.notEqual(pillAfter.html, pillBefore.html);
+  assert.deepEqual(Object.keys(second.fsb.defs), [String(pillAfter.html)], 'only the new markup travels');
+
+  // Not taken: nothing counts as sent, so the next scene carries it again.
+  const take = log.recorder.overlay;
+  log.recorder.overlay = () => false;
+  status = 'Scrolling';
+  api.sampleOverlay();
+  log.recorder.overlay = take;
+  const count = sent().length;
+  api.sampleOverlay();
+  assert.equal(sent().length, count + 1);
+  const retried = sent().pop();
+  assert.ok(Object.values(retried.fsb.defs).some((text) => text.includes('Scrolling')));
+
+  // Backpressure: nothing is sent until the capture resumes.
+  sandbox.__fsbPageRecorder._state.paused = true;
+  status = 'Waiting';
+  api.sampleOverlay();
+  assert.equal(sent().length, count + 1);
+  sandbox.__fsbPageRecorder._state.paused = false;
+
+  // The replay controls repaint their clock every frame: at most once a second.
+  api.sampleOverlay();
+  const settled = sent().length;
+  replayTime = '0:02';
+  api.sampleOverlay();
+  assert.equal(sent().length, settled, 'held within the second');
+  opts.clockSkew = 1100;
+  api.sampleOverlay();
+  assert.equal(sent().length, settled + 1);
+  assert.ok(Object.values(sent().pop().fsb.defs).some((text) => text.includes('0:02')));
+});
+
+test('keeps the last scene while a screenshot hides the overlays, and clears it when the page goes away', async () => {
+  const { scene, api, json, log, sandbox, windowListeners } = await startedSandbox();
+  let status = 'Clicking';
+  const pill = overlayHost('progress-host', []);
+  Object.defineProperty(pill.shadowRoot, 'childNodes', { get: () => pillRoot(status) });
+  scene([pill]);
+  api.sampleOverlay();
+  const count = log.overlays.length;
+  sandbox.document.querySelector = (selector) => (selector === 'style[id^="fsb-screenshot-hide-"]' ? {} : null);
+  status = 'Typing';
+  api.sampleOverlay();
+  assert.equal(log.overlays.length, count);
+  sandbox.document.querySelector = () => null;
+  api.sampleOverlay();
+  assert.equal(log.overlays.length, count + 1);
+  windowListeners.pagehide.forEach((fn) => fn({ persisted: false }));
+  const last = json(log.overlays[log.overlays.length - 1]);
+  assert.deepEqual(last, { glow: null, progress: null, fsb: { v: 1, defs: {}, layers: [] } });
+});
+
+test('the scene follows the overlays visual-feedback.js draws', () => {
+  // A rename there must fail here, not silently drop an overlay from recordings.
+  const feedback = fs.readFileSync(path.join(__dirname, '..', 'extension', 'content', 'visual-feedback.js'), 'utf8');
+  const { SCENE_ROLES } = createSandbox().sandbox.__fsbPageRecorder._test;
+  for (const role of Object.keys(SCENE_ROLES)) assert.ok(feedback.includes("'" + role + "'"), role);
+  for (const name of ['bar bar-top', 'pl-bead', 'pl-cap', 'pl-ping', 'pl-mark', 'pl-fill', 'pl-time', 'fsb-replay-scrubber']) {
+    assert.ok(feedback.includes(name), name);
+  }
+  // The rAF loops that paint the motion the recorder leaves at rest.
+  assert.match(feedback, /pillSetStyle\(q\.fill, q\.last, 'fill', 'transform', 'translateX\(/);
+  assert.match(feedback, /bar\.style\.background = `linear-gradient/);
+  // The pill's timer, which the player runs from the recorded clock.
+  assert.match(feedback, /this\._startTime = performance\.now\(\);\n\s+this\._frozen = false;/);
+  assert.match(feedback, /if \(isFinal && !this\._frozen\) \{\n\s+this\._frozen = true;/);
+  assert.match(feedback, /this\.host = markOverlayElement\(document\.createElement\('div'\), 'progress-host'\);/);
 });

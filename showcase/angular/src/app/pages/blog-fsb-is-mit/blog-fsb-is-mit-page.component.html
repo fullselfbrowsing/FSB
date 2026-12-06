@@ -1,0 +1,99 @@
+<main class="ba-page">
+  <article class="ba-article">
+    <header class="ba-hero">
+      <p class="ba-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@shell.footer.col.blog.title">Blog</span></a></p>
+      <div class="ba-cover" aria-hidden="true">
+        <app-brand-mark [brand]="'fsb'" />
+        <i [class]="article.post.icon"></i>
+      </div>
+      <p class="ba-kicker">{{ article.kicker }}</p>
+      <h1>{{ article.title }}</h1>
+      <p class="ba-dek">{{ article.dek }}</p>
+      <div class="ba-byline">
+        <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
+        <span class="mono" i18n="@@blog.grok.readTime">{{ view.readMinutes }} min read</span>
+        <a class="ba-source" [href]="article.post.primarySource" target="_blank" rel="noopener">
+          <span i18n="@@blog.article.source">Primary source</span>
+          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+      </div>
+    </header>
+
+    <div class="ba-body">
+      <aside class="ba-rail" aria-labelledby="ba-toc-title">
+        <p class="ba-rail-title" id="ba-toc-title" i18n="@@blog.grok.toc.title">On this page</p>
+        <ol class="ba-toc">
+          @for (section of article.sections; track section.id) {
+            <li><a [href]="article.nav.sectionHref(section.id)" (click)="article.nav.jump($event, section.id)"
+              [class.is-active]="article.nav.active() === section.id"
+              [attr.aria-current]="article.nav.active() === section.id ? 'location' : null">{{ section.label }}</a></li>
+          }
+        </ol>
+      </aside>
+
+      <div class="ba-main">
+        <section id="bmit-short" class="ba-section ba-short" aria-labelledby="bmit-short-title">
+          <h2 id="bmit-short-title">{{ article.sections[0].label }}</h2>
+          <p i18n="@@blog.mit.short.p1"><span [attr.translate]="'no'">FSB</span> returned to the <span [attr.translate]="'no'">MIT</span> license on {{ mitDate }}. That covers the extension, the browser MCP server, and this site.</p>
+          <p i18n="@@blog.mit.short.p2">You can use the MIT-licensed code at work, fork it for a commercial project, and redistribute it. Keep the copyright and license notice with copies or substantial portions of the code. <a [href]="data.sources.license" target="_blank" rel="noopener">Read the current license.</a></p>
+        </section>
+
+        <section id="bmit-changed" class="ba-section" aria-labelledby="bmit-changed-title">
+          <h2 id="bmit-changed-title">{{ article.sections[1].label }}</h2>
+          <figure class="ba-figure">
+            <figcaption class="ba-fig-title" i18n="@@blog.mit.changed.timeline">FSB license timeline</figcaption>
+            <ol class="ba-timeline">
+              @for (entry of timeline; track entry.id) {
+                <li>
+                  @if (entry.date) {
+                    <time [attr.datetime]="entry.date">{{ entry.label }}</time>
+                  } @else {
+                    <small i18n="@@blog.mit.changed.first">First release</small>
+                  }
+                  <strong [attr.translate]="'no'">{{ entry.license }}</strong>
+                  @if (entry.id === 'mit-return') {
+                    <small i18n="@@blog.mit.changed.return">Back to MIT</small>
+                  }
+                </li>
+              }
+            </ol>
+          </figure>
+          <p i18n="@@blog.mit.changed.history">The <a [href]="data.sources.bsl" target="_blank" rel="noopener">March licensing commit</a> moved FSB to the <span [attr.translate]="'no'">Business Source License</span>. Its Additional Use Grant was empty. The <a [href]="data.sources.primary" target="_blank" rel="noopener">August licensing commit</a> put FSB back under MIT.</p>
+          <figure class="ba-figure">
+            <figcaption class="ba-fig-title" id="bmit-terms" i18n="@@blog.mit.changed.terms">What each license permits</figcaption>
+            <div class="ba-table-wrap" role="region" aria-labelledby="bmit-terms" tabindex="0">
+              <table class="ba-table ba-compare" aria-labelledby="bmit-terms">
+                <thead><tr><th [attr.scope]="'col'" i18n="@@blog.mit.changed.use">Use</th><th [attr.scope]="'col'" [attr.translate]="'no'">{{ data.timeline[1].license }}</th><th [attr.scope]="'col'" [attr.translate]="'no'">{{ data.timeline[2].license }}</th></tr></thead>
+                <tbody>
+                  @for (row of terms; track row.id) {
+                    <tr><th [attr.scope]="'row'">{{ row.label }}</th><td>{{ row.bsl }}</td><td>{{ row.mit }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="ba-note" i18n="@@blog.mit.changed.note">These are the terms for FSB's former BSL release and its current MIT code. Check the license included with the revision you use.</p>
+          </figure>
+        </section>
+
+        <section id="bmit-unblocks" class="ba-section" aria-labelledby="bmit-unblocks-title">
+          <h2 id="bmit-unblocks-title">{{ article.sections[2].label }}</h2>
+          <p i18n="@@blog.mit.unblocks.p1">Gregory Shevchenko took inspiration from FSB’s change report for his own action receipts. He says he reimplemented the design because the former license “forbids commercial fork.” <a [href]="data.sources.medium" target="_blank" rel="noopener">Read his account.</a></p>
+          <p i18n="@@blog.mit.unblocks.p2">Teams building on the MIT release can start from the code itself. A fork can retain the browser extension, adapt the change report, or reuse a small component under the same license terms.</p>
+        </section>
+
+        <section id="bmit-build" class="ba-section" aria-labelledby="bmit-build-title">
+          <h2 id="bmit-build-title">{{ article.sections[3].label }}</h2>
+          <p i18n="@@blog.mit.build.p1"><a [href]="data.sources.receipts" target="_blank" rel="noopener">The mcp-token-savers README</a> credits FSB as the architectural inspiration for its action receipts. <a [href]="data.sources.fuse" target="_blank" rel="noopener">The fuse-browser roadmap</a> cites FSB among the influences for its vault, action verification, and site memory.</p>
+          <p i18n="@@blog.mit.build.p2"><a [href]="data.sources.banner" target="_blank" rel="noopener">BannerBye credits FSB for TrustArc selectors.</a> <a [href]="data.sources.list" target="_blank" rel="noopener">Awesome AI Repos lists FSB among browser projects.</a></p>
+        </section>
+
+        <section id="bmit-cite" class="ba-section" aria-labelledby="bmit-cite-title">
+          <h2 id="bmit-cite-title">{{ article.sections[4].label }}</h2>
+          <p i18n="@@blog.mit.cite.p1">If your article or directory describes FSB as BSL, you can update it to “MIT licensed.” Link here for the license history or <a [href]="data.sources.license" target="_blank" rel="noopener">cite the current LICENSE file</a>.</p>
+        </section>
+
+        <p class="ba-endnote ba-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@blog.grok.backToBlog">All posts</span></a></p>
+      </div>
+    </div>
+  </article>
+</main>

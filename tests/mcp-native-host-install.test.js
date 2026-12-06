@@ -2321,13 +2321,11 @@ function createCliHome() {
     },
     // A stand-in Claude Code CLI on PATH: `add` and `remove` succeed, and
     // `get` answers as the scenario says.
-    fakeClaude(getAnswer) {
+    fakeClaude(onGet = 'echo "No MCP server found with name: $3" >&2; exit 1') {
       const script = [
         '#!/bin/sh',
         'if [ "$2" = "get" ]; then',
-        getAnswer === 'configured'
-          ? '  echo "fsb:"; exit 0'
-          : '  echo "No MCP server found with name: $3" >&2; exit 1',
+        onGet,
         'fi',
         'exit 0',
         '',
@@ -2917,7 +2915,7 @@ async function runCliRouting() {
         'install --all reports the helper after its client summary');
     }
     {
-      fixture.fakeClaude('missing');
+      fixture.fakeClaude();
       const result = runCliScenario(fixture, {
         command: 'install',
         flags: { 'claude-code': true },
@@ -2932,8 +2930,12 @@ async function runCliRouting() {
     }
 
     // Uninstall: the last client removes an auto helper.
-    fixture.write('.codex/config.toml', CODEX_WITH_FSB);
-    {
+    for (const onGet of [
+      'echo "No MCP server found with name: $3" >&2; exit 1',
+      'echo \'No MCP server named "fsb". Run `claude mcp add` to add one.\'; exit 1',
+    ]) {
+      fixture.fakeClaude(onGet);
+      fixture.write('.codex/config.toml', CODEX_WITH_FSB);
       const result = runCliScenario(fixture, {
         command: 'uninstall',
         flags: { codex: true },
@@ -2986,7 +2988,11 @@ async function runCliRouting() {
       ['Claude Code names the FSB command under an alias', () => fixture.write('.claude.json', JSON.stringify({ mcpServers: { browser: { command: 'npx', args: ['-y', 'fsb-mcp-server@latest'] } } })), 'FSB is still configured in Claude Code'],
       ['Claude Code names FSB in one project', () => fixture.write('.claude.json', JSON.stringify({ projects: { '/work/a': { mcpServers: {} }, '/work/b': { mcpServers: { fsb: {} } } } })), 'FSB is still configured in Claude Code'],
       ['Claude Code config cannot be parsed', () => fixture.write('.claude.json', '{'), 'Claude Code (config could not be read)'],
-      ['the Claude Code CLI still lists FSB', () => fixture.fakeClaude('configured'), 'FSB is still configured in Claude Code'],
+      ['the Claude Code CLI still lists FSB', () => fixture.fakeClaude('echo "fsb:"; exit 0'), 'FSB is still configured in Claude Code'],
+      ['Claude reports a different missing server', () => fixture.fakeClaude('echo "No MCP server found with name: other" >&2; exit 1'), 'Claude Code (config could not be read)'],
+      ['Claude cannot read the config', () => fixture.fakeClaude('echo "Permission denied" >&2; exit 1'), 'Claude Code (config could not be read)'],
+      ['a Claude dependency is missing', () => fixture.fakeClaude('echo "helper: command not found" >&2; exit 127'), 'Claude Code (config could not be read)'],
+      ['Claude exits abnormally after printing a missing entry', () => fixture.fakeClaude('echo "No MCP server found with name: fsb" >&2; exit 143'), 'Claude Code (config could not be read)'],
       ['the extension ran a Claude Code delegation', () => fixture.write('.fsb/agent-runtime/delegation-events.jsonl', DELEGATION_LOG_WITH_RUN('claude-code')), 'the browser extension has run delegated agents through it (claude-code)'],
       ['a run survives only in the rotated log', () => fixture.write('.fsb/agent-runtime/delegation-events.1.jsonl', DELEGATION_LOG_WITH_RUN('grok')), 'the browser extension has run delegated agents through it (grok)'],
     ];
@@ -2995,7 +3001,7 @@ async function runCliRouting() {
       for (const leftover of ['.cursor', '.claude.json', '.fsb']) {
         fs.rmSync(path.join(fixture.home, leftover), { recursive: true, force: true });
       }
-      fixture.fakeClaude('missing');
+      fixture.fakeClaude();
       fixture.write('.codex/config.toml', CODEX_WITH_FSB);
       fixture.write('.fsb/native-host/owner.json', '{}');
       arrange();
@@ -3024,7 +3030,7 @@ async function runCliRouting() {
       for (const leftover of ['.cursor', '.claude.json', '.fsb']) {
         fs.rmSync(path.join(fixture.home, leftover), { recursive: true, force: true });
       }
-      fixture.fakeClaude('missing');
+      fixture.fakeClaude();
       fixture.write('.codex/config.toml', CODEX_WITH_FSB);
       arrange();
       const result = runCliScenario(fixture, {

@@ -293,8 +293,9 @@ async function checkPageReads() {
   }));
   const form = plain(await vault.loginForEdit(login.id));
   check(form.ok && form.id === login.id && typeof form.modified === 'number' && sameJson(sortedKeys(form.login),
-    ['allowSubdomains', 'hasOneTimeCode', 'hasPassword', 'notes', 'title', 'url', 'username']),
-  'loginForEdit: the edit form fields');
+    ['allowSubdomains', 'fields', 'hasOneTimeCode', 'hasPassword', 'notes', 'title', 'url', 'username']),
+  'loginForEdit: the edit form fields (fields: the more fields, names and roles)');
+  check(sameJson(form.login.fields, []), 'loginForEdit lists no extra fields for a basic login');
   check(form.login.title === 'Example' && form.login.username === 'ann' && form.login.url === 'https://example.com:8443'
       && form.login.notes === 'line one\nline two  ' && form.login.allowSubdomains === false
       && form.login.hasPassword === true && form.login.hasOneTimeCode === true,
@@ -1128,7 +1129,10 @@ async function checkLogins() {
     'stored: the site, this host only (FSB_Match=exact), the password and the otpauth key, protected');
 
   const resolved = plain(await vault.resolveLogin('https://example.com/account', { time: T }));
-  check(resolved.ok && resolved.tier === 'exact' && sameJson(sortedKeys(resolved.login), ['id', 'oneTimeCode', 'password', 'skipAutoSubmit', 'title', 'username'])
+  // fields: the login's more fields (PIN, customer number, answers), for
+  // the fill worker only (docs/vault-login-types.md).
+  check(resolved.ok && resolved.tier === 'exact' && sameJson(sortedKeys(resolved.login), ['fields', 'id', 'oneTimeCode', 'password', 'skipAutoSubmit', 'title', 'username'])
+      && sameJson(resolved.login.fields, [])
       && resolved.login.id === saved.id && resolved.login.username === 'ann' && resolved.login.password === 'pw-ann'
       && resolved.login.title === 'example.com' && resolved.login.skipAutoSubmit === false, 'resolveLogin gives the login to fill');
   check(resolved.login.oneTimeCode === totpCode('JBSWY3DPEHPK3PXP', T), 'with the one-time code for that moment (RFC 6238, computed here too)');
@@ -1175,7 +1179,11 @@ async function checkLogins() {
   const revBeforeRefusals = storedVault(harness).rev;
   const sentBeforeRefusals = messages(harness).length;
   check(plain(await vault.saveLogin('ftp://x.test', { password: 'x' })).reason === 'url', 'a site that is not http(s) is refused');
-  check(plain(await vault.saveLogin('https://x.test', { username: 'x' })).reason === 'password', 'a login needs a password');
+  // A login needs something to sign in with, not a password as such: a
+  // PIN-only login is one (docs/vault-login-types.md).
+  check(plain(await vault.saveLogin('https://x.test', {})).reason === 'empty'
+      && plain(await vault.saveLogin('https://x.test', { username: '  ', password: '', fields: [{ role: 'pin', value: ' ' }] })).reason === 'empty',
+  'an empty login is refused');
   check(plain(await vault.saveLogin('https://x.test', { username: 'x', password: 'x', otp: 'not a key!' })).reason === 'otp', 'a bad one-time-code key is refused');
   check(plain(await vault.saveLogin('https://x.test', { username: { a: 1 }, password: 'x' })).errorCode === 'invalid_request', 'a user name must be text');
   check(storedVault(harness).rev === revBeforeRefusals && messages(harness).length === sentBeforeRefusals, 'refused saves store and announce nothing');
@@ -1222,7 +1230,8 @@ async function checkCards() {
   check(listed.cards.length === 1 && hasNoSecret(listed), 'listCards');
   const described = plain(await vault.describeCard(saved.id));
   check(described.ok && sameJson(sortedKeys(described.card), CARD_METADATA_KEYS) && hasNoSecret(described), 'describeCard: metadata only');
-  const resolved = plain(await vault.resolveCard(saved.id));
+  check(errorCode(await vault.resolveCard(saved.id)) === 'payment_not_approved', 'reading card details requires an approval revision');
+  const resolved = plain(await vault.resolveCard(saved.id, described.revision));
   check(resolved.ok && resolved.details.cardNumber === '4242424242424242' && resolved.details.cvv === '123'
       && resolved.details.expiryMonth === '07' && resolved.details.expiryYear === '2031' && resolved.details.cardholderName === 'Ann Example'
       && sameJson(resolved.details.billingAddress, { line1: '1 Main St', line2: '', city: 'Springfield', region: '', postalCode: '12345', country: 'US' }),
@@ -1230,7 +1239,7 @@ async function checkCards() {
 
   const edited = plain(await vault.updateCard(saved.id, { expiryMonth: '8', expiryYear: '2032' }));
   check(edited.ok && edited.card.expiryMonth === '08' && edited.card.expiryYearLast2 === '32'
-      && (await vault.resolveCard(saved.id)).details.cvv === '123', 'updateCard changes the expiry and keeps the rest');
+      && (await vault.resolveCard(saved.id, (await vault.describeCard(saved.id)).revision)).details.cvv === '123', 'updateCard changes the expiry and keeps the rest');
   const rev = storedVault(harness).rev;
   check(plain(await vault.updateCard(saved.id, { cardNumber: '4242 4242 4242 4241' })).reason === 'cardNumber'
       && storedVault(harness).rev === rev && (await vault.describeCard(saved.id)).card.last4 === '4242', 'a bad number changes nothing');

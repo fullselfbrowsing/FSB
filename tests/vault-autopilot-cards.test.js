@@ -86,7 +86,8 @@ const VAULT_TOOL_NAMES = ['list_payment_methods', 'fill_payment_method'];
 const NEVER_IN_CHAT = 'Never ask for a password, PIN, one-time code or card number in chat, and never type one with type_text.';
 // The non-trigger TOOL_REGISTRY hash pinned by tool-definitions-parity,
 // capability-autopilot-parity, capability-mcp-surface and recipe-schema-lock.
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '8a7928d6f036a6bc51d03d0aeb1aa951cf2d39b60f3dab2a7ddbc1b7ac95ca94';
+// Rolled in 0.9.99: the drag, drag_variable_speed, client and task-outcome descriptions dropped CAPTCHA and retired visual-session wording.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '172306938aa28968c5e6ace992011e2c53cc82694625969b2a8f3c576aa91846';
 const TRIGGER_TOOL_NAMES = ['trigger', 'stop_trigger', 'get_trigger_status', 'list_triggers'];
 
 // A secret counts only where it stands on its own: random hex ids (request
@@ -523,8 +524,10 @@ async function registryBoundary() {
   check(prompt.includes('list_payment_methods and fill_payment_method') && prompt.includes('approves every card fill')
       && prompt.includes('Never ask for a card number or security code'),
     'the system prompt says saved cards come only through these tools, approved each time');
-  check(/stillRunning: function\(\) \{\s*var live = activeSessions\.get\(sessionId\);\s*return !!live && live\.status === 'running';\s*\},/.test(LOOP_SOURCE),
-    'the agent loop tells the tools when its run has stopped');
+  // Vault approvals use the same exact-session cancellation check as model responses.
+  check(LOOP_SOURCE.includes('stillRunning: stillRunning,')
+      && LOOP_SOURCE.includes("activeSessions.get(sessionId) === session && session.status === 'running'"),
+    'the agent loop tells the tools whether the original run is still active');
 
   const world = makeWorld();
   check(world.exec.isReadOnly('list_payment_methods') === true && world.exec.isReadOnly('fill_payment_method') === false,
@@ -1087,7 +1090,7 @@ async function translated() {
   for (const english of ['Saved cards are off', 'Turn on Enable Saved Payment Methods on the Vault page.', 'Enter your vault PIN to fill it',
     'Enter your vault PIN to see your saved cards']) {
     const key = copyKey(english);
-    const locales = ['de', 'en', 'es', 'ja', 'ko', 'ru', 'zh_CN', 'zh_TW'];
+    const locales = ['en', 'es', 'de', 'pt_BR', 'id', 'ru', 'ja', 'ko', 'zh_CN', 'zh_TW'];
     const messages = locales.map((locale) => JSON.parse(read('extension/_locales/' + locale + '/messages.json'))[key]);
     check(messages.every(Boolean) && EN[key].message === english && new Set(messages.map((m) => m.message)).size === locales.length,
       english + ': in all 8 catalogs, translated');

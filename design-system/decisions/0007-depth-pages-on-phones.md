@@ -7,7 +7,7 @@ The decisions below were made between 2026-11-13 and 2026-11-15, during the 3D r
 
 ## Context and problem statement
 
-Since the 3D redesign, the home, about, agents, privacy and support routes are "depth" pages. They are fixed stages whose sections are planes along the z axis; wheel, keys and touch move the camera between them. Planes are scaled to fit the window. On phones that raised three questions:
+Since the 3D redesign, the home, about, agents, privacy and support routes are "depth" pages (Agents merged into Home in [0023](0023-home-brand-fold-and-agents-merge.md)). They are fixed stages whose sections are planes along the z axis; wheel, keys and touch move the camera between them. Planes are scaled to fit the window. On phones that raised three questions:
 
 - what to do with a section taller than the screen;
 - what to do with rows wider than it;

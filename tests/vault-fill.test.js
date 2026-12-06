@@ -511,6 +511,52 @@ function paymentFills(h) {
   return h.fills.filter((entry) => entry.message.tool === 'fillPaymentFields');
 }
 
+async function checkRevokedCardApprovals() {
+  for (const surface of ['sheet', 'side panel']) {
+    const { h, id } = await cardVault();
+    async function prompt() {
+      if (surface === 'sheet') {
+        const { pending, sheet } = await cardAsk(h, undefined);
+        await h.advance(700);
+        return { pending, approve: () => sheet.post({ type: 'fill', cardId: id }) };
+      }
+      const pending = h.fillCard(id, OLD_SERVER);
+      await idle();
+      return { pending, approve: () => h.answer('paymentFillApproved') };
+    }
+    for (const enableAgain of [false, true]) {
+      const ask = await prompt();
+      await h.setPayments(false);
+      if (enableAgain) await h.setPayments(true);
+      await ask.approve();
+      check((await ask.pending).errorCode === 'payments_disabled' && !h.vaultCalls.includes('resolveCard')
+        && !paymentFills(h).length, surface + ' discards the pending approval when payments are disabled, even after re-enable');
+      if (!enableAgain) await h.setPayments(true);
+    }
+    const reading = await prompt();
+    const release = h.hold('resolveCard');
+    await reading.approve();
+    await idle();
+    check(h.vaultCalls.includes('resolveCard'), surface + ' reached card resolution');
+    // Storage has committed the change, but its notification has not arrived.
+    await h.chrome.storage.local.set({ enableSavedPayments: false });
+    release();
+    await idle();
+    check((await reading.pending).errorCode === 'payments_disabled' && !paymentFills(h).length, surface + ' checks the switch again before sending');
+    await h.setPayments(true);
+
+    const stale = await prompt();
+    const newNumber = '4000000000061111'; // Different test card, same last four.
+    const edit = await h.service.updateCard(id, { cardNumber: newNumber });
+    await stale.approve();
+    const refused = await stale.pending;
+    check(edit.ok && refused.reason === 'vault_changed' && !paymentFills(h).length, surface + ' requires new approval after a same-ID edit');
+    const fresh = await prompt();
+    await fresh.approve();
+    check((await fresh.pending).success && paymentFills(h)[0].message.params.cardNumber === newNumber, surface + ' fills the approved revision on a fresh request');
+  }
+}
+
 async function checkCardSheet() {
   console.log('\n--- cards: FSB approves on the page ---');
   {
@@ -907,6 +953,7 @@ async function run() {
   await checkSheetGate();
   await checkCards();
   await checkCardSheet();
+  await checkRevokedCardApprovals();
   await checkBridge();
   await checkNoSecrets();
   finished = true;

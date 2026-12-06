@@ -13,6 +13,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { Title, Meta } from '@angular/platform-browser';
 
+import INSTALL_WIDGET from './install-widget.json';
 import { PixelLoaderComponent } from '../../components/pixel-loader/pixel-loader.component';
 import { DepthEndComponent } from '../../layout/depth/depth-end.component';
 import { DepthRailComponent, type DepthRailItem } from '../../layout/depth/depth-rail.component';
@@ -44,8 +45,7 @@ const OG_IMAGE_ALT = $localize`:@@home.og.imageAlt:Online-Mind2Web top 10 agents
 const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
 const YOUTUBE_CHANNEL = 'https://www.youtube.com/@parzival5707';
 const GITHUB_REPO = 'https://github.com/fullselfbrowsing/FSB';
-const BASE_INSTALL_COMMAND = 'npx -y fsb-mcp-server@latest install';
-const ROTATE_MS = 1800;
+const BASE_INSTALL_COMMAND = INSTALL_WIDGET.command;
 @Component({
   selector: 'app-home-page',
   standalone: true,
@@ -68,55 +68,42 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
   private fanCloseTimer?: ReturnType<typeof setTimeout>;
   private copiedTimer?: ReturnType<typeof setTimeout>;
   private rafId?: number;
-  private engTimer?: number;
-  private engSwapTimer?: ReturnType<typeof setTimeout>;
-  private engHover = false;
-  private engReducedMotion = false;
+  private tokenTimer?: number;
+  private tokenRafId?: number;
+  private tokenIndex = 0;
+  private tokenPaused = false;
+  private tokenCycling = false;
+  private visibilityHandler?: () => void;
 
   readonly storeUrl = 'https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk?utm_source=item-share-cp';
   readonly githubRepo = GITHUB_REPO;
-  readonly rollClients: readonly InstallClient[] = [
-    { id: 'claude-code', name: 'Claude Code', logo: 'claude.svg', flag: '--claude-code' },
-    { id: 'claude-desktop', name: 'Claude Desktop', logo: 'claude.svg', flag: '--claude-desktop' },
-    { id: 'cursor', name: 'Cursor', logo: 'cursor.svg', flag: '--cursor' },
-    { id: 'vscode', name: 'VS Code', logo: 'vscode.svg', flag: '--vscode' },
-    { id: 'antigravity', name: 'Antigravity', logo: 'antigravity.svg', flag: '--antigravity' },
-    { id: 'codex', name: 'Codex', logo: 'openai.svg', flag: '--codex' },
-    { id: 'opencode', name: 'OpenCode', logo: 'opencode.svg', flag: '--opencode' },
-    { id: 'cline', name: 'Cline', logo: 'cline.svg', flag: '--cline' },
-  ];
+  readonly rollClients: readonly InstallClient[] = INSTALL_WIDGET.clients;
   readonly allClients: readonly InstallClient[] = [
-    { id: 'claude-code', name: 'Claude Code', logo: 'claude.svg', flag: '--claude-code', cmd: `${BASE_INSTALL_COMMAND} --claude-code` },
-    { id: 'claude-desktop', name: 'Claude Desktop', logo: 'claude.svg', flag: '--claude-desktop', cmd: `${BASE_INSTALL_COMMAND} --claude-desktop` },
-    { id: 'cursor', name: 'Cursor', logo: 'cursor.svg', flag: '--cursor', cmd: `${BASE_INSTALL_COMMAND} --cursor` },
-    { id: 'vscode', name: 'VS Code', logo: 'vscode.svg', flag: '--vscode', cmd: `${BASE_INSTALL_COMMAND} --vscode` },
-    { id: 'antigravity', name: 'Antigravity', logo: 'antigravity.svg', flag: '--antigravity', cmd: `${BASE_INSTALL_COMMAND} --antigravity` },
-    { id: 'codex', name: 'Codex', logo: 'openai.svg', flag: '--codex', cmd: `${BASE_INSTALL_COMMAND} --codex` },
-    { id: 'opencode', name: 'OpenCode', logo: 'opencode.svg', flag: '--opencode', cmd: `${BASE_INSTALL_COMMAND} --opencode` },
-    { id: 'cline', name: 'Cline', logo: 'cline.svg', flag: '--cline', cmd: `${BASE_INSTALL_COMMAND} --cline` },
+    ...this.rollClients.map(client => ({ ...client, cmd: `${BASE_INSTALL_COMMAND} ${client.flag}` })),
     { id: 'openclaw', name: 'OpenClaw', logo: 'openclaw.svg', flag: '', cmd: 'npx -y fsb-mcp-server@latest' },
     { id: 'all', name: $localize`:@@home.install.allClients:All Clients`, logo: 'all.svg', flag: '--all', cmd: `${BASE_INSTALL_COMMAND} --all` },
   ];
   readonly capRow1: readonly CapabilityApp[] = CAPABILITY_ROW_1;
   private readonly manualFlagLabel = $localize`:@@home.install.manualFlag:manual`;
   readonly capRow2: readonly CapabilityApp[] = CAPABILITY_ROW_2;
-  readonly engMcpKind = 'MCP';
-  readonly engGlyphs = ENG_FLOW_GLYPHS;
-  readonly engChips = ENG_CHIPS;
-  readonly engCliMeta = ENG_CHIPS.cli.map((chip) => chip.name).join(' · ');
+  readonly featuredAgents = FEATURED_AGENTS;
+  readonly hostChips = HOST_CHIPS;
+  readonly ctaLogos = CTA_LOGOS;
   readonly benchmarkName = BENCHMARK_NAME;
   readonly leaderboard = buildLeaderboardRows(this.localeId);
   readonly leaderboardTicks = buildLeaderboardTicks(this.localeId);
   browserIconClass = 'fa-chrome';
   iconIndex = 0;
-  token = '--claude-code';
+  token = this.rollClients[0].flag;
   morphing = false;
   paused = false;
   fanOpen = false;
   copied: string | null = null;
-  engMode: EngMode = 'mcp';
-  engLeaving = false;
-  engKeyFocus = false;
+  /* The agent named in the intro badge and flow strip: the name on screen (scrambled
+     mid-change) and the one it settles on, which the mark and screen readers follow. */
+  currentToken: string = AGENT_TOKENS[0];
+  markToken: AgentToken = AGENT_TOKENS[0];
+  tokenMorphing = false;
 
   /* Prerender-safe guard (matchMedia check mirrors the theme bootstrap). On
      coarse pointers the fan is click-toggled: taps fire synthetic mouseenter,
@@ -125,6 +112,10 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(pointer: coarse)').matches;
+
+  get markFile(): string {
+    return AGENT_MARKS[this.markToken];
+  }
 
   get currentClient(): InstallClient {
     return this.rollClients[this.iconIndex];
@@ -144,8 +135,8 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const t = $localize`:@@home.meta.title:Full Self-Browsing | 92.3% on Online-Mind2Web | AI Browser Automation & MCP`;
-    const d = $localize`:@@home.meta.description:FSB on Online-Mind2Web: AI-reviewed result (277/300), 92.3%. Open-source Chrome automation that reads the actual DOM instead of relying on vision, calls APIs when it can, and connects AI agents through MCP.`;
+    const t = $localize`:@@home.meta.title:Full Self-Browsing (FSB) | Chrome Browser Automation & MCP`;
+    const d = $localize`:@@home.meta.description:FSB is an open-source Chrome extension. Automate tasks in plain language or connect an AI agent via MCP to work in your existing Chrome session.`;
     this.applyMeta(t, d, url);
     this.injectSoftwareApplicationJsonLd();
     if (typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string') {
@@ -155,11 +146,10 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngAfterViewInit(): void {
     if (typeof window === 'undefined') return;
-    this.rollTimer = setZoneFreeInterval(() => this.advance(), ROTATE_MS);
-    // Read once, not subscribed: under reduced motion the engine panel never auto-rotates.
-    this.engReducedMotion =
-      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!this.engReducedMotion) this.startEngCycle();
+    this.rollTimer = setZoneFreeInterval(() => this.advance(), INSTALL_WIDGET.rotationMs);
+    // Read once, not subscribed: under reduced motion the agent name never changes.
+    const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce) this.startTokenCycle();
   }
 
   ngOnDestroy(): void {
@@ -168,11 +158,12 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
     if (this.hoverTimer) clearTimeout(this.hoverTimer);
     if (this.fanCloseTimer) clearTimeout(this.fanCloseTimer);
     if (this.copiedTimer) clearTimeout(this.copiedTimer);
-    if (this.engTimer) clearInterval(this.engTimer);
-    if (this.engSwapTimer) clearTimeout(this.engSwapTimer);
-    if (this.rafId !== undefined && typeof window !== 'undefined') {
-      window.cancelAnimationFrame(this.rafId);
+    if (this.tokenTimer) clearInterval(this.tokenTimer);
+    if (typeof window !== 'undefined') {
+      if (this.rafId !== undefined) window.cancelAnimationFrame(this.rafId);
+      if (this.tokenRafId !== undefined) window.cancelAnimationFrame(this.tokenRafId);
     }
+    if (this.visibilityHandler) this.doc.removeEventListener('visibilitychange', this.visibilityHandler);
   }
 
   logoMask(logo: string): string {
@@ -215,37 +206,13 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
     this.copyCurrent();
   }
 
-  onEngEnter(): void {
-    this.engHover = true;
+  /* The badge and the flow strip show the same name, so holding either holds both. */
+  onTokenEnter(): void {
+    this.tokenPaused = true;
   }
 
-  onEngLeave(): void {
-    this.engHover = false;
-  }
-
-  /* Only keyboard focus holds the rotation. Chrome, Edge and touch browsers also
-     focus a button when it is clicked, and that focus outlives the pointer, so
-     plain focus would freeze the panel after every tab click. */
-  onEngFocusIn(event: FocusEvent): void {
-    this.engKeyFocus = (event.target as Element | null)?.matches?.(':focus-visible') === true;
-  }
-
-  onEngKeyDown(): void {
-    this.engKeyFocus = true;
-  }
-
-  /* focusout also fires when focus just moves between tabs, and the focusin that
-     follows re-evaluates it; only clear the hold once focus has actually left the
-     panel (relatedTarget is null when it leaves the document altogether). */
-  onEngFocusOut(event: FocusEvent): void {
-    const root = event.currentTarget as Element | null;
-    const next = event.relatedTarget as Node | null;
-    if (!root || !next || !root.contains(next)) this.engKeyFocus = false;
-  }
-
-  pickEng(mode: EngMode): void {
-    this.engGo(mode);
-    if (this.engTimer) this.startEngCycle();
+  onTokenLeave(): void {
+    this.tokenPaused = false;
   }
 
   @HostListener('document:click', ['$event'])
@@ -385,7 +352,7 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
     if (typeof window === 'undefined') return;
     const target = this.rollClients[targetIndex].flag;
     const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789-_/';
-    const duration = 560;
+    const duration = INSTALL_WIDGET.transitionMs;
     const lockTimes = Array.from({ length: target.length }, (_, i) => ((i + 1) / target.length) * (duration * 0.82));
     const start = performance.now();
     this.morphing = true;
@@ -442,35 +409,57 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
     }, 1600);
   }
 
-  private startEngCycle(): void {
-    if (this.engTimer) clearInterval(this.engTimer);
-    this.engTimer = setZoneFreeInterval(() => {
-      if (this.activePlane !== ENGINE_PLANE || this.engHover || this.engKeyFocus || this.doc.hidden) return;
-      this.engGo(nextEngMode(this.engMode));
-    }, ENG_CYCLE_MS);
+  /* The intro's agent name changes every TOKEN_CYCLE_MS while the intro is in view,
+     the pointer is off the badge and the flow strip, and the tab is visible. */
+  private startTokenCycle(): void {
+    this.visibilityHandler = () => {
+      if (this.doc.visibilityState !== 'hidden') return;
+      // A scramble cut short by a hidden tab settles on the name the mark already shows.
+      if (this.tokenRafId !== undefined) window.cancelAnimationFrame(this.tokenRafId);
+      this.tokenRafId = undefined;
+      this.tokenCycling = false;
+      this.tokenMorphing = false;
+      this.currentToken = this.markToken;
+    };
+    this.doc.addEventListener('visibilitychange', this.visibilityHandler);
+    this.tokenTimer = setZoneFreeInterval(() => this.advanceToken(), TOKEN_CYCLE_MS);
   }
 
-  /* The outgoing panel plays engOut while `leaving` is set; the mode flips only
-     once that has finished, which re-adds is-active on the next panel and replays
-     its engIn. */
-  private engGo(mode: EngMode): void {
-    if (this.engSwapTimer) clearTimeout(this.engSwapTimer);
-    this.engSwapTimer = undefined;
-    if (mode === this.engMode) {
-      // Picking the panel that is still on screen mid-swap cancels the swap.
-      this.engLeaving = false;
-      return;
-    }
-    if (this.engReducedMotion) {
-      this.engMode = mode;
-      return;
-    }
-    this.engLeaving = true;
-    this.engSwapTimer = setTimeout(() => {
-      this.engSwapTimer = undefined;
-      this.engMode = mode;
-      this.engLeaving = false;
-    }, ENG_SWAP_MS);
+  private advanceToken(): void {
+    if (this.activePlane !== TOKEN_PLANE || this.tokenCycling || this.tokenPaused || this.doc.visibilityState === 'hidden') return;
+    this.scrambleToken(AGENT_TOKENS[(this.tokenIndex + 1) % AGENT_TOKENS.length]);
+  }
+
+  private scrambleToken(target: AgentToken): void {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%&*+=<>';
+    const duration = 700;
+    const lockTimes = Array.from({ length: target.length }, (_, index) => ((index + 1) / target.length) * (duration * 0.85));
+    const start = performance.now();
+    this.tokenCycling = true;
+    this.tokenMorphing = true;
+    const settle = (): void => {
+      this.tokenIndex = (this.tokenIndex + 1) % AGENT_TOKENS.length;
+      this.currentToken = target;
+      this.markToken = target;
+      this.tokenMorphing = false;
+      this.tokenCycling = false;
+      this.tokenRafId = undefined;
+    };
+    const tick = (now: number): void => {
+      const elapsed = now - start;
+      if (this.doc.visibilityState === 'hidden' || elapsed >= duration) {
+        settle();
+        return;
+      }
+      // Spaces never scramble, so a two-word name keeps its word gap mid-change. The
+      // scrambled text is as long as the target from the first frame, so the badge's
+      // name box (--n) starts easing to the new width at once.
+      this.currentToken = Array.from(target, (char, index) =>
+        char === ' ' || elapsed >= lockTimes[index] ? char : alphabet[Math.floor(Math.random() * alphabet.length)]
+      ).join('');
+      this.tokenRafId = window.requestAnimationFrame(tick);
+    };
+    this.tokenRafId = window.requestAnimationFrame(tick);
   }
 
   /* The fan opens upward from the copy button. On a short window it shrinks
@@ -501,8 +490,8 @@ export class HomePageComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
-  /* Depth page wiring. The install bar rolls through clients and the engine panel
-     cycles only while their plane is the one in view. */
+  /* Depth page wiring. The intro's agent name and the install bar's client change
+     only while their plane is the one in view. */
   readonly tiltSelector = TILT_SELECTOR;
   readonly rail: readonly DepthRailItem[] = HOME_RAIL_LABELS.map((label, layer) => ({ label, layer }));
   readonly railLabel = HOME_RAIL_ARIA;
@@ -554,66 +543,6 @@ export function detectBrowserIconClass(nav: BrowserSignals): string {
   return 'fa-chrome';
 }
 
-/* Engine panel: the three ways to run FSB, auto-advanced in this order. The swap
-   delay matches the engOut keyframe in the stylesheet, so the outgoing panel has
-   finished blurring out before the next one becomes active. */
-export type EngMode = 'mcp' | 'cli' | 'byok';
-
-export const ENG_ORDER: readonly EngMode[] = ['mcp', 'cli', 'byok'];
-const ENG_CYCLE_MS = 3000;
-const ENG_SWAP_MS = 220;
-
-export function nextEngMode(mode: EngMode): EngMode {
-  return ENG_ORDER[(ENG_ORDER.indexOf(mode) + 1) % ENG_ORDER.length];
-}
-
-/* Product names are interpolated from here rather than marked in the template: a
-   trans-unit whose whole source is a brand would need a same-source allowlist entry
-   in every locale. Translatable chip tags stay as i18n markers in the template and
-   are selected by key. Logos are mask files under /assets/providers; LM Studio has
-   none, so it falls back to a Font Awesome icon. */
-export type EngChipTag = 'default' | 'freeTier' | 'local';
-
-export interface EngChip {
-  readonly name: string;
-  readonly logo?: string;
-  readonly icon?: string;
-  readonly tag?: EngChipTag;
-}
-
-const ENG_FLOW_GLYPHS: Readonly<Record<EngMode, readonly string[]>> = {
-  mcp: ['claude.svg', 'openai.svg', 'cursor.svg', 'vscode.svg'],
-  cli: ['claude.svg', 'xai.png'],
-  byok: ['xai.png', 'anthropic.webp', 'openai.svg', 'google.png'],
-};
-
-const ENG_CHIPS: Readonly<Record<EngMode, readonly EngChip[]>> = {
-  mcp: [
-    { name: 'Claude Code', logo: 'claude.svg' },
-    { name: 'Claude Desktop', logo: 'claude.svg' },
-    { name: 'Codex', logo: 'openai.svg' },
-    { name: 'Cursor', logo: 'cursor.svg' },
-    { name: 'VS Code', logo: 'vscode.svg' },
-    { name: 'Antigravity', logo: 'antigravity.svg' },
-    { name: 'OpenCode', logo: 'opencode.svg' },
-    { name: 'Cline', logo: 'cline.svg' },
-    { name: 'OpenClaw', logo: 'openclaw.svg' },
-    { name: 'Hermes', logo: 'hermes.png' },
-  ],
-  cli: [
-    { name: 'Claude Code', logo: 'claude.svg' },
-    { name: 'Grok Build', logo: 'xai.png' },
-  ],
-  byok: [
-    { name: 'xAI Grok', logo: 'xai.png', tag: 'default' },
-    { name: 'Anthropic', logo: 'anthropic.webp' },
-    { name: 'OpenAI', logo: 'openai.svg' },
-    { name: 'Gemini', logo: 'google.png', tag: 'freeTier' },
-    { name: 'OpenRouter', logo: 'openrouter.svg' },
-    { name: 'LM Studio', icon: 'fa-solid fa-cube', tag: 'local' },
-  ],
-};
-
 /* Online-Mind2Web top 10 by average success rate, read from core/seo/online-mind2web.json
    so the README chart, the social card and the structured data draw the same numbers
    (scripts/build-benchmark-assets.mjs). Agent names are interpolated for the same reason
@@ -658,19 +587,77 @@ export function buildLeaderboardTicks(localeId: string): LeaderboardTick[] {
 
 /* Depth page: the planes of this page in order, the buttons that lean toward the
    pointer, and the planes whose animations run only while in view. */
+const TOKEN_PLANE = 0;
 const INSTALL_PLANE = 3;
-const ENGINE_PLANE = 5;
-const TILT_SELECTOR = '.btn, .install-copy, .install-fan-item, .eng-tab';
+const TILT_SELECTOR = '.btn:not(.agents-cta .btn), .install-copy, .install-fan-item';
 const HOME_RAIL_ARIA = $localize`:@@home.depth.rail.aria:FSB home sections`;
 const HOME_RAIL_LABELS: readonly string[] = [
   $localize`:@@depth.rail.intro:Intro`,
+  $localize`:@@agents.depth.rail.yourAgents:Your agents`,
   $localize`:@@home.depth.rail.benchmark:Benchmark`,
-  $localize`:@@home.depth.rail.withoutVision:Without vision`,
   $localize`:@@home.depth.rail.worksWithAll:Works with all`,
   $localize`:@@home.depth.rail.nativeApis:Native APIs`,
-  $localize`:@@home.depth.rail.oneEngine:One engine`,
-  $localize`:@@home.depth.rail.openSource:Open source`,
+  $localize`:@@agents.depth.rail.getStarted:Get started`,
   $localize`:@@depth.rail.index:Index`,
+];
+
+/* The intro names one always-on agent at a time. Every display string here is a
+   brand: the template interpolates it verbatim, so no locale translates it. Each
+   mark renders as a currentColor mask under /assets/providers, so one glyph element
+   serves every name and follows the theme. */
+const TOKEN_CYCLE_MS = 3000;
+const AGENT_TOKENS = ['Grok Bot', 'Muse', 'Dots', 'OpenClaw', 'Hermes'] as const;
+type AgentToken = typeof AGENT_TOKENS[number];
+
+const AGENT_MARKS: Record<AgentToken, string> = {
+  'Grok Bot': 'grok-bot.png',
+  Muse: 'meta.svg',
+  Dots: 'openai.svg',
+  OpenClaw: 'openclaw.svg',
+  Hermes: 'hermes.png',
+};
+
+/* Your agents: `id` selects the card's translated description in the template. */
+interface FeaturedAgent {
+  readonly id: 'grok' | 'muse' | 'dots';
+  readonly name: string;
+  readonly maker: string;
+  readonly logo: string;
+}
+
+const FEATURED_AGENTS: readonly FeaturedAgent[] = [
+  { id: 'grok', name: 'Grok Bot', maker: 'xAI', logo: 'grok-bot.png' },
+  { id: 'muse', name: 'Muse', maker: 'Meta', logo: 'meta.svg' },
+  { id: 'dots', name: 'Dots', maker: 'OpenAI', logo: 'openai.svg' },
+];
+
+interface HostChip {
+  readonly name: string;
+  readonly logo: string;
+}
+
+const HOST_CHIPS: readonly HostChip[] = [
+  { name: 'OpenClaw', logo: 'openclaw.svg' },
+  { name: 'Hermes', logo: 'hermes.png' },
+  { name: 'Claude Code', logo: 'claude.svg' },
+  { name: 'Codex', logo: 'openai.svg' },
+  { name: 'Grok Build', logo: 'xai.png' },
+  { name: 'Cursor', logo: 'cursor.svg' },
+  { name: 'Gemini CLI', logo: 'google.png' },
+  { name: 'VS Code', logo: 'vscode.svg' },
+  { name: 'Antigravity', logo: 'antigravity.svg' },
+  { name: 'OpenCode', logo: 'opencode.svg' },
+  { name: 'Cline', logo: 'cline.svg' },
+];
+
+const CTA_LOGOS: readonly string[] = [
+  'grok-bot.png',
+  'meta.svg',
+  'openai.svg',
+  'openclaw.svg',
+  'hermes.png',
+  'claude.svg',
+  'cursor.svg',
 ];
 
 /* The install fan's curve: [dx px, rotation deg] at evenly spaced points from the

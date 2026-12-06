@@ -2996,11 +2996,14 @@ async function runOneBrowserClosingLeavesTheOther(WebSocketBridge) {
       );
       const relayedChrome = relay.sendAndWait({ type: 'mcp:read-page', payload: {}, browser: CHROME_KEY });
       const localSafari = hub.sendAndWait({ type: 'mcp:read-page', payload: {}, browser: SAFARI_KEY });
+      const relayedSafari = relay.sendAndWait({ type: 'mcp:execute-action', payload: { tool: 'navigate' }, browser: SAFARI_KEY });
+      let relayedError = null;
+      relayedSafari.catch(error => { relayedError = error; });
       let safariError = null;
       localSafari.catch((caught) => { safariError = caught; });
       await waitFor(
-        () => chrome.requests().length === 2 && safari.requests().length === 1,
-        'two calls in chrome and one in safari',
+        () => chrome.requests().length === 2 && safari.requests().length === 2,
+        'a local and a relayed call in each browser',
       );
 
       safari.socket.close();
@@ -3010,6 +3013,8 @@ async function runOneBrowserClosingLeavesTheOther(WebSocketBridge) {
       assertEqual(hub.topology.extensionConnected, true, 'the hub still has a browser');
       assertEqual(browserKeys(hub), CHROME_KEY, 'the roster drops only the browser that left');
       await waitFor(() => browserKeys(relay) === CHROME_KEY, 'the relay roster follows');
+      await waitFor(() => relayedError !== null, 'the relay fails the interrupted navigation promptly');
+      assertEqual(relayedError.message, 'Extension disconnected', 'the relay reports the lost browser');
       assertEqual(relay.isConnected, true, 'the relay still reaches a browser');
       assertEqual(relay.isConnectedTo(SAFARI_KEY), false, 'but not the one that left');
       assertEqual(hub.topology.pendingRequestCount, 1, 'the chrome call is still pending on the hub');
@@ -4032,7 +4037,7 @@ function startRealExtension(port, profileStorage, label) {
   chrome.runtime.id = 'abcdefghijklmnopabcdefghijklmnop';
   chrome.runtime.getManifest = () => ({ version: '0.9.95' });
   chrome.windows = {
-    getAll: async () => profileStorage.windows.map((id) => ({ id })),
+    getAll: async () => profileStorage.windows.map((id) => ({ id, incognito: false })),
     getLastFocused: async () => ({ focused: false }),
   };
   const worker = { chrome, crypto: crypto.webcrypto, Promise };

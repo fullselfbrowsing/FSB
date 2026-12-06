@@ -23,8 +23,7 @@ None. Icons take the text colour or the accent.
 ## Known gaps
 
 - **Delivery differs between surfaces.**
-  - The side panel, popup and control panel load Font Awesome from cdnjs.
-  - Onboarding uses a vendored copy (`extension/assets/onboarding/fontawesome`).
+  - The extension pages load one vendored copy (`extension/assets/vendor/fontawesome`).
   - The showcase self-hosts subsets.
 - **Not every provider mark is `currentColor`.** `openrouter.svg` uses a fixed white fill, `openclaw.svg` keeps its own colours, and `meta.svg` sets no fill, so it draws in the SVG default black.
 - **`windsurf.svg` is in the design system only.** No shipped surface uses it yet.

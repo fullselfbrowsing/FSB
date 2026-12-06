@@ -77,7 +77,7 @@ function makeEl(tag, opts = {}) {
   return el;
 }
 
-function buildEnv({ hit, scroller, active, execOk = true, pageScroller, tabbables = [], overflow }) {
+function buildEnv({ hit, scroller, active, execOk = true, pageScroller, tabbables = [], overflow, fsb }) {
   const calls = { exec: [], stability: [] };
   class Ev {
     constructor(type, init) {
@@ -117,7 +117,7 @@ function buildEnv({ hit, scroller, active, execOk = true, pageScroller, tabbable
     window: win, document: doc,
     MouseEvent: Ev, PointerEvent: Ev, WheelEvent: Ev, DragEvent: Ev, Event: Ev,
     DataTransfer: function DataTransfer() { this.items = []; },
-    FSB: { elementCache: new Map() },
+    FSB: Object.assign({ elementCache: new Map() }, fsb || {}),
     waitForStability: async (kind) => { calls.stability.push(kind); },
     setTimeout: (fn) => fn(),
     Math, Object, Promise, JSON, String, Number, Array
@@ -189,6 +189,19 @@ const DEGRADED_NOTE = /chrome\.debugger unavailable/;
     passAssert(bad.success === false && /outside viewport/.test(bad.error), 'out-of-viewport rejected');
     const nan = await tools.pointerClickAt({});
     passAssert(nan.success === false && /coordinates required/.test(nan.error), 'missing coords rejected');
+  }
+
+  console.log('\n=== 1b. pointerClickAt clicks the page element under the status pill ===');
+  {
+    // The pill takes pointer events so people can drag it; utils.js
+    // FSB.pageElementFromPoint answers with the page element beneath it.
+    const pill = makeEl('div', { id: 'fsb-pill-host' });
+    const page = makeEl('button', { id: 'under-pill' });
+    const { tools } = buildEnv({ hit: pill, fsb: { pageElementFromPoint: () => page } });
+    const r = await tools.pointerClickAt({ x: 10, y: 20 });
+    passAssert(r.success === true, 'succeeds under the pill');
+    passAssertEqual(page.events.filter((e) => e === 'click').length, 1, 'the page element beneath the pill gets the click');
+    passAssertEqual(pill.events.length, 0, 'the pill itself gets no events');
   }
 
   console.log('\n=== 2. pointerDoubleClickAt ===');

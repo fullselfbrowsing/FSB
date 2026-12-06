@@ -6,7 +6,7 @@ Policy for Angular templates covered by `npm run lint:i18n`.
 
 All showcase HTML under `src/app/**`, including:
 
-- Home, about, agents, privacy, support, legal, sitemaps
+- Home, about, privacy, support, legal, sitemaps
 - Product pages: lattice, concierge, phantom-stream, prometheus
 - **Stats** (`src/app/pages/stats/**`) — included as of Phase 54 (CI-01), after Phase 53 verified live XLIFF coverage at 100%/100% across es/de/ja/zh-CN/zh-TW (see `.planning/phases/53-trans-unit-resync-stats-translation-transcreation-review/53-STATS-RECONCILIATION.md`)
 
@@ -34,6 +34,13 @@ fresh review instead of silently inheriting an old exception.
 Arbitrary text supplied by users, web pages, extensions, or AI providers remains
 producer-owned and is not rewritten. Known runtime status values are localized
 before presentation.
+
+## Catalogs
+
+The English source is `messages.xlf`. The target catalogs are
+`messages.es.xlf`, `messages.de.xlf`, `messages.pt-BR.xlf`, `messages.id.xlf`,
+`messages.ru.xlf`, `messages.ja.xlf`, `messages.ko.xlf`,
+`messages.zh-CN.xlf` and `messages.zh-TW.xlf`.
 
 ## Related docs
 

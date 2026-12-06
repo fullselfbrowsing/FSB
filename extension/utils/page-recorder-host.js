@@ -66,9 +66,11 @@
   // and which recording each recorded tab belongs to.
   var _state = { recordings: {}, tabs: {} };
   var _ports = new Map(); // tabId -> port entry for its current document
+  var nextPortOrder = 0;
   var _pendingEnds = new Map(); // tabId -> action end that arrived before its start
-  var _injecting = new Map(); // tabId:documentId -> in-flight injection
-  var _helloSeen = new Set(); // documentIds that already said hello
+  var _injecting = new Map(); // tabId:documentId -> track and in-flight injection
+  var _lastCommittedDocument = new WeakMap(); // track -> current top-level document ID
+  var _pendingStarts = new Set();
   var _firstBatchWaiters = new Map(); // tabId -> [resolve]
   var _creating = new Map(); // correlation -> in-flight ensureRecording
   var _enabled = true;
@@ -101,6 +103,7 @@
   function restored() {
     if (_restorePromise) return _restorePromise;
     _restorePromise = (async function () {
+      var bootAt = now();
       try {
         var api = chromeApi();
         if (api && api.storage && api.storage.session) {
@@ -111,11 +114,16 @@
             _state.tabs = saved.tabs && typeof saved.tabs === 'object' ? saved.tabs : {};
             closeInterruptedAutopilot();
           }
+          closeAbandonedLive(bootAt);
         }
         if (api && api.storage && api.storage.local) {
           var settings = await api.storage.local.get([ENABLED_KEY, MCP_HISTORY_KEY]);
           _enabled = !(settings && settings[ENABLED_KEY] === false);
           _mcpHistory = !(settings && settings[MCP_HISTORY_KEY] === false);
+          // The worker may have stopped before an opt-out was mirrored to
+          // session storage. Retire those tracks before a later opt-in.
+          if (!_enabled) await setEnabled(false);
+          else if (!_mcpHistory) await setMcpHistory(false);
         }
       } catch (error) {
         warn('state restore failed', error);
@@ -193,6 +201,36 @@
     })).then(indexSoon);
   }
 
+  // A live row the restored state does not hold was left behind: by a browser
+  // restart, an extension reload or an update (each clears
+  // chrome.storage.session), or by a worker that stopped before it saved the
+  // row's state. Nothing records into it again, since a later start makes a
+  // new row or reopens a finished one, so it closes now, at its last write.
+  // Left live it would read as recording in the player and stay out of reach
+  // of pruning, eviction and Clear history until the daily sweep found it six
+  // hours quiet. Rows made since this worker started are never touched. Not
+  // awaited, as in closeInterruptedAutopilot.
+  function closeAbandonedLive(bootAt) {
+    var db = store();
+    if (!db || typeof db.listRecordings !== 'function' || typeof db.finishRecording !== 'function') return;
+    db.listRecordings().then(function (rows) {
+      var live = {};
+      Object.keys(_state.recordings).forEach(function (correlation) {
+        var rec = _state.recordings[correlation];
+        if (rec && rec.recordingId) live[rec.recordingId] = true;
+      });
+      var abandoned = rows.filter(function (row) {
+        return row && row.status === db.STATUS_RECORDING && !live[row.id] &&
+          !_creating.has(row.correlation) && (row.startedAt || 0) < bootAt;
+      });
+      if (!abandoned.length) return null;
+      return Promise.all(abandoned.map(function (row) {
+        return db.finishRecording(row.id, row.updatedAt || row.startedAt || bootAt, INTERRUPTED)
+          .catch(function (error) { warn('abandoned finish failed', error); });
+      })).then(indexSoon);
+    }).catch(function (error) { warn('abandoned live sweep failed', error); });
+  }
+
   // ---------------------------------------------------------------------------
   // Helpers
   // ---------------------------------------------------------------------------
@@ -259,6 +297,28 @@
     return rec && track ? { rec: rec, track: track } : null;
   }
 
+  function recordingEnabled(driver) {
+    return _enabled && (driver === 'autopilot' || _mcpHistory);
+  }
+
+  function trackIsCurrent(rec, track) {
+    var current = recordingForTab(track.tabId);
+    return recordingEnabled(rec.driver) && track.live && current && current.rec === rec && current.track === track;
+  }
+
+  function cancelStarts(matches, reason) {
+    _pendingStarts.forEach(function (start) {
+      if (matches(start)) {
+        start.cancelled = reason;
+        _pendingStarts.delete(start);
+      }
+    });
+  }
+
+  function hasPendingStart(correlation) {
+    return Array.from(_pendingStarts).some(function (start) { return start.correlation === correlation; });
+  }
+
   function recordingById(recordingId) {
     var found = null;
     Object.keys(_state.recordings).forEach(function (key) {
@@ -268,7 +328,10 @@
   }
 
   function sendToTab(tabId, message) {
-    var entry = _ports.get(tabId);
+    return sendToPort(_ports.get(tabId), message);
+  }
+
+  function sendToPort(entry, message) {
     if (!entry || !entry.port) return false;
     try {
       entry.port.postMessage(message);
@@ -333,9 +396,15 @@
       cancelFinalize(_state.recordings[correlation].recordingId);
       return _state.recordings[correlation];
     }
-    if (_creating.has(correlation)) return _creating.get(correlation);
+    if (_creating.has(correlation)) {
+      var shared = await _creating.get(correlation);
+      // An earlier start may have abandoned its lookup just before this one joined.
+      if (!shared && hasPendingStart(correlation)) return ensureRecording(input);
+      return shared;
+    }
     var pending = (async function () {
       var reuse = await store().findRecordingByCorrelation(correlation);
+      if (!hasPendingStart(correlation)) return null;
       var row = null;
       // A recording closed because its history row rolled over stays closed:
       // reopening it would keep the old row's link and roll over again.
@@ -386,10 +455,12 @@
     return 'tab-' + now();
   }
 
-  async function ensureTrack(rec, tabId, logicalTab) {
+  async function ensureTrack(rec, start, logicalTab) {
+    var tabId = start.tabId;
     // A tab belongs to one recording at a time.
     var current = _state.tabs[tabId];
     if (current && current.correlation !== rec.correlation) await endTrack(tabId, 'reassigned');
+    if (start.cancelled || !recordingEnabled(rec.driver) || _state.recordings[rec.correlation] !== rec) return null;
     var existing = rec.tracks[tabId];
     if (existing && existing.live) return { track: existing, created: false };
     var track = {
@@ -441,7 +512,8 @@
   }
 
   async function finalizeRecording(rec, reason) {
-    if (!rec || !_state.recordings[rec.correlation]) return;
+    if (!rec || _state.recordings[rec.correlation] !== rec) return;
+    delete _state.recordings[rec.correlation];
     var tabIds = Object.keys(rec.tracks).filter(function (key) { return rec.tracks[key].live; });
     for (var i = 0; i < tabIds.length; i++) {
       var tabId = Number(tabIds[i]);
@@ -452,9 +524,8 @@
       rec.tracks[tabIds[i]].live = false;
     }
     cancelFinalize(rec.recordingId);
-    await linkRecording(rec, null);
-    delete _state.recordings[rec.correlation];
     persistSoon();
+    await linkRecording(rec, null);
     await store().finishRecording(rec.recordingId, now(), reason || 'finished').catch(function (error) { warn('finish failed', error); });
     indexSoon();
   }
@@ -512,47 +583,51 @@
   // Injection and the content port
   // ---------------------------------------------------------------------------
 
-  async function inject(tabId, documentId) {
+  async function inject(rec, track, documentId) {
+    if (!trackIsCurrent(rec, track) || rec.truncated) return false;
+    var tabId = track.tabId;
     var key = tabId + ':' + (documentId || 'top');
-    if (_injecting.has(key)) return _injecting.get(key);
+    var prior = _injecting.get(key);
+    if (prior && prior.track === track) return prior.pending;
     var target = documentId ? { tabId: tabId, documentIds: [documentId] } : { tabId: tabId, frameIds: [0] };
-    var pending = Promise.resolve().then(function () {
-      return chromeApi().scripting.executeScript({
+    var pending = (async function () {
+      await chromeApi().scripting.executeScript({
         target: target,
         files: RECORDER_FILES,
         world: 'ISOLATED',
         injectImmediately: true
       });
-    }).then(function () { return true; }, function (error) {
+      return true;
+    })().catch(function (error) {
       warn('inject failed', error);
-      var found = recordingForTab(tabId);
-      if (found) appendMarker(found.rec, found.track, 'gap', { reason: 'inject-blocked' });
+      if (trackIsCurrent(rec, track)) appendMarker(rec, track, 'gap', { reason: 'inject-blocked' });
       return false;
     });
-    _injecting.set(key, pending);
+    var injection = { track: track, pending: pending };
+    _injecting.set(key, injection);
     try {
       return await pending;
     } finally {
-      _deps.setTimeout(function () { _injecting.delete(key); }, 2000);
+      if (_injecting.get(key) === injection) _injecting.delete(key);
     }
   }
 
-  async function attachTab(tabId) {
-    var found = recordingForTab(tabId);
+  async function attachTab(rec, track) {
+    var tabId = track.tabId;
     // A recording at its size limit keeps its timeline but takes no new page.
-    if (found && found.rec.truncated) {
-      appendMarker(found.rec, found.track, 'gap', { reason: 'recording-full' });
+    if (rec.truncated) {
+      appendMarker(rec, track, 'gap', { reason: 'recording-full' });
       return false;
     }
     var tab = null;
     try { tab = await chromeApi().tabs.get(tabId); } catch (_error) { tab = null; }
-    if (!tab) return false;
+    if (!tab || !trackIsCurrent(rec, track)) return false;
     var verdict = recordableUrl(tab.url || tab.pendingUrl);
     if (!verdict.ok) {
-      if (found) appendMarker(found.rec, found.track, 'gap', { reason: verdict.reason, origin: verdict.origin });
+      appendMarker(rec, track, 'gap', { reason: verdict.reason, origin: verdict.origin });
       return false;
     }
-    return inject(tabId, null);
+    return inject(rec, track, null);
   }
 
   function waitForFirstBatch(tabId, ms) {
@@ -586,23 +661,34 @@
       try { port.disconnect(); } catch (_error) { /* already gone */ }
       return;
     }
+    var connectedTrack = recordingForTab(tabId);
     var entry = {
       port: port,
       tabId: tabId,
       documentId: sender.documentId || null,
+      connectedTrack: connectedTrack && connectedTrack.track,
+      order: ++nextPortOrder,
+      disconnected: false,
       recordingId: null,
       trackId: null,
       segment: null,
-      lastSeq: -1
+      lastAckedSeq: -1,
+      stopped: false
     };
-    _ports.set(tabId, entry);
-    port.onMessage.addListener(function (message) { handlePortMessage(entry, message); });
+    // A reconnect posts hello and replays its retry buffer immediately.
+    // Process them in port order, including writes that outlast disconnect.
+    var pending = Promise.resolve();
+    port.onMessage.addListener(function (message) {
+      pending = pending.then(function () { return handlePortMessage(entry, message); });
+    });
     port.onDisconnect.addListener(function () {
+      entry.disconnected = true;
       if (_ports.get(tabId) === entry) _ports.delete(tabId);
     });
   }
 
   async function handlePortMessage(entry, message) {
+    if (entry.stopped) return;
     var m = message || {};
     try {
       await restored();
@@ -620,32 +706,50 @@
   }
 
   async function onHello(entry, m) {
-    if (entry.documentId) _helloSeen.add(entry.documentId);
     var found = recordingForTab(entry.tabId);
-    if (!found || !found.track.live || !_enabled) {
-      sendToTab(entry.tabId, { type: 'stop', reason: 'not-recording' });
+    var currentPort = _ports.get(entry.tabId);
+    if (!found || !trackIsCurrent(found.rec, found.track) ||
+        (entry.connectedTrack && entry.connectedTrack !== found.track) ||
+        (currentPort && currentPort.order > entry.order)) {
+      entry.stopped = true;
+      sendToPort(entry, { type: 'stop', reason: 'not-recording' });
       return;
     }
     var rec = found.rec;
     var track = found.track;
     // Stopped before start, so a full recording costs this page no snapshot.
     if (rec.truncated) {
+      entry.stopped = true;
       appendMarker(rec, track, 'gap', { reason: 'recording-full' });
-      sendToTab(entry.tabId, { type: 'stop', reason: 'recording-full' });
+      sendToPort(entry, { type: 'stop', reason: 'recording-full' });
       return;
     }
     var contentType = String(m.contentType || '');
     if (contentType && !/^(text\/html|application\/xhtml\+xml)/i.test(contentType)) {
+      entry.stopped = true;
       appendMarker(rec, track, 'gap', { reason: 'not-html' });
-      sendToTab(entry.tabId, { type: 'stop', reason: 'not-html' });
+      sendToPort(entry, { type: 'stop', reason: 'not-html' });
       return;
     }
-    var resume = m.resume && m.resume.recordingId === rec.recordingId && m.resume.trackId === track.trackId &&
-      Number.isFinite(m.resume.segment);
+    var resume = m.resume;
+    var documentId = _lastCommittedDocument.get(track);
+    if ((documentId && entry.documentId && documentId !== entry.documentId) ||
+        (resume && (resume.recordingId !== rec.recordingId || resume.trackId !== track.trackId ||
+          !Number.isSafeInteger(resume.segment) || resume.segment < 0))) {
+      entry.stopped = true;
+      sendToPort(entry, { type: 'stop', reason: 'not-recording' });
+      return;
+    }
+    entry.track = track;
+    if (!entry.disconnected) _ports.set(entry.tabId, entry);
     var segment;
     if (resume) {
       segment = m.resume.segment;
-      entry.lastSeq = Number.isFinite(m.resume.lastAckedSeq) ? m.resume.lastAckedSeq : -1;
+      if (segment > track.segment) {
+        track.segment = segment;
+        persistSoon();
+      }
+      entry.lastAckedSeq = Number.isSafeInteger(m.resume.lastAckedSeq) ? m.resume.lastAckedSeq : -1;
     } else {
       track.segment += 1;
       segment = track.segment;
@@ -665,33 +769,48 @@
     };
     var patterns = sensitivePatterns();
     if (patterns) start.patterns = patterns;
-    sendToTab(entry.tabId, start);
+    sendToPort(entry, start);
   }
 
   async function onBatch(entry, m) {
-    if (!entry.recordingId || m.recordingId !== entry.recordingId || !Number.isFinite(m.seq)) return;
-    if (m.seq <= entry.lastSeq) {
-      sendToTab(entry.tabId, { type: 'ack', seq: m.seq });
-      return;
-    }
-    entry.lastSeq = m.seq;
+    if (!entry.recordingId || m.recordingId !== entry.recordingId || !Number.isSafeInteger(m.seq) || m.seq < 0) return;
     var clean = scrubbed(entry.tabId, Array.isArray(m.chunks) ? m.chunks : []);
     if (!clean) {
       // Not written, and this document records no more: a later chunk
       // would build on the one left out.
-      sendToTab(entry.tabId, { type: 'ack', seq: m.seq });
-      releaseFirstBatchWaiters(entry.tabId);
-      var failed = recordingForTab(entry.tabId);
-      if (failed) appendMarker(failed.rec, failed.track, 'gap', { reason: 'scrub-failed' });
-      sendToTab(entry.tabId, { type: 'stop', reason: 'scrub-failed' });
+      entry.stopped = true;
+      if (_ports.get(entry.tabId) === entry) releaseFirstBatchWaiters(entry.tabId);
+      var failed = recordingById(entry.recordingId);
+      if (failed) appendMarker(failed, entry.track, 'gap', { reason: 'scrub-failed' });
+      sendToPort(entry, { type: 'stop', reason: 'scrub-failed' });
       return;
     }
     var chunks = clean.map(function (chunk) {
       return Object.assign({}, chunk, { trackId: entry.trackId, segment: entry.segment });
     });
-    var result = await store().appendChunks(entry.recordingId, chunks);
-    sendToTab(entry.tabId, { type: 'ack', seq: m.seq });
-    releaseFirstBatchWaiters(entry.tabId);
+    var result;
+    try {
+      result = await store().appendChunks(entry.recordingId, chunks, {
+        trackId: entry.trackId, segment: entry.segment, seq: m.seq, lastAckedSeq: entry.lastAckedSeq
+      });
+    } catch (error) {
+      // The document retains this batch and its successors. Its next port
+      // will replay them against the checkpoint committed with the chunks.
+      entry.stopped = true;
+      try { entry.port.disconnect(); } catch (_error) { /* already disconnected */ }
+      warn('batch write failed', error);
+      return;
+    }
+    if (_ports.get(entry.tabId) === entry) releaseFirstBatchWaiters(entry.tabId);
+    if (result.missing) {
+      entry.stopped = true;
+      sendToPort(entry, { type: 'stop', reason: 'not-recording' });
+      return;
+    }
+    if (result.posterFrameKey && globalScope.prepareRecordingPoster) {
+      // Poster encoding is best effort and must not delay the recorder's ACK.
+      globalScope.prepareRecordingPoster(entry.recordingId).catch(error => warn('poster unavailable', error));
+    }
     if (result && result.truncated) {
       // Remembered so later documents are neither injected nor started.
       var full = recordingById(entry.recordingId);
@@ -699,17 +818,19 @@
         full.truncated = true;
         persistSoon();
       }
-      var found = recordingForTab(entry.tabId);
-      if (found) appendMarker(found.rec, found.track, 'gap', { reason: 'recording-full' });
-      sendToTab(entry.tabId, { type: 'stop', reason: 'recording-full' });
+      if (full) appendMarker(full, entry.track, 'gap', { reason: 'recording-full' });
+      entry.stopped = true;
+      sendToPort(entry, { type: 'stop', reason: 'recording-full' });
+    } else {
+      entry.lastAckedSeq = Math.max(entry.lastAckedSeq, m.seq);
+      sendToPort(entry, { type: 'ack', seq: m.seq });
     }
     indexSoon();
   }
 
   async function onContentMarker(entry, kind, data, t) {
-    var found = recordingForTab(entry.tabId);
-    if (!found) return;
-    await appendMarker(found.rec, found.track, String(kind || 'note'), data || {}, t);
+    var rec = recordingById(entry.recordingId);
+    if (rec && entry.track) await appendMarker(rec, entry.track, String(kind || 'note'), data || {}, t);
   }
 
   // ---------------------------------------------------------------------------
@@ -732,28 +853,46 @@
 
   async function startAction(input) {
     var info = input || {};
+    var correlation = correlationFor(info);
+    var tabId = info.tabId;
+    var driver = info.driver === 'autopilot' ? 'autopilot' : 'mcp';
+    if (!correlation || !Number.isFinite(tabId) || !recordingEnabled(driver)) return;
+    // A close or opt-out can arrive while this action is waiting on the database.
+    // Other tabs in the same recording still own their own pending starts.
+    cancelStarts(function (other) { return other.tabId === tabId && other.correlation !== correlation; }, 'reassigned');
+    var start = { tabId: tabId, correlation: correlation, agentId: info.agentId, driver: driver };
+    _pendingStarts.add(start);
+    var rec;
     try {
       await restored();
-      if (!_enabled || !Number.isFinite(info.tabId)) return;
-      // Without MCP session recording there is no history row to watch from.
-      if (info.driver !== 'autopilot' && !_mcpHistory) return;
-      var rec = await ensureRecording(info);
-      if (!rec) return;
-      var result = await ensureTrack(rec, info.tabId, info.logicalTab);
+      if (start.cancelled || !recordingEnabled(driver)) return;
+      rec = await ensureRecording(info);
+      if (!rec || start.cancelled) return;
+      var result = await ensureTrack(rec, start, info.logicalTab);
+      if (!result || start.cancelled || !trackIsCurrent(rec, result.track)) return;
       if (result.created) {
-        var attached = await attachTab(info.tabId);
-        if (attached) await waitForFirstBatch(info.tabId, NEW_TRACK_WAIT_MS);
+        var attached = await attachTab(rec, result.track);
+        if (attached && trackIsCurrent(rec, result.track)) await waitForFirstBatch(tabId, NEW_TRACK_WAIT_MS);
+        if (start.cancelled || !trackIsCurrent(rec, result.track)) return;
       }
       var data = { actionId: info.actionId || null, tool: info.tool || null, label: sanitizeLabel(info.reason || '') };
       appendMarker(rec, result.track, 'action-start', data);
       sendToTab(info.tabId, { type: 'mark', kind: 'action-start', data: data });
       var pendingEnd = _pendingEnds.get(info.tabId);
-      if (pendingEnd && now() - pendingEnd.at <= PENDING_END_MS) {
+      var pendingOwner = pendingEnd && correlationFor(pendingEnd);
+      if (pendingEnd && (!pendingOwner || pendingOwner === correlation) &&
+          pendingEnd.actionId === info.actionId && now() - pendingEnd.at <= PENDING_END_MS) {
         _pendingEnds.delete(info.tabId);
         await finishAction(rec, result.track, pendingEnd);
       }
     } catch (error) {
       warn('action start failed', error);
+    } finally {
+      _pendingStarts.delete(start);
+      if (rec && start.cancelled && !hasPendingStart(correlation) &&
+          !Object.values(rec.tracks).some(function (track) { return track.live; })) {
+        await finalizeRecording(rec, start.cancelled);
+      }
     }
   }
 
@@ -762,10 +901,13 @@
     try {
       await restored();
       if (!Number.isFinite(info.tabId)) return;
+      if (!_enabled || (info.driver !== 'autopilot' && info.agentId && !_mcpHistory)) return;
+      var correlation = correlationFor(info);
       var found = recordingForTab(info.tabId);
-      if (!found || !found.track.live) {
+      if (!found || !trackIsCurrent(found.rec, found.track) ||
+          (correlation && found.rec.correlation !== correlation)) {
         // open_tab / switch_tab report the end before the new tab's start.
-        if (_enabled) _pendingEnds.set(info.tabId, Object.assign({}, info, { at: now() }));
+        _pendingEnds.set(info.tabId, Object.assign({}, info, { at: now() }));
         return;
       }
       await finishAction(found.rec, found.track, info);
@@ -786,9 +928,16 @@
 
   async function onVisualSessionCleared(entry, reason) {
     try {
-      await restored();
       var tabId = entry && Number(entry.tabId);
       if (!Number.isFinite(tabId)) return;
+      function sameOwner(owner) {
+        return (!entry.driver || owner.driver === entry.driver) &&
+          (!entry.agentId || !owner.agentId || owner.agentId === entry.agentId);
+      }
+      cancelStarts(function (start) { return start.tabId === tabId && sameOwner(start); }, reason || 'cleared');
+      await restored();
+      var found = recordingForTab(tabId);
+      if (found && !sameOwner(found.rec)) return;
       await endTrack(tabId, reason || 'cleared');
     } catch (error) {
       warn('track end failed', error);
@@ -797,6 +946,7 @@
 
   async function finalizeAutopilotSession(sessionId) {
     try {
+      cancelStarts(function (start) { return start.correlation === 'ap:' + sessionId; }, 'session-ended');
       await restored();
       var rec = _state.recordings['ap:' + sessionId];
       if (rec) await finalizeRecording(rec, 'session-ended');
@@ -898,11 +1048,12 @@
   async function setEnabled(enabled) {
     _enabled = enabled !== false;
     if (_enabled) return;
+    cancelStarts(function () { return true; }, 'recording-disabled');
     // Turning recording off stops every live recording and keeps what exists.
-    var keys = Object.keys(_state.recordings);
-    for (var i = 0; i < keys.length; i++) {
-      await finalizeRecording(_state.recordings[keys[i]], 'recording-disabled');
-    }
+    var finishing = Object.values(_state.recordings).map(function (rec) {
+      return finalizeRecording(rec, 'recording-disabled');
+    });
+    await Promise.all([persistNow()].concat(finishing));
   }
 
   // Turning MCP session recording off stops live MCP recordings. Each is linked
@@ -910,11 +1061,13 @@
   async function setMcpHistory(enabled) {
     _mcpHistory = enabled !== false;
     if (_mcpHistory) return;
-    var keys = Object.keys(_state.recordings);
-    for (var i = 0; i < keys.length; i++) {
-      var rec = _state.recordings[keys[i]];
-      if (rec && rec.driver === 'mcp') await finalizeRecording(rec, 'mcp-history-disabled');
-    }
+    cancelStarts(function (start) { return start.driver === 'mcp'; }, 'mcp-history-disabled');
+    var finishing = Object.values(_state.recordings).filter(function (rec) {
+      return rec.driver === 'mcp';
+    }).map(function (rec) {
+      return finalizeRecording(rec, 'mcp-history-disabled');
+    });
+    await Promise.all([persistNow()].concat(finishing));
   }
 
   // ---------------------------------------------------------------------------
@@ -927,7 +1080,8 @@
     if (!details || details.frameId !== 0 || details.documentLifecycle === 'prerender') return null;
     return restored().then(function () {
       var found = recordingForTab(details.tabId);
-      if (!found || !found.track.live) return;
+      if (!found || !trackIsCurrent(found.rec, found.track)) return;
+      _lastCommittedDocument.set(found.track, details.documentId || null);
       if (found.rec.truncated) {
         appendMarker(found.rec, found.track, 'gap', { reason: 'recording-full' });
         return;
@@ -937,14 +1091,14 @@
         appendMarker(found.rec, found.track, 'gap', { reason: verdict.reason, origin: verdict.origin });
         return;
       }
-      inject(details.tabId, details.documentId || null);
+      inject(found.rec, found.track, details.documentId || null);
       if (details.documentId) {
         var documentId = details.documentId;
         _deps.setTimeout(function () {
-          var still = recordingForTab(details.tabId);
-          if (!_helloSeen.has(documentId) && still && still.track.live && !still.rec.truncated) {
-            _injecting.delete(details.tabId + ':' + documentId);
-            inject(details.tabId, documentId);
+          var port = _ports.get(details.tabId);
+          if (_lastCommittedDocument.get(found.track) === documentId &&
+              (!port || port.documentId !== documentId || port.track !== found.track)) {
+            inject(found.rec, found.track, documentId);
           }
         }, HELLO_FALLBACK_MS);
       }
@@ -984,7 +1138,8 @@
   }
 
   function onTabRemoved(tabId) {
-    restored().then(function () {
+    cancelStarts(function (start) { return start.tabId === tabId; }, 'tab-closed');
+    return restored().then(function () {
       if (_state.tabs[tabId]) return endTrack(tabId, 'tab-closed');
       return null;
     });
@@ -1035,6 +1190,7 @@
       onTabRemoved: onTabRemoved,
       followSessionIndex: followSessionIndex,
       persistNow: persistNow,
+      restored: restored,
       writeIndexNow: writeIndexNow,
       state: function () { return _state; },
       ports: function () { return _ports; },
@@ -1046,7 +1202,7 @@
         _ports.clear();
         _pendingEnds.clear();
         _injecting.clear();
-        _helloSeen.clear();
+        _pendingStarts.clear();
         _firstBatchWaiters.clear();
         _creating.clear();
         _enabled = true;

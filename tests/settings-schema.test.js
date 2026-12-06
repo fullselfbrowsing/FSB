@@ -5,7 +5,7 @@
  * extension/config/config.js): the single source of truth for MCP settings
  * reads and writes (D-08).
  *
- * Covers the 36-key contract (D-09), secret masking (D-10), origin-only
+ * Covers the 34-key contract (D-09), secret masking (D-10), origin-only
  * endpoint reads (D-11), the oneway safety switches, the unset value of an
  * enum (fsbUiLocale 'auto'), effective defaults and read purity (D-12), strict
  * value-free parsing (D-04, D-14), the test-only fixture factory (D-17) and
@@ -90,11 +90,8 @@ const EXPECTED_ENTRIES = [
   { key: 'showSidepanelProgress', type: 'boolean', cls: 'writable', default: true },
   { key: 'enableLogin', type: 'boolean', cls: 'oneway', default: false, safe: false },
   { key: 'enableSavedPayments', type: 'boolean', cls: 'oneway', default: false, safe: false },
-  { key: 'captchaSolverEnabled', type: 'boolean', cls: 'writable', default: false },
-  { key: 'captchaApiKey', type: 'string', cls: 'secret', default: '' },
   { key: 'sttProvider', type: 'enum', cls: 'writable', default: 'browser', values: ['browser', 'whisper'] },
-  { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: true },
-  { key: 'autoRefineSiteMaps', type: 'boolean', cls: 'writable', default: true },
+  { key: 'voiceInputEnabled', type: 'boolean', cls: 'writable', default: false },
   { key: 'fsbAgentCap', type: 'integer', cls: 'writable', default: { from: 'agentCapRecommendation' }, min: 1, max: 64 },
   { key: 'fsbTriggerCap', type: 'integer', cls: 'writable', default: 8, min: 1, max: 64 },
   { key: 'fsbChangeReportsEnabled', type: 'boolean', cls: 'writable', default: true },
@@ -103,11 +100,13 @@ const EXPECTED_ENTRIES = [
   { key: 'fsbPageRecordingEnabled', type: 'boolean', cls: 'oneway', default: true, safe: true },
   { key: 'autoAnalyzeMemories', type: 'boolean', cls: 'writable', default: true },
   { key: 'fsbTelemetryOptOut', type: 'boolean', cls: 'oneway', default: false, safe: true },
+  { key: 'fsbPillPosition', type: 'enum', cls: 'writable', default: 'top-right',
+    values: ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-center', 'bottom-right'] },
   { key: 'fsbUiLocale', type: 'enum', cls: 'writable', default: 'auto',
-    values: ['auto', 'en', 'es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
+    values: ['auto', 'en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'], unset: 'auto' },
 ];
 const EXPECTED_KEYS = EXPECTED_ENTRIES.map((entry) => entry.key);
-const SECRET_KEYS = ['apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'openrouterApiKey', 'customApiKey', 'captchaApiKey'];
+const SECRET_KEYS = ['apiKey', 'geminiApiKey', 'openaiApiKey', 'anthropicApiKey', 'openrouterApiKey', 'customApiKey'];
 const ENDPOINT_KEYS = ['customEndpoint', 'lmstudioBaseUrl'];
 // The safety switches MCP may move only one way, with the one value (or
 // direction) it may write.
@@ -150,8 +149,6 @@ const CONFIG_DEFAULTS_SNAPSHOT = {
   showSidepanelProgress: false,
   enableLogin: false,
   enableSavedPayments: false,
-  captchaSolverEnabled: false,
-  captchaApiKey: '',
 };
 
 console.log('\n--- exports ---');
@@ -190,17 +187,17 @@ for (const name of ['create', 'originOnly', 'safeKeyLabel']) {
   check(typeof schema[name] === 'function', `static ${name} is a function`);
 }
 
-// 36 since session playback added fsbPageRecordingEnabled, a oneway switch
-// that MCP may only turn on, like session recording.
-console.log('\n--- the 36-key contract (D-09) ---');
-checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 36 contract keys in order');
-check(schema.keys().length === 36, 'there are exactly 36 keys');
-checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 7 secrets and 2 endpoints in entry order');
-check(schema.readOnlyKeys().length === 9, 'there are exactly 9 read-only keys');
-check(schema.keys().filter((key) => schema.isWritable(key)).length === 27, '27 keys are writable (6 of them oneway)');
+// Pill placement adds fsbPillPosition. captchaSolverEnabled and captchaApiKey
+// went with the 2Captcha solver (34).
+console.log('\n--- the 34-key contract (D-09) ---');
+checkDeep(schema.keys(), EXPECTED_KEYS, 'keys() lists the 34 contract keys in order');
+check(schema.keys().length === 34, 'there are exactly 34 keys');
+checkDeep(schema.readOnlyKeys(), EXPECTED_READ_ONLY, 'readOnlyKeys() lists the 6 secrets and 2 endpoints in entry order');
+check(schema.readOnlyKeys().length === 8, 'there are exactly 8 read-only keys');
+check(schema.keys().filter((key) => schema.isWritable(key)).length === 26, '26 keys are writable (6 of them oneway)');
 checkDeep(schema.entries.filter((entry) => entry.cls === 'oneway').map((entry) => entry.key), ONEWAY_KEYS,
   'the oneway class holds exactly the six safety switches, in entry order');
-check(schema.entries.length === 36, 'entries holds 36 entries');
+check(schema.entries.length === 34, 'entries holds 34 entries');
 EXPECTED_ENTRIES.forEach((expected, index) => {
   const entry = schema.entries[index];
   checkDeep({ ...entry }, expected, `entry ${index + 1} ${expected.key} matches the contract`);
@@ -259,10 +256,10 @@ check(throwsTypeError(() => { schema.entries.push({ key: 'x' }); }), 'pushing in
 check(throwsTypeError(() => { schema.entries[0].key = 'hijacked'; }), 'renaming a production entry throws in strict mode');
 check(throwsTypeError(() => { schema.get('sttProvider').values.push('other'); }), 'extending an enum throws in strict mode');
 check(throwsTypeError(() => { schema.CODES.UNKNOWN_KEY = 'x'; }), 'CODES cannot be rewritten');
-check(schema.keys().length === 36 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
+check(schema.keys().length === 34 && schema.entries[0].key === 'providerKind', 'the production schema is intact after tamper attempts');
 const keysCopy = schema.keys();
 keysCopy.push('extra');
-check(schema.keys().length === 36, 'keys() returns a fresh array each call');
+check(schema.keys().length === 34, 'keys() returns a fresh array each call');
 
 console.log('\n--- get / isWritable / safeKeyLabel ---');
 check(schema.get('apiKey') === schema.entries[4], 'get(apiKey) returns its entry');
@@ -293,6 +290,9 @@ checkDeep(Object.keys(defaults.settings), EXPECTED_KEYS, 'projectAll settings ke
 checkDeep(defaults.readOnly, EXPECTED_READ_ONLY, 'projectAll readOnly lists the read-only keys');
 check(defaults.settings.showSidepanelProgress === true, 'showSidepanelProgress defaults to true (effective)');
 check(defaults.settings.fsbUiLocale === 'auto', 'fsbUiLocale defaults to auto (follow the browser)');
+check(defaults.settings.fsbPillPosition === 'top-right' &&
+  schema.projectValue('fsbPillPosition', { fsbPillPosition: 'unknown' }) === 'top-right',
+  'an unset or invalid pill position reads as top-right');
 check(ONEWAY_KEYS.every((key) => !defaults.readOnly.includes(key)), 'no oneway key is listed as read-only');
 check(defaults.settings.lmstudioBaseUrl === 'http://localhost:1234', 'lmstudioBaseUrl defaults to http://localhost:1234');
 check(defaults.settings.customEndpoint === '', 'customEndpoint defaults to empty');
@@ -432,7 +432,7 @@ check(schema.describe('fsbMcpSessionRetentionDays', {}, {}).range.min === 30, 'a
 check(schema.describe('fsbMcpSessionRetentionDays', { fsbMcpSessionRetentionDays: 900 }, {}).range.min === 365,
   'an out-of-bounds stored retention never widens the range past the maximum');
 checkDeep(schema.describe('fsbUiLocale', {}, {}),
-  { key: 'fsbUiLocale', value: 'auto', type: 'enum', writable: true, values: ['auto', 'en', 'es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'] },
+  { key: 'fsbUiLocale', value: 'auto', type: 'enum', writable: true, values: ['auto', 'en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'] },
   'describe(fsbUiLocale) lists auto and the eight interface languages');
 check(schema.projectValue('fsbUiLocale', { fsbUiLocale: 'de' }, {}) === 'de', 'a stored interface language is read as-is');
 check(schema.projectValue('fsbUiLocale', { fsbUiLocale: 'xx' }, {}) === 'auto',
@@ -528,7 +528,6 @@ const sentinelCases = [
   ['agentProviderId', `${'x'.repeat(64)}${RAW_MARK}`],
   ['modelName', RAW_MARK.repeat(200)],
   ['apiKey', RAW_MARK],
-  ['captchaApiKey', RAW_MARK],
   ['customEndpoint', `https://${RAW_MARK}.example/`],
   ['lmstudioBaseUrl', `http://${RAW_MARK}.example/`],
   ['enableLogin', RAW_MARK],
@@ -553,9 +552,9 @@ const fixture = schema.create([
 check(fixture !== schema, 'create returns a new instance');
 check(Object.isFrozen(fixture) && Object.isFrozen(fixture.entries), 'the fixture instance and its entries are frozen');
 check(fixture.keys().includes(FIXTURE_KEY), 'the fixture schema lists the fixture key');
-check(fixture.keys().length === 37, 'the fixture schema has 37 keys');
+check(fixture.keys().length === 35, 'the fixture schema has 35 keys');
 check(!schema.keys().includes(FIXTURE_KEY) && schema.get(FIXTURE_KEY) === null, 'the production schema does not see the fixture key');
-check(schema.keys().length === 36, 'the production schema still has 36 keys');
+check(schema.keys().length === 34, 'the production schema still has 34 keys');
 check(fixture.isWritable(FIXTURE_KEY) === true, 'the fixture key is writable');
 check(fixture.projectAll({}, {}).settings[FIXTURE_KEY] === false, 'the fixture key reads its default');
 check(fixture.projectAll({ [FIXTURE_KEY]: true }, {}).settings[FIXTURE_KEY] === true, 'the fixture key reads a stored value');
@@ -599,7 +598,7 @@ const BAD_ENTRIES = [
 for (const [label, entries] of BAD_ENTRIES) {
   check(throwsTypeError(() => schema.create(entries)), `create rejects ${label}`);
 }
-check(schema.keys().length === 36, 'rejected create calls leave the production schema untouched');
+check(schema.keys().length === 34, 'rejected create calls leave the production schema untouched');
 
 console.log('\n--- config.js scope safety ---');
 const topLevel = CONFIG_SOURCE.split('\n').filter((line) => /^(const|let|class|function|var) /.test(line));
@@ -645,7 +644,7 @@ try {
   swError = err;
 }
 check(swError === null, `config.js loads in an SW-like scope${swError ? ` (${swError.message})` : ''}`);
-check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 36, 'the SW scope exposes self.FsbSettingsSchema');
+check(vm.runInContext('self.FsbSettingsSchema.keys().length', swContext) === 34, 'the SW scope exposes self.FsbSettingsSchema');
 check(vm.runInContext('typeof FsbAgentCapRecommendation === "undefined" && typeof FsbDelegationProviders === "undefined"', swContext),
   'config.js does not need the SW-only globals at load');
 check(chromeCalls === 1, 'loading config.js makes only the Config cache listener chrome call');
@@ -1242,7 +1241,7 @@ runSection('planWrite: an enum unset value removes the key (fsbUiLocale auto)', 
   expectPlanOk(plan('fsbUiLocale', 'de', { fsbUiLocale: 'de' }),
     { key: 'fsbUiLocale', value: 'de', previous: 'de', patch: {}, changed: [] }, 're-stating the stored language is a no-op');
   const bad = expectPlanFail(plan('fsbUiLocale', 'fr', {}), 'SETTING_VALUE_INVALID', 'planWrite(fsbUiLocale, fr)');
-  check(endsWith(bad.error, ' Allowed: auto, en, es, de, ru, ja, ko, zh-CN, zh-TW.'), 'an unknown language lists the allowed values');
+  check(endsWith(bad.error, ' Allowed: auto, en, es, de, pt-BR, id, ru, ja, ko, zh-CN, zh-TW.'), 'an unknown language lists the allowed values');
   check(planSuccesses.filter((result) => Array.isArray(result.remove)).every((result) => result.key === 'fsbUiLocale'
     && result.remove.every((key) => key === 'fsbUiLocale')), 'only fsbUiLocale ever plans a removal, and only of itself');
 });
@@ -1294,7 +1293,6 @@ runSection('planWrite: value-free failures, Allowed clause included', () => {
     ['agentProviderId', RAW, {}, agentCtx],
     ['agentProviderId', RAW, {}, {}],
     ['apiKey', RAW, {}, {}],
-    ['captchaApiKey', RAW, {}, {}],
     ['customEndpoint', `https://${RAW}.example/`, {}, {}],
     ['enableSavedPayments', RAW, {}, {}],
     ['fsbMcpSessionRetentionDays', `9${RAW}`, {}, {}],
@@ -1580,8 +1578,6 @@ const WRITER_EXCLUSIONS = {
   fsbDiscoveryCache: 'model discovery results; writing it would let a client add model ids modelName then accepts',
   fsbUsageData: 'usage analytics the dashboard charts',
   fsbCurrentModel: 'usage analytics the dashboard charts',
-  fsbResearchData: 'site research results the Memory page shows',
-  fsbResearchIndex: 'site research results the Memory page shows',
   fsb_memories: 'saved memories and their index',
   fsb_memory_index: 'saved memories and their index',
   fsbInstallUuid: 'the anonymous install id',
@@ -1702,9 +1698,10 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const scan = scanStorageWriters(panelScriptEntries(CONTROL_PANEL_HTML));
   const report = coverageReport(scan);
   const writerFiles = new Set(scan.sites.map((site) => site.where.split(':')[0]));
-  // The Safari toolbar no longer stores panel or window state.
-  check(scan.sites.length === 33 && writerFiles.size === 12,
-    `the panel's scripts hold 33 storage writes in 12 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // The Safari toolbar no longer stores panel or window state. The panel and
+  // live pill share an immediate writer in utils/pill-position.js.
+  check(scan.sites.length === 33 && writerFiles.size === 13,
+    `the panel's scripts hold 33 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);
@@ -1723,10 +1720,12 @@ runSection('writer coverage: every control-panel storage write is a setting or a
 
   const saveKeys = extractSaveSettingsKeys(OPTIONS_SOURCE);
   check(Array.isArray(saveKeys), 'extractSaveSettingsKeys finds the saveSettings settings object');
-  // 31 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
+  // 28 keys: enableLogin and enableSavedPayments are saved by ui/vault-page.js
   // as they change, so a Save cannot undo one the vault turned on meanwhile;
-  // session playback added fsbPageRecordingEnabled.
-  check((saveKeys || []).length === 31, `saveSettings writes 31 keys (got ${(saveKeys || []).length})`);
+  // session playback added fsbPageRecordingEnabled; autoRefineSiteMaps went
+  // with the site crawler, and captchaSolverEnabled and captchaApiKey with the
+  // 2Captcha solver.
+  check((saveKeys || []).length === 28, `saveSettings writes 28 keys (got ${(saveKeys || []).length})`);
   check(!(saveKeys || []).includes('enableLogin') && !(saveKeys || []).includes('enableSavedPayments'),
     'saveSettings leaves the Vault page switches to ui/vault-page.js');
   check(new Set(saveKeys || []).size === (saveKeys || []).length, 'saveSettings lists each key once');
@@ -2002,6 +2001,56 @@ async function runAsyncChecks() {
   } catch (err) {
     check(false, `PROVIDER_API_KEY parity threw: ${err && err.message}`);
   }
+
+  // The optional 2Captcha solver left in v0.9.99. Its two settings are gone
+  // from the schema, the Control Panel and the defaults, and an install or
+  // update deletes what an earlier version saved.
+  console.log('\n--- the 2Captcha solver stays removed ---');
+  const read = (rel) => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+  for (const key of ['captchaSolverEnabled', 'captchaApiKey']) {
+    check(schema.get(key) === null, `${key} is not a schema key`);
+    check(!(key in config.defaults), `${key} is not a Config default`);
+  }
+  for (const rel of ['extension/ui/control_panel.html', 'extension/ui/options.js', 'extension/content/actions.js',
+    'extension/content/messaging.js', 'extension/config/init-config.js', 'extension/config/secure-config.js',
+    'extension/ai/cli-parser.js', 'extension/_locales/en/messages.json']) {
+    check(!/2captcha|solveCaptcha|captchaApiKey|captchaSolver/i.test(read(rel)), `${rel} has no 2Captcha solver left`);
+  }
+  const background = read('extension/background.js');
+  check(!/https:\/\/2captcha\.com|handleSolveCaptcha|TWOCAPTCHA_ERRORS|'solveCaptcha'/.test(background),
+    'background.js no longer relays CAPTCHAs to 2captcha.com');
+  const purgeStart = background.indexOf('const RETIRED_CAPTCHA_STORAGE_KEYS');
+  const purgeEnd = purgeStart === -1 ? -1 : background.indexOf('\n}\n', purgeStart);
+  check(purgeStart !== -1 && purgeEnd !== -1, 'background.js defines the 2Captcha settings cleanup');
+  if (purgeStart !== -1 && purgeEnd !== -1) {
+    const purge = background.slice(purgeStart, purgeEnd + 3);
+    const runPurge = async (removeThrows) => {
+      const removed = [];
+      const warnings = [];
+      const ctx = {
+        chrome: { storage: { local: { remove: async (keys) => {
+          if (removeThrows) throw new Error('storage unavailable');
+          removed.push(...keys);
+        } } } },
+        console: { warn: (...args) => warnings.push(args.join(' ')) },
+      };
+      vm.createContext(ctx);
+      vm.runInContext(purge + '\nthis.__purge = clearRetiredCaptchaSettings;', ctx);
+      await ctx.__purge();
+      return { removed, warnings };
+    };
+    const ok = await runPurge(false);
+    check(ok.removed.join() === 'captchaSolverEnabled,captchaApiKey' && ok.warnings.length === 0,
+      'the cleanup removes the saved 2Captcha key and the solver switch');
+    const broken = await runPurge(true);
+    check(broken.warnings.length === 1, 'a storage failure during the cleanup is logged, not thrown');
+  }
+  const listenerStart = background.indexOf('chrome.runtime.onInstalled.addListener(async (details) => {');
+  const listener = listenerStart === -1 ? '' : background.slice(listenerStart, background.indexOf('\n});', listenerStart));
+  const siteMapAt = listener.indexOf('await clearRetiredSiteMapData();');
+  check((background.match(/await clearRetiredCaptchaSettings\(\);/g) || []).length === 1
+      && siteMapAt !== -1 && listener.indexOf('await clearRetiredCaptchaSettings();') > siteMapAt,
+    'onInstalled clears the 2Captcha settings on every install and update, after the site-map cleanup');
 }
 
 runAsyncChecks().then(() => {

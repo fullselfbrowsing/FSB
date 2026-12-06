@@ -15,12 +15,12 @@ The overlays are what FSB draws on web pages it does not own. One content script
 | Trigger badge | `TriggerBadge` | `triggerPulseStart`, `triggerPulseStop` |
 | Action glow | `ActionGlowOverlay` | `executeAction` (box or text), `triggerPulseStart` (pulse) |
 | Element inspector | `ElementInspector` | Ctrl+Shift+E, or `toggleInspectionMode` |
-| Crawl card | `CrawlProgressOverlay` | `showCrawlOverlay` from `SiteExplorer.collectPageData` in [`site-explorer.js`](../../extension/utils/site-explorer.js) |
 
 - **Hosting.** Every host but the highlight resets with `all: initial`. `promoteToTopLayer` sets `popover="manual"` and calls `showPopover()`. Without the Popover API, or if it throws, the host is appended to `<html>` at `z-index: 2147483647`. See [decision 0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md).
 - **Re-stacking.** `show()` on the pill, the replay player and the glow runs `hidePopover()` then `showPopover()`, so they land above popovers the page opened since. The top layer has no z-index, so the host promoted last paints on top. The glow and the target highlight call `raiseStatusChrome()` after they promote, so the pill and the replay player stay above them.
 - **What raises them.** Action tools carry `visual_reason` and `client` (`VISUAL_SESSION_FIELDS` in [`tool-definitions.js`](../../extension/ai/tool-definitions.js)). The first such call starts an implicit visual session, and `is_final: true` ends it. Read-only tools such as `read_page` carry neither field, so they never raise or extend one (`_recordVisualSessionTickIfPresent` in [`mcp-bridge-client.js`](../../extension/ws/mcp-bridge-client.js)).
 - **Cleanup.** The `beforeunload` listener destroys every overlay but the trigger badge. A `pagehide` that is not entering the back-forward cache destroys the action glow and the replay player.
+- **Recording.** Session recordings keep the pill, both glows, the trigger badge and the replay player, though the page capture leaves out everything on `<html>`. [`page-recorder.js`](../../extension/content/page-recorder.js) serializes each host by its `data-fsb-overlay-role` into the overlay events, with quoted text blanked. The player draws them back in its mirror ([`recording-player-overlays.js`](../../extension/ui/recording-player-overlays.js)), and its "Show FSB overlays" switch hides them. The vault pill and the inspector are never recorded ([decision 0027](../decisions/0027-session-recordings-show-overlays.md)).
 
 ## Palette and tokens
 
@@ -35,9 +35,8 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 | Replay player | `--fsb-ov-replay-*` | `rgba(8, 8, 8, 0.94)`, `#ff9f2e`, hover `#ffb45c`, fill `#ff8c00` |
 | Trigger badge | `--fsb-ov-badge-*` | `rgba(20, 16, 12, 0.88)`, text `#fff5e6`, orange dot |
 | Action glow | `--fsb-ov-target-border`, `--fsb-ov-target-fill` | `2.5px solid rgba(255, 140, 0, 0.8)`, orange at 4% |
-| Crawl card | `--fsb-ov-crawl*` | `#38bdf8`, fill `#0ea5e9` to `#38bdf8`, slate `rgba(15, 23, 42, 0.92)`: blue because crawling does not act on the page |
 
-- **Untokened.** The highlight (`HighlightManager.show`: `#FF8C00` outline, `rgba(255, 140, 0, 0.8)` glow) and the inspector (`#FF8C00` pill and header, white `#fff` panel, `#333` text) have no tokens. Each pill state sets its own accent and ring on `.pl-host` (`--c1`, `--ring`; see States); only the thinking and blocked accents have tokens. The crawl ring `rgba(56, 189, 248, 0.3)` is a literal too.
+- **Untokened.** The highlight (`HighlightManager.show`: `#FF8C00` outline, `rgba(255, 140, 0, 0.8)` glow) and the inspector (`#FF8C00` pill and header, white `#fff` panel, `#333` text) have no tokens. Each pill state sets its own accent and ring on `.pl-host` (`--c1`, `--ring`; see States); only the thinking and blocked accents have tokens.
 - **Type.** The system stack (`-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`) everywhere but the pill. The pill's status line is `500 12.5px system-ui` (`PILL_STATUS_FONT`); its agent name, timer, count and third row use `PILL_MONO`, the platform stack of [0012](../decisions/0012-platform-mono-for-technical-text.md), which draws Monaco on macOS. A shadow root ignores `@font-face`, so the pill uses only fonts the system has, and its wordmark is drawn as outlines (`PILL_WORDMARK_SVG`).
 
 ## Anatomy
@@ -45,15 +44,14 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 | Overlay | Host | Where and size | Shadow root | Pointer events |
 |---|---|---|---|---|
 | Highlight | none; inline `!important` styles on the element | 3px solid outline, three-layer glow, `z-index: 2147483646`, `position: relative` if static | none | the element's own |
-| Status pill | `#fsb-progress-host` | fixed 16px from top and right; `.pl-host` grows from its top-right corner, at most 248px wide (`PILL_MAX_W`) | open | host and pill none; only `.pl-stop` takes clicks |
+| Status pill | `#fsb-progress-host` | at the saved edge position with a 16px minimum inset, up to 248px wide (`PILL_MAX_W`) | open | drag the pill body, click Stop |
 | Replay player | `#fsb-replay-player-host` | bottom centre at `max(16px, env(safe-area-inset-bottom))`, `min(560px, calc(100vw - 32px))` | open | `.fsb-replay-shell` takes clicks; none while collapsed or fading |
 | Viewport glow | `#fsb-viewport-glow-host` | full viewport; four 6.5px edge bars over an inset ambient glow | closed | none |
 | Trigger badge | `#fsb-trigger-badge-host` | `.badge-root` pill 14px from bottom and right | closed | none |
 | Action glow | `#fsb-action-glow-host` | full-viewport host; `.box-overlay` or `.text-highlight` rects over the target | closed | none |
 | Inspector | `#fsb-inspector-overlay`, `#fsb-inspector-panel`, `#fsb-inspector-indicator` | dashed hover box; panel 20px from bottom and right, 350px wide, up to 400px tall; pill 10px from the top, centred | panel only, open | hover box and pill none; the panel takes clicks |
-| Crawl card | `#fsb-crawl-progress-host` | fixed 16px from bottom and right, 280px wide | open | `.fsb-crawl-overlay` takes clicks |
 
-`markOverlayElement` gives every host but the replay player `data-fsb-overlay="true"`, `aria-hidden="true"` and a `data-fsb-overlay-role`.
+`markOverlayElement` identifies FSB hosts by role. The status pill and replay player expose their controls to assistive technology.
 
 - **Status pill** (`.pl-body`): black, radius 18 at every size, and a 1px ring in the state colour drawn by its shadow, `0 8px 32px` black at 40%. Widths and heights are set in px so they ease.
   - **Top row,** 36px: the wordmark (Poppins F at 200 and S at 900 at 17px, white, the B a drawn path, 32px wide and 12 from the left); a 1×14 divider in white at 16% with 10px each side; the agent name (9.6px mono, 0.16em, capitals, `#94a3b8`, never cut); a check mark when done; the timer (10.5px mono, `M:SS`, 14 from the right); and a 36px round Stop. The divider and the name are left out for FSB's own autopilot (`.anon`).
@@ -67,7 +65,6 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
   - Text mode: links up to 72px tall and `min(80vw, 560px)` wide, and inline text up to 56px tall and `min(75vw, 520px)` wide. Each line rect is padded 4px left and right and 2px top and bottom, radius 6px.
   - Box mode otherwise. Padding is 4 for `INPUT`, `TEXTAREA` and `SELECT`, 6×4 for elements 40px tall or less, 6 otherwise. The radius is the element's top-left radius plus 4, kept between 6 and 18 (8 or 10 when it cannot be read).
 - **Inspector panel.** An orange header with the tag and id, then "Selectors FSB Would Try" (`FSB.generateSelectors`), "Attributes", "Interactability" (OK or FAIL for visible, enabled, in viewport, pointer events), "Position" and "Text Content".
-- **Crawl card.** An 18px logo and "FSB Crawling" in `#38bdf8`, the domain, "N / M pages" with a percent tag, a 4px bar, the current path in 10px type.
 
 ## States
 
@@ -102,21 +99,20 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 - **Replay player:** `playing` (controls collapse after 3s idle; hover, focus and scrubbing hold them), `paused` (play shown, controls stay), `decision` (play, scrub and speed disabled), then terminal `completed`, `stopped` or `failed` (disabled, hold, fade, destroy). Speeds cycle through `REPLAY_PLAYER_SPEEDS`, ½× to 8×, default 2×. Seeking is forward only: a backward drag snaps back.
 - **Trigger badge:** "N watching · M fired" while either count is above 0; the fired part hides at 0.
 - **Inspector:** on, the hover box follows `elementFromPoint` and page clicks are captured and cancelled; a click opens the panel; close hides it.
-- **Crawl card:** rebuilt by `showCrawlOverlay` after each page load. `updateCrawlOverlay` updates only a card that exists; `hideCrawlOverlay` removes it.
 
 ## Motion
 
 | Overlay | Timing |
 |---|---|
 | Pill text | a change waits at least 400ms (`PROGRESS_TEXT_DEBOUNCE_MS`) and every line stays at least 1200ms (`MIN_DISPLAY_DURATION_MS`). The first write and `final` skip both. A generic thinking label is held back for the first 1000ms. A new line scales in from 110% and unblurs from 4px over 0.42s, `cubic-bezier(0.16, 1, 0.3, 1)` (`plInA`, `plInB`); the old one shrinks to 90% and blurs out over 0.3s (`plOutA`, `plOutB`) |
-| Pill shape | the host pops in over 0.4s, `cubic-bezier(0.3, 1.5, 0.5, 1)`, from 30% scale, 16px up and a 6px blur (`plPop`), as the seed. The top line opens at 240ms and the status at 560ms (`PILL_SPAWN_BEATS`). Growing eases width and height over 0.52s, `cubic-bezier(0.5, 0, 0.15, 1.22)`; shrinking takes 0.42s after 0.08s, `cubic-bezier(0.5, 0, 0.2, 1)`. Content leaves before a shape shrinks and arrives after it starts to grow |
-| Pill end | done holds 3000ms (`PILL_FINAL_HOLD_MS`). The exit runs the spawn backwards: the status folds, the pill draws back to the seed at 300ms, lifts away at 760ms and is removed at 1080ms (`PILL_EXIT_BEATS`). A new call during the exit morphs it back |
+| Pill shape | the host pops in over 0.4s, `cubic-bezier(0.3, 1.5, 0.5, 1)`, from 30% scale, 16px toward the docked edge and a 6px blur (`plPop`), as the seed. The top line opens at 240ms and the status at 560ms (`PILL_SPAWN_BEATS`). Growing eases width and height over 0.52s, `cubic-bezier(0.5, 0, 0.15, 1.22)`; shrinking takes 0.42s after 0.08s, `cubic-bezier(0.5, 0, 0.2, 1)`. Content leaves before a shape shrinks and arrives after it starts to grow |
+| Pill end | done holds 3000ms (`PILL_FINAL_HOLD_MS`). The exit runs the spawn backwards: the status folds, the pill draws back to the seed at 300ms, exits toward its edge at 760ms and is removed at 1080ms (`PILL_EXIT_BEATS`). A new call during the exit morphs it back |
 | Pill and icon | the toolbar icon's four motions play on one clock (`PILL_FORMS`): sweep 1.2s, orbit 4s, ring 1.6s, breathe 2.4s. The service worker picks one: breathe, then ring, then orbit or sweep |
 | Viewport glow | fades in over 0.6s (`vgIn`) and out over 0.5s (`VIEWPORT_GLOW_FADE_OUT_MS`). One requestAnimationFrame bead, 12% of the perimeter with a 2% fade at each end, at even speed on every edge; a state change keeps the bead in place; ambient and filter ease over 0.5s |
 | Action glow | `fsbActionGlow` 1.5s pulse with `fsbGlowAppear` 0.3s (scale 1 to 1.03 and back); `fsbTextGlow` 1.3s; `fsb-trigger-pulse` 2.4s (opacity 0.55 to 0.92, scale 1.025); fades 0.25s box, 0.18s text; `hide()` removes it after 250ms |
 | Replay | controls hide after 3000ms (`REPLAY_PLAYER_HIDE_DELAY_MS`), sliding 6px over 0.18s; a finished replay holds 3000ms and fades 200ms (`REPLAY_PLAYER_FADE_MS`) before `destroy()` |
 | Trigger badge | 220ms fade with a 4px rise; the dot breathes over 2.4s; removed 250ms after both counts reach 0 |
-| Crawl, highlight | crawl bar width 0.3s, fade 0.2s; highlight box-shadow 0.15s, held 500ms by default and 2000ms through the handler |
+| Highlight | box-shadow 0.15s, held 500ms by default and 2000ms through the handler |
 
 **Silence.** In the page, 60s without `sessionStatus` turns the pill to waiting (`FSB._overlayWatchdogTimer` in `messaging.js`), and 120s after that every overlay is removed (`FSB._overlayOrphanTimer`): 180s after the last status. In the worker, `planMcpVisualSessionReplay` in [`mcp-visual-session.js`](../../extension/utils/mcp-visual-session.js) replays a stored session as "Waiting for MCP client" once it is idle over 60s (`MCP_VISUAL_SESSION_DEGRADE_AFTER_MS`) and clears it after 120s (`MCP_VISUAL_SESSION_ORPHAN_CLEAR_AFTER_MS`). An MCP visual session also ends 60s after its last action (`MCP_VISUAL_LIFECYCLE_DEATH_MS` in [`mcp-visual-session-lifecycle.js`](../../extension/utils/mcp-visual-session-lifecycle.js)).
 
@@ -126,11 +122,11 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 - **Badge:** an 80ms opacity change only; the dot rests at 0.85.
 - **Action glow:** no transitions or loops; the trigger pulse holds a still border.
 - **Viewport glow:** its fade and transitions stop, but the bead keeps travelling (Known issues).
-- **Not handled:** the crawl card and the highlight.
+- **Not handled:** the highlight.
 
 ## Copy and i18n
 
-- **Helper.** Every string goes through `ov(key, english, subs)`, which asks `fsbUiLocale.text` and falls back to the English with `$NAME$` substitution. Keys live in the eight catalogs under `extension/_locales/` ([English](../../extension/_locales/en/messages.json)).
+- **Helper.** Every string goes through `ov(key, english, subs)`, which asks `fsbUiLocale.text` and falls back to the English with `$NAME$` substitution. Keys live in the ten catalogs under `extension/_locales/` ([English](../../extension/_locales/en/messages.json)).
 - **Labels from the worker.** `OVERLAY_LABELS` translates only exact English labels ("Acting…" keeps its ellipsis). Task titles, model summaries and AI status text show as sent.
 - **Language change.** `writeLabel` and `writeKeyed` remember each source string; `refreshOwnedChrome` redraws them on `fsbUiLocale.onChange` and sets `lang` on the root.
 
@@ -140,14 +136,13 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 | Badge | "$COUNT$ watching", "$COUNT$ fired" | `entry_watching`, `entry_fired` |
 | Replay | "Replay controls", "Pause replay", "Play replay", "Replay position, forward seek only", "Replay speed $SPEED$. Activate to change to $NEXT$" | `entry_replay_*`, `entry_pause_replay`, `entry_play_replay` |
 | Inspector | "FSB Inspector Mode (Ctrl+Shift+E to exit)", "Click an element to inspect", "Selectors FSB Would Try" | `entry_inspector`, `entry_inspect`, `entry_selectors` |
-| Crawl | "FSB Crawling", "Crawling $DOMAIN$", "$COLLECTED$ / $MAX$ pages" | `entry_crawl_title`, `entry_crawling`, `entry_pages` |
 
 - **The gate.** [`verify-extension-copy.mjs`](../../scripts/verify-extension-copy.mjs) lists this file in `SCOPE`. A quoted string that starts with a capital or a `$PLACEHOLDER$` and has three or more words must be an English catalog message (`isProse`). Text in markup built in JS must go through `ov()`. Identifiers must not read as sentences: name fonts and keyframes in kebab-case (`fsb-trigger-badge-dot`). See the [voice and copy foundation](../foundations/voice-and-copy.md).
 
 ## Accessibility
 
-- **Click-through.** The pill and its host ignore pointer events, so a click the agent sends to that corner still reaches the page; Stop is the only target. Hover is found by comparing the pointer with the pill's rectangle (`_trackPointer`). The glows and the badge never take pointer events. The replay shell, the inspector panel and the crawl card do.
-- **Hidden from assistive tech.** Every host but the replay player is `aria-hidden="true"` (`markOverlayElement`).
+- **Placement.** Drag the pill body 6px to start moving it. The outline marks the nearest slot. Release to save or press Escape to cancel. The six radio controls in the control panel give keyboard and single-click access to the same positions. The page receives automated pointer gestures beneath the pill. [Pill placement](../decisions/0030-pill-placement.md)
+- **Assistive technology.** The status pill exposes Stop and the replay player exposes its playback controls. Decorative overlays are hidden.
 - **Replay player.** `role="group"` named "Replay controls", native buttons, a named range input, a speed button whose name gives the next speed. Toggle and speed show a focus-visible border, the scrubber thumb appears on focus, and focus holds the controls open.
 - **Keyboard.** Ctrl+Shift+E toggles the inspector (the `keydown` listener checks `e.key === 'E'`). The replay controls work by keyboard.
 - **Not colour alone.** Every state also changes text or shape: the status line, "Done" and its check mark, the third row, the note.
@@ -166,6 +161,7 @@ Several pins match exact source text, comments included.
 - [`test-overlay-state.js`](../../tests/test-overlay-state.js): `buildOverlayState` and stale-message handling. [`badge-agent-id.test.js`](../../tests/badge-agent-id.test.js), in no npm script: the short agent id in `.pl-who`.
 - [`extension-ui-locale.test.js`](../../tests/extension-ui-locale.test.js): `ui-locale.js` loads right before `visual-feedback.js`; `overlayLabel` and the redraw. [`trigger-lifecycle.test.js`](../../tests/trigger-lifecycle.test.js) (case U.2) and [`extension-content-script-files-completeness.test.js`](../../tests/extension-content-script-files-completeness.test.js): load order and injection lists.
 - [`mcp-visual-session-contract.test.js`](../../tests/mcp-visual-session-contract.test.js), [`mcp-visual-tick-lifecycle.test.js`](../../tests/mcp-visual-tick-lifecycle.test.js): the 60s session death.
+- [`page-recorder-content.test.js`](../../tests/page-recorder-content.test.js): the recorder reads the host roles, the motion classes (`bar`, `pl-bead`, `pl-cap`, `pl-ping`, `pl-mark`, `pl-fill`), `pl-time`, `fsb-replay-scrubber` and the pill's `_startTime` and `_frozen`, so renaming one fails there. [`page-recorder-wiring.test.js`](../../tests/page-recorder-wiring.test.js): the vault pill has no role and is never recorded.
 - Gates: `checkOverlayTokens`; [`check-style-literals.mjs`](../../scripts/check-style-literals.mjs) `SCRIPT_FILES`, which holds the file's colour, z-index and font-stack counts to the baseline; the copy gate.
 
 ## Known issues
@@ -173,19 +169,20 @@ Several pins match exact source text, comments included.
 1. **No tokens for the highlight and the inspector.** Their colours sit in inline styles, or in a quoted stylesheet string that `extractOverlayCss` does not read.
 2. **Every overlay colour is a literal.** `overlay.css` only catalogues them, and the style-literal ratchet holds their count.
 3. **The highlight has no caller.** Nothing sends `highlightElement`; only `hide()` calls remain. When used, it rewrites the element's inline `outline`, `box-shadow`, `z-index` and `position`.
-4. **Reduced motion is partly ignored.** The viewport glow's bead keeps travelling, though its fade and transitions stop; the crawl card and the highlight ignore the setting. The only off switch for the glow is Animated Action Highlights, and MCP manual actions light it regardless.
+4. **Reduced motion is partly ignored.** The viewport glow's bead keeps travelling, though its fade and transitions stop; the highlight ignores the setting. The only off switch for the glow is Animated Action Highlights, and MCP manual actions light it regardless.
 5. **The pill overshoots.** The spawn pop (`cubic-bezier(0.3, 1.5, 0.5, 1)` from 30% scale), the grow curve (`1.22`) and the status line's scale-in from 110% go against the no-bounce and no scale-in rules in the [motion foundation](../foundations/motion.md). They come from the PillMotion board, so they need a recorded exception or a change.
-6. **Focusable but hidden.** The pill's Stop can take keyboard focus inside an `aria-hidden` host. The inspector's close button, "x", has no name.
+6. **Inspector close button.** The inspector's close button, "x", has no name.
 7. **8× reads as 1×.** The player and `FSB_REPLAY_SPEEDS` in `background.js` allow 8×, but `buildReplayControl` in `overlay-state.js` accepts 0.5, 1, 2 and 4 and falls back to 1, so the next status redraws 8× as 1×.
 8. **Two pause glyphs.** `create()` writes `&#10074;&#10074;`; `update()` writes U+2161.
 9. **English left over.** "Waiting for next automation update" and "Reconnecting to the active page" come from `messaging.js`, outside the gate and `OVERLAY_LABELS`, and show in the pill's status line. The inspector's "OK", "FAIL", "[unique]" and "x" have no keys.
-10. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the eight catalogs, but no script reads them.
+10. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the ten catalogs, but no script reads them.
 11. **Silence differs by layer.** The page removes the pill 180s after the last status, while the worker's replay plan clears a stored session after 120s. The pill boards say 120s. No test pins the page watchdog.
+12. **Recordings play frame-painted motion at rest.** The viewport glow's bead and the pill's sweep, orbit, ring and breathe are painted on every animation frame, so a recording leaves them out. CSS animations and transitions replay. The replay player's clock is recorded at most once a second.
 
 ## Sources
 
-- Code: [`visual-feedback.js`](../../extension/content/visual-feedback.js) (`ProgressOverlay` and the `PILL_*` constants), [`messaging.js`](../../extension/content/messaging.js), [`overlay-state.js`](../../extension/utils/overlay-state.js), [`action-icon.js`](../../extension/utils/action-icon.js), [`mcp-visual-session.js`](../../extension/utils/mcp-visual-session.js), [`mcp-visual-session-lifecycle.js`](../../extension/utils/mcp-visual-session-lifecycle.js), [`site-explorer.js`](../../extension/utils/site-explorer.js), [`tool-definitions.js`](../../extension/ai/tool-definitions.js), [`mcp-bridge-client.js`](../../extension/ws/mcp-bridge-client.js).
+- Code: [`visual-feedback.js`](../../extension/content/visual-feedback.js) (`ProgressOverlay` and the `PILL_*` constants), [`messaging.js`](../../extension/content/messaging.js), [`overlay-state.js`](../../extension/utils/overlay-state.js), [`action-icon.js`](../../extension/utils/action-icon.js), [`mcp-visual-session.js`](../../extension/utils/mcp-visual-session.js), [`mcp-visual-session-lifecycle.js`](../../extension/utils/mcp-visual-session-lifecycle.js), [`tool-definitions.js`](../../extension/ai/tool-definitions.js), [`mcp-bridge-client.js`](../../extension/ws/mcp-bridge-client.js).
 - Tokens and gates: [`overlay.css`](../tokens/overlay.css), [`verify-design-system.mjs`](../../scripts/verify-design-system.mjs), [`check-style-literals.mjs`](../../scripts/check-style-literals.mjs), [`verify-extension-copy.mjs`](../../scripts/verify-extension-copy.mjs).
 - The pill came in PR #173, commits `c51e39486` ("replace the progress card with the compact status pill") and `20b65e0d4`.
-- The "FSB overlays" design canvas ([sources.md](../sources.md)): Lifecycle, Progress, Glow, Target, Replay, Trigger, Inspector and Crawl, and the Redesign A boards PillSpec, PillMotion and PillRules that the pill follows. The "Redesign B" (Horizon) board is superseded. The live board's 1.5s actions and 2.4s capability calls are illustrative.
-- Decisions: [0003](../decisions/0003-overlay-accent-ff8c00.md), [0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md), [0008](../decisions/0008-status-pill-replaces-progress-card.md).
+- The "FSB overlays" design canvas ([sources.md](../sources.md)): Lifecycle, Progress, Glow, Target, Replay, Trigger, Inspector and Crawl (the crawl card was removed in v0.9.99 with the site crawler), and the Redesign A boards PillSpec, PillMotion and PillRules that the pill follows. The "Redesign B" (Horizon) board is superseded. The live board's 1.5s actions and 2.4s capability calls are illustrative.
+- Decisions: [0003](../decisions/0003-overlay-accent-ff8c00.md), [0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md), [0008](../decisions/0008-status-pill-replaces-progress-card.md), [0027](../decisions/0027-session-recordings-show-overlays.md).

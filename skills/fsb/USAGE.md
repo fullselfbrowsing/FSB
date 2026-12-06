@@ -6,17 +6,13 @@ provide the connection.
 
 ## Install the skill
 
-For Claude Code, install the plugin and reload Claude Code:
+For Claude Code on the browser's machine, run:
 
 ```sh
-claude plugin install fsb --marketplace fullselfbrowsing/FSB
+npx -y fsb-mcp-server@latest install --claude-code
 ```
 
-The plugin includes the skill and starts the browser tools. On the browser's machine,
-`npx -y fsb-mcp-server@latest install --claude-code` installs the same bundle and
-sets up the native helper. Either command is sufficient. Use `/mcp` to check the
-connection. The marketplace command requires the release named in the plugin's
-`.mcp.json` to be available on npm.
+Reload Claude Code and check `/mcp` for the browser tools. The release that bundles the skill also installs it through this command. Or install the Full Self Browsing plugin, which carries this skill and a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Keep one of the two. [Release compatibility](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md)
 
 For other skill installations:
 
@@ -39,6 +35,8 @@ offers FSB tools. Cloud clients need a connector that can reach the server.
 
 ## Try it
 
-- "Use FSB to read the main heading on example.org in a new tab."
+[First-task walkthrough](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/README.md#try-your-first-task).
+
+- "Open FSB's About page in a new tab. Find the demo trailer and give me its title and YouTube link."
 - "In my work browser profile, open the invoice list and tell me the latest invoice date."
 - "Watch the availability field on this page and tell me when it changes."

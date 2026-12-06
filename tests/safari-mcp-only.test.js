@@ -81,17 +81,15 @@ test('the worker refuses local, delegated and MCP tasks before touching a tab or
 
 test('saved provider settings cannot start discovery, model calls or enrichment', async () => {
   const ctx = context();
-  for (const file of ['ai/model-discovery.js', 'ai/universal-provider.js', 'lib/memory/memory-extractor.js', 'lib/memory/sitemap-refiner.js']) {
+  for (const file of ['ai/model-discovery.js', 'ai/universal-provider.js', 'lib/memory/memory-extractor.js']) {
     evaluate(ctx, file);
   }
   const model = await ctx.FSBModelDiscovery.discoverModels('lmstudio', 'existing-key');
   assert.equal(model.ok, false);
   assert.throws(() => vm.runInContext('new UniversalProvider({modelProvider:"lmstudio"})', ctx), /capability_unavailable/);
-  const map = { pages: [{ url: 'https://example.org' }] };
-  assert.equal(await ctx.refineSiteMapWithAI(map, {}), map);
   const extracted = await vm.runInContext('new MemoryExtractor().extract({})', ctx);
   assert.equal(extracted.length, 0);
-  for (const key of ['modelName', 'customEndpoint', 'domOptimization', 'maxIterations', 'autoRefineSiteMaps', 'voiceInputEnabled']) {
+  for (const key of ['modelName', 'customEndpoint', 'domOptimization', 'maxIterations', 'voiceInputEnabled']) {
     assert.equal(ctx.FsbPlatform.isUnavailableSetting(key), true, key);
   }
   for (const key of ['enableLogin', 'fsbMcpSessionRecordingEnabled', 'fsbAgentCap', 'fsbTriggerCap', 'elementCacheSize']) {
@@ -112,26 +110,6 @@ test('MCP lists disabled settings as read-only and refuses a write to them', asy
   });
   assert.equal(reply.errorCode, 'SETTING_UNSUPPORTED');
   assert.equal(saved.maxIterations, 123);
-});
-
-test('site exploration still saves the local site map with AI enrichment disabled', async () => {
-  const chrome = { storage: { local: { get: (_, cb) => cb({ autoRefineSiteMaps: true }) } },
-    runtime: { sendMessage: async () => {} } };
-  const ctx = context(chrome);
-  evaluate(ctx, 'utils/site-explorer.js');
-  const saved = [];
-  ctx.convertToSiteMap = research => ({ pages: research.pages });
-  ctx.createSiteMapMemory = (domain, pattern) => ({ domain, pattern });
-  ctx.memoryStorage = { add: async memory => saved.push(memory) };
-  let providerCalls = 0;
-  ctx.refineSiteMapWithAI = () => { providerCalls++; };
-  await vm.runInContext(`const explorer = new SiteExplorer();
-    explorer.domain = 'example.org';
-    explorer.pagesCollected = ['https://example.org'];
-    explorer.autoConvertToMemory()`, ctx);
-  assert.equal(providerCalls, 0);
-  assert.equal(saved.length, 1);
-  assert.equal(saved[0].pattern.pages[0], 'https://example.org');
 });
 
 test('legacy card approval requires an armed response from the selected top-level Control Panel tab', async () => {

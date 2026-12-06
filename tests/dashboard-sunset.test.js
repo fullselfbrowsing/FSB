@@ -373,8 +373,9 @@ const optionsSource = read('extension/ui/options.js');
   if (!fnSource) {
     fail('options.js defines normalizeSectionId');
   } else {
-    // normalizeSectionId reads the module-level set of sections this browser
-    // does not offer (Safari drops api-config); the sandbox stands in for it.
+    // normalizeSectionId reads the module-level set of sections this build
+    // does not offer (MCP-only builds drop api-config); the sandbox stands in
+    // for it.
     check(optionsSource.includes('\nconst hiddenSections = new Set();\n'),
       'options.js keeps the hidden sections in a module-level Set');
     const sandbox = { hiddenSections: new Set() };
@@ -402,7 +403,7 @@ const optionsSource = read('extension/ui/options.js');
   const options = read('extension/ui/options.js');
   check(!options.includes('revealRetiredAgentsNote') && !options.includes('retired-agents'),
     'options.js has no scroll helper for the removed note');
-  const catalogs = ['de', 'en', 'es', 'ja', 'ko', 'ru', 'zh_CN', 'zh_TW'];
+  const catalogs = ['en', 'es', 'de', 'pt_BR', 'id', 'ru', 'ja', 'ko', 'zh_CN', 'zh_TW'];
   const noteKeys = ['panel_75d0625c55', 'panel_d17d0cfd98', 'panel_5a694f4532', 'panel_6e34781c2f',
     'panel_e76c360683', 'panel_1a58d9154d', 'panel_582ba53e9e'];
   const stale = [];
@@ -558,16 +559,18 @@ function listFiles(rel, extensions) {
 
 {
   const privacy = read(ANGULAR_SRC + '/app/pages/privacy/privacy-page.component.html');
-  const titleAt = privacy.indexOf('i18n="@@privacy.section.phantomStream.title"');
-  const retiredAt = privacy.indexOf('i18n="@@privacy.section.phantomStream.retired"');
-  const bodyAt = privacy.indexOf('i18n="@@privacy.section.phantomStream.body"');
-  check(retiredAt !== -1, 'the privacy page has the live-preview retirement paragraph');
-  check(titleAt !== -1 && titleAt < retiredAt && retiredAt < bodyAt,
-    'the retirement paragraph opens the Remote Dashboard section, before the old disclosures');
-  const retiredEnd = retiredAt === -1 ? -1 : privacy.indexOf('</p>', retiredAt);
-  const retired = retiredEnd === -1 ? '' : privacy.slice(retiredAt, retiredEnd);
-  check(/Retired after <span[^>]*>v0\.9\.95<\/span>/.test(retired),
-    'the retirement paragraph names v0.9.95 as the last version with the feature');
+  // The short current policy links to the dated account of the retired relay.
+  const archive = read(ANGULAR_SRC + '/app/pages/privacy/privacy-history-archive.component.html');
+  const notice = (privacy.match(/<p id="relay-non-persistence"[^>]*>([\s\S]*?)<\/p>/) || [])[1] || '';
+  check(/retired remote dashboard and its live-preview relay/.test(notice),
+    'the current policy identifies the remote dashboard and relay as retired');
+  check(notice.includes('href="privacy#november-30-remote-dashboard"') &&
+    archive.includes('id="november-30-remote-dashboard"'),
+    'the policy links directly to the archived remote dashboard disclosures');
+  const retirement = (archive.match(/<p i18n="@@privacy\.section\.phantomStream\.retired">([\s\S]*?)<\/p>/) || [])[1] || '';
+  check(/Retired after <span[^>]*>v0\.9\.95<\/span>/.test(retirement) &&
+    /keepalive pings/.test(retirement),
+    'the archive identifies the last supported version and the handling of older connections');
 }
 
 {
@@ -588,7 +591,7 @@ function listFiles(rel, extensions) {
   ];
   const catalogs = fs.readdirSync(path.join(ROOT, ANGULAR_SRC, 'locale'))
     .filter((name) => /^messages(\.[A-Za-z-]+)?\.xlf$/.test(name));
-  check(catalogs.length === 8, 'the showcase has its source catalog and 7 locale catalogs');
+  check(catalogs.length === 10, 'the showcase has its source catalog and 9 locale catalogs');
   for (const name of catalogs) {
     const xlf = read(ANGULAR_SRC + '/locale/' + name);
     const leftovers = removedIds.filter((id) => xlf.includes('trans-unit id="' + id + '"'));

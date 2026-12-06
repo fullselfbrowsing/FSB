@@ -15,6 +15,7 @@ Onboarding is the extension's first-run setup page. It helps the user choose bet
   - [`onboarding-depth.js`](../../extension/ui/onboarding-depth.js) is the depth engine, `FSBOnboardingDepth.create()`. It moves the planes by writing inline `translate`, `opacity`, `filter` and `visibility` on the elements onboarding.js renders.
   - [`onboarding.css`](../../extension/ui/onboarding.css) styles it.
   - [`model-discovery.js`](../../extension/ai/model-discovery.js) finds LM Studio models.
+- **MCP-only.** While the built-in AI is off (`FsbPlatform.caps.builtInAI === false`, [decision 0029](../decisions/0029-chrome-mcp-only-until-autopilot-returns.md)), `STEPS` is welcome, mcp, pin, done: no path choice and no BYOK track. Tool counts are dropped, and the done step opens the control panel with `chrome.runtime.openOptionsPage()` and says that the toolbar icon opens it. [`platform-adapter.js`](../../extension/utils/platform-adapter.js) loads first in onboarding.html.
 - **Steps.** `STEPS` lists seven planes: welcome, path, mcp, provider, apikey, pin, done. `route()` returns the steps for the chosen path: welcome, path, mcp, pin, done for MCP; welcome, path, provider, apikey, pin, done for BYOK. Before a path is chosen it holds a `setup` placeholder, which has no plane.
 - **Finish.** `finishOnboarding()` stores `fsbOnboardingCompleted`, `fsbOnboardingPath`, `fsbOnboardingSkipped` and `fsbOnboardingCompletedAt`. Reaching done by Continue or by the rail finishes; `#obWelcomeSkip` finishes as a skip.
 
@@ -43,7 +44,7 @@ Onboarding uses the site palette, not the product palette ([0002](../decisions/0
   - Poppins draws the wordmark's `.fsb-f` and `.fsb-s`, in the top bar and in the done plane's `.ob3-end-mark`.
   - `--font-mono`, the platform stack, sets every monospace label ([0012](../decisions/0012-platform-mono-for-technical-text.md)): `.ob-top-tag`, `.ob-ver`, `.ob-eyebrow`, `.version-tag`, `.ob-mcp-step .n`, `.mono`, the rail's `.fsb-depth-go`, the key and URL inputs (`.ob-input`), and the install commands and flags (`.install-cmd`, `.install-fan-flag`).
   - Body text uses the system stack.
-- **Icons.** onboarding.html links a vendored Font Awesome from `extension/assets/onboarding/fontawesome`, the same release the other pages fetch from cdnjs ([iconography.md](../foundations/iconography.md), [0005](../decisions/0005-font-awesome-icons-no-emoji.md)).
+- **Icons.** onboarding.html links the vendored Font Awesome in `extension/assets/vendor/fontawesome`, the copy every extension page loads ([iconography.md](../foundations/iconography.md), [0005](../decisions/0005-font-awesome-icons-no-emoji.md)).
 - **Client and provider marks.** Client and agent marks are CSS masks: `.install-glyph` with one of thirteen `.ob-lg-*` classes. Provider logos are `<img>` files from `assets/onboarding/providers`; LM Studio uses Font Awesome's `fa-cube`.
 
 ## Anatomy
@@ -209,7 +210,7 @@ The design checks hold it too.
 - **Ignores the theme setting.** `setupTheme()` follows the OS only. A user who picked Dark or Light in the control panel (`fsb-theme` in `localStorage`, `fsbThemePreference` in storage) still gets the OS theme here.
 - **Theme scope.** The theme attribute sits on `.ob`, not `<html>`, so `body` keeps the dark `--bg-body` in light theme.
 - **Site status colours.** Onboarding uses the site's success `#22c55e` and danger `#ef4444`, not the product's `#10b981` and `#dc2626`. The site palette was outside [0014](../decisions/0014-product-status-colours-one-per-role.md).
-- **Counts in copy.** `entry_feat_tools`, `entry_feat_guides`, `entry_feat_guides_sub`, `entry_mcp_2b` and the Tools row of `getSummary()` (`entry_sum_68`, whose key and English already disagree on the count) hard-code counts. [`mcp-version-parity.test.js`](../../tests/mcp-version-parity.test.js) holds the tool counts in onboarding.js's English to the built server. Nothing checks the eight catalogs, which are what the page shows, or the guide and category counts.
+- **Counts in copy.** `entry_feat_tools`, `entry_feat_guides`, `entry_feat_guides_sub`, `entry_mcp_2b` and the Tools row of `getSummary()` (`entry_sum_68`, whose key and English already disagree on the count) hard-code counts. [`mcp-version-parity.test.js`](../../tests/mcp-version-parity.test.js) holds the tool counts in onboarding.js's English to the built server. Nothing checks the ten catalogs, which are what the page shows, or the guide and category counts.
 - **English outside the catalog.**
   - `discoverLmStudioModels()` builds `'Loaded model: '` and `' chat models found — choose one'`.
   - `getSummary()` writes `'Local endpoint'`.

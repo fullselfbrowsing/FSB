@@ -1,0 +1,75 @@
+<main class="ba-page">
+  <article class="ba-article">
+    <header class="ba-hero">
+      <p class="ba-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@shell.footer.col.blog.title">Blog</span></a></p>
+      <div class="ba-cover" aria-hidden="true">
+        <app-brand-mark [brand]="'fsb'" />
+        <i [class]="article.post.icon"></i>
+      </div>
+      <p class="ba-kicker">{{ article.kicker }}</p>
+      <h1>{{ article.title }}</h1>
+      <p class="ba-dek">{{ article.dek }}</p>
+      <div class="ba-byline">
+        <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
+        <span class="mono" i18n="@@blog.grok.readTime">{{ view.readMinutes }} min read</span>
+        <a class="ba-source" [href]="article.post.primarySource" target="_blank" rel="noopener">
+          <span i18n="@@blog.article.source">Primary source</span>
+          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+      </div>
+    </header>
+
+    <div class="ba-body">
+      <aside class="ba-rail" aria-labelledby="ba-toc-title">
+        <p class="ba-rail-title" id="ba-toc-title" i18n="@@blog.grok.toc.title">On this page</p>
+        <ol class="ba-toc">
+          @for (section of article.sections; track section.id) {
+            <li><a [href]="article.nav.sectionHref(section.id)" (click)="article.nav.jump($event, section.id)"
+              [class.is-active]="article.nav.active() === section.id"
+              [attr.aria-current]="article.nav.active() === section.id ? 'location' : null">{{ section.label }}</a></li>
+          }
+        </ol>
+      </aside>
+
+      <div class="ba-main">
+        <section id="bww-shipped" class="ba-section ba-short" aria-labelledby="bww-shipped-title">
+          <h2 id="bww-shipped-title">{{ article.sections[0].label }}</h2>
+          <p i18n="@@blog.webwright.shipped.p1">Microsoft Research introduced Webwright in May 2026. A coding agent gets a terminal and a local workspace where it can write Playwright scripts, launch browser sessions, and inspect what happened. <a [href]="data.sources.primary" target="_blank" rel="noopener">Read the original research announcement.</a></p>
+          <p i18n="@@blog.webwright.shipped.p2">The project is now called <a [href]="data.sources.project" target="_blank" rel="noopener">CUAWright</a> and is <a [href]="data.sources.license" target="_blank" rel="noopener">MIT licensed</a>. For browser work, the scripts, screenshots, and logs stay in the local workspace. The browser itself can be discarded and restarted.</p>
+        </section>
+
+        <section id="bww-strength" class="ba-section" aria-labelledby="bww-strength-title">
+          <h2 id="bww-strength-title">{{ article.sections[1].label }}</h2>
+          <p i18n="@@blog.webwright.strength.p1">A script can express a sequence of steps, wait for the right page state, and handle a recurring branch in the workflow. After it works, the developer has something to rerun and debug. <a [href]="data.sources.primary" target="_blank" rel="noopener">See how the research team designed the loop.</a></p>
+          <p i18n="@@blog.webwright.strength.p2"><a [href]="data.sources.coverage" target="_blank" rel="noopener">AI Engineering’s coverage</a> cites FSB creator Lakshman Turlapati on what browser agents need. A single control layer can give the agent access to real sessions, the DOM, screenshots, logs, and a way to resume work.</p>
+        </section>
+
+        <section id="bww-compare" class="ba-section" aria-labelledby="bww-compare-title">
+          <h2 id="bww-compare-title">{{ article.sections[2].label }}</h2>
+          <p i18n="@@blog.webwright.compare.p1">With FSB, the MCP client runs the model and the browser extension runs in the Chrome profile you already use. Each agent gets its own scoped tabs in that profile, so the site can use your existing sign-ins. <a [href]="data.sources.fsb" target="_blank" rel="noopener">Read the FSB architecture and tab ownership docs.</a></p>
+          <figure class="ba-figure">
+            <figcaption id="bww-table" class="ba-fig-title" i18n="@@blog.webwright.compare.figure">What each browser setup keeps</figcaption>
+            <div class="ba-table-wrap" role="region" aria-labelledby="bww-table" tabindex="0">
+              <table class="ba-table ba-compare" aria-labelledby="bww-table">
+                <thead><tr><th [attr.scope]="'col'" i18n="@@blog.webwright.compare.dimension">Dimension</th><th [attr.scope]="'col'" [attr.translate]="'no'"> {{ 'CUAWright' }} </th><th [attr.scope]="'col'" [attr.translate]="'no'"> {{ 'FSB' }} </th></tr></thead>
+                <tbody>
+                  @for (row of comparison; track row.id) {
+                    <tr><th [attr.scope]="'row'">{{ row.label }}</th><td>{{ row.wright }}</td><td>{{ row.fsb }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </figure>
+        </section>
+
+        <section id="bww-use" class="ba-section" aria-labelledby="bww-use-title">
+          <h2 id="bww-use-title">{{ article.sections[3].label }}</h2>
+          <p i18n="@@blog.webwright.use.p1">Use CUAWright when you want a script you can rerun against a public site in a fresh session. A public catalog, report, or comparison that runs on a schedule is a good fit. <a [href]="data.sources.project" target="_blank" rel="noopener">Explore the CUAWright browser quick start.</a></p>
+          <p i18n="@@blog.webwright.use.p2">Use FSB for a task tied to your own session, such as summarizing an inbox, drafting a support reply, or checking a signed-in dashboard. <a routerLink="/blog/claude-code-real-chrome">Connect Claude Code to your Chrome profile.</a></p>
+        </section>
+
+        <p class="ba-endnote ba-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@blog.grok.backToBlog">All posts</span></a></p>
+      </div>
+    </div>
+  </article>
+</main>

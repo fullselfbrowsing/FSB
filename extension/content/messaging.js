@@ -14,7 +14,7 @@
     // sleeps for the caller's holdMs in-page, where the CDP original holds in
     // the service worker with no cap, so the default 10s would fail any hold
     // at or above that.
-    const longTimeoutTools = ['solveCaptcha', 'fillsheet', 'readsheet', 'sheetsSession', 'pointerClickAndHoldAt'];
+    const longTimeoutTools = ['fillsheet', 'readsheet', 'sheetsSession', 'pointerClickAndHoldAt'];
     const actionTimeout = longTimeoutTools.includes(tool) ? 120000 : 10000;
     let actionTimer;
     const timeout = new Promise((_, reject) => {
@@ -1182,11 +1182,6 @@
           }
           break;
 
-        case 'getExplorerData':
-          result = FSB.collectExplorerData();
-          sendResponse({ success: true, data: result });
-          break;
-
         default:
           logger.error('Unknown async action', { sessionId: FSB.sessionId, action: request.action });
           sendResponse({ success: false, error: `Unknown action: ${request.action}` });
@@ -1790,37 +1785,6 @@
 
       case 'getInspectionModeStatus':
         sendResponse({ active: FSB.elementInspector.isActive });
-        break;
-
-      // -- Crawl progress overlay handlers (in-page overlay for SiteExplorer) --
-      case 'showCrawlOverlay':
-        try {
-          FSB.crawlProgressOverlay.create();
-          FSB.crawlProgressOverlay.update(request);
-          sendResponse({ success: true });
-        } catch (e) {
-          sendResponse({ success: false, error: e.message });
-        }
-        break;
-
-      case 'updateCrawlOverlay':
-        try {
-          if (FSB.crawlProgressOverlay.host) {
-            FSB.crawlProgressOverlay.update(request);
-          }
-          sendResponse({ success: true });
-        } catch (e) {
-          sendResponse({ success: false, error: e.message });
-        }
-        break;
-
-      case 'hideCrawlOverlay':
-        try {
-          FSB.crawlProgressOverlay.destroy();
-          sendResponse({ success: true });
-        } catch (e) {
-          sendResponse({ success: false, error: e.message });
-        }
         break;
 
       // Handle heuristic fix requests from background.js (parallel debug fallback)

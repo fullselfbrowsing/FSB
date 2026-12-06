@@ -32,7 +32,6 @@
 		2AB6AD8C30383AD4003322C0 /* utils in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7830383AD4003322C0 /* utils */; };
 		2AB6AD8D30383AD4003322C0 /* shared in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7930383AD4003322C0 /* shared */; };
 		2AB6AD8E30383AD4003322C0 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7A30383AD4003322C0 /* README.md */; };
-		2AB6AD8F30383AD4003322C0 /* site-maps in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7B30383AD4003322C0 /* site-maps */; };
 		2AB6AD9030383AD4003322C0 /* ai in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7C30383AD4003322C0 /* ai */; };
 		2AB6AD9130383AD4003322C0 /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7D30383AD4003322C0 /* manifest.json */; };
 		2AB6AD9230383AD4003322C0 /* lib in Resources */ = {isa = PBXBuildFile; fileRef = 2AB6AD7E30383AD4003322C0 /* lib */; };
@@ -105,7 +104,6 @@
 		2AB6AD7830383AD4003322C0 /* utils */ = {isa = PBXFileReference; lastKnownFileType = folder; name = utils; path = Resources/utils; sourceTree = "<group>"; };
 		2AB6AD7930383AD4003322C0 /* shared */ = {isa = PBXFileReference; lastKnownFileType = folder; name = shared; path = Resources/shared; sourceTree = "<group>"; };
 		2AB6AD7A30383AD4003322C0 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; name = README.md; path = Resources/README.md; sourceTree = "<group>"; };
-		2AB6AD7B30383AD4003322C0 /* site-maps */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "site-maps"; path = "Resources/site-maps"; sourceTree = "<group>"; };
 		2AB6AD7C30383AD4003322C0 /* ai */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ai; path = Resources/ai; sourceTree = "<group>"; };
 		2AB6AD7D30383AD4003322C0 /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = manifest.json; path = Resources/manifest.json; sourceTree = "<group>"; };
 		2AB6AD7E30383AD4003322C0 /* lib */ = {isa = PBXFileReference; lastKnownFileType = folder; name = lib; path = Resources/lib; sourceTree = "<group>"; };
@@ -223,7 +221,6 @@
 				2AB6AD7830383AD4003322C0 /* utils */,
 				2AB6AD7930383AD4003322C0 /* shared */,
 				2AB6AD7A30383AD4003322C0 /* README.md */,
-				2AB6AD7B30383AD4003322C0 /* site-maps */,
 				2AB6AD7C30383AD4003322C0 /* ai */,
 				2AB6AD7D30383AD4003322C0 /* manifest.json */,
 				2AB6AD7E30383AD4003322C0 /* lib */,
@@ -340,7 +337,6 @@
 				2AB6AD8A30383AD4003322C0 /* _locales in Resources */,
 				2AB6AD8930383AD4003322C0 /* canvas-interceptor.js in Resources */,
 				2AB6AD8630383AD4003322C0 /* dist in Resources */,
-				2AB6AD8F30383AD4003322C0 /* site-maps in Resources */,
 				2AB6AD8730383AD4003322C0 /* config in Resources */,
 				2AB6AD8830383AD4003322C0 /* catalog in Resources */,
 				F17100000000000000000001 /* vault in Resources */,

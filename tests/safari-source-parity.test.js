@@ -160,11 +160,11 @@ const REQUIRED_REASON_APIS = {
     passAssertEqual(outBg.slice(idx + srcBg.length), '', 'no provider host starts after the worker');
 
     console.log('\n=== 6. Chrome pins are unaffected by the transform ===');
-    // Mirrors the Chrome pin after the vault and Dashboard changes in 0.9.99.
-    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 329,
-      'extension/background.js still has exactly 329 script-import mentions');
-    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 326,
-      'extension/background.js still has exactly 326 script-import call sites');
+    // Mirrors the Chrome pin in tests/lattice-provider-bridge-smoke.test.js.
+    passAssertEqual((srcBg.match(/importScripts/g) || []).length, 325,
+      'extension/background.js still has exactly 325 script-import mentions');
+    passAssertEqual((srcBg.match(/importScripts\(/g) || []).length, 322,
+      'extension/background.js still has exactly 322 script-import call sites');
 
     console.log('\n=== 7. adapter + native transport are INLINED, not script-imported ===');
     const adapter = fs.readFileSync(path.join(EXT, 'utils', 'platform-adapter.js'), 'utf8');

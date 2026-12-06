@@ -5,6 +5,9 @@
 // downstream module (analytics.js, telemetry collectors, MCP recorder)
 // can call globalThis.fsbInstallIdentity.* synchronously at boot.
 importScripts('utils/install-identity.js');
+// Browser capabilities (FsbPlatform). While caps.builtInAI is false, Chrome
+// runs MCP-only: no side panel, popup chat or built-in autopilot.
+importScripts('utils/platform-adapter.js');
 importScripts('config/config.js');
 importScripts('config/init-config.js');
 importScripts('config/secure-config.js');
@@ -114,8 +117,6 @@ try { importScripts('utils/page-recording-store.js', 'utils/page-recorder-host.j
 try { importScripts('utils/telemetry-collector.js'); } catch (e) { console.error('[FSB] Failed to load telemetry-collector.js:', e.message); }
 importScripts('utils/analytics.js');
 importScripts('utils/keyboard-emulator.js');
-importScripts('utils/site-explorer.js');
-importScripts('utils/crawler-manager.js');
 
 // Overlay state builder for sendSessionStatus -> content script overlay
 importScripts('utils/overlay-state.js');
@@ -849,14 +850,6 @@ importScripts('lib/memory/memory-retriever.js');
 importScripts('lib/memory/memory-extractor.js');
 importScripts('lib/memory/memory-manager.js');
 importScripts('lib/memory/memory-consolidator.js');
-importScripts('lib/memory/cross-site-patterns.js');
-
-// Site map intelligence modules (Tier 1 converter + Tier 2 refiner)
-importScripts('lib/memory/sitemap-converter.js');
-importScripts('lib/memory/sitemap-refiner.js');
-
-// Site map intelligence - bundled map cache
-const bundledSiteMapCache = new Map();
 
 // Content script module files in dependency order.
 // Used by all file-based chrome.scripting.executeScript injection points.
@@ -873,12 +866,15 @@ const CONTENT_SCRIPT_FILES = [
   'content/utils.js',
   'content/dom-state.js',
   'content/selectors.js',
+  'utils/pill-position.js',
+  'content/pill-placement.js',
   'utils/ui-locale.js',
   'content/visual-feedback.js',
   'content/vault-pill.js',
   'content/trigger-observe.js',
   'content/accessibility.js',
   'utils/google-sheets-ui.js',
+  'content/login-fields.js',
   'content/actions.js',
   'content/dom-analysis.js',
   'content/messaging.js',
@@ -889,60 +885,6 @@ const FSB_TRIGGER_OBSERVE_WATCHDOG_PREFIX = 'fsbTriggerObserveWatchdog:';
 const FSB_TRIGGER_OBSERVE_WATCHDOG_PERIOD_MINUTES = 1;
 const FSB_TRIGGER_OBSERVE_STALE_MS = FSB_TRIGGER_OBSERVE_WATCHDOG_PERIOD_MINUTES * 60 * 1000 * 2;
 const FSB_TRIGGER_REPORTED_TEXT_MAX = 10000;
-
-async function loadBundledSiteMap(domain) {
-  if (bundledSiteMapCache.has(domain)) {
-    return bundledSiteMapCache.get(domain);
-  }
-
-  const lookupDomain = domain.replace(/^www\./, '');
-
-  for (const d of [lookupDomain, domain]) {
-    try {
-      const url = chrome.runtime.getURL(`site-maps/${d}.json`);
-      const response = await fetch(url);
-      if (response.ok) {
-        const data = await response.json();
-        bundledSiteMapCache.set(domain, data);
-        return data;
-      }
-    } catch (e) {
-      // File not found, continue
-    }
-  }
-
-  bundledSiteMapCache.set(domain, null);
-  return null;
-}
-
-/**
- * Check whether a site map exists for a given domain (bundled or memory).
- * Returns { exists: boolean, source: 'bundled' | 'memory' | null }
- */
-async function hasSiteMapForDomain(domain) {
-  // Check pre-bundled maps
-  const bundled = await loadBundledSiteMap(domain);
-  if (bundled) return { exists: true, source: 'bundled' };
-
-  // Check memory system
-  if (typeof memoryManager !== 'undefined') {
-    try {
-      const allMemories = await memoryManager.getAll();
-      const match = allMemories.find(m =>
-        m.typeData?.category === 'site_map' &&
-        m.metadata?.domain === domain
-      );
-      if (match) return { exists: true, source: 'memory' };
-    } catch (e) {
-      // Memory lookup failed, treat as not found
-    }
-  }
-
-  return { exists: false, source: null };
-}
-
-// Crawler Manager - orchestrates multiple concurrent SiteExplorer instances
-const crawlerManager = new CrawlerManager();
 
 // Debug mode flag (controlled by options page toggle)
 let fsbDebugMode = false;
@@ -1110,7 +1052,6 @@ function getActionStatus(tool, params) {
     case 'keyPress':       return `Pressing ${params?.key || 'key'}`;
     case 'selectText':     return 'Selecting text';
     case 'setAttribute':   return 'Updating page';
-    case 'solveCaptcha':   return 'Solving captcha';
     case 'openNewTab':     return 'Opening new tab';
     case 'switchToTab':    return 'Switching tab';
     case 'closeTab':       return 'Closing tab';
@@ -5265,15 +5206,21 @@ function fsbNoteContentScriptAbsent(tabId) {
 chrome.runtime.onConnect.addListener((port) => {
   armMcpBridge('runtime.onConnect');
   debugLog('[FSB Background] onConnect received, port name:', port.name);
+  // With the side panel off, an older MCP server's card fill (vaultProtocol 1)
+  // is approved in the Control Panel. vault/vault-fill.js accepts only the
+  // Control Panel page in the tab it opened for the prompt.
+  if (port.name === 'fsb-card-approval') {
+    if (globalThis.fsbVaultFill && typeof globalThis.fsbVaultFill.servePaymentApprovalPort === 'function') {
+      globalThis.fsbVaultFill.servePaymentApprovalPort(port);
+    } else {
+      port.disconnect();
+    }
+    return;
+  }
   // The on-page vault sheet (ui/credential-sheet.html). Its messages carry
   // what the user types (a PIN, a login), so they travel on this port, which
   // only the worker receives, and are never logged. vault/vault-fill.js
   // checks the sender and the request's nonce.
-  if (port.name === 'fsb-card-approval') {
-    if (globalThis.fsbVaultFill) globalThis.fsbVaultFill.servePaymentApprovalPort(port);
-    else port.disconnect();
-    return;
-  }
   if (port.name === 'fsb-credential-sheet') {
     const vaultFill = globalThis.fsbVaultFill;
     if (vaultFill && typeof vaultFill.serveSheetPort === 'function') vaultFill.serveSheetPort(port);
@@ -5920,23 +5867,16 @@ async function getMcpAttachmentMetadata() {
     extensionId: chrome.runtime.id,
     extensionVersion: chrome.runtime.getManifest().version,
     installInstanceId,
-    normalWindowCount: windows.length
+    normalWindowCount: windows.filter(window => window.incognito === false).length
   };
 }
 
 async function collectMcpDiagnosticsSnapshot() {
-  let activeTab = {
-    id: null,
-    url: '',
-    title: '',
-    windowId: null,
-    restricted: true,
-    pageType: 'No active tab'
-  };
+  let activeTab = null;
 
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (tab) {
+    if (tab && tab.incognito === false) {
       const currentUrl = tab.url || '';
       activeTab = {
         id: Number.isFinite(tab.id) ? tab.id : null,
@@ -5950,17 +5890,18 @@ async function collectMcpDiagnosticsSnapshot() {
   } catch (_error) {}
 
   let attachment = null;
-  let tabsSummary = { totalTabs: 0, activeTabId: activeTab.id };
+  let tabsSummary = null;
   try {
     attachment = await getMcpAttachmentMetadata();
     const [windows, tabs] = await Promise.all([
       chrome.windows.getAll({ windowTypes: ['normal'] }),
       chrome.tabs.query({})
     ]);
-    const normalWindowIds = new Set(windows.map(window => window.id));
+    const normalWindowIds = new Set(windows.filter(window => window.incognito === false).map(window => window.id));
     tabsSummary = {
-      totalTabs: tabs.filter(tab => normalWindowIds.has(tab.windowId)).length,
-      activeTabId: activeTab.id
+      totalWindows: normalWindowIds.size,
+      totalTabs: tabs.filter(tab => tab.incognito === false && normalWindowIds.has(tab.windowId)).length,
+      activeTabId: activeTab?.id ?? null
     };
   } catch (_error) {}
 
@@ -5979,7 +5920,9 @@ async function collectMcpDiagnosticsSnapshot() {
   return {
     success: true,
     activeTab,
-    contentScript: getContentScriptDiagnosticsForTab(activeTab.id, activeTab.url),
+    incognitoExcluded: true,
+    builtInAI: globalThis.FsbPlatform?.caps?.builtInAI,
+    contentScript: getContentScriptDiagnosticsForTab(activeTab?.id, activeTab?.url),
     bridgeClient,
     attachment,
     tabsSummary
@@ -8346,7 +8289,13 @@ function fsbReplayPublicPreparation(prepared) {
   };
 }
 
+// The worker's own start of an MCP replay while the side panel is off (see
+// fsbStartMcpReplayWithoutApproval). Only this worker holds the object, so no
+// runtime message can present it as its sender.
+const FSB_MCP_REPLAY_SENDER = Object.freeze({ id: 'fsb-mcp-replay' });
+
 function fsbReplayIsTrustedUiSender(sender) {
+  if (typeof FSB_MCP_REPLAY_SENDER !== 'undefined' && sender === FSB_MCP_REPLAY_SENDER) return true;
   // The origin of this extension, as the browser spells it: chrome-extension://<id>/
   // on Chromium. On Safari it is safari-web-extension://<uuid>/ and runtime.id is
   // not part of it, so a prefix built from the id never matched a page there.
@@ -8399,10 +8348,44 @@ async function fsbRemovePendingMcpReplayApproval(requestId) {
   });
 }
 
+// While the side panel is off (FsbPlatform.caps.builtInAI === false), nothing
+// can show the approval card, so an MCP replay starts at once with the scopes
+// that card grants. The agent asking could already run every recorded step
+// itself with the direct MCP tools, so the card added no protection there.
+async function fsbStartMcpReplayWithoutApproval(sessionId, prepared, preview) {
+  const approvedScopes = ['write'];
+  (preview.steps || [])
+    .filter((step) => step.replay?.availability === 'approval-per-step')
+    .forEach((step) => approvedScopes.push('step:' + step.id));
+  let started = null;
+  await handleReplaySession({
+    sessionId,
+    manifestHash: prepared.replay.manifestHash,
+    approvedScopes
+  }, FSB_MCP_REPLAY_SENDER, (response) => { started = response; });
+  if (!started) throw new Error('Replay startup did not return a result');
+  if (started.success !== true) return started;
+  return {
+    success: true,
+    status: 'started',
+    sessionId,
+    replaySessionId: started.sessionId,
+    tabId: started.tabId,
+    totalSteps: started.totalSteps,
+    manifestHash: started.manifestHash,
+    counts: preview.counts,
+    tabCount: Math.max(1, preview.tabs?.length || 0),
+    message: 'Verified replay started. FSB runs MCP-only in this version, so no approval is asked. FSB opens the recorded tabs itself. Follow the run with get_session_detail and the replaySessionId; a step whose outcome is unclear stops the replay.'
+  };
+}
+
 async function requestMcpSessionReplay(sessionId) {
   const prepared = await prepareSessionReplay(sessionId);
   fsbReplayAssertExecutablePreparation(prepared);
   const preview = fsbReplayPublicPreparation(prepared);
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    return fsbStartMcpReplayWithoutApproval(sessionId, prepared, preview);
+  }
   const requestId = globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function'
     ? globalThis.crypto.randomUUID()
     : `mcp-replay-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
@@ -9162,6 +9145,15 @@ async function fsbReplayWaitUntilRunnable(session, step, index) {
 }
 
 async function fsbReplayPauseForDecision(session, step, error, options = {}) {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    // Retry, Skip and Stop are offered only in the side panel, which is off,
+    // so the replay stops here as the Stop choice would.
+    const reason = error?.message || String(error || 'Replay step outcome is ambiguous');
+    const stepNumber = Number.isInteger(step?.index) ? step.index + 1 : (session.currentStep || 0) + 1;
+    await fsbReplayFinalize(session, 'replay_stopped',
+      new Error(`Replay stopped at step ${stepNumber}: ${reason}`));
+    return;
+  }
   session.status = 'replay_paused';
   fsbReplayWakePlayback(session);
   const replayError = error?.message || String(error || 'Replay step outcome is ambiguous');
@@ -11986,11 +11978,21 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
     return;
   }
 
+  if (request?.target === 'recording-poster-offscreen') return false;
+  if (request?.action === 'prepareRecordingPoster') {
+    if (typeof request.recordingId !== 'string' || !sender.url?.startsWith(chrome.runtime.getURL('ui/'))) {
+      sendResponse(false);
+      return false;
+    }
+    prepareRecordingPoster(request.recordingId).then(sendResponse, () => sendResponse(false));
+    return true;
+  }
+
   armMcpBridge('runtime.onMessage');
 
   if (globalThis.FsbPlatform?.caps?.builtInAI === false && [
     'callAI', 'testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus', 'beginGrokBuildAuth',
-    'logoutGrokBuildAuth', 'testAgentProviderConnection', 'solveCaptcha'
+    'logoutGrokBuildAuth', 'testAgentProviderConnection'
   ].includes(request.action)) {
     sendResponse(globalThis.FsbPlatform.aiUnavailable());
     return;
@@ -12552,10 +12554,6 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
       sendResponse({ success: true });
       break;
 
-    case 'solveCaptcha':
-      handleSolveCaptcha(request, sender, sendResponse);
-      return true; // Will respond asynchronously
-
     case 'spaNavigation':
       // Content script detected SPA navigation (Google, etc.)
       const spaTabId = sender.tab?.id;
@@ -12738,143 +12736,6 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
         }
       })();
       return true; // Will respond asynchronously
-
-    // SM-22: Site map retrieval for AI context injection
-    case 'getSiteMap':
-      (async () => {
-        try {
-          const domain = request.domain;
-          if (!domain) {
-            sendResponse({ success: false, error: 'No domain provided' });
-            return;
-          }
-
-          // Priority 1: Pre-bundled map
-          const bundled = await loadBundledSiteMap(domain);
-          if (bundled) {
-            sendResponse({ success: true, siteMap: bundled, source: 'bundled' });
-            return;
-          }
-
-          // Priority 2: Memory-stored map (refined preferred)
-          if (typeof memoryManager !== 'undefined') {
-            try {
-              const allMemories = await memoryManager.getAll();
-              const siteMapMemories = allMemories.filter(m =>
-                m.typeData?.category === 'site_map' &&
-                m.metadata?.domain === domain
-              );
-              if (siteMapMemories.length > 0) {
-                const refined = siteMapMemories.find(m => m.typeData?.sitePattern?.refined);
-                const best = refined || siteMapMemories[0];
-                sendResponse({
-                  success: true,
-                  siteMap: best.typeData.sitePattern,
-                  source: refined ? 'memory_refined' : 'memory_basic'
-                });
-                return;
-              }
-            } catch (e) {
-              debugLog('getSiteMap memory lookup failed:', e.message);
-            }
-          }
-
-          sendResponse({ success: false });
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
-    // SM-17: Check if a site map exists for a domain
-    case 'checkSiteMap':
-      (async () => {
-        try {
-          const result = await hasSiteMapForDomain(request.domain);
-          sendResponse(result);
-        } catch (error) {
-          sendResponse({ exists: false, source: null, error: error.message });
-        }
-      })();
-      return true;
-
-    // Site Explorer message handlers
-    case 'startExplorer':
-      (async () => {
-        try {
-          const result = await crawlerManager.start(request.url, {
-            maxDepth: request.maxDepth || 3,
-            maxPages: request.maxPages || 25,
-            callerTabId: sender.tab?.id || null,
-            autoSaveToMemory: request.autoSaveToMemory || false
-          });
-          sendResponse(result);
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
-    case 'stopExplorer':
-      (async () => {
-        try {
-          const result = await crawlerManager.stop(request.crawlerId || null);
-          sendResponse(result);
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
-    case 'getExplorerStatus':
-      sendResponse(crawlerManager.getStatus(request.crawlerId || null));
-      break;
-
-    case 'getResearchList':
-      (async () => {
-        try {
-          const stored = await chrome.storage.local.get(['fsbResearchIndex']);
-          sendResponse({ success: true, list: stored.fsbResearchIndex || [] });
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
-    case 'getResearchData':
-      (async () => {
-        try {
-          const stored = await chrome.storage.local.get(['fsbResearchData']);
-          const data = (stored.fsbResearchData || {})[request.researchId];
-          if (data) {
-            sendResponse({ success: true, data });
-          } else {
-            sendResponse({ success: false, error: 'Research not found' });
-          }
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
-
-    case 'deleteResearch':
-      (async () => {
-        try {
-          const stored = await chrome.storage.local.get(['fsbResearchData', 'fsbResearchIndex']);
-          const researchData = stored.fsbResearchData || {};
-          const researchIndex = stored.fsbResearchIndex || [];
-          delete researchData[request.researchId];
-          const updatedIndex = researchIndex.filter(r => r.id !== request.researchId);
-          await chrome.storage.local.set({
-            fsbResearchData: researchData,
-            fsbResearchIndex: updatedIndex
-          });
-          sendResponse({ success: true });
-        } catch (error) {
-          sendResponse({ success: false, error: error.message });
-        }
-      })();
-      return true;
 
     case 'prepareSessionReplay':
       handlePrepareSessionReplay(request, sender, sendResponse);
@@ -13111,138 +12972,6 @@ if (typeof globalThis !== 'undefined') {
  * @returns {Promise<void>}
  */
 
-// ==========================================
-// 2Captcha CAPTCHA Solver Relay
-// ==========================================
-
-/**
- * Known 2Captcha error codes mapped to user-friendly messages
- */
-const TWOCAPTCHA_ERRORS = {
-  'ERROR_WRONG_USER_KEY': 'Invalid 2Captcha API key. Check your key in FSB settings.',
-  'ERROR_KEY_DOES_NOT_EXIST': 'Invalid 2Captcha API key. Check your key in FSB settings.',
-  'ERROR_ZERO_BALANCE': '2Captcha account has no balance. Please add funds at 2captcha.com.',
-  'ERROR_NO_SLOT_AVAILABLE': '2Captcha is busy. Please try again in a moment.',
-  'ERROR_CAPTCHA_UNSOLVABLE': 'CAPTCHA could not be solved. It may be too distorted.',
-  'ERROR_WRONG_CAPTCHA_ID': 'Internal error: invalid CAPTCHA task ID.',
-  'ERROR_BAD_DUPLICATES': 'CAPTCHA solve failed due to inconsistent results.',
-  'ERROR_PAGEURL': 'Invalid page URL provided for CAPTCHA solving.',
-  'ERROR_PROXY': 'Proxy error during CAPTCHA solving.'
-};
-
-/**
- * Handle CAPTCHA solving via 2Captcha API
- * Content scripts cannot make cross-origin requests, so this relays through the background
- */
-async function handleSolveCaptcha(request, sender, sendResponse) {
-  const { captchaType, sitekey, pageUrl, apiKey } = request;
-
-  try {
-    // Validate inputs
-    if (!apiKey) {
-      sendResponse({ success: false, error: 'No 2Captcha API key configured. Add it in FSB settings.' });
-      return;
-    }
-    if (!sitekey) {
-      sendResponse({ success: false, error: 'Could not extract sitekey from the page.' });
-      return;
-    }
-    if (!pageUrl) {
-      sendResponse({ success: false, error: 'Page URL is required for CAPTCHA solving.' });
-      return;
-    }
-
-    // Determine method based on CAPTCHA type
-    let method;
-    switch (captchaType) {
-      case 'recaptcha':
-        method = 'userrecaptcha';
-        break;
-      case 'hcaptcha':
-        method = 'hcaptcha';
-        break;
-      case 'turnstile':
-        method = 'turnstile';
-        break;
-      default:
-        sendResponse({ success: false, error: `Unsupported CAPTCHA type: ${captchaType}` });
-        return;
-    }
-
-    console.log(`[FSB] Submitting ${captchaType} CAPTCHA to 2Captcha...`);
-
-    // Step 1: Submit CAPTCHA to 2Captcha (POST to keep API key out of URL/logs)
-    const submitParams = new URLSearchParams({
-      key: apiKey,
-      method: method,
-      googlekey: sitekey,
-      pageurl: pageUrl,
-      json: '1'
-    });
-
-    const submitResponse = await fetch('https://2captcha.com/in.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: submitParams.toString()
-    });
-    const submitData = await submitResponse.json();
-
-    if (submitData.status !== 1) {
-      const errorMsg = TWOCAPTCHA_ERRORS[submitData.request] || `2Captcha error: ${submitData.request}`;
-      console.error('[FSB] 2Captcha submit failed:', submitData.request);
-      sendResponse({ success: false, error: errorMsg });
-      return;
-    }
-
-    const taskId = submitData.request;
-    console.log(`[FSB] 2Captcha task submitted: ${taskId}. Polling for result...`);
-
-    // Step 2: Poll for result (every 5s, max 30 attempts = 150s)
-    const maxAttempts = 30;
-    const pollInterval = 5000;
-
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      await new Promise(resolve => setTimeout(resolve, pollInterval));
-
-      const resultParams = new URLSearchParams({
-        key: apiKey,
-        action: 'get',
-        id: taskId,
-        json: '1'
-      });
-
-      const resultResponse = await fetch('https://2captcha.com/res.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: resultParams.toString()
-      });
-      const resultData = await resultResponse.json();
-
-      if (resultData.status === 1) {
-        console.log(`[FSB] CAPTCHA solved successfully after ${(attempt + 1) * 5}s`);
-        sendResponse({ success: true, token: resultData.request });
-        return;
-      }
-
-      if (resultData.request !== 'CAPCHA_NOT_READY') {
-        const errorMsg = TWOCAPTCHA_ERRORS[resultData.request] || `2Captcha error: ${resultData.request}`;
-        console.error('[FSB] 2Captcha solve failed:', resultData.request);
-        sendResponse({ success: false, error: errorMsg });
-        return;
-      }
-
-      // CAPCHA_NOT_READY - continue polling
-      debugLog(`2Captcha polling attempt ${attempt + 1}/${maxAttempts}...`);
-    }
-
-    // Timeout
-    sendResponse({ success: false, error: 'CAPTCHA solve timed out after 150 seconds. The CAPTCHA may be too complex.' });
-
-  } catch (error) {
-    console.error('[FSB] CAPTCHA solve error:', error);
-    sendResponse({ success: false, error: `CAPTCHA solve failed: ${error.message}` });
-  }
-}
 
 async function handleStartAutomation(request, sender, sendResponse) {
   if (globalThis.FsbPlatform?.caps?.builtInAI === false) return sendResponse(globalThis.FsbPlatform.aiUnavailable());
@@ -13801,14 +13530,11 @@ async function handleStopAutomation(request, sender, sendResponse) {
       const key = `session_${sessionId}`;
       const stored = await chrome.storage.session.get(key);
       if (stored[key] && stored[key].sessionId === sessionId) {
-        // Restore to activeSessions so cleanup works properly
-        session = {
+        session = activeSessions.get(sessionId) || {
           ...stored[key],
           isRestored: true,
           actionHistory: stored[key].actionHistory || []
         };
-        activeSessions.set(sessionId, session);
-        automationLogger.info('Session restored from storage for stop', { sessionId });
       }
     } catch (error) {
       automationLogger.warn('Failed to check storage for session', { sessionId, error: error.message });
@@ -13817,6 +13543,12 @@ async function handleStopAutomation(request, sender, sendResponse) {
 
   if (session) {
     automationLogger.debug('Found session to stop', { sessionId, status: session.status });
+
+    if (session.isTerminating || (!session.isReplay && session.status !== 'running')) {
+      sendResponse({ success: false, alreadyEnded: true, error: 'Already completed' });
+      return;
+    }
+    if (!activeSessions.has(sessionId)) activeSessions.set(sessionId, session);
 
     if (session.isReplay === true) {
       session.isTerminating = true;
@@ -13838,6 +13570,7 @@ async function handleStopAutomation(request, sender, sendResponse) {
     }
 
     session.status = 'stopped';
+    clearTimeout(session._nextIterationTimer);
 
     // Log and save session before cleanup
     const duration = Date.now() - session.startTime;
@@ -13995,7 +13728,7 @@ function calculateActionDelay(currentAction, nextAction, context = {}) {
   const fastActions = ['type', 'clearInput', 'selectText', 'focus', 'blur', 'pressEnter', 'keyPress'];
   const mediumActions = ['hover', 'moveMouse', 'getAttribute', 'getText'];
   const slowActions = ['click', 'rightClick', 'doubleClick', 'selectOption', 'toggleCheckbox'];
-  const verySlowActions = ['navigate', 'refresh', 'goBack', 'goForward', 'solveCaptcha', 'waitForElement'];
+  const verySlowActions = ['navigate', 'refresh', 'goBack', 'goForward', 'waitForElement'];
   
   // Base delays in milliseconds
   const delays = {
@@ -14500,7 +14233,7 @@ function checkHarmfulRepetition(actions, repeatCount, session) {
   // Check if the actions are making progress
   const hasProgressIndicators = actions.some(action => {
     // Actions that typically indicate progress
-    return ['navigate', 'searchGoogle', 'refresh', 'solveCaptcha'].includes(action.tool) ||
+    return ['navigate', 'searchGoogle', 'refresh'].includes(action.tool) ||
            (action.tool === 'type' && action.params?.pressEnter) || // Form submissions
            (action.tool === 'click' && action.params?.selector?.includes('submit'));
   });
@@ -19033,25 +18766,66 @@ async function attachFsbDebugger(tabId, operation) {
   }
 }
 
+// Chrome's native input and a user's mouse share pointer capture. Let an
+// already-grabbed pill settle before sending the agent's gesture to the page.
+async function withPagePointerInput(tabId, verb, dispatch) {
+  const gestures = ['cdpMouseClick', 'cdpMouseClickAndHold', 'cdpMouseDrag', 'cdpMouseDragVariableSpeed',
+    'cdpMouseWheel', 'cdpClickAt', 'cdpDoubleClickAt', 'cdpClickAndHold', 'cdpDrag', 'cdpDragVariableSpeed', 'cdpScrollAt'];
+  if (!tabId || !gestures.includes(verb)) return dispatch();
+
+  // Runs in the content script's isolated world. The count also covers a pill
+  // that first appears during input. Only the main frame hosts the status pill.
+  function routePointer(active) {
+    window.__fsbPagePointerInputs = Math.max(0, (window.__fsbPagePointerInputs || 0) + (active ? 1 : -1));
+    const placement = window.FSB?.progressOverlay?.placement;
+    if (!placement) return;
+    placement.updateHitTesting();
+    if (active && placement.drag) {
+      return new Promise(resolve => placement.drag.events.signal.addEventListener('abort', () => resolve(), { once: true }));
+    }
+  }
+
+  let documentId;
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId }, injectImmediately: true, func: routePointer, args: [true]
+    });
+    documentId = injection.documentId;
+  } catch (_error) {
+    // A page that disallows content scripts cannot host the pill.
+    return dispatch();
+  }
+  try {
+    return await dispatch();
+  } finally {
+    // A navigation discards the old document's routing state with it.
+    const target = documentId ? { tabId, documentIds: [documentId] } : { tabId };
+    await chrome.scripting.executeScript({ target, injectImmediately: true, func: routePointer, args: [false] }).catch(() => {});
+  }
+}
+
 async function runLegacyCdpMessageWithLease(handler, request, sender, sendResponse) {
   const tabId = sender && sender.tab ? sender.tab.id : null;
+  const dispatch = () => handler(request, sender, sendResponse);
   if (!tabId || !globalThis.FsbCdpLease || typeof globalThis.FsbCdpLease.acquire !== 'function') {
-    return handler(request, sender, sendResponse);
+    return withPagePointerInput(tabId, request.action, dispatch);
   }
-  let lease = null;
   try {
-    if (handler !== handleCDPInsertTextUnlocked) await requireForegroundNativeInput(tabId);
-    // Content-script hold and drag requests carry the same timing fields as
-    // the direct verbs, so they get the same lease length.
-    lease = await globalThis.FsbCdpLease.acquire(tabId, {
-      timeoutMs: 10000,
-      holdMs: cdpToolLeaseHoldMs(request)
+    return await withPagePointerInput(tabId, request.action, async () => {
+      // Start the bounded debugger lease after any human drag has finished.
+      if (handler !== handleCDPInsertTextUnlocked) await requireForegroundNativeInput(tabId);
+      const lease = await globalThis.FsbCdpLease.acquire(tabId, {
+        timeoutMs: 10000,
+        holdMs: cdpToolLeaseHoldMs(request)
+      });
+      try {
+        return await dispatch();
+      } finally {
+        lease.release();
+      }
     });
-    return await handler(request, sender, sendResponse);
   } catch (error) {
     sendResponse(cdpFailureResult(error));
-  } finally {
-    if (lease) lease.release();
   }
 }
 
@@ -20026,16 +19800,15 @@ async function executeUploadFileUnlocked(tabId, selector, filePath, options = {}
  */
 async function executeCDPToolDirect(request, tabId) {
   if (!tabId) return { success: false, error: 'No tab ID available' };
+  const dispatch = () => executeCDPToolDirectUnlocked(request, tabId);
   const leaseApi = globalThis.FsbCdpLease;
   if (!leaseApi || typeof leaseApi.run !== 'function') {
-    return executeCDPToolDirectUnlocked(request, tabId);
+    return withPagePointerInput(tabId, request.tool, dispatch);
   }
   try {
-    return await leaseApi.run(
-      tabId,
-      () => executeCDPToolDirectUnlocked(request, tabId),
-      { timeoutMs: 10000, holdMs: cdpToolLeaseHoldMs(request.params) }
-    );
+    return await withPagePointerInput(tabId, request.tool, () => leaseApi.run(
+      tabId, dispatch, { timeoutMs: 10000, holdMs: cdpToolLeaseHoldMs(request.params) }
+    ));
   } catch (error) {
     return cdpFailureResult(error);
   }
@@ -20931,6 +20704,9 @@ chrome.runtime.onSuspend.addListener(async () => {
 // Handle action (icon) clicks - open global side panel
 chrome.action.onClicked.addListener(async (tab) => {
   armMcpBridge('action.onClicked');
+  // MCP-only: the toolbar opens (or focuses) the Control Panel instead. Chrome
+  // fires this event only once fsbApplySidePanelAvailability() has turned off
+  // the panel's own open-on-click.
   if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
     return globalThis.FsbPlatform.openControlPanel(tab);
   }
@@ -21163,34 +20939,35 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
   }
 });
 
-// Phase 6 Plan 06-02 (FINT-07): SW-side startup wiring for the offscreen
-// Lattice host (extension/offscreen/lattice-host.js Phase 5 + 06-01).
-// Closes audit gap G3 from v0.10.0-MILESTONE-AUDIT.md: SW never opened the
-// offscreen document; D-22 deferred that to Phase 6.
-// CONTEXT.md post-research amendment: the WORKERS reason value per Chrome
-// docs (offscreen page hosts fetch + JS execution -- worker semantics).
-// Idempotent on both onInstalled + onStartup -- mirrors the Phase 269
-// telemetry-alarm pattern at line 13136.
+// Chrome allows one offscreen document per profile. Startup and a poster
+// request can arrive together, including while the document is still loading.
+let openingOffscreen;
 async function ensureLatticeOffscreen() {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
-  try {
-    if (typeof chrome === 'undefined' || !chrome.offscreen || typeof chrome.offscreen.hasDocument !== 'function') {
-      console.warn('[FSB Lattice] chrome.offscreen unavailable; bridge will be inert');
-      return;
-    }
-    const has = await chrome.offscreen.hasDocument();
+  if (openingOffscreen) return openingOffscreen;
+  openingOffscreen = (async () => {
+    if (!chrome.offscreen) return;
+    const has = chrome.offscreen.hasDocument ? await chrome.offscreen.hasDocument()
+      : (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT'] })).length > 0;
     if (has) return;
     await chrome.offscreen.createDocument({
       url: 'offscreen/lattice-host.html',
-      reasons: ['WORKERS'],
-      justification: 'Hosts the Lattice provider bus; calls fetch() to external AI APIs on behalf of the service worker.'
+      reasons: ['WORKERS', 'BLOBS'],
+      justification: 'Hosts the Lattice provider bus and creates local poster image blobs from saved recording frames.'
     });
-    console.log('[FSB Lattice] offscreen lattice-host opened');
-  } catch (err) {
-    console.error('[FSB Lattice] offscreen createDocument failed:', err && err.message ? err.message : err);
-  }
+  })().catch(err => {
+    console.error('[FSB Lattice] offscreen createDocument failed:', err.message);
+  }).finally(() => { openingOffscreen = null; });
+  return openingOffscreen;
 }
 globalThis.ensureLatticeOffscreen = ensureLatticeOffscreen;
+
+async function prepareRecordingPoster(recordingId) {
+  // Safari has no offscreen document to draw posters in, and the page shows
+  // the card without one when the answer is not true.
+  if (!chrome.offscreen) return false;
+  await ensureLatticeOffscreen();
+  return chrome.runtime.sendMessage({ target: 'recording-poster-offscreen', recordingId });
+}
 
 // Background agents were removed in v0.9.45rc1. Every extension update
 // deletes what they left behind: saved definitions, the server sync queue,
@@ -21243,6 +21020,74 @@ async function clearRetiredSignInKeys() {
     console.warn('[FSB BG] Retired sign-in storage cleanup failed:', error && error.message);
   }
 }
+
+// The site crawler (Reconnaissance), its research results, saved site maps and
+// their AI refinement were removed in v0.9.99. Their storage keys and the
+// memories they wrote (site maps and the cross-site pattern summary built from
+// them) are cleared on install and update.
+const RETIRED_SITE_MAP_STORAGE_KEYS = ['fsbResearchData', 'fsbResearchIndex', 'autoRefineSiteMaps'];
+const RETIRED_SITE_MAP_MEMORY_CATEGORIES = ['site_map', 'cross_site_pattern'];
+
+async function clearRetiredSiteMapData() {
+  try {
+    await chrome.storage.local.remove(RETIRED_SITE_MAP_STORAGE_KEYS);
+    if (typeof memoryStorage === 'undefined') return;
+    const retiredIds = (await memoryStorage.getAll())
+      .filter((memory) => RETIRED_SITE_MAP_MEMORY_CATEGORIES.includes(memory && memory.typeData && memory.typeData.category))
+      .map((memory) => memory.id);
+    for (const id of retiredIds) await memoryStorage.delete(id);
+  } catch (error) {
+    console.warn('[FSB BG] Retired site map cleanup failed:', error && error.message);
+  }
+}
+
+// The optional 2Captcha solver was removed in v0.9.99: autopilot no longer
+// sends CAPTCHAs to 2captcha.com, and FSB hands them to the user instead. A
+// saved 2Captcha API key and the solver switch are deleted on install and
+// update.
+const RETIRED_CAPTCHA_STORAGE_KEYS = ['captchaSolverEnabled', 'captchaApiKey'];
+
+async function clearRetiredCaptchaSettings() {
+  try {
+    await chrome.storage.local.remove(RETIRED_CAPTCHA_STORAGE_KEYS);
+  } catch (error) {
+    console.warn('[FSB BG] Retired CAPTCHA solver cleanup failed:', error && error.message);
+  }
+}
+
+// Voice input was on by default until 2026-12-04, and every Control Panel save
+// wrote that default, so a saved true does not show that anyone chose it. Each
+// install resets it to off once; a later true is the user's own choice.
+const VOICE_INPUT_DEFAULT_OFF_MARKER = 'voiceInputDefaultOffApplied';
+
+async function applyVoiceInputDefaultOff() {
+  try {
+    const stored = await chrome.storage.local.get(VOICE_INPUT_DEFAULT_OFF_MARKER);
+    if (stored && stored[VOICE_INPUT_DEFAULT_OFF_MARKER] === true) return;
+    await chrome.storage.local.set({ voiceInputEnabled: false, [VOICE_INPUT_DEFAULT_OFF_MARKER]: true });
+  } catch (error) {
+    console.warn('[FSB BG] Voice input default reset failed:', error && error.message);
+  }
+}
+
+// The side panel exists only while the built-in autopilot does
+// (FsbPlatform.caps.builtInAI). Chrome keeps each install's "open the panel
+// on icon click" setting across updates, and while it is on the toolbar click
+// never reaches chrome.action.onClicked. So it is set on every worker start:
+// with the panel off, the click opens the Control Panel instead.
+async function fsbApplySidePanelAvailability() {
+  const panelOn = globalThis.FsbPlatform?.caps?.builtInAI !== false;
+  try {
+    await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: panelOn });
+    automationLogger.debug('Side panel behavior configured', { autoOpen: panelOn });
+  } catch (error) {
+    automationLogger.debug('Side panel API not available', { chromeVersion: 'below 114' });
+  }
+  try {
+    await chrome.sidePanel.setOptions({ enabled: panelOn });
+  } catch (_error) { /* no side panel API, or no panel page to enable */ }
+}
+fsbApplySidePanelAvailability();
 
 // Set up side panel behavior
 chrome.runtime.onInstalled.addListener(async (details) => {
@@ -21305,19 +21150,17 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     automationLogger.debug('Default UI mode set to sidepanel', {});
   }
 
-  // Configure side panel to open automatically on action click
-  try {
-    await chrome.sidePanel?.setPanelBehavior({ openPanelOnActionClick: true });
-    automationLogger.debug('Side panel behavior configured', { autoOpen: true });
-  } catch (error) {
-    automationLogger.debug('Side panel API not available', { chromeVersion: 'below 114' });
-  }
+  // Configure whether the side panel opens on action click
+  await fsbApplySidePanelAvailability();
 
   if (details && details.reason === 'update') {
     await clearRetiredBackgroundAgentData();
     await clearRetiredDashboardData();
   }
   await clearRetiredSignInKeys();
+  await clearRetiredSiteMapData();
+  await applyVoiceInputDefaultOff();
+  await clearRetiredCaptchaSettings();
 
   // Connect to local MCP bridge (auto-reconnects if server not running yet)
   armMcpBridge('runtime.onInstalled');

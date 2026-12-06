@@ -259,7 +259,7 @@ tile, the events, and the clock kept across a swap.
 
 FSB.app's icon is what the Finder, the Dock, Safari Settings and an App Store
 listing show. `node scripts/generate-safari-app-icons.mjs` writes it (`--check`
-reports drift), and [decision 0026](../design-system/decisions/0026-mac-app-icon-is-the-dark-logo-on-apples-tile.md)
+reports drift), and [decision 0036](../design-system/decisions/0036-mac-app-icon-is-the-dark-logo-on-apples-tile.md)
 records why it looks the way it does:
 
 - **The art** is the lockup from `extension/assets/fsb_logo_dark.png`, the

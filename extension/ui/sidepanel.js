@@ -3690,132 +3690,13 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 });
 
-// -- Reconnaissance integration --
-let pendingReconTask = null;
-// Track multiple recon progress messages keyed by crawlerId
-const reconProgressMessages = new Map();
-
-/**
- * Start a reconnaissance crawl from the side panel.
- * Uses a lighter crawl (depth 2, max 15 pages) for speed.
- */
-async function startReconFromSidepanel(url, originalTask) {
-  pendingReconTask = originalTask;
-  const domain = new URL(url).hostname;
-
-  addMessage('Starting reconnaissance on $DOMAIN$...', 'system', undefined, { domain: domain });
-
-  try {
-    const response = await chrome.runtime.sendMessage({
-      action: 'startExplorer',
-      url: url,
-      maxDepth: 2,
-      maxPages: 15,
-      autoSaveToMemory: true
-    });
-
-    if (!response || !response.success) {
-      addMessage('Reconnaissance failed to start: $ERROR$', 'system', undefined, { error: response?.error || { english: 'Unknown error' } });
-      pendingReconTask = null;
-    }
-  } catch (error) {
-    addMessage('Reconnaissance failed to start: $ERROR$', 'system', undefined, { error: error.message || { english: 'Unknown error' } });
-    pendingReconTask = null;
-  }
-}
-
-/**
- * Handle progress updates from Site Explorer during reconnaissance.
- * Supports multiple concurrent crawlers keyed by crawlerId.
- */
-function handleReconProgress(data) {
-  const crawlerId = data.crawlerId || 'default';
-  const domain = data.domain || '?';
-
-  if (data.status === 'crawling') {
-    let progressMsg = reconProgressMessages.get(crawlerId);
-    if (!progressMsg) {
-      progressMsg = document.createElement('div');
-      progressMsg.id = 'recon-progress-' + crawlerId;
-      progressMsg.className = 'message system recon-progress';
-      chatMessages.appendChild(progressMsg);
-      reconProgressMessages.set(crawlerId, progressMsg);
-    }
-    const percent = data.maxPages > 0 ? Math.round((data.pagesCollected / data.maxPages) * 100) : 0;
-    progressMsg.textContent = 'Recon [' + domain + ']: ' + data.pagesCollected + '/' + data.maxPages + ' pages (' + percent + '%)';
-    scrollToBottom();
-  } else if (data.status === 'completed' || data.status === 'stopped' || data.status === 'error') {
-    // Remove the progress message for this crawler
-    const progressMsg = reconProgressMessages.get(crawlerId);
-    if (progressMsg) {
-      progressMsg.remove();
-      reconProgressMessages.delete(crawlerId);
-    }
-  }
-}
-
-/**
- * Handle reconnaissance completion -- offer retry with original task.
- */
-function handleReconComplete(data) {
-  // Clean up any remaining progress messages for this domain
-  for (const [id, el] of reconProgressMessages) {
-    el.remove();
-    reconProgressMessages.delete(id);
-  }
-
-  addMessage('Reconnaissance complete! Site map saved for $DOMAIN$.', 'system', undefined, { domain: data?.domain || { english: 'this site' } });
-
-  // Offer retry with the original task
-  if (pendingReconTask) {
-    const retryDiv = document.createElement('div');
-    retryDiv.className = 'message system new';
-    retryDiv.textContent = (globalThis.fsbUiLocale && fsbUiLocale.markExact)
-      ? fsbUiLocale.markExact(retryDiv, 'Site map ready. Retry your task? ')
-      : 'Site map ready. Retry your task? ';
-    const retryBtn = document.createElement('button');
-    retryBtn.className = 'retry-btn';
-    retryBtn.textContent = (globalThis.fsbUiLocale && fsbUiLocale.markExact)
-      ? fsbUiLocale.markExact(retryBtn, 'Retry with Site Map')
-      : 'Retry with Site Map';
-    retryBtn.addEventListener('click', async () => {
-      // Phase 11 FINT-20 WR-03 fix -- gate the retry on the foreign-owned
-      // check. applyInputLockout dims chatInput/sendBtn/stopBtn/micBtn when
-      // the active tab is foreign-owned, but retry buttons are created
-      // AFTER the snapshot so they cannot be dimmed via the lockout class.
-      // The handleSendMessage entry already fail-closes on foreign-owned
-      // (defense-in-depth), but without this guard the click silently
-      // drops the user's intent. Early-return + console.warn surfaces the
-      // edge case while honoring D-11 (the header status is the visible explanation).
-      if (await _isActiveTabForeignOwned()) {
-        console.warn('[sidepanel] retry blocked -- active tab is foreign-owned');
-        return;
-      }
-      retryDiv.remove();
-      chatInput.textContent = pendingReconTask;
-      pendingReconTask = null;
-      handleSendMessage();
-    });
-    retryDiv.appendChild(retryBtn);
-    chatMessages.appendChild(retryDiv);
-    scrollToBottom();
-  }
-}
-
-// Listen for explorer status and site map saved messages
-chrome.runtime.onMessage.addListener((message) => {
-  if (message.type === 'explorerStatusUpdate') {
-    handleReconProgress(message.data);
-  }
-  if (message.type === 'siteMapSaved') {
-    handleReconComplete(message.data);
-  }
-});
-
 // Keep sidepanel progress setting in sync when changed from options
 // (Phase 12 FINT-22 (Plan 12-03): default fallback flipped true to match
 // boot read semantics per RESEARCH Section 6.4.)
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes.enableSavedPayments && changes.enableSavedPayments.newValue !== true) {
+    closePaymentSheet();
+  }
   if (area === 'local' && changes.showSidepanelProgress != null) {
     showSidepanelProgressEnabled = changes.showSidepanelProgress.newValue ?? true;
   }
@@ -4351,7 +4232,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 // Check if using encrypted configuration
 async function checkEncryptedConfig() {
   try {
-    const stored = await chrome.storage.local.get(['apiKey', 'captchaApiKey']);
+    const stored = await chrome.storage.local.get(['apiKey']);
     
     // Check if any key looks encrypted
     for (const value of Object.values(stored)) {
@@ -5701,49 +5582,6 @@ function renderAutomationCompletionPayload(payload) {
   if (isHistoryViewActive) {
     loadHistoryList();
   }
-
-  if (outcome === 'partial') {
-    (async () => {
-      try {
-        const tabs = await getTargetTabs();
-        const currentUrl = tabs[0]?.url;
-        if (currentUrl && currentUrl.startsWith('http')) {
-          const domain = new URL(currentUrl).hostname;
-          const siteMapCheck = await chrome.runtime.sendMessage({
-            action: 'checkSiteMap',
-            domain
-          });
-
-          if (!siteMapCheck || !siteMapCheck.exists) {
-            const reconDiv = document.createElement('div');
-            reconDiv.className = 'message system new recon-suggestion';
-            const textSpan = document.createElement('span');
-            textSpan.className = 'recon-suggestion-text';
-            textSpan.textContent = (globalThis.fsbUiLocale && fsbUiLocale.markExact)
-              ? fsbUiLocale.markExact(textSpan, 'This site does not have a map yet. Reconnaissance can help FSB learn the site structure for better performance.')
-              : 'This site does not have a map yet. Reconnaissance can help FSB learn the site structure for better performance.';
-            reconDiv.appendChild(textSpan);
-
-            const reconBtn = document.createElement('button');
-            reconBtn.className = 'recon-btn';
-            reconBtn.id = 'reconFromSidepanel';
-            reconBtn.textContent = (globalThis.fsbUiLocale && fsbUiLocale.markExact)
-              ? fsbUiLocale.markExact(reconBtn, 'Run Reconnaissance')
-              : 'Run Reconnaissance';
-            reconBtn.addEventListener('click', () => {
-              startReconFromSidepanel(currentUrl, payload.task || completionMessage);
-            });
-            reconDiv.appendChild(reconBtn);
-
-            chatMessages.appendChild(reconDiv);
-            scrollToBottom();
-          }
-        }
-      } catch (e) {
-        console.warn('Recon suggestion check failed:', e.message);
-      }
-    })();
-  }
 }
 
 async function recoverLatestThreadTerminalOutcome(options = {}) {
@@ -5957,52 +5795,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       if (isHistoryViewActive) {
         loadHistoryList();
       }
-
-      // Recon suggestion (preserved verbatim) -- only fires on the active
-      // tab + partial completion path, so this gate is unchanged from
-      // QT-7bi-02.
-      if (isPartial && isOriginatingActive) {
-        (async () => {
-          try {
-            const tabs = await getTargetTabs();
-            const currentUrl = tabs[0]?.url;
-            if (currentUrl && currentUrl.startsWith('http')) {
-              const domain = new URL(currentUrl).hostname;
-              const siteMapCheck = await chrome.runtime.sendMessage({
-                action: 'checkSiteMap',
-                domain
-              });
-
-              if (!siteMapCheck || !siteMapCheck.exists) {
-                const reconDiv = document.createElement('div');
-                reconDiv.className = 'message system new recon-suggestion';
-                const textSpan = document.createElement('span');
-                textSpan.className = 'recon-suggestion-text';
-                textSpan.textContent = (globalThis.fsbUiLocale && fsbUiLocale.markExact)
-              ? fsbUiLocale.markExact(textSpan, 'This site does not have a map yet. Reconnaissance can help FSB learn the site structure for better performance.')
-              : 'This site does not have a map yet. Reconnaissance can help FSB learn the site structure for better performance.';
-                reconDiv.appendChild(textSpan);
-
-                const reconBtn = document.createElement('button');
-                reconBtn.className = 'recon-btn';
-                reconBtn.id = 'reconFromSidepanel';
-                reconBtn.textContent = (globalThis.fsbUiLocale && fsbUiLocale.markExact)
-              ? fsbUiLocale.markExact(reconBtn, 'Run Reconnaissance')
-              : 'Run Reconnaissance';
-                reconBtn.addEventListener('click', () => {
-                  startReconFromSidepanel(currentUrl, request.task || completionMessage);
-                });
-                reconDiv.appendChild(reconBtn);
-
-                chatMessages.appendChild(reconDiv);
-                scrollToBottom();
-              }
-            }
-          } catch (e) {
-            console.warn('Recon suggestion check failed:', e.message);
-          }
-        })();
-      }
       break;
     }
 
@@ -6084,9 +5876,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         } else {
           addMessage('No worries! The side panel is still here. Try again or ask for help with something else.', 'system');
         }
-
-        // Recon suggestion for stuck errors is handled in automationComplete (partial: true)
-        // since stuck sessions send automationComplete with partial flag, not automationError.
       }
       break;
     }

@@ -8,6 +8,17 @@
         <span class="rn-hero-sep" aria-hidden="true">|</span>
         <span class="rn-hero-ver" [attr.translate]="'no'">&#9661;{{ versionLabel() }}</span>
       </h1>
+@if (version() === '0.9.99') {
+
+      <p style="margin: 0 0 32px; font-size: 1.0625rem; line-height: 1.7; color: var(--dim); max-width: 62ch; text-wrap: pretty;" i18n="@@releaseNotes.v0999.132.sevenChangesInThis">Eight changes in this release. FSB gets an encrypted vault of its own, sessions you can watch back like a video, and one MCP server for every browser and profile you use.</p>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; font-family: var(--font-mono); font-size: 11px; color: var(--dim);">
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v0999.002.extension">extension 0.9.99</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v0999.003.mcp">mcp 0.95.0</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v0999.004.chrome">chrome 116+</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v0999.005.tools">71 tools</span>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;" i18n="@@releaseNotes.v0999.006.mit">MIT</span>
+      </div>
+      }
 @if (version() === '0.9.95') {
 
       <p style="margin: 0 0 32px; font-size: 1.0625rem; line-height: 1.7; color: var(--dim); max-width: 62ch; text-wrap: pretty;" i18n="@@releaseNotes.v0995.001.twoChangesInThis">Thirteen changes in this release. FSB's own interface reads in eight languages and this site adds Russian. Cline and Antigravity join the supported MCP clients, the server lists exactly the 69 tools it advertises, Grok Build is checked by capability instead of version, drag_drop follows a real drag, and hung pages recover on Chrome 156.</p>
@@ -191,6 +202,334 @@
     </aside>
 
     <div class="rn-content" [class.is-swapping]="swapping()">
+@if (version() === '0.9.99') {
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="width: 280px; max-width: 100%; display: flex; flex-direction: column; gap: 14px;">
+        <div style="border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); overflow: hidden;">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line);">
+            <span aria-hidden="true" style="flex: 0 0 auto; width: 22px; height: 22px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ac); border-radius: 6px; background: rgba(255,107,53,.08);"><svg viewBox="0 0 16 16" style="width: 12px; height: 12px; fill: none; stroke: var(--ac); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 7V5a3 3 0 0 1 6 0v2M3.5 7h9v6.5h-9zM8 9.5v2"></path></svg></span>
+            <span style="font-size: 12px; font-weight: 600; color: var(--ink);" i18n="@@releaseNotes.v0999.007.vault">Vault</span>
+            <span [attr.translate]="'no'" style="margin-left: auto; border: 1px solid var(--line); border-radius: 999px; padding: 3px 8px; font-family: var(--font-mono); font-size: 9px; color: var(--dim2); white-space: nowrap;" i18n="@@releaseNotes.v0999.008.kdbx4">KDBX 4</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 13px 12px 14px;">
+            <span style="font-family: var(--font-mono); font-size: 9.5px; color: var(--dim2);" i18n="@@releaseNotes.v0999.009.enterPin">Enter PIN</span>
+            <div aria-hidden="true" style="display: flex; gap: 6px;">
+              <span style="flex: 1 1 0; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel);"><span class="rn-a141 rn-enter" style="width: 7px; height: 7px; border-radius: 999px; background: var(--ink); opacity: 0; animation-delay: 0s"></span></span>
+              <span style="flex: 1 1 0; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel);"><span class="rn-a141 rn-enter" style="width: 7px; height: 7px; border-radius: 999px; background: var(--ink); opacity: 0; animation-delay: .2s"></span></span>
+              <span style="flex: 1 1 0; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel);"><span class="rn-a141 rn-enter" style="width: 7px; height: 7px; border-radius: 999px; background: var(--ink); opacity: 0; animation-delay: .4s"></span></span>
+              <span style="flex: 1 1 0; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel);"><span class="rn-a141 rn-enter" style="width: 7px; height: 7px; border-radius: 999px; background: var(--ink); opacity: 0; animation-delay: .6s"></span></span>
+              <span style="flex: 1 1 0; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 6px; background: var(--panel);"><span class="rn-a141 rn-enter" style="width: 7px; height: 7px; border-radius: 999px; background: var(--ink); opacity: 0; animation-delay: .8s"></span></span>
+              <span style="flex: 1 1 0; height: 30px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ac); border-radius: 6px; background: var(--panel);"><span class="rn-a141 rn-enter" style="width: 7px; height: 7px; border-radius: 999px; background: var(--ink); opacity: 0; animation-delay: 1s"></span></span>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 9px; padding-top: 4px; border-top: 1px solid var(--line);">
+              <div class="rn-a91 rn-enter" style="display: flex; align-items: center; gap: 9px; padding-top: 8px; opacity: 0;"><span style="flex: 0 0 auto; width: 16px; height: 16px; border-radius: 5px; background: var(--line2);"></span><span style="width: 42%; height: 5px; border-radius: 3px; background: var(--line2);"></span><span [attr.translate]="'no'" style="margin-left: auto; font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; color: var(--dim2);">••••••</span></div>
+              <div class="rn-a92 rn-enter" style="display: flex; align-items: center; gap: 9px; opacity: 0;"><span style="flex: 0 0 auto; width: 16px; height: 16px; border-radius: 5px; background: var(--line2);"></span><span style="width: 30%; height: 5px; border-radius: 3px; background: var(--line2);"></span><span [attr.translate]="'no'" style="margin-left: auto; font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; color: var(--dim2);">••••••</span></div>
+              <div class="rn-a93 rn-enter" style="display: flex; align-items: center; gap: 9px; opacity: 0;"><span style="flex: 0 0 auto; width: 16px; height: 16px; border-radius: 5px; background: var(--line2);"></span><span style="width: 36%; height: 5px; border-radius: 3px; background: var(--line2);"></span><span [attr.translate]="'no'" style="margin-left: auto; font-family: var(--font-mono); font-size: 9px; letter-spacing: .12em; color: var(--dim2);">•••• 4242</span></div>
+            </div>
+          </div>
+        </div>
+        <div style="font-family: var(--font-mono); font-size: 9.5px; color: var(--dim2); text-align: center;" i18n="@@releaseNotes.v0999.010.aes256Argon2idOnThis">AES-256 · Argon2id · on this device</div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">01</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v0999.011.aVaultOfYour">A vault of your own, built into FSB</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.133.loginsOneTimeCodesAnd">Logins, one-time codes and payment cards live in the FSB vault, inside the extension. It brings the convenience of a modern password manager to the open KeePass format, with no other app, account or install to set up.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.134.theVaultIsA">The vault is a KDBX 4 database encrypted with AES-256 under a random key. Your 6- or 8-digit PIN wraps that key with Argon2id and AES-256-GCM, and the file stays in extension storage that web pages cannot read.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.135.youUnlockItOnce">You unlock it once per browser session, and it locks again when the browser closes. Wrong PINs pause unlocking for longer each time, and the vault is never wiped.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v0999.136.importKdbxAndExport">Import .kdbx and Export .kdbx move entries to and from KeePassXC, merging by UUID without deleting anything, and you choose which groups agents may use.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
+      <div style="width: 290px; max-width: 100%; display: flex; flex-direction: column; gap: 14px; font-family: var(--font-mono);">
+        <div style="border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); overflow: hidden;">
+          <div style="display: flex; align-items: center; gap: 5px; padding: 8px 11px; border-bottom: 1px solid var(--line);">
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="margin-left: 8px; flex: 1 1 auto; height: 12px; border-radius: 999px; background: var(--line);"></span>
+          </div>
+          <div style="position: relative; height: 168px; box-sizing: border-box; padding: 14px 12px;">
+            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 9px; opacity: .5;">
+              <span style="width: 46%; height: 7px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 82%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 68%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 74%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 52%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+            </div>
+            <div style="position: absolute; left: 50%; top: 50%; width: 200px; margin-left: -100px; transform: translateY(-50%); box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 11px 12px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 28px rgba(0,0,0,.3);">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span [attr.translate]="'no'" style="flex: none; display: block; color: var(--ink);"><svg viewBox="0 -806 1591 1000" aria-hidden="true" style="display: block; width: 21.1px; height: 13px; overflow: visible; fill: currentColor;"><path d="M444 -702V-664H127V-371H404V-333H127V0H82V-702Z"></path><path d="M489 -227H725Q730 -166 779 -166Q797 -166 809.5 -174.5Q822 -183 822 -201Q822 -226 795 -241.5Q768 -257 711 -277Q643 -301 598.5 -324Q554 -347 522 -391Q490 -435 491 -504Q491 -573 526.5 -621.5Q562 -670 623.5 -695Q685 -720 762 -720Q892 -720 968.5 -660Q1045 -600 1049 -491H810Q809 -521 795 -534Q781 -547 761 -547Q747 -547 738 -537.5Q729 -528 729 -511Q729 -487 755.5 -471.5Q782 -456 840 -434Q907 -409 950.5 -386Q994 -363 1026 -322Q1058 -281 1058 -219Q1058 -154 1026 -102.5Q994 -51 933 -22Q872 7 788 7Q661 7 578.5 -52.5Q496 -112 489 -227Z"></path><path d="M1095.8 -660.2L1359.9 -660.2C1478.7 -660.2 1557.9 -594.2 1557.9 -488.5C1557.9 -409.3 1505.1 -356.5 1425.9 -336.7C1518.3 -323.5 1571.1 -264.1 1571.1 -171.7C1571.1 -66 1491.9 0 1359.9 0L1095.8 0Z"></path></svg></span>
+                <span style="font-size: 10.5px; font-weight: 600; color: var(--ink);" i18n="@@releaseNotes.v0999.043.fillYourCard">Fill your card?</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--ac); border-radius: 7px; background: rgba(255,107,53,.08); font-size: 9px;"><span style="flex: 0 0 auto; width: 20px; height: 13px; border-radius: 3px; background: var(--line2);"></span><span [attr.translate]="'no'" style="color: var(--ink); letter-spacing: .05em;">•••• 4242</span><span [attr.translate]="'no'" style="margin-left: auto; color: var(--dim2);">09/29</span></div>
+              <div style="display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 7px; font-size: 9px;"><span style="flex: 0 0 auto; width: 20px; height: 13px; border-radius: 3px; background: var(--line2);"></span><span [attr.translate]="'no'" style="color: var(--dim); letter-spacing: .05em;">•••• 1881</span><span [attr.translate]="'no'" style="margin-left: auto; color: var(--dim2);">03/28</span></div>
+              <div class="rn-a119" style="padding: 6px 0; border-radius: 7px; background: var(--ac); color: var(--bg); font-size: 9.5px; font-weight: 600; text-align: center;" i18n="@@releaseNotes.v0999.044.fillCard">Fill card</div>
+            </div>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <span style="flex: 0 0 auto; font-size: 9.5px; color: var(--dim2); white-space: nowrap;" i18n="@@releaseNotes.v0999.045.oneTimeCode">One-time code</span>
+          <div aria-hidden="true" style="flex: 1 1 auto; display: flex; gap: 4px;">
+            <span style="flex: 1 1 0; height: 24px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 5px; background: var(--panel2); font-size: 11px; color: var(--ink);"><span class="rn-a141 rn-enter" style="opacity: 0; animation-delay: 0s">4</span></span>
+            <span style="flex: 1 1 0; height: 24px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 5px; background: var(--panel2); font-size: 11px; color: var(--ink);"><span class="rn-a141 rn-enter" style="opacity: 0; animation-delay: .15s">8</span></span>
+            <span style="flex: 1 1 0; height: 24px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 5px; background: var(--panel2); font-size: 11px; color: var(--ink);"><span class="rn-a141 rn-enter" style="opacity: 0; animation-delay: .3s">1</span></span>
+            <span style="flex: 1 1 0; height: 24px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 5px; background: var(--panel2); font-size: 11px; color: var(--ink);"><span class="rn-a141 rn-enter" style="opacity: 0; animation-delay: .45s">0</span></span>
+            <span style="flex: 1 1 0; height: 24px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--line2); border-radius: 5px; background: var(--panel2); font-size: 11px; color: var(--ink);"><span class="rn-a141 rn-enter" style="opacity: 0; animation-delay: .6s">9</span></span>
+            <span style="flex: 1 1 0; height: 24px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ac); border-radius: 5px; background: var(--panel2); font-size: 11px; color: var(--ink);"><span class="rn-a141 rn-enter" style="opacity: 0; animation-delay: .75s">2</span></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy" style="order: 1;">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">02</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v0999.056.secretsStayOutOf">Secrets stay out of the conversation</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.137.whenAnAgentNeedsThe">When an agent needs the vault, FSB asks you in its own frame on the page, which the page cannot read. There you unlock the vault, type a login once and save it, or approve a card and pick which one.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.138.oneTimeCodesFillTwo">One-time codes fill two-factor fields, split boxes included, and are computed inside the extension.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.139.agentsSeeTitlesSites">Agents see titles, sites, usernames and a card's last four digits, never a secret. Every value FSB fills is removed from tool results, logs and recordings, and masked in FSB's screenshots.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v0999.059.aLoginFillsOnly">A login fills only on the site and port it was saved for, and a login saved for https never fills on plain http. Cards fill only on https pages, on the origin you approved.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="width: 300px; max-width: 100%; display: flex; flex-direction: column; gap: 12px; font-family: var(--font-mono);">
+        <div style="border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); overflow: hidden;">
+          <div style="display: flex; align-items: center; gap: 5px; padding: 8px 11px; border-bottom: 1px solid var(--line);">
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="margin-left: auto; font-size: 9px; color: var(--dim2);" i18n="@@releaseNotes.v0999.061.sessionRecording">session recording</span>
+          </div>
+          <div style="position: relative; height: 118px; box-sizing: border-box; margin: 10px 10px 0; padding: 12px; border: 1px dashed var(--line2); border-radius: 6px;">
+            <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 8px;">
+              <span style="width: 40%; height: 7px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 78%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+              <span style="width: 62%; height: 5px; border-radius: 3px; background: var(--line2);"></span>
+            </div>
+            <div style="position: absolute; left: 12px; top: 58px; width: 96px; height: 20px; box-sizing: border-box; border: 1.5px solid var(--ac); border-radius: 5px; background: rgba(255,107,53,.08);"></div>
+            <div style="position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 4px 9px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); font-size: 9px; color: var(--ink); white-space: nowrap;" i18n="@@releaseNotes.v0999.062.clickingAddToCart">Clicking "Add to cart"</div>
+          </div>
+          <div style="padding: 14px 10px 10px;">
+            <div style="position: relative; height: 4px; border-radius: 999px; background: var(--line);">
+              <span style="position: absolute; left: 10%; top: -3px; width: 2px; height: 10px; border-radius: 1px; background: var(--ac);"></span>
+              <span style="position: absolute; left: 22%; top: -3px; width: 2px; height: 10px; border-radius: 1px; background: var(--dim2);"></span>
+              <span style="position: absolute; left: 31%; top: -3px; width: 2px; height: 10px; border-radius: 1px; background: var(--ac);"></span>
+              <span style="position: absolute; left: 47%; top: -3px; width: 2px; height: 10px; border-radius: 1px; background: var(--ac);"></span>
+              <span style="position: absolute; left: 58%; top: -3px; width: 2px; height: 10px; border-radius: 1px; background: var(--dim2);"></span>
+              <span style="position: absolute; left: 72%; top: -3px; width: 2px; height: 10px; border-radius: 1px; background: var(--ac);"></span>
+              <span style="position: absolute; left: 88%; top: -3px; width: 2px; height: 10px; border-radius: 1px; background: var(--ac);"></span>
+              <span class="rn-a28" style="position: absolute; left: 62%; top: -4px; width: 12px; height: 12px; margin-left: -6px; border-radius: 999px; background: var(--ink); box-shadow: 0 0 0 3px rgba(255,107,53,.35);"></span>
+            </div>
+          </div>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 0 10px 11px; font-size: 9.5px; color: var(--dim2);">
+            <svg viewBox="0 0 16 16" aria-hidden="true" style="width: 11px; height: 11px; fill: var(--ink);"><path d="M4 2.5v11l9-5.5z"></path></svg>
+            <span [attr.translate]="'no'">0:42 / 1:31</span>
+            <span [attr.translate]="'no'" style="margin-left: auto; border: 1px solid var(--ac); border-radius: 999px; padding: 2px 8px; color: var(--ac);">2×</span>
+            <svg viewBox="0 0 16 16" aria-hidden="true" style="width: 11px; height: 11px; fill: none; stroke: var(--dim2); stroke-width: 1.5; stroke-linecap: round;"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"></path></svg>
+          </div>
+        </div>
+        <div style="font-size: 9.5px; color: var(--dim2); text-align: center;" i18n="@@releaseNotes.v0999.143.phantomStreamLookOnly">PhantomStream 0.3.0 · look-only · stored in this browser</div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">03</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v0999.064.watchAnySessionLike">Watch any session like a video</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.140.fsbRecordsThePagesAn">FSB records the pages an MCP session works on and keeps them in this browser. The player is look-only and runs no page scripts, with a timeline of actions, captions in the agent's own words, and speeds from 0.5x to 8x.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.141.recordingRunsOnPhantomStream">Recording runs on PhantomStream 0.3.0. It sends a stylesheet only when it changes, rebuilds page structure that HTML text cannot express, keeps SVG in its own namespace, and captures snapshots of up to 4 MiB, so large pages play back with every stylesheet intact.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v0999.142.fsbsOverlaysPlayBack">FSB's overlays play back as they appeared, passwords and filled vault values are masked, and Watch opens any recording from Session History or the Memory page.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
+      <div style="width: 300px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; font-family: var(--font-mono);">
+        <div style="width: 100%; display: flex; align-items: center;">
+          <span [attr.translate]="'no'" style="flex: 0 0 auto; border: 1px solid var(--ac); border-radius: 8px; padding: 8px 10px; background: rgba(255,107,53,.08); font-size: 10px; color: var(--ink); white-space: nowrap;">:7225</span>
+          <div style="position: relative; flex: 1 1 auto; min-width: 26px; height: 144px;">
+            <div style="position: absolute; left: 0; right: 8px; top: 71.5px; height: 1px; background: var(--line2);"></div>
+            <div style="position: absolute; right: 8px; top: 15px; bottom: 15px; width: 1px; background: var(--line2);"></div>
+            <div style="position: absolute; right: 0; top: 15px; width: 8px; height: 1px; background: var(--line2);"></div>
+            <div style="position: absolute; right: 0; top: 53px; width: 8px; height: 1px; background: var(--line2);"></div>
+            <div style="position: absolute; right: 0; top: 91px; width: 8px; height: 1px; background: var(--line2);"></div>
+            <div style="position: absolute; right: 0; top: 129px; width: 8px; height: 1px; background: var(--line2);"></div>
+            <div style="position: absolute; left: 0; right: 8px; top: 69px; height: 6px;">
+              <span class="rn-a120" style="position: absolute; left: 100%; top: 0; width: 6px; height: 6px; margin-left: -3px; border-radius: 999px; background: var(--ac); box-shadow: 0 0 8px rgba(255,107,53,.6); opacity: 0;"></span>
+            </div>
+          </div>
+          <div style="flex: 0 0 auto; min-width: 138px; display: flex; flex-direction: column; gap: 8px; font-size: 9.5px;">
+            <div style="position: relative; height: 30px; box-sizing: border-box; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); color: var(--ink); white-space: nowrap;"><div class="rn-a34 rn-cycle rn-cycle-first" style="position: absolute; inset: -1px; border: 1px solid var(--ac); border-radius: 7px; background: rgba(255,107,53,.08); opacity: 0;"></div><span style="position: relative;" i18n="@@releaseNotes.v0999.070.chromeWork">Chrome · Work</span></div>
+            <div style="position: relative; height: 30px; box-sizing: border-box; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); color: var(--ink); white-space: nowrap;"><div class="rn-a35 rn-cycle" style="position: absolute; inset: -1px; border: 1px solid var(--ac); border-radius: 7px; background: rgba(255,107,53,.08); opacity: 0;"></div><span style="position: relative;" i18n="@@releaseNotes.v0999.071.chromePersonal">Chrome · Personal</span></div>
+            <div style="position: relative; height: 30px; box-sizing: border-box; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); color: var(--ink); white-space: nowrap;"><div class="rn-a36 rn-cycle" style="position: absolute; inset: -1px; border: 1px solid var(--ac); border-radius: 7px; background: rgba(255,107,53,.08); opacity: 0;"></div><span [attr.translate]="'no'" style="position: relative;" i18n="@@releaseNotes.v0999.072.edge">Edge</span></div>
+            <div style="position: relative; height: 30px; box-sizing: border-box; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel2); color: var(--ink); white-space: nowrap;"><div class="rn-a37 rn-cycle" style="position: absolute; inset: -1px; border: 1px solid var(--ac); border-radius: 7px; background: rgba(255,107,53,.08); opacity: 0;"></div><span [attr.translate]="'no'" style="position: relative;" i18n="@@releaseNotes.v0999.073.safari">Safari</span></div>
+          </div>
+        </div>
+        <span [attr.translate]="'no'" style="border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 10px; color: var(--dim); white-space: nowrap;" i18n="@@releaseNotes.v0999.074.listBrowsers">list_browsers</span>
+      </div>
+    </div>
+    <div class="rn-sec-copy" style="order: 1;">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">04</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v0999.075.everyBrowserAndProfile">Every browser and profile on one server</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.076.theMcpHubNow">The MCP hub now keeps one slot per install, so every Chrome profile with FSB, other Chromium browsers and Safari stay connected at the same time.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.144.listBrowsersNamesEachBrowser"><span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">list_browsers</span> names each browser and profile the way its own menu does, and a <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">browser</span> argument on <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">open_tab</span>, <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">list_tabs</span> and <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">run_task</span> picks one.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v0999.079.aCallIsNever">A call is never sent to a different browser than the one it belongs to, and one browser disconnecting fails only its own calls.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="width: 280px; max-width: 100%; display: flex; flex-direction: column; gap: 16px;">
+        <div style="border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); overflow: hidden;">
+          <div style="display: flex; align-items: center; gap: 5px; padding: 8px 11px; border-bottom: 1px solid var(--line);">
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span style="width: 6px; height: 6px; border-radius: 999px; background: var(--line2);"></span>
+            <span [attr.translate]="'no'" style="margin-left: auto; font-family: var(--font-mono); font-size: 9px; color: var(--dim2);" i18n="@@releaseNotes.v0999.080.settings">settings</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 11px; padding: 13px 11px 15px; font-family: var(--font-mono); font-size: 9.5px;">
+            <span [attr.translate]="'no'" style="color: var(--ink); overflow-wrap: anywhere;" [textContent]="'{ &quot;key&quot;: &quot;fsbUiLocale&quot;, &quot;value&quot;: &quot;de&quot; }'"></span>
+            <div class="rn-a91 rn-enter" style="display: flex; align-items: center; gap: 10px; white-space: nowrap; opacity: 0;">
+              <span style="color: var(--ink);" i18n="@@releaseNotes.v0999.082.allowedValue">allowed value</span>
+              <span [attr.translate]="'no'" class="rn-a113 rn-enter" style="margin-left: auto; color: var(--ac); opacity: 0;">✓</span>
+            </div>
+            <div class="rn-a92 rn-enter" style="display: flex; align-items: center; gap: 10px; white-space: nowrap; opacity: 0;">
+              <span style="color: var(--ink);" i18n="@@releaseNotes.v0999.083.controlPanelUpdated">Control Panel updated</span>
+              <span [attr.translate]="'no'" class="rn-a114 rn-enter" style="margin-left: auto; color: var(--ac); opacity: 0;">✓</span>
+            </div>
+            <div class="rn-a93 rn-enter" style="display: flex; align-items: center; gap: 10px; white-space: nowrap; opacity: 0;">
+              <span style="color: var(--ink);" i18n="@@releaseNotes.v0999.084.changeLogged">change logged</span>
+              <span [attr.translate]="'no'" class="rn-a132 rn-enter" style="margin-left: auto; color: var(--ac); opacity: 0;">✓</span>
+            </div>
+            <div class="rn-a94 rn-enter" style="display: flex; align-items: center; gap: 8px; padding-top: 9px; border-top: 1px solid var(--line); white-space: nowrap; opacity: 0;">
+              <svg viewBox="0 0 16 16" aria-hidden="true" style="flex: 0 0 auto; width: 11px; height: 11px; fill: none; stroke: var(--dim2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round;"><path d="M5 7V5a3 3 0 0 1 6 0v2M3.5 7h9v6.5h-9z"></path></svg>
+              <span [attr.translate]="'no'" style="color: var(--dim2);" i18n="@@releaseNotes.v0999.085.apiKeySet">"apiKey": "[set]"</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">05</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v0999.086.oneToolForEvery">One tool for every setting</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.145.settingsListsAllControl"><span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">settings</span> lists all 35 Control Panel settings with their allowed values and changes them under the panel's own rules, and an open Control Panel shows the change at once.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.089.apiKeysReadOnly">API keys read only as set or empty, and endpoints only as their origin. Neither can be changed over MCP.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v0999.090.safetySwitchesMoveOnly">Safety switches move only the safe way: auto-login and saved payments can be turned off but not on, and session recording can be turned on but not off.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
+      <div style="width: 260px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 24px;">
+        <div style="position: relative; width: 236px; max-width: 100%;">
+          <div style="position: relative; border-radius: 18px; overflow: hidden; background: #000000; color: #f1f5f9; box-shadow: 0 8px 32px rgba(0,0,0,.4), 0 0 0 1px rgba(255,140,0,.3);">
+            <div style="display: flex; align-items: center; height: 36px; padding: 0 14px 0 12px; white-space: nowrap;">
+              <span [attr.translate]="'no'" style="flex: none; display: block; width: 32px; height: 17px; color: #ffffff;"><svg viewBox="0 -806 1591 1000" aria-hidden="true" style="display: block; width: 27.05px; height: 17px; overflow: visible; fill: currentColor;"><path d="M444 -702V-664H127V-371H404V-333H127V0H82V-702Z"></path><path d="M489 -227H725Q730 -166 779 -166Q797 -166 809.5 -174.5Q822 -183 822 -201Q822 -226 795 -241.5Q768 -257 711 -277Q643 -301 598.5 -324Q554 -347 522 -391Q490 -435 491 -504Q491 -573 526.5 -621.5Q562 -670 623.5 -695Q685 -720 762 -720Q892 -720 968.5 -660Q1045 -600 1049 -491H810Q809 -521 795 -534Q781 -547 761 -547Q747 -547 738 -537.5Q729 -528 729 -511Q729 -487 755.5 -471.5Q782 -456 840 -434Q907 -409 950.5 -386Q994 -363 1026 -322Q1058 -281 1058 -219Q1058 -154 1026 -102.5Q994 -51 933 -22Q872 7 788 7Q661 7 578.5 -52.5Q496 -112 489 -227Z"></path><path d="M1095.8 -660.2L1359.9 -660.2C1478.7 -660.2 1557.9 -594.2 1557.9 -488.5C1557.9 -409.3 1505.1 -356.5 1425.9 -336.7C1518.3 -323.5 1571.1 -264.1 1571.1 -171.7C1571.1 -66 1491.9 0 1359.9 0L1095.8 0Z"></path></svg></span>
+              <span style="flex: none; width: 1px; height: 14px; margin: 0 10px; background: rgba(255,255,255,.16);"></span>
+              <span [attr.translate]="'no'" style="flex: none; font-family: var(--font-mono); font-size: 9.6px; line-height: 36px; letter-spacing: .16em; text-transform: uppercase; color: #94a3b8;" i18n="@@releaseNotes.v0999.150.claude">Claude</span>
+              <span style="flex: 1 1 10px; min-width: 10px;"></span>
+              <svg class="rn-a143" viewBox="0 0 12 12" aria-hidden="true" style="flex: none; width: 12px; height: 12px; margin-right: 8px; fill: none; stroke: #34d399; stroke-width: 1.8px; stroke-linecap: round; stroke-linejoin: round; opacity: 0;"><path d="M2.5 6.4 L5 8.8 L9.6 3.6"></path></svg>
+              <span [attr.translate]="'no'" style="flex: none; font-family: var(--font-mono); font-size: 10.5px; line-height: 1; letter-spacing: .04em; color: #94a3b8;">0:12</span>
+              <span class="rn-a142" aria-hidden="true" style="flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0 -12px 0 2px;"><span style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(255,255,255,.14);"><svg viewBox="0 0 10 10" style="width: 10px; height: 10px; fill: #ffffff;"><rect x="1.5" y="1.5" width="7" height="7" rx="1.5"></rect></svg></span></span>
+            </div>
+            <div style="position: relative; height: 17px; margin: -5px 0 10px; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 12.5px; font-weight: 500; line-height: 17px;">
+              <span class="rn-a34 rn-cycle rn-cycle-first" style="position: absolute; left: 12px; right: 14px; top: 0; white-space: nowrap; color: #f1f5f9; opacity: 0;" i18n="@@releaseNotes.v0999.102.readingThePage">Reading the page</span>
+              <span class="rn-a35 rn-cycle" style="position: absolute; left: 12px; right: 14px; top: 0; white-space: nowrap; color: #f1f5f9; opacity: 0;" i18n="@@releaseNotes.v0999.103.clickingSignIn">Clicking "Sign in"</span>
+              <span class="rn-a36 rn-cycle" style="position: absolute; left: 12px; right: 14px; top: 0; white-space: nowrap; color: #f1f5f9; opacity: 0;" i18n="@@releaseNotes.v0999.104.typingTheAddress">Typing the address</span>
+              <span class="rn-a37 rn-cycle" style="position: absolute; left: 12px; right: 14px; top: 0; white-space: nowrap; color: #f1f5f9; opacity: 0;" i18n="@@releaseNotes.v0999.105.done">Done</span>
+            </div>
+            <div aria-hidden="true" style="position: absolute; left: 12px; right: 14px; bottom: 4px; height: 2px; border-radius: 1px; overflow: hidden; background: rgba(255,255,255,.1);">
+              <div class="rn-a142" style="position: absolute; inset: 0;"><span class="rn-a144" style="position: absolute; left: 0; top: 0; bottom: 0; width: 38%; border-radius: 1px; background: linear-gradient(90deg, #ff8c00, #ff6600); transform: translateX(90%);"></span></div>
+              <span class="rn-a143" style="position: absolute; inset: 0; border-radius: 1px; background: #34d399; opacity: 0;"></span>
+            </div>
+          </div>
+          <div class="rn-a143" aria-hidden="true" style="position: absolute; inset: 0; border-radius: 18px; box-shadow: 0 0 0 1px rgba(52,211,153,.55); opacity: 0; pointer-events: none;"></div>
+        </div>
+        <div style="display: flex; align-items: flex-start; gap: 28px;">
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+            <span [attr.translate]="'no'" style="flex: 0 0 auto; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #000000; box-shadow: inset 0 0 0 1px var(--line2); color: #ffffff;"><svg viewBox="62 -740 1529 767" aria-hidden="true" style="display: block; width: 18px; height: 9px; fill: currentColor;"><path d="M444 -702V-664H127V-371H404V-333H127V0H82V-702Z"></path><path d="M489 -227H725Q730 -166 779 -166Q797 -166 809.5 -174.5Q822 -183 822 -201Q822 -226 795 -241.5Q768 -257 711 -277Q643 -301 598.5 -324Q554 -347 522 -391Q490 -435 491 -504Q491 -573 526.5 -621.5Q562 -670 623.5 -695Q685 -720 762 -720Q892 -720 968.5 -660Q1045 -600 1049 -491H810Q809 -521 795 -534Q781 -547 761 -547Q747 -547 738 -537.5Q729 -528 729 -511Q729 -487 755.5 -471.5Q782 -456 840 -434Q907 -409 950.5 -386Q994 -363 1026 -322Q1058 -281 1058 -219Q1058 -154 1026 -102.5Q994 -51 933 -22Q872 7 788 7Q661 7 578.5 -52.5Q496 -112 489 -227Z"></path><path d="M1095.8 -660.2L1359.9 -660.2C1478.7 -660.2 1557.9 -594.2 1557.9 -488.5C1557.9 -409.3 1505.1 -356.5 1425.9 -336.7C1518.3 -323.5 1571.1 -264.1 1571.1 -171.7C1571.1 -66 1491.9 0 1359.9 0L1095.8 0Z"></path></svg></span>
+            <span style="font-family: var(--font-mono); font-size: 9px; color: var(--dim2);" i18n="@@releaseNotes.v0999.106.dark">Dark</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: center; gap: 8px;">
+            <span [attr.translate]="'no'" style="flex: 0 0 auto; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #ffffff; box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); color: #000000;"><svg viewBox="62 -740 1529 767" aria-hidden="true" style="display: block; width: 18px; height: 9px; fill: currentColor;"><path d="M444 -702V-664H127V-371H404V-333H127V0H82V-702Z"></path><path d="M489 -227H725Q730 -166 779 -166Q797 -166 809.5 -174.5Q822 -183 822 -201Q822 -226 795 -241.5Q768 -257 711 -277Q643 -301 598.5 -324Q554 -347 522 -391Q490 -435 491 -504Q491 -573 526.5 -621.5Q562 -670 623.5 -695Q685 -720 762 -720Q892 -720 968.5 -660Q1045 -600 1049 -491H810Q809 -521 795 -534Q781 -547 761 -547Q747 -547 738 -537.5Q729 -528 729 -511Q729 -487 755.5 -471.5Q782 -456 840 -434Q907 -409 950.5 -386Q994 -363 1026 -322Q1058 -281 1058 -219Q1058 -154 1026 -102.5Q994 -51 933 -22Q872 7 788 7Q661 7 578.5 -52.5Q496 -112 489 -227Z"></path><path d="M1095.8 -660.2L1359.9 -660.2C1478.7 -660.2 1557.9 -594.2 1557.9 -488.5C1557.9 -409.3 1505.1 -356.5 1425.9 -336.7C1518.3 -323.5 1571.1 -264.1 1571.1 -171.7C1571.1 -66 1491.9 0 1359.9 0L1095.8 0Z"></path></svg></span>
+            <span style="font-family: var(--font-mono); font-size: 9px; color: var(--dim2);" i18n="@@releaseNotes.v0999.107.light">Light</span>
+          </div>
+        </div>
+        <div aria-hidden="true" style="display: flex; align-items: center; justify-content: center; gap: 10px;">
+          <span style="width: 14px; height: 14px; border-radius: 999px; background: #050505; box-shadow: inset 0 0 0 1px var(--line2);"></span>
+          <span style="width: 14px; height: 14px; border-radius: 999px; background: #dc2626;"></span>
+          <span style="width: 14px; height: 14px; border-radius: 999px; background: #10b981;"></span>
+          <span style="width: 14px; height: 14px; border-radius: 999px; background: #d97706;"></span>
+        </div>
+        <div style="margin-top: -12px; font-family: var(--font-mono); font-size: 9.5px; color: var(--dim2); text-align: center;" i18n="@@releaseNotes.v0999.114.nearBlackDarkOne">near-black dark · one red, green and amber</div>
+      </div>
+    </div>
+    <div class="rn-sec-copy" style="order: 1;">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">06</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v0999.146.designEnhancements">Design enhancements</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.147.theInPageProgressCard">The in-page progress card is now a compact status pill that plays the toolbar icon's own motion and fills green when a task is done.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.148.theToolbarIconHasRounded">The toolbar icon has rounded corners and sits on a white tile under FSB's Light theme.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v0999.149.onboardingFliesThroughIts">Onboarding flies through its steps in depth, dark mode is near-black, and status colors come down to one red, one green and one amber.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
+    <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
+      <div style="width: 260px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 14px; font-family: var(--font-mono);">
+        <div style="width: 100%; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2);">
+          <span style="font-size: 11px; color: var(--ink);" i18n="@@releaseNotes.v0999.120.emailAlerts">Email alerts</span>
+          <div style="position: relative; margin-left: auto; width: 34px; height: 20px;">
+            <div class="rn-a124" style="position: absolute; inset: 0; border-radius: 999px; background: var(--line2); opacity: 0;"><span style="position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 999px; background: var(--panel);"></span></div>
+            <div class="rn-a125" style="position: absolute; inset: 0; border-radius: 999px; background: var(--ac);"><span style="position: absolute; left: 16px; top: 2px; width: 16px; height: 16px; border-radius: 999px; background: var(--panel);"></span></div>
+          </div>
+        </div>
+        <span [attr.translate]="'no'" class="rn-a109 rn-enter" style="border: 1px solid var(--line2); border-radius: 999px; padding: 4px 10px; font-size: 10px; color: var(--dim); white-space: nowrap; opacity: 0;" i18n="@@releaseNotes.v0999.121.ariaCheckedTrue">aria-checked="true"</span>
+        <span class="rn-a109 rn-enter" style="border: 1px solid var(--ac); border-radius: 999px; padding: 4px 12px; background: rgba(255,107,53,.08); font-size: 10px; color: var(--ac); white-space: nowrap; opacity: 0; animation-delay: .3s" i18n="@@releaseNotes.v0999.122.oneClickVerified">one click, verified</span>
+      </div>
+    </div>
+    <div class="rn-sec-copy">
+      <div class="rn-sec-num" [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: 11px; letter-spacing: .22em; color: var(--ac); margin-bottom: 14px;">07</div>
+      <h2 style="margin: 0 0 18px; font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15;" i18n="@@releaseNotes.v0999.123.steadierAutomation">Steadier automation</h2>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: 1rem; line-height: 1.65;">
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.124.oneClickOnA">One click on a switch now counts as its effect. FSB reads the toggle's own state, so a correct click is never repeated and flipped back.</li>
+        <li style="margin-bottom: 10px;" i18n="@@releaseNotes.v0999.125.mcpClientsSeeFsbs">MCP clients see FSB's tools at once while the server finishes connecting, and a call made in that moment waits for the browser instead of failing.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v0999.126.fsbsOwnPagesAre">FSB's own pages are off-limits to browser tools, so an agent cannot change your settings or grant itself access to a site by clicking.</li>
+      </ul>
+    </div>
+  </section>
+
+  <p class="rn-sec" style="margin: 0; padding: 72px 0 0; color: var(--dim); line-height: 1.65;" i18n="@@releaseNotes.v0999.151.languages">Brazilian Portuguese and Indonesian are now available in the Chrome extension and on this site.</p>
+
+  <section class="rn-sec" style="margin: 0; padding: 72px 0 0;">
+    <div style="max-width: 76ch; padding-top: 26px; border-top: 1px solid var(--line);">
+      <h3 style="margin: 0 0 12px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--dim2);" i18n="@@releaseNotes.v0999.128.deprecated">Deprecated</h3>
+      <ul style="margin: 0; padding-left: 18px; color: var(--dim); font-size: .9375rem; line-height: 1.65;">
+        <li style="margin-bottom: 8px;" i18n="@@releaseNotes.v0999.129.theLiveDashboardIs">The Live Dashboard is deprecated. <span [attr.translate]="'no'" style="font-family: var(--font-mono); font-size: .9em;">/dashboard</span> now opens the home page, and the extension no longer keeps a background connection to this site, so its service worker can rest when idle.</li>
+        <li style="margin-bottom: 0;" i18n="@@releaseNotes.v0999.130.theSiteCrawlerIs">The site crawler is deprecated. An update clears the crawl results and site maps it saved.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="rn-sec" style="margin: 0; padding: 40px 0 0;">
+    <p style="margin: 0; padding-top: 26px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 11.5px; line-height: 1.8; color: var(--dim2); max-width: 76ch; text-wrap: pretty;" i18n="@@releaseNotes.v0999.131.thisReleasePairsExtension">This release pairs extension and showcase version 0.9.99 with MCP package 0.95.0 and its 71 tools. The extension asks for no new permissions, and its content security policy adds <span [attr.translate]="'no'">'wasm-unsafe-eval'</span> so Argon2 can run as WebAssembly. Autopilot has been temporarily disabled for maintenance. After updating, restart your MCP client.</p>
+  </section>
+
+    }
+
 @if (version() === '0.9.95') {
   <section class="rn-sec rn-sec-split" style="margin: 0; padding: 72px 0 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 56px; align-items: center;">
     <div class="rn-sec-viz" style="display: flex; align-items: center; justify-content: center;">
@@ -3470,8 +3809,8 @@
         <div class="rn-sec-viz" style="order: 2; display: flex; align-items: center; justify-content: center;">
           <div style="width: 244px; display: grid; gap: 10px; font-family: var(--font-mono); font-size: 10px; line-height: 1.75;">
             <div style="border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); padding: 10px 11px; color: var(--dim2); text-decoration: line-through; white-space: nowrap; overflow: hidden;">
-              <div i18n="@@releaseNotes.v091.003.toolClick">&#123;"tool":"click",</div>
-              <div i18n="@@releaseNotes.v091.004.selectorBtn">&nbsp;"selector":"#btn"&#125;</div>
+              <div [attr.translate]="'no'" [textContent]="'{&quot;tool&quot;:&quot;click&quot;,'"></div>
+              <div [attr.translate]="'no'" [textContent]="'&nbsp;&quot;selector&quot;:&quot;#btn&quot;}'"></div>
             </div>
             <div style="border: 1px solid var(--ac); border-radius: 8px; background: rgba(255,107,53,.08); padding: 10px 11px; color: var(--ac); white-space: nowrap; overflow: hidden;">
               <div [attr.translate]="'no'" i18n="@@releaseNotes.v091.005.clickE">click e7</div>

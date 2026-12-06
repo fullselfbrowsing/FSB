@@ -10,6 +10,21 @@
  *   subdomains); FSB_LegacyKey: the storage key a converted login had in
  *   FSB's earlier vault.
  *
+ * More fields (docs/vault-login-types.md): what a sign-in asks for beyond a
+ * user name and password, each a KeePass string field with a role:
+ *   identifier (a customer, account or company number), pin, memorable (a
+ *   memorable word), answer (a security question's answer, named by the
+ *   question), birthdate (YYYY-MM-DD), postcode, other.
+ *   Presets take fixed English names ("PIN", "Customer number", "Memorable
+ *   word", "Date of birth", "Postcode"); entry custom data FSB_Fields =
+ *   {"v":1,"fields":[{"name","role"}]} records each field's role. A field
+ *   it does not name (one another app wrote, "KPH: PIN" from
+ *   KeePassXC-Browser) gets the role its name suggests (roleFromName).
+ *   PINs, memorable words and answers are always protected. Names KeePass,
+ *   one-time codes, cards and KeePassXC use are never taken
+ *   (isReservedName), so a field can never add a website or turn a login
+ *   into a card.
+ *
  * Cards use the names proposed for KeePassXC's card layout (issue #8228):
  *   entry custom data KPEX_LayoutType=CreditCard;
  *   CardNumber (protected), CardHolderName, Expiry as MM/YYYY, CVV
@@ -39,8 +54,10 @@
  * digits, or left empty, so a number kept there does not leak.
  *
  * What FSB's own Vault page reads to edit an entry: loginForm and
- * cardForm. They add notes and billing details, for that page only, and
- * still never hold a password, one-time-code key, card number, CVV or PIN.
+ * cardForm. They add notes, billing details and the names and roles of a
+ * login's more fields (with values only for fields that are not secret),
+ * for that page only, and still never hold a password, one-time-code key,
+ * card number, CVV, PIN, memorable word or answer.
  *
  * Which entries agents may use: everything outside the Recycle Bin that is
  * not marked BrowserHideEntry, and (inDeniedGroup) not in a group the
@@ -116,7 +133,45 @@
     MATCH: 'FSB_Match',
     LEGACY_KEY: 'FSB_LegacyKey',
     SAVE_GROUP: 'FSB_SaveGroup',
+    FIELDS: 'FSB_Fields',
   });
+
+  // ---- More fields on a login ---------------------------------------------
+  // What a sign-in may ask for beyond a user name and password
+  // (docs/vault-login-types.md). Each is a KeePass string field: presets
+  // under a fixed English name, a security question under the question,
+  // and anything else under the name the person gave it.
+  const EXTRA_ROLES = Object.freeze(['identifier', 'pin', 'memorable', 'answer', 'birthdate', 'postcode', 'other']);
+  // Always written protected, whatever the input says.
+  const ALWAYS_SECRET_ROLES = Object.freeze(['pin', 'memorable', 'answer']);
+  // Protected unless the input says otherwise.
+  const DEFAULT_SECRET_ROLES = Object.freeze(['pin', 'memorable', 'answer', 'birthdate', 'postcode']);
+  const PRESET_NAMES = Object.freeze({
+    identifier: 'Customer number',
+    pin: 'PIN',
+    memorable: 'Memorable word',
+    birthdate: 'Date of birth',
+    postcode: 'Postcode',
+  });
+  const MAX_EXTRA_FIELDS = 20;
+  const MAX_EXTRA_NAME_LENGTH = 200;
+  const MAX_EXTRA_VALUE_LENGTH = 2048;
+  // The most more fields one entry lists (an imported entry may hold many).
+  const MAX_LISTED_EXTRA_FIELDS = 50;
+  // Names a field may never take: KeePass's own, and those other parts of
+  // FSB read (websites, one-time codes, cards, passkeys, KeePassXC's data).
+  const RESERVED_EXACT = Object.freeze(['title', 'username', 'password', 'url', 'notes', 'otp']);
+  const RESERVED_PREFIXES = Object.freeze(['kp2a_url', 'totp ', 'timeotp-', 'hmacotp-', 'kpex_', 'kpxc_']);
+  // A field name's role when FSB_Fields does not give one, read from the
+  // name with accents, case and punctuation set aside.
+  const ROLE_NAME_PATTERNS = Object.freeze([
+    ['answer', /(security|secret|memorable|challenge) (question|answer)|geheimfrage|sicherheitsfrage|pregunta (de seguridad|secreta)|respuesta (de seguridad|secreta)|pergunta (de seguranca|secreta)|resposta (de seguranca|secreta)|pertanyaan (keamanan|rahasia)|jawaban (keamanan|rahasia)|秘密の質問|보안 ?질문|секретн\S* вопрос|контрольн\S* вопрос|密保|安全问题|安全問題/u],
+    ['memorable', /memorable (word|information|info|data|name|place|date)|secret (word|phrase)|passphrase|palabra (secreta|clave memorable)|palavra (secreta|memoravel)|frase secreta|kata rahasia|frasa rahasia|merkwort|secret word|合言葉|秘密の言葉|кодов\S* слово|секретн\S* слово|密语|暗语/u],
+    ['birthdate', /date of birth|birth ?date|birthday|^dob$|(^| )dob( |$)|geburtsdatum|fecha de nacimiento|data de nascimento|tanggal lahir|生年月日|생년월일|дата рождения|出生日期|生日/u],
+    ['postcode', /post ?code|postal code|^zip( code)?$|(^| )zip( |$)|^plz$|postleitzahl|codigo postal|(^| )cep( |$)|kode pos|郵便番号|우편 ?번호|почтов\S* индекс|^индекс$|邮编|邮政编码|郵遞區號|郵政編碼/u],
+    ['pin', /(^| )(pin|pins|pin code|pincode|mpin|passcode|pass code|passnumber|security number|geheimzahl|pin nummer)( |$)|暗証|пин|핀 ?번호|pin码|pin碼/u],
+    ['identifier', /(^| )(customer|client|member|membership|account|contract|access|company|employer|organi[sz]ation|org|tenant|workspace|school|district|branch|library card|crn|policy|subscriber|registration|personal|user|login|logon) ?(number|no|nr|num|id|code|identifier)( |$)|kundennummer|zugangsnummer|anmeldename|legitimations ?id|vertragsnummer|kontonummer|filiale|numero de (cliente|cuenta|contrato|socio)|(numero|codigo|id) (do|da|de) (cliente|conta|contrato|empresa|assinante|associado)|(nomor|id) (pelanggan|rekening|kontrak|anggota|perusahaan)|お客さま番号|お客様番号|契約者番号|契約番号|店番号|口座番号|고객 ?번호|계좌 ?번호|이용자 ?번호|номер (клиента|договора|счета|счёта)|客户号|客户编号|客戶編號|客戶號碼|帐号|帳號|账号/u],
+  ]);
   const CARD_LAYOUT = 'CreditCard';
   const EXACT_MATCH = 'exact';
   const SAVE_GROUP_NAME = 'FSB';
@@ -595,6 +650,111 @@
     return siteMatch().skipsAutoSubmit(view && view.customData);
   }
 
+  // ---- More fields --------------------------------------------------------
+
+  /**
+   * Text set up for comparing names and labels: compatibility forms
+   * folded, lower case, accents removed, KeePassXC-Browser's "KPH:" prefix
+   * dropped, punctuation turned into single spaces.
+   */
+  function normalizeName(text) {
+    return String(text || '')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .normalize('NFKC')
+      .toLowerCase()
+      .replace(/^\s*kph:\s*/, '')
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+  }
+
+  /** Whether a name is kept for KeePass's own fields or FSB's other readers. */
+  function isReservedName(name) {
+    const lower = String(name || '').trim().toLowerCase();
+    if (!lower) return true;
+    if (RESERVED_EXACT.indexOf(lower) >= 0) return true;
+    if (RESERVED_PREFIXES.some((prefix) => lower.startsWith(prefix))) return true;
+    // Every card field name but PIN, which a login uses for its own PIN.
+    for (const name of Object.values(CARD_FIELDS)) {
+      if (name !== CARD_FIELDS.PIN && name.toLowerCase() === lower) return true;
+    }
+    for (const value of Object.values(CARD_ALIASES)) {
+      const names = Array.isArray(value) ? value : [value];
+      if (names.some((one) => one !== CARD_FIELDS.PIN && one.toLowerCase() === lower)) return true;
+    }
+    return false;
+  }
+
+  /** The role a field name suggests: one of EXTRA_ROLES, 'other' by default. */
+  function roleFromName(name) {
+    const raw = String(name || '').trim();
+    const text = normalizeName(raw);
+    if (!text) return 'other';
+    // A name written as a question is one.
+    if (/[?？؟]\s*$/.test(raw)) return 'answer';
+    for (const [role, pattern] of ROLE_NAME_PATTERNS) {
+      if (pattern.test(text)) return role;
+    }
+    return 'other';
+  }
+
+  function isExtraRole(role) {
+    return EXTRA_ROLES.indexOf(role) >= 0;
+  }
+
+  // FSB_Fields: { v: 1, fields: [{ name, role }] }. Anything else reads as
+  // no roles, and the names say what each field is.
+  function storedRoles(customData) {
+    const roles = new Map();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(customDataValue(customData, CUSTOM_DATA.FIELDS) || 'null');
+    } catch (error) {
+      return roles;
+    }
+    if (!parsed || parsed.v !== 1 || !Array.isArray(parsed.fields)) return roles;
+    for (const item of parsed.fields) {
+      if (item && typeof item.name === 'string' && isExtraRole(item.role)) roles.set(item.name, item.role);
+    }
+    return roles;
+  }
+
+  function isProtectedValue(value) {
+    return !!value && typeof value === 'object' && typeof value.getText === 'function';
+  }
+
+  function fieldNames(fields) {
+    if (!fields || typeof fields !== 'object') return [];
+    return isMapLike(fields) ? Array.from(fields.keys()) : Object.keys(fields);
+  }
+
+  /**
+   * The more fields a login holds, in the order the entry keeps them:
+   * [{ name, role, secret, hasValue }]. Never a value. A field is secret
+   * when it is protected, or its role is always secret (a PIN, a
+   * memorable word, an answer).
+   */
+  function extraFieldsOf(view) {
+    const fields = view && view.fields;
+    const roles = storedRoles(view && view.customData);
+    const out = [];
+    for (const name of fieldNames(fields)) {
+      if (typeof name !== 'string' || isReservedName(name)) continue;
+      const role = roles.get(name) || roleFromName(name);
+      const raw = rawField(fields, name);
+      // A name too long to edit is left as it is, unlisted.
+      if (name.length > MAX_EXTRA_NAME_LENGTH) continue;
+      out.push({
+        name,
+        role,
+        secret: ALWAYS_SECRET_ROLES.indexOf(role) >= 0 || isProtectedValue(raw),
+        hasValue: hasFieldValue(fields, name),
+      });
+      if (out.length >= MAX_LISTED_EXTRA_FIELDS) break;
+    }
+    return out;
+  }
+
   // ---- Secrets, for filling only ------------------------------------------
 
   /** { username, password } for a login view. Secrets: never reply with them. */
@@ -603,6 +763,23 @@
       username: textOf(rawField(view.fields, FIELDS.USERNAME)),
       password: textOf(rawField(view.fields, FIELDS.PASSWORD)),
     };
+  }
+
+  /**
+   * Everything a login can fill: { username, password, fields: [{ name,
+   * role, secret, value }] }, only fields that hold a value. Secrets:
+   * never reply with them.
+   */
+  function loginFill(view) {
+    const secrets = loginSecrets(view);
+    const fields = [];
+    for (const field of extraFieldsOf(view)) {
+      if (!field.hasValue) continue;
+      const value = textOf(rawField(view.fields, field.name));
+      if (!value) continue;
+      fields.push({ name: field.name, role: field.role, secret: field.secret, value });
+    }
+    return { username: secrets.username, password: secrets.password, fields };
   }
 
   /** The login's current one-time code, or null. options.time in ms. */
@@ -640,10 +817,12 @@
 
   /**
    * A login's values for the Vault page's edit form: { title, username,
-   * url, notes, allowSubdomains, hasPassword, hasOneTimeCode }, text as it
-   * is stored (notes keep their line breaks). Never the password or the
-   * one-time-code key: hasPassword and hasOneTimeCode only say whether one
-   * is saved, so the form can leave them blank to keep them.
+   * url, notes, allowSubdomains, hasPassword, hasOneTimeCode, fields },
+   * text as it is stored (notes keep their line breaks). Never the
+   * password or the one-time-code key: hasPassword and hasOneTimeCode only
+   * say whether one is saved, so the form can leave them blank to keep
+   * them. fields: [{ name, role, secret, hasValue, value }], value only
+   * for a field that is not secret.
    */
   function loginForm(view) {
     const fields = view.fields;
@@ -655,7 +834,16 @@
       allowSubdomains: !siteMatch().isExactOnly(view.customData),
       hasPassword: hasFieldValue(fields, FIELDS.PASSWORD),
       hasOneTimeCode: totp().hasOneTimeCode(fields),
+      fields: extraFieldsOf(view).map((field) => (field.secret ? field
+        : Object.assign({}, field, { value: textOf(rawField(fields, field.name)) }))),
     };
+  }
+
+  /** A secret more field's value, for the Vault page's Show only; null when there is none. */
+  function extraFieldValue(view, name) {
+    const field = extraFieldsOf(view).find((one) => one.name === name);
+    if (!field || !field.secret || !field.hasValue) return null;
+    return textOf(rawField(view.fields, name));
   }
 
   /**
@@ -805,8 +993,102 @@
       setCustomData(entry, CUSTOM_DATA.MATCH, data.allowSubdomains === true ? null : EXACT_MATCH);
     }
     if (hasValue(data, 'legacyKey')) setCustomData(entry, CUSTOM_DATA.LEGACY_KEY, inputText(data, 'legacyKey'));
+    if (hasValue(data, 'fields')) writeExtraFields(entry, data.fields);
     touch(entry);
     return entry;
+  }
+
+  // A date of birth as YYYY-MM-DD: a real date, from 1900 to today.
+  function birthdateText(text) {
+    const value = text.trim();
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    const year = match ? Number(match[1]) : 0;
+    const month = match ? Number(match[2]) : 0;
+    const day = match ? Number(match[3]) : 0;
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (!match || year < 1900 || date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1
+        || date.getUTCDate() !== day || date.getTime() > Date.now()) {
+      throw invalid('Enter the date of birth', 'fieldValue');
+    }
+    return value;
+  }
+
+  /**
+   * Applies changes to a login's more fields. changes: [{ name, role,
+   * value, secret, from, remove }]:
+   *   - remove: true deletes the field called name (or from);
+   *   - from renames the field called from to name;
+   *   - name may be left out for a preset role (PRESET_NAMES), never for
+   *     an answer (the question is its name) or another field;
+   *   - value undefined or null keeps the stored value; '' deletes the
+   *     field; a date of birth must be YYYY-MM-DD;
+   *   - secret: whether the value is protected. PINs, memorable words and
+   *     answers always are; without it a field keeps its protection, and a
+   *     new one takes its role's default.
+   * Fields not named stay as they are. FSB_Fields is rewritten with every
+   * more field's role.
+   */
+  function writeExtraFields(entry, changes) {
+    if (!Array.isArray(changes) || changes.length > MAX_EXTRA_FIELDS * 2) throw invalid('The fields are not valid', 'fields');
+    const fields = entry.fields;
+    const roles = storedRoles(entry.customData);
+    const known = new Map(extraFieldsOf(entry).map((field) => [field.name, field]));
+    const drop = (name) => {
+      fields.delete(name);
+      roles.delete(name);
+      known.delete(name);
+    };
+    let added = 0;
+    for (const change of changes) {
+      if (!change || typeof change !== 'object') throw invalid('The fields are not valid', 'fields');
+      const from = typeof change.from === 'string' ? change.from : '';
+      if (change.remove === true) {
+        const target = typeof change.name === 'string' && change.name ? change.name : from;
+        if (known.has(target)) drop(target);
+        continue;
+      }
+      if (from && !known.has(from)) throw invalid('No field has that name', 'fieldName');
+      const role = isExtraRole(change.role) ? change.role : (from ? known.get(from).role : null);
+      if (!isExtraRole(role)) throw invalid('The field type is not valid', 'fieldRole');
+      const name = (typeof change.name === 'string' ? change.name.trim() : '') || PRESET_NAMES[role] || '';
+      if (!name) throw invalid('Give this field a name', 'fieldName');
+      if (name.length > MAX_EXTRA_NAME_LENGTH) throw invalid('The field name is too long', 'fieldName');
+      if (isReservedName(name)) throw invalid('This name is kept for KeePass\'s own fields', 'fieldReserved');
+      const source = from || name;
+      for (const other of known.keys()) {
+        if (other !== source && other.toLowerCase() === name.toLowerCase()) {
+          throw invalid('Another field already has this name', 'fieldDuplicate');
+        }
+      }
+      const existing = known.has(source);
+      let value;
+      if (hasValue(change, 'value')) {
+        value = inputText(change, 'value').trim();
+        if (value.length > MAX_EXTRA_VALUE_LENGTH) throw invalid('The value is too long', 'fieldValue');
+        if (!value) {
+          if (existing) drop(source);
+          continue;
+        }
+        if (role === 'birthdate') value = birthdateText(value);
+      } else {
+        if (!existing) throw invalid('Enter a value for this field', 'fieldValue');
+        value = textOf(rawField(fields, source));
+      }
+      let secret;
+      if (ALWAYS_SECRET_ROLES.indexOf(role) >= 0) secret = true;
+      else if (typeof change.secret === 'boolean') secret = change.secret;
+      else if (existing) secret = isProtectedValue(rawField(fields, source));
+      else secret = DEFAULT_SECRET_ROLES.indexOf(role) >= 0;
+      if (!existing) added += 1;
+      if (source !== name) drop(source);
+      fields.set(name, secret ? protect(value) : value);
+      roles.set(name, role);
+      known.set(name, { name, role, secret, hasValue: true });
+    }
+    const listed = extraFieldsOf({ fields, customData: null });
+    if (added > 0 && listed.length > MAX_EXTRA_FIELDS) throw invalid('A login holds up to 20 more fields', 'fieldCount');
+    const stored = listed.map((field) => ({ name: field.name, role: roles.get(field.name) || field.role }));
+    setCustomData(entry, CUSTOM_DATA.FIELDS, stored.length ? JSON.stringify({ v: 1, fields: stored }) : null);
   }
 
   function cardExpiryFrom(data) {
@@ -975,7 +1257,16 @@
     groupTree,
     inDeniedGroup,
     skipsAutoSubmit,
+    EXTRA_ROLES,
+    PRESET_NAMES,
+    MAX_EXTRA_FIELDS,
+    normalizeName,
+    isReservedName,
+    roleFromName,
+    extraFieldsOf,
+    extraFieldValue,
     loginSecrets,
+    loginFill,
     oneTimeCode,
     cardDetails,
     loginForm,

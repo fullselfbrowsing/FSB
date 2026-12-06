@@ -223,10 +223,6 @@ const COMMAND_REGISTRY = {
   geteditorcontent:   { tool: 'getEditorContent',   args: [] },
   readpage:           { tool: 'readPage',            args: [{ name: 'selector', type: 'string', optional: true }] },
 
-  // -- CAPTCHA --
-  captcha:            { tool: 'solveCaptcha',       args: [] },
-  solvecaptcha:       { tool: 'solveCaptcha',       args: [] },
-
   // -- Multi-tab --
   opentab:            { tool: 'openNewTab',         args: [{ name: 'url', type: 'string', optional: true }] },
   opennewtab:         { tool: 'openNewTab',         args: [{ name: 'url', type: 'string', optional: true }] },

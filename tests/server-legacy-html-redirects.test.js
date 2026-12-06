@@ -24,6 +24,8 @@ const REDIRECTS = {
 const EXPECTED_BY_LOCALE = {
   es: ['/es', '/es/about', '/es/privacy', '/es/support'],
   de: ['/de', '/de/about', '/de/privacy', '/de/support'],
+  'pt-BR': ['/pt-BR', '/pt-BR/about', '/pt-BR/privacy', '/pt-BR/support'],
+  id: ['/id', '/id/about', '/id/privacy', '/id/support'],
   ru: ['/ru', '/ru/about', '/ru/privacy', '/ru/support'],
   ja: ['/ja', '/ja/about', '/ja/privacy', '/ja/support'],
   ko: ['/ko', '/ko/about', '/ko/privacy', '/ko/support'],
@@ -88,11 +90,12 @@ function invokeHandler(request) {
 
 const localizedRedirect = invokeHandler({
   path: '/about.html',
+  originalUrl: '/about.html?ref=one&ref=two',
   headers: { cookie: 'session=abc; fsb-locale=zh-TW; theme=dark' },
 });
 assert.deepStrictEqual(
   localizedRedirect.redirectResult,
-  { status: 302, location: '/zh-TW/about' },
+  { status: 302, location: '/zh-TW/about?ref=one&ref=two' },
   'handler uses a temporary redirect while applying a validated locale cookie'
 );
 assert.strictEqual(
