@@ -89,13 +89,18 @@ async function run() {
     'ui/control_panel.html',
     '/ui/sidepanel.html',
     './ui/onboarding.html',
-    'example.com'
+    'example.com',
+    // trim() strips these Unicode spaces, the URL parser and Chrome do not:
+    // with no scheme left, Chrome opens them against the extension's root.
+    ' https://x/../../../ui/control_panel.html',
+    '﻿https://x/../ui/control_panel.html',
+    '　https://example.com/'
   ]) {
     check(isTarget(url) === true, `${JSON.stringify(url)} is an extension page target`);
   }
   // A blank URL names no page; resolved against the base it would read as
   // the extension's own root.
-  for (const url of ['https://example.com', 'http://localhost:3000/a', 'about:blank', 'file:///tmp/a.html', '', '   ', undefined, null, 42]) {
+  for (const url of ['https://example.com', '  https://example.com/a  ', '\thttps://example.com/\n', 'http://localhost:3000/a', 'about:blank', 'file:///tmp/a.html', '', '   ', undefined, null, 42]) {
     check(isTarget(url) === false, `${JSON.stringify(url)} is not an extension page target`);
   }
 

@@ -1257,27 +1257,34 @@ function isRestrictedMcpUrl(url) {
 const MCP_EXTENSION_PAGE_ERROR = 'Extension pages cannot be opened or driven over MCP. '
   + 'Use the settings tool to read or change FSB settings, and a full https:// URL to open a web page.';
 
-function resolveMcpTargetUrl(raw) {
+// The URLs a target may be read as: as sent, which is how Chrome resolves
+// it (the URL parser strips the same ASCII spaces Chrome does), and
+// trimmed. trim() also strips Unicode spaces (U+00A0, U+FEFF, U+3000) the
+// parser keeps: " https://x/../ui/control_panel.html" reads as https
+// once trimmed, yet Chrome, finding no scheme in it, resolves it against
+// the extension's root. A target is judged by both.
+function resolveMcpTargetUrls(raw) {
   // A blank URL names no page: open_tab falls back to about:blank, and a tab
   // that has not committed yet reports url '' beside its pendingUrl. Resolved
   // against the base it would read as the extension's own root.
-  if (typeof raw !== 'string' || raw.trim() === '') return null;
+  if (typeof raw !== 'string' || raw.trim() === '') return [];
   let base = 'chrome-extension://invalid/';
   try {
     if (typeof chrome !== 'undefined' && chrome.runtime && typeof chrome.runtime.getURL === 'function') {
       base = chrome.runtime.getURL('');
     }
   } catch (_e) { /* keep the placeholder base: relative input still resolves to an extension page */ }
-  try {
-    return new URL(raw.trim(), base);
-  } catch (_e) {
-    return null;
+  const resolved = [];
+  for (const form of [raw, raw.trim()]) {
+    try {
+      resolved.push(new URL(form, base));
+    } catch (_e) { /* a form that does not parse opens nothing */ }
   }
+  return resolved;
 }
 
 function isMcpExtensionPageTarget(raw) {
-  const resolved = resolveMcpTargetUrl(raw);
-  return !!resolved && resolved.protocol === 'chrome-extension:';
+  return resolveMcpTargetUrls(raw).some((resolved) => resolved.protocol === 'chrome-extension:');
 }
 
 function refuseMcpExtensionPage(tool, url) {
