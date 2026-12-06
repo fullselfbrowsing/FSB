@@ -24,6 +24,8 @@
  * icon has exactly the same rounded edge, and its cut corners come out white, which is what lets
  * the toolbar animation rebuild the uncut tile by painting white under it.
  *
+ * The MCP icon uses the same corner cut on the version-free FSB artwork.
+ *
  * No dependencies: PNG decoding and encoding use node:zlib and a CRC table, and the output
  * holds only IHDR, IDAT and IEND, so editor metadata in a re-exported file is dropped.
  */
@@ -37,11 +39,14 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const RADIUS_128 = 30;
 export const SOURCES = ['extension/assets/icon16.png', 'extension/assets/icon48.png', 'extension/assets/icon128.png'];
+export const MCP_ICON_SOURCE = 'plugins/claude/assets/logo.png';
+export const MCP_ICON = 'mcp/assets/fsb-mcp-icon.png';
 // Copy -> source. These ship the same icon from other folders.
 export const COPIES = {
   'extension/assets/onboarding/icon48.png': 'extension/assets/icon48.png',
   'showcase/assets/icon48.png': 'extension/assets/icon48.png',
   'showcase/assets/icon128.png': 'extension/assets/icon128.png',
+  'showcase/assets/fsb-mcp-icon.png': MCP_ICON,
 };
 // Light icon -> the source it inverts. Only the two sizes the toolbar animation draws from.
 export const LIGHT = {
@@ -254,32 +259,38 @@ function main() {
   // PNG (samePng); a file that is not a readable PNG is out of date. Copies pass exact, since
   // copying involves no zlib and they must stay byte-identical to their source.
   const current = (file, bytes, exact) => {
-    if (!existsSync(file)) return false;
+    if (!existsSync(file)) return undefined;
     const held = readFileSync(file);
-    if (held.equals(bytes)) return true;
-    try { return !exact && samePng(held, bytes); } catch { return false; }
+    if (held.equals(bytes)) return held;
+    try {
+      if (!exact && samePng(held, bytes)) return held;
+    } catch {
+      // Treat invalid PNGs as stale and regenerate them.
+    }
+    return undefined;
   };
   const write = (relative, bytes, exact = false) => {
     const file = path.join(ROOT, relative);
-    if (current(file, bytes, exact)) return;
+    const held = current(file, bytes, exact);
+    if (held) return held;
     stale.push(relative);
     if (!check) writeFileSync(file, bytes);
+    return bytes;
   };
-  const cut = {};
-  for (const source of SOURCES) {
+  // Keep the committed bytes of current icons so their copies match across zlib versions.
+  const rounded = {};
+  const round = (source, target = source) => {
     const bytes = readFileSync(path.join(ROOT, source));
     const ink = cornerInk(bytes);
     if (ink > MAX_CORNER_LUMA) {
       throw new Error(`${source}: the corners carry artwork (brightness ${ink}), so cutting them would lose it`);
     }
-    const recut = cutCorners(bytes);
-    // An icon that is already cut keeps its own bytes, so the copies made from it match it
-    // byte for byte whichever Node runs this.
-    cut[source] = samePng(bytes, recut) ? bytes : recut;
-    write(source, cut[source]);
-  }
-  for (const [copy, source] of Object.entries(COPIES)) write(copy, cut[source], true);
-  for (const [light, source] of Object.entries(LIGHT)) write(light, invertLuma(cut[source]));
+    rounded[target] = write(target, cutCorners(bytes));
+  };
+  for (const source of SOURCES) round(source);
+  round(MCP_ICON_SOURCE, MCP_ICON);
+  for (const [copy, source] of Object.entries(COPIES)) write(copy, rounded[source], true);
+  for (const [light, source] of Object.entries(LIGHT)) write(light, invertLuma(rounded[source]));
   if (check) {
     if (stale.length) {
       console.error(`out of date: ${stale.join(', ')}\nrun node scripts/build-icon-corners.mjs`);

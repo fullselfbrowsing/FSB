@@ -12,8 +12,8 @@
  *      Fix: node scripts/build-icon-corners.mjs
  *   2. The cut corners must hold only black. The toolbar animation rebuilds the uncut tile by
  *      painting black under the artwork, which is only lossless if the corners were black.
- *   3. The copies (onboarding page, site favicon, site icon) must be byte-identical to the
- *      extension's files. The same script rewrites them.
+ *   3. Copies must match their source files. The MCP icon uses the corner cut on the
+ *      version-free FSB artwork, and the registry uses an identical copy.
  *   4. extension/utils/action-icon.js draws every animated frame over these files and cuts it
  *      with their alpha, so its CORNER_RATIO must equal the script's radius, and the cut must
  *      still be there.
@@ -72,7 +72,9 @@ async function main() {
       `brightness ${ink}; the corners would lose artwork, so the design has to leave them black`);
   }
 
-  console.log('\n3. Copies match the extension files');
+  console.log('\n3. Icon copies match their sources');
+  check('the MCP icon rounds the version-free FSB artwork',
+    corners.samePng(bytes(corners.MCP_ICON), corners.cutCorners(bytes(corners.MCP_ICON_SOURCE))), fix);
   for (const [copy, source] of Object.entries(corners.COPIES)) {
     check(`${copy} is byte-identical to ${source}`, Buffer.compare(bytes(copy), bytes(source)) === 0, fix);
   }
