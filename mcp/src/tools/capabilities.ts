@@ -5,6 +5,7 @@ import type { TaskQueue } from '../queue.js';
 import { AgentScope } from '../agent-scope.js';
 import { sendAgentScopedBridgeMessage } from '../agent-bridge.js';
 import { mapFSBError } from '../errors.js';
+import { isReadOnlyTool } from './annotations.js';
 
 // invoke_capability does a real authenticated network round-trip in the page
 // MAIN world (interpretRecipe -> executeBoundSpec), so it gets a longer timeout
@@ -62,7 +63,7 @@ export function registerCapabilityTools(
           agentScope,
           'mcp:capabilities-search',
           payload,
-          { timeout: 5_000, targetTabId },
+          { timeout: 5_000, targetTabId, readsOnly: isReadOnlyTool('search_capabilities') },
         );
         return mapFSBError(result);
       });

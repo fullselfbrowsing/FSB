@@ -7,6 +7,7 @@ import { AgentScope } from '../agent-scope.js';
 import { isBridgeConnectedTo, sendAgentScopedBridgeMessage } from '../agent-bridge.js';
 import { mapFSBError } from '../errors.js';
 import { browserArgument } from './schema-bridge.js';
+import { isReadOnlyTool } from './annotations.js';
 
 /**
  * Register autopilot tools: run_task, stop_task, get_task_status.
@@ -276,7 +277,12 @@ export function registerAutopilotTools(
           agentScope,
           'mcp:get-status',
           {},
-          { timeout: 5_000, includeOwnershipToken: false, returnToBrowser: runningTaskBrowser },
+          {
+            timeout: 5_000,
+            includeOwnershipToken: false,
+            returnToBrowser: runningTaskBrowser,
+            readsOnly: isReadOnlyTool('get_task_status'),
+          },
         );
         return mapFSBError(result);
       });

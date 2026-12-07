@@ -7,6 +7,7 @@ import { AgentScope } from '../agent-scope.js';
 import { isBridgeConnectedTo, sendAgentScopedBridgeMessage, targetTabIdFromParams } from '../agent-bridge.js';
 import { mapFSBError } from '../errors.js';
 import { TOOL_REGISTRY, jsonSchemaToZod } from './schema-bridge.js';
+import { isReadOnlyTool } from './annotations.js';
 
 export const TRIGGER_TOOL_NAMES = [
   'trigger',
@@ -258,7 +259,12 @@ export function registerTriggerTools(
             agentScope,
             messageType,
             params,
-            { timeout, targetTabId: triggerTargetTabId(params), returnToBrowser: browserOfTrigger(params) },
+            {
+              timeout,
+              targetTabId: triggerTargetTabId(params),
+              returnToBrowser: browserOfTrigger(params),
+              readsOnly: isReadOnlyTool(toolName),
+            },
           );
           return mapFSBError(result);
         }
