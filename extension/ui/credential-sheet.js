@@ -545,7 +545,7 @@
   }
 
   // The fields the worker sends: { key, role, secret, numeric, maxLength,
-  // question }, roles it knows only.
+  // question, label }, roles it knows only.
   function readFields(list) {
     if (!Array.isArray(list)) return null;
     return list.filter(function (field) {
@@ -594,16 +594,18 @@
       name.setAttribute('for', id);
       show(name, names[0], names[1]);
       wrap.appendChild(name);
-      if (field.role === 'answer' && typeof field.question === 'string' && field.question) {
+      var siteText = field.role === 'answer' ? field.question : field.role === 'identifier' ? field.label : '';
+      if (typeof siteText === 'string' && siteText) {
         // The page's own words, quoted and set apart: never a label.
         var asked = document.createElement('p');
         asked.className = 'cx-dim';
+        asked.id = id + '-prompt';
         var lead = document.createElement('span');
         show(lead, 'entry_vault_sheet_asked', 'Asked by this site:');
         var quote = document.createElement('q');
         quote.setAttribute('dir', 'auto');
         quote.setAttribute('translate', 'no');
-        quote.textContent = field.question.slice(0, 120);
+        quote.textContent = siteText.slice(0, 120);
         asked.appendChild(lead);
         asked.appendChild(document.createTextNode(' '));
         asked.appendChild(quote);
@@ -613,6 +615,7 @@
       box.className = 'cx-in';
       var input = document.createElement('input');
       input.id = id;
+      if (siteText) input.setAttribute('aria-describedby', id + '-prompt');
       input.type = field.secret === true ? 'password' : field.role === 'birthdate' ? 'date' : 'text';
       input.setAttribute('autocomplete', 'off');
       input.setAttribute('autocapitalize', 'off');

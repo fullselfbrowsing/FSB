@@ -134,7 +134,8 @@
   const NEEDS_PERSON = Object.freeze(['partial_characters', 'keypad', 'backup_code', 'grid_card', 'captcha',
     'qr_code', 'push_approval', 'card_reader', 'passkey', 'iframe_login', 'shadow_login']);
   const DATE_FORMATS = Object.freeze(['YYYY-MM-DD', 'DD/MM/YYYY', 'MM/DD/YYYY', 'DD.MM.YYYY', 'YYYY/MM/DD',
-    'DD-MM-YYYY', 'YYYY.MM.DD', 'YYYYMMDD', 'DDMMYYYY', 'MMDDYYYY', 'parts']);
+    'DD-MM-YYYY', 'YYYY.MM.DD', 'YYYYMMDD', 'DDMMYYYY', 'MMDDYYYY',
+    'DD/MM/YY', 'MM/DD/YY', 'DD.MM.YY', 'DD-MM-YY', 'DDMMYY', 'MMDDYY', 'parts']);
   // What the sheet may ask a person to type. Never a one-time code (FSB
   // cannot save one) and never a field it cannot name.
   const ASKABLE = Object.freeze(['username', 'password', 'pin', 'identifier', 'memorable', 'answer', 'birthdate', 'postcode']);
@@ -232,7 +233,9 @@
     const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
     if (!match) return null;
     if (format === 'parts') return { value: match[0], parts: { day: match[3], month: match[2], year: match[1] } };
-    return { value: (format || 'YYYY-MM-DD').replace('YYYY', match[1]).replace('MM', match[2]).replace('DD', match[3]) };
+    const pattern = format || 'YYYY-MM-DD';
+    const value = pattern.replace(/YYYY|YY/, (token) => token === 'YYYY' ? match[1] : match[1].slice(2));
+    return { value: value.replace('MM', match[2]).replace('DD', match[3]) };
   }
 
   // A PIN or code must fit its box: digits for a numeric one, no longer
@@ -258,33 +261,18 @@
     return true;
   }
 
-  // The saved answer for the page's question: the same question as saved,
-  // or one whose words nest with it and that is clearly closer than any
-  // other. A field named only "Security question" never matches a question.
-  function answerFor(slot, answers) {
-    const asked = matchText(slot.question);
+  // Prefer an exact field name. A variation must contain all the words of
+  // the shorter name and be a closer match than every other candidate.
+  function namedFieldFor(label, candidates) {
+    const asked = matchText(label);
     if (!asked) return null;
-    const same = answers.find((field) => matchText(field.name) === asked);
-    if (same) return same;
-    const scored = answers.filter((field) => wordsNest(field.name, slot.question))
-      .map((field) => ({ field, score: similarity(field.name, slot.question) }))
+    const exact = candidates.filter((field) => matchText(field.name) === asked);
+    if (exact.length) return exact.length === 1 ? exact[0] : null;
+    const scored = candidates.filter((field) => wordsNest(field.name, label))
+      .map((field) => ({ field, score: similarity(field.name, label) }))
       .sort((a, b) => b.score - a.score);
     if (scored.length && scored[0].score >= 0.6 && (scored.length === 1 || scored[0].score > scored[1].score)) return scored[0].field;
     return null;
-  }
-
-  // Which saved identifier goes into the page's identifier box: the only
-  // one, or the one named like the box's label. Of several, none named like
-  // the label is a guess, so none fills and the slot is asked for.
-  function identifierFor(slot, identifiers) {
-    if (!identifiers.length) return null;
-    if (identifiers.length === 1) return identifiers[0];
-    const label = matchText(slot.label);
-    const same = identifiers.find((field) => matchText(field.name) === label);
-    if (same) return same;
-    const scored = identifiers.map((field) => ({ field, score: similarity(field.name, slot.label) }))
-      .sort((a, b) => b.score - a.score);
-    return scored[0].score > 0 ? scored[0].field : null;
   }
 
   /**
@@ -301,6 +289,9 @@
     const used = new Set();
     const free = (role) => saved.filter((field) => field.role === role && !used.has(field));
     const roles = new Set(scan.fields.map((field) => field.role));
+    const idSlots = scan.fields.filter((field) => field.role === 'identifier');
+    const idLabels = new Set(idSlots.map((field) => matchText(field.label)));
+    const singleIdentifier = idSlots.length === 1 && free('identifier').length === 1;
     const items = [];
     const missing = [];
     const unfilled = [];
@@ -347,7 +338,10 @@
         }
       } else if (slot.role === 'identifier') {
         const identifiers = free('identifier');
-        const own = identifierFor(slot, identifiers);
+        // Keep exact matches available to later slots on the same form.
+        const label = matchText(slot.label);
+        const candidates = identifiers.filter((field) => matchText(field.name) === label || !idLabels.has(matchText(field.name)));
+        const own = singleIdentifier ? identifiers[0] : namedFieldFor(label, candidates);
         if (own) {
           used.add(own);
           put(slot, own.value, 'identifier', own.secret);
@@ -357,7 +351,7 @@
           missing.push(slot);
         }
       } else if (slot.role === 'answer') {
-        const own = answerFor(slot, free('answer'));
+        const own = namedFieldFor(slot.question, free('answer'));
         if (own) {
           used.add(own);
           put(slot, own.value, 'answer', true);
@@ -392,7 +386,7 @@
   }
 
   // The sheet's fields for slots a person is to type: keys the worker
-  // made, the role, and at most the page's question for an answer.
+  // made, the role and the page text that distinguishes the field.
   function sheetFieldsOf(slots) {
     return slots.filter((slot) => ASKABLE.indexOf(slot.role) >= 0).map((slot, index) => {
       const field = { key: 'f' + index, slot: slot.slot, role: slot.role, secret: SHEET_SECRET_ROLES.indexOf(slot.role) >= 0 };
@@ -406,14 +400,14 @@
     });
   }
 
-  // What the sheet is sent of a field: never the slot or a label, only
-  // the question an answer is for.
+  // Page text is shown as a quotation alongside the sheet's own label.
   function sheetFieldOut(field) {
     const out = { key: field.key, role: field.role };
     if (field.secret) out.secret = true;
     if (field.numeric) out.numeric = true;
     if (field.maxLength) out.maxLength = field.maxLength;
     if (field.question) out.question = field.question;
+    if (field.role === 'identifier' && field.label) out.label = field.label;
     return out;
   }
 
@@ -451,10 +445,10 @@
 
   // What a fill from a read page adds to its result: the step, what stayed
   // empty (roles only), and what needs the user.
-  function scanReport(planned, reply, filled) {
+  function scanReport(planned, reply) {
     const unfilled = [];
     const addAll = (list) => (Array.isArray(list) ? list : []).forEach((name) => {
-      if (typeof name === 'string' && filled.indexOf(name) < 0 && unfilled.indexOf(name) < 0) unfilled.push(name);
+      if (typeof name === 'string' && unfilled.indexOf(name) < 0) unfilled.push(name);
     });
     addAll(planned.unfilled);
     addAll((planned.missing || []).map((slot) => reportOf(slot.role)));
@@ -972,7 +966,7 @@
       if (planned && !planned.items.length) {
         const nothing = failure('fill_failed', 'The saved login holds nothing this page asks for; nothing was filled',
           { reason: 'nothing_to_fill', step: planned.scan.step, unfilled: planned.unfilled.slice() });
-        if (planned.scan.needsPerson.length) nothing.needsPerson = planned.scan.needsPerson.slice();
+        Object.assign(nothing, scanReport(planned, null));
         if (!ended()) pill(hooks, failurePhase(nothing));
         return ended() ? null : nothing;
       }
@@ -1016,7 +1010,7 @@
         filled: filledFields(reply),
         fieldsFound: (reply && reply.fieldsFound && typeof reply.fieldsFound === 'object') ? reply.fieldsFound : {},
       };
-      if (planned) Object.assign(out, scanReport(planned, reply, out.filled));
+      if (planned) Object.assign(out, scanReport(planned, reply));
       if (!ok) {
         out.errorCode = (reply && typeof reply.errorCode === 'string' && reply.errorCode) || 'fill_failed';
         out.error = (reply && typeof reply.error === 'string' && reply.error) || 'Fill failed';
@@ -1398,7 +1392,7 @@
     // password, fields (FsbVaultModel's more fields) }.
     async function saveTyped(entry, out, data) {
       const saved = entry.loginId
-        ? await vaultCall('updateLogin', entry.loginId, data)
+        ? await vaultCall('updateLogin', entry.loginId, data, entry.site.url)
         : await vaultCall('saveLogin', entry.site.url, data);
       out.saved = !!saved.ok;
       if (saved.ok && typeof saved.id === 'string' && saved.id) out.credentialId = saved.id;
@@ -1485,7 +1479,12 @@
         if (entry.loginId) {
           const resolved = await vaultCall('resolveLogin', site.url, { itemId: entry.loginId, requireUnique: true });
           if (entry.settled) return null;
-          if (resolved.ok && resolved.login) base = resolved.login;
+          if (!resolved.ok || !resolved.login) {
+            const failed = toFillFailure(resolved, 'The selected login is no longer available for this site');
+            settleAsk(entry, failed, failurePhase(failed));
+            return null;
+          }
+          base = resolved.login;
         }
         planned = planFill({
           username: username || textOf(base.username),
@@ -1531,7 +1530,7 @@
         saved: false,
       };
       if (planned) {
-        Object.assign(out, scanReport(planned, reply, out.filled));
+        Object.assign(out, scanReport(planned, reply));
         out.typed = [username ? 'username' : '', password ? 'password' : ''].filter(Boolean)
           .concat(values.typed.map((item) => item.field.role));
         if (entry.loginId) out.credentialId = entry.loginId;
@@ -2090,6 +2089,19 @@
       const enabledBeforeRead = await paymentsEnabled();
       if (ended()) return null;
       if (!enabledBeforeRead || approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
+      let parts = [];
+      const registry = opts.secretRegistry || root.fsbSecretRegistry;
+      if (typeof registry?.note === 'function') {
+        try {
+          const scan = await send(tabId, {
+            action: 'executeAction', tool: 'scanPaymentNumber', params: { expectedOrigin: site.origin },
+          });
+          if (scan?.success === true && Array.isArray(scan.parts) && scan.parts.length >= 2 && scan.parts.length <= 6
+              && scan.parts.every((length) => Number.isInteger(length) && length >= 3 && length <= 8)) parts = scan.parts;
+        } catch (_error) { /* an unreadable layout can still have a single card-number field */ }
+        if (ended()) return null;
+        if (approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
+      }
       const resolved = await vaultCall('resolveCard', card.id, approval.revision);
       if (ended()) return null;
       if (!resolved.ok || !resolved.details || !resolved.card) {
@@ -2110,7 +2122,17 @@
       if (!enabledBeforeFill || approval.generation !== paymentGeneration) return paymentsRevoked(hooks);
       if (!stillWanted(hooks)) return notApproved('cancelled');
       approval.dispatched = true;
-      noteSecrets(tabId, [details.cardNumber, details.cvv, details.pin], site.origin);
+      const secrets = [details.cardNumber, details.cvv, details.pin];
+      if (parts.length && parts.reduce((sum, length) => sum + length, 0) === details.cardNumber?.length) {
+        let offset = 0;
+        for (const length of parts) {
+          secrets.push(details.cardNumber.slice(offset, offset + length));
+          offset += length;
+        }
+      } else {
+        parts = [];
+      }
+      noteSecrets(tabId, secrets, site.origin);
       let reply;
       try {
         reply = await send(tabId, {
@@ -2119,6 +2141,7 @@
           params: {
             expectedOrigin: site.origin,
             cardNumber: details.cardNumber || '',
+            ...(parts.length ? { cardNumberParts: parts } : {}),
             expiryMonth: details.expiryMonth || '',
             expiryYear: details.expiryYear || '',
             cvv: details.cvv || '',
@@ -2153,6 +2176,7 @@
         filled: filledFields(reply),
         totalFieldsDetected: (reply && Number(reply.totalFieldsDetected)) || 0,
       };
+      if (Array.isArray(reply?.unfilled)) out.unfilled = filledFields({ filled: reply.unfilled });
       if (!ok) {
         out.errorCode = (reply && typeof reply.errorCode === 'string' && reply.errorCode) || 'fill_failed';
         out.error = (reply && typeof reply.error === 'string' && reply.error) || 'Payment fill failed';

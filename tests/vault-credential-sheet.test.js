@@ -859,6 +859,17 @@ function checkFrame() {
     check(frame.posted().slice(-1)[0].type === 'cancel' && frame.el('pw').value === '', 'Cancel sends cancel and clears the fields');
   }
   {
+    const frame = start('type', { fields: [
+      { key: 'f0', role: 'identifier', label: 'Customer number' },
+      { key: 'f1', role: 'identifier', label: 'Company ID' },
+    ] });
+    function prompt(key) {
+      return frame.el(frame.el('typeField-' + key).getAttribute('aria-describedby')).querySelector('q').textContent;
+    }
+    check(prompt('f0') === 'Customer number' && prompt('f1') === 'Company ID',
+      'each identifier has its own quoted and accessible site prompt');
+  }
+  {
     const frame = start('create', { pinLength: 6 });
     frame.el('notNow').click();
     check(frame.posted().slice(-1)[0].type === 'not_now', 'Not now sends not_now');

@@ -241,6 +241,10 @@
     pin: 'rolePin', identifier: 'chipIdentifier', memorable: 'chipMemorable', answer: 'answer',
     birthdate: 'chipBirthdate', postcode: 'rolePostcode', other: 'chipOther',
   });
+  // KeePass field names are independent of the translated role labels.
+  const PRESET_NAMES = Object.freeze({
+    identifier: 'Customer number', pin: 'PIN', memorable: 'Memorable word', birthdate: 'Date of birth', postcode: 'Postcode',
+  });
   const SECRET_ROLES = Object.freeze(['pin', 'memorable', 'answer']);
   const DEFAULT_SECRET_ROLES = Object.freeze(['pin', 'memorable', 'answer', 'birthdate', 'postcode']);
   const MAX_EXTRA_FIELDS = 20;
@@ -1739,18 +1743,29 @@
    */
   function extraChanges() {
     const fields = [];
+    const names = new Set();
+    const removals = [];
     for (const row of state.loginExtras) {
       if (row.removed) {
-        if (row.saved) fields.push({ remove: true, name: row.original });
+        if (row.saved) removals.push({ remove: true, name: row.original });
         continue;
       }
       const named = row.name ? row.name.value.trim() : '';
       const typed = row.value ? row.value.value : '';
       if ((row.role === 'answer' || row.role === 'other') && !named) return { error: COPY.needFieldName };
+      const finalName = (named || row.original || PRESET_NAMES[row.role]).toLowerCase();
+      const cleared = row.saved && !row.wasSecret && row.originalValue && !typed.trim();
+      if (cleared) {
+        removals.push({ remove: true, name: row.original });
+        continue;
+      }
+      if (names.has(finalName)) return { error: COPY.duplicateName };
+      names.add(finalName);
       if (row.role === 'birthdate' && typed && !/^\d{4}-\d{2}-\d{2}$/.test(typed)) return { error: COPY.badBirthdate };
       if (!row.saved) {
         if (!typed.trim()) return { error: COPY.needFieldValue };
         const change = { role: row.role, value: typed };
+        if (state.loginEdit) change.create = true;
         if (row.name) change.name = named;
         if (row.hide) change.secret = row.hide.checked;
         fields.push(change);
@@ -1775,7 +1790,7 @@
       }
       if (changed) fields.push(change);
     }
-    return { fields };
+    return { fields: removals.concat(fields) };
   }
 
   async function openLoginModal(id, opener) {

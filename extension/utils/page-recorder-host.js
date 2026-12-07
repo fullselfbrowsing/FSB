@@ -71,7 +71,7 @@
   var _injecting = new Map(); // tabId:documentId -> track and in-flight injection
   var _lastCommittedDocument = new WeakMap(); // track -> current top-level document ID
   var _pendingStarts = new Set();
-  var _firstBatchWaiters = new Map(); // tabId -> [resolve]
+  var _firstBatchWaiters = new Map(); // tabId -> Set of pending callbacks
   var _creating = new Map(); // correlation -> in-flight ensureRecording
   var _enabled = true;
   var _mcpHistory = true;
@@ -632,23 +632,23 @@
 
   function waitForFirstBatch(tabId, ms) {
     return new Promise(function (resolve) {
-      var list = _firstBatchWaiters.get(tabId) || [];
-      var done = false;
+      var list = _firstBatchWaiters.get(tabId) || new Set();
+      var timer;
       var finish = function () {
-        if (done) return;
-        done = true;
+        if (!list.delete(finish)) return;
+        if (!list.size) _firstBatchWaiters.delete(tabId);
+        _deps.clearTimeout(timer);
         resolve();
       };
-      list.push(finish);
+      list.add(finish);
       _firstBatchWaiters.set(tabId, list);
-      _deps.setTimeout(finish, ms);
+      timer = _deps.setTimeout(finish, ms);
     });
   }
 
   function releaseFirstBatchWaiters(tabId) {
     var list = _firstBatchWaiters.get(tabId);
     if (!list) return;
-    _firstBatchWaiters.delete(tabId);
     list.forEach(function (fn) { fn(); });
   }
 
@@ -1138,6 +1138,7 @@
   }
 
   function onTabRemoved(tabId) {
+    releaseFirstBatchWaiters(tabId);
     cancelStarts(function (start) { return start.tabId === tabId; }, 'tab-closed');
     return restored().then(function () {
       if (_state.tabs[tabId]) return endTrack(tabId, 'tab-closed');
@@ -1194,6 +1195,7 @@
       writeIndexNow: writeIndexNow,
       state: function () { return _state; },
       ports: function () { return _ports; },
+      tabsAwaitingFirstBatch: function () { return _firstBatchWaiters.size; },
       setDeps: function (deps) {
         Object.keys(deps || {}).forEach(function (key) { _deps[key] = deps[key]; });
       },

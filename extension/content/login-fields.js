@@ -158,23 +158,25 @@
   // The text a person reads as the input's label.
   function ownLabel(el, doc) {
     const parts = [];
+    const labels = new Set();
     try {
       if (el.labels && el.labels.length) {
-        for (const label of Array.from(el.labels)) parts.push(textOf(label, 300));
+        for (const label of Array.from(el.labels)) labels.add(label);
       }
     } catch (error) { /* labels is optional */ }
     const id = attr(el, 'id');
-    if (!parts.join('') && id && doc && typeof doc.querySelector === 'function') {
+    if (!labels.size && id && doc && typeof doc.querySelector === 'function') {
       const escaped = cssEscape(id);
       if (escaped) {
         try {
           const label = doc.querySelector('label[for="' + escaped + '"]');
-          if (label) parts.push(textOf(label, 300));
+          if (label) labels.add(label);
         } catch (error) { /* an id the selector engine refuses */ }
       }
     }
     const wrapping = closestTag(el, 'label');
-    if (wrapping) parts.push(textOf(wrapping, 300));
+    if (wrapping) labels.add(wrapping);
+    for (const label of labels) parts.push(textOf(label, 300));
     parts.push(attr(el, 'aria-label'));
     const labelledBy = attr(el, 'aria-labelledby');
     if (labelledBy && doc && typeof doc.getElementById === 'function') {
@@ -184,7 +186,7 @@
       }
     }
     parts.push(attr(el, 'placeholder'), attr(el, 'title'));
-    return stripMarks(parts.filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim();
+    return stripMarks(Array.from(new Set(parts.filter(Boolean))).join(' ')).replace(/\s+/g, ' ').trim();
   }
 
   // Text just before the input (a heading, a paragraph, a table cell),
@@ -255,7 +257,7 @@
   }
 
   function formOf(el) {
-    return closestTag(el, 'form') || null;
+    return 'form' in el ? el.form : closestTag(el, 'form');
   }
 
   function formText(form, doc) {
@@ -303,19 +305,17 @@
 
   // ---- Dates ----------------------------------------------------------------
 
-  const DATE_FORMATS = ['YYYY-MM-DD', 'DD/MM/YYYY', 'MM/DD/YYYY', 'DD.MM.YYYY', 'YYYY/MM/DD', 'DD-MM-YYYY', 'YYYY.MM.DD', 'YYYYMMDD', 'DDMMYYYY', 'MMDDYYYY'];
+  const DATE_FORMATS = ['YYYY-MM-DD', 'DD/MM/YYYY', 'MM/DD/YYYY', 'DD.MM.YYYY', 'YYYY/MM/DD', 'DD-MM-YYYY', 'YYYY.MM.DD', 'YYYYMMDD', 'DDMMYYYY', 'MMDDYYYY',
+    'DD/MM/YY', 'MM/DD/YY', 'DD.MM.YY', 'DD-MM-YY', 'DDMMYY', 'MMDDYY'];
 
   function dateFormatOf(el, doc) {
     if (typeOf(el) === 'date') return 'YYYY-MM-DD';
     const hint = (attr(el, 'placeholder') + ' ' + attr(el, 'aria-label') + ' ' + attr(el, 'title') + ' ' + attr(el, 'data-format') + ' ' + attr(el, 'pattern'))
-      .toUpperCase().replace(/[TJ]{2}/g, 'DD').replace(/JJJJ|AAAA/g, 'YYYY');
+      .toUpperCase().replace(/JJJJ|AAAA/g, 'YYYY').replace(/TT|JJ/g, 'DD');
     const compact = hint.replace(/\s+/g, '');
     for (const format of DATE_FORMATS) {
       if (compact.indexOf(format) >= 0) return format;
     }
-    if (/DD\.MM\.YY/.test(compact)) return 'DD.MM.YYYY';
-    if (/DD\/MM\/YY/.test(compact)) return 'DD/MM/YYYY';
-    if (/MM\/DD\/YY/.test(compact)) return 'MM/DD/YYYY';
     const lang = String((doc && doc.documentElement && attr(doc.documentElement, 'lang')) || '').toLowerCase();
     if (/^en-us/.test(lang) || lang === 'en') return 'MM/DD/YYYY';
     if (/^(ja|zh|ko|hu|lt)/.test(lang)) return 'YYYY/MM/DD';
@@ -424,6 +424,21 @@
     return false;
   }
 
+  // A short token binds the worker's scan to this document and its field
+  // meanings without sending page text in the token.
+  const layouts = new WeakMap();
+  function layoutToken(doc, slots, info) {
+    const signature = JSON.stringify(slots.map((slot) => [
+      publicSlot(slot),
+      (Array.isArray(slot.element) ? slot.element : [slot.element]).map((el) => info.get(el).label),
+    ]));
+    const previous = layouts.get(doc);
+    if (previous && previous.signature === signature) return previous.token;
+    const token = crypto.getRandomValues(new Uint32Array(4)).join('.');
+    layouts.set(doc, { signature, token });
+    return token;
+  }
+
   // ---- The sorting ----------------------------------------------------------
 
   /**
@@ -471,6 +486,7 @@
       (Array.isArray(el) ? el : [el]).forEach((one) => claimed.add(one));
     };
 
+    const positional = new Set();
     // 1. Steps FSB never fills: CAPTCHAs, backup codes, grid cards, and
     //    characters picked by position.
     for (const el of controls) {
@@ -486,8 +502,7 @@
       if (WORDS.grid.test(text)) { claimed.add(el); needs.add('grid_card'); continue; }
       const short = maxLengthOf(el) > 0 && maxLengthOf(el) <= 2;
       if ((short || tagOf(el) === 'select') && POSITION.test(info.get(el).visibleText || text)) {
-        claimed.add(el);
-        needs.add('partial_characters');
+        positional.add(el);
         continue;
       }
       if (tagOf(el) === 'select') {
@@ -502,18 +517,31 @@
     const singles = controls.filter((el) => !claimed.has(el) && tagOf(el) === 'input' && maxLengthOf(el) === 1
       && SECRET_TYPES.indexOf(typeOf(el)) >= 0);
     for (const group of splitGroups(singles)) {
-      const around = norm([attr(group.container, 'aria-label'), nearbyText(group.container), info.get(group.elements[0]).text].join(' '));
-      if (POSITION.test(around)) {
-        group.elements.forEach((el) => claimed.add(el));
+      const { container, elements } = group;
+      const groupLabels = [attr(container, 'aria-label'), textOf(container.querySelector?.('legend'), 80)];
+      const around = norm([...groupLabels, nearbyText(container), info.get(elements[0]).text].join(' '));
+      const pin = WORDS.pin.test(around) && !elements.some(isCode);
+      const namedGroup = /^(?:(?:site |account )?(?:pin|passcode)|(?:one time|verification|authentication|security) code|otp|totp)$/;
+      const labelledGroup = groupLabels.some((label) => namedGroup.test(norm(label)))
+        || elements.some((el) => attr(el, 'autocomplete').toLowerCase().split(/\s+/).includes('one-time-code'));
+      const first = controls.indexOf(elements[0]);
+      const wholeCode = elements.every((el, index) => {
+        const position = /^(?:(?:code|pin) )?(digit|character) (\d+)(?: of (\d+))?$/.exec(info.get(el).visibleText);
+        if (!position || Number(position[2]) !== index + 1 || controls[first + index] !== el
+            || formOf(el) !== formOf(elements[0])) return false;
+        return position[3] ? Number(position[3]) === elements.length : labelledGroup && position[1] === 'digit';
+      });
+      if (!wholeCode && (POSITION.test(around) || elements.some((el) => positional.has(el)))) {
+        elements.forEach((el) => claimed.add(el));
         needs.add('partial_characters');
         continue;
       }
-      const masked = group.elements.every((el) => typeOf(el) === 'password');
-      if (WORDS.pin.test(around) && !isCode(group.elements[0])) {
-        add('pin', group.elements, { split: group.elements.length, masked, numeric: group.elements.every(isNumeric) });
-      } else {
-        add('code', group.elements, { split: group.elements.length, masked, numeric: group.elements.every(isNumeric) });
-      }
+      const masked = elements.every((el) => typeOf(el) === 'password');
+      add(pin ? 'pin' : 'code', elements, { split: elements.length, masked, numeric: elements.every(isNumeric) });
+    }
+
+    for (const el of positional) {
+      if (!claimed.has(el)) { claimed.add(el); needs.add('partial_characters'); }
     }
 
     // 3. Fields with their own words.
@@ -530,7 +558,7 @@
       const part = type === 'date' ? '' : datePartOf(el, text);
       const partShaped = !!part && (tagOf(el) === 'select' || /(^|\s)bday-/.test(auto)
         || (maxLengthOf(el) > 0 && maxLengthOf(el) <= 4) || type === 'number');
-      if (/(^|\s)bday/.test(auto) || type === 'date' || WORDS.birthdate.test(text)) {
+      if (/(^|\s)bday/.test(auto) || WORDS.birthdate.test(text)) {
         if (partShaped) {
           dateParts.push({ el, part });
           claimed.add(el);
@@ -693,7 +721,7 @@
 
     return {
       slots,
-      layout: slots.map((slot) => slot.slot).join(','),
+      layout: layoutToken(doc, slots, info),
       step,
       needsPerson: Array.from(needs),
     };
@@ -709,7 +737,7 @@
     if (slot.question) out.question = slot.question;
     if (slot.format) out.format = slot.format;
     if (slot.ambiguous) out.ambiguous = true;
-    // A box's own label, for matching a saved field's name; never shown.
+    // The bounded page label distinguishes named fields in the vault and sheet.
     if ((slot.role === 'identifier' || slot.role === 'other') && slot.label) out.label = cleanQuestion(slot.label).slice(0, 80);
     return out;
   }

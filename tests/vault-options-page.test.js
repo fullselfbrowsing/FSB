@@ -485,6 +485,13 @@ async function checkMoreFields(page) {
   const [question, answer] = answerRow.querySelectorAll('input');
   await page.type(question, 'First school?');
   await page.type(answer, 'Hill Road');
+  await page.select('credModalAddField', 'pin');
+  const duplicate = extraRows()[2];
+  await page.type(duplicate.querySelector('input'), '6789');
+  await page.click('credentialModalSave');
+  check(page.visible('credentialModal') && page.text('credModalError') === 'Another field already has this name',
+    'two PIN rows keep the editor open with a duplicate-name error');
+  await page.click(duplicate.querySelector('.credential-action-btn'));
   const before = page.portLog.length;
   await page.click('credentialModalSave');
   const save = sent('saveLogin', before);

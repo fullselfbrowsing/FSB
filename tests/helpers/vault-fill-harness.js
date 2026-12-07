@@ -79,6 +79,7 @@ async function idle() {
  *                 { success: false }: the page could not say, and the fill
  *                 goes on as it did before scans. Scans are kept in scans,
  *                 never in fills;
+ *   paymentScanReply(params)  the card-number boxes' lengths, if split;
  *   secretRegistry  stands in for self.fsbSecretRegistry
  *                 (vault/secret-registry.js) in the vault and the fill layer;
  *   stepTimeoutMs, paymentTimeoutMs, busyGraceMs  the fill layer's limits.
@@ -250,6 +251,9 @@ function makeHarness(options) {
   // until the returned release() runs.
   let sendGate = null;
   async function send(tabId, message) {
+    if (message && message.tool === 'scanPaymentNumber') {
+      return opts.paymentScanReply ? opts.paymentScanReply(message.params) : { success: true, parts: [] };
+    }
     if (message && message.tool === 'scanLoginFields') {
       scans.push({ tabId, message: plain(message) });
       const scanned = opts.scanReply ? opts.scanReply(message.params) : { success: false };

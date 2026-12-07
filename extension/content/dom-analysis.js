@@ -381,6 +381,10 @@
 
     // Input field classification
     if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA' || element.tagName === 'SELECT') {
+      // Card security codes can use a masked input.
+      if (autocomplete.split(/\s+/).some((token) => token === 'cc-csc' || token === 'cc-cvc')) {
+        return { role: 'payment-input', intent: 'cc-csc', sensitive: true, priority: 'high' };
+      }
       // Password fields
       if (type === 'password' || /password|pwd|pass/.test(name + id)) {
         return { role: 'credential-input', intent: 'password', sensitive: true, priority: 'high' };
@@ -403,19 +407,21 @@
       }
 
       // Payment/card fields
-      if (autocomplete.includes('cc-number') || /card number|credit card number|debit card number|cc.?number|card no\b/.test(combined)) {
+      const paymentText = combined + ' ' + Array.from(element.labels || [], (label) => label.textContent || '').join(' ').toLowerCase();
+      const otherCard = /\b(?:gift|loyalty|membership|rewards?)[\s_-]*card\b/.test(paymentText);
+      if (autocomplete.split(/\s+/).includes('cc-number') || (!otherCard && /card number|cc.?number|card no\b/.test(paymentText))) {
         return { role: 'payment-input', intent: 'cc-number', sensitive: true, priority: 'high' };
       }
-      if (autocomplete.includes('cc-csc') || autocomplete.includes('cc-cvc') || /cvv|cvc|csc|security code|card code|verification code/.test(combined)) {
+      if (/cvv|cvc|csc|security code|card code|verification code/.test(combined)) {
         return { role: 'payment-input', intent: 'cc-csc', sensitive: true, priority: 'high' };
       }
-      if (autocomplete.includes('cc-exp-month') || /(exp|expiration).*(month)|month.*(exp|expiration)/.test(combined)) {
+      if (autocomplete.includes('cc-exp-month') || /exp.*month|month.*exp/.test(paymentText)) {
         return { role: 'payment-input', intent: 'cc-exp-month', sensitive: false, priority: 'high' };
       }
-      if (autocomplete.includes('cc-exp-year') || /(exp|expiration).*(year)|year.*(exp|expiration)/.test(combined)) {
+      if (autocomplete.includes('cc-exp-year') || /exp.*year|year.*exp/.test(paymentText)) {
         return { role: 'payment-input', intent: 'cc-exp-year', sensitive: false, priority: 'high' };
       }
-      if (autocomplete.includes('cc-exp') || /expiration date|expiry date|exp date|mm\s*\/\s*yy|mm\s*\/\s*yyyy/.test(combined)) {
+      if (autocomplete.includes('cc-exp') || /expiration date|expiry date|exp date|mm\s*\/\s*yy/.test(paymentText)) {
         return { role: 'payment-input', intent: 'cc-exp', sensitive: false, priority: 'high' };
       }
       if (autocomplete.includes('cc-name') || /name on card|cardholder|card holder|name as it appears/.test(combined)) {

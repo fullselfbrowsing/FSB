@@ -1017,7 +1017,8 @@
    * Applies changes to a login's more fields. changes: [{ name, role,
    * value, secret, from, remove }]:
    *   - remove: true deletes the field called name (or from);
-   *   - from renames the field called from to name;
+   *   - from edits that existing field, renaming it if a name is given;
+   *   - create: true requires a new field name;
    *   - name may be left out for a preset role (PRESET_NAMES), never for
    *     an answer (the question is its name) or another field;
    *   - value undefined or null keeps the stored value; '' deletes the
@@ -1039,6 +1040,7 @@
       known.delete(name);
     };
     let added = 0;
+    const written = new Set();
     for (const change of changes) {
       if (!change || typeof change !== 'object') throw invalid('The fields are not valid', 'fields');
       const from = typeof change.from === 'string' ? change.from : '';
@@ -1050,10 +1052,13 @@
       if (from && !known.has(from)) throw invalid('No field has that name', 'fieldName');
       const role = isExtraRole(change.role) ? change.role : (from ? known.get(from).role : null);
       if (!isExtraRole(role)) throw invalid('The field type is not valid', 'fieldRole');
-      const name = (typeof change.name === 'string' ? change.name.trim() : '') || PRESET_NAMES[role] || '';
+      const name = (typeof change.name === 'string' ? change.name.trim() : '') || from || PRESET_NAMES[role] || '';
       if (!name) throw invalid('Give this field a name', 'fieldName');
       if (name.length > MAX_EXTRA_NAME_LENGTH) throw invalid('The field name is too long', 'fieldName');
       if (isReservedName(name)) throw invalid('This name is kept for KeePass\'s own fields', 'fieldReserved');
+      if (written.has(name.toLowerCase()) || (change.create === true && known.has(name))) {
+        throw invalid('Another field already has this name', 'fieldDuplicate');
+      }
       const source = from || name;
       for (const other of known.keys()) {
         if (other !== source && other.toLowerCase() === name.toLowerCase()) {
@@ -1074,6 +1079,7 @@
         if (!existing) throw invalid('Enter a value for this field', 'fieldValue');
         value = textOf(rawField(fields, source));
       }
+      written.add(name.toLowerCase());
       let secret;
       if (ALWAYS_SECRET_ROLES.indexOf(role) >= 0) secret = true;
       else if (typeof change.secret === 'boolean') secret = change.secret;
