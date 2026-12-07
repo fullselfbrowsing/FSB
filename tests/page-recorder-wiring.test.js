@@ -247,6 +247,33 @@ test('ticks wait for every cleanup stage without blocking other tabs', async () 
   }
 });
 
+test('page reinjection does not replay a superseded running overlay', async () => {
+  const background = read('extension/background.js');
+  const start = background.indexOf('async function sendSessionStatus(');
+  const end = background.indexOf('function getMcpVisualSessionManager(', start);
+  let resumeInjection;
+  let injectionStarted;
+  const injecting = new Promise(resolve => { injectionStarted = resolve; });
+  let deliveries = 0;
+  const sendSessionStatus = vm.runInNewContext(background.slice(start, end) + '\nsendSessionStatus', {
+    chrome: { tabs: { async sendMessage() {
+      deliveries += 1;
+      if (deliveries === 1) throw new Error('content script unavailable');
+    } } },
+    ensureContentScriptInjected() {
+      return new Promise(resolve => { resumeInjection = resolve; injectionStarted(); });
+    },
+    setTimeout() {}
+  });
+  let current = true;
+  const delivery = sendSessionStatus(5, { phase: 'planning' }, () => current);
+  await injecting;
+  current = false;
+  resumeInjection();
+  await delivery;
+  assert.equal(deliveries, 1);
+});
+
 test('cleanup waits for an in-flight storage write and revokes queued ticks', async () => {
   const session = new Map();
   const alarms = new Map();

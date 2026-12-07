@@ -375,6 +375,8 @@
   const MIN_DISPLAY_DURATION_MS = 1200;
 
   const PILL_MAX_W = 248;
+  const PILL_ROW_HEIGHT = 36;
+  const PILL_STOP_SIZE = 44;
   // The toolbar icon's four motions and their periods in ms (utils/action-icon.js).
   // The service worker picks the winner (breathe, then ring, then orbit or sweep).
   const PILL_FORMS = Object.freeze({ sweep: 1200, orbit: 4000, ring: 1600, breathe: 2400 });
@@ -449,7 +451,8 @@
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--ring);
         transition: box-shadow 0.4s ease;
       }
-      .pl-row { flex: none; display: flex; align-items: center; height: 36px; padding: 0 14px 0 12px; white-space: nowrap; }
+      .pl-row { flex: none; display: flex; align-items: center; height: ${PILL_ROW_HEIGHT}px; padding: 0 14px 0 12px; white-space: nowrap; }
+      .pl-host.stoppable .pl-row { height: ${PILL_STOP_SIZE}px; }
       .pl-mark { flex: none; display: block; width: 32px; height: 17px; color: #ffffff; }
       .pl-wm { display: block; width: 27.05px; height: 17px; overflow: visible; fill: currentColor; }
       .pl-host.waiting .pl-mark { opacity: 0.5; }
@@ -467,6 +470,8 @@
         transition: width 0.52s var(--morph), opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s;
       }
       .pl-name { display: block; transform-origin: left center; }
+      .pl-host.stoppable .pl-agent { flex-shrink: 1; }
+      .pl-host.stoppable .pl-name { overflow: hidden; text-overflow: ellipsis; }
       .pl-name.a { animation: plInA 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
       .pl-name.b { animation: plInB 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
       .pl-host.anon .pl-div, .pl-host.anon .pl-agent { display: none; }
@@ -476,7 +481,7 @@
       .pl-time { flex: none; font: 400 10.5px/1 ${PILL_MONO}; letter-spacing: 0.04em; color: #94a3b8; white-space: nowrap; }
       .pl-stop {
         display: none; flex: none; align-items: center; justify-content: center;
-        width: 36px; height: 36px; margin: 0 -12px 0 2px; padding: 0; border: 0; border-radius: 50%;
+        width: ${PILL_STOP_SIZE}px; height: ${PILL_STOP_SIZE}px; margin: 0 -12px 0 2px; padding: 0; border: 0; border-radius: 50%;
         background: none; color: #ffffff; font: inherit; cursor: pointer; pointer-events: var(--fsb-pill-hit, auto);
       }
       .pl-host.stoppable .pl-stop { display: flex; }
@@ -894,6 +899,9 @@
       var v = this._view;
       var ended = !!PILL_ENDED[v.tone];
       var leaving = this._leaving > 0;
+      var seed = this._stage === 0 || this._leaving >= 2;
+      var showStop = v.stop && !seed && !leaving;
+      var rowHeight = showStop ? PILL_STOP_SIZE : PILL_ROW_HEIGHT;
       var peek = this._peek && !ended && !leaving && !!v.agentId;
       var kind = leaving ? null : (v.kind || (peek ? 'who' : null));
       if (kind) v.lastKind = kind;
@@ -906,7 +914,8 @@
       }
       var nameW = pillMonoWidth(v.name, 7.3);
       var timeW = pillMonoWidth(v.time, 6.75) + 1;
-      var headW = 12 + 32 + (v.name ? 21 + nameW : 0) + 10 + (v.tone === 'done' ? 20 : 0) + timeW + (v.stop ? 26 : 0) + 14;
+      var stopWidth = showStop ? PILL_STOP_SIZE + 2 - 12 : 0;
+      var headW = 12 + 32 + (v.name ? 21 + nameW : 0) + 10 + (v.tone === 'done' ? 20 : 0) + timeW + stopWidth + 14;
       var lines = 1;
       var lineW;
       if (v.count) {
@@ -918,12 +927,11 @@
       }
       // A capability call and a blocked site take the full width.
       var fullW = kind === 'cap' || kind === 'guard' ? PILL_MAX_W : lineW;
-      var fullH = 41 + lines * 17 + (kind === 'guard' ? 38 : kind ? 20 : 0);
+      var fullH = rowHeight + 5 + lines * 17 + (kind === 'guard' ? 38 : kind ? 20 : 0);
       // Three shapes to morph between: the seed (wordmark only), the top line, and the full pill.
-      var seed = this._stage === 0 || this._leaving >= 2;
       var head = !seed && (this._stage === 1 || this._leaving === 1 || ((this._folded || !statusText) && !kind));
       var w = seed ? 56 : head ? headW : fullW;
-      var h = seed || head ? 36 : fullH;
+      var h = seed || head ? rowHeight : fullH;
       var area = w * h;
       // update() can render more than once before the next frame, and the browser
       // takes the transition timing from the style it lands on then. Measure the
@@ -946,7 +954,7 @@
       c.classList.toggle('shrink', shrinking);
       c.classList.toggle('gone', this._leaving >= 3);
       c.classList.toggle('anon', !v.name);
-      c.classList.toggle('stoppable', v.stop);
+      c.classList.toggle('stoppable', showStop);
       c.classList.toggle('det', v.percent !== null && !ended);
       ['who', 'cap', 'guard'].forEach(function (k) { c.classList.toggle('k-' + k, v.lastKind === k); });
       var textEl = c.querySelector('.pl-text');
@@ -2275,6 +2283,8 @@
       this._startTime = null;
       this._bars = null; // cached DOM references: { top, right, bottom, left }
       this._fadeTimer = null;
+      this._motionPreference = null;
+      this._onMotionPreferenceChange = () => this._startAnimation();
     }
 
     show(state) {
@@ -2284,6 +2294,8 @@
         this.state = state;
         const root = this.shadow.querySelector('.viewport-glow-root');
         if (root) root.classList.add(`state-${state}`);
+        this._motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+        this._motionPreference?.addEventListener?.('change', this._onMotionPreferenceChange);
         this._startAnimation();
         return;
       }
@@ -2384,6 +2396,11 @@
     }
 
     _startAnimation() {
+      this._stopAnimation();
+      if (this._motionPreference?.matches) {
+        this._updateBars(0);
+        return;
+      }
       this._startTime = performance.now();
       const tick = (now) => {
         const duration = this._getDuration();
@@ -2616,6 +2633,8 @@
         this._fadeTimer = null;
       }
       this._stopAnimation();
+      this._motionPreference?.removeEventListener?.('change', this._onMotionPreferenceChange);
+      this._motionPreference = null;
       if (this.host) {
         demoteFromTopLayer(this.host);
         this.host.remove();

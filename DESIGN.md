@@ -315,7 +315,7 @@ These are open, or decided and not yet applied. Each has a home in a foundation 
    - The conflicts named in [0013](design-system/decisions/0013-name-values-before-changing-them.md) are settled ([0014](design-system/decisions/0014-product-status-colours-one-per-role.md) to [0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md)), except shadows, which need a scale first. Shadows and focus rings keep literal alphas.
 8. **The vault surfaces predate the colour decisions.** The side panel's `.vp` prompts and the credential sheet keep their own red, green, amber and orange (for example `.vp` `--err: #c23a3a`, `--ok: #0b7a54`, `--warn: #9a5a00`) instead of [0014](design-system/decisions/0014-product-status-colours-one-per-role.md)–[0018](design-system/decisions/0018-brand-orange-transparencies-four-steps.md). Folding them in is a visible change with contrast trade-offs, so it waits for a decision. See `@design-system/surfaces/vault.md#known-issues`.
 9. **Overlay gaps against these rules:**
-    - The viewport glow's bead keeps travelling under `prefers-reduced-motion`, and the element highlight ignores it.
+    - The element highlight ignores `prefers-reduced-motion`.
     - The status pill overshoots as it pops in and grows, and scales new text in, against the motion rules.
 
     See `@design-system/surfaces/overlays.md#known-issues`.

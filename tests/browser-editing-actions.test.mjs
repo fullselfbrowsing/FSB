@@ -1484,7 +1484,22 @@ test('the live pill docks at six positions and saves only completed user drags',
     assert.deepEqual(await evaluate(ws, 'writes'), ['bottom-left']);
     assert.equal(await evaluate(ws, 'preview.hidden'), true);
 
-    const stop = await evaluate(ws, "pill.shadow.querySelector('.pl-stop').getBoundingClientRect().toJSON()");
+    const stopBounds = () => evaluate(ws, `(() => {
+      const button = pill.shadow.querySelector('.pl-stop').getBoundingClientRect();
+      const body = pill.shadow.querySelector('.pl-body').getBoundingClientRect();
+      return {
+        button: button.toJSON(),
+        fits: button.top >= body.top && button.bottom <= body.bottom
+          && button.left >= body.left && button.right <= body.right
+      };
+    })()`);
+    const expanded = await stopBounds();
+    assert.ok(expanded.fits && expanded.button.width >= 44 && expanded.button.height >= 44,
+      'the expanded pill keeps the full Stop target inside its body');
+    await evaluate(ws, 'pill._folded = true; pill._render();');
+    const { button: stop, fits } = await stopBounds();
+    assert.ok(fits && stop.width >= 44 && stop.height >= 44,
+      'the folded pill keeps the full Stop target inside its body');
     await mouse('mousePressed', stop.x + stop.width / 2, stop.y + stop.height / 2);
     await mouse('mouseReleased', stop.x + stop.width / 2, stop.y + stop.height / 2);
     assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
@@ -1514,6 +1529,57 @@ test('the live pill docks at six positions and saves only completed user drags',
     assert.deepEqual(await evaluate(ws, 'messages'), ['stopAutomation']);
     await assert.rejects(route(1, 'cdpDrag', async () => { throw new Error('interrupted'); }), /interrupted/);
     assert.equal(await evaluate(ws, 'getComputedStyle(dock).pointerEvents'), 'auto');
+
+    await cdp(ws, 'Emulation.setDeviceMetricsOverride', { width: 240, height: 600, deviceScaleFactor: 1, mobile: false });
+    await evaluate(ws, `
+      pill.update({
+        lifecycle: 'running', phase: 'acting', clientLabel: 'Antigravity',
+        display: { detail: 'Checking a narrow page' }, stoppable: true
+      });
+    `);
+    const narrow = await stopBounds();
+    assert.ok(narrow.fits && narrow.button.width >= 44 && narrow.button.height >= 44,
+      'the Stop target remains fully visible beside a long name in a narrow viewport');
+  } finally {
+    await close();
+  }
+});
+
+test('the viewport glow follows reduced motion while it is visible', { skip: !chrome }, async () => {
+  const url = 'data:text/html,' + encodeURIComponent('<title>viewport-glow-motion</title><main>Test page</main>');
+  const { ws, close } = await openFixture('viewport-glow-motion', url);
+  const motion = value => cdp(ws, 'Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-motion', value }]
+  });
+  const snapshot = () => evaluate(ws, `new Promise(resolve => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve({
+      running: glow._rafId !== null,
+      bead: Object.values(glow._bars).map(bar => bar.style.opacity === '0' ? '' : bar.style.background)
+    })));
+  })`);
+  try {
+    await motion('reduce');
+    await evaluate(ws, `
+      window.FSB = { _modules: {}, logger: console };
+      ${readFileSync(new URL('../extension/content/visual-feedback.js', import.meta.url), 'utf8')}
+      const glow = FSB.viewportGlow;
+      glow.show('acting');
+    `);
+    const still = await snapshot();
+    assert.equal(still.running, false, 'opening with reduced motion schedules no animation');
+    assert.ok(still.bead.some(Boolean), 'the static glow still shows a bead');
+    assert.deepEqual(await snapshot(), still);
+
+    await motion('no-preference');
+    const moving = await snapshot();
+    assert.equal(moving.running, true, 'animation resumes when normal motion is enabled');
+    assert.notDeepEqual((await snapshot()).bead, moving.bead);
+
+    await motion('reduce');
+    assert.deepEqual(await snapshot(), still, 'turning on reduced motion stops the active animation');
+    await evaluate(ws, 'glow.destroy();');
+    await motion('no-preference');
+    assert.equal(await evaluate(ws, 'glow._rafId'), null, 'a dismissed glow cannot resume');
   } finally {
     await close();
   }

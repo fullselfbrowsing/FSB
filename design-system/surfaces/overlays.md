@@ -18,7 +18,7 @@ The overlays are what FSB draws on web pages it does not own. One content script
 
 - **Hosting.** Every host but the highlight resets with `all: initial`. `promoteToTopLayer` sets `popover="manual"` and calls `showPopover()`. Without the Popover API, or if it throws, the host is appended to `<html>` at `z-index: 2147483647`. See [decision 0006](../decisions/0006-overlays-in-shadow-dom-top-layer.md).
 - **Re-stacking.** `show()` on the pill, the replay player and the glow runs `hidePopover()` then `showPopover()`, so they land above popovers the page opened since. The top layer has no z-index, so the host promoted last paints on top. The glow and the target highlight call `raiseStatusChrome()` after they promote, so the pill and the replay player stay above them.
-- **What raises them.** Action tools carry `visual_reason` and `client` (`VISUAL_SESSION_FIELDS` in [`tool-definitions.js`](../../extension/ai/tool-definitions.js)). The first such call starts an implicit visual session, and `is_final: true` ends it. Read-only tools such as `read_page` carry neither field, so they never raise or extend one (`_recordVisualSessionTickIfPresent` in [`mcp-bridge-client.js`](../../extension/ws/mcp-bridge-client.js)).
+- **What raises them.** Action tools carry `visual_reason` and `client` (`VISUAL_SESSION_FIELDS` in [`tool-definitions.js`](../../extension/ai/tool-definitions.js)). The first such call starts an implicit visual session, and `is_final: true` ends it. A later action on the same page starts a session with its own token. The worker checks expiry against the current deadline after any action tick already writing to the same tab finishes. Read-only tools such as `read_page` carry neither field, so they never raise or extend one (`_recordVisualSessionTickIfPresent` in [`mcp-bridge-client.js`](../../extension/ws/mcp-bridge-client.js)).
 - **Cleanup.** The `beforeunload` listener destroys every overlay but the trigger badge. A `pagehide` that is not entering the back-forward cache destroys the action glow and the replay player.
 - **Recording.** Session recordings keep the pill, both glows, the trigger badge and the replay player, though the page capture leaves out everything on `<html>`. [`page-recorder.js`](../../extension/content/page-recorder.js) serializes each host by its `data-fsb-overlay-role` into the overlay events, with quoted text blanked. The player draws them back in its mirror ([`recording-player-overlays.js`](../../extension/ui/recording-player-overlays.js)), and its "Show FSB overlays" switch hides them. The vault pill and the inspector are never recorded ([decision 0027](../decisions/0027-session-recordings-show-overlays.md)).
 
@@ -54,11 +54,11 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 `markOverlayElement` identifies FSB hosts by role. The status pill and replay player expose their controls to assistive technology.
 
 - **Status pill** (`.pl-body`): black, radius 18 at every size, and a 1px ring in the state colour drawn by its shadow, `0 8px 32px` black at 40%. Widths and heights are set in px so they ease.
-  - **Top row,** 36px: the wordmark (Poppins F at 200 and S at 900 at 17px, white, the B a drawn path, 32px wide and 12 from the left); a 1×14 divider in white at 16% with 10px each side; the agent name (9.6px mono, 0.16em, capitals, `#94a3b8`, never cut); a check mark when done; the timer (10.5px mono, `M:SS`, 14 from the right); and a 36px round Stop. The divider and the name are left out for FSB's own autopilot (`.anon`).
+  - **Top row.** The white wordmark sits 12px from the left in a 32px slot. It uses Poppins F at 200 and S at 900 at 17px, with a drawn B. A 1×14 divider in white at 16% separates the mark from the agent name, which uses 9.6px mono capitals at 0.16em in `#94a3b8`. The row adds a check mark when done and shows the 10.5px mono `M:SS` timer. It is 36px tall and grows to 44px when Stop is visible, with a 44×44px target around the Stop glyph. On narrow pages the agent name can shorten to leave room for Stop. FSB's own autopilot omits the divider and agent name (`.anon`).
   - **Status line:** system UI 500 at 12.5px on 17px in `#f1f5f9`, two lines at most, then an ellipsis. A count (10.5px mono, `#ffb45c`) sits at the right when the progress label carries a number.
   - **Third row** (`.pl-meta`, 26px): the agent id on hover (`.k-who`), or for a capability call a 24px tick in the state colour, the capability slug in `#cbd5e1` and its readiness tag in `#34d399`, amber when blocked (`.k-cap`). A blocked site shows the note instead (`.pl-note`, 44px, 11.5px on 17px in `#f5cf8f`, `.k-guard`).
   - **Track:** 2px, white at 10%, inset 12px and 14px, 4px from the bottom; a 38% fill sweeps, or `scaleX` shows a known percent.
-  - **Shapes** (`_render`): the seed is 56×36. The top line alone is 36px tall and 68px plus the timer wide, plus 21 and the name when a name shows, 20 for the check and 26 for Stop. The full pill takes the status line's width, or 248 for a capability call or a blocked site; its height is 41 plus 17 per status line, plus 20 for a third row or 38 for the note.
+  - **Shapes** (`_render`). The seed is 56×36. The top row is 68px plus the timer width, with room for the name, check mark or Stop when present. The full pill takes the status line's width and uses 248px for a capability call or a blocked site. Its height includes the top row, 5px spacing and 17px per status line, plus 20px for a third row or 38px for the note.
 - **Replay player.** `.fsb-replay-controls` is a `32px auto minmax(80px, 1fr) 54px` grid, at least 44px tall, 12px radius, 10px backdrop blur: a 30px round play/pause, the time, a 3px track under a range input, and a 54×28 speed pill. At 430px wide or less the time hides. Collapsed, a 3px `.fsb-replay-minimal-track` inset 8px remains.
 - **Action glow geometry** (`_buildHighlightSpec`):
   - Target: `_findHighlightTarget` keeps interactive tags and roles. Otherwise it climbs up to 5 ancestors to an interactive one or one at least 32×32, stopping when the next parent is more than 3× wider.
@@ -121,7 +121,7 @@ The colours are literals inside the shadow-root stylesheets of `visual-feedback.
 - **Replay:** no transitions; `_scheduleTerminalRemoval` destroys a finished player with no fade.
 - **Badge:** an 80ms opacity change only; the dot rests at 0.85.
 - **Action glow:** no transitions or loops; the trigger pulse holds a still border.
-- **Viewport glow:** its fade and transitions stop, but the bead keeps travelling (Known issues).
+- **Viewport glow:** the bead holds its first frame and the glow clears without a fade. The bead follows changes to the preference while the glow is visible.
 - **Not handled:** the highlight.
 
 ## Copy and i18n
@@ -169,15 +169,14 @@ Several pins match exact source text, comments included.
 1. **No tokens for the highlight and the inspector.** Their colours sit in inline styles, or in a quoted stylesheet string that `extractOverlayCss` does not read.
 2. **Every overlay colour is a literal.** `overlay.css` only catalogues them, and the style-literal ratchet holds their count.
 3. **The highlight has no caller.** Nothing sends `highlightElement`; only `hide()` calls remain. When used, it rewrites the element's inline `outline`, `box-shadow`, `z-index` and `position`.
-4. **Reduced motion is partly ignored.** The viewport glow's bead keeps travelling, though its fade and transitions stop; the highlight ignores the setting. The only off switch for the glow is Animated Action Highlights, and MCP manual actions light it regardless.
+4. **Element highlight ignores reduced motion.** The highlight has no reduced-motion handling. MCP manual actions still show the viewport glow when Animated Action Highlights is off.
 5. **The pill overshoots.** The spawn pop (`cubic-bezier(0.3, 1.5, 0.5, 1)` from 30% scale), the grow curve (`1.22`) and the status line's scale-in from 110% go against the no-bounce and no scale-in rules in the [motion foundation](../foundations/motion.md). They come from the PillMotion board, so they need a recorded exception or a change.
 6. **Inspector close button.** The inspector's close button, "x", has no name.
-7. **8× reads as 1×.** The player and `FSB_REPLAY_SPEEDS` in `background.js` allow 8×, but `buildReplayControl` in `overlay-state.js` accepts 0.5, 1, 2 and 4 and falls back to 1, so the next status redraws 8× as 1×.
-8. **Two pause glyphs.** `create()` writes `&#10074;&#10074;`; `update()` writes U+2161.
-9. **English left over.** "Waiting for next automation update" and "Reconnecting to the active page" come from `messaging.js`, outside the gate and `OVERLAY_LABELS`, and show in the pill's status line. The inspector's "OK", "FAIL", "[unique]" and "x" have no keys.
-10. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the ten catalogs, but no script reads them.
-11. **Silence differs by layer.** The page removes the pill 180s after the last status, while the worker's replay plan clears a stored session after 120s. The pill boards say 120s. No test pins the page watchdog.
-12. **Recordings play frame-painted motion at rest.** The viewport glow's bead and the pill's sweep, orbit, ring and breathe are painted on every animation frame, so a recording leaves them out. CSS animations and transitions replay. The replay player's clock is recorded at most once a second.
+7. **Two pause glyphs.** `create()` writes `&#10074;&#10074;` and `update()` writes U+2161.
+8. **English left over.** "Waiting for next automation update" and "Reconnecting to the active page" come from `messaging.js`, outside the gate and `OVERLAY_LABELS`, and show in the pill's status line. The inspector's "OK", "FAIL", "[unique]" and "x" have no keys.
+9. **Keys left from the card.** `entry_automating`, `entry_initializing` and `entry_actions` stay in the ten catalogs, but no script reads them.
+10. **Silence differs by layer.** The page removes the pill 180s after the last status, while the worker's replay plan clears a stored session after 120s. The pill boards say 120s. No test pins the page watchdog.
+11. **Recordings play frame-painted motion at rest.** The viewport glow's bead and the pill's sweep, orbit, ring and breathe are painted on every animation frame, so a recording leaves them out. CSS animations and transitions replay. The replay player's clock is recorded at most once a second.
 
 ## Sources
 

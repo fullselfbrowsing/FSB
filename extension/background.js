@@ -1098,8 +1098,10 @@ async function endSessionOverlays(session, reason) {
  * Retries once with content-script re-injection on failure.
  * @param {number} tabId - Target tab ID
  * @param {Object} statusData - Status fields: phase, taskName, iteration, maxIterations, reason, animatedHighlights
+ * @param {function(): boolean} [isCurrent] - Whether a running update still belongs to the active tick
  */
-async function sendSessionStatus(tabId, statusData) {
+async function sendSessionStatus(tabId, statusData, isCurrent = () => true) {
+  if (!isCurrent()) return;
   // Build proper overlayState object that content script expects (messaging.js:1110)
   // Content script reads request.overlayState, not flat fields
   const session = null; // session context is optional for buildOverlayState
@@ -1125,9 +1127,11 @@ async function sendSessionStatus(tabId, statusData) {
       new Promise((_, reject) => setTimeout(() => reject(new Error('Status probe timed out')), 750))]);
   } catch (firstErr) {
     // First attempt failed -- try re-injecting the content script and retry once
+    if (!isCurrent()) return;
     try {
       await Promise.race([ensureContentScriptInjected(tabId, 1),
         new Promise((_, reject) => setTimeout(() => reject(new Error('Status reinjection timed out')), 1000))]);
+      if (!isCurrent()) return;
       await Promise.race([chrome.tabs.sendMessage(tabId, payload, { frameId: 0 }),
         new Promise((_, reject) => setTimeout(() => reject(new Error('Status retry timed out')), 750))]);
     } catch (retryErr) {
