@@ -6121,7 +6121,8 @@ const tools = {
     const form = 'form' in element ? element.form : element.closest?.('form');
     if (!form) return true;
     const declared = typeof form.getAttribute === 'function' ? form.getAttribute('method') : null;
-    if (declared !== null && !/^(post|dialog)$/i.test(String(declared).trim())) return false;
+    // Enumerated HTML attributes do not trim whitespace: " post " is GET.
+    if (declared !== null && !/^(post|dialog)$/i.test(String(declared))) return false;
     // Image submitters can override the method too and are absent from
     // form.elements. Include submitters associated from outside the form.
     const overrides = element.ownerDocument?.querySelectorAll('button[formmethod], input[formmethod]') || [];

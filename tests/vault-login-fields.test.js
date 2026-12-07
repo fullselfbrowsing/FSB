@@ -407,10 +407,11 @@ async function fills() {
     await p.fill({ password: 'secret' });
     check(!result.success && !p.byId('p').value, 'an explicit GET blocks scanned and legacy password fills, external owner ' + external);
   }
-  for (const method of ['GET ', 'put', '']) {
+  for (const method of ['GET ', 'put', '', ' post ', 'dialog ', '\tpost']) {
     const p = page('<form method="' + method + '"><input id="p" type="password"></form>');
     const scan = await p.scan();
     const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'password#0', value: 'secret' }] });
+    await p.fill({ password: 'secret' });
     check(!result.success && !p.byId('p').value, 'a method browsers read as GET blocks the fill too: "' + method + '"');
   }
   for (const external of [false, true]) {

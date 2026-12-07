@@ -78,6 +78,28 @@
    */
   var MCP_VISUAL_LIFECYCLE_DEATH_MS = 60000;
 
+  // Worker-local capture permits. Clearing a session invalidates even ticks
+  // still awaiting storage or a page broadcast; a newer tick supersedes an
+  // older one without letting its late result stop the newer capture.
+  var captureEpochs = new Map();
+
+  // Storage and alarms are shared by all generations on a tab. Finish an old
+  // cleanup (including the recorder's asynchronous stop) before a new tick can
+  // publish its session. Other tabs have independent queues.
+  var tabMutations = new Map();
+
+  function mutateTab(storageKey, operation) {
+    var previous = tabMutations.get(storageKey) || Promise.resolve();
+    var result = previous.then(operation);
+    // A failed operation must neither strand the queue nor leak a rejection.
+    var settled = result.then(function () {}, function () {});
+    tabMutations.set(storageKey, settled);
+    settled.then(function () {
+      if (tabMutations.get(storageKey) === settled) tabMutations.delete(storageKey);
+    });
+    return result;
+  }
+
   /**
    * Compose the per-tab chrome.storage.session key.
    * @param {number} tabId
@@ -301,7 +323,8 @@
    * @param {number} tabId Chrome tab id (finite positive integer).
    * @param {string} agentId v0.9.60 agent identity (agent_<uuid>).
    * @param {object} fields  { visualReason: string, client: string, isFinal?: boolean }.
-   * @returns {Promise<object>} { ok: true, entry, action: 'created'|'updated', alarmArmed } on success;
+   * @returns {Promise<object>} { ok: true, entry, action: 'created'|'updated', alarmArmed, isCurrent } on success;
+   *   isCurrent() synchronously fences capture against cleanup or newer ticks.
    *                            { ok: false, reason: string } on validation / state errors.
    */
   async function recordVisualSessionTick(tabId, agentId, fields) {
@@ -339,70 +362,85 @@
       return { ok: false, reason: 'invalid_tab_id' };
     }
 
-    var existingEntry = await readStorageEntry(storageKey);
-
-    if (existingEntry && existingEntry.agentId && existingEntry.agentId !== trimmedAgentId) {
-      // T-256-01-04 defense in depth. v0.9.60 ownership gate in the dispatcher
-      // is the primary defense; this is the second layer that prevents lifecycle
-      // state from being mutated by a non-owner even if the dispatcher gate is
-      // bypassed in a future code path.
-      return { ok: false, reason: 'agent_mismatch' };
+    var epoch = captureEpochs.get(storageKey);
+    if (!epoch) {
+      epoch = {};
+      captureEpochs.set(storageKey, epoch);
     }
+    var permit = {};
+    var isCurrent = function () {
+      return captureEpochs.get(storageKey) === epoch && epoch.permit === permit;
+    };
+    var result = await mutateTab(storageKey, async function () {
+      var existingEntry = await readStorageEntry(storageKey);
 
-    var now = Date.now();
-    var deadlineAt = now + MCP_VISUAL_LIFECYCLE_DEATH_MS;
-    var isFinal = fields.isFinal === true;
+      if (existingEntry && existingEntry.agentId && existingEntry.agentId !== trimmedAgentId) {
+        // T-256-01-04 defense in depth. v0.9.60 ownership gate in the dispatcher
+        // is the primary defense; this is the second layer that prevents lifecycle
+        // state from being mutated by a non-owner even if the dispatcher gate is
+        // bypassed in a future code path.
+        return { ok: false, reason: 'agent_mismatch' };
+      }
 
-    var nextEntry;
-    var action;
-    if (existingEntry) {
-      // Update: preserve startedAt + agentId + client; refresh tick + deadline + reason + isFinal.
-      nextEntry = {
-        tabId: numericTabId,
-        agentId: trimmedAgentId,
-        client: existingEntry.client || canonicalClient,
-        visualReason: trimmedReason,
-        startedAt: Number.isFinite(existingEntry.startedAt) ? Number(existingEntry.startedAt) : now,
-        lastTickAt: now,
-        deadlineAt: deadlineAt,
-        isFinal: isFinal,
-        // Phase 10 FINT-16 -- driver discriminator (CONTEXT.md D-01). Preserves
-        // existing entry value when present (backward-compat with pre-Phase-10
-        // entries that lacked the field). Autopilot ticks pass driver: 'autopilot';
-        // MCP ticks omit the field and default to 'mcp'.
-        driver: existingEntry.driver || (fields.driver === 'autopilot' ? 'autopilot' : 'mcp')
-      };
-      action = 'updated';
-    } else {
-      // Create: fresh entry with startedAt == now.
-      nextEntry = {
-        tabId: numericTabId,
-        agentId: trimmedAgentId,
-        client: canonicalClient,
-        visualReason: trimmedReason,
-        startedAt: now,
-        lastTickAt: now,
-        deadlineAt: deadlineAt,
-        isFinal: isFinal,
-        // Phase 10 FINT-16 -- driver discriminator (CONTEXT.md D-01).
-        driver: fields.driver === 'autopilot' ? 'autopilot' : 'mcp'
-      };
-      action = 'created';
-    }
+      if (captureEpochs.get(storageKey) !== epoch) {
+        return { ok: false, reason: 'session_cleared', isCurrent: isCurrent };
+      }
+      epoch.permit = permit;
 
-    var wrote = await writeStorageEntry(storageKey, nextEntry);
-    if (!wrote) {
-      return { ok: false, reason: 'storage_write_failed' };
-    }
+      var now = Date.now();
+      var deadlineAt = now + MCP_VISUAL_LIFECYCLE_DEATH_MS;
+      var isFinal = fields.isFinal === true;
 
-    // Always re-arm the death timer: clear any prior alarm then create the new one.
-    await clearAlarm(alarmName);
-    var armed = await createAlarm(alarmName, { when: deadlineAt });
-    // Worker startup can restore a missing alarm from the stored visual session.
-    // Page recording needs an armed deadline before it can capture this tab.
-    await broadcastRunningStatus(nextEntry);
+      var nextEntry;
+      var action;
+      if (existingEntry) {
+        // Update: preserve startedAt + agentId + client; refresh tick + deadline + reason + isFinal.
+        nextEntry = {
+          tabId: numericTabId,
+          agentId: trimmedAgentId,
+          client: existingEntry.client || canonicalClient,
+          visualReason: trimmedReason,
+          startedAt: Number.isFinite(existingEntry.startedAt) ? Number(existingEntry.startedAt) : now,
+          lastTickAt: now,
+          deadlineAt: deadlineAt,
+          isFinal: isFinal,
+          // Phase 10 FINT-16 -- driver discriminator (CONTEXT.md D-01). Preserves
+          // existing entry value when present (backward-compat with pre-Phase-10
+          // entries that lacked the field). Autopilot ticks pass driver: 'autopilot';
+          // MCP ticks omit the field and default to 'mcp'.
+          driver: existingEntry.driver || (fields.driver === 'autopilot' ? 'autopilot' : 'mcp')
+        };
+        action = 'updated';
+      } else {
+        // Create: fresh entry with startedAt == now.
+        nextEntry = {
+          tabId: numericTabId,
+          agentId: trimmedAgentId,
+          client: canonicalClient,
+          visualReason: trimmedReason,
+          startedAt: now,
+          lastTickAt: now,
+          deadlineAt: deadlineAt,
+          isFinal: isFinal,
+          // Phase 10 FINT-16 -- driver discriminator (CONTEXT.md D-01).
+          driver: fields.driver === 'autopilot' ? 'autopilot' : 'mcp'
+        };
+        action = 'created';
+      }
 
-    return { ok: true, entry: nextEntry, action: action, alarmArmed: armed };
+      var wrote = await writeStorageEntry(storageKey, nextEntry);
+      if (!wrote) {
+        return { ok: false, reason: 'storage_write_failed', isCurrent: isCurrent };
+      }
+
+      // Always re-arm the death timer: clear any prior alarm then create the new one.
+      await clearAlarm(alarmName);
+      var armed = await createAlarm(alarmName, { when: deadlineAt });
+      return { ok: true, entry: nextEntry, action: action, alarmArmed: armed, isCurrent: isCurrent };
+    });
+    // A slow page must not hold up cleanup or the next tick's state changes.
+    if (result.ok && result.isCurrent()) await broadcastRunningStatus(result.entry);
+    return result;
   }
 
   /**
@@ -428,31 +466,35 @@
     }
 
     var opts = options || {};
+    // Invalidate before any await, including the clear-status broadcast.
+    captureEpochs.delete(storageKey);
     var reason = (typeof opts.reason === 'string' && opts.reason.trim().length > 0) ? opts.reason.trim() : 'timeout';
     var skipBroadcast = opts.skipBroadcast === true;
 
-    var entry = await readStorageEntry(storageKey);
-    if (!entry) {
-      // Safety: clear alarm anyway in case storage was wiped externally.
-      await clearAlarm(alarmName);
-      return { ok: true, action: 'noop' };
-    }
-
-    if (!skipBroadcast) {
-      await broadcastClearStatus(entry, reason);
-    }
-
-    await deleteStorageEntry(storageKey);
-    await clearAlarm(alarmName);
-
-    // This tab's page-recording track ends with its visual session.
-    try {
-      if (global.FsbPageRecorderHost && typeof global.FsbPageRecorderHost.onVisualSessionCleared === 'function') {
-        global.FsbPageRecorderHost.onVisualSessionCleared(entry, reason);
+    return mutateTab(storageKey, async function () {
+      var entry = await readStorageEntry(storageKey);
+      if (!entry) {
+        // Safety: clear alarm anyway in case storage was wiped externally.
+        await clearAlarm(alarmName);
+        return { ok: true, action: 'noop' };
       }
-    } catch (_e) { /* best-effort */ }
 
-    return { ok: true, action: 'cleared', entry: entry };
+      if (!skipBroadcast) {
+        await broadcastClearStatus(entry, reason);
+      }
+
+      await deleteStorageEntry(storageKey);
+      await clearAlarm(alarmName);
+
+      // This tab's page-recording track ends with its visual session.
+      try {
+        if (global.FsbPageRecorderHost && typeof global.FsbPageRecorderHost.onVisualSessionCleared === 'function') {
+          await global.FsbPageRecorderHost.onVisualSessionCleared(entry, reason);
+        }
+      } catch (_e) { /* best-effort */ }
+
+      return { ok: true, action: 'cleared', entry: entry };
+    });
   }
 
   /**

@@ -115,6 +115,178 @@ test('page capture requires a registered visual session with an armed expiry', a
   }
 });
 
+test('a delayed tick cannot restart capture after cleanup or replace a newer tick', async () => {
+  const method = functionBody(bridge, 'async _recordVisualSessionTickIfPresent(');
+  for (const outcome of ['live', 'is_final', 'tab_closed', 'superseded', 'clearing']) {
+    const session = new Map();
+    const alarms = new Map();
+    const events = [];
+    let releaseTick, releaseClear, expire;
+    let broadcasts = 0;
+    const ctx = {
+      chrome: {
+        storage: { session: {
+          async get(key) { return { [key]: session.get(key) }; },
+          async set(values) { Object.entries(values).forEach(([k, v]) => session.set(k, v)); },
+          async remove(key) { session.delete(key); }
+        } },
+        alarms: {
+          async create(name, value) { alarms.set(name, value); },
+          async clear(name) { alarms.delete(name); return true; }
+        }
+      },
+      MCPVisualSessionUtils: require('../extension/utils/mcp-visual-session.js'),
+      sendSessionStatus() {
+        if (++broadcasts === 1) return new Promise(resolve => { releaseTick = resolve; });
+        if (outcome === 'clearing') return new Promise(resolve => { releaseClear = resolve; });
+      },
+      FsbPageRecorderHost: { onVisualSessionCleared() { events.push('stop'); } },
+      fsbNotePageRecordingStart() { events.push('start'); },
+      console,
+      setTimeout(resolve) { expire = resolve; return 1; },
+      clearTimeout() {}
+    };
+    vm.createContext(ctx);
+    vm.runInContext(read('extension/utils/mcp-visual-session-lifecycle.js'), ctx);
+    const lc = ctx.MCPVisualSessionLifecycleUtils;
+    const client = vm.runInContext('({ _noteIconActivity() {}, ' + method + ' })', ctx);
+    const payload = { visualSession: { client: 'Codex', visualReason: 'Clicking Continue' } };
+    const first = client._recordVisualSessionTickIfPresent(5, 'A', payload);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(typeof releaseTick, 'function', 'tick is waiting for its page broadcast');
+    expire();
+    await first;
+    let clearing;
+    if (outcome === 'is_final') await lc.clearVisualSession(5, { reason: 'is_final', skipBroadcast: true });
+    if (outcome === 'tab_closed') await lc.handleVisualSessionLifecycleTabRemoved(5);
+    if (outcome === 'superseded') await client._recordVisualSessionTickIfPresent(5, 'A', payload);
+    if (outcome === 'clearing') {
+      clearing = lc.clearVisualSession(5, { reason: 'is_final' });
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(typeof releaseClear, 'function', 'cleanup is still awaiting its broadcast');
+    }
+    const before = events.slice();
+    releaseTick();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(events, outcome === 'live' ? ['start'] : before, outcome + ': late tick cannot change capture');
+    if (clearing) { releaseClear(); await clearing; }
+    if (outcome === 'is_final' || outcome === 'tab_closed' || outcome === 'clearing') {
+      assert.equal(alarms.size, 0, 'cleanup removed the expiry alarm');
+      assert.equal(session.size, 0, 'cleanup removed the visual session');
+    }
+  }
+});
+
+// Cleanup can pause at any asynchronous boundary. A new tick must not publish
+// a permit or expiry until the old recorder has actually stopped.
+test('ticks wait for every cleanup stage without blocking other tabs', async () => {
+  for (const stage of ['read', 'broadcast', 'remove', 'alarm', 'recorder', 'missing-entry']) {
+    for (const nextAgent of ['A', 'B']) {
+      const session = new Map();
+      const alarms = new Map();
+      const events = [];
+      let hold = false;
+      let entered;
+      let release;
+      const paused = new Promise(resolve => { entered = resolve; });
+      const gate = new Promise(resolve => { release = resolve; });
+      const pause = async (at) => {
+        if (hold && stage === at) { hold = false; entered(); await gate; }
+      };
+      const ctx = {
+        chrome: {
+          storage: { session: {
+            async get(key) { if (key === 'mcpVisualSession:5') await pause('read'); return { [key]: session.get(key) }; },
+            async set(values) { Object.entries(values).forEach(([k, v]) => session.set(k, v)); },
+            async remove(key) { await pause('remove'); session.delete(key); }
+          } },
+          alarms: {
+            async create(name, value) { alarms.set(name, value); },
+            async clear(name) {
+              if (name === 'mcpVisualDeath:5') await pause(stage === 'missing-entry' ? 'missing-entry' : 'alarm');
+              alarms.delete(name);
+              return true;
+            }
+          }
+        },
+        MCPVisualSessionUtils: require('../extension/utils/mcp-visual-session.js'),
+        async sendSessionStatus(tabId, status) { if (status.phase === 'ended') await pause('broadcast'); },
+        FsbPageRecorderHost: { async onVisualSessionCleared() { await pause('recorder'); events.push('stop'); } },
+        console
+      };
+      vm.createContext(ctx);
+      vm.runInContext(read('extension/utils/mcp-visual-session-lifecycle.js'), ctx);
+      const lc = ctx.MCPVisualSessionLifecycleUtils;
+      const fields = { client: 'Codex', visualReason: 'Clicking Continue' };
+      const old = await lc.recordVisualSessionTick(5, 'A', fields);
+      if (stage === 'missing-entry') session.clear();
+      hold = true;
+      const clearing = lc.clearVisualSession(5, { reason: 'timeout' });
+      assert.equal(old.isCurrent(), false, 'cleanup immediately revokes the old capture');
+      await paused;
+      let newResult;
+      const next = lc.recordVisualSessionTick(5, nextAgent, fields).then(result => {
+        newResult = result;
+        if (result.ok && result.isCurrent()) events.push('start');
+      });
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(newResult, undefined, stage + ': new tick waits for cleanup');
+      const other = await lc.recordVisualSessionTick(6, 'C', fields);
+      assert.equal(other.ok, true, 'another tab proceeds while cleanup waits');
+      release();
+      await clearing;
+      await next;
+      assert.equal(newResult.ok, true, stage + ': new owner can start after cleanup');
+      assert.equal(newResult.action, 'created');
+      assert.equal(newResult.isCurrent(), true);
+      assert.equal(newResult.alarmArmed, true);
+      assert.equal(session.get('mcpVisualSession:5').agentId, nextAgent);
+      assert.equal(alarms.get('mcpVisualDeath:5').when, newResult.entry.deadlineAt);
+      assert.deepEqual(events, stage === 'missing-entry' ? ['start'] : ['stop', 'start']);
+    }
+  }
+});
+
+test('cleanup waits for an in-flight storage write and revokes queued ticks', async () => {
+  const session = new Map();
+  const alarms = new Map();
+  let release;
+  let entered;
+  const paused = new Promise(resolve => { entered = resolve; });
+  const gate = new Promise(resolve => { release = resolve; });
+  const ctx = {
+    chrome: {
+      storage: { session: {
+        async get(key) { return { [key]: session.get(key) }; },
+        async set(values) { entered(); await gate; Object.entries(values).forEach(([k, v]) => session.set(k, v)); },
+        async remove(key) { session.delete(key); }
+      } },
+      alarms: {
+        async create(name, value) { alarms.set(name, value); },
+        async clear(name) { alarms.delete(name); return true; }
+      }
+    },
+    MCPVisualSessionUtils: require('../extension/utils/mcp-visual-session.js'),
+    console
+  };
+  vm.createContext(ctx);
+  vm.runInContext(read('extension/utils/mcp-visual-session-lifecycle.js'), ctx);
+  const lc = ctx.MCPVisualSessionLifecycleUtils;
+  const fields = { client: 'Codex', visualReason: 'Clicking Continue' };
+  const writing = lc.recordVisualSessionTick(5, 'A', fields);
+  await paused;
+  const queued = lc.recordVisualSessionTick(5, 'A', fields);
+  const clearing = lc.clearVisualSession(5, { skipBroadcast: true });
+  release();
+  const [first, second] = await Promise.all([writing, queued, clearing]);
+  assert.equal(first.isCurrent(), false);
+  assert.equal(second.ok, false);
+  assert.equal(second.reason, 'session_cleared');
+  assert.equal(second.isCurrent(), false);
+  assert.equal(session.size, 0, 'a delayed write cannot resurrect cleared storage');
+  assert.equal(alarms.size, 0, 'a delayed write cannot resurrect the alarm');
+});
+
 test('the Autopilot loop notes each tool call around execution and finalizes after the last frame', () => {
   const startAt = agentLoop.indexOf("driver: 'autopilot',");
   const executeAt = agentLoop.indexOf('result = await _executeTool(call.name, call.args, actionOpenerTabId, {');

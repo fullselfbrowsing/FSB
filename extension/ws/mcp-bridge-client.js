@@ -1916,6 +1916,7 @@ class MCPBridgeClient {
     this._noteIconActivity('mcp:execute-action', { ...payload, tabId });
     // Page capture needs a registered visual session with an armed expiry.
     const armed = (result) => result?.ok === true && result.alarmArmed === true;
+    const stale = (result) => typeof result?.isCurrent === 'function' && !result.isCurrent();
     // A failed refresh may have cleared the previous inactivity alarm.
     // Stop this agent's capture even when its browser action goes ahead.
     const stopCapture = () => {
@@ -1947,12 +1948,18 @@ class MCPBridgeClient {
       // page, and telling a page that is still loading (right after open_tab or
       // navigate) can take seconds. The action goes ahead now; the tick's own
       // answer starts or stops this agent's capture when it comes.
-      pending.then((late) => (armed(late) ? fsbNotePageRecordingStart(tabId, agentId, payload, sidecar) : stopCapture()), (err) => {
+      pending.then((late) => {
+        // The session may have ended or been replaced during the broadcast.
+        // Ignore its old result without stopping a newer capture on this tab.
+        if (stale(late)) return;
+        return armed(late) ? fsbNotePageRecordingStart(tabId, agentId, payload, sidecar) : stopCapture();
+      }, (err) => {
         console.warn('[FSB MCP] recordVisualSessionTick failed (non-blocking):', err && err.message);
         stopCapture();
       }).catch(() => { /* recording never blocks an action */ });
       return;
     }
+    if (stale(tick)) return;
     if (!armed(tick)) {
       stopCapture();
       return;
