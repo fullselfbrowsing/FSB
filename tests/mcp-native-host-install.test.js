@@ -5587,6 +5587,110 @@ function startProductionSteps(home, steps, browsers = 'chrome,edge') {
   return { child, done };
 }
 
+async function runNpmDiscovery() {
+  if (process.platform === 'win32') {
+    console.log('  SKIP: Homebrew filesystem fixtures use POSIX paths and symlinks');
+    return;
+  }
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const { resolveNpmCliPath } = await importBuild('native-host-production.js');
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fsb-npm-discovery-')));
+  let sequence = 0;
+  const writeNpm = (packageRoot) => {
+    fs.mkdirSync(path.join(packageRoot, 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(packageRoot, 'package.json'), JSON.stringify({ name: 'npm', version: '10.8.2' }));
+    const cli = path.join(packageRoot, 'bin', 'npm-cli.js');
+    fs.writeFileSync(cli, '// fixture: never executed\n');
+    return cli;
+  };
+  const fixture = (prefixName = 'opt/homebrew', formula = 'node', version = '25.9.0_2') => {
+    const dir = path.join(root, String(sequence++));
+    const prefix = path.join(dir, prefixName);
+    const node = path.join(prefix, 'Cellar', formula, version, 'bin', 'node');
+    fs.mkdirSync(path.dirname(node), { recursive: true });
+    fs.writeFileSync(node, '// fixture: never executed\n');
+    return {
+      dir, prefix, node,
+      invoking: path.join(dir, 'workspace', 'mcp'),
+      npm: path.join(prefix, 'lib', 'node_modules', 'npm'),
+    };
+  };
+  const unavailable = async (f, label, platform = 'darwin') => {
+    await assert.rejects(resolveNpmCliPath(f.node, f.invoking, platform), { message: 'npm-cli-unavailable' });
+    check(true, label);
+  };
+  try {
+    for (const prefix of ['opt/homebrew', 'usr/local', 'custom brew']) {
+      for (const formula of ['node', 'node@20']) {
+        const f = fixture(prefix, formula);
+        const cli = writeNpm(f.npm);
+        equal(await resolveNpmCliPath(f.node, f.invoking, 'darwin'), cli,
+          `Homebrew ${prefix}/${formula} finds prefix npm from the resolved Cellar node`);
+      }
+    }
+    {
+      const f = fixture();
+      const fallback = writeNpm(f.npm);
+      const invoking = path.join(f.dir, 'node_modules', 'fsb-mcp-server');
+      const sibling = writeNpm(path.join(f.dir, 'node_modules', 'npm'));
+      const nodeDirectory = path.dirname(f.node);
+      const nodePrefix = path.dirname(nodeDirectory);
+      const adjacent = [
+        path.join(nodeDirectory, 'node_modules', 'npm'),
+        path.join(nodePrefix, 'lib', 'node_modules', 'npm'),
+        path.join(nodePrefix, 'node_modules', 'npm'),
+      ];
+      const clis = adjacent.map(writeNpm);
+      for (let index = 0; index < adjacent.length; index++) {
+        equal(await resolveNpmCliPath(f.node, invoking, 'darwin'), clis[index],
+          `existing adjacent npm candidate ${index + 1} retains precedence`);
+        fs.rmSync(adjacent[index], { recursive: true, force: true });
+      }
+      equal(await resolveNpmCliPath(f.node, invoking, 'darwin'), sibling, 'invoking-package sibling npm precedes Homebrew fallback');
+      fs.rmSync(path.dirname(path.dirname(sibling)), { recursive: true, force: true });
+      equal(await resolveNpmCliPath(f.node, invoking, 'darwin'), fallback, 'Homebrew is used only after existing candidates');
+    }
+    for (const platform of ['linux', 'win32']) {
+      const f = fixture();
+      writeNpm(f.npm);
+      await unavailable(f, `${platform} does not activate Homebrew discovery`, platform);
+    }
+    for (const relative of [
+      'Cellar/python/25.9.0/bin/node', 'Cellar/node@next/25.9.0/bin/node',
+      'Cellar/node/current/bin/node', 'Other/node/25.9.0/bin/node',
+      'Cellar/node/25.9.0/sbin/node', 'Cellar/node/25.9.0/bin/other',
+    ]) {
+      const f = fixture();
+      writeNpm(f.npm);
+      f.node = path.join(f.prefix, relative);
+      await unavailable(f, `non-Homebrew node layout is refused: ${relative}`);
+    }
+    for (const defect of ['missing-package', 'invalid-json', 'wrong-name', 'invalid-version',
+      'missing-cli', 'package-symlink', 'cli-symlink', 'manifest-symlink', 'ancestor-symlink']) {
+      const f = fixture();
+      const cli = writeNpm(f.npm);
+      const manifest = path.join(f.npm, 'package.json');
+      if (defect === 'missing-package') fs.rmSync(f.npm, { recursive: true });
+      if (defect === 'invalid-json') fs.writeFileSync(manifest, '{');
+      if (defect === 'wrong-name') fs.writeFileSync(manifest, JSON.stringify({ name: 'other', version: '1' }));
+      if (defect === 'invalid-version') fs.writeFileSync(manifest, JSON.stringify({ name: 'npm', version: 1 }));
+      if (defect === 'missing-cli') fs.unlinkSync(cli);
+      if (defect.endsWith('-symlink')) {
+        const target = defect === 'package-symlink' ? f.npm
+          : defect === 'cli-symlink' ? cli
+            : defect === 'manifest-symlink' ? manifest : path.dirname(f.npm);
+        const moved = target + '-actual';
+        fs.renameSync(target, moved);
+        fs.symlinkSync(moved, target);
+      }
+      await unavailable(f, `Homebrew npm validation rejects ${defect}`);
+    }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 async function runProductionEnsure() {
   if (process.platform === 'win32') {
     console.log('  SKIP: the temporary-home production run covers macOS and Linux');
@@ -6230,6 +6334,8 @@ async function main() {
     await runBrowserDetection();
   }
   if (!requestedSection || requestedSection === 'production-ensure') {
+    console.log('\n=== npm discovery ===');
+    await runNpmDiscovery();
     console.log('\n=== Production ensure in a temporary home ===');
     await runProductionEnsure();
     console.log('\n=== Wake lock shared with the native host ===');
