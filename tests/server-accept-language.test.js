@@ -9,7 +9,7 @@ const { pickBestLocale, createAcceptLanguageMiddleware, parseCookieHeader } = re
   path.join(__dirname, '..', 'showcase', 'server', 'src', 'middleware', 'accept-language')
 );
 
-const SUPPORTED = ['es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+const SUPPORTED = ['es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
 let passed = 0;
 let failed = 0;
 
@@ -41,6 +41,15 @@ check('zh-MO -> zh-TW', 'zh-TW', pickBestLocale('zh-MO', SUPPORTED));
 check('zh-SG -> zh-CN', 'zh-CN', pickBestLocale('zh-SG', SUPPORTED));
 check('es-MX,en;q=0.9 -> es', 'es', pickBestLocale('es-MX,en;q=0.9', SUPPORTED));
 check('de-AT;q=0.9,en;q=0.5 -> de', 'de', pickBestLocale('de-AT;q=0.9,en;q=0.5', SUPPORTED));
+for (const [tag, locale] of [
+  ['pt', 'pt-BR'], ['pt-PT', 'pt-BR'], ['pt-br', 'pt-BR'],
+  ['in', 'id'], ['in-ID', 'id'], ['id-ID', 'id'], ['ms', null],
+]) {
+  check('locale negotiation: ' + tag, locale, pickBestLocale(tag, SUPPORTED));
+}
+check('Portuguese without a supported Brazilian locale has no match', null, pickBestLocale('pt', ['es', 'id']));
+check('legacy Indonesian without a supported Indonesian locale has no match', null, pickBestLocale('in-ID', ['es', 'pt-BR']));
+check('the dialect itself wins when supported', 'pt-PT', pickBestLocale('pt-pt', ['pt-BR', 'pt-PT']));
 check('en-US,en;q=0.9 -> null (EN not in SUPPORTED list -> falls through; let middleware decide)', null, pickBestLocale('en-US,en;q=0.9', SUPPORTED));
 check('fr,it -> null', null, pickBestLocale('fr,it', SUPPORTED));
 check('empty string -> null', null, pickBestLocale('', SUPPORTED));
@@ -74,6 +83,8 @@ function mockReqRes(method, urlPath, headers, requestUrl) {
     if (requestUrl.url) req.url = requestUrl.url;
   }
   const res = {
+    vary() {},
+    set() {},
     redirect(status, location) { redirectArgs = { status, location }; },
   };
   const next = () => { nextCalled = true; };
@@ -82,14 +93,14 @@ function mockReqRes(method, urlPath, headers, requestUrl) {
 }
 
 check(
-  'GET / + Accept-Language: ja -> 302 /ja/',
-  { nextCalled: false, redirectArgs: { status: 302, location: '/ja/' } },
+  'GET / + Accept-Language: ja -> 302 /ja',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/ja' } },
   mockReqRes('GET', '/', { 'accept-language': 'ja,en;q=0.8' })
 );
 
 check(
-  'GET / + Accept-Language ja + Cookie fsb-locale=de -> 302 /de/ (cookie wins via redirect)',
-  { nextCalled: false, redirectArgs: { status: 302, location: '/de/' } },
+  'GET / + Accept-Language ja + Cookie fsb-locale=de -> 302 /de (cookie wins via redirect)',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/de' } },
   mockReqRes('GET', '/', { 'accept-language': 'ja,en;q=0.8', 'cookie': 'fsb-locale=de' })
 );
 
@@ -100,32 +111,52 @@ check(
 );
 
 check(
-  'GET / + Accept-Language: ru-RU -> 302 /ru/',
-  { nextCalled: false, redirectArgs: { status: 302, location: '/ru/' } },
+  'GET / + Accept-Language: ru-RU -> 302 /ru',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/ru' } },
   mockReqRes('GET', '/', { 'accept-language': 'ru-RU,ru;q=0.9,en;q=0.8' })
 );
 
 check(
-  'GET / + Cookie fsb-locale=ru (no Accept-Language) -> 302 /ru/',
-  { nextCalled: false, redirectArgs: { status: 302, location: '/ru/' } },
+  'GET / + Cookie fsb-locale=ru (no Accept-Language) -> 302 /ru',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/ru' } },
   mockReqRes('GET', '/', { 'cookie': 'fsb-locale=ru' })
 );
 
 check(
-  'GET / + Cookie fsb-locale=es (no Accept-Language) -> 302 /es/ (ROUTE-01)',
-  { nextCalled: false, redirectArgs: { status: 302, location: '/es/' } },
+  'GET / + Cookie fsb-locale=es (no Accept-Language) -> 302 /es (ROUTE-01)',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/es' } },
   mockReqRes('GET', '/', { 'cookie': 'fsb-locale=es' })
 );
 
 check(
-  'GET /?utm_source=ad&ref=abc + Cookie fsb-locale=de -> 302 /de/?utm_source=ad&ref=abc',
-  { nextCalled: false, redirectArgs: { status: 302, location: '/de/?utm_source=ad&ref=abc' } },
+  'GET / + Accept-Language pt-PT redirects to the canonical Brazilian locale',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/pt-BR' } },
+  mockReqRes('GET', '/', { 'accept-language': 'pt-PT,es;q=0.9' })
+);
+
+check(
+  'GET / + Accept-Language in-ID redirects to the canonical Indonesian locale',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/id' } },
+  mockReqRes('GET', '/', { 'accept-language': 'in-ID,pt-BR;q=0.8' })
+);
+
+for (const locale of ['pt-BR', 'id']) {
+  check(
+    'canonical locale cookie overrides language preference: ' + locale,
+    { nextCalled: false, redirectArgs: { status: 302, location: '/' + locale } },
+    mockReqRes('GET', '/', { 'accept-language': 'de', cookie: 'fsb-locale=' + locale })
+  );
+}
+
+check(
+  'GET /?utm_source=ad&ref=abc + Cookie fsb-locale=de -> 302 /de?utm_source=ad&ref=abc',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/de?utm_source=ad&ref=abc' } },
   mockReqRes('GET', '/', { 'cookie': 'fsb-locale=de' }, { originalUrl: '/?utm_source=ad&ref=abc' })
 );
 
 check(
-  'GET /?utm_source=ad + Cookie fsb-locale=ja -> 302 /ja/?utm_source=ad (url fallback)',
-  { nextCalled: false, redirectArgs: { status: 302, location: '/ja/?utm_source=ad' } },
+  'GET /?utm_source=ad + Cookie fsb-locale=ja -> 302 /ja?utm_source=ad (url fallback)',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/ja?utm_source=ad' } },
   mockReqRes('GET', '/', { 'cookie': 'fsb-locale=ja' }, { url: '/?utm_source=ad' })
 );
 
@@ -148,8 +179,8 @@ check(
 );
 
 check(
-  'HEAD / + Accept-Language ja -> 302 /ja/ (HEAD treated like GET)',
-  { nextCalled: false, redirectArgs: { status: 302, location: '/ja/' } },
+  'HEAD / + Accept-Language ja -> 302 /ja (HEAD treated like GET)',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/ja' } },
   mockReqRes('HEAD', '/', { 'accept-language': 'ja' })
 );
 
@@ -172,14 +203,14 @@ check(
 );
 
 check(
-  'GET / + Accept-Language zh-Hant-TW -> 302 /zh-TW/',
-  { nextCalled: false, redirectArgs: { status: 302, location: '/zh-TW/' } },
+  'GET / + Accept-Language zh-Hant-TW -> 302 /zh-TW',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/zh-TW' } },
   mockReqRes('GET', '/', { 'accept-language': 'zh-Hant-TW,en;q=0.8' })
 );
 
 check(
-  'GET / + Accept-Language es-MX -> 302 /es/',
-  { nextCalled: false, redirectArgs: { status: 302, location: '/es/' } },
+  'GET / + Accept-Language es-MX -> 302 /es',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/es' } },
   mockReqRes('GET', '/', { 'accept-language': 'es-MX,en;q=0.9' })
 );
 

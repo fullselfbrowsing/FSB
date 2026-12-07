@@ -4,13 +4,15 @@
  * Connects to the local MCP server's WebSocket bridge on ws://localhost:7225.
  * Routes incoming MCP tool requests to the extension's existing action handlers
  * and sends results back. Auto-reconnects with exponential backoff.
- *
- * This runs alongside the existing dashboard relay (ws-client.js) -- both
- * connections are independent and always-on.
  */
 
 const MCP_BRIDGE_URL = 'ws://localhost:7225';
 const MCP_BRIDGE_STATE_KEY = 'mcpBridgeState';
+// When a window of this browser last had focus. One MCP hub can hold several
+// browsers (Chrome and Safari), and a call that names none goes to the one
+// used last. Kept in session storage so a worker restart reports the true
+// last focus, not the moment it restarted.
+const MCP_BROWSER_FOCUS_KEY = 'mcpBrowserFocusedAt';
 const MCP_BRIDGE_PAIRING_KEY = 'fsbMcpBridgePairing';
 const FSB_EXT_PROTOCOL = 'fsb-ext-v1';
 const MCP_BRIDGE_PAIRING_PATTERN = /^fsb-auth\.[A-Za-z0-9_-]{43}$/;
@@ -70,12 +72,47 @@ const MCP_ICON_READ_MESSAGE_TYPES = new Set([
   'mcp:get-task-snapshot', 'mcp:get-status', 'mcp:get-config', 'mcp:get-site-guides',
   'mcp:get-memory', 'mcp:search-memory', 'mcp:list-sessions', 'mcp:get-session',
   'mcp:get-session-replay',
+  'mcp:get-settings',
   'mcp:get-logs', 'mcp:get-diagnostics', 'mcp:capabilities-search', 'mcp:list-agents',
   'mcp:list-credentials', 'mcp:list-payments'
 ]);
 const TRIGGER_HEARTBEAT_INTERVAL_MS = 30000;
 const TRIGGER_BLOCKING_TIMEOUT_DEFAULT_MS = 120000;
 const TRIGGER_BLOCKING_SAFETY_CEILING_MS = 240000;
+
+// Page recording hooks (utils/page-recorder-host.js). Plain functions rather
+// than client methods so stubbed clients in tests run unchanged; both are
+// best-effort and never affect the action itself.
+async function fsbNotePageRecordingStart(tabId, agentId, payload, sidecar) {
+  const host = globalThis.FsbPageRecorderHost;
+  if (!host || typeof host.noteActionStart !== 'function') return;
+  try {
+    await host.noteActionStart({
+      driver: 'mcp',
+      tabId,
+      agentId,
+      recordingRunId: payload && typeof payload.recordingRunId === 'string' ? payload.recordingRunId : null,
+      actionId: payload && typeof payload.recordingCallId === 'string' ? payload.recordingCallId : null,
+      tool: payload && typeof payload.tool === 'string' ? payload.tool : null,
+      reason: sidecar && typeof sidecar.visualReason === 'string' ? sidecar.visualReason : ''
+    });
+  } catch (_err) { /* recording never blocks an action */ }
+}
+
+function fsbNotePageRecordingEnd(payload, response, tabId) {
+  const host = globalThis.FsbPageRecorderHost;
+  if (!host || typeof host.noteActionEnd !== 'function') return;
+  try {
+    host.noteActionEnd({
+      tabId: Number(tabId),
+      agentId: payload && typeof payload.agentId === 'string' ? payload.agentId : null,
+      recordingRunId: payload && typeof payload.recordingRunId === 'string' ? payload.recordingRunId : null,
+      actionId: payload && typeof payload.recordingCallId === 'string' ? payload.recordingCallId : null,
+      tool: payload && typeof payload.tool === 'string' ? payload.tool : null,
+      success: !(response && response.success === false)
+    });
+  } catch (_err) { /* best-effort */ }
+}
 
 function isMcpGoogleSheetsDocumentUrl(value) {
   if (typeof value !== 'string' || value.length === 0) return false;
@@ -173,6 +210,8 @@ class MCPBridgeClient {
     this._extRequestCounter = 0;
     this._replacementSockets = new Set();
     this._socketWaiters = new Set();
+    this._focusedAt = null;
+    this._focusHydrating = this._hydrateFocus();
   }
 
   getState() {
@@ -1304,14 +1343,60 @@ class MCPBridgeClient {
 
   _send(data) {
     if (this._ws && this._ws.readyState === WebSocket.OPEN) {
-      this._ws.send(typeof data === 'string' ? data : JSON.stringify(data));
+      const safe = this._scrubSecrets(data);
+      this._ws.send(typeof safe === 'string' ? safe : JSON.stringify(safe));
     }
+  }
+
+  // Every secret value FSB filled into a tab (a password, a one-time code,
+  // a card number or security code) is left out of what goes back to the
+  // MCP server, whichever field or node holds it by then
+  // (vault/secret-registry.js). An MCP frame is not tied to one tab, so
+  // every live value counts; the frame's own id, type and method are left
+  // as they are (scrubFrame).
+  _scrubSecrets(value) {
+    const registry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    if (registry && typeof registry.scrubFrame === 'function') return registry.scrubFrame(value);
+    return registry && typeof registry.scrub === 'function' ? registry.scrub(null, value) : value;
+  }
+
+  async _hydrateFocus() {
+    try {
+      if (typeof chrome === 'undefined' || !chrome.storage?.session || typeof chrome.storage.session.get !== 'function') return;
+      const stored = await chrome.storage.session.get(MCP_BROWSER_FOCUS_KEY);
+      const value = stored ? stored[MCP_BROWSER_FOCUS_KEY] : null;
+      if (Number.isSafeInteger(value) && value > 0 && (this._focusedAt === null || value > this._focusedAt)) {
+        this._focusedAt = value;
+      }
+    } catch (_error) { /* no session storage: focus starts unknown */ }
+  }
+
+  /**
+   * When a window of this browser last had focus, or null if never seen.
+   * Sampled when the state frame is sent (on connect and on every keepalive),
+   * not from a focus listener: a listener would wake the service worker on
+   * every window switch, and Safari does not deliver one reliably.
+   */
+  async _readFocusedAt() {
+    try { await this._focusHydrating; } catch (_error) { /* starts unknown */ }
+    try {
+      if (typeof chrome !== 'undefined' && chrome.windows && typeof chrome.windows.getLastFocused === 'function') {
+        const lastFocused = await chrome.windows.getLastFocused();
+        if (lastFocused && lastFocused.focused === true) {
+          this._focusedAt = Date.now();
+          if (chrome.storage?.session && typeof chrome.storage.session.set === 'function') {
+            Promise.resolve(chrome.storage.session.set({ [MCP_BROWSER_FOCUS_KEY]: this._focusedAt })).catch(() => {});
+          }
+        }
+      }
+    } catch (_error) { /* no window to ask: the last known time stands */ }
+    return this._focusedAt;
   }
 
   async _sendExtensionState() {
     if (typeof getMcpAttachmentMetadata !== 'function') return;
-    const attachment = await getMcpAttachmentMetadata();
-    this._send({ type: 'mcp:extension-state', ...attachment, connectedAt: this._lastConnectedAt || null });
+    const [attachment, focusedAt] = await Promise.all([getMcpAttachmentMetadata(), this._readFocusedAt()]);
+    this._send({ type: 'mcp:extension-state', ...attachment, connectedAt: this._lastConnectedAt || null, focusedAt });
   }
 
   _sendResult(id, payload) {
@@ -1394,6 +1479,7 @@ class MCPBridgeClient {
     }
     if (this._delegationAuthorityReady !== true
         && this._isDelegationScopedInbound(type, payload)) {
+      if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();
       throw new Error('delegation_authority_not_ready');
     }
     // Toolbar icon: report what KIND of work is starting. Presentation-only and
@@ -1438,6 +1524,12 @@ class MCPBridgeClient {
       case 'mcp:stop-trigger':
       case 'mcp:get-trigger-status':
       case 'mcp:list-triggers':
+        return dispatchMcpMessageRoute({ type, payload, client: this, mcpMsgId: id });
+
+      // Phase 66.1 (D-06): the settings tool. Dispatcher-owned routes; the
+      // delegated-write refusal runs in handleSetSettingMessageRoute (D-20).
+      case 'mcp:get-settings':
+      case 'mcp:set-setting':
         return dispatchMcpMessageRoute({ type, payload, client: this, mcpMsgId: id });
 
       case 'mcp:trigger':
@@ -1594,7 +1686,8 @@ class MCPBridgeClient {
     if (message.action === 'executeAction') message._fsbDeadlineAt = deliveryDeadline;
     const isAction = message.action === 'executeAction';
     const isSheet = isAction && ['fillsheet', 'readsheet', 'fill_sheet', 'read_sheet'].includes(message.tool);
-    const isMutation = isAction && !['readsheet', 'read_sheet'].includes(message.tool);
+    // scanLoginFields (the vault reading a sign-in page) changes nothing.
+    const isMutation = isAction && !['readsheet', 'read_sheet', 'scanLoginFields'].includes(message.tool);
     let dispatched = false;
     let settled = false;
     let timer;
@@ -1761,8 +1854,10 @@ class MCPBridgeClient {
    * AFTER resolved.success === true).
    */
   /**
-   * Best-effort tab id for an icon claim. Falls back to null, which the icon
-   * keys as 'global' -- still ranks correctly, just not tab-scoped.
+   * Tab id for an icon claim: the tab the call names, else the agent's own tab
+   * the resolver would route it to. Hosts usually omit tab_id when they own a
+   * single tab, and a claim keyed 'global' still drives the toolbar icon but
+   * never reaches the status pill on the page. Null when neither is known.
    */
   _iconTabIdFrom(payload) {
     const bag = payload || {};
@@ -1771,6 +1866,13 @@ class MCPBridgeClient {
     for (let i = 0; i < candidates.length; i++) {
       const n = Number(candidates[i]);
       if (Number.isFinite(n) && n > 0) return n;
+    }
+    const peek = typeof globalThis !== 'undefined' ? globalThis.peekAgentTabId : null;
+    if (typeof peek === 'function') {
+      try {
+        const n = Number(peek(bag.agentId));
+        if (Number.isFinite(n) && n > 0) return n;
+      } catch (_e) { /* the icon is presentation-only */ }
     }
     return null;
   }
@@ -1808,18 +1910,61 @@ class MCPBridgeClient {
     if (!sidecar || typeof sidecar !== 'object') return;
     if (!Number.isFinite(tabId) || tabId <= 0) return;
     if (typeof agentId !== 'string' || !agentId) return;
+    // The pill this tick raises plays the icon's motion for its own tab, so the
+    // call's activity is claimed on the tab it landed on. That differs from the
+    // routed tab when open_tab or switch_tab moves the agent to another tab.
+    this._noteIconActivity('mcp:execute-action', { ...payload, tabId });
+    // Page capture needs a registered visual session with an armed expiry.
+    const armed = (result) => result?.ok === true && result.alarmArmed === true;
+    const stale = (result) => typeof result?.isCurrent === 'function' && !result.isCurrent();
+    // A failed refresh may have cleared the previous inactivity alarm.
+    // Stop this agent's capture even when its browser action goes ahead.
+    const stopCapture = () => {
+      globalThis.FsbPageRecorderHost?.onVisualSessionCleared?.(
+        { tabId, agentId, driver: 'mcp' }, 'visual-session-unavailable'
+      );
+    };
+    const timedOut = {};
+    let pending;
+    let tick;
+    let timer;
     try {
-      await Promise.race([MCPVisualSessionLifecycleUtils.recordVisualSessionTick(tabId, agentId, {
+      pending = Promise.resolve(MCPVisualSessionLifecycleUtils.recordVisualSessionTick(tabId, agentId, {
         visualReason: typeof sidecar.visualReason === 'string' ? sidecar.visualReason : '',
         client: typeof sidecar.client === 'string' ? sidecar.client : '',
         isFinal: sidecar.isFinal === true
-      }), new Promise((resolve) => setTimeout(resolve, 750))]);
+      }));
+      tick = await Promise.race([pending, new Promise((resolve) => { timer = setTimeout(() => resolve(timedOut), 750); })]);
     } catch (err) {
       // Non-blocking: lifecycle failures must not break the underlying action.
       // The overlay simply does not light up. The action still executes per
       // the Phase 256 design (lifecycle is informational, not gating).
       console.warn('[FSB MCP] recordVisualSessionTick failed (non-blocking):', err && err.message);
+    } finally {
+      clearTimeout(timer);
     }
+    if (tick === timedOut) {
+      // A slow tick is not a failed one: it arms the alarm before it tells the
+      // page, and telling a page that is still loading (right after open_tab or
+      // navigate) can take seconds. The action goes ahead now; the tick's own
+      // answer starts or stops this agent's capture when it comes.
+      pending.then((late) => {
+        // The session may have ended or been replaced during the broadcast.
+        // Ignore its old result without stopping a newer capture on this tab.
+        if (stale(late)) return;
+        return armed(late) ? fsbNotePageRecordingStart(tabId, agentId, payload, sidecar) : stopCapture();
+      }, (err) => {
+        console.warn('[FSB MCP] recordVisualSessionTick failed (non-blocking):', err && err.message);
+        stopCapture();
+      }).catch(() => { /* recording never blocks an action */ });
+      return;
+    }
+    if (stale(tick)) return;
+    if (!armed(tick)) {
+      stopCapture();
+      return;
+    }
+    await fsbNotePageRecordingStart(tabId, agentId, payload, sidecar);
   }
 
   /**
@@ -1945,6 +2090,7 @@ class MCPBridgeClient {
   }
 
   _recordMcpSessionAction(payload, response, resolvedTabId, targetContext) {
+    fsbNotePageRecordingEnd(payload, response, resolvedTabId);
     try {
       if (typeof globalThis === 'undefined' ||
           !globalThis.fsbMcpSessionRecorder ||
@@ -2011,6 +2157,8 @@ class MCPBridgeClient {
     const agentId = (payload && payload.agentId) || null;
     const params = payload && payload.params ? payload.params : {};
     const toolName = payload && payload.tool;
+    // Results leave out every value FSB filled (vault/secret-registry.js).
+    const scrubbed = (value) => (globalThis.fsbSecretRegistry ? globalThis.fsbSecretRegistry.scrub(null, value) : value);
     const toolDef = typeof getToolByNameOrVerb === 'function' ? getToolByNameOrVerb(toolName) : null;
     if (!toolDef) {
       return {
@@ -2059,7 +2207,7 @@ class MCPBridgeClient {
       // dispatcher itself (open_tab mints the agent's first owned tab;
       // switch_tab passes through checkOwnershipGate's CLAIMABLE recovery
       // arm in mcp-tool-dispatcher.js line 258).
-      const dispatched = await dispatchWithoutResolvedTab(buildRouteParams());
+      const dispatched = scrubbed(await dispatchWithoutResolvedTab(buildRouteParams()));
       // Conservative success check: dispatched.success === true AND a tabId
       // on the response. open_tab returns `tabId`; switch_tab returns `tabId`.
       // Skip the tick if the dispatch failed (no overlay for a failed action).
@@ -2091,7 +2239,7 @@ class MCPBridgeClient {
         // navigate's dispatcher path; mirror the post-dispatch visual-session
         // lifecycle from lines 705-728 so the implicit visual session is
         // started/refreshed on success and final-cleared when sidecar.isFinal.
-        const dispatched = await dispatchWithoutResolvedTab(buildRouteParams());
+        const dispatched = scrubbed(await dispatchWithoutResolvedTab(buildRouteParams()));
         if (dispatched && dispatched.success === true) {
           const resolvedTabId = Number.isFinite(dispatched && dispatched.tabId) ? dispatched.tabId : null;
           if (resolvedTabId !== null) {
@@ -2114,6 +2262,24 @@ class MCPBridgeClient {
     // surfaces (Phase 240's D-02 carve-out preserved). See Pitfall 3.
     const tabId = resolved.tabId;
     const tab = { id: tabId };
+
+    // While FSB's vault sheet asks the user on this tab (a PIN, a login),
+    // nothing may click, type or take a screenshot there
+    // (vault/vault-fill.js sheetGuard). The check takes the tool's own name,
+    // so a wire verb (cdpCaptureScreenshot, say) is judged as its tool.
+    const vaultFill = typeof globalThis !== 'undefined' ? globalThis.fsbVaultFill : null;
+    const sheetRefusal = vaultFill && typeof vaultFill.sheetGuard === 'function'
+      ? vaultFill.sheetGuard(tabId, toolDef.name, toolDef._readOnly === true)
+      : null;
+    if (sheetRefusal) return sheetRefusal;
+    // set_attribute may not change the type, style or value attribute of a
+    // field holding a value FSB filled from the vault, whatever node it is
+    // (vault/secret-registry.js attributeWriteRefusal: vault_field_protected).
+    const secretRegistry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    if (toolDef.name === 'set_attribute' && secretRegistry && typeof secretRegistry.attributeWriteRefusal === 'function') {
+      const fieldRefusal = await secretRegistry.attributeWriteRefusal(tabId, params.selector, params.attribute);
+      if (fieldRefusal) return fieldRefusal;
+    }
 
     // Phase 256 Plan 03 -- implicit visual-session lifecycle tick.
     // Runs AFTER resolveAgentTabOrError approves the tab + agent pairing
@@ -2194,6 +2360,8 @@ class MCPBridgeClient {
     } else {
       actionResult = await executeFn();
     }
+    // Its change report included.
+    actionResult = scrubbed(actionResult);
 
     // Session-recorder action tap: all three routes (content, cdp,
     // background) converge here with the resolver-approved tab identity.
@@ -2623,6 +2791,12 @@ class MCPBridgeClient {
     });
 
     if (!response || !response.success) {
+      // FSB is asking the user something on that tab (its vault sheet). The
+      // refusal goes back whole, as a result with success false, so the
+      // server maps its errorCode to the right advice (wait for the user,
+      // never ask for a PIN in chat). A thrown error would reach the agent
+      // as bare text, filed as some other failure.
+      if (response && (response.errorCode === 'vault_sheet_open' || response.errorCode === 'capability_unavailable')) return response;
       throw new Error(response?.error || 'Failed to start automation');
     }
 
@@ -3121,213 +3295,134 @@ class MCPBridgeClient {
   }
 
   // --------------------------------------------------------------------------
-  // Vault handlers (Phase 195) -- secrets never leave the extension
+  // Credential handlers -- the FSB vault built into the extension
+  // (vault/vault-service.js), filled through vault/vault-fill.js.
+  // Results carry ids, titles, hosts, usernames, groups, and card brand,
+  // last 4, cardholder name, and expiry only. Passwords, one-time codes,
+  // PINs, card numbers, and CVVs go from the vault to the page fill and are
+  // never part of a reply on this socket.
   // --------------------------------------------------------------------------
 
+  _vaultFill() {
+    return (typeof globalThis !== 'undefined' && globalThis.fsbVaultFill) || null;
+  }
+
+  _vaultMissing() {
+    return { success: false, errorCode: 'vault_unavailable', error: 'The FSB vault did not load' };
+  }
+
+  // Servers that wait long enough for FSB to ask the user on the page send
+  // vaultProtocol 2 (a later server, a higher number); without it a fill
+  // answers at once and asks nothing.
+  _vaultProtocolOf(payload) {
+    const params = (payload && payload.params) || payload || {};
+    const given = params.vaultProtocol !== undefined ? params.vaultProtocol : (payload && payload.vaultProtocol);
+    return typeof given === 'number' && Number.isFinite(given) && given >= 2 ? Math.floor(given) : 1;
+  }
+
   async _handleListCredentials() {
-    const status = await this._dispatchToBackground({ action: 'getCredentialVaultStatus' });
-    if (!status || status.success === false) {
-      return { success: false, errorCode: 'vault_status_unavailable', error: status?.error || 'Credential vault status unavailable' };
-    }
-    if (!status.configured) {
-      return { success: false, errorCode: 'vault_not_configured', error: 'Credential vault is not configured' };
-    }
-    if (!status.unlocked) {
-      return { success: false, errorCode: 'vault_locked', error: 'Credential vault is locked' };
-    }
-    const response = await this._dispatchToBackground({ action: 'getAllCredentials' });
-    if (!response || !response.success) {
-      return { success: false, error: response?.error || 'Failed to list credentials' };
-    }
-    // Strip passwords -- return domain + username only (MCP-01)
-    const credentials = (response.credentials || []).map(c => ({
-      domain: c.domain,
-      username: c.username,
-    }));
-    return { success: true, credentials };
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
+    // No vault yet lists as an empty success; a locked one fails with
+    // vault_locked, and fill_credential then asks for the PIN on the page.
+    return vaultFill.listLogins();
   }
 
   async _handleFillCredential(payload) {
-    // Phase 246 D-13 vault overturn: vault tools join the agent-scoped
-    // surface. Resolver picks the tab; URL still derived from chrome.tabs.get
-    // (we need the URL for domain derivation; resolver returns only tabId).
-    const agentId = (payload && payload.agentId) || null;
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
     const params = (payload && payload.params) || payload || {};
+    // Credential tools are agent-scoped: the resolver picks the agent's own
+    // tab, and the site is always read from that tab's URL, never the payload.
+    const agentId = (payload && payload.agentId) || null;
     const resolved = await (typeof globalThis !== 'undefined' && typeof globalThis.resolveAgentTabOrError === 'function'
       ? globalThis.resolveAgentTabOrError(agentId, params, this)
       : { success: false, code: 'AGENT_REGISTRY_UNAVAILABLE', agentId });
     if (resolved.success === false) {
       return resolved;
     }
-    let tab;
+    const itemId = typeof params.credentialId === 'string' && params.credentialId ? params.credentialId : undefined;
+    const tabId = resolved.tabId;
+    const client = await this._visualClientLabel(tabId);
+    // The user may unlock the vault, or type a login, on the page (askUser).
+    // The agent never sees what they type.
+    return vaultFill.fillLoginInTab(
+      tabId,
+      { itemId, requireUnique: true, askUser: true, client, vaultProtocol: this._vaultProtocolOf(payload) },
+      (target, message) => this._sendToContentScript(target, message),
+      this._vaultPillHooks(tabId, client),
+    );
+  }
+
+  // The MCP client's display name for the tab ("Claude", "Codex", ...), as the
+  // visual session recorded it. Credential tools carry no client of their own.
+  async _visualClientLabel(tabId) {
     try {
-      tab = await chrome.tabs.get(resolved.tabId);
+      const key = 'mcpVisualSession:' + tabId;
+      const stored = chrome.storage && chrome.storage.session ? await chrome.storage.session.get(key) : null;
+      const entry = stored && stored[key];
+      return entry && typeof entry.client === 'string' ? entry.client : '';
     } catch (_e) {
-      return { success: false, error: 'Resolved tabId ' + resolved.tabId + ' could not be loaded' };
+      return '';
     }
-    if (!tab?.url) return { success: false, error: 'No URL on resolved tab' };
+  }
 
-    let domain;
-    try {
-      domain = new URL(tab.url).hostname;
-    } catch {
-      return { success: false, error: 'Cannot determine domain from resolved tab URL' };
-    }
-
-    // Lookup credential in vault (stays in extension)
-    const credResponse = await this._dispatchToBackground({
-      action: 'getFullCredential',
-      domain,
-    });
-    if (!credResponse?.success || !credResponse.credential) {
-      return { success: false, error: 'No credential found for ' + domain };
-    }
-
-    // Send fill command to content script -- password travels bg->content only (MCP-02)
-    const result = await this._sendToContentScript(resolved.tabId, {
-      action: 'executeAction',
-      tool: 'fillCredentialFields',
-      params: {
-        username: credResponse.credential.username,
-        password: credResponse.credential.password,
-      },
-    });
-    return result || { success: false, error: 'Fill failed' };
+  // Status pill updates for vault fills on the tab, plus the toolbar key
+  // badge while the page asks the user something.
+  _vaultPillHooks(tabId, client) {
+    const icon = globalThis.fsbActionIcon;
+    return {
+      status: async (state) => {
+        const asking = !!state && state.phase === 'ask';
+        if (icon && typeof icon.setAsking === 'function') icon.setAsking(tabId, asking);
+        const reply = await this._sendToContentScript(tabId, { action: 'vaultPill', state: { ...state, client } });
+        return reply && typeof reply === 'object' ? reply : null;
+      }
+    };
   }
 
   async _handleListPayments() {
-    const status = await this._dispatchToBackground({ action: 'getPaymentVaultStatus' });
-    if (!status || status.success === false) {
-      return { success: false, errorCode: 'vault_status_unavailable', error: status?.error || 'Payment vault status unavailable' };
-    }
-    if (!status.configured) {
-      return { success: false, errorCode: 'vault_not_configured', error: 'Payment vault is not configured' };
-    }
-    if (!status.unlocked || !status.paymentUnlocked) {
-      return { success: false, errorCode: 'vault_locked', error: 'Payment vault is locked' };
-    }
-    const response = await this._dispatchToBackground({ action: 'getAllPaymentMethods' });
-    if (!response || !response.success) {
-      return { success: false, error: response?.error || 'Failed to list payment methods' };
-    }
-    // Return masked metadata only -- no full card or CVV (MCP-03)
-    const paymentMethods = (response.paymentMethods || []).map(pm => ({
-      id: pm.id,
-      cardBrand: pm.cardBrand,
-      last4: pm.last4,
-      cardholderName: pm.cardholderName,
-      expiryMonth: pm.expiryMonth,
-      expiryYearLast2: pm.expiryYearLast2,
-    }));
-    return { success: true, paymentMethods };
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
+    // payments_disabled while Enable Saved Payment Methods is off.
+    return vaultFill.listCards();
   }
 
   async _handleUsePaymentMethod(payload) {
-    const { paymentMethodId } = payload;
-    if (!paymentMethodId) return { success: false, error: 'paymentMethodId is required' };
-
-    // Phase 246 D-13 vault overturn: vault tools join the agent-scoped
-    // surface. Resolver picks the tab; URL still derived from chrome.tabs.get.
-    const agentId = (payload && payload.agentId) || null;
     const params = (payload && payload.params) || payload || {};
+    const given = params.paymentMethodId;
+    const paymentMethodId = typeof given === 'string' || typeof given === 'number' ? String(given) : '';
+    const vaultProtocol = this._vaultProtocolOf(payload);
+    // A server that waits for FSB's prompt on the page (vaultProtocol 2)
+    // may leave the card to the user; an older one must name it.
+    if (!paymentMethodId && vaultProtocol < 2) {
+      return { success: false, errorCode: 'invalid_request', error: 'paymentMethodId is required' };
+    }
+    const vaultFill = this._vaultFill();
+    if (!vaultFill) return this._vaultMissing();
+    // The card tool is agent-scoped too: the resolver picks the agent's own
+    // tab, and the merchant is always read from that tab's URL, never the
+    // payload.
+    const agentId = (payload && payload.agentId) || null;
     const resolved = await (typeof globalThis !== 'undefined' && typeof globalThis.resolveAgentTabOrError === 'function'
       ? globalThis.resolveAgentTabOrError(agentId, params, this)
       : { success: false, code: 'AGENT_REGISTRY_UNAVAILABLE', agentId });
     if (resolved.success === false) {
       return resolved;
     }
-    let tab;
-    try {
-      tab = await chrome.tabs.get(resolved.tabId);
-    } catch (_e) {
-      return { success: false, error: 'Resolved tabId ' + resolved.tabId + ' could not be loaded' };
-    }
-    if (!tab?.url) return { success: false, error: 'No URL on resolved tab' };
-
-    // Derive merchant domain from resolved tab (MCP-04: not from MCP payload)
-    let merchantDomain;
-    try {
-      merchantDomain = new URL(tab.url).hostname;
-    } catch {
-      merchantDomain = tab.url;
-    }
-
-    // Lookup full payment method in vault (stays in extension)
-    const pmResponse = await this._dispatchToBackground({
-      action: 'getFullPaymentMethod',
-      id: paymentMethodId,
-    });
-    if (!pmResponse?.success || !pmResponse.paymentMethod) {
-      return { success: false, error: 'Payment method not found' };
-    }
-    const pm = pmResponse.paymentMethod;
-
-    // Confirmation gate: two-phase broadcast + listener (MCP-04)
-    // Pattern: register listener FIRST, then send confirmation request
-    const confirmResult = await new Promise((resolve) => {
-      const timeoutId = setTimeout(() => {
-        chrome.runtime.onMessage.removeListener(confirmHandler);
-        resolve({ approved: false, reason: 'timeout' });
-      }, 120_000);
-
-      function confirmHandler(request, sender, sendResponse) {
-        if (request.action === 'paymentFillApproved' && request.paymentMethodId === paymentMethodId) {
-          clearTimeout(timeoutId);
-          chrome.runtime.onMessage.removeListener(confirmHandler);
-          resolve({ approved: true });
-          sendResponse({ received: true });
-        } else if (request.action === 'paymentFillDenied' && request.paymentMethodId === paymentMethodId) {
-          clearTimeout(timeoutId);
-          chrome.runtime.onMessage.removeListener(confirmHandler);
-          resolve({ approved: false, reason: 'user_declined' });
-          sendResponse({ received: true });
-        }
-      }
-
-      chrome.runtime.onMessage.addListener(confirmHandler);
-
-      chrome.runtime.sendMessage({
-        action: 'paymentFillConfirmation',
-        paymentMethodId,
-        cardBrand: pm.cardBrand || 'unknown',
-        last4: pm.last4 || (pm.cardNumber ? pm.cardNumber.slice(-4) : '****'),
-        merchantDomain,
-      }).catch(() => {
-        clearTimeout(timeoutId);
-        chrome.runtime.onMessage.removeListener(confirmHandler);
-        resolve({ approved: false, reason: 'sidepanel_unavailable' });
-      });
-    });
-    if (!confirmResult.approved) {
-      const reason = confirmResult.reason || 'user_declined';
-      const errorMsg = reason === 'sidepanel_unavailable'
-        ? 'Payment confirmation requires the FSB sidepanel to be open'
-        : reason === 'timeout'
-          ? 'Payment confirmation timed out (2 minutes)'
-          : 'User declined payment fill';
-      return { success: false, error: errorMsg };
-    }
-
-    // Fill payment fields on the resolved tab -- full card data travels bg->content only
-    const result = await this._sendToContentScript(resolved.tabId, {
-      action: 'executeAction',
-      tool: 'fillPaymentFields',
-      params: {
-        cardNumber: pm.cardNumber,
-        expiryMonth: pm.expiryMonth,
-        expiryYear: pm.expiryYear,
-        cvv: pm.cvv,
-        cardholderName: pm.cardholderName,
-        billingName: pm.billingName,
-        addressLine1: pm.addressLine1,
-        addressLine2: pm.addressLine2,
-        city: pm.city,
-        stateRegion: pm.stateRegion,
-        postalCode: pm.postalCode,
-        country: pm.country,
-      },
-    });
-    return result || { success: false, error: 'Payment fill failed' };
+    // FSB asks the user to approve the card fill before the card is read:
+    // on the page under vaultProtocol 2 (with the vault PIN in the same
+    // step when the vault is locked, and a choice of cards when none was
+    // named), and in its side panel for an older server.
+    const tabId = resolved.tabId;
+    const client = await this._visualClientLabel(tabId);
+    return vaultFill.fillCardInTab(
+      tabId,
+      paymentMethodId,
+      (target, message) => this._sendToContentScript(target, message),
+      { askUser: true, client, vaultProtocol },
+      this._vaultPillHooks(tabId, client),
+    );
   }
 }
 

@@ -1,0 +1,75 @@
+{
+  "note": "Written by scripts/vendor-vault-libs.mjs (npm run build:vault-libs). Do not edit by hand.",
+  "files": [
+    {
+      "file": "kdbxweb.min.js",
+      "name": "kdbxweb",
+      "version": "2.1.1",
+      "integrity": "sha512-z+a2+BEzyK2kUh0xDekY7gwc9CkbzSetUyvc78NKVawxV06UG1KYbg9W9hZCJdQPYizIVePTvQsYUXIO1qtAhQ==",
+      "source": "dist/kdbxweb.min.js",
+      "build": "copied unchanged",
+      "sha256": "d11e4d4f5316adcaadb349dad6df568e7a861faf0582bcc948a40efb21a41f98",
+      "license": "MIT",
+      "licenses": [
+        "licenses/kdbxweb.txt",
+        "licenses/fflate.txt"
+      ],
+      "bundles": [
+        {
+          "name": "fflate",
+          "range": "^0.7.1",
+          "license": "MIT"
+        }
+      ]
+    },
+    {
+      "file": "argon2.min.js",
+      "name": "hash-wasm",
+      "version": "4.13.0",
+      "integrity": "sha512-GrWl7wsV46fKIXQZB5ebskLZLAmKL6d9RS0fspCxDeQyjoNu1AfTJTMLPOJyfzaQm0ldFiwFN21/w+sE/kgEFQ==",
+      "source": "dist/argon2.umd.min.js",
+      "build": "copied unchanged",
+      "sha256": "acfe11b015852f593aaddc51116f71dc7850e4551e6b34d42c1f88cf39635f03",
+      "license": "MIT",
+      "licenses": [
+        "licenses/hash-wasm.txt",
+        "licenses/hash-wasm-notices.txt"
+      ]
+    },
+    {
+      "file": "xmldom.min.js",
+      "name": "@xmldom/xmldom",
+      "version": "0.8.15",
+      "integrity": "sha512-/5NV/vDALVFDXgLmfsy9TRCBlKwO2LNBFzpzvb9iIj+jR+eSc6DLYYvVOdivT/jm7MtU6TebYuRmzEOI7w40UA==",
+      "source": "lib/index.js",
+      "build": "esbuild 0.24.2 IIFE",
+      "sha256": "c3fa918693c9ce7428c576481e269a00348c2c5c8a6cbdcf012ab9c7c3fbea5c",
+      "license": "MIT",
+      "licenses": [
+        "licenses/xmldom.txt"
+      ]
+    }
+  ],
+  "licenses": [
+    {
+      "file": "licenses/kdbxweb.txt",
+      "sha256": "5328cd70623b0154a3d13ce41d57d6d4e9fda5b6db2e8ed994d29c3598c374a8"
+    },
+    {
+      "file": "licenses/fflate.txt",
+      "sha256": "62249119bb7df6e54300f37a37145c26a6d4420410aac8881a119c5b427cf751"
+    },
+    {
+      "file": "licenses/hash-wasm.txt",
+      "sha256": "c14dea172f72f2714284a0ac2ab1b00b5352a01409d58255a46227ffc541debd"
+    },
+    {
+      "file": "licenses/hash-wasm-notices.txt",
+      "sha256": "2374a2fe7351fa10c06fa0301d48d98197b71e85fef47558a94073a62eca0045"
+    },
+    {
+      "file": "licenses/xmldom.txt",
+      "sha256": "4da724fc305d81606b245b324d4d2586916b9d248b23d82183df753ace0fdf71"
+    }
+  ]
+}

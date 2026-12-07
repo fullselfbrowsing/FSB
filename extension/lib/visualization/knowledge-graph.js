@@ -10,8 +10,14 @@
  *   KnowledgeGraph.refresh()                    - Rebuild data, preserve camera
  *   KnowledgeGraph.setDetailLevel(level)        - 'simple' or 'full'
  *   KnowledgeGraph.highlight(query)             - Dim non-matching, emphasize matches
+ *   KnowledgeGraph.pause() / resume()           - Stop and restart the animation
+ *
+ * While paused, input that changes the view (drag, zoom, highlight, detail
+ * level) draws one still frame, so a page that pauses the orbit for reduced
+ * motion keeps a graph that answers to the pointer.
  */
 
+if (typeof window !== 'undefined' && !window.KnowledgeGraph) {
 const KnowledgeGraph = (function () {
   'use strict';
 
@@ -31,6 +37,9 @@ const KnowledgeGraph = (function () {
     '#3dd6c4', '#c084fc', '#22b8cf', '#e879f9'
   ];
 
+  // The order of window.__FSB_CATEGORIES (fsb-knowledge-data.js), which the
+  // category legends list: a category's colour is its index here, so the two
+  // must match (tests/about-knowledge-categories-parity.test.js).
   var CATEGORY_ORDER = [
     'E-Commerce & Shopping',
     'Social Media',
@@ -46,14 +55,32 @@ const KnowledgeGraph = (function () {
     'Media',
     'Music',
     'News',
+    'Productivity',
     'Reference',
     'Sports',
+    'Maps & Navigation',
     'Utilities'
   ];
 
   // Task-discovered site color (teal/cyan -- distinct from built-in categories)
   var TASK_SITE_COLOR = '#0d9488';
   var TASK_SITE_COLOR_DARK = '#2dd4bf';
+
+  function categoryLabel(name) {
+    var labels = window.__FSB_CATEGORY_LABELS || {};
+    return labels[name] || name;
+  }
+
+  function siteLabel(name) {
+    var labels = window.__FSB_SITE_LABELS || {};
+    return labels[name] || name;
+  }
+
+  function graphCopy(key, value, fallback) {
+    var copy = window.__FSB_GRAPH_COPY || {};
+    if (typeof copy[key] === 'function') return copy[key](value);
+    return copy[key] || fallback;
+  }
 
   // ---------------------------------------------------------------
   // State
@@ -66,128 +93,12 @@ const KnowledgeGraph = (function () {
   // ---------------------------------------------------------------
   // Data consolidation -- free-floating sites, color-coded by category
   // ---------------------------------------------------------------
-  function normalizeSiteIdentity(value) {
-    if (value === undefined || value === null) return '';
-    var identity = String(value).trim().toLowerCase();
-    identity = identity.replace(/^[a-z][a-z0-9+.-]*:\/\//i, '');
-    identity = identity.replace(/^\/\//, '');
-    identity = identity.split(/[/?#]/)[0];
-    identity = identity.replace(/^www\./, '');
-    identity = identity.replace(/\.+$/, '');
-    return identity;
-  }
-
-  function patternIdentityStartsInDottedSuffix(source, startIndex) {
-    if (startIndex >= 2 && source.slice(startIndex - 2, startIndex) === '\\.') return true;
-
-    var openGroups = [];
-    var inCharacterClass = false;
-    for (var si = 0; si < startIndex; si++) {
-      var character = source.charAt(si);
-      if (character === '\\') {
-        si++;
-        continue;
-      }
-      if (character === '[') {
-        inCharacterClass = true;
-        continue;
-      }
-      if (character === ']' && inCharacterClass) {
-        inCharacterClass = false;
-        continue;
-      }
-      if (inCharacterClass) continue;
-      if (character === '(') openGroups.push(si);
-      if (character === ')' && openGroups.length > 0) openGroups.pop();
-    }
-
-    for (var gi = 0; gi < openGroups.length; gi++) {
-      var groupStart = openGroups[gi];
-      if (groupStart >= 2 && source.slice(groupStart - 2, groupStart) === '\\.') return true;
-    }
-    return false;
-  }
-
-  function patternSiteIdentities(pattern) {
-    if (!pattern || typeof pattern.source !== 'string') return [];
-    var identities = [];
-    var matcher = /[a-z0-9-]+(?:\\\.[a-z0-9-]+)+/gi;
-    var match;
-    while ((match = matcher.exec(pattern.source)) !== null) {
-      // In /amazon\.(com|...|com\.au)/, com.au is only an alternation
-      // suffix attached to "amazon.". Treating it as a complete hostname
-      // would make every .com.au task look like a built-in Amazon site.
-      if (patternIdentityStartsInDottedSuffix(pattern.source, match.index)) continue;
-      var identity = normalizeSiteIdentity(match[0].replace(/\\\./g, '.'));
-      if (identity && identities.indexOf(identity) === -1) identities.push(identity);
-    }
-    return identities;
-  }
-
-  function identityMatchesKnownSite(identity, knownIdentity) {
-    return identity === knownIdentity || identity.slice(-(knownIdentity.length + 1)) === '.' + knownIdentity;
-  }
-
-  function patternMatchesHostnameSuffix(pattern, identity) {
-    if (!pattern || typeof pattern.source !== 'string' || !identity) return false;
-    var flags = typeof pattern.flags === 'string' ? pattern.flags.replace(/[gy]/g, '') : '';
-    var anchoredPattern;
-    try {
-      anchoredPattern = new RegExp('^(?:' + pattern.source + ')$', flags);
-    } catch (_error) {
-      return false;
-    }
-
-    var suffixes = [identity];
-    for (var di = 0; di < identity.length; di++) {
-      if (identity.charAt(di) === '.' && di + 1 < identity.length) {
-        suffixes.push(identity.slice(di + 1));
-      }
-    }
-    for (var si = 0; si < suffixes.length; si++) {
-      if (anchoredPattern.test(suffixes[si])) return true;
-    }
-    return false;
-  }
-
-  function guideMatchesIdentity(guide, identity) {
-    if (!guide || !identity || !Array.isArray(guide.patterns)) return false;
-    for (var pi = 0; pi < guide.patterns.length; pi++) {
-      var pattern = guide.patterns[pi];
-      if (!pattern || typeof pattern.test !== 'function') continue;
-      var patternIdentities = patternSiteIdentities(pattern);
-      for (var ii = 0; ii < patternIdentities.length; ii++) {
-        if (identityMatchesKnownSite(identity, patternIdentities[ii])) return true;
-      }
-      if (patternMatchesHostnameSuffix(pattern, identity)) return true;
-    }
-    return false;
-  }
-
   function buildKnowledgeGraphData(detailLevel) {
     if (typeof getSiteGuidesByCategory !== 'function') return { nodes: [], links: [] };
 
     var grouped = getSiteGuidesByCategory();
     var nodes = [];
     var links = [];
-    // Duplicate detection must not depend on which nodes the selected detail
-    // level happens to render. Build identities from every guide up front.
-    var guideRegistry = [];
-    var existingLabels = {};
-    Object.keys(grouped).forEach(function (categoryName) {
-      (grouped[categoryName] || []).forEach(function (guide) {
-        guideRegistry.push(guide);
-        var identity = normalizeSiteIdentity(guide && guide.site);
-        if (identity) existingLabels[identity] = true;
-        var patterns = (guide && guide.patterns) || [];
-        for (var pi = 0; pi < patterns.length; pi++) {
-          var patternIdentities = patternSiteIdentities(patterns[pi]);
-          for (var ii = 0; ii < patternIdentities.length; ii++) {
-            existingLabels[patternIdentities[ii]] = true;
-          }
-        }
-      });
-    });
 
     // Root node
     nodes.push({
@@ -213,6 +124,7 @@ const KnowledgeGraph = (function () {
 
     for (var ci = 0; ci < nCat; ci++) {
       var catName = allCats[ci];
+      var localizedCatName = categoryLabel(catName);
       var guides = grouped[catName] || [];
       var colorIdx = ci % COLORS.length;
       var catColor = COLORS[colorIdx];
@@ -227,14 +139,14 @@ const KnowledgeGraph = (function () {
       var catId = 'cat:' + ci;
       nodes.push({
         id: catId,
-        label: catName,
-        fullLabel: [catName].concat(guides.map(function (g) { return g.site || ''; })).join(' '),
+        label: localizedCatName,
+        fullLabel: [localizedCatName].concat(guides.map(function (g) { return siteLabel(g.site || ''); })).join(' '),
         depth: 1,
         type: 'site',
         isCat: true,
         color: catColor,
         colorIndex: colorIdx,
-        categoryName: catName,
+        categoryName: localizedCatName,
         siteCount: guides.length,
         selectorCount: 0,
         workflowCount: 0,
@@ -257,6 +169,7 @@ const KnowledgeGraph = (function () {
 
       for (var si = 0; si < k; si++) {
         var g = guides[si];
+        var localizedSiteName = siteLabel(g.site || graphCopy('unknown', 0, 'Unknown'));
         var a = goldenAngle * si;
         var rr = capR * Math.sqrt((si + 0.5) / k);
         var ox = (perp1.x * Math.cos(a) + perp2.x * Math.sin(a)) * rr;
@@ -268,87 +181,19 @@ const KnowledgeGraph = (function () {
 
         nodes.push({
           id: 'site:' + ci + ':' + si,
-          label: g.site || 'Unknown',
-          fullLabel: [g.site || 'Unknown', catName].join(' '),
+          label: localizedSiteName,
+          fullLabel: [localizedSiteName, localizedCatName].join(' '),
           depth: 2,
           type: 'site',
           color: catColor,
           colorIndex: colorIdx,
-          categoryName: catName,
+          categoryName: localizedCatName,
           selectorCount: g.selectors ? Object.keys(g.selectors).length : 0,
           workflowCount: g.workflows ? Object.keys(g.workflows).length : 0,
           warningCount: g.warnings ? g.warnings.length : 0,
           x3d: sx, y3d: sy, z3d: sz
         });
         links.push({ source: catId, target: 'site:' + ci + ':' + si });
-      }
-    }
-
-    // ---- Task Memory discovered sites ----
-    // Extension-only: surfaces domains the user has visited that aren't already
-    // part of the built-in site guides, as root-level siblings of category
-    // nodes (their own pseudo-category). One tier only, same as built-in sites
-    // stopping at one tier below their category.
-    if (_taskMemories.length > 0) {
-      // Group task memories by domain
-      var domainMap = {};
-      for (var mi = 0; mi < _taskMemories.length; mi++) {
-        var tm = _taskMemories[mi];
-        var tmDomain = (tm.typeData && tm.typeData.session && tm.typeData.session.domain) ||
-                       (tm.metadata && tm.metadata.domain) || '';
-        var tmIdentity = normalizeSiteIdentity(tmDomain);
-        if (!tmIdentity) continue;
-        if (!domainMap[tmIdentity]) {
-          domainMap[tmIdentity] = { label: tmIdentity, selectors: [] };
-        }
-        var tmLearned = (tm.typeData && tm.typeData.learned) || {};
-        if (tmLearned.selectors) {
-          for (var s = 0; s < tmLearned.selectors.length; s++) {
-            if (domainMap[tmIdentity].selectors.indexOf(tmLearned.selectors[s]) === -1) {
-              domainMap[tmIdentity].selectors.push(tmLearned.selectors[s]);
-            }
-          }
-        }
-      }
-
-      // Add task-site nodes (root-level siblings of category nodes) for
-      // domains not already covered by the built-in site guides
-      var taskDomains = Object.keys(domainMap);
-      var taskStartIdx = nCat; // continue golden-angle indexing after categories
-      var tTotal = nCat + taskDomains.length;
-      for (var ti = 0; ti < taskDomains.length; ti++) {
-        var tdIdentity = taskDomains[ti];
-        var isKnownGuide = existingLabels[tdIdentity] === true;
-        for (var gi = 0; !isKnownGuide && gi < guideRegistry.length; gi++) {
-          isKnownGuide = guideMatchesIdentity(guideRegistry[gi], tdIdentity);
-        }
-        if (isKnownGuide) continue;
-
-        var tsId = 'task-site:' + ti;
-        var tsIdx = taskStartIdx + ti;
-
-        var tTheta = goldenAngle * tsIdx;
-        var tPhi = Math.acos(1 - 2 * (tsIdx + 0.5) / tTotal);
-
-        var tsx = R_CAT * Math.sin(tPhi) * Math.cos(tTheta);
-        var tsy = R_CAT * Math.cos(tPhi);
-        var tsz = R_CAT * Math.sin(tPhi) * Math.sin(tTheta);
-
-        var domData = domainMap[tdIdentity];
-        nodes.push({
-          id: tsId,
-          label: domData.label,
-          fullLabel: 'Task-Discovered',
-          depth: 1,
-          type: 'task-site',
-          color: TASK_SITE_COLOR,
-          categoryName: 'Task-Discovered',
-          selectorCount: domData.selectors.length,
-          workflowCount: 0,
-          warningCount: 0,
-          x3d: tsx, y3d: tsy, z3d: tsz
-        });
-        links.push({ source: 'root', target: tsId });
       }
     }
 
@@ -412,9 +257,6 @@ const KnowledgeGraph = (function () {
   // Rendering
   // ---------------------------------------------------------------
   function renderFrame(state) {
-    // Keep buffer in sync with CSS layout size
-    if (state._syncCanvasSize) state._syncCanvasSize();
-
     var ctx = state.ctx;
     var canvas = state.canvas;
     var dpr = state.dpr;
@@ -432,13 +274,17 @@ const KnowledgeGraph = (function () {
     if (!state.colors || state._themeKey !== themeKey) {
       var cs = getComputedStyle(state.container);
       state.colors = {
+        bg: cs.getPropertyValue('--bg-primary').trim() || '#ffffff',
         text: cs.getPropertyValue('--text-primary').trim() || '#171717',
-        text2: cs.getPropertyValue('--text-secondary').trim() || '#525252'
+        text2: cs.getPropertyValue('--text-secondary').trim() || '#525252',
+        border: cs.getPropertyValue('--border-color').trim() || '#e5e5e5'
       };
       state._themeKey = themeKey;
     }
+    var bgColor = state.colors.bg;
     var textColor = state.colors.text;
     var textSecondary = state.colors.text2;
+    var borderColor = state.colors.border;
     var isDark = themeKey === 'dark';
 
     // Clear (transparent — let the themed CSS background of the container show through)
@@ -672,7 +518,7 @@ const KnowledgeGraph = (function () {
   function truncate(str, maxLen) {
     if (!str) return '';
     if (str.length <= maxLen) return str;
-    return str.substring(0, maxLen - 1) + '…';
+    return str.substring(0, maxLen - 1) + '\u2026';
   }
 
   function resolveColor(node, isDark) {
@@ -705,9 +551,10 @@ const KnowledgeGraph = (function () {
 
   function getDefaultZoom(container, detailLevel) {
     if (!container || !container.getBoundingClientRect) return 1;
-    var rect = container.getBoundingClientRect();
-    var w = rect.width || container.clientWidth || 940;
-    var h = rect.height || container.clientHeight || 520;
+    // Layout size, not the bounding box: on the about page the graph sits on a
+    // depth plane that may be scaled down to fit, which the box would include.
+    var w = container.clientWidth || 940;
+    var h = container.clientHeight || 520;
     var expanded = detailLevel === 'full';
 
     // Desktop keeps the reference framing. Smaller viewports pull the 3D
@@ -722,7 +569,7 @@ const KnowledgeGraph = (function () {
   }
 
   function getFitZoom(state, detailLevel) {
-    var defaultZoom = getDefaultZoom(state && state.container, detailLevel);
+    var defaultZoom = getDefaultZoom(state.container, detailLevel);
     if (!state || detailLevel !== 'full' || !state.canvas || !state.nodes || state.nodes.length === 0) {
       return defaultZoom;
     }
@@ -762,13 +609,6 @@ const KnowledgeGraph = (function () {
     return Math.max(minZoom, Math.min(defaultZoom, fitZoom));
   }
 
-  function getAutomaticZoom(state) {
-    if (!state) return 1;
-    return state.detailLevel === 'full'
-      ? getFitZoom(state, state.detailLevel)
-      : getDefaultZoom(state.container, state.detailLevel);
-  }
-
   function easeOutCubic(t) {
     return 1 - Math.pow(1 - t, 3);
   }
@@ -782,7 +622,8 @@ const KnowledgeGraph = (function () {
     }
 
     var startZoom = state.zoom;
-    if (Math.abs(startZoom - targetZoom) < 0.005) {
+    // A paused graph runs no animation, so it takes the new zoom at once.
+    if (!state.running || Math.abs(startZoom - targetZoom) < 0.005) {
       state.zoom = targetZoom;
       return;
     }
@@ -800,6 +641,18 @@ const KnowledgeGraph = (function () {
       }
     }
     state.zoomAnimId = requestAnimationFrame(step);
+  }
+
+  // A paused graph draws one frame when input changes the view. Nothing moves
+  // on its own: the clock, the orbit and drag momentum stay where they are.
+  function requestStillFrame(state) {
+    if (!state || state.running || state.stillFrameId) return;
+    state.stillFrameId = requestAnimationFrame(function () {
+      state.stillFrameId = null;
+      if (state.running || state.container._knowledgeGraphState !== state) return;
+      state.rotX = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, state.rotX));
+      renderFrame(state);
+    });
   }
 
   // ---------------------------------------------------------------
@@ -867,6 +720,7 @@ const KnowledgeGraph = (function () {
         state.momentumY = (e.clientY - state.lastDragY) * 0.002;
         state.lastDragX = e.clientX;
         state.lastDragY = e.clientY;
+        requestStillFrame(state);
       } else {
         // Hover hit test
         handleHover(state, e);
@@ -877,27 +731,26 @@ const KnowledgeGraph = (function () {
       if (state.isDragging) {
         state.isDragging = false;
         canvas.style.cursor = 'grab';
+        stopStillMomentum(state);
       }
     });
 
     canvas.addEventListener('mouseleave', function () {
       state.isDragging = false;
       canvas.style.cursor = 'grab';
+      stopStillMomentum(state);
       hideTooltip(state);
     });
 
-    // Scroll zoom
+    // Pinch or Cmd/Ctrl + scroll zooms (a trackpad pinch arrives as a ctrl+wheel).
+    // A plain scroll is left alone so it can move the page past the graph.
     canvas.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      // User zoom takes over: cancel any in-flight detail-level fit animation
-      // so its step() stops overwriting state.zoom.
-      if (state.zoomAnimId) {
-        cancelAnimationFrame(state.zoomAnimId);
-        state.zoomAnimId = null;
-      }
-      var delta = e.deltaY > 0 ? -0.08 : 0.08;
-      state.zoom = Math.max(0.3, Math.min(3.0, state.zoom + delta));
+      var d = Math.max(-60, Math.min(60, e.deltaY));
+      state.zoom = Math.max(0.3, Math.min(3.0, state.zoom * Math.exp(-d * 0.0045)));
       state.userZoomed = true;
+      requestStillFrame(state);
     }, { passive: false });
 
     // Touch support
@@ -926,12 +779,21 @@ const KnowledgeGraph = (function () {
         state.momentumY = (touch.clientY - state.lastDragY) * 0.002;
         state.lastDragX = touch.clientX;
         state.lastDragY = touch.clientY;
+        requestStillFrame(state);
       }
     }, { passive: false });
 
     canvas.addEventListener('touchend', function () {
       state.isDragging = false;
+      stopStillMomentum(state);
     }, { passive: true });
+  }
+
+  // A drag on a paused graph leaves no spin behind for when it resumes.
+  function stopStillMomentum(state) {
+    if (state.running) return;
+    state.momentumX = 0;
+    state.momentumY = 0;
   }
 
   // ---------------------------------------------------------------
@@ -940,9 +802,12 @@ const KnowledgeGraph = (function () {
   function handleHover(state, e) {
     if (!state.projected || state.projected.length === 0) return;
 
+    // Pointer position in layout pixels: the canvas may be drawn scaled.
     var rect = state.canvas.getBoundingClientRect();
-    var mx = e.clientX - rect.left;
-    var my = e.clientY - rect.top;
+    var kx = rect.width ? state.canvas.clientWidth / rect.width : 1;
+    var ky = rect.height ? state.canvas.clientHeight / rect.height : 1;
+    var mx = (e.clientX - rect.left) * kx;
+    var my = (e.clientY - rect.top) * ky;
 
     // Find nearest node within hit radius
     var best = null;
@@ -978,16 +843,16 @@ const KnowledgeGraph = (function () {
     var html = '';
     if (node.isCat) {
       html = '<strong>' + escapeHtml(node.label) + '</strong>';
-      html += '<br><span style="opacity:0.7">' + (node.siteCount || 0) + ' sites</span>';
+      html += '<br><span style="opacity:0.7">' + escapeHtml(graphCopy('siteCount', node.siteCount || 0, (node.siteCount || 0) + ' sites')) + '</span>';
     } else if (node.type === 'site' || node.type === 'task-site') {
       html = '<strong>' + escapeHtml(node.label) + '</strong>';
       if (node.categoryName) html += '<br><span style="opacity:0.6">' + escapeHtml(node.categoryName) + '</span>';
       var meta = [];
-      if (node.selectorCount > 0) meta.push(node.selectorCount + ' selectors');
-      if (node.workflowCount > 0) meta.push(node.workflowCount + ' workflows');
-      if (node.warningCount > 0) meta.push(node.warningCount + ' warnings');
-      if (node.type === 'task-site') meta.push('task-discovered');
-      if (meta.length > 0) html += '<br>' + meta.join(' | ');
+      if (node.selectorCount > 0) meta.push(graphCopy('selectorCount', node.selectorCount, node.selectorCount + ' selectors'));
+      if (node.workflowCount > 0) meta.push(graphCopy('workflowCount', node.workflowCount, node.workflowCount + ' workflows'));
+      if (node.warningCount > 0) meta.push(graphCopy('warningCount', node.warningCount, node.warningCount + ' warnings'));
+      if (node.type === 'task-site') meta.push(graphCopy('taskDiscovered', 0, 'task-discovered'));
+      if (meta.length > 0) html += '<br>' + escapeHtml(meta.join(' | '));
     } else if (node.type === 'detail') {
       html = '<strong>' + escapeHtml(node.label) + '</strong>';
       html += '<br><span style="opacity:0.7">' + (node.detailType || 'detail') + '</span>';
@@ -997,9 +862,12 @@ const KnowledgeGraph = (function () {
     tooltip.style.display = 'block';
 
     var containerRect = state.container.getBoundingClientRect();
-    var tx = e.clientX - containerRect.left + 14;
-    var ty = e.clientY - containerRect.top - 12;
-    if (tx + 280 > containerRect.width) tx = e.clientX - containerRect.left - 290;
+    var ks = containerRect.width ? state.container.clientWidth / containerRect.width : 1;
+    var lx = (e.clientX - containerRect.left) * ks;
+    var ly = (e.clientY - containerRect.top) * ks;
+    var tx = lx + 14;
+    var ty = ly - 12;
+    if (tx + 280 > state.container.clientWidth) tx = lx - 290;
     if (ty < 0) ty = 10;
     tooltip.style.left = tx + 'px';
     tooltip.style.top = ty + 'px';
@@ -1037,9 +905,8 @@ const KnowledgeGraph = (function () {
 
     // Sync the pixel buffer to the actual rendered size
     function syncCanvasSize() {
-      var rect = canvas.getBoundingClientRect();
-      var bw = Math.round(rect.width * dpr);
-      var bh = Math.round(rect.height * dpr);
+      var bw = Math.round((canvas.clientWidth || 0) * dpr);
+      var bh = Math.round((canvas.clientHeight || 0) * dpr);
       if (canvas.width !== bw || canvas.height !== bh) {
         canvas.width = bw;
         canvas.height = bh;
@@ -1087,19 +954,16 @@ const KnowledgeGraph = (function () {
 
     _state = state;
     container._knowledgeGraphState = state;
-    if (!state.userZoomed) state.zoom = getAutomaticZoom(state);
 
     // Handle resize -- re-sync canvas buffer to CSS layout
     state._syncCanvasSize = syncCanvasSize;
+    // Expanded keeps its fitted framing through a resize or a resume.
     state._resizeHandler = function () {
       syncCanvasSize();
-      if (!state.userZoomed) {
-        if (state.zoomAnimId) {
-          cancelAnimationFrame(state.zoomAnimId);
-          state.zoomAnimId = null;
-        }
-        state.zoom = getAutomaticZoom(state);
-      }
+      if (state.userZoomed) return;
+      state.zoom = state.detailLevel === 'full'
+        ? getFitZoom(state, 'full')
+        : getDefaultZoom(container, state.detailLevel);
     };
     window.addEventListener('resize', state._resizeHandler);
 
@@ -1114,6 +978,7 @@ const KnowledgeGraph = (function () {
       state.running = false;
       if (state.animId) cancelAnimationFrame(state.animId);
       if (state.zoomAnimId) cancelAnimationFrame(state.zoomAnimId);
+      if (state.stillFrameId) cancelAnimationFrame(state.stillFrameId);
       if (state._resizeHandler) window.removeEventListener('resize', state._resizeHandler);
       if (state.canvas) state.canvas.remove();
       if (state.tooltip) state.tooltip.remove();
@@ -1127,6 +992,7 @@ const KnowledgeGraph = (function () {
     var data = buildKnowledgeGraphData(_state.detailLevel);
     _state.nodes = data.nodes;
     _state.links = data.links;
+    requestStillFrame(_state);
   }
 
   function setDetailLevel(level) {
@@ -1137,15 +1003,33 @@ const KnowledgeGraph = (function () {
     _state.links = data.links;
     if (level === 'full') {
       _state.userZoomed = false;
-      animateZoomTo(_state, getAutomaticZoom(_state), 650);
+      animateZoomTo(_state, getFitZoom(_state, level), 650);
     } else if (!_state.userZoomed) {
       animateZoomTo(_state, getDefaultZoom(_state.container, level), 420);
     }
+    requestStillFrame(_state);
   }
 
   function highlight(query) {
     if (!_state) return;
     _state.highlightQuery = (query || '').trim();
+    requestStillFrame(_state);
+  }
+
+  // Stop drawing while the graph is out of view; resume picks up where it left off.
+  function pause() {
+    if (!_state || !_state.running) return;
+    _state.running = false;
+    if (_state.animId) cancelAnimationFrame(_state.animId);
+    _state.isDragging = false;
+    hideTooltip(_state);
+  }
+
+  function resume() {
+    if (!_state || _state.running) return;
+    _state.running = true;
+    if (_state._resizeHandler) _state._resizeHandler();
+    animate(_state);
   }
 
   function setTaskMemories(memories) {
@@ -1159,10 +1043,13 @@ const KnowledgeGraph = (function () {
     refresh: refresh,
     setDetailLevel: setDetailLevel,
     highlight: highlight,
+    pause: pause,
+    resume: resume,
     setTaskMemories: setTaskMemories
   };
 })();
 
 if (typeof self !== 'undefined') {
   self.KnowledgeGraph = KnowledgeGraph;
+}
 }

@@ -1,6 +1,10 @@
 @if (!shellless) {
   <nav class="nav" [class.scrolled]="navScrolled" [class.nav--depth]="depthPage">
     <div class="nav-inner">
+      @if (depthPage === 'home') {
+      <!-- Home: the name folds into the mark (layout/brand-fold). -->
+      <a routerLink="/" class="nav-brand" appBrandFold (click)="closeMobileMenu()"></a>
+      } @else {
       <a routerLink="/" class="nav-brand" (click)="closeMobileMenu()">
         <span class="fsb-mark" i18n-aria-label="@@shell.nav.brand.aria" aria-label="FSB">
           <span class="fsb-row" aria-hidden="true">
@@ -12,12 +16,11 @@
           </span>
         </span>
       </a>
+      }
       @if (!depthPage) {
       <div class="nav-links">
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" i18n="@@shell.nav.desktop.home">Home</a>
         <a routerLink="/about" routerLinkActive="active" i18n="@@shell.nav.desktop.about">About</a>
-        <a routerLink="/agents" routerLinkActive="active" i18n="@@shell.nav.desktop.agents">Agents</a>
-        <a routerLink="/dashboard" routerLinkActive="active" i18n="@@shell.nav.desktop.dashboard">Dashboard</a>
         <a routerLink="/privacy" routerLinkActive="active" i18n="@@shell.nav.desktop.privacy">Privacy</a>
         <a routerLink="/support" routerLinkActive="active" i18n="@@shell.nav.desktop.support">Support</a>
       </div>
@@ -28,7 +31,6 @@
           <span class="fsb-navcue-text">
             @switch (depthPage) {
               @case ('about') { <ng-container i18n="@@shell.nav.desktop.about">About</ng-container> }
-              @case ('agents') { <ng-container i18n="@@shell.nav.desktop.agents">Agents</ng-container> }
               @case ('privacy') { <ng-container i18n="@@shell.nav.desktop.privacy">Privacy</ng-container> }
               @case ('support') { <ng-container i18n="@@shell.nav.desktop.support">Support</ng-container> }
               @default { <ng-container i18n="@@shell.nav.desktop.home">Home</ng-container> }
@@ -36,11 +38,9 @@
           </span>
           <span class="fsb-navcue-line" aria-hidden="true"></span>
         </button>
-        <ul class="fsb-navcue-list" id="fsb-navcue-list" style="--n: 5" i18n-aria-label="@@shell.footer.col.pages.title" aria-label="Pages">
+        <ul class="fsb-navcue-list" id="fsb-navcue-list" style="--n: 3" i18n-aria-label="@@shell.footer.col.pages.title" aria-label="Pages">
           <li [class.is-current]="depthPage === 'home'" [style.--i]="cueSlot('home')"><a routerLink="/" routerLinkActive="is-current" [routerLinkActiveOptions]="{exact: true}" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.nav.desktop.home">Home</span></a></li>
           <li [class.is-current]="depthPage === 'about'" [style.--i]="cueSlot('about')"><a routerLink="/about" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.nav.desktop.about">About</span></a></li>
-          <li [class.is-current]="depthPage === 'agents'" [style.--i]="cueSlot('agents')"><a routerLink="/agents" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.nav.desktop.agents">Agents</span></a></li>
-          <li [style.--i]="cueSlot('dashboard')"><a routerLink="/dashboard"><span i18n="@@shell.nav.desktop.dashboard">Dashboard</span></a></li>
           <li [class.is-current]="depthPage === 'privacy'" [style.--i]="cueSlot('privacy')"><a routerLink="/privacy" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.nav.desktop.privacy">Privacy</span></a></li>
           <li [class.is-current]="depthPage === 'support'" [style.--i]="cueSlot('support')"><a routerLink="/support" routerLinkActive="is-current" [ariaCurrentWhenActive]="'page'"><span i18n="@@shell.nav.desktop.support">Support</span></a></li>
         </ul>
@@ -64,8 +64,6 @@
   <div class="nav-mobile" [class.active]="mobileMenuOpen">
     <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" (click)="closeMobileMenu()" i18n="@@shell.nav.mobile.home">Home</a>
     <a routerLink="/about" routerLinkActive="active" (click)="closeMobileMenu()" i18n="@@shell.nav.mobile.about">About</a>
-    <a routerLink="/agents" routerLinkActive="active" (click)="closeMobileMenu()" i18n="@@shell.nav.mobile.agents">Agents</a>
-    <a routerLink="/dashboard" routerLinkActive="active" (click)="closeMobileMenu()" i18n="@@shell.nav.mobile.dashboard">Dashboard</a>
     <a routerLink="/privacy" routerLinkActive="active" (click)="closeMobileMenu()" i18n="@@shell.nav.mobile.privacy">Privacy</a>
     <a routerLink="/support" routerLinkActive="active" (click)="closeMobileMenu()" i18n="@@shell.nav.mobile.support">Support</a>
     <a href="https://github.com/fullselfbrowsing/FSB" target="_blank" rel="noopener" (click)="closeMobileMenu()" i18n="@@shell.nav.mobile.github" [attr.translate]="'no'"><i class="fa-brands fa-github"></i> GitHub</a>
@@ -97,10 +95,15 @@
             <h4 i18n="@@shell.footer.col.pages.title">Pages</h4>
             <a routerLink="/" i18n="@@shell.footer.col.pages.home">Home</a>
             <a routerLink="/about" i18n="@@shell.footer.col.pages.about">About</a>
-            <a routerLink="/dashboard" i18n="@@shell.footer.col.pages.dashboard">Dashboard</a>
-            <a routerLink="/agents" i18n="@@shell.footer.col.pages.agents">Agents</a>
             <a routerLink="/privacy" i18n="@@shell.footer.col.pages.privacy">Privacy</a>
             <a routerLink="/support" i18n="@@shell.footer.col.pages.support">Support</a>
+          </div>
+          <div class="footer-column">
+            <h4 i18n="@@shell.footer.col.blog.title">Blog</h4>
+            @for (post of footerPosts; track post.path) {
+              <a [routerLink]="post.path">{{ post.shortLabel() }}</a>
+            }
+            <a routerLink="/blog" i18n="@@shell.footer.blog.all">All posts</a>
           </div>
           <div class="footer-column">
             <h4 i18n="@@shell.footer.col.project.title">Project</h4>

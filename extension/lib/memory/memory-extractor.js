@@ -21,6 +21,7 @@ class MemoryExtractor {
    * @returns {Promise<Object[]>} Array of memory objects ready for storage
    */
   async extract(session, context = {}) {
+    if (globalThis.FsbPlatform?.caps?.builtInAI === false) return [];
     if (!session || !session.task) {
       console.warn('[MemoryExtractor] No session or task to extract from');
       return [];
@@ -365,6 +366,7 @@ Produce the consolidated recon report as a single JSON object:`;
    * @returns {Promise<Object|null>} AI analysis object or null
    */
   async enrich(memory, context = {}) {
+    if (globalThis.FsbPlatform?.caps?.builtInAI === false) return null;
     try {
       if (!memory || !memory.type || !memory.text) {
         console.warn('[MemoryExtractor] enrich() called with invalid memory');

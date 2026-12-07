@@ -176,7 +176,8 @@ function makeHarness(options = {}) {
   const chrome = {
     storage: {
       local: {
-        get: options.storageGet || (async () => options.settings || {})
+        // Voice input is off by default; most cases test a user who turned it on.
+        get: options.storageGet || (async () => options.settings || { voiceInputEnabled: true })
       },
       onChanged: { addListener(handler) { storageChangeHandler = handler; } }
     },
@@ -578,8 +579,17 @@ test('permission helper timeout removes its runtime listener and returns to idle
   assert.ok(h.elements.micBtn.title.includes('Microphone permission was not enabled'));
 });
 
-test('voice input defaults on and a persisted disabled setting blocks startup', async () => {
-  const enabled = makeHarness({ permissionState: 'granted' });
+test('voice input defaults off, shows the mic once turned on, and a disabled setting blocks startup', async () => {
+  const unset = makeHarness({ permissionState: 'granted', settings: {} });
+  assert.strictEqual(unset.elements.micBtn.hidden, true, 'the mic stays hidden while settings load');
+  await unset.stt._settingsReady;
+  assert.strictEqual(unset.stt.voiceInputEnabled, false);
+  assert.strictEqual(unset.elements.micBtn.hidden, true);
+  await unset.stt.start();
+  assert.strictEqual(unset.recognitionInstances.length, 0);
+  assert.strictEqual(unset.calls.permissionQuery, 0);
+
+  const enabled = makeHarness({ permissionState: 'granted', settings: { voiceInputEnabled: true } });
   await enabled.stt._settingsReady;
   assert.strictEqual(enabled.stt.voiceInputEnabled, true);
   assert.strictEqual(enabled.elements.micBtn.hidden, false);
@@ -795,7 +805,7 @@ test('settings are awaited and a Whisper failure restores idle UI', async () => 
   assert.strictEqual(recorderInstances.length, 0, 'provider selection must wait for settings');
   assert.strictEqual(h.recognitionInstances.length, 0, 'browser STT must not win the settings race');
 
-  settingsGate.resolve({ sttProvider: 'whisper', openaiApiKey: 'test-key' });
+  settingsGate.resolve({ sttProvider: 'whisper', openaiApiKey: 'test-key', voiceInputEnabled: true });
   await startPromise;
   assert.strictEqual(recorderInstances.length, 1);
   assert.strictEqual(h.calls.permissionTabsOpened, 0);

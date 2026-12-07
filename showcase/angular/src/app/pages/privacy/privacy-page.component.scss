@@ -34,7 +34,7 @@
 .privacy-last-updated {
   font-size: 0.85rem;
   color: var(--text-muted);
-  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+  font-family: var(--font-mono);
 }
 
 /* ---------- Content ---------- */
@@ -115,6 +115,11 @@
   margin-bottom: 32px;
 }
 
+.privacy-callout h2:first-child {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
 .privacy-callout p {
   color: var(--text-primary);
   font-weight: 500;
@@ -127,13 +132,18 @@
 
 /* ---------- Inline code ---------- */
 .privacy-content code {
-  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.85em;
   background: var(--bg-elevated);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   padding: 2px 6px;
   word-break: break-all;
+}
+
+.privacy-content p code {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .privacy-content pre {
@@ -149,7 +159,8 @@
   background: transparent;
   border: 0;
   padding: 0;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   word-break: normal;
   font-size: 0.82rem;
   line-height: 1.6;
@@ -194,7 +205,7 @@
 }
 
 .policy-version-date {
-  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 0.8rem;
   color: var(--text-muted);
 }

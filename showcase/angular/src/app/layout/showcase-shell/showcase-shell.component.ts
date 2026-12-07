@@ -2,19 +2,20 @@ import { Component, ElementRef, HostListener, OnDestroy, OnInit, inject } from '
 import { Location } from '@angular/common';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
+import { FOOTER_POSTS } from '../../core/blog/blog-posts';
 import { APP_VERSION } from '../../core/seo/version';
 import { ThemeService } from '../../core/theme.service';
+import { BrandFoldComponent } from '../brand-fold/brand-fold.component';
 import { LanguagePickerComponent } from '../language-picker/language-picker.component';
 
 /* Pages drawn as planes along the z axis (layout/depth). Their routes carry
    `data: { depth: <key> }`; on them the shell swaps the top links for the nav cue
    at the bottom edge and leaves the footer to the page's closing plane. */
-export type DepthPageKey = 'home' | 'about' | 'agents' | 'privacy' | 'support';
+export type DepthPageKey = 'home' | 'about' | 'privacy' | 'support';
 
 const DEPTH_PATHS: Readonly<Record<string, DepthPageKey>> = {
   '': 'home',
   about: 'about',
-  agents: 'agents',
   privacy: 'privacy',
   support: 'support',
 };
@@ -23,12 +24,12 @@ const DEPTH_PATHS: Readonly<Record<string, DepthPageKey>> = {
 const SHELLLESS_PATHS: ReadonlySet<string> = new Set(['stats', 'lattice', 'concierge', 'phantom-stream', 'prometheus']);
 
 /* Nav cue entries, top to bottom. Its list opens upward from the bottom edge. */
-const CUE_ORDER: readonly string[] = ['home', 'about', 'agents', 'dashboard', 'privacy', 'support'];
+const CUE_ORDER: readonly string[] = ['home', 'about', 'privacy', 'support'];
 
 @Component({
   selector: 'app-showcase-shell',
   standalone: true,
-  imports: [RouterLink, RouterLinkActive, LanguagePickerComponent],
+  imports: [RouterLink, RouterLinkActive, BrandFoldComponent, LanguagePickerComponent],
   templateUrl: './showcase-shell.component.html',
   styleUrl: './showcase-shell.component.scss',
 })
@@ -44,6 +45,7 @@ export class ShowcaseShellComponent implements OnInit, OnDestroy {
   private routeSub?: Subscription;
 
   readonly appVersion = APP_VERSION;
+  readonly footerPosts = FOOTER_POSTS;
   mobileMenuOpen = false;
   navScrolled = false;
   initialNavigationComplete = this.router.navigated;

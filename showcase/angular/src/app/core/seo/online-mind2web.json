@@ -1,8 +1,8 @@
 {
   "name": "Online-Mind2Web",
   "leaderboardUrl": "https://huggingface.co/spaces/osunlp/Online_Mind2Web_Leaderboard",
-  "reportUrl": "https://github.com/fullselfbrowsing/FSB/blob/mind2web/mind2web/BENCHMARK-REPORT.md",
-  "resultsUrl": "https://github.com/fullselfbrowsing/FSB/tree/mind2web/mind2web",
+  "reportUrl": "https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md",
+  "resultsUrl": "https://github.com/fullselfbrowsing/FSB/tree/main/mind2web",
   "fsb": {
     "passed": 277,
     "total": 300,

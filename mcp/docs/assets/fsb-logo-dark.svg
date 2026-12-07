@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" id="still" width="208" height="104" viewBox="0 0 208 104" role="img" aria-labelledby="title desc">
+  <title id="title">FSB</title><desc id="desc">Full Self Browsing</desc>
+  <style>:root:target * { animation: none !important }</style>
+  <style>@media (prefers-reduced-motion: no-preference) {
+      path[pathLength] { color: #ffffff; stroke: currentColor;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  fill-opacity: 1;
+  stroke-opacity: 0;
+  animation: soften 165ms ease-out, stroke-dashoffset 275ms cubic-bezier(0.55, 0, 0.3, 1) 165ms, fill-opacity 154ms ease 396ms, stroke-opacity 138ms ease 522ms; animation-fill-mode: forwards, both, forwards, both; }
+      @keyframes soften { from { fill-opacity: 1 } to { fill-opacity: .3 } }
+      @keyframes stroke-dashoffset { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+      @keyframes fill-opacity { from { fill-opacity: .3 } to { fill-opacity: 1 } }
+      @keyframes stroke-opacity { from { stroke-opacity: 1 } to { stroke-opacity: 0 } }
+    }</style>
+    <g fill="#ffffff" aria-hidden="true"><path transform="translate(0 94) scale(0.12)" d="M429 -704V-686H105V-361H399V-343H105V0H85V-704Z"/><path transform="translate(56.28 94) scale(0.12)" d="M28 -227H264Q269 -166 318 -166Q336 -166 348.5 -174.5Q361 -183 361 -201Q361 -226 334 -241.5Q307 -257 250 -277Q182 -301 137.5 -324Q93 -347 61 -391Q29 -435 30 -504Q30 -573 65.5 -621.5Q101 -670 162.5 -695Q224 -720 301 -720Q431 -720 507.5 -660Q584 -600 588 -491H349Q348 -521 334 -534Q320 -547 300 -547Q286 -547 277 -537.5Q268 -528 268 -511Q268 -487 294.5 -471.5Q321 -456 379 -434Q446 -409 489.5 -386Q533 -363 565 -322Q597 -281 597 -219Q597 -154 565 -102.5Q533 -51 472 -22Q411 7 327 7Q200 7 117.5 -52.5Q35 -112 28 -227Z"/><path transform="translate(135.07 7.79) scale(0.86)" d="M0 0 L40 0 C58 0 70 10 70 26 C70 38 62 46 50 49 C64 51 72 60 72 74 C72 90 60 100 40 100 L0 100 Z" pathLength="1"/></g>
+</svg>

@@ -12,8 +12,6 @@ class FSBSetup {
       modelName: 'grok-3-fast',
       apiKey: '',
       geminiApiKey: '',
-      captchaSolver: 'none',
-      captchaApiKey: '',
       actionDelay: 1000,
       maxIterations: 100,
       confirmSensitive: true,
@@ -133,7 +131,6 @@ class FSBSetup {
     console.log(`Model: ${settings.modelName || 'Not set'}`);
     console.log(`xAI API Key: ${settings.apiKey ? '✅ Configured' : '❌ Not set'}`);
     console.log(`Gemini API Key: ${settings.geminiApiKey ? '✅ Configured' : '❌ Not set'}`);
-    console.log(`CAPTCHA Solver: ${settings.captchaSolver || 'none'}`);
     console.log(`Debug Mode: ${settings.debugMode ? 'Enabled' : 'Disabled'}`);
     console.log('===============================\n');
     

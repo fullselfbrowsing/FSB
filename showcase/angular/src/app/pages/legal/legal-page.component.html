@@ -13,7 +13,7 @@
 
       <!-- Automation Posture -->
       <h2 i18n="@@legal.section.automationPosture.title">Automation Posture</h2>
-      <p i18n="@@legal.section.automationPosture.intro"><span [attr.translate]="'no'">FSB</span> (<span [attr.translate]="'no'">Full Self-Browsing</span>) is a <strong>supervised, local-first</strong> browser-automation capability layer. The posture is deliberately conservative:</p>
+      <p i18n="@@legal.section.automationPosture.intro">FSB runs browser tools in the profile you choose. Site permissions, consent settings, and the audit log govern capability calls.</p>
       <ul>
         <li i18n="@@legal.section.automationPosture.li.1"><strong>Opt-out per origin.</strong> The shipped default is Auto for non-denied origins, with per-origin Off / Ask / Auto controls. The user can opt any origin out, and can set the global default to Off to restore strict opt-in behavior.</li>
         <li i18n="@@legal.section.automationPosture.li.2"><strong>Local execution.</strong> Automation runs in the user's own authenticated browser session. <span [attr.translate]="'no'">FSB</span> does not proxy a user's credentials to any server and does not replay captured credentials off-device.</li>

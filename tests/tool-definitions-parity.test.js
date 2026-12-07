@@ -49,7 +49,8 @@ const EXPECTED_NON_TRIGGER_TOOL_NAMES = [
   'get_site_guide', 'search_memory', 'report_progress', 'complete_task',
   'partial_task', 'fail_task', 'upload_file'
 ];
-const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '8a7928d6f036a6bc51d03d0aeb1aa951cf2d39b60f3dab2a7ddbc1b7ac95ca94';
+// Rolled in 0.9.99: the drag, drag_variable_speed, client and task-outcome descriptions dropped CAPTCHA and retired visual-session wording.
+const EXPECTED_NON_TRIGGER_REGISTRY_HASH = '172306938aa28968c5e6ace992011e2c53cc82694625969b2a8f3c576aa91846';
 
 function stable(value) {
   if (Array.isArray(value)) return value.map(stable);

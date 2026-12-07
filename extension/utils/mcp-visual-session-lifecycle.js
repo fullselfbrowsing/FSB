@@ -27,7 +27,7 @@
  *   - Storage key prefix mcpVisualSession: does NOT collide with v0.9.36's single
  *     storage key 'fsbMcpVisualSessions' (background.js line 2098, map shape).
  *   - Alarm name prefix mcpVisualDeath: does NOT collide with 'fsb-mcp-bridge-reconnect'
- *     (MCP_RECONNECT_ALARM) or 'fsb-domstream-watchdog'.
+ *     (MCP_RECONNECT_ALARM).
  *
  * Defense in depth:
  *   - Phase 255 (mcp/src/tools/manual.ts) rejects bad client labels with
@@ -77,6 +77,28 @@
    * the overlay renderer already knows about.
    */
   var MCP_VISUAL_LIFECYCLE_DEATH_MS = 60000;
+
+  // Worker-local capture permits. Clearing a session invalidates even ticks
+  // still awaiting storage or a page broadcast; a newer tick supersedes an
+  // older one without letting its late result stop the newer capture.
+  var captureEpochs = new Map();
+
+  // Storage and alarms are shared by all generations on a tab. Finish an old
+  // cleanup (including the recorder's asynchronous stop) before a new tick can
+  // publish its session. Other tabs have independent queues.
+  var tabMutations = new Map();
+
+  function mutateTab(storageKey, operation) {
+    var previous = tabMutations.get(storageKey) || Promise.resolve();
+    var result = previous.then(operation);
+    // A failed operation must neither strand the queue nor leak a rejection.
+    var settled = result.then(function () {}, function () {});
+    tabMutations.set(storageKey, settled);
+    settled.then(function () {
+      if (tabMutations.get(storageKey) === settled) tabMutations.delete(storageKey);
+    });
+    return result;
+  }
 
   /**
    * Compose the per-tab chrome.storage.session key.
@@ -206,21 +228,20 @@
    * existing content-script renderer already accepts.
    *
    * @param {object} entry Lifecycle entry from storage.
-   * @param {object} options Optional overrides: { lastUpdateAt, version }.
    * @returns {object|null} Synthetic v0.9.36 session shape, or null if entry is missing.
    */
-  function composeSessionShapeFromEntry(entry, options) {
+  function composeSessionShapeFromEntry(entry) {
     if (!entry || typeof entry !== 'object') return null;
-    var opts = options || {};
-    var lastUpdateAt = Number.isFinite(opts.lastUpdateAt) ? Number(opts.lastUpdateAt) : (Number.isFinite(entry.lastTickAt) ? Number(entry.lastTickAt) : Date.now());
-    var version = Number.isFinite(opts.version) ? Number(opts.version) : 1;
+    var lastUpdateAt = Number.isFinite(entry.lastTickAt) ? Number(entry.lastTickAt) : Date.now();
     return {
-      sessionToken: 'lifecycle:' + String(entry.tabId),
+      // Older entries still need to clear the token their page received.
+      sessionToken: entry.sessionToken || 'lifecycle:' + String(entry.tabId),
       clientLabel: entry.client,
+      agentId: typeof entry.agentId === 'string' ? entry.agentId : '',
       tabId: Number(entry.tabId),
       task: entry.visualReason || 'FSB Automating',
       detail: '',
-      version: version,
+      version: Number.isSafeInteger(entry.version) && entry.version > 0 ? entry.version : 1,
       createdAt: Number.isFinite(entry.startedAt) ? Number(entry.startedAt) : lastUpdateAt,
       lastUpdateAt: lastUpdateAt,
       phase: 'planning',
@@ -236,9 +257,10 @@
    * available because both files share the SW global scope via importScripts.
    *
    * @param {object} entry Lifecycle entry from storage.
+   * @param {function(): boolean} isCurrent Guards delivery if the page needs reinjection.
    * @returns {Promise<boolean>} True if a broadcast was attempted; false on missing sendSessionStatus.
    */
-  async function broadcastRunningStatus(entry) {
+  async function broadcastRunningStatus(entry, isCurrent) {
     var utils = getVisualSessionUtils();
     if (typeof utils.buildMcpVisualSessionStatus !== 'function') return false;
     var sessionShape = composeSessionShapeFromEntry(entry);
@@ -248,7 +270,7 @@
     var sender = global && typeof global.sendSessionStatus === 'function' ? global.sendSessionStatus : null;
     if (!sender) return false;
     try {
-      await sender(sessionShape.tabId, statusData);
+      await sender(sessionShape.tabId, statusData, isCurrent);
       return true;
     } catch (_error) {
       return false;
@@ -268,9 +290,12 @@
   async function broadcastClearStatus(entry, reason) {
     var utils = getVisualSessionUtils();
     if (typeof utils.buildMcpVisualSessionClearStatus !== 'function') return false;
-    var sessionShape = composeSessionShapeFromEntry(entry, { version: 2 });
+    var sessionShape = composeSessionShapeFromEntry(entry);
     if (!sessionShape) return false;
-    var clearStatus = utils.buildMcpVisualSessionClearStatus(sessionShape, { reason: reason || 'timeout' });
+    var clearStatus = utils.buildMcpVisualSessionClearStatus(sessionShape, {
+      version: sessionShape.version + 1,
+      reason: reason || 'timeout'
+    });
     if (!clearStatus) return false;
     var sender = global && typeof global.sendSessionStatus === 'function' ? global.sendSessionStatus : null;
     if (!sender) return false;
@@ -300,7 +325,8 @@
    * @param {number} tabId Chrome tab id (finite positive integer).
    * @param {string} agentId v0.9.60 agent identity (agent_<uuid>).
    * @param {object} fields  { visualReason: string, client: string, isFinal?: boolean }.
-   * @returns {Promise<object>} { ok: true, entry, action: 'created'|'updated' } on success;
+   * @returns {Promise<object>} { ok: true, entry, action: 'created'|'updated', alarmArmed, isCurrent } on success;
+   *   isCurrent() synchronously fences capture against cleanup or newer ticks.
    *                            { ok: false, reason: string } on validation / state errors.
    */
   async function recordVisualSessionTick(tabId, agentId, fields) {
@@ -338,75 +364,101 @@
       return { ok: false, reason: 'invalid_tab_id' };
     }
 
-    var existingEntry = await readStorageEntry(storageKey);
-
-    if (existingEntry && existingEntry.agentId && existingEntry.agentId !== trimmedAgentId) {
-      // T-256-01-04 defense in depth. v0.9.60 ownership gate in the dispatcher
-      // is the primary defense; this is the second layer that prevents lifecycle
-      // state from being mutated by a non-owner even if the dispatcher gate is
-      // bypassed in a future code path.
-      return { ok: false, reason: 'agent_mismatch' };
+    var epoch = captureEpochs.get(storageKey);
+    if (!epoch) {
+      epoch = {};
+      captureEpochs.set(storageKey, epoch);
     }
+    var permit = {};
+    var isCurrent = function () {
+      return captureEpochs.get(storageKey) === epoch && epoch.permit === permit;
+    };
+    var result = await mutateTab(storageKey, async function () {
+      var existingEntry = await readStorageEntry(storageKey);
 
-    var now = Date.now();
-    var deadlineAt = now + MCP_VISUAL_LIFECYCLE_DEATH_MS;
-    var isFinal = fields.isFinal === true;
+      if (existingEntry && existingEntry.agentId && existingEntry.agentId !== trimmedAgentId) {
+        // T-256-01-04 defense in depth. v0.9.60 ownership gate in the dispatcher
+        // is the primary defense; this is the second layer that prevents lifecycle
+        // state from being mutated by a non-owner even if the dispatcher gate is
+        // bypassed in a future code path.
+        return { ok: false, reason: 'agent_mismatch' };
+      }
 
-    var nextEntry;
-    var action;
-    if (existingEntry) {
-      // Update: preserve startedAt + agentId + client; refresh tick + deadline + reason + isFinal.
-      nextEntry = {
+      if (captureEpochs.get(storageKey) !== epoch) {
+        return { ok: false, reason: 'session_cleared', isCurrent: isCurrent };
+      }
+      epoch.permit = permit;
+
+      var now = Date.now();
+      var deadlineAt = now + MCP_VISUAL_LIFECYCLE_DEATH_MS;
+      var previousVersion = existingEntry?.version;
+      var nextEntry = {
         tabId: numericTabId,
         agentId: trimmedAgentId,
-        client: existingEntry.client || canonicalClient,
+        client: existingEntry?.client || canonicalClient,
+        sessionToken: existingEntry?.sessionToken || 'lifecycle:' + utils.createMcpVisualSessionToken(),
+        version: Number.isSafeInteger(previousVersion) && previousVersion > 0 ? previousVersion + 1 : 1,
         visualReason: trimmedReason,
-        startedAt: Number.isFinite(existingEntry.startedAt) ? Number(existingEntry.startedAt) : now,
+        startedAt: Number.isFinite(existingEntry?.startedAt) ? existingEntry.startedAt : now,
         lastTickAt: now,
         deadlineAt: deadlineAt,
-        isFinal: isFinal,
-        // Phase 10 FINT-16 -- driver discriminator (CONTEXT.md D-01). Preserves
-        // existing entry value when present (backward-compat with pre-Phase-10
-        // entries that lacked the field). Autopilot ticks pass driver: 'autopilot';
-        // MCP ticks omit the field and default to 'mcp'.
-        driver: existingEntry.driver || (fields.driver === 'autopilot' ? 'autopilot' : 'mcp')
+        isFinal: fields.isFinal === true,
+        driver: existingEntry?.driver || (fields.driver === 'autopilot' ? 'autopilot' : 'mcp')
       };
-      action = 'updated';
-    } else {
-      // Create: fresh entry with startedAt == now.
-      nextEntry = {
-        tabId: numericTabId,
-        agentId: trimmedAgentId,
-        client: canonicalClient,
-        visualReason: trimmedReason,
-        startedAt: now,
-        lastTickAt: now,
-        deadlineAt: deadlineAt,
-        isFinal: isFinal,
-        // Phase 10 FINT-16 -- driver discriminator (CONTEXT.md D-01).
-        driver: fields.driver === 'autopilot' ? 'autopilot' : 'mcp'
-      };
-      action = 'created';
+
+      var wrote = await writeStorageEntry(storageKey, nextEntry);
+      if (!wrote) {
+        return { ok: false, reason: 'storage_write_failed', isCurrent: isCurrent };
+      }
+
+      // Always re-arm the death timer: clear any prior alarm then create the new one.
+      await clearAlarm(alarmName);
+      var armed = await createAlarm(alarmName, { when: deadlineAt });
+      return { ok: true, entry: nextEntry, action: existingEntry ? 'updated' : 'created', alarmArmed: armed, isCurrent: isCurrent };
+    });
+    // A slow page must not hold up cleanup or the next tick's state changes.
+    if (result.ok && result.isCurrent()) await broadcastRunningStatus(result.entry, result.isCurrent);
+    return result;
+  }
+
+  // Called inside the tab's mutation queue with its current storage entry.
+  async function clearStoredSession(storageKey, alarmName, entry, reason, skipBroadcast) {
+    if (!entry) {
+      await clearAlarm(alarmName);
+      return { ok: true, action: 'noop' };
     }
 
-    var wrote = await writeStorageEntry(storageKey, nextEntry);
-    if (!wrote) {
-      return { ok: false, reason: 'storage_write_failed' };
-    }
-
-    // Always re-arm the death timer: clear any prior alarm then create the new one.
+    if (!skipBroadcast) await broadcastClearStatus(entry, reason);
+    await deleteStorageEntry(storageKey);
     await clearAlarm(alarmName);
-    var armed = await createAlarm(alarmName, { when: deadlineAt });
-    if (!armed) {
-      // Storage is the source of truth; if alarm arming failed the entry still
-      // exists and Plan 03's SW-startup restore can re-arm on the next wake. We
-      // do not roll back the storage write because the tick is still semantically
-      // recorded. Telemetry / logging is a separate surface owned by Plan 03.
+
+    // This tab's page-recording track ends with its visual session.
+    try {
+      if (global.FsbPageRecorderHost && typeof global.FsbPageRecorderHost.onVisualSessionCleared === 'function') {
+        await global.FsbPageRecorderHost.onVisualSessionCleared(entry, reason);
+      }
+    } catch (_e) { /* best-effort */ }
+
+    return { ok: true, action: 'cleared', entry: entry };
+  }
+
+  // Check and update the deadline in the same queue as action ticks.
+  async function reconcileSessionDeadline(storageKey, alarmName, entry) {
+    var deadlineAt = Number(entry.deadlineAt);
+    var remainingMs = deadlineAt - Date.now();
+    if (Number.isFinite(remainingMs) && remainingMs > 0) {
+      await createAlarm(alarmName, { when: deadlineAt });
+      return { ok: true, action: 'rescheduled', entry: entry, remainingMs: remainingMs };
     }
 
-    await broadcastRunningStatus(nextEntry);
-
-    return { ok: true, entry: nextEntry, action: action };
+    // Revoke old captures while allowing a tick queued behind expiry to start
+    // a new session. Explicit clears still invalidate the entire epoch.
+    var epoch = captureEpochs.get(storageKey);
+    if (epoch) delete epoch.permit;
+    var reason = Number.isFinite(remainingMs) ? 'timeout' : 'malformed_entry';
+    var cleared = await clearStoredSession(storageKey, alarmName, entry, reason);
+    if (reason === 'malformed_entry') cleared.reason = reason;
+    return cleared;
   }
 
   /**
@@ -432,24 +484,15 @@
     }
 
     var opts = options || {};
+    // Invalidate before any await, including the clear-status broadcast.
+    captureEpochs.delete(storageKey);
     var reason = (typeof opts.reason === 'string' && opts.reason.trim().length > 0) ? opts.reason.trim() : 'timeout';
     var skipBroadcast = opts.skipBroadcast === true;
 
-    var entry = await readStorageEntry(storageKey);
-    if (!entry) {
-      // Safety: clear alarm anyway in case storage was wiped externally.
-      await clearAlarm(alarmName);
-      return { ok: true, action: 'noop' };
-    }
-
-    if (!skipBroadcast) {
-      await broadcastClearStatus(entry, reason);
-    }
-
-    await deleteStorageEntry(storageKey);
-    await clearAlarm(alarmName);
-
-    return { ok: true, action: 'cleared', entry: entry };
+    return mutateTab(storageKey, async function () {
+      var entry = await readStorageEntry(storageKey);
+      return clearStoredSession(storageKey, alarmName, entry, reason, skipBroadcast);
+    });
   }
 
   /**
@@ -522,9 +565,9 @@
   /**
    * Handle a chrome.alarms.onAlarm event for an mcpVisualDeath:<tabId> alarm.
    *
-   * Satisfies TIMEOUT-03 (auto-clear after the 60s sliding window). The handler
-   * is the SOLE deletion path for the auto-clear case; explicit clears and tab
-   * removals route through clearVisualSession / handleVisualSessionLifecycleTabRemoved.
+   * Satisfies TIMEOUT-03 (auto-clear after the 60s sliding window). Startup
+   * restore checks the same deadline. Explicit clears and tab removals use
+   * clearVisualSession / handleVisualSessionLifecycleTabRemoved.
    *
    * Behaviour:
    *   - Returns { ok: false, reason: 'not_our_alarm' } if alarm.name does not
@@ -536,7 +579,7 @@
    *     already been cleared by another path (tab close, explicit clear, or
    *     Phase 257 is_final immediate-clear).
    *   - If Date.now() >= entry.deadlineAt, clears the session via
-   *     clearVisualSession(tabId, { reason: 'timeout' }). Auto-clear path.
+   *     the same mutation queue that updates the deadline.
    *   - If Date.now() < entry.deadlineAt (Chrome alarm fired early or clock
    *     skew, T-256-01-06), reschedules a fresh alarm with when=entry.deadlineAt
    *     and DOES NOT delete the storage entry. Returns { ok: true, action:
@@ -564,32 +607,11 @@
       return { ok: false, reason: 'malformed_alarm_name' };
     }
 
-    var entry = await readStorageEntry(storageKey);
-    if (!entry) {
-      // T-256-01-05: stale alarm with no backing storage entry. The clear path
-      // ran via another route; do not broadcast a spurious clear payload.
-      return { ok: true, action: 'noop_no_entry' };
-    }
-
-    var now = Date.now();
-    var deadlineAt = Number(entry.deadlineAt);
-    if (!Number.isFinite(deadlineAt)) {
-      // Malformed entry: best-effort clear so the SW does not loop.
-      await clearVisualSession(tabId, { reason: 'malformed_entry' });
-      return { ok: true, action: 'cleared', entry: entry, reason: 'malformed_entry' };
-    }
-
-    if (now >= deadlineAt) {
-      // TIMEOUT-03 auto-clear path.
-      await clearVisualSession(tabId, { reason: 'timeout' });
-      return { ok: true, action: 'cleared', entry: entry };
-    }
-
-    // T-256-01-06 clock-skew defense: alarm fired before the deadline. Reschedule
-    // a fresh alarm with the original deadline and leave the storage entry intact.
-    var alarmName = alarmNameForTab(tabId);
-    await createAlarm(alarmName, { when: deadlineAt });
-    return { ok: true, action: 'rescheduled', entry: entry, remainingMs: deadlineAt - now };
+    return mutateTab(storageKey, async function () {
+      var entry = await readStorageEntry(storageKey);
+      if (!entry) return { ok: true, action: 'noop_no_entry' };
+      return reconcileSessionDeadline(storageKey, alarm.name, entry);
+    });
   }
 
   /**
@@ -604,11 +626,8 @@
    *   - Filters to those matching MCP_VISUAL_LIFECYCLE_STORAGE_KEY_PREFIX.
    *   - Drops malformed entries (missing tabId / agentId / client / deadlineAt
    *     or wrong types) via chrome.storage.session.remove.
-   *   - For each well-formed entry:
-   *       * If Date.now() >= entry.deadlineAt, calls clearVisualSession(tabId,
-   *         { reason: 'timeout' }). The clear broadcast fails silently for closed
-   *         tabs via the existing sendSessionStatus delivery-retry path.
-   *       * Otherwise calls chrome.alarms.create with when=entry.deadlineAt.
+   *   - Rechecks each entry in the tab's queue before expiring it or rearming
+   *     the alarm at its current deadline.
    *
    * Plan 03 calls this once at SW startup. Subsequent SW wakes from the alarm
    * fire route through handleVisualSessionLifecycleAlarm.
@@ -632,50 +651,34 @@
       return Object.assign({ ok: true }, counters);
     }
 
-    var now = Date.now();
-    var keys = Object.keys(bag);
+    for (const key of Object.keys(bag)) {
+      if (!key.startsWith(MCP_VISUAL_LIFECYCLE_STORAGE_KEY_PREFIX)) continue;
 
-    for (var i = 0; i < keys.length; i++) {
-      var key = keys[i];
-      if (key.indexOf(MCP_VISUAL_LIFECYCLE_STORAGE_KEY_PREFIX) !== 0) continue;
+      await mutateTab(key, async function () {
+        // An action or alarm may have changed this entry since the startup scan.
+        var latest;
+        try {
+          latest = await chrome.storage.session.get(key);
+        } catch (_error) {
+          return;
+        }
+        if (!latest || !Object.hasOwn(latest, key)) return;
+        var entry = latest[key];
+        var tabId = Number(key.slice(MCP_VISUAL_LIFECYCLE_STORAGE_KEY_PREFIX.length));
+        var alarmName = alarmNameForTab(tabId);
+        if (!entry || typeof entry !== 'object' || !alarmName || Number(entry.tabId) !== tabId
+            || typeof entry.agentId !== 'string' || !entry.agentId.trim()
+            || typeof entry.client !== 'string' || !entry.client.trim()
+            || !Number.isFinite(Number(entry.deadlineAt))) {
+          await deleteStorageEntry(key);
+          counters.dropped += 1;
+          return;
+        }
 
-      var entry = bag[key];
-      var tabIdFromKey = Number(key.slice(MCP_VISUAL_LIFECYCLE_STORAGE_KEY_PREFIX.length));
-      var malformed = false;
-
-      if (!entry || typeof entry !== 'object') {
-        malformed = true;
-      } else {
-        var entryTabId = Number(entry.tabId);
-        var entryDeadline = Number(entry.deadlineAt);
-        if (!Number.isFinite(entryTabId) || entryTabId <= 0) malformed = true;
-        else if (typeof entry.agentId !== 'string' || entry.agentId.trim().length === 0) malformed = true;
-        else if (typeof entry.client !== 'string' || entry.client.trim().length === 0) malformed = true;
-        else if (!Number.isFinite(entryDeadline)) malformed = true;
-        else if (Number.isFinite(tabIdFromKey) && tabIdFromKey > 0 && tabIdFromKey !== entryTabId) malformed = true;
-      }
-
-      if (malformed) {
-        await deleteStorageEntry(key);
-        counters.dropped += 1;
-        continue;
-      }
-
-      var entryDeadlineAt = Number(entry.deadlineAt);
-      var entryTabIdNumber = Number(entry.tabId);
-
-      if (now >= entryDeadlineAt) {
-        // Auto-clear path. Fires the v0.9.36 clear payload to the content
-        // script if the tab is still alive; sendSessionStatus' delivery-retry
-        // path swallows errors for closed tabs.
-        await clearVisualSession(entryTabIdNumber, { reason: 'timeout' });
-        counters.cleared += 1;
-      } else {
-        // TIMEOUT-04: re-arm with the ORIGINAL deadlineAt.
-        var alarmNameRestore = alarmNameForTab(entryTabIdNumber);
-        await createAlarm(alarmNameRestore, { when: entryDeadlineAt });
-        counters.restored += 1;
-      }
+        var result = await reconcileSessionDeadline(key, alarmName, entry);
+        if (result.action === 'cleared') counters.cleared += 1;
+        else counters.restored += 1;
+      });
     }
 
     return Object.assign({ ok: true }, counters);
