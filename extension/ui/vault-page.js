@@ -1893,8 +1893,12 @@
     }
     setValue('credModalPassword', '');
     setValue('credModalOtp', '');
+    // Typed secrets leave the page with every save, saved or not. A saved
+    // plain field whose Hide box was ticked keeps its value: it was on the
+    // page already, and an empty box would read as cleared on the next Save
+    // after a failed one, which deletes the field.
     for (const row of state.loginExtras) {
-      if (row.value && row.value.type === 'password') row.value.value = '';
+      if (row.value && row.value.type === 'password' && !(row.saved && !row.wasSecret)) row.value.value = '';
     }
     setBusy(button, false);
     if (!result || !result.ok) {

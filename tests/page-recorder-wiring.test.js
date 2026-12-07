@@ -63,17 +63,32 @@ test('the bridge helpers map the MCP payload and never throw', async () => {
   ctx.fsbNotePageRecordingEnd({}, {}, 7);
 });
 
+// Re-pinned when a slow tick stopped counting as a failed one. The tick arms
+// its alarm before it tells the page, which can take seconds on a page still
+// loading, so a tick that outlasts the 750 ms wait now settles capture by its
+// own answer, after the action has gone ahead.
 test('page capture requires a registered visual session with an armed expiry', async () => {
   const method = functionBody(bridge, 'async _recordVisualSessionTickIfPresent(');
-  for (const outcome of ['registered', 'refused', 'throws', 'timed-out', 'alarm-failed']) {
-    let releaseTick, expire, starts = 0;
+  const successful = { ok: true, alarmArmed: true };
+  const refused = { ok: false, reason: 'storage_write_failed' };
+  const cases = [
+    { outcome: 'registered', starts: 1, stopped: [] },
+    { outcome: 'refused', starts: 0, stopped: ['A'] },
+    { outcome: 'throws', starts: 0, stopped: ['A'] },
+    { outcome: 'alarm-failed', starts: 0, stopped: ['A'] },
+    { outcome: 'timed-out', late: successful, starts: 1, stopped: [] },
+    { outcome: 'timed-out', late: refused, starts: 0, stopped: ['A'] },
+    { outcome: 'timed-out', late: new Error('disconnected'), starts: 0, stopped: ['A'] }
+  ];
+  for (const { outcome, late, starts: wantStarts, stopped: wantStopped } of cases) {
+    const label = outcome + (late ? ' then ' + (late instanceof Error ? 'throws' : late.ok ? 'registered' : 'refused') : '');
+    let releaseTick, failTick, expire, starts = 0;
     const stopped = [];
-    const successful = { ok: true, alarmArmed: true };
     const ctx = {
       MCPVisualSessionLifecycleUtils: { async recordVisualSessionTick() {
         if (outcome === 'throws') throw new Error('disconnected');
-        if (outcome === 'timed-out') return new Promise(resolve => { releaseTick = resolve; });
-        if (outcome === 'refused') return { ok: false, reason: 'storage_write_failed' };
+        if (outcome === 'timed-out') return new Promise((resolve, reject) => { releaseTick = resolve; failTick = reject; });
+        if (outcome === 'refused') return refused;
         return outcome === 'alarm-failed' ? { ok: true, alarmArmed: false } : successful;
       } },
       FsbPageRecorderHost: { onVisualSessionCleared(owner) { stopped.push(owner.agentId); } },
@@ -84,14 +99,19 @@ test('page capture requires a registered visual session with an armed expiry', a
     };
     const client = vm.runInNewContext('({ _noteIconActivity() {}, ' + method + ' })', ctx);
     const action = client._recordVisualSessionTickIfPresent(5, 'A', { visualSession: { client: 'Codex' } });
-    if (outcome === 'timed-out') expire();
-    await action;
-    if (releaseTick) {
-      releaseTick(successful);
-      await Promise.resolve();
+    if (outcome === 'timed-out') {
+      await new Promise(resolve => setImmediate(resolve));
+      expire();
     }
-    assert.equal(starts, outcome === 'registered' ? 1 : 0, outcome);
-    assert.deepEqual(stopped, outcome === 'registered' ? [] : ['A'], outcome);
+    await action;
+    if (outcome === 'timed-out') {
+      assert.equal(starts + stopped.length, 0, label + ': the action goes ahead before the tick answers');
+      if (late instanceof Error) failTick(late);
+      else releaseTick(late);
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    assert.equal(starts, wantStarts, label);
+    assert.deepEqual(stopped, wantStopped, label);
   }
 });
 

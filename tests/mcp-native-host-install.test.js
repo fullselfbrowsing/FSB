@@ -5834,6 +5834,20 @@ async function runProductionEnsure() {
     equal(await probes.waitForOffline(100), true, 'waiting for a closed port returns at once');
     deepEqual(await probes.identifyListener(), { status: 'none' }, 'a closed port has no listener');
   }
+  {
+    // Windows PowerShell writes redirected output in the OEM code page, so a
+    // profile path with a non-ASCII letter came back unmatchable and FSB's own
+    // daemon was ruled out as another program's. CI has no such profile, so
+    // the source is checked: the query switches its output to UTF-8 first, and
+    // a line that still cannot be decoded leaves the process unidentified.
+    const source = readFileSync(path.join(repositoryRoot, 'mcp/src/native-host-production.ts'), 'utf8');
+    const query = source.indexOf("Win32_Process -Filter 'ProcessId=");
+    const encoding = source.lastIndexOf('[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false);', query);
+    check(query > 0 && encoding > 0 && query - encoding < 200,
+      'the Windows command-line query switches PowerShell output to UTF-8 before it runs');
+    check(/return command\.includes\('\\uFFFD'\) \? null : command;/.test(source),
+      'a Windows command line with an undecodable character stays unidentified');
+  }
   if (process.platform === 'darwin' || process.platform === 'linux') {
     // A stand-in for an older daemon: a process this test starts from a
     // temporary stable root's serve path, so only it can match.

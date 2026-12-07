@@ -395,14 +395,34 @@ async function fills() {
     check(result.filled.includes('answer') && result.unfilled.includes('answer') && p.byId('first').value && !p.byId('second').value,
       'the content reply reports both outcomes when only one answer can be written');
   }
+  // Re-pinned when a form with no method stopped counting as GET: browsers
+  // submit it by GET, but script-driven sign-in forms leave the method out and
+  // send by script, so refusing them stopped saved logins on many sites.
+  for (const external of [false, true]) {
+    const p = page(external ? '<form id="target" method="get"></form><input id="p" type="password" form="target">'
+      : '<form method="get"><input id="p" type="password"></form>');
+    if (external) p.byId('p').form = p.byId('target');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'password#0', value: 'secret' }] });
+    await p.fill({ password: 'secret' });
+    check(!result.success && !p.byId('p').value, 'an explicit GET blocks scanned and legacy password fills, external owner ' + external);
+  }
+  for (const method of ['GET ', 'put', '']) {
+    const p = page('<form method="' + method + '"><input id="p" type="password"></form>');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'password#0', value: 'secret' }] });
+    check(!result.success && !p.byId('p').value, 'a method browsers read as GET blocks the fill too: "' + method + '"');
+  }
   for (const external of [false, true]) {
     const p = page(external ? '<form id="target"></form><input id="p" type="password" form="target">'
       : '<form><input id="p" type="password"></form>');
     if (external) p.byId('p').form = p.byId('target');
     const scan = await p.scan();
     const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'password#0', value: 'secret' }] });
-    await p.fill({ password: 'secret' });
-    check(!result.success && !p.byId('p').value, 'default GET blocks scanned and legacy password fills, external owner ' + external);
+    check(result.success === true && p.byId('p').value === 'secret', 'a form that names no method takes a scanned fill, external owner ' + external);
+    p.byId('p').value = '';
+    const legacy = await p.fill({ password: 'secret' });
+    check(legacy.success === true && p.byId('p').value === 'secret', 'and a legacy password fill, external owner ' + external);
   }
   {
     const p = page('<form method="post"><input type="email"><fieldset><legend>Date of birth</legend>'
@@ -416,8 +436,8 @@ async function fills() {
     p.byId('day').addEventListener('change', () => { changes++; });
     check(!(await fillDate('1979')).success && changes === 0 && p.byId('day').value === before[0]
       && p.byId('month').value === before[1], 'an unavailable year leaves all date controls untouched');
-    p.byId('year').closest('form').removeAttribute('method');
-    check(!(await fillDate('1980')).success && changes === 0, 'split birth dates also respect the effective form method');
+    p.byId('year').closest('form').setAttribute('method', 'get');
+    check(!(await fillDate('1980')).success && changes === 0, 'split birth dates also respect the form method');
     p.byId('year').closest('form').setAttribute('method', 'post');
     check((await fillDate('1980')).success && p.byId('month').value === '0', 'January matches its visible name in a zero-based month selector');
     p.byId('month').innerHTML = '<option value="1">February</option>';

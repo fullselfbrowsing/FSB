@@ -1194,6 +1194,28 @@ async function billingFields() {
   const rejected = await fillInto(payment);
   check(rejected.success === false && rejected.filled.join() === 'cc-number' && rejected.unfilled.join() === 'cc-exp'
       && payment.expiry.value === '', 'an expiry incompatible with the control is left blank and reported as unfilled');
+
+  // Checkouts that format as they are typed (Cleave.js, IMask, React number
+  // inputs) regroup the value in their input handler. That is no refusal.
+  const formatting = (attrs, format) => Object.assign(field(attrs), {
+    dispatchEvent(event) { if (event.type === 'input') this.value = format(this.value); return true; },
+  });
+  const formatted = {
+    number: formatting({ autocomplete: 'cc-number' }, (v) => v.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ')),
+    expiry: formatting({ autocomplete: 'cc-exp', placeholder: 'MM / YY' }, (v) => v.replace(/\D/g, '').replace(/^(\d{2})(\d{2})$/, '$1 / $2')),
+  };
+  const kept = await fillInto(formatted);
+  check(kept.success === true && kept.filled.slice().sort().join() === 'cc-exp,cc-number'
+      && formatted.number.value === '4111 1111 1111 1111' && formatted.expiry.value === '08 / 31',
+    'a card number and expiry the page regroups as they are typed still count as filled: ' + JSON.stringify(values(formatted)));
+  const cleared = { number: formatting({ autocomplete: 'cc-number' }, () => '') };
+  const clearedFill = await fillInto(cleared);
+  check(clearedFill.success === false && clearedFill.unfilled.join() === 'cc-number' && cleared.number.value === '',
+    'a value the page empties in its input handler is still reported unfilled');
+  const cut = { number: formatting({ autocomplete: 'cc-number' }, (v) => v.slice(0, 12)) };
+  const cutFill = await fillInto(cut);
+  check(cutFill.success === false && cutFill.unfilled.join() === 'cc-number' && cut.number.value === '',
+    'so is a card number the page shortens');
 }
 
 // A call that waits forever (a prompt nobody answers) would let Node exit

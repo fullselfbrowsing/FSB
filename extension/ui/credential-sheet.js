@@ -179,7 +179,10 @@
     var ok = true;
     if (!els.boxes[0].hidden) ok = ok && els.user.value.trim().length > 0;
     if (!els.boxes[1].hidden) ok = ok && els.pw.value.length > 0;
-    state.extra.forEach(function (item) { ok = ok && item.input.value.trim().length > 0; });
+    state.extra.forEach(function (item) {
+      var value = item.input.value.trim();
+      ok = ok && value.length > 0 && (!item.exactLength || value.length === item.exactLength);
+    });
     return ok;
   }
 
@@ -621,14 +624,23 @@
       input.setAttribute('autocapitalize', 'off');
       input.setAttribute('spellcheck', 'false');
       var max = Number(field.maxLength);
-      input.setAttribute('maxlength', String(max >= 1 && max <= 2048 ? max : 2048));
+      var limit = max >= 1 && max <= 2048 ? max : 2048;
+      input.setAttribute('maxlength', String(limit));
       if (field.numeric === true) input.setAttribute('inputmode', 'numeric');
       box.appendChild(input);
       if (field.secret === true) box.appendChild(eyeButton(input));
       wrap.appendChild(box);
       els.typeFields.appendChild(wrap);
-      state.extra.push({ key: field.key, role: field.role, input: input, box: box });
-      input.addEventListener('input', refresh);
+      // The worker takes a PIN only as the page holds it (vault-fill.js
+      // typedItem): digits only in a numeric box, and every box of a split
+      // one. The sheet holds the same rules, so Sign in waits until the value
+      // fits rather than the worker refusing what was typed.
+      var digitsOnly = field.role === 'pin' && field.numeric === true;
+      state.extra.push({ key: field.key, role: field.role, input: input, box: box, exactLength: field.exact === true ? limit : 0 });
+      input.addEventListener('input', function () {
+        if (digitsOnly && /\D/.test(input.value)) input.value = input.value.replace(/\D/g, '');
+        refresh();
+      });
       input.addEventListener('focus', function () {
         state.typing = true;
         refresh();

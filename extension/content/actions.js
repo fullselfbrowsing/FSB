@@ -6112,11 +6112,16 @@ const tools = {
     return element.disabled === true || element.readOnly === true || has('disabled') || has('readonly');
   }
 
+  // A secret never goes into a form that says it sends by GET: an explicit
+  // method="get", a value browsers read as GET, or a submit button that sends
+  // by GET. A form that names no method fills, as in browsers' own password
+  // managers: script-driven sign-in forms usually leave it out and send by
+  // script.
   function secretFormOk(element) {
     const form = 'form' in element ? element.form : element.closest?.('form');
     if (!form) return true;
-    const method = String(form.method || form.getAttribute('method') || '').toLowerCase();
-    if (method !== 'post' && method !== 'dialog') return false;
+    const declared = typeof form.getAttribute === 'function' ? form.getAttribute('method') : null;
+    if (declared !== null && !/^(post|dialog)$/i.test(String(declared).trim())) return false;
     // Image submitters can override the method too and are absent from
     // form.elements. Include submitters associated from outside the form.
     const overrides = element.ownerDocument?.querySelectorAll('button[formmethod], input[formmethod]') || [];
@@ -6358,8 +6363,22 @@ const tools = {
     return !(max !== null && Number(max) >= 0 && value.length > Number(max)) && !(min && value.length < Number(min));
   }
 
-  function paymentWritesAccepted(writes) {
-    return writes.every(({ element, value }) => element.isConnected !== false && element.value === value && element.validity?.valid !== false);
+  // Once the page's own input handlers have run, a text box may hold the value
+  // regrouped: checkouts format as they are typed (4242 4242 4242 4242,
+  // 08 / 31). The same characters apart from spaces and separators still
+  // count as kept. A select must hold its option exactly.
+  function paymentValueKept(element, value) {
+    if (element.value === value) return true;
+    if (String(element.tagName).toLowerCase() === 'select') return false;
+    const bare = (text) => String(text == null ? '' : text).replace(/[\s/.-]/g, '');
+    return bare(value) !== '' && bare(element.value) === bare(value);
+  }
+
+  // formatted: the page's handlers have run since the write, so a regrouped
+  // value is accepted; before them the control must hold exactly what was set.
+  function paymentWritesAccepted(writes, formatted) {
+    return writes.every(({ element, value }) => element.isConnected !== false
+      && (formatted ? paymentValueKept(element, value) : element.value === value) && element.validity?.valid !== false);
   }
 
   function fillPaymentControls(elements, candidates) {
@@ -6374,7 +6393,7 @@ const tools = {
       const fits = paymentWritesAccepted(writes);
       if (fits) {
         for (const element of elements) notifyCredentialChange(element);
-        if (paymentWritesAccepted(writes)) return writes;
+        if (paymentWritesAccepted(writes, true)) return writes;
       }
       elements.forEach((element, index) => assignCredentialValue(element, previous[index]));
       if (fits) return null;
@@ -6451,7 +6470,7 @@ const tools = {
 
     const filled = [];
     for (const [intent, writes] of written) {
-      if (paymentWritesAccepted(writes)) filled.push(intent);
+      if (paymentWritesAccepted(writes, true)) filled.push(intent);
       else unfilled.add(intent);
     }
     const result = { success: filled.length > 0 && unfilled.size === 0, filled, totalFieldsDetected: fields.size };

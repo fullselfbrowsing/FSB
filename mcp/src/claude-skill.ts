@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync,
@@ -191,8 +191,24 @@ function isStandard(server: Record<string, unknown>) {
     && Object.keys(server).every(key => ['type', 'command', 'args', 'env'].includes(key));
 }
 
-function claude(args: string[]) {
-  return spawnSync('claude', args, { encoding: 'utf8', timeout: 15000, windowsHide: true });
+// npm installs Claude Code on Windows as claude.cmd, and Node starts a .cmd
+// file only through a shell. There the command runs through cmd.exe, the way
+// probeClaudeCodeCli in config-writer.ts runs it. Every argument is a fixed
+// word, which the shell passes through as written.
+function claude(args: string[]): SpawnSyncReturns<string> {
+  const options = { encoding: 'utf8' as const, timeout: 15000, windowsHide: true };
+  if (process.platform !== 'win32') return spawnSync('claude', args, options);
+  if (!args.every(arg => /^[\w@./:=-]+$/.test(arg))) {
+    throw new Error('Claude CLI arguments must be plain words: ' + args.join(' '));
+  }
+  return spawnSync(['claude', ...args].join(' '), { ...options, shell: true });
+}
+
+// Without a shell a missing CLI is ENOENT; through cmd.exe it is exit status
+// 9009, whatever the system language.
+function claudeMissing(result: SpawnSyncReturns<string>): boolean {
+  return (result.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT'
+    || (process.platform === 'win32' && result.status === 9009);
 }
 
 interface ClaudeChange {
@@ -274,7 +290,7 @@ export function configureClaudeSkill(action: 'install' | 'uninstall', preview: b
   const root = profile();
   console.log((preview ? '[DRY RUN] ' : '') + 'Claude Code');
   const help = action === 'install' ? claude(['plugin', 'init', '--help']) : undefined;
-  if (help?.error && (help.error as NodeJS.ErrnoException).code === 'ENOENT') {
+  if (help && claudeMissing(help)) {
     console.log('  Claude CLI not found. Install Claude Code and rerun the installer for ' + join(root, 'skills', 'fsb') + '.');
     return false;
   }

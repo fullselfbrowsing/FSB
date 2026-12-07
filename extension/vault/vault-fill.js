@@ -391,8 +391,12 @@
     return slots.filter((slot) => ASKABLE.indexOf(slot.role) >= 0).map((slot, index) => {
       const field = { key: 'f' + index, slot: slot.slot, role: slot.role, secret: SHEET_SECRET_ROLES.indexOf(slot.role) >= 0 };
       if (slot.numeric && (slot.role === 'pin' || slot.role === 'identifier')) field.numeric = true;
-      if (slot.split) field.maxLength = slot.split;
-      else if (slot.maxLength && slot.maxLength <= 64) field.maxLength = slot.maxLength;
+      // A PIN split over boxes is taken only at its full length (typedItem,
+      // fitsSlot), so the sheet holds Sign in until it is.
+      if (slot.split) {
+        field.maxLength = slot.split;
+        if (slot.role === 'pin') field.exact = true;
+      } else if (slot.maxLength && slot.maxLength <= 64) field.maxLength = slot.maxLength;
       if (slot.role === 'answer' && slot.question) field.question = slot.question;
       if (slot.label) field.label = slot.label;
       if (slot.format) field.format = slot.format;
@@ -406,6 +410,7 @@
     if (field.secret) out.secret = true;
     if (field.numeric) out.numeric = true;
     if (field.maxLength) out.maxLength = field.maxLength;
+    if (field.exact) out.exact = true;
     if (field.question) out.question = field.question;
     if (field.role === 'identifier' && field.label) out.label = field.label;
     return out;

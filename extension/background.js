@@ -4892,9 +4892,13 @@ async function removePersistedSession(sessionId) {
 // Restore sessions from storage on service worker startup
 // Note: Restored sessions can only be stopped, not resumed (loop state is lost)
 async function restoreSessionsFromStorage() {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
+  // Autopilot sessions exist only where the built-in autopilot runs, so only
+  // there are stored sessions read. The MCP state restored after them (visual
+  // sessions, triggers and the trigger cap) comes back on every platform: on
+  // Chrome's MCP-only build it is all a worker restart has to restore.
+  const autopilot = globalThis.FsbPlatform?.caps?.builtInAI !== false;
   try {
-    const allStorage = await chrome.storage.session.get(null);
+    const allStorage = autopilot ? await chrome.storage.session.get(null) : {};
     const sessionKeys = Object.keys(allStorage).filter(k => k.startsWith('session_'));
 
     for (const key of sessionKeys) {
@@ -4971,7 +4975,7 @@ async function restoreSessionsFromStorage() {
     // restore can fail before reaching this point (for example, session.get
     // or conversation restore), while registry reconciliation is required on
     // every service-worker wake for telemetry and dispatch correctness.
-    await restoreConversationSessions();
+    if (autopilot) await restoreConversationSessions();
     await restorePersistedMcpVisualSessions();
 
     // Phase 256 Plan 03 -- restore implicit visual-session lifecycles after

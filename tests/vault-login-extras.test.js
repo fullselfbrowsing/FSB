@@ -399,6 +399,23 @@ async function checkWorker() {
       'and saves a PIN-only login');
   }
   {
+    // The worker takes a split PIN only at its full length. The sheet is told
+    // so, and holds Sign in until every box has its digit; it used to clear
+    // a shorter PIN and have it refused without a word.
+    const h = makeHarness({ scanReply: scanned([{ slot: 'pin#0', role: 'pin', secret: true, numeric: true, masked: true, split: 4 }], { step: 'secret' }) });
+    await h.setupVault();
+    const pending = h.fillLogin();
+    for (let i = 0; i < 50 && !h.lastAsk(); i += 1) await new Promise((resolve) => setImmediate(resolve));
+    const sheet = h.openSheet();
+    await sheet.ready();
+    const init = sheet.messages.find((message) => message.type === 'init');
+    check(init && JSON.stringify(init.fields) === '[{"key":"f0","role":"pin","secret":true,"numeric":true,"maxLength":4,"exact":true}]',
+      'a split PIN reaches the sheet with its length, to be typed in full: ' + JSON.stringify(init && init.fields));
+    await sheet.post({ type: 'submit', username: '', password: '', fields: [{ key: 'f0', value: '2468' }], save: false });
+    const result = plain(await pending);
+    check(result.success === true && JSON.stringify(fillFields(h).map((field) => field.value)) === '["2468"]', 'and the full PIN fills');
+  }
+  {
     const h = makeHarness({ scanReply: scanned([], { step: 'none' }) });
     await h.setupVault();
     await h.service.lock();
