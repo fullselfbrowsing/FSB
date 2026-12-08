@@ -485,6 +485,13 @@ async function checkMoreFields(page) {
   const [question, answer] = answerRow.querySelectorAll('input');
   await page.type(question, 'First school?');
   await page.type(answer, 'Hill Road');
+  await page.select('credModalAddField', 'pin');
+  const duplicate = extraRows()[2];
+  await page.type(duplicate.querySelector('input'), '6789');
+  await page.click('credentialModalSave');
+  check(page.visible('credentialModal') && page.text('credModalError') === 'Another field already has this name',
+    'two PIN rows keep the editor open with a duplicate-name error');
+  await page.click(duplicate.querySelector('.credential-action-btn'));
   const before = page.portLog.length;
   await page.click('credentialModalSave');
   const save = sent('saveLogin', before);
@@ -527,6 +534,55 @@ async function checkMoreFields(page) {
   await page.click(Array.from(rows(page, 'credentialsList')).find((node) => node.textContent.includes('bank.example')).querySelector('.credential-card-actions').querySelectorAll('button')[2]);
   await page.click('vaultConfirmOk');
   check(!Array.from(rows(page, 'credentialsList')).some((node) => node.textContent.includes('bank.example')), 'the login with more fields is deleted again');
+}
+
+// A failed save used to empty every password box in the form, including a
+// saved plain field whose Hide box was just ticked. The next Save read that
+// empty box as cleared and deleted the field.
+async function checkFailedSaveKeepsPlainField(page) {
+  console.log('\n--- a failed save keeps a saved plain field ---');
+  const extraRows = () => Array.from(page.el('credModalExtraList').children);
+  const inputs = (node) => Array.from(node.querySelectorAll('input'));
+  const named = (node, suffix) => inputs(node).find((input) => input.id && input.id.endsWith(suffix));
+  const sent = (op, from) => page.portLog.slice(from).filter((entry) => entry.from === 'page' && entry.message.op === op).pop();
+  const loginRow = () => Array.from(rows(page, 'credentialsList')).find((node) => node.textContent.includes('member.example'));
+  await page.click('vaultAddLoginBtn');
+  await page.type('credModalDomain', 'member.example');
+  await page.select('credModalAddField', 'other');
+  await page.type(named(extraRows()[0], 'Name'), 'Member number');
+  await page.type(named(extraRows()[0], 'Value'), 'M-2231');
+  await page.click('credentialModalSave');
+  check(!page.visible('credentialModal') && !!loginRow(), 'a login with one plain field saves');
+
+  await page.click(loginRow().querySelector('.credential-card-actions').querySelectorAll('button')[1]);
+  const saved = extraRows()[0];
+  check(named(saved, 'Value').value === 'M-2231' && named(saved, 'Value').type === 'text', 'Edit shows the plain value');
+  await page.click(inputs(saved).find((input) => input.type === 'checkbox'));
+  check(named(saved, 'Value').type === 'password', 'Hide turns it into a password box');
+  // A second field named like one of KeePass's own, which the vault refuses.
+  await page.select('credModalAddField', 'other');
+  const refusedRow = extraRows()[1];
+  await page.type(named(refusedRow, 'Name'), 'Notes');
+  await page.type(named(refusedRow, 'Value'), 'kept elsewhere');
+  await page.click('credentialModalSave');
+  check(page.visible('credentialModal') && page.text('credModalError') === 'This name is kept for KeePass\'s own fields',
+    'the vault refuses the save: ' + page.text('credModalError'));
+  check(named(saved, 'Value').value === 'M-2231', 'the saved plain field keeps its value after the failed save');
+
+  await page.click(refusedRow.querySelector('.credential-action-btn'));
+  const retry = page.portLog.length;
+  await page.click('credentialModalSave');
+  const update = sent('updateLogin', retry);
+  const fields = update ? update.message.args.login.fields || [] : null;
+  check(!page.visible('credentialModal') && Array.isArray(fields) && !fields.some((field) => field.remove),
+    'the retry saves and removes nothing: ' + JSON.stringify(fields));
+  const login = JSON.parse(JSON.stringify(await page.service.resolveLogin('https://member.example/'))).login;
+  const member = login && (login.fields || []).find((field) => field.name === 'Member number');
+  check(!!member && member.value === 'M-2231' && member.secret === true, 'the field is kept, now hidden: ' + JSON.stringify(member));
+
+  await page.click(loginRow().querySelector('.credential-card-actions').querySelectorAll('button')[2]);
+  await page.click('vaultConfirmOk');
+  check(!loginRow(), 'the login is deleted again');
 }
 
 async function checkSearchDeleteLock(page) {
@@ -873,6 +929,7 @@ async function checkSwitchesSaveAtOnce() {
   await checkCards(page);
   await checkEditAndReveal(page);
   await checkMoreFields(page);
+  await checkFailedSaveKeepsPlainField(page);
   await checkSearchDeleteLock(page);
   await checkLegacy();
   await checkLegacyPauseAndLeave();

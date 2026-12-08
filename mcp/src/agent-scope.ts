@@ -35,7 +35,7 @@ export type AgentScopeOptions = {
 
 /** What a session knows about where it is, for choosing a call's browser. */
 export type BrowserSession = {
-  /** The browser this session's last call used. */
+  /** The browser the session is in: where its last call that is not read-only went. */
   current: string | null;
   /** The browser this client was configured to start in (FSB_BROWSER). */
   configured: string | null;
@@ -178,14 +178,19 @@ export class AgentScope {
    * its own account (stopping a trigger armed there, asking after a task
    * running there). The agent did not choose to work there, so the session
    * stays where it is.
+   *
+   * `placeOnly: true` is for a call that only reads. It places a session that
+   * is in no browser yet, but does not move one that is: reading a tab in
+   * another browser leaves the agent's later calls where they were.
    */
   noteBrowserUse(
     browser: string,
     tabIds: Iterable<number> = [],
-    options: { moveSession?: boolean } = {},
+    options: { moveSession?: boolean; placeOnly?: boolean } = {},
   ): void {
     const root = this.parent ?? this;
-    if (options.moveSession !== false) root.currentBrowser = browser;
+    const keepsPlace = options.placeOnly === true && root.currentBrowser !== null;
+    if (options.moveSession !== false && !keepsPlace) root.currentBrowser = browser;
     for (const tabId of tabIds) {
       if (!Number.isSafeInteger(tabId) || tabId < 0) continue;
       const seen = root.seenTabs.get(tabId);

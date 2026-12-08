@@ -27,6 +27,9 @@ type AgentScopedSendOptions = {
   // `browser`, the agent did not choose it for this call, so going there does
   // not move the session.
   returnToBrowser?: string | null;
+  // The tool only reads (isReadOnlyTool). It goes to its tab's browser, but
+  // the session stays where it is; a session in no browser yet is placed.
+  readsOnly?: boolean;
 };
 
 /** A call that has been given its browser, or the failure to return instead. */
@@ -136,7 +139,7 @@ function settleBrowserPlace(
   routed: Extract<RoutedBrowserCall, { ok: true }>,
   tabId: number | null | undefined,
   result: Record<string, unknown> | null | undefined,
-  options: { moveSession?: boolean } = {},
+  options: { moveSession?: boolean; placeOnly?: boolean } = {},
 ): void {
   if (routed.place) {
     noteBrowserResult(agentScope, routed.place, tabId, result, options);
@@ -187,7 +190,7 @@ export function noteBrowserResult(
   browser: string | null,
   tabId: number | null | undefined,
   result: Record<string, unknown> | null | undefined,
-  options: { moveSession?: boolean } = {},
+  options: { moveSession?: boolean; placeOnly?: boolean } = {},
 ): void {
   if (!browser || typeof agentScope.noteBrowserUse !== 'function') return;
   // The hub found the browser gone between this session choosing it and the
@@ -389,7 +392,10 @@ export async function sendAgentScopedBridgeMessage(
   if (isConfirmedTerminalLifecycle(type, basePayload, result)) {
     if (typeof scope.rotateRecordingRun === 'function') scope.rotateRecordingRun();
   }
-  settleBrowserPlace(agentScope, routed, options.targetTabId, result, { moveSession: !returning });
+  settleBrowserPlace(agentScope, routed, options.targetTabId, result, {
+    moveSession: !returning,
+    placeOnly: options.readsOnly === true,
+  });
   // A failed navigation names its target even when it just left the roster.
   const failedNavigation = type === 'mcp:execute-action' && basePayload.tool === 'navigate' && result?.success === false;
   if (

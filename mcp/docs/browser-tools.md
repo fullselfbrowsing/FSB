@@ -122,7 +122,7 @@ Each MCP session decides the browser for every call before it registers or sends
 
 1. The browser the call names. `open_tab`, `list_tabs`, and `run_task` take an optional `browser` argument: a `browser` value from `list_browsers`, or a kind (`"chrome"` or `"safari"`).
 2. The browser the call's tab lives in, as far as the session has seen that tab.
-3. The browser the session's last call used. Naming a browser once is therefore the switch.
+3. The browser the session is in: where its last call that is not read-only went. Naming a browser once is therefore the switch. A read-only tool, such as `read_page`, `get_text` or `capture_screenshot`, still goes to its tab's browser by rule 2 but leaves the session where it was. It only places a session that is in no browser yet.
 4. `FSB_BROWSER` from the client's MCP config, which sets where a new session starts.
 5. The default: a Chromium browser before Safari. Among those, the one focused most recently once each reports focus; until then, one with a window open before one without, then the one attached longest. Safari is the default only when no Chromium browser is attached, because the bridge cannot tell FSB in Safari from another Safari extension that claims focus. Name it (`"safari"`) or set `FSB_BROWSER` to work there. Reporting focus needs the extension release after 0.9.95.
 
@@ -152,6 +152,7 @@ To keep one client in one profile without the agent choosing, set the variable i
 - With more than one, every result carries `browser`, and `list_tabs` adds `browsers`: each connected browser, which one the listing came from, and which was focused last.
 - A session keeps a separate agent identity, and separate tab ownership, in each browser it uses. Tab IDs are numbers that belong to one browser.
 - `stop_task` and `get_task_status` go to the browser running the session's task, and `stop_trigger` and `get_trigger_status` to the browser the trigger was armed in, without moving the session there.
+- Reading a tab in another browser does not move the session either. After `read_page` with a tab from another profile, a call that names no tab stays in the browser the session was in. `list_tabs` with `browser` set does move it, so MCP clients see `list_tabs` as a tool that is not read-only.
 - A delegated agent run starts in the profile whose side panel started it, for every provider.
 
 | Error | Meaning | What to do |
@@ -308,7 +309,7 @@ Notes:
 | `get_dom_snapshot` | Get structured DOM elements, refs, selectors, and forms. |
 | `get_page_snapshot` | Get a compact page snapshot for agent planning. |
 | `get_site_guide` | Retrieve site-specific automation guidance. |
-| `list_tabs` | List open tabs. |
+| `list_tabs` | List open tabs. With `browser` set, also makes that browser the session's own. |
 | `read_sheet` | Read spreadsheet ranges. |
 
 ### Task Outcome (3)

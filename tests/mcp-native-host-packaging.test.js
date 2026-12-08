@@ -920,9 +920,9 @@ function verifyExtractedRuntimePayload(packageRoot, lockBytes, productionClosure
   const packageManifest = readJson(path.join(packageRoot, 'package.json'));
   assert.equal(packageManifest.name, 'fsb-mcp-server');
   assert.deepEqual(
-    readFileSync(path.join(packageRoot, 'assets/fsb_logo_dark.png')),
-    readFileSync(path.join(repositoryRoot, 'extension/assets/fsb_logo_dark.png')),
-    'packed server logo must preserve the original image',
+    readFileSync(path.join(packageRoot, 'assets/fsb-mcp-icon.png')),
+    readFileSync(path.join(repositoryRoot, 'mcp/assets/fsb-mcp-icon.png')),
+    'packed server icon must match the rounded FSB icon',
   );
   assert.deepEqual(packageManifest.dependencies, exactProductionDependencies);
   assert.deepEqual(packageManifest.bundleDependencies, bundledProductionDependencies);
@@ -989,7 +989,7 @@ function verifyPackagedServerIcon(packageRoot) {
   assert.equal(serverInfo.name, 'fsb');
   assert.equal(serverInfo.version, readJson(path.join(packageRoot, 'package.json')).version);
   assert.deepEqual(serverInfo.icons, [{
-    src: `data:image/png;base64,${readFileSync(path.join(repositoryRoot, 'extension/assets/fsb_logo_dark.png')).toString('base64')}`,
+    src: `data:image/png;base64,${readFileSync(path.join(repositoryRoot, 'mcp/assets/fsb-mcp-icon.png')).toString('base64')}`,
     mimeType: 'image/png',
   }]);
 }

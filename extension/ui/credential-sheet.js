@@ -179,7 +179,10 @@
     var ok = true;
     if (!els.boxes[0].hidden) ok = ok && els.user.value.trim().length > 0;
     if (!els.boxes[1].hidden) ok = ok && els.pw.value.length > 0;
-    state.extra.forEach(function (item) { ok = ok && item.input.value.trim().length > 0; });
+    state.extra.forEach(function (item) {
+      var value = item.input.value.trim();
+      ok = ok && value.length > 0 && (!item.exactLength || value.length === item.exactLength);
+    });
     return ok;
   }
 
@@ -545,7 +548,7 @@
   }
 
   // The fields the worker sends: { key, role, secret, numeric, maxLength,
-  // question }, roles it knows only.
+  // question, label }, roles it knows only.
   function readFields(list) {
     if (!Array.isArray(list)) return null;
     return list.filter(function (field) {
@@ -594,16 +597,18 @@
       name.setAttribute('for', id);
       show(name, names[0], names[1]);
       wrap.appendChild(name);
-      if (field.role === 'answer' && typeof field.question === 'string' && field.question) {
+      var siteText = field.role === 'answer' ? field.question : field.role === 'identifier' ? field.label : '';
+      if (typeof siteText === 'string' && siteText) {
         // The page's own words, quoted and set apart: never a label.
         var asked = document.createElement('p');
         asked.className = 'cx-dim';
+        asked.id = id + '-prompt';
         var lead = document.createElement('span');
         show(lead, 'entry_vault_sheet_asked', 'Asked by this site:');
         var quote = document.createElement('q');
         quote.setAttribute('dir', 'auto');
         quote.setAttribute('translate', 'no');
-        quote.textContent = field.question.slice(0, 120);
+        quote.textContent = siteText.slice(0, 120);
         asked.appendChild(lead);
         asked.appendChild(document.createTextNode(' '));
         asked.appendChild(quote);
@@ -613,19 +618,29 @@
       box.className = 'cx-in';
       var input = document.createElement('input');
       input.id = id;
+      if (siteText) input.setAttribute('aria-describedby', id + '-prompt');
       input.type = field.secret === true ? 'password' : field.role === 'birthdate' ? 'date' : 'text';
       input.setAttribute('autocomplete', 'off');
       input.setAttribute('autocapitalize', 'off');
       input.setAttribute('spellcheck', 'false');
       var max = Number(field.maxLength);
-      input.setAttribute('maxlength', String(max >= 1 && max <= 2048 ? max : 2048));
+      var limit = max >= 1 && max <= 2048 ? max : 2048;
+      input.setAttribute('maxlength', String(limit));
       if (field.numeric === true) input.setAttribute('inputmode', 'numeric');
       box.appendChild(input);
       if (field.secret === true) box.appendChild(eyeButton(input));
       wrap.appendChild(box);
       els.typeFields.appendChild(wrap);
-      state.extra.push({ key: field.key, role: field.role, input: input, box: box });
-      input.addEventListener('input', refresh);
+      // The worker takes a PIN only as the page holds it (vault-fill.js
+      // typedItem): digits only in a numeric box, and every box of a split
+      // one. The sheet holds the same rules, so Sign in waits until the value
+      // fits rather than the worker refusing what was typed.
+      var digitsOnly = field.role === 'pin' && field.numeric === true;
+      state.extra.push({ key: field.key, role: field.role, input: input, box: box, exactLength: field.exact === true ? limit : 0 });
+      input.addEventListener('input', function () {
+        if (digitsOnly && /\D/.test(input.value)) input.value = input.value.replace(/\D/g, '');
+        refresh();
+      });
       input.addEventListener('focus', function () {
         state.typing = true;
         refresh();

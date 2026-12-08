@@ -11,6 +11,12 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
  * but cancels a watcher, and complete_task, partial_task and fail_task live in
  * read-only.ts but record an outcome.
  *
+ * A read-only tool also leaves the session where it is. It goes to the browser
+ * of the tab it names, but the session's later calls do not follow it there:
+ * the routing passes `readsOnly` from isReadOnlyTool() below. It may place a
+ * session that is in no browser yet. list_tabs is not read-only because a
+ * `browser` named on it moves the session; that is how an agent switches.
+ *
  * openWorldHint is true when the tool acts on, or reads from, the web page in
  * a tab. It is false when the tool only touches FSB's own state or the tab
  * list.
@@ -33,8 +39,10 @@ export const TOOL_ANNOTATIONS: Readonly<Record<string, ToolAnnotationEntry>> = O
   read_sheet: { title: 'Read Spreadsheet', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   capture_screenshot: { title: 'Capture Screenshot', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
 
-  // Read-only, reading FSB's own state or the tab list.
-  list_tabs: { title: 'List Tabs', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  // An explicit browser selects the session's profile for subsequent calls.
+  list_tabs: { title: 'List Tabs', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+
+  // Read-only, reading FSB's own state.
   get_site_guide: { title: 'Get Site Guide', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   get_task_status: { title: 'Get Autopilot Task Status', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   get_trigger_status: { title: 'Get Trigger Status', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -111,6 +119,16 @@ export const TOOL_ANNOTATIONS: Readonly<Record<string, ToolAnnotationEntry>> = O
  * server; remove a name once its tool is registered.
  */
 export const PENDING_TOOL_NAMES: ReadonlySet<string> = new Set<string>();
+
+/**
+ * Whether a tool is declared read-only above. The routing asks this so that a
+ * read never moves the session to another browser: the hint stays true of
+ * what the tool does. A tool with no entry is not read-only.
+ */
+export function isReadOnlyTool(name: string): boolean {
+  return Object.prototype.hasOwnProperty.call(TOOL_ANNOTATIONS, name)
+    && TOOL_ANNOTATIONS[name].readOnlyHint === true;
+}
 
 /**
  * Hints for a tool with no entry above. They assume the worst, so a host asks

@@ -15,6 +15,8 @@ The shipped app icon cuts its corners at a radius of 30/128 with transparent pix
 
 Use the app icon's artwork, `extension/assets/fsb_logo_dark.png`, with the version tag removed and the mark centred, as a full-bleed black square with no alpha channel: `plugins/claude/assets/logo.png`, 1000 px. The F, S and B are the toolbar icon's own pixels. The same rule applies to any other catalog that keeps the first icon it is given.
 
+The MCP server and MCP registry use this version-free artwork with the app icon's rounded corners. [MCP icon](../../mcp/assets/fsb-mcp-icon.png)
+
 ## Consequences
 
 The listing matches the toolbar icon at any size and does not date. `scripts/claude-plugin-checks.mjs` refuses a plugin icon that is not square, not 512 to 2048 px, or has an alpha channel or palette, and `tests/claude-plugin-spec.test.js` proves it. Before the first save in the portal, check this file: a later change does not reach the listing.

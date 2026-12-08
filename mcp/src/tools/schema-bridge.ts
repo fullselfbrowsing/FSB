@@ -73,7 +73,8 @@ export const getToolsByRoute: (route: string) => ToolDefinition[] = toolDefs.get
  * The calls on which an agent chooses its browser. With several browsers on
  * one hub (Chrome profiles, other Chromium browsers, Safari), every other tool
  * follows the tab it names, or the browser the session is already in, so
- * naming a browser once is the switch.
+ * naming a browser once is the switch. A tool that only reads goes to its
+ * tab's browser without moving the session there.
  *
  * The argument is added here, in the MCP layer, and never reaches the
  * extension. The shared registry and its SHA-256 pin are untouched, and the

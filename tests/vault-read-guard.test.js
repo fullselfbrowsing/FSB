@@ -647,7 +647,8 @@ async function checkFillsNoteSecrets() {
   }
   {
     events.length = 0;
-    const h = current = makeHarness({ secretRegistry: fakeRegistry, local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout', sidePanel: 'open' });
+    const h = current = makeHarness({ secretRegistry: fakeRegistry, local: { enableSavedPayments: true }, tabUrl: 'https://shop.test/checkout', sidePanel: 'open',
+      paymentScanReply: () => ({ success: true, parts: [4, 4, 4, 4] }) });
     await h.setupVault();
     const saved = await h.saveCard({ nickname: 'Travel card', cardholderName: 'Ann Lee', cardNumber: CARD_NUMBER, expiryMonth: '08', expiryYear: '2031', cvv: CVV });
     const pending = h.fillCard(saved.id, { vaultProtocol: undefined });
@@ -657,6 +658,8 @@ async function checkFillsNoteSecrets() {
     const note = events.find((e) => e.kind === 'note');
     check(filled.success === true && note && note.values.includes(CARD_NUMBER) && note.values.includes(CVV) && !note.values.includes('Ann Lee')
         && note.fillsBefore === 0 && note.origin === 'https://shop.test', 'a card fill notes the card number and security code, with its origin, before the fill is sent');
+    check(CARD_NUMBER.match(/.{4}/g).every((fragment) => note?.values.includes(fragment))
+        && h.fills[0].message.params.cardNumberParts.join() === '4,4,4,4', 'a split card fill notes each fragment before sending the approved layout');
   }
   const FILL = read('extension/vault/vault-fill.js');
   const sends = [...FILL.matchAll(/tool: '(fillCredentialFields|fillPaymentFields)'/g)].map((m) => m.index);

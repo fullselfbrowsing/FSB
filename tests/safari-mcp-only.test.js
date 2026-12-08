@@ -58,7 +58,7 @@ test('the toolbar opens one regular Control Panel tab across clicks, page change
   assert.deepEqual(focus, [[5, 'focused'], [5, 'focused']]);
 });
 
-test('the worker refuses local, delegated and MCP tasks before touching a tab or restored sessions', async () => {
+test('the worker refuses local, delegated and MCP tasks before touching a tab or restored Autopilot sessions', async () => {
   const ctx = context();
   const bg = source('background.js');
   const dispatcher = source('ws/mcp-tool-dispatcher.js');
@@ -76,7 +76,17 @@ test('the worker refuses local, delegated and MCP tasks before touching a tab or
     assert.equal((await ctx.fsbHandleDelegationCommand({ type })).errorCode, 'capability_unavailable');
   }
   assert.equal((await ctx.handleStartAutomationRoute({ payload: {} })).errorCode, 'capability_unavailable');
+  // A worker restart reads no Autopilot sessions or conversations, but the MCP
+  // state stored after them (visual sessions, triggers) comes back on Safari too.
+  const restored = [];
+  ctx.chrome.storage = { session: { get: async () => { restored.push('autopilot sessions'); return {}; } } };
+  ctx.restoreConversationSessions = async () => { restored.push('conversations'); };
+  ctx.restorePersistedMcpVisualSessions = async () => { restored.push('visual sessions'); };
+  ctx.activeSessions = new Map();
+  ctx.conversationSessions = new Map();
+  ctx.automationLogger = { logServiceWorker() {}, warn: (message, data) => restored.push('warn: ' + data.error) };
   await ctx.restoreSessionsFromStorage();
+  assert.deepEqual(restored, ['visual sessions']);
 });
 
 test('saved provider settings cannot start discovery, model calls or enrichment', async () => {

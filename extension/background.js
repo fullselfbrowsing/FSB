@@ -1131,8 +1131,10 @@ async function clearSessionVisualTicks(session, tabIds, reason) {
  * Retries once with content-script re-injection on failure.
  * @param {number} tabId - Target tab ID
  * @param {Object} statusData - Status fields: phase, taskName, iteration, maxIterations, reason, animatedHighlights
+ * @param {function(): boolean} [isCurrent] - Whether a running update still belongs to the active tick
  */
-async function sendSessionStatus(tabId, statusData) {
+async function sendSessionStatus(tabId, statusData, isCurrent = () => true) {
+  if (!isCurrent()) return;
   // Build proper overlayState object that content script expects (messaging.js:1110)
   // Content script reads request.overlayState, not flat fields
   const session = null; // session context is optional for buildOverlayState
@@ -1167,9 +1169,11 @@ async function sendSessionStatus(tabId, statusData) {
     await deliver('Status probe timed out');
   } catch (firstErr) {
     // First attempt failed -- try re-injecting the content script and retry once
+    if (!isCurrent()) return;
     try {
       await Promise.race([ensureContentScriptInjected(tabId, 1),
         new Promise((_, reject) => setTimeout(() => reject(new Error('Status reinjection timed out')), 1000))]);
+      if (!isCurrent()) return;
       await deliver('Status retry timed out');
     } catch (retryErr) {
       automationLogger.debug('sendSessionStatus delivery failed', {
@@ -4954,9 +4958,13 @@ async function removePersistedSession(sessionId) {
 // Restore sessions from storage on service worker startup
 // Note: Restored sessions can only be stopped, not resumed (loop state is lost)
 async function restoreSessionsFromStorage() {
-  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
+  // Autopilot sessions exist only where the built-in autopilot runs, so only
+  // there are stored sessions read. The MCP state restored after them (visual
+  // sessions, triggers and the trigger cap) comes back on every platform: on
+  // Chrome's MCP-only build it is all a worker restart has to restore.
+  const autopilot = globalThis.FsbPlatform?.caps?.builtInAI !== false;
   try {
-    const allStorage = await chrome.storage.session.get(null);
+    const allStorage = autopilot ? await chrome.storage.session.get(null) : {};
     const sessionKeys = Object.keys(allStorage).filter(k => k.startsWith('session_'));
 
     for (const key of sessionKeys) {
@@ -5033,7 +5041,7 @@ async function restoreSessionsFromStorage() {
     // restore can fail before reaching this point (for example, session.get
     // or conversation restore), while registry reconciliation is required on
     // every service-worker wake for telemetry and dispatch correctness.
-    await restoreConversationSessions();
+    if (autopilot) await restoreConversationSessions();
     await restorePersistedMcpVisualSessions();
 
     // Phase 256 Plan 03 -- restore implicit visual-session lifecycles after

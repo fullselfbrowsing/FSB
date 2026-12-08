@@ -165,7 +165,7 @@ const REC = require(REC_PATH);
   ok(VS.isAllowedMcpVisualClientLabel('FSB Autopilot') === false,
     'Part 1.5 -- the old FSB Autopilot label is gone');
 
-  // --- Part 2: Lifecycle entry shape with driver field (5 PASS) ---
+  // --- Part 2: Lifecycle entry shape with driver field (7 PASS) ---
   console.log('\n--- Part 2: Lifecycle entry shape (FINT-16) ---');
   // Reset storage + alarms.
   chromeMock.storage.session._replace({});
@@ -178,14 +178,25 @@ const REC = require(REC_PATH);
     'Part 2.1 -- recordVisualSessionTick ok=true');
   ok(result2 && result2.entry && result2.entry.driver === 'autopilot',
     'Part 2.2 -- entry has driver=autopilot');
-  ok(result2 && result2.entry && Object.keys(result2.entry).length === 9,
-    'Part 2.3 -- entry has 9 keys (8 baseline + driver)');
+  // Overlay lifecycle ordering now persists a session token and version.
+  var expectedEntryKeys = [
+    'tabId', 'agentId', 'client', 'sessionToken', 'version', 'visualReason',
+    'startedAt', 'lastTickAt', 'deadlineAt', 'isFinal', 'driver'
+  ].sort();
+  ok(result2 && result2.entry &&
+    JSON.stringify(Object.keys(result2.entry).sort()) === JSON.stringify(expectedEntryKeys),
+    'Part 2.3 -- entry has the expected 11-field lifecycle schema');
   var stored2 = await chromeMock.storage.session.get('mcpVisualSession:123');
   ok(stored2 && stored2['mcpVisualSession:123'] !== undefined,
     'Part 2.4 -- storage write captured at mcpVisualSession:123');
   var alarmsList = chromeMock.alarms._all();
   ok(alarmsList.find(function(a) { return a.name === 'mcpVisualDeath:123'; }) !== undefined,
     'Part 2.5 -- death-timer alarm armed (mcpVisualDeath:123)');
+  ok(result2 && result2.entry && typeof result2.entry.sessionToken === 'string' &&
+    /^lifecycle:.+$/u.test(result2.entry.sessionToken),
+    'Part 2.6 -- entry has a nonempty lifecycle session token');
+  ok(result2 && result2.entry && result2.entry.version === 1,
+    'Part 2.7 -- new lifecycle entry starts at version 1');
 
   // --- Part 3: Restore-on-wake backward compat (3 PASS) -----------
   console.log('\n--- Part 3: Restore-path backward compat (FINT-16) ---');

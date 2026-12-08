@@ -173,6 +173,16 @@ test('classifies recordable URLs and builds correlations', () => {
   assert.equal(sanitizeLabel('Typing "hunter2" with api_key=abc'), 'Typing "…" with api_key=[REDACTED]');
 });
 
+test('a track that never sends a first batch releases its waiter on timeout', async () => {
+  const { chrome } = setup();
+  const pending = host.noteActionStart({ driver: 'mcp', agentId: 'A', tabId: 5, actionId: 'pdf' });
+  await tick(5);
+  await connect(chrome, 5, 'pdf', { contentType: 'application/pdf' });
+  assert.equal(host._test.tabsAwaitingFirstBatch(), 1);
+  await pending;
+  assert.equal(host._test.tabsAwaitingFirstBatch(), 0);
+});
+
 test('the first MCP action starts a track, injects, and streams chunks with acks', async () => {
   const { chrome } = setup();
   const { port, start } = await startTrack(chrome, { driver: 'mcp', tabId: 5, agentId: 'A', recordingRunId: 'R1', actionId: 'c1', tool: 'click', reason: 'Clicking "Add to cart"' });

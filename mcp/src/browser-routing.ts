@@ -115,7 +115,7 @@ export interface BrowserCall {
   tabId?: number | null;
   /** Browsers this session has seen that tab in. */
   seenIn?: readonly string[];
-  /** The browser this session's last call used. */
+  /** The browser the session is in: where its last call that is not read-only went. */
   current?: string | null;
   /** The browser this client was configured to start in (FSB_BROWSER). */
   configured?: string | null;

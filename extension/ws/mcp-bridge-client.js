@@ -2188,14 +2188,27 @@ class MCPBridgeClient {
     // call's activity is claimed on the tab it landed on. That differs from the
     // routed tab when open_tab or switch_tab moves the agent to another tab.
     this._noteIconActivity('mcp:execute-action', { ...payload, tabId });
+    // Page capture needs a registered visual session with an armed expiry.
+    const armed = (result) => result?.ok === true && result.alarmArmed === true;
+    const stale = (result) => typeof result?.isCurrent === 'function' && !result.isCurrent();
+    // A failed refresh may have cleared the previous inactivity alarm.
+    // Stop this agent's capture even when its browser action goes ahead.
+    const stopCapture = () => {
+      globalThis.FsbPageRecorderHost?.onVisualSessionCleared?.(
+        { tabId, agentId, driver: 'mcp' }, 'visual-session-unavailable'
+      );
+    };
+    const timedOut = {};
+    let pending;
     let tick;
     let timer;
     try {
-      tick = await Promise.race([MCPVisualSessionLifecycleUtils.recordVisualSessionTick(tabId, agentId, {
+      pending = Promise.resolve(MCPVisualSessionLifecycleUtils.recordVisualSessionTick(tabId, agentId, {
         visualReason: typeof sidecar.visualReason === 'string' ? sidecar.visualReason : '',
         client: typeof sidecar.client === 'string' ? sidecar.client : '',
         isFinal: sidecar.isFinal === true
-      }), new Promise((resolve) => { timer = setTimeout(resolve, 750); })]);
+      }));
+      tick = await Promise.race([pending, new Promise((resolve) => { timer = setTimeout(() => resolve(timedOut), 750); })]);
     } catch (err) {
       // Non-blocking: lifecycle failures must not break the underlying action.
       // The overlay simply does not light up. The action still executes per
@@ -2204,12 +2217,25 @@ class MCPBridgeClient {
     } finally {
       clearTimeout(timer);
     }
-    if (tick?.ok !== true || tick.alarmArmed !== true) {
-      // A failed refresh may have cleared the previous inactivity alarm.
-      // Stop this agent's capture even when its browser action goes ahead.
-      globalThis.FsbPageRecorderHost?.onVisualSessionCleared?.(
-        { tabId, agentId, driver: 'mcp' }, 'visual-session-unavailable'
-      );
+    if (tick === timedOut) {
+      // A slow tick is not a failed one: it arms the alarm before it tells the
+      // page, and telling a page that is still loading (right after open_tab or
+      // navigate) can take seconds. The action goes ahead now; the tick's own
+      // answer starts or stops this agent's capture when it comes.
+      pending.then((late) => {
+        // The session may have ended or been replaced during the broadcast.
+        // Ignore its old result without stopping a newer capture on this tab.
+        if (stale(late)) return;
+        return armed(late) ? fsbNotePageRecordingStart(tabId, agentId, payload, sidecar) : stopCapture();
+      }, (err) => {
+        console.warn('[FSB MCP] recordVisualSessionTick failed (non-blocking):', err && err.message);
+        stopCapture();
+      }).catch(() => { /* recording never blocks an action */ });
+      return;
+    }
+    if (stale(tick)) return;
+    if (!armed(tick)) {
+      stopCapture();
       return;
     }
     await fsbNotePageRecordingStart(tabId, agentId, payload, sidecar);

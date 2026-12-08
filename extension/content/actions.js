@@ -6607,7 +6607,7 @@ const tools = {
   // birth and postcodes as well as the user name, password and code.
   // Returns: { success, filled, fieldsFound } or { success: false, error }.
   // =========================================================================
-  const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|passcode|login.?code|sign.?in.?code)([^a-z]|$)/i;
+  const OTP_FIELD_PATTERN = /(^|[^a-z])(otp|totp|one.?time|2fa|mfa|two.?factor|verification.?code|verify.?code|auth(entication|enticator)?.?code|security.?code|login.?code|sign.?in.?code)([^a-z]|$)/i;
   const OTP_EXCLUDE_PATTERN = /cvv|cvc|csc|card|cc-|zip|postal|phone|promo|coupon|gift/i;
 
   // The background resolved these values for one origin. If the tab navigated
@@ -6626,14 +6626,27 @@ const tools = {
     return /^\d{4,10}$/.test(text) || STEAM_CODE.test(text) ? text : '';
   }
 
-  function credentialSetValue(element, value) {
-    element.focus();
-    const proto = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-    const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+  function assignCredentialValue(element, value) {
+    if (String(element.tagName).toLowerCase() === 'select') {
+      element.value = value;
+      return;
+    }
+    const proto = typeof HTMLTextAreaElement !== 'undefined' && element instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype : typeof HTMLInputElement !== 'undefined' ? HTMLInputElement.prototype : null;
+    const setter = proto && Object.getOwnPropertyDescriptor(proto, 'value')?.set;
     if (setter) setter.call(element, value);
     else element.value = value;
+  }
+
+  function notifyCredentialChange(element) {
     element.dispatchEvent(new Event('input', { bubbles: true }));
     element.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function credentialSetValue(element, value) {
+    element.focus();
+    assignCredentialValue(element, value);
+    notifyCredentialChange(element);
     return element.value === value;
   }
 
@@ -6651,7 +6664,12 @@ const tools = {
       input.getAttribute('aria-label'), input.getAttribute('data-testid'),
       input.labels && input.labels[0] ? input.labels[0].textContent : ''
     ].filter(Boolean).join(' ');
-    return OTP_FIELD_PATTERN.test(descriptor) && !OTP_EXCLUDE_PATTERN.test(descriptor);
+    if (OTP_EXCLUDE_PATTERN.test(descriptor)) return false;
+    if (OTP_FIELD_PATTERN.test(descriptor)) return true;
+    // A masked passcode can be a reusable PIN. SMS and email descriptors
+    // distinguish a delivered passcode from the account's own secret.
+    return /(^|[^a-z])pass[\s_-]?code([^a-z]|$)/i.test(descriptor)
+      && (type !== 'password' || /(^|[^a-z])(sms|text message|e-?mail)([^a-z]|$)/i.test(descriptor));
   }
 
   // Nearest ancestor holding every box, a few levels up at most. Boxes may be
@@ -6724,7 +6742,7 @@ const tools = {
       filled.push('username');
     }
 
-    if (passwordField && password) {
+    if (passwordField && password && secretFormOk(passwordField)) {
       credentialSetValue(passwordField, password);
       filled.push('password');
     }
@@ -6736,10 +6754,10 @@ const tools = {
       if (splitCode && /\D/.test(oneTimeCode) && splitCode.some((input) => (input.getAttribute('type') || '').toLowerCase() === 'number')) splitCode = null;
     }
     if (codeField && /\D/.test(oneTimeCode) && (codeField.getAttribute('type') || '').toLowerCase() === 'number') codeField = null;
-    if (oneTimeCode && codeField) {
+    if (oneTimeCode && codeField && secretFormOk(codeField)) {
       credentialSetValue(codeField, oneTimeCode);
       filled.push('one-time-code');
-    } else if (oneTimeCode && splitCode) {
+    } else if (oneTimeCode && splitCode && splitCode.every(secretFormOk)) {
       splitCode.forEach((input, index) => {
         credentialSetValue(input, oneTimeCode[index]);
       });
@@ -6779,60 +6797,101 @@ const tools = {
     return element.disabled === true || element.readOnly === true || has('disabled') || has('readonly');
   }
 
-  // Where a secret may be typed: an enabled, writable text, number or
-  // password box, never a search box, never in a form that sends by GET.
-  // A date of birth (secret by default) also goes into a date box, the one
-  // box type the scan reads as a date of birth on its own.
+  // A secret never goes into a form that says it sends by GET: an explicit
+  // method="get", a value browsers read as GET, or a submit button that sends
+  // by GET. A form that names no method fills, as in browsers' own password
+  // managers: script-driven sign-in forms usually leave it out and send by
+  // script.
+  function secretFormOk(element) {
+    const form = 'form' in element ? element.form : element.closest?.('form');
+    if (!form) return true;
+    const declared = typeof form.getAttribute === 'function' ? form.getAttribute('method') : null;
+    // Enumerated HTML attributes do not trim whitespace: " post " is GET.
+    if (declared !== null && !/^(post|dialog)$/i.test(String(declared))) return false;
+    // Image submitters can override the method too and are absent from
+    // form.elements. Include submitters associated from outside the form.
+    const overrides = element.ownerDocument?.querySelectorAll('button[formmethod], input[formmethod]') || [];
+    return !Array.from(overrides).some((control) => control.form === form && control.formMethod === 'get'
+      && (control.type === 'submit' || control.type === 'image'));
+  }
+
   function secretTargetOk(element, role) {
-    if (!element || String(element.tagName || '').toLowerCase() !== 'input') return false;
+    if (!element || isLocked(element) || !secretFormOk(element)) return false;
+    const tag = String(element.tagName || '').toLowerCase();
+    if (role === 'birthdate' && tag === 'select') return true;
+    if (tag !== 'input') return false;
     const type = controlType(element);
     if (FSB.loginFields.SECRET_TYPES.indexOf(type) < 0 && !(role === 'birthdate' && type === 'date')) return false;
-    if (isLocked(element)) return false;
-    const form = typeof element.closest === 'function' ? element.closest('form') : null;
-    if (form && String(form.getAttribute('method') || '').toLowerCase() === 'get') return false;
-    if (String(element.getAttribute('role') || '').toLowerCase() === 'searchbox') return false;
-    return true;
+    return String(element.getAttribute('role') || '').toLowerCase() !== 'searchbox';
   }
 
   function fitsType(element, value) {
     return controlType(element) !== 'number' || /^\d+$/.test(value);
   }
 
-  function setSelectValue(select, value) {
-    select.focus();
-    select.value = value;
-    select.dispatchEvent(new Event('input', { bubbles: true }));
-    select.dispatchEvent(new Event('change', { bubbles: true }));
-    return select.value === value;
+  function enabledOption(option) {
+    return !option.disabled && !(option.parentElement?.tagName === 'OPTGROUP' && option.parentElement.disabled);
   }
 
-  // A day, month or year into a select (by value, number or month name) or
-  // a box.
-  function setDatePart(element, value, part) {
+  // Resolve the option or input value before changing any part of the date.
+  function datePartValue(element, value, part) {
+    if (isLocked(element) || !value || typeof value !== 'string') return null;
     if (String(element.tagName || '').toLowerCase() !== 'select') {
-      return !isLocked(element) && credentialSetValue(element, value);
+      const limit = Number(element.getAttribute('maxlength'));
+      return fitsType(element, value) && !(limit > 0 && value.length > limit) ? value : null;
     }
-    let options = [];
-    try { options = Array.from(element.querySelectorAll('option')); } catch (e) { options = []; }
-    const wanted = String(value);
-    const number = Number(wanted);
+    const options = Array.from(element.querySelectorAll('option')).filter((option) => enabledOption(option) && option.value !== '');
+    const number = Number(value);
     const label = (option) => String(option.textContent || '').trim();
-    let match = options.find((option) => option.value === wanted)
-      || options.find((option) => option.value !== '' && Number(option.value) === number)
-      || options.find((option) => label(option) === wanted)
-      || options.find((option) => label(option) !== '' && Number(label(option)) === number);
+    let match = options.find((option) => label(option) !== '' && Number(label(option)) === number);
     if (!match && part === 'month' && number >= 1 && number <= 12) {
-      const lang = (document.documentElement && document.documentElement.getAttribute('lang')) || undefined;
-      const names = [];
+      const lang = document.documentElement?.getAttribute('lang') || undefined;
+      const monthNames = new Map();
+      const monthLabel = (text) => text.toLowerCase().replace(/\.$/, '');
       for (const style of ['long', 'short']) {
         try {
-          names.push(new Intl.DateTimeFormat(lang, { month: style, timeZone: 'UTC' })
-            .format(new Date(Date.UTC(2000, number - 1, 15))).toLowerCase().replace(/\.$/, ''));
-        } catch (e) { /* no such locale */ }
+          const formatter = new Intl.DateTimeFormat(lang, { month: style, timeZone: 'UTC' });
+          for (let month = 1; month <= 12; month++) {
+            monthNames.set(monthLabel(formatter.format(new Date(Date.UTC(2000, month - 1, 15)))), month);
+          }
+        } catch (e) { /* the document may specify an invalid locale */ }
       }
-      match = options.find((option) => names.indexOf(label(option).toLowerCase().replace(/\.$/, '')) >= 0);
+      match = options.find((option) => monthNames.get(monthLabel(label(option))) === number);
+      if (!match && options.some((option) => monthNames.has(monthLabel(label(option))))) return null;
+      if (!match && options.some((option) => option.value === '0') && !options.some((option) => Number(option.value) === 12)) {
+        // With opaque labels, only a complete 0..11 range establishes that
+        // zero is January rather than a placeholder.
+        const values = new Set(options.map((option) => Number(option.value)));
+        for (let index = 0; index < 12; index++) if (!values.has(index)) return null;
+        match = options.find((option) => Number(option.value) === number - 1);
+      }
     }
-    return !!match && setSelectValue(element, match.value);
+    if (!match) match = options.find((option) => option.value === value)
+      || options.find((option) => Number(option.value) === number);
+    return match ? match.value : null;
+  }
+
+  function fillDateParts(slot, parts, secret) {
+    if (!parts || typeof parts !== 'object') return false;
+    const writes = [];
+    for (const part of ['day', 'month', 'year']) {
+      const element = slot.parts[part];
+      if (secret && !secretTargetOk(element, 'birthdate')) return false;
+      const value = datePartValue(element, parts[part], part);
+      if (value === null) return false;
+      writes.push({ element, value, previous: element.value });
+    }
+    // Change handlers can read sibling controls. Give them the complete
+    // date, and restore the previous values if the page rejects a part.
+    writes[0].element.focus();
+    for (const { element, value } of writes) assignCredentialValue(element, value);
+    const accepted = () => writes.every(({ element, value }) => element.value === value);
+    if (accepted()) {
+      for (const { element } of writes) notifyCredentialChange(element);
+      if (accepted()) return true;
+    }
+    for (const { element, previous } of writes) assignCredentialValue(element, previous);
+    return false;
   }
 
   function fillLoginSlots(params) {
@@ -6853,9 +6912,7 @@ const tools = {
       const secret = item.secret === true || slot.secret === true;
       let ok = false;
       if (slot.format === 'parts' && slot.parts) {
-        const parts = item.parts && typeof item.parts === 'object' ? item.parts : null;
-        ok = !!parts && ['day', 'month', 'year'].every((part) => typeof parts[part] === 'string' && parts[part]
-          && setDatePart(slot.parts[part], parts[part], part));
+        ok = fillDateParts(slot, item.parts, secret);
       } else if (Array.isArray(slot.element)) {
         // One character a box. A secret other than a code goes only into
         // masked boxes: one character alone is never hidden from what
@@ -6863,7 +6920,12 @@ const tools = {
         const boxes = slot.element;
         ok = value.length === boxes.length && (slot.role === 'code' || !secret || slot.masked === true)
           && boxes.every((box) => secretTargetOk(box) && fitsType(box, value));
-        if (ok) boxes.forEach((box, index) => credentialSetValue(box, value[index]));
+        if (ok) {
+          const previous = boxes.map((box) => box.value);
+          boxes.forEach((box, index) => credentialSetValue(box, value[index]));
+          ok = boxes.every((box, index) => box.value === value[index] && box.validity?.valid !== false);
+          if (!ok) boxes.forEach((box, index) => assignCredentialValue(box, previous[index]));
+        }
       } else {
         const element = slot.element;
         ok = (!secret || secretTargetOk(element, slot.role)) && !isLocked(element) && fitsType(element, value)
@@ -6875,7 +6937,7 @@ const tools = {
     const out = {
       success: filled.length > 0,
       filled,
-      unfilled: unfilled.filter((name) => filled.indexOf(name) < 0),
+      unfilled,
       fieldsFound: { username: roles.has('username'), password: roles.has('password'), oneTimeCode: roles.has('code') },
       step: sorted.step,
       needsPerson: sorted.needsPerson,
@@ -6914,88 +6976,197 @@ const tools = {
     };
   };
 
-  // =========================================================================
-  // VAULT FILL: fillPaymentFields -- fill checkout form using classified inputs
-  // Uses FSB.inferElementPurpose to detect payment-input fields by role/intent.
-  // Params: { cardNumber, cvv, expiryMonth, expiryYear, cardholderName, billingAddress }
-  //   billingAddress: { line1, line2, city, region, postalCode, country }
-  // Returns: { success, filled, totalFieldsDetected } or { success: false, error }.
-  // =========================================================================
+  const PAYMENT_INPUT_TYPES = ['text', 'tel', 'number', 'password', 'month', ''];
+
+  function paymentControls() {
+    const inputs = Array.from(document.querySelectorAll('input, select, textarea')).filter((element) => {
+      const rendered = element.offsetParent || element.getClientRects?.().length;
+      const visibility = element.ownerDocument?.defaultView?.getComputedStyle(element).visibility;
+      return rendered && visibility !== 'hidden' && visibility !== 'collapse' && PAYMENT_INPUT_TYPES.includes(controlType(element));
+    });
+    const intents = inputs.map((element) => {
+      const purpose = FSB.inferElementPurpose(element);
+      return purpose?.role === 'payment-input' ? purpose.intent : '';
+    });
+    const fields = new Map();
+    for (const [index, intent] of intents.entries()) {
+      if (intent && !fields.has(intent)) fields.set(intent, inputs[index]);
+    }
+    const start = intents.indexOf('cc-number');
+    const numberBoxes = [];
+    for (let index = start; index >= 0 && intents[index] === 'cc-number'; index++) {
+      const element = inputs[index];
+      const length = Number(element.getAttribute('maxlength'));
+      if (element.tagName !== 'INPUT' || element.form !== inputs[start].form || length < 3 || length > 8 || !Number.isInteger(length)) break;
+      numberBoxes.push({ element, length });
+    }
+    const parts = numberBoxes.length > 1 && numberBoxes.length <= 6 && splitCodeContainer(numberBoxes.map(({ element }) => element))
+      ? numberBoxes : [];
+    return { fields, parts };
+  }
+
+  // The worker uses the lengths to guard every piece of a split number before filling.
+  tools.scanPaymentNumber = async (params) => {
+    const refusal = fillOriginRefusal(params, 'merchant_changed');
+    if (refusal) return refusal;
+    return { success: true, parts: paymentControls().parts.map(({ length }) => length) };
+  };
+
+  function paymentFormatHint(element) {
+    return ['data-format', 'placeholder', 'aria-label', 'title'].map((name) => element.getAttribute(name))
+      .concat(Array.from(element.labels || [], (label) => label.textContent || '')).filter(Boolean).join(' ').toUpperCase();
+  }
+
+  function paymentExpiryValues(element, part, month, year) {
+    const shortYear = year.slice(-2);
+    const hint = paymentFormatHint(element);
+    if (part === 'cc-exp-month') {
+      if (!month) return [];
+      if (element.tagName === 'SELECT') return [datePartValue(element, month, 'month')];
+      return [month, String(Number(month))];
+    }
+    if (part === 'cc-exp-year') {
+      if (!year) return [];
+      if (element.tagName === 'SELECT') return [datePartValue(element, year, 'year'), datePartValue(element, shortYear, 'year')];
+      if (/\bYYYY\b/.test(hint)) return [year];
+      if (/\bYY\b/.test(hint)) return [shortYear];
+      return [year, shortYear];
+    }
+    if (!month || !year) return [];
+    if (controlType(element) === 'month') return [year + '-' + month];
+    const format = /\b(?:MM\s*[/.-]?\s*(?:YYYY|YY)|(?:YYYY|YY)\s*[/.-]?\s*MM)\b/.exec(hint)?.[0];
+    if (format) {
+      const template = format.replace(/\s*([/.-])\s*/g, '$1').replace(/\s+/g, ' ');
+      return [template.replace(/YYYY|YY|MM/g, (token) => ({ YYYY: year, YY: shortYear, MM: month })[token])];
+    }
+    return [month + '/' + shortYear, month + '/' + year, month + shortYear, month + year, year + '-' + month];
+  }
+
+  function paymentValueFits(element, value) {
+    if (!value) return false;
+    const max = element.getAttribute('maxlength');
+    const min = element.getAttribute('minlength');
+    return !(max !== null && Number(max) >= 0 && value.length > Number(max)) && !(min && value.length < Number(min));
+  }
+
+  // Once the page's own input handlers have run, a text box may hold the value
+  // regrouped: checkouts format as they are typed (4242 4242 4242 4242,
+  // 08 / 31). The same characters apart from spaces and separators still
+  // count as kept. A select must hold its option exactly.
+  function paymentValueKept(element, value) {
+    if (element.value === value) return true;
+    if (String(element.tagName).toLowerCase() === 'select') return false;
+    const bare = (text) => String(text == null ? '' : text).replace(/[\s/.-]/g, '');
+    return bare(value) !== '' && bare(element.value) === bare(value);
+  }
+
+  // formatted: the page's handlers have run since the write, so a regrouped
+  // value is accepted; before them the control must hold exactly what was set.
+  function paymentWritesAccepted(writes, formatted) {
+    return writes.every(({ element, value }) => element.isConnected !== false
+      && (formatted ? paymentValueKept(element, value) : element.value === value) && element.validity?.valid !== false);
+  }
+
+  function fillPaymentControls(elements, candidates) {
+    if (elements.some((element) => isLocked(element) || element.matches?.(':disabled'))) return null;
+    const fitting = candidates.filter((values) => elements.every((element, index) => paymentValueFits(element, values[index])));
+    if (fitting.length === 0) return null;
+    elements[0].focus();
+    const previous = elements.map((element) => element.value);
+    for (const values of fitting) {
+      const writes = elements.map((element, index) => ({ element, value: values[index] }));
+      for (const { element, value } of writes) assignCredentialValue(element, value);
+      const fits = paymentWritesAccepted(writes);
+      if (fits) {
+        for (const element of elements) notifyCredentialChange(element);
+        if (paymentWritesAccepted(writes, true)) return writes;
+      }
+      elements.forEach((element, index) => assignCredentialValue(element, previous[index]));
+      if (fits) return null;
+    }
+    return null;
+  }
+
   tools.fillPaymentFields = async (params) => {
     const refusal = fillOriginRefusal(params, 'merchant_changed');
     if (refusal) return refusal;
-    const { cardNumber, cvv, expiryMonth, expiryYear, cardholderName, billingAddress } = params;
+    const { cardNumber, cardNumberParts, cvv, expiryMonth, expiryYear, cardholderName, billingAddress } = params;
+    const { fields, parts } = paymentControls();
+    const written = new Map();
+    const unfilled = new Set();
 
-    const inputs = Array.from(document.querySelectorAll('input:not([type="hidden"]):not([type="submit"]):not([type="button"]), select'));
-    const fieldMap = {}; // intent -> element
-
-    for (const input of inputs) {
-      if (!input.offsetParent) continue; // skip invisible
-      const classification = FSB.inferElementPurpose(input);
-      if (!classification || classification.role !== 'payment-input') continue;
-      // Only take the first match per intent
-      if (!fieldMap[classification.intent]) {
-        fieldMap[classification.intent] = input;
-      }
+    function fill(intent, elements, candidates) {
+      const writes = fillPaymentControls(elements, candidates);
+      if (writes) written.set(intent, writes);
+      else unfilled.add(intent);
     }
+
+    function fillSingle(intent, value) {
+      const element = fields.get(intent);
+      if (!element) return;
+      if (!value) {
+        if (element.required && (!element.value || element.validity?.valid === false)) unfilled.add(intent);
+        return;
+      }
+      let candidate = value;
+      if (element.tagName === 'SELECT') {
+        candidate = Array.from(element.options).find((option) => enabledOption(option)
+          && (option.value === value || option.textContent.trim() === value))?.value;
+      }
+      fill(intent, [element], [[candidate]]);
+    }
+
+    if (fields.has('cc-number') && parts.length) {
+      let offset = 0;
+      const values = parts.map(({ length }) => {
+        const start = offset;
+        offset += length;
+        return cardNumber?.slice(start, offset);
+      });
+      // Only use a layout whose fragments the worker has already registered as secrets.
+      if (offset === cardNumber?.length && Array.isArray(cardNumberParts) && cardNumberParts.length === parts.length
+          && parts.every(({ length }, index) => length === cardNumberParts[index])) {
+        fill('cc-number', parts.map(({ element }) => element), [values]);
+      } else {
+        unfilled.add('cc-number');
+      }
+    } else {
+      fillSingle('cc-number', cardNumber);
+    }
+    fillSingle('cc-csc', cvv);
+
+    const month = expiryMonth ? String(expiryMonth).padStart(2, '0') : '';
+    const year = expiryYear ? String(expiryYear) : '';
+    for (const intent of ['cc-exp', 'cc-exp-month', 'cc-exp-year']) {
+      const element = fields.get(intent);
+      if (!element) continue;
+      const values = paymentExpiryValues(element, intent, month, year);
+      if (values.length || element.required) fill(intent, [element], values.map((value) => [value]));
+    }
+
+    const billing = billingAddress || {};
+    fillSingle('cc-name', cardholderName);
+    fillSingle('billing-address-line1', billing.line1);
+    fillSingle('billing-address-line2', billing.line2);
+    fillSingle('billing-city', billing.city);
+    fillSingle('billing-region', billing.region);
+    fillSingle('billing-postal-code', billing.postalCode);
+    fillSingle('billing-country', billing.country);
+    fillSingle('billing-name', cardholderName);
 
     const filled = [];
-
-    function fillField(element, value) {
-      if (!element || !value) return false;
-      element.focus();
-      if (element.tagName === 'SELECT') {
-        // For select elements, find matching option
-        const options = Array.from(element.options);
-        const match = options.find(o => o.value === value || o.textContent.trim() === value);
-        if (match) {
-          element.value = match.value;
-          element.dispatchEvent(new Event('change', { bubbles: true }));
-          return true;
-        }
-        return false;
-      }
-      element.value = value;
-      element.dispatchEvent(new Event('input', { bubbles: true }));
-      element.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
+    for (const [intent, writes] of written) {
+      if (paymentWritesAccepted(writes, true)) filled.push(intent);
+      else unfilled.add(intent);
     }
-
-    // Fill card number
-    if (fillField(fieldMap['cc-number'], cardNumber)) filled.push('cc-number');
-
-    // Fill CVV/CVC
-    if (fillField(fieldMap['cc-csc'], cvv)) filled.push('cc-csc');
-
-    // Fill expiry -- handle combined and split fields
-    if (fieldMap['cc-exp'] && expiryMonth && expiryYear) {
-      // Combined MM/YY field
-      const expValue = String(expiryMonth).padStart(2, '0') + '/' + String(expiryYear).slice(-2);
-      if (fillField(fieldMap['cc-exp'], expValue)) filled.push('cc-exp');
-    } else {
-      if (fillField(fieldMap['cc-exp-month'], String(expiryMonth).padStart(2, '0'))) filled.push('cc-exp-month');
-      if (fillField(fieldMap['cc-exp-year'], expiryYear)) filled.push('cc-exp-year');
+    const result = { success: filled.length > 0 && unfilled.size === 0, filled, totalFieldsDetected: fields.size };
+    if (unfilled.size) {
+      result.unfilled = Array.from(unfilled);
+      result.error = 'Some checkout fields could not be filled';
+    } else if (!result.success) {
+      result.error = 'No payment fields detected on this page';
     }
-
-    // Fill cardholder name
-    if (fillField(fieldMap['cc-name'], cardholderName)) filled.push('cc-name');
-
-    // Fill billing address fields
-    if (billingAddress) {
-      if (fillField(fieldMap['billing-address-line1'], billingAddress.line1)) filled.push('billing-address-line1');
-      if (fillField(fieldMap['billing-address-line2'], billingAddress.line2)) filled.push('billing-address-line2');
-      if (fillField(fieldMap['billing-city'], billingAddress.city)) filled.push('billing-city');
-      if (fillField(fieldMap['billing-region'], billingAddress.region)) filled.push('billing-region');
-      if (fillField(fieldMap['billing-postal-code'], billingAddress.postalCode)) filled.push('billing-postal-code');
-      if (fillField(fieldMap['billing-country'], billingAddress.country)) filled.push('billing-country');
-      if (fillField(fieldMap['billing-name'], cardholderName)) filled.push('billing-name');
-    }
-
-    if (filled.length === 0) {
-      return { success: false, error: 'No payment fields detected on this page' };
-    }
-
-    return { success: true, filled, totalFieldsDetected: Object.keys(fieldMap).length };
+    return result;
   };
 
   FSB.clickAtCoordinates = clickAtCoordinates;

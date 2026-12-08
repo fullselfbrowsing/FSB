@@ -685,9 +685,12 @@ async function approvalBeforeRead() {
   // when the record began to send values only into pages of the origin they
   // were filled on.
   const fillSource = read('extension/vault/vault-fill.js');
-  const noteAt = fillSource.indexOf('noteSecrets(tabId, [details.cardNumber, details.cvv, details.pin], site.origin);');
-  check(noteAt > 0 && noteAt < fillSource.indexOf("tool: 'fillPaymentFields'", noteAt),
-    'and the card fill notes the number and security code, with the site\'s origin, before it sends them');
+  // Split card-number fields also need each fragment registered before dispatch.
+  const noteAt = fillSource.indexOf('noteSecrets(tabId, secrets, site.origin);');
+  check(fillSource.indexOf('const secrets = [details.cardNumber, details.cvv, details.pin];') < noteAt
+      && fillSource.indexOf('secrets.push(details.cardNumber.slice(offset, offset + length));') < noteAt
+      && noteAt > 0 && noteAt < fillSource.indexOf("tool: 'fillPaymentFields'", noteAt),
+    'and the card fill notes the number, its split parts and security code before it sends them');
   check(world.h.vaultCalls.indexOf('resolveCard') > world.h.vaultCalls.indexOf('describeCard') && !world.panel.sheet(),
     'the card was read after the approval, and the sheet is gone');
   const rows = world.panel.rows();
@@ -1183,6 +1186,36 @@ async function billingFields() {
   const nameValues = values(byName);
   check(nameValues.line1 === '1 Main St' && nameValues.city === 'Chicago' && nameValues.region === 'IL',
     'so does a form whose field names alone say billing address city and state: ' + JSON.stringify(nameValues));
+
+  const payment = {
+    number: field({ autocomplete: 'cc-number' }),
+    expiry: field({ autocomplete: 'cc-exp', placeholder: 'MM/YYYY', maxlength: '5' }),
+  };
+  const rejected = await fillInto(payment);
+  check(rejected.success === false && rejected.filled.join() === 'cc-number' && rejected.unfilled.join() === 'cc-exp'
+      && payment.expiry.value === '', 'an expiry incompatible with the control is left blank and reported as unfilled');
+
+  // Checkouts that format as they are typed (Cleave.js, IMask, React number
+  // inputs) regroup the value in their input handler. That is no refusal.
+  const formatting = (attrs, format) => Object.assign(field(attrs), {
+    dispatchEvent(event) { if (event.type === 'input') this.value = format(this.value); return true; },
+  });
+  const formatted = {
+    number: formatting({ autocomplete: 'cc-number' }, (v) => v.replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 ')),
+    expiry: formatting({ autocomplete: 'cc-exp', placeholder: 'MM / YY' }, (v) => v.replace(/\D/g, '').replace(/^(\d{2})(\d{2})$/, '$1 / $2')),
+  };
+  const kept = await fillInto(formatted);
+  check(kept.success === true && kept.filled.slice().sort().join() === 'cc-exp,cc-number'
+      && formatted.number.value === '4111 1111 1111 1111' && formatted.expiry.value === '08 / 31',
+    'a card number and expiry the page regroups as they are typed still count as filled: ' + JSON.stringify(values(formatted)));
+  const cleared = { number: formatting({ autocomplete: 'cc-number' }, () => '') };
+  const clearedFill = await fillInto(cleared);
+  check(clearedFill.success === false && clearedFill.unfilled.join() === 'cc-number' && cleared.number.value === '',
+    'a value the page empties in its input handler is still reported unfilled');
+  const cut = { number: formatting({ autocomplete: 'cc-number' }, (v) => v.slice(0, 12)) };
+  const cutFill = await fillInto(cut);
+  check(cutFill.success === false && cutFill.unfilled.join() === 'cc-number' && cut.number.value === '',
+    'so is a card number the page shortens');
 }
 
 // A call that waits forever (a prompt nobody answers) would let Node exit

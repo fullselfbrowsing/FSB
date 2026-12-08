@@ -84,6 +84,7 @@ function page(html, options) {
     document,
     FSB,
     tools,
+    crypto: require('node:crypto').webcrypto,
     console,
     setTimeout,
     HTMLInputElement: ElementClass,
@@ -111,7 +112,7 @@ async function scans() {
   {
     const p = page('<form><p>Signed in as ann@example.com</p><label for="p">PIN</label><input id="p" type="password" inputmode="numeric" maxlength="6"><button>Log in</button></form>');
     const scan = await p.scan();
-    check(scan.success === true && scan.layout === 'pin#0' && scan.step === 'secret'
+    check(scan.success === true && scan.fields.map((field) => field.slot).join(',') === 'pin#0' && scan.step === 'secret'
         && scan.fields[0].secret === true && scan.fields[0].numeric === true && scan.fields[0].maxLength === 6 && scan.fields[0].masked === true,
     'a PIN with the user name shown is one secret step: a masked, numeric PIN of 6');
   }
@@ -123,12 +124,12 @@ async function scans() {
   {
     const p = page('<form><label for="e">Email</label><input id="e" type="email" autocomplete="username"><input type="password" name="hiddenPassword" hidden><button>Next</button></form>');
     const scan = await p.scan();
-    check(scan.layout === 'username#0' && scan.step === 'identifier', 'identifier first: the hidden password box is not a field, and the step is the identifier');
+    check(scan.fields.map((field) => field.slot).join(',') === 'username#0' && scan.step === 'identifier', 'identifier first: the hidden password box is not a field, and the step is the identifier');
   }
   {
     const p = page('<form><input type="email" value="ann@example.com" readonly><label for="pw">Password</label><input id="pw" type="password"><button>Sign in</button></form>');
     const scan = await p.scan();
-    check(scan.layout === 'password#0' && scan.step === 'secret', 'the second step: a read-only user name is shown, not filled');
+    check(scan.fields.map((field) => field.slot).join(',') === 'password#0' && scan.step === 'secret', 'the second step: a read-only user name is shown, not filled');
   }
   {
     const p = page('<form><p>Signed in</p><label for="q">What was the name of your first school?\u202e\u200b</label><input id="q" type="text"><button>Continue</button></form>');
@@ -178,7 +179,7 @@ async function scans() {
   {
     const p = page('<form><p>Enter the code</p><div><input maxlength="1" autocomplete="one-time-code"><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"></div></form>');
     const scan = await p.scan();
-    check(scan.layout === 'code#0' && scan.fields[0].split === 6 && scan.step === 'code', 'six one-character boxes are one code');
+    check(scan.fields.map((field) => field.slot).join(',') === 'code#0' && scan.fields[0].split === 6 && scan.step === 'code', 'six one-character boxes are one code');
   }
   {
     const p = page('<form><label for="z">Postcode</label><input id="z"><label for="n">Account number</label><input id="n"><button>Pay now</button></form>');
@@ -209,7 +210,7 @@ async function scans() {
   {
     const p = page('<form><label for="s">Surname</label><input id="s"><label for="m">Membership number</label><input id="m"><button>Continue</button></form>');
     const scan = await p.scan();
-    check(scan.layout === 'other#0,identifier#0' && scan.fields[0].label === 'Surname' && scan.step === 'identifier',
+    check(scan.fields.map((field) => field.slot).join(',') === 'other#0,identifier#0' && scan.fields[0].label === 'Surname' && scan.step === 'identifier',
       'a surname beside a membership number is another field, with its label for a saved field of that name');
   }
   {
@@ -226,6 +227,45 @@ async function scans() {
     const p = page('<form><label for="p">PIN</label><input id="p" type="password"></form>');
     const scan = await p.tools.scanLoginFields({ expectedOrigin: 'https://evil.example' });
     check(scan.success === false && scan.errorCode === 'page_changed', 'a scan meant for another origin is refused');
+  }
+
+  {
+    const p = page('<form><input type="email"><label for="dep">Departure</label><input id="dep" type="date"></form>');
+    check(roles(await p.scan()) === 'username', 'a booking date beside an email address is not a birth date');
+  }
+  {
+    const boxes = Array.from({ length: 6 }, (_, n) => '<input maxlength="1" aria-label="Digit ' + (n + 1)
+      + ' of 6"' + (n === 0 ? ' autocomplete="one-time-code"' : '') + '>').join('');
+    const p = page('<form>' + boxes + '</form>');
+    const scan = await p.scan();
+    check(roles(scan) === 'code' && scan.fields[0].split === 6 && !scan.needsPerson.length, 'a complete numbered code is fillable');
+    const q = page('<form>' + boxes.replace('Digit 2 of 6', 'Digit 7 of 8') + '</form>');
+    check((await q.scan()).needsPerson.includes('partial_characters'), 'mixed character positions still require a person');
+  }
+  {
+    const boxes = Array.from({ length: 4 }, (_, n) => '<input type="password" inputmode="numeric" maxlength="1" aria-label="Digit ' + (n + 1) + '">').join('');
+    const form = (fields) => '<form method="post"><fieldset aria-label="Site PIN">' + fields + '</fieldset></form>';
+    const scan = await page(form(boxes)).scan();
+    check(roles(scan) === 'pin' && scan.fields[0].masked && scan.fields[0].split === 4, 'numbered digits in a named, masked PIN group are one PIN');
+    const challenge = await page(form(boxes.replace('Digit 3', 'Digit 7'))).scan();
+    check(!challenge.fields.length && challenge.needsPerson.includes('partial_characters'), 'a skipped PIN position still requires a person');
+    const unnamed = await page('<form>' + boxes + '</form>').scan();
+    check(!unnamed.fields.length && unnamed.needsPerson.includes('partial_characters'), 'numbered digits without a PIN or code group still require a person');
+  }
+  {
+    const p = page('<input type="password" aria-label="Passcode" inputmode="numeric" maxlength="6">');
+    const q = page('<input type="password" aria-label="One-time passcode" inputmode="numeric">');
+    const r = page('<input type="password" name="user_passcode" inputmode="numeric">');
+    check(roles(await p.scan()) === 'pin' && roles(await q.scan()) === 'code' && roles(await r.scan()) === 'pin', 'static passcodes and explicitly one-time passcodes have distinct roles');
+  }
+  {
+    const p = page('<form><label>Surname<input id="s"></label><input placeholder="Membership number"><button>Log in</button></form>');
+    p.byId('s').labels = [p.byId('s').closest('label')];
+    check((await p.scan()).fields[0].label === 'Surname', 'a wrapping label appears only once');
+  }
+  {
+    const p = page('<form><input type="email"><label for="dob">Date of birth</label><input id="dob" placeholder="DD/MM/YY" maxlength="8"></form>');
+    check((await p.scan()).fields[1].format === 'DD/MM/YY', 'an eight-character date keeps its two-digit year format');
   }
 
   console.log('\n--- labels in FSB\'s languages ---');
@@ -250,7 +290,7 @@ async function scans() {
 async function fills() {
   console.log('\n--- each value into the box the scan named ---');
   {
-    const p = page('<form><label for="c">Customer number</label><input id="c"><label for="p">PIN</label><input id="p" type="password" inputmode="numeric" maxlength="4"><button>Log on</button></form>');
+    const p = page('<form method="post"><label for="c">Customer number</label><input id="c"><label for="p">PIN</label><input id="p" type="password" inputmode="numeric" maxlength="4"><button>Log on</button></form>');
     const scan = await p.scan();
     const result = await p.fill({ layout: scan.layout, fields: [
       { slot: 'identifier#0', value: '987654', report: 'identifier' },
@@ -260,7 +300,7 @@ async function fills() {
         && p.byId('c').value === '987654' && p.byId('p').value === '4321', 'the customer number and the PIN go into their own boxes');
   }
   {
-    const p = page('<form><label for="c">Customer number</label><input id="c"><label for="p">PIN</label><input id="p" type="password"><button>Log on</button></form>');
+    const p = page('<form method="post"><label for="c">Customer number</label><input id="c"><label for="p">PIN</label><input id="p" type="password"><button>Log on</button></form>');
     const scan = await p.scan();
     const extra = p.document.createElement('input');
     extra.setAttribute('type', 'password');
@@ -277,11 +317,11 @@ async function fills() {
       'a secret never goes into a form that sends by GET');
   }
   {
-    const p = page('<form><input type="search" placeholder="PIN"><button>Search</button></form>');
+    const p = page('<form method="post"><input type="search" placeholder="PIN"><button>Search</button></form>');
     check((await p.scan()).fields.length === 0, 'a search box labelled PIN is not a PIN');
   }
   {
-    const p = page('<form><p>Enter your PIN</p><div><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"></div><button>Go</button></form>');
+    const p = page('<form method="post"><p>Enter your PIN</p><div><input maxlength="1"><input maxlength="1"><input maxlength="1"><input maxlength="1"></div><button>Go</button></form>');
     const scan = await p.scan();
     const pin = scan.fields.find((field) => field.role === 'pin');
     const result = await p.fill({ layout: scan.layout, fields: [{ slot: pin.slot, value: '4321', secret: true, report: 'pin' }] });
@@ -289,31 +329,31 @@ async function fills() {
       'a PIN never goes digit by digit into boxes that show it');
   }
   {
-    const p = page('<form><p>Enter your PIN</p><div><input maxlength="1" type="password"><input maxlength="1" type="password"><input maxlength="1" type="password"><input maxlength="1" type="password"></div><button>Go</button></form>');
+    const p = page('<form method="post"><p>Enter your PIN</p><div><input maxlength="1" type="password"><input maxlength="1" type="password"><input maxlength="1" type="password"><input maxlength="1" type="password"></div><button>Go</button></form>');
     const scan = await p.scan();
     const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'pin#0', value: '4321', secret: true, report: 'pin' }] });
     const boxes = p.document.querySelectorAll('input').map((box) => box.value).join('');
     check(result.success === true && boxes === '4321', 'into masked boxes it does');
   }
   {
-    const p = page('<form><p>Steam Guard code</p><input autocomplete="one-time-code" type="text"></form>');
+    const p = page('<form method="post"><p>Steam Guard code</p><input autocomplete="one-time-code" type="text"></form>');
     const scan = await p.scan();
     const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'code#0', value: 'K7BXQ', secret: true, report: 'one-time-code' }] });
     check(result.success === true && p.document.querySelector('input').value === 'K7BXQ', 'a Steam Guard code fills a text box');
   }
   {
-    const p = page('<form><p>Code</p><input autocomplete="one-time-code" type="number"></form>');
+    const p = page('<form method="post"><p>Code</p><input autocomplete="one-time-code" type="number"></form>');
     const scan = await p.scan();
     const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'code#0', value: 'K7BXQ', secret: true, report: 'one-time-code' }] });
     check(result.success === false && p.document.querySelector('input').value === '', 'but never a number box');
   }
   {
-    const p = page('<form><p>Steam</p><input autocomplete="one-time-code" type="text"></form>');
+    const p = page('<form method="post"><p>Steam</p><input autocomplete="one-time-code" type="text"></form>');
     const legacy = await p.tools.fillCredentialFields({ oneTimeCode: 'K7BXQ', expectedOrigin: 'https://bank.example' });
     check(legacy.success === true && p.document.querySelector('input').value === 'K7BXQ', 'and the fill without a scan takes a Steam code too');
   }
   {
-    const p = page('<form><label for="c">Membership number</label><input id="c"><fieldset><legend>Date of birth</legend>'
+    const p = page('<form method="post"><label for="c">Membership number</label><input id="c"><fieldset><legend>Date of birth</legend>'
       + '<select id="dd" name="day"><option value="">Day</option><option value="6">6</option><option value="7">7</option></select>'
       + '<select id="mm" name="month"><option value="">Month</option><option value="a">April</option><option value="m">May</option></select>'
       + '<select id="yy" name="year"><option value="">Year</option><option value="1979">1979</option><option value="1980">1980</option></select>'
@@ -326,7 +366,7 @@ async function fills() {
       'a date of birth fills day, month (by its name) and year selects');
   }
   {
-    const p = page('<form><label for="c">Customer number</label><input id="c"><label for="d">Date of birth</label><input id="d" type="date"><button>Log in</button></form>');
+    const p = page('<form method="post"><label for="c">Customer number</label><input id="c"><label for="d">Date of birth</label><input id="d" type="date"><button>Log in</button></form>');
     const scan = await p.scan();
     const result = await p.fill({ layout: scan.layout, fields: [
       { slot: 'identifier#0', value: '987654', report: 'identifier' },
@@ -336,9 +376,76 @@ async function fills() {
       'a date of birth, secret by default, fills a date box');
   }
   {
-    const p = page('<form><label for="p">PIN</label><input id="p" type="password"><label for="p2">Confirm PIN</label><input id="p2" type="password"></form>');
+    const p = page('<form method="post"><label for="p">PIN</label><input id="p" type="password"><label for="p2">Confirm PIN</label><input id="p2" type="password"></form>');
     const scan = await p.scan();
     check(scan.fields.every((field) => field.role !== 'pin' || field.ambiguous === true), 'two PIN boxes are a guess, so neither is filled');
+  }
+  {
+    const p = page('<form method="post"><label id="question" for="q">What was your first pet?</label><input id="q"></form>');
+    const scan = await p.scan();
+    p.byId('question').textContent = 'What was your first school?';
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'answer#0', value: 'Rex' }] });
+    check(result.reason === 'fields_changed' && !p.byId('q').value, 'a rotated security question cannot receive the previous answer');
+  }
+  {
+    const p = page('<form method="post"><label>What was your first pet?<input id="first"></label></form>'
+      + '<form method="get"><label>What was your first school?<input id="second"></label></form>');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: scan.fields.map((field) => ({ slot: field.slot, value: 'test' })) });
+    check(result.filled.includes('answer') && result.unfilled.includes('answer') && p.byId('first').value && !p.byId('second').value,
+      'the content reply reports both outcomes when only one answer can be written');
+  }
+  // Re-pinned when a form with no method stopped counting as GET: browsers
+  // submit it by GET, but script-driven sign-in forms leave the method out and
+  // send by script, so refusing them stopped saved logins on many sites.
+  for (const external of [false, true]) {
+    const p = page(external ? '<form id="target" method="get"></form><input id="p" type="password" form="target">'
+      : '<form method="get"><input id="p" type="password"></form>');
+    if (external) p.byId('p').form = p.byId('target');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'password#0', value: 'secret' }] });
+    await p.fill({ password: 'secret' });
+    check(!result.success && !p.byId('p').value, 'an explicit GET blocks scanned and legacy password fills, external owner ' + external);
+  }
+  for (const method of ['GET ', 'put', '', ' post ', 'dialog ', '\tpost']) {
+    const p = page('<form method="' + method + '"><input id="p" type="password"></form>');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'password#0', value: 'secret' }] });
+    await p.fill({ password: 'secret' });
+    check(!result.success && !p.byId('p').value, 'a method browsers read as GET blocks the fill too: "' + method + '"');
+  }
+  for (const external of [false, true]) {
+    const p = page(external ? '<form id="target"></form><input id="p" type="password" form="target">'
+      : '<form><input id="p" type="password"></form>');
+    if (external) p.byId('p').form = p.byId('target');
+    const scan = await p.scan();
+    const result = await p.fill({ layout: scan.layout, fields: [{ slot: 'password#0', value: 'secret' }] });
+    check(result.success === true && p.byId('p').value === 'secret', 'a form that names no method takes a scanned fill, external owner ' + external);
+    p.byId('p').value = '';
+    const legacy = await p.fill({ password: 'secret' });
+    check(legacy.success === true && p.byId('p').value === 'secret', 'and a legacy password fill, external owner ' + external);
+  }
+  {
+    const p = page('<form method="post"><input type="email"><fieldset><legend>Date of birth</legend>'
+      + '<select id="day" autocomplete="bday-day"><option value="2">2</option></select>'
+      + '<select id="month" autocomplete="bday-month"><option value="0">January</option><option value="1">February</option></select>'
+      + '<select id="year" autocomplete="bday-year"><option value="1980">1980</option></select></fieldset></form>');
+    const fillDate = async (year, month = '01') => p.fill({ layout: (await p.scan()).layout, fields: [{ slot: 'birthdate#0',
+      value: year + '-' + month + '-02', secret: true, parts: { day: '02', month, year } }] });
+    const before = [p.byId('day').value, p.byId('month').value];
+    let changes = 0;
+    p.byId('day').addEventListener('change', () => { changes++; });
+    check(!(await fillDate('1979')).success && changes === 0 && p.byId('day').value === before[0]
+      && p.byId('month').value === before[1], 'an unavailable year leaves all date controls untouched');
+    p.byId('year').closest('form').setAttribute('method', 'get');
+    check(!(await fillDate('1980')).success && changes === 0, 'split birth dates also respect the form method');
+    p.byId('year').closest('form').setAttribute('method', 'post');
+    check((await fillDate('1980')).success && p.byId('month').value === '0', 'January matches its visible name in a zero-based month selector');
+    p.byId('month').innerHTML = '<option value="1">February</option>';
+    check(!(await fillDate('1980')).success, 'an unavailable January does not fall back to the numeric value for February');
+    p.byId('month').innerHTML = Array.from({ length: 12 }, (_, i) => '<option value="' + i + '">Month ' + (i + 1) + '</option>').join('');
+    check((await fillDate('1980', '12')).success && p.byId('month').value === '11',
+      'a complete zero-based range also works with unfamiliar month labels');
   }
 }
 

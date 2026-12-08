@@ -27,7 +27,7 @@
 
 const crypto = require('crypto');
 const { createServiceWorkerContext, loadVaultLibs, loadVaultModules } = require('./helpers/vault-sw-context');
-const { makeHarness, plain, PIN } = require('./helpers/vault-fill-harness');
+const { makeHarness, plain, PIN, idle } = require('./helpers/vault-fill-harness');
 
 let passed = 0;
 let failed = 0;
@@ -89,6 +89,16 @@ async function checkModel() {
     'Show reads a secret field, and nothing else');
   check(!/4321|Rex|98765432/.test(JSON.stringify(model.loginMetadata(view())))
       && !('fields' in model.loginMetadata(view())), 'agents see no field, no name and no value');
+
+  model.applyLogin(entry, { fields: [{ from: 'What was your first pet?', value: 'Kip' }] });
+  check(model.extraFieldValue(view(), 'What was your first pet?') === 'Kip', 'a value-only edit keeps the original question');
+  model.applyLogin(entry, { fields: [{ role: 'identifier', name: 'Company ID', value: 'old' }] });
+  model.applyLogin(entry, { fields: [{ from: 'Company ID', value: 'new' }] });
+  check(entry.fields.get('Company ID') === 'new' && entry.fields.get('Customer number') === '98765432',
+    'editing a named identifier preserves its name and the other identifier');
+  check(refusal(() => model.applyLogin(entry, { fields: [{ role: 'pin', value: 'changed', create: true }] })) === 'fieldDuplicate'
+    && model.extraFieldValue(view(), 'PIN') === '4321', 'creating a duplicate of an unchanged field preserves the original');
+  model.applyLogin(entry, { fields: [{ remove: true, name: 'Company ID' }] });
 
   for (const name of ['Password', 'username', 'URL', 'otp', 'KP2A_URL_3', 'TOTP Seed', 'TimeOtp-Secret-Base32', 'KPEX_PASSKEY_X', 'CardNumber', 'card_code', 'CVV']) {
     check(refusal(() => model.applyLogin(entry, { fields: [{ role: 'other', name, value: 'x' }] })) === 'fieldReserved',
@@ -176,6 +186,13 @@ async function checkService() {
   check(wrong.ok === false && wrong.errorCode === 'vault_bad_pin' && shown.ok === true && shown.value === '4321' && shown.name === 'PIN',
     'Show asks for the PIN again (a wrong one counts as an unlock try), then gives one secret field');
   check(before.ok === true, 'the vault answered throughout');
+  const second = await h.saveLogin('https://bank.example', { fields: [{ role: 'pin', value: '0000' }, { role: 'identifier', value: '999' }] });
+  check(second.created && saved.id !== second.id && (await h.service.resolveLogin('https://bank.example', { itemId: saved.id })).login.fields[0].value === '4321',
+    'saving another account without a username keeps both credentials');
+  await h.service.updateLogin(second.id, { url: 'https://other.example' });
+  const stale = await h.service.updateLogin(second.id, { password: 'wrong site' }, 'https://bank.example');
+  check(!stale.ok && !(await h.service.resolveLogin('https://other.example', { itemId: second.id })).login.password,
+    'a site-bound update refuses an entry reassigned between the fill and save');
 }
 
 // ---- 3. The fill worker --------------------------------------------------------
@@ -188,6 +205,34 @@ const fillFields = (h) => (h.fills[0] ? h.fills[0].message.params.fields : null)
 
 async function checkWorker() {
   console.log('\n--- the fill worker, after reading the page ---');
+  {
+    const questions = ['What was your first pet?', 'What was your first school?'];
+    const h = makeHarness({
+      scanReply: scanned(questions.map((question, index) => ({ role: 'answer', slot: 'answer#' + index, question }))),
+      fillReply: (params) => ({ success: true, filled: params.fields.map((item) => item.report) }),
+    });
+    await h.setupVault();
+    const saved = await h.saveLogin('https://example.com', { fields: [{ role: 'answer', name: questions[0], value: 'Rex' }] });
+    const result = await h.fillLogin({ askUser: false });
+    check(result.filled.includes('answer') && result.unfilled.includes('answer') && fillFields(h).length === 1,
+      'a filled answer and a missing answer both appear in the outcome');
+    const pending = h.fillLogin();
+    await idle();
+    const sheet = h.openSheet();
+    await sheet.ready();
+    await h.service.updateLogin(saved.id, { url: 'https://other.example' });
+    await sheet.post({ type: 'submit', fields: [{ key: 'f0', value: 'Elm' }], save: true });
+    const stale = await pending;
+    check(!stale.success && h.fills.length === 1 && (await h.service.resolveLogin('https://other.example')).login.fields.length === 1,
+      'moving the login while the sheet is open cancels the pending fill and save');
+  }
+  {
+    const h = makeHarness({ scanReply: scanned([{ role: 'birthdate', slot: 'birthdate#0', format: 'DD/MM/YY' }]) });
+    await h.setupVault();
+    await h.saveLogin('https://example.com', { fields: [{ role: 'birthdate', value: '1980-05-07' }] });
+    await h.fillLogin();
+    check(fillFields(h)[0].value === '07/05/80', 'the worker formats the saved year to the requested width');
+  }
   {
     const h = makeHarness({ scanReply: scanned([
       { slot: 'identifier#0', role: 'identifier', secret: false, numeric: true },
@@ -281,7 +326,7 @@ async function checkWorker() {
   {
     // Two saved identifiers, neither named like the box: a guess, so asked.
     const h = makeHarness({ scanReply: scanned([
-      { slot: 'identifier#0', role: 'identifier', secret: false, label: 'Organisation code' },
+      { slot: 'identifier#0', role: 'identifier', secret: false, label: 'Contract number' },
       { slot: 'pin#0', role: 'pin', secret: true, numeric: true },
     ]) });
     await h.setupVault();
@@ -293,7 +338,7 @@ async function checkWorker() {
     const sheet = h.openSheet();
     await sheet.ready();
     const init = sheet.messages.find((message) => message.type === 'init');
-    check(init && init.fields.length === 1 && init.fields[0].role === 'identifier' && h.fills.length === 0,
+    check(init && init.fields.length === 1 && init.fields[0].role === 'identifier' && init.fields[0].label === 'Contract number' && h.fills.length === 0,
       'of several saved identifiers, none named like the box fills it: the sheet asks for it');
   }
   {
@@ -352,6 +397,23 @@ async function checkWorker() {
     const resolved = plain(await h.service.resolveLogin('https://example.com/'));
     check(result.saved === true && resolved.login.password === '' && resolved.login.fields[0].role === 'pin' && resolved.login.fields[0].value === '1357',
       'and saves a PIN-only login');
+  }
+  {
+    // The worker takes a split PIN only at its full length. The sheet is told
+    // so, and holds Sign in until every box has its digit; it used to clear
+    // a shorter PIN and have it refused without a word.
+    const h = makeHarness({ scanReply: scanned([{ slot: 'pin#0', role: 'pin', secret: true, numeric: true, masked: true, split: 4 }], { step: 'secret' }) });
+    await h.setupVault();
+    const pending = h.fillLogin();
+    for (let i = 0; i < 50 && !h.lastAsk(); i += 1) await new Promise((resolve) => setImmediate(resolve));
+    const sheet = h.openSheet();
+    await sheet.ready();
+    const init = sheet.messages.find((message) => message.type === 'init');
+    check(init && JSON.stringify(init.fields) === '[{"key":"f0","role":"pin","secret":true,"numeric":true,"maxLength":4,"exact":true}]',
+      'a split PIN reaches the sheet with its length, to be typed in full: ' + JSON.stringify(init && init.fields));
+    await sheet.post({ type: 'submit', username: '', password: '', fields: [{ key: 'f0', value: '2468' }], save: false });
+    const result = plain(await pending);
+    check(result.success === true && JSON.stringify(fillFields(h).map((field) => field.value)) === '["2468"]', 'and the full PIN fills');
   }
   {
     const h = makeHarness({ scanReply: scanned([], { step: 'none' }) });

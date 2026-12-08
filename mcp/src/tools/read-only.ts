@@ -5,6 +5,7 @@ import type { MCPMessageType } from '../types.js';
 import { AgentScope } from '../agent-scope.js';
 import { connectedBrowserSummary, sendAgentScopedBridgeMessage } from '../agent-bridge.js';
 import { mapFSBError } from '../errors.js';
+import { isReadOnlyTool } from './annotations.js';
 import {
   BROWSER_ARGUMENT_TOOLS,
   TOOL_REGISTRY,
@@ -149,7 +150,7 @@ export function registerReadOnlyTools(
             agentScope,
             built.type,
             built.payload as Record<string, unknown>,
-            { timeout, targetTabId, browser },
+            { timeout, targetTabId, browser, readsOnly: isReadOnlyTool(tool.name) },
           );
           // A tab listing shows one browser's tabs. With several attached it
           // also says which ones there are, so an agent can ask for another

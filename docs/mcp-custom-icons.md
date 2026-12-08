@@ -1,6 +1,6 @@
 # FSB icons in MCP clients
 
-FSB advertises its identity when a client initializes the connection. The server embeds the shipped PNG as a data URI in `serverInfo.icons`. This works over stdio without a network request for the logo. [Server identity](../mcp/src/server.ts) · [Packaged logo](../mcp/assets/fsb_logo_dark.png)
+FSB advertises its identity when a client initializes the connection. The server embeds the version-free FSB mark on a rounded black tile as a PNG data URI in `serverInfo.icons`. This works over stdio without a network request for the icon. [Server identity](../mcp/src/server.ts) · [Packaged icon](../mcp/assets/fsb-mcp-icon.png)
 
 The [registry manifest](../mcp/server.json) declares an HTTPS PNG for directory listings. The [Grok Bot plugin manifest](../plugins/grok-bot/.cursor-plugin/plugin.json) specifies its own bundled listing icon. A host chooses where to display each type of icon.
 

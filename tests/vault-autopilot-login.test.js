@@ -1229,7 +1229,7 @@ function makeFillDom() {
   class HTMLTextAreaElement extends HTMLInputElement {}
   const documentElement = new FakeElement({}, null, 'html');
   const body = new FakeElement({}, documentElement, 'body');
-  const form = new FakeElement({}, body, 'form');
+  const form = new FakeElement({ method: 'post' }, body, 'form');
   const inputs = [];
   const input = (attrs, parent, extra) => {
     const element = Object.assign(new HTMLInputElement(attrs, parent || form, 'input'), extra || {});

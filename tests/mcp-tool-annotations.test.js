@@ -114,8 +114,8 @@ async function run() {
   }
   check(hintsOf('read_page').readOnlyHint === true && hintsOf('read_page').openWorldHint === true,
     'read_page is read-only and open-world');
-  check(hintsOf('list_tabs').readOnlyHint === true && hintsOf('list_tabs').openWorldHint === false,
-    'list_tabs is read-only and not open-world');
+  check(hintsOf('list_tabs').readOnlyHint === false && hintsOf('list_tabs').openWorldHint === false,
+    'list_tabs can switch the session browser and is not open-world');
 
   console.log('\n--- annotateTools patches the instance and tolerates fakes ---');
   const plain = new McpServer({ name: 'plain', version: '1.0.0' });

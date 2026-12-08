@@ -205,7 +205,6 @@ test('the worker refuses local, delegated and MCP tasks before touching a tab or
   for (const [script, signature] of [
     [background, 'async function handleStartAutomation(request, sender, sendResponse) {'],
     [background, 'async function startAutomationLoop(sessionId) {'],
-    [background, 'async function restoreSessionsFromStorage() {'],
     [background, 'function fsbHandleDelegationCommand(request) {'],
     [dispatcher, 'async function handleStartAutomationRoute({ payload, client }) {']
   ]) {
@@ -220,8 +219,39 @@ test('the worker refuses local, delegated and MCP tasks before touching a tab or
   assert.equal(ctx.fsbHandleDelegationCommand({ type: 'something-else' }), null);
   assert.equal((await ctx.handleStartAutomationRoute({ payload: {} })).errorCode, 'capability_unavailable');
   assert.equal(await ctx.startAutomationLoop('session_1'), undefined);
-  await ctx.restoreSessionsFromStorage();
   assert.equal(storageReads, 0);
+});
+
+// Re-pinned when the restore gate moved inside restoreSessionsFromStorage. It
+// used to return before the MCP restores too, which have no other caller, so
+// every restart on Chrome dropped the trigger cap, the trigger registry's
+// reconcile and the MCP visual sessions.
+test('a worker restart reads no stored Autopilot session on Chrome but restores the MCP state', async () => {
+  const restart = async (withAdapter) => {
+    const reads = [];
+    const ran = [];
+    const ctx = context({ storage: { session: { get: async (keys) => { reads.push(keys); return {}; } } } }, 'chrome', {
+      activeSessions: new Map(),
+      conversationSessions: new Map(),
+      automationLogger: { info() {}, warn() {}, debug() {}, logServiceWorker() {} },
+      restoreConversationSessions: async () => { ran.push('conversations'); },
+      restorePersistedMcpVisualSessions: async () => { ran.push('visual-sessions'); },
+      MCPVisualSessionLifecycleUtils: { restoreVisualSessionLifecyclesFromStorage: async () => { ran.push('lifecycles'); } },
+      FsbTriggerLifecycle: { restoreTriggersFromStorage: async () => { ran.push('triggers'); } },
+      FsbTriggerManager: { loadCapFromStorage: async () => { ran.push('trigger-cap'); } }
+    });
+    if (!withAdapter) vm.runInContext('globalThis.FsbPlatform = undefined;', ctx);
+    vm.runInContext(cut(background, 'async function restoreSessionsFromStorage() {'), ctx);
+    await ctx.restoreSessionsFromStorage();
+    return { reads, ran };
+  };
+  const chrome = await restart(true);
+  assert.deepEqual(chrome.reads, [], 'no stored session is read on Chrome');
+  assert.deepEqual(chrome.ran, ['visual-sessions', 'lifecycles', 'triggers', 'trigger-cap'],
+    'the MCP visual sessions, triggers and trigger cap are restored');
+  const autopilot = await restart(false);
+  assert.deepEqual(autopilot.reads, [null], 'where the autopilot runs, stored sessions are scanned');
+  assert.deepEqual(autopilot.ran, ['conversations', 'visual-sessions', 'lifecycles', 'triggers', 'trigger-cap']);
 });
 
 test('the runtime router answers the built-in AI actions with the refusal', () => {

@@ -1797,6 +1797,7 @@
     // would still never fill.
     function sameLogin(db, site, username, denied) {
       const name = String(username || '').trim();
+      if (!name) return null;
       return viewsOfKind(db, model().KIND.LOGIN, false, denied).find((view) => {
         if (model().fieldText(view.fields, 'UserName') !== name) return false;
         return siteMatch().siteUrls(view.fields).some((url) => siteMatch().siteUrlFor(url) === site);
@@ -1854,10 +1855,17 @@
      * history. expectedModified, when given, must still be the login's
      * modified time (vault_conflict otherwise).
      */
-    async function updateLogin(id, input) {
+    async function updateLogin(id, input, fillSite) {
       const open = await requireOpen();
       const view = findView(open.db, id, model().KIND.LOGIN, true);
       if (!view) throw vaultError('credential_not_found', 'No saved login has that id');
+      // A sheet can outlive an edit to the entry or its eligibility for this
+      // site. Check again inside the same serialized operation as the save.
+      if (fillSite !== undefined) {
+        const match = siteMatch().resolveLogin(viewsOfKind(open.db, model().KIND.LOGIN, false, await deniedGroups()),
+          fillSite, { id: view.id, requireUnique: true });
+        if (!match.ok) return fail(match.code, match.message);
+      }
       checkExpected(view, input);
       const data = pick(input, LOGIN_INPUT);
       await mutate(open, (db) => {
@@ -2417,7 +2425,7 @@
       listLogins: (options) => operation(() => listLogins(options)),
       listCards: (options) => operation(() => listCards(options)),
       saveLogin: (origin, input) => operation(() => saveLogin(origin, input)),
-      updateLogin: (id, input) => operation(() => updateLogin(id, input)),
+      updateLogin: (id, input, fillSite) => operation(() => updateLogin(id, input, fillSite)),
       deleteLogin: (id) => operation(() => deleteLogin(id)),
       saveCard: (input) => operation(() => saveCard(input)),
       updateCard: (id, input) => operation(() => updateCard(id, input)),

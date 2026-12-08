@@ -248,7 +248,7 @@
     var raw = statusData && statusData.replay;
     if (!raw || typeof raw !== 'object' || typeof raw.sessionId !== 'string' || !raw.sessionId) return null;
     var allowedStatuses = { playing: true, paused: true, decision: true, completed: true, stopped: true, failed: true };
-    var allowedSpeeds = { '0.5': true, '1': true, '2': true, '4': true };
+    var allowedSpeeds = { '0.5': true, '1': true, '2': true, '4': true, '8': true };
     var durationMs = Math.max(0, Math.round(Number(raw.durationMs) || 0));
     var positionMs = Math.max(0, Math.min(durationMs, Math.round(Number(raw.positionMs) || 0)));
     var interpolationTargetMs = Math.max(

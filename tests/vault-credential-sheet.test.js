@@ -859,6 +859,37 @@ function checkFrame() {
     check(frame.posted().slice(-1)[0].type === 'cancel' && frame.el('pw').value === '', 'Cancel sends cancel and clears the fields');
   }
   {
+    const frame = start('type', { fields: [
+      { key: 'f0', role: 'identifier', label: 'Customer number' },
+      { key: 'f1', role: 'identifier', label: 'Company ID' },
+    ] });
+    function prompt(key) {
+      return frame.el(frame.el('typeField-' + key).getAttribute('aria-describedby')).querySelector('q').textContent;
+    }
+    check(prompt('f0') === 'Customer number' && prompt('f1') === 'Company ID',
+      'each identifier has its own quoted and accessible site prompt');
+  }
+  {
+    // The worker takes a PIN only as the page holds it: digits in a numeric
+    // box, and every box of a split one. Sign in used to clear a shorter PIN,
+    // which the worker then refused without a word.
+    const frame = start('type', { fields: [{ key: 'f0', role: 'pin', secret: true, numeric: true, maxLength: 4, exact: true }] });
+    frame.type('typeField-f0', '12a3');
+    check(frame.el('typeField-f0').value === '123' && frame.el('signIn').disabled,
+      'a letter in a numeric PIN is dropped, and three of four digits keep Sign in off');
+    frame.type('typeField-f0', '4');
+    check(frame.el('typeField-f0').value === '1234' && !frame.el('signIn').disabled, 'the fourth digit turns Sign in on');
+    frame.el('signIn').click();
+    const submit = frame.posted().filter((m) => m.type === 'submit');
+    check(submit.length === 1 && JSON.stringify(submit[0].fields) === '[{"key":"f0","value":"1234"}]', 'and the whole PIN is sent');
+  }
+  {
+    // A PIN box that is neither numeric nor split takes what is typed, as before.
+    const frame = start('type', { fields: [{ key: 'f0', role: 'pin', secret: true, maxLength: 8 }] });
+    frame.type('typeField-f0', 'ab1');
+    check(frame.el('typeField-f0').value === 'ab1' && !frame.el('signIn').disabled, 'a PIN of letters is kept where the page allows them');
+  }
+  {
     const frame = start('create', { pinLength: 6 });
     frame.el('notNow').click();
     check(frame.posted().slice(-1)[0].type === 'not_now', 'Not now sends not_now');

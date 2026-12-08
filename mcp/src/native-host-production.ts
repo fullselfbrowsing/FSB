@@ -818,9 +818,10 @@ async function validatedNpmCliCandidate(npmPackageRoot: string): Promise<string 
   }
 }
 
-async function resolveNpmCliPath(
+export async function resolveNpmCliPath(
   nodeRealPath: string,
   invokingPackageRoot: string,
+  platform: NodeJS.Platform = process.platform,
 ): Promise<string> {
   const nodeDirectory = dirname(nodeRealPath);
   const nodePrefix = dirname(nodeDirectory);
@@ -832,6 +833,23 @@ async function resolveNpmCliPath(
   const invokingModulesRoot = dirname(invokingPackageRoot);
   if (basename(invokingModulesRoot).toLowerCase() === 'node_modules') {
     candidates.push(join(invokingModulesRoot, 'npm'));
+  }
+  // Homebrew resolves bin/node into the Cellar, but keeps npm under the
+  // installation prefix. Derive that prefix only from a canonical formula
+  // path; never select npm from PATH or the caller's environment.
+  const formulaRoot = dirname(nodePrefix);
+  const cellarRoot = dirname(formulaRoot);
+  if (
+    platform === 'darwin'
+    && isAbsolute(nodeRealPath)
+    && resolve(nodeRealPath) === nodeRealPath
+    && basename(nodeRealPath) === 'node'
+    && basename(nodeDirectory) === 'bin'
+    && /^\d+\.\d+\.\d+(?:_\d+)?$/u.test(basename(nodePrefix))
+    && /^node(?:@[1-9]\d*)?$/u.test(basename(formulaRoot))
+    && basename(cellarRoot) === 'Cellar'
+  ) {
+    candidates.push(join(dirname(cellarRoot), 'lib', 'node_modules', 'npm'));
   }
   for (const candidate of new Set(candidates)) {
     const npmCliPath = await validatedNpmCliCandidate(candidate);
@@ -2093,16 +2111,26 @@ async function processCommandLine(
     const result = await captureProcessOutput('/bin/ps', ['-o', 'command=', '-p', String(pid)]);
     return result && result.status === 0 ? result.stdout.trim() : null;
   }
+  // Windows PowerShell writes redirected output in the console's OEM code page,
+  // which turns a profile path such as C:\Users\Jürgen into other characters.
+  // The script switches its output to UTF-8 (no BOM) first, the decoding used
+  // here.
   const result = await captureProcessOutput(
     windowsSystemExecutable(environment, 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     [
       '-NoProfile',
       '-NonInteractive',
       '-Command',
-      `(Get-CimInstance -ClassName Win32_Process -Filter 'ProcessId=${pid}').CommandLine`,
+      '[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); '
+        + `(Get-CimInstance -ClassName Win32_Process -Filter 'ProcessId=${pid}').CommandLine`,
     ],
   );
-  return result && result.status === 0 ? result.stdout.trim() : null;
+  if (!result || result.status !== 0) return null;
+  const command = result.stdout.trim();
+  // A character the decoding could not read makes the path unmatchable, so
+  // the process stays unidentified rather than being ruled out as another
+  // program's.
+  return command.includes('\uFFFD') ? null : command;
 }
 
 const HEALTH_VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u;
