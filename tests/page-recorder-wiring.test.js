@@ -316,6 +316,56 @@ test('cleanup waits for an in-flight storage write and revokes queued ticks', as
   assert.equal(alarms.size, 0, 'a delayed write cannot resurrect the alarm');
 });
 
+test('a clear limited to one agent leaves another agent\'s queued ticks current', async () => {
+  async function run(clearingAgent) {
+    const session = new Map();
+    const alarms = new Map();
+    let release;
+    let entered;
+    const paused = new Promise(resolve => { entered = resolve; });
+    const gate = new Promise(resolve => { release = resolve; });
+    const ctx = {
+      chrome: {
+        storage: { session: {
+          async get(key) { return { [key]: session.get(key) }; },
+          async set(values) { entered(); await gate; Object.entries(values).forEach(([k, v]) => session.set(k, v)); },
+          async remove(key) { session.delete(key); }
+        } },
+        alarms: {
+          async create(name, value) { alarms.set(name, value); },
+          async clear(name) { alarms.delete(name); return true; }
+        }
+      },
+      MCPVisualSessionUtils: require('../extension/utils/mcp-visual-session.js'),
+      console
+    };
+    vm.createContext(ctx);
+    vm.runInContext(read('extension/utils/mcp-visual-session-lifecycle.js'), ctx);
+    const lc = ctx.MCPVisualSessionLifecycleUtils;
+    const fields = { client: 'Codex', visualReason: 'Clicking Continue' };
+    const writing = lc.recordVisualSessionTick(5, 'B', fields);
+    await paused;
+    const queued = lc.recordVisualSessionTick(5, 'B', fields);
+    const clearing = lc.clearVisualSession(5, { skipBroadcast: true, agentId: clearingAgent });
+    release();
+    const [, second, cleared] = await Promise.all([writing, queued, clearing]);
+    return { second, cleared, session, alarms };
+  }
+
+  const foreign = await run('A');
+  assert.equal(foreign.cleared.action, 'noop', 'agent A does not own the tab');
+  assert.equal(foreign.second.ok, true, 'B\'s tick queued behind the write still lands');
+  assert.equal(foreign.second.isCurrent(), true, 'and keeps its capture permit');
+  assert.equal(foreign.session.get('mcpVisualSession:5').agentId, 'B');
+  assert.equal(foreign.alarms.size, 1);
+
+  const owner = await run('B');
+  assert.equal(owner.cleared.action, 'cleared');
+  assert.equal(owner.second.isCurrent(), false, 'the owner\'s clear revokes the permit');
+  assert.equal(owner.session.size, 0);
+  assert.equal(owner.alarms.size, 0);
+});
+
 test('the Autopilot loop notes each tool call around execution and finalizes after the last frame', () => {
   const startAt = agentLoop.indexOf("driver: 'autopilot',");
   const executeAt = agentLoop.indexOf('result = await _executeTool(call.name, call.args, actionOpenerTabId, {');
