@@ -238,6 +238,9 @@ function buildClientHarness(options = {}) {
   if (options.fsbActionIcon) {
     context.fsbActionIcon = options.fsbActionIcon;
   }
+  if (options.globals) {
+    Object.assign(context, options.globals);
+  }
   // Phase 225-01: optionally seed the in-process lifecycle bus before mcp-bridge-client.js
   // captures it. background.js installs this on globalThis in real Chrome.
   if (options.installLifecycleBus) {
@@ -249,6 +252,15 @@ function buildClientHarness(options = {}) {
         return options.delegationMappings.map((row) => ({ ...row }));
       },
     };
+  }
+
+  // background.js supplies the attachment metadata and Chrome the windows API.
+  // Without them the client sends no state frame, as every other case expects.
+  if (options.getMcpAttachmentMetadata) {
+    context.getMcpAttachmentMetadata = options.getMcpAttachmentMetadata;
+  }
+  if (options.windows) {
+    chrome.windows = options.windows;
   }
 
   const source = fs.readFileSync(path.join(__dirname, '..', 'extension', 'ws', 'mcp-bridge-client.js'), 'utf8');
@@ -569,6 +581,37 @@ async function runAutomationLifecycleBusCase() {
   delete globalThis.fsbAutomationLifecycleBus;
 }
 
+async function runRunTaskVaultSheetRefusalCase() {
+  console.log('\n--- run_task refused while FSB\'s vault sheet asks on the tab ---');
+
+  const refusal = {
+    success: false,
+    errorCode: 'vault_sheet_open',
+    error: 'FSB is asking the user something on this tab (its vault sheet); run_task waits until they answer'
+  };
+  let response = refusal;
+  const harness = buildClientHarness({ dispatchMcpMessageRoute: async () => response });
+  const client = harness.exports.mcpBridgeClient;
+  const sent = [];
+  client._send = (frame) => { sent.push(toPlainObject(frame)); };
+
+  await client._handleMessage(JSON.stringify({ id: 'mcp-run-task-sheet', type: 'mcp:start-automation', payload: { task: 'sign in' } }));
+  await flushMicrotasks();
+  const frame = sent.find((entry) => entry.id === 'mcp-run-task-sheet');
+  assertEqual(frame && frame.type, 'mcp:result', 'the refusal goes back as a result frame');
+  assertDeepEqual(frame && frame.payload, refusal,
+    'whose payload keeps errorCode vault_sheet_open (and success false), so the server gives its advice');
+  assertEqual(harness.chrome.runtime.onMessage._listeners().length, 0, 'and no automation listener is left waiting');
+
+  // Any other refusal still reaches the server as an error frame, as before.
+  response = { success: false, errorCode: 'no_active_tab', error: 'No active tab available for automation' };
+  await client._handleMessage(JSON.stringify({ id: 'mcp-run-task-no-tab', type: 'mcp:start-automation', payload: { task: 'sign in' } }));
+  await flushMicrotasks();
+  const other = sent.find((entry) => entry.id === 'mcp-run-task-no-tab');
+  assertDeepEqual(other, { id: 'mcp-run-task-no-tab', type: 'mcp:error', payload: { success: false, error: 'No active tab available for automation' } },
+    'other start-automation failures are unchanged');
+}
+
 async function runBackgroundLifecycleBroadcasterSourceCase() {
   console.log('\n--- Phase 225-01: background lifecycle broadcaster ---');
 
@@ -706,6 +749,60 @@ function runIconActivityRouteClassificationCase() {
   client._noteIconActivity('mcp:capabilities-invoke', { tab_id: 7 });
   assertEqual(activities.length, beforeCapability,
     'capability invoke skips generic activity so it cannot leave a Sweep tail');
+}
+
+async function runIconClaimsTheAgentsTabCase() {
+  console.log('\n--- toolbar icon claims the tab the call lands on ---');
+
+  const notes = [];
+  const peeks = [];
+  const ticks = [];
+  const harness = buildClientHarness({
+    fsbActionIcon: {
+      noteActivity(tabId, activity) { notes.push([tabId, activity]); }
+    },
+    globals: {
+      peekAgentTabId(agentId) {
+        peeks.push(agentId);
+        return agentId === 'agent_a' ? 42 : null;
+      },
+      MCPVisualSessionLifecycleUtils: {
+        async recordVisualSessionTick(tabId, agentId) { ticks.push([tabId, agentId]); }
+      }
+    }
+  });
+  const client = harness.exports.mcpBridgeClient;
+
+  // Hosts omit tab_id when they own one tab. The claim must still be keyed to
+  // that tab: a 'global' claim animates the toolbar icon but never reaches
+  // the status pill, which reads its tab's own motion.
+  client._noteIconActivity('mcp:execute-action', { tool: 'scroll', agentId: 'agent_a', params: {} });
+  assertDeepEqual(notes[notes.length - 1], [42, 'sweep'],
+    'a call with no tab_id claims the agent\'s own tab');
+
+  client._noteIconActivity('mcp:execute-action', { tool: 'scroll', agentId: 'agent_a', params: { tab_id: 7 } });
+  assertDeepEqual(notes[notes.length - 1], [7, 'sweep'], 'an explicit tab_id still wins');
+
+  client._noteIconActivity('mcp:execute-action', { tool: 'scroll', agentId: 'agent_b', params: {} });
+  assertDeepEqual(notes[notes.length - 1], [null, 'sweep'],
+    'an agent with no resolvable tab falls back to the global claim');
+
+  // open_tab lands on a tab nobody could peek before it existed. The tick that
+  // raises its pill claims the new tab.
+  const before = notes.length;
+  await client._recordVisualSessionTickIfPresent(77, 'agent_a', {
+    tool: 'open_tab',
+    agentId: 'agent_a',
+    params: { url: 'https://example.com' },
+    visualSession: { visualReason: 'Opening', client: 'Claude' }
+  });
+  assertDeepEqual(ticks, [[77, 'agent_a']], 'the visual-session tick still records');
+  assertDeepEqual(notes.slice(before), [[77, 'sweep']],
+    'the tick claims the tab the call landed on, not the peeked tab');
+
+  const beforeNoSidecar = notes.length;
+  await client._recordVisualSessionTickIfPresent(78, 'agent_a', { tool: 'scroll', agentId: 'agent_a' });
+  assertEqual(notes.length, beforeNoSidecar, 'no visual session, no pill, no extra claim');
 }
 
 async function runCapabilityIconLifecycleCase() {
@@ -1921,6 +2018,94 @@ async function runReconnectAlarmBackstopCase() {
   assertEqual(alarm.periodInMinutes, 1, 'the alarm repeats so one onopen clear cannot end the eviction backstop');
 }
 
+// One MCP hub can hold several browsers, and a call that names none goes to the
+// one used last. Each extension says when a window of its browser last had
+// focus, in the state frame it already sends on connect and on every keepalive.
+async function runBrowserFocusReportCase() {
+  console.log('\n--- browser focus report ---');
+
+  const attachment = {
+    extensionId: 'abcdefghijklmnopabcdefghijklmnop',
+    extensionVersion: '0.9.95',
+    installInstanceId: 'install-1',
+    normalWindowCount: 1,
+  };
+  const stateFrames = (socket) => socket.sent
+    .map((raw) => JSON.parse(raw))
+    .filter((frame) => frame.type === 'mcp:extension-state');
+  const settle = async () => {
+    for (let turn = 0; turn < 6; turn++) await flushMicrotasks();
+  };
+
+  let focused = false;
+  let failing = false;
+  const harness = buildClientHarness({
+    getMcpAttachmentMetadata: async () => ({ ...attachment }),
+    windows: {
+      async getLastFocused() {
+        if (failing) throw new Error('No window');
+        return { id: 1, focused };
+      },
+    },
+  });
+  const client = harness.exports.mcpBridgeClient;
+  client.connect();
+  await flushMicrotasks();
+  const socket = harness.sockets[0];
+  socket.open();
+  await settle();
+
+  const first = stateFrames(socket)[0];
+  assert(!!first, 'the state frame is sent when the socket opens');
+  assertEqual(first.focusedAt, null, 'a browser that has not had focus reports none');
+  assertEqual(first.extensionId, attachment.extensionId, 'the rest of the frame is unchanged');
+  assert(Object.prototype.hasOwnProperty.call(first, 'connectedAt'), 'including when it connected');
+
+  focused = true;
+  const before = Date.now();
+  const ping = harness.timers.intervals.find((timer) => timer.delay === 25000 && !timer.cleared);
+  ping.fn();
+  await settle();
+  const second = stateFrames(socket)[1];
+  assert(Number.isSafeInteger(second.focusedAt) && second.focusedAt >= before, 'a focused window is reported on the next keepalive');
+  assertEqual(
+    harness.chrome.storage.session._dump().mcpBrowserFocusedAt,
+    second.focusedAt,
+    'and kept in session storage, so a worker restart still knows it',
+  );
+
+  focused = false;
+  socket.receive({ type: 'mcp:pong', ts: Date.now() });
+  ping.fn();
+  await settle();
+  assertEqual(stateFrames(socket)[2].focusedAt, second.focusedAt, 'losing focus keeps the last time it had it');
+
+  failing = true;
+  socket.receive({ type: 'mcp:pong', ts: Date.now() });
+  ping.fn();
+  await settle();
+  assertEqual(stateFrames(socket).length, 4, 'a windows API that fails does not stop the state frame');
+  assertEqual(stateFrames(socket)[3].focusedAt, second.focusedAt, 'and the last known time stands');
+
+  const restarted = buildClientHarness({
+    session: { mcpBrowserFocusedAt: 123456 },
+    getMcpAttachmentMetadata: async () => ({ ...attachment }),
+    windows: { async getLastFocused() { return { id: 1, focused: false }; } },
+  });
+  restarted.exports.mcpBridgeClient.connect();
+  await flushMicrotasks();
+  restarted.sockets[0].open();
+  await settle();
+  assertEqual(stateFrames(restarted.sockets[0])[0].focusedAt, 123456, 'a restarted worker reports the focus time it had stored');
+
+  const bare = buildClientHarness({ getMcpAttachmentMetadata: async () => ({ ...attachment }) });
+  bare.exports.mcpBridgeClient.connect();
+  await flushMicrotasks();
+  bare.sockets[0].open();
+  await settle();
+  assertEqual(stateFrames(bare.sockets[0])[0].focusedAt, null, 'with no windows API the frame is still sent, with no focus time');
+}
+
 async function run() {
   await runBrowserFirstReconnectCase();
   await runServiceWorkerWakeCase();
@@ -1928,10 +2113,12 @@ async function run() {
   await runConnectedTransitionCase();
   await runAutomationRuntimeEventShapeCase();
   await runAutomationLifecycleBusCase();
+  await runRunTaskVaultSheetRefusalCase();
   await runBackgroundLifecycleBroadcasterSourceCase();
   await runVisualSessionRouteCase();
   await runTriggerMessageRouteCase();
   runIconActivityRouteClassificationCase();
+  await runIconClaimsTheAgentsTabCase();
   await runCapabilityIconLifecycleCase();
   runBackgroundArmingSourceCase();
   await runPairingConstructionCases();
@@ -1947,6 +2134,7 @@ async function run() {
   await runOrdinaryKeepaliveLivenessCase();
   await runStalledKeepaliveCloseCase();
   await runReconnectAlarmBackstopCase();
+  await runBrowserFocusReportCase();
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   process.exit(failed > 0 ? 1 : 0);

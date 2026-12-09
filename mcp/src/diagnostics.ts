@@ -3,6 +3,7 @@ import { isAbsolute } from 'node:path';
 import type { WebSocketBridge } from './bridge.js';
 import { WebSocketBridge as Bridge } from './bridge.js';
 import { readBridgeAuthState as readPrivateBridgeAuthState } from './bridge-auth.js';
+import { matchBrowser } from './browser-routing.js';
 import type {
   AdapterAuthState,
   AdapterDetection,
@@ -148,6 +149,7 @@ export type BridgeDiagnostics = {
   nativeHost: NativeHostDoctor;
   bridgeClient?: Record<string, unknown> | null;
   extensionAttachment: ExtensionAttachmentState | null;
+  builtInAI?: boolean;
   extensionConfig?: Record<string, unknown> | null;
   tabsSummary?: { totalTabs: number; activeTabId: number | null };
   probeNotes?: BridgeDiagnosticNote[];
@@ -786,15 +788,31 @@ function extractProbeFailure(
   return null;
 }
 
+/**
+ * The attached browser a `--browser` name means: a key from the roster, or a
+ * kind such as "chrome". A name that matches nothing is sent as written, so
+ * the hub's own refusal says it is not connected.
+ */
+function probeBrowser(bridge: DiagnosticsBridge, named: string | null | undefined): string | null {
+  if (!named) return null;
+  const roster = bridge.topology?.browsers;
+  return Array.isArray(roster) ? matchBrowser(roster, named) ?? named : named;
+}
+
 async function runBridgeProbe(
   bridge: DiagnosticsBridge,
   scope: ProbeScope,
   type: string,
   timeout: number,
+  browser: string | null = null,
 ): Promise<{ payload: Record<string, unknown> | null; note: BridgeDiagnosticNote | null }> {
   try {
+    // With several browsers attached the probe describes one of them: the
+    // named one, or the default.
     const payload = await bridge.sendAndWait(
-      { type: type as never, payload: {} },
+      browser
+        ? { type: type as never, payload: {}, browser }
+        : { type: type as never, payload: {} },
       { timeout },
     );
     return {
@@ -895,6 +913,19 @@ function getGuidanceForLayer(
   const firstConfigNote = snapshot.probeNotes?.find((note) => note.scope === 'config');
   const firstDiagnosticsNote = snapshot.probeNotes?.find((note) => note.scope === 'diagnostics');
 
+  // --browser named one that is not attached. Every probe was refused for
+  // that reason, so whatever layer the missing answers point at is not the
+  // problem.
+  if (
+    layer !== 'package'
+    && [firstConfigNote, firstDiagnosticsNote].some((note) => note?.message === 'browser_not_connected')
+  ) {
+    return {
+      why: 'The browser named with --browser is not attached.',
+      nextAction: 'Use a name from the "Browser <name>:" lines, or leave --browser out to ask the default one.',
+    };
+  }
+
   switch (layer) {
     case 'package':
       return {
@@ -980,8 +1011,8 @@ export function classifyDoctorLayer(snapshot: BridgeDiagnostics): BridgeDiagnost
   }
 
   const configProbeFailed = snapshot.probeNotes?.some((note) => note.scope === 'config') ?? false;
-  const configWasProbed = configProbeFailed || snapshot.extensionConfig !== undefined;
-  if (configWasProbed && (configProbeFailed || !hasConfiguredModel(snapshot.extensionConfig))) {
+  const modelRequired = snapshot.builtInAI !== false && snapshot.extensionConfig !== undefined;
+  if (configProbeFailed || (modelRequired && !hasConfiguredModel(snapshot.extensionConfig))) {
     return 'config';
   }
 
@@ -1039,6 +1070,8 @@ export async function collectBridgeDiagnostics(options: {
   waitForExtensionMs?: number;
   includeConfig?: boolean;
   includeTabs?: boolean;
+  // Which attached browser the extension probes ask. Default: the default one.
+  browser?: string | null;
 } = {}, dependencies: BridgeDiagnosticsDependencies = {}): Promise<BridgeDiagnostics> {
   const dependencyRecord = ownDataRecord(dependencies);
   const bridgeFactory = typeof dependencyRecord?.bridgeFactory === 'function'
@@ -1104,14 +1137,15 @@ export async function collectBridgeDiagnostics(options: {
     diagnostics = withTopology(diagnostics, bridge.topology);
 
     if (bridge.isConnected && options.includeConfig) {
-      const { payload, note } = await runBridgeProbe(bridge, 'config', 'mcp:get-config', 5_000);
+      const { payload, note } = await runBridgeProbe(bridge, 'config', 'mcp:get-config', 5_000, probeBrowser(bridge, options.browser));
       if (note) notes.push(note);
       diagnostics.extensionConfig = normalizeConfig(payload?.config ?? payload);
     }
 
     if (bridge.isConnected) {
-      const { payload, note } = await runBridgeProbe(bridge, 'diagnostics', 'mcp:get-diagnostics', 5_000);
+      const { payload, note } = await runBridgeProbe(bridge, 'diagnostics', 'mcp:get-diagnostics', 5_000, probeBrowser(bridge, options.browser));
       if (note) notes.push(note);
+      if (typeof payload?.builtInAI === 'boolean') diagnostics.builtInAI = payload.builtInAI;
       diagnostics.activeTab = normalizeActiveTab(payload?.activeTab);
       diagnostics.contentScript = normalizeContentScript(payload?.contentScript);
       diagnostics.bridgeClient = toRecord(payload?.bridgeClient);
@@ -1163,6 +1197,7 @@ export async function watchBridgeDiagnostics(options: {
   waitForExtensionMs?: number;
   includeConfig?: boolean;
   includeTabs?: boolean;
+  browser?: string | null;
   onUpdate: (diagnostics: BridgeDiagnostics) => void | Promise<void>;
 }, dependencies: BridgeDiagnosticsDependencies = {}): Promise<void> {
   const intervalMs = Math.max(250, options.intervalMs ?? 1000);
@@ -1181,6 +1216,7 @@ export async function watchBridgeDiagnostics(options: {
         waitForExtensionMs: options.waitForExtensionMs,
         includeConfig: options.includeConfig,
         includeTabs: options.includeTabs,
+        browser: options.browser,
       }, dependencies);
       await options.onUpdate(diagnostics);
       if (stopped) break;

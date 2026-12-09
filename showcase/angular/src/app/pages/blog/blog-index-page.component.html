@@ -1,0 +1,69 @@
+<main class="bix-page">
+  <div class="bix-wrap">
+    <header class="bix-header">
+      <h1 i18n="@@shell.footer.col.blog.title">Blog</h1>
+      <p class="bix-intro" i18n="@@blog.index.intro">Browser automation guides, independent research, and notes on how <span [attr.translate]="'no'">FSB</span> works.</p>
+    </header>
+    <ul class="bix-list">
+      @for (view of cards; track view.path) {
+        <li>
+          <a class="bix-card bix-editorial" [routerLink]="view.path">
+            <div class="bix-copy">
+              <p class="bix-meta">
+                <span class="bix-kicker">{{ view.kicker }}</span>
+                <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
+                <span class="mono" i18n="@@blog.grok.readTime">{{ view.readMinutes }} min read</span>
+              </p>
+              <h2>{{ view.title }}</h2>
+              <p class="bix-dek">{{ view.dek }}</p>
+              <span class="bix-read"><span i18n="@@blog.index.readPost">Read the post</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+            </div>
+            <div class="bix-editorial-icon" aria-hidden="true">
+              <i [class]="view.icon"></i>
+            </div>
+          </a>
+        </li>
+      }
+      <li>
+        <a class="bix-card" routerLink="/blog/grok-bot-benchmark">
+          <div class="bix-copy">
+            <p class="bix-lockup" aria-hidden="true">
+              <app-brand-mark [brand]="'fsb'" />
+              <i class="fa-solid fa-xmark bix-lockup-x"></i>
+              <app-brand-mark [brand]="'grok-bot'" />
+              <span class="bix-lockup-name" [attr.translate]="'no'">{{ grokName }}</span>
+            </p>
+            <p class="bix-meta">
+              <span class="bix-kicker" i18n="@@blog.grok.kicker">Benchmark</span>
+              <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
+              <span class="mono" i18n="@@blog.grok.readTime">{{ view.readMinutes }} min read</span>
+            </p>
+            <h2 i18n="@@blog.grok.title"><span [attr.translate]="'no'">Grok Bot</span> benchmarked <span [attr.translate]="'no'">FSB</span> against its own browser</h2>
+            <p class="bix-dek" i18n="@@blog.grok.dek"><span [attr.translate]="'no'">Grok Bot</span> can browse two ways: through <span [attr.translate]="'no'">FSB</span>, or with its own screenshot, mouse, and keyboard browser. It ran both on the same {{ view.tasksLabel }} tasks, {{ view.trialsLabel }} times each, and published a summary with overall results, category results, selected task results, and caveats.</p>
+            <span class="bix-read"><span i18n="@@blog.index.readPost">Read the post</span><i class="fa-solid fa-arrow-right" aria-hidden="true"></i></span>
+          </div>
+          <div class="bix-thumb" aria-hidden="true">
+            @for (metric of view.thumb; track metric.id) {
+              <div class="bix-metric">
+                @switch (metric.id) {
+                  @case ('completed') { <p class="bix-metric-label" i18n="@@blog.grok.stat.completed">Successful runs</p> }
+                  @case ('time') { <p class="bix-metric-label" i18n="@@blog.grok.stat.meanTime">Mean time per run</p> }
+                }
+                <div class="bix-bar-row bix-bar-fsb">
+                  <span class="bix-arm"><app-brand-mark [brand]="'fsb'" /></span>
+                  <span class="bix-track"><span class="bix-bar" [style.--bix-w]="metric.fsbWidth"></span></span>
+                  <span class="bix-val mono">{{ metric.fsbValue }}</span>
+                </div>
+                <div class="bix-bar-row bix-bar-native">
+                  <span class="bix-arm"><app-brand-mark [brand]="'grok-bot'" /><span i18n="@@blog.grok.arm.native">Native</span></span>
+                  <span class="bix-track"><span class="bix-bar" [style.--bix-w]="metric.nativeWidth"></span></span>
+                  <span class="bix-val mono">{{ metric.nativeValue }}</span>
+                </div>
+              </div>
+            }
+          </div>
+        </a>
+      </li>
+    </ul>
+  </div>
+</main>

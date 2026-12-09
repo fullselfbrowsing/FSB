@@ -3,7 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { FSB_MCP_VERSION, FSB_SERVER_NAME } from './version.js';
 
 const serverIcon = {
-  src: `data:image/png;base64,${readFileSync(new URL('../assets/fsb_logo_dark.png', import.meta.url)).toString('base64')}`,
+  src: `data:image/png;base64,${readFileSync(new URL('../assets/fsb-mcp-icon.png', import.meta.url)).toString('base64')}`,
   mimeType: 'image/png',
 };
 

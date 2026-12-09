@@ -1,27 +1,26 @@
 #!/usr/bin/env node
 
-// Copies plugins/claude into a checkout of the public plugin repository
-// (fullselfbrowsing/fsb-claude-plugin), whose root is what the Claude plugin
-// directory validates. The monorepo cannot be submitted directly: its root
+// Copies plugins/claude, with the shared skill from skills/fsb, into a checkout
+// of the public plugin repository (fullselfbrowsing/fsb-claude-plugin), whose
+// root is what the Claude plugin directory validates. The monorepo cannot be submitted directly: its root
 // .gitattributes uses an LFS filter and the repository is near the directory's
 // size limits.
 //
 // Usage: node scripts/export-claude-plugin.mjs <checkout-dir> [--force]
 //
 // <checkout-dir> must be a git checkout whose origin is the plugin repository.
-// Everything in it except .git is replaced with the plugin folder. --force
+// Everything in it except .git is replaced with the assembled plugin. --force
 // skips the origin check (for a scratch repository), never the path checks.
 
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { collectClaudePluginErrors } from './claude-plugin-checks.mjs';
+import { assembleClaudePlugin, collectClaudePluginErrors } from './claude-plugin-checks.mjs';
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const pluginRoot = join(repositoryRoot, 'plugins', 'claude');
 const PLUGIN_REPOSITORY = /(?:^|[/:])fullselfbrowsing\/fsb-claude-plugin(?:\.git)?$/u;
 
 function fail(message) {
@@ -60,14 +59,22 @@ if (!force) {
 }
 
 const mcpVersion = JSON.parse(readFileSync(join(repositoryRoot, 'mcp', 'package.json'), 'utf8')).version;
-const errors = collectClaudePluginErrors(pluginRoot, { mcpVersion });
-if (errors.length > 0) fail(`plugins/claude fails its checks:\n- ${errors.join('\n- ')}`);
+// Check a scratch assembly before touching the checkout.
+const staging = mkdtempSync(join(tmpdir(), 'fsb-claude-plugin-'));
+let errors;
+try {
+  assembleClaudePlugin(repositoryRoot, staging);
+  errors = collectClaudePluginErrors(staging, { mcpVersion });
+} finally {
+  rmSync(staging, { recursive: true, force: true });
+}
+if (errors.length > 0) fail(`the assembled plugin fails its checks:\n- ${errors.join('\n- ')}`);
 
 for (const name of readdirSync(realTarget)) {
   if (name === '.git') continue;
   rmSync(join(realTarget, name), { recursive: true, force: true });
 }
-cpSync(pluginRoot, realTarget, { recursive: true });
+assembleClaudePlugin(repositoryRoot, realTarget);
 
 const exported = collectClaudePluginErrors(realTarget, { mcpVersion });
 if (exported.length > 0) fail(`exported copy fails its checks:\n- ${exported.join('\n- ')}`);

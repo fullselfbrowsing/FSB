@@ -3,6 +3,10 @@
  */
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+// The public client list covers the whole raw-event retention window.
+const POPULAR_MCP_WINDOW_MS = 7 * ONE_DAY_MS;
+// Ingest accepts ts_minute up to 5 minutes ahead of the server clock.
+const TS_FUTURE_TOLERANCE_MS = 5 * 60 * 1000;
 
 function utcDayStartMs(ms) {
   const d = new Date(ms);
@@ -20,40 +24,6 @@ class Queries {
   }
 
   _prepareStatements() {
-    // Hash keys
-    this.insertHashKey = this.db.prepare(
-      'INSERT INTO hash_keys (hash_key) VALUES (?)'
-    );
-    this.getHashKey = this.db.prepare(
-      'SELECT * FROM hash_keys WHERE hash_key = ?'
-    );
-    this.updateLastSeen = this.db.prepare(
-      "UPDATE hash_keys SET last_seen_at = datetime('now') WHERE hash_key = ?"
-    );
-
-    // Pairing tokens
-    this.insertPairingToken = this.db.prepare(
-      'INSERT INTO pairing_tokens (token, hash_key, expires_at) VALUES (?, ?, ?)'
-    );
-    this.selectPairingToken = this.db.prepare(
-      'SELECT * FROM pairing_tokens WHERE token = ?'
-    );
-    this.markTokenUsed = this.db.prepare(
-      'UPDATE pairing_tokens SET used = 1, session_token = ?, session_expires_at = ? WHERE token = ?'
-    );
-    this.invalidateTokensByHashKey = this.db.prepare(
-      'UPDATE pairing_tokens SET used = 1 WHERE hash_key = ? AND used = 0'
-    );
-    this.selectSessionByToken = this.db.prepare(
-      'SELECT * FROM pairing_tokens WHERE session_token = ? AND used = 1'
-    );
-    this.cleanExpiredTokens = this.db.prepare(
-      "DELETE FROM pairing_tokens WHERE expires_at < datetime('now') AND used = 0"
-    );
-    this.deleteSessionByToken = this.db.prepare(
-      'DELETE FROM pairing_tokens WHERE session_token = ?'
-    );
-
     // -----------------------------------------------------------------------
     // Phase 273 / INGEST-07/08/11/12 -- anonymous telemetry pipeline statements.
     // Additive; existing statements untouched. Uses INSERT OR IGNORE on event_id
@@ -257,14 +227,19 @@ class Queries {
         SUM(has_trusted_active) AS trusted_active_installs
       FROM attributed
     `);
+    // Installs per MCP client. 'unknown' is not a client: presence heartbeats
+    // carry it, and so does every MCP call the extension records before it
+    // learns which client sent it (agent:register, page reads before the first
+    // action). Those installs almost always report their real client too, so
+    // counting 'unknown' would list the same installs twice. The condition
+    // matches idx_telemetry_events_labeled_ts, which holds only labelled rows.
     this.selectPopularMcpForDayRange = this.db.prepare(`
       SELECT mcp_client, COUNT(DISTINCT install_uuid) AS uniq
       FROM telemetry_events
       WHERE ts_minute >= ? AND ts_minute < ?
-        -- exclude presence heartbeats from popularity ranking (see RCA 260530-19i)
-        AND NOT (tokens_in = 0 AND tokens_out = 0 AND mcp_client = 'unknown')
+        AND mcp_client <> 'unknown'
       GROUP BY mcp_client
-      ORDER BY uniq DESC
+      ORDER BY uniq DESC, mcp_client ASC
     `);
     // Quick task 260630-hct -- region popularity for the daily rollup, mirroring
     // selectPopularMcpForDayRange exactly (GROUP BY region). uniq is
@@ -463,48 +438,6 @@ class Queries {
     );
   }
 
-  // Hash key operations
-  createHashKey(hashKey) {
-    return this.insertHashKey.run(hashKey);
-  }
-
-  validateHashKey(hashKey) {
-    const row = this.getHashKey.get(hashKey);
-    if (row) {
-      this.updateLastSeen.run(hashKey);
-    }
-    return row || null;
-  }
-
-  // Pairing token operations
-  createPairingToken(token, hashKey, expiresAt) {
-    return this.insertPairingToken.run(token, hashKey, expiresAt);
-  }
-
-  getPairingToken(token) {
-    return this.selectPairingToken.get(token) || null;
-  }
-
-  consumePairingToken(token, sessionToken, sessionExpiresAt) {
-    return this.markTokenUsed.run(sessionToken, sessionExpiresAt, token);
-  }
-
-  invalidatePairingTokens(hashKey) {
-    return this.invalidateTokensByHashKey.run(hashKey);
-  }
-
-  getSessionByToken(sessionToken) {
-    return this.selectSessionByToken.get(sessionToken) || null;
-  }
-
-  cleanExpiredPairingTokens() {
-    return this.cleanExpiredTokens.run();
-  }
-
-  revokeSession(sessionToken) {
-    return this.deleteSessionByToken.run(sessionToken);
-  }
-
   // -----------------------------------------------------------------------
   // Phase 273 / INGEST-07/08/11/12 -- anonymous telemetry pipeline helpers.
   // Each method is a small wrapper around the prepared statement; business
@@ -605,6 +538,12 @@ class Queries {
       active_history_since:  activeHistoryStart,
       tokens_total_lifetime: this.aggregateTokensLifetime.get()?.n || 0,
       tokens_24h:            this.aggregateTokens24h.get(snapshotMs - ONE_DAY_MS, snapshotMs)?.n || 0,
+      // Rolling 7 days of raw events, not one UTC day: a client used yesterday
+      // but not yet today still belongs on the list.
+      popular_mcp_7d:        this.selectPopularMcpForDayRange.all(
+        snapshotMs - POPULAR_MCP_WINDOW_MS,
+        snapshotMs + TS_FUTURE_TOLERANCE_MS + 1
+      ),
       latest_global:         this.selectLatestGlobalAggregate.get(todayKey) || {
         day_utc: null,
         updated_at: 0,

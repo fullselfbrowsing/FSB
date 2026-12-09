@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import WebSocket from 'ws';
@@ -8,6 +8,9 @@ import type {
   BridgeCapability,
   BridgeOptions,
   BridgeTopologyState,
+  BrowserKind,
+  BrowserRefusal,
+  BrowserRosterEntry,
   ExtensionAttachmentState,
   ExtEvent,
   ExtRequest,
@@ -15,6 +18,7 @@ import type {
   ExtRequestHandler,
   MCPMessage,
   MCPResponse,
+  RelayExtRoute,
   RelayHello,
   RelayState,
   RelayWelcome,
@@ -27,12 +31,114 @@ import {
   readBridgeAuthState,
 } from './bridge-auth.js';
 import { logBridgeEvent } from './bridge-events.js';
+import { probeDaemonHealth } from './daemon-health.js';
 import { makeExtError, parseExtFrame } from './ext-protocol.js';
+import { NATIVE_HOST_HEALTH_TIMEOUT_MS } from './native-host/constants.js';
+import { FSB_MCP_VERSION } from './version.js';
+import {
+  BROWSER_KEY_PATTERN,
+  browserKeyCandidates,
+  compactInstallId,
+  isBrowserKind,
+  pickDefaultBrowser,
+} from './browser-routing.js';
 
 interface PendingRequest {
   resolve: (value: MCPResponse) => void;
   reject: (reason: Error) => void;
   timeout: ReturnType<typeof setTimeout>;
+  // Hub mode: the browser this request went to. Only that browser may answer
+  // it, and only that browser going away fails it. Null in relay mode.
+  browser: string | null;
+  // Relay requests use the hub's roster to learn that their target went away.
+  relayBrowser?: string | null;
+}
+
+/**
+ * One attached browser: one extension in one profile. The hub keeps a slot per
+ * install, and everything that describes "the extension" lives here, so one
+ * browser's heartbeat, reaper or disconnect can never touch another's.
+ */
+interface ExtensionSlot {
+  key: string;
+  kind: BrowserKind;
+  origin: string;
+  // Which install this is: see _identityOf. Two sockets with one identity are
+  // the same extension in the same profile, and only they contest a slot.
+  identity: string;
+  socket: WsWebSocket;
+  livenessTimer: ReturnType<typeof setInterval> | null;
+  lastHeartbeatAt: number | null;
+  heartbeatCount: number;
+  closeCause: string | null;
+  attachment: ExtensionAttachmentState | null;
+  focusedAt: number | null;
+  lastBrowserStateAt: number;
+  connectedAt: number;
+  since: number;
+}
+
+/**
+ * An extension socket the hub has accepted but cannot name yet. Two profiles
+ * of one extension connect with the same Origin, so which install a socket is
+ * arrives in its first state frame. Until then it is not a browser: nothing is
+ * routed to it and no roster lists it.
+ */
+interface PendingExtension {
+  origin: string;
+  timer: ReturnType<typeof setTimeout> | null;
+}
+
+/** What an extension says about itself in a state frame, once checked. */
+interface ExtensionStateReport {
+  attachment: ExtensionAttachmentState;
+  focusedAt: unknown;
+}
+
+/** Where a forwarded request came from, and which browser holds it. */
+interface MessageRoute {
+  origin: string; // a relay's instanceId, or 'local'
+  browser: string;
+}
+
+export interface BrowserNotConnectedError extends Error {
+  code: 'BROWSER_NOT_CONNECTED';
+  browser: string | null;
+  connectedBrowsers: string[];
+}
+
+// A relay that names no browser predates the roster. It keeps the browser the
+// hub first gave it for this long after that browser goes away, so a worker
+// restart cannot move an old client to another browser in the middle of a task.
+const LEGACY_RELAY_BINDING_GRACE_MS = 60_000;
+// Every extension since 0.9.92 sends its state frame as soon as its socket
+// opens. Measured against Chromium 156 that is 76-134 ms after the upgrade on
+// a cold start, and 327 ms with every core busy. A socket that has said
+// nothing by now is an older build, and is attached under the name its
+// extension id gives it. The wait is generous because being wrong is costly
+// (a current build attached under the wrong name until it reconnects) and
+// being slow is not: only those older builds ever wait it out.
+const EXTENSION_IDENTIFY_TIMEOUT_MS = 4_000;
+// A browser that comes back this soon after going away is the one that was
+// here before (a worker restart, an extension reload), and keeps its place in
+// the order the default is chosen by.
+const BROWSER_SENIORITY_GRACE_MS = 60_000;
+const MAX_BROWSER_SLOTS = 16;
+const MAX_BROWSER_REFUSALS = 8;
+const MAX_REMEMBERED_IDENTITIES = 256;
+const MAX_RELAY_EXT_ROUTES = 64;
+const BROWSER_STATE_MIN_INTERVAL_MS = 100;
+const MAX_REFUSAL_REASON_LENGTH = 64;
+// A browser that is turned away tries again on its own backoff, never more
+// than 30 s apart, and each try is turned away and noted afresh. One that has
+// not tried for this long has stopped: its browser was closed, or FSB was
+// disabled there, which is what the refusal told the user to do.
+const BROWSER_REFUSAL_TTL_MS = 120_000;
+const PIN_REFUSAL = 'extension_origin_pin_mismatch';
+const SAFARI_EXTENSION_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*(?: \([A-Za-z0-9]+\))?$/;
+
+function browserKindOf(origin: string): BrowserKind {
+  return origin.startsWith('safari-web-extension://') ? 'safari' : 'chrome';
 }
 
 interface AcceptedSocketMetadata {
@@ -40,11 +146,16 @@ interface AcceptedSocketMetadata {
   extAuthorized: boolean;
   sessionId: string | null;
   unauthorizedSent: boolean;
+  // The browser this socket was attached as. Kept after the socket is
+  // replaced, so its late answers are still known to come from that browser.
+  browserKey?: string | null;
 }
 
 interface ActiveExtRequest {
   id: string;
   originSocket: WsWebSocket;
+  // The browser the request came from. Null from a socket not yet attached.
+  browser: string | null;
   target: 'local' | 'relay';
   relayId?: string;
   settled: boolean;
@@ -53,7 +164,115 @@ interface ActiveExtRequest {
 
 interface ActiveRelayedExtRequest {
   hubSocket: WebSocket;
+  browser: string | null;
   abortController: AbortController;
+}
+
+/**
+ * Which process should own the hub port when the long-lived local service is
+ * running.
+ *
+ * That service (`fsb-mcp-server serve`, which the browser starts through the
+ * native host and which listens on 7226) outlives the MCP clients that come
+ * and go, so the extension's requests are best answered there. A stdio server
+ * therefore gives way to it: it joins as a relay instead of binding the hub
+ * port while the service is up, and when it does hold the port it hands it
+ * over once the service asks and nothing is in flight.
+ */
+export interface DaemonHandoffOptions {
+  /**
+   * Port of the service's loopback /health endpoint. Set it on a bridge that
+   * should give way to the service. Left unset, the bridge competes for the
+   * hub port as it always has and refuses every takeover request.
+   */
+  daemonHealthPort?: number | null;
+  /**
+   * This bridge belongs to the service itself. It takes the port without
+   * promotion jitter, and once claimHub() has been called it asks any hub it
+   * relays through to hand the port over.
+   */
+  daemon?: boolean;
+  /** How long a /health check may take before the service counts as down. */
+  daemonProbeTimeoutMs?: number;
+  /** How often a hub that has agreed to hand over re-checks whether it is idle. */
+  hubHandoffPollMs?: number;
+  /** How long a hub waits for the service to bind after releasing the port. */
+  hubHandoffTimeoutMs?: number;
+  /**
+   * How long a hub that has released the port keeps draining what it still
+   * carries before it hands everyone over regardless.
+   */
+  hubHandoffDrainMs?: number;
+  /** First wait before the service asks a hub again after a passing refusal. */
+  hubClaimRetryMs?: number;
+}
+
+export type WebSocketBridgeOptions = BridgeOptions & DaemonHandoffOptions;
+
+/**
+ * Hub-side progress of a handover to the service.
+ *   verifying -- the request's proof matched; checking that it really came
+ *                from the process serving the service's /health.
+ *   waiting   -- agreed; waiting for this hub to be idle.
+ *   released  -- the listening socket is closed and the service was told to
+ *                bind. Every accepted socket is still open and served here.
+ *   draining  -- the service holds the port; waiting to be idle once more
+ *                before closing the sockets so everyone moves across.
+ */
+interface HubHandoff {
+  successorId: string;
+  socket: WsWebSocket;
+  phase: 'verifying' | 'waiting' | 'released' | 'draining';
+  timer: ReturnType<typeof setTimeout> | null;
+  /** Set on entering `draining`: past it the hub hands over regardless. */
+  drainDeadline: number | null;
+}
+
+// Relays are not authenticated -- relay:hello carries only an instance id --
+// so a takeover request proves its sender can read the bridge pairing secret
+// in ~/.fsb/bridge-auth.json (owner-only, the same file the extension's
+// pairing code comes from). The proof is an HMAC over the hub's and the
+// relay's instance ids and a fresh nonce, keyed with that secret, so it cannot
+// be replayed against another hub or on behalf of another relay. The hub also
+// confirms the requester is the relay the service's own /health reports.
+const HUB_HANDOFF_PROOF_CONTEXT = 'fsb-relay-yield-to-daemon-v1';
+const HUB_HANDOFF_NONCE_PATTERN = /^[A-Za-z0-9_-]{22}$/;
+const HUB_HANDOFF_PROOF_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+const DEFAULT_HUB_HANDOFF_POLL_MS = 100;
+const DEFAULT_HUB_HANDOFF_TIMEOUT_MS = 5_000;
+// While draining, the service already holds the port but has no extension, so
+// every call to it fails until the drain ends. Cut a long one short.
+const DEFAULT_HUB_HANDOFF_DRAIN_MS = 30_000;
+// The service asks again after a refusal that may pass, backing off to the cap.
+const DEFAULT_HUB_CLAIM_RETRY_MS = 5_000;
+const HUB_CLAIM_RETRY_MAX_MS = 5 * 60_000;
+// Refusals worth asking again after; the others will not change.
+const TRANSIENT_HUB_REFUSALS = new Set([
+  'daemon_unconfirmed',
+  'proof_mismatch',
+  'pairing_unavailable',
+  'handoff_in_progress',
+  'bind_timeout',
+  'bind_failed',
+]);
+// A relay that was told which process takes over reconnects this soon; the
+// new hub is already listening by the time the old one closes its sockets.
+const HUB_HANDOFF_RECONNECT_MS = 50;
+// How many promotions in a row may be skipped because the service looks up
+// without any hub being reachable. Past that the bridge binds the port itself,
+// so a service that is up but not taking the port cannot leave nobody as hub.
+const DAEMON_DEFERRAL_LIMIT = 3;
+const DAEMON_DEFERRAL_RECONNECT_MS = 250;
+
+function hubHandoffProof(
+  sessionSecret: string,
+  hubInstanceId: string,
+  relayInstanceId: string,
+  nonce: string,
+): string {
+  return createHmac('sha256', Buffer.from(sessionSecret, 'base64url'))
+    .update(`${HUB_HANDOFF_PROOF_CONTEXT}\n${hubInstanceId}\n${relayInstanceId}\n${nonce}`)
+    .digest('base64url');
 }
 
 // The three error messages this file's disconnect paths reject in-flight
@@ -102,6 +321,85 @@ export function bridgeDisconnectReason(err: unknown): string | null {
     : null;
 }
 
+const MAX_ROSTER_ENTRIES = MAX_BROWSER_SLOTS;
+
+/** The extension id a Chromium Origin names. Safari's Origin carries a random UUID instead. */
+function extensionIdOfOrigin(origin: string): string | null {
+  const prefix = 'chrome-extension://';
+  return origin.startsWith(prefix) ? origin.slice(prefix.length) : null;
+}
+
+function boundedString(value: unknown, max: number): string | null {
+  return typeof value === 'string' && value.length > 0 && value.length <= max ? value : null;
+}
+
+function nonNegativeInteger(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+
+/** A hub's roster as a relay may trust it: null unless it is a list, bad entries dropped. */
+function parseRoster(value: unknown): BrowserRosterEntry[] | null {
+  if (!Array.isArray(value)) return null;
+  const roster: BrowserRosterEntry[] = [];
+  for (const raw of value.slice(0, MAX_ROSTER_ENTRIES)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const entry = raw as Record<string, unknown>;
+    const connectedAt = nonNegativeInteger(entry.connectedAt);
+    if (
+      typeof entry.key !== 'string' || !BROWSER_KEY_PATTERN.test(entry.key)
+      || !isBrowserKind(entry.kind)
+      || connectedAt === null
+      || roster.some((known) => known.key === entry.key)
+    ) continue;
+    const since = nonNegativeInteger(entry.since);
+    roster.push({
+      key: entry.key,
+      kind: entry.kind,
+      extensionId: boundedString(entry.extensionId, 128),
+      extensionVersion: boundedString(entry.extensionVersion, 64),
+      installInstanceId: boundedString(entry.installInstanceId, 128),
+      windows: nonNegativeInteger(entry.windows),
+      authorized: entry.authorized === true,
+      focusedAt: nonNegativeInteger(entry.focusedAt),
+      connectedAt,
+      ...(since === null ? {} : { since }),
+    });
+  }
+  return roster;
+}
+
+function parseRefusals(value: unknown): BrowserRefusal[] {
+  if (!Array.isArray(value)) return [];
+  const refusals: BrowserRefusal[] = [];
+  for (const raw of value.slice(0, MAX_ROSTER_ENTRIES)) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const entry = raw as Record<string, unknown>;
+    const at = nonNegativeInteger(entry.at);
+    if (
+      !isBrowserKind(entry.kind)
+      || typeof entry.reason !== 'string'
+      || !BRIDGE_DISCONNECT_REASON_PATTERN.test(entry.reason)
+      || at === null
+    ) continue;
+    refusals.push({
+      kind: entry.kind,
+      reason: entry.reason,
+      at,
+      extensionId: boundedString(entry.extensionId, 128),
+    });
+  }
+  return refusals;
+}
+
+/**
+ * Whether a refusal still describes a browser that is trying to attach. One
+ * for the pin is not aged: it lasts as long as the pin does, because that
+ * browser is turned away again whenever it comes back.
+ */
+function isRefusalCurrent(refusal: BrowserRefusal, now: number, ttlMs: number): boolean {
+  return refusal.reason === PIN_REFUSAL || now - refusal.at <= ttlMs;
+}
+
 export class WebSocketBridge {
   // Identity
   private instanceId: string;
@@ -114,6 +412,9 @@ export class WebSocketBridge {
   private extensionHeartbeatTimeoutMs: number;
   private promotionJitterMs: number;
   private maxReconnectDelayMs: number;
+  private legacyRelayBindingGraceMs: number;
+  private extensionIdentifyTimeoutMs: number;
+  private browserRefusalTtlMs: number;
   private allowedBrowserOrigins: string[];
   private capabilities: Set<BridgeCapability>;
   private handleExtRequest: ExtRequestHandler | null;
@@ -121,18 +422,33 @@ export class WebSocketBridge {
   // Hub mode state
   private wss: WebSocketServer | null = null;
   private httpServer: Server | null = null;
-  private extensionClient: WsWebSocket | null = null;
+  private slots = new Map<string, ExtensionSlot>(); // browser key -> its slot
+  private pendingExtensions = new Map<WsWebSocket, PendingExtension>(); // accepted, not yet named
+  // Which key each install was given. Kept for the life of the process so a
+  // key is never handed to a second install while sessions may still hold it.
+  private identityKeys = new Map<string, string>(); // identity -> key
+  private keyIdentities = new Map<string, string>(); // key -> identity
+  private firstAttachedAt = new Map<string, number>(); // browser key -> when it was first attached
   private relayClients = new Map<string, WsWebSocket>();
   private relayCapabilities = new Map<string, Set<BridgeCapability>>();
   private activeExtRequests = new Map<string, ActiveExtRequest>();
-  private messageOrigin = new Map<string, string>(); // msgId -> instanceId | "local"
+  private messageOrigin = new Map<string, MessageRoute>(); // msgId -> who asked, and which browser holds it
+  // Messages still unanswered when a browser's socket was replaced by a new
+  // socket from the same install: relay ones (msgId -> relay instanceId) and
+  // this process's own (msgId), settled once the old socket closes.
+  private routesOnReplacedSocket = new WeakMap<WsWebSocket, { relayRoutes: Map<string, string>; localIds: Set<string> }>();
   private handshakeTimers = new Map<WsWebSocket, ReturnType<typeof setTimeout>>();
   private acceptedSocketMetadata = new WeakMap<WsWebSocket, AcceptedSocketMetadata>();
-  private extensionLivenessTimer: ReturnType<typeof setInterval> | null = null;
+  private legacyRelayBrowsers = new Map<string, string>(); // relay instanceId -> the browser it was given
+  private legacyBindingTimers = new Set<ReturnType<typeof setTimeout>>();
+  private slotGoneAt = new Map<string, number>(); // browser key -> when its slot last closed
+  private browserRefusals = new Map<string, BrowserRefusal>(); // Origin -> why it was turned away
+  private lastFocusedAt = new Map<string, number>(); // browser key -> last reported focus, kept across a reconnect
 
   // Relay mode state
   private hubConnection: WebSocket | null = null;
   private relayActiveExtRequests = new Map<string, ActiveRelayedExtRequest>();
+  private relayExtRoutes = new Map<string, string>(); // ext request id -> the browser the hub said it came from
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectDelay = 0;
   private intentionalClose = false;
@@ -147,13 +463,39 @@ export class WebSocketBridge {
   private activeHubInstanceId: string | null = null;
   private relayExtensionConnected = false;
   private relayCount = 0;
-  private lastExtensionHeartbeatAt: number | null = null;
-  private extensionHeartbeatCount = 0;
-  private extensionCloseCause: string | null = null;
   private lastDisconnectReason: string | null = null;
-  private extensionAttachment: ExtensionAttachmentState | null = null;
+  // Relay mode: what the hub last reported. The roster is null until a hub
+  // sends one, and stays null against a hub that predates it.
+  private relayLastExtensionHeartbeatAt: number | null = null;
+  private relayExtensionAttachment: ExtensionAttachmentState | null = null;
+  private relayBrowsers: BrowserRosterEntry[] | null = null;
+  private relayRefusedBrowsers: BrowserRefusal[] = [];
+  private relayHubVersion: string | null = null;
 
-  constructor(options: BridgeOptions = {}) {
+  // Handing the hub port to the long-lived local service
+  private daemonHealthPort: number | null;
+  private isDaemon: boolean;
+  private daemonProbeTimeoutMs: number;
+  private hubHandoffPollMs: number;
+  private hubHandoffTimeoutMs: number;
+  private hubHandoffDrainMs: number;
+  private hubClaimRetryMs: number;
+  private hubClaimRetryDelayMs: number;
+  private hubClaimRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private hubHandoff: HubHandoff | null = null;
+  private hubClaimed = false;
+  private takeoverInFlight = false;
+  private daemonDeferrals = 0;
+  // The hub socket that announced it is handing over to another relay; when
+  // it closes this relay reconnects instead of competing for the port.
+  private handoffNoticeSocket: WebSocket | null = null;
+  // After this process took the hub over, its old relay socket stays open
+  // only to finish what was already sent through it.
+  private retiredHubConnection: WebSocket | null = null;
+  private retiredHubSockets = new WeakSet<WebSocket>();
+  private retiredRequestIds = new Set<string>();
+
+  constructor(options: WebSocketBridgeOptions = {}) {
     this.port = options.port ?? 7225;
     this.host = options.host ?? '127.0.0.1';
     if (!WebSocketBridge.isLoopbackBindHost(this.host)) {
@@ -171,7 +513,21 @@ export class WebSocketBridge {
     this.extensionHeartbeatTimeoutMs = options.extensionHeartbeatTimeoutMs ?? 90_000;
     this.promotionJitterMs = options.promotionJitterMs ?? 500;
     this.maxReconnectDelayMs = options.maxReconnectDelayMs ?? 30_000;
-    this.allowedBrowserOrigins = options.allowedBrowserOrigins ?? ['chrome-extension://'];
+    this.legacyRelayBindingGraceMs = options.legacyRelayBindingGraceMs ?? LEGACY_RELAY_BINDING_GRACE_MS;
+    const identifyTimeout = options.extensionIdentifyTimeoutMs;
+    this.extensionIdentifyTimeoutMs = typeof identifyTimeout === 'number'
+      && Number.isFinite(identifyTimeout) && identifyTimeout >= 0
+      ? identifyTimeout
+      : EXTENSION_IDENTIFY_TIMEOUT_MS;
+    const refusalTtl = options.browserRefusalTtlMs;
+    this.browserRefusalTtlMs = typeof refusalTtl === 'number'
+      && Number.isFinite(refusalTtl) && refusalTtl >= 0
+      ? refusalTtl
+      : BROWSER_REFUSAL_TTL_MS;
+    // Safari Web Extensions send Origin: safari-web-extension://<UUID>, both
+    // from a direct WebSocket and from the container app's native socket.
+    this.allowedBrowserOrigins = options.allowedBrowserOrigins ??
+      ['chrome-extension://', 'safari-web-extension://'];
     this.handleExtRequest = typeof options.handleExtRequest === 'function'
       ? options.handleExtRequest
       : null;
@@ -183,6 +539,19 @@ export class WebSocketBridge {
     if (options.capabilities?.includes('agent-spawn') && !this.handleExtRequest) {
       console.error(`[FSB Bridge ${this.instanceId}] Ignoring agent-spawn capability without a handler`);
     }
+    this.isDaemon = options.daemon === true;
+    this.daemonHealthPort = !this.isDaemon
+      && Number.isInteger(options.daemonHealthPort)
+      && (options.daemonHealthPort as number) > 0
+      && (options.daemonHealthPort as number) <= 65_535
+      ? options.daemonHealthPort as number
+      : null;
+    this.daemonProbeTimeoutMs = options.daemonProbeTimeoutMs ?? NATIVE_HOST_HEALTH_TIMEOUT_MS;
+    this.hubHandoffPollMs = options.hubHandoffPollMs ?? DEFAULT_HUB_HANDOFF_POLL_MS;
+    this.hubHandoffTimeoutMs = options.hubHandoffTimeoutMs ?? DEFAULT_HUB_HANDOFF_TIMEOUT_MS;
+    this.hubHandoffDrainMs = options.hubHandoffDrainMs ?? DEFAULT_HUB_HANDOFF_DRAIN_MS;
+    this.hubClaimRetryMs = options.hubClaimRetryMs ?? DEFAULT_HUB_CLAIM_RETRY_MS;
+    this.hubClaimRetryDelayMs = this.hubClaimRetryMs;
   }
 
   private static isLoopbackBindHost(host: string): boolean {
@@ -196,8 +565,30 @@ export class WebSocketBridge {
   /**
    * Try to start as hub (WebSocket server on port 7225).
    * If the port is taken, fall back to relay mode (connect as client).
+   *
+   * A bridge that gives way to the local service first checks whether that
+   * service is up and ready; if it is, the service either holds the hub port
+   * or is about to take it, so this bridge joins as a relay without binding.
    */
   async connect(): Promise<void> {
+    if (await this._daemonIsReady()) {
+      console.error(`[FSB Bridge ${this.instanceId}] Local FSB service is running; joining its hub as a relay`);
+      try {
+        await this._startAsRelay({ promoteIfUnreachable: false });
+        return;
+      } catch {
+        // The service answered but no hub took the connection. Drop the
+        // failed socket and compete for the port the ordinary way.
+        const stale = this.hubConnection;
+        this.hubConnection = null;
+        try {
+          stale?.terminate();
+        } catch {
+          // Already closed.
+        }
+        console.error(`[FSB Bridge ${this.instanceId}] No hub answered as a relay; competing for port ${this.port}`);
+      }
+    }
     try {
       await this._startAsHub();
     } catch (err: unknown) {
@@ -236,6 +627,13 @@ export class WebSocketBridge {
         this.hubConnection = null;
       }
     }
+    if (this.retiredHubConnection) {
+      this.retiredHubConnection.close();
+      this.retiredHubConnection = null;
+    }
+    this.retiredRequestIds.clear();
+    this.handoffNoticeSocket = null;
+    this._cancelHubClaimRetry();
 
     // Phase 239 plan 03 -- IMPORTANT: do NOT change the rejection of pendingRequests
     // on disconnect (lines below). The MCP server's run_task tool catches
@@ -253,10 +651,7 @@ export class WebSocketBridge {
     this.activeHubInstanceId = null;
     this.relayExtensionConnected = false;
     this.relayCount = 0;
-    this.lastExtensionHeartbeatAt = null;
-    this.extensionAttachment = null;
-    this.extensionHeartbeatCount = 0;
-    this.extensionCloseCause = null;
+    this._clearBrowserState();
     this.mode = 'disconnected';
     console.error(`[FSB Bridge ${this.instanceId}] Disconnected`);
   }
@@ -274,8 +669,20 @@ export class WebSocketBridge {
       throw new Error(FSB_ERROR_MESSAGES['extension_not_connected']);
     }
 
+    // `browser` is routing for the hub, never part of what an extension reads.
+    const { browser: requestedBrowser, ...body } = msg;
+    const browser = typeof requestedBrowser === 'string' && requestedBrowser ? requestedBrowser : null;
+
+    // Chosen before anything is registered: a browser that is not attached must
+    // fail the call here, not after a pending entry and its timer exist.
+    let slot: ExtensionSlot | null = null;
+    if (this.mode === 'hub') {
+      slot = browser ? this.slots.get(browser) ?? null : this._defaultSlot();
+      if (!slot) throw this._browserNotConnectedError(browser);
+    }
+
     const id = this.generateId();
-    const fullMsg: MCPMessage = { id, ...msg };
+    const fullMsg: MCPMessage = { id, ...body };
     const timeoutMs = options?.timeout ?? 30_000;
 
     console.error(`[FSB Bridge ${this.instanceId}] >> Sending: ${msg.type} (id=${id}, mode=${this.mode}, timeout=${timeoutMs}ms)`);
@@ -298,31 +705,88 @@ export class WebSocketBridge {
         },
         reject,
         timeout: timer,
+        browser: slot ? slot.key : null,
+        ...(this.mode === 'relay' ? { relayBrowser: browser } : {}),
       });
 
       if (options?.onProgress) {
         this.progressListeners.set(id, options.onProgress);
       }
 
-      if (this.mode === 'hub') {
-        // Send directly to extension
-        this.messageOrigin.set(id, 'local');
-        this.extensionClient!.send(JSON.stringify(fullMsg));
+      if (slot) {
+        // Send directly to the chosen browser
+        this.messageOrigin.set(id, { origin: 'local', browser: slot.key });
+        slot.socket.send(JSON.stringify(fullMsg));
       } else if (this.mode === 'relay') {
-        // Send to hub for forwarding
-        this.hubConnection!.send(JSON.stringify(fullMsg));
+        // Send to hub for forwarding. The hub routes on `browser`. A hub that
+        // sent no roster predates it and serves one browser: it is sent the
+        // frame it has always understood.
+        this.hubConnection!.send(JSON.stringify(
+          browser && this.relayBrowsers !== null ? { ...fullMsg, browser } : fullMsg,
+        ));
       }
     });
   }
 
-  /** Whether this bridge can reach the extension (directly or via relay). */
+  /** Whether this bridge can reach an extension (directly or via relay). */
   get isConnected(): boolean {
     return this.topology.extensionConnected;
+  }
+
+  /** Whether one named browser is attached. False against a hub with no roster. */
+  isConnectedTo(browser: string): boolean {
+    return (this.browserRoster ?? []).some((entry) => entry.key === browser);
+  }
+
+  /**
+   * The attached browsers. Null when this process relays through a hub that
+   * predates the roster: that hub serves one browser and takes no `browser`.
+   */
+  get browserRoster(): BrowserRosterEntry[] | null {
+    if (this.mode === 'hub') return this._hubRoster();
+    return this.mode === 'relay' ? this.relayBrowsers : null;
+  }
+
+  /** Browsers that tried to attach and were turned away, with the reason. */
+  get refusedBrowsers(): BrowserRefusal[] {
+    if (this.mode === 'hub') return this._currentRefusals();
+    // Aged here too: the hub may send nothing more once a refused browser
+    // stops trying, for instance when the last browser left right after it.
+    const now = Date.now();
+    return this.relayRefusedBrowsers.filter((refusal) => isRefusalCurrent(refusal, now, this.browserRefusalTtlMs));
   }
 
   /** Current operating mode. */
   get currentMode(): BridgeMode {
     return this.mode;
+  }
+
+  /**
+   * True when this bridge carries no work in either direction: no extension
+   * request is being handled here or routed to a relay, no relay's message is
+   * still waiting for the extension's answer, and no local sendAndWait call is
+   * pending. A process that wants to exit without cutting a call short waits
+   * for this.
+   */
+  isIdle(): boolean {
+    return this.activeExtRequests.size === 0
+      && this.relayActiveExtRequests.size === 0
+      && this.messageOrigin.size === 0
+      && this.pendingRequests.size === 0;
+  }
+
+  /**
+   * Called by the long-lived local service once it is ready to answer the
+   * extension. From then on, whenever this bridge is attached to a hub as a
+   * relay, it asks that hub to hand the port over. A hub that predates the
+   * request, or that is not set up to give way, simply keeps the port.
+   */
+  claimHub(): void {
+    if (!this.isDaemon) return;
+    this.hubClaimed = true;
+    if (this.mode === 'relay' && this.hubConnected && this.hubConnection) {
+      this._requestHubHandoff(this.hubConnection);
+    }
   }
 
   get topology(): BridgeTopologyState {
@@ -338,7 +802,172 @@ export class WebSocketBridge {
       lastExtensionHeartbeatAt: this.lastExtensionHeartbeatAt,
       lastDisconnectReason: this.lastDisconnectReason,
       extensionAttachment: this.extensionAttachment,
+      browsers: this.browserRoster,
+      refusedBrowsers: this.refusedBrowsers,
+      hubVersion: this.mode === 'hub' ? FSB_MCP_VERSION : this.relayHubVersion,
     };
+  }
+
+  // --------------------------------------------------------------------------
+  // Browser slots
+  // --------------------------------------------------------------------------
+
+  // The single-browser names below are kept as views of the default slot. With
+  // one browser attached they mean exactly what the fields they replace meant.
+
+  private get extensionClient(): WsWebSocket | null {
+    return this._defaultSlot()?.socket ?? null;
+  }
+
+  private get extensionHeartbeatCount(): number {
+    return this._defaultSlot()?.heartbeatCount ?? 0;
+  }
+
+  private get lastExtensionHeartbeatAt(): number | null {
+    return this.mode === 'hub'
+      ? this._defaultSlot()?.lastHeartbeatAt ?? null
+      : this.relayLastExtensionHeartbeatAt;
+  }
+
+  private get extensionAttachment(): ExtensionAttachmentState | null {
+    return this.mode === 'hub'
+      ? this._defaultSlot()?.attachment ?? null
+      : this.relayExtensionAttachment;
+  }
+
+  /**
+   * The browser a call lands in when it names none. The rule is the sessions'
+   * own (pickDefaultBrowser): a Chromium browser before Safari, then the most
+   * recently focused, then one with a window, then whichever attached first.
+   */
+  private _defaultSlot(): ExtensionSlot | null {
+    if (this.slots.size === 0) return null;
+    const key = pickDefaultBrowser(this._hubRoster());
+    return key ? this.slots.get(key) ?? null : null;
+  }
+
+  private _slotOf(ws: WsWebSocket): ExtensionSlot | null {
+    for (const slot of this.slots.values()) {
+      if (slot.socket === ws) return slot;
+    }
+    return null;
+  }
+
+  private _hubRoster(): BrowserRosterEntry[] {
+    return [...this.slots.values()].map((slot) => ({
+      key: slot.key,
+      kind: slot.kind,
+      // A Chromium Origin is the extension id, and the browser sets it, so it
+      // is preferred to what the extension says about itself.
+      extensionId: extensionIdOfOrigin(slot.origin) ?? slot.attachment?.extensionId ?? null,
+      extensionVersion: slot.attachment?.extensionVersion ?? null,
+      installInstanceId: slot.attachment?.installInstanceId ?? null,
+      windows: slot.attachment?.normalWindowCount ?? null,
+      authorized: this.acceptedSocketMetadata.get(slot.socket)?.extAuthorized === true,
+      focusedAt: slot.focusedAt,
+      connectedAt: slot.connectedAt,
+      since: slot.since,
+    }));
+  }
+
+  /**
+   * Which install a socket is. Two profiles of one extension share an Origin
+   * and differ in the install id each made for itself, so both are needed.
+   * Safari gives its extension a new Origin on every launch, so there the
+   * install id stands alone. A build that reports no install id is one
+   * identity per extension: its profiles cannot be told apart.
+   */
+  private _identityOf(kind: BrowserKind, origin: string, installId: string | null): string {
+    return `${kind === 'safari' ? 'safari' : origin}\n${installId ?? ''}`;
+  }
+
+  /**
+   * The key an install is attached under: the one it had before, or the
+   * shortest one no other install has had. Null when every candidate is taken,
+   * which takes ten installs whose ids start the same way.
+   */
+  private _keyFor(kind: BrowserKind, origin: string, identity: string, installId: string | null): string | null {
+    const known = this.identityKeys.get(identity);
+    if (known) return known;
+    // A key is never taken back from an install, so that it can never come to
+    // mean another one. Past this many installs in one process no more are
+    // named, which no real machine reaches.
+    if (this.identityKeys.size >= MAX_REMEMBERED_IDENTITIES) return null;
+    for (const candidate of browserKeyCandidates(kind, extensionIdOfOrigin(origin), installId)) {
+      const holder = this.keyIdentities.get(candidate);
+      if (holder !== undefined && holder !== identity) continue;
+      this.identityKeys.set(identity, candidate);
+      this.keyIdentities.set(candidate, identity);
+      return candidate;
+    }
+    return null;
+  }
+
+  private _browserNotConnectedError(browser: string | null): BrowserNotConnectedError {
+    const error = new Error('browser_not_connected') as BrowserNotConnectedError;
+    error.code = 'BROWSER_NOT_CONNECTED';
+    error.browser = browser;
+    error.connectedBrowsers = [...this.slots.keys()];
+    return error;
+  }
+
+  private _noteBrowserRefusal(origin: string, reason: string): void {
+    // Re-inserted so the map stays ordered by the latest refusal.
+    this.browserRefusals.delete(origin);
+    if (this.browserRefusals.size >= MAX_BROWSER_REFUSALS) {
+      const oldest = this.browserRefusals.keys().next().value;
+      if (oldest !== undefined) this.browserRefusals.delete(oldest);
+    }
+    this.browserRefusals.set(origin, {
+      kind: browserKindOf(origin),
+      reason: reason.slice(0, MAX_REFUSAL_REASON_LENGTH),
+      at: Date.now(),
+      extensionId: extensionIdOfOrigin(origin),
+    });
+  }
+
+  /**
+   * The refusals that still hold. One for the pin holds only while that pin
+   * does, and the pin is released by `pair --reset` in another process, so it
+   * is read again here and a refusal it no longer explains is forgotten. Safari
+   * needs this most: it connects with a new Origin on every launch, so a later
+   * launch attaching never clears what an earlier one was refused for, and a
+   * session in that Safari would go on being told to release a pairing that
+   * no longer exists. The pin is read only while such a refusal is listed.
+   *
+   * Any other refusal holds only while its browser keeps trying. Every try is
+   * noted afresh, so one not renewed within the TTL is from a browser that has
+   * stopped, and the user is no longer told to close what is already closed.
+   */
+  private _currentRefusals(): BrowserRefusal[] {
+    if ([...this.browserRefusals.values()].some((refusal) => refusal.reason === PIN_REFUSAL)) {
+      const pinnedOrigin = readBridgeAuthState()?.allowedExtensionOrigin ?? null;
+      for (const [origin, refusal] of this.browserRefusals) {
+        if (refusal.reason === PIN_REFUSAL && (pinnedOrigin === null || pinnedOrigin === origin)) {
+          this.browserRefusals.delete(origin);
+        }
+      }
+    }
+    const now = Date.now();
+    for (const [origin, refusal] of this.browserRefusals) {
+      if (!isRefusalCurrent(refusal, now, this.browserRefusalTtlMs)) this.browserRefusals.delete(origin);
+    }
+    return [...this.browserRefusals.values()];
+  }
+
+  /** Forget everything known about attached browsers, in either mode. */
+  private _clearBrowserState(): void {
+    this.relayLastExtensionHeartbeatAt = null;
+    this.relayExtensionAttachment = null;
+    this.relayBrowsers = null;
+    this.relayRefusedBrowsers = [];
+    this.relayHubVersion = null;
+    this.legacyRelayBrowsers.clear();
+    this.slotGoneAt.clear();
+    this.browserRefusals.clear();
+    this.lastFocusedAt.clear();
+    this.firstAttachedAt.clear();
+    this.relayExtRoutes.clear();
   }
 
   /** Generate a unique message ID with instance prefix. */
@@ -487,17 +1116,28 @@ export class WebSocketBridge {
 
   /** Close every socket and server this process holds as hub. */
   private _closeHubSockets(): void {
+    this._clearHubHandoff();
     for (const [id, ws] of this.relayClients) {
       ws.close();
       this.relayClients.delete(id);
       this.relayCapabilities.delete(id);
     }
-    this._stopExtensionLiveness();
-    // Cleared before close() so the socket's own close handler sees a stale
-    // client and leaves the bridge state to the caller.
-    const extensionClient = this.extensionClient;
-    this.extensionClient = null;
-    extensionClient?.close();
+    // Cleared before close() so each socket's own close handler sees a stale
+    // slot and leaves the bridge state to the caller.
+    const slots = [...this.slots.values()];
+    this.slots.clear();
+    for (const slot of slots) {
+      this._stopSlotLiveness(slot);
+      slot.socket.close();
+    }
+    const pending = [...this.pendingExtensions];
+    this.pendingExtensions.clear();
+    for (const [socket, waiting] of pending) {
+      if (waiting.timer) clearTimeout(waiting.timer);
+      socket.close();
+    }
+    for (const timer of this.legacyBindingTimers) clearTimeout(timer);
+    this.legacyBindingTimers.clear();
     this._closeHubServers();
     for (const [, timer] of this.handshakeTimers) {
       clearTimeout(timer);
@@ -532,10 +1172,7 @@ export class WebSocketBridge {
     this.connected = false;
     this.hubConnected = false;
     this.activeHubInstanceId = null;
-    this.lastExtensionHeartbeatAt = null;
-    this.extensionAttachment = null;
-    this.extensionHeartbeatCount = 0;
-    this.extensionCloseCause = null;
+    this._clearBrowserState();
     this.mode = 'disconnected';
     this.lastDisconnectReason = reason;
   }
@@ -587,7 +1224,7 @@ export class WebSocketBridge {
     try {
       const parsed = new URL(originHeader);
       if (
-        parsed.protocol !== 'chrome-extension:'
+        (parsed.protocol !== 'chrome-extension:' && parsed.protocol !== 'safari-web-extension:')
         || !parsed.host
         || parsed.port
         || parsed.username
@@ -598,7 +1235,7 @@ export class WebSocketBridge {
       ) {
         return false;
       }
-      const canonical = `chrome-extension://${parsed.host}`;
+      const canonical = `${parsed.protocol}//${parsed.host}`;
       if (originHeader !== canonical && originHeader !== `${canonical}/`) return false;
       if (!this.allowedBrowserOrigins.some((allowedOrigin) =>
         allowedOrigin.endsWith('://')
@@ -640,6 +1277,9 @@ export class WebSocketBridge {
           + 'Cure: npx -y fsb-mcp-server@latest pair --reset',
         );
       }
+      // A refused upgrade is a bare 403 and carries no reason to the browser,
+      // so the reason is kept here for status, doctor and tool errors.
+      this._noteBrowserRefusal(browserOrigin, 'extension_origin_pin_mismatch');
       this.lastDisconnectReason = 'extension_origin_pin_mismatch';
       this._broadcastRelayState();
       return null;
@@ -735,21 +1375,7 @@ export class WebSocketBridge {
     }
 
     if (metadata.browserOrigin) {
-      if (this.extensionClient && !this._isCurrentExtAuthority(ws)) {
-        // Coalesced: an extension that keeps retrying lands here once per
-        // attempt, which is how a single lockout produced tens of thousands of
-        // identical lines in the field.
-        if (logBridgeEvent({
-          event: 'extension_slot_refused',
-          instanceId: this.instanceId,
-          origin: metadata.browserOrigin,
-        })) {
-          console.error(`[FSB Bridge ${this.instanceId}] Unprivileged extension candidate cannot replace active extension`);
-        }
-        ws.close(1008, 'Extension authorization required');
-        return;
-      }
-      this._registerExtensionClient(ws);
+      this._acceptExtensionSocket(ws, metadata.browserOrigin);
       return;
     }
 
@@ -791,42 +1417,201 @@ export class WebSocketBridge {
     });
   }
 
-  private _registerExtensionClient(ws: WsWebSocket): void {
-    this._stopExtensionLiveness();
-
-    if (this.extensionClient) {
-      console.error(`[FSB Bridge ${this.instanceId}] New extension connected, closing previous`);
-      this.lastDisconnectReason = 'extension_replaced';
-      this.extensionCloseCause = 'extension_replaced';
-      logBridgeEvent({
-        event: 'extension_replaced',
-        instanceId: this.instanceId,
-        origin: this.acceptedSocketMetadata.get(this.extensionClient)?.browserOrigin ?? null,
-      });
-      this._abortRoutesForOrigin(this.extensionClient);
-      this.extensionClient.close();
+  /**
+   * Take an extension socket in. It is heard from at once, because its first
+   * frame is what names it, but it becomes a browser only in _attachExtension.
+   */
+  private _acceptExtensionSocket(ws: WsWebSocket, origin: string): void {
+    if (this.slots.size + this.pendingExtensions.size >= MAX_BROWSER_SLOTS) {
+      this._refuseExtension(ws, origin, 'browser_limit_reached', 'Too many browsers attached');
+      return;
     }
 
-    this.extensionClient = ws;
-    this.connected = true;
-    this.lastExtensionHeartbeatAt = Date.now();
-    this.extensionHeartbeatCount = 0;
-    this.lastDisconnectReason = null;
-    this.extensionAttachment = null;
-    this.extensionCloseCause = null;
-    console.error(`[FSB Bridge ${this.instanceId}] Extension connected`);
-    this._broadcastRelayState();
-    this._startExtensionLiveness(ws);
-
-    // Replace the temporary message handler with the real one
-    ws.removeAllListeners('message');
     ws.on('message', (data: Buffer | string) => {
       this._handleExtensionMessage(ws, typeof data === 'string' ? data : data.toString());
     });
+    ws.on('error', (err: Error) => {
+      console.error(`[FSB Bridge ${this.instanceId}] Extension error:`, err.message);
+    });
+    ws.on('close', () => {
+      const waiting = this.pendingExtensions.get(ws);
+      if (waiting?.timer) clearTimeout(waiting.timer);
+      this.pendingExtensions.delete(ws);
+      // A socket can use the reverse channel before it is named, and one that
+      // is turned away never gets a slot whose close would settle its routes.
+      this._abortRoutesForOrigin(ws);
+    });
+
+    if (this.extensionIdentifyTimeoutMs <= 0) {
+      this._attachExtension(ws, origin, null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      const waiting = this.pendingExtensions.get(ws);
+      if (!waiting) return;
+      waiting.timer = null;
+      this._attachExtension(ws, origin, null);
+    }, this.extensionIdentifyTimeoutMs);
+    timer.unref?.();
+    this.pendingExtensions.set(ws, { origin, timer });
+  }
+
+  private _refuseExtension(ws: WsWebSocket, origin: string, reason: string, closeReason: string): void {
+    // Coalesced: an extension that keeps retrying lands here once per attempt,
+    // which is how a single lockout produced tens of thousands of identical
+    // lines in the field.
+    if (logBridgeEvent({
+      event: 'extension_slot_refused',
+      instanceId: this.instanceId,
+      origin,
+      ...(reason === 'extension_slot_held' ? {} : { reason }),
+    })) {
+      console.error(reason === 'extension_slot_held'
+        ? `[FSB Bridge ${this.instanceId}] Unprivileged extension candidate cannot replace active extension`
+        : `[FSB Bridge ${this.instanceId}] Refusing extension socket (${reason})`);
+    }
+    if (reason !== 'extension_slot_held') this._noteBrowserRefusal(origin, reason);
+    ws.close(1008, closeReason);
+  }
+
+  /**
+   * Make an accepted socket a browser. `report` is its first state frame, or
+   * null for a build that sent none in time.
+   *
+   * Only a socket that is the same install as an attached one contests its
+   * slot, and it wins only with pairing authority, as a second socket always
+   * has. Another profile is another install and takes a slot of its own.
+   */
+  private _attachExtension(ws: WsWebSocket, origin: string, report: ExtensionStateReport | null): void {
+    const waiting = this.pendingExtensions.get(ws);
+    if (waiting?.timer) clearTimeout(waiting.timer);
+    this.pendingExtensions.delete(ws);
+    if (ws.readyState !== WebSocket.OPEN) return;
+
+    // The pin is checked when a socket upgrades, but one that upgraded before
+    // the pin was bound can still be saying which install it is when a paired
+    // browser attaches and closes what lies outside the pin. It is held to the
+    // pin here, when it would become a browser, so the outcome is the same
+    // whichever of them came first.
+    const pinnedOrigin = readBridgeAuthState()?.allowedExtensionOrigin ?? null;
+    if (pinnedOrigin !== null && pinnedOrigin !== origin) {
+      this._refuseExtension(ws, origin, 'extension_origin_pin_mismatch', 'Bridge pairing is bound to another browser');
+      // Relays learn why at once, as they do for a refused upgrade.
+      this._broadcastRelayState();
+      return;
+    }
+
+    const kind = browserKindOf(origin);
+    const installId = compactInstallId(report?.attachment.installInstanceId);
+    const identity = this._identityOf(kind, origin, installId);
+
+    // Every attached Chromium browser runs the same extension. Profiles share
+    // an extension id, and that is all this admits: a second id is turned away
+    // while the first is attached, exactly as it was when the hub held one
+    // socket. Otherwise any other extension in the browser could attach beside
+    // FSB and, by claiming focus, be handed the calls that name no browser.
+    // Safari's Origin is random, so there one install is the most that can be
+    // told to be FSB. Even that one may be another extension, which is why a
+    // Safari install never takes the default from a Chromium browser, however
+    // recently it says it was focused (pickDefaultBrowser). A paired socket is
+    // past this: it has proved itself, and attaching it closes whatever is
+    // outside its pin.
+    const stranger = [...this.slots.values()].some((slot) => slot.kind === kind
+      && (kind === 'safari' ? slot.identity !== identity : slot.origin !== origin));
+    if (stranger && !this._isCurrentExtAuthority(ws)) {
+      this._refuseExtension(ws, origin, 'another_extension_attached', 'Another extension is attached');
+      return;
+    }
+
+    const key = this._keyFor(kind, origin, identity, installId);
+    if (!key) {
+      this._refuseExtension(ws, origin, 'browser_key_unavailable', 'No browser key available');
+      return;
+    }
+    if (this.slots.has(key) && !this._isCurrentExtAuthority(ws)) {
+      this._refuseExtension(ws, origin, 'extension_slot_held', 'Extension authorization required');
+      return;
+    }
+    this._registerExtensionClient(ws, { key, kind, origin, identity }, report);
+  }
+
+  private _registerExtensionClient(
+    ws: WsWebSocket,
+    named: Pick<ExtensionSlot, 'key' | 'kind' | 'origin' | 'identity'>,
+    report: ExtensionStateReport | null,
+  ): void {
+    const metadata = this.acceptedSocketMetadata.get(ws);
+    const { key, kind, origin } = named;
+    const previous = this.slots.get(key);
+
+    if (previous) {
+      this._stopSlotLiveness(previous);
+      console.error(`[FSB Bridge ${this.instanceId}] New extension connected, closing previous`);
+      this.lastDisconnectReason = 'extension_replaced';
+      previous.closeCause = 'extension_replaced';
+      logBridgeEvent({
+        event: 'extension_replaced',
+        instanceId: this.instanceId,
+        origin: this.acceptedSocketMetadata.get(previous.socket)?.browserOrigin ?? null,
+      });
+      this._abortRoutesForOrigin(previous.socket);
+      // Every message this browser is still waiting on went to the socket
+      // being replaced, since a browser's messages only ever go to its
+      // current socket. They stay routed while it closes, so a late answer
+      // still reaches its relay or local caller; once it has closed they are
+      // settled (_dropRoutesOnReplacedSocket). Other browsers' are untouched.
+      const relayRoutes = new Map<string, string>();
+      const localIds = new Set<string>();
+      for (const [msgId, route] of this.messageOrigin) {
+        if (route.browser !== key) continue;
+        if (route.origin === 'local') localIds.add(msgId);
+        else relayRoutes.set(msgId, route.origin);
+      }
+      if (relayRoutes.size > 0 || localIds.size > 0) {
+        this.routesOnReplacedSocket.set(previous.socket, { relayRoutes, localIds });
+      }
+      previous.socket.close();
+    }
+
+    const now = Date.now();
+    // A worker restart is the same browser: it keeps its place in the order
+    // the default is chosen by, and its last focus stands until it reports.
+    const goneAt = this.slotGoneAt.get(key);
+    const cameBack = previous !== undefined
+      || (goneAt !== undefined && now - goneAt <= BROWSER_SENIORITY_GRACE_MS);
+    const since = (cameBack ? this.firstAttachedAt.get(key) : undefined) ?? now;
+    this.firstAttachedAt.set(key, since);
+    const slot: ExtensionSlot = {
+      ...named,
+      socket: ws,
+      livenessTimer: null,
+      lastHeartbeatAt: now,
+      heartbeatCount: 0,
+      closeCause: null,
+      attachment: report?.attachment ?? null,
+      focusedAt: this.lastFocusedAt.get(key) ?? null,
+      lastBrowserStateAt: 0,
+      connectedAt: now,
+      since,
+    };
+    if (metadata) metadata.browserKey = key;
+    this.slots.set(key, slot);
+    this.slotGoneAt.delete(key);
+    this.browserRefusals.delete(origin);
+    if (report) this._applyFocus(slot, report.focusedAt);
+    this.connected = true;
+    this.lastDisconnectReason = null;
+    console.error(`[FSB Bridge ${this.instanceId}] Extension connected (${key})`);
+    if (metadata?.extAuthorized) this._closeSlotsOutsidePin(slot);
+    this._broadcastRelayState();
+    this._startExtensionLiveness(slot);
 
     ws.on('close', (code: number) => {
-      if (this.extensionClient !== ws) return;
-      this._stopExtensionLiveness();
+      if (this.slots.get(key) !== slot) {
+        this._dropRoutesOnReplacedSocket(ws);
+        return;
+      }
+      this._stopSlotLiveness(slot);
 
       // The rejection message below stays literal so the sw_evicted recovery
       // keeps arming -- that recovery (reconnect, then fetch the persisted
@@ -834,11 +1619,11 @@ export class WebSocketBridge {
       // really was interrupted. The specific cause rides on a property of the
       // Error instead, so callers can report what actually happened without
       // any recovery branch changing.
-      const cause = this.extensionCloseCause
+      const cause = slot.closeCause
         ?? (code === 1008 ? 'extension_policy_closed' : 'extension_disconnected');
-      this.extensionCloseCause = null;
+      slot.closeCause = null;
 
-      console.error(`[FSB Bridge ${this.instanceId}] Extension disconnected (${cause}, code=${code})`);
+      console.error(`[FSB Bridge ${this.instanceId}] Extension disconnected (${key}: ${cause}, code=${code})`);
       logBridgeEvent({
         event: 'extension_closed',
         instanceId: this.instanceId,
@@ -846,39 +1631,57 @@ export class WebSocketBridge {
         closeCode: code,
         reason: cause,
       });
-      this.extensionClient = null;
-      this.connected = false;
+      this.slots.delete(key);
+      this.slotGoneAt.set(key, Date.now());
+      this.connected = this.slots.size > 0;
       this.lastDisconnectReason = cause;
-      this.lastExtensionHeartbeatAt = null;
-      this.extensionAttachment = null;
-      this.extensionHeartbeatCount = 0;
+      if ([...this.legacyRelayBrowsers.values()].includes(key)) this._scheduleLegacyBindingExpiry();
 
-      // Reject all pending local requests
+      // Fail only what this browser was holding. Calls in another browser go on.
       for (const [id, pending] of this.pendingRequests) {
-        clearTimeout(pending.timeout);
-        const error = new Error('Extension disconnected') as BridgeDisconnectError;
-        error.bridgeDisconnectReason = cause;
-        pending.reject(error);
-        this.pendingRequests.delete(id);
+        if (pending.browser !== key) continue;
+        this._rejectOnBrowserDisconnect(id, pending, cause);
       }
-      this.progressListeners.clear();
 
       this._abortRoutesForOrigin(ws);
 
-      // Notify relay clients about pending requests that can't be fulfilled
-      // (they'll get errors when they timeout)
-      // Clean up messageOrigin entries for non-local origins
-      for (const [msgId, origin] of this.messageOrigin) {
-        if (origin !== 'local') {
-          this.messageOrigin.delete(msgId);
-        }
+      // Nothing this browser was sent can be answered any more. Relays see
+      // the updated roster below. An entry left here would keep isIdle() false,
+      // blocking step-down, uninstall and hub handover. Routes held by
+      // another browser are left alone.
+      for (const [msgId, route] of this.messageOrigin) {
+        if (route.browser === key) this.messageOrigin.delete(msgId);
       }
       this._broadcastRelayState();
     });
+  }
 
-    ws.on('error', (err: Error) => {
-      console.error(`[FSB Bridge ${this.instanceId}] Extension error:`, err.message);
-    });
+  /**
+   * A paired browser owns the bridge: once its origin is pinned, the upgrade
+   * gate refuses every other origin. A browser that attached before the pin
+   * was bound is closed here, so the outcome is the same whoever came first.
+   * One still saying which install it is is held to the pin in
+   * _attachExtension, when it would become a browser.
+   */
+  private _closeSlotsOutsidePin(paired: ExtensionSlot): void {
+    const pinnedOrigin = this.acceptedSocketMetadata.get(paired.socket)?.browserOrigin ?? null;
+    for (const other of [...this.slots.values()]) {
+      if (other === paired) continue;
+      const origin = this.acceptedSocketMetadata.get(other.socket)?.browserOrigin ?? null;
+      if (origin === pinnedOrigin) continue;
+      other.closeCause = 'extension_origin_pin_mismatch';
+      if (origin) this._noteBrowserRefusal(origin, 'extension_origin_pin_mismatch');
+      logBridgeEvent({
+        event: 'extension_slot_refused',
+        instanceId: this.instanceId,
+        origin,
+        reason: 'extension_origin_pin_mismatch',
+      });
+      console.error(
+        `[FSB Bridge ${this.instanceId}] Closing ${other.key}: bridge pairing is now bound to another browser`,
+      );
+      other.socket.close(1008, 'Bridge pairing is bound to another browser');
+    }
   }
 
   /**
@@ -896,7 +1699,8 @@ export class WebSocketBridge {
    *     so an older extension build that never sends one is governed by Tier A
    *     alone and is never terminated merely for staying quiet.
    */
-  private _startExtensionLiveness(ws: WsWebSocket): void {
+  private _startExtensionLiveness(slot: ExtensionSlot): void {
+    const ws = slot.socket;
     let awaitingPong = false;
     let sawAppHeartbeat = false;
 
@@ -905,8 +1709,8 @@ export class WebSocketBridge {
     });
 
     const timer = setInterval(() => {
-      if (this.extensionClient !== ws) {
-        this._stopExtensionLiveness();
+      if (this.slots.get(slot.key) !== slot) {
+        this._stopSlotLiveness(slot);
         return;
       }
       if (ws.readyState !== WebSocket.OPEN) {
@@ -914,11 +1718,11 @@ export class WebSocketBridge {
         return;
       }
 
-      const heartbeatAt = this.lastExtensionHeartbeatAt;
+      const heartbeatAt = slot.lastHeartbeatAt;
       // Counted rather than inferred from timestamps: registration and a fast
       // first ping can land in the same millisecond, and a comparison would
       // then never arm this tier at all.
-      if (this.extensionHeartbeatCount > 0) sawAppHeartbeat = true;
+      if (slot.heartbeatCount > 0) sawAppHeartbeat = true;
 
       if (awaitingPong) {
         this._reapExtensionClient(ws, 'pong_timeout');
@@ -944,13 +1748,14 @@ export class WebSocketBridge {
     }, this.extensionPingIntervalMs);
 
     timer.unref?.();
-    this.extensionLivenessTimer = timer;
+    slot.livenessTimer = timer;
   }
 
-  private _stopExtensionLiveness(): void {
-    if (!this.extensionLivenessTimer) return;
-    clearInterval(this.extensionLivenessTimer);
-    this.extensionLivenessTimer = null;
+  /** Each browser has its own timer: stopping one must never stop another's. */
+  private _stopSlotLiveness(slot: ExtensionSlot): void {
+    if (!slot.livenessTimer) return;
+    clearInterval(slot.livenessTimer);
+    slot.livenessTimer = null;
   }
 
   /**
@@ -959,16 +1764,17 @@ export class WebSocketBridge {
    * own 'close' handler, which is the one place that frees the slot.
    */
   private _reapExtensionClient(ws: WsWebSocket, reason: string): void {
-    this._stopExtensionLiveness();
-    if (this.extensionClient !== ws) return;
-    console.error(`[FSB Bridge ${this.instanceId}] Extension liveness lost (${reason}), terminating socket`);
+    const slot = this._slotOf(ws);
+    if (!slot) return;
+    this._stopSlotLiveness(slot);
+    console.error(`[FSB Bridge ${this.instanceId}] Extension liveness lost (${slot.key}: ${reason}), terminating socket`);
     logBridgeEvent({
       event: 'extension_reaped',
       instanceId: this.instanceId,
       origin: this.acceptedSocketMetadata.get(ws)?.browserOrigin ?? null,
       reason,
     });
-    this.extensionCloseCause = `extension_reaped_${reason}`;
+    slot.closeCause = `extension_reaped_${reason}`;
     ws.terminate();
   }
 
@@ -992,14 +1798,9 @@ export class WebSocketBridge {
 
     // Send welcome
     const welcome: RelayWelcome = {
+      ...this._relayView(clientId),
       type: 'relay:welcome',
       instanceId: clientId,
-      hubInstanceId: this.instanceId,
-      extensionConnected: this.connected,
-      relayCount: this.relayClients.size,
-      lastExtensionHeartbeatAt: this.lastExtensionHeartbeatAt,
-      lastDisconnectReason: this.lastDisconnectReason,
-      extensionAttachment: this.extensionAttachment,
     };
     ws.send(JSON.stringify(welcome));
     this._broadcastRelayState();
@@ -1015,12 +1816,14 @@ export class WebSocketBridge {
       if (this.relayClients.get(clientId) === ws) {
         this.relayClients.delete(clientId);
         this.relayCapabilities.delete(clientId);
+        this.legacyRelayBrowsers.delete(clientId);
         this._settleRoutesForRelay(clientId);
       }
+      if (this.hubHandoff?.socket === ws) this._onHandoffSuccessorClosed(this.hubHandoff);
 
       // Clean up messageOrigin entries for this client
-      for (const [msgId, origin] of this.messageOrigin) {
-        if (origin === clientId) {
+      for (const [msgId, route] of this.messageOrigin) {
+        if (route.origin === clientId) {
           this.messageOrigin.delete(msgId);
         }
       }
@@ -1032,25 +1835,113 @@ export class WebSocketBridge {
     });
   }
 
-  private _buildRelayState(): RelayState {
+  /**
+   * What one relay is told. The single-extension fields describe one browser:
+   * the one a relay was given if it names none (a client from before the
+   * roster, which must go on seeing the one-browser bridge it expects), and
+   * otherwise the default. `browsers` lists all of them for clients that can
+   * choose. A broadcast hands every relay the same `refusals`.
+   */
+  private _relayView(
+    relayId: string | null,
+    refusals: BrowserRefusal[] = this._currentRefusals(),
+  ): Omit<RelayState, 'type'> {
+    const boundKey = relayId ? this._legacyBinding(relayId) : undefined;
+    const slot = boundKey ? this.slots.get(boundKey) ?? null : this._defaultSlot();
     return {
-      type: 'relay:state',
       hubInstanceId: this.instanceId,
-      extensionConnected: this.connected,
+      extensionConnected: slot !== null,
       relayCount: this.relayClients.size,
-      lastExtensionHeartbeatAt: this.lastExtensionHeartbeatAt,
+      lastExtensionHeartbeatAt: slot?.lastHeartbeatAt ?? null,
       lastDisconnectReason: this.lastDisconnectReason,
-      extensionAttachment: this.extensionAttachment,
+      extensionAttachment: slot?.attachment ?? null,
+      browsers: this._hubRoster(),
+      refusedBrowsers: refusals,
+      hubVersion: FSB_MCP_VERSION,
     };
   }
 
+  /**
+   * The browser an older relay is tied to, or undefined once that browser has
+   * been gone longer than the binding grace. The tie is dropped then, so the
+   * relay is described, and next served, by whichever browser is the default.
+   */
+  private _legacyBinding(relayId: string): string | undefined {
+    const key = this.legacyRelayBrowsers.get(relayId);
+    if (!key || this.slots.has(key)) return key;
+    const goneAt = this.slotGoneAt.get(key);
+    if (goneAt !== undefined && Date.now() - goneAt <= this.legacyRelayBindingGraceMs) return key;
+    this.legacyRelayBrowsers.delete(relayId);
+    return undefined;
+  }
+
+  /**
+   * An older relay sends nothing while it is told no extension is connected,
+   * so it cannot be left waiting for its own next frame to learn that its
+   * browser is gone for good. Once the grace is over it is told again, and by
+   * then _legacyBinding describes the browser that is left.
+   */
+  private _scheduleLegacyBindingExpiry(): void {
+    const timer = setTimeout(() => {
+      this.legacyBindingTimers.delete(timer);
+      if (this.mode === 'hub') this._broadcastRelayState();
+    }, this.legacyRelayBindingGraceMs + 10);
+    timer.unref?.();
+    this.legacyBindingTimers.add(timer);
+  }
+
+  private _buildRelayState(relayId: string | null = null, refusals?: BrowserRefusal[]): RelayState {
+    return { type: 'relay:state', ...this._relayView(relayId, refusals) };
+  }
+
   private _broadcastRelayState(): void {
-    const raw = JSON.stringify(this._buildRelayState());
-    for (const [, ws] of this.relayClients) {
+    // Decided once for the whole broadcast: it can mean reading the pin.
+    const refusals = this._currentRefusals();
+    for (const [relayId, ws] of this.relayClients) {
       if (ws.readyState === WebSocket.OPEN) {
-        ws.send(raw);
+        ws.send(JSON.stringify(this._buildRelayState(relayId, refusals)));
       }
     }
+  }
+
+  /** A state frame, checked field by field. Null if any of it is not as expected. */
+  private _parseExtensionState(
+    frame: Record<string, unknown>,
+    kind: BrowserKind,
+  ): ExtensionStateReport | null {
+    const { extensionId, extensionVersion, installInstanceId, normalWindowCount, connectedAt } = frame;
+    // Chrome's id is 32 letters. Safari's is its bundle id, followed by the
+    // signing team in parentheses.
+    const idPattern = kind === 'safari' ? SAFARI_EXTENSION_ID_PATTERN : /^[a-p]{32}$/;
+    if (
+      typeof extensionId !== 'string' || extensionId.length > 128 || !idPattern.test(extensionId)
+      || typeof extensionVersion !== 'string' || extensionVersion.length > 64
+      || typeof installInstanceId !== 'string' || installInstanceId.length > 128
+      || !Number.isInteger(normalWindowCount) || (normalWindowCount as number) < 0
+      || (normalWindowCount as number) > 1000
+      || !(connectedAt === null || (typeof connectedAt === 'string' && connectedAt.length <= 64))
+    ) return null;
+    return {
+      attachment: {
+        extensionId,
+        extensionVersion,
+        installInstanceId,
+        normalWindowCount: normalWindowCount as number,
+        connectedAt: connectedAt as string | null,
+      },
+      focusedAt: frame.focusedAt,
+    };
+  }
+
+  /** Record a focus report. True when it moved the browser's last focus forward. */
+  private _applyFocus(slot: ExtensionSlot, value: unknown): boolean {
+    if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) return false;
+    // Never later than now: a browser cannot claim the default from the future.
+    const at = Math.min(value, Date.now());
+    if (slot.focusedAt !== null && at <= slot.focusedAt) return false;
+    slot.focusedAt = at;
+    this.lastFocusedAt.set(slot.key, at);
+    return true;
   }
 
   /**
@@ -1067,10 +1958,12 @@ export class WebSocketBridge {
         const heartbeatAt = Date.now();
         // A socket just replaced can still deliver a ping already in flight. It
         // is answered, but must not arm or refresh its successor's liveness.
-        const current = this.extensionClient === ws;
-        if (current) {
-          this.lastExtensionHeartbeatAt = heartbeatAt;
-          this.extensionHeartbeatCount += 1;
+        // Nor may one browser's ping refresh another browser's slot.
+        const pinged = this._slotOf(ws);
+        const current = pinged !== null;
+        if (pinged) {
+          pinged.lastHeartbeatAt = heartbeatAt;
+          pinged.heartbeatCount += 1;
         }
         if (ws.readyState === WebSocket.OPEN) {
           ws.send(JSON.stringify(heartbeat.nonce === undefined
@@ -1080,20 +1973,41 @@ export class WebSocketBridge {
         if (current) this._broadcastRelayState();
         return;
       }
-      if (parsed.type === 'mcp:extension-state' && this.extensionClient === ws) {
-        const { extensionId, extensionVersion, installInstanceId, normalWindowCount, connectedAt } = parsed;
-        if (typeof extensionId === 'string' && /^[a-p]{32}$/.test(extensionId)
-          && typeof extensionVersion === 'string' && extensionVersion.length <= 64
-          && typeof installInstanceId === 'string' && installInstanceId.length <= 128
-          && Number.isInteger(normalWindowCount) && (normalWindowCount as number) >= 0
-          && (normalWindowCount as number) <= 1000
-          && (connectedAt === null || (typeof connectedAt === 'string' && connectedAt.length <= 64))) {
-          this.extensionAttachment = { extensionId, extensionVersion, installInstanceId,
-            normalWindowCount: normalWindowCount as number, connectedAt: connectedAt as string | null };
+      const stateSlot = parsed.type === 'mcp:extension-state' || parsed.type === 'mcp:browser-state'
+        ? this._slotOf(ws)
+        : null;
+      if (parsed.type === 'mcp:extension-state') {
+        const waiting = this.pendingExtensions.get(ws);
+        if (!stateSlot && !waiting) return;
+        const report = this._parseExtensionState(
+          parsed,
+          stateSlot ? stateSlot.kind : browserKindOf((waiting as PendingExtension).origin),
+        );
+        if (!report) return;
+        if (waiting) {
+          // The frame that says which install this socket is.
+          this._attachExtension(ws, waiting.origin, report);
+          return;
+        }
+        if (stateSlot) {
+          // A slot keeps the name it was attached under. A build that reports
+          // late is still shown with what it says about itself.
+          stateSlot.attachment = report.attachment;
+          this._applyFocus(stateSlot, report.focusedAt);
           this._broadcastRelayState();
         }
         return;
       }
+      if (parsed.type === 'mcp:browser-state' && stateSlot) {
+        // Focus reports decide the default browser, so they are rate limited
+        // and taken only from a socket that holds a slot.
+        const now = Date.now();
+        if (now - stateSlot.lastBrowserStateAt < BROWSER_STATE_MIN_INTERVAL_MS) return;
+        stateSlot.lastBrowserStateAt = now;
+        if (this._applyFocus(stateSlot, parsed.focusedAt)) this._broadcastRelayState();
+        return;
+      }
+      if (parsed.type === 'mcp:extension-state' || parsed.type === 'mcp:browser-state') return;
     } catch {
       console.error(`[FSB Bridge ${this.instanceId}] Failed to parse extension message`);
       return;
@@ -1124,7 +2038,15 @@ export class WebSocketBridge {
 
     const resp = parsed as unknown as MCPResponse;
 
-    const origin = this.messageOrigin.get(resp.id);
+    const route = this.messageOrigin.get(resp.id);
+    // An answer counts only from the browser the request went to. Another
+    // browser that happens to use the same id must not settle it.
+    const asked = route?.browser ?? this.pendingRequests.get(resp.id)?.browser ?? null;
+    if (asked !== null && asked !== (this.acceptedSocketMetadata.get(ws)?.browserKey ?? null)) {
+      console.error(`[FSB Bridge ${this.instanceId}] Dropped a response from a browser that was not asked`);
+      return;
+    }
+    const origin = route?.origin;
 
     // Progress notifications
     if (resp.type === 'mcp:progress') {
@@ -1141,13 +2063,14 @@ export class WebSocketBridge {
 
     // Final result
     if (origin === 'local' || !origin) {
-      // Handle locally (same as original logic)
+      // Handle locally (same as original logic). A late answer to a call that
+      // already gave up still clears its routing entry.
+      this.messageOrigin.delete(resp.id);
       const pending = this.pendingRequests.get(resp.id);
       if (pending) {
         clearTimeout(pending.timeout);
         this.pendingRequests.delete(resp.id);
         this.progressListeners.delete(resp.id);
-        this.messageOrigin.delete(resp.id);
         pending.resolve(resp);
       }
     } else {
@@ -1203,7 +2126,8 @@ export class WebSocketBridge {
     const metadata = this.acceptedSocketMetadata.get(ws);
     if (!metadata) return;
     metadata.extAuthorized = false;
-    if (this.extensionClient === ws) this.extensionCloseCause = 'extension_auth_revoked';
+    const revoked = this._slotOf(ws);
+    if (revoked) revoked.closeCause = 'extension_auth_revoked';
     logBridgeEvent({
       event: 'ext_authority_revoked',
       instanceId: this.instanceId,
@@ -1246,16 +2170,35 @@ export class WebSocketBridge {
       return;
     }
 
+    // The browser this request came from. What it starts (a delegated run)
+    // belongs to that profile, so the handler is told which one it is.
+    const browser = this._slotOf(ws)?.key ?? null;
+
     if (this.capabilities.has('agent-spawn') && this.handleExtRequest) {
       const route: ActiveExtRequest = {
         id: request.id,
         originSocket: ws,
+        browser,
         target: 'local',
         settled: false,
         abortController: new AbortController(),
       };
       this.activeExtRequests.set(request.id, route);
       void this._invokeLocalExtHandler(request, route);
+      return;
+    }
+
+    // While draining, the service holds the port but has no extension yet,
+    // so a delegated run started now could not reach the browser, and its
+    // open route would hold the drain. The extension retries once it has
+    // moved to the service.
+    if (this.hubHandoff?.phase === 'draining') {
+      this._sendExtResponse(ws, makeExtError(
+        request.id,
+        'agent_provider_offline',
+        'The local agent service is taking over the connection; retry shortly',
+        true,
+      ));
       return;
     }
 
@@ -1267,12 +2210,19 @@ export class WebSocketBridge {
         const route: ActiveExtRequest = {
           id: request.id,
           originSocket: ws,
+          browser,
           target: 'relay',
           relayId,
           settled: false,
           abortController: null,
         };
         this.activeExtRequests.set(request.id, route);
+        if (browser) {
+          // Sent first, and as its own frame: the request itself has an exact
+          // key list. A relay from before this ignores a frame it does not know.
+          const extRoute: RelayExtRoute = { type: 'relay:ext-route', requestId: request.id, browser };
+          relaySocket.send(JSON.stringify(extRoute));
+        }
         relaySocket.send(JSON.stringify(request));
         return;
       }
@@ -1312,6 +2262,7 @@ export class WebSocketBridge {
     try {
       const payload = await handler(request, emit, {
         signal: route.abortController!.signal,
+        browser: route.browser,
       });
       const response = parseExtFrame({
         id: request.id,
@@ -1338,6 +2289,35 @@ export class WebSocketBridge {
     route.settled = true;
     this.activeExtRequests.delete(route.id);
     this._sendExtResponse(route.originSocket, response);
+  }
+
+  /**
+   * A replaced extension socket has closed, so nothing it was sent can be
+   * answered any more. Relays find out when their calls time out; this
+   * process's own calls are rejected now, as on any extension disconnect, so
+   * a run_task does not wait out its 10 minutes. An entry left here would
+   * keep isIdle() false, blocking step-down, uninstall and hub handover.
+   */
+  private _dropRoutesOnReplacedSocket(ws: WsWebSocket): void {
+    const routes = this.routesOnReplacedSocket.get(ws);
+    if (!routes) return;
+    this.routesOnReplacedSocket.delete(ws);
+    for (const [msgId, relayId] of routes.relayRoutes) {
+      if (this.messageOrigin.get(msgId)?.origin === relayId) this.messageOrigin.delete(msgId);
+    }
+    for (const msgId of routes.localIds) {
+      if (this.messageOrigin.get(msgId)?.origin === 'local') this.messageOrigin.delete(msgId);
+      const pending = this.pendingRequests.get(msgId);
+      if (!pending) continue;
+      clearTimeout(pending.timeout);
+      this.pendingRequests.delete(msgId);
+      this.progressListeners.delete(msgId);
+      // Literal, so the sw_evicted recovery still arms; the cause rides on
+      // the property, as in the close handler for the current socket.
+      const error = new Error('Extension disconnected') as BridgeDisconnectError;
+      error.bridgeDisconnectReason = 'extension_replaced';
+      pending.reject(error);
+    }
   }
 
   private _abortRoutesForOrigin(originSocket: WsWebSocket): void {
@@ -1394,6 +2374,13 @@ export class WebSocketBridge {
       return;
     }
 
+    // Relay control frames are for the hub alone and are never passed on to
+    // the extension, including ones this version does not know.
+    if (typeof parsed.type === 'string' && parsed.type.startsWith('relay:')) {
+      this._handleRelayControlFrame(clientId, parsed);
+      return;
+    }
+
     if (typeof parsed.type === 'string' && parsed.type.startsWith('ext:')) {
       const frame = parseExtFrame(parsed);
       if (frame?.type !== 'ext:event' && frame?.type !== 'ext:response') {
@@ -1417,12 +2404,13 @@ export class WebSocketBridge {
 
     const msg = parsed as unknown as MCPMessage;
 
-    if (!this.extensionClient) {
+    const target = this._slotForRelayFrame(clientId, parsed.browser);
+    if (!target.slot) {
       // Can't forward -- send error back to relay client
       const errorResp: MCPResponse = {
         id: msg.id,
         type: 'mcp:error',
-        payload: { success: false, error: 'extension_not_connected' },
+        payload: target.error,
       };
       const relayWs = this.relayClients.get(clientId);
       if (relayWs) relayWs.send(JSON.stringify(errorResp));
@@ -1430,10 +2418,61 @@ export class WebSocketBridge {
     }
 
     // Track origin so we can route the response back
-    this.messageOrigin.set(msg.id, clientId);
+    this.messageOrigin.set(msg.id, { origin: clientId, browser: target.slot.key });
 
-    // Forward to extension
-    this.extensionClient.send(raw);
+    // Forward to the browser. `browser` is this hub's own routing: an
+    // extension is sent the frame without it.
+    if (Object.prototype.hasOwnProperty.call(parsed, 'browser')) {
+      const { browser: _routing, ...frame } = parsed;
+      target.slot.socket.send(JSON.stringify(frame));
+    } else {
+      target.slot.socket.send(raw);
+    }
+  }
+
+  /**
+   * Choose the browser for one relayed request.
+   *
+   * A frame that names a browser goes there or fails: it never falls back to
+   * another one. A frame that names none comes from a client that predates the
+   * roster. That relay is given the default browser on its first frame and
+   * keeps it, through a worker restart too, until the browser has been gone
+   * for the binding grace (a minute by default).
+   */
+  private _slotForRelayFrame(
+    relayId: string,
+    requested: unknown,
+  ): { slot: ExtensionSlot; error?: undefined } | { slot: null; error: Record<string, unknown> } {
+    if (typeof requested === 'string' && requested) {
+      const slot = BROWSER_KEY_PATTERN.test(requested) ? this.slots.get(requested) ?? null : null;
+      if (slot) return { slot };
+      return {
+        slot: null,
+        error: {
+          success: false,
+          error: 'browser_not_connected',
+          code: 'BROWSER_NOT_CONNECTED',
+          browser: requested.slice(0, 32),
+          connectedBrowsers: [...this.slots.keys()],
+        },
+      };
+    }
+
+    let key = this._legacyBinding(relayId);
+    if (!key) {
+      const fallback = this._defaultSlot();
+      if (fallback) {
+        key = fallback.key;
+        this.legacyRelayBrowsers.set(relayId, key);
+        // From here on this relay hears about its own browser.
+        const relayWs = this.relayClients.get(relayId);
+        if (relayWs?.readyState === WebSocket.OPEN) {
+          relayWs.send(JSON.stringify(this._buildRelayState(relayId)));
+        }
+      }
+    }
+    const slot = key ? this.slots.get(key) ?? null : null;
+    return slot ? { slot } : { slot: null, error: { success: false, error: 'extension_not_connected' } };
   }
 
   // --------------------------------------------------------------------------
@@ -1443,19 +2482,54 @@ export class WebSocketBridge {
   private _applyRelayState(state: RelayWelcome | RelayState): void {
     this.hubConnected = true;
     this.activeHubInstanceId = state.hubInstanceId;
-    this.relayExtensionConnected = state.extensionConnected === true;
+    // Replaced whole on every state: a roster is never merged with an older
+    // one, and a hub that sends none leaves it null.
+    const previousRoster = this.relayBrowsers;
+    const previouslyConnected = this.relayExtensionConnected;
+    this.relayBrowsers = parseRoster(state.browsers);
+    this.relayRefusedBrowsers = parseRefusals(state.refusedBrowsers);
+    this.relayHubVersion = typeof state.hubVersion === 'string' && state.hubVersion.length <= 32
+      ? state.hubVersion
+      : null;
+    this.relayExtensionConnected = this.relayBrowsers
+      ? this.relayBrowsers.length > 0
+      : state.extensionConnected === true;
     this.relayCount = Number.isFinite(state.relayCount) ? state.relayCount : 0;
-    this.lastExtensionHeartbeatAt = typeof state.lastExtensionHeartbeatAt === 'number'
+    this.relayLastExtensionHeartbeatAt = typeof state.lastExtensionHeartbeatAt === 'number'
       ? state.lastExtensionHeartbeatAt
       : null;
     this.lastDisconnectReason = typeof state.lastDisconnectReason === 'string'
       ? state.lastDisconnectReason
       : null;
-    this.extensionAttachment = state.extensionAttachment ?? null;
+    this.relayExtensionAttachment = state.extensionAttachment ?? null;
     this.connected = this.relayExtensionConnected;
+    for (const [id, pending] of this.pendingRequests) {
+      if (pending.relayBrowser === undefined) continue;
+      const lostBrowser = pending.relayBrowser && previousRoster?.some(entry => entry.key === pending.relayBrowser)
+        && this.relayBrowsers && !this.relayBrowsers.some(entry => entry.key === pending.relayBrowser);
+      if (lostBrowser || (previouslyConnected && !this.connected)) {
+        this._rejectOnBrowserDisconnect(id, pending, this.lastDisconnectReason);
+      }
+    }
   }
 
-  private _startAsRelay(): Promise<void> {
+  private _rejectOnBrowserDisconnect(id: string, pending: PendingRequest, cause: string | null): void {
+    clearTimeout(pending.timeout);
+    this.pendingRequests.delete(id);
+    this.progressListeners.delete(id);
+    const error = new Error('Extension disconnected') as BridgeDisconnectError;
+    if (cause) error.bridgeDisconnectReason = cause;
+    pending.reject(error);
+  }
+
+  /**
+   * Connect to the hub as a relay. With promoteIfUnreachable false, a
+   * connection that never completes its handshake leaves the next step to the
+   * caller instead of competing for the port from its close handler.
+   */
+  private _startAsRelay(
+    { promoteIfUnreachable = true }: { promoteIfUnreachable?: boolean } = {},
+  ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       this.intentionalClose = false;
       this.mode = 'relay';
@@ -1464,6 +2538,7 @@ export class WebSocketBridge {
       this.relayExtensionConnected = false;
       this.connected = false;
 
+      let welcomed = false;
       let handshakeSettled = false;
       let handshakeTimer: ReturnType<typeof setTimeout> | null = null;
       const settleResolve = (): void => {
@@ -1518,12 +2593,27 @@ export class WebSocketBridge {
           return;
         }
 
+        // Once this process has taken the hub over, the old hub only finishes
+        // what was already sent through it; its view of the topology is stale.
+        if (this.retiredHubSockets.has(hubSocket)) {
+          this._handleRetiredHubMessage(hubSocket, parsed);
+          return;
+        }
+
         // Handle welcome handshake
         if (parsed.type === 'relay:welcome') {
           this._applyRelayState(parsed as unknown as RelayWelcome);
           this.reconnectDelay = 0;
+          this.daemonDeferrals = 0;
+          welcomed = true;
           console.error(`[FSB Bridge ${this.instanceId}] Relay mode: handshake complete, ready`);
           settleResolve();
+          if (this.hubClaimed) {
+            // A new hub: forget any retry meant for the previous one.
+            this._cancelHubClaimRetry();
+            this.hubClaimRetryDelayMs = this.hubClaimRetryMs;
+            this._requestHubHandoff(hubSocket);
+          }
           return;
         }
 
@@ -1532,10 +2622,20 @@ export class WebSocketBridge {
           return;
         }
 
+        if (parsed.type === 'relay:ext-route') {
+          this._noteRelayExtRoute(parsed);
+          return;
+        }
+
+        if (typeof parsed.type === 'string' && parsed.type.startsWith('relay:')) {
+          this._handleHubControlFrame(hubSocket, parsed);
+          return;
+        }
+
         if (typeof parsed.type === 'string' && parsed.type.startsWith('ext:')) {
           const frame = parseExtFrame(parsed);
           if (frame?.type === 'ext:request') {
-            this._handleRelayedExtRequest(frame);
+            this._handleRelayedExtRequest(frame, hubSocket);
           } else if (
             frame?.type === 'ext:response'
             && frame.error?.code === 'bridge_topology_changed'
@@ -1559,12 +2659,26 @@ export class WebSocketBridge {
         for (const [id, route] of [...this.relayActiveExtRequests]) {
           if (route.hubSocket === hubSocket) this._abortRelayedExtRequest(id, hubSocket);
         }
+        if (this.retiredHubSockets.has(hubSocket)) {
+          if (this.retiredHubConnection === hubSocket) this._forgetRetiredHubConnection();
+          return;
+        }
+        const handedOff = this.handoffNoticeSocket === hubSocket;
+        if (handedOff) this.handoffNoticeSocket = null;
         if (this.hubConnection === hubSocket) this.hubConnection = null;
+        // A socket left behind once this process became hub, or once it opened
+        // a newer connection, says nothing about the current topology.
+        if (this.mode === 'hub' || this.hubConnection !== null) return;
         this.hubConnected = false;
         this.activeHubInstanceId = null;
         this.relayExtensionConnected = false;
         this.relayCount = 0;
         this.connected = false;
+        // The roster described a hub that is gone. Whoever is hub next, this
+        // process included, starts from none.
+        this.relayBrowsers = null;
+        this.relayRefusedBrowsers = [];
+        this.relayHubVersion = null;
         this.lastDisconnectReason = 'hub_disconnected';
         console.error(`[FSB Bridge ${this.instanceId}] Relay mode: disconnected from hub`);
 
@@ -1576,7 +2690,13 @@ export class WebSocketBridge {
         }
         this.progressListeners.clear();
 
-        if (!this.intentionalClose) {
+        if (this.intentionalClose) return;
+        if (handedOff) {
+          // The hub said which process takes over, and that process was
+          // already listening before this socket closed, so join it rather
+          // than race for the port.
+          this._scheduleRelayReconnect(HUB_HANDOFF_RECONNECT_MS);
+        } else if (welcomed || promoteIfUnreachable) {
           // Try to promote to hub or reconnect as relay
           this._attemptPromotion();
         }
@@ -1589,9 +2709,28 @@ export class WebSocketBridge {
     });
   }
 
-  private _handleRelayedExtRequest(request: ExtRequest): void {
-    const hubSocket = this.hubConnection;
-    if (!hubSocket || hubSocket.readyState !== WebSocket.OPEN) return;
+  /**
+   * The hub naming the browser an ext:request it is about to forward came
+   * from. Held only until that request arrives, which is the next frame.
+   */
+  private _noteRelayExtRoute(frame: Record<string, unknown>): void {
+    const { requestId, browser } = frame;
+    if (
+      typeof requestId !== 'string' || requestId.length === 0 || requestId.length > 200
+      || typeof browser !== 'string' || !BROWSER_KEY_PATTERN.test(browser)
+    ) return;
+    if (this.relayExtRoutes.size >= MAX_RELAY_EXT_ROUTES) {
+      const oldest = this.relayExtRoutes.keys().next().value;
+      if (oldest !== undefined) this.relayExtRoutes.delete(oldest);
+    }
+    this.relayExtRoutes.set(requestId, browser);
+  }
+
+  private _handleRelayedExtRequest(request: ExtRequest, hubSocket: WebSocket): void {
+    // Taken whatever happens next, so a refused request leaves nothing behind.
+    const browser = this.relayExtRoutes.get(request.id) ?? null;
+    this.relayExtRoutes.delete(request.id);
+    if (hubSocket.readyState !== WebSocket.OPEN) return;
     if (this.relayActiveExtRequests.has(request.id)) {
       hubSocket.send(JSON.stringify(makeExtError(
         request.id,
@@ -1613,6 +2752,7 @@ export class WebSocketBridge {
 
     const route: ActiveRelayedExtRequest = {
       hubSocket,
+      browser,
       abortController: new AbortController(),
     };
     this.relayActiveExtRequests.set(request.id, route);
@@ -1644,6 +2784,7 @@ export class WebSocketBridge {
     try {
       const payload = await handler(request, emit, {
         signal: route.abortController.signal,
+        browser: route.browser,
       });
       const parsedResponse = parseExtFrame({
         id: request.id,
@@ -1704,17 +2845,25 @@ export class WebSocketBridge {
   private async _attemptPromotion(): Promise<void> {
     // The jitter below means two overlapping callers would both wake up and
     // race to bind the same port, and the loser's failure path schedules yet
-    // another attempt.
-    if (this.intentionalClose || this.promotionInFlight) return;
+    // another attempt. A takeover already binding the port counts as one.
+    if (this.intentionalClose || this.promotionInFlight || this.takeoverInFlight) return;
     this.promotionInFlight = true;
 
     try {
-      // Random jitter to avoid thundering herd
-      const jitter = Math.floor(Math.random() * this.promotionJitterMs);
+      // Random jitter to avoid thundering herd. The local service skips it:
+      // it should be the one that ends up holding the port.
+      const jitter = this.isDaemon ? 0 : Math.floor(Math.random() * this.promotionJitterMs);
       console.error(`[FSB Bridge ${this.instanceId}] Attempting promotion in ${jitter}ms`);
 
       await new Promise(r => setTimeout(r, jitter));
 
+      if (this.intentionalClose) return;
+
+      if (await this._shouldLeavePortToDaemon()) {
+        console.error(`[FSB Bridge ${this.instanceId}] Local FSB service is running; leaving port ${this.port} to it`);
+        this._scheduleRelayReconnect(DAEMON_DEFERRAL_RECONNECT_MS);
+        return;
+      }
       if (this.intentionalClose) return;
 
       try {
@@ -1723,6 +2872,7 @@ export class WebSocketBridge {
         this.activeHubInstanceId = this.instanceId;
         this.relayExtensionConnected = false;
         this.relayCount = 0;
+        this.daemonDeferrals = 0;
         console.error(`[FSB Bridge ${this.instanceId}] Promoted to hub mode`);
       } catch (err: unknown) {
         if ((err as NodeJS.ErrnoException).code === 'EADDRINUSE') {
@@ -1738,17 +2888,28 @@ export class WebSocketBridge {
     }
   }
 
-  private _scheduleRelayReconnect(): void {
+  /**
+   * Reconnect as a relay after a delay. Without an explicit delay the wait
+   * backs off from 2s; an explicit one is used as given and leaves that
+   * backoff alone.
+   */
+  private _scheduleRelayReconnect(delayMs?: number): void {
     if (this.intentionalClose) return;
     if (this.reconnectTimer) return;
 
-    if (this.reconnectDelay === 0) {
-      this.reconnectDelay = Math.min(2_000, this.maxReconnectDelayMs);
+    let delay: number;
+    if (delayMs !== undefined) {
+      delay = delayMs;
     } else {
-      this.reconnectDelay = Math.min(this.reconnectDelay * 2, this.maxReconnectDelayMs);
+      if (this.reconnectDelay === 0) {
+        this.reconnectDelay = Math.min(2_000, this.maxReconnectDelayMs);
+      } else {
+        this.reconnectDelay = Math.min(this.reconnectDelay * 2, this.maxReconnectDelayMs);
+      }
+      delay = this.reconnectDelay;
     }
 
-    console.error(`[FSB Bridge ${this.instanceId}] Relay reconnect in ${this.reconnectDelay}ms`);
+    console.error(`[FSB Bridge ${this.instanceId}] Relay reconnect in ${delay}ms`);
     this.reconnectTimer = setTimeout(async () => {
       this.reconnectTimer = null;
       if (this.intentionalClose) return;
@@ -1758,6 +2919,452 @@ export class WebSocketBridge {
         // Failed to connect as relay, maybe try promotion again
         this._attemptPromotion();
       }
-    }, this.reconnectDelay);
+    }, delay);
+  }
+
+  // --------------------------------------------------------------------------
+  // Handing the hub port to the long-lived local service
+  // --------------------------------------------------------------------------
+
+  /** True when this bridge gives way to the local service and it reports ready. */
+  private async _daemonIsReady(): Promise<boolean> {
+    if (this.isDaemon || this.daemonHealthPort === null) return false;
+    const health = await probeDaemonHealth(this.daemonHealthPort, this.daemonProbeTimeoutMs);
+    return health?.serveReady === true;
+  }
+
+  /**
+   * Whether a promotion should leave the port to the local service, which
+   * binds without jitter. Bounded by DAEMON_DEFERRAL_LIMIT so that a service
+   * which is up but never takes the port cannot leave the bridge without a hub.
+   */
+  private async _shouldLeavePortToDaemon(): Promise<boolean> {
+    if (this.daemonDeferrals >= DAEMON_DEFERRAL_LIMIT) return false;
+    if (!(await this._daemonIsReady())) return false;
+    this.daemonDeferrals += 1;
+    return true;
+  }
+
+  /**
+   * Relay side: ask the hub for the port. The frame deliberately has no id. A
+   * hub from before this request passes frames it does not know on to the
+   * extension, which drops anything without an id, or answers with an id-less
+   * error when no extension is attached, which a relay ignores. Either way an
+   * old hub keeps the port and nothing else changes.
+   */
+  private _requestHubHandoff(hubSocket: WebSocket): void {
+    if (!this.isDaemon || hubSocket.readyState !== WebSocket.OPEN) return;
+    const hubInstanceId = this.activeHubInstanceId;
+    if (!hubInstanceId) return;
+    const state = readBridgeAuthState();
+    if (!state) {
+      console.error(`[FSB Bridge ${this.instanceId}] No bridge pairing secret; staying a relay of hub ${hubInstanceId}`);
+      return;
+    }
+    const nonce = randomBytes(16).toString('base64url');
+    hubSocket.send(JSON.stringify({
+      type: 'relay:yield-to-daemon',
+      nonce,
+      proof: hubHandoffProof(state.sessionSecret, hubInstanceId, this.instanceId, nonce),
+    }));
+    console.error(`[FSB Bridge ${this.instanceId}] Asked hub ${hubInstanceId} to hand the port over`);
+  }
+
+  /**
+   * Relay side, local service only: ask the same hub again later after a
+   * refusal that may pass, such as a /health check that timed out while this
+   * process was busy starting, backing off up to a few minutes. Without it a
+   * long-lived stdio hub would keep the port for its whole life.
+   */
+  private _scheduleHubClaimRetry(hubSocket: WebSocket): void {
+    if (!this.isDaemon || !this.hubClaimed || this.hubClaimRetryTimer) return;
+    const delay = this.hubClaimRetryDelayMs;
+    this.hubClaimRetryDelayMs = Math.min(HUB_CLAIM_RETRY_MAX_MS, delay * 2);
+    const timer = setTimeout(() => {
+      this.hubClaimRetryTimer = null;
+      if (
+        this.hubConnection === hubSocket
+        && this.mode === 'relay'
+        && this.hubClaimed
+        && !this.retiredHubSockets.has(hubSocket)
+      ) {
+        this._requestHubHandoff(hubSocket);
+      }
+    }, delay);
+    timer.unref?.();
+    this.hubClaimRetryTimer = timer;
+  }
+
+  private _cancelHubClaimRetry(): void {
+    if (this.hubClaimRetryTimer) clearTimeout(this.hubClaimRetryTimer);
+    this.hubClaimRetryTimer = null;
+  }
+
+  /** Relay side: control frames from the hub. Unknown ones are ignored. */
+  private _handleHubControlFrame(hubSocket: WebSocket, frame: Record<string, unknown>): void {
+    if (this.hubConnection !== hubSocket) return;
+    switch (frame.type) {
+      case 'relay:yield-accepted':
+        console.error(`[FSB Bridge ${this.instanceId}] Hub agreed to hand the port over once idle`);
+        return;
+      case 'relay:yield-refused': {
+        const reason = typeof frame.reason === 'string' && /^[a-z_]{1,64}$/.test(frame.reason)
+          ? frame.reason
+          : 'unspecified';
+        console.error(`[FSB Bridge ${this.instanceId}] Hub kept the port (${reason})`);
+        if (TRANSIENT_HUB_REFUSALS.has(reason)) this._scheduleHubClaimRetry(hubSocket);
+        return;
+      }
+      case 'relay:hub-released':
+        if (this.isDaemon && this.hubClaimed) void this._takeOverHub(hubSocket);
+        return;
+      case 'relay:handoff':
+        if (frame.successorInstanceId !== this.instanceId) this.handoffNoticeSocket = hubSocket;
+        return;
+      default:
+        return;
+    }
+  }
+
+  /**
+   * Relay side, local service only: the hub has closed its listening socket
+   * for this process. Bind the port, then tell the old hub, which keeps the
+   * extension and the other relays until it is idle and then sends them here.
+   * The old socket stays open meanwhile so that anything already sent through
+   * it -- in either direction -- still completes.
+   */
+  private async _takeOverHub(hubSocket: WebSocket): Promise<void> {
+    if (this.takeoverInFlight || this.mode !== 'relay' || this.hubConnection !== hubSocket) return;
+    this.takeoverInFlight = true;
+    let bound = false;
+    try {
+      await this._startAsHub();
+      bound = true;
+    } catch (err: unknown) {
+      const code = (err as NodeJS.ErrnoException)?.code ?? 'unknown';
+      console.error(`[FSB Bridge ${this.instanceId}] Could not take the hub port over (${code})`);
+    } finally {
+      this.takeoverInFlight = false;
+    }
+
+    if (!bound) {
+      if (hubSocket.readyState === WebSocket.OPEN && this.hubConnection === hubSocket) {
+        // _startAsHub clears this on a failed bind; the old hub is still here.
+        this.hubConnected = true;
+        hubSocket.send(JSON.stringify({ type: 'relay:hub-bind-failed' }));
+        this._scheduleHubClaimRetry(hubSocket);
+      } else if (this.hubConnection === null && this.mode === 'relay') {
+        // The old hub went away while the bind was failing.
+        void this._attemptPromotion();
+      }
+      return;
+    }
+
+    if (this.intentionalClose) {
+      this._closeHubServers();
+      this.mode = 'disconnected';
+      return;
+    }
+
+    this.retiredHubSockets.add(hubSocket);
+    this.retiredHubConnection = hubSocket;
+    this.retiredRequestIds = new Set(this.pendingRequests.keys());
+    if (this.hubConnection === hubSocket) this.hubConnection = null;
+    // No extension is attached to this hub yet; it moves here once the old
+    // hub closes its socket. As a hub this process reads its own slots, which
+    // are empty, so only what it heard as a relay is cleared.
+    this.connected = false;
+    this.relayLastExtensionHeartbeatAt = null;
+    this.relayExtensionAttachment = null;
+    this.relayBrowsers = null;
+    this.reconnectDelay = 0;
+    this.daemonDeferrals = 0;
+    this._cancelHubClaimRetry();
+    this.hubClaimRetryDelayMs = this.hubClaimRetryMs;
+    logBridgeEvent({ event: 'hub_taken_over', instanceId: this.instanceId });
+    console.error(`[FSB Bridge ${this.instanceId}] Took the hub port over`);
+    if (hubSocket.readyState === WebSocket.OPEN) {
+      hubSocket.send(JSON.stringify({ type: 'relay:hub-bound', hubInstanceId: this.instanceId }));
+    } else {
+      this._forgetRetiredHubConnection();
+    }
+  }
+
+  /** Relay side: a frame on the old hub's socket after this process took over. */
+  private _handleRetiredHubMessage(hubSocket: WebSocket, parsed: Record<string, unknown>): void {
+    if (typeof parsed.type === 'string' && parsed.type.startsWith('ext:')) {
+      const frame = parseExtFrame(parsed);
+      if (frame?.type === 'ext:request') {
+        this._handleRelayedExtRequest(frame, hubSocket);
+      } else if (frame?.type === 'ext:response' && frame.error?.code === 'bridge_topology_changed') {
+        this._abortRelayedExtRequest(frame.id, hubSocket);
+      }
+      return;
+    }
+    // The old hub still forwards requests started in a browser it holds, and
+    // names that browser first, as the current hub does.
+    if (parsed.type === 'relay:ext-route') {
+      this._noteRelayExtRoute(parsed);
+      return;
+    }
+    if (typeof parsed.type === 'string' && parsed.type.startsWith('relay:')) return;
+    const response = parsed as unknown as MCPResponse;
+    if (typeof response.id !== 'string' || !this.retiredRequestIds.has(response.id)) return;
+    if (response.type !== 'mcp:progress') this.retiredRequestIds.delete(response.id);
+    this._handleRelayResponse(response);
+  }
+
+  /** The old hub's socket is gone; whatever was still waiting on it has failed. */
+  private _forgetRetiredHubConnection(): void {
+    this.retiredHubConnection = null;
+    for (const id of this.retiredRequestIds) {
+      const pending = this.pendingRequests.get(id);
+      if (!pending) continue;
+      clearTimeout(pending.timeout);
+      this.pendingRequests.delete(id);
+      this.progressListeners.delete(id);
+      pending.reject(new Error('Lost connection to hub'));
+    }
+    this.retiredRequestIds.clear();
+  }
+
+  /** Hub side: control frames from a relay. */
+  private _handleRelayControlFrame(clientId: string, frame: Record<string, unknown>): void {
+    const ws = this.relayClients.get(clientId);
+    if (!ws) return;
+    const handoff = this.hubHandoff;
+    switch (frame.type) {
+      case 'relay:yield-to-daemon':
+        this._handleHubYieldRequest(clientId, ws, frame);
+        return;
+      case 'relay:hub-bound':
+        if (handoff?.socket === ws && handoff.phase === 'released') {
+          if (handoff.timer) clearTimeout(handoff.timer);
+          handoff.timer = null;
+          handoff.phase = 'draining';
+          handoff.drainDeadline = Date.now() + this.hubHandoffDrainMs;
+          this._advanceHubHandoff(handoff);
+        }
+        return;
+      case 'relay:hub-bind-failed':
+        if (handoff?.socket === ws && handoff.phase === 'released') {
+          this._abortHubHandoff(handoff, 'bind_failed');
+        }
+        return;
+      default:
+        console.error(`[FSB Bridge ${this.instanceId}] Dropped unknown relay control frame from ${clientId}`);
+    }
+  }
+
+  /**
+   * Hub side: the local service asks for the port. It is handed over only
+   * when this hub was set up to give way, the proof matches the bridge pairing
+   * secret, and the service's own /health names the asking relay as its
+   * bridge, attached to this hub.
+   */
+  private _handleHubYieldRequest(
+    clientId: string,
+    ws: WsWebSocket,
+    frame: Record<string, unknown>,
+  ): void {
+    const refuse = (reason: string): void => {
+      logBridgeEvent({ event: 'hub_yield_refused', instanceId: this.instanceId, reason });
+      console.error(`[FSB Bridge ${this.instanceId}] Keeping the hub port; request from ${clientId} refused (${reason})`);
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'relay:yield-refused', reason }));
+      }
+    };
+
+    if (this.mode !== 'hub' || this.isDaemon || this.daemonHealthPort === null) {
+      refuse('not_offered');
+      return;
+    }
+    if (this.hubHandoff) {
+      if (this.hubHandoff.socket !== ws) refuse('handoff_in_progress');
+      return;
+    }
+    const keys = Object.keys(frame).sort();
+    const { nonce, proof } = frame;
+    if (
+      keys.length !== 3
+      || keys[0] !== 'nonce'
+      || keys[1] !== 'proof'
+      || keys[2] !== 'type'
+      || typeof nonce !== 'string'
+      || !HUB_HANDOFF_NONCE_PATTERN.test(nonce)
+      || typeof proof !== 'string'
+      || !HUB_HANDOFF_PROOF_PATTERN.test(proof)
+    ) {
+      refuse('invalid_request');
+      return;
+    }
+    const state = readBridgeAuthState();
+    if (!state) {
+      refuse('pairing_unavailable');
+      return;
+    }
+    const expected = Buffer.from(hubHandoffProof(state.sessionSecret, this.instanceId, clientId, nonce), 'utf8');
+    const candidate = Buffer.from(proof, 'utf8');
+    if (expected.length !== candidate.length || !timingSafeEqual(expected, candidate)) {
+      refuse('proof_mismatch');
+      return;
+    }
+
+    const handoff: HubHandoff = {
+      successorId: clientId,
+      socket: ws,
+      phase: 'verifying',
+      timer: null,
+      drainDeadline: null,
+    };
+    this.hubHandoff = handoff;
+    void this._confirmDaemonRelay(clientId).then((confirmed) => {
+      if (this.hubHandoff !== handoff) return;
+      if (!confirmed) {
+        this.hubHandoff = null;
+        refuse('daemon_unconfirmed');
+        return;
+      }
+      handoff.phase = 'waiting';
+      logBridgeEvent({ event: 'hub_yield_accepted', instanceId: this.instanceId });
+      console.error(`[FSB Bridge ${this.instanceId}] Local FSB service ${clientId} asked for the hub port; handing over once idle`);
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ type: 'relay:yield-accepted', hubInstanceId: this.instanceId }));
+      }
+      this._advanceHubHandoff(handoff);
+    });
+  }
+
+  private async _confirmDaemonRelay(clientId: string): Promise<boolean> {
+    if (this.daemonHealthPort === null) return false;
+    const health = await probeDaemonHealth(this.daemonHealthPort, this.daemonProbeTimeoutMs);
+    return health !== null
+      && health.serveReady
+      && health.bridgeInstanceId === clientId
+      && health.bridgeMode === 'relay'
+      && health.activeHubInstanceId === this.instanceId;
+  }
+
+  /**
+   * Hub side: move the handover on once nothing is in flight. A drain also
+   * ends once no browser is attached, since nothing still tracked here can
+   * then complete, and at its deadline, cutting off whatever is left.
+   */
+  private _advanceHubHandoff(handoff: HubHandoff): void {
+    if (this.hubHandoff !== handoff || this.mode !== 'hub') return;
+    if (
+      handoff.phase === 'draining'
+      && (
+        this.slots.size === 0
+        || (handoff.drainDeadline !== null && Date.now() >= handoff.drainDeadline)
+      )
+    ) {
+      this._finishHubHandoff(handoff);
+      return;
+    }
+    if (!this.isIdle()) {
+      const timer = setTimeout(() => {
+        handoff.timer = null;
+        this._advanceHubHandoff(handoff);
+      }, this.hubHandoffPollMs);
+      timer.unref?.();
+      handoff.timer = timer;
+      return;
+    }
+    if (handoff.phase === 'waiting') this._releaseHubPort(handoff);
+    else if (handoff.phase === 'draining') this._finishHubHandoff(handoff);
+  }
+
+  /**
+   * Hub side: free the port for the local service. Only the listening socket
+   * closes. The extension and every relay stay connected and served here, so
+   * nothing is cut short, and no other relay can take the port first: their
+   * sockets close only after the service is already listening.
+   */
+  private _releaseHubPort(handoff: HubHandoff): void {
+    if (handoff.socket.readyState !== WebSocket.OPEN) {
+      this._clearHubHandoff();
+      return;
+    }
+    handoff.phase = 'released';
+    try {
+      this.httpServer?.close();
+    } catch {
+      // Already closed.
+    }
+    handoff.socket.send(JSON.stringify({ type: 'relay:hub-released', hubInstanceId: this.instanceId }));
+    const timer = setTimeout(() => {
+      handoff.timer = null;
+      this._abortHubHandoff(handoff, 'bind_timeout');
+    }, this.hubHandoffTimeoutMs);
+    timer.unref?.();
+    handoff.timer = timer;
+  }
+
+  /**
+   * Hub side: the service never bound the port. Listen again; if something
+   * else took the port meanwhile, the listener's error handler drops every
+   * socket and competes for it the usual way.
+   */
+  private _abortHubHandoff(handoff: HubHandoff, reason: string): void {
+    if (this.hubHandoff !== handoff) return;
+    this._clearHubHandoff();
+    logBridgeEvent({ event: 'hub_yield_failed', instanceId: this.instanceId, reason });
+    // Tells a service that is still connected that it may ask again later.
+    if (handoff.socket.readyState === WebSocket.OPEN) {
+      handoff.socket.send(JSON.stringify({ type: 'relay:yield-refused', reason }));
+    }
+    console.error(`[FSB Bridge ${this.instanceId}] Hub handover to ${handoff.successorId} failed (${reason}); keeping the port`);
+    const server = this.httpServer;
+    if (this.mode !== 'hub' || !server || server.listening) return;
+    try {
+      server.listen(this.port, this.host);
+    } catch {
+      this._abandonHub('hub_server_error');
+      void this._attemptPromotion();
+    }
+  }
+
+  /** Hub side: the service holds the port and this hub is idle; send everyone there. */
+  private _finishHubHandoff(handoff: HubHandoff): void {
+    this._clearHubHandoff();
+    const notice = JSON.stringify({
+      type: 'relay:handoff',
+      hubInstanceId: this.instanceId,
+      successorInstanceId: handoff.successorId,
+    });
+    for (const [, ws] of this.relayClients) {
+      if (ws.readyState === WebSocket.OPEN) ws.send(notice);
+    }
+    logBridgeEvent({ event: 'hub_yielded', instanceId: this.instanceId });
+    console.error(`[FSB Bridge ${this.instanceId}] Handed the hub over to ${handoff.successorId}; rejoining as a relay`);
+    this._abandonHub('hub_handed_off');
+    // The new hub is already listening. If it cannot be reached after all,
+    // the failed connection's close handler competes for the port as usual.
+    void this._startAsRelay().catch(() => undefined);
+  }
+
+  /**
+   * Hub side: the relay that asked for the port disconnected. Once the port
+   * was released, that most likely means the service is gone and nothing
+   * listens, so this hub listens again; if the service does still hold the
+   * port, the listener's error handler competes for it the usual way.
+   */
+  private _onHandoffSuccessorClosed(handoff: HubHandoff): void {
+    if (this.hubHandoff !== handoff) return;
+    if (handoff.phase === 'released' || handoff.phase === 'draining') {
+      this._abortHubHandoff(handoff, 'successor_lost');
+    } else {
+      // Still verifying or waiting: nothing has changed yet.
+      this._clearHubHandoff();
+    }
+  }
+
+  private _clearHubHandoff(): void {
+    const handoff = this.hubHandoff;
+    if (!handoff) return;
+    this.hubHandoff = null;
+    if (handoff.timer) clearTimeout(handoff.timer);
+    handoff.timer = null;
   }
 }

@@ -1,14 +1,47 @@
-// Static checks for the Claude plugin folder (plugins/claude). They mirror the
-// Claude plugin directory's pre-submission checklist where it can be checked
-// offline: layout, manifest and name rules, the exact npm launcher pin, skill
-// front matter, README disclosures and file hygiene. Used by
-// tests/claude-plugin-spec.test.js and scripts/export-claude-plugin.mjs.
+// Assembly and static checks for the Claude plugin. The published plugin is
+// plugins/claude (manifest, launcher, README, icon) plus the shared agent
+// skill from skills/fsb, so the plugin never carries a second copy of the
+// skill. The checks mirror the Claude plugin directory's pre-submission
+// checklist where it can be checked offline: layout, manifest and name rules,
+// the exact npm launcher pin, skill front matter, README disclosures and file
+// hygiene. Used by tests/claude-plugin-spec.test.js and
+// scripts/export-claude-plugin.mjs.
 
-import { lstatSync, readdirSync, readFileSync } from 'node:fs';
+import { cpSync, lstatSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 export const CLAUDE_PLUGIN_NAME = 'full-self-browsing';
 export const CLAUDE_PLUGIN_SERVER_NAME = 'fsb';
+
+/**
+ * Lists the skill files the plugin ships, relative to skills/fsb: SKILL.md and
+ * every reference page. USAGE.md is install help for people, not the agent.
+ *
+ * @param {string} repositoryRoot absolute path of the FSB repository
+ */
+export function claudePluginSkillFiles(repositoryRoot) {
+  const references = readdirSync(join(repositoryRoot, 'skills', 'fsb', 'references'))
+    .filter((name) => name.endsWith('.md'))
+    .sort()
+    .map((name) => `references/${name}`);
+  return ['SKILL.md', ...references];
+}
+
+/**
+ * Writes the publishable plugin into an existing, empty folder: plugins/claude
+ * with the shared skill under skills/fsb.
+ *
+ * @param {string} repositoryRoot absolute path of the FSB repository
+ * @param {string} target absolute path of the folder to fill
+ */
+export function assembleClaudePlugin(repositoryRoot, target) {
+  cpSync(join(repositoryRoot, 'plugins', 'claude'), target, { recursive: true });
+  for (const file of claudePluginSkillFiles(repositoryRoot)) {
+    const destination = join(target, 'skills', 'fsb', file);
+    mkdirSync(join(destination, '..'), { recursive: true });
+    cpSync(join(repositoryRoot, 'skills', 'fsb', file), destination);
+  }
+}
 
 const NAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/u;
 const RESERVED_WHOLE_NAMES = new Set([
@@ -43,9 +76,13 @@ const README_DISCLOSURES = [
   'full-selfbrowsing.com/privacy',
   'claude mcp remove fsb',
 ];
-// Backticked snake_case words in the skill and README that are argument
-// names, not tools.
-const NON_TOOL_IDENTIFIERS = new Set(['tab_id', 'visual_reason', 'is_final']);
+// Backticked snake_case words in the skill and README that are not tools:
+// argument and result field names, and one host-prefixed tool name example.
+const NON_TOOL_IDENTIFIERS = new Set([
+  'tab_id', 'visual_reason', 'is_final', 'file_path', 'session_token',
+  'change_report', 'dialogs_opened', 'nodes_added', 'inputs_changed', 'focus_shift',
+  'mcp_fsb_click',
+]);
 
 function extensionOf(name) {
   const index = name.lastIndexOf('.');
@@ -81,11 +118,16 @@ function parseFrontMatter(text) {
   const match = /^---\n([\s\S]*?)\n---\n/u.exec(text);
   if (!match) return null;
   const fields = {};
+  let parent = null;
   for (const line of match[1].split('\n')) {
     if (!line.trim()) continue;
+    // A two-space indented line is a value of the block key above it, such
+    // as metadata.version; only top-level keys are returned.
+    if (/^  [A-Za-z][\w-]*:\s?.*$/u.test(line) && parent !== null && fields[parent] === '') continue;
     const field = /^([A-Za-z][\w-]*):\s?(.*)$/u.exec(line);
     if (!field) return null;
     fields[field[1]] = field[2];
+    parent = field[1];
   }
   return fields;
 }
@@ -113,6 +155,28 @@ function checkName(name, label, errors) {
     errors.push(`${label} starts with a reserved prefix: ${name}`);
   }
   if (BRAND_WORDS.test(name)) errors.push(`${label} contains a reserved brand word: ${name}`);
+}
+
+// The plugin directory keeps the first icon it receives for good, and the docs
+// do not say whether it rounds or crops it, so the icon is a full-bleed square
+// with no alpha channel, sized as the directory asks (design-system decision
+// 0026).
+function checkListingIcon(file, label) {
+  const bytes = readFileSync(file);
+  if (!bytes.subarray(0, 8).equals(PNG_SIGNATURE) || bytes.subarray(12, 16).toString('latin1') !== 'IHDR') {
+    return [`${label} must be a PNG`];
+  }
+  const width = bytes.readUInt32BE(16);
+  const height = bytes.readUInt32BE(20);
+  const colorType = bytes[25];
+  const errors = [];
+  if (width !== height || width < 512 || width > 2048) {
+    errors.push(`${label} must be square, 512 to 2048 px a side, got ${width}x${height}`);
+  }
+  if (colorType !== 0 && colorType !== 2) {
+    errors.push(`${label} must be an opaque full-bleed square: save it as RGB or grayscale with no alpha channel or palette`);
+  }
+  return errors;
 }
 
 function checkAscii(text, label, errors) {
@@ -209,6 +273,8 @@ export function collectClaudePluginErrors(pluginRoot, { mcpVersion, toolNames } 
     }
     if (typeof manifest.icon !== 'string' || !manifest.icon.startsWith('./') || !present.has(manifest.icon.slice(2))) {
       errors.push('plugin.json icon must be a ./ path to an image inside the plugin');
+    } else {
+      errors.push(...checkListingIcon(join(pluginRoot, manifest.icon.slice(2)), manifest.icon));
     }
     for (const key of UNSUPPORTED_MANIFEST_KEYS) {
       if (Object.prototype.hasOwnProperty.call(manifest, key)) errors.push(`plugin.json must not set ${key}`);

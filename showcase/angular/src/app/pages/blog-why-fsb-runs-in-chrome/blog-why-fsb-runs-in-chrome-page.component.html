@@ -1,0 +1,100 @@
+<main class="ba-page">
+  <article class="ba-article">
+    <header class="ba-hero">
+      <p class="ba-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@shell.footer.col.blog.title">Blog</span></a></p>
+      <div class="ba-cover" aria-hidden="true">
+        <app-brand-mark [brand]="'fsb'" />
+        <i [class]="article.post.icon"></i>
+      </div>
+      <p class="ba-kicker">{{ article.kicker }}</p>
+      <h1>{{ article.title }}</h1>
+      <p class="ba-dek">{{ article.dek }}</p>
+      <div class="ba-byline">
+        <span class="mono" i18n="@@blog.grok.published">Published {{ view.publishedLabel }}</span>
+        <span class="mono" i18n="@@blog.grok.readTime">{{ view.readMinutes }} min read</span>
+        <a class="ba-source" [href]="article.post.primarySource" target="_blank" rel="noopener">
+          <span i18n="@@blog.article.source">Primary source</span>
+          <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
+        </a>
+      </div>
+    </header>
+
+    <div class="ba-body">
+      <aside class="ba-rail" aria-labelledby="ba-toc-title">
+        <p class="ba-rail-title" id="ba-toc-title" i18n="@@blog.grok.toc.title">On this page</p>
+        <ol class="ba-toc">
+          @for (section of article.sections; track section.id) {
+            <li><a [href]="article.nav.sectionHref(section.id)" (click)="article.nav.jump($event, section.id)"
+              [class.is-active]="article.nav.active() === section.id"
+              [attr.aria-current]="article.nav.active() === section.id ? 'location' : null">{{ section.label }}</a></li>
+          }
+        </ol>
+      </aside>
+
+      <div class="ba-main">
+        <section id="bxc-routes" class="ba-section ba-short" aria-labelledby="bxc-routes-title">
+          <h2 id="bxc-routes-title">{{ article.sections[0].label }}</h2>
+          <p i18n="@@blog.chrome.routes.p1">Browser automation starts with a choice about where the browser runs and what it can carry from one task to the next. <a [href]="data.sources.playwright" target="_blank" rel="noopener">Playwright documents isolated contexts</a>. <a [href]="data.sources.cdp" target="_blank" rel="noopener">Chrome documents remote debugging</a>. FSB uses an extension in the profile you already have open.</p>
+          <figure class="ba-figure">
+            <figcaption class="ba-fig-title" i18n="@@blog.chrome.routes.lanes">Browser access compared</figcaption>
+            <div class="ba-lanes">
+              @for (lane of lanes; track lane.id) {
+                <div class="ba-lane">
+                  <h3>{{ lane.title }}</h3>
+                  <dl>
+                    @for (row of lane.rows; track row.label) {
+                      <dt>{{ row.label }}</dt>
+                      <dd>{{ row.value }}</dd>
+                    }
+                  </dl>
+                </div>
+              }
+            </div>
+          </figure>
+        </section>
+
+        <section id="bxc-extension" class="ba-section" aria-labelledby="bxc-extension-title">
+          <h2 id="bxc-extension-title">{{ article.sections[1].label }}</h2>
+          <p i18n="@@blog.chrome.extension.p1">Install FSB in the Chrome you already have open. You can keep your profile and existing sessions, and you can skip relaunch flags. New agent tabs open in the background and are scoped to their agents. The on-page badge identifies the client when it acts.</p>
+          <figure class="ba-figure">
+            <figcaption class="ba-fig-title" i18n="@@blog.chrome.extension.flow">How a browser action reaches Chrome</figcaption>
+            <ol class="ba-flow">
+              @for (step of flow; track step.id) {
+                <li><strong>{{ step.label }}</strong></li>
+              }
+            </ol>
+            <p class="ba-note" i18n="@@blog.chrome.extension.flowNote">The client uses standard input and output or loopback HTTP. The local server talks to the extension over <code [attr.translate]="'no'">ws://localhost</code>. <a [href]="data.sources.architecture" target="_blank" rel="noopener">See the connection diagram.</a></p>
+          </figure>
+          <p i18n="@@blog.chrome.extension.cookies">Chrome can attach first-party cookies when a site needs them. FSB does not return, store, log, or send cookies or tokens to FSB servers. <a routerLink="/privacy">Read the privacy policy.</a></p>
+        </section>
+
+        <section id="bxc-permissions" class="ba-section" aria-labelledby="bxc-permissions-title">
+          <h2 id="bxc-permissions-title">{{ article.sections[2].label }}</h2>
+          <p i18n="@@blog.chrome.permissions.p1">These are the permissions the extension declares in its <a [href]="data.sources.primary" target="_blank" rel="noopener">Chrome manifest</a>.</p>
+          <figure class="ba-figure">
+            <figcaption class="ba-fig-title" id="bxc-table" i18n="@@blog.chrome.permissions.figure">What Chrome grants to FSB</figcaption>
+            <div class="ba-table-wrap" role="region" aria-labelledby="bxc-table" tabindex="0">
+              <table class="ba-table ba-permissions" aria-labelledby="bxc-table">
+                <thead><tr><th [attr.scope]="'col'" i18n="@@blog.chrome.permissions.permission">Permission</th><th [attr.scope]="'col'" i18n="@@blog.chrome.permissions.purpose">How FSB uses it</th></tr></thead>
+                <tbody>
+                  @for (row of permissions; track row.id) {
+                    <tr><th [attr.scope]="'row'"><code [attr.translate]="'no'">{{ row.id }}</code></th><td>{{ row.purpose }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </figure>
+        </section>
+
+        <section id="bxc-influence" class="ba-section" aria-labelledby="bxc-influence-title">
+          <h2 id="bxc-influence-title">{{ article.sections[3].label }}</h2>
+          <p i18n="@@blog.chrome.influence.p1"><a [href]="data.sources.fuse" target="_blank" rel="noopener">The fuse-browser roadmap</a> cites FSB’s design in its plans for a credentials vault, post-action verification, and site memory.</p>
+          <p i18n="@@blog.chrome.influence.p2"><a [href]="data.sources.banner" target="_blank" rel="noopener">BannerBye credits FSB for TrustArc selectors.</a> FSB looks for a reject or decline button first, with accept as a last resort when it finds no reject button. <a [href]="data.sources.webbrain" target="_blank" rel="noopener">The webbrain project compared its browser architecture with FSB’s.</a></p>
+          <p i18n="@@blog.chrome.influence.p3">We’re glad these ideas are useful across projects. If you want to reuse part of the implementation, <a routerLink="/blog/fsb-is-mit">read about FSB’s MIT license</a>.</p>
+        </section>
+
+        <p class="ba-endnote ba-back"><a routerLink="/blog"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span i18n="@@blog.grok.backToBlog">All posts</span></a></p>
+      </div>
+    </div>
+  </article>
+</main>

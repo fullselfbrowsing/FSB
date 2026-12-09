@@ -55,7 +55,7 @@ function createBaseMemory(type, text, metadata = {}) {
 
 /**
  * Create a semantic memory (learned fact)
- * category: 'selector', 'site_pattern', 'user_preference', 'general', 'site_map'
+ * category: 'selector', 'site_pattern', 'user_preference', 'general'
  */
 function createSemanticMemory(text, metadata = {}, typeData = {}) {
   const memory = createBaseMemory(MEMORY_TYPES.SEMANTIC, text, metadata);
@@ -67,31 +67,6 @@ function createSemanticMemory(text, metadata = {}, typeData = {}) {
     contradicts: typeData.contradicts || null
   };
   return memory;
-}
-
-/**
- * Stored text for a site map memory. Kept in English regardless of the UI
- * language because memory search and AI prompts read it.
- */
-function siteMapMemoryText(domain, sitePattern, aiEnhanced = false) {
-  const text = `Site map for ${domain}: ${sitePattern.pageCount || 0} pages, ${sitePattern.formCount || 0} forms`;
-  return aiEnhanced ? text + ' (AI enhanced)' : text;
-}
-
-/**
- * Create a site map memory from domain and sitePattern data
- */
-function createSiteMapMemory(domain, sitePattern, metadata = {}) {
-  const text = siteMapMemoryText(domain, sitePattern);
-  return createSemanticMemory(text, {
-    domain,
-    tags: ['site_map'],
-    confidence: sitePattern.refined ? 0.95 : 0.8,
-    ...metadata
-  }, {
-    category: 'site_map',
-    sitePattern
-  });
 }
 
 /**
@@ -200,8 +175,6 @@ if (typeof self !== 'undefined') {
   self.createBaseMemory = createBaseMemory;
   self.createSemanticMemory = createSemanticMemory;
   self.createProceduralMemory = createProceduralMemory;
-  self.siteMapMemoryText = siteMapMemoryText;
-  self.createSiteMapMemory = createSiteMapMemory;
   self.createTaskMemory = createTaskMemory;
   self.validateMemory = validateMemory;
 }

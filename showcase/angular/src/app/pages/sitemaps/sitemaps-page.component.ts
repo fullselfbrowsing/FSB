@@ -15,6 +15,8 @@ import {
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
+import { pageSchema } from '../../core/seo/page-schema';
+import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { GlobeVisualizationService, createSeededRandom } from '../../core/globe/globe-visualization.service';
 import { GlobeRegion } from '../../core/globe/globe-visualization.types';
@@ -34,6 +36,7 @@ const SITE_NAME = $localize`:@@site.name:FSB - Full Self-Browsing`;
 export class SiteMapsPageComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('globeCanvas') private globeCanvas?: ElementRef<HTMLCanvasElement>;
 
+  private readonly pageJsonLd = inject(PageJsonLdService);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly renderer = inject(Renderer2);
@@ -48,9 +51,13 @@ export class SiteMapsPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const t = $localize`:@@sitemaps.meta.title:FSB - Site Maps`;
-    const d = $localize`:@@sitemaps.meta.description:Community site maps for FSB are under development. Contribute well tested site schemas that can become built-in browser knowledge.`;
+    const t = $localize`:@@sitemaps.meta.title:Community site maps for browser automation | FSB`;
+    const d = $localize`:@@sitemaps.meta.description:FSB is developing community site maps to teach the browser agent how individual sites work. Explore built-in site memory and the project on GitHub.`;
     this.applyMeta(t, d, url);
+    this.pageJsonLd.set('sitemaps-page', {
+      '@context': 'https://schema.org',
+      ...pageSchema(this.localeId, ROUTE_PATH, t, d),
+    });
   }
 
   ngAfterViewInit(): void {
@@ -79,12 +86,12 @@ export class SiteMapsPageComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.pageJsonLd.remove('sitemaps-page');
     this.stopGlobe?.();
     this.stopGlobe = undefined;
   }
 
   private applyMeta(t: string, d: string, url: string): void {
-    this.meta.removeTag('name="robots"');
     this.title.setTitle(t);
     this.meta.updateTag({ name: 'description', content: d });
     this.meta.updateTag({ property: 'og:title', content: t });

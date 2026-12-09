@@ -15,6 +15,9 @@
   // A hung page never settles an injected script or a CDP command. Give up
   // before the 20s lease watchdog and the MCP call timeout do.
   const CAPTURE_DEADLINE_MS = 15000;
+  // Pictures taken in all when a page keeps putting a value FSB filled into
+  // fields without dots; past this, no screenshot.
+  const SECRET_CAPTURE_ATTEMPTS = 3;
   const VALID_MODES = new Set(['viewport', 'full_page', 'region', 'element']);
   const VALID_COORDINATE_SPACES = new Set(['viewport', 'page']);
   const VALID_DEVICE_MODES = new Set(['current', 'desktop', 'mobile']);
@@ -438,12 +441,16 @@
     const releaseOwnedDebugger = options.releaseOwnedDebugger || root.FsbReleaseOwnedDebuggerForTab;
     const cryptoApi = options.crypto || root.crypto;
     const targetTabId = tabId || params.tab_id;
+    // The record of the secret values FSB filled (vault/secret-registry.js):
+    // fields holding one are drawn as dots for the capture only.
+    const secrets = options.secrets || root.fsbSecretRegistry || null;
     const warnings = [];
     let lease = null;
     let attached = false;
     let metricsApplied = false;
     let touchApplied = false;
     let overlayStyleId = null;
+    let maskToken = null;
     let expiry = null;
     let expiredError = null;
     let deadlineTimer = null;
@@ -539,6 +546,37 @@
         await bounded(executeScript(scripting, targetTabId, overlayInstallScript, [overlayStyleId]));
       }
 
+      // Every field holding a value FSB filled is drawn as dots, here and
+      // again just before the capture, and until the capture is done the
+      // page call dots a field the page puts in or restyles as it appears.
+      // After the picture the page is checked again; a field holding one
+      // without dots means the picture is taken again. Each field is put
+      // back exactly as it was once the capture is done. A page that
+      // cannot be reached for this gets no screenshot.
+      const maskFilledValues = async () => {
+        if (!secrets || typeof secrets.maskForCapture !== 'function') return;
+        try {
+          const token = await bounded(secrets.maskForCapture(targetTabId, scripting, maskToken));
+          if (token) maskToken = token;
+        } catch (error) {
+          if (error === expiredError) throw error;
+          fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not hide the values it filled on this page, so it took no screenshot.',
+            { retryable: true, cause: error });
+        }
+      };
+      const filledValuesSlipped = async () => {
+        if (!maskToken || typeof secrets.recheckAfterCapture !== 'function') return false;
+        try {
+          return (await bounded(secrets.recheckAfterCapture(targetTabId, maskToken, scripting))) > 0;
+        } catch (error) {
+          if (error === expiredError) throw error;
+          fail('SCREENSHOT_CAPTURE_FAILED', 'FSB could not check that the values it filled stayed hidden, so it returned no screenshot.',
+            { retryable: true, cause: error });
+        }
+        return false;
+      };
+      await maskFilledValues();
+
       try {
         await bounded(executeScript(scripting, targetTabId, settleScript, [params.wait_ms]));
       } catch (error) {
@@ -549,6 +587,7 @@
       if (overlayStyleId) {
         await bounded(executeScript(scripting, targetTabId, overlayInstallScript, [overlayStyleId]));
       }
+      await maskFilledValues();
 
       const metrics = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.getLayoutMetrics'));
       let elementRect = null;
@@ -576,12 +615,21 @@
       }
       assertSize(Math.ceil(rect.width * scaleFactor), Math.ceil(rect.height * scaleFactor));
 
-      const captured = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.captureScreenshot', {
-        format: 'png',
-        fromSurface: true,
-        captureBeyondViewport: params.mode !== 'viewport',
-        clip: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, scale: 1 }
-      }));
+      let captured = null;
+      for (let attempt = 1; ; attempt += 1) {
+        captured = await bounded(debuggerApi.sendCommand({ tabId: targetTabId }, 'Page.captureScreenshot', {
+          format: 'png',
+          fromSurface: true,
+          captureBeyondViewport: params.mode !== 'viewport',
+          clip: { x: rect.x, y: rect.y, width: rect.width, height: rect.height, scale: 1 }
+        }));
+        if (!(await filledValuesSlipped())) break;
+        if (attempt >= SECRET_CAPTURE_ATTEMPTS) {
+          fail('SCREENSHOT_CAPTURE_FAILED', 'The page kept showing a value FSB filled in fields it could not hide in time, so FSB returned no screenshot.',
+            { retryable: true });
+        }
+        await maskFilledValues();
+      }
       const imageData = captured && captured.data;
       const bytes = decodeBase64(imageData);
       const output = pngDimensions(bytes);
@@ -626,6 +674,12 @@
       return errorResult(expiredError || error);
     } finally {
       clearTimeout(deadlineTimer);
+      if (maskToken) {
+        // Like the overlay restore below; the page also takes the dots off
+        // on its own if this never reaches it.
+        const unmask = Promise.resolve(secrets.unmaskAfterCapture(targetTabId, maskToken, scripting)).catch(() => {});
+        if (!expiredError) await unmask;
+      }
       if (overlayStyleId) {
         // A hung page holds the restore until it answers again, so past the
         // deadline it runs on its own instead of pinning the tab.

@@ -281,12 +281,20 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       }
     }
 
+    // What the logger keeps (and get_logs and session reports read back)
+    // leaves out every secret value FSB filled into a tab
+    // (vault/secret-registry.js), where the service worker holds that record.
+    _scrubSecrets(value) {
+      const registry = globalThis.fsbSecretRegistry;
+      return registry && typeof registry.scrub === 'function' ? registry.scrub(null, value) : value;
+    }
+
     log(level, message, data = null) {
       const entry = {
         timestamp: new Date().toISOString(),
         level,
-        message,
-        data
+        message: this._scrubSecrets(message),
+        data: this._scrubSecrets(data)
       };
 
       this.logs.push(entry);
@@ -298,7 +306,7 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       const consoleMethod = level === 'error' ? 'error' :
                            level === 'warn' ? 'warn' :
                            'log';
-      console[consoleMethod](`[FSB ${level.toUpperCase()}]`, message, data || '');
+      console[consoleMethod](`[FSB ${level.toUpperCase()}]`, entry.message, entry.data || '');
 
       // PERF: Debounce persistLogs to batch writes every 2 seconds
       if (!this._persistTimer) {
@@ -436,8 +444,9 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
       this._storeDOMSnapshot(sessionId, iteration, domState);
     }
 
-    _storeDOMSnapshot(sessionId, iteration, domState) {
-      if (!domState || !sessionId) return;
+    _storeDOMSnapshot(sessionId, iteration, rawDomState) {
+      if (!rawDomState || !sessionId) return;
+      const domState = this._scrubSecrets(rawDomState);
 
       // Skip delta payloads -- they don't contain full element arrays
       if (domState._isDelta && domState.type === 'delta') return;
@@ -607,8 +616,9 @@ if (globalThis.__FSB_AUTOMATION_LOGGER_LOADED__) {
         return;
       }
       const level = (!record.success || !record.elementFound) ? 'warn' : 'info';
-      this.log(level, 'Action Record', { ...record, logType: 'actionRecord' });
-      this.actionRecords.push(record);
+      const kept = this._scrubSecrets(record);
+      this.log(level, 'Action Record', { ...kept, logType: 'actionRecord' });
+      this.actionRecords.push(kept);
       if (this.actionRecords.length > 500) {
         this.actionRecords = this.actionRecords.slice(-250);
       }

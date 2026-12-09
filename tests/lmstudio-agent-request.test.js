@@ -64,7 +64,10 @@ const { parseToolCalls } = require('../extension/ai/tool-use-adapter.js');
   assert.strictEqual(captured.requestBody.model, 'qwen/qwen3.6-27b', 'OpenAI-compatible body uses the exact discovered model');
   assert.strictEqual(captured.config.baseUrl, 'http://localhost:1234/v1', 'bridge receives a normalized LM Studio base URL');
   assert.strictEqual(captured.requestBody.tools.length, tools.length, 'every public FSB tool definition is forwarded');
-  assert.strictEqual(tools.length, 57, 'fixture covers the current full 57-tool agent payload');
+  // 57 shared registry tools plus the two autopilot-only saved-card tools
+  // (list_payment_methods, fill_payment_method) that getPublicTools appends
+  // from AUTOPILOT_VAULT_TOOLS.
+  assert.strictEqual(tools.length, 59, 'fixture covers the current full 59-tool agent payload');
   assert.strictEqual(captured.options.timeoutMs, 270000, 'the real-sized first turn receives a 270s timeout');
 
   const parsed = parseToolCalls(response, 'lmstudio');
@@ -73,7 +76,7 @@ const { parseToolCalls } = require('../extension/ai/tool-use-adapter.js');
   assert.deepStrictEqual(parsed[0].args, { message: 'Ready' }, 'tool-call arguments are parsed');
 
   // Snapshot before the second call so the diagnostics assertions below stay
-  // pinned to the real-sized first turn (270s budget, 57 tools).
+  // pinned to the real-sized first turn (270s budget, 59 tools).
   const firstTurnDiagnostics = diagnostics.slice();
 
   // The fixture above carries an explicit user turn, which the agent loop never
@@ -115,7 +118,7 @@ const { parseToolCalls } = require('../extension/ai/tool-use-adapter.js');
       'provider diagnostics contain only the safe operational fields'
     );
     assert.strictEqual(entry.fields.model, 'qwen/qwen3.6-27b');
-    assert.strictEqual(entry.fields.toolCount, 57);
+    assert.strictEqual(entry.fields.toolCount, 59);
     assert.strictEqual(entry.fields.timeoutMs, 270000);
   }
 

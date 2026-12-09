@@ -21,7 +21,8 @@
  *       is the router response (mirrors the trigger branch makeResult contract).
  *   (3) Anti-Pattern 1 guard (INV-01): neither invoke_capability nor
  *       search_capabilities is in TOOL_REGISTRY (so getPublicTools() -- which maps
- *       ONLY the registry -- can never list them), and the frozen
+ *       the registry plus the autopilot-only AUTOPILOT_VAULT_TOOLS -- can never
+ *       list them), and the frozen
  *       EXPECTED_NON_TRIGGER_REGISTRY_HASH is unmoved. Reuses the
  *       capability-mcp-surface.test.js registry-hash + out-of-registry pattern.
  *
@@ -39,8 +40,9 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 // The INV-01 lock value -- reused verbatim from
 // tests/capability-mcp-surface.test.js:58-59 / tool-definitions-parity.test.js:52.
 // The two out-of-registry capability tools must NOT have moved this.
+// Rolled in 0.9.99: the drag, drag_variable_speed, client and task-outcome descriptions dropped CAPTCHA and retired visual-session wording.
 const EXPECTED_NON_TRIGGER_REGISTRY_HASH =
-  '8a7928d6f036a6bc51d03d0aeb1aa951cf2d39b60f3dab2a7ddbc1b7ac95ca94';
+  '172306938aa28968c5e6ace992011e2c53cc82694625969b2a8f3c576aa91846';
 
 // The four trigger tools sit IN TOOL_REGISTRY but are excluded from the frozen
 // non-trigger baseline (mirrors capability-mcp-surface.test.js:63).
@@ -84,9 +86,10 @@ async function run() {
   // -------------------------------------------------------------------------
   // (3) Anti-Pattern 1 guard (INV-01) -- runs GREEN today.
   // The two capability tools must NEVER be in TOOL_REGISTRY: getPublicTools()
-  // (agent-loop.js:673-678) maps ONLY the registry, so registry-membership is the
-  // sole gate on LLM visibility. Out-of-registry => not LLM-listed => the frozen
-  // non-trigger hash is unmoved.
+  // (agent-loop.js) maps the registry plus the two autopilot-only vault tools
+  // (tool-definitions.js AUTOPILOT_VAULT_TOOLS), so for these tools
+  // registry-membership is the gate on LLM visibility. Out-of-registry => not
+  // LLM-listed => the frozen non-trigger hash is unmoved.
   // -------------------------------------------------------------------------
   console.log('\n--- (3) capability tools OUT of TOOL_REGISTRY + frozen hash unmoved (INV-01) ---');
 

@@ -4,7 +4,7 @@
 
 Full Self Browsing (FSB) lets Claude read and operate websites in your own Chrome, Edge or Brave browser, with the sessions you are already signed in to. Claude can open tabs, read pages, fill forms, click, scroll, take screenshots and use site capabilities, while you watch every action in the browser.
 
-This plugin contains one skill (`fsb`) and one local MCP server configuration. The FSB browser extension does the browser work; the plugin starts the FSB MCP server on your computer, and the extension connects to it over a local loopback connection. Neither the extension nor the server is bundled here: install the extension from the Chrome Web Store, and the server is downloaded from npm the first time Claude starts it.
+This plugin contains one skill (`fsb`, with its reference pages) and one local MCP server configuration. The FSB browser extension does the browser work; the plugin starts the FSB MCP server on your computer, and the extension connects to it over a local loopback connection. Neither the extension nor the server is bundled here: install the extension from the Chrome Web Store, and the server is downloaded from npm the first time Claude starts it.
 
 ## Where it works
 
@@ -15,14 +15,20 @@ This plugin contains one skill (`fsb`) and one local MCP server configuration. T
 ## Requirements
 
 1. A desktop Chromium browser, version 116 or newer: Chrome, Edge, Brave or Chromium.
-2. The [FSB extension from the Chrome Web Store](https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk), enabled, with at least one normal browser window open on an `http` or `https` page.
+2. The [FSB extension from the Chrome Web Store](https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk), version 0.9.99 or later, enabled, with at least one normal browser window open on an `http` or `https` page.
 3. Node.js 18.20 or newer, installed system-wide so `npx` is on the PATH that the Claude apps use. Check with `node --version` and `npx --version` in a terminal.
 
-No FSB account, API key or pairing step is needed for the browser tools. FSB autopilot (`run_task`) is optional and needs an AI provider key configured in the extension.
+Ask Claude to complete the task in your browser. On current Chrome, Claude uses the direct MCP tools to open a tab, read the page and take each action. These tools work without an FSB account, API key or manual pairing.
 
 ## Install
 
-In Claude Code:
+In Claude Code 2.1.275 or later:
+
+```bash
+claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin
+```
+
+In earlier versions, add the marketplace first:
 
 ```bash
 claude plugin marketplace add fullselfbrowsing/fsb-claude-plugin
@@ -33,7 +39,7 @@ Or run `/plugin marketplace add fullselfbrowsing/fsb-claude-plugin` inside a Cla
 
 Restart Claude Code after installing. Run `/mcp`: the server `plugin:full-self-browsing:fsb` should show as connected. The first start downloads the server package from npm, which can take a few seconds.
 
-**Use one FSB server.** If you installed FSB into Claude Code before (for example with the FSB onboarding page or `install --claude-code`), remove that entry with `claude mcp remove fsb`, so Claude does not see two copies of every FSB tool. When you set up the extension, skip its "install into Claude Code" step.
+**Use one FSB server.** If you set up FSB in Claude Code before (for example with the FSB onboarding page or `install --claude-code`), run `npx -y fsb-mcp-server@0.95.0 install --claude-code` once after installing this plugin. It finds the plugin, removes its own copy of the skill and server, and names any other FSB entry to remove, such as `claude mcp remove fsb`, so Claude does not see two copies of every FSB tool. When you set up the extension, skip its "install into Claude Code" step.
 
 ## Try it
 
@@ -50,29 +56,30 @@ Claude asks before anything that sends, posts, buys or deletes, hands passwords,
 Run the diagnostics in a terminal on the same computer (not from a Cowork task, whose commands run in its VM):
 
 ```bash
-npx -y fsb-mcp-server@0.11.5 doctor
+npx -y fsb-mcp-server@0.95.0 doctor
 ```
 
 | Problem | What to do |
 | --- | --- |
 | No FSB tools in Claude | Check `/mcp`. Make sure `node` and `npx` are installed system-wide, then restart Claude. |
 | Tools report that the extension is not connected | Open the browser with the FSB extension enabled and a normal web page, then retry. |
-| `doctor` reports `ORIGIN_PIN_MISMATCH` | The bridge is paired with a different extension install. Run `npx -y fsb-mcp-server@0.11.5 pair --reset` and retry. |
+| `doctor` reports `ORIGIN_PIN_MISMATCH` | The bridge is paired with a different extension install. Run `npx -y fsb-mcp-server@0.95.0 pair --reset` and retry. |
 | Page reads fail | Switch to a normal `http` or `https` page. `chrome://` pages and the Web Store cannot be automated. |
 | Actions on a background tab do nothing | Keep the target window visible; some browsers drop input to hidden tabs. |
 | Two copies of each FSB tool | Remove the manual entry with `claude mcp remove fsb`. |
 
-Only one browser profile attaches to FSB at a time, and the server needs local port `7225` to be free or held by another FSB server.
+Every Chrome, Edge or Brave profile with the extension attaches to the same server; name the browser or profile in your request to choose one. The server needs local port `7225` to be free or held by another FSB server.
 
 ## What this plugin runs, sends and fetches
 
-**What Claude starts:** `npx -y fsb-mcp-server@0.11.5`. `npx` downloads that exact package version and its bundled dependencies from the npm registry (`registry.npmjs.org`) on first use. The package source is in the [FSB repository](https://github.com/fullselfbrowsing/FSB) under `mcp/`.
+**What Claude starts:** `npx -y fsb-mcp-server@0.95.0`. `npx` downloads that exact package version and its bundled dependencies from the npm registry (`registry.npmjs.org`) on first use. The package source is in the [FSB repository](https://github.com/fullselfbrowsing/FSB) under `mcp/`.
 
 **What the server does on your computer:**
 
 - Listens for the extension only on the loopback address `127.0.0.1:7225`. When another FSB server already holds that port, it connects to that one over loopback instead and relays through it.
 - At startup, runs `claude --version`, `codex --version` and `opencode --version`, and checks whether the configuration paths of about 20 MCP clients exist. It sends that detected or not-detected list to the extension, which uses it to show which clients are set up. It does not read the contents of those files.
-- Writes only under `~/.fsb`: the loopback pairing secret (`bridge-auth.json`), screenshots you ask for (`screenshots/`, deleted after 7 days while a server is running), and diagnostic logs (`agent-runtime/`, rotated at 1 MiB).
+- Writes under `~/.fsb`: the loopback pairing secret (`bridge-auth.json`), screenshots you ask for (`screenshots/`, deleted after 7 days while a server is running), and diagnostic logs (`agent-runtime/`, rotated at 1 MiB).
+- If you installed FSB's native helper before (it lets the extension start delegated agent runs), refreshes that helper's files in `~/.fsb/native-host` and its existing browser registrations when they are older than the running package. It never registers a helper you have not installed. Set `FSB_NATIVE_HOST_AUTO=0` in the server's environment to turn this off.
 - Makes no outbound internet requests and sends no telemetry. It reads no credentials from environment variables.
 
 **What the FSB extension sends** (the extension is installed separately and has its own [privacy policy](https://full-selfbrowsing.com/privacy)):
@@ -81,9 +88,7 @@ Only one browser profile attaches to FSB at a time, and the server needs local p
 | --- | --- |
 | The websites and site APIs you ask Claude to use | Browser actions in your signed-in profile |
 | `https://full-selfbrowsing.com/api/telemetry/events` | Anonymous usage telemetry, on by default; turn off **Send anonymous usage data** in the extension's Advanced Settings |
-| `https://full-selfbrowsing.com/api/auth/register` and `wss://full-selfbrowsing.com/ws` | Extension 0.9.95 and earlier register with the FSB dashboard service and keep a relay connection that also carries usage totals (cost, token and request counts) |
-| The AI provider you configure (for example `api.anthropic.com`, `api.openai.com`, `api.x.ai`, `generativelanguage.googleapis.com`, `openrouter.ai`, or a local LM Studio endpoint) | Only for FSB autopilot (`run_task`) and other optional AI features: the task text and page summaries go to that provider |
-| `2captcha.com` | Only for FSB autopilot, and only if you save a 2Captcha API key in the extension |
+| The configured AI provider (for example `api.anthropic.com`, `api.openai.com`, `api.x.ai`, `generativelanguage.googleapis.com`, `openrouter.ai`, or a local LM Studio endpoint) | On builds with built-in Autopilot, the provider receives the task text and page summaries when you use that feature. Current Chrome runs MCP-only. |
 
 Page content and screenshots that Claude requests are returned to Claude and may be processed by Claude's model. Saved passwords, full card numbers and security codes are filled inside the extension and are never returned to Claude.
 

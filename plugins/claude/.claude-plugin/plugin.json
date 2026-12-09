@@ -1,7 +1,7 @@
 {
   "name": "full-self-browsing",
   "displayName": "Full Self Browsing",
-  "version": "0.11.5",
+  "version": "0.95.0",
   "description": "Let Claude read and operate websites in your own Chrome, Edge or Brave browser through the Full Self Browsing extension and its local MCP server.",
   "author": {
     "name": "Full Self Browsing",

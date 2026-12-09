@@ -27,6 +27,7 @@ const extensionExclusiveTargets = [
 ];
 
 const mcpExclusiveTargets = [
+  'skills/fsb/.mcp.json',
   'mcp/package.json',
   'mcp/package-lock.json',
   'mcp/server.json',
@@ -167,16 +168,16 @@ function main() {
     );
 
     prepareExtensionChangelog(fixtureRoot, nextExtensionVersion);
-    const readmePath = path.join(fixtureRoot, 'README.md');
+    const readmePath = path.join(fixtureRoot, 'extension/README.md');
     const validReadme = fs.readFileSync(readmePath, 'utf8');
     fs.writeFileSync(
       readmePath,
-      validReadme.replace(/^# FSB v\d+\.\d+\.\d+ Full Self Browsing$/mu, '# FSB Full Self Browsing'),
+      validReadme.replace(/FSB v\d+\.\d+\.\d+/u, 'FSB'),
     );
     const beforeMalformedExtension = targetDigests(fixtureRoot, targets);
     const malformedExtension = run(['extension', nextExtensionVersion], fixtureRoot);
     assert.notEqual(malformedExtension.status, 0, 'extension setter accepted a malformed surface');
-    assert.match(malformedExtension.stderr, /README\.md: expected exactly one current README title/u);
+    assert.match(malformedExtension.stderr, /README\.md: expected exactly one extension README current version/u);
     assert.deepEqual(
       targetDigests(fixtureRoot, targets),
       beforeMalformedExtension,
@@ -306,7 +307,7 @@ function main() {
     const synchronizedReadme = fs.readFileSync(readmePath, 'utf8');
     fs.writeFileSync(
       readmePath,
-      synchronizedReadme.replace(`> FSB v${nextExtensionVersion} is functional`, '> FSB v9.9.9 is functional'),
+      synchronizedReadme.replace(`FSB v${nextExtensionVersion}`, 'FSB v9.9.9'),
     );
     const extensionDrift = run(['--check'], fixtureRoot);
     assert.notEqual(extensionDrift.status, 0, 'check accepted extension public-surface drift');
@@ -348,15 +349,15 @@ function main() {
     assert.match(pinDrift.stderr, /mcp\/src\/install\.ts: contains an unpinned npx MCP command/u);
     fs.writeFileSync(installSourcePath, synchronizedInstall);
 
-    const mcpReadmePath = path.join(fixtureRoot, 'mcp/README.md');
+    const mcpReadmePath = path.join(fixtureRoot, 'mcp/docs/releases.md');
     const synchronizedMcpReadme = fs.readFileSync(mcpReadmePath, 'utf8');
     fs.writeFileSync(
       mcpReadmePath,
-      synchronizedMcpReadme.replace("### What's New In v0.7.4", `### What's New In v${nextMcpVersion}`),
+      synchronizedMcpReadme + '\n' + synchronizedMcpReadme.split('\n').find(line => line.startsWith('This source release pairs')),
     );
     const duplicateHeading = run(['--check'], fixtureRoot);
     assert.notEqual(duplicateHeading.status, 0, 'check accepted duplicate MCP release headings');
-    assert.match(duplicateHeading.stderr, /MCP README contains duplicate What's New release headings/u);
+    assert.match(duplicateHeading.stderr, /expected exactly one current compatibility pair/u);
     fs.writeFileSync(mcpReadmePath, synchronizedMcpReadme);
 
     if (process.platform !== 'win32') {

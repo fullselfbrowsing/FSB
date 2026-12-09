@@ -1,0 +1,555 @@
+// Chrome runs MCP-only while FsbPlatform.caps.builtInAI is false
+// (extension/utils/platform-adapter.js): no side panel, no popup chat and no
+// built-in autopilot, run_task included. The toolbar opens the Control Panel,
+// replay_session starts without the side panel's approval card, and an older
+// MCP server's card fill is approved in the Control Panel.
+//
+// Every gate is a guard that does nothing where FsbPlatform is undefined, so
+// the existing side panel and autopilot suites keep exercising those paths.
+// Here the adapter is loaded first, the way background.js, control_panel.html
+// and onboarding.html load it, and the gated functions are cut out of their
+// files by signature.
+'use strict';
+
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { webcrypto } = require('node:crypto');
+const { pathToFileURL } = require('node:url');
+const test = require('node:test');
+
+const ROOT = path.join(__dirname, '..');
+const source = file => fs.readFileSync(path.join(ROOT, 'extension', file), 'utf8');
+function evaluate(ctx, file) { vm.runInContext(source(file), ctx, { filename: file }); }
+function context(chrome = {}, platform = 'chrome', extra = {}) {
+  const ctx = vm.createContext({
+    chrome, __FSB_FORCE_PLATFORM__: platform, setTimeout, clearTimeout, setImmediate,
+    URL, crypto: webcrypto, console, TextEncoder, TextDecoder, ...extra
+  });
+  ctx.self = ctx;
+  evaluate(ctx, 'utils/platform-adapter.js');
+  return ctx;
+}
+// A top-level declaration ends at the first line that starts with "}".
+function cut(script, signature) {
+  const start = script.indexOf(signature);
+  assert.ok(start >= 0, 'missing: ' + signature);
+  return script.slice(start, script.indexOf('\n}', start) + 2);
+}
+// Values built inside a vm context have that realm's prototypes; compare plain copies.
+const plain = value => JSON.parse(JSON.stringify(value));
+const background = source('background.js');
+const dispatcher = source('ws/mcp-tool-dispatcher.js');
+
+test('the switch is off on Chrome, and Safari never has built-in AI', () => {
+  const chrome = context();
+  assert.equal(chrome.FsbPlatform.id, 'chrome');
+  assert.equal(chrome.FsbPlatform.caps.builtInAI, false);
+  const refusal = chrome.FsbPlatform.aiUnavailable();
+  assert.equal(refusal.success, false);
+  assert.equal(refusal.errorCode, 'capability_unavailable');
+  assert.equal(refusal.feature, 'autopilot');
+  assert.match(refusal.error, /built-in autopilot is off/);
+  assert.match(refusal.error, /open_tab, read_page and click/);
+  assert.equal(chrome.FsbPlatform.unavailable('built-in AI').code, 'capability_unavailable');
+
+  const safari = context({}, 'safari');
+  assert.equal(safari.FsbPlatform.caps.builtInAI, false);
+  assert.match(safari.FsbPlatform.aiUnavailable().error, /^Safari has no built-in Autopilot/);
+
+  const adapter = source('utils/platform-adapter.js');
+  assert.match(adapter, /\n  var CHROME_BUILT_IN_AI = false;\n/, 'one constant turns the built-in AI back on');
+  assert.ok(!/\.storage\b/.test(adapter), 'the adapter never touches chrome.storage');
+});
+
+test('only settings the built-in AI reads become read-only', () => {
+  const ctx = context();
+  for (const key of ['providerKind', 'agentProviderId', 'modelProvider', 'modelName', 'apiKey', 'customEndpoint',
+    'lmstudioBaseUrl', 'maxIterations', 'maxDOMElements', 'domOptimization', 'prioritizeViewport',
+    'showSidepanelProgress', 'sttProvider', 'voiceInputEnabled', 'autoAnalyzeMemories']) {
+    assert.equal(ctx.FsbPlatform.isUnavailableSetting(key), true, key);
+  }
+  for (const key of ['enableLogin', 'enableSavedPayments', 'debugMode', 'elementCacheSize',
+    'animatedActionHighlights', 'fsbMcpSessionRecordingEnabled', 'fsbAgentCap', 'fsbTriggerCap']) {
+    assert.equal(ctx.FsbPlatform.isUnavailableSetting(key), false, key);
+  }
+});
+
+test('the manifest declares no side panel but keeps the APIs the worker still needs', () => {
+  const manifest = JSON.parse(source('manifest.json'));
+  assert.equal(manifest.side_panel, undefined, 'Chrome lists no FSB side panel');
+  assert.equal(manifest.action.default_popup, undefined);
+  // sidePanel: the worker turns off the open-on-click setting Chrome saved for
+  // earlier versions. offscreen: the Lattice host seals and verifies replays.
+  assert.ok(manifest.permissions.includes('sidePanel'));
+  assert.ok(manifest.permissions.includes('offscreen'));
+  const imports = background.match(/^importScripts\('([^']+)'\);$/gm);
+  assert.equal(imports[0], "importScripts('utils/install-identity.js');");
+  assert.equal(imports[1], "importScripts('utils/platform-adapter.js');", 'the adapter loads before config and AI modules');
+});
+
+test('the toolbar opens one Control Panel tab across clicks, section links and worker restarts', async () => {
+  const base = 'chrome-extension://installed/';
+  const pages = [{ id: 1, windowId: 5, url: 'https://example.org' }, { id: 2, windowId: 5 }];
+  const activations = [];
+  const focus = [];
+  let click;
+  const chrome = {
+    runtime: { getURL: suffix => base + suffix },
+    action: { onClicked: { addListener: fn => { click = fn; } } },
+    tabs: {
+      query: async () => pages,
+      create: async options => {
+        const tab = { id: pages.length + 1, ...options };
+        pages.push(tab);
+        return tab;
+      },
+      update: async (id, options) => { activations.push([id, options.active]); },
+      get: async id => pages.find(page => page.id === id) || null
+    },
+    windows: { update: async (id, change) => focus.push([id, Object.keys(change).join(',')]) }
+    // No sidePanel and no popup window: a click that reached them would throw.
+  };
+  function start() {
+    const ctx = context(chrome);
+    ctx.armMcpBridge = () => {};
+    const begin = background.indexOf('chrome.action.onClicked.addListener(');
+    vm.runInContext(background.slice(begin, background.indexOf('\n});', begin) + 4), ctx);
+  }
+  start();
+  await Promise.all([click(pages[0]), click(pages[1])]);
+  assert.equal(pages.length, 3);
+  assert.equal(pages[2].url, base + 'ui/control_panel.html');
+  assert.equal(pages[2].windowId, 5);
+  pages[2].url += '#vault';
+  start();
+  await click(pages[1]);
+  await click(pages[2]);
+  assert.equal(pages.length, 3);
+  assert.deepEqual(activations, [[3, true], [3, true]]);
+  assert.deepEqual(focus, [[5, 'focused'], [5, 'focused']]);
+});
+
+test('Incognito and regular clicks share the regular panel, including with only a private window open', async () => {
+  const url = 'chrome-extension://installed/ui/control_panel.html';
+  const privateTab = { id: 1, windowId: 1, incognito: true };
+  const regularTab = { id: 2, windowId: 2, incognito: false };
+  const windows = [{ id: 1, incognito: true }];
+  const pages = [privateTab];
+  const focused = [];
+  const activated = [];
+  const chrome = {
+    runtime: { getURL: () => url },
+    tabs: {
+      query: async () => pages,
+      create: async options => {
+        assert.equal(options.windowId, 2);
+        const page = { id: 3, incognito: false, ...options };
+        pages.push(page);
+        return page;
+      },
+      update: async id => { activated.push(id); }
+    },
+    windows: {
+      getAll: async () => windows,
+      create: async options => {
+        assert.deepEqual(plain(options), { incognito: false, focused: true, url });
+        const page = { id: 3, windowId: 2, incognito: false, url };
+        pages.push(page);
+        const win = { id: 2, incognito: false, tabs: [page] };
+        windows.push(win);
+        return win;
+      },
+      update: async id => { focused.push(id); }
+    }
+  };
+  const open = context(chrome).FsbPlatform.openControlPanel;
+  const first = await open(privateTab);
+  assert.equal(first.windowId, 2);
+  first.pendingUrl = url + '#vault';
+  delete first.url;
+  assert.equal((await open(privateTab)).id, first.id);
+  assert.deepEqual(activated, [3]);
+  assert.deepEqual(focused, [2]);
+
+  pages.splice(pages.indexOf(first), 1, regularTab);
+  const [fromPrivate, fromRegular] = await Promise.all([open(privateTab), open(regularTab)]);
+  assert.equal(fromPrivate.id, fromRegular.id);
+  assert.equal(pages.filter(page => page.url === url).length, 1);
+  assert.deepEqual(focused, [2, 2]);
+});
+
+test('every worker start turns off the side panel and its open-on-click', async () => {
+  const calls = [];
+  const ctx = context({
+    sidePanel: {
+      setPanelBehavior: async options => { calls.push(['behavior', options.openPanelOnActionClick]); },
+      setOptions: async options => { calls.push(['options', options.enabled]); }
+    }
+  });
+  ctx.automationLogger = { debug() {} };
+  vm.runInContext(cut(background, 'async function fsbApplySidePanelAvailability() {'), ctx);
+  await ctx.fsbApplySidePanelAvailability();
+  assert.deepEqual(calls, [['behavior', false], ['options', false]]);
+  assert.ok(background.includes('\nfsbApplySidePanelAvailability();\n'), 'it runs at every worker start');
+  const installed = background.slice(background.indexOf('chrome.runtime.onInstalled.addListener('));
+  assert.ok(installed.includes('await fsbApplySidePanelAvailability();'), 'and again on install and update');
+  assert.ok(!/setPanelBehavior\(\{ openPanelOnActionClick: true \}\)/.test(background),
+    'nothing turns open-on-click back on unconditionally');
+});
+
+test('the worker refuses local, delegated and MCP tasks before touching a tab or stored sessions', async () => {
+  let storageReads = 0;
+  const ctx = context({ storage: { session: { get: async () => { storageReads++; return {}; } } } });
+  for (const [script, signature] of [
+    [background, 'async function handleStartAutomation(request, sender, sendResponse) {'],
+    [background, 'async function startAutomationLoop(sessionId) {'],
+    [background, 'function fsbHandleDelegationCommand(request) {'],
+    [dispatcher, 'async function handleStartAutomationRoute({ payload, client }) {']
+  ]) {
+    vm.runInContext(cut(script, signature), ctx);
+  }
+  let response;
+  await ctx.handleStartAutomation({ task: 'buy milk', tabId: 4 }, {}, result => { response = result; });
+  assert.equal(response.errorCode, 'capability_unavailable');
+  for (const type of ['FSB_DELEGATION_PREFLIGHT', 'FSB_DELEGATION_START', 'FSB_DELEGATION_RESUME']) {
+    assert.equal((await ctx.fsbHandleDelegationCommand({ type })).errorCode, 'capability_unavailable', type);
+  }
+  assert.equal(ctx.fsbHandleDelegationCommand({ type: 'something-else' }), null);
+  assert.equal((await ctx.handleStartAutomationRoute({ payload: {} })).errorCode, 'capability_unavailable');
+  assert.equal(await ctx.startAutomationLoop('session_1'), undefined);
+  assert.equal(storageReads, 0);
+});
+
+// Re-pinned when the restore gate moved inside restoreSessionsFromStorage. It
+// used to return before the MCP restores too, which have no other caller, so
+// every restart on Chrome dropped the trigger cap, the trigger registry's
+// reconcile and the MCP visual sessions.
+test('a worker restart reads no stored Autopilot session on Chrome but restores the MCP state', async () => {
+  const restart = async (withAdapter) => {
+    const reads = [];
+    const ran = [];
+    const ctx = context({ storage: { session: { get: async (keys) => { reads.push(keys); return {}; } } } }, 'chrome', {
+      activeSessions: new Map(),
+      conversationSessions: new Map(),
+      automationLogger: { info() {}, warn() {}, debug() {}, logServiceWorker() {} },
+      restoreConversationSessions: async () => { ran.push('conversations'); },
+      restorePersistedMcpVisualSessions: async () => { ran.push('visual-sessions'); },
+      MCPVisualSessionLifecycleUtils: { restoreVisualSessionLifecyclesFromStorage: async () => { ran.push('lifecycles'); } },
+      FsbTriggerLifecycle: { restoreTriggersFromStorage: async () => { ran.push('triggers'); } },
+      FsbTriggerManager: { loadCapFromStorage: async () => { ran.push('trigger-cap'); } }
+    });
+    if (!withAdapter) vm.runInContext('globalThis.FsbPlatform = undefined;', ctx);
+    vm.runInContext(cut(background, 'async function restoreSessionsFromStorage() {'), ctx);
+    await ctx.restoreSessionsFromStorage();
+    return { reads, ran };
+  };
+  const chrome = await restart(true);
+  assert.deepEqual(chrome.reads, [], 'no stored session is read on Chrome');
+  assert.deepEqual(chrome.ran, ['visual-sessions', 'lifecycles', 'triggers', 'trigger-cap'],
+    'the MCP visual sessions, triggers and trigger cap are restored');
+  const autopilot = await restart(false);
+  assert.deepEqual(autopilot.reads, [null], 'where the autopilot runs, stored sessions are scanned');
+  assert.deepEqual(autopilot.ran, ['conversations', 'visual-sessions', 'lifecycles', 'triggers', 'trigger-cap']);
+});
+
+test('the runtime router answers the built-in AI actions with the refusal', () => {
+  const router = background.slice(
+    background.indexOf('const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {'),
+    background.indexOf('const delegationCommand = fsbHandleDelegationCommand(request);')
+  );
+  assert.ok(router.includes("armMcpBridge('runtime.onMessage');"));
+  assert.ok(router.includes('globalThis.FsbPlatform?.caps?.builtInAI === false'));
+  for (const action of ['callAI', 'testAPI', 'lattice-test-connection', 'getGrokBuildAuthStatus',
+    'beginGrokBuildAuth', 'logoutGrokBuildAuth', 'testAgentProviderConnection']) {
+    assert.ok(router.includes(`'${action}'`), action);
+  }
+  assert.ok(router.includes('sendResponse(globalThis.FsbPlatform.aiUnavailable());'));
+});
+
+test('direct MCP clients stay authorized while delegated identities stay blocked', async () => {
+  const calls = [];
+  const ctx = context();
+  Object.assign(ctx, {
+    bootstrapAgentRegistry: async () => {},
+    fsbAgentRegistryInstance: {
+      getAgentForDelegation() {}, listDelegationMappings() {}, getDelegationReleaseReceipt() {}, quarantineAuthority() {}
+    },
+    FsbDelegationController: { create() { throw new Error('no controller while MCP-only'); } },
+    FsbDelegationEventStore: {},
+    fsbDelegationRunContexts: new Map(),
+    mcpBridgeClient: {
+      setInboundAuthorityReady: ready => calls.push(['inbound', ready]),
+      isInboundAuthorityReady: () => false,
+      setDelegationAuthorityReady: ready => calls.push(['delegation', ready]),
+      isDelegationAuthorityReady: () => false
+    }
+  });
+  vm.runInContext('let fsbDelegationBootPromise = null;\n' +
+    cut(background, 'async function bootstrapDelegationController() {'), ctx);
+  const boot = await vm.runInContext('bootstrapDelegationController()', ctx);
+  assert.equal(boot.controller, null);
+  assert.deepEqual(calls, [['delegation', false], ['inbound', true]]);
+});
+
+test('the bridge answers delegated calls and refused tasks as results, not thrown errors', () => {
+  const bridge = source('ws/mcp-bridge-client.js');
+  const gate = bridge.slice(bridge.indexOf('async _routeMessage(type, payload, id) {'),
+    bridge.indexOf("throw new Error('delegation_authority_not_ready');"));
+  assert.ok(gate.includes('if (globalThis.FsbPlatform?.caps?.builtInAI === false) return globalThis.FsbPlatform.aiUnavailable();'));
+  assert.ok(bridge.includes("response.errorCode === 'vault_sheet_open' || response.errorCode === 'capability_unavailable'"));
+});
+
+test('saved provider settings cannot start discovery, model calls or memory enrichment', async () => {
+  const ctx = context();
+  for (const file of ['ai/model-discovery.js', 'ai/universal-provider.js', 'lib/memory/memory-extractor.js',
+    'ai/lattice-provider-bridge.js']) {
+    evaluate(ctx, file);
+  }
+  const models = await ctx.FSBModelDiscovery.discoverModels('lmstudio', 'existing-key');
+  assert.equal(models.ok, false);
+  assert.equal(models.errorCode, 'capability_unavailable');
+  assert.throws(() => vm.runInContext('new UniversalProvider({ modelProvider: "lmstudio" })', ctx), /capability_unavailable/);
+  assert.deepEqual(plain(await vm.runInContext('new MemoryExtractor().extract({ task: "x" })', ctx)), []);
+  assert.equal(await vm.runInContext('new MemoryExtractor().enrich({ type: "fact", text: "x" })', ctx), null);
+  await assert.rejects(ctx.executeViaBridge('xai', { apiKey: 'k', model: 'm' }, {}, { mode: 'autopilot' }),
+    error => error.code === 'capability_unavailable');
+});
+
+test('MCP lists the built-in AI settings as read-only and refuses a write to them', async () => {
+  const saved = { modelName: 'saved-model', maxIterations: 123 };
+  const ctx = context({ storage: { local: { get: async () => saved } } });
+  evaluate(ctx, 'config/config.js');
+  evaluate(ctx, 'ws/mcp-tool-dispatcher.js');
+  assert.equal(ctx.FsbSettingsSchema.describe('maxIterations', saved).writable, false);
+  assert.equal(ctx.FsbSettingsSchema.describe('modelName', saved).writable, false);
+  assert.equal(ctx.FsbSettingsSchema.describe('debugMode', saved).writable, true);
+  assert.ok(ctx.FsbSettingsSchema.readOnlyKeys().includes('maxIterations'));
+  const reply = await ctx.handleSetSettingMessageRoute({
+    client: { _isDelegationScopedInbound: () => false },
+    payload: { agentId: 'direct', key: 'maxIterations', value: '50' }
+  });
+  assert.equal(reply.errorCode, 'SETTING_UNSUPPORTED');
+  assert.equal(saved.maxIterations, 123);
+});
+
+test('replay_session starts without an approval card, with the scopes the card would grant', async () => {
+  const ctx = context({ runtime: { id: 'ext' } });
+  const started = [];
+  Object.assign(ctx, {
+    prepareSessionReplay: async sessionId => ({ sessionId, replay: { manifestHash: 'hash-1' }, steps: [] }),
+    fsbReplayAssertExecutablePreparation() {},
+    fsbReplayPublicPreparation: () => ({
+      counts: { total: 3 },
+      tabs: [{ id: 'tab-a' }, { id: 'tab-b' }],
+      steps: [
+        { id: 'read', replay: { availability: 'ready' } },
+        { id: 'type', replay: { availability: 'approval-once' } },
+        { id: 'run-js', replay: { availability: 'approval-per-step' } }
+      ]
+    }),
+    fsbMutatePendingMcpReplayApprovals() { throw new Error('no approval card while MCP-only'); },
+    handleReplaySession: async (request, sender, respond) => {
+      assert.equal(ctx.fsbReplayIsTrustedUiSender(sender), true);
+      started.push(request);
+      respond({ success: true, sessionId: 'replay_1', tabId: 9, totalSteps: 3, manifestHash: request.manifestHash });
+    }
+  });
+  const sentinel = background.slice(background.indexOf('const FSB_MCP_REPLAY_SENDER'),
+    background.indexOf('\n', background.indexOf('const FSB_MCP_REPLAY_SENDER')));
+  vm.runInContext([
+    sentinel,
+    cut(background, 'function fsbReplayIsTrustedUiSender(sender) {'),
+    cut(background, 'async function fsbStartMcpReplayWithoutApproval(sessionId, prepared, preview) {'),
+    cut(background, 'async function requestMcpSessionReplay(sessionId) {')
+  ].join('\n'), ctx);
+  const result = await ctx.requestMcpSessionReplay('recorded_1');
+  assert.equal(result.success, true);
+  assert.equal(result.status, 'started');
+  assert.equal(result.replaySessionId, 'replay_1');
+  assert.equal(result.tabCount, 2);
+  assert.match(result.message, /get_session_detail/);
+  assert.deepEqual(plain(started), [{ sessionId: 'recorded_1', manifestHash: 'hash-1', approvedScopes: ['write', 'step:run-js'] }]);
+  // A look-alike object is not the worker's own sender; extension pages still are.
+  assert.equal(ctx.fsbReplayIsTrustedUiSender({ id: 'fsb-mcp-replay' }), false);
+  assert.equal(ctx.fsbReplayIsTrustedUiSender({ id: 'ext', url: 'chrome-extension://ext/ui/control_panel.html' }), true);
+});
+
+test('a replay step that needs Retry, Skip or Stop stops the replay instead of waiting', async () => {
+  const ctx = context();
+  const finalized = [];
+  ctx.fsbReplayFinalize = async (session, status, error) => { finalized.push([status, error.message]); };
+  vm.runInContext(cut(background, 'async function fsbReplayPauseForDecision(session, step, error, options = {}) {'), ctx);
+  const session = { status: 'replaying', currentStep: 2 };
+  await ctx.fsbReplayPauseForDecision(session, { index: 2, id: 'type' }, new Error('the write could not be proven'));
+  assert.deepEqual(finalized, [['replay_stopped', 'Replay stopped at step 3: the write could not be proven']]);
+  assert.equal(session.status, 'replaying', 'the replay never pauses for a decision nobody can make');
+});
+
+test("an older MCP server's card fill is approved in the Control Panel tab FSB opened", async () => {
+  const base = 'chrome-extension://extension/';
+  const ctx = context({ runtime: { id: 'extension', getURL: name => base + name, sendMessage: async () => {} } });
+  evaluate(ctx, 'vault/vault-service.js');
+  evaluate(ctx, 'vault/vault-fill.js');
+  ctx.FsbPlatform.openControlPanel = async () => ({ id: 17 });
+  let time = 0;
+  const fill = ctx.FsbVaultFill.createVaultFill({ now: () => time, paymentTimeoutMs: 2000 });
+  const details = { title: 'Test card', cardBrand: 'visa', last4: '1234', merchantDomain: 'example.org' };
+  function connect(tabId, frameId, page = 'ui/control_panel.html') {
+    const port = {
+      sender: { tab: { id: tabId }, frameId, url: base + page, id: 'extension' },
+      onDisconnect: { addListener(fn) { port.closed = fn; } },
+      onMessage: { addListener(fn) { port.answer = fn; } },
+      postMessage(message) { port.prompt = message; },
+      disconnect() { port.disconnected = true; }
+    };
+    fill.servePaymentApprovalPort(port);
+    return port;
+  }
+  for (const approved of [false, true]) {
+    const result = fill.requestPaymentConfirmation(details);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(connect(17, 1).disconnected, true, 'a subframe cannot answer');
+    assert.equal(connect(18, 0).disconnected, true, 'another tab cannot answer');
+    assert.equal(connect(17, 0, 'ui/sidepanel.html').disconnected, true, 'another FSB page cannot answer');
+    const port = connect(17, 0);
+    assert.equal(port.prompt.merchant, details.merchantDomain);
+    assert.equal(port.prompt.last4, '1234');
+    const { requestId, armMs } = port.prompt;
+    port.answer({ approved: true, requestId });
+    assert.equal(port.disconnected, undefined, 'Fill card is not armed yet');
+    time += armMs + 1;
+    port.answer({ approved: true, requestId: 'expired' });
+    assert.equal(port.disconnected, undefined, 'an answer to another prompt is ignored');
+    port.answer({ approved, requestId });
+    assert.equal((await result).approved, approved);
+  }
+  const pending = fill.requestPaymentConfirmation(details);
+  await new Promise(resolve => setImmediate(resolve));
+  connect(17, 0).closed();
+  const closed = await pending;
+  assert.deepEqual([closed.approved, closed.reason], [false, 'closed']);
+  assert.ok(background.includes("if (port.name === 'fsb-card-approval') {"), 'the worker routes the approval port');
+});
+
+test('the Control Panel loads the adapter, hides API Configuration and greys out AI-only settings', () => {
+  const html = source('ui/control_panel.html');
+  const options = source('ui/options.js');
+  const adapterAt = html.indexOf('<script src="../utils/platform-adapter.js"></script>');
+  assert.ok(adapterAt > 0 && adapterAt < html.indexOf('<script src="options.js"></script>'));
+  for (const control of ['id="domOptimization"', 'id="prioritizeViewport"', 'id="showSidepanelProgress"']) {
+    const at = html.indexOf(control);
+    assert.ok(html.lastIndexOf('<label class="modern-toggle" data-builtin-ai>', at) > html.lastIndexOf('</label>', at), control);
+  }
+  assert.ok(html.includes('<div class="settings-card" id="voiceInputSettings" data-builtin-ai>'));
+  assert.ok(html.includes('<div class="auto-analyze-toggle" data-builtin-ai>'));
+  assert.ok(/<!-- Automation Limits Card -->\s*<div class="settings-card" data-builtin-ai>/.test(html));
+  assert.ok(/<dialog id="cardApprovalDialog"[^>]*>[\s\S]*data-i18n="copy_58723d2bab"[\s\S]*data-card-decline[\s\S]*data-card-approve disabled[\s\S]*<\/dialog>/.test(html));
+  assert.ok(options.includes("    configureMcpOnlySettings();\n    initializeCardApproval();"));
+  assert.ok(options.includes("hiddenSections.add('api-config');"));
+  assert.ok(options.includes("port = chrome.runtime.connect({ name: 'fsb-card-approval' });"));
+});
+
+test('a greyed-out setting keeps its row in the grouped Advanced layout', () => {
+  // configureMcpOnlySettings moves each [data-builtin-ai] group into a
+  // fieldset. display: contents drops the fieldset's box, but selectors still
+  // see it as the group's parent and its neighbours' sibling. A rule that
+  // reaches a card, row or toggle through > or + must also reach it through
+  // the fieldset, or that setting loses its layout (the Voice Input card did).
+  const css = source('ui/options.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const reach = /[>+]\s*\.(settings-card|setting-item|modern-toggle)(--[\w-]+)?(?![\w-])/;
+  let checked = 0;
+  for (const [, list] of css.matchAll(/([^{}]+)\{/g)) {
+    if (!list.includes('.adv-group')) continue;
+    const selectors = list.split(',').map(selector => selector.trim().replace(/\s+/g, ' '));
+    for (const selector of selectors) {
+      const hit = reach.exec(selector);
+      if (!hit) continue;
+      checked += 1;
+      const twin = `.builtin-ai-off > .${hit[1]}${hit[2] || ''}`;
+      assert.ok(selectors.some(other => other.includes(twin)), `${selector} needs a twin naming ${twin}`);
+    }
+  }
+  assert.ok(checked >= 8, `checked ${checked} selectors`);
+});
+
+test('the Control Panel swaps the side panel and autopilot copy, in the chosen language', () => {
+  const ctx = context();
+  evaluate(ctx, 'utils/ui-locale.js');
+  const catalog = code => Object.fromEntries(Object.entries(JSON.parse(source(`_locales/${code}/messages.json`)))
+    .map(([key, entry]) => [key, entry.message]));
+  const en = catalog('en');
+  const de = catalog('de');
+  ctx.fsbUiLocale.setCatalog('en', en);
+  ctx.fsbUiLocale.setCatalog('de', de);
+
+  class FakeNode {
+    constructor(key, text) { this.attrs = { 'data-i18n': key }; this.textContent = text; this.children = []; this.firstChild = null; }
+    get dataset() {
+      const attrs = this.attrs;
+      return new Proxy({}, { set(_target, name, value) { attrs['data-' + name] = String(value); return true; } });
+    }
+    getAttribute(name) { return Object.prototype.hasOwnProperty.call(this.attrs, name) ? this.attrs[name] : null; }
+  }
+  function render(code) {
+    ctx.fsbUiLocale.setOverride(code);
+    const nodes = [
+      new FakeNode('panel_8c80cec19a', en.panel_8c80cec19a),
+      new FakeNode('panel_32623395c6', en.panel_32623395c6),
+      new FakeNode('panel_107fa062ba', en.panel_107fa062ba)
+    ];
+    const navItem = { remove() { navItem.removed = true; } };
+    const group = { before(fieldset) { group.wrapper = fieldset; }, querySelectorAll: () => [] };
+    ctx.document = {
+      querySelector(selector) {
+        if (selector === '.nav-item[data-section="api-config"]') return navItem;
+        const key = /^\[data-i18n="([^"]+)"\]$/.exec(selector);
+        return key ? nodes.find(node => node.getAttribute('data-i18n') === key[1]) || null : null;
+      },
+      querySelectorAll(selector) {
+        if (selector === '[data-builtin-ai]') return [group];
+        if (selector === '[data-i18n]') return nodes;
+        return [];
+      },
+      createElement: tag => ({ tag, append(child) { this.child = child; } })
+    };
+    vm.runInContext('var hiddenSections = new Set();\n' +
+      cut(source('ui/options.js'), 'function configureMcpOnlySettings() {'), ctx);
+    vm.runInContext('configureMcpOnlySettings()', ctx);
+    assert.equal(vm.runInContext("hiddenSections.has('api-config')", ctx), true);
+    assert.equal(navItem.removed, true);
+    assert.deepEqual([group.wrapper.tag, group.wrapper.className, group.wrapper.disabled, group.wrapper.child === group],
+      ['fieldset', 'builtin-ai-off', true, true]);
+    return nodes.map(node => [node.getAttribute('data-i18n'), node.textContent]);
+  }
+  for (const [code, messages] of [['en', en], ['de', de]]) {
+    assert.deepEqual(render(code), [
+      ['mcp_only_card_approval', messages.mcp_only_card_approval],
+      ['entry_install_h', messages.entry_install_h],
+      ['entry_label_mcp', messages.entry_label_mcp]
+    ], code);
+  }
+  assert.ok(!de.mcp_only_card_approval.includes(de.panel_8c80cec19a));
+});
+
+test('onboarding goes welcome, MCP, pin, done while the built-in AI is off', () => {
+  const onboarding = source('ui/onboarding.js');
+  assert.ok(onboarding.includes('const mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;'));
+  assert.ok(onboarding.includes("? ['welcome', 'mcp', 'pin', 'done']"));
+  assert.ok(onboarding.includes('if (mcpOnly) return STEPS;'));
+  assert.ok(onboarding.includes("if (mcpOnly) chrome.runtime.openOptionsPage();"));
+  assert.ok(onboarding.includes("ob('toolbar_opens_control_panel', 'Click FSB in the browser toolbar to open the Control Panel.')"));
+  const html = source('ui/onboarding.html');
+  assert.ok(html.indexOf('../utils/platform-adapter.js') < html.indexOf('onboarding.js'));
+});
+
+test('the MCP server passes the autopilot refusal through with its own advice', async () => {
+  const errors = path.join(ROOT, 'mcp', 'build', 'errors.js');
+  if (!fs.existsSync(errors)) return; // npm test builds mcp/ before this suite
+  const { mapFSBError } = await import(pathToFileURL(errors).href);
+  const refusal = context().FsbPlatform.aiUnavailable();
+  const mapped = mapFSBError(refusal);
+  assert.equal(mapped.isError, true);
+  assert.deepEqual(JSON.parse(mapped.content[0].text), plain(refusal));
+});

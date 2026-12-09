@@ -1,10 +1,11 @@
 'use strict';
 
 /**
- * Static checks for the Claude plugin in plugins/claude, the folder that is
- * mirrored to the public plugin repository and submitted to the Claude plugin
- * directory. The rules live in scripts/claude-plugin-checks.mjs so the export
- * script enforces the same ones. This test runs them against the real folder,
+ * Static checks for the Claude plugin: plugins/claude plus the shared skill
+ * from skills/fsb, assembled the way the export script mirrors it to the
+ * public plugin repository that is submitted to the Claude plugin directory.
+ * The rules live in scripts/claude-plugin-checks.mjs so the export script
+ * enforces the same ones. This test runs them against the assembled plugin,
  * proves the checker rejects known-bad variants, and confirms every tool name
  * the skill and README mention is registered by the built MCP server.
  *
@@ -35,9 +36,11 @@ function check(condition, message, detail) {
   }
 }
 
+let assembleClaudePlugin;
+
 function copyPlugin() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fsb-claude-plugin-'));
-  fs.cpSync(pluginRoot, root, { recursive: true });
+  assembleClaudePlugin(repoRoot, root);
   return root;
 }
 
@@ -49,9 +52,11 @@ function editJson(root, relativePath, edit) {
 }
 
 async function main() {
-  const { collectClaudePluginErrors } = await import(
+  const checks = await import(
     pathToFileURL(path.join(repoRoot, 'scripts', 'claude-plugin-checks.mjs')).href
   );
+  const { collectClaudePluginErrors, claudePluginSkillFiles } = checks;
+  ({ assembleClaudePlugin } = checks);
   const mcpVersion = JSON.parse(fs.readFileSync(path.join(repoRoot, 'mcp', 'package.json'), 'utf8')).version;
 
   const runtimePath = path.join(repoRoot, 'mcp', 'build', 'runtime.js');
@@ -63,16 +68,35 @@ async function main() {
   const toolNames = Object.keys(runtimeModule.createRuntime().server._registeredTools || {});
   check(toolNames.length > 0, `built MCP server registers tools (${toolNames.length})`);
 
-  console.log('\n--- plugins/claude passes every offline directory check ---');
-  const errors = collectClaudePluginErrors(pluginRoot, { mcpVersion, toolNames });
-  check(errors.length === 0, 'no checklist problems', errors.join('\n        '));
+  console.log('\n--- the plugin ships the shared skill, not a copy ---');
+  check(!fs.existsSync(path.join(pluginRoot, 'skills')),
+    'plugins/claude keeps no skill folder of its own; skills/fsb is the only source');
+  const assembled = copyPlugin();
+  let skill;
+  try {
+    for (const file of claudePluginSkillFiles(repoRoot)) {
+      check(
+        fs.readFileSync(path.join(assembled, 'skills', 'fsb', file))
+          .equals(fs.readFileSync(path.join(repoRoot, 'skills', 'fsb', file))),
+        `skills/fsb/${file} is shipped byte for byte`,
+      );
+    }
+    check(claudePluginSkillFiles(repoRoot).some((file) => file.startsWith('references/')),
+      'the reference pages ship with the skill');
+
+    console.log('\n--- the assembled plugin passes every offline directory check ---');
+    const errors = collectClaudePluginErrors(assembled, { mcpVersion, toolNames });
+    check(errors.length === 0, 'no checklist problems', errors.join('\n        '));
+    skill = fs.readFileSync(path.join(assembled, 'skills', 'fsb', 'SKILL.md'), 'utf8');
+  } finally {
+    fs.rmSync(assembled, { recursive: true, force: true });
+  }
 
   console.log('\n--- the skill steers Claude to an allowlisted badge label ---');
-  const skill = fs.readFileSync(path.join(pluginRoot, 'skills', 'fsb', 'SKILL.md'), 'utf8');
   const visualSession = await import(
     pathToFileURL(path.join(repoRoot, 'mcp', 'build', 'tools', 'visual-session.js')).href
   );
-  const clientLabels = [...skill.matchAll(/client: "([^"]+)"/gu)].map((match) => match[1]);
+  const clientLabels = [...skill.matchAll(/"client":\s*"([^"]+)"/gu)].map((match) => match[1]);
   check(clientLabels.length > 0, 'skill names the client label for action calls');
   for (const label of clientLabels) {
     check(
@@ -123,6 +147,18 @@ async function main() {
       fs.writeFileSync(path.join(root, 'bin', 'run.md'), 'x\n');
     }, /bin\/ must not be in the plugin/u],
     ['an unsupported binary file', (root) => fs.writeFileSync(path.join(root, 'assets', 'logo.ico'), 'x'), /unsupported file type/u],
+    ['a listing icon with an alpha channel (cut corners)', (root) => {
+      const file = path.join(root, 'assets', 'logo.png');
+      const bytes = fs.readFileSync(file);
+      bytes[25] = 6; // IHDR colour type: RGBA
+      fs.writeFileSync(file, bytes);
+    }, /must be an opaque full-bleed square/u],
+    ['a listing icon that is not square', (root) => {
+      const file = path.join(root, 'assets', 'logo.png');
+      const bytes = fs.readFileSync(file);
+      bytes.writeUInt32BE(bytes.readUInt32BE(20) - 10, 20); // IHDR height
+      fs.writeFileSync(file, bytes);
+    }, /must be square, 512 to 2048 px a side/u],
     ['non-ASCII skill text', (root) => fs.appendFileSync(
       path.join(root, 'skills', 'fsb', 'SKILL.md'),
       '\nUse the arrow → here.\n',

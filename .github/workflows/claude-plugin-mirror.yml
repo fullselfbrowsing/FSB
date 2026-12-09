@@ -1,8 +1,8 @@
 name: claude-plugin-mirror
 
-# Mirrors plugins/claude into the public fullselfbrowsing/fsb-claude-plugin
-# repository, which is the source the Claude plugin directory validates and
-# the marketplace Claude Code users add. A new mirror commit is pushed only
+# Mirrors plugins/claude, with the agent skill from skills/fsb, into the public
+# fullselfbrowsing/fsb-claude-plugin repository, which is the source the Claude
+# plugin directory validates and the marketplace Claude Code users add. A new mirror commit is pushed only
 # when the plugin version changes (it follows the MCP package version), so
 # every pushed commit is one reviewable release, and only after the pinned
 # fsb-mcp-server release exists on npm.
@@ -16,6 +16,8 @@ on:
     branches: [main]
     paths:
       - 'plugins/claude/**'
+      - 'skills/fsb/SKILL.md'
+      - 'skills/fsb/references/**'
       - 'scripts/claude-plugin-checks.mjs'
       - 'scripts/export-claude-plugin.mjs'
       - '.github/workflows/claude-plugin-mirror.yml'

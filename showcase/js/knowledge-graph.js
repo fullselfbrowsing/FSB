@@ -11,6 +11,10 @@
  *   KnowledgeGraph.setDetailLevel(level)        - 'simple' or 'full'
  *   KnowledgeGraph.highlight(query)             - Dim non-matching, emphasize matches
  *   KnowledgeGraph.pause() / resume()           - Stop and restart the animation
+ *
+ * While paused, input that changes the view (drag, zoom, highlight, detail
+ * level) draws one still frame, so a page that pauses the orbit for reduced
+ * motion keeps a graph that answers to the pointer.
  */
 
 if (typeof window !== 'undefined' && !window.KnowledgeGraph) {
@@ -33,6 +37,9 @@ const KnowledgeGraph = (function () {
     '#3dd6c4', '#c084fc', '#22b8cf', '#e879f9'
   ];
 
+  // The order of window.__FSB_CATEGORIES (fsb-knowledge-data.js), which the
+  // category legends list: a category's colour is its index here, so the two
+  // must match (tests/about-knowledge-categories-parity.test.js).
   var CATEGORY_ORDER = [
     'E-Commerce & Shopping',
     'Social Media',
@@ -48,8 +55,10 @@ const KnowledgeGraph = (function () {
     'Media',
     'Music',
     'News',
+    'Productivity',
     'Reference',
     'Sports',
+    'Maps & Navigation',
     'Utilities'
   ];
 
@@ -613,7 +622,8 @@ const KnowledgeGraph = (function () {
     }
 
     var startZoom = state.zoom;
-    if (Math.abs(startZoom - targetZoom) < 0.005) {
+    // A paused graph runs no animation, so it takes the new zoom at once.
+    if (!state.running || Math.abs(startZoom - targetZoom) < 0.005) {
       state.zoom = targetZoom;
       return;
     }
@@ -631,6 +641,18 @@ const KnowledgeGraph = (function () {
       }
     }
     state.zoomAnimId = requestAnimationFrame(step);
+  }
+
+  // A paused graph draws one frame when input changes the view. Nothing moves
+  // on its own: the clock, the orbit and drag momentum stay where they are.
+  function requestStillFrame(state) {
+    if (!state || state.running || state.stillFrameId) return;
+    state.stillFrameId = requestAnimationFrame(function () {
+      state.stillFrameId = null;
+      if (state.running || state.container._knowledgeGraphState !== state) return;
+      state.rotX = Math.max(-Math.PI / 3, Math.min(Math.PI / 3, state.rotX));
+      renderFrame(state);
+    });
   }
 
   // ---------------------------------------------------------------
@@ -698,6 +720,7 @@ const KnowledgeGraph = (function () {
         state.momentumY = (e.clientY - state.lastDragY) * 0.002;
         state.lastDragX = e.clientX;
         state.lastDragY = e.clientY;
+        requestStillFrame(state);
       } else {
         // Hover hit test
         handleHover(state, e);
@@ -708,12 +731,14 @@ const KnowledgeGraph = (function () {
       if (state.isDragging) {
         state.isDragging = false;
         canvas.style.cursor = 'grab';
+        stopStillMomentum(state);
       }
     });
 
     canvas.addEventListener('mouseleave', function () {
       state.isDragging = false;
       canvas.style.cursor = 'grab';
+      stopStillMomentum(state);
       hideTooltip(state);
     });
 
@@ -725,6 +750,7 @@ const KnowledgeGraph = (function () {
       var d = Math.max(-60, Math.min(60, e.deltaY));
       state.zoom = Math.max(0.3, Math.min(3.0, state.zoom * Math.exp(-d * 0.0045)));
       state.userZoomed = true;
+      requestStillFrame(state);
     }, { passive: false });
 
     // Touch support
@@ -753,12 +779,21 @@ const KnowledgeGraph = (function () {
         state.momentumY = (touch.clientY - state.lastDragY) * 0.002;
         state.lastDragX = touch.clientX;
         state.lastDragY = touch.clientY;
+        requestStillFrame(state);
       }
     }, { passive: false });
 
     canvas.addEventListener('touchend', function () {
       state.isDragging = false;
+      stopStillMomentum(state);
     }, { passive: true });
+  }
+
+  // A drag on a paused graph leaves no spin behind for when it resumes.
+  function stopStillMomentum(state) {
+    if (state.running) return;
+    state.momentumX = 0;
+    state.momentumY = 0;
   }
 
   // ---------------------------------------------------------------
@@ -922,9 +957,13 @@ const KnowledgeGraph = (function () {
 
     // Handle resize -- re-sync canvas buffer to CSS layout
     state._syncCanvasSize = syncCanvasSize;
+    // Expanded keeps its fitted framing through a resize or a resume.
     state._resizeHandler = function () {
       syncCanvasSize();
-      if (!state.userZoomed) state.zoom = getDefaultZoom(container, state.detailLevel);
+      if (state.userZoomed) return;
+      state.zoom = state.detailLevel === 'full'
+        ? getFitZoom(state, 'full')
+        : getDefaultZoom(container, state.detailLevel);
     };
     window.addEventListener('resize', state._resizeHandler);
 
@@ -939,6 +978,7 @@ const KnowledgeGraph = (function () {
       state.running = false;
       if (state.animId) cancelAnimationFrame(state.animId);
       if (state.zoomAnimId) cancelAnimationFrame(state.zoomAnimId);
+      if (state.stillFrameId) cancelAnimationFrame(state.stillFrameId);
       if (state._resizeHandler) window.removeEventListener('resize', state._resizeHandler);
       if (state.canvas) state.canvas.remove();
       if (state.tooltip) state.tooltip.remove();
@@ -952,6 +992,7 @@ const KnowledgeGraph = (function () {
     var data = buildKnowledgeGraphData(_state.detailLevel);
     _state.nodes = data.nodes;
     _state.links = data.links;
+    requestStillFrame(_state);
   }
 
   function setDetailLevel(level) {
@@ -966,11 +1007,13 @@ const KnowledgeGraph = (function () {
     } else if (!_state.userZoomed) {
       animateZoomTo(_state, getDefaultZoom(_state.container, level), 420);
     }
+    requestStillFrame(_state);
   }
 
   function highlight(query) {
     if (!_state) return;
     _state.highlightQuery = (query || '').trim();
+    requestStillFrame(_state);
   }
 
   // Stop drawing while the graph is out of view; resume picks up where it left off.

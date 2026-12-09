@@ -361,54 +361,9 @@
       "reason": "product, provider, or model name"
     },
     {
-      "id": "agents.schema.software.name",
-      "sourceSha256": "cb1bfc6fb39952c8a48639a9db30492bd42e9b4e35c72e18520f875c5963af82",
-      "reason": "product, provider, or model name"
-    },
-    {
       "id": "agents.flow.core.aria",
       "sourceSha256": "83139e1a42a4c7033286d67f1c732d7067ea620fd6dbf5c5fb0df845d8b33e4a",
       "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "dashboard.template.022.placeholder",
-      "sourceSha256": "100680ad546ce6a577f42f52df33b4cfdca756859e664b8d7de329b150d09ce9",
-      "reason": "example URL"
-    },
-    {
-      "id": "home.comparison.competitor.mariner.logo.alt",
-      "sourceSha256": "ce770667e5f9b0d8f55367bb79419689d90c48451bb33f079f3a9a72ae132de8",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.mariner",
-      "sourceSha256": "6d15325646c454b1eefe788788e0f04195fa29019a2e436f05c3463037ed105b",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.computerUse.logo.alt",
-      "sourceSha256": "744205e43529c1fc39bc4ed37dbcd1e91facc78d2a2d136bc893b023ac3c75f5",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.computerUse",
-      "sourceSha256": "5702cfb270361888fa4eb43daa95dac3ddcf33eee89e1ad750316e4423e4fd44",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.operator",
-      "sourceSha256": "291101a07fe980e93b900ae85c9eb824f9e7e93d0d754be7440b9386b615cad7",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.openclaw.logo.alt",
-      "sourceSha256": "a7b90ee8facf0aed66654381629a6ae2983257dfe5daad4ae455dbf49fc6d39b",
-      "reason": "product, provider, or model name"
-    },
-    {
-      "id": "home.comparison.competitor.openclaw",
-      "sourceSha256": "a7b90ee8facf0aed66654381629a6ae2983257dfe5daad4ae455dbf49fc6d39b",
-      "reason": "product, provider, or model name"
     },
     {
       "id": "home.comparison.fsb.name",
@@ -521,27 +476,7 @@
       "reason": "brand, package, or CLI name"
     },
     {
-      "id": "phantomStream.nav.brand.aria",
-      "sourceSha256": "83139e1a42a4c7033286d67f1c732d7067ea620fd6dbf5c5fb0df845d8b33e4a",
-      "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "phantomStream.nav.lattice",
-      "sourceSha256": "4864e5af58e7bc8a61c79ea22e20bf6b9bbab4f7f3e92baf158c8674265a05de",
-      "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "phantomStream.nav.github",
-      "sourceSha256": "279cbb2b5f3a267259fcc23b953486f34ef3feec8441f1f8ac6ee2470b95ad43",
-      "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "phantomStream.mobile.lattice",
-      "sourceSha256": "4864e5af58e7bc8a61c79ea22e20bf6b9bbab4f7f3e92baf158c8674265a05de",
-      "reason": "brand, package, or CLI name"
-    },
-    {
-      "id": "phantomStream.mobile.github",
+      "id": "phantomStream.hero.github",
       "sourceSha256": "279cbb2b5f3a267259fcc23b953486f34ef3feec8441f1f8ac6ee2470b95ad43",
       "reason": "brand, package, or CLI name"
     },
@@ -914,16 +849,6 @@
       "id": "releaseNotes.v090.044.lib",
       "sourceSha256": "c1693e409af4c5f4f988d056715577f3ebb6ce63304d0cd2d72ca0598a8a7ef2",
       "reason": "literal path, selector, or sample address"
-    },
-    {
-      "id": "releaseNotes.v091.003.toolClick",
-      "sourceSha256": "40ef4bb56c5bac17ab00acc2dfb7acae3de0e2dc0d9739bf330e99d6106afd52",
-      "reason": "code identifier or wire token"
-    },
-    {
-      "id": "releaseNotes.v091.004.selectorBtn",
-      "sourceSha256": "9c3f95ba5ac8d5d2af781d9015a60f4c6711452131fdf59254314c2c7ae4825d",
-      "reason": "code identifier or wire token"
     },
     {
       "id": "releaseNotes.v091.009.checkout",
@@ -1431,6 +1356,66 @@
       "reason": "code identifier or wire token"
     },
     {
+      "id": "releaseNotes.v0999.002.extension",
+      "sourceSha256": "e26fd023cad9f85fd17a5fa6e93c902b985bf3f15ab720391a9381de35043ac1",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v0999.003.mcp",
+      "sourceSha256": "cf8db66d2de4882c8fb7004ba47edcb5732e9abace2cee7518c7bb4510b3d795",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v0999.004.chrome",
+      "sourceSha256": "93e225f07a15e9af97ef69b4569eff842d57e9d55a14436de8ec377f8df2bc18",
+      "reason": "version chip"
+    },
+    {
+      "id": "releaseNotes.v0999.006.mit",
+      "sourceSha256": "e5dcffe836b6ec8a58e492419b550e65fb8cbdc308503979e5dacb33ac7ea3b7",
+      "reason": "license identifier"
+    },
+    {
+      "id": "releaseNotes.v0999.008.kdbx4",
+      "sourceSha256": "7a838777ccf3c8a831ce2b0b5fe0f95b7a218a97de2324a903a39d7595540ccf",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.072.edge",
+      "sourceSha256": "0f82fe727756eb9a80e0e95581f2ef26aeaffb0bf903dcf8106d575878960fb6",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "releaseNotes.v0999.073.safari",
+      "sourceSha256": "5f0330392292a13a29ae269a1efe6f7c2a8210572d884d8c2392a9105663a41b",
+      "reason": "brand, package, or CLI name"
+    },
+    {
+      "id": "releaseNotes.v0999.074.listBrowsers",
+      "sourceSha256": "4b050f55b40a1c0ea792a4f3cf9dd921c7c3f1fc77e79fa320c46f35457bd5a6",
+      "reason": "API/action identifier"
+    },
+    {
+      "id": "releaseNotes.v0999.080.settings",
+      "sourceSha256": "cde0fb0dec1400c54a0f7e7eafa73624c53e4da258bbd34b3380a0defeba95c1",
+      "reason": "API/action identifier"
+    },
+    {
+      "id": "releaseNotes.v0999.085.apiKeySet",
+      "sourceSha256": "3ab1f2a0c2f345182b55c552bcce609f9780b3b2afe9065756e5bcdeb9421fda",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.121.ariaCheckedTrue",
+      "sourceSha256": "87dc088c44bddef11403504ceee089b6f5c3e1a9938074b71bed8f29c9d5b891",
+      "reason": "code identifier or wire token"
+    },
+    {
+      "id": "releaseNotes.v0999.150.claude",
+      "sourceSha256": "0615570f9ea136946c5dc08a250010320707646f57f72cedab1dfb73d95eade6",
+      "reason": "brand, package, or CLI name"
+    },
+    {
       "id": "releaseNotes.v0995.002.extension",
       "sourceSha256": "05ef5b5eacdf3da9ed2e30b4107131895c363096d1b3895ba2b2df178892daf3",
       "reason": "version chip"
@@ -1731,68 +1716,43 @@
       "reason": "provider identifier with a numeric share"
     },
     {
-      "id": "home.hero.title",
-      "sourceSha256": "f3df064becf92b95c20eb3ef8b7a2cc75682ed658ca9be064ad6fa6a2c2baa46",
-      "reason": "Full Self-Browsing is the invariant full brand; Self retains its highlight styling."
+      "id": "blog.claude.card.short",
+      "sourceSha256": "246ef8c1130d56f5d9df740a4b26c033a8b9c064daba9bb0a052d18993e87373",
+      "reason": "Untranslated product name in the blog link"
+    },
+    {
+      "id": "blog.webwright.card.short",
+      "sourceSha256": "21f1094ca248e4154bd678eed6ab910d609e93fbde391fd198d2a2d94c1df556",
+      "reason": "Untranslated product name in the blog link"
     }
   ],
   "byLocale": {
     "es": [
+      {
+        "id": "shell.footer.col.blog.title",
+        "sourceSha256": "8c6bc099534a0251b576f6b88bd2db124ae9497c64bd9242e92a6aec23e6a73a",
+        "reason": "Blog is the standard Spanish name for this page section."
+      },
       {
         "id": "about.memory.graph.selectorCountOne",
         "sourceSha256": "83708e301f5eea7ec1f6673e36dbd5274df474c1d294fe88139306e609eaf77a",
         "reason": "identical term in Spanish"
       },
       {
-        "id": "dashboard.runtime.preview.errorLabel",
-        "sourceSha256": "ca00fccfb408989eddc401062c4d1219a6aceb6b9b55412357f1790862e8f178",
-        "reason": "natural Spanish technical term or product name"
-      },
-      {
-        "id": "dashboard.template.002",
-        "sourceSha256": "703390318bd55aef50b7823d2b90a846debff99e6e3d401a24a921b733912a6d",
-        "reason": "natural Spanish technical term or product name"
-      },
-      {
         "id": "home.install.manualFlag",
         "sourceSha256": "36bde66f289a35683683b041c6d8f418a5f36607b547da25d00ad55891e80b88",
         "reason": "natural Spanish technical term or product name"
-      },
-      {
-        "id": "home.engine.byok.tag.local",
-        "sourceSha256": "8c31e6e7223097e2e4847773c47a4efab6aaf79deeecc92a7759891c74976dde",
-        "reason": "Local is the standard Spanish adjective for a model running on the local machine."
       }
     ],
     "de": [
       {
+        "id": "shell.footer.col.blog.title",
+        "sourceSha256": "8c6bc099534a0251b576f6b88bd2db124ae9497c64bd9242e92a6aec23e6a73a",
+        "reason": "Blog is the standard German name for this page section."
+      },
+      {
         "id": "about.memory.category.design",
         "sourceSha256": "5ed5105680207b4de7fda499d5a5c202b21424b4ee0465603ba99218a6c22891",
-        "reason": "natural German loanword or product name"
-      },
-      {
-        "id": "dashboard.template.001",
-        "sourceSha256": "67b696468610b879ed7f224dbf6b0861f27e39d20454cb9d7af1ec52d3e5eeaa",
-        "reason": "natural German loanword or product name"
-      },
-      {
-        "id": "dashboard.template.002",
-        "sourceSha256": "703390318bd55aef50b7823d2b90a846debff99e6e3d401a24a921b733912a6d",
-        "reason": "natural German loanword or product name"
-      },
-      {
-        "id": "dashboard.template.012",
-        "sourceSha256": "8e2c7ac508139a02af859de64a4743c1f3946837279332c35ec8f5ddf20654ae",
-        "reason": "natural German loanword or product name"
-      },
-      {
-        "id": "dashboard.template.062",
-        "sourceSha256": "a1794783aab72d205dc532b1170d1be63ebdce8816b57c21acb451c15dab969a",
-        "reason": "natural German loanword or product name"
-      },
-      {
-        "id": "dashboard.runtime.status.offline",
-        "sourceSha256": "a1794783aab72d205dc532b1170d1be63ebdce8816b57c21acb451c15dab969a",
         "reason": "natural German loanword or product name"
       },
       {
@@ -1809,6 +1769,320 @@
         "id": "releaseNotes.v0990.048.min",
         "sourceSha256": "dea79332147ffe1fb2a81cf9a5bdf0066ddcc625699996ede0ce140e5cb004b1",
         "reason": "countdown unit abbreviation is identical in German"
+      },
+      {
+        "id": "agents.flow.browser.label",
+        "sourceSha256": "d31de1a5c5c8ba2a210a167cf0d0dc2425c57ea7525f4b73a4b7ab934af79dfc",
+        "reason": "Browser is the standard German word for a web browser."
+      }
+    ],
+    "pt-BR": [
+      {
+        "id": "shell.footer.col.blog.title",
+        "sourceSha256": "8c6bc099534a0251b576f6b88bd2db124ae9497c64bd9242e92a6aec23e6a73a",
+        "reason": "established Portuguese loanword for a weblog"
+      },
+      {
+        "id": "shell.footer.project.issues",
+        "sourceSha256": "666067dd376e5d4553b8fd554f855855819ad213ae825022d2a32dfa28431115",
+        "reason": "protected GitHub Issues link name"
+      },
+      {
+        "id": "about.memory.graph.siteCountOne",
+        "sourceSha256": "aac8c039433037a1b96ffb4080291989edfac107556e70ce8c22451bdf61f618",
+        "reason": "established Portuguese loanword for a website"
+      },
+      {
+        "id": "about.memory.graph.siteCount",
+        "sourceSha256": "8eb2830471b723b336ba155502082164a345e3e08cbacb830dd0ae628446a841",
+        "reason": "established Portuguese plural for websites"
+      },
+      {
+        "id": "about.memory.stats.sites",
+        "sourceSha256": "9d7690937436d9e3bd5d93ac56f1fcd68c8afbe028983d140cbf93a79025e51e",
+        "reason": "established Portuguese plural for websites"
+      },
+      {
+        "id": "blog.grok.kicker",
+        "sourceSha256": "1fa330e271ba9b77e05c07ed9b7aacfceed8593aa76b21d9bc4640cf3c9ac483",
+        "reason": "established Portuguese technical term for a comparative evaluation"
+      },
+      {
+        "id": "lattice.footer.project.issues",
+        "sourceSha256": "666067dd376e5d4553b8fd554f855855819ad213ae825022d2a32dfa28431115",
+        "reason": "protected GitHub Issues link name"
+      },
+      {
+        "id": "phantomStream.stage.host.title",
+        "sourceSha256": "4a823118b9ba8baa2f47489c0716f52755368e3e3c2c26d60736ccfa1bb21b5e",
+        "reason": "established Portuguese technical loanword for a host"
+      },
+      {
+        "id": "phantomStream.footer.project.issues",
+        "sourceSha256": "666067dd376e5d4553b8fd554f855855819ad213ae825022d2a32dfa28431115",
+        "reason": "protected GitHub Issues link name"
+      },
+      {
+        "id": "releaseNotes.v0990.039.min",
+        "sourceSha256": "dea79332147ffe1fb2a81cf9a5bdf0066ddcc625699996ede0ce140e5cb004b1",
+        "reason": "minute abbreviation used in Portuguese"
+      },
+      {
+        "id": "releaseNotes.v0990.048.min",
+        "sourceSha256": "dea79332147ffe1fb2a81cf9a5bdf0066ddcc625699996ede0ce140e5cb004b1",
+        "reason": "minute abbreviation used in Portuguese"
+      },
+      {
+        "id": "releaseNotes.v0960.012.tokenAFC",
+        "sourceSha256": "98cafb0bb4dd0d8e02e28e26155c45345242faa88e1277e3cfa13d55a11979aa",
+        "reason": "localized technical label with a fixed sample identifier"
+      },
+      {
+        "id": "releaseNotes.v0920.002.toolUseClick",
+        "sourceSha256": "584c7b0be7ef62db0e21a79b1464837acdac2bcaab132659e99f53bd868177af",
+        "reason": "literal tool invocation in the release illustration"
+      },
+      {
+        "id": "releaseNotes.v0920.045.local",
+        "sourceSha256": "25bf8e1a2393f1108d37029b3df5593236c755742ec93465bbafa9b290bddcf6",
+        "reason": "Portuguese word for local processing"
+      },
+      {
+        "id": "releaseNotes.v0920.049.endpoints",
+        "sourceSha256": "fce7fec2a58c8b49e4deba672461d849ec0df43da356de68d0cd8d47ce3eefa3",
+        "reason": "established Portuguese developer loanword"
+      },
+      {
+        "id": "releaseNotes.v0920.064.local",
+        "sourceSha256": "f1e5dccb22cb6f084b8c6757fe578fd5d27aaa738b1a160e89c0189ce44c9a35",
+        "reason": "Portuguese label for local processing with an illustrative percentage"
+      },
+      {
+        "id": "releaseNotes.v091.006.typeEAcme",
+        "sourceSha256": "8483a25c5e1b66aef62c31f22681dcf1b8bb211c112eaa4cdd57238a2827ef80",
+        "reason": "literal command example in the release illustration"
+      },
+      {
+        "id": "releaseNotes.v090.069.portalLogin",
+        "sourceSha256": "c989f77c882065f02e2c90afc28a7a7386c397b80c276689c1d29bfdb6f505a3",
+        "reason": "Portuguese portal and the established login loanword"
+      },
+      {
+        "id": "releaseNotes.v02.005.universal",
+        "sourceSha256": "a9fd078562420a276b6902ca3d8bf583c0366e38af72e23be99b16035a76b39a",
+        "reason": "Portuguese adjective universal"
+      },
+      {
+        "id": "releaseNotes.v01.009.interfaces",
+        "sourceSha256": "e5ac2c2b24825157e401eb95bf3b6c7785acd991902e676f1517eb3d1693b511",
+        "reason": "standard Portuguese technical term"
+      },
+      {
+        "id": "stats.view.cumulativeCommits",
+        "sourceSha256": "d09648c6058a4c843e196c5bf964277ef9159c3ad40e0683eb8b3ea680af2313",
+        "reason": "Git term used in Brazilian Portuguese"
+      },
+      {
+        "id": "SHOWCASE_STATS_FSB_VIEW_TOKENS",
+        "sourceSha256": "a039dfb9628b53ddaebcfe8ef0793e3fdf19867601295f00d192acef59050869",
+        "reason": "established Portuguese technical loanword for model tokens"
+      },
+      {
+        "id": "stats.metric.tokensLifetime",
+        "sourceSha256": "c51e455b41df6c017327e16001dd064b8b6733faeaa69b23d9bd79c8079237d5",
+        "reason": "Portuguese technical loanword for model tokens"
+      }
+    ],
+    "id": [
+      {
+        "id": "shell.footer.col.blog.title",
+        "sourceSha256": "8c6bc099534a0251b576f6b88bd2db124ae9497c64bd9242e92a6aec23e6a73a",
+        "reason": "Indonesian term for a weblog"
+      },
+      {
+        "id": "shell.footer.project.issues",
+        "sourceSha256": "666067dd376e5d4553b8fd554f855855819ad213ae825022d2a32dfa28431115",
+        "reason": "protected GitHub Issues link name"
+      },
+      {
+        "id": "about.memory.category.media",
+        "sourceSha256": "d357175cfe8978d39b0f86552dcd9404973493e2816101d9ff6c05ee248ef6bd",
+        "reason": "Indonesian term for media"
+      },
+      {
+        "id": "about.depth.rail.demo",
+        "sourceSha256": "8a2cc0673b1c428315fe84c0138d95c3ddda30baf81e7d9aa821f1ca47098193",
+        "reason": "Indonesian short form of demonstrasi"
+      },
+      {
+        "id": "blog.grok.key.medianShort",
+        "sourceSha256": "daab7c435134742abeb8e1e42de999740f2362c3f58271edf32e627e97bf2130",
+        "reason": "standard Indonesian statistical term"
+      },
+      {
+        "id": "blog.webwright.compare.browser",
+        "sourceSha256": "d31de1a5c5c8ba2a210a167cf0d0dc2425c57ea7525f4b73a4b7ab934af79dfc",
+        "reason": "browser is the established Indonesian technical term"
+      },
+      {
+        "id": "blog.webwright.compare.model",
+        "sourceSha256": "5e2c614c23f02239bc03c6c04fcb681950f9e72bf8fdff6be79c79841cbb10c0",
+        "reason": "Indonesian term for a model"
+      },
+      {
+        "id": "agents.flow.browser.label",
+        "sourceSha256": "d31de1a5c5c8ba2a210a167cf0d0dc2425c57ea7525f4b73a4b7ab934af79dfc",
+        "reason": "browser is the established Indonesian technical term"
+      },
+      {
+        "id": "lattice.subnav.audit",
+        "sourceSha256": "bb6aea28739637ea0edb0fbb6e228db85821b76bf8f5e15d1c02ed3949814fc4",
+        "reason": "Indonesian term for an audit"
+      },
+      {
+        "id": "lattice.install.runtime",
+        "sourceSha256": "41787910e215fe8d62b0112d73e9515e9e0950cc44e0574940759358e4b9a8c6",
+        "reason": "developer term for the runtime environment"
+      },
+      {
+        "id": "lattice.capability.audit.title",
+        "sourceSha256": "bb6aea28739637ea0edb0fbb6e228db85821b76bf8f5e15d1c02ed3949814fc4",
+        "reason": "Indonesian term for an audit"
+      },
+      {
+        "id": "lattice.audit.eyebrow",
+        "sourceSha256": "df49245d11aaf5eade28135c614ce38f76b6cf1e0efb1d960e4026d52c32175a",
+        "reason": "Indonesian term for an audit"
+      },
+      {
+        "id": "lattice.footer.project.issues",
+        "sourceSha256": "666067dd376e5d4553b8fd554f855855819ad213ae825022d2a32dfa28431115",
+        "reason": "protected GitHub Issues link name"
+      },
+      {
+        "id": "phantomStream.stage.host.title",
+        "sourceSha256": "4a823118b9ba8baa2f47489c0716f52755368e3e3c2c26d60736ccfa1bb21b5e",
+        "reason": "technical name for the host process"
+      },
+      {
+        "id": "phantomStream.footer.project.issues",
+        "sourceSha256": "666067dd376e5d4553b8fd554f855855819ad213ae825022d2a32dfa28431115",
+        "reason": "protected GitHub Issues link name"
+      },
+      {
+        "id": "releaseNotes.v0995.148.server",
+        "sourceSha256": "b3eacd33433b31b5252351032c9b3e7a2e7aa7738d5decdf0dd6c62680853c06",
+        "reason": "Indonesian technical loanword"
+      },
+      {
+        "id": "releaseNotes.v0991.084.tab",
+        "sourceSha256": "0810da52133f59f99d7ab4f5532585e74216b802afaa509eff5eb25df8921cbb",
+        "reason": "Indonesian Chrome label tab and an illustrative tab number"
+      },
+      {
+        "id": "releaseNotes.v0991.085.tab",
+        "sourceSha256": "cb2ea47c209f41628319534fe3203e2969c66cabec66fd22f1cf3223c380b039",
+        "reason": "Indonesian Chrome label tab and an illustrative tab number"
+      },
+      {
+        "id": "releaseNotes.v0991.086.tab",
+        "sourceSha256": "c5a484285983ae1d52459472c20efad452269b0275a3bb8e819833ee80bc46f0",
+        "reason": "Indonesian Chrome label tab and an illustrative tab number"
+      },
+      {
+        "id": "releaseNotes.v0960.001.tab",
+        "sourceSha256": "daa342c2b2f1d3494bcb2feb540b39dbc58c8ae6e2b55b61d0e41f7c2e273cb4",
+        "reason": "Indonesian Chrome label tab and an illustrative tab number"
+      },
+      {
+        "id": "releaseNotes.v0960.004.tab",
+        "sourceSha256": "7a1695c1cff5ab4f0c299c443d9ac33185b6669e998440c31915c41e80c73d4b",
+        "reason": "Indonesian Chrome label tab and an illustrative tab number"
+      },
+      {
+        "id": "releaseNotes.v0960.007.tab",
+        "sourceSha256": "ae9f93ff7d4066eb3d8cffc8c4068f984a2ec658e99ac068b01f4f9a85abf7f6",
+        "reason": "Indonesian Chrome label tab and an illustrative tab number"
+      },
+      {
+        "id": "releaseNotes.v0960.012.tokenAFC",
+        "sourceSha256": "98cafb0bb4dd0d8e02e28e26155c45345242faa88e1277e3cfa13d55a11979aa",
+        "reason": "Indonesian technical term with an invariant sample identifier"
+      },
+      {
+        "id": "releaseNotes.v0960.070.tab",
+        "sourceSha256": "7a1695c1cff5ab4f0c299c443d9ac33185b6669e998440c31915c41e80c73d4b",
+        "reason": "Indonesian Chrome label tab and an illustrative tab number"
+      },
+      {
+        "id": "releaseNotes.v0960.072.tab",
+        "sourceSha256": "7a1695c1cff5ab4f0c299c443d9ac33185b6669e998440c31915c41e80c73d4b",
+        "reason": "Indonesian Chrome label tab and an illustrative tab number"
+      },
+      {
+        "id": "releaseNotes.v0930.009.hook",
+        "sourceSha256": "0648298b48be031996277ae472115a46e7964d2ac3882e61b84351f3c3f8a547",
+        "reason": "established Indonesian developer loanword"
+      },
+      {
+        "id": "releaseNotes.v0930.021.tab",
+        "sourceSha256": "7508386a20565f5cbc526eee8b3c9f39edeecd576ee90cb3dbb5ce5ac3fe9566",
+        "reason": "Indonesian Chrome label for a browser tab"
+      },
+      {
+        "id": "releaseNotes.v0920.002.toolUseClick",
+        "sourceSha256": "584c7b0be7ef62db0e21a79b1464837acdac2bcaab132659e99f53bd868177af",
+        "reason": "literal tool invocation in the release illustration"
+      },
+      {
+        "id": "releaseNotes.v0920.003.toolResultOk",
+        "sourceSha256": "e0c8ff0cc252e226bcaa0bdcc35a5d4914081be915153ec003c1af178989af4a",
+        "reason": "literal tool result in the release illustration"
+      },
+      {
+        "id": "releaseNotes.v0920.056.aFClickE",
+        "sourceSha256": "a5525799932fb6fc92d39f0555add4cad826f00fa1f603c1d5024940e5a07330",
+        "reason": "literal operation shown in the release illustration"
+      },
+      {
+        "id": "releaseNotes.v0920.057.aFClickE",
+        "sourceSha256": "a5525799932fb6fc92d39f0555add4cad826f00fa1f603c1d5024940e5a07330",
+        "reason": "literal operation shown in the release illustration"
+      },
+      {
+        "id": "releaseNotes.v0920.058.aFClickE",
+        "sourceSha256": "a5525799932fb6fc92d39f0555add4cad826f00fa1f603c1d5024940e5a07330",
+        "reason": "literal operation shown in the release illustration"
+      },
+      {
+        "id": "releaseNotes.v098.024.domainA",
+        "sourceSha256": "ab8428474acc8c6c2fa432a2b7854a2358427467d45fc9bc91d6b303b9a300b8",
+        "reason": "Indonesian technical term and invariant example identifier"
+      },
+      {
+        "id": "releaseNotes.v098.025.domainB",
+        "sourceSha256": "0cfb41518b8fb377942fce2c4771c196f6df0a58ee680fba58445c91917a98ea",
+        "reason": "Indonesian technical term and invariant example identifier"
+      },
+      {
+        "id": "releaseNotes.v091.006.typeEAcme",
+        "sourceSha256": "8483a25c5e1b66aef62c31f22681dcf1b8bb211c112eaa4cdd57238a2827ef80",
+        "reason": "literal command example in the release illustration"
+      },
+      {
+        "id": "releaseNotes.v091.010.eInputEmail",
+        "sourceSha256": "e3f11325a114931e48ab8126cb38457ddf12168a42eec8a627c1bbe9d8e9c510",
+        "reason": "literal element description in the release illustration"
+      },
+      {
+        "id": "releaseNotes.v02.005.universal",
+        "sourceSha256": "a9fd078562420a276b6902ca3d8bf583c0366e38af72e23be99b16035a76b39a",
+        "reason": "Indonesian adjective universal"
+      },
+      {
+        "id": "releaseNotes.v02.006.universalProvider",
+        "sourceSha256": "1cac53175940a63398ecf7fe4bd22d2325871d02427d7894027d39b7d63af8a1",
+        "reason": "name of the provider abstraction in the release illustration"
       }
     ],
     "ja": [],
@@ -1836,18 +2110,6 @@
         "reason": "natural German compound spelling for a technical product label"
       },
       {
-        "id": "dashboard.template.010",
-        "sourceSha256": "0a878454544f2e300b6936a35fea1c4872b4c218636aa53634414e2c23287b6f",
-        "targetSha256": "39054c349f52971fb276e575ca697f36cd0c51bdceabc4e94be05f88135f7ce1",
-        "reason": "natural German compound spelling with the invariant FSB brand name"
-      },
-      {
-        "id": "dashboard.meta.title",
-        "sourceSha256": "0a878454544f2e300b6936a35fea1c4872b4c218636aa53634414e2c23287b6f",
-        "targetSha256": "39054c349f52971fb276e575ca697f36cd0c51bdceabc4e94be05f88135f7ce1",
-        "reason": "natural German compound spelling with the invariant FSB brand name"
-      },
-      {
         "id": "phantomStream.feature.playwright.title",
         "sourceSha256": "2d5d932c138cb4edd4bb75c3ad2d17ea19e99a3ed73066080520bb4f395abdd2",
         "targetSha256": "559c6d2d647db9aa3e9be6854fd3d7c0e05be52d943c0cc333c1205bc81e4b03",
@@ -1872,22 +2134,74 @@
         "reason": "month name is identical in German"
       },
       {
-        "id": "agents.power.card.tools.stat",
-        "sourceSha256": "f2e9494e99a028839cb7d4a71a4ae6d305bcc46ce2acfbf573d4feaa49221c63",
-        "targetSha256": "d0d8ce69e94c85b63a100eca4ad1ef470e61c02e37f86b8a9cea58cab780fd5f",
-        "reason": "Tools is the standard German technical loanword, capitalized as a noun; the MCP compound uses a German hyphen."
-      },
-      {
-        "id": "home.engine.mcp.fact.tools",
-        "sourceSha256": "485c669be39838cb5f5e9593d6393b2eeb78676f283835af645bb7f1625946e6",
-        "targetSha256": "dedc78f12f58994c4f436de0107e23cc658ee138e559e5b14b9ab9c1f1a0027e",
-        "reason": "Tools is the standard German technical loanword, capitalized as a noun; the MCP compound uses a German hyphen."
-      },
-      {
         "id": "releaseNotes.v0995.148.server",
         "sourceSha256": "b3eacd33433b31b5252351032c9b3e7a2e7aa7738d5decdf0dd6c62680853c06",
         "targetSha256": "aef7de28d52977f1b5cd0fecfdc151717610adf41e0aa33b4d9f7522a43337ef",
         "reason": "natural German loanword or product name"
+      }
+    ],
+    "pt-BR": [
+      {
+        "id": "releaseNotes.v0960.018.gb",
+        "sourceSha256": "04e870a32e91e11c9f070455a66e0ca6000c6edad95983b4143212e66164466c",
+        "targetSha256": "c854bb56c3dc2210757652f7a87923259303c0527f711f9f1b4340656b826393",
+        "reason": "standard symbol for gigabytes"
+      },
+      {
+        "id": "releaseNotes.v0960.045.urlCheckout",
+        "sourceSha256": "748c36b2063fe6eb1bd968b30735494d40a6ddb0a66f15ea48c0a8ee5da12360",
+        "targetSha256": "33a20f8e72d49e2fb82e56a26fde32d1d47b09cfbda9f58512cb5e415c05be7c",
+        "reason": "capitalized acronym and invariant URL path"
+      },
+      {
+        "id": "releaseNotes.v090.055.dom",
+        "sourceSha256": "7e6e9877fff0dbcc576df15fd6e6de65a95d6dce6ced8fc47c4cf9dba3484195",
+        "targetSha256": "5033d54b23b3762958f2a1b8b71c74bb7844722a9ec8d9eb933145c9ec47da2d",
+        "reason": "standard technical acronym"
+      },
+      {
+        "id": "releaseNotes.v01.014.captcha",
+        "sourceSha256": "e54154cc0a4e97e99609fad08e18f6b463e7c530d836baef6d67c1ec11ddde59",
+        "targetSha256": "8c5ebc809b57398edde78a572b415fe4ab00629f86b83072e4cf5208a53e102a",
+        "reason": "standard technical acronym"
+      }
+    ],
+    "id": [
+      {
+        "id": "releaseNotes.v0930.003.april",
+        "sourceSha256": "7b35b8759b4c98453f782d6e6deffe11e721e45a62017811e7ac9effad4735de",
+        "targetSha256": "af669edb611a567d0bcf52f5ae9834fbb797bb296c7c50581c7720bfe31a722a",
+        "reason": "Indonesian month name with standard capitalization"
+      },
+      {
+        "id": "releaseNotes.v0920.003.april",
+        "sourceSha256": "7b35b8759b4c98453f782d6e6deffe11e721e45a62017811e7ac9effad4735de",
+        "targetSha256": "af669edb611a567d0bcf52f5ae9834fbb797bb296c7c50581c7720bfe31a722a",
+        "reason": "Indonesian month name with standard capitalization"
+      },
+      {
+        "id": "releaseNotes.v0960.018.gb",
+        "sourceSha256": "04e870a32e91e11c9f070455a66e0ca6000c6edad95983b4143212e66164466c",
+        "targetSha256": "c854bb56c3dc2210757652f7a87923259303c0527f711f9f1b4340656b826393",
+        "reason": "standard symbol for gigabytes"
+      },
+      {
+        "id": "releaseNotes.v0960.045.urlCheckout",
+        "sourceSha256": "748c36b2063fe6eb1bd968b30735494d40a6ddb0a66f15ea48c0a8ee5da12360",
+        "targetSha256": "33a20f8e72d49e2fb82e56a26fde32d1d47b09cfbda9f58512cb5e415c05be7c",
+        "reason": "capitalized acronym and invariant URL path"
+      },
+      {
+        "id": "releaseNotes.v090.055.dom",
+        "sourceSha256": "7e6e9877fff0dbcc576df15fd6e6de65a95d6dce6ced8fc47c4cf9dba3484195",
+        "targetSha256": "5033d54b23b3762958f2a1b8b71c74bb7844722a9ec8d9eb933145c9ec47da2d",
+        "reason": "standard technical acronym"
+      },
+      {
+        "id": "releaseNotes.v01.014.captcha",
+        "sourceSha256": "e54154cc0a4e97e99609fad08e18f6b463e7c530d836baef6d67c1ec11ddde59",
+        "targetSha256": "8c5ebc809b57398edde78a572b415fe4ab00629f86b83072e4cf5208a53e102a",
+        "reason": "standard technical acronym"
       }
     ]
   }
