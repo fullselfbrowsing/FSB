@@ -1,6 +1,6 @@
 # FSB Chrome Extension
 
-`extension/` is the unpacked Chrome extension package for FSB v0.9.99. Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) for automatic updates. To connect an existing agent, follow the [MCP quick start](../mcp/README.md#quick-start).
+`extension/` is the unpacked Chrome extension package for FSB v1.0.0. Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) for automatic updates. To connect an existing agent, follow the [MCP quick start](../mcp/README.md#quick-start).
 
 ## MCP-only for now
 

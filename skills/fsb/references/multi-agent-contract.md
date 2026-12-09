@@ -1,4 +1,4 @@
-# FSB multi-agent contract (current as of v0.9.99)
+# FSB multi-agent contract (current as of v1.0.0)
 
 ## Identity and ownership
 

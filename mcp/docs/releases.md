@@ -1,6 +1,6 @@
 # Compatibility and releases
 
-This source release pairs MCP `0.95.0` with extension `0.9.99`. The [npm dist-tag](https://registry.npmjs.org/fsb-mcp-server/latest) and [Chrome Web Store listing](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) identify what a new installation receives. The extension and MCP server have independent release schedules.
+This source release pairs MCP `0.95.0` with extension `1.0.0`. The [npm dist-tag](https://registry.npmjs.org/fsb-mcp-server/latest) and [Chrome Web Store listing](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) identify what a new installation receives. The extension and MCP server have independent release schedules.
 
 On December 2, 2026, npm served MCP 0.11.5 and the Chrome Web Store served extension 0.9.95. The trailer walkthrough works with that pair and the source pair above. Browser/profile selection, the `settings` tool, on-page vault prompts, and automatic native-helper installation are part of the newer pair above. The Full Self Browsing plugin for Claude Code reaches its marketplace repository, `fullselfbrowsing/fsb-claude-plugin`, only after the npm release it pins is published. For a source build, load the unpacked extension and configure the MCP client to launch `node` with the absolute path to `mcp/build/index.js`.
 

@@ -4,7 +4,7 @@ description: Drives the user's own Chrome, Edge or Brave through the FSB (Full S
 license: MIT
 compatibility: Needs the FSB extension in Chrome, Edge or Brave and the fsb-mcp-server MCP server (Node 18.20+). Works in any agent that supports MCP tools.
 metadata:
-  version: "0.9.99"
+  version: "1.0.0"
   homepage: "https://full-selfbrowsing.com"
 ---
 

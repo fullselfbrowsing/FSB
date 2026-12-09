@@ -1,8 +1,23 @@
 # Changelog
 
-All notable changes to the FSB product (Chrome extension + showcase site) are documented in this file. Entries are organized by FSB milestone. The extension version is `0.9.99`; milestone versions such as `v0.11.0` and `v0.12.0` are the meaningful release units.
+All notable changes to the FSB product (Chrome extension + showcase site) are documented in this file. Entries are organized by FSB milestone. The extension version is `1.0.0`; milestone versions such as `v0.11.0` and `v0.12.0` are the meaningful release units.
 
 The independently published `fsb-mcp-server` npm package keeps its own semver changelog in [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md).
+
+## v1.0.0 — Background Tabs — 2026-12-09
+
+The extension, showcase, skill, documentation, and store metadata align at `1.0.0`. The independently versioned `fsb-mcp-server` stays at `0.95.0`, and its tool schemas are unchanged. The extension asks for no new permissions: the visibility lease runs on the debugger session FSB already holds for each agent tab.
+
+### Added
+
+- **Agents keep working in background tabs.** Chrome stops drawing a tab that is not in front, so its page left content out, waited out readiness checks, timed out screenshots, and dropped native clicks and keystrokes. FSB now asks Chrome to keep drawing each tab an agent works in, without bringing it forward, so readiness checks, screenshots and native input behave as they do in a front tab. A tab rests again 3 minutes after the agent's last action and comes back on the next one. **Keep agent tabs working in the background** in Advanced Settings turns this off; it is on by default, with copy in all ten extension languages.
+
+### Fixed
+
+- **Hidden tabs no longer hang actions.** Readiness checks, scrolling and the screenshot settle no longer wait for frames a hidden tab never draws. When an element cannot render because the whole tab is hidden (the setting is off, or Chrome cannot draw the tab), the action fails with the typed `TAB_HIDDEN` code and the advice to bring the tab forward with `switch_tab`, instead of a generic visibility failure.
+- **Loading tabs report where they are going.** `navigate`, `open_tab` and `switch_tab` report a tab that is still loading by the URL it is loading, with an empty title and `status: "loading"`, rather than the page it is leaving.
+- **`hover` opens CSS hover menus.** It now moves the real pointer, so `:hover` styles and menus respond, and falls back to synthetic mouse events with a warning where the native pointer is unavailable. When a later action's element check fails, FSB first moves away a pointer that `hover` left parked and checks again.
+- **Screenshots can hide the glow and badge again.** The viewport glow and the trigger badge no longer force their own styles with `!important` inside their shadow roots, so a capture can hide them again.
 
 ## v0.9.99 — While We Were Here — 2026-11-26
 
