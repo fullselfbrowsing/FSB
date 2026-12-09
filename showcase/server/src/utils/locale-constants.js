@@ -5,7 +5,7 @@
 
 const SOURCE_LOCALE = 'en';
 
-const LOCALES = ['en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+const LOCALES = ['en', 'es', 'de', 'pt-BR', 'id', 'ru', 'he', 'ja', 'ko', 'zh-CN', 'zh-TW'];
 
 const LOCALE_NATIVE_LABELS = {
   'en':    'English',
@@ -14,6 +14,7 @@ const LOCALE_NATIVE_LABELS = {
   'pt-BR': 'Português (Brasil)',
   'id':    'Bahasa Indonesia',
   'ru':    '\u0420\u0443\u0441\u0441\u043a\u0438\u0439',
+  'he':    '\u05e2\u05d1\u05e8\u05d9\u05ea',
   'ja':    '\u65e5\u672c\u8a9e',
   'ko':    '\ud55c\uad6d\uc5b4',
   'zh-CN': '\u7b80\u4f53\u4e2d\u6587',
@@ -27,6 +28,7 @@ const LOCALE_SUBPATHS = {
   'pt-BR': 'pt-BR',
   'id':    'id',
   'ru':    'ru',
+  'he':    'he',
   'ja':    'ja',
   'ko':    'ko',
   'zh-CN': 'zh-CN',

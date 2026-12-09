@@ -9,7 +9,7 @@ const { pickBestLocale, createAcceptLanguageMiddleware, parseCookieHeader } = re
   path.join(__dirname, '..', 'showcase', 'server', 'src', 'middleware', 'accept-language')
 );
 
-const SUPPORTED = ['es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+const SUPPORTED = ['es', 'de', 'pt-BR', 'id', 'ru', 'he', 'ja', 'ko', 'zh-CN', 'zh-TW'];
 let passed = 0;
 let failed = 0;
 
@@ -44,12 +44,14 @@ check('de-AT;q=0.9,en;q=0.5 -> de', 'de', pickBestLocale('de-AT;q=0.9,en;q=0.5',
 for (const [tag, locale] of [
   ['pt', 'pt-BR'], ['pt-PT', 'pt-BR'], ['pt-br', 'pt-BR'],
   ['in', 'id'], ['in-ID', 'id'], ['id-ID', 'id'], ['ms', null],
+  ['he', 'he'], ['he-IL', 'he'], ['iw', 'he'], ['iw-IL', 'he'], ['yi', null],
 ]) {
   check('locale negotiation: ' + tag, locale, pickBestLocale(tag, SUPPORTED));
 }
 check('Portuguese without a supported Brazilian locale has no match', null, pickBestLocale('pt', ['es', 'id']));
 check('legacy Indonesian without a supported Indonesian locale has no match', null, pickBestLocale('in-ID', ['es', 'pt-BR']));
 check('the dialect itself wins when supported', 'pt-PT', pickBestLocale('pt-pt', ['pt-BR', 'pt-PT']));
+check('legacy Hebrew without a supported Hebrew locale has no match', null, pickBestLocale('iw-IL', ['es', 'ru']));
 check('en-US,en;q=0.9 -> null (EN not in SUPPORTED list -> falls through; let middleware decide)', null, pickBestLocale('en-US,en;q=0.9', SUPPORTED));
 check('fr,it -> null', null, pickBestLocale('fr,it', SUPPORTED));
 check('empty string -> null', null, pickBestLocale('', SUPPORTED));
@@ -140,7 +142,13 @@ check(
   mockReqRes('GET', '/', { 'accept-language': 'in-ID,pt-BR;q=0.8' })
 );
 
-for (const locale of ['pt-BR', 'id']) {
+check(
+  'GET / + Accept-Language iw-IL redirects to the canonical Hebrew locale',
+  { nextCalled: false, redirectArgs: { status: 302, location: '/he' } },
+  mockReqRes('GET', '/', { 'accept-language': 'iw-IL,en;q=0.8' })
+);
+
+for (const locale of ['pt-BR', 'id', 'he']) {
   check(
     'canonical locale cookie overrides language preference: ' + locale,
     { nextCalled: false, redirectArgs: { status: 302, location: '/' + locale } },

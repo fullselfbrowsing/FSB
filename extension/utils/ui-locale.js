@@ -7,6 +7,9 @@
  * pt_BR, zh_CN and zh_TW. chrome.i18n.getMessage follows the browser UI language,
  * so the language picked here is applied from the loaded catalogs instead.
  *
+ * Hebrew reads right to left. Extension pages take their text direction from
+ * the active language; content scripts set it on their own overlay roots.
+ *
  * This module does not read cookies. The language is a saved choice in
  * chrome.storage.local, or else the first supported entry in Chrome's
  * preferred-languages list (Settings > Languages), or else the browser UI
@@ -20,7 +23,7 @@
     return;
   }
 
-  var PUBLIC_LOCALES = ['en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+  var PUBLIC_LOCALES = ['en', 'es', 'de', 'pt-BR', 'id', 'ru', 'he', 'ja', 'ko', 'zh-CN', 'zh-TW'];
   var SOURCE_LOCALE = 'en';
   var STORAGE_KEY = 'fsbUiLocale';
   var FOLDERS = {
@@ -30,6 +33,7 @@
     'pt-BR': 'pt_BR',
     id: 'id',
     ru: 'ru',
+    he: 'he',
     ja: 'ja',
     ko: 'ko',
     'zh-CN': 'zh_CN',
@@ -39,6 +43,7 @@
   var ZH_HANT = { 'zh-tw': true, 'zh-mo': true, 'zh-hk': true, 'zh-hant': true };
   // A bare "zh" says nothing about the script. These zones use Traditional.
   var HANT_TIME_ZONES = { 'Asia/Taipei': true, 'Asia/Hong_Kong': true, 'Asia/Macau': true, 'Asia/Macao': true };
+  var RTL_LOCALES = { he: true };
 
   var catalogs = {};
   var activeOverride = null;
@@ -53,6 +58,11 @@
 
   function isPublicLocale(value) {
     return PUBLIC_LOCALES.indexOf(value) !== -1;
+  }
+
+  // 'rtl' for a language written right to left, else 'ltr'.
+  function directionFor(publicCode) {
+    return hasOwn(RTL_LOCALES, publicCode) ? 'rtl' : 'ltr';
   }
 
   // Own keys only, so a tag such as "constructor" never matches.
@@ -80,6 +90,7 @@
     }
     if (primary === 'pt') return 'pt-BR';
     if (primary === 'in') return 'id';
+    if (primary === 'iw') return 'he';
     return null;
   }
 
@@ -511,6 +522,7 @@
     'pt-BR': 'Português (Brasil)',
     id: 'Bahasa Indonesia',
     ru: 'Русский',
+    he: 'עברית',
     ja: '日本語',
     ko: '한국어',
     'zh-CN': '简体中文',
@@ -545,6 +557,7 @@
   function syncDocumentLang() {
     if (!isExtensionPage() || typeof document === 'undefined' || !document.documentElement) return;
     document.documentElement.setAttribute('lang', current());
+    document.documentElement.setAttribute('dir', directionFor(current()));
   }
 
   function notifyLocaleChange() {
@@ -700,6 +713,8 @@
     SOURCE_LOCALE: SOURCE_LOCALE,
     STORAGE_KEY: STORAGE_KEY,
     folderFor: folderFor,
+    directionFor: directionFor,
+    direction: function () { return directionFor(current()); },
     resolveLocale: resolveLocale,
     resolveDefault: resolveDefault,
     t: t,

@@ -12,6 +12,7 @@ A 4px grid, a 1200px container, and fixed rules for the depth pages.
   - grids collapse 4 → 2 → 1.
 - **Product layout:** the side panel is narrow and must hold at 350px and 500px. Tests pin both breakpoints. New controls get a 44px minimum height and width, as the delegated-run actions already have.
 - **Depth pages:** on phones each plane of home, about and support fits one screen (privacy stays a scrolling document), and nothing scrolls sideways. Opened content scrolls inside its plane rather than shrinking it. The engine's phone rules apply to stages 600px wide or less; the shell and rail switch at 768px. See [0007](../decisions/0007-depth-pages-on-phones.md) and [../surfaces/showcase.md](../surfaces/showcase.md).
+- **MUST** write layout that depends on reading direction with logical properties (`margin-inline-start`, `padding-inline`, `inset-inline-end`, `text-align: start`), so Hebrew pages mirror under `dir="rtl"` and left-to-right pages compute as before. Keep symmetric spacing, centring, page-coordinate overlays and switch knobs physical, mirror forward and back arrows under `[dir="rtl"]`, and keep code, commands, URLs and keys left to right. See [0033](../decisions/0033-hebrew-and-right-to-left-layout.md).
 - **SHOULD** use one card padding per kind: 28×26px for site feature cards, and the existing `.form-card` padding on product pages.
 
 ## Tokens

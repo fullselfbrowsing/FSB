@@ -276,6 +276,8 @@ async function scans() {
     ['id', '<form><label for="u">Nama pengguna</label><input id="u"><label for="p">Kata sandi</label><input id="p" type="password"><label for="c">Kode pos</label><input id="c"><button>Masuk</button></form>', 'username,password,postcode'],
     ['ja', '<form><label for="k">お客さま番号</label><input id="k"><label for="p">ログイン暗証番号</label><input id="p" type="password"><button>ログイン</button></form>', 'identifier,pin'],
     ['ko', '<form><label for="k">고객번호</label><input id="k"><label for="p">비밀번호</label><input id="p" type="password"><button>로그인</button></form>', 'identifier,password'],
+    ['he', '<form><label for="k">מספר זהות</label><input id="k"><label for="u">שם משתמש</label><input id="u"><label for="p">סיסמה</label><input id="p" type="password"><label for="c">מיקוד</label><input id="c"><button>כניסה</button></form>', 'identifier,username,password,postcode'],
+    ['he', '<form><label for="t">ת"ז</label><input id="t"><label for="s">קוד סודי</label><input id="s" type="password"><button>התחברות</button></form>', 'identifier,pin'],
     ['ru', '<form><label for="k">Номер клиента</label><input id="k"><label for="p">ПИН-код</label><input id="p" type="password"><button>Войти</button></form>', 'identifier,pin'],
     ['zh-CN', '<form><label for="k">客户号</label><input id="k"><label for="p">密码</label><input id="p" type="password"><button>登录</button></form>', 'identifier,password'],
     ['zh-TW', '<form><label for="k">客戶編號</label><input id="k"><label for="p">密碼</label><input id="p" type="password"><button>登入</button></form>', 'identifier,password'],

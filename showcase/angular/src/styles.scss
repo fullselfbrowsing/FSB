@@ -554,3 +554,44 @@ body:lang(zh-TW), body:lang(zh-Hant) {
     'Microsoft YaHei', 'Microsoft JhengHei', 'Malgun Gothic',
     monospace;
 }
+
+/* Right-to-left builds (Hebrew). Angular writes <html dir="rtl"> from the locale, and
+ * the layout follows it through logical properties (inline-start/end). These stay left
+ * to right inside a right-to-left page: the FSB wordmark (wrapped by .fsb-mark, as
+ * src/styles/fsb-wordmark.css lets only the wrapper be styled), version chips, and code. */
+[dir="rtl"] .fsb-mark,
+[dir="rtl"] .version-tag {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+[dir="rtl"] pre {
+  direction: ltr;
+  text-align: left;
+}
+
+[dir="rtl"] code,
+[dir="rtl"] kbd,
+[dir="rtl"] samp {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Charts, the leaderboard and product illustrations keep their left-to-right geometry
+ * (pinned in their components), but a translated label inside them still reads in its
+ * own direction: "הזינו קוד PIN" or "המודל המארח 62%" puts the number or Latin word at
+ * the end, on the left. plaintext sets each label's word order from its first letter
+ * without changing the box direction that flex and grid lay out by. */
+[dir="rtl"] :is(.rn-sec-viz, .bgb-spread, .bgb-steps, .bgb-stack, .bgb-passes, .lb-rows, .lb-axis, .ps-mirror, .pr-count) * {
+  unicode-bidi: plaintext;
+}
+
+/* Arrows that mean back, next or "read more" point the other way on a right-to-left
+ * page. A rule that also moves one of them (a hover nudge) writes the flip into its own
+ * transform. Brand marks, media icons and the external-link arrow are not mirrored. */
+[dir="rtl"] .fa-arrow-left,
+[dir="rtl"] .fa-arrow-right,
+[dir="rtl"] .fa-arrow-right-long,
+[dir="rtl"] .ph-arrow-left {
+  transform: scaleX(-1);
+}

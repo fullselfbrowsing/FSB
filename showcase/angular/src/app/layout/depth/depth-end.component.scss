@@ -152,8 +152,8 @@
   color: var(--text-muted);
   font-size: .6rem;
   opacity: 0;
+  inset-inline-end: -16px;
   position: absolute;
-  right: -16px;
   transform: translate(-3px, 3px);
   transition: opacity .2s ease, transform .25s ease;
 }

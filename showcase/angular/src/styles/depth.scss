@@ -219,7 +219,7 @@ body:has(.fsb-navcue :focus-visible) .fsb-depth {
 @media (max-width: 768px) {
   .fsb-depth-layer[data-scroll] .fsb-depth-fit {
     box-sizing: border-box;
-    padding-right: 12px;
+    padding-inline-end: 12px;
   }
 }
 

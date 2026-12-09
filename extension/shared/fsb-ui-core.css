@@ -353,3 +353,21 @@ body {
 .api-status-card {
   backdrop-filter: saturate(120%);
 }
+
+/* Right to left (Hebrew): icons that point forward or back mirror with the
+   page. Clocks, media controls, checks, external links and other icons keep
+   their drawing. An icon that is also turned (an expanded chevron) composes
+   both transforms in its own page's right-to-left rule. */
+[dir="rtl"] :is(
+  .fa-chevron-left,
+  .fa-chevron-right,
+  .fa-angle-left,
+  .fa-angle-right,
+  .fa-arrow-left,
+  .fa-arrow-right,
+  .fa-caret-left,
+  .fa-caret-right,
+  .fa-arrow-right-from-bracket
+) {
+  transform: scaleX(-1);
+}

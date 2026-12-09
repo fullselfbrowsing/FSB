@@ -176,9 +176,12 @@ function createHarness(initialStore, options) {
   // steps (design-system/decisions/0018); every changed computed value was
   // traced to that decision. Rolled again when Space Mono was retired for
   // --font-mono and its @font-face rules were removed (decision 0012).
+  // Rolled again for the right-to-left (Hebrew) pass (decision 0033): physical
+  // left/right properties became their logical twins, which compute the same
+  // in left-to-right pages, and [dir="rtl"] rules were appended.
   assert.strictEqual(
     sha256(ONBOARDING_CSS_PATH),
-    'd94cdbececf1833174986796c88bcac58dd96dbb0ca13e3fa678ef88d4676cc8',
+    '6719ce8873aac2d24bb0d077f4daefcc3f457c4ae8651d9ef356fc6ecc32c0f8',
     'onboarding.css hash rolled: the wordmark B is 0.74em tall, level with the black S, as in the showcase fsb-wordmark.css; monospace labels use the platform stack'
   );
 

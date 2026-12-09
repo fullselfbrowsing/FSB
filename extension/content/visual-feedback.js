@@ -51,6 +51,15 @@
     return ov(OVERLAY_LABELS[base], base) + (ellipsis ? '…' : '');
   }
 
+  // Overlay frames keep their left-to-right geometry, which follows the corner
+  // the pill is docked to. Text lines carry their own direction: FSB's copy
+  // reads in the interface language's direction, and text shown as sent
+  // (task titles, model summaries) takes the direction of its own script.
+  function localeDir() {
+    var locale = globalThis.fsbUiLocale;
+    return locale && typeof locale.direction === 'function' ? locale.direction() : 'ltr';
+  }
+
   // The English each label was written from, so a language change can redraw
   // the pill, detail and log lines without waiting for the next progress write.
   var labelSources = new WeakMap();
@@ -58,6 +67,8 @@
     if (!el) return;
     var shown = overlayLabel(english);
     el.textContent = shown;
+    var base = typeof english === 'string' && english.slice(-1) === '…' ? english.slice(0, -1) : english;
+    el.setAttribute('dir', Object.prototype.hasOwnProperty.call(OVERLAY_LABELS, base) ? localeDir() : 'auto');
     labelSources.set(el, { english: english, shown: shown });
   }
   // False when the label was not written by writeLabel() or was replaced since.
@@ -76,7 +87,10 @@
     if (!el) return;
     var shown = ov(key, english, subs);
     if (attr) el.setAttribute(attr, shown);
-    else el.textContent = shown;
+    else {
+      el.textContent = shown;
+      el.setAttribute('dir', localeDir());
+    }
     var sources = keyedSources.get(el) || {};
     sources[attr || ''] = { key: key, english: english, subs: subs, shown: shown };
     keyedSources.set(el, sources);
@@ -446,7 +460,7 @@
       .pl-body {
         position: relative; display: flex; flex-direction: column; align-items: stretch;
         width: 100%; height: 100%; margin: 0; padding: 0; border-radius: 18px; overflow: hidden;
-        background: #000000; color: #f1f5f9; text-align: left;
+        background: #000000; color: #f1f5f9; text-align: start; direction: ltr;
         font: 500 12.5px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--ring);
         transition: box-shadow 0.4s ease;
@@ -560,7 +574,7 @@
         '<div class="pl-text"><span class="pl-out" aria-hidden="true"></span><span class="pl-in"></span><span class="pl-count"></span></div>' +
         '<div class="pl-more">' +
           '<div class="pl-meta"><span class="pl-tick"></span><span class="pl-who" translate="no"></span><span class="pl-slug" translate="no"></span><span class="pl-tag"></span></div>' +
-          '<div class="pl-note"></div>' +
+          '<div class="pl-note" dir="auto"></div>' +
         '</div>' +
         '<div class="pl-track"><span class="pl-fill"></span></div>' +
       '</div>' +
@@ -752,7 +766,10 @@
       var outEl = this.container.querySelector('.pl-out');
       var english = p.detail || '';
       if (english !== this._shownEnglish) {
-        if (outEl) outEl.textContent = inEl ? inEl.textContent : '';
+        if (outEl) {
+          outEl.textContent = inEl ? inEl.textContent : '';
+          outEl.setAttribute('dir', (inEl && inEl.getAttribute('dir')) || 'auto');
+        }
         writeLabel(inEl, english);
         this._shownEnglish = english;
         this._flip = 1 - this._flip;
@@ -3562,6 +3579,7 @@
       // z-index kept as fallback; top-layer via Popover API is the primary mechanism
       this.activeIndicator.style.cssText = 'all:initial!important;position:fixed!important;inset:auto!important;top:10px!important;left:50%!important;transform:translateX(-50%)!important;z-index:2147483647!important;background:#FF8C00!important;color:#fff!important;padding:6px 16px!important;border-radius:20px!important;font-family:system-ui,-apple-system,sans-serif!important;font-size:12px!important;font-weight:600!important;box-shadow:0 2px 10px rgba(0,0,0,0.3)!important;pointer-events:none!important;margin:0!important;border:none!important;';
       this.activeIndicator.textContent = ov('entry_inspector', 'FSB Inspector Mode (Ctrl+Shift+E to exit)');
+      this.activeIndicator.setAttribute('dir', localeDir());
       this._indicatorInTopLayer = promoteToTopLayer(this.activeIndicator);
       if (!this._indicatorInTopLayer) {
         document.documentElement.appendChild(this.activeIndicator);

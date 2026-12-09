@@ -49,11 +49,18 @@ for (const code of Object.keys(catalogs)) locale.setCatalog(code, catalogs[code]
 for (const [tag, code] of [
   ['pt', 'pt-BR'], ['pt-BR', 'pt-BR'], ['Pt_bR', 'pt-BR'], ['pt-PT', 'pt-BR'],
   ['id', 'id'], ['id-ID', 'id'], ['in', 'id'], ['in-ID', 'id'], ['ms-MY', 'en'],
+  ['he', 'he'], ['he-IL', 'he'], ['iw', 'he'], ['iw-IL', 'he'], ['yi', 'en'],
 ]) {
   check(locale.resolveLocale(tag) === code, 'browser tag ' + tag + ' resolves to ' + code);
 }
 check(locale.folderFor('pt-BR') === 'pt_BR', 'Brazilian Portuguese folder is pt_BR');
 check(locale.folderFor('id') === 'id', 'Indonesian folder is id');
+check(locale.folderFor('he') === 'he', 'Hebrew folder is he');
+check(locale.directionFor('he') === 'rtl', 'Hebrew reads right to left');
+check(locale.PUBLIC_LOCALES.filter((code) => locale.directionFor(code) === 'rtl').join(',') === 'he',
+  'Hebrew is the only right-to-left language');
+check(locale.directionFor('constructor') === 'ltr' && locale.directionFor(undefined) === 'ltr',
+  'an unknown code reads left to right');
 check(locale.resolveLocale('de') === 'de', 'exact German tag');
 check(locale.resolveLocale('de-AT') === 'de', 'German region falls back to de');
 check(locale.resolveLocale('es-MX') === 'es', 'es-MX falls back to es');
@@ -196,8 +203,8 @@ for (const name of ['bad-missing', 'bad-empty', 'bad-placeholder', 'bad-undefine
   check(result.status === 1, `${name} fixture fails the gate`);
 }
 
-const autonyms = ['English', 'Español', 'Deutsch', 'Português (Brasil)', 'Bahasa Indonesia', 'Русский', '日本語', '한국어', '简体中文', '繁體中文'];
-check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the ten native autonyms');
+const autonyms = ['English', 'Español', 'Deutsch', 'Português (Brasil)', 'Bahasa Indonesia', 'Русский', 'עברית', '日本語', '한국어', '简体中文', '繁體中文'];
+check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the eleven native autonyms');
 locale.setBrowserTag('en');
 locale.setPreferredLanguages(['ja-JP', 'en']);
 locale.saveOverride('de');
@@ -1035,7 +1042,7 @@ function sidepanelMessageContext(api) {
   // A language change redraws the status pill's line and its Stop label from the
   // English they were written from.
   for (const name of ['ownedText', 'refreshOwnedChrome']) vm.runInContext(extractNamedFunction(overlaySource, name), overlay);
-  const status = { textContent: '' };
+  const status = fakeNode({}, '');
   const stopAttrs = {};
   const stop = { getAttribute: (key) => stopAttrs[key], setAttribute: (key, value) => { stopAttrs[key] = String(value); } };
   const overlayRoot = {
@@ -1051,6 +1058,19 @@ function sidepanelMessageContext(api) {
   overlay.refreshOwnedChrome(overlayRoot);
   check(status.textContent === de.entry_detail_watching && stopAttrs['aria-label'] === de.entry_stop,
     'a language change redraws the status pill line and its Stop label');
+  // Hebrew lines read right to left inside the overlay's left-to-right frame;
+  // text the overlay passes through as sent lets the browser pick a direction.
+  const he = shippedCatalogs.he;
+  shipped.setOverride('he');
+  overlay.refreshOwnedChrome(overlayRoot);
+  check(status.textContent === he.entry_detail_watching && status.attrs.dir === 'rtl' && stopAttrs['aria-label'] === he.entry_stop,
+    'a switch to Hebrew redraws the status pill line right to left');
+  shipped.setOverride('de');
+  overlay.refreshOwnedChrome(overlayRoot);
+  check(status.attrs.dir === 'ltr', 'a switch back from Hebrew restores a left-to-right pill line');
+  const passthrough = fakeNode({}, '');
+  overlay.writeLabel(passthrough, 'Clicked the Submit button');
+  check(passthrough.attrs.dir === 'auto', 'pill text the overlay passes through as sent takes its direction from its own letters');
   status.textContent = 'Clicked the Submit button';
   shipped.setOverride('ja');
   overlay.refreshOwnedChrome(overlayRoot);
@@ -2516,9 +2536,9 @@ async function asyncChecks() {
     const picker = fakeSelect();
     shipped.mountSelect(picker);
     const automatic = picker.options[0];
-    check(picker.options.length === 11 && automatic.value === ''
+    check(picker.options.length === 12 && automatic.value === ''
         && automatic.attrs['data-i18n'] === 'lang_follow_browser' && automatic.textContent === 'Automatic',
-      'the picker lists Automatic, keyed for translation, before the ten languages');
+      'the picker lists Automatic, keyed for translation, before the eleven languages');
     check(JSON.stringify(picker.options.slice(1).map((o) => o.textContent)) === JSON.stringify(autonyms),
       'the picker lists each language by its own name');
     check(shippedCatalogs.ja.lang_follow_browser === '自動' && shippedCatalogs.de.lang_follow_browser === 'Automatisch',
@@ -2620,6 +2640,15 @@ async function asyncChecks() {
   extensionPage.fsbUiLocale.setOverride('zh-TW');
   extensionPage.fsbUiLocale.refresh();
   check(pageLang() === 'zh-TW', '<html lang> uses the public locale code');
+  const pageDir = () => extensionPage.document.documentElement.getAttribute('dir');
+  check(pageDir() === 'ltr', 'a left-to-right language sets <html dir="ltr">');
+  extensionPage.fsbUiLocale.setOverride('he');
+  extensionPage.fsbUiLocale.refresh();
+  check(pageLang() === 'he' && pageDir() === 'rtl', 'Hebrew sets <html lang="he" dir="rtl"> on extension pages');
+  check(extensionPage.fsbUiLocale.direction() === 'rtl', 'direction() follows the active language');
+  extensionPage.fsbUiLocale.setOverride('de');
+  extensionPage.fsbUiLocale.refresh();
+  check(pageDir() === 'ltr', 'leaving Hebrew restores <html dir="ltr">');
 
   const bootedPage = freshLocale({
     location: { protocol: 'chrome-extension:' },
@@ -2655,6 +2684,9 @@ async function asyncChecks() {
   hostPage.fsbUiLocale.setOverride('ja');
   hostPage.fsbUiLocale.refresh();
   check(hostPage.document.documentElement.getAttribute('lang') === 'fr', 'content scripts leave the host page <html lang> alone');
+  hostPage.fsbUiLocale.setOverride('he');
+  hostPage.fsbUiLocale.refresh();
+  check(hostPage.document.documentElement.getAttribute('dir') == null, 'content scripts never set dir on the host page');
 
   // The login prompt, payment prompt and history rows are built as HTML strings.
   // spHtml() and spAttr() keep a key on each piece of FSB copy, so a language

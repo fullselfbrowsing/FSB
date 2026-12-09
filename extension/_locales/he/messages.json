@@ -1,0 +1,5770 @@
+{
+  "locale_seed_greeting": {
+    "message": "FSB מוכן",
+    "description": "Seed string that proves a locale catalog can replace English."
+  },
+  "locale_seed_replay": {
+    "message": "מהירות ההפעלה החוזרת $SPEED$",
+    "description": "Seed string with one placeholder.",
+    "placeholders": {
+      "speed": {
+        "content": "$1",
+        "example": "1x"
+      }
+    }
+  },
+  "locale_seed_brand": {
+    "message": "FSB",
+    "description": "Allowlisted invariant brand token."
+  },
+  "ext_name": {
+    "message": "FSB"
+  },
+  "ext_description": {
+    "message": "FSB נותן לסוכן ה-AI שלך כלים לעבודה בדפדפן שכבר מחובר לחשבונות שלך."
+  },
+  "shell_fast_task": {
+    "message": "הפעלה מהירה של משימות"
+  },
+  "shell_workspace": {
+    "message": "סביבת עבודה קבועה"
+  },
+  "shell_ready": {
+    "message": "מוכן"
+  },
+  "shell_pin_window": {
+    "message": "הצמדת החלון"
+  },
+  "shell_test_api": {
+    "message": "בדיקת חיבור ה-API"
+  },
+  "shell_settings": {
+    "message": "הגדרות"
+  },
+  "shell_ask": {
+    "message": "בקשו ממני לבצע משהו באופן אוטומטי..."
+  },
+  "shell_stop": {
+    "message": "עצירת האוטומציה"
+  },
+  "shell_voice": {
+    "message": "קלט קולי"
+  },
+  "shell_send": {
+    "message": "שליחת הודעה"
+  },
+  "shell_pin_hint": {
+    "message": "אפשר להצמיד כשצריך חלון קבוע"
+  },
+  "shell_lockout": {
+    "message": "הקלט בחלונית הצדדית מושבת בזמן שהאוטומציה פועלת בכרטיסייה הזו"
+  },
+  "shell_history": {
+    "message": "היסטוריית סשנים"
+  },
+  "shell_delete_all": {
+    "message": "מחיקת כל הסשנים"
+  },
+  "shell_clear_all": {
+    "message": "ניקוי הכול"
+  },
+  "shell_running": {
+    "message": "האוטומציה פועלת"
+  },
+  "shell_confirm_payment": {
+    "message": "אישור מילוי פרטי התשלום"
+  },
+  "shell_payment_note": {
+    "message": "פרטי הכרטיס ימולאו בשדות הטופס. FSB לא ישלח את התשלום."
+  },
+  "shell_allow": {
+    "message": "אישור"
+  },
+  "shell_deny": {
+    "message": "דחייה"
+  },
+  "shell_new_chat": {
+    "message": "התחלת צ'אט חדש"
+  },
+  "shell_welcome": {
+    "message": "ברוכים הבאים ל-FSB. איך אפשר לעזור?"
+  },
+  "shell_no_automation": {
+    "message": "אין אוטומציה פעילה לעצירה."
+  },
+  "shell_stopped": {
+    "message": "האוטומציה נעצרה. ספרו לי אם צריך עזרה במשהו נוסף!"
+  },
+  "shell_partial": {
+    "message": "תוצאה חלקית"
+  },
+  "shell_try_again": {
+    "message": "לנסות שוב? "
+  },
+  "shell_retry": {
+    "message": "ניסיון חוזר"
+  },
+  "shell_switched_popup": {
+    "message": "בוצע מעבר למצב חלון קופץ. התוסף ייסגר בלחיצה מחוץ לחלון."
+  },
+  "shell_persistent": {
+    "message": "פועל במצב חלון קבוע."
+  },
+  "shell_try_again_help": {
+    "message": "ספרו לי אם רוצים לנסות שוב או אם צריך עזרה במשהו אחר."
+  },
+  "shell_locked_tab": {
+    "message": "מושבת בזמן שהאוטומציה פועלת בכרטיסייה הזו"
+  },
+  "shell_doctor_copied": {
+    "message": "הפקודה doctor הועתקה"
+  },
+  "shell_pair_copied": {
+    "message": "פקודת איפוס הצימוד הועתקה"
+  },
+  "shell_install_copied": {
+    "message": "פקודת ההתקנה של רכיב העזר המקומי הועתקה"
+  },
+  "shell_locked_ext": {
+    "message": "התוסף נעול. יש לבטל קודם את הנעילה על ידי פתיחת החלון הקופץ."
+  },
+  "shell_already_done": {
+    "message": "כבר הושלם"
+  },
+  "shell_session_ended": {
+    "message": "הסשן הסתיים באופן בלתי צפוי. מוכן למשימה הבאה שלך."
+  },
+  "shell_stuck": {
+    "message": "האוטומציה נתקעה בחזרה על אותן פעולות. הנה כמה טיפים:"
+  },
+  "shell_tip_specific": {
+    "message": "נסו לפרט יותר מה רוצים להשיג"
+  },
+  "shell_tip_captcha": {
+    "message": "בדקו אם הדף דורש שלבים ידניים, כמו פתרון CAPTCHA"
+  },
+  "shell_tip_loaded": {
+    "message": "ודאו שהדף נטען במלואו לפני ההתחלה"
+  },
+  "shell_no_worries": {
+    "message": "אין בעיה! החלונית הצדדית עדיין כאן. נסו שוב או בקשו עזרה במשהו אחר."
+  },
+  "shell_password": {
+    "message": "סיסמה"
+  },
+  "shell_signing_in": {
+    "message": "מתחבר..."
+  },
+  "shell_login_skipped": {
+    "message": "בוצע דילוג על ההתחברות. האוטומציה ממשיכה..."
+  },
+  "shell_payment_selected": {
+    "message": "נבחר אמצעי תשלום שמור. FSB ימלא את פרטי הכרטיס, אבל לא ישלח בשבילך את התשלום הסופי."
+  },
+  "shell_payment_skipped": {
+    "message": "בוצע דילוג על אמצעי התשלום השמור. יש לבדוק ידנית את טופס התשלום לפני כל שלב של תשלום סופי."
+  },
+  "shell_replay_preview": {
+    "message": "תצוגה מקדימה מאומתת של ההפעלה החוזרת"
+  },
+  "shell_fresh_tab_fallback": {
+    "message": "כרטיסייה חדשה של האתר המוקלט"
+  },
+  "shell_approve_replay": {
+    "message": "אישור ההפעלה החוזרת"
+  },
+  "shell_cancel": {
+    "message": "ביטול"
+  },
+  "shell_replay_busy": {
+    "message": "אי אפשר לבצע הפעלה חוזרת בזמן שאוטומציה אחרת פועלת. עצרו קודם את המשימה הנוכחית."
+  },
+  "shell_replay_cancelled_request": {
+    "message": "בקשת ההפעלה החוזרת בוטלה. לא נפתחו כרטיסיות יעד."
+  },
+  "shell_replay_inspect_only": {
+    "message": "ההקלטה הזו מאומתת לבדיקה, אבל אין בה שלבים שאפשר להריץ."
+  },
+  "shell_replay_cancelled": {
+    "message": "ההפעלה החוזרת בוטלה. ההקלטה המקורית לא שונתה."
+  },
+  "shell_session_missing": {
+    "message": "נתוני הסשן לא נמצאו."
+  },
+  "shell_no_actions": {
+    "message": "לא הוקלטו פעולות בסשן הזה."
+  },
+  "shell_history_failed": {
+    "message": "טעינת הסשנים נכשלה."
+  },
+  "shell_replay_session": {
+    "message": "הפעלה חוזרת של הסשן"
+  },
+  "shell_delete_session": {
+    "message": "מחיקת הסשן"
+  },
+  "shell_autopilot": {
+    "message": "טייס אוטומטי"
+  },
+  "shell_checking_local": {
+    "message": "בודק את שירות הסוכן המקומי"
+  },
+  "shell_checking_local_sent": {
+    "message": "בודק את שירות הסוכן המקומי. ההודעה שלך לא נשלחה."
+  },
+  "shell_wake_body": {
+    "message": "FSB מנסה להפוך את שירות הסוכן המקומי לזמין. ההודעה שלך לא נשלחה."
+  },
+  "shell_checking_agent": {
+    "message": "בודק את שירות הסוכן"
+  },
+  "shell_agent_offline": {
+    "message": "הסוכן לא מחובר"
+  },
+  "shell_offline_body": {
+    "message": "FSB לא מצליח להתחבר לשירות הסוכן המקומי. הריצו את הפקודה doctor ואז נסו לשלוח את ההודעה שוב."
+  },
+  "shell_copy_doctor": {
+    "message": "העתקת הפקודה doctor"
+  },
+  "shell_open_provider": {
+    "message": "פתיחת הגדרות הספק"
+  },
+  "shell_needs_helper": {
+    "message": "חיבור אוטומטי דורש את רכיב העזר המקומי"
+  },
+  "shell_install_body": {
+    "message": "התקינו או עדכנו את רכיב העזר המקומי של FSB, ואז נסו לשלוח את ההודעה שוב. FSB יחבר את הדפדפן הזה באופן אוטומטי."
+  },
+  "shell_copy_install": {
+    "message": "העתקת פקודת ההתקנה"
+  },
+  "shell_back_to_message": {
+    "message": "חזרה להודעה"
+  },
+  "shell_checking_provider": {
+    "message": "בודק את הספק"
+  },
+  "shell_checking_provider_body": {
+    "message": "FSB בודק את ספק ה-AI שלך לפני שליחת ההודעה."
+  },
+  "shell_starting_agent": {
+    "message": "מפעיל את הסוכן"
+  },
+  "shell_starting_agent_body": {
+    "message": "FSB מעביר את ההודעה שלך לסוכן."
+  },
+  "shell_owned_by": {
+    "message": "בשליטת $LABEL$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_owned_title": {
+    "message": "מושבת כל עוד הכרטיסייה בשליטת $LABEL$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_encountered": {
+    "message": "נתקלתי בשגיאה: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_generic": {
+    "message": "משהו השתבש: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_background": {
+    "message": "שגיאה בתקשורת עם סקריפט הרקע: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_stop": {
+    "message": "שגיאה בעצירת האוטומציה: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_starting": {
+    "message": "מפעיל את האוטומציה..."
+  },
+  "shell_continuing": {
+    "message": "ממשיך..."
+  },
+  "shell_connecting": {
+    "message": "מתחבר לדף..."
+  },
+  "shell_connected_analyzing": {
+    "message": "מחובר. מנתח את הדף..."
+  },
+  "shell_analyzing": {
+    "message": "מנתח את הדף..."
+  },
+  "shell_starting_plain": {
+    "message": "מפעיל את האוטומציה"
+  },
+  "shell_completed": {
+    "message": "הושלם"
+  },
+  "shell_run_ended": {
+    "message": "ההרצה הסתיימה"
+  },
+  "shell_stopping_plain": {
+    "message": "עוצר את האוטומציה"
+  },
+  "shell_paused": {
+    "message": "האוטומציה מושהית"
+  },
+  "shell_resuming": {
+    "message": "ממשיך את האוטומציה"
+  },
+  "shell_pausing": {
+    "message": "משהה את האוטומציה"
+  },
+  "shell_resumed": {
+    "message": "האוטומציה חודשה"
+  },
+  "shell_testing_api": {
+    "message": "בודק את חיבור ה-API של $NAME$...",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_ok": {
+    "message": "חיבור ה-API של $NAME$ פועל.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_model": {
+    "message": "מחובר למודל: $MODEL$",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_failed": {
+    "message": "חיבור ה-API של $NAME$ נכשל. יש לבדוק את ההגדרות.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_status": {
+    "message": "סטטוס: $STATUS$ - $DETAIL$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      },
+      "detail": {
+        "content": "$2"
+      }
+    }
+  },
+  "shell_api_details": {
+    "message": "פרטים: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_details": {
+    "message": "פרטי השגיאה: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_working": {
+    "message": "עובד"
+  },
+  "shell_error_status": {
+    "message": "שגיאה"
+  },
+  "panel_67b6964686": {
+    "message": "לוח מחוונים"
+  },
+  "panel_8ad747d05c": {
+    "message": "הגדרות API"
+  },
+  "panel_703390318b": {
+    "message": "בטא"
+  },
+  "panel_22d4f6088b": {
+    "message": "הגדרות מתקדמות"
+  },
+  "panel_c3963aedaa": {
+    "message": "זיכרון"
+  },
+  "panel_480d3c119a": {
+    "message": "יומנים וניפוי באגים"
+  },
+  "panel_2ccff1d108": {
+    "message": "עזרה ותיעוד"
+  },
+  "panel_db17c74beb": {
+    "message": "מעקב אחר השימוש ב-AI, העלויות וביצועי האוטומציה"
+  },
+  "panel_cd41bf0d3e": {
+    "message": "סך הטוקנים"
+  },
+  "panel_dfa5cc738d": {
+    "message": "עלות כוללת"
+  },
+  "panel_ada27592c9": {
+    "message": "בקשות"
+  },
+  "panel_5068c6c343": {
+    "message": "שיעור הצלחה"
+  },
+  "panel_d909750b1b": {
+    "message": "אוטומציה"
+  },
+  "panel_cddf50281d": {
+    "message": "שימוש בטוקנים לאורך זמן"
+  },
+  "panel_615c5daff4": {
+    "message": "24 השעות האחרונות"
+  },
+  "panel_b84372e5cb": {
+    "message": "7 הימים האחרונים"
+  },
+  "panel_e9ddf63b38": {
+    "message": "30 הימים האחרונים"
+  },
+  "panel_5e4bc34faf": {
+    "message": "הגדרת ספק מודל ה-AI והגדרות ה-API"
+  },
+  "panel_9b3cf4a154": {
+    "message": "הגדרת מודל AI"
+  },
+  "panel_84e1ec2c5b": {
+    "message": "ספק AI"
+  },
+  "panel_994f468aae": {
+    "message": "בחירת ספק אחר"
+  },
+  "panel_e65d5614f4": {
+    "message": "מותאם אישית (תואם OpenAI)"
+  },
+  "panel_e69daa3849": {
+    "message": "ספקי API משתמשים במפתחות מקומיים. כלי CLI של סוכנים משתמשים בהתחברות המקומית הקיימת שלהם."
+  },
+  "panel_daa5fed227": {
+    "message": "בחירת ספק AI אחר"
+  },
+  "panel_822a9fabc1": {
+    "message": "הספק הזה כבר לא זמין לטייס האוטומטי. יש לבחור ולשמור ספק אחר לפני התחלת משימה חדשה."
+  },
+  "panel_5e2c614c23": {
+    "message": "מודל"
+  },
+  "panel_dfa17046ae": {
+    "message": "יש להזין מפתח API כדי להציג את רשימת המודלים"
+  },
+  "panel_00889a77ec": {
+    "message": "בחרו את מודל ה-AI שבו רוצים להשתמש"
+  },
+  "panel_bc3286fa36": {
+    "message": "מפתח API של xAI"
+  },
+  "panel_a3fb46f4c6": {
+    "message": "את מפתח ה-API אפשר לקבל דרך"
+  },
+  "panel_8e9faa30de": {
+    "message": ". המפתח נשמר באופן מקומי בדפדפן שלך."
+  },
+  "panel_53bca734db": {
+    "message": "מפתח API של Gemini"
+  },
+  "panel_8418bdbdcd": {
+    "message": "מפתח API של OpenAI"
+  },
+  "panel_e07165f5ce": {
+    "message": "פלטפורמת OpenAI"
+  },
+  "panel_959bc25166": {
+    "message": "מפתח API של Anthropic"
+  },
+  "panel_c481af39b2": {
+    "message": "קונסולת Anthropic"
+  },
+  "panel_36e0497429": {
+    "message": "מפתח API של OpenRouter"
+  },
+  "panel_84de34181d": {
+    "message": ". גישה ליותר מ-200 מודלים עם מפתח אחד."
+  },
+  "panel_018833a024": {
+    "message": "כתובת ה-URL של שרת LM Studio"
+  },
+  "panel_3efaf1b1c1": {
+    "message": "משתמש בשרת המקומי של LM Studio, שתואם ל-OpenAI. לא נדרש מפתח API. המודלים מאותרים בזמן אמת דרך"
+  },
+  "panel_83419f15b8": {
+    "message": "נקודת קצה מותאמת אישית של API"
+  },
+  "panel_cfb67fffe3": {
+    "message": "הזינו את כתובת ה-URL המלאה של נקודת הקצה של ה-API שתואם ל-OpenAI"
+  },
+  "panel_acb781f972": {
+    "message": "מפתח API מותאם אישית"
+  },
+  "panel_5e2e7207a6": {
+    "message": "המפתח נשמר באופן מקומי בדפדפן שלך."
+  },
+  "panel_abfe6d40e5": {
+    "message": "המרת דיבור לטקסט"
+  },
+  "panel_5303c4374c": {
+    "message": "שימוש ב-OpenAI Whisper"
+  },
+  "panel_14e36783b5": {
+    "message": "נדרש מפתח API של OpenAI. כשהאפשרות מושבתת, נעשה שימוש בזיהוי הדיבור המובנה של הדפדפן."
+  },
+  "panel_b6ff7ee96e": {
+    "message": "CLI של סוכן"
+  },
+  "panel_a1272b91cf": {
+    "message": "בודק את ההתחברות..."
+  },
+  "panel_d696a35bdd": {
+    "message": "פרופיל"
+  },
+  "panel_3ac8bbca9a": {
+    "message": "חיוב"
+  },
+  "panel_cec3a9b89b": {
+    "message": "נתונים"
+  },
+  "panel_ccf75fb483": {
+    "message": "חיבור SuperGrok"
+  },
+  "panel_acfc5be785": {
+    "message": "ניתוק"
+  },
+  "panel_1771a5d0f6": {
+    "message": "המשך ההתחברות"
+  },
+  "panel_888a2f4fc6": {
+    "message": "סקירת השימוש ב-SuperGrok"
+  },
+  "panel_d334745b85": {
+    "message": "מדריך התקנה"
+  },
+  "panel_adadface01": {
+    "message": "לא דווח"
+  },
+  "panel_5bbbe53187": {
+    "message": "התחברות"
+  },
+  "panel_774bf7db76": {
+    "message": "מצב אימות"
+  },
+  "panel_2e5f79bb94": {
+    "message": "בודק..."
+  },
+  "panel_02600e6189": {
+    "message": "מאמת את חיבור ה-API"
+  },
+  "panel_c02977b07e": {
+    "message": "בדיקת חיבור"
+  },
+  "panel_3907fa7f80": {
+    "message": "מראה"
+  },
+  "panel_efb52e7172": {
+    "message": "ערכת נושא"
+  },
+  "panel_6725e7bbcd": {
+    "message": "מערכת"
+  },
+  "panel_60acc53f13": {
+    "message": "כהה"
+  },
+  "panel_dbcd5e7bb7": {
+    "message": "בהיר"
+  },
+  "panel_19766ed6cc": {
+    "message": "ביטול"
+  },
+  "panel_1509f561f2": {
+    "message": "שמירה"
+  },
+  "panel_35322b5bb5": {
+    "message": "שמירת השינויים"
+  },
+  "panel_eb1a70e392": {
+    "message": "ביטול השינויים"
+  },
+  "panel_0e91610117": {
+    "message": "רענון"
+  },
+  "panel_3664895579": {
+    "message": "ייצוא"
+  },
+  "panel_2cff9baabf": {
+    "message": "ייבוא"
+  },
+  "panel_78b7d0379d": {
+    "message": "מתן הרשאה"
+  },
+  "panel_05a2d7332e": {
+    "message": "דחייה"
+  },
+  "panel_ca7981b46e": {
+    "message": "כבוי"
+  },
+  "panel_b8c209cdea": {
+    "message": "לשאול"
+  },
+  "panel_0286249762": {
+    "message": "אוטומטי"
+  },
+  "panel_92f1115a37": {
+    "message": "FSB משתמש בהתחברות המקומית הקיימת של ה-CLI הזה. \"בדיקת חיבור\" שולחת בקשת אימות קטנה אחת, ללא כלים."
+  },
+  "panel_cfaa352b86": {
+    "message": "xAI · סביבת הרצה מקומית"
+  },
+  "panel_fd05c3a95a": {
+    "message": "FSB מאמת את הפרוטוקול הנדרש של Grok, את הבידוד ואת יכולות ה-OAuth השמורות במטמון, בלי לשלוח הנחיה."
+  },
+  "panel_ce4f452059": {
+    "message": "משתמש בחשבון Grok המחובר שלך. השימוש ב-SuperGrok נגרע מהמכסה השבועית המשותפת שלו; ייתכן חיוב על שימוש נוסף."
+  },
+  "panel_ba5c14963d": {
+    "message": "טקסט משימות הדפדפן ותוצאות ה-MCP של FSB נשלחים ל-Grok לצורך הסקה. FSB משבית טלמטריה משנית והעלאה של נתוני מעקב עבור הפרופיל הפרטי הזה."
+  },
+  "panel_baf4338a6f": {
+    "message": "Anthropic · סביבת הרצה מקומית"
+  },
+  "panel_7b14b6ca11": {
+    "message": "משתמש בחשבון שמחובר ל-Claude Code. FSB לא צריך את פרטי הגישה שלך ל-Anthropic."
+  },
+  "panel_8cceeb4d83": {
+    "message": "השימוש והחיובים נקבעים לפי תוכנית Claude או הגדרות ה-API של החשבון הזה."
+  },
+  "panel_d9daa99f67": {
+    "message": "Claude Code לא מדווח על מצב אימות ש-FSB יכול לקרוא בבטחה."
+  },
+  "panel_00604d2592": {
+    "message": "סקירת התוכניות והחיוב של Claude"
+  },
+  "panel_b9f2d95fd0": {
+    "message": "כוונון עדין של התנהגות האוטומציה והביצועים שלה"
+  },
+  "panel_d987fa1b93": {
+    "message": "המראה של לוח הבקרה"
+  },
+  "panel_1b0daa3cbf": {
+    "message": "האפשרות \"מערכת\" תואמת את המראה של מערכת ההפעלה שלך. ברירת מחדל: מערכת."
+  },
+  "panel_0c2634ded4": {
+    "message": "הרצה ומגבלות"
+  },
+  "panel_a429108292": {
+    "message": "מגבלות האוטומציה"
+  },
+  "panel_a6db09cd31": {
+    "message": "שליטה בגבולות ההרצה של משימות"
+  },
+  "panel_7f9bd64777": {
+    "message": "מספר איטרציות מרבי"
+  },
+  "panel_efb8da8405": {
+    "message": "מונע לולאות אוטומציה שיוצאות משליטה"
+  },
+  "panel_217a08135e": {
+    "message": "ניתוח DOM"
+  },
+  "panel_f57d34cd62": {
+    "message": "אופטימיזציה של עיבוד רכיבי הדף"
+  },
+  "panel_f239d1c5e2": {
+    "message": "מגבלת רכיבים"
+  },
+  "panel_a0981cec31": {
+    "message": "איזון בין כיסוי למהירות"
+  },
+  "panel_44551744d4": {
+    "message": "גודל מטמון הרכיבים"
+  },
+  "panel_bc63ff6878": {
+    "message": "50 (מינימלי - דפים פשוטים)"
+  },
+  "panel_6e13b13acc": {
+    "message": "100 (קל - דפים רגילים)"
+  },
+  "panel_f5e5f028c7": {
+    "message": "200 (רגיל - מומלץ)"
+  },
+  "panel_51a4656787": {
+    "message": "500 (כבד - אפליקציות SPA מורכבות)"
+  },
+  "panel_b497c0b77d": {
+    "message": "מותאם אישית..."
+  },
+  "panel_3bba622285": {
+    "message": "חיפושי רכיבים שמורים במטמון, לשאילתות חוזרות מהירות יותר. גבוה יותר = מהיר יותר בדפים מורכבים, יותר זיכרון."
+  },
+  "panel_964b6d2feb": {
+    "message": "מקביליות סוכנים"
+  },
+  "panel_93bdf716dc": {
+    "message": "מספר מרבי של סוכנים בו-זמנית"
+  },
+  "panel_05f46c29ed": {
+    "message": "תקרת מקביליות"
+  },
+  "panel_599bc7e4ae": {
+    "message": "איפוס לערך המומלץ (8)"
+  },
+  "panel_26f41aac5c": {
+    "message": "הערך חייב להיות בין 1 ל-64"
+  },
+  "panel_dd39c865d3": {
+    "message": "0 מתוך 8 פעילים"
+  },
+  "panel_8b2e97f4e5": {
+    "message": "מקביליות טריגרים"
+  },
+  "panel_1844d05c26": {
+    "message": "מספר מרבי של מעקבי טריגרים בו-זמנית"
+  },
+  "panel_5aa4aff46c": {
+    "message": "איפוס לברירת המחדל (8)"
+  },
+  "panel_4f6e909317": {
+    "message": "התנהגות האוטומציה"
+  },
+  "panel_87fb620509": {
+    "message": "דוחות שינויים של פעולות"
+  },
+  "panel_8807532414": {
+    "message": "השוואת שינויים שמוחזרת בתוך התגובה לכל פעולה"
+  },
+  "panel_5d2f08be69": {
+    "message": "החזרת דוחות שינויים של פעולות (מומלץ)"
+  },
+  "panel_814f4c658e": {
+    "message": "הפעלה חוזרת של סשנים ב-MCP"
+  },
+  "panel_d93120e9c3": {
+    "message": "היסטוריה מקומית ומדויקת לחלוטין של פעולות סוכני MCP"
+  },
+  "panel_e3d0d26ac8": {
+    "message": "הקלטת סשנים של MCP להפעלה חוזרת"
+  },
+  "panel_8c338dcb22": {
+    "message": "תקופת השמירה של הפעלות חוזרות ב-MCP (ימים)"
+  },
+  "panel_a3a33e657a": {
+    "message": "שיפורי ביצועים"
+  },
+  "panel_318ba4fefb": {
+    "message": "הפעלת תכונות חכמות לשיפור המהירות והדיוק"
+  },
+  "panel_718ec50194": {
+    "message": "השוואת הפרשים"
+  },
+  "panel_4df3ccd4f7": {
+    "message": "שליחת שינויי DOM בלבד אחרי הסריקה הראשונה (הקטנת ההקשר ב-70-90%)"
+  },
+  "panel_386c10cfbb": {
+    "message": "עדיפות לאזור התצוגה"
+  },
+  "panel_55b7c33a00": {
+    "message": "התמקדות ברכיבים גלויים לתוצאות מהירות ורלוונטיות יותר"
+  },
+  "panel_6a63ec792f": {
+    "message": "משוב חזותי"
+  },
+  "panel_d9db4fd5a6": {
+    "message": "שליטה בחיוויים החזותיים במהלך האוטומציה"
+  },
+  "panel_882726c86c": {
+    "message": "הדגשות מונפשות של פעולות"
+  },
+  "panel_525c3926bb": {
+    "message": "הצגת זוהר פועם סביב רכיבים בזמן ביצוע פעולות"
+  },
+  "panel_b8c545e36f": {
+    "message": "התקדמות השלבים בחלונית הצדדית"
+  },
+  "panel_cd7487b136": {
+    "message": "הצגת שלבי הפעולות בחלונית הצדדית במהלך האוטומציה"
+  },
+  "panel_915c0ef81c": {
+    "message": "פרטיות ומפתחים"
+  },
+  "panel_02d7d5cfae": {
+    "message": "קלט קולי"
+  },
+  "panel_936f490e8e": {
+    "message": "שליטה בקלט המיקרופון בחלונית הצדדית של FSB"
+  },
+  "panel_92f7b96921": {
+    "message": "הפעלת קלט קולי מהמיקרופון"
+  },
+  "panel_e007c1f5fd": {
+    "message": "בודק את הרשאת המיקרופון…"
+  },
+  "panel_7df7702416": {
+    "message": "Chrome מנהל את הרשאת המיקרופון ברמת התוסף כולו."
+  },
+  "panel_5e09a0b0eb": {
+    "message": "הפעלת המיקרופון"
+  },
+  "panel_2c0acdeddf": {
+    "message": "פתיחת ההגדרות של Chrome"
+  },
+  "panel_d7de9cfa12": {
+    "message": "אפשרויות למפתחים"
+  },
+  "panel_fef2fc10ae": {
+    "message": "כלים לניפוי באגים ולפתרון בעיות"
+  },
+  "panel_5f75368293": {
+    "message": "מצב ניפוי באגים"
+  },
+  "panel_64b2d259ae": {
+    "message": "הפעלת רישום מפורט במסוף לפתרון בעיות באוטומציה"
+  },
+  "panel_38d35a351e": {
+    "message": "פרטיות וטלמטריה"
+  },
+  "panel_21bf1bebea": {
+    "message": "נתוני שימוש אנונימיים"
+  },
+  "panel_451d787c00": {
+    "message": "שליחת נתוני שימוש אנונימיים"
+  },
+  "panel_57f9a109d4": {
+    "message": "טוקנים שנוצלו, שם לקוח ה-MCP, מספר הסוכנים הפעילים. ללא כתובות URL, הנחיות או DOM."
+  },
+  "panel_9ec9376910": {
+    "message": "קריאת המדיניות המלאה ←"
+  },
+  "panel_c9b3c38247": {
+    "message": "סה״כ"
+  },
+  "panel_a69c4dece1": {
+    "message": "אחסון"
+  },
+  "panel_ae65d09655": {
+    "message": "קיבולת"
+  },
+  "panel_a039dfb962": {
+    "message": "טוקנים"
+  },
+  "panel_4bc74b2135": {
+    "message": "משימה"
+  },
+  "panel_2f36130ebc": {
+    "message": "איחוד"
+  },
+  "panel_ddceb7adfd": {
+    "message": "ניקוי הכול"
+  },
+  "panel_f00611c47f": {
+    "message": "מומלץ אוטומטית למערכת שלך. טווח: 1 עד 64. נמוך יותר = צריכת משאבים צפויה; גבוה יותר = יותר סוכנים במקביל. הורדת הערך בזמן שסוכנים פעילים רצים לא מפנה אותם; בקשות חדשות לתפוס מקום מעבר לתקרה החדשה נדחות (הסוכנים הקיימים שומרים על מקומם)."
+  },
+  "panel_bfd6b0808c": {
+    "message": "ברירת מחדל: 8. טווח: 1 עד 64. נמוך יותר = צריכת משאבים צפויה; גבוה יותר = יותר מעקבים במקביל. הורדת הערך בזמן שטריגרים פעילים לא עוצרת מעקבים קיימים; טריגרים חדשים מעבר לתקרה החדשה נדחים."
+  },
+  "panel_552aa7152b": {
+    "message": "מחזיר השוואת שינויים תמציתית שמתארת מה כל פעולה שינתה, כך שה-AI לא צריך לקרוא את הדף מחדש. ברירת מחדל: מופעל."
+  },
+  "panel_15d535c04f": {
+    "message": "כרטיסיות ברקע"
+  },
+  "panel_0affbc6d3d": {
+    "message": "כרטיסיות של סוכנים שלא מוצגות לך"
+  },
+  "panel_1f63fab2a0": {
+    "message": "המשך עבודת הסוכנים בכרטיסיות ברקע (מומלץ)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome מפסיק לעדכן את התצוגה של כרטיסייה שלא מוצגת לך, ולכן הדף שבה עלול להשמיט תוכן ולפספס לחיצות והקשות מקלדת. כשהאפשרות מופעלת, FSB מבקש מ-Chrome להמשיך לעדכן את התצוגה של הכרטיסיות שסוכן עובד בהן, בלי להעביר אותן לחזית. כרטיסייה חוזרת למנוחה כמה דקות אחרי הפעולה האחרונה של הסוכן. ברירת מחדל: מופעל."
+  },
+  "panel_bb0522a484": {
+    "message": "ברירת מחדל: 30. טווח: 1 עד 365 ימים. ההגדרה הזו מוחקת אוטומטית רק סשנים של הפעלה חוזרת ב-MCP שתוקפם פג; היסטוריית הטייס האוטומטי אף פעם לא נמחקת בעקבותיה."
+  },
+  "panel_77f6039567": {
+    "message": "הצגת המיקרופון בחלונית הצדדית ומתן אפשרות לזיהוי הדיבור של הדפדפן או ל-OpenAI Whisper. ברירת מחדל: כבוי."
+  },
+  "panel_509f0b9d50": {
+    "message": "כיבוי הקלט הקולי מונע מ-FSB להשתמש במיקרופון שלך, אבל לא מבטל את ההרשאה השמורה ב-Chrome."
+  },
+  "panel_9f83a0b7bf": {
+    "message": "זיכרון לטווח ארוך שנלמד מסשנים קודמים של אוטומציה"
+  },
+  "panel_76a6bcf157": {
+    "message": "ניתוח אוטומטי"
+  },
+  "panel_50d0c5511b": {
+    "message": "אפיזודי"
+  },
+  "panel_9c11c99c77": {
+    "message": "סמנטי"
+  },
+  "panel_2e3e91ffbd": {
+    "message": "פרוצדורלי"
+  },
+  "panel_ee6cfab445": {
+    "message": "עלות (30 ימים)"
+  },
+  "panel_bc01325482": {
+    "message": "כל הסוגים"
+  },
+  "panel_96452046b5": {
+    "message": "עדיין לא נשמרו זיכרונות. זיכרונות מחולצים אוטומטית מסשנים של אוטומציה שהושלמו."
+  },
+  "panel_bb501d7877": {
+    "message": "קהילה"
+  },
+  "panel_73cde2ba51": {
+    "message": "מסחר מקוון וקניות"
+  },
+  "panel_8dfdbc2ef4": {
+    "message": "רשתות חברתיות"
+  },
+  "panel_6c335e2a76": {
+    "message": "פיננסים ומסחר"
+  },
+  "panel_822c302ddc": {
+    "message": "נסיעות והזמנות"
+  },
+  "panel_7b1b7b315b": {
+    "message": "פלטפורמות אימייל"
+  },
+  "panel_cbb811ada2": {
+    "message": "פלטפורמות קוד"
+  },
+  "panel_c47f423a0a": {
+    "message": "קריירה וחיפוש עבודה"
+  },
+  "panel_08cf7301b0": {
+    "message": "פלטפורמות גיימינג"
+  },
+  "panel_2d995d5860": {
+    "message": "כלי פרודוקטיביות"
+  },
+  "panel_95bfe584eb": {
+    "message": "עיצוב ולוח לבן"
+  },
+  "panel_d9dae78103": {
+    "message": "משחקים"
+  },
+  "panel_d357175cfe": {
+    "message": "מדיה"
+  },
+  "panel_6eb00b4b26": {
+    "message": "מוזיקה"
+  },
+  "panel_69752f2313": {
+    "message": "חדשות"
+  },
+  "panel_71bf90935f": {
+    "message": "עיון"
+  },
+  "panel_9b1f5daf0a": {
+    "message": "ספורט"
+  },
+  "panel_0a035c2b85": {
+    "message": "כלים שימושיים"
+  },
+  "panel_4b7ef9d8cd": {
+    "message": "מעקב אחר פעילות האוטומציה ופתרון בעיות"
+  },
+  "panel_65e5078378": {
+    "message": "ניקוי היומנים"
+  },
+  "panel_5ddbf16ab1": {
+    "message": "ייצוא היומנים"
+  },
+  "panel_03f1acb9e6": {
+    "message": "כל היומנים"
+  },
+  "panel_ee585cc4bd": {
+    "message": "שגיאות בלבד"
+  },
+  "panel_0b3ff2c6ee": {
+    "message": "אזהרות ושגיאות"
+  },
+  "panel_2d9e112fc2": {
+    "message": "מידע ומעלה"
+  },
+  "panel_122df75095": {
+    "message": "לוח הבקרה של FSB נטען בהצלחה"
+  },
+  "panel_edeead3f19": {
+    "message": "היסטוריית סשנים"
+  },
+  "panel_7a28e26099": {
+    "message": "ניקוי כל הסשנים"
+  },
+  "panel_600cf8138b": {
+    "message": "עדיין לא הוקלטו סשנים. הריצו משימת אוטומציה כדי לראות כאן את יומני הסשנים."
+  },
+  "panel_e38737d4e5": {
+    "message": "כלי ניפוי באגים לנתוני ניתוח"
+  },
+  "panel_c0b1dd0e52": {
+    "message": "בדיקה ואימות של איסוף נתוני הניתוח"
+  },
+  "panel_bc93dddbb3": {
+    "message": "בדיקת מעקב הטוקנים"
+  },
+  "panel_4267998cbe": {
+    "message": "הצגת נתוני האחסון"
+  },
+  "panel_056a9215e5": {
+    "message": "ניקוי נתוני הניתוח"
+  },
+  "panel_2ed2274015": {
+    "message": "ייצוא נתונים"
+  },
+  "panel_a239457076": {
+    "message": "פלט ניפוי באגים:"
+  },
+  "panel_38b6a17864": {
+    "message": "הסכמה וביקורת"
+  },
+  "panel_94ef5e0fd6": {
+    "message": "ברירת המחדל שלמטה חלה על כל אתר שלא הוגדר; הרשימה לפי מקור מאפשרת להחריג אתרים בודדים."
+  },
+  "panel_6e133ee86d": {
+    "message": "ברירת מחדל לאתרים חדשים"
+  },
+  "panel_9693a6dbf3": {
+    "message": "שירותים פיננסיים וממשלתיים תמיד חסומים, ללא קשר להגדרה הזו. ההגדרה מגיעה במצב \"אוטומטי\"; אפשר לבחור \"כבוי\" כדי לחזור למצב המחמיר של הסכמה מראש."
+  },
+  "panel_01914d2038": {
+    "message": "הסכמה לפי מקור"
+  },
+  "panel_96db3ff001": {
+    "message": "כל אתר פועל לפי ברירת המחדל שלמעלה, אלא אם משנים אותה כאן. בחרו \"כבוי\" לאתר כדי ש-FSB יפסיק לפעול בו."
+  },
+  "panel_48cfb671aa": {
+    "message": "עדיין אין אתרים. כל אתר ש-FSB פועל בו מופיע כאן, כדי שאפשר יהיה לבחור עבורו \"כבוי\" (ביטול הסכמה). אתרים חדשים פועלים לפי ברירת המחדל שלמעלה."
+  },
+  "panel_2c64c030d4": {
+    "message": "רגיש"
+  },
+  "panel_18f2a0947f": {
+    "message": "חסום"
+  },
+  "panel_5f351832fd": {
+    "message": "התרת קריאות שמשנות נתונים (כתיבה)"
+  },
+  "panel_45a8c38cdf": {
+    "message": "מטא-נתוני תאימות עבור POST/PUT/PATCH/DELETE. במצב \"אוטומטי\", FSB יכול לבצע קריאה וכתיבה במקורות שאינם חסומים."
+  },
+  "panel_87b1794408": {
+    "message": "בקשות ממתינות"
+  },
+  "panel_0334c4fb39": {
+    "message": "ממתינות: 0"
+  },
+  "panel_10fd874b68": {
+    "message": "כתיבה"
+  },
+  "panel_47751f88ed": {
+    "message": "יומן ביקורת"
+  },
+  "panel_818cb91030": {
+    "message": "ייצוא היומן"
+  },
+  "panel_533e26bdcc": {
+    "message": "ניקוי היומן"
+  },
+  "panel_33b93476cf": {
+    "message": "זמן"
+  },
+  "panel_d3e1c5f8a6": {
+    "message": "מקור"
+  },
+  "panel_5faf58a69d": {
+    "message": "יכולת"
+  },
+  "panel_52a0f9b65b": {
+    "message": "מתודה"
+  },
+  "panel_bce87826df": {
+    "message": "תופעת לוואי"
+  },
+  "panel_d37e0cd00f": {
+    "message": "הסכמה"
+  },
+  "panel_4e80abb5b1": {
+    "message": "תוצאה"
+  },
+  "panel_5934628d0f": {
+    "message": "מדיניות משפטית ומדיניות שירות"
+  },
+  "panel_fea0aab06e": {
+    "message": "קריאת העמדה המשפטית ←"
+  },
+  "panel_4fc14539b2": {
+    "message": "הצגת השירותים החסומים ←"
+  },
+  "panel_efc0b9cac2": {
+    "message": "מדיניות הפרטיות ←"
+  },
+  "panel_bfe73827c5": {
+    "message": "הפעלת התחברות אוטומטית"
+  },
+  "panel_bbf6a83734": {
+    "message": "כספת פרטי התחברות"
+  },
+  "panel_07dd5f0064": {
+    "message": "בודק את מצב הכספת..."
+  },
+  "panel_50b231118c": {
+    "message": "נעילת הכספת"
+  },
+  "panel_ac22d297f8": {
+    "message": "בחירת אורך קוד ה-PIN"
+  },
+  "panel_3e785bbc44": {
+    "message": "4 ספרות"
+  },
+  "panel_7856e511a2": {
+    "message": "6 ספרות"
+  },
+  "panel_f246c76813": {
+    "message": "הזינו קוד PIN"
+  },
+  "panel_4fa10c7baa": {
+    "message": "אישור קוד PIN"
+  },
+  "panel_73134c8143": {
+    "message": "הגדרת כספת"
+  },
+  "panel_872ac152d2": {
+    "message": "הזינו את קוד ה-PIN כדי לבטל את הנעילה"
+  },
+  "panel_b41986e3f5": {
+    "message": "ביטול נעילת הכספת"
+  },
+  "panel_c1dc92c680": {
+    "message": "הוספת פריט חדש"
+  },
+  "panel_35d74dfd8d": {
+    "message": "הוספת פרטי התחברות"
+  },
+  "panel_85a85dc9a2": {
+    "message": "אתר / דומיין"
+  },
+  "panel_657144f3f7": {
+    "message": "שם משתמש / אימייל"
+  },
+  "panel_e7cf3ef4f1": {
+    "message": "סיסמה"
+  },
+  "panel_6239b93e96": {
+    "message": "הערות (אופציונלי)"
+  },
+  "panel_9caa27b9d0": {
+    "message": "התרת השימוש בפרטי ההתחברות האלה בתת-דומיינים"
+  },
+  "panel_8816182605": {
+    "message": "לדוגמה: פרטי התחברות שנשמרו עבור"
+  },
+  "panel_eb1c90412b": {
+    "message": "יכולים לשמש גם בכתובת"
+  },
+  "panel_195ab9772f": {
+    "message": "הפעלת אמצעי תשלום שמורים"
+  },
+  "panel_b45d64e4a3": {
+    "message": "אמצעי תשלום שמורים"
+  },
+  "panel_a92743920d": {
+    "message": "בודק את מצב אמצעי התשלום..."
+  },
+  "panel_bbc3d7eb41": {
+    "message": "נעילת אמצעי התשלום"
+  },
+  "panel_24e06db48e": {
+    "message": "פתיחת הסיסמאות"
+  },
+  "panel_186f818f5f": {
+    "message": "ביטול הנעילה של אמצעי התשלום השמורים"
+  },
+  "panel_82f87079c6": {
+    "message": "הוספת כרטיס"
+  },
+  "panel_b610b1ecca": {
+    "message": "הוספת אמצעי תשלום"
+  },
+  "panel_7cbcb92acd": {
+    "message": "כינוי (אופציונלי)"
+  },
+  "panel_85dfa9ba97": {
+    "message": "מוצג בבורר הכרטיסים וברשימת הכרטיסים השמורים."
+  },
+  "panel_d6bc26851d": {
+    "message": "שם בעל הכרטיס"
+  },
+  "panel_4566e068a2": {
+    "message": "מספר הכרטיס"
+  },
+  "panel_b764cdc0ea": {
+    "message": "לא ידוע"
+  },
+  "panel_25ec19a82f": {
+    "message": "סוג הכרטיס מזוהה אוטומטית בזמן ההקלדה."
+  },
+  "panel_43533009b2": {
+    "message": "חודש תפוגה"
+  },
+  "panel_310ca503ef": {
+    "message": "חודש"
+  },
+  "panel_ca7aaef8c5": {
+    "message": "שנת תפוגה"
+  },
+  "panel_8a944d3d0e": {
+    "message": "שם לחיוב"
+  },
+  "panel_1b77352e0b": {
+    "message": "כתובת לחיוב, שורה 1"
+  },
+  "panel_ff2bc02380": {
+    "message": "כתובת לחיוב, שורה 2 (אופציונלי)"
+  },
+  "panel_fc33f73246": {
+    "message": "עיר"
+  },
+  "panel_9630a4b030": {
+    "message": "מחוז / אזור"
+  },
+  "panel_8198b202a8": {
+    "message": "מיקוד"
+  },
+  "panel_701d021d08": {
+    "message": "מדינה"
+  },
+  "panel_d00eca1bae": {
+    "message": "תחילת העבודה"
+  },
+  "panel_c772928cb0": {
+    "message": "למדו את היסודות של אוטומציית דפדפן עם FSB"
+  },
+  "panel_584aa47f13": {
+    "message": "ביקור באתר"
+  },
+  "panel_b50c780ec8": {
+    "message": "הגדרה מודרכת"
+  },
+  "panel_01c470e51f": {
+    "message": "התחלת ההגדרה מחדש"
+  },
+  "panel_c205924de0": {
+    "message": "תיעוד"
+  },
+  "panel_ed16cec106": {
+    "message": "צפייה במאגר"
+  },
+  "panel_4c4a152a2b": {
+    "message": "תמיכה ושאלות נפוצות"
+  },
+  "panel_7302582a6f": {
+    "message": "פתיחת התמיכה"
+  },
+  "panel_d4a48a753a": {
+    "message": "הגדרת MCP"
+  },
+  "panel_2df575344e": {
+    "message": "צפייה במדריך ה-MCP"
+  },
+  "panel_506ff39462": {
+    "message": "מדיניות הפרטיות"
+  },
+  "panel_377733b622": {
+    "message": "צפייה במדיניות הפרטיות"
+  },
+  "panel_666067dd37": {
+    "message": "בעיות"
+  },
+  "panel_cf82dd02e8": {
+    "message": "צפייה בבעיות"
+  },
+  "panel_bc47da663d": {
+    "message": "קוד מקור"
+  },
+  "panel_6209d4d395": {
+    "message": "צפייה ב-GitHub"
+  },
+  "panel_bd4702c187": {
+    "message": "הערות גרסה"
+  },
+  "panel_1705ccc5a5": {
+    "message": "צפייה בגרסאות"
+  },
+  "panel_c011d6097b": {
+    "message": "רישיון"
+  },
+  "panel_b392d33f2e": {
+    "message": "צפייה ברישיון"
+  },
+  "panel_a4b17bc7db": {
+    "message": "יש שינויים שלא נשמרו"
+  },
+  "panel_8e0f9288e2": {
+    "message": "האופן שבו FSB מתייחס לאתר שלא הוגדר. במצב \"אוטומטי\", FSB יכול לקרוא ל-API המאומת של כל אתר שאינו חסום (קריאה וכתיבה). במצב \"כבוי\", צריך קודם להפעיל כל אתר. במצב \"לשאול\", נוספת לתור בקשה שממתינה לאישור."
+  },
+  "panel_811f8544eb": {
+    "message": "בקשות שממתינות להחלטתך. אישור בקשה מאפשר לגורם המבקש לנסות שוב; FSB אף פעם לא פועל בלי אישורך."
+  },
+  "panel_b04eb08367": {
+    "message": "אין בקשות ממתינות. כשכלי צריך הסכמה, הוא מופיע כאן. אפשר גם להעניק גישה מראש מהרשימה שלמעלה."
+  },
+  "panel_1fdd802663": {
+    "message": "רשומה מושחרת של קריאות ליכולות, שאפשר רק להוסיף אליה. ארגומנטים, אסימונים, עוגיות וגופי תגובות לעולם אינם נשמרים."
+  },
+  "panel_787513f4fd": {
+    "message": "עדיין אין רשומות ביקורת. קריאות ליכולות מתועדות כאן אחרי שמאשרים מקור. הרשומות מושחרות ונשמרות באופן מקומי בלבד."
+  },
+  "panel_323d6ff1f1": {
+    "message": "הגישה של FSB לאוטומציה, משך השמירה של רשומות הביקורת ומודל ההסכמה מתועדים ב-LEGAL.md. חלק מהמקורות חסומים לאוטומציה ברשימת החסימה של השירות."
+  },
+  "panel_e31b2a3d3f": {
+    "message": "ניהול פרטי ההתחברות השמורים וכספת פרטי ההתחברות המשותפת להתחברות בסיוע"
+  },
+  "panel_93f508370d": {
+    "message": "כשהאפשרות מופעלת, FSB יזהה דפי התחברות ויציע להתחבר אוטומטית עם פרטי ההתחברות השמורים"
+  },
+  "panel_10f7c25d31": {
+    "message": "בחרו קוד PIN להגנה על פרטי ההתחברות השמורים. פרטי התחברות קיימים בפורמט הישן יועברו אוטומטית."
+  },
+  "panel_50c3db852a": {
+    "message": "בטלו את הנעילה כדי להציג, לערוך, למלא אוטומטית או לשמור סיסמאות."
+  },
+  "panel_b6680d54b2": {
+    "message": "הכספת פתוחה בסשן הדפדפן הזה. פרטי ההתחברות השמורים זמינים למטה."
+  },
+  "panel_8d5ab0fe44": {
+    "message": "התחברות אוטומטית מושבתת כרגע. עדיין אפשר לנהל כאן פרטי התחברות שמורים, אבל FSB לא ישתמש בהם ולא ישמור אותם אוטומטית עד שהאפשרות תופעל."
+  },
+  "panel_c533cc0b87": {
+    "message": "עדיין אין פרטי התחברות שמורים. פרטי ההתחברות יישמרו אוטומטית כשמתחברים במהלך אוטומציה, ואפשר גם להוסיף אותם ידנית."
+  },
+  "panel_0153e2da59": {
+    "message": "הזינו את הדומיין של האתר (לדוגמה, github.com, mail.google.com)"
+  },
+  "panel_83c6ad5aef": {
+    "message": "ניהול כרטיסים שמורים לתשלום בסיוע. אמצעי התשלום חולקים את כספת פרטי ההתחברות שהוגדרה בקטע הסיסמאות."
+  },
+  "panel_ff7378d58d": {
+    "message": "כשהאפשרות מופעלת, FSB יכול להציע למלא כרטיס שמור בדפי תשלום. הוא אף פעם לא שולח את התשלום הסופי אוטומטית."
+  },
+  "panel_7d1624ea92": {
+    "message": "בטלו את הנעילה של כספת פרטי ההתחברות לפני ניהול אמצעי תשלום שמורים."
+  },
+  "panel_ad5f8e8263": {
+    "message": "הזינו את קוד ה-PIN של הכספת כדי לבטל את הנעילה של אמצעי התשלום"
+  },
+  "panel_2035e1f48d": {
+    "message": "כרטיסים שמורים משתמשים באותה כספת מוצפנת, אבל נדרש ביטול נעילה נפרד לפני מילוי פרטי תשלום בסשן הדפדפן הזה."
+  },
+  "panel_0ec4dc2534": {
+    "message": "אמצעי התשלום השמורים פתוחים בסשן הדפדפן הזה. FSB יכול להציע למלא כרטיס שמור בדפי תשלום שזוהו, אבל הוא לעולם לא ישלח את התשלום הסופי אוטומטית."
+  },
+  "panel_5d38d8a7cf": {
+    "message": "התכונה \"אמצעי תשלום שמורים\" מושבתת כרגע. עדיין אפשר לנהל כאן כרטיסים שמורים, אבל FSB לא יציע אותם בזמן התשלום עד שהתכונה תופעל."
+  },
+  "panel_2fd67f06e0": {
+    "message": "עדיין אין אמצעי תשלום שמורים. הוסיפו כאן כרטיס כדי ש-FSB יוכל להציע אותו בדפי תשלום אחרי ביטול הנעילה של הגישה לתשלומים."
+  },
+  "panel_928895f662": {
+    "message": "קוד CVV ונתוני פרופיל החיוב נשמרים מוצפנים בתוך הכספת המקומית שלך. בדקו את אבטחת המכשיר המקומי לפני השימוש בתכונה הזו."
+  },
+  "panel_39d561254a": {
+    "message": "שמירת הכרטיס"
+  },
+  "panel_e4d896bcce": {
+    "message": "קבלו עזרה ולמדו עוד על התכונות של FSB"
+  },
+  "panel_32623395c6": {
+    "message": "הפעילו שוב את ההדרכה של ההגדרה הראשונית כדי לשנות את הספק או את הגדרת ה-MCP"
+  },
+  "panel_db4cec18bf": {
+    "message": "תיעוד מלא ומדריכי הגדרה ל-FSB"
+  },
+  "panel_63dfe63d28": {
+    "message": "עיינו בשאלות נפוצות ופתרו בעיות חיבור שכיחות"
+  },
+  "panel_d2286811e6": {
+    "message": "חברו לקוחות MCP כמו Claude Code ו-Cursor, ואז בדקו את התקינות עם הפקודה doctor"
+  },
+  "panel_71b36c0b35": {
+    "message": "קראו איך FSB מטפל בנתונים ובאחסון"
+  },
+  "panel_476481e410": {
+    "message": "דווחו על באגים, בקשו תכונות ועקבו אחר התקדמות הפיתוח"
+  },
+  "panel_89b47ad370": {
+    "message": "צפו בקוד המקור ותרמו לפיתוח FSB"
+  },
+  "panel_f775bb5cbf": {
+    "message": "גלו מה חדש ומה השתנה בכל גרסה של FSB"
+  },
+  "panel_8abc0aef4e": {
+    "message": "FSB הוא קוד פתוח ברישיון MIT"
+  },
+  "panel_e235f8135c": {
+    "message": "הצטרפו למשתמשי FSB אחרים ועקבו אחר העדכונים"
+  },
+  "panel_53e5555e9a": {
+    "message": "שומר נתוני הפעלה חוזרת באופן מקומי ומשחיר שדות שמכילים סודות וקלט רגיש. טקסט רגיל שהוקלד ותוצאות של פעולות נשארים זמינים להפעלה חוזרת. לקוחות MCP יכולים לשמור זיכרון משימה מקומי באמצעות סיכום ללא סודות של השלמה, השלמה חלקית או כישלון; לא מתבצעת קריאה נפרדת לספק AI. כיבוי האפשרות עוצר הקלטות MCP עתידיות ושומר כל הקלטה פתוחה. היסטוריית ההפעלה החוזרת הקיימת של MCP שומרת עד 50 הסשנים האחרונים, ואף סשן לא נשמר יותר מתקופת השמירה שהוגדרה. ההיסטוריה של הטייס האוטומטי לא מושפעת."
+  },
+  "panel_65b7096b6d": {
+    "message": "האוטומציה אסורה במקור הזה. "
+  },
+  "panel_d50f8b527c": {
+    "message": "מקור רגיש. אפשר להפעיל יכולות במצב אוטומטי; גילוי באמצעות לכידת תעבורת רשת עדיין דורש אישור."
+  },
+  "panel_47d2a515ef": {
+    "message": "טוען..."
+  },
+  "panel_90e89ecfe7": {
+    "message": "טעינת 500 האירועים הבאים"
+  },
+  "panel_935f2565d7": {
+    "message": "ניסיון חוזר לטעינת האירועים"
+  },
+  "panel_4eee87e82f": {
+    "message": "אין גישה לשירות הכספת"
+  },
+  "panel_08bf951eda": {
+    "message": "לא הוגדרה כספת. צרו כספת כדי להגן על פרטי ההתחברות השמורים."
+  },
+  "panel_949bcb5f38": {
+    "message": "הכספת נעולה."
+  },
+  "panel_30cef3bfb8": {
+    "message": "הכספת פתוחה בסשן הזה."
+  },
+  "panel_05dc3c4c0a": {
+    "message": "שגיאה בבדיקת מצב הכספת."
+  },
+  "panel_890a216b7c": {
+    "message": "מבטל נעילה..."
+  },
+  "panel_def70944c9": {
+    "message": "יוצר..."
+  },
+  "panel_93ad91e855": {
+    "message": "בטלו קודם את הנעילה של כספת פרטי ההתחברות."
+  },
+  "panel_8221f05f8b": {
+    "message": "אמצעי התשלום נעולים."
+  },
+  "panel_0b4ba676b0": {
+    "message": "אמצעי התשלום פתוחים בסשן הזה."
+  },
+  "panel_b82d31b688": {
+    "message": "שגיאה בבדיקת מצב התשלומים."
+  },
+  "panel_b197ab1d9b": {
+    "message": "הגדירו קודם קוד PIN לכספת בקטע הסיסמאות."
+  },
+  "panel_160419ae70": {
+    "message": "אמצעי התשלום פתוחים."
+  },
+  "panel_6c02a28421": {
+    "message": "בודק..."
+  },
+  "panel_22965568d2": {
+    "message": "מחובר"
+  },
+  "panel_031a8f0f65": {
+    "message": "נכשל"
+  },
+  "panel_d03fd96d28": {
+    "message": "בחרו מודל טעון..."
+  },
+  "panel_e189657f5a": {
+    "message": "אין מודלים תואמים"
+  },
+  "entry_step": {
+    "message": "שלב $CURRENT$ מתוך $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_label_welcome": {
+    "message": "ברוכים הבאים"
+  },
+  "entry_label_path": {
+    "message": "מסלול"
+  },
+  "entry_label_mcp": {
+    "message": "MCP"
+  },
+  "entry_label_provider": {
+    "message": "ספק"
+  },
+  "entry_label_apikey": {
+    "message": "מפתח API"
+  },
+  "entry_label_setup": {
+    "message": "הגדרה"
+  },
+  "entry_label_pin": {
+    "message": "הצמדה"
+  },
+  "entry_label_done": {
+    "message": "סיום"
+  },
+  "entry_future_lead": {
+    "message": "הגלישה"
+  },
+  "entry_future_word": {
+    "message": "האוטונומית"
+  },
+  "entry_future_tail": {
+    "message": "של העתיד."
+  },
+  "entry_welcome_sub": {
+    "message": "בחרתם נכון. הסוכנים שלכם עומדים לחוות את מנוע הגלישה האוטונומית הטוב ביותר שהכירו בחייהם. דיוק DOM טהור, בלי ראייה ממוחשבת, בלי ניחושים. הם לעולם לא יחזרו ללחוץ בעיוורון."
+  },
+  "entry_feat_api": {
+    "message": "API ישיר"
+  },
+  "entry_feat_api_sub": {
+    "message": "מדבר עם אפליקציות, לא רק לוחץ"
+  },
+  "entry_feat_guides": {
+    "message": "יותר מ-130 מדריכים"
+  },
+  "entry_feat_guides_sub": {
+    "message": "ב-17 קטגוריות"
+  },
+  "entry_feat_tools": {
+    "message": "71 כלי MCP"
+  },
+  "entry_feat_tools_sub": {
+    "message": "מהסוכן שלך"
+  },
+  "entry_get_started": {
+    "message": "בואו נתחיל"
+  },
+  "entry_skip_setup": {
+    "message": "דילוג על ההגדרה בינתיים"
+  },
+  "entry_pick_path": {
+    "message": "בחירת מסלול"
+  },
+  "entry_how_run": {
+    "message": "איך תרצו להפעיל את FSB?"
+  },
+  "entry_two_ways": {
+    "message": "שתי דרכים להתחיל. הגדירו אחת עכשיו והוסיפו את השנייה מתי שתרצו בהגדרות."
+  },
+  "entry_agent": {
+    "message": "סוכן"
+  },
+  "entry_recommended": {
+    "message": "מומלץ"
+  },
+  "entry_agent_desc": {
+    "message": "חברו את Claude Code, Codex, Cursor או לקוח MCP אחר לפרופיל הדפדפן שבו אתם כבר משתמשים."
+  },
+  "entry_in_browser": {
+    "message": "בדפדפן הזה"
+  },
+  "entry_byok": {
+    "message": "מפתח משלכם"
+  },
+  "entry_byok_desc": {
+    "message": "שוחחו עם FSB בחלונית הצדדית. השתמשו במפתח משלכם מ-xAI, מ-Anthropic או מ-Google, או הריצו מודל מקומי בלי מפתח בכלל."
+  },
+  "entry_most_people": {
+    "message": "רוב האנשים מתחילים עם MCP, הדרך המהירה והזולה ביותר להשתמש ב-FSB."
+  },
+  "entry_skip_mcp": {
+    "message": "דילוג ל-MCP"
+  },
+  "entry_mcp_eyebrow": {
+    "message": "מסלול מומלץ / MCP"
+  },
+  "entry_install_h": {
+    "message": "התקנת שרת ה-MCP של FSB"
+  },
+  "entry_one_command": {
+    "message": "פקודה אחת. בחרו את הסוכן שלכם. FSB נרשם אוטומטית. לא צריך מפתח API."
+  },
+  "entry_one_command_short": {
+    "message": "פקודה אחת. בחרו את הסוכן שלכם."
+  },
+  "entry_copy_command": {
+    "message": "העתקת הפקודה"
+  },
+  "entry_copy_install": {
+    "message": "העתקת פקודת ההתקנה"
+  },
+  "entry_mcp_1a": {
+    "message": "הריצו את הפקודה בטרמינל."
+  },
+  "entry_mcp_1b": {
+    "message": "העבירו את העכבר מעל לחצן ההעתקה"
+  },
+  "entry_mcp_1c": {
+    "message": "כדי לבחור לקוח מסוים."
+  },
+  "entry_mcp_2a": {
+    "message": "FSB מוסיף את עצמו להגדרות ה-MCP של הסוכן שלכם."
+  },
+  "entry_mcp_2b": {
+    "message": "71 כלים"
+  },
+  "entry_mcp_2c": {
+    "message": ", בלי לערוך JSON ידנית."
+  },
+  "entry_mcp_3": {
+    "message": "בקשו מהסוכן לגלוש. הוא מפעיל בשבילכם את מנוע ה-DOM של FSB."
+  },
+  "entry_agents_card_name": {
+    "message": "מריצים סוכן שפועל כל הזמן?"
+  },
+  "entry_agents_card_desc": {
+    "message": "גם Grok Bot, Muse, Dots, OpenClaw ו-Hermes מפעילים את FSB דרך MCP. ראו איך בדף הסוכנים."
+  },
+  "entry_clawhub_lead": {
+    "message": "משתמשים ב-OpenClaw או ב-Hermes? הדרך המהירה ביותר היא"
+  },
+  "entry_clawhub_link": {
+    "message": "ה-Skill של FSB ב-ClawHub"
+  },
+  "entry_prefer_key": {
+    "message": "מעדיפים מפתח משלכם?"
+  },
+  "entry_byok_eyebrow": {
+    "message": "בדפדפן / מפתח משלכם"
+  },
+  "entry_choose_provider": {
+    "message": "בחירת ספק AI"
+  },
+  "entry_dont_need": {
+    "message": "משתמשים בסוכן MCP?"
+  },
+  "entry_best_way": {
+    "message": "כלי הדפדפן הישירים משתמשים במודל שבלקוח ה-MCP שלכם."
+  },
+  "entry_setup_mcp": {
+    "message": "חיבור הסוכן"
+  },
+  "entry_once_key": {
+    "message": "אחרי שהמפתח מוגדר, FSB מציג אוטומטית את כל מודלי הטקסט הזמינים."
+  },
+  "entry_key_heading": {
+    "message": "הוספת מפתח $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_optional": {
+    "message": "השלב הזה אופציונלי."
+  },
+  "entry_shines": {
+    "message": "לקוח ה-MCP שלכם מספק את המודל לקריאות דפדפן ישירות."
+  },
+  "entry_skip_use_mcp": {
+    "message": "דילוג ושימוש ב-MCP"
+  },
+  "entry_checking": {
+    "message": "בודק..."
+  },
+  "entry_continue": {
+    "message": "המשך"
+  },
+  "entry_almost": {
+    "message": "כמעט סיימנו"
+  },
+  "entry_pin_h": {
+    "message": "הצמדת FSB לגישה בלחיצה אחת"
+  },
+  "entry_pin_sub": {
+    "message": "זה השלב היחיד. ההרשאות של FSB מופעלות אוטומטית ברגע ש-Chrome מתקין אותו. אין שום דבר להפעיל או לכבות."
+  },
+  "entry_other_ext": {
+    "message": "תוסף אחר"
+  },
+  "entry_pinned": {
+    "message": "FSB הוצמד"
+  },
+  "entry_ive_pinned": {
+    "message": "הצמדתי את FSB"
+  },
+  "entry_skip_step": {
+    "message": "דילוג על השלב הזה"
+  },
+  "entry_all_set": {
+    "message": "הכול מוכן."
+  },
+  "entry_ready_sub": {
+    "message": "FSB מוכן. זו ההגדרה שלכם. אפשר לשנות כל דבר אחר כך בהגדרות."
+  },
+  "entry_running": {
+    "message": "FSB פועל"
+  },
+  "entry_open": {
+    "message": "פתיחת FSB"
+  },
+  "entry_more": {
+    "message": "תמיד יש עוד הרבה לגלות על FSB. כדאי להציץ בתוך"
+  },
+  "entry_control_panel": {
+    "message": "לוח הבקרה"
+  },
+  "entry_docs": {
+    "message": "תיעוד"
+  },
+  "entry_back": {
+    "message": "חזרה"
+  },
+  "entry_sum_setup": {
+    "message": "הגדרה"
+  },
+  "entry_sum_mcp": {
+    "message": "שרת MCP"
+  },
+  "entry_sum_command": {
+    "message": "פקודה"
+  },
+  "entry_sum_tools": {
+    "message": "כלים"
+  },
+  "entry_sum_68": {
+    "message": "71 זמינים"
+  },
+  "entry_sum_access": {
+    "message": "גישה"
+  },
+  "entry_sum_granted": {
+    "message": "ניתנה בהתקנה"
+  },
+  "entry_sum_version": {
+    "message": "גרסה"
+  },
+  "entry_sum_byok": {
+    "message": "בדפדפן, עם מפתח משלכם"
+  },
+  "entry_sum_provider": {
+    "message": "ספק"
+  },
+  "entry_sum_apikey": {
+    "message": "מפתח API"
+  },
+  "entry_sum_none": {
+    "message": "לא הוגדר"
+  },
+  "entry_sum_tip": {
+    "message": "טיפ"
+  },
+  "entry_sum_finish": {
+    "message": "השלימו את ההגדרה בדף ההגדרות"
+  },
+  "entry_free_tier": {
+    "message": "חבילה חינמית"
+  },
+  "entry_local_nokey": {
+    "message": "מקומי / ללא מפתח"
+  },
+  "entry_all_clients": {
+    "message": "כל הלקוחות"
+  },
+  "entry_discovering": {
+    "message": "מאתר מודלי צ'אט טעונים..."
+  },
+  "entry_waiting_url": {
+    "message": "ממתין שכתובת ה-URL של השרת תתייצב..."
+  },
+  "entry_choose_model": {
+    "message": "בחרו מודל טעון..."
+  },
+  "entry_paste_key": {
+    "message": "הדביקו את מפתח ה-API של $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_toggle_key": {
+    "message": "הצגה או הסתרה של המפתח"
+  },
+  "entry_key_valid": {
+    "message": "המפתח שמסתיים ב-$LAST$ תקין",
+    "placeholders": {
+      "last": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_required": {
+    "message": "נדרש מפתח API של $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_discovering_models": {
+    "message": "מאתר מודלים..."
+  },
+  "entry_no_models": {
+    "message": "אין מודלים תואמים זמינים"
+  },
+  "entry_get_key": {
+    "message": "קבלו את המפתח דרך"
+  },
+  "entry_stored_locally": {
+    "message": "נשמר באופן מקומי בדפדפן שלכם."
+  },
+  "entry_paste_clip": {
+    "message": "הדבקה מהלוח"
+  },
+  "entry_unlock_title": {
+    "message": "ביטול הנעילה של FSB"
+  },
+  "entry_unlock_h": {
+    "message": "ביטול נעילת הכספת"
+  },
+  "entry_unlock_sub": {
+    "message": "הזינו את קוד ה-PIN כדי לבטל את הנעילה"
+  },
+  "entry_unlock": {
+    "message": "ביטול נעילה"
+  },
+  "entry_unlocking": {
+    "message": "מבטל נעילה..."
+  },
+  "entry_unlock_failed": {
+    "message": "ביטול הנעילה נכשל"
+  },
+  "entry_no_vault": {
+    "message": "לא הוגדרה כספת. יש להפעיל קודם את ההגדרה."
+  },
+  "entry_bad_pin": {
+    "message": "קוד PIN שגוי"
+  },
+  "entry_comm_error": {
+    "message": "שגיאת תקשורת. נסו שוב."
+  },
+  "entry_first_setup": {
+    "message": "פעם ראשונה? הפעילו את ההגדרה"
+  },
+  "entry_mic_title": {
+    "message": "הפעלת המיקרופון ל-FSB"
+  },
+  "entry_mic_brand": {
+    "message": "קלט קולי של FSB"
+  },
+  "entry_mic_h": {
+    "message": "הפעלת המיקרופון"
+  },
+  "entry_mic_intro": {
+    "message": "Chrome דורש לאשר את המיקרופון בפעם הראשונה בכרטיסייה רגילה של התוסף. לאחר מכן, הקלט הקולי פועל מהחלונית הצדדית של FSB בכל אתר."
+  },
+  "entry_mic_instruction_lead": {
+    "message": "בחלון הבקשה של Chrome, בחרו"
+  },
+  "entry_mic_instruction_action": {
+    "message": "רק בזמן הביקור באתר"
+  },
+  "entry_mic_instruction_tail": {
+    "message": "כדי להעניק ל-FSB הרשאה קבועה."
+  },
+  "entry_mic_waiting": {
+    "message": "ממתין לבקשת המיקרופון של Chrome…"
+  },
+  "entry_mic_allow": {
+    "message": "אישור גישה למיקרופון"
+  },
+  "entry_mic_settings": {
+    "message": "פתיחת הגדרות המיקרופון"
+  },
+  "entry_mic_footnote": {
+    "message": "ההרשאה הזו שייכת לתוסף FSB – לא לאתר שבכרטיסייה הפעילה שלך."
+  },
+  "entry_mic_try": {
+    "message": "ניסיון חוזר"
+  },
+  "entry_mic_no_api": {
+    "message": "גרסת Chrome הזו לא מספקת לתוספים גישה למיקרופון."
+  },
+  "entry_mic_enabled": {
+    "message": "המיקרופון הופעל. חוזרים ל-FSB…"
+  },
+  "entry_mic_blocked": {
+    "message": "הגישה למיקרופון חסומה עבור FSB. פתחו את הגדרות המיקרופון של Chrome, הסירו את הרשומה החסומה של FSB ונסו שוב."
+  },
+  "entry_mic_none": {
+    "message": "לא נמצא מיקרופון. חברו או הפעילו התקן קלט ונסו שוב."
+  },
+  "entry_mic_busy": {
+    "message": "המיקרופון תפוס או לא זמין. סגרו אפליקציות הקלטה אחרות ונסו שוב."
+  },
+  "entry_mic_macos": {
+    "message": "Chrome לא הצליח לגשת למיקרופון. ב-macOS, הפעילו את Google Chrome בהגדרות המערכת ← פרטיות ואבטחה ← מיקרופון, ונסו שוב."
+  },
+  "entry_mic_generic": {
+    "message": "FSB לא הצליח לגשת למיקרופון. בדקו את הגדרות המיקרופון ב-Chrome וב-macOS ונסו שוב."
+  },
+  "entry_mic_manual": {
+    "message": "פתחו את chrome://settings/content/microphone בשורת הכתובת, ואז הסירו את הרשומה החסומה של FSB."
+  },
+  "entry_automating": {
+    "message": "FSB מבצע אוטומציה"
+  },
+  "entry_stop": {
+    "message": "עצירה"
+  },
+  "entry_planning": {
+    "message": "מתכנן"
+  },
+  "entry_initializing": {
+    "message": "מאתחל..."
+  },
+  "entry_done_pill": {
+    "message": "הושלם"
+  },
+  "entry_actions": {
+    "message": "פעולות: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_replay_controls": {
+    "message": "פקדי הפעלה חוזרת"
+  },
+  "entry_pause_replay": {
+    "message": "השהיית ההפעלה החוזרת"
+  },
+  "entry_play_replay": {
+    "message": "ניגון ההפעלה החוזרת"
+  },
+  "entry_replay_position": {
+    "message": "מיקום בהפעלה החוזרת, דילוג קדימה בלבד"
+  },
+  "entry_seek_forward": {
+    "message": "דילוג קדימה בהפעלה החוזרת"
+  },
+  "entry_replay_speed": {
+    "message": "מהירות ההפעלה החוזרת: $SPEED$. הפעילו כדי לשנות ל-$NEXT$",
+    "placeholders": {
+      "speed": {
+        "content": "$1"
+      },
+      "next": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_replay_speed_title": {
+    "message": "מהירות ההפעלה החוזרת: $SPEED$ (לחצו כדי לשנות)",
+    "placeholders": {
+      "speed": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_inspect": {
+    "message": "לחצו על רכיב כדי לבדוק אותו"
+  },
+  "entry_selectors": {
+    "message": "סלקטורים ש-FSB ינסה"
+  },
+  "entry_attributes": {
+    "message": "מאפיינים"
+  },
+  "entry_interact": {
+    "message": "יכולת אינטראקציה"
+  },
+  "entry_position": {
+    "message": "מיקום"
+  },
+  "entry_inspector": {
+    "message": "מצב הבדיקה של FSB (יציאה: Ctrl+Shift+E)"
+  },
+  "entry_toast_ready": {
+    "message": "FSB מוכן. פותח את החלונית הצדדית"
+  },
+  "entry_toast_opened": {
+    "message": "החלונית הצדדית של FSB נפתחה"
+  },
+  "entry_toast_popup": {
+    "message": "פותח את FSB בחלון קופץ"
+  },
+  "entry_toast_copied": {
+    "message": "פקודת ההתקנה הועתקה"
+  },
+  "entry_toast_panel": {
+    "message": "פותח את לוח הבקרה"
+  },
+  "entry_explore": {
+    "message": "סיור ב-FSB"
+  },
+  "entry_panel_opened": {
+    "message": "לוח הבקרה נפתח"
+  },
+  "entry_more_panel": {
+    "message": "תמיד יש עוד הרבה לגלות על FSB. הכול נמצא בלוח הבקרה."
+  },
+  "entry_connect_heading": {
+    "message": "חיבור $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_aria": {
+    "message": "מפתח API של $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_lm_url_aria": {
+    "message": "כתובת ה-URL של שרת LM Studio"
+  },
+  "entry_cue_begin": {
+    "message": "התחלה"
+  },
+  "entry_nudge_path": {
+    "message": "בחרו מסלול כדי להמשיך"
+  },
+  "entry_nudge_key": {
+    "message": "הוסיפו מפתח, או דלגו ל-MCP"
+  },
+  "entry_nudge_local": {
+    "message": "הפעילו את LM Studio, או דלגו ל-MCP"
+  },
+  "entry_stage_aria": {
+    "message": "ההגדרה הראשונית של FSB. החליקו או השתמשו במקשי החיצים כדי לעבור בין השלבים."
+  },
+  "entry_rail_aria": {
+    "message": "שלבי ההגדרה הראשונית"
+  },
+  "entry_rail_back": {
+    "message": "חזרה לשלב $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_go": {
+    "message": "מעבר לשלב $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_current": {
+    "message": "$STEP$, השלב הנוכחי",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_ahead": {
+    "message": "$STEP$, עדיין לא הגעתם אליו",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_onboarding_tag": {
+    "message": "הגדרה ראשונית"
+  },
+  "copy_26b2f925d8": {
+    "message": "FSB - חלונית צדדית"
+  },
+  "copy_9ca9c869e9": {
+    "message": "הוא לא יכול לערוך קבצים, להריץ פקודות מעטפת או לאחזר כתובות URL שרירותיות."
+  },
+  "copy_65974683e8": {
+    "message": "מתן אמון ב-$NAME$ בהרצות עתידיות",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_a9780e01fc": {
+    "message": "הפעולה הזו מבטלת את בקשת האישור בהרצות עתידיות של $NAME$ בדפדפן הזה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_88cad98751": {
+    "message": "לא ניתן היה לשמור את העדפת האישור. נסו שוב או המשיכו בלי מתן אמון."
+  },
+  "copy_b6b3428299": {
+    "message": "לא ניתן היה להפעיל את הסוכן. בדקו את ההרשאה ונסו שוב."
+  },
+  "copy_02df469915": {
+    "message": "אישור והפעלה של $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_63b90cc26c": {
+    "message": "רכיב העזר המקומי מצומד לתוסף אחר"
+  },
+  "copy_606b6c7b99": {
+    "message": "אפסו את הצימוד של רכיב העזר המקומי, ואז נסו לשלוח את ההודעה שוב. FSB יבצע צימוד לתוסף הזה אוטומטית."
+  },
+  "copy_4662e7e99e": {
+    "message": "העתקת פקודת האיפוס"
+  },
+  "copy_7d6ee224d7": {
+    "message": "סשן הסוכן המקומי לא זמין"
+  },
+  "copy_abc3c6a9b5": {
+    "message": "הריצו את הפקודה doctor, הפעילו מחדש את שירות FSB המקומי אם תתבקשו, ואז נסו לשלוח את ההודעה שוב."
+  },
+  "copy_392182513b": {
+    "message": "הספק שנבחר לא תומך בסוכנים ששולטים בכרטיסיות דפדפן. בחרו ספק סוכנים נתמך, ואז נסו לשלוח את ההודעה שוב."
+  },
+  "copy_664ba782e6": {
+    "message": "התחברו ל-$NAME$ באופן מקומי, ואז נסו לשלוח את ההודעה שוב.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_1c5510dd75": {
+    "message": "ייתכן ש\"בדיקת חיבור\" עדיין תצליח, כי היא לא מתחילה הרצה מואצלת. אפשר לשלוח את ההודעה שוב או לבדוק את הגדרת הספק."
+  },
+  "copy_266c761925": {
+    "message": "הסוכן לא הצליח להתחיל את המשימה הזו"
+  },
+  "copy_6271a1aa0b": {
+    "message": "השאירו את ההודעה בתיבת הכתיבה, בדקו את הגדרות הספק ונסו שוב."
+  },
+  "copy_07eab3e346": {
+    "message": "הרצת הסוכן הסתיימה אחרי הפעלה מחדש של שירות הרקע"
+  },
+  "copy_00143d759f": {
+    "message": "הסוכן לא הצליח לסיים את המשימה הזו"
+  },
+  "copy_81dfbf1a8a": {
+    "message": "החיבור לסוכן אבד"
+  },
+  "copy_c1db132cee": {
+    "message": "ניקוי הסוכן דורש טיפול"
+  },
+  "copy_66defff597": {
+    "message": "הסוכן לא הצליח לחזור לשליטה"
+  },
+  "copy_f5bb81be63": {
+    "message": "FSB קיבל את ההרצה הזו אבל לא הצליח לשמור אותה, והעצירה לא אושרה."
+  },
+  "copy_1c86e2b334": {
+    "message": "תהליך הסוכן הקודם נעצר ולא חובר מחדש. התחילו משימה חדשה כשהשירות המקומי יהיה מוכן."
+  },
+  "copy_1a103bf447": {
+    "message": "התחלת משימה חדשה"
+  },
+  "copy_6c845be6a5": {
+    "message": "FSB לא קיבל שלוש תשובות משירות הסוכן המקומי. אי אפשר להמשיך את ההרצה בבטחה."
+  },
+  "copy_4cf5603fc8": {
+    "message": "התקינו או עדכנו את רכיב העזר המקומי של FSB, ואז נסו שוב. FSB יחבר את הדפדפן הזה אוטומטית."
+  },
+  "copy_87db7a3927": {
+    "message": "FSB לא הצליח להחזיר את הכרטיסייה הזו ל-$NAME$, ולכן ההרצה הסתיימה והכרטיסייה נשארת בשליטתך. התחילו משימה חדשה כשתהיו מוכנים.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d1708202db": {
+    "message": "ניסיון חוזר לשליחת ההודעה"
+  },
+  "copy_39ccfe7853": {
+    "message": "האוטומציה פועלת"
+  },
+  "copy_e609da84a5": {
+    "message": "השליטה באוטומציה כבר לא זמינה עבור הכרטיסייה הזו."
+  },
+  "copy_a6b6ef6c4e": {
+    "message": "לא ניתן היה לאשר את העצירה. מצב הסוכן הקודם עדיין מוצג."
+  },
+  "copy_ba4af741ad": {
+    "message": "ההודעה המקורית שלך עדיין כאן. נסו לעצור שוב כדי להשלים את הניקוי."
+  },
+  "copy_e71b7995e6": {
+    "message": "FSB לא הצליח לשמור את הרצת הסוכן הזו. העצירה אושרה עבור ההרצה הזו בדיוק, וההודעה שלך נשמרה. נסו שוב."
+  },
+  "copy_ee776a7565": {
+    "message": "השלימו את ניקוי הסוכן הממתין בכרטיסייה ובשיחה המקוריות שלו לפני שמתחילים משימה נוספת. ההודעה שלך נשמרה."
+  },
+  "copy_b3715a6900": {
+    "message": "FSB לא הצליח להחזיר את הכרטיסייה הזו ל-$NAME$, ולכן ההרצה הסתיימה והכרטיסייה נשארת בשליטתך.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_47220517c7": {
+    "message": "רכיב העזר המקומי של FSB לא מותקן. הריצו: npx -y fsb-mcp-server@latest install --native-host"
+  },
+  "copy_0f654a723b": {
+    "message": "האוטומציה הסתיימה, אבל לא סופק סיכום. אם המשימה לא הושלמה כמצופה, נסו שוב."
+  },
+  "copy_b6c7f59d4f": {
+    "message": "זוהה דף התחברות..."
+  },
+  "copy_43d71bc905": {
+    "message": "אמצעי תשלום שמורים לא זמינים לתשלום הזה."
+  },
+  "copy_e46796d601": {
+    "message": "אין כרטיסים שמורים"
+  },
+  "copy_40a0d5700e": {
+    "message": "נדרשת הגדרת כספת"
+  },
+  "copy_eef91deafe": {
+    "message": "הגישה לתשלומים נעולה"
+  },
+  "copy_583fe8b004": {
+    "message": "תשלומים שמורים לא זמינים"
+  },
+  "copy_5932e9b23f": {
+    "message": "פרופיל החיוב נשמר"
+  },
+  "copy_fbbc8ab36d": {
+    "message": "ממלא כרטיס שמור..."
+  },
+  "copy_e09653448c": {
+    "message": "ההפעלה החוזרת הושהתה לפני פעולת כתיבה שעלולה להיות כפולה."
+  },
+  "copy_a378a72986": {
+    "message": "החלטת ההפעלה החוזרת נכשלה"
+  },
+  "copy_aacf80d079": {
+    "message": "מנסה שוב את שלב ההפעלה החוזרת..."
+  },
+  "copy_8e731074ee": {
+    "message": "מדלג על שלב ההפעלה החוזרת..."
+  },
+  "copy_2d7848007e": {
+    "message": "לא ניתן היה להחיל את החלטת ההפעלה החוזרת: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0d3db7357d": {
+    "message": "חסום · קלט מושחר"
+  },
+  "copy_4916a64c38": {
+    "message": "לקוח MCP ביקש את ההפעלה החוזרת הזו ב-$COUNT$ כרטיסייה חדשה.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c15b9f2acd": {
+    "message": "לקוח MCP ביקש את ההפעלה החוזרת הזו ב-$COUNT$ כרטיסיות חדשות.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_552d4905b4": {
+    "message": "אישור אחד חל רק על המניפסט המאומת המדויק, כולל שלבים בעלי השפעה גבוהה: $COUNT$.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4c946b4834": {
+    "message": "אישור אחד חל רק על המניפסט המאומת המדויק, כולל שלבים בעלי השפעה גבוהה: $COUNT$.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_9240c9c130": {
+    "message": "אישור אחד חל רק על המניפסט המאומת המדויק."
+  },
+  "copy_b0802ca35d": {
+    "message": "פותח את כרטיסיות ההפעלה החוזרת שהוקלטו..."
+  },
+  "copy_c8a00bd3b5": {
+    "message": "לא ניתן היה להתחיל את ההפעלה החוזרת"
+  },
+  "copy_1a0ef83852": {
+    "message": "לא ניתן היה להתחיל את ההפעלה החוזרת המבוקשת: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_98db9dc8c5": {
+    "message": "ביטול ההפעלה החוזרת נכשל"
+  },
+  "copy_4ed0e5ecba": {
+    "message": "לא ניתן היה לבטל את בקשת ההפעלה החוזרת: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0d9f4051eb": {
+    "message": "אימות ההפעלה החוזרת נכשל"
+  },
+  "copy_fc1f569fa7": {
+    "message": "ההקלטה הזו זמינה לבדיקה בלבד, כי זמינות רק הקריאות האחרונות ($LATEST$ מתוך $TOTAL$ קריאות שהוקלטו). אי אפשר לשחזר בבטחה את מצב הדפדפן שקדם להן.",
+    "placeholders": {
+      "latest": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_a2f62124e7": {
+    "message": "להפעיל שוב את ציר הזמן המאומת הזה ב-$COUNT$ כרטיסייה חדשה?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4c55f6bc6e": {
+    "message": "להפעיל שוב את ציר הזמן המאומת הזה ב-$COUNT$ כרטיסיות חדשות?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_dea4fcd3a0": {
+    "message": "האישור היחיד הזה חל על המניפסט החתום המדויק: $DETAIL$.",
+    "placeholders": {
+      "detail": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_82e80a0531": {
+    "message": "ציר הזמן כולל רק שלבי קריאה וניווט."
+  },
+  "copy_99b908db8f": {
+    "message": "פותח כרטיסייה חדשה להפעלה חוזרת..."
+  },
+  "copy_b33e852b38": {
+    "message": "לא ניתן היה להתחיל את ההפעלה החוזרת."
+  },
+  "copy_816797656b": {
+    "message": "לא ניתן היה להתחיל את ההפעלה החוזרת: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6a7fdeaea6": {
+    "message": "מחיקת היסטוריית הסשנים נכשלה"
+  },
+  "copy_f50146d7ac": {
+    "message": "אימות הלכידה נכשל"
+  },
+  "copy_8249b3f554": {
+    "message": "הלכידה ממתינה לאימות"
+  },
+  "copy_712090559d": {
+    "message": "טעינת הסשן נכשלה: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c249c35164": {
+    "message": "למחוק את כל היסטוריית הסשנים? אי אפשר לבטל את הפעולה הזו."
+  },
+  "copy_357bab7911": {
+    "message": "ניקוי היסטוריית הסשנים נכשל"
+  },
+  "copy_0d3875c352": {
+    "message": "המשימה הושלמה חלקית"
+  },
+  "copy_2786eaaa0e": {
+    "message": "איפוס לערך המומלץ ($COUNT$)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_03cea39622": {
+    "message": "הזינו את שם המודל למטה"
+  },
+  "copy_df3a34abef": {
+    "message": "FSB משתמש בפרופיל Grok פרטי נפרד. חברו את SuperGrok באמצעות OAuth בדפדפן; לא נעשה שימוש במפתח API או בבחירת מודל."
+  },
+  "copy_5eb9258e1b": {
+    "message": "מחובר באמצעות OAuth בדפדפן"
+  },
+  "copy_4ebee382f9": {
+    "message": "מצב ההתחברות לא זמין"
+  },
+  "copy_ee531932b4": {
+    "message": "פותח את ההתחברות ל-Grok..."
+  },
+  "copy_e591c14068": {
+    "message": "ממתין להתחברות בדפדפן..."
+  },
+  "copy_82d261c870": {
+    "message": "Grok Build לא הצליח להתנתק בזמן שמשימה פעילה"
+  },
+  "copy_ab442992e8": {
+    "message": "Grok Build לא הגיב לבקשת הניתוק בזמן. בדקו את מצב ההתחברות לפני שתנסו שוב."
+  },
+  "copy_10e5c2a8ad": {
+    "message": "Grok Build לא הצליח להתנתק. נסו שוב."
+  },
+  "copy_2becee5507": {
+    "message": "Grok Build לא הצליח להתנתק: שירות הסוכן המקומי לא זמין"
+  },
+  "copy_1d29342190": {
+    "message": "Grok Build לא הגיב לבקשת ההתחברות בזמן. רעננו את הסטטוס לפני שתנסו שוב."
+  },
+  "copy_b0fca87a8b": {
+    "message": "Grok Build לא הצליח להתחבר: שירות הסוכן המקומי לא זמין"
+  },
+  "copy_90ac4e0d62": {
+    "message": "ההתחברות ל-Grok Build חסומה כי גרסת ה-Grok CLI המותקנת אינה הגרסה ש-FSB תומך בה. החשבון שלך תקין. בדקו את תג התאימות, ואז התקינו CLI נתמך."
+  },
+  "copy_9144f84f5c": {
+    "message": "Grok Build לא יכול להתחבר בזמן שמשימה רצה. המתינו לסיום ההרצה, ואז נסו שוב."
+  },
+  "copy_ca4a99be2b": {
+    "message": "Grok Build לא הצליח לנקות סשן קודם, ולכן ההתחברות חסומה. רעננו את הסטטוס כדי לנסות שוב את הניקוי."
+  },
+  "copy_28c4c69520": {
+    "message": "ה-Grok CLI לא הצליח להפעיל את ארגז החול המחמיר ש-FSB דורש. פתרו את הבעיה בסביבת ארגז החול המקומית, ואז נסו שוב."
+  },
+  "copy_0b9a54a7f8": {
+    "message": "FSB לא הצליח להריץ את ה-Grok CLI. ודאו שהוא מותקן, ואז רעננו את הסטטוס."
+  },
+  "copy_3f7ae97289": {
+    "message": "ההתחברות ל-Grok Build בוטלה"
+  },
+  "copy_6725ea7cca": {
+    "message": "ההתחברות ל-Grok Build לא הושלמה"
+  },
+  "copy_80d9a75cd7": {
+    "message": "Grok Build התחבר לפרופיל FSB הפרטי"
+  },
+  "copy_ec4c183761": {
+    "message": "ההתחברות ל-Grok Build נכשלה"
+  },
+  "copy_53296a80a3": {
+    "message": "לנתק את פרופיל Grok Build הפרטי של FSB? ההתחברות הרגילה שלך ל-Grok לא תשתנה."
+  },
+  "copy_ca0786266f": {
+    "message": "Grok Build נותק מ-FSB"
+  },
+  "copy_eb14344a7c": {
+    "message": "משתמש במודל הטעון"
+  },
+  "copy_97e5afb52c": {
+    "message": "בחרו ושמרו ספק AI אחר לפני שמתחילים משימה חדשה"
+  },
+  "copy_682cc533d5": {
+    "message": "נדרש ספק AI"
+  },
+  "copy_0947800d1f": {
+    "message": "טענו ובחרו מודל צ'אט של LM Studio לפני השמירה"
+  },
+  "copy_eec68a3001": {
+    "message": "נדרש מודל LM Studio"
+  },
+  "copy_79b57ba0c8": {
+    "message": "הפעילו את LM Studio, טענו מודל צ'אט, ואז רעננו ובחרו אותו."
+  },
+  "copy_6dd8239043": {
+    "message": "הזינו מפתח API לפני שמירת הספק הזה"
+  },
+  "copy_14249339ac": {
+    "message": "טענו מודל זמין מהספק הזה לפני השמירה"
+  },
+  "copy_3b855d546e": {
+    "message": "נדרש מפתח API"
+  },
+  "copy_32afa3cc46": {
+    "message": "נדרשת רשימת מודלים"
+  },
+  "copy_954e78bbdc": {
+    "message": "נדרש מפתח API"
+  },
+  "copy_074a372298": {
+    "message": "ההגדרות נשמרו בהצלחה"
+  },
+  "copy_cdb46a2041": {
+    "message": "טענו ובחרו מודל צ'אט של LM Studio לפני בדיקת החיבור."
+  },
+  "copy_8332d4b3d9": {
+    "message": "לא הוגדר מפתח API"
+  },
+  "copy_6bec306893": {
+    "message": "אין מפתח API"
+  },
+  "copy_ec6c5d7132": {
+    "message": "הגדירו את מפתח ה-API של $NAME$ כדי להתחיל",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_59b831ea1c": {
+    "message": "נדרש מפתח API"
+  },
+  "copy_7e4840a26d": {
+    "message": "טענו את רשימת המודלים העדכנית לפני בדיקת החיבור."
+  },
+  "copy_220b5a97ab": {
+    "message": "שגיאת גשר לא ידועה"
+  },
+  "copy_a45a37ddcc": {
+    "message": "בדיקת החיבור נכשלה"
+  },
+  "copy_ad0770f1aa": {
+    "message": "אומת: בדיקות הפרוטוקול של Grok, הבידוד וה-OAuth השמור עברו בהצלחה בלי לשלוח הנחיה."
+  },
+  "copy_aab517a207": {
+    "message": "בדיקת התאימות נכשלה: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b33e732cc1": {
+    "message": "היומנים יוצאו בהצלחה"
+  },
+  "copy_11eb704622": {
+    "message": "מצב הסכמה עבור $ORIGIN$",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_7655b9531e": {
+    "message": "יומן הביקורת לא זמין"
+  },
+  "copy_07856dc7ea": {
+    "message": "ייצוא יומן הביקורת הושלם"
+  },
+  "copy_1945edab68": {
+    "message": "ייצוא יומן הביקורת נכשל"
+  },
+  "copy_27efbed83b": {
+    "message": "ניקוי יומן הביקורת: הפעולה תמחק לצמיתות את כל רשומות הביקורת המקומיות. ייצאו קודם אם תרצו עותק. להמשיך?"
+  },
+  "copy_1b9414c45e": {
+    "message": "יומן הביקורת נוקה"
+  },
+  "copy_5e4c340bf4": {
+    "message": "לא ניתן היה לנקות את יומן הביקורת"
+  },
+  "copy_e55422c604": {
+    "message": "המקור הזה חסום לאוטומציה"
+  },
+  "copy_74f10b929e": {
+    "message": "הגישה אושרה (מקור רגיש)"
+  },
+  "copy_8378642189": {
+    "message": "לנקות את כל נתוני הניתוח? אי אפשר לבטל את הפעולה הזו."
+  },
+  "copy_a58a92d42a": {
+    "message": "נתוני הניתוח נוקו"
+  },
+  "copy_53dd8a177f": {
+    "message": "נתוני הניתוח יוצאו"
+  },
+  "copy_f5db4312c2": {
+    "message": "נתוני סשן בפורמט JSON"
+  },
+  "copy_b0e3e5d7c3": {
+    "message": "ייצוא סשן בהזרמה דורש דפדפן שתומך ב\"שמירה בשם\""
+  },
+  "copy_0eecfd3ae0": {
+    "message": "ערוץ ההעברה לייצוא הסשן אינו זמין"
+  },
+  "copy_0969eab862": {
+    "message": "הסשן לא נמצא"
+  },
+  "copy_fe13bdd0d0": {
+    "message": "טעינת פרטי הסשן נכשלה"
+  },
+  "copy_3096433e6f": {
+    "message": "לא ניתן היה לטעון את אירועי הסשן"
+  },
+  "copy_952bb703c9": {
+    "message": "טעינת אירועי סשן נוספים נכשלה: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_ce10cc25bb": {
+    "message": "לא נבחר סשן"
+  },
+  "copy_d633c264e7": {
+    "message": "קובץ ה-JSON של הסשן הורד"
+  },
+  "copy_19404e5435": {
+    "message": "יש לנסות שוב את ייצוא היומן מלחצן ההורדה שלו בהיסטוריית הסשנים"
+  },
+  "copy_f431c1057b": {
+    "message": "הורדת יומני הסשן נכשלה"
+  },
+  "copy_ac475c80e9": {
+    "message": "למחוק את הסשן הזה? אי אפשר לבטל את הפעולה הזו."
+  },
+  "copy_5c9c6608b4": {
+    "message": "מחיקת הסשן נכשלה"
+  },
+  "copy_1a0b431718": {
+    "message": "למחוק את כל היסטוריית הסשנים? אי אפשר לבטל את הפעולה הזו."
+  },
+  "copy_40260f861d": {
+    "message": "כל הסשנים נוקו"
+  },
+  "copy_ed9e6fe6eb": {
+    "message": "ניקוי הסשנים נכשל"
+  },
+  "copy_14d37a14df": {
+    "message": "לא נרשמו יומנים לסשן הזה."
+  },
+  "copy_c892490bc5": {
+    "message": "דו״ח סשן אוטומציה של FSB"
+  },
+  "copy_76eb674a8c": {
+    "message": "יומן שיחה עם ה-AI"
+  },
+  "copy_5a60378692": {
+    "message": "קטגוריה | כמות | ממוצע (ms) | מינימום | מקסימום | סה״כ"
+  },
+  "copy_87968c8b4f": {
+    "message": "סיכום שימוש בטוקנים"
+  },
+  "copy_09ed6ac4d2": {
+    "message": "דו״ח הסשן יוצא"
+  },
+  "copy_cc1e1981fb": {
+    "message": "יש לנסות שוב את ייצוא היומן מלחצן \"ייצוא טקסט\" שלו בהיסטוריית הסשנים"
+  },
+  "copy_c183663b5c": {
+    "message": "ייצוא הסשן נכשל"
+  },
+  "copy_30784a43b1": {
+    "message": "שגיאה בביטול נעילת הכספת: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b621934f80": {
+    "message": "קודי ה-PIN אינם תואמים"
+  },
+  "copy_038efc029d": {
+    "message": "כספת פרטי ההתחברות נוצרה"
+  },
+  "copy_b27730b0ad": {
+    "message": "יצירת הכספת נכשלה"
+  },
+  "copy_be90a4301c": {
+    "message": "שגיאה ביצירת הכספת: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d8689df745": {
+    "message": "שגיאה בנעילת הכספת: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_025f3d105c": {
+    "message": "חובה להזין דומיין"
+  },
+  "copy_f0413d8913": {
+    "message": "חובה להזין שם משתמש או סיסמה"
+  },
+  "copy_9afaa0cd06": {
+    "message": "השמירה נכשלה: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_161d5eb702": {
+    "message": "שגיאה בשמירת פרטי ההתחברות: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_2be1559933": {
+    "message": "למחוק את פרטי ההתחברות השמורים עבור \"$DOMAIN$\"? אי אפשר לבטל את הפעולה הזו.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_742e696153": {
+    "message": "המחיקה נכשלה: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_f91e85ab50": {
+    "message": "שגיאה במחיקת פרטי ההתחברות: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6ddb0ed270": {
+    "message": "נעילת אמצעי התשלום בוטלה"
+  },
+  "copy_c75e2cc897": {
+    "message": "שגיאה בביטול נעילת אמצעי התשלום: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b69b2dc301": {
+    "message": "אמצעי התשלום ננעלו"
+  },
+  "copy_454a57b219": {
+    "message": "נעילת אמצעי התשלום נכשלה"
+  },
+  "copy_af2ea4b480": {
+    "message": "שגיאה בנעילת אמצעי התשלום: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_38c2cc72e3": {
+    "message": "יש להזין את קוד ה-PIN המספרי שלך"
+  },
+  "copy_97334b1737": {
+    "message": "עריכת אמצעי תשלום"
+  },
+  "copy_f8ab13ff2a": {
+    "message": "כל השדות הם שדות חובה, מלבד כינוי ושורת כתובת 2"
+  },
+  "copy_2389d7d2a2": {
+    "message": "מספר כרטיס לא תקין"
+  },
+  "copy_cc08ac8162": {
+    "message": "תוקף הכרטיס פג או שתאריך התוקף לא תקין"
+  },
+  "copy_0aed24cdfa": {
+    "message": "אמצעי התשלום עודכן"
+  },
+  "copy_8fb5f3db97": {
+    "message": "אמצעי התשלום נשמר"
+  },
+  "copy_58adb591be": {
+    "message": "שגיאה בשמירת אמצעי התשלום: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_f03b63954b": {
+    "message": "למחוק את אמצעי התשלום הזה? אי אפשר לבטל את הפעולה הזו."
+  },
+  "copy_62dd24dab7": {
+    "message": "אמצעי התשלום נמחק"
+  },
+  "copy_2a0de92af3": {
+    "message": "שגיאה במחיקת אמצעי התשלום: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_fb05645171": {
+    "message": "פורמט URL לא תקין"
+  },
+  "copy_cb4c956be2": {
+    "message": "למחוק את הזיכרון הזה?"
+  },
+  "copy_7402b5cdc1": {
+    "message": "טעינת נתוני הזיכרון נכשלה"
+  },
+  "copy_3d391897c3": {
+    "message": "הזיכרון לא נמצא"
+  },
+  "copy_0b0bdbabab": {
+    "message": "למחוק את כל הזיכרונות? אי אפשר לבטל את הפעולה הזו."
+  },
+  "copy_58589924e2": {
+    "message": "כל הזיכרונות נוקו"
+  },
+  "copy_e158cd5a5e": {
+    "message": "ניקוי הזיכרונות נכשל: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_23a711ebd2": {
+    "message": "אין מודלים שתואמים לחיפוש"
+  },
+  "copy_a5a9895b02": {
+    "message": "אין מודלים זמינים"
+  },
+  "copy_df9da4e214": {
+    "message": "מפתח API לא תקין"
+  },
+  "copy_e93db4ad9a": {
+    "message": "מפתח ה-API לא תקין עבור הספק הזה"
+  },
+  "copy_7b582d9989": {
+    "message": "אין מודלים תואמים זמינים ב-LM Studio"
+  },
+  "copy_5742edc9d8": {
+    "message": "הפעילו את LM Studio, טענו מודל צ'אט ורעננו את רשימת המודלים"
+  },
+  "copy_4b1527fd68": {
+    "message": "איתור המודלים ב-LM Studio אינו זמין"
+  },
+  "copy_bd94818b82": {
+    "message": "לא ניתן היה לטעון מודלים"
+  },
+  "copy_11c964536c": {
+    "message": "איתור המודלים אינו זמין"
+  },
+  "copy_c77feaa41e": {
+    "message": "לא ניתן היה להתחבר ל-LM Studio"
+  },
+  "copy_bdaaf4fde3": {
+    "message": "לא ניתן היה לטעון מודלים מהספק הזה"
+  },
+  "copy_6b3e293f22": {
+    "message": "לא ניתן היה לרענן את רשימת המודלים של הספק"
+  },
+  "copy_9aed9949c4": {
+    "message": "אין מודלי צ'אט תואמים שטעונים ב-LM Studio"
+  },
+  "copy_d068f8bbe0": {
+    "message": "אין מודלים זמינים"
+  },
+  "copy_ec819bcca6": {
+    "message": "הספק לא החזיר מודלי טקסט זמינים"
+  },
+  "copy_3329b92927": {
+    "message": "מודל ה-LM Studio השמור אינו זמין. בחרו מודל טעון ושמרו."
+  },
+  "copy_5cb6d3f4e6": {
+    "message": "הזמן שהוקצב לאיתור המודלים הסתיים. רעננו כדי לנסות שוב."
+  },
+  "copy_e21ca6d204": {
+    "message": "חיפוש ובחירה של מודל"
+  },
+  "copy_d6699494ff": {
+    "message": "הצגה או הסתרה של רשימת המודלים"
+  },
+  "copy_9606bfc49e": {
+    "message": "רענון רשימת המודלים"
+  },
+  "copy_881bf7079c": {
+    "message": "הזינו את מפתח ה-API של xAI"
+  },
+  "copy_1e9720ad1e": {
+    "message": "הזינו את מפתח ה-API של Gemini"
+  },
+  "copy_699e26dc48": {
+    "message": "הזינו את מפתח ה-API של OpenAI"
+  },
+  "copy_e73283ba69": {
+    "message": "הזינו את מפתח ה-API של Anthropic"
+  },
+  "copy_c545294348": {
+    "message": "הזינו את מפתח ה-API של OpenRouter"
+  },
+  "copy_8001f1687a": {
+    "message": "הזינו את מפתח ה-API המותאם אישית שלכם"
+  },
+  "copy_9a679edbd3": {
+    "message": "הקטנת המספר המרבי של איטרציות"
+  },
+  "copy_7ff25a6879": {
+    "message": "הגדלת המספר המרבי של איטרציות"
+  },
+  "copy_1da98f8734": {
+    "message": "הקטנת מגבלת הרכיבים"
+  },
+  "copy_396f15bbfe": {
+    "message": "הגדלת מגבלת הרכיבים"
+  },
+  "copy_8418bb6be8": {
+    "message": "הקטנת גודל המטמון של הרכיבים"
+  },
+  "copy_4d09f69eb1": {
+    "message": "הגדלת גודל המטמון של הרכיבים"
+  },
+  "copy_8afc6eb606": {
+    "message": "הקטנת מגבלת הסוכנים שפועלים במקביל"
+  },
+  "copy_484366fe68": {
+    "message": "הגדלת מגבלת הסוכנים שפועלים במקביל"
+  },
+  "copy_cffeed4c47": {
+    "message": "הקטנת מגבלת הטריגרים שפועלים במקביל"
+  },
+  "copy_3816b69dee": {
+    "message": "הגדלת מגבלת הטריגרים שפועלים במקביל"
+  },
+  "copy_2a1df07657": {
+    "message": "קיצור משך השמירה של ההפעלות החוזרות של MCP"
+  },
+  "copy_a346fdf291": {
+    "message": "ימי שמירה של ההפעלות החוזרות של MCP"
+  },
+  "copy_71c20adba6": {
+    "message": "הארכת משך השמירה של ההפעלות החוזרות של MCP"
+  },
+  "copy_f38984cf15": {
+    "message": "נתוני שימוש אנונימיים נשלחים. לחצו כדי להפסיק."
+  },
+  "copy_8c16fe2070": {
+    "message": "כשהאפשרות מופעלת, זיכרונות חדשים מנותחים אוטומטית על ידי AI לקבלת תובנות מעמיקות יותר"
+  },
+  "copy_0a221bc876": {
+    "message": "ייצוא הזיכרונות כ-JSON"
+  },
+  "copy_1152ae520b": {
+    "message": "מצב ההסכמה המוגדר כברירת מחדל לאתרים חדשים"
+  },
+  "copy_f5af3ff4e6": {
+    "message": "מצב הסכמה למקור"
+  },
+  "copy_8371bee1a3": {
+    "message": "חיפוש כרטיסים, מותגים או פרטי חיוב..."
+  },
+  "copy_18bf091ea7": {
+    "message": "השם שעל הכרטיס"
+  },
+  "copy_eb59dcee20": {
+    "message": "שם פרופיל החיוב"
+  },
+  "copy_e151fee074": {
+    "message": "דירה, משרד, יחידה"
+  },
+  "copy_7ec33c22aa": {
+    "message": "FSB - לוח הבקרה"
+  },
+  "copy_34c70e4722": {
+    "message": "FSB - הגדרה ראשונית"
+  },
+  "copy_1398385080": {
+    "message": "שלב 1 מתוך 5"
+  },
+  "copy_b51e205a4a": {
+    "message": "בחרו מודל צ'אט שטעון ב-LM Studio"
+  },
+  "copy_434171c580": {
+    "message": "LM Studio הגיב בהצלחה"
+  },
+  "copy_900b7aa263": {
+    "message": "הלוח לא הכיל מפתח API"
+  },
+  "copy_8d78737e31": {
+    "message": "הקריאה מהלוח נכשלה"
+  },
+  "copy_08aae6eb74": {
+    "message": "דולג בינתיים"
+  },
+  "lang_choose": {
+    "message": "שפה"
+  },
+  "lang_follow_browser": {
+    "message": "אוטומטי"
+  },
+  "lang_extensions_page": {
+    "message": "השם בדף chrome://extensions מוצג בשפת הדפדפן."
+  },
+  "lang_auto_hint": {
+    "message": "FSB פועל לפי רשימת השפות של Chrome. בחרו כאן שפה כדי לעקוף אותה."
+  },
+  "copy_9a19a25438": {
+    "message": "פעולות שהושלמו: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5bb3cc9bbc": {
+    "message": "פעולות שהושלמו: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_89858f87f6": {
+    "message": "נדרשת התחברות"
+  },
+  "copy_969ccbd3cf": {
+    "message": "אימייל"
+  },
+  "copy_657144f3f7": {
+    "message": "שם משתמש / אימייל"
+  },
+  "copy_fb625242db": {
+    "message": "האתר הזה"
+  },
+  "copy_3a4ba4367b": {
+    "message": "השמירה אינה זמינה בסשן הזה."
+  },
+  "copy_88712c434b": {
+    "message": "נדרשת התחברות"
+  },
+  "copy_9a15079bb0": {
+    "message": "הזינו את פרטי ההתחברות שלכם כדי להתחבר. הם יוצפנו ויישמרו לשימוש עתידי."
+  },
+  "copy_5c4fb64721": {
+    "message": "שמירה לשימוש עתידי"
+  },
+  "copy_bcc0bcc914": {
+    "message": "התחברות"
+  },
+  "copy_28d03596d2": {
+    "message": "דילוג"
+  },
+  "copy_71b27d1772": {
+    "message": "התשלום הזה"
+  },
+  "copy_3953987f92": {
+    "message": "זוהה דף תשלום"
+  },
+  "copy_0fa359b5b5": {
+    "message": "התשלומים מושבתים"
+  },
+  "copy_22a8f98173": {
+    "message": "הכספת נעולה"
+  },
+  "copy_869a552f3f": {
+    "message": "פתיחת התשלומים"
+  },
+  "copy_48845bff33": {
+    "message": "סגירה"
+  },
+  "copy_b764cdc0ea": {
+    "message": "לא ידוע"
+  },
+  "copy_23f19f7bd3": {
+    "message": "$BRAND$ המסתיים ב-$LAST$",
+    "placeholders": {
+      "brand": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_9a09841b76": {
+    "message": "תוקף $MONTH$/$YEAR$",
+    "placeholders": {
+      "month": {
+        "content": "$1"
+      },
+      "year": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_e73906185a": {
+    "message": "מילוי כרטיס שמור"
+  },
+  "copy_297f2fc07e": {
+    "message": "אין עדיין סשנים. הריצו אוטומציה כדי לראות כאן את ההיסטוריה שלכם."
+  },
+  "copy_1369c6877b": {
+    "message": "נסגר עקב חוסר פעילות"
+  },
+  "copy_a5fbb5c6ed": {
+    "message": "משימה לא ידועה"
+  },
+  "copy_a147891596": {
+    "message": "פעולות: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_loaded_model": {
+    "message": "מודל צ'אט טעון"
+  },
+  "entry_watching": {
+    "message": "במעקב: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_fired": {
+    "message": "הופעלו: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_check_visible": {
+    "message": "גלוי"
+  },
+  "entry_check_enabled": {
+    "message": "מופעל"
+  },
+  "entry_check_viewport": {
+    "message": "באזור התצוגה"
+  },
+  "entry_check_pointer": {
+    "message": "אירועי מצביע"
+  },
+  "entry_text_content": {
+    "message": "תוכן טקסט"
+  },
+  "panel_b2693770d3": {
+    "message": "בדיקת חיבור"
+  },
+  "panel_672f1efd8b": {
+    "message": "ספק:"
+  },
+  "panel_755c8b2a9f": {
+    "message": "סטטוס:"
+  },
+  "panel_c88a0b9074": {
+    "message": "הצלחה"
+  },
+  "panel_11a931060d": {
+    "message": "מודל:"
+  },
+  "panel_8f6bed11e7": {
+    "message": "זמן תגובה:"
+  },
+  "panel_5e1834d89d": {
+    "message": "$MS$ ms",
+    "placeholders": {
+      "ms": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6170629067": {
+    "message": "שגיאה:"
+  },
+  "panel_9ec41ffd77": {
+    "message": "הצגת יומנים"
+  },
+  "panel_9af63d68f9": {
+    "message": "הורדת יומנים"
+  },
+  "panel_1c01ad70fe": {
+    "message": "טעינת הסשנים נכשלה: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_aaa0442372": {
+    "message": "ייצוא כטקסט קריא"
+  },
+  "panel_52a0e8b87e": {
+    "message": "ייצוא טקסט"
+  },
+  "panel_2e80d6e9a5": {
+    "message": "הורדת יומני JSON"
+  },
+  "panel_49e0e6d56e": {
+    "message": "הורדת JSON"
+  },
+  "panel_7d9eb7acb1": {
+    "message": "סגירה"
+  },
+  "panel_cb9ac5c561": {
+    "message": "מזהה סשן"
+  },
+  "panel_ecbc89cd37": {
+    "message": "התחלה"
+  },
+  "panel_7cdc804e69": {
+    "message": "סיום"
+  },
+  "panel_4fc52a3c4c": {
+    "message": "משך"
+  },
+  "panel_ff8059dc67": {
+    "message": "פעולות"
+  },
+  "panel_4740b57371": {
+    "message": "איטרציות"
+  },
+  "panel_73912999fa": {
+    "message": "הקודם"
+  },
+  "panel_1ff57a29d7": {
+    "message": "הבא"
+  },
+  "panel_f03788e116": {
+    "message": "שלב $CURRENT$ מתוך $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_a75ab6920d": {
+    "message": "טוען נתוני הפעלה חוזרת..."
+  },
+  "panel_881c9fdb90": {
+    "message": "הצגת היומנים הגולמיים"
+  },
+  "panel_57df179c4f": {
+    "message": "הסתרת היומנים הגולמיים"
+  },
+  "panel_51cbb3bf88": {
+    "message": "אין נתוני הפעלה חוזרת זמינים לסשן הזה"
+  },
+  "panel_dfa4ae555e": {
+    "message": "יעד"
+  },
+  "panel_e68b36b17c": {
+    "message": "פרמטרים"
+  },
+  "panel_b1fa878a98": {
+    "message": "אבחון"
+  },
+  "panel_27c2ccd962": {
+    "message": "שגיאה לא ידועה"
+  },
+  "panel_407fab696b": {
+    "message": "הצעות:"
+  },
+  "panel_4de32d57f8": {
+    "message": "$COUNT$ האחרונים מתוך $TOTAL$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_23e0248aa9": {
+    "message": "סיכום:"
+  },
+  "panel_d6f290028c": {
+    "message": "שלבים שהצליחו: $DONE$/$TOTAL$",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ba5c173754": {
+    "message": "נכשלו: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_af3c60331d": {
+    "message": "אין שם משתמש"
+  },
+  "panel_6aeaa6a53d": {
+    "message": "הצגת הסיסמה"
+  },
+  "panel_464c4ffd01": {
+    "message": "עריכה"
+  },
+  "panel_e2d0a54968": {
+    "message": "מחיקה"
+  },
+  "panel_be3702e3f1": {
+    "message": "כרטיס"
+  },
+  "panel_cae7d57bc0": {
+    "message": "עצירה"
+  },
+  "panel_9046da16ae": {
+    "message": "דפים"
+  },
+  "panel_858451263b": {
+    "message": "טפסים"
+  },
+  "panel_0e35f6e974": {
+    "message": "בסיסי"
+  },
+  "panel_d9483244b6": {
+    "message": "הצגה או הסתרה של הפרטים"
+  },
+  "panel_cdf8d330f5": {
+    "message": "גישות: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_008de64db2": {
+    "message": "ביטחון $PERCENT$%",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_3aba541421": {
+    "message": "מחיקת הזיכרון"
+  },
+  "panel_aab6c5e605": {
+    "message": "לא נרשם דבר"
+  },
+  "panel_dc937b5989": {
+    "message": "אין"
+  },
+  "panel_060b7c4116": {
+    "message": "כתובת URL סופית"
+  },
+  "panel_e7dcad8673": {
+    "message": "שלבים שהושלמו"
+  },
+  "panel_7bd31a025d": {
+    "message": "כשלים"
+  },
+  "panel_f02a172a35": {
+    "message": "סלקטור"
+  },
+  "panel_217baacf82": {
+    "message": "דפוס אתר"
+  },
+  "panel_c910d474dc": {
+    "message": "כללי"
+  },
+  "panel_22e2dbcfc1": {
+    "message": "העדפת משתמש"
+  },
+  "panel_3db65f8c2a": {
+    "message": "ניווט"
+  },
+  "panel_97100721e2": {
+    "message": "פרטי הסלקטור"
+  },
+  "panel_53e6cf4452": {
+    "message": "מועד האימות"
+  },
+  "panel_292c06f004": {
+    "message": "קטגוריה"
+  },
+  "panel_7baf29fa69": {
+    "message": "לא נרשמו שלבים"
+  },
+  "panel_5b341c960f": {
+    "message": "כתובת URL של היעד"
+  },
+  "panel_4ccf1d74a7": {
+    "message": "סה״כ הרצות"
+  },
+  "panel_1de3df70dd": {
+    "message": "שלבים"
+  },
+  "panel_01b7cdd40d": {
+    "message": "סלקטורים בשימוש"
+  },
+  "panel_e70d8eb905": {
+    "message": "ניתוח"
+  },
+  "panel_0a30a815d6": {
+    "message": "דף"
+  },
+  "entry_phase_analyzing": {
+    "message": "מנתח"
+  },
+  "entry_phase_acting": {
+    "message": "פועל"
+  },
+  "entry_phase_recovering": {
+    "message": "מתאושש"
+  },
+  "entry_phase_writing": {
+    "message": "כותב"
+  },
+  "entry_phase_switching": {
+    "message": "מחליף כרטיסיות"
+  },
+  "entry_phase_calling": {
+    "message": "קורא ל-API"
+  },
+  "entry_phase_watching": {
+    "message": "עוקב אחר טריגר"
+  },
+  "entry_phase_complete": {
+    "message": "הושלם"
+  },
+  "entry_phase_partial": {
+    "message": "חלקי"
+  },
+  "entry_phase_waiting": {
+    "message": "ממתין"
+  },
+  "entry_phase_searching": {
+    "message": "מחפש"
+  },
+  "entry_phase_formatting": {
+    "message": "מעצב"
+  },
+  "entry_phase_formatted": {
+    "message": "עוצב"
+  },
+  "entry_detail_error": {
+    "message": "המשימה הסתיימה בשגיאה"
+  },
+  "entry_detail_stopped": {
+    "message": "המשימה נעצרה"
+  },
+  "entry_detail_reviewing": {
+    "message": "בודק את מצב הדף"
+  },
+  "entry_detail_planning": {
+    "message": "מתכנן את השלב הבא"
+  },
+  "entry_detail_planning_browser": {
+    "message": "מתכנן את השלב הבא בדפדפן"
+  },
+  "entry_detail_acting": {
+    "message": "מבצע פעולה בדפדפן"
+  },
+  "entry_detail_recovering": {
+    "message": "מתאושש מהפרעה"
+  },
+  "entry_detail_updating": {
+    "message": "מעדכן את הדף"
+  },
+  "entry_detail_switching": {
+    "message": "עובר לכרטיסייה אחרת"
+  },
+  "entry_detail_watching": {
+    "message": "עוקב אחר שינויים ב-DOM"
+  },
+  "entry_detail_ready": {
+    "message": "מוכן להתחיל"
+  },
+  "entry_detail_calling_model": {
+    "message": "פונה למודל"
+  },
+  "entry_detail_dispatching": {
+    "message": "מפעיל כלי"
+  },
+  "entry_detail_scheduling": {
+    "message": "מתזמן את השלב הבא"
+  },
+  "copy_26de247a57": {
+    "message": "עוצר את האוטומציה…"
+  },
+  "copy_5143a201f5": {
+    "message": "אירעה שגיאה"
+  },
+  "copy_71fea45d26": {
+    "message": "המשימה הושלמה"
+  },
+  "copy_3d3a79831e": {
+    "message": "המשימה הושלמה"
+  },
+  "copy_b1482165c8": {
+    "message": "האוטומציה נעצרה"
+  },
+  "copy_f88249eba2": {
+    "message": "שגיאה בהפעלה החוזרת"
+  },
+  "copy_890ab358a5": {
+    "message": "פרטים טכניים"
+  },
+  "copy_d6786d701f": {
+    "message": "שלב $NUMBER$ הושלם",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_1f78c9a474": {
+    "message": "בהפעלה חוזרת..."
+  },
+  "copy_b93900bded": {
+    "message": "עובד..."
+  },
+  "copy_84a657bcf3": {
+    "message": "מנסה שוב..."
+  },
+  "copy_5044c249a6": {
+    "message": "שגיאה: $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_8e136c1237": {
+    "message": "נדרש מודל"
+  },
+  "copy_cdfea2ae82": {
+    "message": "נדרשים מודלים"
+  },
+  "copy_42aa4e7bc5": {
+    "message": "החיבור נכשל"
+  },
+  "copy_ddb621f87c": {
+    "message": "שגיאת חיבור"
+  },
+  "copy_58726e5dd9": {
+    "message": "הבדיקה נכשלה"
+  },
+  "copy_6fb7a46510": {
+    "message": "השינויים בוטלו"
+  },
+  "copy_0cd1f5ed36": {
+    "message": "היומנים נוקו"
+  },
+  "copy_3c0cf36859": {
+    "message": "הסשן נמחק"
+  },
+  "copy_47d615a399": {
+    "message": "נעילת הכספת בוטלה"
+  },
+  "copy_f76f82ec1f": {
+    "message": "קוד PIN שגוי"
+  },
+  "copy_f0341f8dbc": {
+    "message": "פרטי ההתחברות נשמרו"
+  },
+  "copy_c3f91ad26c": {
+    "message": "פרטי ההתחברות עודכנו"
+  },
+  "copy_76287e726f": {
+    "message": "פרטי ההתחברות נמחקו"
+  },
+  "copy_3a6a2dbef5": {
+    "message": "הגישה אושרה"
+  },
+  "copy_1d01fc5159": {
+    "message": "הבקשה נדחתה"
+  },
+  "copy_1b372d29f6": {
+    "message": "הזיכרון נמחק"
+  },
+  "copy_705ac60c9e": {
+    "message": "הזיכרונות יוצאו"
+  },
+  "copy_994f468aae": {
+    "message": "בחירת ספק אחר"
+  },
+  "copy_765876fb76": {
+    "message": "לאפשר ל-$NAME$ לשלוט בדפדפן הזה?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_ae0c803d28": {
+    "message": "$NAME$ יוכל להפעיל את כלי הדפדפן של FSB במשימה הזו.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6e6a3e06fc": {
+    "message": "$NAME$ לא יכול להריץ משימות דפדפן",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d48cf39ab9": {
+    "message": "$NAME$ לא יכול להתחיל את המשימה הזו",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_838ef605c4": {
+    "message": "לא ניתן היה לאמת את מצב ההתחברות של $NAME$. השתמשו ב\"בדיקת חיבור\" בקטע \"הגדרות API\" ונסו שוב.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_fdfc35d2bb": {
+    "message": "$NAME$ לא עבר את בדיקות ההתחלה הסופיות של FSB להרצה מואצלת בדפדפן. ייתכן ש\"בדיקת חיבור\" עדיין תצליח, כי היא לא מתחילה הרצה מואצלת. אפשר לשלוח את ההודעה שוב או לבדוק את הגדרת הספק.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_01c144a3f7": {
+    "message": "$NAME$ לא הצליח להתחיל הרצה מואצלת בדפדפן כי $REASON$ ($CODE$). ייתכן ש\"בדיקת חיבור\" עדיין תצליח, כי היא לא מתחילה הרצה מואצלת. אפשר לשלוח את ההודעה שוב או לבדוק את הגדרת הספק.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      },
+      "code": {
+        "content": "$3"
+      }
+    }
+  },
+  "copy_943864cd7f": {
+    "message": "$NAME$ לא הצליח להשהות את ההרצה לטובת שליטה אנושית.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5fdcceef8a": {
+    "message": "הספק שנבחר"
+  },
+  "copy_d3a5554e33": {
+    "message": "$NAME$ דיווח על שגיאה לפני השלמת המשימה. הפלט הגולמי של הספק לא נשמר. נסו לשלוח שוב את אותה הודעה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_a6d2f8de32": {
+    "message": "$NAME$ נעצר לפני שהמשימה הושלמה. נסו לשלוח שוב את אותה הודעה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0b5a71f512": {
+    "message": "$NAME$ דיווח על שגיאה לפני השלמת המשימה. הפלט הגולמי של הספק לא נשמר.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5c07e2e840": {
+    "message": "$NAME$ חרג ממגבלת הזמן של המשימה הזו.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_40bf459a21": {
+    "message": "$NAME$ הפסיק לשלוח עדכונים, ולכן FSB סיים את ההרצה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5e1a9ee287": {
+    "message": "לא ניתן להתחבר אל $NAME$. הפעילו את שירות FSB המקומי ונסו לשלוח את ההודעה שוב.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c346b6861e": {
+    "message": "$NAME$ לא יכול להריץ משימות דפדפן. בחרו ספק סוכן נתמך בהגדרות.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_871ae6eaaf": {
+    "message": "$NAME$ נעצר לפני שהמשימה הושלמה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_750a4ad2a8": {
+    "message": "הסוכן"
+  },
+  "copy_4341282a29": {
+    "message": "הספק הפסיק להיות זמין"
+  },
+  "copy_b4616517a1": {
+    "message": "לא ניתן היה להפעיל את תהליך הסוכן"
+  },
+  "copy_ff5ac3b107": {
+    "message": "לא ניתן היה לאמת את תהליך הסוכן"
+  },
+  "copy_3025330480": {
+    "message": "הסוכן השתמש בפרוטוקול לא צפוי"
+  },
+  "copy_d93f623f9d": {
+    "message": "החיבור לשירות הסוכן המקומי אבד"
+  },
+  "copy_32995a6f7d": {
+    "message": "שירות הסוכן המקומי כבה"
+  },
+  "copy_2c6fa99ffc": {
+    "message": "תהליך סוכן קודם לא נסגר"
+  },
+  "copy_66be2e3182": {
+    "message": "הרצת סוכן קודמת לא נוקתה"
+  },
+  "copy_2403d17dd7": {
+    "message": "ההתחלה בוטלה"
+  },
+  "panel_c54a41f6d6": {
+    "message": "טוקני קלט"
+  },
+  "panel_a0a1074faa": {
+    "message": "טוקני פלט"
+  },
+  "panel_88cc87e3a4": {
+    "message": "טוקנים: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_70dc20bbb2": {
+    "message": "הסוכן נעצר, כרטיסיות ששוחררו: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4b8cbffa31": {
+    "message": "הסוכן נעצר, כרטיסיות ששוחררו: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_2b4b8c0560": {
+    "message": "$NAME$ לא הצליח להתחיל את המשימה הזו. השאירו את ההודעה ונסו שוב.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_62c33d7a6c": {
+    "message": "בדיקת התאימות נכשלה: לא ניתן היה לאמת את ההתקנה, הגרסה, הבידוד, ACP או OAuth השמור במטמון."
+  },
+  "copy_9fabe26076": {
+    "message": "ב-$DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cce75d8bcd": {
+    "message": "$NAME$ כבר לא זמין לטייס האוטומטי. בחרו ספק אחר ושמרו אותו לפני התחלת משימה חדשה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0126b6243e": {
+    "message": "החיבור ל-$NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_7b94920f6d": {
+    "message": "FSB משתמש בהתחברות המקומית הקיימת של $NAME$. \"בדיקת חיבור\" שולחת בקשת אימות קטנה אחת, ללא כלים.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14deccb47b": {
+    "message": "$ACTIVE$ מתוך $CAP$ פעילים",
+    "placeholders": {
+      "active": {
+        "content": "$1"
+      },
+      "cap": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_grok_verified": {
+    "message": "מאומת"
+  },
+  "copy_grok_verified_detail": {
+    "message": "FSB אימת שה-CLI הזה תומך בפרוטוקול וביכולות הבידוד הנדרשים."
+  },
+  "copy_grok_unverified": {
+    "message": "רעננו את הסטטוס כדי לאמת את ה-CLI הזה לפני התחלת משימה."
+  },
+  "copy_grok_capability_missing": {
+    "message": "ה-CLI הזה לא מספק את היכולות ש-FSB דורש."
+  },
+  "copy_grok_isolation_unavailable": {
+    "message": "FSB לא הצליח לאמת שה-CLI הזה מבודד מהגדרות ומכלים חיצוניים."
+  },
+  "copy_grok_sandbox_unavailable": {
+    "message": "Grok לא הצליח להחיל את ארגז החול המחמיר הנדרש. בדקו את הגדרת שקע ה-Docker המקומי ורעננו את הסטטוס."
+  },
+  "copy_grok_protocol_drift": {
+    "message": "ה-CLI הזה החזיר תגובת פרוטוקול לא תואמת."
+  },
+  "copy_grok_binary_changed": {
+    "message": "ה-CLI השתנה במהלך האימות. רעננו את הסטטוס כדי לאמת את קובץ ההפעלה המעודכן."
+  },
+  "copy_grok_task_sandbox": {
+    "message": "לא ניתן היה להפעיל את ארגז החול הנדרש"
+  },
+  "copy_grok_task_capability": {
+    "message": "ל-CLI חסרה יכולת נדרשת"
+  },
+  "copy_grok_task_isolation": {
+    "message": "לא ניתן היה לאמת את תצורת הסוכן הפרטית"
+  },
+  "copy_grok_task_binary": {
+    "message": "ה-CLI השתנה בזמן שנבדק"
+  },
+  "panel_0303e18246": {
+    "message": "לא מחובר"
+  },
+  "panel_5ee01ca9e6": {
+    "message": "ההתחברות נכשלה"
+  },
+  "panel_2de1d14a0b": {
+    "message": "ההתחברות בוטלה"
+  },
+  "panel_6f5bbfed56": {
+    "message": "$NAME$ לא מותקן או לא נמצא ב-PATH.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_86dc0fd216": {
+    "message": "יש לעדכן את $NAME$ לגרסה נתמכת.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_36ba29572c": {
+    "message": "$NAME$ נמצא בגרסה נתמכת, אבל לא ניתן היה לאמת את פרופיל הבידוד או הפרוטוקול שלו.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d3ed6a15f2": {
+    "message": "$NAME$ לא הצליח להפעיל את ארגז החול המחמיר הנדרש. פתרו את הבעיה בסביבת ארגז החול המקומית ונסו שוב.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_766cce4889": {
+    "message": "ל-$NAME$ חסרה יכולת ש-FSB דורש.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_7ae4eb6279": {
+    "message": "היכולות של $NAME$ עדיין לא אומתו. רעננו את סטטוס הספק ובדקו שרכיב העזר המקומי מעודכן.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b3e0c7aece": {
+    "message": "לא ניתן היה לאמת את התצורה הפרטית של $NAME$.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_fbbe98fc39": {
+    "message": "$NAME$ החזיר תגובת פרוטוקול לא תואמת.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d126638cde": {
+    "message": "$NAME$ השתנה בזמן שנבדק. נסו שוב.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_53f086de2f": {
+    "message": "התחברו ל-$NAME$ באופן מקומי ונסו שוב.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a43f3c4388": {
+    "message": "חברו את SuperGrok לפרופיל Grok Build הפרטי של FSB ונסו שוב."
+  },
+  "panel_5ed48f0f17": {
+    "message": "$NAME$ לא הגיב תוך 60 שניות.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c3fa2db456": {
+    "message": "בדיקת החיבור ל-$NAME$ בוטלה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_621f130e52": {
+    "message": "$NAME$ החזיר תגובה לא תקינה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cfaf21eb87": {
+    "message": "$NAME$ ניסה להשתמש בכלים במהלך האימות.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e6821e184d": {
+    "message": "$NAME$ לא הצליח להשלים את בקשת האימות.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2864938790": {
+    "message": "הניקוי שאחרי האימות של $NAME$ לא הסתיים בבטחה.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_481e3360a0": {
+    "message": "התקינו את רכיב העזר המקומי של FSB ונסו שוב: $COMMAND$",
+    "placeholders": {
+      "command": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_614bccf590": {
+    "message": "רכיב העזר המקומי של FSB מצומד לתוסף אחר. אפסו את הצימוד באמצעות: $COMMAND$. אחר כך נסו שוב, כדי ש-FSB יוכל לצמד את התוסף הזה באופן אוטומטי.",
+    "placeholders": {
+      "command": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c79e5bdc3e": {
+    "message": "שירות FSB המקומי לא פרסם סשן שמיש. הפעילו אותו מחדש ונסו שוב."
+  },
+  "panel_bdb665fec7": {
+    "message": "לא ניתן היה להתחבר לשירות הסוכן המקומי של FSB. נסו שוב."
+  },
+  "panel_d4e7a8bb52": {
+    "message": "התקינו את רכיב העזר המקומי של FSB עבור הדפדפן והתוסף האלה ונסו שוב."
+  },
+  "panel_262861193c": {
+    "message": "בחרו ספק סוכן נתמך."
+  },
+  "panel_00896ee08f": {
+    "message": "עריכת פרטי התחברות"
+  },
+  "panel_1bffbc03dc": {
+    "message": "ממתינות: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0f5320398c": {
+    "message": "מחיקת הכספת הישנה"
+  },
+  "panel_ed17465290": {
+    "message": "הכספת הישנה נמחקה"
+  },
+  "panel_f44f4aefa8": {
+    "message": "מעביר..."
+  },
+  "entry_vault_signing_typed": {
+    "message": "מתחבר"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "הוקלד על ידך · לא נשלח ל-$CLIENT$",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "הוקלד על ידך · לא נשלח לסוכן שלך"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "מולא · לא נשמר"
+  },
+  "entry_vault_cancelled": {
+    "message": "בוטל · שום דבר לא מולא"
+  },
+  "entry_vault_page_changed": {
+    "message": "הדף השתנה · שום דבר לא מולא"
+  },
+  "entry_vault_several": {
+    "message": "$COUNT$ פרטי התחברות תואמים · $CLIENT$ ישאל אותך",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "$COUNT$ פרטי התחברות תואמים · הסוכן שלך ישאל אותך",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "שם משתמש"
+  },
+  "entry_vault_chip_password": {
+    "message": "סיסמה"
+  },
+  "entry_vault_chip_code": {
+    "message": "קוד"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "התחברות"
+  },
+  "entry_vault_sheet_user": {
+    "message": "אימייל או שם משתמש"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "הסתרת הסיסמה"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "מושהה"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· לחצו כדי להמשיך להקליד"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "מוסתר חלקית על ידי הדף"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "הקלידו כאן במקום זאת"
+  },
+  "entry_vault_entering_code": {
+    "message": "מזין את הקוד"
+  },
+  "entry_vault_one_time_code": {
+    "message": "קוד חד-פעמי"
+  },
+  "entry_vault_not_https": {
+    "message": "לא מולא · הדף אינו https"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "לא מולא · כרטיסים דורשים https"
+  },
+  "entry_vault_filling_card": {
+    "message": "ממלא את פרטי הכרטיס"
+  },
+  "entry_vault_card_filled": {
+    "message": "הכרטיס מולא · בדקו ושלמו"
+  },
+  "entry_vault_chip_number": {
+    "message": "מספר"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "תוקף"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "קוד CVC"
+  },
+  "entry_vault_chip_name": {
+    "message": "שם"
+  },
+  "copy_e86c3bc142": {
+    "message": "איזה חשבון?"
+  },
+  "copy_02451a3272": {
+    "message": "התחברות בתור $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "maya-reyes"
+      }
+    }
+  },
+  "copy_83644bf92d": {
+    "message": "הקלדה ידנית"
+  },
+  "copy_bfd402b2f6": {
+    "message": "התחברות"
+  },
+  "copy_2a347f1933": {
+    "message": "אימייל או שם משתמש"
+  },
+  "copy_edfed2d184": {
+    "message": "בוצעה התחברות ל-$DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "copy_22b3467c1b": {
+    "message": "לא נשמר"
+  },
+  "copy_8a56b97150": {
+    "message": "בוצע דילוג על ההתחברות"
+  },
+  "copy_7e0ea9bb72": {
+    "message": "FSB ממשיך בלעדיה."
+  },
+  "copy_735479c991": {
+    "message": "הכרטיס מולא ב-$DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "shop.example.com"
+      }
+    }
+  },
+  "copy_adffcba678": {
+    "message": "$CARD$ · $LAST4$. בדקו ושלמו.",
+    "placeholders": {
+      "card": {
+        "content": "$1",
+        "example": "Everyday Visa"
+      },
+      "last4": {
+        "content": "$2",
+        "example": "4242"
+      }
+    }
+  },
+  "copy_007b25d9d1": {
+    "message": "מילוי הכרטיס נדחה"
+  },
+  "copy_db8bc38f4b": {
+    "message": "הזמן למילוי הכרטיס תם"
+  },
+  "copy_58723d2bab": {
+    "message": "למלא את הכרטיס שלך?"
+  },
+  "copy_a2d285b352": {
+    "message": "דחייה"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "מילוי הכרטיס"
+  },
+  "copy_2a48c44dfa": {
+    "message": "לא מולא ב-$DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "portal.example"
+      }
+    }
+  },
+  "copy_6490e5d9ad": {
+    "message": "הדף אינו https."
+  },
+  "copy_5decaf89b7": {
+    "message": "הדף השתנה, שום דבר לא מולא"
+  },
+  "copy_b41f042ed0": {
+    "message": "הכרטיסייה עברה לאתר אחר."
+  },
+  "copy_5cbafe67aa": {
+    "message": "פתיחת הגדרות הכספת"
+  },
+  "copy_270e420dd3": {
+    "message": "הדף הזה"
+  },
+  "panel_5d55c415e3": {
+    "message": "כספת"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "גישה"
+  },
+  "panel_07ce99bab0": {
+    "message": "כללי התחברות"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "רק באתרים השמורים בפרטי ההתחברות."
+  },
+  "panel_374082363f": {
+    "message": "אף פעם לא מ-https ל-http."
+  },
+  "panel_059151ea45": {
+    "message": "מילוי כרטיסים"
+  },
+  "panel_33e5a068d8": {
+    "message": "בדפי https בלבד."
+  },
+  "panel_e8cb2edbc4": {
+    "message": "מה הסוכנים רואים"
+  },
+  "panel_107fa062ba": {
+    "message": "דרך MCP ובטייס אוטומטי"
+  },
+  "panel_ed87d52230": {
+    "message": "אף פעם לא סיסמה, קוד או מספר כרטיס."
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "פריטים"
+  },
+  "panel_543eb6e59b": {
+    "message": "פרטי התחברות"
+  },
+  "panel_a52fcbbc33": {
+    "message": "כרטיסים"
+  },
+  "panel_3304ef1777": {
+    "message": "חיפוש בכותרות, בשמות משתמש ובאתרים"
+  },
+  "panel_a424e33d90": {
+    "message": "נעולה"
+  },
+  "panel_14493f5f54": {
+    "message": "נעולה"
+  },
+  "panel_ed4e942124": {
+    "message": "בכל מקום באתר"
+  },
+  "panel_b20197643c": {
+    "message": "דומיין מדויק"
+  },
+  "panel_8b8c047cc1": {
+    "message": "$COUNT$ לאתר הזה",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "קוד חד-פעמי"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "אין מה להגדיר · השמירה הראשונה תבקש קוד PIN"
+  },
+  "panel_32eeaf8b37": {
+    "message": "הכספת הישנה שלך ב-FSB ממתינה"
+  },
+  "panel_498e96639e": {
+    "message": "יותר מדי ניסיונות · יש להמתין $SECONDS$ שניות",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB לא יכול לפתוח את הכספת במכשיר הזה."
+  },
+  "panel_94b768af74": {
+    "message": "לא הוגדרה"
+  },
+  "panel_531c7b28ab": {
+    "message": "פתוחה"
+  },
+  "panel_e159b06187": {
+    "message": "מושהית"
+  },
+  "panel_ca18449697": {
+    "message": "לא זמינה"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB שחזר את עותק הכספת שלך שנשמר ב-$DATE$. שינויים שבוצעו אחריו אבדו.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "קוד ה-PIN שלך כולל 4 ספרות, וקל לנחש אותו. בחרו קוד ארוך יותר."
+  },
+  "panel_1d2aacfa5f": {
+    "message": "קוד ה-PIN שלך הגיע מהכספת הישנה שלך ב-FSB, שייתכן שהשאירה עותקים במכשיר הזה. בחרו קוד חדש."
+  },
+  "panel_cd53d565b0": {
+    "message": "גיבוי אחרון: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "אין עדיין גיבוי"
+  },
+  "panel_3bbc12a71a": {
+    "message": "עדיין לא ניתן היה להעביר את הכספת הישנה שלך ב-FSB. שום דבר לא אבד; נסו שוב."
+  },
+  "panel_ad97d73457": {
+    "message": "הכספת הישנה שלך ב-FSB פגומה, ולכן FSB לא יכול לקרוא אותה."
+  },
+  "panel_8f75f321f9": {
+    "message": "הזינו את ביטוי הסיסמה של הכספת הישנה שלך ב-FSB"
+  },
+  "panel_77000c6cee": {
+    "message": "העברה"
+  },
+  "panel_313d6ef989": {
+    "message": "מוסתר מהסוכנים"
+  },
+  "panel_a60a56c584": {
+    "message": "הסתרת הסיסמה"
+  },
+  "panel_7205b68eb3": {
+    "message": "הצגת מספר הכרטיס"
+  },
+  "panel_0e100ea6b0": {
+    "message": "הוספת פרטי התחברות"
+  },
+  "panel_f10daaf20d": {
+    "message": "עריכת פרטי התחברות"
+  },
+  "panel_769c53b24e": {
+    "message": "הוספת כרטיס"
+  },
+  "panel_42eb1e3f72": {
+    "message": "עריכת כרטיס"
+  },
+  "panel_adb2b9d886": {
+    "message": "הזינו אתר, למשל example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "הזינו סיסמה"
+  },
+  "panel_c1ac3029f1": {
+    "message": "מפתח הקוד החד-פעמי הזה אינו תקין"
+  },
+  "panel_66d2ed1b21": {
+    "message": "הזינו את מספר הכרטיס, תאריך התפוגה ושם בעל הכרטיס"
+  },
+  "panel_f39a3cebfb": {
+    "message": "קוד האבטחה חייב לכלול 3 או 4 ספרות"
+  },
+  "panel_080a86a52e": {
+    "message": "המספר השמור מסתיים ב-$LAST4$. השאירו ריק כדי לשמור עליו.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "השאירו ריק כדי לשמור על הקוד השמור"
+  },
+  "panel_d8282aa98e": {
+    "message": "בחירת קוד PIN"
+  },
+  "panel_77374b2eb7": {
+    "message": "שינוי קוד PIN"
+  },
+  "panel_e40a6ea62b": {
+    "message": "הזינו את קוד ה-PIN שלך כדי להציג אותו"
+  },
+  "panel_61182a643d": {
+    "message": "קוד PIN נוכחי"
+  },
+  "panel_6d8849e882": {
+    "message": "קוד PIN חדש"
+  },
+  "panel_c8c4425356": {
+    "message": "יצירת כספת"
+  },
+  "panel_0df6f1cad3": {
+    "message": "הצגה"
+  },
+  "panel_f743ac476d": {
+    "message": "הזינו את כל $COUNT$ הספרות",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "הכספת נוצרה"
+  },
+  "panel_c63001c5ce": {
+    "message": "קוד ה-PIN שונה"
+  },
+  "panel_50cabe301d": {
+    "message": "לאפס את הכספת שלך?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB לא יכול לשחזר קוד PIN שנשכח. האיפוס מוחק את כל פרטי ההתחברות, הכרטיסים והקודים החד-פעמיים בכספת הזו. אם ייצאתם קובץ .kdbx, אפשר לייבא אותו לאחר מכן."
+  },
+  "panel_dbdcc3015e": {
+    "message": "מחיקת הכול ואיפוס"
+  },
+  "panel_15a93d44a5": {
+    "message": "הכספת אופסה"
+  },
+  "panel_9fd7de7619": {
+    "message": "מחיקת הכספת"
+  },
+  "panel_fb68f37005": {
+    "message": "הכספת נמחקה"
+  },
+  "panel_dde7984006": {
+    "message": "הפריט הזה השתנה מאז שפתחתם אותו. פתחו אותו שוב."
+  },
+  "panel_1084c1b61e": {
+    "message": "הפריט הזה כבר לא נמצא בכספת שלך."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB לא הצליח לשמור את זה. שום דבר לא השתנה."
+  },
+  "panel_c00deb9a12": {
+    "message": "משהו השתבש. שום דבר לא השתנה."
+  },
+  "panel_fcf22d31ea": {
+    "message": "פרטי התחברות, קודים חד-פעמיים וכרטיסים ש-FSB יכול למלא בשבילך. מוצפנים במכשיר הזה, בפורמט KeePass."
+  },
+  "panel_67904face6": {
+    "message": "ההתחברות האוטומטית פועלת. FSB מתחבר באמצעות פרטי ההתחברות שנשמרו."
+  },
+  "panel_163648dbb2": {
+    "message": "הכרטיסים השמורים מופעלים. FSB שואל אותך לפני כל מילוי."
+  },
+  "panel_1d490739ac": {
+    "message": "הכספת של FSB"
+  },
+  "panel_5ad3dbd124": {
+    "message": "הבנתי"
+  },
+  "panel_9c7eb27959": {
+    "message": "שכחתם את קוד ה-PIN?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB מבקש שוב את קוד ה-PIN שלך אחרי סגירת הדפדפן, עדכון של FSB או לחיצה על \"נעילה\"."
+  },
+  "panel_f0f335620f": {
+    "message": "שמירת גיבוי עכשיו"
+  },
+  "panel_652f756737": {
+    "message": "FSB לא יכול לשחזר קוד PIN שנשכח. ייצאו את הכספת שלך לקובץ .kdbx ושמרו אותו במקום בטוח."
+  },
+  "panel_db44b8db4f": {
+    "message": "נעילה"
+  },
+  "panel_583a21df96": {
+    "message": "נעילה כשאין שימוש"
+  },
+  "panel_6300ef800b": {
+    "message": "אף פעם"
+  },
+  "panel_2584b3eb33": {
+    "message": "אחרי 5 דקות"
+  },
+  "panel_a93357ee35": {
+    "message": "אחרי 15 דקות"
+  },
+  "panel_57cc7b5eba": {
+    "message": "אחרי שעה"
+  },
+  "panel_114660e41e": {
+    "message": "אחרי 4 שעות"
+  },
+  "panel_fb51785b98": {
+    "message": "איפוס הכספת"
+  },
+  "panel_8ad381a6d1": {
+    "message": "העברת הכספת הישנה שלך ב-FSB"
+  },
+  "panel_f3e9d9876a": {
+    "message": "שימוש בקוד ה-PIN מהכספת הישנה שלך ב-FSB"
+  },
+  "panel_5162da150a": {
+    "message": "איך FSB משתמש בכספת"
+  },
+  "panel_6341c63d34": {
+    "message": "מהאתר השמור עם פרטי ההתחברות"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB שואל אותך קודם"
+  },
+  "panel_8c80cec19a": {
+    "message": "בדף או בחלונית הצדדית, עם שם הכרטיס והחנות."
+  },
+  "panel_b7f21c81e8": {
+    "message": "כותרות, שמות משתמש, אתרים; מותג הכרטיס, ארבע הספרות האחרונות, השם ותאריך התפוגה."
+  },
+  "panel_c02f91d9d2": {
+    "message": "אין עדיין כרטיסים שמורים. הוסיפו כרטיס כאן כדי ש-FSB יוכל להציע אותו בשלב התשלום."
+  },
+  "panel_61ddfc9809": {
+    "message": "אין תוצאות שתואמות לחיפוש"
+  },
+  "panel_8280fbd6bc": {
+    "message": "כותרת (אופציונלי)"
+  },
+  "panel_f6bb20e950": {
+    "message": "השאירו ריק כדי לשמור על הסיסמה השמורה"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "מפתח קוד חד-פעמי (אופציונלי)"
+  },
+  "panel_a0843de8df": {
+    "message": "מפתח ההגדרה או קישור ה-otpauth:// שאתר מציג כשמפעילים התחברות עם אימות דו-שלבי."
+  },
+  "panel_f93af325a4": {
+    "message": "השאירו ריק כדי לשמור על המפתח השמור"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "הסרת מפתח הקוד החד-פעמי השמור"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "קוד אבטחה (אופציונלי)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "קוד ה-PIN שלך נועל את הכספת הזו. FSB מבקש אותו פעם אחת בכל פתיחה של הדפדפן."
+  },
+  "panel_6956733824": {
+    "message": "8 ספרות"
+  },
+  "panel_99948a9441": {
+    "message": "FSB לא יכול לשחזר קוד PIN שנשכח. אם צריך גיבוי, שמרו קובץ ייצוא."
+  },
+  "panel_c32b7aeab4": {
+    "message": "פרטי התחברות שהועברו: $LOGINS$, כרטיסים: $CARDS$. הכספת הישנה נמחקה.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "פריטים שהועברו: $MOVED$. פריטים שלא ניתן היה לקרוא נשארים בכספת הישנה: $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "קוד PIN שגוי · ניסיונות שנותרו: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "ביטוי סיסמה שגוי · ניסיונות שנותרו: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "למחוק את הכספת שלך? רשומות שיימחקו מהדפדפן הזה: $COUNT$. כדי לשמור אותן, ייצאו קודם קובץ .kdbx.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "פתיחה"
+  },
+  "panel_ae5c1e556e": {
+    "message": "פותח את מסד הנתונים..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "מייבא..."
+  },
+  "panel_639e45361b": {
+    "message": "מייצא..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "פרטי התחברות: $LOGINS$. כרטיסים: $CARDS$. קודים חד-פעמיים: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "רשומות אחרות, כמו הערות: $COUNT$. FSB שומר אותן ולעולם לא ממלא אותן.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "כבר בכספת שלך: $COUNT$. FSB שומר את העותק החדש יותר של כל רשומה, ואת הישן יותר בהיסטוריה שלה.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "בלי אתר: $COUNT$. FSB ממלא אותן אחרי הוספת אתר.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "מוסתרות מתוספי דפדפן ב-KeePassXC: $COUNT$. FSB לעולם לא מציג אותן ברשימה ולא ממלא אותן.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "בסל המיחזור: $COUNT$. FSB שומר אותן ולעולם לא מציג אותן ברשימה או ממלא אותן.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "בסל המיחזור: $COUNT$. FSB משמיט אותן.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "הייבוא הושלם. נוספו: $ADDED$. עודכנו: $UPDATED$. ללא שינוי: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "לא בקבוצה"
+  },
+  "panel_212a830809": {
+    "message": "קבוצה ללא שם"
+  },
+  "panel_e0423c2c36": {
+    "message": "הקבוצות נשמרו"
+  },
+  "panel_262ba1b152": {
+    "message": "סיסמה או קובץ מפתח שגויים. אי אפשר לפתוח ב-FSB מסדי נתונים שדורשים YubiKey."
+  },
+  "panel_0dcdfc9785": {
+    "message": "אי אפשר לקרוא את קובץ המפתח הזה."
+  },
+  "panel_ddd928f0a2": {
+    "message": "הקובץ הזה אינו מסד נתונים של KeePass."
+  },
+  "panel_60ed64189b": {
+    "message": "מסד הנתונים הזה משתמש בהצפנת Twofish, ש-FSB לא יכול לפתוח. ב-KeePassXC, החליפו אותה ל-AES-256 או ל-ChaCha20, שמרו ונסו שוב."
+  },
+  "panel_17cfc1ea55": {
+    "message": "מסד הנתונים הזה משתמש בהגדרות ש-FSB לא יכול לקרוא. ב-KeePassXC, שמרו אותו עם הגדרות ההצפנה המוגדרות כברירת מחדל, ואז נסו שוב."
+  },
+  "panel_0deb7964a5": {
+    "message": "הגדרות המפתח של מסד הנתונים הזה דורשות יותר זיכרון או זמן ממה ש-FSB מאפשר. ב-KeePassXC, הורידו אותן תחת הגדרות מסד הנתונים, ואז נסו שוב."
+  },
+  "panel_f41bd3e7ef": {
+    "message": "מסד הנתונים הזה מבקש יותר תהליכונים (מקביליות) ממה ש-FSB מאפשר. ב-KeePassXC, הגדירו את המקביליות ל-$MAX$ או פחות תחת הגדרות מסד הנתונים, ואז נסו שוב.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "הקובץ הזה גדול מדי. FSB מייבא קבצים בגודל של עד $SIZE$ MB.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "מסד הנתונים הזה פגום, ולכן FSB לא יכול לקרוא אותו."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB לא הצליח לפתוח את מסד הנתונים בדף הזה. טענו מחדש את הדף ונסו שוב."
+  },
+  "panel_e8670a5dfa": {
+    "message": "שמרו קודם את הסיסמה, ואז סמנו את התיבה."
+  },
+  "panel_0f6dee62cb": {
+    "message": "השתמשו ב-$COUNT$ תווים לפחות",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "הסיסמאות לא תואמות"
+  },
+  "panel_2c42fa1a82": {
+    "message": "הוסיפו פריט כאן, או ייבאו קובץ .kdbx מ-KeePassXC או מאפליקציית KeePass אחרת."
+  },
+  "panel_f6cf7fe95c": {
+    "message": "ייבוא .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "ייצוא .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "קבוצות שהסוכנים יכולים להשתמש בהן"
+  },
+  "panel_a6bd365457": {
+    "message": "ייבוא מסד נתונים של KeePass"
+  },
+  "panel_0b10185960": {
+    "message": "סיסמת מסד הנתונים"
+  },
+  "panel_f88e601f3c": {
+    "message": "קובץ מפתח (אופציונלי)"
+  },
+  "panel_b6b3749d73": {
+    "message": "בחירת קובץ מפתח"
+  },
+  "panel_6f640f899b": {
+    "message": "הסרת קובץ המפתח"
+  },
+  "panel_8f70f8188e": {
+    "message": "רק אם משתמשים בקובץ כזה עם מסד הנתונים הזה."
+  },
+  "panel_fbac192d47": {
+    "message": "הסוכנים יכולים לראות את הכותרת, האתר ושם המשתמש של כל פרטי התחברות שתייבאו."
+  },
+  "panel_4f5f70029d": {
+    "message": "הסוכנים מציגים וממלאים רק את פרטי ההתחברות והכרטיסים שבקבוצות שתסמנו. אפשר לשנות את זה מאוחר יותר בדף הזה."
+  },
+  "panel_ebac41bf6b": {
+    "message": "ייצוא הכספת שלך"
+  },
+  "panel_c2612c33ff": {
+    "message": "יוצר קובץ .kdbx ש-KeePassXC ואפליקציות KeePass אחרות יכולות לפתוח. כל מי שיש לו את הקובץ ואת הסיסמה שלו יכול לקרוא את כל פרטי ההתחברות והכרטיסים שבו."
+  },
+  "panel_4f6674bf9a": {
+    "message": "סיסמת הקובץ"
+  },
+  "panel_cd561b966b": {
+    "message": "שימוש בסיסמה שנוצרה אוטומטית"
+  },
+  "panel_5700d8c4d3": {
+    "message": "הצעה אחרת"
+  },
+  "panel_a4350baaf0": {
+    "message": "רשמו אותה או שמרו אותה במנהל סיסמאות אחר. FSB לא שומר אותה ולא יכול להציג אותה שוב."
+  },
+  "panel_7db7db26d9": {
+    "message": "שמרתי את הסיסמה הזו"
+  },
+  "panel_cb144cccd7": {
+    "message": "שימוש בסיסמה משלי"
+  },
+  "panel_5ac265f396": {
+    "message": "אישור הסיסמה"
+  },
+  "panel_695e82aa1e": {
+    "message": "14 תווים לפחות. אל תשתמשו שוב בקוד ה-PIN שלך."
+  },
+  "panel_92ae8df4ff": {
+    "message": "יצירת קובץ מפתח (.keyx) בנוסף"
+  },
+  "panel_6c83280668": {
+    "message": "שמרו אותו בנפרד מקובץ ה-.kdbx. שניהם נדרשים כדי לפתוח אותו."
+  },
+  "panel_230b4ed469": {
+    "message": "פריטים שנמחקו לא מסומנים כמחוקים בקובץ. מיזוג שלו לתוך מסד נתונים של KeePassXC מוסיף ומעדכן רשומות; הוא לעולם לא מסיר אף רשומה."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "הזינו את קוד ה-PIN שלך כדי לייצא"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "שמירת קובץ המפתח (.keyx)"
+  },
+  "panel_5882d522d2": {
+    "message": "פרטי התחברות בכספת הישנה שלך ב-FSB: $LOGINS$. כרטיסים: $CARDS$. הזינו את קוד ה-PIN שלה כדי להעביר אותם לכספת החדשה. קוד ה-PIN נשאר זהה.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "פרטי התחברות בכספת הישנה שלך ב-FSB: $LOGINS$. כרטיסים: $CARDS$. הזינו את ביטוי הסיסמה שלה כדי להעביר אותם לכספת החדשה, ואז בחרו קוד PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "פרטי התחברות בכספת הישנה שלך ב-FSB: $LOGINS$. העבירו אותם לכספת החדשה, ואז בחרו קוד PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "פרטי התחברות שעדיין נמצאים בכספת הישנה שלך ב-FSB: $LOGINS$. כרטיסים: $CARDS$. הזינו את קוד ה-PIN שלה כדי להוסיף אותם לכספת הזו.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "פרטי התחברות שעדיין נמצאים בכספת הישנה שלך ב-FSB: $LOGINS$. כרטיסים: $CARDS$. הזינו את ביטוי הסיסמה שלה כדי להוסיף אותם לכספת הזו.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "פרטי התחברות שעדיין נמצאים בכספת הישנה שלך ב-FSB: $LOGINS$. הוסיפו אותם לכספת הזו.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "למחוק את הכספת הישנה של FSB? פרטי התחברות שיאבדו: $LOGINS$. כרטיסים: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "הקלידו אותה בדיוק כפי שהיא מוצגת, כולל המקפים."
+  },
+  "panel_54b8ed6cae": {
+    "message": "אי אפשר לפתוח את קובץ ה-.kdbx בלי קובץ המפתח שלו. שמרו קודם את קובץ המפתח, או סגרו שוב כדי לצאת בלעדיו."
+  },
+  "panel_716c088ff5": {
+    "message": "הכספת הזו גדולה מדי מכדי ש-FSB יוכל לייצא אותה בקובץ אחד."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB לא יכול להשאיר כבויות כל כך הרבה קבוצות. כבו פחות קבוצות, ואז נסו שוב."
+  },
+  "panel_9223180779": {
+    "message": "הקובץ הזה מכיל יותר רשומות או קבוצות ממה ש-FSB יכול לייבא."
+  },
+  "panel_f28662ac89": {
+    "message": "הייבוא מפעיל את ההתחברות האוטומטית ואת אמצעי התשלום השמורים."
+  },
+  "panel_be22a6ce07": {
+    "message": "הייבוא מפעיל את ההתחברות האוטומטית."
+  },
+  "panel_726abc1d2a": {
+    "message": "הייבוא מפעיל את אמצעי התשלום השמורים."
+  },
+  "panel_93bcfc41b1": {
+    "message": "לא בקבוצה, כאן או בכספת שלך"
+  },
+  "panel_b4038dfdf8": {
+    "message": "רשומות: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "נשמר בהורדות שלך: חפשו את $FILE$. רשומות בקובץ: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "ביטול הנעילה של הכספת שלך ב-FSB"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "הכספת תישאר פתוחה עד לסגירת הדפדפן."
+  },
+  "entry_vault_unavailable": {
+    "message": "לא ניתן לפתוח את הכספת שלך ב-FSB"
+  },
+  "copy_9fee619d39": {
+    "message": "שמירה בכספת של FSB"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "לא נשמר · הכספת שלך ב-FSB נעולה"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "ביטול הנעילה של הכספת שלך ב-FSB במקום זאת"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "לשמור את פרטי ההתחברות האלה?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "בחרו קוד PIN בן 6 ספרות לכספת שלך ב-FSB. FSB מבקש אותו פעם אחת בכל פתיחה של הדפדפן."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "לא עכשיו"
+  },
+  "entry_vault_checking_vault": {
+    "message": "בודק את הכספת שלך ב-FSB"
+  },
+  "entry_vault_filled_vault": {
+    "message": "מולא מהכספת שלך ב-FSB"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "מולא · נשמר בכספת שלך ב-FSB"
+  },
+  "entry_vault_locked_vault": {
+    "message": "הכספת שלך ב-FSB נעולה"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "בטלו את נעילתה ב-FSB"
+  },
+  "copy_eb1f34734a": {
+    "message": "בוצעה התחברות מהכספת שלך"
+  },
+  "copy_f9e5257885": {
+    "message": "נשמר בכספת שלך"
+  },
+  "copy_612116595f": {
+    "message": "שום דבר לא נקרא מהכספת שלך."
+  },
+  "copy_83e84fdf99": {
+    "message": "הכספת שלך נעולה"
+  },
+  "copy_c03af41478": {
+    "message": "בטלו את נעילתה כדי להתחבר או למלא כרטיסים."
+  },
+  "copy_291df759f3": {
+    "message": "הכרטיסים השמורים כבויים"
+  },
+  "copy_1f661ced6b": {
+    "message": "הפעילו את \"הפעלת אמצעי תשלום שמורים\" בדף הכספת."
+  },
+  "copy_431e2053cd": {
+    "message": "הזינו את קוד ה-PIN של הכספת כדי למלא אותו"
+  },
+  "copy_bb98df2b5a": {
+    "message": "הזינו את קוד ה-PIN של הכספת כדי לראות את הכרטיסים השמורים שלך"
+  },
+  "copy_09d93fb9fa": {
+    "message": "להעביר את פרטי ההתחברות הישנים שלך?"
+  },
+  "copy_c176a62719": {
+    "message": "ייתכן שבכספת הישנה שלך ב-FSB עדיין יש פרטי התחברות לאתר הזה. הזינו את קוד ה-PIN של הכספת כדי להעביר אותם לכספת הזו."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "בחירת כרטיס"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "אין כרטיסים שמורים בכספת שלך ב-FSB."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "הזינו את קוד ה-PIN של הכספת שלך ב-FSB כדי למלא אותו"
+  },
+  "entry_vault_declined": {
+    "message": "נדחה · שום דבר לא מולא"
+  },
+  "entry_vault_payments_off": {
+    "message": "לא מולא · הכרטיסים השמורים כבויים"
+  },
+  "entry_vault_no_cards": {
+    "message": "לא מולא · אין כרטיסים שמורים"
+  },
+  "copy_ace7956e0e": {
+    "message": "צפייה בסשן"
+  },
+  "copy_c7ab272787": {
+    "message": "טעינת תמונות הדף"
+  },
+  "copy_2fa3c9cc3b": {
+    "message": "הצגת שכבות העל של FSB"
+  },
+  "copy_8b1e5d9990": {
+    "message": "מעקב אחרי הסוכן"
+  },
+  "copy_0f0309db88": {
+    "message": "טוען הקלטה…"
+  },
+  "copy_11b39c9377": {
+    "message": "סוכן"
+  },
+  "copy_730c9f9f65": {
+    "message": "הפעולה הקודמת"
+  },
+  "copy_436e61016e": {
+    "message": "הפעלה"
+  },
+  "copy_858e4ba7a2": {
+    "message": "השהיה"
+  },
+  "copy_365987d015": {
+    "message": "הפעולה הבאה"
+  },
+  "copy_67ae3405bc": {
+    "message": "דילוג למיקום"
+  },
+  "copy_afec2b2211": {
+    "message": "מהירות ניגון"
+  },
+  "copy_7e5def23e4": {
+    "message": "זוהי צפייה בלבד: שום דבר כאן לא יכול ללחוץ, להקליד או לשלוח באף אתר."
+  },
+  "copy_3e6af86b93": {
+    "message": "לא נמצאה הקלטה לסשן הזה."
+  },
+  "copy_3e0a806bfa": {
+    "message": "לא ניתן היה לטעון את ההקלטה הזו."
+  },
+  "copy_674fe2acd0": {
+    "message": "מסך מלא"
+  },
+  "copy_897e0cf78b": {
+    "message": "יציאה ממסך מלא"
+  },
+  "copy_4499eaf30e": {
+    "message": "סשנים אחרים"
+  },
+  "copy_3d907479fa": {
+    "message": "לסשנים אחרים אין עדיין הקלטה."
+  },
+  "copy_f5c9bd1314": {
+    "message": "הצגת עוד"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "מקליט"
+  },
+  "copy_59700a1c28": {
+    "message": "התוקף יפוג $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "התוקף יפוג בקרוב"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "טייס אוטומטי"
+  },
+  "copy_00b3e86690": {
+    "message": "הסשן הזה עדיין מוקלט. הצפייה מציגה אותו עד עכשיו."
+  },
+  "copy_f5a13d552c": {
+    "message": "ההקלטה הזו נקטעה כי היא הגיעה למגבלת הגודל שלה."
+  },
+  "copy_e7869cc29f": {
+    "message": "הכרטיסייה הזו נפתחת מאוחר יותר בסשן."
+  },
+  "copy_c867f88b72": {
+    "message": "כרטיסייה $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "שום דבר לא הוקלט כאן: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "דף דפדפן ש-FSB לא יכול להקליט"
+  },
+  "copy_89a5dfdec6": {
+    "message": "זה לא דף אינטרנט"
+  },
+  "copy_d2d36106ed": {
+    "message": "הדף חסם את ההקלטה"
+  },
+  "copy_3cb5448220": {
+    "message": "הדף היה גדול מדי להקלטה"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "ההקלטה הגיעה למגבלת הגודל שלה"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "המקליט לא עמד בקצב"
+  },
+  "copy_cd9603f2cf": {
+    "message": "ההקלטה הושהתה"
+  },
+  "shell_watch_session": {
+    "message": "צפייה בסשן"
+  },
+  "shell_run_session_again": {
+    "message": "הרצת הסשן הזה שוב"
+  },
+  "panel_e1cebde35d": {
+    "message": "הקלטת דפים לצפייה בווידאו"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "מקליט את הדפים שבהם סוכן MCP או הטייס האוטומטי פועלים, במכשיר הזה בלבד, כדי שאפשר יהיה לצפות בסשן מאוחר יותר בלי להריץ אותו שוב. סיסמאות ושדות שנראים כמו סודות מוסתרים. הקלטה נמחקת יחד עם הסשן שלה."
+  },
+  "panel_36fc19ad69": {
+    "message": "נתוני שימוש אנונימיים לא נשלחים כרגע. לחצו כדי להפעיל מחדש."
+  },
+  "panel_01003693b8": {
+    "message": "הספק שונה מחוץ ללוח הזה. רעננו את המודלים כדי להציג עוד."
+  },
+  "panel_b2906fe5a2": {
+    "message": "ספרה $INDEX$ מתוך $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5a71fc84bf": {
+    "message": "ידע מובנה על אתרים"
+  },
+  "panel_40991aa359": {
+    "message": "מדריכי האתרים שמגיעים עם FSB, לפי קטגוריה."
+  },
+  "panel_d4b1ea5708": {
+    "message": "סקירה כללית"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "מורחב"
+  },
+  "panel_420885a678": {
+    "message": "רמת הפירוט בגרף"
+  },
+  "panel_9554c8e9f0": {
+    "message": "הדגשת אתר או קטגוריה..."
+  },
+  "panel_0599643f61": {
+    "message": "ידע לפי קטגוריה"
+  },
+  "panel_d62c72c60e": {
+    "message": "גררו כדי לסובב · צבטו או השתמשו ב-⌘/Ctrl + גלילה כדי להתקרב או להתרחק · העבירו את העכבר מעל צומת"
+  },
+  "panel_5f5417f67c": {
+    "message": "אתרים: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "אתרים: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "סלקטורים: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "סלקטורים: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ תהליך עבודה",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ תהליכי עבודה",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ אזהרה",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ אזהרות",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "אתרי קריירה כלליים / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "חנות מסחר מקוון לדוגמה"
+  },
+  "panel_dd799edc08": {
+    "message": "ניווט במגה-תפריט"
+  },
+  "panel_2346faedd8": {
+    "message": "מציג תלת-ממד של Nike"
+  },
+  "panel_33d62ab649": {
+    "message": "משחק דפדפן ב-Canvas (HTML5/WebGL)"
+  },
+  "panel_bce0532db6": {
+    "message": "נגן אודיו לפודקאסטים"
+  },
+  "panel_80fe98a8c2": {
+    "message": "נגן וידאו HTML5"
+  },
+  "panel_0e54491406": {
+    "message": "מקליט קול מקוון"
+  },
+  "panel_3ecf4298f7": {
+    "message": "פסנתר וירטואלי מקוון"
+  },
+  "panel_c2331942cb": {
+    "message": "פיד חדשות (גלילה אינסופית)"
+  },
+  "panel_c64dd05d2d": {
+    "message": "הצלבת נתונים בין CRM למשאבי אנוש"
+  },
+  "panel_438fd7f845": {
+    "message": "עורך PDF מקוון"
+  },
+  "panel_d460082659": {
+    "message": "מציג PDF (וירטואלי)"
+  },
+  "panel_7cb6b660ec": {
+    "message": "טבלת מחירים של SaaS"
+  },
+  "panel_be399141f5": {
+    "message": "תוצאות ספורט בזמן אמת"
+  },
+  "panel_c202e4d81a": {
+    "message": "עקיפת חלון של חוסם פרסומות"
+  },
+  "panel_93908831ba": {
+    "message": "חילוץ טקסט עם הגנה מפני גריפה"
+  },
+  "panel_5c1143b40b": {
+    "message": "קישור התחברות חבוי"
+  },
+  "panel_d25754a162": {
+    "message": "לחצן סגירה מוסווה"
+  },
+  "panel_15bc5168c2": {
+    "message": "קרוסלה אופקית"
+  },
+  "panel_ba42602c05": {
+    "message": "בורר צבעים"
+  },
+  "panel_38953e1ebd": {
+    "message": "סירוב לעוגיות עם לחצן דחייה מוסתר"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "אזור שחרור להעלאת קבצים"
+  },
+  "panel_50d47d0961": {
+    "message": "הימנעות מפרסומות בהורדת תוכנה חינמית"
+  },
+  "panel_6cfae42d64": {
+    "message": "ביטול הסימון של ניוזלטר לפני שליחה"
+  },
+  "panel_8531bd7874": {
+    "message": "הימנעות מאפשרות פרימיום מודגשת"
+  },
+  "panel_3edb49f977": {
+    "message": "אימות מחדש אחרי שתוקף הסשן פג"
+  },
+  "panel_4587609333": {
+    "message": "לחצן ביטול במיקום משתנה"
+  },
+  "panel_82f5e6c467": {
+    "message": "ספירה לאחור לדילוג על פרסומת"
+  },
+  "panel_487e4cf005": {
+    "message": "CAPTCHA עם מחוון"
+  },
+  "panel_76fdefeb18": {
+    "message": "צ'אטבוט תמיכה"
+  },
+  "panel_bc074b60af": {
+    "message": "אימות דו-שלבי"
+  },
+  "panel_2f6e353e7d": {
+    "message": "סשנים קודמים, ההקלטות שלהם ומה ש-FSB למד מהם"
+  },
+  "panel_c6b43895cd": {
+    "message": "צפייה, סקירה וייצוא של סשנים קודמים של אוטומציה"
+  },
+  "panel_e7218b5e4a": {
+    "message": "זיכרונות"
+  },
+  "panel_f42bca637c": {
+    "message": "פרודוקטיביות"
+  },
+  "panel_be1caf486c": {
+    "message": "מפות וניווט"
+  },
+  "panel_75ae300911": {
+    "message": "דף: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "בדף או בלוח הבקרה, עם שם הכרטיס והחנות."
+  },
+  "toolbar_opens_control_panel": {
+    "message": "לחצו על FSB בסרגל הכלים של הדפדפן כדי לפתוח את לוח הבקרה."
+  },
+  "panel_a3f7f563d1": {
+    "message": "שדות נוספים"
+  },
+  "panel_d68d486841": {
+    "message": "לאתרים שמבקשים יותר מסיסמה: קוד PIN, מספר לקוח, מילת זיכרון או שאלת אבטחה."
+  },
+  "panel_5f42d901b6": {
+    "message": "הוספת שדה"
+  },
+  "panel_709e58acb6": {
+    "message": "קוד PIN"
+  },
+  "panel_91cf6a48ed": {
+    "message": "מספר לקוח או מספר חשבון"
+  },
+  "panel_4195447a42": {
+    "message": "מילת זיכרון"
+  },
+  "panel_2a287e5f21": {
+    "message": "שאלת אבטחה"
+  },
+  "panel_eb4c4e2391": {
+    "message": "תאריך לידה"
+  },
+  "panel_0a4387d25c": {
+    "message": "מיקוד"
+  },
+  "panel_f97e9da0e3": {
+    "message": "אחר"
+  },
+  "panel_289aff12b0": {
+    "message": "שאלה"
+  },
+  "panel_b2a3aa6027": {
+    "message": "תשובה"
+  },
+  "panel_2f5574bc5e": {
+    "message": "שם השדה"
+  },
+  "panel_8e37953d23": {
+    "message": "ערך"
+  },
+  "panel_7b3cbb646a": {
+    "message": "הסתרת הערך הזה"
+  },
+  "panel_7afbf56864": {
+    "message": "הסרת השדה"
+  },
+  "panel_3943ab1388": {
+    "message": "השאירו ריק כדי לשמור על הערך השמור"
+  },
+  "panel_4a1b1fb181": {
+    "message": "הצגת $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "הזינו סיסמה או שדה אחר"
+  },
+  "panel_7f70a385ba": {
+    "message": "תנו שם לשדה הזה"
+  },
+  "panel_72ff285e1f": {
+    "message": "הזינו ערך לכל שדה חדש"
+  },
+  "panel_a3524b0931": {
+    "message": "לשדה אחר כבר יש את השם הזה"
+  },
+  "panel_452e5ea021": {
+    "message": "השם הזה שמור לשדות של KeePass עצמו"
+  },
+  "panel_613cc30473": {
+    "message": "פרטי התחברות יכולים לכלול עד 20 שדות נוספים"
+  },
+  "panel_34c8e37f50": {
+    "message": "הזינו את תאריך הלידה"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "FSB ממלא את השאר מהכספת שלך ב-FSB."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "הוספה לפרטי ההתחברות האלה"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "קוד PIN לאתר הזה"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "מספר לקוח או מספר חשבון"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "מילת זיכרון"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "תשובה"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "תאריך לידה"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "מיקוד"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "האתר הזה שואל:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "הצגת מה שהוקלד"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "הסתרת מה שהוקלד"
+  },
+  "entry_vault_chip_pin": {
+    "message": "קוד PIN"
+  },
+  "entry_vault_chip_id": {
+    "message": "מזהה"
+  },
+  "entry_vault_chip_word": {
+    "message": "מילה"
+  },
+  "entry_vault_chip_answer": {
+    "message": "תשובה"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "תאריך לידה"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "מיקוד"
+  },
+  "entry_vault_chip_field": {
+    "message": "שדה"
+  },
+  "entry_vault_no_fields": {
+    "message": "לא מולא · אין כאן שדות התחברות"
+  },
+  "entry_vault_needs_you": {
+    "message": "לא מולא · השלב הזה דורש אותך"
+  },
+  "panel_4cb5690841": {
+    "message": "הוקלט ב-$WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "משך $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "גודל $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "מיקום חלונית הסטטוס"
+  },
+  "pill_position_hint": {
+    "message": "בחרו מיקום לכל האתרים, או גררו את חלונית הסטטוס במהלך הרצה."
+  },
+  "pill_position_top_left": {
+    "message": "למעלה משמאל"
+  },
+  "pill_position_top_center": {
+    "message": "למעלה במרכז"
+  },
+  "pill_position_top_right": {
+    "message": "למעלה מימין"
+  },
+  "pill_position_bottom_left": {
+    "message": "למטה משמאל"
+  },
+  "pill_position_bottom_center": {
+    "message": "למטה במרכז"
+  },
+  "pill_position_bottom_right": {
+    "message": "למטה מימין"
+  },
+  "pill_position_error": {
+    "message": "לא ניתן היה לשמור את מיקום חלונית הסטטוס. נסו שוב."
+  },
+  "panel_3843971dcf": {
+    "message": "מזהה"
+  },
+  "panel_3a2860ece5": {
+    "message": "מילה"
+  },
+  "panel_5164b24512": {
+    "message": "תאריך לידה"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "שדה"
+  },
+  "panel_892fbc4ebe": {
+    "message": "הצגת התשובה"
+  }
+}
