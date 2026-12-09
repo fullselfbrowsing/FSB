@@ -615,6 +615,33 @@
               </div>
             </div>
 
+            <!-- Background rendering of agent tabs (utils/visibility-lease.js). Saved as it changes. -->
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <div class="settings-card-icon">
+                  <i class="fas fa-window-restore"></i>
+                </div>
+                <div class="settings-card-title">
+                  <h3 data-i18n="panel_15d535c04f">Background Tabs</h3>
+                  <p data-i18n="panel_0affbc6d3d">Agent tabs you are not looking at</p>
+                </div>
+              </div>
+              <div class="settings-card-content">
+                <div class="setting-item">
+                  <label class="modern-toggle">
+                    <input type="checkbox" id="fsbBackgroundRenderingEnabled" checked>
+                    <span class="toggle-track">
+                      <span class="toggle-thumb"></span>
+                    </span>
+                    <div class="toggle-content">
+                      <span class="toggle-label" data-i18n="panel_1f63fab2a0">Keep agent tabs working in the background (recommended)</span>
+                      <span class="toggle-desc" data-i18n="panel_003cd9bd6c">Chrome stops drawing a tab you are not looking at, so its page can leave content out and miss clicks and keystrokes. With this on, FSB asks Chrome to keep drawing the tabs an agent works in, without bringing them forward. A tab rests again a few minutes after the agent's last action. Default on.</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            </div>
+
             <div class="settings-card" id="mcpSessionReplaySettings">
               <div class="settings-card-header">
                 <div class="settings-card-icon">

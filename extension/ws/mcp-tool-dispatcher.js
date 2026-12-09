@@ -1325,14 +1325,32 @@ function sanitizeTab(tab) {
   };
 }
 
+// Says whether the tab is the selected tab of its window, and whether FSB
+// keeps its page rendering anyway. A tab that is neither has a hidden page.
+function describeTabVisibility(tab) {
+  const foreground = tab?.active === true;
+  const rendersInBackground = globalThis.FsbVisibilityLease?.isHeld?.(tab?.id) === true;
+  const described = { foreground, rendersInBackground };
+  if (!foreground && !rendersInBackground) {
+    described.note = 'This tab is in the background and its page is hidden: content that renders only while visible will be missing, and screenshots and native input need switch_tab with active:true.';
+  }
+  return described;
+}
+
 function sanitizeSingleTab(tool, tab, extra = {}) {
+  // A tab that is still loading keeps its destination in pendingUrl, while its
+  // url and title describe the page it is leaving (about:blank for a tab just
+  // opened). Such a tab reports the destination, no title, and that it is loading.
+  const loading = !!tab?.pendingUrl && tab.pendingUrl !== tab.url;
+  const url = loading ? tab.pendingUrl : (tab?.url || tab?.pendingUrl || '');
   return {
     success: true,
     tool,
     tabId: tab?.id ?? null,
-    url: tab?.url || '',
-    domain: getDomainFromUrl(tab?.url),
-    title: tab?.title || '',
+    url,
+    domain: getDomainFromUrl(url),
+    title: loading ? '' : (tab?.title || ''),
+    ...(loading ? { status: 'loading' } : {}),
     ...extra
   };
 }
@@ -2077,7 +2095,7 @@ async function handleOpenTabRoute({ params }) {
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
-    return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', tab, extra), params);
+    return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', tab, { ...describeTabVisibility(tab), ...extra }), params);
   } catch (error) {
     return createMcpRouteError('open_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
   }
@@ -2170,10 +2188,15 @@ async function handleSwitchTabRoute({ params }) {
     // agent did not ask for it. No-op for ordinary MCP clients.
     if (!forceForeground) await activateSidePanelAgentTab(agentId, params.tabId);
 
+    // The selected tab starts rendering now, not at its first action.
+    try { await globalThis.FsbDebuggerSessions?.retain?.(params.tabId); }
+    catch (_error) { /* the tab is driven hidden, as before */ }
+    tab = await chrome.tabs.get(params.tabId);
+
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
-    return sanitizeSingleTab('switch_tab', tab, { tabId: params.tabId, previousTabId, ...extra });
+    return sanitizeSingleTab('switch_tab', tab, { tabId: params.tabId, previousTabId, ...describeTabVisibility(tab), ...extra });
   } catch (error) {
     return createMcpRouteError('switch_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error), tabId: params.tabId });
   }

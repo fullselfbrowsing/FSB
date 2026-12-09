@@ -80,11 +80,14 @@ Send booleans as JSON booleans.
 - A link or script that opens a new tab makes it your current tab without saying so. Once you
   have more than one tab, pass `tab_id` whenever the tool accepts it. Check `list_tabs`
   after a click that may open a tab.
-- Background tabs work for reading and for clicking or typing into elements already in view.
-  Native keyboard and coordinate input needs the foreground (your tab active and its
-  window focused). Foreground the tab for screenshots and rich editor typing too, since
-  background rendering can stall. Tell the user, then call `switch_tab` with `tabId`
-  and `active: true` immediately before the operation.
+- Your tabs keep rendering while the user works in another tab when `open_tab` and
+  `switch_tab` report `rendersInBackground: true`. Then reading, clicking, typing, native
+  input (`press_key`, `click_at`, `drag`, `scroll_at` and the like) and screenshots all work
+  without bringing the tab forward. When it is `false` (background rendering is off in FSB
+  settings, or another debugger holds the tab), the page is hidden: content drawn only while
+  visible can be missing, and native input, rich editor typing and screenshots need the
+  foreground. Tell the user, then call `switch_tab` with `tabId` and `active: true`
+  immediately before the operation.
 - `close_tab` refuses the active tab unless you pass `allow_active: true`.
 - If the user named a browser or profile, first call `list_browsers` and pass its `browser` value to
   `open_tab`.
@@ -101,7 +104,7 @@ Send booleans as JSON booleans.
 | A CSS selector or coordinates for something on screen | `get_dom_snapshot` (an element's `selectors[0]` and `position`) |
 | Text or a plain input's live value | `get_text` returns rendered text, falling back to the field value. Use `get_attribute` for HTML attributes |
 | Lists, tables, counts, many attributes, or the site's API with the user's login | `execute_js` |
-| What a page or section looks like | Foreground the tab, then `capture_screenshot`. For a section pass `mode: "element"` and its CSS `selector`. |
+| What a page or section looks like | `capture_screenshot`. For a section pass `mode: "element"` and its CSS `selector`. A tab that does not render in the background must be in front. |
 | Known selectors and pitfalls for a site | `get_site_guide` with `domain`, e.g. `docs.google.com/spreadsheets` |
 
 ### Act
@@ -112,14 +115,14 @@ Send booleans as JSON booleans.
 | Click a labelled button or link | `click` with `text` | Case-insensitive substring; it picks the last visible match, so use text unique on the page |
 | Click anything else | `click` with a CSS `selector` | Snapshot refs such as `e12` are not selectors |
 | Type into a field | `type_text` (`selector`, `text`) | Direct assignment to .value can leave the framework unaware of the edit |
-| Submit a form | `click` its submit button | With no button, focus the field and use foreground `press_key` with Enter. `press_enter` sends synthetic events and can leave submission unconfirmed |
+| Submit a form | `click` its submit button | With no button, focus the field and use `press_key` with Enter. `press_enter` sends synthetic events and can leave submission unconfirmed |
 | Choose in a native select | `select_option` with the option's `value` | Visible text that is not a value selects nothing yet reports success |
 | Choose in a custom dropdown | `click` it open, then `click` the option by `text` | |
 | Tick a checkbox | `click` the box or its label | `check_box` only toggles plain HTML checkboxes |
 | Upload a file | `upload_file` (`selector`, absolute `file_path`) | |
-| Press a shortcut | `press_key` (foreground) | Ctrl, Shift and Alt only; no Cmd |
+| Press a shortcut | `press_key` (native input) | Ctrl, Shift and Alt only; no Cmd |
 | Scroll | `scroll`, `scroll_to_element`, `scroll_to_bottom` | `scroll` moves one screen; inner panes need `execute_js` or `scroll_at` |
-| Canvas, maps, sliders, cross-origin frames | `click_at`, `drag`, `scroll_at` (foreground) | Coordinates from `get_dom_snapshot` `position` or `getBoundingClientRect()`; `insert_text` types at the caret without the foreground |
+| Canvas, maps, sliders, cross-origin frames | `click_at`, `drag`, `scroll_at` (native input) | Coordinates from `get_dom_snapshot` `position` or `getBoundingClientRect()`; `insert_text` types at the caret even in a hidden tab |
 | Many cells in Google Sheets | `fill_sheet`, `read_sheet` | |
 
 ### Verify
@@ -182,6 +185,8 @@ Why for the detail.
 - "Agent scope": "foreground" means `switch_tab` with `active: true`, then retry; "does not
   currently own any tabs" means `open_tab`; "owns multiple tabs" means pass `tab_id`; an
   agent cap means release an idle agent session, or ask the user about the cap.
+- "Tab visibility": the element was not drawn because its tab is hidden. Call `switch_tab`
+  with `active: true`, then retry; reading the page again will not change it.
 - "Tab ownership": the tab is not yours (or is incognito, or in another window); use
   `open_tab`.
 - "Visual session contract": fix `client` or `visual_reason`. If an FSB automation holds the

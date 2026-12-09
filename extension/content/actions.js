@@ -123,7 +123,7 @@ async function ensureCoordinatesVisible(docX, docY, width, height) {
     window.scrollTo({
       left: Math.max(0, docX - window.innerWidth / 2 + width / 2),
       top: Math.max(0, docY - window.innerHeight / 2 + height / 2),
-      behavior: 'smooth'
+      behavior: typeof FSB.scrollBehavior === 'function' ? FSB.scrollBehavior() : 'smooth'
     });
 
     // Wait for scroll animation to complete
@@ -2283,7 +2283,10 @@ const tools = {
     const element = document.querySelector(selector);
     if (!element) return { success: false, error: `Element not found: ${selector}` };
     const position = params.position || 'center';
-    element.scrollIntoView({ behavior: 'smooth', block: position === 'center' ? 'center' : 'start' });
+    element.scrollIntoView({
+      behavior: typeof FSB.scrollBehavior === 'function' ? FSB.scrollBehavior() : 'smooth',
+      block: position === 'center' ? 'center' : 'start'
+    });
     await waitForStability('scroll');
     const rect = element.getBoundingClientRect();
     const inViewport = rect.top >= 0 && rect.bottom <= window.innerHeight;
@@ -4817,11 +4820,41 @@ const tools = {
     }
 
     const rect = element.getBoundingClientRect();
-    element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
-    element.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, cancelable: true, view: window, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 }));
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    // CSS :hover follows only real pointer input, so the pointer moves onto the
+    // element through the debugger. Its coordinates belong to the top frame's
+    // viewport, so inside a frame, or when native input is unavailable, the
+    // element gets mouse events instead.
+    let method = 'synthetic_events';
+    let nativeUnavailable = 'the element is inside a frame';
+    if (window === window.top) {
+      try {
+        const moved = await chrome.runtime.sendMessage({ action: 'cdpMouseMove', x, y });
+        if (moved && moved.success) {
+          method = 'native_pointer';
+          FSB.hoverParkedOn = element;
+        } else {
+          nativeUnavailable = (moved && moved.error) || 'no response from the background';
+        }
+      } catch (error) {
+        nativeUnavailable = error.message;
+      }
+    }
+    if (method === 'synthetic_events') {
+      element.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }));
+      element.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y }));
+    }
+    const hoverApplied = element.matches(':hover');
 
-    actionRecorder.record(null, 'hover', params, { selectorTried: params.selector, selectorUsed: params.selector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, duration: Date.now() - startTime });
-    return { success: true, hovering: params.selector, scrolled: readiness.scrolled };
+    actionRecorder.record(null, 'hover', params, { selectorTried: params.selector, selectorUsed: params.selector, elementFound: true, elementDetails: captureElementDetails(element), success: true, hadEffect: true, effectDetails: { method, hoverApplied }, duration: Date.now() - startTime });
+    const result = { success: true, hovering: params.selector, scrolled: readiness.scrolled, method };
+    if (!hoverApplied) {
+      result.warning = method === 'native_pointer'
+        ? 'The pointer is on the element, but the page reports no :hover state for it. Another element may be on top of it.'
+        : `Hover was simulated with mouse events because native input was unavailable (${nativeUnavailable}), so CSS :hover styles, such as menus that open on hover, do not apply.`;
+    }
+    return result;
   },
 
   // Select dropdown option with verification
@@ -5798,6 +5831,38 @@ const tools = {
     };
   };
 
+  /**
+   * A native hover leaves the pointer on the element it hovered, as a user's
+   * would, so a menu that opens on hover stays open for a click inside it. When
+   * such a menu covers the target of a later action, readiness calls this to
+   * move the pointer to a corner of the viewport outside the hovered element.
+   * @returns {Promise<boolean>} Whether the pointer moved
+   */
+  async function releaseParkedPointer() {
+    const parked = FSB.hoverParkedOn;
+    if (!parked) return false;
+    FSB.hoverParkedOn = null;
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    const corners = [[2, height - 2], [2, 2], [width - 2, height - 2], [width - 2, 2]];
+    const resting = corners.find(([x, y]) => {
+      const hit = FSB.pageElementFromPoint(x, y);
+      if (!hit) return true;
+      if (hit === parked || parked.contains(hit)) return false;
+      return !(hit.closest && hit.closest('[data-fsb-overlay]'));
+    });
+    if (!resting) return false;
+    try {
+      const moved = await chrome.runtime.sendMessage({ action: 'cdpMouseMove', x: resting[0], y: resting[1] });
+      if (!moved || !moved.success) return false;
+    } catch (_error) {
+      return false;
+    }
+    // A menu that closes on mouseleave often waits a moment before it does.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return true;
+  }
+
   tools.cdpClickAt = async (params) => {
     const { x, y, shiftKey, ctrlKey, altKey } = params;
     if (typeof x !== 'number' || typeof y !== 'number') {
@@ -6485,6 +6550,7 @@ const tools = {
   };
 
   FSB.clickAtCoordinates = clickAtCoordinates;
+  FSB.releaseParkedPointer = releaseParkedPointer;
   FSB.captureActionState = captureActionState;
   FSB.EXPECTED_EFFECTS = EXPECTED_EFFECTS;
   FSB.detectChanges = detectChanges;

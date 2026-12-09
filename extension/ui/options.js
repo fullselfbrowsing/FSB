@@ -103,7 +103,10 @@ const defaultSettings = {
   fsbMcpSessionRecordingEnabled: true,
   fsbMcpSessionRetentionDays: 30,
   // Page recordings for look-only session playback (MCP and Autopilot).
-  fsbPageRecordingEnabled: true
+  fsbPageRecordingEnabled: true,
+  // Agent tabs keep rendering while hidden (utils/visibility-lease.js). Its
+  // switch saves as it changes, outside Save.
+  fsbBackgroundRenderingEnabled: true
 };
 
 let fsbRecommendedAgentCap = defaultSettings.fsbAgentCap;
@@ -470,6 +473,7 @@ function cacheElements() {
   elements.fsbMcpSessionRecordingEnabled = document.getElementById('fsbMcpSessionRecordingEnabled');
   elements.fsbMcpSessionRetentionDays = document.getElementById('fsbMcpSessionRetentionDays');
   elements.fsbPageRecordingEnabled = document.getElementById('fsbPageRecordingEnabled');
+  elements.fsbBackgroundRenderingEnabled = document.getElementById('fsbBackgroundRenderingEnabled');
   elements.prioritizeViewport = document.getElementById('prioritizeViewport');
   elements.animatedActionHighlights = document.getElementById('animatedActionHighlights');
   elements.showSidepanelProgress = document.getElementById('showSidepanelProgress');
@@ -1179,6 +1183,15 @@ function setupEventListeners() {
   if (elements.fsbChangeReportsEnabled) {
     elements.fsbChangeReportsEnabled.addEventListener('change', () => {
       markUnsavedChanges();
+    });
+  }
+
+  // Background rendering saves the moment it changes. Save stays locked until
+  // an AI provider is set up, and people who only drive FSB over MCP may never
+  // set one up.
+  if (elements.fsbBackgroundRenderingEnabled) {
+    elements.fsbBackgroundRenderingEnabled.addEventListener('change', () => {
+      chrome.storage.local.set({ fsbBackgroundRenderingEnabled: elements.fsbBackgroundRenderingEnabled.checked });
     });
   }
 
@@ -2288,6 +2301,9 @@ function loadSettings() {
     }
     if (elements.fsbPageRecordingEnabled) {
       elements.fsbPageRecordingEnabled.checked = settings.fsbPageRecordingEnabled !== false;
+    }
+    if (elements.fsbBackgroundRenderingEnabled) {
+      elements.fsbBackgroundRenderingEnabled.checked = settings.fsbBackgroundRenderingEnabled !== false;
     }
     if (elements.fsbMcpSessionRetentionDays) {
       const retentionDays = clampMcpSessionRetentionDays(settings.fsbMcpSessionRetentionDays);
@@ -7173,7 +7189,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // never hold an unsaved edit, so an edit there marks nothing touched and the
   // control keeps following writes made outside the panel. The Vault page's
   // two switches are saved by ui/vault-page.js as they change.
-  const IMMEDIATE_WRITE_IDS = Object.freeze(['autoAnalyzeToggle', 'fsbTelemetryOptOut', 'enableLogin', 'enableSavedPayments']);
+  const IMMEDIATE_WRITE_IDS = Object.freeze([
+    'autoAnalyzeToggle', 'fsbTelemetryOptOut', 'enableLogin', 'enableSavedPayments', 'fsbBackgroundRenderingEnabled'
+  ]);
 
   // Buttons that change a value on click without an input or change event.
   const CLICK_EDIT_SELECTOR = '#fsbAgentCapReset, #fsbTriggerCapReset';
@@ -7522,6 +7540,7 @@ document.addEventListener('DOMContentLoaded', () => {
       refreshStepperFor(deps, 'fsbMcpSessionRetentionDays');
     },
     fsbPageRecordingEnabled: (value, deps) => setControlChecked(deps, 'fsbPageRecordingEnabled', value !== false),
+    fsbBackgroundRenderingEnabled: (value, deps) => setControlChecked(deps, 'fsbBackgroundRenderingEnabled', value !== false),
     autoAnalyzeMemories: (value, deps) => setControlChecked(deps, 'autoAnalyzeToggle', value !== false),
     fsbTelemetryOptOut: (value, deps) => {
       // Inverse toggle: checked means telemetry is on.

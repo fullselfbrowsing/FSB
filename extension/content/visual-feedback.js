@@ -2484,7 +2484,10 @@
 
       const style = document.createElement('style');
       style.textContent = `
-      :host { all: initial !important; }
+      /* Not !important: the host's inline all:initial!important already keeps
+         page styles out, and an important :host rule outranks every outer
+         rule, so screenshots could no longer hide the glow. */
+      :host { all: initial; }
 
       @keyframes vgIn { from { opacity: 0; } }
 
@@ -2682,7 +2685,8 @@
 
       const style = document.createElement('style');
       style.textContent = `
-        :host { all: initial !important; }
+        /* Not !important, so screenshots can hide the badge (see ViewportGlow). */
+        :host { all: initial; }
         .badge-root {
           position: fixed;
           bottom: 14px;

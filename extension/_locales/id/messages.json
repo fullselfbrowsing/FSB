@@ -901,6 +901,18 @@
   "panel_552aa7152b": {
     "message": "Mengembalikan ringkasan perubahan tiap tindakan sehingga AI tidak perlu membaca ulang halaman. Aktif secara bawaan."
   },
+  "panel_15d535c04f": {
+    "message": "Tab latar belakang"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Tab agen yang tidak sedang Anda lihat"
+  },
+  "panel_1f63fab2a0": {
+    "message": "Biarkan tab agen tetap bekerja di latar belakang (disarankan)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome berhenti menggambar tab yang tidak sedang Anda lihat, sehingga halamannya bisa melewatkan konten serta klik dan ketikan. Jika opsi ini aktif, FSB meminta Chrome untuk terus menggambar tab tempat agen bekerja, tanpa membawanya ke depan. Tab kembali beristirahat beberapa menit setelah tindakan terakhir agen. Aktif secara bawaan."
+  },
   "panel_bb0522a484": {
     "message": "Bawaan 30. Rentang 1 hingga 365 hari. Setelan ini otomatis menghapus sesi putar ulang MCP yang kedaluwarsa saja. Riwayat Pilot otomatis selalu dipertahankan oleh setelan ini."
   },

@@ -901,6 +901,18 @@
   "panel_552aa7152b": {
     "message": "Gibt einen kompakten Diff zurück, der beschreibt, was jede Aktion geändert hat, damit die AI die Seite nicht neu lesen muss. Standardmäßig an."
   },
+  "panel_15d535c04f": {
+    "message": "Hintergrund-Tabs"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Agent-Tabs, die du gerade nicht ansiehst"
+  },
+  "panel_1f63fab2a0": {
+    "message": "Agent-Tabs im Hintergrund weiterarbeiten lassen (empfohlen)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome zeichnet einen Tab, den du gerade nicht ansiehst, nicht mehr. Die Seite kann dann Inhalte weglassen und Klicks und Tastatureingaben verpassen. Ist diese Option an, bittet FSB Chrome, die Tabs, in denen ein Agent arbeitet, weiter zu zeichnen, ohne sie nach vorne zu holen. Einige Minuten nach der letzten Aktion des Agenten ruht der Tab wieder. Standardmäßig an."
+  },
   "panel_bb0522a484": {
     "message": "Standard 30. Bereich 1 bis 365 Tage. Es werden nur abgelaufene MCP-Wiedergabesitzungen automatisch gelöscht; der Automatikverlauf wird durch diese Einstellung nie gekürzt."
   },

@@ -31,6 +31,8 @@
     await state.attaching.catch(() => {});
     if (sessions.get(tabId) !== state) return;
     sessions.delete(tabId);
+    // Chrome drops the visibility override together with the session.
+    root.FsbVisibilityLease?.ended(tabId);
     await root.chrome.debugger.detach(target);
   }
 
@@ -41,7 +43,11 @@
       retained.add(tabId);
       await attach({ tabId });
       const state = sessions.get(tabId);
-      if (state?.ready) return;
+      if (state?.ready) {
+        // A no-op while the lease is held; takes it again after it lapsed.
+        await root.FsbVisibilityLease?.hold(tabId);
+        return;
+      }
       // Browser-side attach success precedes renderer initialization. Require
       // a renderer acknowledgement before allowing an action to start a loop.
       await Promise.race([
@@ -51,6 +57,10 @@
       if (!state || sessions.get(tabId) !== state) throw new Error('Debugger detached during session initialization');
       state.ready = true;
       root.automationLogger?.debug('Controlled tab debugger established', { tabId });
+      // From here the page renders as a visible one, wherever its tab is.
+      // Taken before the caller navigates, so the destination page never
+      // sees a hidden document.
+      await root.FsbVisibilityLease?.hold(tabId);
     } catch (error) {
       retained.delete(tabId);
       try { await detach({ tabId }, true); } catch (_error) { /* target may have closed */ }

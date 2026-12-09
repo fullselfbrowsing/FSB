@@ -8,8 +8,9 @@
 - A site can block page JavaScript evaluation through CSP or Trusted Types. After an
   unsafe-eval or TrustedScript error, use `get_text`, snapshots and the typed actions.
   Do the same for a GitHub page that enforces those policies.
-- A hidden tab may be throttled. Before native keyboard/mouse input or a screenshot,
-  use `switch_tab` with the returned tab ID and active set to true. For a section, select
+- A tab that does not render in the background (`rendersInBackground: false` from
+  `open_tab` or `switch_tab`) is throttled. Before native keyboard/mouse input or a
+  screenshot there, use `switch_tab` with the tab ID and active set to true. For a section, select
   element mode and pass its CSS selector. For a region, measure in CSS pixels, use the
   matching viewport or page coordinate space and keep the rectangle within its bounds.
 - Browser-internal URLs, the Web Store, extension pages and local files can block
@@ -25,20 +26,21 @@
   trigger, read the newly visible options and click the unique label. Check the displayed
   selection. For a styled checkbox, click its visible label and verify the checked state.
 - Click the visible submit button on a form. If Enter is the only way to submit, focus
-  the intended field and use foreground `press_key`. Verify the receipt or validation
+  the intended field and use `press_key`. Verify the receipt or validation
   message before any retry.
-- For Google Docs, bring the editor forward and use `type_text` in the document.
+- For Google Docs, use `type_text` in the document; bring the editor forward first if the
+  tab does not render in the background.
   It supports Markdown input. For Google Sheets ranges use `fill_sheet` and
   `read_sheet`. For a single cell the Name Box accepts an A1 address; press Enter
-  and verify the selection before typing. Code editors can need foreground input too.
-- A synthetic `hover` may leave a CSS-only menu closed. Try its keyboard or click
-  trigger and inspect the menu. On Gmail with shortcuts enabled, foreground the tab,
-  focus outside a text field and use `press_key` with key c to open a draft.
+  and verify the selection before typing. Code editors can need native input too.
+- A `hover` result with a warning fell back to synthetic events, which leave a CSS-only
+  menu closed. Try its keyboard or click trigger and inspect the menu. On Gmail with shortcuts enabled, focus outside a text
+  field and use `press_key` with key c to open a draft.
 - When the page scrolls but the list stays put, target the list's scroll pane.
   Send `scroll_at` inside its viewport rectangle, then get a fresh snapshot.
 - For an open shadow root use a selector such as `host-element >>> button` on tools
   supporting shadow traversal. An outer document cannot read a cross-origin iframe's
-  DOM. Inspect the visible frame and use foreground coordinates for an authorized action.
+  DOM. Inspect the visible frame and use native coordinate input for an authorized action.
 - For a real file, target the file input with `upload_file` and an absolute path on
   the browser's machine. For a dropzone accepting generated content use `drop_file`.
   Verify the filename or upload indicator before submitting.

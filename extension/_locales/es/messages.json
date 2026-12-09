@@ -901,6 +901,18 @@
   "panel_552aa7152b": {
     "message": "Devuelve una diferencia compacta de lo que cambió cada acción, para que la AI no tenga que volver a leer la página. Activado de forma predeterminada."
   },
+  "panel_15d535c04f": {
+    "message": "Pestañas en segundo plano"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Pestañas del agente que no estás mirando"
+  },
+  "panel_1f63fab2a0": {
+    "message": "Mantener activas las pestañas del agente en segundo plano (recomendado)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome deja de dibujar una pestaña que no estás mirando, así que su página puede omitir contenido y perder clics y pulsaciones de teclas. Con esta opción activada, FSB pide a Chrome que siga dibujando las pestañas en las que trabaja un agente, sin traerlas al frente. La pestaña vuelve a reposar unos minutos después de la última acción del agente. Activado de forma predeterminada."
+  },
   "panel_bb0522a484": {
     "message": "Predeterminado 30. Rango de 1 a 365 días. Solo elimina automáticamente las sesiones de repetición MCP caducadas; el historial del piloto automático no se recorta con este ajuste."
   },

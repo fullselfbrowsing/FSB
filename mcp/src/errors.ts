@@ -53,6 +53,7 @@ const LAYER_LABELS = {
   tabOwnership: 'Tab ownership',
   restrictedPage: 'Restricted page',
   pageNavigation: 'Page navigation',
+  tabVisibility: 'Tab visibility',
   visualSession: 'Visual session contract',
   sessionLookup: 'Session lookup',
   settings: 'Settings',
@@ -120,6 +121,7 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   'PAGE_UNRESPONSIVE',
   'ACTION_RESPONSE_TIMEOUT',
   'TAB_NOT_FOREGROUND',
+  'TAB_HIDDEN',
   // Several browsers on one hub: a call is tied to one browser and is never
   // quietly sent to another.
   'BROWSER_NOT_CONNECTED',
@@ -346,6 +348,14 @@ function buildLayeredDetail(
         detected: LAYER_LABELS.agentScope,
         why: 'Native keyboard and mouse input requires the target tab in the foreground.',
         nextAction: 'Use switch_tab with active:true to bring the owned tab forward, then retry.',
+      };
+    case 'TAB_HIDDEN':
+      // The extension found the element unrendered while the whole tab was
+      // hidden (background rendering off, or not available for the tab).
+      return {
+        detected: LAYER_LABELS.tabVisibility,
+        why: errorMsg || 'The element is not rendered because its tab is in the background and the page is hidden.',
+        nextAction: 'Use switch_tab with active:true to bring the tab forward, then retry. Reading the page again will not change this.',
       };
     case 'ACTION_RESPONSE_TIMEOUT':
       return {

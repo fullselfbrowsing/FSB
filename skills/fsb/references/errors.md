@@ -28,7 +28,8 @@ is ambiguous, report that to the user and leave the action pending.
 | Action response deadline | ACTION_RESPONSE_TIMEOUT means work may still be running. Inspect its effect before retrying. |
 | Action outcome unknown | Verify the actual state using the protocol above. |
 | Tool routing | The direct route is unavailable. Read the recovery hint. For "No current window", open a normal window. |
-| Agent scope | Supply an owned tab, disambiguate multiple tabs, or use foreground input as directed. For an agent cap, release an idle session. |
+| Agent scope | Supply an owned tab, disambiguate multiple tabs, or bring the tab forward for native input as directed. For an agent cap, release an idle session. |
+| Tab visibility | The element was not drawn because its tab is hidden. Bring the tab forward with `switch_tab` and `active: true`, then retry. Reading again does not change it. |
 | Tab ownership | Choose an owned tab in the session's normal window. |
 | Browser choice | Inspect `list_browsers` and choose the requested profile. See [Browser routing](multi-agent-contract.md). |
 | Restricted page | Browser and extension pages block injection. Open a normal HTTP(S) site. |
@@ -45,8 +46,8 @@ is ambiguous, report that to the user and leave the action pending.
 - INVALID_SCREENSHOT_ARGUMENTS or SCREENSHOT_REGION_OUT_OF_BOUNDS: check mode and
   CSS-pixel bounds. For a section, use element mode. SCREENSHOT_TARGET_NOT_FOUND:
   refresh its selector. SCREENSHOT_TOO_LARGE: narrow the region. SCREENSHOT_DEBUGGER_BUSY:
-  resolve the debugger conflict. SCREENSHOT_CAPTURE_FAILED: inspect the target and
-  foreground it before a fresh capture.
+  resolve the debugger conflict. SCREENSHOT_CAPTURE_FAILED: inspect the target and,
+  if it does not render in the background, bring it forward before a fresh capture.
 - RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING or RECIPE_EXPIRED: continue with
   the site's UI. RECIPE_CONSENT_REQUIRED and RECIPE_CONSENT_MUTATING_REQUIRED: check
   origin and consent. Respect any denial. See [Capabilities](capabilities-and-watchers.md).

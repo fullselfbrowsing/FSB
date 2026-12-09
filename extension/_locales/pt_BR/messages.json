@@ -901,6 +901,18 @@
   "panel_552aa7152b": {
     "message": "Retorna um resumo das alterações de cada ação para que a IA não precise ler a página de novo. Ativado por padrão."
   },
+  "panel_15d535c04f": {
+    "message": "Guias em segundo plano"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Guias do agente que você não está vendo"
+  },
+  "panel_1f63fab2a0": {
+    "message": "Manter as guias do agente funcionando em segundo plano (recomendado)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "O Chrome para de desenhar uma guia que você não está vendo, então a página pode omitir conteúdo e perder cliques e teclas digitadas. Com esta opção ativada, o FSB pede ao Chrome que continue desenhando as guias em que um agente trabalha, sem trazê-las para a frente. A guia volta a descansar alguns minutos depois da última ação do agente. Ativado por padrão."
+  },
   "panel_bb0522a484": {
     "message": "Padrão: 30. Intervalo de 1 a 365 dias. Esta opção exclui automaticamente apenas as sessões MCP gravadas para reprodução cujo prazo expirou. O histórico do Piloto automático é preservado."
   },

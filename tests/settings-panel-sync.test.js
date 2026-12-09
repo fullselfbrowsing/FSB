@@ -155,7 +155,8 @@ function buildRegistry() {
     'debugMode', 'domOptimization', 'prioritizeViewport', 'animatedActionHighlights',
     'showSidepanelProgress', 'enableLogin', 'enableSavedPayments', 'sttProvider',
     'voiceInputEnabled', 'fsbChangeReportsEnabled',
-    'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut'
+    'fsbMcpSessionRecordingEnabled', 'fsbPageRecordingEnabled', 'autoAnalyzeToggle', 'fsbTelemetryOptOut',
+    'fsbBackgroundRenderingEnabled'
   ]) {
     const el = reg(makeEl('input', id));
     el.type = 'checkbox';
@@ -1019,6 +1020,15 @@ fireStorage({ fsbTelemetryOptOut: { oldValue: true, newValue: false } });
 check(sync.inspect().touched.indexOf('fsbTelemetryOptOut') === -1, 'a change on the telemetry toggle marks nothing touched');
 fireStorage({ fsbTelemetryOptOut: { oldValue: false, newValue: true } });
 check(registry.get('fsbTelemetryOptOut').checked === false, 'after a click the telemetry toggle still shows an outside opt-out');
+// The background rendering switch saves on change too, and follows an MCP
+// settings write without a Save.
+sync.reset({ fsbBackgroundRenderingEnabled: true });
+registry.get('fsbBackgroundRenderingEnabled').checked = false;
+fireDocument('change', registry.get('fsbBackgroundRenderingEnabled'));
+fireStorage({ fsbBackgroundRenderingEnabled: { oldValue: true, newValue: false } });
+check(sync.inspect().touched.indexOf('fsbBackgroundRenderingEnabled') === -1, 'a change on the background rendering switch marks nothing touched');
+fireStorage({ fsbBackgroundRenderingEnabled: { oldValue: false, newValue: true } });
+check(registry.get('fsbBackgroundRenderingEnabled').checked === true, 'after a click the background rendering switch still follows an outside write');
 // The Vault page's two switches save on change as well (ui/vault-page.js
 // writes them at once, never through Save). After the person turns one on,
 // an MCP settings write that turns it off, the only direction the oneway

@@ -901,6 +901,18 @@
   "panel_552aa7152b": {
     "message": "Returns a compact diff describing what each action changed, so the AI doesn't need to re-read the page. Default on."
   },
+  "panel_15d535c04f": {
+    "message": "Background Tabs"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Agent tabs you are not looking at"
+  },
+  "panel_1f63fab2a0": {
+    "message": "Keep agent tabs working in the background (recommended)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome stops drawing a tab you are not looking at, so its page can leave content out and miss clicks and keystrokes. With this on, FSB asks Chrome to keep drawing the tabs an agent works in, without bringing them forward. A tab rests again a few minutes after the agent's last action. Default on."
+  },
   "panel_bb0522a484": {
     "message": "Default 30. Range 1 to 365 days. This automatically deletes expired MCP replay sessions only; Autopilot history is never pruned by this setting."
   },

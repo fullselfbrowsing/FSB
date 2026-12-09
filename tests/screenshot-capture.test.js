@@ -135,6 +135,28 @@ test('converts viewport-region coordinates and rejects out-of-bounds regions', a
   assert.deepEqual(pageRegion.metadata.css_rect, { x: 500, y: 700, width: 100, height: 50 });
 });
 
+test('captures the viewport when a 2x display scale puts it half a pixel past the page end', async () => {
+  // At a 2x scale Chromium scrolls in half CSS pixels, and the layout metrics
+  // can put the bottom of the viewport half a pixel below the rounded content
+  // size. The viewport is what the page shows, so it is still captured.
+  const metrics = {
+    cssVisualViewport: { pageX: 0, pageY: 1400.5, clientWidth: 800, clientHeight: 600 },
+    cssLayoutViewport: { pageX: 0, pageY: 1400.5, clientWidth: 800, clientHeight: 600 },
+    cssContentSize: { width: 800, height: 2000 },
+  };
+  const viewport = await captureEngine.capture({}, 7, harness({ metrics, outputWidth: 800, outputHeight: 600 }).options);
+  assert.equal(viewport.success, true);
+  assert.deepEqual(viewport.metadata.css_rect, { x: 0, y: 1400.5, width: 800, height: 600 });
+
+  // A region the caller chose is still held to the page.
+  const region = await captureEngine.capture(
+    { mode: 'region', coordinate_space: 'page', x: 0, y: 1950.5, width: 100, height: 50 },
+    7,
+    harness({ metrics, outputWidth: 100, outputHeight: 50 }).options,
+  );
+  assert.equal(region.code, 'SCREENSHOT_REGION_OUT_OF_BOUNDS');
+});
+
 test('captures a full page and can explicitly include FSB overlays', async () => {
   const fullHarness = harness();
   const full = await captureEngine.capture({ mode: 'full_page' }, 7, fullHarness.options);
@@ -339,4 +361,20 @@ test('a retained capture timeout queues emulation restores while preserving the 
   assert.equal(h.calls.some(([method]) => method === 'Emulation.clearDeviceMetricsOverride'), true);
   assert.equal(h.calls.some(([method, params]) => method === 'Emulation.setTouchEmulationEnabled' && params.enabled === false), true);
   assert.equal(h.calls.some(([method]) => method === 'detach'), false);
+});
+
+test('overlays that screenshots hide do not lock their host with an important :host rule', () => {
+  // An !important declaration inside a shadow tree outranks every declaration
+  // outside it, the capture's inline display:none included, so an overlay whose
+  // :host rule is important shows in every screenshot.
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../extension/content/visual-feedback.js'), 'utf8');
+  for (const role of ['viewport-glow-host', 'trigger-badge-host']) {
+    const start = source.indexOf(`markOverlayElement(document.createElement('div'), '${role}')`);
+    assert.ok(start >= 0, `${role} is created in visual-feedback.js`);
+    const hostRule = source.slice(start, start + 1200).match(/:host\s*\{[^}]*\}/);
+    assert.ok(hostRule, `${role} has its own :host rule`);
+    assert.doesNotMatch(hostRule[0], /!important/, `${role}: ${hostRule[0]}`);
+  }
 });

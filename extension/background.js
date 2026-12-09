@@ -32,6 +32,7 @@ importScripts('ai/tool-definitions.js');
 // All FSB-owned chrome.debugger consumers share a per-tab FIFO lease. The
 // capture engine is loaded before both MCP dispatch and autopilot execution.
 importScripts('utils/cdp-lease.js');
+importScripts('utils/visibility-lease.js');
 importScripts('utils/debugger-sessions.js');
 importScripts('utils/screenshot-capture.js');
 importScripts('utils/mcp-visual-session.js');
@@ -10043,6 +10044,9 @@ async function sendMessageWithRetry(tabId, message, maxRetries = 3, options = {}
       globalThis.automationLogger?.debug('Controlled tab debugger initialization failed', { tabId, error: error.message });
     }
   }
+  // Agent activity keeps a controlled tab rendering in the background, and
+  // takes the visibility lease again after it lapsed.
+  if (globalThis.FsbVisibilityLease) await globalThis.FsbVisibilityLease.touch(tabId);
   // Capture URL before sending - used to detect if action triggered navigation
   let previousUrl = null;
   try {
@@ -12686,6 +12690,10 @@ const fsbHandleRuntimeMessage = (request, sender, sendResponse) => {
 
     case 'cdpMouseClick':
       handleCDPMouseClick(request, sender, sendResponse);
+      return true; // Will respond asynchronously
+
+    case 'cdpMouseMove':
+      handleCDPMouseMove(request, sender, sendResponse);
       return true; // Will respond asynchronously
 
     case 'cdpMouseClickAndHold':
@@ -18655,7 +18663,7 @@ async function attachFsbDebugger(tabId, operation) {
 // Chrome's native input and a user's mouse share pointer capture. Let an
 // already-grabbed pill settle before sending the agent's gesture to the page.
 async function withPagePointerInput(tabId, verb, dispatch) {
-  const gestures = ['cdpMouseClick', 'cdpMouseClickAndHold', 'cdpMouseDrag', 'cdpMouseDragVariableSpeed',
+  const gestures = ['cdpMouseClick', 'cdpMouseMove', 'cdpMouseClickAndHold', 'cdpMouseDrag', 'cdpMouseDragVariableSpeed',
     'cdpMouseWheel', 'cdpClickAt', 'cdpDoubleClickAt', 'cdpClickAndHold', 'cdpDrag', 'cdpDragVariableSpeed', 'cdpScrollAt'];
   if (!tabId || !gestures.includes(verb)) return dispatch();
 
@@ -18913,6 +18921,9 @@ function crashStalledRenderer(tabId) {
 }
 
 async function requireForegroundNativeInput(tabId) {
+  // Under the visibility lease Chrome delivers native input to the tab where
+  // it is, and the user's own tab keeps the real focus.
+  if (globalThis.FsbVisibilityLease && await globalThis.FsbVisibilityLease.touch(tabId)) return;
   const tab = await chrome.tabs.get(tabId);
   const window = await chrome.windows.get(tab.windowId);
   if (!tab.active || !window.focused || window.state === 'minimized') {
@@ -19131,6 +19142,48 @@ async function handleCDPMouseClickUnlocked(request, sender, sendResponse) {
 
   } catch (error) {
     automationLogger.logActionExecution(null, 'cdpMouseClick', 'complete', { success: false, tabId, error: error.message });
+    if (debuggerAttached) {
+      try { await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId }); } catch (_e) { /* ignore */ }
+    }
+    sendResponse(cdpFailureResult(error));
+  }
+}
+
+/**
+ * Move the mouse pointer to viewport coordinates with native input. The page's
+ * :hover state follows only real pointer input, so hover uses this.
+ * @param {Object} request - { x, y }
+ * @param {Object} sender - The message sender
+ * @param {Function} sendResponse - Function to send response
+ */
+async function handleCDPMouseMove(request, sender, sendResponse) {
+  return runLegacyCdpMessageWithLease(handleCDPMouseMoveUnlocked, request, sender, sendResponse);
+}
+
+async function handleCDPMouseMoveUnlocked(request, sender, sendResponse) {
+  const tabId = sender.tab?.id;
+  const { x, y } = request;
+
+  if (!tabId) {
+    sendResponse({ success: false, error: 'No tab ID available' });
+    return;
+  }
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    sendResponse({ success: false, error: 'x and y must be finite numbers' });
+    return;
+  }
+
+  let debuggerAttached = false;
+  try {
+    await attachFsbDebugger(tabId, 'cdpMouseMove');
+    debuggerAttached = true;
+    await chrome.debugger.sendCommand({ tabId }, 'Input.dispatchMouseEvent', {
+      type: 'mouseMoved', x, y, button: 'none'
+    });
+    await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId });
+    debuggerAttached = false;
+    sendResponse({ success: true, x, y });
+  } catch (error) {
     if (debuggerAttached) {
       try { await (globalThis.FsbDebuggerSessions || chrome.debugger).detach({ tabId }); } catch (_e) { /* ignore */ }
     }

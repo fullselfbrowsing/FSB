@@ -43,6 +43,15 @@
       previousSessionToken !== nextSessionToken;
   }
 
+  // An action that failed because the hidden tab never rendered its target
+  // carries the note from accessibility.js. The code tells the MCP server to
+  // advise bringing the tab forward instead of reading the page again.
+  function hiddenTabCode(result) {
+    const note = FSB.HIDDEN_TAB_NOTE;
+    if (!note || !result || result.success !== false || result.errorCode || result.code) return null;
+    return String(result.error || '').includes(note) ? { errorCode: 'TAB_HIDDEN' } : null;
+  }
+
   // ============================================================================
   // IFRAME SUPPORT - Detect if running in iframe and manage cross-frame comms
   // ============================================================================
@@ -1154,6 +1163,7 @@
               } else {
                 sendResponse({
                   ...result,
+                  ...hiddenTabCode(result),
                   tool: tool,
                   executionTime: Date.now() - startTime
                 });
