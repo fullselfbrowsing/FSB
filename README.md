@@ -12,6 +12,8 @@
   </a>
 </h1>
 
+**FSB gives your AI agent tools to work in the browser you’re already signed into.**
+
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
   <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="https://img.shields.io/badge/Web_Store-Install-0078D4?style=for-the-badge" alt="Install from the Chrome Web Store" width="136"></a>
@@ -20,15 +22,41 @@
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="FSB’s Online-Mind2Web score" width="174"></a>
 </p>
 <p align="center">
+  <a href="https://full-selfbrowsing.com/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users%20(365d)&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="FSB users over the last 365 days, from the public stats page"></a>
+  <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="Monthly npm downloads of fsb-mcp-server"></a>
+  <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews"><img src="https://img.shields.io/chrome-web-store/rating/badgafnfchcihdfnjneklogedcdkmjfk?style=flat-square&amp;logo=googlechrome&amp;logoColor=white&amp;label=Web%20Store%20rating" alt="Chrome Web Store rating"></a>
   <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="FSB stars on GitHub"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="Forks"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issues"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/commits"><img src="https://img.shields.io/github/last-commit/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Last%20Commit" alt="Last commit"></a>
 </p>
 
-**FSB gives your AI agent tools to work in the browser you’re already signed into.**
+<!-- readme-languages:start -->
+<p align="center">
+  <strong>English</strong> |
+  <a href="README.es.md">Español</a> |
+  <a href="README.de.md">Deutsch</a> |
+  <a href="README.pt-BR.md">Português (Brasil)</a> |
+  <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.ru.md">Русский</a> |
+  <a href="README.ja.md">日本語</a> |
+  <a href="README.ko.md">한국어</a> |
+  <a href="README.zh-CN.md">简体中文</a> |
+  <a href="README.zh-TW.md">繁體中文</a>
+</p>
+<!-- readme-languages:end -->
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Connect your agent](#connect-your-agent) · [First task](#try-it-in-your-agent) · [Architecture](#architecture) · [Benchmark](#benchmark) · [Screenshots](#screenshots)
+<a id="screenshots"></a><a id="more-ways-to-use-fsb"></a><a id="ai-providers"></a><a id="provider-configuration-notes"></a><a id="model-discovery-and-fallbacks"></a><a id="dashboard-and-analytics"></a><a id="api-configuration"></a><a id="memory-and-site-explorer"></a><a id="intelligence-knowledge-graph"></a><a id="site-intelligence-and-memory"></a><a id="guide-categories"></a><a id="memory-lifecycle"></a>
+<a href="https://full-selfbrowsing.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/screenshots/onboarding-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/screenshots/onboarding.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-screens-dark.webp">
+    <img src="docs/assets/readme-screens-light.webp" alt="FSB’s onboarding, agent setup, dashboard, site knowledge, vault and settings screens, shown in turn." width="100%">
+  </picture>
+</a>
+
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Connect your agent](#connect-your-agent) · [Why FSB](#why-fsb) · [First task](#try-it-in-your-agent) · [Architecture](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
 
 </div>
 
@@ -139,7 +167,36 @@ npx -y fsb-mcp-server@latest install --all
 
 Once the client reloads, look for `fsb` and `open_tab` in its MCP tools. The model already connected to your client can now read and act in that browser. [All client configurations](mcp/docs/clients.md) · [See supported agents](https://full-selfbrowsing.com/#works-with)
 
+<a id="why-fsb"></a>
+
+## Why FSB
+
+A sandboxed or headless browser starts fresh, without your sign-ins. CDP attach needs Chrome restarted with remote debugging turned on. FSB is an extension in the Chrome profile you already use: your agent keeps your sign-ins, works in tabs of its own, and shows a badge on the page while it acts.
+
+<!-- browser-access:start -->
+
+| | Sandbox or headless | CDP attach | **FSB extension** |
+| --- | --- | --- | --- |
+| Sign-ins | Fresh by default | Sessions in the debug profile | **Existing Chrome sign-ins** |
+| Setup | Launch a browser or context | Start Chrome with remote debugging enabled | **Add the extension to your profile** |
+| Visibility | Screenshots, traces, or a headed window | Debug browser window or client logs | **On-page client badge** |
+| Agent isolation | Separate browser contexts | Client manages contexts or tabs | **Tabs scoped per agent** |
+
+<!-- browser-access:end -->
+
+> this is genuinely good and very fast, … must have for claude.
+>
+> [Suraj Gaud on X](https://x.com/notsurajgaud/status/2112872943885980056)
+
+> I've used it for research, filling out forms, and a few repetitive tasks, and it's already saved me a lot of time.
+>
+> [Chrome Web Store review](https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews)
+
+Grok Bot compared FSB with its own screenshot browser on the same tasks and published the results. [Read the comparison](https://full-selfbrowsing.com/blog/grok-bot-benchmark) · [Why FSB runs inside your Chrome](https://full-selfbrowsing.com/blog/why-fsb-runs-in-chrome)
+
 <div><a id="overview"></a><a id="what-it-does"></a><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+
+<a id="try-it-in-your-agent"></a>
 
 ## Try it in your agent
 
@@ -184,6 +241,8 @@ The page labels its link **Watch on YouTube**. Reading its `href` returns the sa
 
 <div><a id="common-use-cases"></a><a id="feature-detail"></a><a id="browser-action-surface"></a></div>
 
+<a id="what-else-can-i-ask-my-agent-to-do"></a>
+
 ### What else can I ask my agent to do?
 
 | Give the agent a task | What FSB supplies |
@@ -196,6 +255,8 @@ The page labels its link **Watch on YouTube**. Reading its `href` returns the sa
 The browser also exposes site guides and saved memory as MCP resources. A client that supports resources can read `fsb://site-guides` or `fsb://memory` before choosing its next tool. [Browser tools, resources, and prompts](mcp/docs/browser-tools.md)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
+
+<a id="architecture"></a>
 
 ## Architecture
 
@@ -247,6 +308,8 @@ Run `npx -y fsb-mcp-server@latest doctor` to see which browser is attached or `n
 
 </details>
 
+<a id="benchmark"></a>
+
 ## Benchmark
 
 <a href="https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md">
@@ -283,57 +346,35 @@ FSB completed **277 of 300 tasks (92.3%)** in the AI-reviewed run. The other sco
 
 [Read how the browser tasks were scored](https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md) · [Benchmark guide and results](mind2web/README.md#benchmark-results)
 
-<div><a id="more-ways-to-use-fsb"></a><a id="ai-providers"></a><a id="provider-configuration-notes"></a><a id="model-discovery-and-fallbacks"></a></div>
+<a id="from-the-blog"></a>
 
-## Screenshots
+## From the blog
 
-FSB’s onboarding walks you through connecting an MCP client to Chrome. [Standalone extension guide](extension/README.md) · [Full-size gallery images](docs/assets/screenshots/)
+<!-- blog-posts:start -->
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/onboarding-dark.webp">
-    <img src="docs/assets/screenshots/onboarding.webp" alt="FSB onboarding welcome screen." width="360">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/connect-agent-dark.webp">
-    <img src="docs/assets/screenshots/connect-agent.webp" alt="MCP setup with the install command and client selector." width="360">
-  </picture>
-</p>
+- **[FSB is MIT licensed](https://full-selfbrowsing.com/blog/fsb-is-mit)**<br>The Chrome extension, MCP server, and showcase are back under MIT. Here is what you can do with the code and how to update older references.
+- **[Give Claude Code your real Chrome](https://full-selfbrowsing.com/blog/claude-code-real-chrome)**<br>Connect Claude Code to the Chrome profile you already use. Install FSB, register the browser MCP server, and try your first signed-in workflow.
+- **[What an independent researcher learned from FSB’s action receipts](https://full-selfbrowsing.com/blog/action-receipts)**<br>FSB’s change report inspired Gregory Shevchenko’s action receipts. His controlled browser MCP experiment shows how stable output can help prompt caching.
+- **[Webwright and the case for real sessions](https://full-selfbrowsing.com/blog/webwright-real-sessions)**<br>Microsoft’s Webwright turns browser work into reusable scripts. FSB connects an MCP client to your existing Chrome profile. Each approach preserves a different kind of state.
+- **[Why FSB runs inside your Chrome](https://full-selfbrowsing.com/blog/why-fsb-runs-in-chrome)**<br>FSB works through a Chrome extension in your existing browser profile. See how that compares with headless browsers and CDP attach, and what each extension permission does.
+- **[Grok Bot benchmarked FSB against its own browser](https://full-selfbrowsing.com/blog/grok-bot-benchmark)**<br>Grok Bot compared FSB with its screenshot browser on the same tasks. The published summary gives overall and category results, selected task results, and caveats.
 
-<div><a id="dashboard-and-analytics"></a><a id="api-configuration"></a><a id="memory-and-site-explorer"></a><a id="intelligence-knowledge-graph"></a><a id="site-intelligence-and-memory"></a><a id="guide-categories"></a><a id="memory-lifecycle"></a></div>
+<!-- blog-posts:end -->
 
-<details>
-<summary>Open the control panel gallery</summary>
-
-The dashboard shows example usage data. The other views show appearance and execution settings, the built-in site guide categories, and setup for the local vault.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/dashboard-dark.webp">
-    <img src="docs/assets/screenshots/dashboard.webp" alt="Token usage over time for a sample set of requests." width="360">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/advanced-settings-dark.webp">
-    <img src="docs/assets/screenshots/advanced-settings.webp" alt="Advanced Settings with theme, language and execution limits." width="360">
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/site-knowledge-dark.webp">
-    <img src="docs/assets/screenshots/site-knowledge.webp" alt="Built-in site knowledge graph and category legend." width="360">
-  </picture>
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/vault-dark.webp">
-    <img src="docs/assets/screenshots/vault.webp" alt="Vault setup with PIN and KeePass import options." width="360">
-  </picture>
-</p>
-
-</details>
+[All posts](https://full-selfbrowsing.com/blog)
 
 <div><a id="passwords-manager"></a><a id="the-fsb-vault-optional"></a><a id="security-and-safety"></a><a id="current-boundaries"></a><a id="data-handling"></a><a id="whats-new"></a><a id="repository-layout"></a><a id="local-development-setup"></a><a id="development"></a><a id="change-guidelines"></a><a id="release-sanity-checks"></a><a id="documentation-ownership"></a><a id="acknowledgements"></a><a id="license"></a><a id="support-and-contributing"></a></div>
+
+<a id="guides"></a>
 
 ## Guides
 
 - **Work in a browser.** Discover [app capabilities](mcp/docs/browser-tools.md#capabilities-2), [site guides](mcp/docs/browser-tools.md#resources-and-prompts), the [vault](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards), and [session replay](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **See it.** [Full-size screenshots](docs/assets/screenshots/) · [Demo trailer](https://www.youtube.com/watch?v=osNHSquClo0) · [Live usage stats](https://full-selfbrowsing.com/stats)
 - **Build with FSB.** [Agent Skill](skills/fsb/USAGE.md) · [Documentation index](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md) · [MIT license](LICENSE)
+
+---
+
+**Join the community:** [GitHub Discussions](https://github.com/fullselfbrowsing/FSB/discussions) · [X](https://x.com/fsb0804)
+
+FSB is not affiliated with KeePassXC or KeePass.

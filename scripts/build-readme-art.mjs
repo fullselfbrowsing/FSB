@@ -1,7 +1,9 @@
-// Draw the README wordmark, install picker and connection diagram from the showcase assets.
+// Draw the README wordmark, install picker and connection diagram from the showcase assets,
+// and fill the shared blocks of the root README in each of its languages.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ROOT, fsbScore, loadBenchmark, wordmark } from './build-benchmark-assets.mjs';
+import { LOCALES, blogCards, browserAccessTable, languageRow, percent as localPercent, readmeCopy, readmePath } from './readme-locales.mjs';
 
 const read = path => readFileSync(join(ROOT, path), 'utf8');
 const palette = read('design-system/tokens/colors.css');
@@ -188,12 +190,8 @@ function stillSources(name) {
   }));
 }
 
-function pickerMarkup() {
-  const instructions = {
-    'claude-code': 'Restart Claude Code, open `/mcp`, and look for `fsb`. Or install the [Full Self Browsing plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), which adds the FSB skill with a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use one or the other.',
-    codex: 'Start a fresh Codex session. In the CLI, open `/mcp` and find `fsb`.',
-    cursor: 'Reload Cursor and open MCP tools in Cursor Settings.',
-  };
+function pickerMarkup(copy) {
+  const instructions = { 'claude-code': copy.claudeCode, codex: copy.codex, cursor: copy.cursor };
   const block = command => ['```sh', command, '```'].join('\n');
   const choice = client => [
     '<details>', `<summary><strong>${client.name}</strong></summary>`, '',
@@ -202,27 +200,25 @@ function pickerMarkup() {
   const others = widget.clients.filter(client => !featured.includes(client)).map(client =>
     `**${client.name}**\n\n${block(`${widget.command} ${client.flag}`)}`);
   return [
-    '<details open>', '<summary><strong>Choose your client</strong><br>', '  <picture>', ...stillSources('install-picker'),
+    '<details open>', `<summary><strong>${copy.chooseClient}</strong><br>`, '  <picture>', ...stillSources('install-picker'),
     '    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/install-picker-compact-dark.svg">',
     '    <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">',
     '    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">',
     '    <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">',
-    '    <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Codex, and Cursor.">',
+    `    <img src="docs/assets/install-picker-compact-light.svg" alt="${copy.pickerAlt}">`,
     '  </picture>', '</summary>', '', ...featured.map(choice), '<details>',
-    '<summary><strong>More clients</strong> · VS Code, Claude Desktop, Antigravity, OpenCode, Cline, and OpenClaw</summary>', '',
+    `<summary>${copy.moreClients}</summary>`, '',
     others.join('\n\n'), '', '**OpenClaw**', '',
-    'Add the following as a stdio MCP server command in your host configuration.', '',
-    block('npx -y fsb-mcp-server@latest'), '', '**All supported clients**', '', block(`${widget.command} --all`), '',
+    copy.openClaw, '', block('npx -y fsb-mcp-server@latest'), '', `**${copy.allClients}**`, '', block(`${widget.command} --all`), '',
     '</details>', '</details>',
   ].join('\n');
 }
 
-for (const file of ['README.md', 'mcp/README.md']) {
-  const doc = read(file);
-  const region = /<!-- install-picker:start -->[\s\S]*?<!-- install-picker:end -->/;
-  if (!region.test(doc)) throw new Error(`${file} is missing its install picker markers`);
-  const current = doc.replace(region, `<!-- install-picker:start -->\n${pickerMarkup()}\n<!-- install-picker:end -->`);
-  if (current !== doc) update(file, current);
+// Fill a marker region, keeping everything outside it as written.
+function fill(file, doc, name, body, gap = '\n') {
+  const region = new RegExp(`<!-- ${name}:start -->\\n[\\s\\S]*?<!-- ${name}:end -->`);
+  if (!region.test(doc)) throw new Error(`${file} is missing its ${name} markers`);
+  return doc.replace(region, () => `<!-- ${name}:start -->${gap}${body}${gap}<!-- ${name}:end -->`);
 }
 
 const valueWidth = 24 + score.length * 8.65;
@@ -233,18 +229,33 @@ save('online-mind2web-badge', `<svg xmlns="http://www.w3.org/2000/svg" width="${
 </svg>\n`);
 
 // GitHub readers can open a text equivalent of the chart without leaving the README.
-const table = [
-  `FSB completed **${benchmark.fsb.passed} of ${benchmark.fsb.total} tasks (${score})** in the AI-reviewed run. The other scores come from the published leaderboard.`,
-  '',
-  '| Agent | Average success rate |',
-  '| --- | ---: |',
-  ...benchmark.leaderboard.map(row => {
-    const value = `${row.score.toFixed(1)}%`;
-    return row.fsb ? `| **${row.name}** | **${value}** |` : `| ${row.name} | ${value} |`;
-  }),
-].join('\n');
-const readme = read('README.md');
-const region = /<!-- benchmark-table:start -->\n[\s\S]*?<!-- benchmark-table:end -->/;
-if (!region.test(readme)) throw new Error('README.md is missing its benchmark table markers');
-const withTable = readme.replace(region, `<!-- benchmark-table:start -->\n\n${table}\n\n<!-- benchmark-table:end -->`);
-if (readme !== withTable) update('README.md', withTable);
+function benchmarkTable(locale, copy) {
+  const result = copy.benchmarkResult.replace('{passed}', benchmark.fsb.passed).replace('{total}', benchmark.fsb.total)
+    .replace('{score}', localPercent(locale, fsbScore(benchmark)));
+  return [
+    result,
+    '',
+    `| ${copy.agentColumn} | ${copy.scoreColumn} |`,
+    '| --- | ---: |',
+    ...benchmark.leaderboard.map(row => {
+      const value = localPercent(locale, row.score);
+      return row.fsb ? `| **${row.name}** | **${value}** |` : `| ${row.name} | ${value} |`;
+    }),
+  ].join('\n');
+}
+
+// The root README and its translations share one skeleton. The npm README carries only the picker.
+const packageReadme = read('mcp/README.md');
+const packagePicker = fill('mcp/README.md', packageReadme, 'install-picker', pickerMarkup(readmeCopy('en')));
+if (packagePicker !== packageReadme) update('mcp/README.md', packagePicker);
+for (const locale of LOCALES) {
+  const file = readmePath(locale);
+  const copy = readmeCopy(locale);
+  const doc = read(file);
+  let next = fill(file, doc, 'readme-languages', languageRow(locale));
+  next = fill(file, next, 'install-picker', pickerMarkup(copy));
+  next = fill(file, next, 'browser-access', browserAccessTable(locale), '\n\n');
+  next = fill(file, next, 'benchmark-table', benchmarkTable(locale, copy), '\n\n');
+  next = fill(file, next, 'blog-posts', blogCards(locale), '\n\n');
+  if (next !== doc) update(file, next);
+}
