@@ -5814,5 +5814,38 @@
   },
   "panel_76f5ad6722": {
     "message": "住宅"
+  },
+  "panel_fe54207009": {
+    "message": "一覧の項目を読む。"
+  },
+  "panel_cd60494763": {
+    "message": "ホテルの詳細を読む。"
+  },
+  "panel_f3693b399e": {
+    "message": "客室料金を確認する。"
+  },
+  "panel_a5ed45a8cc": {
+    "message": "検索結果を読む。"
+  },
+  "panel_263c1682d2": {
+    "message": "参考資料を読む。"
+  },
+  "panel_f754e3f733": {
+    "message": "フォームの入力欄を確認する。"
+  },
+  "panel_9c3f2ba299": {
+    "message": "ページの操作項目を確認する。"
+  },
+  "panel_26aaee2073": {
+    "message": "対話型のサンプルを確認する。"
+  },
+  "panel_75b9c5d5df": {
+    "message": "エディターの内容を読む。"
+  },
+  "panel_fffd352ba5": {
+    "message": "計算結果を確認する。"
+  },
+  "panel_07a1f278b0": {
+    "message": "3Dモデルを確認する。"
   }
 }

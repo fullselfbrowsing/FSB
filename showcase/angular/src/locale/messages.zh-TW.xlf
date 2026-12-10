@@ -722,6 +722,94 @@
           <context context-type="linenumber">53</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="about.coverage.readListing" datatype="html">
+        <source>Read a listing.</source>
+        <target state="translated">閱讀清單中的項目。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">54</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readHotel" datatype="html">
+        <source>Read hotel details.</source>
+        <target state="translated">查看飯店詳情。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">55</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readRate" datatype="html">
+        <source>Read a room rate.</source>
+        <target state="translated">查看客房價格。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">56</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readResults" datatype="html">
+        <source>Read search results.</source>
+        <target state="translated">閱讀搜尋結果。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">57</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readReference" datatype="html">
+        <source>Read reference material.</source>
+        <target state="translated">查閱參考資料。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">58</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.inspectForm" datatype="html">
+        <source>Inspect form fields.</source>
+        <target state="translated">查看表單欄位。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.inspectControls" datatype="html">
+        <source>Inspect page controls.</source>
+        <target state="translated">查看頁面控制項。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">60</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.inspectExample" datatype="html">
+        <source>Inspect an interactive example.</source>
+        <target state="translated">查看互動式範例。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">61</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.inspectEditor" datatype="html">
+        <source>Read the contents of an editor.</source>
+        <target state="translated">閱讀編輯器中的內容。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">62</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readValue" datatype="html">
+        <source>Read a calculated result.</source>
+        <target state="translated">查看計算結果。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">63</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.inspectModel" datatype="html">
+        <source>Inspect a 3D model.</source>
+        <target state="translated">查看立體模型。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">64</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="about.coverage.education" datatype="html">
         <source>Education</source>
         <target state="translated">教育</target>

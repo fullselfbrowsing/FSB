@@ -5372,6 +5372,17 @@ const memoryGraph = (() => {
       benchmarkTasks: fsbUiLine('Benchmark tasks completed'),
       session: fsbUiLine('Recorded session'),
       readThread: fsbUiLine('Read an existing email conversation.'),
+      readListing: fsbUiLine('Read a listing.'),
+      readHotel: fsbUiLine('Read hotel details.'),
+      readRate: fsbUiLine('Read a room rate.'),
+      readResults: fsbUiLine('Read search results.'),
+      readReference: fsbUiLine('Read reference material.'),
+      inspectForm: fsbUiLine('Inspect form fields.'),
+      inspectControls: fsbUiLine('Inspect page controls.'),
+      inspectExample: fsbUiLine('Inspect an interactive example.'),
+      inspectEditor: fsbUiLine('Read the contents of an editor.'),
+      readValue: fsbUiLine('Read a calculated result.'),
+      inspectModel: fsbUiLine('Inspect a 3D model.'),
     };
   }
 

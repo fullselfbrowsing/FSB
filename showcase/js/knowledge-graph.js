@@ -87,7 +87,7 @@ const KnowledgeGraph = (function () {
       nodes.push({
         id: catId,
         label: localizedCatName,
-        fullLabel: [localizedCatName].concat(sites.map(function (site) { return site.host + ' ' + exampleText(site); })).join(' '),
+        fullLabel: [localizedCatName].concat(sites.map(function (site) { return site.host + ' ' + searchableExample(site); })).join(' '),
         depth: 1,
         type: 'site',
         isCat: true,
@@ -125,7 +125,7 @@ const KnowledgeGraph = (function () {
         nodes.push({
           id: 'site:' + ci + ':' + si,
           label: site.host,
-          fullLabel: [site.host, localizedCatName, exampleText(site)].join(' '),
+          fullLabel: [site.host, localizedCatName, searchableExample(site)].join(' '),
           depth: 2,
           type: 'site',
           color: category.color,
@@ -779,6 +779,10 @@ const KnowledgeGraph = (function () {
     return site.exampleKey ? graphCopy(site.exampleKey, 0, site.example) : site.example;
   }
 
+  function searchableExample(site) {
+    return site.subject ? exampleText(site) + ' ' + site.subject : exampleText(site);
+  }
+
   function evidenceHtml(site) {
     var source = site.attempted
       ? graphCopy('benchmarkTasks', 0, 'Benchmark tasks completed') + ' ' + site.passed + '/' + site.attempted
@@ -786,7 +790,8 @@ const KnowledgeGraph = (function () {
     // Benchmark task prompts are quoted in their original language.
     var lang = site.attempted ? ' lang="en"' : '';
     return '<strong dir="ltr">' + escapeHtml(site.host) + '</strong> · ' + escapeHtml(source)
-      + '<br><span' + lang + ' dir="auto">' + escapeHtml(exampleText(site)) + '</span>';
+      + '<br><span' + lang + ' dir="auto">' + escapeHtml(exampleText(site)) + '</span>'
+      + (site.subject ? ' · <span lang="en" dir="auto">' + escapeHtml(site.subject) + '</span>' : '');
   }
 
   function updateSearchEvidence(state) {
@@ -794,7 +799,7 @@ const KnowledgeGraph = (function () {
     var q = state.highlightQuery.toLowerCase();
     var sites = (window.FSB_TESTED_SITES || []).flatMap(function (group) { return group.sites; });
     var matches = q ? sites.filter(function (site) {
-      return site.host.includes(q) || exampleText(site).toLowerCase().includes(q);
+      return site.host.includes(q) || searchableExample(site).toLowerCase().includes(q);
     }) : [];
     var site = matches.find(function (site) { return site.host === q; }) || (matches.length === 1 && matches[0]);
     state.evidenceOutput.innerHTML = site ? evidenceHtml(site) : '';

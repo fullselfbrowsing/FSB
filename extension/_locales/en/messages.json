@@ -5814,5 +5814,38 @@
   },
   "panel_76f5ad6722": {
     "message": "Housing"
+  },
+  "panel_fe54207009": {
+    "message": "Read a listing."
+  },
+  "panel_cd60494763": {
+    "message": "Read hotel details."
+  },
+  "panel_f3693b399e": {
+    "message": "Read a room rate."
+  },
+  "panel_a5ed45a8cc": {
+    "message": "Read search results."
+  },
+  "panel_263c1682d2": {
+    "message": "Read reference material."
+  },
+  "panel_f754e3f733": {
+    "message": "Inspect form fields."
+  },
+  "panel_9c3f2ba299": {
+    "message": "Inspect page controls."
+  },
+  "panel_26aaee2073": {
+    "message": "Inspect an interactive example."
+  },
+  "panel_75b9c5d5df": {
+    "message": "Read the contents of an editor."
+  },
+  "panel_fffd352ba5": {
+    "message": "Read a calculated result."
+  },
+  "panel_07a1f278b0": {
+    "message": "Inspect a 3D model."
   }
 }

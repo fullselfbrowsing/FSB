@@ -5814,5 +5814,38 @@
   },
   "panel_76f5ad6722": {
     "message": "Nhà ở"
+  },
+  "panel_fe54207009": {
+    "message": "Đọc một mục trong danh sách."
+  },
+  "panel_cd60494763": {
+    "message": "Đọc thông tin chi tiết về khách sạn."
+  },
+  "panel_f3693b399e": {
+    "message": "Xem giá phòng."
+  },
+  "panel_a5ed45a8cc": {
+    "message": "Đọc kết quả tìm kiếm."
+  },
+  "panel_263c1682d2": {
+    "message": "Đọc tài liệu tham khảo."
+  },
+  "panel_f754e3f733": {
+    "message": "Kiểm tra các trường trong biểu mẫu."
+  },
+  "panel_9c3f2ba299": {
+    "message": "Kiểm tra các nút điều khiển trên trang."
+  },
+  "panel_26aaee2073": {
+    "message": "Xem xét một ví dụ tương tác."
+  },
+  "panel_75b9c5d5df": {
+    "message": "Đọc nội dung trong trình soạn thảo."
+  },
+  "panel_fffd352ba5": {
+    "message": "Xem kết quả tính toán."
+  },
+  "panel_07a1f278b0": {
+    "message": "Xem xét mô hình 3D."
   }
 }

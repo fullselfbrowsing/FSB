@@ -5814,5 +5814,38 @@
   },
   "panel_76f5ad6722": {
     "message": "Perumahan"
+  },
+  "panel_fe54207009": {
+    "message": "Membaca entri dalam daftar."
+  },
+  "panel_cd60494763": {
+    "message": "Membaca detail hotel."
+  },
+  "panel_f3693b399e": {
+    "message": "Membaca tarif kamar."
+  },
+  "panel_a5ed45a8cc": {
+    "message": "Membaca hasil pencarian."
+  },
+  "panel_263c1682d2": {
+    "message": "Membaca bahan referensi."
+  },
+  "panel_f754e3f733": {
+    "message": "Memeriksa kolom formulir."
+  },
+  "panel_9c3f2ba299": {
+    "message": "Memeriksa kontrol halaman."
+  },
+  "panel_26aaee2073": {
+    "message": "Memeriksa contoh interaktif."
+  },
+  "panel_75b9c5d5df": {
+    "message": "Membaca isi editor."
+  },
+  "panel_fffd352ba5": {
+    "message": "Membaca hasil perhitungan."
+  },
+  "panel_07a1f278b0": {
+    "message": "Memeriksa model 3D."
   }
 }

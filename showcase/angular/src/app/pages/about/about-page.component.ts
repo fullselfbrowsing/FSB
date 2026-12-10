@@ -51,6 +51,17 @@ const KNOWLEDGE_GRAPH_COPY = {
   benchmarkTasks: $localize`:@@about.coverage.completed:Benchmark tasks completed`,
   session: $localize`:@@about.coverage.session:Recorded session`,
   readThread: $localize`:@@about.coverage.readThread:Read an existing email conversation.`,
+  readListing: $localize`:@@about.coverage.readListing:Read a listing.`,
+  readHotel: $localize`:@@about.coverage.readHotel:Read hotel details.`,
+  readRate: $localize`:@@about.coverage.readRate:Read a room rate.`,
+  readResults: $localize`:@@about.coverage.readResults:Read search results.`,
+  readReference: $localize`:@@about.coverage.readReference:Read reference material.`,
+  inspectForm: $localize`:@@about.coverage.inspectForm:Inspect form fields.`,
+  inspectControls: $localize`:@@about.coverage.inspectControls:Inspect page controls.`,
+  inspectExample: $localize`:@@about.coverage.inspectExample:Inspect an interactive example.`,
+  inspectEditor: $localize`:@@about.coverage.inspectEditor:Read the contents of an editor.`,
+  readValue: $localize`:@@about.coverage.readValue:Read a calculated result.`,
+  inspectModel: $localize`:@@about.coverage.inspectModel:Inspect a 3D model.`,
 };
 
 interface KnowledgeGraphApi {
@@ -105,7 +116,7 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
     { value: this.categories.reduce((total, group) => total + group.count, 0), label: $localize`:@@about.memory.stats.sites:Sites` },
     { value: this.categories.length, label: $localize`:@@about.memory.stats.categories:Categories` },
     { value: TESTED_SITES.reduce((total, group) => total + group.sites.reduce(
-        (sum, site) => sum + ('passed' in site ? site.passed : 0), 0), 0), label: KNOWLEDGE_GRAPH_COPY.benchmarkTasks },
+        (sum, site) => sum + ('passed' in site ? (site.passed ?? 0) : 0), 0), 0), label: KNOWLEDGE_GRAPH_COPY.benchmarkTasks },
   ];
 
   formatStatValue(value: number): string {

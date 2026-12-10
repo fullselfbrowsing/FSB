@@ -41,6 +41,12 @@
         "example": "Add the most top-selling Birkenstock's men clogs in brown, size 10-10.5 to my cart."
       },
       {
+        "host": "books.toscrape.com",
+        "exampleKey": "readListing",
+        "subject": "Sequential Art",
+        "example": "Read a listing."
+      },
+      {
         "host": "carmax.com",
         "passed": 3,
         "attempted": 3,
@@ -65,10 +71,22 @@
         "example": "Browse apartments with at least 2 bedrooms and 2 bathrooms and a max price of $4000 per month."
       },
       {
+        "host": "cvs.com",
+        "exampleKey": "readListing",
+        "subject": "CVS Pharmacy",
+        "example": "Read a listing."
+      },
+      {
         "host": "dillards.com",
         "passed": 1,
         "attempted": 1,
         "example": "My name is Mike. I would like to send Christene (christenson@gmail.com) a Dillard’s $100 eGift Card for her birthday. The delivery date should be set for next Monday. Please include the message: “Happy Birthday, wishing you many more years to come.”"
+      },
+      {
+        "host": "finder.porsche.com",
+        "exampleKey": "readListing",
+        "subject": "Porsche 911",
+        "example": "Read a listing."
       },
       {
         "host": "ikea.com",
@@ -87,6 +105,17 @@
         "passed": 2,
         "attempted": 2,
         "example": "Browse used Audi cars made before 2015 and sort by lowest price on KBB."
+      },
+      {
+        "host": "macyswineshop.com",
+        "exampleKey": "readListing",
+        "subject": "Red Wine",
+        "example": "Read a listing."
+      },
+      {
+        "host": "michaels.com",
+        "exampleKey": "readListing",
+        "example": "Read a listing."
       },
       {
         "host": "microcenter.com",
@@ -125,6 +154,11 @@
         "example": "Look for the most useful reviews of the highest-rated anti-reflective TVs with screen sizes from 55in to 64in."
       },
       {
+        "host": "speedo.com",
+        "exampleKey": "readListing",
+        "example": "Read a listing."
+      },
+      {
         "host": "target.com",
         "passed": 2,
         "attempted": 2,
@@ -155,6 +189,12 @@
         "example": "Compare the first and second most popular smartphones manufactured by Xiaomi and show the comparison chart."
       },
       {
+        "host": "wineaccess.com",
+        "exampleKey": "inspectForm",
+        "subject": "Food Pairing",
+        "example": "Inspect form fields."
+      },
+      {
         "host": "zara.com",
         "passed": 1,
         "attempted": 1,
@@ -168,6 +208,11 @@
     "colorDark": "#4ec973",
     "sites": [
       {
+        "host": "agoda.com",
+        "exampleKey": "inspectForm",
+        "example": "Inspect form fields."
+      },
+      {
         "host": "airbnb.com",
         "passed": 2,
         "attempted": 2,
@@ -180,10 +225,31 @@
         "example": "Tell me information about what identification I need to bring on my trip on Amtrak."
       },
       {
+        "host": "app.navan.com",
+        "exampleKey": "inspectForm",
+        "subject": "Book a Trip",
+        "example": "Inspect form fields."
+      },
+      {
+        "host": "booking.com",
+        "exampleKey": "readResults",
+        "example": "Read search results."
+      },
+      {
+        "host": "bookonline.com",
+        "exampleKey": "readRate",
+        "example": "Read a room rate."
+      },
+      {
         "host": "carnival.com",
         "passed": 1,
         "attempted": 1,
         "example": "What are the onboard activities of the cheapest cruise, departing from Los Angeles that lasts at least 8 days?"
+      },
+      {
+        "host": "expedia.com",
+        "exampleKey": "readRate",
+        "example": "Read a room rate."
       },
       {
         "host": "flightaware.com",
@@ -192,16 +258,99 @@
         "example": "Compare available plans for the AeroAPI on Flightaware."
       },
       {
+        "host": "flightradar24.com",
+        "exampleKey": "inspectControls",
+        "subject": "Live Flight Tracker",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "guestreservations.com",
+        "exampleKey": "readRate",
+        "example": "Read a room rate."
+      },
+      {
+        "host": "hilton.com",
+        "exampleKey": "readHotel",
+        "subject": "Hotel Amenities",
+        "example": "Read hotel details."
+      },
+      {
+        "host": "historicinnsofannapolis.com",
+        "exampleKey": "readHotel",
+        "subject": "Pet policy",
+        "example": "Read hotel details."
+      },
+      {
+        "host": "hotelcapstone.com",
+        "exampleKey": "readHotel",
+        "subject": "Amenities & FAQ",
+        "example": "Read hotel details."
+      },
+      {
+        "host": "hotelplanner.com",
+        "exampleKey": "readHotel",
+        "example": "Read hotel details."
+      },
+      {
+        "host": "hotels.com",
+        "exampleKey": "readResults",
+        "subject": "New York, New York Hotel Search Results",
+        "example": "Read search results."
+      },
+      {
+        "host": "ihg.com",
+        "exampleKey": "readHotel",
+        "subject": "Holiday Inn Express Lorton",
+        "example": "Read hotel details."
+      },
+      {
+        "host": "kayak.com",
+        "exampleKey": "inspectForm",
+        "example": "Inspect form fields."
+      },
+      {
+        "host": "layla.ai",
+        "exampleKey": "readResults",
+        "example": "Read search results."
+      },
+      {
         "host": "marriott.com",
         "passed": 1,
         "attempted": 1,
         "example": "Browse Marriott Bonvoy credit cards on Marriott."
       },
       {
+        "host": "mindtrip.ai",
+        "exampleKey": "readResults",
+        "example": "Read search results."
+      },
+      {
+        "host": "motel6.com",
+        "exampleKey": "readHotel",
+        "subject": "Motel 6 Columbus, OH - West",
+        "example": "Read hotel details."
+      },
+      {
         "host": "new.mta.info",
         "passed": 3,
         "attempted": 3,
         "example": "Get the report from the final environmental impact statement for the Jamaica Bus Depot expansion on new.mta.info."
+      },
+      {
+        "host": "originhotel.com",
+        "exampleKey": "readHotel",
+        "subject": "Origin Hotel Lexington",
+        "example": "Read hotel details."
+      },
+      {
+        "host": "packages.booking.com",
+        "exampleKey": "readResults",
+        "example": "Read search results."
+      },
+      {
+        "host": "priceline.com",
+        "exampleKey": "readRate",
+        "example": "Read a room rate."
       },
       {
         "host": "qatarairways.com",
@@ -216,6 +365,17 @@
         "example": "Find the next available date for Albion Basin."
       },
       {
+        "host": "reservationdesk.com",
+        "exampleKey": "readRate",
+        "example": "Read a room rate."
+      },
+      {
+        "host": "ryanair.com",
+        "exampleKey": "inspectControls",
+        "subject": "Fare Finder",
+        "example": "Inspect page controls."
+      },
+      {
         "host": "spothero.com",
         "passed": 1,
         "attempted": 1,
@@ -226,6 +386,11 @@
         "passed": 1,
         "attempted": 1,
         "example": "Find the cheapest travel deal or discount to Thailand that lasts more than 10 days, departs in next month, and show the total price."
+      },
+      {
+        "host": "tripadvisor.com",
+        "exampleKey": "readResults",
+        "example": "Read search results."
       },
       {
         "host": "united.com",
@@ -246,6 +411,17 @@
         "example": "Select a high speed train ticket with a departure time before 23:00  from Shanghai to Beijing."
       },
       {
+        "host": "vegas.com",
+        "exampleKey": "readHotel",
+        "subject": "Caesars Palace",
+        "example": "Read hotel details."
+      },
+      {
+        "host": "voyza.com",
+        "exampleKey": "readRate",
+        "example": "Read a room rate."
+      },
+      {
         "host": "wanderlog.com",
         "passed": 1,
         "attempted": 1,
@@ -263,6 +439,12 @@
         "passed": 1,
         "attempted": 1,
         "example": "Show me the comparison of the first two personal credit cards that do not charge foreign transaction fees."
+      },
+      {
+        "host": "cboe.com",
+        "exampleKey": "readReference",
+        "subject": "Our Markets",
+        "example": "Read reference material."
       },
       {
         "host": "chase.com",
@@ -320,6 +502,12 @@
         "example": "Browse tenured/tenure-track faculty positions in Computer Sciences & Technology in California."
       },
       {
+        "host": "linkedin.com",
+        "exampleKey": "inspectControls",
+        "subject": "Jobs",
+        "example": "Inspect page controls."
+      },
+      {
         "host": "ohiomeansjobs.ohio.gov",
         "passed": 3,
         "attempted": 3,
@@ -351,6 +539,12 @@
         "example": "Please find graduate-level computer science courses scheduled on Tuesdays starting time from 2:00 to 6:00 PM in the Fall 2023 semester."
       },
       {
+        "host": "classes.berkeley.edu",
+        "exampleKey": "inspectForm",
+        "subject": "UCB Class Search",
+        "example": "Inspect form fields."
+      },
+      {
         "host": "coolmath4kids.com",
         "passed": 1,
         "attempted": 1,
@@ -367,6 +561,12 @@
         "passed": 1,
         "attempted": 1,
         "example": "Find the most cited publication at the 2022 CVPR main conference."
+      },
+      {
+        "host": "falstad.com",
+        "exampleKey": "inspectExample",
+        "subject": "Square Wave Generator",
+        "example": "Inspect an interactive example."
       },
       {
         "host": "iclr.cc",
@@ -387,6 +587,17 @@
         "example": "Identify the ongoing competition that offers the highest prize and find the code that received the most votes in that competition."
       },
       {
+        "host": "monkeytype.com",
+        "exampleKey": "inspectExample",
+        "example": "Inspect an interactive example."
+      },
+      {
+        "host": "nces.ed.gov",
+        "exampleKey": "inspectForm",
+        "subject": "Search for Public Schools",
+        "example": "Inspect form fields."
+      },
+      {
         "host": "osu.edu",
         "passed": 1,
         "attempted": 1,
@@ -397,6 +608,18 @@
         "passed": 1,
         "attempted": 1,
         "example": "Show me the result of a proton emission decay for a Beryllium nucleus with 4 protons and 2 neutrons in the simulation."
+      },
+      {
+        "host": "rcsb.org",
+        "exampleKey": "inspectModel",
+        "subject": "4HHB",
+        "example": "Inspect a 3D model."
+      },
+      {
+        "host": "scholar.google.com",
+        "exampleKey": "readReference",
+        "subject": "h5-index",
+        "example": "Read reference material."
       },
       {
         "host": "stanford.edu",
@@ -411,10 +634,22 @@
         "example": "Find the most viewed TED talk on the topic of robots that lasts between 12 and 18 minutes."
       },
       {
+        "host": "training.knowbe4.com",
+        "exampleKey": "inspectControls",
+        "subject": "Training Badges",
+        "example": "Inspect page controls."
+      },
+      {
         "host": "umich.edu",
         "passed": 1,
         "attempted": 1,
         "example": "Find the way to give a gift to UM-Dearborn."
+      },
+      {
+        "host": "zenodo.org",
+        "exampleKey": "inspectControls",
+        "subject": "Uploads",
+        "example": "Inspect page controls."
       }
     ]
   },
@@ -434,6 +669,12 @@
         "passed": 3,
         "attempted": 3,
         "example": "Show me community posts about pregnancy fever from the past 30 days."
+      },
+      {
+        "host": "cancer.gov",
+        "exampleKey": "readReference",
+        "subject": "HPV and Cancer",
+        "example": "Read reference material."
       },
       {
         "host": "doctor.webmd.com",
@@ -470,6 +711,17 @@
         "passed": 1,
         "attempted": 1,
         "example": "Within 25 Miles of 96817, find a nursing home that accepts medicare."
+      },
+      {
+        "host": "medlineplus.gov",
+        "exampleKey": "readResults",
+        "subject": "Macitentan",
+        "example": "Read search results."
+      },
+      {
+        "host": "pubmed.ncbi.nlm.nih.gov",
+        "exampleKey": "readReference",
+        "example": "Read reference material."
       },
       {
         "host": "webmd.com",
@@ -513,6 +765,12 @@
         "passed": 2,
         "attempted": 3,
         "example": "Show me the private rooms in New York that has a private bathroom, wifi, and gas included in the bills."
+      },
+      {
+        "host": "studenthousingworks.com",
+        "exampleKey": "readListing",
+        "subject": "View availability",
+        "example": "Read a listing."
       }
     ]
   },
@@ -588,6 +846,24 @@
         "example": "Browse the final skin in the list for the champion Ahri."
       },
       {
+        "host": "musicbrainz.org",
+        "exampleKey": "readListing",
+        "subject": "Portishead",
+        "example": "Read a listing."
+      },
+      {
+        "host": "news.ycombinator.com",
+        "exampleKey": "readListing",
+        "subject": "Hacker News",
+        "example": "Read a listing."
+      },
+      {
+        "host": "reddit.com",
+        "exampleKey": "inspectControls",
+        "subject": "Create post",
+        "example": "Inspect page controls."
+      },
+      {
         "host": "rottentomatoes.com",
         "passed": 1,
         "attempted": 1,
@@ -624,6 +900,12 @@
         "example": "Find the posts liked by the user Taylor Swift on Tumblr."
       },
       {
+        "host": "x.com",
+        "exampleKey": "inspectControls",
+        "subject": "Explore",
+        "example": "Inspect page controls."
+      },
+      {
         "host": "youtube.com",
         "passed": 1,
         "attempted": 1,
@@ -636,6 +918,12 @@
     "color": "#14b8a6",
     "colorDark": "#3dd6c4",
     "sites": [
+      {
+        "host": "chess.com",
+        "exampleKey": "inspectControls",
+        "subject": "Resign",
+        "example": "Inspect page controls."
+      },
       {
         "host": "espn.com",
         "passed": 2,
@@ -680,6 +968,12 @@
         "example": "Show me the wind flow map for Belo Horizonte."
       },
       {
+        "host": "airquality.weather.gov",
+        "exampleKey": "inspectControls",
+        "subject": "GIS Overlays",
+        "example": "Inspect page controls."
+      },
+      {
         "host": "akc.org",
         "passed": 4,
         "attempted": 5,
@@ -692,10 +986,21 @@
         "example": "Open the reviews of a recipe with beef sirloin."
       },
       {
+        "host": "bing.com",
+        "exampleKey": "readResults",
+        "example": "Read search results."
+      },
+      {
         "host": "ca.gov",
         "passed": 1,
         "attempted": 1,
         "example": "Find full-time legal occupation jobs in San Diego County with a minimum salary of $4,000+ per month."
+      },
+      {
+        "host": "canada.ca",
+        "exampleKey": "readReference",
+        "subject": "Benefits",
+        "example": "Read reference material."
       },
       {
         "host": "cbp.gov",
@@ -710,10 +1015,45 @@
         "example": "Find a recipe that includes eggplant and mushrooms."
       },
       {
+        "host": "corporate.target.com",
+        "exampleKey": "inspectControls",
+        "subject": "News & Features",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "data.gov.uk",
+        "exampleKey": "readResults",
+        "subject": "National Data Library",
+        "example": "Read search results."
+      },
+      {
         "host": "dmv.virginia.gov",
         "passed": 3,
         "attempted": 3,
         "example": "Show Teen Driver Safety program information."
+      },
+      {
+        "host": "duckduckgo.com",
+        "exampleKey": "readResults",
+        "example": "Read search results."
+      },
+      {
+        "host": "en.wikipedia.org",
+        "exampleKey": "readReference",
+        "subject": "Animation",
+        "example": "Read reference material."
+      },
+      {
+        "host": "find-and-update.company-information.service.gov.uk",
+        "exampleKey": "readResults",
+        "subject": "Find and update company information",
+        "example": "Read search results."
+      },
+      {
+        "host": "fueleconomy.gov",
+        "exampleKey": "inspectForm",
+        "subject": "Find and Compare Cars",
+        "example": "Inspect form fields."
       },
       {
         "host": "google.com",
@@ -740,10 +1080,32 @@
         "example": "Browse the list of Civil Division forms."
       },
       {
+        "host": "leginfo.legislature.ca.gov",
+        "exampleKey": "readReference",
+        "example": "Read reference material."
+      },
+      {
+        "host": "legislation.gov.uk",
+        "exampleKey": "readReference",
+        "example": "Read reference material."
+      },
+      {
         "host": "merriam-webster.com",
         "passed": 1,
         "attempted": 1,
         "example": "Find the most frequent word that rhymes with \"thought\" and has three syllables."
+      },
+      {
+        "host": "microsoft.com",
+        "exampleKey": "readReference",
+        "subject": "Microsoft Product Terms",
+        "example": "Read reference material."
+      },
+      {
+        "host": "nidirect.gov.uk",
+        "exampleKey": "readReference",
+        "subject": "The photocard driving licence explained",
+        "example": "Read reference material."
       },
       {
         "host": "ohio.gov",
@@ -752,10 +1114,27 @@
         "example": "Find the procedure to get the license for Athletic Trainer."
       },
       {
+        "host": "oig.justice.gov",
+        "exampleKey": "readReference",
+        "subject": "Office Directory",
+        "example": "Read reference material."
+      },
+      {
+        "host": "ons.gov.uk",
+        "exampleKey": "readResults",
+        "subject": "Office for National Statistics",
+        "example": "Read search results."
+      },
+      {
         "host": "phys.org",
         "passed": 1,
         "attempted": 1,
         "example": "Find the comments for the most popular news in the past month under the Quantum Physics topic."
+      },
+      {
+        "host": "search.yahoo.com",
+        "exampleKey": "readResults",
+        "example": "Read search results."
       },
       {
         "host": "sec.gov",
@@ -764,10 +1143,28 @@
         "example": "Compare the U.S. ETP Odd Lot Rate (%) between Quartile 1 and Quartile 4, viewing quartiles by price, and display the chart with a logarithmic scale on the vertical axis."
       },
       {
+        "host": "simplemaps.com",
+        "exampleKey": "readReference",
+        "subject": "US Cities Database",
+        "example": "Read reference material."
+      },
+      {
+        "host": "tesla.com",
+        "exampleKey": "readReference",
+        "subject": "Charging Badges",
+        "example": "Read reference material."
+      },
+      {
         "host": "theweathernetwork.com",
         "passed": 3,
         "attempted": 4,
         "example": "Find the weather for Vancouver, British Columbia for the next seven days."
+      },
+      {
+        "host": "usa.gov",
+        "exampleKey": "readReference",
+        "subject": "Government benefits",
+        "example": "Read reference material."
       },
       {
         "host": "uscis.gov",
@@ -780,6 +1177,12 @@
         "passed": 1,
         "attempted": 1,
         "example": "Find out the cold and flu forecast and today's air quality in Champaign, IL."
+      },
+      {
+        "host": "webbook.nist.gov",
+        "exampleKey": "inspectForm",
+        "subject": "Chemical Name Search",
+        "example": "Inspect form fields."
       }
     ]
   },
@@ -789,10 +1192,82 @@
     "colorDark": "#22b8cf",
     "sites": [
       {
+        "host": "api.slack.com",
+        "exampleKey": "inspectControls",
+        "subject": "OAuth & Permissions",
+        "example": "Inspect page controls."
+      },
+      {
         "host": "azure.microsoft.com",
         "passed": 1,
         "attempted": 1,
         "example": "Estimate the total cost (with basic support) of using 5 million input tokens and 5 million output tokens each for GPT-4o and GPT-4o Mini, both deployed in the US/EU Data Zones under Standard (On-Demand) in the East US region."
+      },
+      {
+        "host": "brightdata.com",
+        "exampleKey": "inspectControls",
+        "subject": "Datasets",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "console.cloud.google.com",
+        "exampleKey": "inspectControls",
+        "subject": "Cloud Run",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "cursor.com",
+        "exampleKey": "inspectControls",
+        "subject": "Marketplace",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "discord.com",
+        "exampleKey": "inspectControls",
+        "subject": "Discord Developer Portal",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "docs.liteapi.travel",
+        "exampleKey": "readReference",
+        "subject": "Rate and Hotel Query Guide",
+        "example": "Read reference material."
+      },
+      {
+        "host": "docs.python.org",
+        "exampleKey": "readReference",
+        "subject": "The Python standard library",
+        "example": "Read reference material."
+      },
+      {
+        "host": "docs.tomtom.com",
+        "exampleKey": "readReference",
+        "subject": "Map Display API",
+        "example": "Read reference material."
+      },
+      {
+        "host": "f-droid.org",
+        "exampleKey": "readListing",
+        "subject": "F-Droid",
+        "example": "Read a listing."
+      },
+      {
+        "host": "figma.com",
+        "exampleKey": "inspectControls",
+        "subject": "Share",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "formy-project.herokuapp.com",
+        "exampleKey": "inspectForm",
+        "subject": "Complete Web Form",
+        "example": "Inspect form fields."
+      },
+      {
+        "host": "gitfly.ai",
+        "exampleKey": "inspectControls",
+        "subject": "Deployment needs attention",
+        "example": "Inspect page controls."
       },
       {
         "host": "github.com",
@@ -801,10 +1276,123 @@
         "example": "Identify the open issue with the most comments in the first trending open-source repository this week."
       },
       {
+        "host": "here.com",
+        "exampleKey": "readReference",
+        "subject": "HERE Base Plan",
+        "example": "Read reference material."
+      },
+      {
+        "host": "httpbin.org",
+        "exampleKey": "inspectForm",
+        "subject": "Customer name",
+        "example": "Inspect form fields."
+      },
+      {
+        "host": "hub.evenrealities.com",
+        "exampleKey": "inspectControls",
+        "subject": "Upload package",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "jsonplaceholder.typicode.com",
+        "exampleKey": "readReference",
+        "subject": "Guide",
+        "example": "Read reference material."
+      },
+      {
+        "host": "npmjs.com",
+        "exampleKey": "readListing",
+        "example": "Read a listing."
+      },
+      {
+        "host": "nuget.org",
+        "exampleKey": "readResults",
+        "subject": "Nuke.GlobalTool",
+        "example": "Read search results."
+      },
+      {
+        "host": "opencode.ai",
+        "exampleKey": "readReference",
+        "subject": "OpenCode",
+        "example": "Read reference material."
+      },
+      {
+        "host": "openrouter.ai",
+        "exampleKey": "inspectControls",
+        "subject": "Models",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "play.tailwindcss.com",
+        "exampleKey": "inspectEditor",
+        "subject": "Tailwind Play",
+        "example": "Read the contents of an editor."
+      },
+      {
+        "host": "practice.expandtesting.com",
+        "exampleKey": "inspectForm",
+        "subject": "Form Validation",
+        "example": "Inspect form fields."
+      },
+      {
+        "host": "qavbox.github.io",
+        "exampleKey": "inspectForm",
+        "subject": "Full Name",
+        "example": "Inspect form fields."
+      },
+      {
+        "host": "quotes.toscrape.com",
+        "exampleKey": "readListing",
+        "subject": "Quotes to Scrape",
+        "example": "Read a listing."
+      },
+      {
+        "host": "react.carbondesignsystem.com",
+        "exampleKey": "inspectExample",
+        "subject": "Accordion - Skeleton",
+        "example": "Inspect an interactive example."
+      },
+      {
         "host": "sourceforge.net",
         "passed": 1,
         "attempted": 1,
         "example": "Show me the most popular open-source software on SourceForge that runs on Linux and macOS, belongs to the category of “Agentic AI”, is licensed under MIT, and has a production/stable development status."
+      },
+      {
+        "host": "stackblitz.com",
+        "exampleKey": "inspectEditor",
+        "subject": "React",
+        "example": "Read the contents of an editor."
+      },
+      {
+        "host": "the-internet.herokuapp.com",
+        "exampleKey": "inspectExample",
+        "subject": "Please select an option",
+        "example": "Inspect an interactive example."
+      },
+      {
+        "host": "us.cloud.langfuse.com",
+        "exampleKey": "inspectControls",
+        "subject": "Tracing",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "w3schools.com",
+        "exampleKey": "inspectExample",
+        "subject": "Tryit Editor",
+        "example": "Inspect an interactive example."
+      },
+      {
+        "host": "webscraper.io",
+        "exampleKey": "readListing",
+        "subject": "Web Scraper Test Sites",
+        "example": "Read a listing."
+      },
+      {
+        "host": "x.ai",
+        "exampleKey": "inspectForm",
+        "subject": "Marketplace",
+        "example": "Inspect form fields."
       },
       {
         "host": "ycombinator.com",
@@ -832,10 +1420,69 @@
         "example": "Find a shelter or rescue group near zip code 90011."
       },
       {
+        "host": "analytics.google.com",
+        "exampleKey": "inspectControls",
+        "subject": "Reports",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "app.slack.com",
+        "exampleKey": "inspectControls",
+        "subject": "Preferences",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "attorneys.superlawyers.com",
+        "exampleKey": "readResults",
+        "example": "Read search results."
+      },
+      {
         "host": "bbb.org",
         "passed": 6,
         "attempted": 6,
         "example": "Find roofing contractors within 5 miles of zip code 10002."
+      },
+      {
+        "host": "calculator.net",
+        "exampleKey": "readValue",
+        "subject": "BMI Calculator",
+        "example": "Read a calculated result."
+      },
+      {
+        "host": "chatgpt.com",
+        "exampleKey": "inspectControls",
+        "subject": "Projects",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "clarity.microsoft.com",
+        "exampleKey": "inspectControls",
+        "subject": "Session Recordings",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "claude.ai",
+        "exampleKey": "inspectControls",
+        "subject": "New task",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "docs.google.com",
+        "exampleKey": "inspectEditor",
+        "subject": "Google Sheets",
+        "example": "Read the contents of an editor."
+      },
+      {
+        "host": "drive.google.com",
+        "exampleKey": "readResults",
+        "subject": "Search results",
+        "example": "Read search results."
+      },
+      {
+        "host": "excalidraw.com",
+        "exampleKey": "inspectControls",
+        "subject": "Canvas",
+        "example": "Inspect page controls."
       },
       {
         "host": "fedex.com",
@@ -844,10 +1491,51 @@
         "example": "Calculate a FedEx Ground shipping rate for a 3-pound package from zip code 10019 to zip code 90028."
       },
       {
+        "host": "full-selfbrowsing.com",
+        "exampleKey": "inspectControls",
+        "subject": "Dashboard",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "gemini.google.com",
+        "exampleKey": "inspectControls",
+        "subject": "New chat",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "grok.com",
+        "exampleKey": "inspectControls",
+        "subject": "New chat",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "home.atlassian.com",
+        "exampleKey": "inspectControls",
+        "subject": "Your apps",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "loom.com",
+        "exampleKey": "inspectControls",
+        "subject": "Library",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "marketplace.akc.org",
+        "exampleKey": "readListing",
+        "example": "Read a listing."
+      },
+      {
         "host": "mega.io",
         "passed": 1,
         "attempted": 1,
         "example": "View the pricing plan for 'Business'. Specifically, we have 100 users. We need a 1PB storage quota and a 50 TB transfer quota."
+      },
+      {
+        "host": "notebook.google.com",
+        "exampleKey": "inspectControls",
+        "subject": "Add sources",
+        "example": "Inspect page controls."
       },
       {
         "host": "petfinder.com",
@@ -860,6 +1548,18 @@
         "passed": 1,
         "attempted": 1,
         "example": "Locate a self-storage unit near zip code 60538 that can fit the contens of two small bedrooms and is climate-controlled."
+      },
+      {
+        "host": "search.google.com",
+        "exampleKey": "inspectControls",
+        "subject": "URL Inspection",
+        "example": "Inspect page controls."
+      },
+      {
+        "host": "statista.com",
+        "exampleKey": "readReference",
+        "subject": "Market Insights",
+        "example": "Read reference material."
       },
       {
         "host": "superlawyers.com",
@@ -880,6 +1580,12 @@
         "example": "Find a UPS drop-off point near Miami Florida."
       },
       {
+        "host": "us.posthog.com",
+        "exampleKey": "inspectControls",
+        "subject": "Analytics",
+        "example": "Inspect page controls."
+      },
+      {
         "host": "usps.com",
         "passed": 2,
         "attempted": 2,
@@ -890,6 +1596,12 @@
         "passed": 1,
         "attempted": 1,
         "example": "Find the total monthly price for four prepaid unlimited lines without autopay discounts."
+      },
+      {
+        "host": "wwwapps.ups.com",
+        "exampleKey": "inspectForm",
+        "subject": "Calculate Time and Cost",
+        "example": "Inspect form fields."
       }
     ]
   },
@@ -898,6 +1610,12 @@
     "color": "#0d9488",
     "colorDark": "#2dd4bf",
     "sites": [
+      {
+        "host": "app.sendgrid.com",
+        "exampleKey": "inspectControls",
+        "subject": "Email API",
+        "example": "Inspect page controls."
+      },
       {
         "host": "mail.google.com",
         "exampleKey": "readThread",

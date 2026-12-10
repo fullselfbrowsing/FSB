@@ -5814,5 +5814,38 @@
   },
   "panel_76f5ad6722": {
     "message": "주거"
+  },
+  "panel_fe54207009": {
+    "message": "목록의 항목을 읽습니다."
+  },
+  "panel_cd60494763": {
+    "message": "호텔 세부 정보를 읽습니다."
+  },
+  "panel_f3693b399e": {
+    "message": "객실 요금을 확인합니다."
+  },
+  "panel_a5ed45a8cc": {
+    "message": "검색 결과를 읽습니다."
+  },
+  "panel_263c1682d2": {
+    "message": "참고 자료를 읽습니다."
+  },
+  "panel_f754e3f733": {
+    "message": "양식의 입력란을 확인합니다."
+  },
+  "panel_9c3f2ba299": {
+    "message": "페이지의 조작 요소를 확인합니다."
+  },
+  "panel_26aaee2073": {
+    "message": "대화형 예제를 살펴봅니다."
+  },
+  "panel_75b9c5d5df": {
+    "message": "편집기의 내용을 읽습니다."
+  },
+  "panel_fffd352ba5": {
+    "message": "계산 결과를 확인합니다."
+  },
+  "panel_07a1f278b0": {
+    "message": "3D 모델을 살펴봅니다."
   }
 }

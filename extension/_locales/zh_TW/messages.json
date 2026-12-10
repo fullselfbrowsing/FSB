@@ -5814,5 +5814,38 @@
   },
   "panel_76f5ad6722": {
     "message": "住宅"
+  },
+  "panel_fe54207009": {
+    "message": "閱讀清單中的項目。"
+  },
+  "panel_cd60494763": {
+    "message": "查看飯店詳情。"
+  },
+  "panel_f3693b399e": {
+    "message": "查看客房價格。"
+  },
+  "panel_a5ed45a8cc": {
+    "message": "閱讀搜尋結果。"
+  },
+  "panel_263c1682d2": {
+    "message": "查閱參考資料。"
+  },
+  "panel_f754e3f733": {
+    "message": "查看表單欄位。"
+  },
+  "panel_9c3f2ba299": {
+    "message": "查看頁面控制項。"
+  },
+  "panel_26aaee2073": {
+    "message": "查看互動式範例。"
+  },
+  "panel_75b9c5d5df": {
+    "message": "閱讀編輯器中的內容。"
+  },
+  "panel_fffd352ba5": {
+    "message": "查看計算結果。"
+  },
+  "panel_07a1f278b0": {
+    "message": "查看立體模型。"
   }
 }

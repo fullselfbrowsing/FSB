@@ -5814,5 +5814,38 @@
   },
   "panel_76f5ad6722": {
     "message": "Logement"
+  },
+  "panel_fe54207009": {
+    "message": "Lire une entrée de la liste."
+  },
+  "panel_cd60494763": {
+    "message": "Consulter les détails d’un hôtel."
+  },
+  "panel_f3693b399e": {
+    "message": "Consulter le tarif d’une chambre."
+  },
+  "panel_a5ed45a8cc": {
+    "message": "Lire les résultats de recherche."
+  },
+  "panel_263c1682d2": {
+    "message": "Consulter un document de référence."
+  },
+  "panel_f754e3f733": {
+    "message": "Examiner les champs d’un formulaire."
+  },
+  "panel_9c3f2ba299": {
+    "message": "Examiner les commandes de la page."
+  },
+  "panel_26aaee2073": {
+    "message": "Examiner un exemple interactif."
+  },
+  "panel_75b9c5d5df": {
+    "message": "Lire le contenu d’un éditeur."
+  },
+  "panel_fffd352ba5": {
+    "message": "Lire le résultat d’un calcul."
+  },
+  "panel_07a1f278b0": {
+    "message": "Examiner un modèle 3D."
   }
 }

@@ -1,4 +1,4 @@
-// Regenerate both product snapshots after changing the reviewed benchmark or the site groups.
+// Regenerate both product snapshots after changing the reviewed benchmark, site groups or recorded workflows.
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const file = (path) => new URL('../' + path, import.meta.url);
@@ -16,7 +16,7 @@ const groups = {
   'Reference': 'accuweather.com akc.org allrecipes.com ca.gov cbp.gov cookpad.com dmv.virginia.gov google.com gov.uk irs.gov justice.gov merriam-webster.com ohio.gov phys.org sec.gov theweathernetwork.com uscis.gov weather.com',
   'Coding Platforms': 'azure.microsoft.com github.com sourceforge.net ycombinator.com',
   'Utilities': '4shared.com adoptapet.com bbb.org fedex.com mega.io petfinder.com publicstorage.com superlawyers.com thumbtack.com ups.com usps.com verizon.com',
-  'Email Platforms': 'mail.google.com',
+  'Email Platforms': '',
 };
 
 // The graph and both legends use the same light/dark pair for each group.
@@ -37,26 +37,57 @@ for (const { website, task, reviewed_composite_credit } of verdicts) {
   }
   sites.set(host, site);
 }
-// A December 2026 browsing session demonstrated this workflow. Publish only the
-// generic task, without account identifiers, message contents or private links.
-if (!sites.get('mail.google.com')?.passed) {
-  sites.set('mail.google.com', {
-    host: 'mail.google.com', exampleKey: 'readThread', example: 'Read an existing email conversation.',
-  });
+const recorded = JSON.parse(readFileSync(file('scripts/data/recorded-site-workflows.json'), 'utf8'));
+const workflows = {
+  readThread: 'Read an existing email conversation.',
+  readListing: 'Read a listing.',
+  readHotel: 'Read hotel details.',
+  readRate: 'Read a room rate.',
+  readResults: 'Read search results.',
+  readReference: 'Read reference material.',
+  inspectForm: 'Inspect form fields.',
+  inspectControls: 'Inspect page controls.',
+  inspectExample: 'Inspect an interactive example.',
+  inspectEditor: 'Read the contents of an editor.',
+  readValue: 'Read a calculated result.',
+  inspectModel: 'Inspect a 3D model.',
+};
+
+for (const group of Object.keys(recorded)) {
+  if (!Object.hasOwn(groups, group)) throw new Error('Unknown site category: ' + group);
 }
 
+const claimed = new Set();
+const recordedHosts = new Set();
 const categories = Object.entries(groups).map(([name, domains], index) => {
   const [color, colorDark] = palette[index % palette.length];
-  const members = domains.split(' ').map(host => {
+  const members = new Map();
+  for (const host of domains.split(' ').filter(Boolean)) {
     const site = sites.get(host);
-    if (!site?.example) throw new Error('Missing successful task or duplicate entry for ' + host);
-    sites.delete(host);
-    return site;
-  });
-  return { name, color, colorDark, sites: members };
+    if (!site?.passed) throw new Error('Missing credited benchmark task for ' + host);
+    if (members.has(host)) throw new Error('Duplicate benchmark site: ' + host);
+    members.set(host, site);
+  }
+
+  for (const record of recorded[name] || []) {
+    const { host, exampleKey, subject } = record;
+    if (recordedHosts.has(host)) throw new Error('Duplicate recorded site: ' + host);
+    recordedHosts.add(host);
+    if (!Object.hasOwn(workflows, exampleKey)) throw new Error('Unknown workflow for ' + host);
+    // A reviewed benchmark result takes precedence when both sources cover a site.
+    const benchmark = sites.get(host);
+    const session = { host, exampleKey, subject, example: workflows[exampleKey] };
+    members.set(host, benchmark?.passed ? benchmark : session);
+  }
+
+  for (const host of members.keys()) {
+    if (claimed.has(host)) throw new Error('Site in multiple categories: ' + host);
+    claimed.add(host);
+  }
+  return { name, color, colorDark, sites: Array.from(members.values()).sort((a, b) => a.host.localeCompare(b.host, 'en')) };
 });
 for (const site of sites.values()) {
-  if (site.passed) throw new Error('Assign a category to ' + site.host);
+  if (site.passed && !claimed.has(site.host)) throw new Error('Assign a category to ' + site.host);
 }
 
 const snapshot = JSON.stringify(categories, null, 2) + '\n';

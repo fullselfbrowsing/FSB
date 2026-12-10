@@ -5814,5 +5814,38 @@
   },
   "panel_76f5ad6722": {
     "message": "Moradia"
+  },
+  "panel_fe54207009": {
+    "message": "Ler um item da lista."
+  },
+  "panel_cd60494763": {
+    "message": "Consultar os detalhes de um hotel."
+  },
+  "panel_f3693b399e": {
+    "message": "Consultar a tarifa de um quarto."
+  },
+  "panel_a5ed45a8cc": {
+    "message": "Ler os resultados da pesquisa."
+  },
+  "panel_263c1682d2": {
+    "message": "Consultar material de referência."
+  },
+  "panel_f754e3f733": {
+    "message": "Examinar os campos de um formulário."
+  },
+  "panel_9c3f2ba299": {
+    "message": "Examinar os controles da página."
+  },
+  "panel_26aaee2073": {
+    "message": "Examinar um exemplo interativo."
+  },
+  "panel_75b9c5d5df": {
+    "message": "Ler o conteúdo de um editor."
+  },
+  "panel_fffd352ba5": {
+    "message": "Ler o resultado de um cálculo."
+  },
+  "panel_07a1f278b0": {
+    "message": "Examinar um modelo 3D."
   }
 }

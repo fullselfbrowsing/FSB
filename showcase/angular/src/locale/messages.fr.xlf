@@ -722,6 +722,94 @@
           <context context-type="linenumber">53</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="about.coverage.readListing" datatype="html">
+        <source>Read a listing.</source>
+        <target state="translated">Lire une entrée de la liste.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">54</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readHotel" datatype="html">
+        <source>Read hotel details.</source>
+        <target state="translated">Consulter les détails d’un hôtel.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">55</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readRate" datatype="html">
+        <source>Read a room rate.</source>
+        <target state="translated">Consulter le tarif d’une chambre.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">56</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readResults" datatype="html">
+        <source>Read search results.</source>
+        <target state="translated">Lire les résultats de recherche.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">57</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readReference" datatype="html">
+        <source>Read reference material.</source>
+        <target state="translated">Consulter un document de référence.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">58</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.inspectForm" datatype="html">
+        <source>Inspect form fields.</source>
+        <target state="translated">Examiner les champs d’un formulaire.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">59</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.inspectControls" datatype="html">
+        <source>Inspect page controls.</source>
+        <target state="translated">Examiner les commandes de la page.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">60</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.inspectExample" datatype="html">
+        <source>Inspect an interactive example.</source>
+        <target state="translated">Examiner un exemple interactif.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">61</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.inspectEditor" datatype="html">
+        <source>Read the contents of an editor.</source>
+        <target state="translated">Lire le contenu d’un éditeur.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">62</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readValue" datatype="html">
+        <source>Read a calculated result.</source>
+        <target state="translated">Lire le résultat d’un calcul.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">63</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.inspectModel" datatype="html">
+        <source>Inspect a 3D model.</source>
+        <target state="translated">Examiner un modèle 3D.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">64</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="about.coverage.education" datatype="html">
         <source>Education</source>
         <target state="translated">Éducation</target>
