@@ -147,12 +147,6 @@ async function main() {
       fs.writeFileSync(path.join(root, 'bin', 'run.md'), 'x\n');
     }, /bin\/ must not be in the plugin/u],
     ['an unsupported binary file', (root) => fs.writeFileSync(path.join(root, 'assets', 'logo.ico'), 'x'), /unsupported file type/u],
-    ['a listing icon with an alpha channel (cut corners)', (root) => {
-      const file = path.join(root, 'assets', 'logo.png');
-      const bytes = fs.readFileSync(file);
-      bytes[25] = 6; // IHDR colour type: RGBA
-      fs.writeFileSync(file, bytes);
-    }, /must be an opaque full-bleed square/u],
     ['a listing icon that is not square', (root) => {
       const file = path.join(root, 'assets', 'logo.png');
       const bytes = fs.readFileSync(file);

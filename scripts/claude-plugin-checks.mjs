@@ -157,10 +157,11 @@ function checkName(name, label, errors) {
   if (BRAND_WORDS.test(name)) errors.push(`${label} contains a reserved brand word: ${name}`);
 }
 
-// The plugin directory keeps the first icon it receives for good, and the docs
-// do not say whether it rounds or crops it, so the icon is a full-bleed square
-// with no alpha channel, sized as the directory asks (design-system decision
-// 0026).
+// The listing icon is the extension's rounded app icon without the version tag,
+// a copy of the MCP icon that scripts/build-icon-corners.mjs keeps in step
+// (design-system decision 0033). Its cut corners are transparent, so only the
+// shape is checked here: a square PNG in the 512 to 2048 px range the directory
+// was reported to ask for.
 function checkListingIcon(file, label) {
   const bytes = readFileSync(file);
   if (!bytes.subarray(0, 8).equals(PNG_SIGNATURE) || bytes.subarray(12, 16).toString('latin1') !== 'IHDR') {
@@ -168,13 +169,9 @@ function checkListingIcon(file, label) {
   }
   const width = bytes.readUInt32BE(16);
   const height = bytes.readUInt32BE(20);
-  const colorType = bytes[25];
   const errors = [];
   if (width !== height || width < 512 || width > 2048) {
     errors.push(`${label} must be square, 512 to 2048 px a side, got ${width}x${height}`);
-  }
-  if (colorType !== 0 && colorType !== 2) {
-    errors.push(`${label} must be an opaque full-bleed square: save it as RGB or grayscale with no alpha channel or palette`);
   }
   return errors;
 }
