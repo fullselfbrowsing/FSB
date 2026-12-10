@@ -117,7 +117,7 @@ function assertRefusedWithoutWrites(root, targets, args, expected, label) {
 function parityChecks(root, extensionVersion, mcpVersion) {
   return releaseDocParityChecks({
     rootChangelog: readText(root, 'CHANGELOG.md'),
-    packageReadme: readText(root, 'mcp/README.md'),
+    releaseGuide: readText(root, 'mcp/docs/releases.md'),
     packageChangelog: readText(root, 'mcp/CHANGELOG.md'),
     extensionVersion,
     mcpVersion,
@@ -142,8 +142,7 @@ function parityErrorLines(stderr) {
 // A released step is checked on the documents it left behind.
 function checkReleasedDocuments(root, extensionVersion, mcpVersion) {
   assertParity(root, extensionVersion, mcpVersion);
-  const readme = readText(root, 'mcp/README.md');
-  assertIncludes(readme, compat.compatBullet(mcpVersion));
+  const readme = readText(root, 'mcp/docs/releases.md');
   assertIncludes(readme, compat.compatPairLine(mcpVersion));
 }
 
@@ -198,13 +197,12 @@ function rehearseStepA(root, targets, previousExtension, mcpVersion) {
   assertParity(root, extension, mcpVersion);
 
   // The step-A trap (D-22): the unchanged MCP release keeps its own declared minimum.
-  const readme = readText(root, 'mcp/README.md');
+  const readme = readText(root, 'mcp/docs/releases.md');
   assertIncludes(readme, `MCP ${mcpVersion} requires extension ${compat.compatFor(mcpVersion).minimum} or newer`);
   assertIncludes(readme, compat.compatPairLine(mcpVersion));
-  assertIncludes(readme, compat.compatBullet(mcpVersion));
   assertExcludes(readme, `requires extension ${extension}`, `step A claimed MCP ${mcpVersion} needs extension ${extension}`);
   assertExcludes(readme, `requires FSB extension ${extension}`, `step A claimed MCP ${mcpVersion} needs extension ${extension}`);
-  assertIncludes(readme, `published independently from the extension release (\`${extension}\`)`);
+  assertIncludes(readme, `This source release pairs MCP \`${mcpVersion}\` with extension \`${extension}\`.`);
 }
 
 function rehearseStepB(root, targets, extensionVersion, previousMcp) {

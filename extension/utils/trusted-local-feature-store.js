@@ -18,13 +18,12 @@
     DOM_SNAPSHOTS: 'fsbDOMSnapshots',
     MCP_RETENTION_DAYS: 'fsbMcpSessionRetentionDays',
     ELEMENT_CACHE_SIZE: 'elementCacheSize',
-    CAPTCHA_ENABLED: 'captchaSolverEnabled',
-    CAPTCHA_API_KEY: 'captchaApiKey',
+    PILL_POSITION: 'fsbPillPosition',
     UI_LANGUAGE: 'fsbUiLocale'
   });
 
   // The public codes of extension/utils/ui-locale.js.
-  var UI_LANGUAGES = Object.freeze(['en', 'es', 'de', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW']);
+  var UI_LANGUAGES = Object.freeze(['en', 'es', 'de', 'pt-BR', 'id', 'ru', 'ja', 'ko', 'zh-CN', 'zh-TW']);
 
   var LIMITS = Object.freeze({
     DIAGNOSTIC_ENTRIES: 100,
@@ -43,8 +42,7 @@
     SESSION_RESPONSE_BYTES: 262144,
     DOM_SNAPSHOT_SESSIONS: 20,
     DOM_SNAPSHOTS_PER_SESSION: 30,
-    MESSAGE_BYTES: 262144,
-    SITEKEY_CHARS: 2048
+    MESSAGE_BYTES: 262144
   });
 
   var MESSAGE = Object.freeze({
@@ -62,6 +60,8 @@
     AUTOMATION_DOM_SNAPSHOT_LOAD: 'fsb:automation-dom-snapshot-load',
     ELEMENT_CACHE_GET: 'fsb:element-cache-config-get',
     ELEMENT_CACHE_CHANGED: 'fsb:element-cache-config-changed',
+    PILL_POSITION_GET: 'fsb:pill-position-get',
+    PILL_POSITION_SET: 'fsb:pill-position-set',
     UI_LANGUAGE_GET: 'fsb:ui-language-config-get',
     UI_LANGUAGE_CHANGED: 'fsb:ui-language-changed'
   });
@@ -1172,14 +1172,6 @@
       return { locale: typeof value === 'string' && UI_LANGUAGES.indexOf(value) !== -1 ? value : null };
     }
 
-    async function getCaptchaSettings() {
-      var stored = await get([KEY.CAPTCHA_ENABLED, KEY.CAPTCHA_API_KEY]);
-      return {
-        enabled: stored[KEY.CAPTCHA_ENABLED] === true,
-        apiKey: typeof stored[KEY.CAPTCHA_API_KEY] === 'string'
-          ? stored[KEY.CAPTCHA_API_KEY].slice(0, 512) : ''
-      };
-    }
 
     function subscribeElementCacheConfig(listener) {
       if (typeof listener !== 'function' || !chromeApi.storage.onChanged ||
@@ -1199,6 +1191,10 @@
     function isAuthorizedSender(sender) {
       return !!(sender && sender.id === chromeApi.runtime.id && sender.tab &&
         Number.isInteger(sender.tab.id) && sender.tab.id > 0);
+    }
+
+    function validPillPosition(value) {
+      return typeof value === 'string' && /^(top|bottom)-(left|center|right)$/.test(value);
     }
 
     function createMessageHandler() {
@@ -1320,6 +1316,23 @@
             }
             work = getElementCacheConfig().then(function(result) { return Object.assign({ ok: true }, result); });
             break;
+          case MESSAGE.PILL_POSITION_GET:
+            if (!hasExactOwnKeys(message, ['action'])) {
+              sendResponse({ ok: false, code: 'INVALID_MESSAGE' });
+              return false;
+            }
+            work = get([KEY.PILL_POSITION]).then(function(stored) {
+              var value = stored[KEY.PILL_POSITION];
+              return { ok: true, position: validPillPosition(value) ? value : 'top-right' };
+            });
+            break;
+          case MESSAGE.PILL_POSITION_SET:
+            if (!hasExactOwnKeys(message, ['action', 'position']) || !validPillPosition(message.position)) {
+              sendResponse({ ok: false, code: 'INVALID_MESSAGE' });
+              return false;
+            }
+            work = set({ [KEY.PILL_POSITION]: message.position }).then(function() { return { ok: true }; });
+            break;
           case MESSAGE.UI_LANGUAGE_GET:
             if (!hasExactOwnKeys(message, ['action'])) {
               sendResponse({ ok: false, code: 'INVALID_MESSAGE' });
@@ -1356,7 +1369,6 @@
       loadAutomationDOMSnapshots: loadAutomationDOMSnapshots,
       getElementCacheConfig: getElementCacheConfig,
       getUiLanguageConfig: getUiLanguageConfig,
-      getCaptchaSettings: getCaptchaSettings,
       subscribeElementCacheConfig: subscribeElementCacheConfig,
       createMessageHandler: createMessageHandler
     });

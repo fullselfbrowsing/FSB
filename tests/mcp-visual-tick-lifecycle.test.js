@@ -136,6 +136,7 @@ function createChromeMock() {
 
 const LIFECYCLE_MODULE_PATH = require.resolve('../extension/utils/mcp-visual-session-lifecycle.js');
 const VISUAL_SESSION_UTILS_PATH = require.resolve('../extension/utils/mcp-visual-session.js');
+const { buildOverlayState, shouldApplyOverlayState } = require('../extension/utils/overlay-state.js');
 
 function setupHarness() {
   const chromeMock = createChromeMock();
@@ -175,6 +176,7 @@ async function caseA() {
   const after = Date.now();
 
   check(result && result.ok === true && result.action === 'created', 'A.1 recordVisualSessionTick returned ok=true action=created');
+  check(result.alarmArmed === true, 'a new recording can rely on the expiry alarm');
   const stored = await chromeMock.storage.session.get(['mcpVisualSession:42']);
   const entry = stored['mcpVisualSession:42'];
   check(entry && entry.tabId === 42, 'A.2 entry persisted under mcpVisualSession:42');
@@ -195,6 +197,9 @@ async function caseA() {
   check(capturedStatusBroadcasts[0] && capturedStatusBroadcasts[0].statusData && capturedStatusBroadcasts[0].statusData.clientLabel === 'Claude', 'A.13 broadcast carries clientLabel=Claude');
   // The status pill shows the agent id on hover, for when two agents share a client.
   check(capturedStatusBroadcasts[0] && capturedStatusBroadcasts[0].statusData && capturedStatusBroadcasts[0].statusData.agentId === 'agent_abc', 'A.14 broadcast carries the caller agentId for the pill hover row');
+  chromeMock.alarms.create = async () => { throw new Error('alarm unavailable'); };
+  const refreshed = await lc.recordVisualSessionTick(42, 'agent_abc', { visualReason: 'Next step', client: 'Claude' });
+  check(refreshed.ok === true && refreshed.alarmArmed === false, 'a stored visual tick reports a missing capture expiry');
 }
 
 async function caseB() {
@@ -342,6 +347,8 @@ async function caseF() {
 
   const elapsedAlarm = chromeMock.alarms._created().find((a) => a.name === 'mcpVisualDeath:102');
   check(!elapsedAlarm, 'F.9 no alarm created for elapsed entry (it was auto-cleared, not rearmed)');
+  check(capturedStatusBroadcasts[0]?.statusData.sessionToken === 'lifecycle:102',
+    'F.10 a legacy entry clears the token an already-open page received');
 }
 
 async function caseG() {
@@ -527,6 +534,117 @@ async function caseM() {
   check(rNonString && rNonString.ok === false && rNonString.reason === 'invalid_agent_id', 'M.13 non-string agentId rejects with invalid_agent_id');
 }
 
+async function caseN() {
+  console.log('\n--- Case N: an implicit session can restart on the same page ---');
+  const { lc, capturedStatusBroadcasts } = setupHarness();
+  const options = { visualReason: 'First action', client: 'Codex' };
+  await lc.recordVisualSessionTick(42, 'agent_a', options);
+
+  delete require.cache[LIFECYCLE_MODULE_PATH];
+  const restartedWorker = require(LIFECYCLE_MODULE_PATH);
+  await restartedWorker.recordVisualSessionTick(42, 'agent_a', { ...options, visualReason: 'Follow-up action' });
+  await restartedWorker.clearVisualSession(42, { reason: 'is_final' });
+  await restartedWorker.recordVisualSessionTick(42, 'agent_a', { ...options, visualReason: 'Next session' });
+
+  const [first, followUp, clear, next] = capturedStatusBroadcasts.map(({ statusData }) => buildOverlayState(statusData));
+  check(followUp.sessionToken === first.sessionToken && followUp.version > first.version,
+    'N.1 the worker restart preserves the session token and advances the version');
+  check(clear.sessionToken === followUp.sessionToken && clear.version > followUp.version,
+    'N.2 cleanup follows the latest tick version for the session it clears');
+  check(next.sessionToken !== clear.sessionToken && shouldApplyOverlayState(clear, next),
+    'N.3 the next session appears on the same page after cleanup');
+  check(!shouldApplyOverlayState(next, clear), 'N.4 a late clear cannot hide the next session');
+  check(!shouldApplyOverlayState(followUp, first), 'N.5 a delayed older tick cannot overwrite the latest status');
+}
+
+async function caseO() {
+  console.log('\n--- Case O: timeouts serialize with action ticks on the same tab ---');
+  const { chromeMock, lc, capturedStatusBroadcasts } = setupHarness();
+  const fields = { visualReason: 'Activity', client: 'Codex' };
+  const key = 'mcpVisualSession:23';
+  const name = 'mcpVisualDeath:23';
+  const first = await lc.recordVisualSessionTick(23, 'agent_a', fields);
+  first.entry.deadlineAt = Date.now() - 1;
+
+  const storage = chromeMock.storage.session;
+  const write = storage.set;
+  let releaseWrite;
+  let writing;
+  const writeStarted = new Promise(resolve => { writing = resolve; });
+  storage.set = async entries => {
+    await new Promise(resolve => { releaseWrite = resolve; writing(); });
+    return write(entries);
+  };
+  const refreshing = lc.recordVisualSessionTick(23, 'agent_a', fields);
+  await writeStarted;
+  const staleAlarm = lc.handleVisualSessionLifecycleAlarm({ name });
+  await new Promise(setImmediate);
+  releaseWrite();
+  const [fresh, expiry] = await Promise.all([refreshing, staleAlarm]);
+  storage.set = write;
+
+  check(fresh.ok && fresh.isCurrent(), 'O.1 a queued stale alarm leaves the refreshed tick current');
+  check(expiry.action === 'rescheduled', 'O.2 a stale alarm uses the current deadline');
+  check((await storage.get(key))[key]?.deadlineAt === fresh.entry.deadlineAt,
+    'O.3 the refreshed session remains stored');
+  check(chromeMock.alarms._created().find(alarm => alarm.name === name)?.when === fresh.entry.deadlineAt,
+    'O.4 the alarm is scheduled for the refreshed deadline');
+  check(capturedStatusBroadcasts.every(({ statusData }) => statusData.phase !== 'ended'),
+    'O.5 the stale alarm sends no clear');
+
+  fresh.entry.deadlineAt = Date.now() - 1;
+  const sender = global.sendSessionStatus;
+  let releaseClear;
+  let clearing;
+  const clearStarted = new Promise(resolve => { clearing = resolve; });
+  global.sendSessionStatus = async (tabId, statusData) => {
+    if (statusData.phase === 'ended') {
+      await new Promise(resolve => { releaseClear = resolve; clearing(); });
+    }
+    return sender(tabId, statusData);
+  };
+  const actualExpiry = lc.handleVisualSessionLifecycleAlarm({ name });
+  await clearStarted;
+  const restarting = lc.recordVisualSessionTick(23, 'agent_a', fields);
+  releaseClear();
+  const [expired, restarted] = await Promise.all([actualExpiry, restarting]);
+  check(expired.action === 'cleared' && !fresh.isCurrent(), 'O.6 expiry revokes the ended session');
+  check(restarted.ok && restarted.action === 'created' && restarted.isCurrent(),
+    'O.7 a tick queued behind expiry starts a new session');
+  check(restarted.entry.sessionToken !== fresh.entry.sessionToken, 'O.8 the restarted session has a new token');
+}
+
+async function caseP() {
+  console.log('\n--- Case P: startup restore uses the latest deadline ---');
+  const { chromeMock, lc, capturedStatusBroadcasts } = setupHarness();
+  const fields = { visualReason: 'Activity', client: 'Codex' };
+  const key = 'mcpVisualSession:24';
+  const first = await lc.recordVisualSessionTick(24, 'agent_a', fields);
+  first.entry.deadlineAt = Date.now() - 1;
+
+  const read = chromeMock.storage.session.get;
+  let resumeScan;
+  let scanning;
+  const scanStarted = new Promise(resolve => { scanning = resolve; });
+  chromeMock.storage.session.get = async keys => {
+    const snapshot = await read(keys);
+    if (keys === null) {
+      await new Promise(resolve => { resumeScan = resolve; scanning(); });
+    }
+    return snapshot;
+  };
+  const restoring = lc.restoreVisualSessionLifecyclesFromStorage();
+  await scanStarted;
+  const fresh = await lc.recordVisualSessionTick(24, 'agent_a', fields);
+  resumeScan();
+  const result = await restoring;
+  check(result.restored === 1 && result.cleared === 0, 'P.1 restore accounts for the newer tick');
+  check((await read(key))[key]?.deadlineAt === fresh.entry.deadlineAt && fresh.isCurrent(),
+    'P.2 restore preserves the active session and its capture');
+  check(capturedStatusBroadcasts.every(({ statusData }) => statusData.phase !== 'ended'),
+    'P.3 restore sends no clear for an obsolete deadline');
+}
+
 // ------------------------------------------------------------------
 // Driver
 // ------------------------------------------------------------------
@@ -545,6 +663,9 @@ async function caseM() {
   await caseK();
   await caseL();
   await caseM();
+  await caseN();
+  await caseO();
+  await caseP();
 
   console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
   process.exit(failed > 0 ? 1 : 0);

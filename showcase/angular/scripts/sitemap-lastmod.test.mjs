@@ -160,6 +160,7 @@ function project(files) {
 const PROJECT = {
   'src/app/app.routes.ts': ROUTES_SOURCE,
   'src/locale/messages.de.xlf': catalog(),
+  'src/locale/messages.xlf': catalog(),
   [ABOUT_HTML]: '<h1 i18n="@@about.title">About FSB</h1>\n',
   [ABOUT_TS]: 'export class AboutPageComponent {}\n',
   'src/app/pages/about/about-page.component.scss': 'h1 { color: red; }\n',
@@ -197,4 +198,121 @@ test('a route without a page directory fails the build instead of going undated'
     () => computeRouteHashes({ angularRoot: root, routePaths: ['/release-notes'], locales: ['de'] }),
     /\/release-notes maps to src\/app\/pages\/release-notes, which is not a directory/,
   );
+});
+
+test('blog dates follow article copy, its translations and the datasets each route imports', (t) => {
+  const index = 'src/app/pages/blog/index.ts';
+  const post = 'src/app/pages/blog-first/first.post.ts';
+  const data = 'src/app/pages/blog-first/results.json';
+  const benchmark = 'src/app/pages/blog-second/benchmark.json';
+  const registry = 'src/app/core/blog/blog-posts.ts';
+  const translation = target => '<xliff>' + unit('first.title', target, [[post, '2']]) + '</xliff>';
+  const root = project({
+    'src/app/app.routes.ts': ROUTES_SOURCE + `
+      { path: 'blog', loadComponent: () => import('./pages/blog/index') },
+      { path: 'blog/first', loadComponent: () => import('./pages/blog-first/page') },
+      { path: 'blog/second', loadComponent: () => import('./pages/blog-second/page') }`,
+    [index]: "import { posts } from '../../core/blog/blog-posts';\nimport chart from '../blog-second/benchmark.json';",
+    [registry]: "import { first } from '../../pages/blog-first/first.post';",
+    [post]: "import data from './results.json';\nexport const title = 'First';",
+    [data]: '{"published":"2026-11-05","bodyFact":1}',
+    'src/app/pages/blog-first/page.ts': "import { first } from './first.post';",
+    [benchmark]: '{"passed":1}',
+    'src/app/pages/blog-second/page.ts': "import chart from './benchmark.json';",
+    'src/locale/messages.de.xlf': translation('Erster'),
+    'src/locale/messages.xlf': translation('First'),
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const read = () => computeRouteHashes({ angularRoot: root, routePaths: ['/blog', '/blog/first', '/blog/second'], locales: ['de'] });
+  let before = read();
+  for (const [file, content] of [
+    [post, "import data from './results.json';\nexport const title = 'First article';"],
+    ['src/locale/messages.de.xlf', translation('Erster Artikel')],
+    [data, '{"published":"2026-11-06","bodyFact":1}'],
+  ]) {
+    writeFileSync(join(root, file), content);
+    const after = read();
+    assert.deepEqual(Object.keys(after).filter(route => after[route] !== before[route]), ['/blog', '/blog/first'], file);
+    before = after;
+  }
+  writeFileSync(join(root, data), '{"published":"2026-11-06","bodyFact":2}');
+  const after = read();
+  assert.deepEqual(Object.keys(after).filter(route => after[route] !== before[route]), ['/blog/first']);
+
+  writeFileSync(join(root, benchmark), '{"passed":2}');
+  const withBenchmark = read();
+  assert.deepEqual(Object.keys(after).filter(route => withBenchmark[route] !== after[route]), ['/blog', '/blog/second']);
+});
+
+test('an article metadata change updates only the corresponding article date', (t) => {
+  const shared = 'src/app/core/blog/article-search-metadata.ts';
+  const catalog = (mit, chrome) => '<xliff>' +
+    unit('blog.mit.meta.title', mit, [[shared, '1']]) +
+    unit('blog.chrome.meta.title', chrome, [[shared, '2']]) + '</xliff>';
+  const english = catalog('MIT', 'Chrome');
+  const german = catalog('Lizenz', 'Chrome');
+  const routes = ['/blog/fsb-is-mit', '/blog/why-fsb-runs-in-chrome'];
+  const root = project({
+    'src/app/app.routes.ts': ROUTES_SOURCE + routes.map((path, i) =>
+      "{ path: '" + path.slice(1) + "', loadComponent: () => import('./pages/article-" + i + "/page') }"
+    ).join(','),
+    [shared]: 'export const titles = {};',
+    'src/app/pages/article-0/page.ts': "import { titles } from '../../core/blog/article-search-metadata';",
+    'src/app/pages/article-1/page.ts': "import { titles } from '../../core/blog/article-search-metadata';",
+    'src/locale/messages.xlf': english,
+    'src/locale/messages.de.xlf': german,
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const read = () => computeRouteHashes({ angularRoot: root, routePaths: routes, locales: ['de'] });
+  let before = read();
+  for (const [name, text] of [
+    ['messages.xlf', english.replace('English blog.mit.meta.title', 'MIT license')],
+    ['messages.de.xlf', catalog('MIT-Lizenz', 'Chrome')],
+  ]) {
+    writeFileSync(join(root, 'src/locale', name), text);
+    const after = read();
+    assert.deepEqual(routes.filter(route => after[route] !== before[route]), [routes[0]]);
+    before = after;
+  }
+});
+
+test('the blog index lastmod reflects the benchmark summary displayed on its card', (t) => {
+  const dir = 'src/app/pages/blog-grok-bot-benchmark';
+  const filename = 'grok-bot-benchmark-2026-11-24.json';
+  const article = '/blog/grok-bot-benchmark';
+  const routes = ['/blog', article];
+  const data = {
+    published: '2026-11-30', readingMinutes: 5, tasks: 20, trialsPerTask: 3,
+    arms: {
+      fsb: { meanSeconds: 25.8, success: 60, runs: 60 },
+      native: { meanSeconds: 43.5, success: 54, runs: 60 },
+    },
+    detail: 'task detail',
+  };
+  const root = project({
+    'src/app/app.routes.ts': `
+      { path: 'blog', loadComponent: () => import('./pages/blog/index') },
+      { path: 'blog/grok-bot-benchmark', loadComponent: () => import('./pages/blog-grok-bot-benchmark/page') }`,
+    'src/app/pages/blog/index.ts': "import BENCH from '../blog-grok-bot-benchmark/" + filename + "';",
+    [dir + '/page.ts']: "import BENCH from './" + filename + "';",
+    [dir + '/' + filename]: JSON.stringify(data),
+    'src/locale/messages.xlf': catalog(),
+  });
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const read = () => computeRouteHashes({ angularRoot: root, routePaths: routes, locales: [] });
+  let before = read();
+  function verifyUpdate(expected) {
+    writeFileSync(join(root, dir, filename), JSON.stringify(data));
+    const after = read();
+    assert.deepEqual(routes.filter(route => after[route] !== before[route]), expected);
+    before = after;
+  }
+  data.detail = 'updated detail';
+  verifyUpdate([article]);
+  data.arms.native.success += 1;
+  verifyUpdate(routes);
+  data.arms.fsb.meanSeconds += 1;
+  verifyUpdate(routes);
+  data.trialsPerTask += 1;
+  verifyUpdate(routes);
 });

@@ -3897,7 +3897,7 @@ function verifyNoRuntimeOrPackageExpansion() {
 }
 
 function verifyProvenance() {
-  const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
+  const readme = fs.readFileSync(path.join(ROOT, 'docs/README.md'), 'utf8');
   [
     'https://github.com/Graphify-Labs/graphify',
     'abff1b1ca4052fcf9d955c5f6a034088723f4536',

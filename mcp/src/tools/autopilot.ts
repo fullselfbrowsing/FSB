@@ -4,9 +4,11 @@ import { bridgeDisconnectReason, isBridgeDisconnectError, type WebSocketBridge }
 import type { TaskQueue } from '../queue.js';
 import type { MCPResponse } from '../types.js';
 import { AgentScope } from '../agent-scope.js';
-import { sendAgentScopedBridgeMessage } from '../agent-bridge.js';
+import { isBridgeConnectedTo, sendAgentScopedBridgeMessage } from '../agent-bridge.js';
 import { mapFSBError } from '../errors.js';
 import { mcpToolDescription, mcpParamDescription } from './descriptions.js';
+import { browserArgument } from './schema-bridge.js';
+import { isReadOnlyTool } from './annotations.js';
 
 /**
  * Register autopilot tools: run_task, stop_task, get_task_status.
@@ -29,12 +31,20 @@ export function registerAutopilotTools(
   queue: TaskQueue,
   agentScope: AgentScope,
 ): void {
+  // The browser this session's task is running in, while one is running.
+  // stop_task and get_task_status follow it. With no task running they go
+  // where the session is.
+  let runningTaskBrowser: string | null = null;
+
   // run_task -- execute a natural language automation task
   server.tool(
     'run_task',
     mcpToolDescription('run_task'),
-    { task: z.string().describe(mcpParamDescription('run_task', 'task')) },
-    async ({ task }, extra) => {
+    {
+      task: z.string().describe(mcpParamDescription('run_task', 'task')),
+      browser: browserArgument(),
+    },
+    async ({ task, browser }, extra) => {
       if (!bridge.isConnected) {
         return mapFSBError({ success: false, error: 'extension_not_connected' });
       }
@@ -119,6 +129,10 @@ export function registerAutopilotTools(
         };
 
         let agentIdForSnapshot: string | null = null;
+        // The browser this task runs in. Everything that looks for the task
+        // again (its snapshot after a worker eviction, stop_task,
+        // get_task_status) goes to this browser and no other.
+        let taskBrowser: string | null = null;
         const startPayload: Record<string, unknown> = { task };
         let result: Record<string, unknown>;
         try {
@@ -131,6 +145,11 @@ export function registerAutopilotTools(
               timeout: 600_000, // Phase 239 plan 03 -- 600s safety net (was 300_000); CONTEXT.md D-04 + ROADMAP SC#1
               onProgress,
               onAgentId: (agentId) => { agentIdForSnapshot = agentId; },
+              browser,
+              onBrowser: (chosen) => {
+                taskBrowser = chosen;
+                runningTaskBrowser = chosen;
+              },
             },
           );
         } catch (sendErr) {
@@ -162,12 +181,21 @@ export function registerAutopilotTools(
               // (best effort).
               const reconnectGraceMs = 30_000;
               const reconnectDeadline = Date.now() + reconnectGraceMs;
-              while (!bridge.isConnected && Date.now() < reconnectDeadline) {
+              // Its own browser coming back is what matters. Another browser
+              // being attached must not end the wait, or the snapshot would
+              // be asked of a browser that never ran the task.
+              while (!isBridgeConnectedTo(bridge, taskBrowser) && Date.now() < reconnectDeadline) {
                 await new Promise((r) => setTimeout(r, 250));
               }
-              if (bridge.isConnected) {
+              if (isBridgeConnectedTo(bridge, taskBrowser)) {
+                const taskScope = taskBrowser && typeof agentScope.forBrowser === 'function'
+                  ? agentScope.forBrowser(taskBrowser)
+                  : agentScope;
+                const snapshotPayload = { agentId: agentIdForSnapshot || taskScope.current() || '' };
                 const snap = await bridge.sendAndWait(
-                  { type: 'mcp:get-task-snapshot', payload: { agentId: agentIdForSnapshot || agentScope.current() || '' } },
+                  taskBrowser
+                    ? { type: 'mcp:get-task-snapshot', payload: snapshotPayload, browser: taskBrowser }
+                    : { type: 'mcp:get-task-snapshot', payload: snapshotPayload },
                   { timeout: 5_000 },
                 );
                 const snapshot = (snap as Record<string, unknown> | undefined)?.snapshot as Record<string, unknown> | undefined;
@@ -207,6 +235,8 @@ export function registerAutopilotTools(
 
           // Any other error -- re-throw to the existing MCP error path.
           throw sendErr;
+        } finally {
+          if (runningTaskBrowser === taskBrowser) runningTaskBrowser = null;
         }
         return mapFSBError(result);
       });
@@ -227,7 +257,7 @@ export function registerAutopilotTools(
         agentScope,
         'mcp:stop-automation',
         {},
-        { timeout: 10_000 },
+        { timeout: 10_000, returnToBrowser: runningTaskBrowser },
       );
       return mapFSBError(result);
     },
@@ -248,7 +278,12 @@ export function registerAutopilotTools(
           agentScope,
           'mcp:get-status',
           {},
-          { timeout: 5_000, includeOwnershipToken: false },
+          {
+            timeout: 5_000,
+            includeOwnershipToken: false,
+            returnToBrowser: runningTaskBrowser,
+            readsOnly: isReadOnlyTool('get_task_status'),
+          },
         );
         return mapFSBError(result);
       });

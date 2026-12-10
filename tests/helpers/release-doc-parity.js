@@ -34,7 +34,7 @@ function requireString(name, value) {
  */
 function releaseDocParityChecks({
   rootChangelog,
-  packageReadme,
+  releaseGuide,
   packageChangelog,
   extensionVersion,
   mcpVersion,
@@ -42,7 +42,7 @@ function releaseDocParityChecks({
 } = {}) {
   for (const [name, value] of Object.entries({
     rootChangelog,
-    packageReadme,
+    releaseGuide,
     packageChangelog,
     extensionVersion,
     mcpVersion,
@@ -67,20 +67,20 @@ function releaseDocParityChecks({
       msg: 'MCP changelog names the current publish artifact',
     },
     {
-      ok: packageReadme.includes(`### What's New In v${mcpVersion}`),
-      msg: 'MCP README has a current release summary',
+      ok: releaseGuide.includes(`This source release pairs MCP \`${mcpVersion}\` with extension \`${extensionVersion}\`.`),
+      msg: 'MCP release guide has a current release summary',
     },
     {
-      ok: packageReadme.includes(`### Releasing ${mcpVersion}`),
-      msg: 'MCP README release instructions match canonical package version',
+      ok: releaseGuide.includes('## Release a version'),
+      msg: 'MCP release guide release instructions match canonical package version',
     },
     {
-      ok: packageReadme.includes(`git tag mcp-v${mcpVersion} && git push origin mcp-v${mcpVersion}`),
-      msg: 'MCP README uses the MCP-only release tag',
+      ok: releaseGuide.includes(`git tag mcp-v${mcpVersion} && git push origin mcp-v${mcpVersion}`),
+      msg: 'MCP release guide uses the MCP-only release tag',
     },
     {
-      ok: packageReadme.includes(`MCP ${mcpVersion} requires extension ${compatMinimum} or newer`),
-      msg: 'MCP README documents independent compatibility requirements',
+      ok: releaseGuide.includes(`MCP ${mcpVersion} requires extension ${compatMinimum} or newer`),
+      msg: 'MCP release guide documents independent compatibility requirements',
     },
     {
       ok: Boolean(productRelease

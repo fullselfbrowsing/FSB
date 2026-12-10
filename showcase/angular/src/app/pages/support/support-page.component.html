@@ -38,14 +38,11 @@
                             <a href="https://github.com/fullselfbrowsing/FSB/issues" target="_blank" rel="noopener" [attr.translate]="'no'">{{ resourceNames.issues }}</a>
                           }
                           @case ('mcp') {
-                            <a routerLink="/agents" i18n="@@support.faq.links.agents">Agents page</a>
+                            <a routerLink="/" [fragment]="'works-with'" i18n="@@agents.depth.rail.yourAgents">Your agents</a>
                           }
                           @case ('openclawInstall') {
                             <a href="https://clawhub.ai/lakshmanturlapati/full-selfbrowsing" target="_blank" rel="noopener" [attr.translate]="'no'">{{ resourceNames.clawhub }}</a>
-                            <a routerLink="/agents" i18n="@@support.faq.links.agents">Agents page</a>
-                          }
-                          @case ('remote') {
-                            <a routerLink="/dashboard" i18n="@@support.faq.links.dashboard">Remote Dashboard</a>
+                            <a routerLink="/" [fragment]="'works-with'" i18n="@@agents.depth.rail.yourAgents">Your agents</a>
                           }
                         }
                       </div>
@@ -89,14 +86,11 @@
                             <a href="https://github.com/fullselfbrowsing/FSB/issues" target="_blank" rel="noopener" [attr.translate]="'no'">{{ resourceNames.issues }}</a>
                           }
                           @case ('mcp') {
-                            <a routerLink="/agents" i18n="@@support.faq.links.agents">Agents page</a>
+                            <a routerLink="/" [fragment]="'works-with'" i18n="@@agents.depth.rail.yourAgents">Your agents</a>
                           }
                           @case ('openclawInstall') {
                             <a href="https://clawhub.ai/lakshmanturlapati/full-selfbrowsing" target="_blank" rel="noopener" [attr.translate]="'no'">{{ resourceNames.clawhub }}</a>
-                            <a routerLink="/agents" i18n="@@support.faq.links.agents">Agents page</a>
-                          }
-                          @case ('remote') {
-                            <a routerLink="/dashboard" i18n="@@support.faq.links.dashboard">Remote Dashboard</a>
+                            <a routerLink="/" [fragment]="'works-with'" i18n="@@agents.depth.rail.yourAgents">Your agents</a>
                           }
                         }
                       </div>
@@ -180,7 +174,7 @@
   </div>
 
   <!-- Site index -->
-  <div class="fsb-depth-layer" data-full style="z-index: 56">
+  <div class="fsb-depth-layer" data-full data-scroll style="z-index: 56">
     <div class="fsb-depth-fit">
       <app-depth-end></app-depth-end>
     </div>

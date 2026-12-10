@@ -12,6 +12,8 @@
   var REPLAY_MANIFEST_KIND = 'fsb-browser-replay-manifest';
   var REDACTED_VALUE = '[REDACTED]';
   var HOST_REQUEST_TIMEOUT_MS = 15000;
+  var LEGACY_REPLAY_OUTCOME_LIMIT = 50;
+  var TERMINAL_RUN_STATUSES = new Set(['replay_completed', 'replay_failed', 'replay_stopped', 'completed', 'failed', 'stopped']);
   var SENSITIVE_MANIFEST_KEY_PATTERN = /pass(word)?|secret|token|credential|api[-_ ]?key|authorization|cookie|session[-_ ]?id|private[-_ ]?key/i;
   var SENSITIVE_MANIFEST_TEXT_KEY_PATTERN = /^(text|value|typed|actualValue|expectedValue|finalTextContent|previousValue)$/i;
   var SENSITIVE_MANIFEST_TARGET_KEY_PATTERN = /selector|field|name|input|target|autocomplete|type|label|placeholder|element/i;
@@ -734,6 +736,16 @@
     return run();
   }
 
+  function storeSealedMetadata(sessionId, metadata) {
+    return mutateStoredSession(sessionId, function (current) {
+      // A run may have advanced while the native host was sealing the manifest.
+      var next = Object.assign({}, metadata);
+      if (current && current.lastRun) next.lastRun = current.lastRun;
+      if (current && current.runOutcomes) next.runOutcomes = current.runOutcomes;
+      return next;
+    });
+  }
+
   async function sealReplayRecord(sessionId, replayRecord) {
     var response = await requestHost('lattice-replay-seal', {
       manifest: replayRecord.manifest,
@@ -756,7 +768,7 @@
           await journal.updateReplayMetadata(sessionId, sealed);
         }
       } else {
-        await mutateStoredSession(sessionId, function () { return sealed; });
+        await storeSealedMetadata(sessionId, sealed);
       }
     }
     return sealed;
@@ -795,12 +807,10 @@
     try {
       await sealReplayRecord(sessionId, replayRecord);
     } catch (error) {
-      await mutateStoredSession(sessionId, function () {
-        return Object.assign({}, replayRecord, {
-          integrity: 'failed',
-          error: error && error.message ? error.message : String(error)
-        });
-      });
+      await storeSealedMetadata(sessionId, Object.assign({}, replayRecord, {
+        integrity: 'failed',
+        error: error && error.message ? error.message : String(error)
+      }));
     }
     var refreshed = await globalScope.chrome.storage.local.get(['fsbSessionLogs']);
     return (refreshed.fsbSessionLogs || {})[sessionId] || null;
@@ -895,6 +905,50 @@
     return requestHost('lattice-replay-checkpoint', input || {});
   }
 
+  function terminalReplayOutcome(run) {
+    if (!run || typeof run.id !== 'string' || !TERMINAL_RUN_STATUSES.has(run.status)) return null;
+    return {
+      id: run.id,
+      status: run.status,
+      startedAt: Number.isFinite(run.startedAt) ? run.startedAt : null,
+      finishedAt: Number.isFinite(run.finishedAt) ? run.finishedAt : null,
+      nextStep: Number.isInteger(run.nextStep) ? run.nextStep : 0,
+      actionCount: Array.isArray(run.steps) ? run.steps.length : (Number.isInteger(run.actionCount) ? run.actionCount : 0),
+      error: sanitizeManifestText(run.error, 500) || null
+    };
+  }
+
+  async function getTerminalReplayOutcome(runId) {
+    var journal = journalApi();
+    if (journal && typeof journal.materializeReplayRun === 'function') {
+      try {
+        var outcome = terminalReplayOutcome(await journal.materializeReplayRun(runId));
+        if (outcome) return outcome;
+      } catch (_error) { /* Legacy session storage is independent of IndexedDB. */ }
+    }
+    // The extension assigns this prefix when it starts a replay. Ordinary
+    // missing session IDs do not need a scan of every legacy session.
+    if (typeof runId !== 'string' || !runId.startsWith('replay_')) return null;
+    var stored;
+    try {
+      stored = await globalScope.chrome.storage.local.get('fsbSessionLogs');
+    } catch (_error) {
+      return null;
+    }
+    var parents = Object.values(stored.fsbSessionLogs || {});
+    for (var parent of parents) {
+      var replay = parent && parent.replay;
+      if (!replay) continue;
+      if (replay.lastRun && replay.lastRun.id === runId) {
+        var last = terminalReplayOutcome(replay.lastRun);
+        if (last) return last;
+      }
+      var saved = Array.isArray(replay.runOutcomes) && replay.runOutcomes.find(function (item) { return item && item.id === runId; });
+      if (saved) return terminalReplayOutcome(saved);
+    }
+    return null;
+  }
+
   async function persistReplayRun(sessionId, run) {
     var journal = journalApi();
     if (journal && typeof journal.hasSession === 'function' && await journal.hasSession(sessionId) &&
@@ -905,8 +959,17 @@
       var replayRecord = existing && existing.version === REPLAY_SCHEMA_VERSION
         ? existing
         : createLegacyReplayRecord(session);
+      // Older parents kept only lastRun. Capture its outcome before a new run replaces it.
+      var outcomes = Array.isArray(existing && existing.runOutcomes) ? existing.runOutcomes : [];
+      for (var candidate of [existing && existing.lastRun, run]) {
+        var outcome = terminalReplayOutcome(candidate);
+        if (!outcome) continue;
+        outcomes = outcomes.filter(function (item) { return item && item.id !== outcome.id; });
+        outcomes.push(outcome);
+      }
       return Object.assign({}, replayRecord, {
-        lastRun: cloneJson(run, null)
+        lastRun: cloneJson(run, null),
+        runOutcomes: outcomes.slice(-LEGACY_REPLAY_OUTCOME_LIMIT)
       });
     });
   }
@@ -944,6 +1007,7 @@
     authorizeReplayStep: authorizeReplayStep,
     checkpointReplayStep: checkpointReplayStep,
     persistReplayRun: persistReplayRun,
+    getTerminalReplayOutcome: getTerminalReplayOutcome,
     sealReplayRecord: sealReplayRecord,
     sealPersistedSession: sealPersistedSession,
     resumePendingSeals: resumePendingSeals,

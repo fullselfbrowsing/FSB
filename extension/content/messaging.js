@@ -10,7 +10,7 @@
   const getClassName = FSB.getClassName;
 
   async function executeContentAction(tool, params) {
-    const longTimeoutTools = ['solveCaptcha', 'fillsheet', 'readsheet', 'sheetsSession'];
+    const longTimeoutTools = ['fillsheet', 'readsheet', 'sheetsSession'];
     const actionTimeout = longTimeoutTools.includes(tool) ? 120000 : 10000;
     let actionTimer;
     const timeout = new Promise((_, reject) => {
@@ -1210,11 +1210,6 @@
           }
           break;
 
-        case 'getExplorerData':
-          result = FSB.collectExplorerData();
-          sendResponse({ success: true, data: result });
-          break;
-
         default:
           logger.error('Unknown async action', { sessionId: FSB.sessionId, action: request.action });
           sendResponse({ success: false, error: `Unknown action: ${request.action}` });
@@ -1308,6 +1303,21 @@
         }
         break;
 
+      // The vault status pill and the sheet that asks the user
+      // (vault-pill.js). Only the top frame draws it.
+      case 'vaultPill':
+        if (window !== window.top || !FSB.vaultPill) {
+          sendResponse({ success: false, shown: false });
+          break;
+        }
+        try {
+          const pillResult = FSB.vaultPill.apply(request.state);
+          sendResponse({ success: true, shown: !!(pillResult && pillResult.shown) });
+        } catch (pillError) {
+          sendResponse({ success: false, shown: false });
+        }
+        break;
+
       case 'sessionStatus':
         try {
           // [FSB Field Audit] Consumer: content script overlay renderer
@@ -1361,7 +1371,8 @@
                   ? 'acting'
                   : 'thinking';
               FSB.viewportGlow.show(glowState);
-            } else {
+            } else if (overlayState.lifecycle !== 'final') {
+              // A final status fades the glow out below instead of cutting it here.
               FSB.viewportGlow.destroy();
             }
 
@@ -1828,37 +1839,6 @@
 
       case 'getInspectionModeStatus':
         sendResponse({ active: FSB.elementInspector.isActive });
-        break;
-
-      // -- Crawl progress overlay handlers (in-page overlay for SiteExplorer) --
-      case 'showCrawlOverlay':
-        try {
-          FSB.crawlProgressOverlay.create();
-          FSB.crawlProgressOverlay.update(request);
-          sendResponse({ success: true });
-        } catch (e) {
-          sendResponse({ success: false, error: e.message });
-        }
-        break;
-
-      case 'updateCrawlOverlay':
-        try {
-          if (FSB.crawlProgressOverlay.host) {
-            FSB.crawlProgressOverlay.update(request);
-          }
-          sendResponse({ success: true });
-        } catch (e) {
-          sendResponse({ success: false, error: e.message });
-        }
-        break;
-
-      case 'hideCrawlOverlay':
-        try {
-          FSB.crawlProgressOverlay.destroy();
-          sendResponse({ success: true });
-        } catch (e) {
-          sendResponse({ success: false, error: e.message });
-        }
         break;
 
       // Handle heuristic fix requests from background.js (parallel debug fallback)

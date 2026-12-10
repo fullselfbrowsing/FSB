@@ -3,6 +3,8 @@ import { Component, LOCALE_ID, OnDestroy, OnInit, PLATFORM_ID, Renderer2, inject
 import { Meta, Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 
+import { pageSchema } from '../../core/seo/page-schema';
+import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 
 type CountdownUnit = 'days' | 'hours' | 'minutes' | 'seconds';
@@ -25,6 +27,7 @@ const TOKENS_PER_MS = 1000000 / 3600000;
   styleUrl: './prometheus-page.component.scss',
 })
 export class PrometheusPageComponent implements OnInit, OnDestroy {
+  private readonly pageJsonLd = inject(PageJsonLdService);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly renderer = inject(Renderer2);
@@ -56,9 +59,13 @@ export class PrometheusPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const t = $localize`:@@prometheus.meta.title:Prometheus - Autonomous Browser`;
-    const d = $localize`:@@prometheus.meta.description:Prometheus is the autonomous browser build behind FSB: native control spine, stdio MCP bridge, multi-agent tab ownership, runtime sidebar, and DOM-native supervision.`;
+    const t = $localize`:@@prometheus.meta.title:Prometheus | Building a native browser for AI agents`;
+    const d = $localize`:@@prometheus.meta.description:Prometheus connects the FSB browser runtime to agents through a local MCP bridge, task tabs, a sidebar, and DOM-based action tracing.`;
     this.applyMeta(t, d, url);
+    this.pageJsonLd.set('prometheus-page', {
+      '@context': 'https://schema.org',
+      ...pageSchema(this.localeId, ROUTE_PATH, t, d),
+    });
     this.updateCountdown(false);
     this.tokens = this.tokenValue();
 
@@ -68,6 +75,7 @@ export class PrometheusPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.pageJsonLd.remove('prometheus-page');
     if (this.countdownTimer) {
       window.clearInterval(this.countdownTimer);
     }
@@ -97,7 +105,6 @@ export class PrometheusPageComponent implements OnInit, OnDestroy {
   }
 
   private applyMeta(t: string, d: string, url: string): void {
-    this.meta.removeTag('name="robots"');
     this.title.setTitle(t);
     this.meta.updateTag({ name: 'description', content: d });
     this.meta.updateTag({ property: 'og:title', content: t });

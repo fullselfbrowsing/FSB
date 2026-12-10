@@ -13,6 +13,8 @@ import {
 import { Meta, Title } from '@angular/platform-browser';
 
 import { CAPABILITY_ROW_1, CAPABILITY_ROW_2, type CapabilityApp } from '../../core/capabilities/capability-apps';
+import { pageSchema } from '../../core/seo/page-schema';
+import { PageJsonLdService } from '../../core/seo/page-json-ld.service';
 import { HOST, buildLocaleUrl, emitLocaleHead } from '../../core/seo/locale-seo';
 import { APP_VERSION } from '../../core/seo/version';
 
@@ -38,6 +40,7 @@ interface ReleaseEntry {
   styleUrl: './release-notes-page.component.scss',
 })
 export class ReleaseNotesPageComponent implements OnInit, OnDestroy {
+  private readonly pageJsonLd = inject(PageJsonLdService);
   private readonly title = inject(Title);
   private readonly meta = inject(Meta);
   private readonly renderer = inject(Renderer2);
@@ -52,6 +55,7 @@ export class ReleaseNotesPageComponent implements OnInit, OnDestroy {
   readonly capRow2: readonly CapabilityApp[] = CAPABILITY_ROW_2;
 
   readonly releases: readonly ReleaseEntry[] = [
+    { version: '0.9.99' },
     { version: '0.9.95' },
     { version: '0.9.92' },
     { version: '0.9.91' },
@@ -70,7 +74,7 @@ export class ReleaseNotesPageComponent implements OnInit, OnDestroy {
     { version: '0.1' },
   ];
 
-  readonly version = signal(DOCUMENTED_VERSIONS.has(APP_VERSION) ? APP_VERSION : this.releases[0].version);
+  readonly version = signal(openingVersion(this.releases));
   readonly swapping = signal(false);
   /* The rail can outlive the written archive: any release without a section
      block falls through to the "notes pending" state instead of a blank column. */
@@ -85,12 +89,17 @@ export class ReleaseNotesPageComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const url = buildLocaleUrl(this.localeId, ROUTE_PATH);
-    const t = $localize`:@@releaseNotes.meta.title:FSB - Release notes`;
-    const d = $localize`:@@releaseNotes.meta.description:Every FSB release, illustrated: delegated agent runtimes, the toolbar activity icon, multi-agent tab ownership, the MCP bridge, and the capability catalog, back to the first Chrome-extension prototype.`;
+    const t = $localize`:@@releaseNotes.meta.title:FSB release notes | Chrome extension and MCP updates`;
+    const d = $localize`:@@releaseNotes.meta.description:Explore FSB releases and see how browser actions, the MCP bridge, multi-agent tab control and the extension interface have changed over time.`;
     this.applyMeta(t, d, url);
+    this.pageJsonLd.set('release-notes-page', {
+      '@context': 'https://schema.org',
+      ...pageSchema(this.localeId, ROUTE_PATH, t, d),
+    });
   }
 
   ngOnDestroy(): void {
+    this.pageJsonLd.remove('release-notes-page');
     clearTimeout(this.swapTimer);
   }
 
@@ -146,6 +155,16 @@ export class ReleaseNotesPageComponent implements OnInit, OnDestroy {
    column, and deriving one list from the other would make that impossible.
    Declared in the module tail so it does not shift the $localize line pins above. */
 const DOCUMENTED_VERSIONS: ReadonlySet<string> = new Set([
-  '0.9.95', '0.9.92', '0.9.91', '0.9.90', '0.9.70', '0.9.60', '0.9.50', '0.9.30',
-  '0.9.20', '0.9.8', '0.9.4', '0.9.1', '0.9.0', '0.3', '0.2', '0.1',
+  '0.9.99', '0.9.95', '0.9.92', '0.9.91', '0.9.90', '0.9.70', '0.9.60', '0.9.50',
+  '0.9.30', '0.9.20', '0.9.8', '0.9.4', '0.9.1', '0.9.0', '0.3', '0.2', '0.1',
 ]);
+
+/* The page opens on the shipped version when its notes are written, and
+   otherwise on the newest release on the rail that has notes. The pending state
+   calls a release "earlier" and "archived", which is wrong for the version that
+   just shipped, so a release whose notes are still being written does not open
+   on it. Once its rail entry and section blocks land, it opens there again. */
+function openingVersion(releases: readonly ReleaseEntry[]): string {
+  if (DOCUMENTED_VERSIONS.has(APP_VERSION)) return APP_VERSION;
+  return releases.find((entry) => DOCUMENTED_VERSIONS.has(entry.version))?.version ?? APP_VERSION;
+}

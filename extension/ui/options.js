@@ -81,17 +81,15 @@ const defaultSettings = {
   prioritizeViewport: true,
   animatedActionHighlights: true,
   showSidepanelProgress: true,
-  // Credential Manager (Beta)
+  // Vault (Beta): sign in with saved logins; the first saved login turns it on
   enableLogin: false,
-  // CAPTCHA Solver
-  captchaSolverEnabled: false,
-  captchaApiKey: '',
+  // Vault (Beta): fill saved cards; the first saved card turns it on
+  enableSavedPayments: false,
   // Speech-to-Text provider ('browser' | 'whisper'); read by ui/speech-to-text.js
   sttProvider: 'browser',
-  // Extension-wide side-panel microphone feature switch. Chrome stores the
-  // actual origin permission separately.
-  voiceInputEnabled: true,
-  autoRefineSiteMaps: true,
+  // Extension-wide side-panel microphone feature switch, off until the user
+  // turns it on. Chrome stores the actual origin permission separately.
+  voiceInputEnabled: false,
   // Phase 241 D-05 / POOL-05: max simultaneous agents (range 1-64, fallback 8).
   fsbAgentCap: 8,
   // Max simultaneous trigger watches (range 1-64, default 8).
@@ -105,7 +103,9 @@ const defaultSettings = {
   // Exact-fidelity MCP replay is opt-out. Saved MCP sessions age out
   // independently of Autopilot history.
   fsbMcpSessionRecordingEnabled: true,
-  fsbMcpSessionRetentionDays: 30
+  fsbMcpSessionRetentionDays: 30,
+  // Page recordings for look-only session playback (MCP and Autopilot).
+  fsbPageRecordingEnabled: true
 };
 
 let fsbRecommendedAgentCap = defaultSettings.fsbAgentCap;
@@ -204,11 +204,7 @@ function getHostedApiKeyValue(provider) {
 const dashboardState = {
   currentSection: 'dashboard',
   hasUnsavedChanges: false,
-  connectionStatus: 'checking',
-  // Dashboard-relay WS connectivity, seeded by the getDashboardWebSocketStatus
-  // replay and kept live by the dashboardWsStatusChanged runtime push
-  // (initializeSyncSection). Read by _wsIsOpen() for the sync pill.
-  wsConnected: false
+  connectionStatus: 'checking'
 };
 
 // The visible selector may contain either kind, while the saved API and agent
@@ -261,9 +257,14 @@ function initializeDashboard() {
   // Cache DOM elements
   cacheElements();
 
-  // Track the extension-origin microphone grant independently from the saved
-  // FSB feature preference.
-  initializeVoiceInputSettings();
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) {
+    configureMcpOnlySettings();
+    initializeCardApproval();
+  } else {
+    // Track the extension-origin microphone grant independently from the saved
+    // FSB feature preference.
+    initializeVoiceInputSettings();
+  }
   
   // Initialize analytics
   analytics = new FSBAnalytics();
@@ -273,6 +274,7 @@ function initializeDashboard() {
   
   // Setup event listeners
   setupEventListeners();
+  setupPillPositionPicker();
 
   // Wire up minus/value/plus numeric steppers
   initFsbSteppers();
@@ -294,12 +296,8 @@ function initializeDashboard() {
   refreshFsbSelectOptions();
 
   // Initialize sections
+  initializeSessionHistory();
   initializeSections();
-
-  // Initialize credential vault UI
-  loadCredentialVaultStatus();
-  loadPaymentVaultStatus();
-  initCredentialVaultListeners();
 
   // Skopeo switch and shortcut in Advanced Settings
   initSkopeoSettings();
@@ -327,13 +325,90 @@ function initializeDashboard() {
     });
   }
 
-  // Initialize session history
-  setTimeout(initializeSessionHistory, 500);
-
-  // Initialize site explorer
-  setTimeout(initializeSiteExplorer, 600);
-
   console.log('FSB Control Panel initialized successfully');
+}
+
+// Card approval for an older MCP server while the side panel is off
+// (vault/vault-fill.js askControlPanel). The worker sends the prompt over the
+// fsb-card-approval port, and Fill card arms only after the delay it names.
+function initializeCardApproval() {
+  const dialog = document.getElementById('cardApprovalDialog');
+  if (!dialog) return;
+  const approve = dialog.querySelector('[data-card-approve]');
+  let port = null;
+  let requestId = null;
+  let arm = null;
+  let retry = false;
+
+  function connect() {
+    if (port) { retry = true; return; }
+    port = chrome.runtime.connect({ name: 'fsb-card-approval' });
+    port.onMessage.addListener(message => {
+      requestId = message.requestId;
+      retry = false;
+      dialog.querySelector('[data-card-merchant]').textContent = message.merchant;
+      dialog.querySelector('[data-card-description]').textContent =
+        [message.title || message.brand, '•••• ' + message.last4].join(' · ');
+      approve.disabled = true;
+      if (!dialog.open) dialog.showModal();
+      clearTimeout(arm);
+      arm = setTimeout(() => { approve.disabled = false; }, message.armMs);
+    });
+    port.onDisconnect.addListener(() => {
+      clearTimeout(arm);
+      if (dialog.open) dialog.close();
+      approve.disabled = true;
+      port = null;
+      requestId = null;
+      if (retry) { retry = false; connect(); }
+    });
+  }
+  function answer(approved) {
+    if (!port || !requestId || (approved && approve.disabled)) return;
+    port.postMessage({ requestId, approved });
+    approve.disabled = true;
+    dialog.close();
+  }
+  approve.addEventListener('click', () => answer(true));
+  dialog.querySelector('[data-card-decline]').addEventListener('click', () => answer(false));
+  dialog.addEventListener('cancel', event => { event.preventDefault(); answer(false); });
+  chrome.runtime.onMessage.addListener(message => {
+    if (message?.action === 'fsbCardApprovalReady') connect();
+  });
+  connect();
+}
+
+// MCP-only (FsbPlatform.caps.builtInAI === false): the built-in AI is off, so
+// its API keys have no use. The API Configuration tab goes, and a link or hash
+// naming it opens the Dashboard (normalizeSectionId). The section stays in the
+// page because the settings code reads its inputs. The other settings only the
+// built-in AI reads stay visible but disabled.
+function configureMcpOnlySettings() {
+  hiddenSections.add('api-config');
+  document.querySelector('.nav-item[data-section="api-config"]')?.remove();
+  document.querySelectorAll('[data-builtin-ai]').forEach(group => {
+    // A disabled fieldset also covers custom controls inserted after startup.
+    const fieldset = document.createElement('fieldset');
+    fieldset.className = 'builtin-ai-off';
+    fieldset.disabled = true;
+    group.before(fieldset);
+    fieldset.append(group);
+    group.querySelectorAll('a').forEach(link => { link.inert = true; });
+  });
+  // Three lines name the side panel or autopilot. The locale pass rewrites a
+  // node only when its text is already that key's message, so each gets the
+  // new key's English first; the pass then shows it in the chosen language.
+  for (const [from, to, english] of [
+    ['panel_8c80cec19a', 'mcp_only_card_approval', 'On the page or in the Control Panel, naming the card and the shop.'],
+    ['panel_32623395c6', 'entry_install_h', 'Install the FSB MCP server'],
+    ['panel_107fa062ba', 'entry_label_mcp', 'MCP']
+  ]) {
+    const node = document.querySelector(`[data-i18n="${from}"]`);
+    if (!node) continue;
+    node.dataset.i18n = to;
+    node.textContent = english;
+  }
+  globalThis.fsbUiLocale?.apply?.(document);
 }
 
 function cacheElements() {
@@ -401,18 +476,14 @@ function cacheElements() {
   elements.fsbJevFastModeEnabled = document.getElementById('fsbJevFastModeEnabled');
   elements.fsbMcpSessionRecordingEnabled = document.getElementById('fsbMcpSessionRecordingEnabled');
   elements.fsbMcpSessionRetentionDays = document.getElementById('fsbMcpSessionRetentionDays');
+  elements.fsbPageRecordingEnabled = document.getElementById('fsbPageRecordingEnabled');
   elements.prioritizeViewport = document.getElementById('prioritizeViewport');
   elements.animatedActionHighlights = document.getElementById('animatedActionHighlights');
   elements.showSidepanelProgress = document.getElementById('showSidepanelProgress');
-  elements.autoRefineSiteMaps = document.getElementById('autoRefineSiteMaps');
 
-  // Credentials (Beta)
+  // Vault switches
   elements.enableLogin = document.getElementById('enableLogin');
-
-  // CAPTCHA Solver
-  elements.captchaSolverEnabled = document.getElementById('captchaSolverEnabled');
-  elements.captchaApiKey = document.getElementById('captchaApiKey');
-  elements.toggleCaptchaApiKey = document.getElementById('toggleCaptchaApiKey');
+  elements.enableSavedPayments = document.getElementById('enableSavedPayments');
 
   // Speech-to-Text
   elements.sttProvider = document.getElementById('sttProvider');
@@ -444,15 +515,6 @@ function cacheElements() {
   
   // Status toast
   elements.statusToast = document.getElementById('statusToast');
-
-  // Site Explorer
-  elements.explorerUrl = document.getElementById('explorerUrl');
-  elements.explorerGoBtn = document.getElementById('explorerGoBtn');
-  elements.explorerStopAllBtn = document.getElementById('explorerStopAllBtn');
-  elements.explorerMaxDepth = document.getElementById('explorerMaxDepth');
-  elements.explorerMaxPages = document.getElementById('explorerMaxPages');
-  elements.explorerCrawlers = document.getElementById('explorerCrawlers');
-  elements.researchList = document.getElementById('researchList');
 
   // Phase 30 (GOV-07/GOV-08): Consent & Audit section. These render/persist
   // straight to the dedicated consent + audit stores (NOT defaultSettings / the
@@ -720,6 +782,7 @@ function applyGrokBuildAuthProgress(message) {
 }
 
 async function refreshGrokBuildAuthStatus() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   if (grokBuildAuthRequest) return grokBuildAuthRequest;
   const request = (async () => {
     try {
@@ -900,6 +963,35 @@ function setProviderSelection(kind, id, { markDirty = true } = {}) {
   return Promise.resolve({ ok: true, provider: id, source: 'agent' });
 }
 
+function setupPillPositionPicker() {
+  const picker = document.getElementById('pillPositionPicker');
+  const preference = globalThis.FsbPillPosition;
+  if (!picker || !preference) return;
+  const caption = picker.querySelector('output');
+  const error = picker.querySelector('[role="alert"]');
+
+  function render(position) {
+    const radio = picker.querySelector(`input[value="${position}"]`);
+    radio.checked = true;
+    const label = radio.labels[0].querySelector('[data-i18n]');
+    caption.setAttribute('data-i18n', label.getAttribute('data-i18n'));
+    caption.textContent = label.textContent;
+    error.hidden = true;
+  }
+
+  preference.subscribe(render);
+  picker.addEventListener('change', async event => {
+    const position = event.target.value;
+    render(position);
+    try {
+      await preference.save(position);
+    } catch (_error) {
+      render(preference.current);
+      error.hidden = false;
+    }
+  });
+}
+
 function setupEventListeners() {
   // Navigation
   elements.navItems.forEach(item => {
@@ -935,13 +1027,13 @@ function setupEventListeners() {
     elements.prioritizeViewport,
     elements.animatedActionHighlights,
     elements.showSidepanelProgress,
-    elements.enableLogin,
-    elements.captchaSolverEnabled,
-    elements.captchaApiKey,
+    // The two vault switches are not here: ui/vault-page.js saves them as
+    // soon as they change, as Save waits for an AI provider.
     elements.sttProvider,
     elements.voiceInputEnabled,
     elements.fsbMcpSessionRecordingEnabled,
-    elements.fsbMcpSessionRetentionDays
+    elements.fsbMcpSessionRetentionDays,
+    elements.fsbPageRecordingEnabled
   ];
 
   formInputs.forEach(input => {
@@ -1311,18 +1403,6 @@ function setupEventListeners() {
     lmstudioBaseUrl.addEventListener('input', () => {
       markUnsavedChanges();
     });
-  }
-
-  // CAPTCHA Solver toggle visibility
-  if (elements.captchaSolverEnabled) {
-    elements.captchaSolverEnabled.addEventListener('change', (e) => {
-      updateCaptchaSolverVisibility(e.target.checked);
-      markUnsavedChanges();
-    });
-  }
-
-  if (elements.toggleCaptchaApiKey) {
-    elements.toggleCaptchaApiKey.addEventListener('click', () => togglePasswordVisibility('captchaApiKey'));
   }
 
   // API test
@@ -1837,8 +1917,15 @@ function initFsbSelects() {
   }
 }
 
+// Sections this build does not offer (configureMcpOnlySettings); links to them
+// open the Dashboard.
+const hiddenSections = new Set();
+
 function normalizeSectionId(sectionId) {
-  return sectionId === 'providers' ? 'api-config' : sectionId;
+  // Passwords and Payments became one Vault page; old links still land there.
+  if (sectionId === 'passwords' || sectionId === 'payments') return 'vault';
+  const id = sectionId === 'providers' ? 'api-config' : sectionId;
+  return hiddenSections.has(id) ? 'dashboard' : id;
 }
 
 function switchSection(sectionId) {
@@ -1858,6 +1945,9 @@ function switchSection(sectionId) {
   });
   
   dashboardState.currentSection = sectionId;
+  if (sectionId === 'memory' && !document.querySelector('#sessionList .session-item.expanded')) {
+    loadSessionList();
+  }
 
   // Render the merged Consent & Audit cards when entering Advanced Settings (they
   // read the consent envelope + audit ring + classify on demand). The stale
@@ -1876,8 +1966,6 @@ function initializeSections() {
   if (hash && document.getElementById(hash)) {
     switchSection(hash);
   }
-  // Phase 213: prime the Sync pill so it has a value even if the user lands on a non-Sync section first.
-  try { initializeSyncSection(); } catch (e) { /* benign */ }
 }
 
 // Update model options based on provider
@@ -2044,7 +2132,17 @@ function loadSettings() {
       ? settings.agentProviderId
       : settings.modelProvider;
     let discoveryResult;
-    if (providerPanelState.requiresProviderReselection) {
+    const aiDisabled = globalThis.FsbPlatform?.caps?.builtInAI === false;
+    if (aiDisabled) {
+      providerPanelState.providerKind = settings.providerKind;
+      if (elements.modelProvider) elements.modelProvider.value = activeProviderId;
+      renderProviderKind();
+      updateApiKeyVisibility(settings.modelProvider);
+      if (savedModelName && elements.modelName) {
+        elements.modelName.replaceChildren(new Option(savedModelName, savedModelName, true, true));
+        if (elements.modelSearch) elements.modelSearch.value = savedModelName;
+      }
+    } else if (providerPanelState.requiresProviderReselection) {
       providerPanelState.providerKind = 'agent';
       if (elements.modelProvider) elements.modelProvider.value = '';
       renderProviderKind();
@@ -2059,7 +2157,7 @@ function loadSettings() {
     }
     if (loadGeneration !== providerSettingsLoadGeneration) return;
 
-    if (settings.providerKind === 'api' && elements.modelName) {
+    if (!aiDisabled && settings.providerKind === 'api' && elements.modelName) {
       if (settings.modelProvider === 'lmstudio') {
         const models = discoveryResult && discoveryResult.ok && Array.isArray(discoveryResult.models)
           ? discoveryResult.models
@@ -2207,34 +2305,28 @@ function loadSettings() {
     if (elements.fsbMcpSessionRecordingEnabled) {
       elements.fsbMcpSessionRecordingEnabled.checked = settings.fsbMcpSessionRecordingEnabled !== false;
     }
+    if (elements.fsbPageRecordingEnabled) {
+      elements.fsbPageRecordingEnabled.checked = settings.fsbPageRecordingEnabled !== false;
+    }
     if (elements.fsbMcpSessionRetentionDays) {
       const retentionDays = clampMcpSessionRetentionDays(settings.fsbMcpSessionRetentionDays);
       elements.fsbMcpSessionRetentionDays.value = String(retentionDays);
       refreshStepper(elements.fsbMcpSessionRetentionDays);
     }
 
-    // Credential Manager
+    // Vault switches
     if (elements.enableLogin) {
       elements.enableLogin.checked = settings.enableLogin ?? false;
-      updateCredentialsManagerVisibility(settings.enableLogin ?? false);
     }
-
-    // CAPTCHA Solver
-    if (elements.captchaSolverEnabled) {
-      elements.captchaSolverEnabled.checked = settings.captchaSolverEnabled ?? false;
-      updateCaptchaSolverVisibility(settings.captchaSolverEnabled ?? false);
-    }
-    if (elements.captchaApiKey) elements.captchaApiKey.value = settings.captchaApiKey || '';
-
-    if (elements.autoRefineSiteMaps) {
-      elements.autoRefineSiteMaps.checked = settings.autoRefineSiteMaps ?? true;
+    if (elements.enableSavedPayments) {
+      elements.enableSavedPayments.checked = settings.enableSavedPayments ?? false;
     }
 
     // Speech-to-Text provider (checkbox maps to 'whisper' | 'browser')
     if (elements.sttProvider) {
       elements.sttProvider.checked = settings.sttProvider === 'whisper';
     }
-    const voiceInputEnabled = settings.voiceInputEnabled !== false;
+    const voiceInputEnabled = settings.voiceInputEnabled === true;
     persistedVoiceInputEnabled = voiceInputEnabled;
     if (elements.voiceInputEnabled) {
       elements.voiceInputEnabled.checked = voiceInputEnabled;
@@ -2494,7 +2586,7 @@ function saveSettings() {
   const normalizedProviderSettings = normalizeProviderFormSelection();
   const previousVoiceInputEnabled = persistedVoiceInputEnabled;
   const selectedModelName = String(elements.modelName?.value || '').trim();
-  if (!validateProviderReselection(normalizedProviderSettings)) return false;
+  if (globalThis.FsbPlatform?.caps?.builtInAI !== false && !validateProviderReselection(normalizedProviderSettings)) return false;
   const rawLmStudioBaseUrl = (document.getElementById('lmstudioBaseUrl')?.value || 'http://localhost:1234').trim();
   const normalizedLmStudioBaseUrl = normalizeLmStudioSettingsBaseUrl(rawLmStudioBaseUrl);
   const settings = {
@@ -2519,12 +2611,11 @@ function saveSettings() {
     prioritizeViewport: elements.prioritizeViewport?.checked ?? true,
     animatedActionHighlights: elements.animatedActionHighlights?.checked ?? true,
     showSidepanelProgress: elements.showSidepanelProgress?.checked ?? false,
-    enableLogin: elements.enableLogin?.checked ?? false,
-    captchaSolverEnabled: elements.captchaSolverEnabled?.checked ?? false,
-    captchaApiKey: (elements.captchaApiKey?.value || '').trim(),
+    // enableLogin and enableSavedPayments are saved by ui/vault-page.js as
+    // they change; writing them here could undo one FSB turned on since
+    // this page loaded.
     sttProvider: elements.sttProvider?.checked ? 'whisper' : 'browser',
-    voiceInputEnabled: elements.voiceInputEnabled?.checked ?? true,
-    autoRefineSiteMaps: elements.autoRefineSiteMaps?.checked ?? true,
+    voiceInputEnabled: elements.voiceInputEnabled?.checked ?? false,
     // Phase 241 D-05 / POOL-05: Agent Concurrency cap. Defense-in-depth
     // layer 2 (input clamp = layer 1; SW setCap on storage.onChanged = layer 3).
     // Phase 241 WR-02: clamp at the write site for symmetry with the load
@@ -2546,7 +2637,8 @@ function saveSettings() {
     fsbChangeReportsEnabled: elements.fsbChangeReportsEnabled?.checked ?? true,
     fsbJevFastModeEnabled: elements.fsbJevFastModeEnabled?.checked ?? false,
     fsbMcpSessionRecordingEnabled: elements.fsbMcpSessionRecordingEnabled?.checked ?? true,
-    fsbMcpSessionRetentionDays: clampMcpSessionRetentionDays(elements.fsbMcpSessionRetentionDays?.value)
+    fsbMcpSessionRetentionDays: clampMcpSessionRetentionDays(elements.fsbMcpSessionRetentionDays?.value),
+    fsbPageRecordingEnabled: elements.fsbPageRecordingEnabled?.checked ?? true
   };
 
   // Phase 66.1 D-16: the provider guards judge only a selection this Save
@@ -2556,7 +2648,7 @@ function saveSettings() {
   // Reading the form above has no side effect, so a refusal here loses nothing.
   const providerGroupWritten = !globalThis.FSBSettingsSync
     || globalThis.FSBSettingsSync.willWriteProviderGroup();
-  if (providerGroupWritten) {
+  if (providerGroupWritten && globalThis.FsbPlatform?.caps?.builtInAI !== false) {
     if (!validateLmStudioSettingsSelection(normalizedProviderSettings, selectedModelName)) return false;
     if (!validateHostedApiSettingsSelection(normalizedProviderSettings, selectedModelName)) return false;
   }
@@ -2564,6 +2656,9 @@ function saveSettings() {
   // Phase 66.1 D-16: leave out keys another writer changed that the user has
   // not touched, then record what this Save actually writes and which fields
   // it covers.
+  for (const key of Object.keys(settings)) {
+    if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) delete settings[key];
+  }
   let touchedAtSave = null;
   if (globalThis.FSBSettingsSync) {
     globalThis.FSBSettingsSync.filterForSave(settings);
@@ -2648,6 +2743,7 @@ function togglePasswordVisibility(fieldId) {
 }
 
 async function checkApiConnection() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   // Test the values currently visible in the form, including unsaved edits.
   dashboardState.connectionStatus = 'checking';
   updateConnectionStatus('checking', 'Checking connection...');
@@ -2872,6 +2968,7 @@ function agentConnectionFailureSource(message) {
 }
 
 async function runFullApiTest() {
+  if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
   if (!elements.fullApiTest
       || !elements.testResults
       || providerPanelState.requiresProviderReselection === true) return;
@@ -3022,8 +3119,20 @@ function applyTheme(preference) {
   }
 }
 
+// The toolbar icon is drawn by the service worker, which cannot read this page's
+// localStorage, so the preference is copied where it can (utils/action-icon.js
+// puts the icon on its white tile only for an explicit 'light'). An identical
+// write raises no change event, so repeating it on every load costs nothing.
+function mirrorThemePreference(preference) {
+  try {
+    const result = chrome.storage.local.set({ fsbThemePreference: preference });
+    if (result && typeof result.catch === 'function') result.catch(() => {});
+  } catch (_e) { /* the icon stays on its black tile */ }
+}
+
 function setThemePreference(preference) {
   localStorage.setItem('fsb-theme', preference);
+  mirrorThemePreference(preference);
   applyTheme(preference);
   updateSystemThemeListener(preference);
 }
@@ -3713,6 +3822,8 @@ let currentViewingSession = null;
 // Session replay state
 let currentReplayData = null;
 let currentStepIndex = 0;
+let sessionListLoadVersion = 0;
+let sessionRecordingPreviews;
 
 function journalDescriptorPreview(descriptor) {
   if (!descriptor || typeof descriptor !== 'object') return null;
@@ -3850,6 +3961,7 @@ function initializeSessionHistory() {
   // Event delegation on session list for all item/button clicks
   const sessionList = document.getElementById('sessionList');
   if (sessionList) {
+    globalThis.fsbUiLocale?.onChange(() => relabelSessionRecordingMetadata(sessionList));
     sessionList.addEventListener('click', (e) => {
       const actionBtn = e.target.closest('.session-action-btn');
       const sessionItem = e.target.closest('.session-item');
@@ -3860,6 +3972,7 @@ function initializeSessionHistory() {
         e.stopPropagation();
         const action = actionBtn.dataset.action;
         if (action === 'view') viewSession(sessionId);
+        else if (action === 'watch') openRecordingPlayer(sessionId);
         else if (action === 'download') downloadSessionLogs(sessionId, sessionItem.dataset.storageBackend);
         else if (action === 'delete') deleteSession(sessionId);
       } else {
@@ -3867,9 +3980,102 @@ function initializeSessionHistory() {
       }
     });
   }
+}
 
-  // Load initial session list
-  loadSessionList();
+async function loadSessionRecordings(index) {
+  const store = globalThis.FsbPageRecordingStore;
+  const lib = globalThis.FsbRecordingPlayerLib;
+  if (store && lib) {
+    try {
+      const rows = lib.newestPerSession(await store.listRecordings());
+      return new Map(Array.from(rows, ([sessionId, row]) => {
+        const live = row.status === store.STATUS_RECORDING;
+        return [sessionId, {
+          id: row.id,
+          startedAt: row.startedAt,
+          durationMs: live ? null : lib.recordingDuration(row),
+          bytes: row.bytes,
+          live
+        }];
+      }));
+    } catch (_error) {
+      // The mirrored index can still identify recordings if IndexedDB is unavailable.
+    }
+  }
+
+  const recordings = new Map();
+  for (const [sessionId, summary] of Object.entries(index || {})) {
+    if (typeof summary?.recordingId !== 'string' || !summary.recordingId) continue;
+    recordings.set(sessionId, {
+      id: summary.recordingId,
+      startedAt: summary.startedAt,
+      durationMs: summary.durationMs,
+      live: summary.state === 'recording'
+    });
+  }
+  return recordings;
+}
+
+function sessionRecordingDate(timestamp, language) {
+  if (!Number.isFinite(timestamp)) return '';
+  const date = new Date(timestamp);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'medium' }).format(date)
+    : '';
+}
+
+function renderSessionRecordingMetadata(recording) {
+  const lib = globalThis.FsbRecordingPlayerLib;
+  const language = globalThis.fsbUiLocale?.current();
+  const when = sessionRecordingDate(recording.startedAt, language);
+  const size = lib && Number.isFinite(recording.bytes) && recording.bytes >= 0
+    ? lib.formatSize(recording.bytes, language) : '';
+  const duration = recording.live ? fsbUiHtml('Recording')
+    : lib && Number.isFinite(recording.durationMs)
+      ? fsbUiHtml('Duration $DURATION$', { duration: lib.clock(recording.durationMs) }) : '';
+
+  return `
+    ${when ? `<span><i class="fas fa-clock" aria-hidden="true"></i><span data-recording-started-at="${recording.startedAt}">${fsbUiHtml('Recorded $WHEN$', { when })}</span></span>` : ''}
+    ${duration ? `<span><i class="fas fa-hourglass-half" aria-hidden="true"></i>${duration}</span>` : ''}
+    ${size ? `<span><i class="fas fa-database" aria-hidden="true"></i><span data-recording-bytes="${recording.bytes}">${fsbUiHtml('Size $SIZE$', { size })}</span></span>` : ''}
+  `;
+}
+
+function relabelSessionRecordingMetadata(sessionList) {
+  const language = globalThis.fsbUiLocale?.current();
+  const lib = globalThis.FsbRecordingPlayerLib;
+  for (const node of sessionList.querySelectorAll('[data-recording-started-at]')) {
+    const when = sessionRecordingDate(Number(node.dataset.recordingStartedAt), language);
+    node.innerHTML = fsbUiHtml('Recorded $WHEN$', { when });
+  }
+  if (!lib) return;
+  for (const node of sessionList.querySelectorAll('[data-recording-bytes]')) {
+    const size = lib.formatSize(Number(node.dataset.recordingBytes), language);
+    node.innerHTML = fsbUiHtml('Size $SIZE$', { size });
+  }
+}
+
+function observeSessionRecordingPreviews(sessionList) {
+  const factory = globalThis.FsbRecordingPreview;
+  const store = globalThis.FsbPageRecordingStore;
+  if (!factory || !store) return;
+  const posters = sessionList.querySelectorAll('.session-recording-preview');
+  if (!posters.length) return;
+
+  try {
+    sessionRecordingPreviews ||= factory.create({ store });
+    for (const poster of posters) {
+      sessionRecordingPreviews.observe({
+        id: poster.dataset.recordingId,
+        poster,
+        mirror: poster.querySelector('.session-recording-mirror')
+      });
+    }
+  } catch (_error) {
+    // History and Watch still work if the thumbnail renderer cannot initialize.
+    sessionRecordingPreviews?.clear();
+    sessionRecordingPreviews = null;
+  }
 }
 
 /**
@@ -3878,11 +4084,15 @@ function initializeSessionHistory() {
 async function loadSessionList() {
   const sessionList = document.getElementById('sessionList');
   if (!sessionList) return;
+  const loadVersion = ++sessionListLoadVersion;
 
   try {
-    // Get session index from storage
-    const stored = await chrome.storage.local.get(['fsbSessionIndex']);
-    const sessions = stored.fsbSessionIndex || [];
+    const stored = await chrome.storage.local.get(['fsbSessionIndex', 'fsbPageRecordingIndex']);
+    if (loadVersion !== sessionListLoadVersion) return;
+    const sessions = Array.isArray(stored.fsbSessionIndex) ? stored.fsbSessionIndex : [];
+    const recordings = sessions.length ? await loadSessionRecordings(stored.fsbPageRecordingIndex) : new Map();
+    if (loadVersion !== sessionListLoadVersion) return;
+    sessionRecordingPreviews?.clear();
 
     if (sessions.length === 0) {
       sessionList.innerHTML = `
@@ -3894,15 +4104,24 @@ async function loadSessionList() {
       return;
     }
 
-    // Render session items (using data-action attributes, no inline onclick)
-    sessionList.innerHTML = sessions.map(session => `
-      <div class="session-item" data-session-id="${session.id}" data-storage-backend="${session.storageBackend === 'journal-v2' ? 'journal-v2' : 'legacy-v1'}">
+    sessionList.innerHTML = sessions.map(session => {
+      const recording = recordings.get(session.id);
+      return `
+      <div class="session-item${recording ? ' session-item--recorded' : ''}" data-session-id="${fsbUiEscape(session.id)}" data-storage-backend="${session.storageBackend === 'journal-v2' ? 'journal-v2' : 'legacy-v1'}">
+        ${recording ? `<div class="session-recording-preview" data-recording-id="${fsbUiEscape(recording.id)}">
+          <span class="session-recording-mirror" inert aria-hidden="true"></span>
+          <button type="button" class="session-action-btn watch session-recording-play" data-action="watch" ${fsbUiTitle('Watch session')}>
+            <i class="fas fa-play" aria-hidden="true"></i>
+            <span class="visually-hidden">${fsbUiHtml('Watch session')}</span>
+          </button>
+        </div>` : ''}
         <div class="session-item-info">
           <div class="session-item-task">${session.task ? escapeHtml(session.task) : fsbUiHtml('Unknown task')}</div>
-          <div class="session-item-meta">
-            <span><i class="fas fa-clock"></i> ${formatSessionDate(session.startTime)}</span>
+          <div class="session-item-meta${recording ? ' session-recording-meta' : ''}">
+            ${recording ? renderSessionRecordingMetadata(recording)
+              : `<span><i class="fas fa-clock"></i> ${formatSessionDate(session.startTime)}</span>`}
             <span><i class="fas fa-play-circle"></i> ${fsbUiHtml('$COUNT$ actions', { count: session.actionCount || 0 })}</span>
-            <span><i class="fas fa-hourglass-half"></i> ${formatSessionDuration(session.startTime, session.endTime)}</span>
+            ${recording ? '' : `<span><i class="fas fa-hourglass-half"></i> ${formatSessionDuration(session.startTime, session.endTime)}</span>`}
             ${session.mode === 'mcp-agent'
               ? `<span class="session-source-badge mcp">MCP · ${escapeHtml(session.mcpClient || 'Agent')}</span>`
               : `<span class="session-source-badge">${fsbUiHtml('Autopilot')}</span>`}
@@ -3923,11 +4142,16 @@ async function loadSessionList() {
           </button>
         </div>
       </div>
-    `).join('');
+      `;
+    }).join('');
+
+    observeSessionRecordingPreviews(sessionList);
 
     addLog('info', `Loaded ${sessions.length} sessions`);
 
   } catch (error) {
+    if (loadVersion !== sessionListLoadVersion) return;
+    sessionRecordingPreviews?.clear();
     console.error('Failed to load session list:', error);
     sessionList.innerHTML = `
       <div class="session-empty-state">
@@ -3936,6 +4160,13 @@ async function loadSessionList() {
       </div>
     `;
   }
+}
+
+// Look-only playback of a session's page recording opens in its own tab, in
+// the same player the side panel's History view opens.
+function openRecordingPlayer(sessionId) {
+  const url = chrome.runtime.getURL('ui/recording-player.html?session=' + encodeURIComponent(sessionId) + '&autoplay=1');
+  chrome.tabs.create({ url, active: true });
 }
 
 /**
@@ -4980,30 +5211,19 @@ function renderStep(index) {
   const statusClass = step.result.success ? 'success' : 'failed';
   const statusText = step.result.success ? 'OK' : 'FAILED';
 
+  // Both session stores record the page each step ran on (targeting.url);
+  // neither records a selector or element, so only the page is shown.
+  const pageUrl = step.targeting?.url;
   let html = `
     <div class="step-header">
       <span class="step-status ${statusClass}">${statusText}</span>
       <strong>${escapeHtml(step.action.tool)}</strong>
     </div>
-    <div class="step-section">
+    ${pageUrl ? `<div class="step-section">
       <h5>${fsbUiHtml('Targeting')}</h5>
-      <div class="step-detail">${fsbUiHtml('Selector:')} <code>${escapeHtml(step.targeting.selectorUsed || step.targeting.selectorTried || 'N/A')}</code></div>
-      <div class="step-detail">${fsbUiHtml(step.targeting.elementFound ? 'Element Found: Yes' : 'Element Found: No')}</div>
-      ${step.targeting.coordinatesUsed ? `<div class="step-detail">${fsbUiHtml('Coordinates: ($X$, $Y$)', { x: step.targeting.coordinatesUsed.x, y: step.targeting.coordinatesUsed.y })}</div>` : ''}
-    </div>
+      <div class="step-detail">${fsbUiHtml('Page: $URL$', { url: pageUrl })}</div>
+    </div>` : ''}
   `;
-
-  if (step.targeting.elementDetails) {
-    const el = step.targeting.elementDetails;
-    const tagDisplay = `&lt;${el.tagName || 'unknown'}${el.id ? ' id="' + escapeHtml(el.id) + '"' : ''}${el.className ? ' class="' + escapeHtml(el.className.split(' ')[0]) + '"' : ''}&gt;`;
-    html += `
-      <div class="step-section">
-        <h5>${fsbUiHtml('Element')}</h5>
-        <div class="step-detail">${tagDisplay}</div>
-        ${el.text ? `<div class="step-detail">${fsbUiHtml('Text: "$TEXT$"', { text: el.text.substring(0, 50) + (el.text.length > 50 ? '...' : '') })}</div>` : ''}
-      </div>
-    `;
-  }
 
   // Show action parameters if any
   if (step.action.params && Object.keys(step.action.params).length > 0) {
@@ -5110,1665 +5330,268 @@ async function exportSessionText(sessionId, storageBackend) {
 }
 
 // ==========================================
-// Credential Vault Lifecycle (Passwords Beta)
+// Vault
 // ==========================================
+// The Vault page lives in vault-page.js (window.fsbVaultPage), which calls
+// the vault over its own port (vault/vault-page-client.js). The Enable
+// Auto-Login and Enable Saved Payment Methods switches on that page are
+// saved by vault-page.js as soon as they change, not with the Save bar.
 
-let _vaultPinSetup = null;
-let _vaultPinConfirm = null;
-let _vaultPinUnlock = null;
-let _vaultSetupDigits = 6;
-let _unlockSubmitting = false;
+// The Memory tab's "Built-in site knowledge" graph is the showcase About page
+// graph (lib/visualization/knowledge-graph.js and its data snapshot, both
+// byte-identical copies). It shows no user data. The toolbar highlights a site
+// or category and switches between Overview and Expanded; drag rotates, pinch
+// or Cmd/Ctrl + scroll zooms, and hovering a node shows its counts. The canvas
+// answers only to the pointer, so it is hidden from assistive technology and
+// the legend under it lists the same categories, in the same colours, as text.
+// The graph renders the first time the tab is shown and pauses while the tab
+// is hidden. With reduced motion it never orbits: it draws one still frame,
+// redrawn when the window, the theme or the language changes, and the renderer
+// redraws it after a drag, a zoom, a highlight or a detail switch.
+const memoryGraph = (() => {
+  let reducedMotionQuery = null;
+  let listening = false;
+  let rendered = false;
+  let visible = false;
+  let detail = 'simple';
+  let query = '';
 
-async function loadCredentialVaultStatus() {
-  const statusText = document.getElementById('credentialVaultStatusText');
-  const setupPanel = document.getElementById('credentialVaultSetup');
-  const unlockPanel = document.getElementById('credentialVaultUnlock');
-  const unlockedPanel = document.getElementById('credentialVaultUnlocked');
-  const lockBtn = document.getElementById('lockCredentialVaultBtn');
-  const manager = document.getElementById('credentialsManager');
+  const graph = () => (typeof KnowledgeGraph !== 'undefined' ? KnowledgeGraph : null);
+  const reducedMotion = () => !!(reducedMotionQuery && reducedMotionQuery.matches);
 
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getCredentialVaultStatus' });
-    if (!response) {
-      if (statusText) fsbUiSet(statusText, "Unable to reach vault service");
-      return;
-    }
-
-    // Hide all state panels first
-    if (setupPanel) setupPanel.style.display = 'none';
-    if (unlockPanel) unlockPanel.style.display = 'none';
-    if (unlockedPanel) unlockedPanel.style.display = 'none';
-    if (lockBtn) lockBtn.style.display = 'none';
-
-    if (!response.configured) {
-      if (statusText) fsbUiSet(statusText, "No vault configured. Create one to protect saved credentials.");
-      if (setupPanel) setupPanel.style.display = 'block';
-      if (manager) manager.style.display = 'none';
-      // Initialize setup PIN inputs
-      const setupContainer = document.getElementById('credentialVaultPinSetup');
-      const confirmContainer = document.getElementById('credentialVaultPinConfirm');
-      if (setupContainer && !_vaultPinSetup) {
-        _vaultPinSetup = createPinInput(setupContainer, _vaultSetupDigits);
-        _vaultPinConfirm = createPinInput(confirmContainer, _vaultSetupDigits);
-      }
-    } else if (!response.unlocked) {
-      if (statusText) fsbUiSet(statusText, "Vault is locked.");
-      if (unlockPanel) unlockPanel.style.display = 'block';
-      if (manager) manager.style.display = 'none';
-      // Initialize unlock PIN input
-      const unlockContainer = document.getElementById('credentialVaultPinUnlock');
-      const pinLen = response.pinLength || 6;
-      if (unlockContainer) {
-        _unlockSubmitting = false;
-        _vaultPinUnlock = createPinInput(unlockContainer, pinLen, {
-          onComplete: (pin) => submitVaultUnlock(pin)
-        });
-      }
-    } else {
-      if (statusText) fsbUiSet(statusText, "Vault unlocked for this session.");
-      if (unlockedPanel) unlockedPanel.style.display = 'block';
-      if (lockBtn) lockBtn.style.display = 'inline-flex';
-      if (manager) {
-        manager.style.display = 'block';
-        loadCredentials();
-      }
-    }
-  } catch (error) {
-    console.error('Failed to check vault status:', error);
-    if (statusText) fsbUiSet(statusText, "Error checking vault status.");
+  // The data snapshot names categories and sites in English, and the renderer
+  // words its tooltips from __FSB_GRAPH_COPY; the canvas draws all three in the
+  // page language.
+  function applyGraphCopy() {
+    window.__FSB_CATEGORY_LABELS = {
+      'E-Commerce & Shopping': fsbUiLine('E-Commerce & Shopping'),
+      'Social Media': fsbUiLine('Social Media'),
+      'Finance & Trading': fsbUiLine('Finance & Trading'),
+      'Travel & Booking': fsbUiLine('Travel & Booking'),
+      'Email Platforms': fsbUiLine('Email Platforms'),
+      'Coding Platforms': fsbUiLine('Coding Platforms'),
+      'Career & Job Search': fsbUiLine('Career & Job Search'),
+      'Gaming Platforms': fsbUiLine('Gaming Platforms'),
+      'Productivity Tools': fsbUiLine('Productivity Tools'),
+      'Design & Whiteboard': fsbUiLine('Design & Whiteboard'),
+      Games: fsbUiLine('Games'),
+      Media: fsbUiLine('Media'),
+      Music: fsbUiLine('Music'),
+      News: fsbUiLine('News'),
+      Productivity: fsbUiLine('Productivity'),
+      Reference: fsbUiLine('Reference'),
+      Sports: fsbUiLine('Sports'),
+      'Maps & Navigation': fsbUiLine('Maps & Navigation'),
+      Utilities: fsbUiLine('Utilities')
+    };
+    // Expanded draws every site. Brand names stay as they are; these generic
+    // ones are translated, as on the About page.
+    window.__FSB_SITE_LABELS = {
+      'Generic Career / ATS': fsbUiLine('Generic Career / ATS'),
+      'Demo E-Commerce Store': fsbUiLine('Demo E-Commerce Store'),
+      'Mega-Menu Navigation': fsbUiLine('Mega-Menu Navigation'),
+      'Nike 3D Viewer': fsbUiLine('Nike 3D Viewer'),
+      'Canvas Browser Game (HTML5/WebGL)': fsbUiLine('Canvas Browser Game (HTML5/WebGL)'),
+      'Podcast Audio Player': fsbUiLine('Podcast Audio Player'),
+      'HTML5 Video Player': fsbUiLine('HTML5 Video Player'),
+      'Online Voice Recorder': fsbUiLine('Online Voice Recorder'),
+      'Online Virtual Piano': fsbUiLine('Online Virtual Piano'),
+      'News Feed (Infinite Scroll)': fsbUiLine('News Feed (Infinite Scroll)'),
+      'CRM HR Cross-Reference': fsbUiLine('CRM HR Cross-Reference'),
+      'Online PDF Editor': fsbUiLine('Online PDF Editor'),
+      'PDF Viewer (Virtualized)': fsbUiLine('PDF Viewer (Virtualized)'),
+      'SaaS Pricing Table': fsbUiLine('SaaS Pricing Table'),
+      'Live Sports Scores': fsbUiLine('Live Sports Scores'),
+      'Adblocker Modal Bypass': fsbUiLine('Adblocker Modal Bypass'),
+      'Anti-Scrape Text Extraction': fsbUiLine('Anti-Scrape Text Extraction'),
+      'Buried Login Link': fsbUiLine('Buried Login Link'),
+      'Camouflaged Close Button': fsbUiLine('Camouflaged Close Button'),
+      'Horizontal Carousel': fsbUiLine('Horizontal Carousel'),
+      'Color Picker': fsbUiLine('Color Picker'),
+      'Cookie Opt-Out Hidden Reject': fsbUiLine('Cookie Opt-Out Hidden Reject'),
+      'File Upload Dropzone': fsbUiLine('File Upload Dropzone'),
+      'Freeware Download Ad Avoidance': fsbUiLine('Freeware Download Ad Avoidance'),
+      'Newsletter Uncheck Before Submit': fsbUiLine('Newsletter Uncheck Before Submit'),
+      'Premium Highlighting Avoidance': fsbUiLine('Premium Highlighting Avoidance'),
+      'Session Expiry Re-Authentication': fsbUiLine('Session Expiry Re-Authentication'),
+      'Shuffled Cancel Button': fsbUiLine('Shuffled Cancel Button'),
+      'Skip Ad Countdown': fsbUiLine('Skip Ad Countdown'),
+      'Slider CAPTCHA': fsbUiLine('Slider CAPTCHA'),
+      'Support Chatbot': fsbUiLine('Support Chatbot'),
+      'Two-Factor Authentication': fsbUiLine('Two-Factor Authentication')
+    };
+    // Nodes often carry a count of 1, so each count has a singular form.
+    window.__FSB_GRAPH_COPY = {
+      unknown: fsbUiLine('Unknown'),
+      siteCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ site' : '$COUNT$ sites', { count }),
+      selectorCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ selector' : '$COUNT$ selectors', { count }),
+      workflowCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ workflow' : '$COUNT$ workflows', { count }),
+      warningCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ warning' : '$COUNT$ warnings', { count })
+    };
   }
-}
 
-async function submitVaultUnlock(pin) {
-  if (_unlockSubmitting) return;
-  _unlockSubmitting = true;
-  const unlockBtn = document.getElementById('unlockCredentialVaultBtn');
-  if (unlockBtn) { unlockBtn.disabled = true; fsbUiSet(unlockBtn, "Unlocking..."); }
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'unlockCredentialVault', passphrase: pin });
-    if (response?.success) {
-      showToast('Vault unlocked', 'success');
-      loadCredentialVaultStatus();
-      loadPaymentVaultStatus();
-    } else {
-      showToast(response?.error || 'Incorrect PIN', 'error');
-      if (_vaultPinUnlock) _vaultPinUnlock.clear();
-    }
-  } catch (error) {
-    showToast(fsbUiLine('Error unlocking vault: $ERROR$', { error: error.message }), 'error');
-    if (_vaultPinUnlock) _vaultPinUnlock.clear();
-  } finally {
-    _unlockSubmitting = false;
-    if (unlockBtn) { unlockBtn.disabled = false; fsbUiSet(unlockBtn, "Unlock Vault"); }
+  // The legend lists __FSB_CATEGORIES in the order the renderer colours them,
+  // each dot in the colour the canvas draws for the current theme (options.css).
+  function renderLegend() {
+    const list = document.getElementById('memoryGraphLegend');
+    const categories = window.__FSB_CATEGORIES;
+    if (!list || !Array.isArray(categories)) return;
+    const labels = window.__FSB_CATEGORY_LABELS || {};
+    list.replaceChildren(...categories.map((category) => {
+      const item = document.createElement('li');
+      item.className = 'memory-graph-legend-item';
+      const dot = document.createElement('span');
+      dot.className = 'memory-graph-legend-dot';
+      dot.setAttribute('aria-hidden', 'true');
+      dot.style.setProperty('--kg-dot', category.color);
+      dot.style.setProperty('--kg-dot-dark', category.colorDark || category.color);
+      const name = document.createElement('span');
+      name.textContent = Object.prototype.hasOwnProperty.call(labels, category.name) ? labels[category.name] : category.name;
+      const count = document.createElement('span');
+      count.className = 'memory-graph-legend-count';
+      count.setAttribute('translate', 'no');
+      count.textContent = String(category.count);
+      item.append(dot, name, count);
+      return item;
+    }));
   }
-}
 
-function initCredentialVaultListeners() {
-  const setupBtn = document.getElementById('setupCredentialVaultBtn');
-  const unlockBtn = document.getElementById('unlockCredentialVaultBtn');
-  const lockBtn = document.getElementById('lockCredentialVaultBtn');
-
-  // PIN length toggle for setup
-  document.querySelectorAll('.pin-length-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const len = parseInt(btn.dataset.pinLength);
-      _vaultSetupDigits = len;
-      document.querySelectorAll('.pin-length-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      if (_vaultPinSetup) _vaultPinSetup.setDigitCount(len);
-      if (_vaultPinConfirm) _vaultPinConfirm.setDigitCount(len);
+  function setDetail(level) {
+    if ((level !== 'simple' && level !== 'full') || level === detail) return;
+    detail = level;
+    document.querySelectorAll('#memoryGraphDetail .detail-btn[data-detail]').forEach((button) => {
+      const on = button.dataset.detail === level;
+      button.classList.toggle('active', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-  });
-
-  if (setupBtn) {
-    setupBtn.addEventListener('click', async () => {
-      const pin = _vaultPinSetup ? _vaultPinSetup.getValue() : '';
-      const confirmPin = _vaultPinConfirm ? _vaultPinConfirm.getValue() : '';
-      if (!pin || !/^\d{4}$|^\d{6}$/.test(pin)) {
-        showToast('Enter all ' + _vaultSetupDigits + ' digits', 'error');
-        return;
-      }
-      if (pin !== confirmPin) {
-        showToast('PINs do not match', 'error');
-        if (_vaultPinConfirm) _vaultPinConfirm.clear();
-        return;
-      }
-      setupBtn.disabled = true;
-      fsbUiSet(setupBtn, "Creating...");
-      try {
-        const response = await chrome.runtime.sendMessage({ action: 'createCredentialVault', passphrase: pin });
-        if (response?.success) {
-          showToast('Credential vault created', 'success');
-          _vaultPinSetup = null;
-          _vaultPinConfirm = null;
-          loadCredentialVaultStatus();
-          loadPaymentVaultStatus();
-        } else {
-          showToast(response?.error || 'Failed to create vault', 'error');
-        }
-      } catch (error) {
-        showToast(fsbUiLine('Error creating vault: $ERROR$', { error: error.message }), 'error');
-      } finally {
-        setupBtn.disabled = false;
-        fsbUiSet(setupBtn, "Set Up Vault");
-      }
-    });
+    const kg = graph();
+    if (kg && rendered) kg.setDetailLevel(level);
   }
 
-  if (unlockBtn) {
-    unlockBtn.addEventListener('click', async () => {
-      const pin = _vaultPinUnlock ? _vaultPinUnlock.getValue() : '';
-      if (!pin || !/^\d+$/.test(pin)) {
-        showToast('Enter your PIN', 'error');
-        return;
-      }
-      submitVaultUnlock(pin);
-    });
+  // resume() resizes the canvas and draws a frame at once; pause() stops the
+  // loop before the next one.
+  function drawStill() {
+    const kg = graph();
+    if (!kg || !rendered) return;
+    kg.resume();
+    kg.pause();
   }
 
-  if (lockBtn) {
-    lockBtn.addEventListener('click', async () => {
-      try {
-        const response = await chrome.runtime.sendMessage({ action: 'lockCredentialVault' });
-        if (response?.success) {
-          showToast('Vault locked', 'success');
-          _vaultPinUnlock = null;
-          loadCredentialVaultStatus();
-          loadPaymentVaultStatus();
-        }
-      } catch (error) {
-        showToast(fsbUiLine('Error locking vault: $ERROR$', { error: error.message }), 'error');
-      }
-    });
+  function redrawIfStill() {
+    if (visible && rendered && reducedMotion() && !document.hidden) drawStill();
   }
-}
 
-async function loadPaymentVaultStatus() {
-  const statusText = document.getElementById('paymentMethodsStatusText');
-  const blockedPanel = document.getElementById('paymentMethodsBlocked');
-  const unlockPanel = document.getElementById('paymentMethodsUnlock');
-  const unlockedPanel = document.getElementById('paymentMethodsUnlocked');
-  const lockBtn = document.getElementById('lockPaymentMethodsBtn');
-  const paymentManager = document.getElementById('paymentMethodsManager');
-
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getPaymentVaultStatus' });
-    if (!response) {
-      if (statusText) fsbUiSet(statusText, "Unable to reach vault service");
-      return;
-    }
-
-    // Hide all state panels first
-    if (blockedPanel) blockedPanel.style.display = 'none';
-    if (unlockPanel) unlockPanel.style.display = 'none';
-    if (unlockedPanel) unlockedPanel.style.display = 'none';
-    if (lockBtn) lockBtn.style.display = 'none';
-    if (paymentManager) paymentManager.style.display = 'none';
-
-    if (!response.configured || !response.unlocked) {
-      // Credential vault not configured or locked -- payment methods blocked
-      if (statusText) fsbUiSet(statusText, "Unlock the credential vault first.");
-      if (blockedPanel) blockedPanel.style.display = 'block';
-    } else if (!response.paymentUnlocked) {
-      // Credential vault unlocked but payment access locked
-      if (statusText) fsbUiSet(statusText, "Payment methods are locked.");
-      if (unlockPanel) unlockPanel.style.display = 'block';
-    } else {
-      // Payment methods fully unlocked
-      if (statusText) fsbUiSet(statusText, "Payment methods unlocked for this session.");
-      if (unlockedPanel) unlockedPanel.style.display = 'block';
-      if (lockBtn) lockBtn.style.display = 'inline-flex';
-    }
-  } catch (error) {
-    console.error('Failed to check payment vault status:', error);
-    if (statusText) fsbUiSet(statusText, "Error checking payment status.");
-  }
-}
-
-// ==========================================
-// Credential Manager Functions (Passwords Beta)
-// ==========================================
-
-// Current state for credential modal
-let credentialModalMode = 'add'; // 'add' or 'edit'
-let credentialEditingDomain = null;
-
-// Show/hide credentials manager based on toggle
-function updateCaptchaSolverVisibility(enabled) {
-  const configPanel = document.getElementById('captchaSolverConfig');
-  if (configPanel) {
-    configPanel.style.display = enabled ? 'block' : 'none';
-  }
-}
-
-function updateCredentialsManagerVisibility(enabled) {
-  const manager = document.getElementById('credentialsManager');
-  if (manager) {
-    // Only show manager if vault is unlocked (vault status drives visibility now)
-    if (enabled) {
-      loadCredentialVaultStatus();
-      loadPaymentVaultStatus();
-    } else {
-      manager.style.display = 'none';
-    }
-  }
-}
-
-// Load and display all credentials
-async function loadCredentials() {
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getAllCredentials' });
-
-    if (!response || !response.success) {
-      console.error('Failed to load credentials:', response?.error);
-      return;
-    }
-
-    const credentials = response.credentials || [];
-    const listEl = document.getElementById('credentialsList');
-    const emptyEl = document.getElementById('credentialsEmpty');
-
-    if (credentials.length === 0) {
-      if (listEl) listEl.innerHTML = '';
-      if (emptyEl) emptyEl.style.display = 'flex';
-      return;
-    }
-
-    if (emptyEl) emptyEl.style.display = 'none';
-
-    if (listEl) {
-      listEl.innerHTML = credentials.map(cred => renderCredentialCard(cred)).join('');
-    }
-  } catch (error) {
-    console.error('Error loading credentials:', error);
-  }
-}
-
-// Render a single credential card
-function renderCredentialCard(cred) {
-  const initial = (cred.domain || '?')[0].toUpperCase();
-  const faviconUrl = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(cred.domain)}&sz=32`;
-  const dateStr = cred.updatedAt ? new Date(cred.updatedAt).toLocaleDateString() : '';
-
-  return `
-    <div class="credential-card" data-domain="${escapeHtml(cred.domain)}">
-      <div class="credential-card-icon">
-        <img src="${faviconUrl}" alt="${initial}" onerror="this.style.display='none';this.parentNode.textContent='${initial}'">
-      </div>
-      <div class="credential-card-info">
-        <div class="credential-card-domain">${escapeHtml(cred.domain)}</div>
-        <div class="credential-card-username">${cred.username ? escapeHtml(cred.username) : fsbUiHtml('No username')}</div>
-      </div>
-      <div class="credential-card-password" data-domain="${escapeHtml(cred.domain)}">
-        <span class="password-dots">--------</span>
-      </div>
-      <div class="credential-card-actions">
-        <button class="credential-action-btn" data-cred-action="toggle-password" data-cred-domain="${escapeHtml(cred.domain)}" ${fsbUiTitle('Show password')}>
-          <i class="fas fa-eye"></i>
-        </button>
-        <button class="credential-action-btn" data-cred-action="edit" data-cred-domain="${escapeHtml(cred.domain)}" ${fsbUiTitle('Edit')}>
-          <i class="fas fa-edit"></i>
-        </button>
-        <button class="credential-action-btn delete" data-cred-action="delete" data-cred-domain="${escapeHtml(cred.domain)}" ${fsbUiTitle('Delete')}>
-          <i class="fas fa-trash"></i>
-        </button>
-      </div>
-    </div>
-  `;
-}
-
-// Filter credentials by search query
-function filterCredentials(query) {
-  const cards = document.querySelectorAll('.credential-card');
-  const lowerQuery = query.toLowerCase();
-
-  cards.forEach(card => {
-    const domain = card.dataset.domain || '';
-    const username = card.querySelector('.credential-card-username')?.textContent || '';
-    const matches = domain.toLowerCase().includes(lowerQuery) ||
-                    username.toLowerCase().includes(lowerQuery);
-    card.style.display = matches ? 'flex' : 'none';
-  });
-}
-
-// Show add/edit modal
-async function showCredentialModal(mode, domain) {
-  credentialModalMode = mode;
-  credentialEditingDomain = domain || null;
-
-  const modal = document.getElementById('credentialModal');
-  const titleEl = document.getElementById('credentialModalTitle');
-  const domainInput = document.getElementById('credModalDomain');
-  const usernameInput = document.getElementById('credModalUsername');
-  const passwordInput = document.getElementById('credModalPassword');
-  const notesInput = document.getElementById('credModalNotes');
-
-  if (titleEl) fsbUiSet(titleEl, mode === 'edit' ? 'Edit Credential' : 'Add Credential');
-
-  // Clear fields
-  if (domainInput) domainInput.value = '';
-  if (usernameInput) usernameInput.value = '';
-  if (passwordInput) passwordInput.value = '';
-  if (notesInput) notesInput.value = '';
-
-  // Pre-fill for edit mode
-  if (mode === 'edit' && domain) {
-    if (domainInput) {
-      domainInput.value = domain;
-      domainInput.readOnly = true;
-    }
-
-    // Fetch full credential (including password) for editing
-    try {
-      const response = await chrome.runtime.sendMessage({
-        action: 'getFullCredential',
-        domain: domain
+  // Listeners go on when the tab is first shown, so loading the page adds none.
+  function listen() {
+    if (listening) return;
+    listening = true;
+    reducedMotionQuery = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)')
+      : null;
+    if (reducedMotionQuery && typeof reducedMotionQuery.addEventListener === 'function') {
+      reducedMotionQuery.addEventListener('change', () => {
+        const kg = graph();
+        if (!kg || !rendered || !visible) return;
+        if (reducedMotion()) kg.pause();
+        else kg.resume();
       });
-
-      if (response?.success && response.credential) {
-        if (usernameInput) usernameInput.value = response.credential.username || '';
-        if (passwordInput) passwordInput.value = response.credential.password || '';
-        if (notesInput) notesInput.value = response.credential.notes || '';
-      }
-    } catch (error) {
-      console.error('Failed to load credential for editing:', error);
     }
-  } else {
-    if (domainInput) domainInput.readOnly = false;
-  }
-
-  // Show modal
-  if (modal) modal.classList.remove('hidden');
-}
-
-// Hide modal
-function hideCredentialModal() {
-  const modal = document.getElementById('credentialModal');
-  if (modal) modal.classList.add('hidden');
-  credentialModalMode = 'add';
-  credentialEditingDomain = null;
-}
-
-// Save credential from modal
-async function saveCredentialFromModal() {
-  const domain = document.getElementById('credModalDomain')?.value?.trim();
-  const username = document.getElementById('credModalUsername')?.value?.trim();
-  const password = document.getElementById('credModalPassword')?.value;
-  const notes = document.getElementById('credModalNotes')?.value?.trim();
-
-  if (!domain) {
-    showToast('Domain is required', 'error');
-    return;
-  }
-
-  if (!username && !password) {
-    showToast('Username or password is required', 'error');
-    return;
-  }
-
-  try {
-    const action = credentialModalMode === 'edit' ? 'updateCredential' : 'saveCredential';
-    const message = credentialModalMode === 'edit'
-      ? { action, domain: credentialEditingDomain || domain, updates: { username, password, notes } }
-      : { action, domain, data: { username, password, notes } };
-
-    const response = await chrome.runtime.sendMessage(message);
-
-    if (response?.success) {
-      showToast(credentialModalMode === 'edit' ? 'Credential updated' : 'Credential saved', 'success');
-      hideCredentialModal();
-      loadCredentials();
-    } else {
-      showToast(fsbUiLine('Failed to save: $ERROR$', { error: response?.error || { english: 'Unknown error' } }), 'error');
-    }
-  } catch (error) {
-    showToast(fsbUiLine('Error saving credential: $ERROR$', { error: error.message }), 'error');
-  }
-}
-
-// Delete credential with confirmation
-async function deleteCredentialConfirm(domain) {
-  if (!confirm(fsbUiLine('Delete saved credential for "$DOMAIN$"? This cannot be undone.', { domain: domain }))) {
-    return;
-  }
-
-  try {
-    const response = await chrome.runtime.sendMessage({
-      action: 'deleteCredential',
-      domain: domain
-    });
-
-    if (response?.success) {
-      showToast('Credential deleted', 'success');
-      loadCredentials();
-    } else {
-      showToast(fsbUiLine('Failed to delete: $ERROR$', { error: response?.error || { english: 'Unknown error' } }), 'error');
-    }
-  } catch (error) {
-    showToast(fsbUiLine('Error deleting credential: $ERROR$', { error: error.message }), 'error');
-  }
-}
-
-// Toggle password visibility for a credential card
-async function toggleCredentialPassword(domain) {
-  const passwordEl = document.querySelector(`.credential-card-password[data-domain="${domain}"]`);
-  if (!passwordEl) return;
-
-  const dotsEl = passwordEl.querySelector('.password-dots');
-  if (!dotsEl) return;
-
-  // If currently showing dots, fetch and show password
-  if (dotsEl.textContent === '--------') {
-    try {
-      const response = await chrome.runtime.sendMessage({
-        action: 'getFullCredential',
-        domain: domain
+    window.addEventListener('resize', redrawIfStill);
+    document.addEventListener('visibilitychange', redrawIfStill);
+    new MutationObserver(redrawIfStill).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    if (globalThis.fsbUiLocale && typeof fsbUiLocale.onChange === 'function') {
+      fsbUiLocale.onChange(() => {
+        applyGraphCopy();
+        renderLegend();
+        const kg = graph();
+        if (!kg || !rendered) return;
+        kg.refresh();
+        redrawIfStill();
       });
-
-      if (response?.success && response.credential) {
-        dotsEl.textContent = response.credential.password || '(empty)';
-        dotsEl.style.color = 'var(--text-primary)';
-
-        // Find the eye icon and switch it
-        const card = passwordEl.closest('.credential-card');
-        const eyeBtn = card?.querySelector('.credential-action-btn:first-child i');
-        if (eyeBtn) eyeBtn.className = 'fas fa-eye-slash';
-
-        // Auto-hide after 5 seconds
-        setTimeout(() => {
-          dotsEl.textContent = '--------';
-          dotsEl.style.color = '';
-          if (eyeBtn) eyeBtn.className = 'fas fa-eye';
-        }, 5000);
-      }
-    } catch (error) {
-      console.error('Failed to fetch password:', error);
     }
-  } else {
-    // Hide password
-    dotsEl.textContent = '--------';
-    dotsEl.style.color = '';
-
-    const card = passwordEl.closest('.credential-card');
-    const eyeBtn = card?.querySelector('.credential-action-btn:first-child i');
-    if (eyeBtn) eyeBtn.className = 'fas fa-eye';
-  }
-}
-
-// Initialize credential manager event listeners
-function initializeCredentialManager() {
-  // Event delegation for credential card action buttons (avoids inline onclick XSS risk)
-  const credList = document.getElementById('credentialsList');
-  if (credList) {
-    credList.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-cred-action]');
-      if (!btn) return;
-      const action = btn.dataset.credAction;
-      const domain = btn.dataset.credDomain;
-      if (!domain) return;
-      if (action === 'toggle-password') toggleCredentialPassword(domain);
-      else if (action === 'edit') showCredentialModal('edit', domain);
-      else if (action === 'delete') deleteCredentialConfirm(domain);
-    });
+    const toggle = document.getElementById('memoryGraphDetail');
+    if (toggle) {
+      toggle.addEventListener('click', (event) => {
+        const button = event.target && event.target.closest ? event.target.closest('.detail-btn[data-detail]') : null;
+        if (button) setDetail(button.dataset.detail);
+      });
+    }
+    const search = document.getElementById('memoryGraphSearch');
+    if (search) {
+      query = search.value || '';
+      search.addEventListener('input', () => {
+        query = search.value;
+        const kg = graph();
+        if (kg && rendered) kg.highlight(query);
+      });
+    }
   }
 
-  // Enable login toggle
-  const enableLoginToggle = document.getElementById('enableLogin');
-  if (enableLoginToggle) {
-    enableLoginToggle.addEventListener('change', (e) => {
-      updateCredentialsManagerVisibility(e.target.checked);
-      markUnsavedChanges();
-    });
+  function enter() {
+    visible = true;
+    const kg = graph();
+    const host = document.getElementById('memoryGraph');
+    if (!kg || !host) return;
+    listen();
+    if (!rendered) {
+      applyGraphCopy();
+      renderLegend();
+      kg.render(host, { detailLevel: detail });
+      rendered = true;
+      if (reducedMotion()) kg.pause();
+      // After pause, so a paused graph draws the highlight as a still frame.
+      if (query) kg.highlight(query);
+    } else if (reducedMotion()) {
+      drawStill();
+    } else {
+      kg.resume();
+    }
   }
 
-  // Search filter
-  const searchInput = document.getElementById('credentialSearch');
-  if (searchInput) {
-    searchInput.addEventListener('input', (e) => {
-      filterCredentials(e.target.value);
-    });
+  function leave() {
+    visible = false;
+    const kg = graph();
+    if (kg && rendered) kg.pause();
   }
 
-  // Add New button
-  const addBtn = document.getElementById('addCredentialBtn');
-  if (addBtn) {
-    addBtn.addEventListener('click', () => showCredentialModal('add'));
-  }
+  return { enter, leave };
+})();
 
-  // Modal buttons
-  const modalSave = document.getElementById('credentialModalSave');
-  const modalCancel = document.getElementById('credentialModalCancel');
-  const modalClose = document.getElementById('credentialModalClose');
-  const modalBackdrop = document.querySelector('.credential-modal-backdrop');
-
-  if (modalSave) modalSave.addEventListener('click', saveCredentialFromModal);
-  if (modalCancel) modalCancel.addEventListener('click', hideCredentialModal);
-  if (modalClose) modalClose.addEventListener('click', hideCredentialModal);
-  if (modalBackdrop) modalBackdrop.addEventListener('click', hideCredentialModal);
-
-  // Modal password toggle
-  const toggleModalPw = document.getElementById('toggleCredModalPassword');
-  if (toggleModalPw) {
-    toggleModalPw.addEventListener('click', () => {
-      const pwField = document.getElementById('credModalPassword');
-      if (pwField) {
-        const isPassword = pwField.type === 'password';
-        pwField.type = isPassword ? 'text' : 'password';
-        const icon = toggleModalPw.querySelector('i');
-        if (icon) icon.className = isPassword ? 'fas fa-eye-slash' : 'fas fa-eye';
-      }
-    });
-  }
-
-  // Load credentials when switching to passwords section (override inside init to ensure DOM is ready)
-  // Also refresh memory data when switching to memory section (catches stale data)
+// Sections that read their data again each time they are shown.
+function initializeSectionRefresh() {
   const origSwitchSection = switchSection;
   switchSection = function(sectionId) {
     origSwitchSection(sectionId);
-    if (sectionId === 'passwords') {
-      const enableLogin = document.getElementById('enableLogin');
-      if (enableLogin?.checked) {
-        loadCredentials();
-      }
+    const section = normalizeSectionId(sectionId);
+    const vaultPage = globalThis.fsbVaultPage;
+    if (vaultPage) {
+      if (section === 'vault') vaultPage.open();
+      else vaultPage.leave();
     }
     // Refresh memory tab when switching to it (picks up changes made while off-screen)
-    if (sectionId === 'memory') {
+    if (section === 'memory') {
       loadMemoryDashboard();
-    }
-    // Refresh payment vault status when switching to payments section
-    if (sectionId === 'payments') {
-      loadPaymentVaultStatus();
-    }
-    // Phase 213: Sync tab pill state machine (SYNC-02)
-    if (sectionId === 'sync') {
-      try { initializeSyncSection(); } catch (e) { /* benign if pill markup absent */ }
-      try { _refreshSyncPill(); } catch (e) { /* benign */ }
+      memoryGraph.enter();
+    } else {
+      memoryGraph.leave();
     }
   };
 }
 
-// Initialize credential manager after DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
   // Delay slightly to ensure all other init is done
-  setTimeout(initializeCredentialManager, 200);
+  setTimeout(() => {
+    initializeSectionRefresh();
+    const vaultPage = globalThis.fsbVaultPage;
+    if (vaultPage) {
+      vaultPage.init();
+      // Opened straight onto the Vault page (URL hash): read it now.
+      if (document.getElementById('vault')?.classList.contains('active')) vaultPage.open();
+    }
+    // Opened straight onto the Memory tab (URL hash): start its graph now.
+    if (document.getElementById('memory')?.classList.contains('active')) memoryGraph.enter();
+  }, 200);
 });
-
-// ==========================================
-// Payment Manager Functions (Payments Beta)
-// ==========================================
-
-// Payment vault state
-let _paymentPinUnlock = null;
-let _paymentUnlockSubmitting = false;
-
-// Load payment vault status and render appropriate UI state
-async function loadPaymentVaultStatus() {
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getPaymentVaultStatus' });
-    if (!response) return;
-
-    const statusText = document.getElementById('paymentMethodsStatusText');
-    const blockedPanel = document.getElementById('paymentMethodsBlocked');
-    const unlockPanel = document.getElementById('paymentMethodsUnlock');
-    const unlockedPanel = document.getElementById('paymentMethodsUnlocked');
-    const lockBtn = document.getElementById('lockPaymentMethodsBtn');
-    const paymentManager = document.getElementById('paymentMethodsManager');
-
-    // Hide all states initially
-    if (blockedPanel) blockedPanel.style.display = 'none';
-    if (unlockPanel) unlockPanel.style.display = 'none';
-    if (unlockedPanel) unlockedPanel.style.display = 'none';
-    if (lockBtn) lockBtn.style.display = 'none';
-    if (paymentManager) paymentManager.style.display = 'none';
-
-    if (!response.configured) {
-      // Vault not configured -- direct user to Passwords section
-      if (statusText) fsbUiSet(statusText, "Configure a vault PIN in Passwords first.");
-      if (blockedPanel) blockedPanel.style.display = 'block';
-    } else if (!response.paymentUnlocked) {
-      // Vault configured but payment methods locked -- show PIN unlock
-      if (statusText) fsbUiSet(statusText, "Payment methods are locked.");
-      if (unlockPanel) unlockPanel.style.display = 'block';
-
-      // Fetch pinLength and create PIN input
-      const vaultStatus = await chrome.runtime.sendMessage({ action: 'getCredentialVaultStatus' });
-      const pinLength = (vaultStatus && vaultStatus.pinLength) || 6;
-      const container = document.getElementById('paymentMethodsPinUnlock');
-
-      if (container && !_paymentPinUnlock) {
-        _paymentPinUnlock = createPinInput(container, pinLength, {
-          onComplete: (pin) => submitPaymentUnlock(pin)
-        });
-      }
-    } else {
-      // Fully unlocked
-      if (statusText) fsbUiSet(statusText, "Payment methods are unlocked.");
-      if (unlockedPanel) unlockedPanel.style.display = 'block';
-      if (lockBtn) lockBtn.style.display = 'inline-flex';
-      if (paymentManager) paymentManager.style.display = 'block';
-      loadPaymentMethods();
-    }
-  } catch (error) {
-    console.error('Error loading payment vault status:', error);
-  }
-}
-
-// Submit payment unlock with PIN
-async function submitPaymentUnlock(pin) {
-  if (_paymentUnlockSubmitting) return;
-  _paymentUnlockSubmitting = true;
-
-  const unlockBtn = document.getElementById('unlockPaymentMethodsBtn');
-  const originalText = unlockBtn ? unlockBtn.textContent : '';
-  if (unlockBtn) {
-    unlockBtn.disabled = true;
-    fsbUiSet(unlockBtn, "Unlocking...");
-  }
-
-  try {
-    const response = await chrome.runtime.sendMessage({
-      action: 'unlockPaymentMethods',
-      passphrase: pin
-    });
-
-    if (response && response.success) {
-      showToast('Payment methods unlocked', 'success');
-      _paymentPinUnlock = null;
-      loadPaymentVaultStatus();
-    } else {
-      showToast(response?.error || 'Incorrect PIN', 'error');
-      if (_paymentPinUnlock) _paymentPinUnlock.clear();
-    }
-  } catch (error) {
-    showToast(fsbUiLine('Error unlocking payment methods: $ERROR$', { error: error.message }), 'error');
-    if (_paymentPinUnlock) _paymentPinUnlock.clear();
-  } finally {
-    _paymentUnlockSubmitting = false;
-    if (unlockBtn) {
-      unlockBtn.disabled = false;
-      unlockBtn.textContent = originalText;
-    }
-  }
-}
-
-// Initialize payment manager event listeners
-function initializePaymentManager() {
-  // Lock button
-  const lockBtn = document.getElementById('lockPaymentMethodsBtn');
-  if (lockBtn) {
-    lockBtn.addEventListener('click', async () => {
-      try {
-        const response = await chrome.runtime.sendMessage({ action: 'lockPaymentMethods' });
-        if (response && response.success) {
-          showToast('Payment methods locked', 'success');
-          _paymentPinUnlock = null;
-          loadPaymentVaultStatus();
-        } else {
-          showToast('Failed to lock payment methods', 'error');
-        }
-      } catch (error) {
-        showToast(fsbUiLine('Error locking payment methods: $ERROR$', { error: error.message }), 'error');
-      }
-    });
-  }
-
-  // Unlock button (manual trigger when PIN is typed but not auto-submitted)
-  const unlockBtn = document.getElementById('unlockPaymentMethodsBtn');
-  if (unlockBtn) {
-    unlockBtn.addEventListener('click', () => {
-      if (!_paymentPinUnlock) return;
-      const pin = _paymentPinUnlock.getValue();
-      if (!pin || !/^\d+$/.test(pin)) {
-        showToast('Please enter your numeric PIN', 'error');
-        return;
-      }
-      submitPaymentUnlock(pin);
-    });
-  }
-
-  // Payment card list event delegation
-  const paymentList = document.getElementById('paymentMethodsList');
-  if (paymentList) {
-    paymentList.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-payment-action]');
-      if (!btn) return;
-      const action = btn.dataset.paymentAction;
-      const id = btn.dataset.paymentId;
-      if (!id) return;
-      if (action === 'edit') showPaymentMethodModal('edit', id);
-      else if (action === 'delete') deletePaymentMethodConfirm(id);
-    });
-  }
-
-  // Payment search filter
-  const searchInput = document.getElementById('paymentMethodSearch');
-  if (searchInput) {
-    searchInput.addEventListener('input', (e) => {
-      filterPaymentMethods(e.target.value);
-    });
-  }
-
-  // Add Card button
-  const addBtn = document.getElementById('addPaymentMethodBtn');
-  if (addBtn) {
-    addBtn.addEventListener('click', () => showPaymentMethodModal('add'));
-  }
-
-  // Modal buttons (Save, Cancel, Close, Backdrop)
-  const pmModalSave = document.getElementById('paymentMethodModalSave');
-  const pmModalCancel = document.getElementById('paymentMethodModalCancel');
-  const pmModalClose = document.getElementById('paymentMethodModalClose');
-  const pmModalBackdrop = document.querySelector('#paymentMethodModal .credential-modal-backdrop');
-
-  if (pmModalSave) pmModalSave.addEventListener('click', savePaymentMethodFromModal);
-  if (pmModalCancel) pmModalCancel.addEventListener('click', hidePaymentMethodModal);
-  if (pmModalClose) pmModalClose.addEventListener('click', hidePaymentMethodModal);
-  if (pmModalBackdrop) pmModalBackdrop.addEventListener('click', hidePaymentMethodModal);
-
-  // CVV visibility toggle
-  const toggleCvv = document.getElementById('togglePaymentMethodCvv');
-  if (toggleCvv) {
-    toggleCvv.addEventListener('click', () => {
-      const cvvField = document.getElementById('paymentMethodCvv');
-      if (cvvField) {
-        const isPassword = cvvField.type === 'password';
-        cvvField.type = isPassword ? 'text' : 'password';
-        const icon = toggleCvv.querySelector('i');
-        if (icon) icon.className = isPassword ? 'fas fa-eye-slash' : 'fas fa-eye';
-      }
-    });
-  }
-
-  // Real-time brand detection on card number input
-  const cardNumInput = document.getElementById('paymentMethodCardNumber');
-  if (cardNumInput) {
-    cardNumInput.addEventListener('input', (e) => {
-      const brand = detectPaymentCardBrand(e.target.value);
-      const brandEl = document.getElementById('paymentMethodCardBrand');
-      const brandLabels = { visa: 'Visa', mastercard: 'MC', amex: 'Amex', discover: 'Discover', unknown: 'Unknown' };
-      if (brandEl) {
-        brandEl.textContent = brandLabels[brand] || 'Unknown';
-        brandEl.className = 'payment-card-brand ' + brand;
-      }
-    });
-  }
-
-  // Load vault status on init
-  loadPaymentVaultStatus();
-}
-
-// Load and display all payment methods
-async function loadPaymentMethods() {
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getAllPaymentMethods' });
-
-    if (!response || !response.success) {
-      console.error('Failed to load payment methods:', response?.error);
-      return;
-    }
-
-    const paymentMethods = response.paymentMethods || [];
-    const listEl = document.getElementById('paymentMethodsList');
-    const emptyEl = document.getElementById('paymentMethodsEmpty');
-
-    if (paymentMethods.length === 0) {
-      if (listEl) listEl.innerHTML = '';
-      if (emptyEl) emptyEl.style.display = 'flex';
-      return;
-    }
-
-    if (emptyEl) emptyEl.style.display = 'none';
-
-    if (listEl) {
-      listEl.innerHTML = paymentMethods.map(pm => renderPaymentCard(pm)).join('');
-    }
-  } catch (error) {
-    console.error('Error loading payment methods:', error);
-  }
-}
-
-// Render a single payment card entry
-function renderPaymentCard(pm) {
-  const brandLabels = {
-    visa: 'Visa',
-    mastercard: 'MC',
-    amex: 'Amex',
-    discover: 'Discover',
-    diners: 'Diners',
-    jcb: 'JCB'
-  };
-  const brandLabel = brandLabels[pm.cardBrand];
-
-  return `
-    <div class="credential-card payment-card" data-payment-id="${escapeHtml(pm.id)}">
-      <div class="credential-card-icon">
-        <span class="payment-card-brand ${escapeHtml(pm.cardBrand)}">${brandLabel ? escapeHtml(brandLabel) : fsbUiHtml('Card')}</span>
-      </div>
-      <div class="credential-card-info">
-        <div class="credential-card-domain">${(pm.nickname || pm.cardholderName) ? escapeHtml(pm.nickname || pm.cardholderName) : fsbUiHtml('Card')}</div>
-        <div class="credential-card-username">${escapeHtml(pm.maskedNumber)} -- ${fsbUiHtml('Exp $MONTH$/$YEAR$', { month: pm.expiryMonth, year: pm.expiryYearLast2 })}</div>
-      </div>
-      <div class="credential-card-actions">
-        <button class="credential-action-btn" data-payment-action="edit" data-payment-id="${escapeHtml(pm.id)}" ${fsbUiTitle('Edit')}>
-          <i class="fas fa-edit"></i>
-        </button>
-        <button class="credential-action-btn delete" data-payment-action="delete" data-payment-id="${escapeHtml(pm.id)}" ${fsbUiTitle('Delete')}>
-          <i class="fas fa-trash"></i>
-        </button>
-      </div>
-    </div>
-  `;
-}
-
-// Filter payment methods by search query
-function filterPaymentMethods(query) {
-  const cards = document.querySelectorAll('.payment-card');
-  const lowerQuery = query.toLowerCase();
-
-  cards.forEach(card => {
-    const name = card.querySelector('.credential-card-domain')?.textContent || '';
-    const details = card.querySelector('.credential-card-username')?.textContent || '';
-    const matches = name.toLowerCase().includes(lowerQuery) ||
-                    details.toLowerCase().includes(lowerQuery);
-    card.style.display = matches ? 'flex' : 'none';
-  });
-}
-
-// ==========================================
-// Payment Method Modal & Validation (193-02)
-// ==========================================
-
-// Client-side card brand detection (mirrors secure-config.js logic)
-function detectPaymentCardBrand(cardNumber) {
-  const digits = String(cardNumber || '').replace(/\D/g, '');
-  if (!digits) return 'unknown';
-  if (/^4/.test(digits)) return 'visa';
-  if (/^(5[1-5]|2[2-7])/.test(digits)) return 'mastercard';
-  if (/^3[47]/.test(digits)) return 'amex';
-  if (/^(6011|65|64[4-9])/.test(digits)) return 'discover';
-  return 'unknown';
-}
-
-// Luhn algorithm for card number validation
-function isValidPaymentCardNumber(cardNumber) {
-  const digits = String(cardNumber || '').replace(/\D/g, '');
-  if (!/^\d{12,19}$/.test(digits)) return false;
-  let sum = 0, shouldDouble = false;
-  for (let i = digits.length - 1; i >= 0; i--) {
-    let digit = Number(digits[i]);
-    if (shouldDouble) { digit *= 2; if (digit > 9) digit -= 9; }
-    sum += digit;
-    shouldDouble = !shouldDouble;
-  }
-  return sum % 10 === 0;
-}
-
-// Validate expiry is a future date
-function isValidPaymentExpiry(month, year) {
-  const m = parseInt(month, 10);
-  const y = String(year).length === 2 ? 2000 + parseInt(year, 10) : parseInt(year, 10);
-  if (!m || m < 1 || m > 12 || !y) return false;
-  const now = new Date();
-  if (y < now.getFullYear()) return false;
-  if (y === now.getFullYear() && m < now.getMonth() + 1) return false;
-  return true;
-}
-
-// Payment modal state
-let paymentModalMode = 'add'; // 'add' or 'edit'
-let paymentEditingId = null;
-
-// Show the payment method modal (add or edit mode)
-async function showPaymentMethodModal(mode, id) {
-  paymentModalMode = mode || 'add';
-  paymentEditingId = id || null;
-
-  const modal = document.getElementById('paymentMethodModal');
-  const title = document.getElementById('paymentMethodModalTitle');
-  const brandEl = document.getElementById('paymentMethodCardBrand');
-  const cardNumInput = document.getElementById('paymentMethodCardNumber');
-
-  if (title) fsbUiSet(title, mode === 'edit' ? 'Edit Payment Method' : 'Add Payment Method');
-
-  // Clear all form fields
-  const fieldIds = [
-    'paymentMethodNickname', 'paymentMethodCardholderName', 'paymentMethodCardNumber',
-    'paymentMethodExpiryYear', 'paymentMethodCvv',
-    'paymentMethodBillingName', 'paymentMethodAddressLine1', 'paymentMethodAddressLine2',
-    'paymentMethodCity', 'paymentMethodStateRegion', 'paymentMethodPostalCode', 'paymentMethodCountry'
-  ];
-  fieldIds.forEach(fid => {
-    const el = document.getElementById(fid);
-    if (el) el.value = '';
-  });
-
-  // Reset expiry month dropdown
-  const expiryMonthEl = document.getElementById('paymentMethodExpiryMonth');
-  if (expiryMonthEl) expiryMonthEl.value = '';
-
-  // Reset brand badge
-  if (brandEl) {
-    fsbUiSet(brandEl, "Unknown");
-    brandEl.className = 'payment-card-brand unknown';
-  }
-
-  if (mode === 'edit' && id) {
-    // Disable card number field in edit mode (immutable)
-    if (cardNumInput) {
-      cardNumInput.disabled = true;
-      cardNumInput.placeholder = '(cannot change card number)';
-    }
-
-    // Fetch full card data to pre-fill
-    try {
-      const response = await chrome.runtime.sendMessage({ action: 'getFullPaymentMethod', id });
-      if (response && response.success && response.paymentMethod) {
-        const pm = response.paymentMethod;
-        const setField = (fid, val) => {
-          const el = document.getElementById(fid);
-          if (el && val != null) el.value = val;
-        };
-        setField('paymentMethodNickname', pm.nickname);
-        setField('paymentMethodCardholderName', pm.cardholderName);
-        setField('paymentMethodCardNumber', pm.cardNumber);
-        setField('paymentMethodExpiryYear', pm.expiryYear);
-        setField('paymentMethodCvv', pm.cvv);
-        setField('paymentMethodBillingName', pm.billingName);
-        setField('paymentMethodAddressLine1', pm.addressLine1);
-        setField('paymentMethodAddressLine2', pm.addressLine2);
-        setField('paymentMethodCity', pm.city);
-        setField('paymentMethodStateRegion', pm.stateRegion);
-        setField('paymentMethodPostalCode', pm.postalCode);
-        setField('paymentMethodCountry', pm.country);
-        if (expiryMonthEl && pm.expiryMonth) expiryMonthEl.value = pm.expiryMonth;
-
-        // Set brand badge from stored data
-        if (brandEl && pm.cardBrand) {
-          const brandLabels = { visa: 'Visa', mastercard: 'MC', amex: 'Amex', discover: 'Discover', unknown: 'Unknown' };
-          brandEl.textContent = brandLabels[pm.cardBrand] || 'Unknown';
-          brandEl.className = 'payment-card-brand ' + (pm.cardBrand || 'unknown');
-        }
-      }
-    } catch (error) {
-      console.error('Failed to load payment method for editing:', error);
-    }
-  } else {
-    // Add mode: enable card number field
-    if (cardNumInput) {
-      cardNumInput.disabled = false;
-      cardNumInput.placeholder = '1234 5678 9012 3456';
-    }
-  }
-
-  // Show modal
-  if (modal) modal.classList.remove('hidden');
-}
-
-// Hide the payment method modal and reset state
-function hidePaymentMethodModal() {
-  const modal = document.getElementById('paymentMethodModal');
-  if (modal) modal.classList.add('hidden');
-  paymentModalMode = 'add';
-  paymentEditingId = null;
-
-  // Clear sensitive fields on close (T-193-04 mitigation)
-  const cvvField = document.getElementById('paymentMethodCvv');
-  if (cvvField) cvvField.value = '';
-  const cardNumField = document.getElementById('paymentMethodCardNumber');
-  if (cardNumField) cardNumField.value = '';
-}
-
-// Save or update payment method from modal data
-async function savePaymentMethodFromModal() {
-  const nickname = document.getElementById('paymentMethodNickname')?.value?.trim() || '';
-  const cardholderName = document.getElementById('paymentMethodCardholderName')?.value?.trim() || '';
-  const cardNumber = document.getElementById('paymentMethodCardNumber')?.value?.trim() || '';
-  const expiryMonth = document.getElementById('paymentMethodExpiryMonth')?.value || '';
-  const expiryYear = document.getElementById('paymentMethodExpiryYear')?.value?.trim() || '';
-  const cvv = document.getElementById('paymentMethodCvv')?.value?.trim() || '';
-  const billingName = document.getElementById('paymentMethodBillingName')?.value?.trim() || '';
-  const addressLine1 = document.getElementById('paymentMethodAddressLine1')?.value?.trim() || '';
-  const addressLine2 = document.getElementById('paymentMethodAddressLine2')?.value?.trim() || '';
-  const city = document.getElementById('paymentMethodCity')?.value?.trim() || '';
-  const stateRegion = document.getElementById('paymentMethodStateRegion')?.value?.trim() || '';
-  const postalCode = document.getElementById('paymentMethodPostalCode')?.value?.trim() || '';
-  const country = document.getElementById('paymentMethodCountry')?.value?.trim() || '';
-
-  // Validate required fields
-  if (paymentModalMode === 'add') {
-    if (!cardholderName || !cardNumber || !expiryMonth || !expiryYear || !cvv || !billingName || !addressLine1 || !city || !stateRegion || !postalCode || !country) {
-      showToast('All fields except Nickname and Address Line 2 are required', 'error');
-      return;
-    }
-    // Validate card number with Luhn algorithm
-    if (!isValidPaymentCardNumber(cardNumber)) {
-      showToast('Invalid card number', 'error');
-      return;
-    }
-    // Validate expiry date is in the future
-    if (!isValidPaymentExpiry(expiryMonth, expiryYear)) {
-      showToast('Card is expired or expiry is invalid', 'error');
-      return;
-    }
-  } else {
-    // Edit mode: only non-card fields are required
-    if (!cardholderName || !billingName || !addressLine1 || !city || !stateRegion || !postalCode || !country) {
-      showToast('All fields except Nickname and Address Line 2 are required', 'error');
-      return;
-    }
-  }
-
-  try {
-    let response;
-    if (paymentModalMode === 'edit' && paymentEditingId) {
-      // Update: only send mutable fields
-      response = await chrome.runtime.sendMessage({
-        action: 'updatePaymentMethod',
-        id: paymentEditingId,
-        updates: { cardholderName, nickname, billingName, addressLine1, addressLine2, city, stateRegion, postalCode, country }
-      });
-    } else {
-      // Create new payment method
-      response = await chrome.runtime.sendMessage({
-        action: 'savePaymentMethod',
-        data: { cardNumber, expiryMonth, expiryYear, cvv, cardholderName, nickname, billingName, addressLine1, addressLine2, city, stateRegion, postalCode, country }
-      });
-    }
-
-    if (response && response.success) {
-      showToast(paymentModalMode === 'edit' ? 'Payment method updated' : 'Payment method saved', 'success');
-      hidePaymentMethodModal();
-      loadPaymentMethods();
-    } else {
-      showToast(fsbUiLine('Error saving payment method: $ERROR$', { error: response?.error || { english: 'Unknown error' } }), 'error');
-    }
-  } catch (error) {
-    showToast(fsbUiLine('Error saving payment method: $ERROR$', { error: error.message }), 'error');
-  }
-}
-
-// Delete payment method with confirmation
-async function deletePaymentMethodConfirm(id) {
-  if (!confirm(fsbUiLine('Delete this payment method? This cannot be undone.'))) return;
-
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'deletePaymentMethod', id });
-    if (response && response.success) {
-      showToast('Payment method deleted', 'success');
-      loadPaymentMethods();
-    } else {
-      showToast(fsbUiLine('Failed to delete: $ERROR$', { error: response?.error || { english: 'Unknown error' } }), 'error');
-    }
-  } catch (error) {
-    showToast(fsbUiLine('Error deleting payment method: $ERROR$', { error: error.message }), 'error');
-  }
-}
-
-// Initialize payment manager after DOM is ready
-document.addEventListener('DOMContentLoaded', () => {
-  setTimeout(initializePaymentManager, 250);
-});
-
-// ==========================================
-// Site Explorer Functions
-// ==========================================
-
-// Track active crawler UIs: crawlerId -> DOM element
-const activeCrawlerUIs = new Map();
-
-function initializeSiteExplorer() {
-  // Go button
-  if (elements.explorerGoBtn) {
-    elements.explorerGoBtn.addEventListener('click', startExplorer);
-  }
-
-  // Stop All button
-  if (elements.explorerStopAllBtn) {
-    elements.explorerStopAllBtn.addEventListener('click', stopAllExplorers);
-  }
-
-  // Enter key on URL input
-  if (elements.explorerUrl) {
-    elements.explorerUrl.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') startExplorer();
-    });
-  }
-
-  // Research list controls
-  const refreshBtn = document.getElementById('refreshResearch');
-  const clearAllBtn = document.getElementById('clearAllResearch');
-
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', () => loadResearchList(0));
-  }
-
-  if (clearAllBtn) {
-    clearAllBtn.addEventListener('click', clearAllResearchResults);
-  }
-
-  // Event delegation on research list for item/button clicks
-  if (elements.researchList) {
-    elements.researchList.addEventListener('click', (e) => {
-      const actionBtn = e.target.closest('.session-action-btn');
-      const researchItem = e.target.closest('.session-item');
-      if (!researchItem) return;
-      const researchId = researchItem.dataset.researchId;
-
-      if (actionBtn) {
-        e.stopPropagation();
-        const action = actionBtn.dataset.action;
-        if (action === 'view') viewResearch(researchId);
-        else if (action === 'download') downloadResearch(researchId);
-        else if (action === 'delete') deleteResearch(researchId);
-        else if (action === 'saveMemory') saveResearchToMemory(researchId);
-      } else {
-        viewResearch(researchId);
-      }
-    });
-  }
-
-  // Listen for explorer status broadcasts from background
-  chrome.runtime.onMessage.addListener((message) => {
-    if (message.type === 'explorerStatusUpdate') {
-      updateExplorerProgress(message.data);
-    }
-  });
-
-  // Load initial research list
-  loadResearchList();
-}
-
-async function startExplorer() {
-  const url = (elements.explorerUrl?.value || '').trim();
-  if (!url) {
-    showToast('Please enter a URL to explore', 'error');
-    return;
-  }
-
-  // Validate URL format
-  let testUrl = url;
-  if (!testUrl.startsWith('http://') && !testUrl.startsWith('https://')) {
-    testUrl = 'https://' + testUrl;
-  }
-  try {
-    new URL(testUrl);
-  } catch (e) {
-    showToast('Invalid URL format', 'error');
-    return;
-  }
-
-  const maxDepth = parseInt(elements.explorerMaxDepth?.value || '3');
-  const maxPages = parseInt(elements.explorerMaxPages?.value || '25');
-
-  try {
-    const response = await chrome.runtime.sendMessage({
-      action: 'startExplorer',
-      url: testUrl,
-      maxDepth,
-      maxPages
-    });
-
-    if (!response || !response.success) {
-      showToast(fsbUiLine('Failed to start explorer: $ERROR$', { error: response?.error || { english: 'Unknown error' } }), 'error');
-    } else {
-      addLog('info', 'Site Explorer started for ' + testUrl);
-      // Clear input for next URL, show Stop All
-      if (elements.explorerUrl) elements.explorerUrl.value = '';
-      updateStopAllVisibility();
-    }
-  } catch (error) {
-    showToast(fsbUiLine('Failed to start explorer: $ERROR$', { error: error.message }), 'error');
-  }
-}
-
-async function stopAllExplorers() {
-  try {
-    await chrome.runtime.sendMessage({ action: 'stopExplorer' });
-    addLog('info', 'All Site Explorers stopped');
-    showToast('All crawlers stopped', 'info');
-  } catch (error) {
-    console.error('Failed to stop explorers:', error);
-  }
-  // Clean up all crawler UIs
-  activeCrawlerUIs.clear();
-  if (elements.explorerCrawlers) elements.explorerCrawlers.innerHTML = '';
-  updateStopAllVisibility();
-}
-
-async function stopSingleCrawler(crawlerId) {
-  try {
-    await chrome.runtime.sendMessage({ action: 'stopExplorer', crawlerId });
-    addLog('info', 'Crawler stopped: ' + crawlerId);
-  } catch (error) {
-    console.error('Failed to stop crawler:', error);
-  }
-}
-
-function updateStopAllVisibility() {
-  if (elements.explorerStopAllBtn) {
-    elements.explorerStopAllBtn.style.display = activeCrawlerUIs.size > 0 ? '' : 'none';
-  }
-}
-
-function createCrawlerCard(crawlerId, domain, maxPages) {
-  const card = document.createElement('div');
-  card.className = 'explorer-crawler-item';
-  card.dataset.crawlerId = crawlerId;
-  card.innerHTML = `
-    <div class="crawler-header">
-      <span class="crawler-domain">${escapeHtml(domain)}</span>
-      <button class="crawler-stop-btn" data-crawler-id="${crawlerId}">
-        <i class="fas fa-stop"></i> <span class="crawler-stop-label"></span>
-      </button>
-    </div>
-    <div class="crawler-progress-info">
-      <span class="crawler-progress-text"></span>
-      <span class="crawler-progress-count"></span>
-    </div>
-    <div class="crawler-progress-bar">
-      <div class="crawler-progress-fill" style="width: 0%;"></div>
-    </div>
-    <div class="crawler-current-url"></div>
-  `;
-  // Keyed writes, so a language change redraws the card before the next event.
-  fsbUiSet(card.querySelector('.crawler-stop-label'), 'Stop');
-  fsbUiSet(card.querySelector('.crawler-progress-text'), 'Starting crawl...');
-  fsbUiSet(card.querySelector('.crawler-progress-count'), '$COLLECTED$ / $MAX$ pages', { collected: 0, max: maxPages });
-
-  // Wire up stop button
-  card.querySelector('.crawler-stop-btn').addEventListener('click', () => {
-    stopSingleCrawler(crawlerId);
-  });
-
-  return card;
-}
-
-function updateExplorerProgress(data) {
-  if (!data || !data.crawlerId) return;
-
-  const crawlerId = data.crawlerId;
-
-  if (data.status === 'crawling') {
-    // Create card if it doesn't exist
-    if (!activeCrawlerUIs.has(crawlerId)) {
-      const card = createCrawlerCard(crawlerId, data.domain || '?', data.maxPages || 0);
-      activeCrawlerUIs.set(crawlerId, card);
-      if (elements.explorerCrawlers) elements.explorerCrawlers.appendChild(card);
-      updateStopAllVisibility();
-    }
-
-    // Update card
-    const card = activeCrawlerUIs.get(crawlerId);
-    if (card) {
-      const percent = data.maxPages > 0 ? Math.round((data.pagesCollected / data.maxPages) * 100) : 0;
-      const fill = card.querySelector('.crawler-progress-fill');
-      if (fill) fill.style.width = percent + '%';
-      fsbUiSet(card.querySelector('.crawler-progress-text'), 'Crawling $DOMAIN$', { domain: data.domain || '' });
-      fsbUiSet(card.querySelector('.crawler-progress-count'), '$COLLECTED$ / $MAX$ pages', { collected: data.pagesCollected, max: data.maxPages });
-      const urlEl = card.querySelector('.crawler-current-url');
-      if (urlEl) urlEl.textContent = data.currentUrl || '';
-    }
-  } else if (data.status === 'completed' || data.status === 'stopped' || data.status === 'error') {
-    // Remove card
-    const card = activeCrawlerUIs.get(crawlerId);
-    if (card) {
-      card.remove();
-      activeCrawlerUIs.delete(crawlerId);
-      updateStopAllVisibility();
-    }
-
-    if (data.status === 'completed') {
-      showToast(fsbUiLine('Crawl completed: $COUNT$ pages from $DOMAIN$', { count: data.pagesCollected, domain: data.domain || '' }), 'success');
-      addLog('info', 'Site Explorer completed: ' + data.pagesCollected + ' pages from ' + data.domain);
-    } else if (data.status === 'error') {
-      showToast(fsbUiLine('Crawl failed for $DOMAIN$', { domain: data.domain || { english: 'Unknown' } }), 'error');
-    }
-
-    // Refresh research list
-    loadResearchList();
-  }
-}
-
-var researchPage = 0;
-var researchPageSize = 10;
-
-async function loadResearchList(page) {
-  if (!elements.researchList) return;
-
-  if (typeof page === 'number') {
-    researchPage = page;
-  }
-
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getResearchList' });
-    const list = (response && response.list) || [];
-    const total = list.length;
-
-    if (total === 0) {
-      elements.researchList.innerHTML = `
-        <div class="session-empty-state">
-          <i class="fas fa-flask"></i>
-          <p>${fsbUiHtml('No research results yet. Use Reconnaissance above to crawl a website.')}</p>
-        </div>
-      `;
-      renderResearchPagination(0, researchPageSize, 0);
-      return;
-    }
-
-    // Clamp page if out of bounds (e.g. after deletion)
-    const maxPage = Math.max(0, Math.ceil(total / researchPageSize) - 1);
-    if (researchPage > maxPage) {
-      researchPage = maxPage;
-    }
-
-    const start = researchPage * researchPageSize;
-    const end = Math.min(start + researchPageSize, total);
-    const pageItems = list.slice(start, end);
-
-    elements.researchList.innerHTML = pageItems.map(item => `
-      <div class="session-item" data-research-id="${item.id}">
-        <div class="session-item-info">
-          <div class="session-item-task">${item.domain ? escapeHtml(item.domain) : fsbUiHtml('Unknown')}</div>
-          <div class="session-item-meta">
-            <span><i class="fas fa-clock"></i> ${formatSessionDate(item.startTime)}</span>
-            <span><i class="fas fa-file-alt"></i> ${fsbUiHtml('$COUNT$ pages', { count: item.pageCount || 0 })}</span>
-            <span><i class="fas fa-hourglass-half"></i> ${formatSessionDuration(item.startTime, item.endTime)}</span>
-          </div>
-        </div>
-        <div class="session-item-status">
-          <span class="session-status-badge ${item.status}">${item.status}</span>
-        </div>
-        <div class="session-item-actions">
-          <button class="session-action-btn view" data-action="view" ${fsbUiTitle('View details')}>
-            <i class="fas fa-eye"></i>
-          </button>
-          <button class="session-action-btn download" data-action="download" ${fsbUiTitle('Download JSON')}>
-            <i class="fas fa-download"></i>
-          </button>
-          <button class="session-action-btn save-memory" data-action="saveMemory" ${fsbUiTitle('Save as site map memory')}>
-            <i class="fas fa-brain"></i>
-          </button>
-          <button class="session-action-btn delete" data-action="delete" ${fsbUiTitle('Delete')}>
-            <i class="fas fa-trash"></i>
-          </button>
-        </div>
-      </div>
-    `).join('');
-
-    renderResearchPagination(total, researchPageSize, researchPage);
-
-  } catch (error) {
-    console.error('Failed to load research list:', error);
-    elements.researchList.innerHTML = `
-      <div class="session-empty-state">
-        <i class="fas fa-exclamation-triangle"></i>
-        <p>${fsbUiHtml('Failed to load research results: $ERROR$', { error: error.message })}</p>
-      </div>
-    `;
-    renderResearchPagination(0, researchPageSize, 0);
-  }
-}
-
-function renderResearchPagination(total, pageSize, currentPage) {
-  const container = document.getElementById('researchPagination');
-  if (!container) return;
-
-  if (total <= pageSize) {
-    container.innerHTML = '';
-    return;
-  }
-
-  const totalPages = Math.ceil(total / pageSize);
-  const start = currentPage * pageSize + 1;
-  const end = Math.min((currentPage + 1) * pageSize, total);
-
-  let html = '';
-
-  // Prev button
-  html += `<button ${currentPage === 0 ? 'disabled' : ''} onclick="loadResearchList(${currentPage - 1})">${fsbUiHtml('Prev')}</button>`;
-
-  // Page number buttons
-  for (let i = 0; i < totalPages; i++) {
-    html += `<button class="${i === currentPage ? 'active' : ''}" onclick="loadResearchList(${i})">${i + 1}</button>`;
-  }
-
-  // Next button
-  html += `<button ${currentPage >= totalPages - 1 ? 'disabled' : ''} onclick="loadResearchList(${currentPage + 1})">${fsbUiHtml('Next')}</button>`;
-
-  // Info text
-  html += `<span class="pagination-info">${fsbUiHtml('$START$-$END$ of $TOTAL$', { start, end, total })}</span>`;
-
-  container.innerHTML = html;
-}
-
-async function viewResearch(researchId) {
-  if (!elements.researchList) return;
-
-  const researchItem = elements.researchList.querySelector(`.session-item[data-research-id="${researchId}"]`);
-  if (!researchItem) return;
-
-  // Toggle: collapse if already expanded
-  const existingDetail = researchItem.querySelector('.research-detail');
-  if (existingDetail) {
-    existingDetail.remove();
-    researchItem.classList.remove('expanded');
-    return;
-  }
-
-  // Collapse any other expanded items
-  elements.researchList.querySelectorAll('.research-detail').forEach(d => d.remove());
-  elements.researchList.querySelectorAll('.session-item.expanded').forEach(i => i.classList.remove('expanded'));
-
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getResearchData', researchId });
-    if (!response || !response.success || !response.data) {
-      showToast('Research data not found', 'error');
-      return;
-    }
-
-    const data = response.data;
-    const summary = data.summary || {};
-
-    const detailHtml = `
-      <div class="research-detail">
-        <div class="research-detail-grid">
-          <div class="research-stat">
-            <div class="research-stat-value">${summary.totalPages || 0}</div>
-            <div class="research-stat-label">${fsbUiHtml('Pages')}</div>
-          </div>
-          <div class="research-stat">
-            <div class="research-stat-value">${summary.totalElements || 0}</div>
-            <div class="research-stat-label">${fsbUiHtml('Elements')}</div>
-          </div>
-          <div class="research-stat">
-            <div class="research-stat-value">${summary.totalForms || 0}</div>
-            <div class="research-stat-label">${fsbUiHtml('Forms')}</div>
-          </div>
-          <div class="research-stat">
-            <div class="research-stat-value">${summary.totalLinks || 0}</div>
-            <div class="research-stat-label">${fsbUiHtml('Links')}</div>
-          </div>
-        </div>
-        <div style="font-size: 0.75rem; color: var(--text-muted);">
-          <strong>${fsbUiHtml('Start URL:')}</strong> ${escapeHtml(data.startUrl || '')}<br>
-          <strong>${fsbUiHtml('Duration:')}</strong> ${formatSessionDuration(data.startTime, data.endTime)}<br>
-          <strong>${fsbUiHtml('Depth:')}</strong> ${data.settings?.maxDepth || '?'} | <strong>${fsbUiHtml('Status:')}</strong> ${data.status}
-        </div>
-        ${data.pages && data.pages.length > 0 ? `
-          <details style="margin-top: 0.5rem;">
-            <summary style="cursor: pointer; font-size: 0.8125rem; color: var(--text-secondary);">${fsbUiHtml('Pages crawled ($COUNT$)', { count: data.pages.length })}</summary>
-            <ul style="margin: 0.25rem 0 0; padding-left: 1.25rem; font-size: 0.75rem; font-family: monospace; color: var(--text-muted); max-height: 200px; overflow-y: auto;">
-              ${data.pages.map(p => `<li>${escapeHtml(p.url)} (${fsbUiHtml('$COUNT$ elements', { count: p.interactiveElements?.length || 0 })})</li>`).join('')}
-            </ul>
-          </details>
-        ` : ''}
-      </div>
-    `;
-
-    researchItem.insertAdjacentHTML('beforeend', detailHtml);
-    researchItem.classList.add('expanded');
-
-  } catch (error) {
-    console.error('Failed to view research:', error);
-    showToast('Failed to load research details', 'error');
-  }
-}
-
-async function downloadResearch(researchId) {
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getResearchData', researchId });
-    if (!response || !response.success || !response.data) {
-      showToast('Research data not found', 'error');
-      return;
-    }
-
-    const data = response.data;
-    const jsonStr = JSON.stringify(data, null, 2);
-    const blob = new Blob([jsonStr], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const date = new Date(data.startTime).toISOString().split('T')[0];
-    const filename = `fsb-research-${data.domain || 'unknown'}-${date}.json`;
-
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    showToast('Research JSON downloaded', 'success');
-    addLog('info', 'Downloaded research for ' + (data.domain || researchId));
-
-  } catch (error) {
-    console.error('Failed to download research:', error);
-    showToast('Failed to download research', 'error');
-  }
-}
-
-async function deleteResearch(researchId) {
-  if (!confirm(fsbUiLine('Are you sure you want to delete this research result?'))) {
-    return;
-  }
-
-  try {
-    await chrome.runtime.sendMessage({ action: 'deleteResearch', researchId });
-    loadResearchList();
-    showToast('Research deleted', 'success');
-    addLog('info', 'Deleted research ' + researchId);
-  } catch (error) {
-    console.error('Failed to delete research:', error);
-    showToast('Failed to delete research', 'error');
-  }
-}
-
-async function saveResearchToMemory(researchId) {
-  try {
-    const response = await chrome.runtime.sendMessage({ action: 'getResearchData', researchId });
-    if (!response || !response.success || !response.data) {
-      showToast('Research data not found', 'error');
-      return;
-    }
-
-    const research = response.data;
-    const sitePattern = convertToSiteMap(research);
-    if (!sitePattern) {
-      showToast('Failed to convert research to site map', 'error');
-      return;
-    }
-
-    const domain = research.domain || 'unknown';
-    const memory = createSiteMapMemory(domain, sitePattern);
-    const saved = await memoryStorage.add(memory);
-
-    if (!saved) {
-      showToast('Failed to save memory', 'error');
-      return;
-    }
-
-    // Update button to show saved state
-    const item = elements.researchList?.querySelector(`.session-item[data-research-id="${researchId}"]`);
-    if (item) {
-      const btn = item.querySelector('[data-action="saveMemory"]');
-      if (btn) {
-        btn.innerHTML = '<i class="fas fa-check"></i>';
-        btn.title = 'Saved to memory';
-        btn.disabled = true;
-        btn.classList.add('saved');
-      }
-    }
-
-    // Tier 2: AI refinement if toggle is ON
-    const settings = await chrome.storage.local.get(['autoRefineSiteMaps']);
-    if (settings.autoRefineSiteMaps !== false && typeof refineSiteMapWithAI === 'function') {
-      showToast('Refining site map with AI...', 'info');
-      try {
-        const refined = await refineSiteMapWithAI(sitePattern, research);
-        if (refined && refined.refined === true) {
-          memory.typeData.sitePattern = refined;
-          memory.metadata.confidence = 0.95;
-          memory.text = siteMapMemoryText(domain, refined, true);
-          memory.updatedAt = Date.now();
-          await memoryStorage.update(memory.id, memory);
-          showToast(fsbUiLine('Site map saved and refined for $DOMAIN$', { domain: domain }), 'success');
-          addLog('info', 'Saved and AI-refined site map for ' + domain);
-        } else {
-          showToast(fsbUiLine('Site map saved for $DOMAIN$ (refinement returned no data)', { domain: domain }), 'info');
-          addLog('info', 'Saved site map for ' + domain + ' (refinement returned no data)');
-        }
-      } catch (err) {
-        console.warn('AI refinement failed, keeping Tier 1 result:', err.message);
-        showToast(fsbUiLine('Site map saved (AI refinement failed: $ERROR$)', { error: err.message }), 'info');
-        addLog('info', 'Saved site map for ' + domain + ' (refinement failed: ' + err.message + ')');
-      }
-    } else {
-      showToast(fsbUiLine('Site map saved to memory for $DOMAIN$', { domain: domain }), 'success');
-      addLog('info', 'Saved site map memory for ' + domain);
-    }
-  } catch (error) {
-    console.error('Failed to save research to memory:', error);
-    showToast(fsbUiLine('Failed to save to memory: $ERROR$', { error: error.message }), 'error');
-  }
-}
-
-async function clearAllResearchResults() {
-  if (!confirm(fsbUiLine('Are you sure you want to delete ALL research results? This cannot be undone.'))) {
-    return;
-  }
-
-  try {
-    await chrome.storage.local.remove(['fsbResearchData', 'fsbResearchIndex']);
-    loadResearchList(0);
-    showToast('All research results cleared', 'success');
-    addLog('info', 'All research results cleared');
-  } catch (error) {
-    console.error('Failed to clear research results:', error);
-    showToast('Failed to clear research results', 'error');
-  }
-}
-
-function initializeSyncDeprecationAndButtons() {
-  // Sync consolidation: the deprecation card and Server Sync buttons both live in
-  // the Sync section. Keep wiring idempotent so re-init from /clear is safe.
-
-  // Server sync buttons
-  const btnGenerate = document.getElementById('btnGenerateHashKey');
-  const btnCopy = document.getElementById('btnCopyHashKey');
-  const btnTest = document.getElementById('btnTestConnection');
-
-  if (btnGenerate) btnGenerate.addEventListener('click', generateHashKey);
-  if (btnCopy) btnCopy.addEventListener('click', copyHashKey);
-  if (btnTest) btnTest.addEventListener('click', testServerConnection);
-
-  // QR pairing buttons (Phase 210)
-  const btnPair = document.getElementById('btnPairDashboard');
-  const btnCancelPair = document.getElementById('btnCancelPairing');
-  if (btnPair) btnPair.addEventListener('click', showPairingQR);
-  if (btnCancelPair) btnCancelPair.addEventListener('click', cancelPairing);
-
-  // Load server settings
-  loadServerSettings();
-}
 
 function formatTimeAgo(timestamp) {
   const diff = Date.now() - timestamp;
@@ -6776,296 +5599,6 @@ function formatTimeAgo(timestamp) {
   if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
   if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
   return Math.floor(diff / 86400000) + 'd ago';
-}
-
-// Server sync functions
-const FSB_DEFAULT_SERVER_URL = 'https://full-selfbrowsing.com';
-
-async function loadServerSettings() {
-  try {
-    const stored = await chrome.storage.local.get(['serverUrl', 'serverHashKey']);
-    const urlInput = document.getElementById('serverUrl');
-    const keyInput = document.getElementById('serverHashKey');
-    const resolvedUrl = stored.serverUrl || FSB_DEFAULT_SERVER_URL;
-    if (urlInput) urlInput.value = resolvedUrl;
-    if (keyInput && stored.serverHashKey) keyInput.value = stored.serverHashKey;
-    if (!stored.serverUrl) {
-      try { await chrome.storage.local.set({ serverUrl: resolvedUrl }); } catch (_) { /* ignore */ }
-    }
-  } catch (e) {
-    // Fall back: still populate the field with the production default so Generate/Pair/Test work
-    const urlInput = document.getElementById('serverUrl');
-    if (urlInput && !urlInput.value) urlInput.value = FSB_DEFAULT_SERVER_URL;
-  }
-}
-
-async function generateHashKey() {
-  const serverUrl = document.getElementById('serverUrl')?.value?.trim();
-  if (!serverUrl) {
-    showToast('Please enter a server URL first', 'error');
-    return;
-  }
-
-  try {
-    const resp = await fetch(serverUrl + '/api/auth/register', { method: 'POST' });
-    const data = await resp.json();
-    if (data.hashKey) {
-      document.getElementById('serverHashKey').value = data.hashKey;
-      await chrome.storage.local.set({ serverUrl, serverHashKey: data.hashKey });
-      requestDashboardRelayReconnect(serverUrl, data.hashKey);
-      showToast('Hash key generated and saved', 'success');
-    } else {
-      showToast('Failed to generate hash key', 'error');
-    }
-  } catch (error) {
-    showToast(fsbUiLine('Cannot connect to server: $ERROR$', { error: error.message }), 'error');
-  }
-}
-
-function requestDashboardRelayReconnect(serverUrl, hashKey) {
-  try {
-    chrome.runtime.sendMessage({
-      action: 'reconnectDashboardWebSocket',
-      serverUrl: serverUrl,
-      serverHashKey: hashKey
-    }, function () {
-      var _ = chrome.runtime.lastError;
-    });
-  } catch (_) {
-    // The storage change listener in background.js is the primary path.
-  }
-}
-
-async function copyHashKey() {
-  const key = document.getElementById('serverHashKey')?.value;
-  if (!key) {
-    showToast('No hash key to copy', 'error');
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(key);
-    showToast('Hash key copied', 'success');
-  } catch (error) {
-    showToast('Failed to copy', 'error');
-  }
-}
-
-async function testServerConnection() {
-  const serverUrl = document.getElementById('serverUrl')?.value?.trim();
-  const hashKey = document.getElementById('serverHashKey')?.value?.trim();
-  const statusEl = document.getElementById('syncConnectionStatus');
-
-  if (!serverUrl || !hashKey) {
-    showToast('Please enter server URL and hash key', 'error');
-    return;
-  }
-
-  if (statusEl) fsbUiSet(statusEl, "Testing...");
-
-  try {
-    const resp = await fetch(serverUrl + '/api/auth/validate', {
-      headers: { 'X-FSB-Hash-Key': hashKey }
-    });
-    const data = await resp.json();
-    if (data.valid) {
-      if (statusEl) fsbUiSet(statusEl, "Connected");
-      if (statusEl) statusEl.className = 'connection-status connected';
-      showToast('Server connection successful', 'success');
-    } else {
-      if (statusEl) fsbUiSet(statusEl, "Invalid key");
-      if (statusEl) statusEl.className = 'connection-status error';
-      showToast('Hash key is invalid', 'error');
-    }
-  } catch (error) {
-    if (statusEl) fsbUiSet(statusEl, "Failed");
-    if (statusEl) statusEl.className = 'connection-status error';
-    showToast('Cannot connect to server', 'error');
-  }
-}
-
-// ===== QR Pairing Controller (Phase 210) =====
-// Implements CONTEXT D-01 (silent hash-key auto-gen), D-02 (in-overlay
-// regenerate on expiry), D-03 (urgency at <=10s). Reuses showToast,
-// chrome.storage.local, and FSB_DEFAULT_SERVER_URL.
-
-var pairingCountdownTimer = null;     // setTimeout handle
-var pairingFetchInFlight = false;     // duplicate-click guard (Pitfall 2)
-
-function clearPairingCountdown() {
-  if (pairingCountdownTimer) {
-    clearTimeout(pairingCountdownTimer);
-    pairingCountdownTimer = null;
-  }
-}
-
-async function ensureHashKey(serverUrl) {
-  const stored = await chrome.storage.local.get(['serverHashKey']);
-  if (stored.serverHashKey) return stored.serverHashKey;
-  // D-01: silent auto-generate via existing /api/auth/register flow.
-  const resp = await fetch(serverUrl + '/api/auth/register', { method: 'POST' });
-  if (!resp.ok) throw new Error('HTTP ' + resp.status);
-  const data = await resp.json();
-  if (!data || !data.hashKey) throw new Error('Server did not return a hash key');
-  await chrome.storage.local.set({ serverUrl, serverHashKey: data.hashKey });
-  requestDashboardRelayReconnect(serverUrl, data.hashKey);
-  const keyInput = document.getElementById('serverHashKey');
-  if (keyInput) keyInput.value = data.hashKey;
-  return data.hashKey;
-}
-
-async function fetchPairingToken(serverUrl, hashKey) {
-  const resp = await fetch(serverUrl + '/api/pair/generate', {
-    method: 'POST',
-    headers: { 'X-FSB-Hash-Key': hashKey }
-  });
-  if (!resp.ok) throw new Error('HTTP ' + resp.status);
-  const data = await resp.json();
-  if (!data || !data.token || !data.expiresAt) throw new Error('Malformed pairing response');
-  return data; // { token, expiresAt }
-}
-
-function renderPairingQR(qrCodeEl, token, cleanUrl) {
-  // QR payload contract (LOCKED): { t: token, s: serverUrl }
-  const payload = JSON.stringify({ t: token, s: cleanUrl });
-  const qr = qrcode(0, 'M');
-  qr.addData(payload);
-  qr.make();
-  qrCodeEl.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2 });
-}
-
-function startPairingCountdown(expiresAt) {
-  clearPairingCountdown();
-  const countdownEl = document.getElementById('pairingCountdown');
-  const expiry = new Date(expiresAt).getTime();
-  function tick() {
-    const remaining = Math.max(0, Math.ceil((expiry - Date.now()) / 1000));
-    countdownEl.textContent = remaining + 's';
-    // D-03: urgency at <=10s
-    if (remaining <= 10 && remaining > 0) {
-      countdownEl.classList.add('pairing-countdown-urgent');
-    } else if (remaining > 10) {
-      countdownEl.classList.remove('pairing-countdown-urgent');
-    }
-    if (remaining <= 0) {
-      clearPairingCountdown();
-      renderExpiredState();
-      return;
-    }
-    pairingCountdownTimer = setTimeout(tick, 1000);
-  }
-  tick();
-}
-
-function renderExpiredState() {
-  const countdownEl = document.getElementById('pairingCountdown');
-  const qrCodeEl = document.getElementById('pairingQRCode');
-  if (!countdownEl || !qrCodeEl) return;
-  // D-02: replace countdown text with Expired indicator
-  countdownEl.classList.remove('pairing-countdown-urgent');
-  countdownEl.classList.add('pairing-qr-expired');
-  fsbUiSet(countdownEl, "Expired");
-  // D-02: replace QR slot with Generate new code button
-  qrCodeEl.innerHTML = '';
-  const regenBtn = document.createElement('button');
-  regenBtn.type = 'button';
-  regenBtn.className = 'control-btn accent';
-  fsbUiSet(regenBtn, "Generate new code");
-  regenBtn.addEventListener('click', regeneratePairingToken);
-  qrCodeEl.appendChild(regenBtn);
-  // Overlay stays open (D-02): do NOT touch overlay.style.display here.
-}
-
-async function regeneratePairingToken() {
-  clearPairingCountdown();
-  if (pairingFetchInFlight) return;
-  const countdownEl = document.getElementById('pairingCountdown');
-  const qrCodeEl = document.getElementById('pairingQRCode');
-  const messageEl = document.getElementById('pairingQRMessage');
-  // Reset UI to live-token state before re-fetch.
-  countdownEl.classList.remove('pairing-qr-expired');
-  countdownEl.textContent = '60s';
-  qrCodeEl.innerHTML = '';
-  if (messageEl) messageEl.textContent = '';
-  try {
-    pairingFetchInFlight = true;
-    const stored = await chrome.storage.local.get(['serverUrl', 'serverHashKey']);
-    const serverUrl = (stored.serverUrl || FSB_DEFAULT_SERVER_URL).replace(/\/+$/, '');
-    const hashKey = stored.serverHashKey || (await ensureHashKey(serverUrl));
-    requestDashboardRelayReconnect(serverUrl, hashKey);
-    const data = await fetchPairingToken(serverUrl, hashKey);
-    renderPairingQR(qrCodeEl, data.token, serverUrl);
-    startPairingCountdown(data.expiresAt);
-  } catch (error) {
-    if (messageEl) {
-      messageEl.classList.add('pairing-qr-expired');
-      fsbUiSet(messageEl, "Could not generate pairing code. Try again.");
-    }
-    showToast(fsbUiLine('Could not generate pairing code: $ERROR$', { error: { english: error.message } }), 'error');
-  } finally {
-    pairingFetchInFlight = false;
-  }
-}
-
-async function showPairingQR() {
-  const overlay = document.getElementById('pairingQROverlay');
-  // Pitfall 2: duplicate-click guard
-  if (!overlay || overlay.style.display === 'flex' || pairingFetchInFlight) return;
-  clearPairingCountdown();
-  const qrCodeEl = document.getElementById('pairingQRCode');
-  const countdownEl = document.getElementById('pairingCountdown');
-  const messageEl = document.getElementById('pairingQRMessage');
-  if (messageEl) {
-    messageEl.classList.remove('pairing-qr-expired');
-    messageEl.textContent = '';
-  }
-  try {
-    pairingFetchInFlight = true;
-    const stored = await chrome.storage.local.get(['serverUrl', 'serverHashKey']);
-    // Pitfall 6: strip trailing slashes
-    const serverUrl = (stored.serverUrl || FSB_DEFAULT_SERVER_URL).replace(/\/+$/, '');
-    // D-01: silent hash-key auto-gen if missing. ensureHashKey throws on failure.
-    let hashKey = stored.serverHashKey;
-    if (!hashKey) {
-      try {
-        hashKey = await ensureHashKey(serverUrl);
-      } catch (error) {
-        showToast(fsbUiLine('Could not register hash key: $ERROR$', { error: { english: error.message } }), 'error');
-        return; // abort BEFORE opening overlay
-      }
-    }
-    requestDashboardRelayReconnect(serverUrl, hashKey);
-    const data = await fetchPairingToken(serverUrl, hashKey);
-    // Reset countdown DOM state before showing
-    countdownEl.classList.remove('pairing-countdown-urgent');
-    countdownEl.classList.remove('pairing-qr-expired');
-    countdownEl.textContent = '60s';
-    renderPairingQR(qrCodeEl, data.token, serverUrl);
-    overlay.style.display = 'flex';
-    startPairingCountdown(data.expiresAt);
-  } catch (error) {
-    showToast(fsbUiLine('Could not generate pairing code: $ERROR$', { error: { english: error.message } }), 'error');
-  } finally {
-    pairingFetchInFlight = false;
-  }
-}
-
-function cancelPairing() {
-  clearPairingCountdown();
-  const overlay = document.getElementById('pairingQROverlay');
-  const qrCodeEl = document.getElementById('pairingQRCode');
-  const countdownEl = document.getElementById('pairingCountdown');
-  const messageEl = document.getElementById('pairingQRMessage');
-  if (overlay) overlay.style.display = 'none';
-  if (qrCodeEl) qrCodeEl.innerHTML = '';
-  if (countdownEl) {
-    countdownEl.classList.remove('pairing-countdown-urgent');
-    countdownEl.classList.remove('pairing-qr-expired');
-    countdownEl.textContent = '60s';
-  }
-  if (messageEl) {
-    messageEl.classList.remove('pairing-qr-expired');
-    messageEl.textContent = '';
-  }
 }
 
 // ===== Memory Dashboard =====
@@ -7154,6 +5687,7 @@ function initializeMemorySection() {
       autoAnalyzeToggle.checked = result.autoAnalyzeMemories !== false; // default true
     });
     autoAnalyzeToggle.addEventListener('change', () => {
+      if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
       chrome.storage.local.set({ autoAnalyzeMemories: autoAnalyzeToggle.checked });
       showToast(autoAnalyzeToggle.checked ? 'Auto-analyze enabled' : 'Auto-analyze disabled', 'info');
     });
@@ -7186,9 +5720,7 @@ function initializeMemorySection() {
 async function _smartMemoryRefresh() {
   // Save expanded panel state before re-rendering
   const expandedDetail = document.querySelector('.memory-item.detail-expanded');
-  const expandedGraph = document.querySelector('.memory-item.graph-expanded');
-  const expandedMemoryId = (expandedDetail || expandedGraph)?.dataset?.memoryId || null;
-  const expandedType = expandedDetail ? 'detail' : (expandedGraph ? 'graph' : null);
+  const expandedMemoryId = expandedDetail?.dataset?.memoryId || null;
 
   // Save scroll position
   const scrollContainer = document.getElementById('memoryListContainer');
@@ -7297,14 +5829,7 @@ function renderMemoryList(memories) {
   const emptyState = document.getElementById('memoryEmptyState');
   if (!container) return;
 
-  // Clean up any active graphs and detail panels before re-render
-  const activeGraphs = container.parentElement
-    ? container.parentElement.querySelectorAll('.site-graph-container')
-    : container.querySelectorAll('.site-graph-container');
-  activeGraphs.forEach(gc => {
-    if (typeof SiteGraph !== 'undefined') SiteGraph.destroy(gc);
-    gc.remove();
-  });
+  // Clean up any open detail panels before re-render
   const activeDetails = container.parentElement
     ? container.parentElement.querySelectorAll('.memory-detail-panel')
     : container.querySelectorAll('.memory-detail-panel');
@@ -7338,31 +5863,20 @@ function renderMemoryList(memories) {
     const confidence = Math.round((memory.metadata?.confidence || 0) * 100);
     const tags = (memory.metadata?.tags || []).slice(0, 3).join(', ');
 
-    const isSiteMap = memory.typeData?.category === 'site_map';
-    const isRefined = memory.typeData?.sitePattern?.refined === true;
-    const badgeHtml = isSiteMap
-      ? `<span class="memory-badge ${isRefined ? 'refined' : 'basic'}">${fsbUiHtml(isRefined ? 'Refined' : 'Basic')}</span>`
-      : '';
-    const refineBtn = isSiteMap && !isRefined
-      ? `<button class="refine-btn-prominent" data-id="${memory.id}" data-recon-id="${memory.typeData?.sitePattern?.reconId || ''}" ${fsbUiTitle('Refine sitemap')}><i class="fas fa-magic"></i> ${fsbUiHtml('Refine')}</button>`
-      : '';
-
-    const graphAttr = isSiteMap ? ' data-has-graph="true"' : '';
     const chevronHtml = '<i class="fas fa-chevron-right detail-toggle-icon" ' + fsbUiTitle('Toggle details') + '></i>';
 
     return `
-      <div class="session-item memory-item" data-memory-id="${memory.id}" data-expandable="true"${graphAttr} style="cursor: pointer;">
+      <div class="session-item memory-item" data-memory-id="${memory.id}" data-expandable="true" style="cursor: pointer;">
         <div class="session-item-header memory-item-header">
           <i class="fas ${typeIcon} memory-item-icon" title="${typeLabel}"></i>
           <div class="memory-item-copy">
             <div class="memory-item-title">
-              ${escapeHtml(memory.text)} ${badgeHtml}
+              ${escapeHtml(memory.text)}
             </div>
             <div class="memory-item-meta">
               ${typeLabel} | ${domain ? escapeHtml(domain) : fsbUiHtml('Unknown')} | ${age} | ${fsbUiHtml('$COUNT$ accesses', { count: accesses })} | ${fsbUiHtml('$PERCENT$% conf', { percent: confidence })}${tags ? ' | ' + escapeHtml(tags) : ''}
             </div>
           </div>
-          ${refineBtn}
           ${chevronHtml}
           <button class="control-btn small memory-delete-btn" data-id="${memory.id}" ${fsbUiTitle('Delete memory')}>
             <i class="fas fa-trash"></i>
@@ -7385,21 +5899,11 @@ function renderMemoryList(memories) {
     });
   });
 
-  // Attach refine-with-AI handlers
-  container.querySelectorAll('.refine-btn-prominent').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      const memoryId = btn.dataset.id;
-      const reconId = btn.dataset.reconId;
-      await refineMemoryWithAI(memoryId, reconId);
-    });
-  });
-
   // Attach click-to-expand handlers on all memory items
   container.querySelectorAll('.memory-item[data-expandable="true"]').forEach(item => {
     item.addEventListener('click', (e) => {
       // Don't trigger on button clicks
-      if (e.target.closest('.control-btn') || e.target.closest('.refine-btn-prominent')) return;
+      if (e.target.closest('.control-btn')) return;
       toggleMemoryDetail(item);
     });
   });
@@ -7410,13 +5914,9 @@ function renderMemoryList(memories) {
 async function toggleMemoryDetail(memoryItem) {
   const memoryId = memoryItem.dataset.memoryId;
 
-  // If already expanded (detail or graph), collapse
+  // If already expanded, collapse
   if (memoryItem.classList.contains('detail-expanded')) {
     collapseMemoryDetail(memoryItem);
-    return;
-  }
-  if (memoryItem.classList.contains('graph-expanded')) {
-    collapseMemoryGraph(memoryItem);
     return;
   }
 
@@ -7424,12 +5924,6 @@ async function toggleMemoryDetail(memoryItem) {
   const existingDetail = document.querySelector('.memory-item.detail-expanded');
   if (existingDetail) {
     collapseMemoryDetail(existingDetail);
-  }
-
-  // Also collapse any existing graph-expanded item (mutually exclusive)
-  const existingGraph = document.querySelector('.memory-item.graph-expanded');
-  if (existingGraph) {
-    collapseMemoryGraph(existingGraph);
   }
 
   // Fetch full memory data
@@ -7446,13 +5940,7 @@ async function toggleMemoryDetail(memoryItem) {
     return;
   }
 
-  // Site map memories show the mind map graph visualization
-  if (memory.typeData?.category === 'site_map') {
-    toggleMemoryGraph(memoryItem);
-    return;
-  }
-
-  // Build and insert the detail panel for non-sitemap memories
+  // Build and insert the detail panel
   const panelHtml = renderMemoryDetailPanel(memory);
   const panelDiv = document.createElement('div');
   panelDiv.className = 'memory-detail-panel';
@@ -7567,11 +6055,9 @@ function renderEpisodicDetail(memory) {
 function renderSemanticDetail(memory) {
   const td = memory.typeData || {};
   const categoryLabels = {
-    site_map: 'Site Map',
     selector: 'Selector',
     site_pattern: 'Site Pattern',
     general: 'General',
-    cross_site_pattern: 'Cross-Site Pattern',
     user_preference: 'User Preference'
   };
   const categoryLabel = categoryLabels[td.category]
@@ -7580,80 +6066,7 @@ function renderSemanticDetail(memory) {
 
   let categoryContent = '';
 
-  if (td.category === 'site_map' && td.sitePattern) {
-    // Read-only sitemap detail for nerds
-    const sp = td.sitePattern;
-    const pageCount = sp.pageCount || Object.keys(sp.pages || {}).length || 0;
-    const formCount = sp.formCount || Object.keys(sp.forms || {}).length || 0;
-    const navCount = Object.keys(sp.navigation || {}).length;
-    const selectorCount = Object.keys(sp.keySelectors || {}).length;
-    const linkCount = (sp.pageLinks || []).length;
-    const crawledAt = sp.crawledAt ? new Date(sp.crawledAt).toLocaleString() : '';
-
-    // Build pages list (top 15)
-    const pageEntries = Object.entries(sp.pages || {}).slice(0, 15);
-    const pagesHtml = pageEntries.length > 0
-      ? `<ul class="detail-list">${pageEntries.map(([path, info]) => {
-          const title = info.title ? ` -- ${escapeHtml(info.title)}` : '';
-          return `<li><span class="detail-code">${escapeHtml(path)}</span>${title}</li>`;
-        }).join('')}</ul>${Object.keys(sp.pages || {}).length > 15 ? `<div class="detail-muted">${fsbUiHtml('...and $COUNT$ more', { count: Object.keys(sp.pages).length - 15 })}</div>` : ''}`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-
-    // Build forms list
-    const formEntries = Object.entries(sp.forms || {});
-    const formsHtml = formEntries.length > 0
-      ? `<ul class="detail-list">${formEntries.map(([path, formList]) => {
-          const count = Array.isArray(formList) ? formList.length : 1;
-          return `<li><span class="detail-code">${escapeHtml(path)}</span> ${fsbUiHtml(count === 1 ? '($COUNT$ form)' : '($COUNT$ forms)', { count })}</li>`;
-        }).join('')}</ul>`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-
-    // Build navigation summary
-    const navEntries = Object.entries(sp.navigation || {});
-    const navHtml = navEntries.length > 0
-      ? `<ul class="detail-list">${navEntries.slice(0, 10).map(([path, navItems]) => {
-          const count = Array.isArray(navItems) ? navItems.length : 0;
-          return `<li><span class="detail-code">${escapeHtml(path)}</span> ${fsbUiHtml(count === 1 ? '($COUNT$ nav item)' : '($COUNT$ nav items)', { count })}</li>`;
-        }).join('')}</ul>`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-
-    categoryContent = `
-      <div class="detail-grid" style="grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px;">
-        <div class="detail-section">
-          <div class="detail-label">${fsbUiHtml('Pages')}</div>
-          <div class="detail-value" style="font-size: 1.2em; font-weight: 700;">${pageCount}</div>
-        </div>
-        <div class="detail-section">
-          <div class="detail-label">${fsbUiHtml('Forms')}</div>
-          <div class="detail-value" style="font-size: 1.2em; font-weight: 700;">${formCount}</div>
-        </div>
-        <div class="detail-section">
-          <div class="detail-label">${fsbUiHtml('Nav Sections')}</div>
-          <div class="detail-value" style="font-size: 1.2em; font-weight: 700;">${navCount}</div>
-        </div>
-        <div class="detail-section">
-          <div class="detail-label">${fsbUiHtml('Links')}</div>
-          <div class="detail-value" style="font-size: 1.2em; font-weight: 700;">${linkCount}</div>
-        </div>
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Crawled')}</div>
-        <div class="detail-value">${crawledAt ? escapeHtml(crawledAt) : fsbUiHtml('Unknown')}${sp.refined ? ' ' + fsbUiHtml('(refined)') : ''}</div>
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Pages Discovered')}</div>
-        ${pagesHtml}
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Forms Found')}</div>
-        ${formsHtml}
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Navigation')}</div>
-        ${navHtml}
-      </div>
-    `;
-  } else if (td.category === 'selector' && td.selectorInfo) {
+  if (td.category === 'selector' && td.selectorInfo) {
     // Render selector info as key-value table
     const rows = Object.entries(td.selectorInfo)
       .map(([key, val]) => `<tr><td class="detail-code">${escapeHtml(key)}</td><td>${escapeHtml(String(val))}</td></tr>`)
@@ -7681,31 +6094,6 @@ function renderSemanticDetail(memory) {
             <div class="detail-value">${sp.formCount || 0}</div>
           </div>
         </div>
-      </div>
-    `;
-  } else if (td.category === 'cross_site_pattern' && td.sitePattern) {
-    const sp = td.sitePattern;
-    const domainsHtml = (sp.domains && sp.domains.length > 0)
-      ? `<ul class="detail-list">${sp.domains.map(d => `<li>${escapeHtml(d)}</li>`).join('')}</ul>`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-    const formTypesHtml = (sp.commonFormTypes && sp.commonFormTypes.length > 0)
-      ? `<ul class="detail-list">${sp.commonFormTypes.map(f => `<li>${escapeHtml(String(f))}</li>`).join('')}</ul>`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-    const sharedPatternsHtml = (sp.sharedSelectorPatterns && sp.sharedSelectorPatterns.length > 0)
-      ? `<ul class="detail-list">${sp.sharedSelectorPatterns.map(p => `<li class="detail-code">${escapeHtml(String(p))}</li>`).join('')}</ul>`
-      : '<span class="detail-muted">' + fsbUiHtml('None') + '</span>';
-    categoryContent = `
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Domains Analyzed')}</div>
-        ${domainsHtml}
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Common Form Types')}</div>
-        ${formTypesHtml}
-      </div>
-      <div class="detail-section">
-        <div class="detail-label">${fsbUiHtml('Shared Selector Patterns')}</div>
-        ${sharedPatternsHtml}
       </div>
     `;
   } else {
@@ -7819,196 +6207,6 @@ function renderAIAnalysisSection(aiAnalysis) {
   `;
 }
 
-/* ── Site Graph expand/collapse for memory items ── */
-
-function toggleMemoryGraph(memoryItem) {
-  const memoryId = memoryItem.dataset.memoryId;
-
-  // If already expanded, collapse
-  if (memoryItem.classList.contains('graph-expanded')) {
-    collapseMemoryGraph(memoryItem);
-    return;
-  }
-
-  // Collapse any other expanded graph first
-  const existingExpanded = document.querySelector('.memory-item.graph-expanded');
-  if (existingExpanded) {
-    collapseMemoryGraph(existingExpanded);
-  }
-
-  // Expand the clicked item
-  expandMemoryGraph(memoryItem, memoryId);
-}
-
-async function expandMemoryGraph(memoryItem, memoryId) {
-  if (typeof SiteGraph === 'undefined') {
-    showToast('Graph engine not available', 'error');
-    return;
-  }
-
-  // Get memory data
-  let memory;
-  try {
-    const memories = await memoryManager.getAll();
-    memory = memories.find(m => m.id === memoryId);
-  } catch (err) {
-    showToast('Failed to load memory data', 'error');
-    return;
-  }
-  if (!memory) {
-    showToast('Memory not found', 'error');
-    return;
-  }
-
-  const sitePattern = memory.typeData?.sitePattern;
-  if (!sitePattern) {
-    showToast('No site pattern data in this memory', 'error');
-    return;
-  }
-
-  // Transform data for the graph
-  const graphData = SiteGraph.transformData(sitePattern);
-  if (!graphData.nodes || graphData.nodes.length === 0) {
-    showToast('No pages found in site map', 'info');
-    return;
-  }
-
-  // Mark item as expanded
-  memoryItem.classList.add('graph-expanded');
-
-  // Create wrapper container
-  const wrapper = document.createElement('div');
-  wrapper.className = 'site-graph-container';
-
-  // Build legend based on data present
-  const hasPages = graphData.nodes.some(n => n.type === 'page');
-  const hasForms = graphData.nodes.some(n => n.type === 'form');
-  const hasElements = graphData.nodes.some(n => n.type === 'element');
-  const hasWorkflowLinks = graphData.links.some(l => l.type === 'workflow');
-
-  const hasDiscovered = graphData.nodes.some(n => n.discovered);
-
-  let legendItems = '';
-  if (hasPages) legendItems += '<span class="site-graph-legend-item"><span class="site-graph-legend-dot" style="background: #4285f4; opacity: 0.7;"></span> ' + fsbUiHtml('Page') + '</span>';
-  if (hasDiscovered) legendItems += '<span class="site-graph-legend-item"><span class="site-graph-legend-dot" style="background: transparent; border: 1.5px dashed #4285f4; opacity: 0.5;"></span> ' + fsbUiHtml('Discovered') + '</span>';
-  if (hasForms) legendItems += '<span class="site-graph-legend-item"><span class="site-graph-legend-dot" style="background: #d97706; opacity: 0.7;"></span> ' + fsbUiHtml('Form') + '</span>';
-  if (hasElements) legendItems += '<span class="site-graph-legend-item"><span class="site-graph-legend-dot" style="background: var(--text-muted, #737373); opacity: 0.5; border: 1px dashed var(--text-muted, #737373); background: transparent;"></span> ' + fsbUiHtml('Element') + '</span>';
-  if (hasWorkflowLinks) legendItems += '<span class="site-graph-legend-item"><span class="site-graph-legend-dot" style="background: transparent; border: 1.5px dashed var(--success-color, #059669);"></span> ' + fsbUiHtml('Workflow') + '</span>';
-
-  if (legendItems) {
-    const legend = document.createElement('div');
-    legend.className = 'site-graph-legend';
-    legend.innerHTML = legendItems;
-    wrapper.appendChild(legend);
-  }
-
-  // Detail toggle toolbar
-  const savedLevel = localStorage.getItem('fsbGraphDetailLevel') || 'simple';
-  const toolbar = document.createElement('div');
-  toolbar.className = 'site-graph-toolbar';
-  const toggle = document.createElement('div');
-  toggle.className = 'site-graph-detail-toggle';
-  toggle.innerHTML =
-    '<button class="detail-btn' + (savedLevel === 'simple' ? ' active' : '') + '" data-level="simple">' + fsbUiHtml('Simple') + '</button>' +
-    '<button class="detail-btn' + (savedLevel === 'full' ? ' active' : '') + '" data-level="full">' + fsbUiHtml('Full') + '</button>';
-  toolbar.appendChild(toggle);
-  wrapper.appendChild(toolbar);
-
-  // Insert wrapper after the memory item
-  memoryItem.after(wrapper);
-
-  // Current detail level state
-  let currentDetailLevel = savedLevel;
-
-  function renderGraph() {
-    requestAnimationFrame(() => {
-      const rect = wrapper.getBoundingClientRect();
-      const width = Math.max(rect.width - 16, 300);
-      // Scale height based on node count for larger graphs
-      const nodeCount = graphData.nodes.length;
-      const graphHeight = nodeCount > 40 ? 600 : nodeCount > 20 ? 520 : 440;
-      SiteGraph.render(wrapper, graphData, { width, height: graphHeight, memoryId, detailLevel: currentDetailLevel });
-    });
-  }
-
-  // Toggle click handler
-  toggle.addEventListener('click', (e) => {
-    const btn = e.target.closest('.detail-btn');
-    if (!btn) return;
-    const level = btn.dataset.level;
-    if (level === currentDetailLevel) return;
-
-    currentDetailLevel = level;
-    localStorage.setItem('fsbGraphDetailLevel', level);
-
-    // Update active state
-    toggle.querySelectorAll('.detail-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-
-    // Re-render with new detail level
-    SiteGraph.destroy(wrapper);
-    renderGraph();
-  });
-
-  // Initial render
-  renderGraph();
-
-  // Scroll into view
-  memoryItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-function collapseMemoryGraph(memoryItem) {
-  memoryItem.classList.remove('graph-expanded');
-
-  // Find the graph container that follows this memory item
-  const nextSibling = memoryItem.nextElementSibling;
-  if (nextSibling && nextSibling.classList.contains('site-graph-container')) {
-    if (typeof SiteGraph !== 'undefined') SiteGraph.destroy(nextSibling);
-    nextSibling.remove();
-  }
-}
-
-async function refineMemoryWithAI(memoryId, reconId) {
-  if (typeof refineSiteMapWithAI !== 'function') {
-    showToast('AI refiner not available', 'error');
-    return;
-  }
-
-  // Get the memory
-  const memories = await memoryManager.getAll();
-  const memory = memories.find(m => m.id === memoryId);
-  if (!memory || memory.typeData?.category !== 'site_map') {
-    showToast('Memory not found or not a site map', 'error');
-    return;
-  }
-
-  // Get research data if available
-  let researchData = null;
-  if (reconId) {
-    try {
-      const response = await chrome.runtime.sendMessage({ action: 'getResearchData', researchId: reconId });
-      if (response?.success) researchData = response.data;
-    } catch (e) {
-      // Research data not available
-    }
-  }
-
-  showToast('Refining site map with AI...', 'info');
-  try {
-    const refined = await refineSiteMapWithAI(memory.typeData.sitePattern, researchData);
-    memory.typeData.sitePattern = refined;
-    memory.metadata.confidence = 0.95;
-    memory.text = memory.text.replace(/\)$/, ' (AI enhanced)').replace(/ \(AI enhanced\) \(AI enhanced\)/, ' (AI enhanced)');
-    if (!memory.text.includes('(AI enhanced)')) memory.text += ' (AI enhanced)';
-    memory.updatedAt = Date.now();
-    await memoryStorage.update(memory.id, memory);
-    showToast('Site map refined successfully', 'success');
-    loadMemoryDashboard();
-  } catch (err) {
-    showToast(fsbUiLine('AI refinement failed: $ERROR$', { error: err.message }), 'error');
-  }
-}
-
 async function searchMemories() {
   if (typeof memoryManager === 'undefined') return;
 
@@ -8078,146 +6276,10 @@ async function clearAllMemories() {
   }
 }
 
-// Initialize sync section deprecation/button wiring and memory section when DOM is ready
+// Initialize the memory section when DOM is ready
 document.addEventListener('DOMContentLoaded', () => {
-  setTimeout(initializeSyncDeprecationAndButtons, 300);
   setTimeout(initializeMemorySection, 400);
 });
-
-// ============================================================================
-// Phase 213 - Sync tab pill state machine (SYNC-02)
-// Subscribes to remoteControlStateChanged runtime push and derives pill state
-// per CONTEXT D-19. Falls through to "disconnected" gracefully if 213-02's
-// runtime action getRemoteControlState is not yet registered (dispatch-order
-// tolerant per CONTEXT D-25).
-// ============================================================================
-
-var _syncSectionInitialized = false;
-var _syncLastRemoteControlState = null; // last payload from runtime push or replay
-
-function _isPairingOverlayVisible() {
-  var overlay = document.getElementById('pairingQROverlay');
-  if (!overlay) return false;
-  // Overlay visibility toggles via inline style.display per Phase 210
-  return overlay.style.display && overlay.style.display !== 'none';
-}
-
-function _hasServerHashKey() {
-  var input = document.getElementById('serverHashKey');
-  return !!(input && input.value && input.value.trim());
-}
-
-function _wsIsOpen() {
-  // dashboardState.wsConnected is the canonical readiness flag managed by
-  // the existing WS connect/disconnect handlers; fall back to false if absent.
-  return !!(typeof dashboardState !== 'undefined' && dashboardState && dashboardState.wsConnected === true);
-}
-
-function _deriveSyncPillState(remoteControlState) {
-  // CONTEXT D-19 derivation logic:
-  //   If remoteControlState.enabled === true -> remote-active
-  //   Else if WS open AND serverHashKey set -> connected
-  //   Else if pairing overlay visible -> connecting
-  //   Else -> disconnected
-  if (remoteControlState && remoteControlState.enabled === true) {
-    return 'remote-active';
-  }
-  if (_wsIsOpen() && _hasServerHashKey()) {
-    return 'connected';
-  }
-  if (_isPairingOverlayVisible()) {
-    return 'connecting';
-  }
-  return 'disconnected';
-}
-
-var _SYNC_PILL_LABELS = {
-  'connected': 'Connected',
-  'connecting': 'Connecting...',
-  'disconnected': 'Disconnected',
-  'remote-active': 'Remote control active'
-};
-
-function _applySyncPillState(state) {
-  var pill = document.getElementById('syncStatusPill');
-  if (!pill) return;
-  var key = (state === 'connected' || state === 'connecting' || state === 'disconnected' || state === 'remote-active')
-    ? state
-    : 'disconnected';
-  pill.setAttribute('data-state', key);
-  var labelEl = pill.querySelector('.label');
-  if (labelEl) {
-    labelEl.textContent = _SYNC_PILL_LABELS[key];
-  }
-}
-
-function _refreshSyncPill() {
-  _applySyncPillState(_deriveSyncPillState(_syncLastRemoteControlState));
-}
-
-function initializeSyncSection() {
-  if (_syncSectionInitialized) return;
-  _syncSectionInitialized = true;
-
-  // Replay-on-attach: ask background.js for the last cached ext:remote-control-state.
-  // If 213-02 has not registered the action yet, chrome.runtime.sendMessage will
-  // surface chrome.runtime.lastError and the response will be undefined -- we just
-  // fall through to the "unknown -> disconnected" default per CONTEXT D-25.
-  try {
-    chrome.runtime.sendMessage({ action: 'getRemoteControlState' }, function (response) {
-      var lastErr = chrome.runtime.lastError; // suppress lastError surface noise
-      if (lastErr) {
-        // Action not registered yet (213-02 dispatch-order tolerance). Stay disconnected.
-        _syncLastRemoteControlState = null;
-      } else if (response && typeof response === 'object') {
-        // Accept either { state: {...} } or the bare payload {...}
-        _syncLastRemoteControlState = response.state || response;
-      }
-      _refreshSyncPill();
-    });
-  } catch (e) {
-    // chrome.runtime unavailable in this context; default to disconnected
-    _refreshSyncPill();
-  }
-
-  // Seed the WS connectivity flag (the 'Connected' input to _deriveSyncPillState).
-  // The SW may be cold here: the query itself wakes it, it reports
-  // connected:false, and the 'dashboardWsStatusChanged' push below flips the
-  // pill once the socket reopens.
-  try {
-    chrome.runtime.sendMessage({ action: 'getDashboardWebSocketStatus' }, function (response) {
-      var lastErr = chrome.runtime.lastError; // suppress lastError surface noise
-      if (!lastErr && response && typeof response === 'object') {
-        dashboardState.wsConnected = response.connected === true;
-      }
-      _refreshSyncPill();
-    });
-  } catch (e) {
-    _refreshSyncPill();
-  }
-
-  // Live updates via runtime push from ws/ws-client.js: remote-control state
-  // (_broadcastRemoteControlState, 213-02) and relay WS connectivity
-  // (_broadcastDashboardWsStatus). Never return true here -- this listener
-  // never responds, and returning true would hold the message channel open.
-  if (chrome.runtime && chrome.runtime.onMessage && chrome.runtime.onMessage.addListener) {
-    chrome.runtime.onMessage.addListener(function (request, sender, sendResponse) {
-      if (!request) return;
-      if (request.action === 'remoteControlStateChanged') {
-        if (request.state && typeof request.state === 'object') {
-          _syncLastRemoteControlState = request.state;
-          _refreshSyncPill();
-        }
-        return;
-      }
-      if (request.action === 'dashboardWsStatusChanged') {
-        dashboardState.wsConnected = request.connected === true;
-        _refreshSyncPill();
-      }
-    });
-  }
-}
-
 
 // ---------------------------------------------------------------------------
 // Phase 228 / Plan 02: FSBDiscoveryUI
@@ -8592,6 +6654,7 @@ function initializeSyncSection() {
    *  opts.previousSelection-> id to retain in the rendered dropdown if present
    */
   async function runDiscovery(provider, opts) {
+    if (globalThis.FsbPlatform?.caps?.builtInAI === false) return;
     const options = opts || {};
     if (!IN_SCOPE_PROVIDERS[provider]) {
       // Out-of-scope provider — do nothing; legacy updateModelOptions handles it.
@@ -9179,6 +7242,12 @@ function initializeSyncSection() {
     autoAnalyzeToggle: 'autoAnalyzeMemories'
   });
 
+  // Controls that save their key the moment they change, outside Save. They
+  // never hold an unsaved edit, so an edit there marks nothing touched and the
+  // control keeps following writes made outside the panel. The Vault page's
+  // two switches are saved by ui/vault-page.js as they change.
+  const IMMEDIATE_WRITE_IDS = Object.freeze(['autoAnalyzeToggle', 'fsbTelemetryOptOut', 'enableLogin', 'enableSavedPayments']);
+
   // Buttons that change a value on click without an input or change event.
   const CLICK_EDIT_SELECTOR = '#fsbAgentCapReset, #fsbTriggerCapReset';
 
@@ -9497,21 +7566,17 @@ function initializeSyncSection() {
     prioritizeViewport: (value, deps) => setControlChecked(deps, 'prioritizeViewport', value !== false),
     animatedActionHighlights: (value, deps) => setControlChecked(deps, 'animatedActionHighlights', value !== false),
     showSidepanelProgress: (value, deps) => setControlChecked(deps, 'showSidepanelProgress', value === true),
-    enableLogin: (value, deps) => {
-      setControlChecked(deps, 'enableLogin', value === true);
-      if (typeof updateCredentialsManagerVisibility === 'function') updateCredentialsManagerVisibility(value === true);
-    },
-    captchaSolverEnabled: (value, deps) => {
-      setControlChecked(deps, 'captchaSolverEnabled', value === true);
-      if (typeof updateCaptchaSolverVisibility === 'function') updateCaptchaSolverVisibility(value === true);
-    },
+    // The Vault page's lists follow the vault, not these switches, so a
+    // refresh only moves the checkbox; ui/vault-page.js follows the same
+    // change and hides its "turned on by FSB" note when one goes off.
+    enableLogin: (value, deps) => setControlChecked(deps, 'enableLogin', value === true),
+    enableSavedPayments: (value, deps) => setControlChecked(deps, 'enableSavedPayments', value === true),
     sttProvider: (value, deps) => setControlChecked(deps, 'sttProvider', value === 'whisper'),
     voiceInputEnabled: (value, deps) => {
-      const enabled = value !== false;
+      const enabled = value === true;
       setControlChecked(deps, 'voiceInputEnabled', enabled);
       deps.setPersistedVoiceInputEnabled(enabled);
     },
-    autoRefineSiteMaps: (value, deps) => setControlChecked(deps, 'autoRefineSiteMaps', value !== false),
     fsbAgentCap: (value, deps) => deps.setAgentCap(value),
     fsbTriggerCap: (value, deps) => {
       let triggerCapValue = (typeof value === 'number' && Number.isFinite(value)) ? value : 8;
@@ -9530,6 +7595,7 @@ function initializeSyncSection() {
       setControlValue(deps, 'fsbMcpSessionRetentionDays', String(days));
       refreshStepperFor(deps, 'fsbMcpSessionRetentionDays');
     },
+    fsbPageRecordingEnabled: (value, deps) => setControlChecked(deps, 'fsbPageRecordingEnabled', value !== false),
     autoAnalyzeMemories: (value, deps) => setControlChecked(deps, 'autoAnalyzeToggle', value !== false),
     fsbSkopeoEnabled: (value, deps) => setControlChecked(deps, 'fsbSkopeoEnabled', value !== false),
     fsbTelemetryOptOut: (value, deps) => {
@@ -9709,7 +7775,9 @@ function initializeSyncSection() {
 
   function onEdit(event) {
     const target = event && event.target;
-    const key = keyForElementId(target && typeof target.id === 'string' ? target.id : '');
+    const id = target && typeof target.id === 'string' ? target.id : '';
+    if (IMMEDIATE_WRITE_IDS.indexOf(id) !== -1) return;
+    const key = keyForElementId(id);
     if (key) noteTouched(key);
   }
 

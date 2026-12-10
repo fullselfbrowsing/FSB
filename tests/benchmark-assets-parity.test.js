@@ -65,24 +65,59 @@ async function main() {
 
   console.log('\n--- README ---');
   const readme = read('README.md');
-  check('README links the benchmark from the hero', readme.includes('[Benchmark](#benchmark)') && readme.includes('](#benchmark)\n'), 'nav link or badge missing');
+  check('README links the benchmark from the hero', readme.includes('[Benchmark](#benchmark)') && readme.includes('href="' + data.reportUrl + '"'), 'nav or chart link missing');
   check('README has a Benchmark section', /^## Benchmark$/m.test(readme), 'missing ## Benchmark');
   for (const theme of ['dark', 'light']) {
     check(`README picture uses the ${theme} SVG`, readme.includes(`srcset="docs/assets/online-mind2web-${theme}.svg"`), `${theme} source missing`);
   }
+  // The README picker shares its commands with the live showcase and also ships inside the npm tarball.
+  require('node:child_process').execFileSync(process.execPath, ['scripts/build-readme-art.mjs', '--check'], { cwd: ROOT });
+  const widget = JSON.parse(read('showcase/angular/src/app/pages/home/install-widget.json'));
+  const packageReadme = read('mcp/README.md');
+  const sections = [readme, packageReadme].map(doc => doc.match(/<div align="center">([\s\S]*?)<\/div>/u)?.[1] || '');
+  for (const theme of ['dark', 'light']) {
+    const name = `docs/assets/fsb-logo-${theme}.svg`;
+    const logo = read(name);
+    const ink = theme === 'dark' ? '#ffffff' : '#000000';
+    check(`both ${theme} README logos use the canonical wordmark`, sections.every(s => s.includes(name) && s.includes(`${name}#still`)) && logo.includes(assets.wordmark(0, 94, 120, ink, true)), name);
+    check(`${theme} logo traces only the B with motion enabled`, logo.includes('prefers-reduced-motion: no-preference') && logo.includes('path[pathLength]') && logo.includes('@keyframes stroke-dashoffset') && !/<(?:image|text)\b/.test(logo), name);
+    check(`${theme} wordmark ships with the package`, logo === read(`mcp/${name}`), name);
+  }
+  check('both headers use version-free badges', sections.every(s => !/shields\.io\/(?:chrome-web-store|npm)\/v\/|badge\/version-|fsb_logo_.*\.png/.test(s)), 'version badge or tagged logo in header');
+  const badges = ['badge/FSB-', 'badge/Web_Store-', 'badge/Extension-', 'badge/license-', 'online-mind2web-badge.svg',
+    'github/stars/', 'github/forks/', 'github/issues/', 'github/last-commit/'];
+  check('masthead includes the project and activity badges', badges.every(badge => sections[0].includes(badge)), 'missing badge');
+  check('npm masthead links to the package', sections[1].includes('www.npmjs.com/package/fsb-mcp-server'), 'missing npm badge');
+  for (const [i, doc] of [readme, packageReadme].entries()) {
+    const picker = doc.match(/<!-- install-picker:start -->([\s\S]*?)<!-- install-picker:end -->/)?.[1] || '';
+    check(`picker ${i + 1} has copyable commands for all showcase clients`, widget.clients.every(c => picker.includes('```sh\n' + widget.command + ' ' + c.flag + '\n```')), 'missing fenced install command');
+    check(`picker ${i + 1} has native client controls`, ['Claude Code', 'Codex', 'Cursor'].every(n => picker.includes(`<summary><strong>${n}</strong></summary>`)), 'missing client disclosure');
+    check(`architecture ${i + 1} uses both mobile and desktop figures`, ['dark', 'light'].every(t => doc.includes(`local-connection-${t}.svg`) && doc.includes(`local-connection-compact-${t}.svg`)), 'missing themed diagram');
+  }
+  check('README includes the full extension architecture as a native diagram', /^## Architecture$[\s\S]*?^```mermaid\nflowchart [\s\S]*?MV3 background worker/mu.test(readme), 'missing runtime map');
+  check('package links to its complete architecture reference', packageReadme.includes('runtime.md#bridge-architecture') && read('mcp/docs/runtime.md').includes('accTitle: FSB MCP server and browser tools'), 'missing MCP architecture');
+  const trailer = JSON.parse(read('showcase/angular/src/app/core/seo/trailer-video.json'));
+  for (const file of ['README.md', 'mcp/README.md']) {
+    const doc = read(file);
+    check(`${file} matches the trailer on the About page`, doc.includes(trailer.name) && doc.includes(trailer.watchUrl), 'trailer metadata drift');
+  }
+  const resultsGuide = read('mind2web/README.md');
+  check('README links its text alternative', readme.includes('mind2web/README.md#benchmark-results'), 'text alternative missing');
   for (const [index, row] of leaderboard.entries()) {
     const rank = String(index + 1).padStart(2, '0');
     const line = row.fsb ? `| **${rank}** | **FSB** | **${percent(row.score)}** |` : `| ${rank} | ${row.name} | ${percent(row.score)} |`;
-    check(`README table row ${rank}`, readme.includes(line), line);
+    check(`README table row ${rank}`, resultsGuide.includes(line), line);
   }
-  check('README states the result with its report link', readme.includes(`[${result}](${data.reportUrl})`), result);
+  check('README states the result with its report link', resultsGuide.includes(`[${result}](${data.reportUrl})`), result);
 
   console.log('\n--- showcase ---');
   const home = read('showcase/angular/src/app/pages/home/home-page.component.ts');
   const template = read('showcase/angular/src/app/pages/home/home-page.component.html');
   check('home leaderboard reads the shared JSON', home.includes("import ONLINE_MIND2WEB from '../../core/seo/online-mind2web.json';") && home.includes('= ONLINE_MIND2WEB.leaderboard;'), 'home component no longer imports the JSON');
   check('home social image is the benchmark card', home.includes('`${HOST}/assets/og/online-mind2web.png`'), 'OG_IMAGE changed');
-  check('home title leads with the score', home.includes(`${percent(fsbRows[0].score)} on ${data.name}`), 'meta title');
+  // Search previews describe the extension. The benchmark card, dataset and visible leaderboard carry the score.
+  const title = home.match(/@@home\.meta\.title:([^`]+)/)?.[1];
+  check('home search title names FSB, Chrome browser automation and MCP', title === 'Full Self-Browsing (FSB) | Chrome Browser Automation & MCP', 'meta title');
   check('home structured data restates the result', home.includes(`'@id': \`\${HOST}/#online-mind2web\``) && home.includes(`FSB: ${result}, ${percent(fsbRows[0].score)}.`), 'Dataset node');
   check('visible leaderboard links match the JSON', template.includes(`href="${data.leaderboardUrl}"`) && template.includes(`href="${data.resultsUrl}"`), 'template links drifted from the JSON');
 

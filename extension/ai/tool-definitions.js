@@ -40,7 +40,7 @@ const VISUAL_SESSION_FIELDS = {
   },
   client: {
     type: 'string',
-    description: 'Allowlisted client label. Validated against the shared v0.9.36 server/extension allowlist (see mcp/src/tools/visual-session.ts -- MCP_VISUAL_CLIENT_LABELS). Required.'
+    description: 'Label of the calling app, shown in the page\'s status pill, such as Claude, Codex or Cursor. A label that is not accepted returns the accepted names. Required.'
   },
   is_final: {
     type: 'boolean',
@@ -796,7 +796,7 @@ const TOOL_REGISTRY = [
 
   withVisualSessionFields({
     name: 'drag',
-    description: 'Drag from one viewport coordinate to another using CDP trusted events. Produces mousePressed at start, N intermediate mouseMoved events, then mouseReleased at end. Essential for canvas drawing tools, sliders, and map interactions where DOM drag events are ignored. Supports modifier keys for constrained drawing (shift+drag). Coordinates are CSS pixels relative to the browser viewport. Related: drag_drop (DOM element-to-element drag using selectors), drag_variable_speed (human-like variable-speed drag for CAPTCHAs), click_at (simple click at coordinates), click_and_hold (press and hold without moving). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    description: 'Drag from one viewport coordinate to another using CDP trusted events. Produces mousePressed at start, N intermediate mouseMoved events, then mouseReleased at end. Essential for canvas drawing tools, sliders, and map interactions where DOM drag events are ignored. Supports modifier keys for constrained drawing (shift+drag). Coordinates are CSS pixels relative to the browser viewport. Related: drag_drop (DOM element-to-element drag using selectors), drag_variable_speed (the same straight drag with a random pause between steps), click_at (simple click at coordinates), click_and_hold (press and hold without moving). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -823,17 +823,17 @@ const TOOL_REGISTRY = [
 
   withVisualSessionFields({
     name: 'drag_variable_speed',
-    description: 'Drag from one viewport coordinate to another at variable speed using an ease-in-out timing curve. Produces mousePressed at start, N intermediate mouseMoved events with varying delays (slow-fast-slow), then mouseReleased at end. The speed curve mimics human drag behavior: slow acceleration at start, peak speed in the middle, slow deceleration at end. Essential for slider CAPTCHAs and puzzle CAPTCHAs where constant-speed drag is detected as bot behavior. For uniform-speed drag (canvas drawing, map panning), use the regular drag tool instead. Related: drag (uniform-speed drag for canvas/maps), drag_drop (DOM element-to-element drag). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
+    description: 'Drag from one viewport coordinate to another using CDP trusted events, pausing a random time between steps. Produces mousePressed at start, N mouseMoved events evenly spaced along a straight line, then mouseReleased at end. After each move except the last it waits a random number of milliseconds between minDelayMs and maxDelayMs. Use for range sliders, carousels and swipe gestures. Coordinates are CSS pixels relative to the browser viewport. Related: drag (the same straight drag with a fixed delay between steps and optional modifier keys), drag_drop (DOM element-to-element drag). Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64). Pass tab_id only when this agent owns multiple tabs; auto-resolves otherwise.',
     inputSchema: {
       type: 'object',
       properties: {
-        startX: { type: 'number', description: 'Start X coordinate in viewport CSS pixels (slider thumb position)' },
-        startY: { type: 'number', description: 'Start Y coordinate in viewport CSS pixels (slider thumb position)' },
-        endX: { type: 'number', description: 'End X coordinate in viewport CSS pixels (target/gap position)' },
-        endY: { type: 'number', description: 'End Y coordinate in viewport CSS pixels (usually same as startY for horizontal slider)' },
-        steps: { type: 'number', description: 'Number of intermediate mouseMoved events (default 20, more = smoother curve)' },
-        minDelayMs: { type: 'number', description: 'Minimum delay in ms between steps at peak speed (default 5, center of drag)' },
-        maxDelayMs: { type: 'number', description: 'Maximum delay in ms between steps at start/end (default 40, edges of drag)' },
+        startX: { type: 'number', description: 'Start X coordinate in viewport CSS pixels (for a slider, the thumb)' },
+        startY: { type: 'number', description: 'Start Y coordinate in viewport CSS pixels' },
+        endX: { type: 'number', description: 'End X coordinate in viewport CSS pixels' },
+        endY: { type: 'number', description: 'End Y coordinate in viewport CSS pixels (the same as startY for a horizontal drag)' },
+        steps: { type: 'number', description: 'Number of intermediate mouseMoved events (default 20)' },
+        minDelayMs: { type: 'number', description: 'Shortest pause in ms between steps (default 5)' },
+        maxDelayMs: { type: 'number', description: 'Longest pause in ms between steps (default 40)' },
         tab_id: { type: 'number', description: 'Optional. Tab id this action targets. Omit when the calling agent owns exactly one tab; pass to disambiguate when the agent owns multiple. Single-tab agents and legacy popup/sidepanel/autopilot do not need to pass this.' }
       },
       required: ['startX', 'startY', 'endX', 'endY']
@@ -1147,7 +1147,7 @@ const TOOL_REGISTRY = [
 
   {
     name: 'report_progress',
-    description: 'Bonus pairing with start_visual_session: sends real-time narration to the overlay using the same session_token. Display a status message in the overlay. Without session_token, THIS TOOL DOES NOT PERFORM ANY ACTION -- it is narration only and never clicks, types, navigates, submits, or changes the page. Provide session_token only when continuing a client-owned visual session previously started with start_visual_session. Do NOT describe clicks, typing, or submissions in the message unless you have already called the corresponding action tool (click, type_text, press_enter, select_option, navigate, ...) in the same or a previous turn. When to use: between real action tools to keep the user informed of what you are doing. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64).',
+    description: 'Display a status message in the overlay. THIS TOOL DOES NOT PERFORM ANY ACTION -- it is narration only and never clicks, types, navigates, submits, or changes the page. Do NOT describe clicks, typing, or submissions in the message unless you have already called the corresponding action tool (click, type_text, press_enter, select_option, navigate, ...) in the same or a previous turn. When to use: between real action tools to keep the user informed of what you are doing. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1157,7 +1157,7 @@ const TOOL_REGISTRY = [
         },
         session_token: {
           type: 'string',
-          description: 'Optional token returned by start_visual_session. Provide this only when updating a client-owned visual session; omit it for normal narration-only progress.'
+          description: 'Kept for compatibility with older clients. Leave it out.'
         }
       },
       required: ['message']
@@ -1176,7 +1176,7 @@ const TOOL_REGISTRY = [
 
   {
     name: 'complete_task',
-    description: 'Signal that the task is fully complete. ONLY call this when the user\'s requested task has been fully achieved -- all data collected, all entries made, all actions performed. Include a summary of what was accomplished, but never include passwords, tokens, API keys, or sensitive form values. Provide tab_id when more than one tab/session could be active so the local task memory is associated exactly. Provide session_token only when completing a client-owned visual session created by start_visual_session; otherwise omit it and keep the normal task-lifecycle semantics. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64).',
+    description: 'Signal that the task is fully complete. ONLY call this when the user\'s requested task has been fully achieved -- all data collected, all entries made, all actions performed. Include a summary of what was accomplished, but never include passwords, tokens, API keys, or sensitive form values. Provide tab_id when more than one tab/session could be active so the local task memory is associated exactly. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1184,7 +1184,7 @@ const TOOL_REGISTRY = [
         tab_id: { type: 'integer', description: 'Optional target tab id used to associate this outcome with the correct local MCP replay session.' },
         session_token: {
           type: 'string',
-          description: 'Optional token returned by start_visual_session. Provide this only when finalizing a client-owned visual session.'
+          description: 'Kept for compatibility with older clients. Leave it out.'
         }
       },
       required: ['summary']
@@ -1199,7 +1199,7 @@ const TOOL_REGISTRY = [
 
   {
     name: 'partial_task',
-    description: 'Signal that the task is partially complete because useful work was completed but an external blocker prevents the final step. Use this instead of fail_task when the user can still benefit from the completed work, especially for auth/manual handoff blockers after research, drafting, or data entry is already done. Auth/manual blockers include login required, no saved credentials, user skipped login, credentials failed, and manual approval, MFA, or external verification. Preserve three things clearly: what you completed, the exact blocker, and the manual next step the user should take, but never include passwords, tokens, API keys, or sensitive form values. If the runtime offers one saved-credential or operator-prompt attempt, let that single attempt happen first; call partial_task only after that attempt is unavailable, skipped, exhausted, or fails. Provide tab_id when more than one tab/session could be active. Provide session_token only when finalizing a client-owned visual session created by start_visual_session. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64).',
+    description: 'Signal that the task is partially complete because useful work was completed but an external blocker prevents the final step. Use this instead of fail_task when the user can still benefit from the completed work, especially for auth/manual handoff blockers after research, drafting, or data entry is already done. Auth/manual blockers include login required, no saved credentials, user skipped login, credentials failed, and manual approval, MFA, or external verification. Preserve three things clearly: what you completed, the exact blocker, and the manual next step the user should take, but never include passwords, tokens, API keys, or sensitive form values. If the runtime offers one saved-credential or operator-prompt attempt, let that single attempt happen first; call partial_task only after that attempt is unavailable, skipped, exhausted, or fails. Provide tab_id when more than one tab/session could be active. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1214,7 +1214,7 @@ const TOOL_REGISTRY = [
         },
         session_token: {
           type: 'string',
-          description: 'Optional token returned by start_visual_session. Provide this only when finalizing a client-owned visual session.'
+          description: 'Kept for compatibility with older clients. Leave it out.'
         }
       },
       required: ['summary', 'blocker']
@@ -1229,7 +1229,7 @@ const TOOL_REGISTRY = [
 
   {
     name: 'fail_task',
-    description: 'Signal that the task cannot be completed. Include the reason why, but never include passwords, tokens, API keys, or sensitive form values. Call this instead of just stopping when you encounter an unrecoverable problem. Provide tab_id when more than one tab/session could be active. Provide session_token only when ending a client-owned visual session created by start_visual_session; otherwise omit it and keep the normal task-failure semantics. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64).',
+    description: 'Signal that the task cannot be completed. Include the reason why, but never include passwords, tokens, API keys, or sensitive form values. Call this instead of just stopping when you encounter an unrecoverable problem. Provide tab_id when more than one tab/session could be active. Multi-agent: agent-scoped tabs; cross-agent reject with TAB_NOT_OWNED; cap configurable (default 8, 1-64).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1237,7 +1237,7 @@ const TOOL_REGISTRY = [
         tab_id: { type: 'integer', description: 'Optional target tab id used to associate this outcome with the correct local MCP replay session.' },
         session_token: {
           type: 'string',
-          description: 'Optional token returned by start_visual_session. Provide this only when failing a client-owned visual session.'
+          description: 'Kept for compatibility with older clients. Leave it out.'
         }
       },
       required: ['reason']
@@ -1450,6 +1450,58 @@ const TOOL_REGISTRY = [
 ];
 
 // =========================================================================
+// AUTOPILOT VAULT TOOLS (2 tools)
+//
+// Autopilot's saved-card tools. They stay out of TOOL_REGISTRY on purpose:
+// the MCP server registers every registry tool (mcp/src/tools/manual.ts),
+// and MCP clients reach the FSB vault only through mcp/src/tools/vault.ts.
+// agent-loop.js getPublicTools() appends these for the autopilot model, and
+// tool-executor.js routes them to the FSB vault (vault/vault-fill.js): FSB
+// asks the user in its side panel for the vault PIN when the vault is
+// locked, and to approve each card fill before the card is read. Results
+// carry card metadata only, never a card number or security code.
+// =========================================================================
+
+const AUTOPILOT_VAULT_TOOLS = [
+  {
+    name: 'list_payment_methods',
+    description: 'List the payment cards saved in the user\'s FSB vault, the password vault built into FSB. Returns id, title, card brand, last 4 digits, cardholder name and expiry month/year for each card -- full card numbers and security codes are never included. Saved cards reach you only through this tool and fill_payment_method: never ask the user for a card number or security code, and never type a saved card\'s details yourself. If the vault is locked, FSB first asks the user for their vault PIN in its side panel, and the call fails with payment_not_approved if they do not unlock it, or with vault_locked when FSB\'s side panel is not open. Fails with payments_disabled when the user has turned saved cards off. An empty list means no card is saved. Related: fill_payment_method (fill a checkout form with one of these cards).',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      required: []
+    },
+    _route: 'background',
+    _readOnly: true,
+    _contentVerb: null,
+    _cdpVerb: null,
+    _forceForeground: false,
+    _emitChangeReport: false
+  },
+
+  {
+    name: 'fill_payment_method',
+    description: 'Fill the checkout form on the current tab with a card from the user\'s FSB vault. FSB first asks the user in its side panel to approve the fill, showing the card (title, brand, last 4) and the site, and asks for the vault PIN there too if the vault is locked; each step waits up to 2 minutes. Both steps need FSB\'s side panel to be open: without it the call fails at once, with vault_locked if the vault is locked and payment_not_approved otherwise. Fails with payment_not_approved when the user declines or does not answer: do not retry it then, and do not fill the card any other way. Cards are filled only on https pages, and only while the tab stays on the site it was on when the call started. The card number and security code never appear in the result, and this tool never submits the payment. When to use: on a checkout page, after list_payment_methods gave the card id. Related: list_payment_methods (card ids), read_page (check the filled form).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        paymentMethodId: {
+          type: 'string',
+          description: 'ID of the card to fill, from list_payment_methods.'
+        }
+      },
+      required: ['paymentMethodId']
+    },
+    _route: 'background',
+    _readOnly: false,
+    _contentVerb: null,
+    _cdpVerb: null,
+    _forceForeground: false,
+    _emitChangeReport: false
+  }
+];
+
+// =========================================================================
 // HELPER FUNCTIONS
 // =========================================================================
 
@@ -1541,6 +1593,7 @@ function resolveIconActivity(nameOrVerb) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     TOOL_REGISTRY,
+    AUTOPILOT_VAULT_TOOLS,
     resolveIconActivity,
     getToolByName,
     getToolByNameOrVerb,

@@ -17,7 +17,6 @@ const MANIFEST_PATH = path.join(REPO_ROOT, 'extension', 'manifest.json');
 const SIDEPANEL_HTML_PATH = path.join(REPO_ROOT, 'extension', 'ui', 'sidepanel.html');
 const SIDEPANEL_CSS_PATH = path.join(REPO_ROOT, 'extension', 'ui', 'sidepanel.css');
 const SIDEPANEL_JS_PATH = path.join(REPO_ROOT, 'extension', 'ui', 'sidepanel.js');
-const WS_CLIENT_PATH = path.join(REPO_ROOT, 'extension', 'ws', 'ws-client.js');
 const CONTROL_PANEL_HTML_PATH = path.join(REPO_ROOT, 'extension', 'ui', 'control_panel.html');
 const OPTIONS_JS_PATH = path.join(REPO_ROOT, 'extension', 'ui', 'options.js');
 const CONTROLLER_START = '/* FSB_SKOPEO_CONTROLLER_START */';
@@ -132,14 +131,6 @@ function parseStringArray(source, anchor) {
     .split(',')
     .map((entry) => entry.trim().replace(/^['"]/, '').replace(/['"]$/, ''))
     .filter(Boolean);
-}
-
-function parseFallbackBundle(source) {
-  const helper = source.match(/function _getContentScriptFilesForInjection\(\)\s*\{[\s\S]*?\n\}/);
-  assert.ok(helper, 'fallback injection helper exists');
-  const fallback = helper[0].match(/return\s*\[([\s\S]*?)\]/);
-  assert.ok(fallback, 'fallback injection array exists');
-  return parseStringArray('FALLBACK = [' + fallback[1] + ']', 'FALLBACK');
 }
 
 function createEvent() {
@@ -528,10 +519,6 @@ function runSelfTest() {
     parseStringArray("const FILES = Object.freeze(['shell.js', /* ordered */ 'runtime.js']);", 'FILES'),
     ['shell.js', 'runtime.js']
   );
-  assert.deepEqual(
-    parseFallbackBundle("function _getContentScriptFilesForInjection() {\n  return ['a.js', 'b.js'];\n}"),
-    ['a.js', 'b.js']
-  );
 
   const oracle = createOracle();
   const tabAGeneration = oracle.start(11);
@@ -552,9 +539,9 @@ function runSelfTest() {
   console.log('skopeo side-panel command oracle/parsers: PASS');
 }
 
-function assertStaticContracts(backgroundSource, manifest, wsClientSource) {
+function assertStaticContracts(backgroundSource, manifest) {
   assert.equal(Object.prototype.hasOwnProperty.call(manifest.action || {}, 'default_popup'), false, 'toolbar action keeps no popup');
-  assert.equal(manifest.side_panel && manifest.side_panel.default_path, 'ui/sidepanel.html', 'toolbar side-panel path is preserved');
+  assert.equal(manifest.side_panel, undefined, 'Chrome opens the Control Panel from the toolbar');
   assert.deepEqual(manifest.commands, {
     [COMMAND]: {
       suggested_key: { default: 'Ctrl+Shift+Space', mac: 'Alt+Space' },
@@ -563,7 +550,6 @@ function assertStaticContracts(backgroundSource, manifest, wsClientSource) {
   });
 
   const contentBundle = parseStringArray(backgroundSource, 'CONTENT_SCRIPT_FILES');
-  const fallbackBundle = parseFallbackBundle(wsClientSource);
   const dedicatedBundle = parseStringArray(backgroundSource, 'SKOPEO_INJECTION_FILES');
   assert.deepEqual(dedicatedBundle, ADAPTIVE_INJECTION_FILES);
   const localeBundle = parseStringArray(backgroundSource, 'SKOPEO_LOCALE_FILES');
@@ -574,14 +560,13 @@ function assertStaticContracts(backgroundSource, manifest, wsClientSource) {
   const webAccessibleResources = (manifest.web_accessible_resources || []).flatMap((entry) => entry.resources || []);
   // ui-locale.js is FSB's shared resolver and also loads with the content
   // scripts; the HUD copy map loads only with Skopeo.
-  for (const [where, list] of [['CONTENT_SCRIPT_FILES', contentBundle], ['fallback injection list', fallbackBundle],
+  for (const [where, list] of [['CONTENT_SCRIPT_FILES', contentBundle],
     ['manifest content scripts', manifestContentScripts], ['web-accessible resources', webAccessibleResources]]) {
     assert.equal(list.includes('utils/skopeo-hud-exact.js'), false, 'the HUD copy map is absent from ' + where);
   }
   for (const file of dedicatedBundle) {
     assert.equal(dedicatedBundle.filter((entry) => entry === file).length, 1, file + ' occurs once in dedicated injection list');
     assert.equal(contentBundle.includes(file), false, file + ' is absent from CONTENT_SCRIPT_FILES');
-    assert.equal(fallbackBundle.includes(file), false, file + ' is absent from fallback injection list');
     assert.equal(manifestContentScripts.includes(file), false, file + ' is absent from manifest content scripts');
     assert.equal(webAccessibleResources.includes(file), false, file + ' is absent from web-accessible resources');
   }
@@ -1885,8 +1870,7 @@ async function runProductionContract() {
   const sidepanelSource = fs.readFileSync(SIDEPANEL_JS_PATH, 'utf8');
   const controlPanelHtmlSource = fs.readFileSync(CONTROL_PANEL_HTML_PATH, 'utf8');
   const optionsSource = fs.readFileSync(OPTIONS_JS_PATH, 'utf8');
-  const wsClientSource = fs.readFileSync(WS_CLIENT_PATH, 'utf8');
-  assertStaticContracts(backgroundSource, manifest, wsClientSource);
+  assertStaticContracts(backgroundSource, manifest);
   assertSkopeoLivesInAdvancedSettings({
     sidepanelHtml: sidepanelHtmlSource,
     sidepanelCss: sidepanelCssSource,

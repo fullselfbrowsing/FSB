@@ -12,7 +12,7 @@ const {
   createShowcaseRouteFallback,
 } = require('../showcase/server/src/middleware/showcase-route-fallback');
 
-function request(server, requestPath, method = 'GET') {
+function request(server, requestPath, method = 'GET', headers = {}) {
   return new Promise((resolve, reject) => {
     const address = server.address();
     const req = http.request({
@@ -20,6 +20,7 @@ function request(server, requestPath, method = 'GET') {
       port: address.port,
       path: requestPath,
       method,
+      headers,
     }, (res) => {
       let body = '';
       res.setEncoding('utf8');
@@ -109,6 +110,23 @@ async function verifyRealServerOrdering() {
   try {
     await waitForServer(child);
     const origin = { address: () => ({ port }) };
+    for (const shell of ['/index.csr.html', '/es/index.csr.html']) {
+      const response = await request(origin, shell, 'HEAD');
+      assert.strictEqual(response.headers['x-robots-tag'], 'noindex, nofollow');
+    }
+    // Each client-only entry is fetched from the same locale as its document.
+    const { outputs } = JSON.parse(fs.readFileSync(path.join(distPath, '..', 'stats.json'), 'utf8'));
+    for (const page of ['legal', 'stats']) {
+      const [entry] = Object.entries(outputs).find(([file, output]) =>
+        file.endsWith('.js') && output.entryPoint === `src/app/pages/${page}/${page}-page.component.ts`
+      );
+      for (const prefix of ['', '/de']) {
+        const response = await request(origin, `${prefix}/${page}`, 'HEAD');
+        assert.strictEqual(response.headers['x-robots-tag'], 'noindex, nofollow');
+        assert.ok(response.headers.link.split(', ').includes(`<${prefix}/${entry}>; rel=modulepreload`));
+        assert.strictEqual((await request(origin, `${prefix}/${entry}`, 'HEAD')).status, 200);
+      }
+    }
     const stats = await request(origin, '/stats');
     assert.strictEqual(stats.status, 200);
     assert.strictEqual(stats.headers['x-robots-tag'], 'noindex, nofollow');
@@ -118,6 +136,32 @@ async function verifyRealServerOrdering() {
     // The site-wide Organization schema intentionally lives in the base shell;
     // route-specific Home schemas must not leak into the client-only response.
     assert.doesNotMatch(stats.body, /data-ld=|"@type":"SoftwareApplication"/i);
+
+    for (const [alias, canonical] of [
+      ['/blog/grok-bot-benchmark/', '/blog/grok-bot-benchmark'],
+      ['/blog/grok-bot-benchmark/index.html', '/blog/grok-bot-benchmark'],
+      ['/es/blog/fsb-is-mit/index.html', '/es/blog/fsb-is-mit'],
+      ['/es/index.html', '/es'],
+      ['/es/', '/es'],
+    ]) {
+      const suffix = '?ref=one%2Ftwo&ref=three';
+      const aliasResponse = await request(origin, alias + suffix, 'HEAD');
+      assert.strictEqual(aliasResponse.status, 308, alias);
+      assert.strictEqual(aliasResponse.headers.location, canonical + suffix);
+      assert.strictEqual((await request(origin, canonical + suffix, 'HEAD')).status, 200);
+    }
+
+    const english = await request(origin, '/', 'HEAD', { 'Accept-Language': 'en-US,es;q=0.8' });
+    assert.strictEqual(english.status, 200);
+    for (const field of ['Cookie', 'Accept-Language']) assert.ok(english.headers.vary.includes(field));
+    for (const headers of [{ 'Accept-Language': 'es' }, { Cookie: 'fsb-locale=es' }]) {
+      const es = await request(origin, '/?ref=one%2Ftwo', 'HEAD', headers);
+      assert.strictEqual(es.status, 302);
+      assert.strictEqual(es.headers.location, '/es?ref=one%2Ftwo');
+      assert.strictEqual(es.headers['cache-control'], 'private, no-store');
+      for (const field of ['Cookie', 'Accept-Language']) assert.ok(es.headers.vary.includes(field));
+    }
+    assert.strictEqual((await request(origin, '/es/blog/missing/index.html')).status, 404);
 
     const trailing = await request(origin, '/stats/');
     assert.strictEqual(trailing.status, 308);

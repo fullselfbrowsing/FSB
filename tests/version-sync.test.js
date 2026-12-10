@@ -24,12 +24,12 @@ const extensionExclusiveTargets = [
   'skills/fsb/SKILL.md',
   'extension/README.md',
   'showcase/about.html',
-  'showcase/dashboard.html',
   'skills/fsb/references/multi-agent-contract.md',
   'store-assets/chrome-web-store/listing-copy.md',
 ];
 
 const mcpExclusiveTargets = [
+  'skills/fsb/.mcp.json',
   'mcp/package.json',
   'mcp/package-lock.json',
   'mcp/server.json',
@@ -38,6 +38,9 @@ const mcpExclusiveTargets = [
   'mcp/src/version.ts',
   'mcp/native-host/runtime-integrity.json',
   'mcp/CHANGELOG.md',
+  'plugins/claude/.claude-plugin/plugin.json',
+  'plugins/claude/.mcp.json',
+  'plugins/claude/README.md',
 ];
 
 function run(args, root = repositoryRoot) {
@@ -172,7 +175,7 @@ function assertCompatDeclarations(compat) {
 async function main() {
   const compat = await import(pathToFileURL(compatPath).href);
   assertCompatDeclarations(compat);
-  const { compatFor, compatBullet, compatPairLine } = compat;
+  const { compatFor, compatPairLine } = compat;
 
   const currentExtensionVersion = readJson(repositoryRoot, 'extension/manifest.json').version;
   const currentMcpVersion = readJson(repositoryRoot, 'mcp/package.json').version;
@@ -182,8 +185,7 @@ async function main() {
   const liveCheck = run(['--check']);
   assert.equal(liveCheck.status, 0, liveCheck.stderr || liveCheck.stdout);
   assertIncludes(liveCheck.stdout, `extension ${currentExtensionVersion}; MCP ${currentMcpVersion}`);
-  const liveMcpReadme = fs.readFileSync(path.join(repositoryRoot, 'mcp/README.md'), 'utf8');
-  assertIncludes(liveMcpReadme, compatBullet(currentMcpVersion));
+  const liveMcpReadme = fs.readFileSync(path.join(repositoryRoot, 'mcp/docs/releases.md'), 'utf8');
   assertIncludes(liveMcpReadme, compatPairLine(currentMcpVersion));
 
   const targetResult = run(['--print-targets']);
@@ -229,16 +231,16 @@ async function main() {
     );
 
     prepareExtensionChangelog(fixtureRoot, nextExtensionVersion);
-    const readmePath = path.join(fixtureRoot, 'README.md');
+    const readmePath = path.join(fixtureRoot, 'extension/README.md');
     const validReadme = fs.readFileSync(readmePath, 'utf8');
     fs.writeFileSync(
       readmePath,
-      validReadme.replace(/^# FSB v\d+\.\d+\.\d+ Full Self Browsing$/mu, '# FSB Full Self Browsing'),
+      validReadme.replace(/FSB v\d+\.\d+\.\d+/u, 'FSB'),
     );
     const beforeMalformedExtension = targetDigests(fixtureRoot, targets);
     const malformedExtension = run(['extension', nextExtensionVersion], fixtureRoot);
     assert.notEqual(malformedExtension.status, 0, 'extension setter accepted a malformed surface');
-    assert.match(malformedExtension.stderr, /README\.md: expected exactly one current README title/u);
+    assert.match(malformedExtension.stderr, /README\.md: expected exactly one extension README current version/u);
     assert.deepEqual(
       targetDigests(fixtureRoot, targets),
       beforeMalformedExtension,
@@ -267,10 +269,6 @@ async function main() {
     assert.equal(readJson(fixtureRoot, 'extension/manifest.json').version, nextExtensionVersion);
     assert.equal(readJson(fixtureRoot, 'extension/manifest.json').name, '__MSG_ext_name__');
     assert.equal(readJson(fixtureRoot, 'extension/manifest.json').description, '__MSG_ext_description__');
-    assert.ok(
-      fs.readFileSync(path.join(fixtureRoot, 'showcase/dashboard.html'), 'utf8').includes(`FSB v${nextExtensionVersion}`),
-      'legacy dashboard version follows the extension release',
-    );
     for (const [packagePath, lockPath] of [
       ['package.json', 'package-lock.json'],
       ['showcase/angular/package.json', 'showcase/angular/package-lock.json'],
@@ -290,13 +288,13 @@ async function main() {
     assert.equal(mixedCheck.status, 0, mixedCheck.stderr || mixedCheck.stdout);
     assertIncludes(mixedCheck.stdout, `extension ${nextExtensionVersion}; MCP ${currentMcpVersion}`);
     // An extension-only release keeps the MCP release's own declared minimum (the step-A trap, D-22).
-    const mcpReadmePathAfterExtension = path.join(fixtureRoot, 'mcp/README.md');
+    const mcpReadmePathAfterExtension = path.join(fixtureRoot, 'mcp/docs/releases.md');
     const mcpReadmeAfterExtension = fs.readFileSync(mcpReadmePathAfterExtension, 'utf8');
     assertIncludes(
       mcpReadmeAfterExtension,
       `MCP ${currentMcpVersion} requires extension ${compatFor(currentMcpVersion).minimum} or newer`,
     );
-    assertIncludes(mcpReadmeAfterExtension, compatBullet(currentMcpVersion));
+    assertIncludes(mcpReadmeAfterExtension, compatPairLine(currentMcpVersion));
     assertExcludes(
       mcpReadmeAfterExtension,
       `requires extension ${nextExtensionVersion}`,
@@ -358,17 +356,32 @@ async function main() {
       `FSB_MCP_VERSION = "${nextMcpVersion}"`,
     );
     // A patch release inherits its minor's declared minimum, not the current extension version.
-    const mcpReadmeAfterMcp = fs.readFileSync(path.join(fixtureRoot, 'mcp/README.md'), 'utf8');
+    const mcpReadmeAfterMcp = fs.readFileSync(path.join(fixtureRoot, 'mcp/docs/releases.md'), 'utf8');
     assertIncludes(
       mcpReadmeAfterMcp,
       `MCP ${nextMcpVersion} requires extension ${compatFor(nextMcpVersion).minimum} or newer`,
     );
     assertIncludes(mcpReadmeAfterMcp, compatPairLine(nextMcpVersion));
-    assertIncludes(mcpReadmeAfterMcp, compatBullet(nextMcpVersion));
     assertExcludes(
       mcpReadmeAfterMcp,
       `requires extension ${nextExtensionVersion}`,
       'MCP setter copied the current extension version into the compatibility pair',
+    );
+
+    const claudePlugin = readJson(fixtureRoot, 'plugins/claude/.claude-plugin/plugin.json');
+    const claudePluginMcp = readJson(fixtureRoot, 'plugins/claude/.mcp.json');
+    const claudePluginReadme = fs.readFileSync(path.join(fixtureRoot, 'plugins/claude/README.md'), 'utf8');
+    assert.equal(claudePlugin.version, nextMcpVersion, 'Claude plugin version follows the MCP version');
+    assert.deepEqual(
+      claudePluginMcp.mcpServers.fsb.args,
+      ['-y', `fsb-mcp-server@${nextMcpVersion}`],
+      'Claude plugin launcher pin follows the MCP version',
+    );
+    const readmePins = claudePluginReadme.match(/fsb-mcp-server@\d+\.\d+\.\d+/gu) || [];
+    assert(readmePins.length > 0, 'Claude plugin README keeps its pinned commands');
+    assert(
+      readmePins.every((pin) => pin === `fsb-mcp-server@${nextMcpVersion}`),
+      'Claude plugin README pins follow the MCP version',
     );
 
     const independentCheck = run(['--check'], fixtureRoot);
@@ -387,7 +400,7 @@ async function main() {
     const synchronizedReadme = fs.readFileSync(readmePath, 'utf8');
     fs.writeFileSync(
       readmePath,
-      synchronizedReadme.replace(`> FSB v${nextExtensionVersion} is functional`, '> FSB v9.9.9 is functional'),
+      synchronizedReadme.replace(`FSB v${nextExtensionVersion}`, 'FSB v9.9.9'),
     );
     const extensionDrift = run(['--check'], fixtureRoot);
     assert.notEqual(extensionDrift.status, 0, 'check accepted extension public-surface drift');
@@ -402,6 +415,22 @@ async function main() {
     assertIncludes(mcpDrift.stderr, `MCP server metadata version: expected ${nextMcpVersion}, got 9.9.9`);
     fs.writeFileSync(serverPath, `${JSON.stringify(synchronizedServer, null, 2)}\n`);
 
+    const pluginMcpPath = path.join(fixtureRoot, 'plugins/claude/.mcp.json');
+    const synchronizedPluginMcp = fs.readFileSync(pluginMcpPath, 'utf8');
+    fs.writeFileSync(pluginMcpPath, synchronizedPluginMcp.replace(`fsb-mcp-server@${nextMcpVersion}`, 'fsb-mcp-server@latest'));
+    const pluginPinDrift = run(['--check'], fixtureRoot);
+    assert.notEqual(pluginPinDrift.status, 0, 'check accepted an unpinned Claude plugin launcher');
+    assertIncludes(pluginPinDrift.stderr, 'plugins/claude/.mcp.json must launch "npx -y fsb-mcp-server@X.Y.Z"');
+    fs.writeFileSync(pluginMcpPath, synchronizedPluginMcp);
+
+    const pluginManifestPath = path.join(fixtureRoot, 'plugins/claude/.claude-plugin/plugin.json');
+    const synchronizedPluginManifest = readJson(fixtureRoot, 'plugins/claude/.claude-plugin/plugin.json');
+    writeJson(fixtureRoot, 'plugins/claude/.claude-plugin/plugin.json', { ...synchronizedPluginManifest, version: '9.9.9' });
+    const pluginVersionDrift = run(['--check'], fixtureRoot);
+    assert.notEqual(pluginVersionDrift.status, 0, 'check accepted Claude plugin version drift');
+    assertIncludes(pluginVersionDrift.stderr, `Claude plugin manifest version: expected ${nextMcpVersion}, got 9.9.9`);
+    fs.writeFileSync(pluginManifestPath, `${JSON.stringify(synchronizedPluginManifest, null, 2)}\n`);
+
     const installSourcePath = path.join(fixtureRoot, 'mcp/src/install.ts');
     const synchronizedInstall = fs.readFileSync(installSourcePath, 'utf8');
     fs.writeFileSync(
@@ -413,15 +442,15 @@ async function main() {
     assert.match(pinDrift.stderr, /mcp\/src\/install\.ts: contains an unpinned npx MCP command/u);
     fs.writeFileSync(installSourcePath, synchronizedInstall);
 
-    const mcpReadmePath = path.join(fixtureRoot, 'mcp/README.md');
+    const mcpReadmePath = path.join(fixtureRoot, 'mcp/docs/releases.md');
     const synchronizedMcpReadme = fs.readFileSync(mcpReadmePath, 'utf8');
     fs.writeFileSync(
       mcpReadmePath,
-      synchronizedMcpReadme.replace("### What's New In v0.7.4", `### What's New In v${nextMcpVersion}`),
+      synchronizedMcpReadme + '\n' + synchronizedMcpReadme.split('\n').find(line => line.startsWith('This source release pairs')),
     );
     const duplicateHeading = run(['--check'], fixtureRoot);
     assert.notEqual(duplicateHeading.status, 0, 'check accepted duplicate MCP release headings');
-    assert.match(duplicateHeading.stderr, /MCP README contains duplicate What's New release headings/u);
+    assert.match(duplicateHeading.stderr, /expected exactly one current compatibility pair/u);
     fs.writeFileSync(mcpReadmePath, synchronizedMcpReadme);
 
     // An MCP minor with no declared compatibility is refused before any write.

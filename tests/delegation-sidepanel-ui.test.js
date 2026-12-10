@@ -769,11 +769,11 @@ assert.equal(sha256(htmlSource
   .replace(delegationProviderScript, '')
   .replace(nativeHostInstallScript, '')),
   // Rolled for the UI locale work: ui-locale.js and copy-exact.js scripts and
-  // data-i18n keys on static copy. Rolled again for the Skopeo control row,
-  // which sits outside the delegation surface, and again for that row's
-  // data-i18n keys. Rolled once more when that row moved to Advanced
-  // Settings. No delegation control was added.
-  'cdd94600df72e6bfceb97c5ba55066ce5905bd958e8ddda8d1d142c9adc17369',
+  // data-i18n keys on static copy. Rolled again when the card check overlay
+  // became a sheet built by sidepanel.js. Rolled again for one script tag:
+  // pin-input.js, which draws the vault prompts' PIN digit boxes. No
+  // delegation control was added.
+  '1cb6ef0db53651543e04382c98c14e1f101ecd36e3e82cbc73d3b5a2ac425867',
   'the side-panel HTML includes only the intended helpers and tab-scoped ownership treatment');
 const replayCssStart = cssSource.indexOf('.history-status.idle-closed {');
 const replayCssEnd = cssSource.indexOf('/* Phase 11 FINT-20', replayCssStart);
@@ -782,10 +782,23 @@ assert(replayCssStart !== -1 && replayCssEnd > replayCssStart,
 const delegationCssSource = cssSource.slice(0, replayCssStart) + cssSource.slice(replayCssEnd);
 // Rolled when the prefers-reduced-motion block gained .pixel-letter coverage:
 // the block already silenced the delegation spinner and status dot, but the
-// automation loader kept animating for users who asked it not to. Rolled
-// again when the Skopeo row and its styles moved out of the side panel.
+// automation loader kept animating for users who asked it not to. Rolled again
+// for the vault prompts (.vp rules) replacing the old login and card
+// prompt styles, and for the owner's colour decisions
+// (design-system/decisions/0014-0018): one red, green and amber; softer status
+// colours and the core's surfaces in dark mode; indigo folded into the brand
+// orange; four transparency steps. Every changed computed value was traced to
+// one of those decisions. Rolled again when monospace stacks moved to
+// --fsb-font-mono (decision 0012). Rolled again for a comment only: the
+// header above the .vp rules now describes the FSB vault's prompts instead
+// of the earlier credential provider's; no rule or value changed. Rolled
+// again when the vault prompts' PIN became one box per digit: new .vp
+// .vp-pin rules only, built from the .vp tokens. No delegation or ownership
+// rule changed. Rolled again when the Reconnaissance suggestion went with
+// the site crawler: its .recon-* rules were removed and nothing else
+// changed.
 assert.equal(sha256(delegationCssSource),
-  '83bf63d8ecdfb1f508361c4b4231ae910cb2a1addd32a71eb6e576baea063524',
+  '851c7b70c25736386b3f6367b08259d6f3583a3ca537f99943088b5168fc8b63',
   'the intentional delegated and ownership-status CSS deltas remain exact outside replay UI');
 
 {

@@ -235,8 +235,58 @@ async function loadHost(harness, nonce) {
   await import(pathToFileURL(hostPath).href + '?replay-test=' + nonce);
 }
 
+async function checkLegacyReplayOutcomes() {
+  const originalChrome = globalThis.chrome;
+  const originalJournal = globalThis.FsbMcpLatticeJournal;
+  let reads = 0;
+  globalThis.FsbMcpLatticeJournal = {
+    async materializeReplayRun() { throw new Error('IndexedDB unavailable'); }
+  };
+  const oldRun = { id: 'replay_older', status: 'replay_completed', steps: [{ receipt: 'private-receipt' }] };
+  const stored = { fsbSessionIndex: [], fsbSessionLogs: {
+    parent: { id: 'parent', replay: { version: replayHelpers.REPLAY_SCHEMA_VERSION, lastRun: oldRun } }
+  } };
+  globalThis.chrome = { storage: { local: {
+    get: async () => { reads++; return structuredClone(stored); },
+    set: async values => Object.assign(stored, structuredClone(values))
+  } } };
+  try {
+    const persist = run => replayHelpers.persistReplayRun('parent', run);
+    const lookup = id => replayHelpers.getTerminalReplayOutcome(id);
+    assert.equal(await lookup('missing_ordinary_session'), null);
+    assert.equal(reads, 0);
+    assert.equal((await lookup('replay_older')).status, 'replay_completed');
+    await persist({ id: 'replay_next', status: 'running', steps: [] });
+    assert.equal(await lookup('replay_next'), null);
+    assert.equal((await lookup('replay_older')).actionCount, 1);
+    const terminal = { id: 'replay_next', status: 'replay_failed', nextStep: 1, startedAt: 10, finishedAt: 20,
+      error: 'api_key=private-value', steps: [{ result: 'private-result' }], previousReceiptCid: 'private-receipt' };
+    await persist(terminal);
+    await persist(terminal);
+    const result = await lookup('replay_next');
+    assert.equal(result.status, terminal.status);
+    assert.equal(result.finishedAt, 20);
+    assert.equal(result.nextStep, 1);
+    assert.equal(result.actionCount, 1);
+    assert.doesNotMatch(JSON.stringify(result), /private-value|private-result|private-receipt/);
+    assert.equal(stored.fsbSessionLogs.parent.replay.runOutcomes.length, 2);
+    for (let i = 0; i < 49; i++) await persist({ id: 'replay_run-' + i, status: 'replay_stopped' });
+    assert.equal(stored.fsbSessionLogs.parent.replay.runOutcomes.length, 50);
+    assert.equal(await lookup('replay_older'), null);
+    assert.equal((await lookup('replay_next')).status, terminal.status);
+    delete stored.fsbSessionLogs.parent;
+    assert.equal(await lookup('replay_next'), null);
+    globalThis.chrome.storage.local.get = async () => { throw new Error('Storage unavailable'); };
+    assert.equal(await lookup('replay_missing'), null);
+  } finally {
+    globalThis.chrome = originalChrome;
+    globalThis.FsbMcpLatticeJournal = originalJournal;
+  }
+}
+
 async function main() {
   console.log('--- Lattice-backed session replay ---');
+  await checkLegacyReplayOutcomes();
   const lattice = await import('lattice');
   if (!globalThis.crypto) {
     Object.defineProperty(globalThis, 'crypto', {

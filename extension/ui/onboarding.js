@@ -12,7 +12,13 @@
 
   // Every step is a plane in the room, in the order the planes sit on the z axis.
   // 'setup' is only a placeholder on the route before a path is chosen; it has no plane.
-  const STEPS = ['welcome', 'path', 'mcp', 'provider', 'apikey', 'pin', 'done'];
+  // While the built-in AI is off (MCP-only), there is no path to choose and no
+  // in-browser track; the Pin step stays, since the toolbar icon now opens the
+  // Control Panel.
+  const mcpOnly = globalThis.FsbPlatform?.caps?.builtInAI === false;
+  const STEPS = mcpOnly
+    ? ['welcome', 'mcp', 'pin', 'done']
+    : ['welcome', 'path', 'mcp', 'provider', 'apikey', 'pin', 'done'];
   // Steps of the two setup tracks. Switching between them is a sidestep, not a flight:
   // Agent lives to the left, in-browser to the right, as the two cards sit on the path step.
   const TRACK_STEPS = ['mcp', 'provider', 'apikey'];
@@ -115,7 +121,7 @@
   const state = {
     theme: 'dark',
     screen: 'welcome',
-    path: null,
+    path: mcpOnly ? 'mcp' : null,
     provider: 'xai',
     apiKey: '',
     lmstudioBaseUrl: 'http://localhost:1234',
@@ -161,6 +167,7 @@
   let copyClickMutationTail = Promise.resolve();
   let lmstudioDiscoveryGeneration = 0;
   let lmstudioDiscoveryTimer = null;
+  let keyCheckGeneration = 0;
 
   globalThis.FSB_ONBOARDING_PROVIDER_KEY_FIELDS = PROVIDER_KEY_FIELDS;
   globalThis.FSB_ONBOARDING_INSTALL_CLIENTS = INSTALL_CLIENTS;
@@ -216,6 +223,7 @@
   }
 
   async function loadInitialState() {
+    if (mcpOnly) return;
     try {
       const data = await storageGet(['modelProvider', 'modelName', 'lmstudioBaseUrl']);
       if (data.modelProvider && PROVIDER_MODELS[data.modelProvider] !== undefined) {
@@ -233,6 +241,7 @@
   }
 
   function route(path = state.path) {
+    if (mcpOnly) return STEPS;
     if (path === 'mcp') return ['welcome', 'path', 'mcp', 'pin', 'done'];
     if (path === 'byok') return ['welcome', 'path', 'provider', 'apikey', 'pin', 'done'];
     return ['welcome', 'path', 'setup', 'pin', 'done'];
@@ -329,6 +338,20 @@
     return ahead;
   }
 
+  // Where a rail press on this step may go, read from the live state: 'back' to an earlier
+  // step on the route, 'forward' to a later one Next would reach, or '' when it may not go.
+  // The rail draws itself from this and a press asks it again, so the two never disagree,
+  // even when a key edit has reset the status in place without a render.
+  function railMove(step, r = route()) {
+    const here = r.indexOf(state.screen);
+    const currentIndex = Math.max(0, here);
+    const index = r.indexOf(step);
+    if (index < 0 || !STEPS.includes(step)) return '';
+    if (index < currentIndex) return 'back';
+    if (index > currentIndex && reachableAhead(r, here).has(step)) return 'forward';
+    return '';
+  }
+
   function stepBy(dir) {
     if (dir > 0) goNext();
     else goBack();
@@ -420,12 +443,12 @@
       els.cueText.textContent = state.nudge
         || (state.screen === 'welcome' ? ob('entry_cue_begin', 'Begin') : stepLabel(state.screen));
     }
-    const ahead = reachableAhead(r, r.indexOf(state.screen));
     const html = r.map((step, index) => {
       const done = index < currentIndex;
       const current = index === currentIndex;
-      const back = done && STEPS.includes(step);
-      const forward = !done && !current && ahead.has(step);
+      const move = railMove(step, r);
+      const back = move === 'back';
+      const forward = move === 'forward';
       const reachable = back || forward;
       const label = stepLabel(step);
       const cls = done ? ' is-done' : current ? ' is-active' : '';
@@ -453,7 +476,7 @@
           <div class="ob-feat-row">
             <div class="ob-feat" data-di="0.5"><i class="fa-solid fa-bolt"></i><b>${escapeHtml(ob('entry_feat_api', 'Direct API'))}</b><span>${escapeHtml(ob('entry_feat_api_sub', 'Talks to apps, not just clicks'))}</span></div>
             <div class="ob-feat" data-di="0.58"><i class="fa-solid fa-compass"></i><b>${escapeHtml(ob('entry_feat_guides', '130+ guides'))}</b><span>${escapeHtml(ob('entry_feat_guides_sub', 'Across 17 categories'))}</span></div>
-            <div class="ob-feat" data-di="0.66"><i class="fa-solid fa-plug"></i><b>${escapeHtml(ob('entry_feat_tools', 'Full MCP toolset'))}</b><span>${escapeHtml(ob('entry_feat_tools_sub', 'From your agent'))}</span></div>
+            <div class="ob-feat" data-di="0.66"><i class="fa-solid fa-plug"></i><b>${escapeHtml(mcpOnly ? ob('entry_label_mcp', 'MCP') : ob('entry_feat_tools', '71 MCP tools'))}</b><span>${escapeHtml(ob('entry_feat_tools_sub', 'From your agent'))}</span></div>
           </div>
           <div class="ob-nav ob-nav-center" data-di="0.8"><button class="ob-btn ob-btn-primary ob-btn-wide" id="obGetStarted" type="button" data-door="primary">${escapeHtml(ob('entry_get_started', 'Get started'))} <i class="fa-solid fa-arrow-right"></i></button></div>
           <button class="ob-skip ob-skip-center" id="obWelcomeSkip" type="button" data-di="0.9">${escapeHtml(ob('entry_skip_setup', 'Skip setup for now'))}</button>
@@ -475,7 +498,7 @@
               <div class="ob-path-ic"><i class="fa-solid fa-plug"></i></div>
               <div class="ob-path-body">
                 <div class="ob-path-head"><span class="ob-path-name">${escapeHtml(ob('entry_agent', 'Agent'))}</span><span class="ob-badge">${escapeHtml(ob('entry_recommended', 'Recommended'))}</span></div>
-                <div class="ob-path-desc">${escapeHtml(ob('entry_agent_desc', 'Give Grok Bot, Muse, Dots, OpenClaw, Hermes or your coding agent a real browser over MCP. No API key, nothing to configure in the browser.'))}</div>
+                <div class="ob-path-desc">${escapeHtml(ob('entry_agent_desc', 'Connect Claude Code, Codex, Cursor, or another MCP client to the browser profile you already use.'))}</div>
               </div>
               <div class="ob-path-check"><i class="fa-solid fa-check"></i></div>
             </button>
@@ -521,7 +544,7 @@
           </div>
           <div class="ob-mcp-steps">
             <div class="ob-mcp-step" data-di="0.5"><span class="n">1</span><span>${escapeHtml(ob('entry_mcp_1a', 'Run the command in your terminal.'))} <b>${escapeHtml(ob('entry_mcp_1b', 'Hover copy'))}</b> ${escapeHtml(ob('entry_mcp_1c', 'to pick a specific client.'))}</span></div>
-            <div class="ob-mcp-step" data-di="0.57"><span class="n">2</span><span>${escapeHtml(ob('entry_mcp_2a', "FSB writes itself into your agent's MCP config."))} <b>${escapeHtml(ob('entry_mcp_2b', 'Every FSB tool'))}</b>${escapeHtml(ob('entry_mcp_2c', ', zero manual JSON.'))}</span></div>
+            <div class="ob-mcp-step" data-di="0.57"><span class="n">2</span><span>${escapeHtml(ob('entry_mcp_2a', "FSB writes itself into your agent's MCP config."))}${mcpOnly ? '' : ` <b>${escapeHtml(ob('entry_mcp_2b', '71 tools'))}</b>${escapeHtml(ob('entry_mcp_2c', ', zero manual JSON.'))}`}</span></div>
             <div class="ob-mcp-step" data-di="0.64"><span class="n">3</span><span>${escapeHtml(ob('entry_mcp_3', "Ask your agent to browse. It drives FSB's DOM engine for you."))}</span></div>
           </div>
           <a class="ob-claw" href="${AGENTS_PAGE_URL}" target="_blank" rel="noopener" data-di="0.72">
@@ -530,7 +553,7 @@
             <i class="fa-solid fa-arrow-up-right-from-square ob-claw-go"></i>
           </a>
           <div class="ob-note ob3-skill" data-di="0.77"><i class="fa-solid fa-circle-info"></i><span>${escapeHtml(ob('entry_clawhub_lead', 'On OpenClaw or Hermes? The fastest route is the'))} <a href="${CLAWHUB_SKILL_URL}" target="_blank" rel="noopener">${escapeHtml(ob('entry_clawhub_link', 'FSB Skill on ClawHub'))}</a>.</span></div>
-          ${navHtml({ di: '0.82', skipLabel: ob('entry_prefer_key', 'Prefer your own key?'), skipId: 'obUseByok', skipArrow: true })}
+          ${navHtml(mcpOnly ? { di: '0.82' } : { di: '0.82', skipLabel: ob('entry_prefer_key', 'Prefer your own key?'), skipId: 'obUseByok', skipArrow: true })}
         </div>
       </div>
     `;
@@ -542,7 +565,7 @@
         <div class="ob3-col ob3-provider">
           <div class="ob-eyebrow" data-di="0">${escapeHtml(ob('entry_byok_eyebrow', 'In-Browser / BYOK'))}</div>
           <h2 class="ob-h" data-di="0.08">${escapeHtml(ob('entry_choose_provider', 'Choose your AI provider'))}</h2>
-          <div class="ob-hint" data-di="0.2"><i class="fa-solid fa-wand-magic-sparkles"></i><div class="ob-hint-body"><b>${escapeHtml(ob('entry_dont_need', "You don't actually need this."))}</b> ${escapeHtml(ob('entry_best_way', 'The best way to run FSB is through MCP. No key, no cost ceiling.'))} <button class="ob-link" type="button" id="obUseMcpFromProvider">${escapeHtml(ob('entry_setup_mcp', 'Set up MCP instead'))}</button></div></div>
+          <div class="ob-hint" data-di="0.2"><i class="fa-solid fa-wand-magic-sparkles"></i><div class="ob-hint-body"><b>${escapeHtml(ob('entry_dont_need', 'Using an MCP agent?'))}</b> ${escapeHtml(ob('entry_best_way', 'Direct browser tools use the model in your MCP client.'))} <button class="ob-link" type="button" id="obUseMcpFromProvider">${escapeHtml(ob('entry_setup_mcp', 'Connect your agent'))}</button></div></div>
           <div class="ob-providers">
             ${PROVIDERS.map(providerButtonHtml).join('')}
             <div class="ob-prov-note" data-di="0.62"><i class="fa-solid fa-circle-info"></i> ${escapeHtml(ob('entry_once_key', 'Once your key is set, FSB lists every available text model automatically.'))}</div>
@@ -569,7 +592,7 @@
         <div class="ob3-col ob3-apikey">
           <div class="ob-eyebrow" data-di="0">${escapeHtml(ob('entry_byok_eyebrow', 'In-Browser / BYOK'))}</div>
           <h2 class="ob-h" data-di="0.08">${escapeHtml(keyHeading(provider))}</h2>
-          <div class="ob-optional-card" data-di="0.2"><i class="fa-solid fa-circle-info oc-ic"></i><div class="oc-body"><b>${escapeHtml(ob('entry_optional', 'This step is optional.'))}</b> ${escapeHtml(ob('entry_shines', 'FSB shines brightest through MCP, so you can skip the key entirely.'))} <button class="ob-link" type="button" id="obUseMcpFromKey">${escapeHtml(ob('entry_skip_use_mcp', 'Skip and use MCP'))}</button></div></div>
+          <div class="ob-optional-card" data-di="0.2"><i class="fa-solid fa-circle-info oc-ic"></i><div class="oc-body"><b>${escapeHtml(ob('entry_optional', 'This step is optional.'))}</b> ${escapeHtml(ob('entry_shines', 'Your MCP client supplies the model for direct browser calls.'))} <button class="ob-link" type="button" id="obUseMcpFromKey">${escapeHtml(ob('entry_skip_use_mcp', 'Skip and use MCP'))}</button></div></div>
           <div class="ob3-field${fieldState}" data-di="0.38">
             ${local ? localFieldHtml() : apiKeyFieldHtml(provider)}
           </div>
@@ -622,10 +645,12 @@
     const isOpen = state.opened === (explore ? 'panel' : 'fsb');
     const openIcon = explore ? 'fa-solid fa-compass' : 'fa-solid fa-arrow-up-right-from-square';
     const openLabel = explore
-      ? (isOpen ? ob('entry_panel_opened', 'Control panel opened') : ob('entry_explore', 'Explore FSB'))
+      ? (isOpen ? ob('entry_panel_opened', 'Control panel opened') : (mcpOnly ? ob('entry_control_panel', 'Control Panel') : ob('entry_explore', 'Explore FSB')))
       : (isOpen ? ob('entry_running', 'FSB is running') : ob('entry_open', 'Open FSB'));
     const more = explore
-      ? `<span>${escapeHtml(ob('entry_more_panel', "There's always much more to discover about FSB. It all lives in the control panel."))}</span>`
+      ? `<span>${escapeHtml(mcpOnly
+        ? ob('toolbar_opens_control_panel', 'Click FSB in the browser toolbar to open the Control Panel.')
+        : ob('entry_more_panel', "There's always much more to discover about FSB. It all lives in the control panel."))}</span>`
       : `<span>${escapeHtml(ob('entry_more', "There's always much more to discover about FSB. Check it out in the"))} <button class="ob-link" type="button" id="obOpenPanel">${escapeHtml(ob('entry_control_panel', 'Control Panel'))}</button>.</span>`;
     return `
       <div class="ob3-fit">
@@ -870,8 +895,9 @@
       if (state.screen === 'apikey') continueFromKey();
       else goNext();
     });
+    // Ask the live state, not the button's disabled flag, which can be out of date.
     bind('.fsb-depth-go[data-step]', 'click', (event, button) => {
-      if (!button.disabled) goTo(button.dataset.step);
+      if (railMove(button.dataset.step)) goTo(button.dataset.step);
     });
 
     bind('#obGetStarted', 'click', goNext);
@@ -929,11 +955,9 @@
     });
     bind('#obLocalModelSelect', 'change', (event) => {
       state.lmstudioModel = String(event.target.value || '');
-      state.keyStatus = 'idle';
-      state.keyMessage = '';
+      resetKeyStatusIdle();
       const nextButton = planes.apikey && planes.apikey.el.querySelector('[data-nav="next"]');
       if (nextButton) nextButton.disabled = !state.lmstudioModel;
-      if (planes.apikey) planes.apikey.html = '';
     });
     bind('#obRevealKey', 'click', () => { state.revealed = !state.revealed; render(); });
     bind('#obPasteKey', 'click', pasteFromClipboard);
@@ -1031,12 +1055,15 @@
   }
 
   // In-place status reset for the key/URL inputs, so a keystroke never re-renders.
-  // Only the status icon, message and the field's recoil/accept state depend on it.
+  // Only the status icon, message and the field's recoil/accept state depend on it,
+  // plus the rail: a key that is no longer valid closes the ticks past this step.
   // The plane's cached markup no longer matches, so the next render patches it in full.
   function resetKeyStatusIdle() {
     state.keyStatus = 'idle';
     state.keyMessage = '';
     if (planes.apikey) planes.apikey.html = '';
+    // The stepper never touches a plane or the focus, so the caret stays in the field.
+    renderStepper();
     const provider = currentProvider();
     const field = els.screen.querySelector('.ob3-field');
     const icon = els.screen.querySelector('.ob-status');
@@ -1045,15 +1072,19 @@
     if (provider.local) {
       const loading = state.lmstudioDiscoveryStatus === 'loading';
       const failed = state.lmstudioDiscoveryStatus === 'error';
+      // Models found but none checked yet: localFieldHtml() draws the same check.
+      const ready = state.lmstudioDiscoveryStatus === 'ready';
       if (icon) {
         icon.innerHTML = loading
           ? '<i class="fa-solid fa-spinner spin"></i>'
           : failed
             ? '<i class="fa-solid fa-circle-xmark bad"></i>'
-            : '';
+            : ready
+              ? '<i class="fa-solid fa-circle-check ok"></i>'
+              : '';
       }
       if (msgEl) {
-        msgEl.className = 'ob-status-msg ' + (failed ? 'bad' : '');
+        msgEl.className = 'ob-status-msg ' + (failed ? 'bad' : ready ? 'ok' : '');
         msgEl.textContent = state.lmstudioDiscoveryMessage || ob('entry_discovering', 'Discovering loaded chat models...');
       }
     } else {
@@ -1141,6 +1172,8 @@
     if (provider.local) {
       const discovered = await discoverLmStudioModels({ force: true });
       if (!discovered) return false;
+      // Another provider picked while discovery ran owns the step now.
+      if (currentProvider().id !== provider.id) return false;
       if (!state.lmstudioModel
           || !state.lmstudioModels.some(model => model.id === state.lmstudioModel)) {
         state.keyStatus = 'invalid';
@@ -1150,6 +1183,10 @@
       }
     }
 
+    // This check holds the busy state from here until its answer, unless a newer one starts.
+    // No return comes before the try below, so the latest check always ends it.
+    const generation = keyCheckGeneration + 1;
+    keyCheckGeneration = generation;
     state.validating = true;
     state.keyStatus = 'validating';
     state.keyMessage = '';
@@ -1165,6 +1202,7 @@
     } else {
       patch[PROVIDER_KEY_FIELDS[provider.id]] = key;
     }
+    const target = keyCheckTarget();
 
     try {
       await validateProvider(provider.id, {
@@ -1172,18 +1210,52 @@
         model: provider.local ? state.lmstudioModel : (PROVIDER_MODELS[provider.id] || ''),
         baseUrl: getValidationBaseUrl(provider.id, baseUrl)
       });
+      if (keyCheckLapsed(generation, target)) return false;
       await storageSet(patch);
+      if (keyCheckLapsed(generation, target)) return false;
       state.validating = false;
       state.keyStatus = 'valid';
       state.keyMessage = provider.local ? obExact('LM Studio responded successfully') : ob('entry_key_valid', 'Key ending in $LAST$ is valid', { last: key.slice(-4) });
       return true;
     } catch (error) {
+      if (keyCheckLapsed(generation, target)) return false;
       state.validating = false;
       state.keyStatus = 'invalid';
       state.keyMessage = error && error.message ? error.message : obExact('Connection test failed');
       render();
       return false;
     }
+  }
+
+  // What a connection test checks: the provider and its key, or the LM Studio server and model.
+  // An answer only counts while the wizard still holds the same ones. Going back to pick another
+  // provider, or editing the key, URL or model while the test runs, makes it an answer for
+  // something no longer on screen.
+  function keyCheckTarget() {
+    const provider = currentProvider();
+    return provider.local
+      ? [provider.id, normalizeBaseUrl(state.lmstudioBaseUrl), state.lmstudioModel].join('\n')
+      : [provider.id, state.apiKey.trim()].join('\n');
+  }
+
+  // Only the latest check may answer. An older one says nothing: the newer check holds the
+  // spinner and Continue until its own answer comes, and an old failure must not undo a newer
+  // success. The latest check, when the key, URL or model changed under it, only ends the
+  // busy state.
+  function keyCheckLapsed(generation, target) {
+    if (generation !== keyCheckGeneration) return true;
+    if (keyCheckTarget() === target) return false;
+    settleStaleKeyCheck();
+    return true;
+  }
+
+  // A stale answer only ends the busy state. The edit that made it stale already reset the
+  // status, so the step's current key still waits for its own test, and Continue is free again.
+  function settleStaleKeyCheck() {
+    state.validating = false;
+    if (state.keyStatus === 'validating') state.keyStatus = 'idle';
+    render();
+    return false;
   }
 
   function validateProvider(provider, config) {
@@ -1205,7 +1277,7 @@
 
   async function finishOnboarding(options, renderOptions = {}) {
     state.skipped = !!options.skipped;
-    state.path = options.path || state.path;
+    state.path = mcpOnly ? 'mcp' : options.path || state.path;
     state.screen = 'done';
     state.nudge = '';
     await storageSet({
@@ -1265,7 +1337,8 @@
     state.opened = 'panel';
     showToast(ob('entry_toast_panel', 'Opening the control panel'));
     render();
-    openInternalPage('ui/control_panel.html');
+    if (mcpOnly) chrome.runtime.openOptionsPage();
+    else openInternalPage('ui/control_panel.html');
   }
 
   function openPopupFallback() {
@@ -1296,7 +1369,7 @@
       return [
         { k: ob('entry_sum_setup', 'Setup'), v: ob('entry_sum_mcp', 'MCP server') },
         { k: ob('entry_sum_command', 'Command'), v: 'fsb-mcp-server', mono: true },
-        { k: ob('entry_sum_tools', 'Tools'), v: ob('entry_sum_68', 'Full toolset') },
+        ...(mcpOnly ? [] : [{ k: ob('entry_sum_tools', 'Tools'), v: ob('entry_sum_68', '71 available') }]),
         { k: ob('entry_sum_access', 'Access'), v: ob('entry_sum_granted', 'Granted on install'), ok: true },
         { k: ob('entry_sum_version', 'Version'), v: `v${VERSION}`, mono: true }
       ];

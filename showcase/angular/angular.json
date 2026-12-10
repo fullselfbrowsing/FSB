@@ -25,6 +25,8 @@
         "locales": {
           "es":    { "translation": "src/locale/messages.es.xlf",    "subPath": "es" },
           "de":    { "translation": "src/locale/messages.de.xlf",    "subPath": "de" },
+          "pt-BR": { "translation": "src/locale/messages.pt-BR.xlf", "subPath": "pt-BR" },
+          "id":    { "translation": "src/locale/messages.id.xlf",    "subPath": "id" },
           "ru":    { "translation": "src/locale/messages.ru.xlf",    "subPath": "ru" },
           "ja":    { "translation": "src/locale/messages.ja.xlf",    "subPath": "ja" },
           "ko": { "translation": "src/locale/messages.ko.xlf", "subPath": "ko" },
@@ -59,11 +61,6 @@
                 "output": "assets"
               },
               {
-                "glob": "dashboard-runtime-state.js",
-                "input": "../js",
-                "output": "assets"
-              },
-              {
                 "glob": "fsb-knowledge-data.js",
                 "input": "../js",
                 "output": "assets"
@@ -72,15 +69,11 @@
                 "glob": "knowledge-graph.js",
                 "input": "../js",
                 "output": "assets"
-              },
-              {
-                "glob": "phantom-stream-viewer.js",
-                "input": "../js",
-                "output": "assets"
               }
             ],
             "styles": [
               "src/styles/icons/icons.generated.css",
+              "src/styles/fsb-wordmark.css",
               "src/styles.scss",
               "src/styles/depth.scss"
             ],
@@ -102,6 +95,7 @@
           },
           "configurations": {
             "production": {
+              "statsJson": true,
               "budgets": [
                 {
                   "type": "initial",
@@ -162,6 +156,7 @@
             ],
             "styles": [
               "src/styles/icons/icons.generated.css",
+              "src/styles/fsb-wordmark.css",
               "src/styles.scss",
               "src/styles/depth.scss"
             ]

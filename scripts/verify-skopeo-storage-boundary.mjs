@@ -314,33 +314,6 @@ function scanLocalStorage(path, source, errors) {
   }
 }
 
-function extractCaptchaAction(source) {
-  const start = source.search(/\bsolveCaptcha\s*:\s*async\b/);
-  if (start < 0) return null;
-  const nextAction = source.slice(start + 1).search(/\n\s{2}[A-Za-z_$][\w$]*\s*:\s*(?:async\s*)?\(/);
-  return nextAction < 0 ? source.slice(start) : source.slice(start, start + 1 + nextAction);
-}
-
-function scanCaptchaBoundary(path, source, errors) {
-  const action = extractCaptchaAction(source);
-  if (!action) {
-    errors.push(`${path}:1: solveCaptcha action could not be resolved; failing closed`);
-    return;
-  }
-  for (const forbidden of ['captchaApiKey', 'apiKey', 'pageUrl']) {
-    const match = new RegExp(`\\b${forbidden}\\b`).exec(maskComments(action));
-    if (match) {
-      const absoluteOffset = source.indexOf(action) + match.index;
-      errors.push(diagnostic(
-        path,
-        source,
-        absoluteOffset,
-        `solveCaptcha content path must not read or send ${forbidden}`
-      ));
-    }
-  }
-}
-
 function scanInjectedSecrets(path, source, errors) {
   const masked = maskComments(source);
   const secretSetting = /\bcaptchaApiKey\b/g;
@@ -938,7 +911,9 @@ export function verifyStorageBoundary(options = {}) {
   }
 
   const actionsSource = readWithOverrides(root, 'extension/content/actions.js', sourceOverrides);
-  if (actionsSource !== null) scanCaptchaBoundary('extension/content/actions.js', actionsSource, errors);
+  if (actionsSource && /\bsolveCaptcha\s*:/.test(maskComments(actionsSource))) {
+    errors.push('extension/content/actions.js:1: retired CAPTCHA action must not be exposed');
+  }
   requireBackgroundBoundary(backgroundSource, errors);
   requireGraphBoundary(
     backgroundSource,

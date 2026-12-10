@@ -21,7 +21,7 @@
     "message": "FSB"
   },
   "ext_description": {
-    "message": "FSB is a universal AI-powered browser automation assistant."
+    "message": "FSB gives your AI agent tools to work in the browser you’re already signed into."
   },
   "shell_fast_task": {
     "message": "Fast task launch"
@@ -125,12 +125,6 @@
   "shell_install_copied": {
     "message": "Native helper install command copied"
   },
-  "shell_site_map_ready": {
-    "message": "Site map ready. Retry your task? "
-  },
-  "shell_retry_sitemap": {
-    "message": "Retry with Site Map"
-  },
   "shell_locked_ext": {
     "message": "Extension is locked. Please unlock it first by opening the popup."
   },
@@ -139,12 +133,6 @@
   },
   "shell_session_ended": {
     "message": "Session ended unexpectedly. Ready for your next task."
-  },
-  "shell_no_map": {
-    "message": "This site does not have a map yet. Reconnaissance can help FSB learn the site structure for better performance."
-  },
-  "shell_run_recon": {
-    "message": "Run Reconnaissance"
   },
   "shell_stuck": {
     "message": "The automation got stuck repeating the same actions. Here are some tips:"
@@ -424,17 +412,8 @@
   "panel_8ad747d05c": {
     "message": "API Configuration"
   },
-  "panel_8d261a372f": {
-    "message": "Sync"
-  },
   "panel_703390318b": {
     "message": "Beta"
-  },
-  "panel_be146b37a0": {
-    "message": "Passwords"
-  },
-  "panel_632e1c5839": {
-    "message": "Payments"
   },
   "panel_22d4f6088b": {
     "message": "Advanced Settings"
@@ -568,21 +547,6 @@
   "panel_14e36783b5": {
     "message": "Requires an OpenAI API key. When disabled, uses browser's built-in speech recognition."
   },
-  "panel_e1461bf33a": {
-    "message": "CAPTCHA Solver"
-  },
-  "panel_2909841c62": {
-    "message": "Enable CAPTCHA Solving"
-  },
-  "panel_1955b2ec44": {
-    "message": "Use 2Captcha service to solve reCAPTCHA v2, hCaptcha, and Cloudflare Turnstile challenges"
-  },
-  "panel_5ac544cb2f": {
-    "message": "2Captcha API Key"
-  },
-  "panel_a003f76423": {
-    "message": "Sign up at"
-  },
   "panel_b6ff7ee96e": {
     "message": "Agent CLI"
   },
@@ -658,9 +622,6 @@
   "panel_eb1a70e392": {
     "message": "Discard"
   },
-  "panel_49e49bb440": {
-    "message": "Generate"
-  },
   "panel_0e91610117": {
     "message": "Refresh"
   },
@@ -684,12 +645,6 @@
   },
   "panel_0286249762": {
     "message": "Auto"
-  },
-  "panel_1a3a4b99db": {
-    "message": "Users haven't reported a single instance of FSB being detected as a bot and interrupting their workflow. That said, not every day is sunshine. This is here for when one isn't."
-  },
-  "panel_1a187ac034": {
-    "message": ", add balance, then copy your API key from the dashboard. Solves reCAPTCHA v2, hCaptcha, and Turnstile."
   },
   "panel_92f1115a37": {
     "message": "FSB uses this CLI's existing local sign-in. Test Connection sends one small no-tools validation request."
@@ -847,12 +802,6 @@
   "panel_55b7c33a00": {
     "message": "Focus on visible elements for faster, more relevant results"
   },
-  "panel_56cb122532": {
-    "message": "AI Site Map Refinement"
-  },
-  "panel_bbabb56b4f": {
-    "message": "Automatically refine site maps with AI for navigation strategies and workflow detection"
-  },
   "panel_6a63ec792f": {
     "message": "Visual Feedback"
   },
@@ -922,24 +871,6 @@
   "panel_9ec9376910": {
     "message": "Read full policy →"
   },
-  "panel_04dfac3671": {
-    "message": "Disconnected"
-  },
-  "panel_acf2db1614": {
-    "message": "Server Sync"
-  },
-  "panel_609bbbdf07": {
-    "message": "Hash Key"
-  },
-  "panel_534803768c": {
-    "message": "Pair Dashboard"
-  },
-  "panel_9a177de63c": {
-    "message": "Scan to Pair"
-  },
-  "panel_43e3ece73f": {
-    "message": "remaining"
-  },
   "panel_c9b3c38247": {
     "message": "Total"
   },
@@ -961,12 +892,6 @@
   "panel_ddceb7adfd": {
     "message": "Clear All"
   },
-  "panel_6cc8519b91": {
-    "message": "Go"
-  },
-  "panel_d3f7409ad7": {
-    "message": "Stop All"
-  },
   "panel_f00611c47f": {
     "message": "Automatically recommended for your system. Range 1 to 64. Lower = predictable resource use; higher = more parallel agents. Lowering this value while active agents are running does not evict them; new claims past the new cap are rejected (grandfather behavior)."
   },
@@ -980,40 +905,10 @@
     "message": "Default 30. Range 1 to 365 days. This automatically deletes expired MCP replay sessions only; Autopilot history is never pruned by this setting."
   },
   "panel_77f6039567": {
-    "message": "Show the microphone in the side panel and allow browser speech recognition or OpenAI Whisper. Default on."
+    "message": "Show the microphone in the side panel and allow browser speech recognition or OpenAI Whisper. Default off."
   },
   "panel_509f0b9d50": {
     "message": "Turning voice input off stops FSB from using your microphone, but does not revoke Chrome's saved permission."
-  },
-  "panel_76e917ee87": {
-    "message": "Pair this extension with the FSB dashboard for remote control and result storage"
-  },
-  "panel_c11de3bb2e": {
-    "message": "Connect to FSB server for result storage and dashboard access"
-  },
-  "panel_097b5fa7f6": {
-    "message": "Generate a key, then pair the dashboard to link this browser to the FSB server."
-  },
-  "panel_75d0625c55": {
-    "message": "Background agents have left the building"
-  },
-  "panel_d17d0cfd98": {
-    "message": "FSB stays focused on precise single-attempt browser execution. Scheduled and recurring task work is better served by tools built for it:"
-  },
-  "panel_5a694f4532": {
-    "message": "for an open-source agent loop, and"
-  },
-  "panel_6e34781c2f": {
-    "message": "for managed long-running automations. Pick whichever fits the way you work."
-  },
-  "panel_e76c360683": {
-    "message": "Try OpenClaw"
-  },
-  "panel_1a58d9154d": {
-    "message": "Try Claude Routines"
-  },
-  "panel_582ba53e9e": {
-    "message": "Retired in v0.9.45rc1 · April 2026"
   },
   "panel_9f83a0b7bf": {
     "message": "Long-term memory learned from past automation sessions"
@@ -1039,41 +934,8 @@
   "panel_96452046b5": {
     "message": "No memories stored yet. Memories are automatically extracted from completed automation sessions."
   },
-  "panel_ba7fab765c": {
-    "message": "Reconnaissance"
-  },
-  "panel_cf0e1ec867": {
-    "message": "Crawl a website to map its interactive structure, navigation, and selectors"
-  },
-  "panel_ad2f160b7b": {
-    "message": "Max Depth"
-  },
-  "panel_53e4d8efcc": {
-    "message": "Max Pages"
-  },
-  "panel_8ccc2c0e78": {
-    "message": "Research Results"
-  },
-  "panel_452d842e33": {
-    "message": "View and download site reconnaissance data, or save as site map memories"
-  },
-  "panel_df63a2da5f": {
-    "message": "No research results yet. Use Reconnaissance above to crawl a website."
-  },
-  "panel_30c19209ac": {
-    "message": "Consolidated Memory"
-  },
-  "panel_ba41142e62": {
-    "message": "Site Maps"
-  },
   "panel_bb501d7877": {
     "message": "Community"
-  },
-  "panel_d4b1ea5708": {
-    "message": "Overview"
-  },
-  "panel_e72d5d8d0b": {
-    "message": "Expanded"
   },
   "panel_73cde2ba51": {
     "message": "E-Commerce & Shopping"
@@ -1152,9 +1014,6 @@
   },
   "panel_edeead3f19": {
     "message": "Session History"
-  },
-  "panel_fba294fa8b": {
-    "message": "View and export logs from past automation sessions"
   },
   "panel_7a28e26099": {
     "message": "Clear All Sessions"
@@ -1555,8 +1414,8 @@
   "panel_d2286811e6": {
     "message": "Connect MCP clients like Claude Code and Cursor, then verify with the doctor command"
   },
-  "panel_f3cb441c27": {
-    "message": "Read how FSB handles data, storage, and optional server sync"
+  "panel_71b36c0b35": {
+    "message": "Read how FSB handles data and storage"
   },
   "panel_476481e410": {
     "message": "Report bugs, request features, and track development progress"
@@ -1636,20 +1495,8 @@
   "panel_22965568d2": {
     "message": "Connected"
   },
-  "panel_ee172faa9c": {
-    "message": "Invalid key"
-  },
   "panel_031a8f0f65": {
     "message": "Failed"
-  },
-  "panel_424a2551d3": {
-    "message": "Expired"
-  },
-  "panel_c7730178f4": {
-    "message": "Generate new code"
-  },
-  "panel_ac116124f7": {
-    "message": "Could not generate pairing code. Try again."
   },
   "panel_d03fd96d28": {
     "message": "Choose a loaded model..."
@@ -1717,7 +1564,7 @@
     "message": "Across 17 categories"
   },
   "entry_feat_tools": {
-    "message": "Full MCP toolset"
+    "message": "71 MCP tools"
   },
   "entry_feat_tools_sub": {
     "message": "From your agent"
@@ -1744,7 +1591,7 @@
     "message": "Recommended"
   },
   "entry_agent_desc": {
-    "message": "Give Grok Bot, Muse, Dots, OpenClaw, Hermes or your coding agent a real browser over MCP. No API key, nothing to configure in the browser."
+    "message": "Connect Claude Code, Codex, Cursor, or another MCP client to the browser profile you already use."
   },
   "entry_in_browser": {
     "message": "In this browser"
@@ -1792,7 +1639,7 @@
     "message": "FSB writes itself into your agent's MCP config."
   },
   "entry_mcp_2b": {
-    "message": "Every FSB tool"
+    "message": "71 tools"
   },
   "entry_mcp_2c": {
     "message": ", zero manual JSON."
@@ -1822,13 +1669,13 @@
     "message": "Choose your AI provider"
   },
   "entry_dont_need": {
-    "message": "You don't actually need this."
+    "message": "Using an MCP agent?"
   },
   "entry_best_way": {
-    "message": "The best way to run FSB is through MCP. No key, no cost ceiling."
+    "message": "Direct browser tools use the model in your MCP client."
   },
   "entry_setup_mcp": {
-    "message": "Set up MCP instead"
+    "message": "Connect your agent"
   },
   "entry_once_key": {
     "message": "Once your key is set, FSB lists every available text model automatically."
@@ -1845,7 +1692,7 @@
     "message": "This step is optional."
   },
   "entry_shines": {
-    "message": "FSB shines brightest through MCP, so you can skip the key entirely."
+    "message": "Your MCP client supplies the model for direct browser calls."
   },
   "entry_skip_use_mcp": {
     "message": "Skip and use MCP"
@@ -1914,7 +1761,7 @@
     "message": "Tools"
   },
   "entry_sum_68": {
-    "message": "Full toolset"
+    "message": "71 available"
   },
   "entry_sum_access": {
     "message": "Access"
@@ -2168,25 +2015,6 @@
   "entry_inspector": {
     "message": "FSB Inspector Mode (Ctrl+Shift+E to exit)"
   },
-  "entry_crawling": {
-    "message": "Crawling $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "entry_pages": {
-    "message": "$COLLECTED$ / $MAX$ pages",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
   "entry_toast_ready": {
     "message": "FSB is ready. Opening the side panel"
   },
@@ -2423,30 +2251,6 @@
   },
   "copy_47220517c7": {
     "message": "FSB’s local helper is not installed. Run: npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_d0b5d103f7": {
-    "message": "Starting reconnaissance on $DOMAIN$...",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_7654da628e": {
-    "message": "Reconnaissance failed to start: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_ca79bcd4d7": {
-    "message": "Reconnaissance complete! Site map saved for $DOMAIN$.",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0f654a723b": {
     "message": "The automation completed but no summary was provided. Please try again if the task wasn't completed as expected."
@@ -2938,9 +2742,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "Enter your PIN"
-  },
   "copy_d8689df745": {
     "message": "Error locking vault: $ERROR$",
     "placeholders": {
@@ -3063,169 +2864,8 @@
       }
     }
   },
-  "copy_4f15f65f6e": {
-    "message": "Please enter a URL to explore"
-  },
   "copy_fb05645171": {
     "message": "Invalid URL format"
-  },
-  "copy_a6215dba6d": {
-    "message": "Failed to start explorer: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_284429f90b": {
-    "message": "All crawlers stopped"
-  },
-  "copy_aee9e10eae": {
-    "message": "Crawl failed for $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d604ffed30": {
-    "message": "Research data not found"
-  },
-  "copy_600bbdc0cf": {
-    "message": "Failed to load research details"
-  },
-  "copy_b784ed64e1": {
-    "message": "Research JSON downloaded"
-  },
-  "copy_4a64e6ca83": {
-    "message": "Failed to download research"
-  },
-  "copy_1a2e7f1116": {
-    "message": "Are you sure you want to delete this research result?"
-  },
-  "copy_ec95ccc29e": {
-    "message": "Failed to delete research"
-  },
-  "copy_dc94971b24": {
-    "message": "Failed to convert research to site map"
-  },
-  "copy_382f902a79": {
-    "message": "Failed to save memory"
-  },
-  "copy_2049875d89": {
-    "message": "Saved to memory"
-  },
-  "copy_d504fbf25e": {
-    "message": "Refining site map with AI..."
-  },
-  "copy_a249e56325": {
-    "message": "Site map saved and refined for $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_237923127b": {
-    "message": "Site map saved for $DOMAIN$ (refinement returned no data)",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_35d9e0c46c": {
-    "message": "Site map saved (AI refinement failed: $ERROR$)",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c8c83ca919": {
-    "message": "Site map saved to memory for $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c32ea6d22f": {
-    "message": "Failed to save to memory: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_963ba004ea": {
-    "message": "Are you sure you want to delete ALL research results? This cannot be undone."
-  },
-  "copy_1044224528": {
-    "message": "All research results cleared"
-  },
-  "copy_84e9814ece": {
-    "message": "Failed to clear research results"
-  },
-  "copy_491c2ddc8e": {
-    "message": "Please enter a server URL first"
-  },
-  "copy_9526d57756": {
-    "message": "Hash key generated and saved"
-  },
-  "copy_fdc08c5f7b": {
-    "message": "Failed to generate hash key"
-  },
-  "copy_52b3b70484": {
-    "message": "Cannot connect to server: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_cbdbc53db1": {
-    "message": "No hash key to copy"
-  },
-  "copy_f0b64c63d8": {
-    "message": "Hash key copied"
-  },
-  "copy_0cf23c4489": {
-    "message": "Failed to copy"
-  },
-  "copy_8cab3b4552": {
-    "message": "Please enter server URL and hash key"
-  },
-  "copy_271b7b0f3b": {
-    "message": "Server connection successful"
-  },
-  "copy_3e8bcabc0b": {
-    "message": "Hash key is invalid"
-  },
-  "copy_09f7c3ac2a": {
-    "message": "Cannot connect to server"
-  },
-  "copy_0ea446a05f": {
-    "message": "Server did not return a hash key"
-  },
-  "copy_e5697f10b5": {
-    "message": "Malformed pairing response"
-  },
-  "copy_30fa7c27e5": {
-    "message": "Could not generate pairing code: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_acce51c1d3": {
-    "message": "Could not register hash key: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_cb4c956be2": {
     "message": "Delete this memory?"
@@ -3235,32 +2875,6 @@
   },
   "copy_3d391897c3": {
     "message": "Memory not found"
-  },
-  "copy_1c461596d3": {
-    "message": "Graph engine not available"
-  },
-  "copy_d85c704af2": {
-    "message": "No site pattern data in this memory"
-  },
-  "copy_a658647978": {
-    "message": "No pages found in site map"
-  },
-  "copy_4b23a9fe70": {
-    "message": "AI refiner not available"
-  },
-  "copy_920d3a68d9": {
-    "message": "Memory not found or not a site map"
-  },
-  "copy_99a619a944": {
-    "message": "Site map refined successfully"
-  },
-  "copy_a266f3a3ce": {
-    "message": "AI refinement failed: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b0bdbabab": {
     "message": "Delete ALL memories? This cannot be undone."
@@ -3275,9 +2889,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_21ce69d58b": {
-    "message": "Remote control active"
   },
   "copy_23a711ebd2": {
     "message": "No models match search"
@@ -3357,9 +2968,6 @@
   "copy_8001f1687a": {
     "message": "Enter your custom API key"
   },
-  "copy_ec8571e74c": {
-    "message": "Enter your 2Captcha API key"
-  },
   "copy_9a679edbd3": {
     "message": "Decrease max iterations"
   },
@@ -3402,20 +3010,11 @@
   "copy_f38984cf15": {
     "message": "Anonymous usage data is being sent. Click to stop."
   },
-  "copy_81649d0543": {
-    "message": "Your server hash key"
-  },
-  "copy_e4cdf160f5": {
-    "message": "Copy hash key"
-  },
   "copy_8c16fe2070": {
     "message": "When enabled, new memories are automatically analyzed by AI for deeper insights"
   },
   "copy_0a221bc876": {
     "message": "Export memories as JSON"
-  },
-  "copy_70e6248096": {
-    "message": "Import memories from JSON"
   },
   "copy_1152ae520b": {
     "message": "Default consent mode for new sites"
@@ -3614,9 +3213,6 @@
   "entry_text_content": {
     "message": "Text Content"
   },
-  "entry_crawl_title": {
-    "message": "FSB Crawling"
-  },
   "panel_b2693770d3": {
     "message": "Connection Test"
   },
@@ -3725,37 +3321,6 @@
   "panel_dfa4ae555e": {
     "message": "Targeting"
   },
-  "panel_14b981a43b": {
-    "message": "Selector:"
-  },
-  "panel_9216cbad79": {
-    "message": "Element Found: Yes"
-  },
-  "panel_2dbfbc21aa": {
-    "message": "Element Found: No"
-  },
-  "panel_fe3d6f1947": {
-    "message": "Coordinates: ($X$, $Y$)",
-    "placeholders": {
-      "x": {
-        "content": "$1"
-      },
-      "y": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_4e5b548d6d": {
-    "message": "Element"
-  },
-  "panel_848bf594dd": {
-    "message": "Text: \"$TEXT$\"",
-    "placeholders": {
-      "text": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_e68b36b17c": {
     "message": "Parameters"
   },
@@ -3819,123 +3384,14 @@
   "panel_cae7d57bc0": {
     "message": "Stop"
   },
-  "panel_ada26b6a54": {
-    "message": "Starting crawl..."
-  },
-  "panel_7eae8fd81d": {
-    "message": "$COLLECTED$ / $MAX$ pages",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_a854c3e6d9": {
-    "message": "Crawling $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b837e392c5": {
-    "message": "Crawl completed: $COUNT$ pages from $DOMAIN$",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      },
-      "domain": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_44761df9d9": {
-    "message": "$COUNT$ pages",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d1bf045bb5": {
-    "message": "View details"
-  },
-  "panel_6c0a28c891": {
-    "message": "Save as site map memory"
-  },
-  "panel_0f4baebaa0": {
-    "message": "Failed to load research results: $ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1c1944d338": {
-    "message": "$START$-$END$ of $TOTAL$",
-    "placeholders": {
-      "start": {
-        "content": "$1"
-      },
-      "end": {
-        "content": "$2"
-      },
-      "total": {
-        "content": "$3"
-      }
-    }
-  },
   "panel_9046da16ae": {
     "message": "Pages"
-  },
-  "panel_e1ff7a9061": {
-    "message": "Elements"
   },
   "panel_858451263b": {
     "message": "Forms"
   },
-  "panel_9024c197d8": {
-    "message": "Links"
-  },
-  "panel_a6d5df3737": {
-    "message": "Start URL:"
-  },
-  "panel_298d6c7549": {
-    "message": "Duration:"
-  },
-  "panel_184ab6989d": {
-    "message": "Depth:"
-  },
-  "panel_068fbd1599": {
-    "message": "Pages crawled ($COUNT$)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_59ba6ff1da": {
-    "message": "$COUNT$ elements",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d81ab3063e": {
-    "message": "Refined"
-  },
   "panel_0e35f6e974": {
     "message": "Basic"
-  },
-  "panel_6ab098444e": {
-    "message": "Refine sitemap"
-  },
-  "panel_1e7f34ee8f": {
-    "message": "Refine"
   },
   "panel_d9483244b6": {
     "message": "Toggle details"
@@ -3974,9 +3430,6 @@
   "panel_7bd31a025d": {
     "message": "Failures"
   },
-  "panel_304230dd7b": {
-    "message": "Site Map"
-  },
   "panel_f02a172a35": {
     "message": "Selector"
   },
@@ -3986,81 +3439,14 @@
   "panel_c910d474dc": {
     "message": "General"
   },
-  "panel_2502651aed": {
-    "message": "Cross-Site Pattern"
-  },
   "panel_22e2dbcfc1": {
     "message": "User Preference"
-  },
-  "panel_82ac23744f": {
-    "message": "...and $COUNT$ more",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b2fc7c1a37": {
-    "message": "($COUNT$ form)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_34a07bf033": {
-    "message": "($COUNT$ forms)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b358b78f08": {
-    "message": "($COUNT$ nav item)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_2d597de6ea": {
-    "message": "($COUNT$ nav items)",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1b786c0eff": {
-    "message": "Nav Sections"
-  },
-  "panel_df71c8b46d": {
-    "message": "Crawled"
-  },
-  "panel_2521c156e7": {
-    "message": "(refined)"
-  },
-  "panel_c555ac6ba2": {
-    "message": "Pages Discovered"
-  },
-  "panel_8083e76d16": {
-    "message": "Forms Found"
   },
   "panel_3db65f8c2a": {
     "message": "Navigation"
   },
   "panel_97100721e2": {
     "message": "Selector Info"
-  },
-  "panel_041f11ea06": {
-    "message": "Domains Analyzed"
-  },
-  "panel_92f41ed9cf": {
-    "message": "Common Form Types"
-  },
-  "panel_7ea2d98ace": {
-    "message": "Shared Selector Patterns"
   },
   "panel_53e6cf4452": {
     "message": "Validated At"
@@ -4088,21 +3474,6 @@
   },
   "panel_0a30a815d6": {
     "message": "Page"
-  },
-  "panel_96a5ba634b": {
-    "message": "Discovered"
-  },
-  "panel_2e0e960ab3": {
-    "message": "Form"
-  },
-  "panel_2e2d5c5649": {
-    "message": "Workflow"
-  },
-  "panel_3fee95da5a": {
-    "message": "Simple"
-  },
-  "panel_008dacb6d1": {
-    "message": "Full"
   },
   "entry_phase_analyzing": {
     "message": "Analyzing"
@@ -4501,9 +3872,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "on this page"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ is no longer available for Autopilot. Select and save another provider before starting a new task.",
     "placeholders": {
@@ -4754,6 +4122,1639 @@
       }
     }
   },
+  "panel_0f5320398c": {
+    "message": "Delete old vault"
+  },
+  "panel_ed17465290": {
+    "message": "Old vault deleted"
+  },
+  "panel_f44f4aefa8": {
+    "message": "Moving..."
+  },
+  "entry_vault_signing_typed": {
+    "message": "Signing in"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "typed by you · not sent to $CLIENT$",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "typed by you · not sent to your agent"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "Filled · not saved"
+  },
+  "entry_vault_cancelled": {
+    "message": "Cancelled · nothing filled"
+  },
+  "entry_vault_page_changed": {
+    "message": "Page changed · nothing filled"
+  },
+  "entry_vault_several": {
+    "message": "$COUNT$ logins match · $CLIENT$ will ask you",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "$COUNT$ logins match · your agent will ask you",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "Username"
+  },
+  "entry_vault_chip_password": {
+    "message": "Password"
+  },
+  "entry_vault_chip_code": {
+    "message": "Code"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "Sign in"
+  },
+  "entry_vault_sheet_user": {
+    "message": "Email or username"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "Hide password"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "Paused"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· click to keep typing"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "Partly covered by the page"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "Type it here instead"
+  },
+  "entry_vault_entering_code": {
+    "message": "Entering the code"
+  },
+  "entry_vault_one_time_code": {
+    "message": "one-time code"
+  },
+  "entry_vault_not_https": {
+    "message": "Not filled · page isn't https"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "Not filled · cards need https"
+  },
+  "entry_vault_filling_card": {
+    "message": "Filling card"
+  },
+  "entry_vault_card_filled": {
+    "message": "Card filled · review and pay"
+  },
+  "entry_vault_chip_number": {
+    "message": "Number"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "Expiry"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "CVC"
+  },
+  "entry_vault_chip_name": {
+    "message": "Name"
+  },
+  "copy_e86c3bc142": {
+    "message": "Which account?"
+  },
+  "copy_02451a3272": {
+    "message": "Sign in as $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "maya-reyes"
+      }
+    }
+  },
+  "copy_83644bf92d": {
+    "message": "Type it instead"
+  },
+  "copy_bfd402b2f6": {
+    "message": "Sign in"
+  },
+  "copy_2a347f1933": {
+    "message": "Email or username"
+  },
+  "copy_edfed2d184": {
+    "message": "Signed in on $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "copy_22b3467c1b": {
+    "message": "Not saved"
+  },
+  "copy_8a56b97150": {
+    "message": "Skipped the sign-in"
+  },
+  "copy_7e0ea9bb72": {
+    "message": "FSB carries on without it."
+  },
+  "copy_735479c991": {
+    "message": "Card filled on $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "shop.example.com"
+      }
+    }
+  },
+  "copy_adffcba678": {
+    "message": "$CARD$ · $LAST4$. Review and pay.",
+    "placeholders": {
+      "card": {
+        "content": "$1",
+        "example": "Everyday Visa"
+      },
+      "last4": {
+        "content": "$2",
+        "example": "4242"
+      }
+    }
+  },
+  "copy_007b25d9d1": {
+    "message": "You declined the card fill"
+  },
+  "copy_db8bc38f4b": {
+    "message": "The card fill timed out"
+  },
+  "copy_58723d2bab": {
+    "message": "Fill your card?"
+  },
+  "copy_a2d285b352": {
+    "message": "Decline"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "Fill card"
+  },
+  "copy_2a48c44dfa": {
+    "message": "Not filled on $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "portal.example"
+      }
+    }
+  },
+  "copy_6490e5d9ad": {
+    "message": "The page isn't https."
+  },
+  "copy_5decaf89b7": {
+    "message": "Page changed, nothing filled"
+  },
+  "copy_b41f042ed0": {
+    "message": "The tab moved to another site."
+  },
+  "copy_5cbafe67aa": {
+    "message": "Open Vault settings"
+  },
+  "copy_270e420dd3": {
+    "message": "this page"
+  },
+  "panel_5d55c415e3": {
+    "message": "Vault"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "Access"
+  },
+  "panel_07ce99bab0": {
+    "message": "Sign-in rules"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "Only on the sites saved in a login."
+  },
+  "panel_374082363f": {
+    "message": "Never from https to http."
+  },
+  "panel_059151ea45": {
+    "message": "Card fills"
+  },
+  "panel_33e5a068d8": {
+    "message": "https pages only."
+  },
+  "panel_e8cb2edbc4": {
+    "message": "What agents see"
+  },
+  "panel_107fa062ba": {
+    "message": "Over MCP and in autopilot"
+  },
+  "panel_ed87d52230": {
+    "message": "Never a password, code or card number."
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "Items"
+  },
+  "panel_543eb6e59b": {
+    "message": "Logins"
+  },
+  "panel_a52fcbbc33": {
+    "message": "Cards"
+  },
+  "panel_3304ef1777": {
+    "message": "Search titles, usernames and sites"
+  },
+  "panel_a424e33d90": {
+    "message": "Locked"
+  },
+  "panel_14493f5f54": {
+    "message": "locked"
+  },
+  "panel_ed4e942124": {
+    "message": "Anywhere on site"
+  },
+  "panel_b20197643c": {
+    "message": "Exact domain"
+  },
+  "panel_8b8c047cc1": {
+    "message": "$COUNT$ for this site",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "One-time code"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "Nothing to set up · the first save asks for a PIN"
+  },
+  "panel_32eeaf8b37": {
+    "message": "Your old FSB vault is waiting"
+  },
+  "panel_498e96639e": {
+    "message": "Too many tries · wait $SECONDS$ s",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB can't open the vault on this device."
+  },
+  "panel_94b768af74": {
+    "message": "Not set up"
+  },
+  "panel_531c7b28ab": {
+    "message": "Unlocked"
+  },
+  "panel_e159b06187": {
+    "message": "Paused"
+  },
+  "panel_ca18449697": {
+    "message": "Unavailable"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB restored the copy of your vault saved on $DATE$. Changes made after it were lost.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "Your PIN has 4 digits, which is easy to guess. Choose a longer one."
+  },
+  "panel_1d2aacfa5f": {
+    "message": "Your PIN came from your old FSB vault, which may have left copies on this device. Choose a new one."
+  },
+  "panel_cd53d565b0": {
+    "message": "Last backup: $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "No backup yet"
+  },
+  "panel_3bbc12a71a": {
+    "message": "Your old FSB vault could not be moved yet. Nothing was lost; try again."
+  },
+  "panel_ad97d73457": {
+    "message": "Your old FSB vault is damaged, so FSB can't read it."
+  },
+  "panel_8f75f321f9": {
+    "message": "Enter the passphrase of your old FSB vault"
+  },
+  "panel_77000c6cee": {
+    "message": "Move them"
+  },
+  "panel_313d6ef989": {
+    "message": "Hidden from agents"
+  },
+  "panel_a60a56c584": {
+    "message": "Hide password"
+  },
+  "panel_7205b68eb3": {
+    "message": "Show card number"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Add login"
+  },
+  "panel_f10daaf20d": {
+    "message": "Edit login"
+  },
+  "panel_769c53b24e": {
+    "message": "Add card"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Edit card"
+  },
+  "panel_adb2b9d886": {
+    "message": "Enter a website, such as example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Enter a password"
+  },
+  "panel_c1ac3029f1": {
+    "message": "That one-time code key is not valid"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Enter the card number, expiry and cardholder name"
+  },
+  "panel_f39a3cebfb": {
+    "message": "The security code must be 3 or 4 digits"
+  },
+  "panel_080a86a52e": {
+    "message": "Saved number ends in $LAST4$. Leave blank to keep it.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "Leave blank to keep the saved code"
+  },
+  "panel_d8282aa98e": {
+    "message": "Choose a PIN"
+  },
+  "panel_77374b2eb7": {
+    "message": "Change PIN"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Enter your PIN to show it"
+  },
+  "panel_61182a643d": {
+    "message": "Current PIN"
+  },
+  "panel_6d8849e882": {
+    "message": "New PIN"
+  },
+  "panel_c8c4425356": {
+    "message": "Create vault"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Show"
+  },
+  "panel_f743ac476d": {
+    "message": "Enter all $COUNT$ digits",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Vault created"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN changed"
+  },
+  "panel_50cabe301d": {
+    "message": "Reset your vault?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB can't recover a forgotten PIN. Resetting deletes every login, card and one-time code in this vault. If you exported a .kdbx file, you can import it afterwards."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Delete everything and reset"
+  },
+  "panel_15a93d44a5": {
+    "message": "Vault reset"
+  },
+  "panel_9fd7de7619": {
+    "message": "Delete vault"
+  },
+  "panel_fb68f37005": {
+    "message": "Vault deleted"
+  },
+  "panel_dde7984006": {
+    "message": "This item changed since you opened it. Open it again."
+  },
+  "panel_1084c1b61e": {
+    "message": "That item is no longer in your vault."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB could not save that. Nothing changed."
+  },
+  "panel_c00deb9a12": {
+    "message": "Something went wrong. Nothing changed."
+  },
+  "panel_fcf22d31ea": {
+    "message": "Logins, one-time codes and cards FSB can fill for you. Encrypted on this device, in the KeePass format."
+  },
+  "panel_67904face6": {
+    "message": "Auto-Login is on. FSB signs in with the logins you save."
+  },
+  "panel_163648dbb2": {
+    "message": "Saved cards are on. FSB asks you before each fill."
+  },
+  "panel_1d490739ac": {
+    "message": "FSB vault"
+  },
+  "panel_5ad3dbd124": {
+    "message": "Got it"
+  },
+  "panel_9c7eb27959": {
+    "message": "Forgot PIN?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB asks for your PIN again after you close the browser, update FSB, or press Lock."
+  },
+  "panel_f0f335620f": {
+    "message": "Save a backup now"
+  },
+  "panel_652f756737": {
+    "message": "FSB can't recover a forgotten PIN. Export your vault to a .kdbx file and keep it somewhere safe."
+  },
+  "panel_db44b8db4f": {
+    "message": "Lock"
+  },
+  "panel_583a21df96": {
+    "message": "Lock when not used"
+  },
+  "panel_6300ef800b": {
+    "message": "Never"
+  },
+  "panel_2584b3eb33": {
+    "message": "After 5 minutes"
+  },
+  "panel_a93357ee35": {
+    "message": "After 15 minutes"
+  },
+  "panel_57cc7b5eba": {
+    "message": "After 1 hour"
+  },
+  "panel_114660e41e": {
+    "message": "After 4 hours"
+  },
+  "panel_fb51785b98": {
+    "message": "Reset the vault"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Bring over your old FSB vault"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Use the PIN from your old FSB vault"
+  },
+  "panel_5162da150a": {
+    "message": "How FSB uses it"
+  },
+  "panel_6341c63d34": {
+    "message": "From each login's website"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB asks you first"
+  },
+  "panel_8c80cec19a": {
+    "message": "On the page or in the side panel, naming the card and the shop."
+  },
+  "panel_b7f21c81e8": {
+    "message": "Titles, usernames, sites; card brand, last four, name and expiry."
+  },
+  "panel_c02f91d9d2": {
+    "message": "No saved cards yet. Add one here so FSB can offer it at checkout."
+  },
+  "panel_61ddfc9809": {
+    "message": "Nothing matches your search"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Title (optional)"
+  },
+  "panel_f6bb20e950": {
+    "message": "Leave blank to keep the saved password"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "One-time code key (optional)"
+  },
+  "panel_a0843de8df": {
+    "message": "The setup key or otpauth:// link a site shows when you turn on two-factor sign-in."
+  },
+  "panel_f93af325a4": {
+    "message": "Leave blank to keep the saved key"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Remove the saved one-time code key"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Security code (optional)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "Your PIN locks this vault. FSB asks for it once each time you open the browser."
+  },
+  "panel_6956733824": {
+    "message": "8 digits"
+  },
+  "panel_99948a9441": {
+    "message": "FSB can't recover a forgotten PIN. Keep an export if you need a backup."
+  },
+  "panel_c32b7aeab4": {
+    "message": "Moved logins: $LOGINS$, cards: $CARDS$. The old vault is erased.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Items moved: $MOVED$. Items that could not be read stay in the old vault: $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "Wrong PIN · tries left: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Wrong passphrase · tries left: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "Delete your vault? Entries that will be deleted from this browser: $COUNT$. Export a .kdbx file first if you want to keep them.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Open"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Opening the database..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "Importing..."
+  },
+  "panel_639e45361b": {
+    "message": "Exporting..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Logins: $LOGINS$. Cards: $CARDS$. One-time codes: $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Other entries, such as notes: $COUNT$. FSB keeps them and never fills them.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Already in your vault: $COUNT$. FSB keeps the newer copy of each, and the older one in its history.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Without a website: $COUNT$. FSB fills them once you add one.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "Hidden from browser extensions in KeePassXC: $COUNT$. FSB never lists or fills them.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "In the Recycle Bin: $COUNT$. FSB keeps them and never lists or fills them.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "In the Recycle Bin: $COUNT$. FSB leaves them out.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Import done. Added: $ADDED$. Updated: $UPDATED$. Unchanged: $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "Not in a group"
+  },
+  "panel_212a830809": {
+    "message": "Unnamed group"
+  },
+  "panel_e0423c2c36": {
+    "message": "Groups saved"
+  },
+  "panel_262ba1b152": {
+    "message": "Wrong password or key file. Databases that need a YubiKey can't be opened in FSB."
+  },
+  "panel_0dcdfc9785": {
+    "message": "That key file can't be read."
+  },
+  "panel_ddd928f0a2": {
+    "message": "This file is not a KeePass database."
+  },
+  "panel_60ed64189b": {
+    "message": "This database uses Twofish encryption, which FSB can't open. In KeePassXC, switch it to AES-256 or ChaCha20, save, and try again."
+  },
+  "panel_17cfc1ea55": {
+    "message": "This database uses settings FSB can't read. In KeePassXC, save it with the default encryption settings, then try again."
+  },
+  "panel_0deb7964a5": {
+    "message": "This database's key settings need more memory or time than FSB allows. In KeePassXC, lower them under Database Settings, then try again."
+  },
+  "panel_f41bd3e7ef": {
+    "message": "This database asks for more threads (Parallelism) than FSB allows. In KeePassXC, set Parallelism to $MAX$ or fewer under Database Settings, then try again.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "This file is too large. FSB imports files up to $SIZE$ MB.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "This database is damaged, so FSB can't read it."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB could not open the database on this page. Reload the page and try again."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Save the password first, then tick the box."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Use at least $COUNT$ characters",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "The passwords do not match"
+  },
+  "panel_2c42fa1a82": {
+    "message": "Add one here, or import a .kdbx file from KeePassXC or another KeePass app."
+  },
+  "panel_f6cf7fe95c": {
+    "message": "Import .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "Export .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Groups agents can use"
+  },
+  "panel_a6bd365457": {
+    "message": "Import a KeePass database"
+  },
+  "panel_0b10185960": {
+    "message": "Database password"
+  },
+  "panel_f88e601f3c": {
+    "message": "Key file (optional)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Choose key file"
+  },
+  "panel_6f640f899b": {
+    "message": "Remove key file"
+  },
+  "panel_8f70f8188e": {
+    "message": "Only if you use one with this database."
+  },
+  "panel_fbac192d47": {
+    "message": "Agents can see the title, site and username of every login you import."
+  },
+  "panel_4f5f70029d": {
+    "message": "Agents list and fill only the logins and cards in the groups you tick. You can change this later on this page."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Export your vault"
+  },
+  "panel_c2612c33ff": {
+    "message": "Creates a .kdbx file that KeePassXC and other KeePass apps can open. Anyone with the file and its password can read every login and card in it."
+  },
+  "panel_4f6674bf9a": {
+    "message": "File password"
+  },
+  "panel_cd561b966b": {
+    "message": "Use a generated password"
+  },
+  "panel_5700d8c4d3": {
+    "message": "Suggest another"
+  },
+  "panel_a4350baaf0": {
+    "message": "Write it down or keep it in another password manager. FSB does not keep it and cannot show it again."
+  },
+  "panel_7db7db26d9": {
+    "message": "I have saved this password"
+  },
+  "panel_cb144cccd7": {
+    "message": "Use my own password"
+  },
+  "panel_5ac265f396": {
+    "message": "Confirm password"
+  },
+  "panel_695e82aa1e": {
+    "message": "At least 14 characters. Don't reuse your PIN."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Also create a key file (.keyx)"
+  },
+  "panel_6c83280668": {
+    "message": "Keep it apart from the .kdbx file. Both are needed to open it."
+  },
+  "panel_230b4ed469": {
+    "message": "Deleted items are not marked as deleted in the file. Merging it into a KeePassXC database adds and updates entries; it never removes any."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Enter your PIN to export"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Save the key file (.keyx)"
+  },
+  "panel_5882d522d2": {
+    "message": "Logins in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its PIN to move them into the new vault. The PIN stays the same.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Logins in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its passphrase to move them into the new vault, then choose a PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Logins in your old FSB vault: $LOGINS$. Move them into the new vault, then choose a PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Logins still in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its PIN to add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Logins still in your old FSB vault: $LOGINS$. Cards: $CARDS$. Enter its passphrase to add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Logins still in your old FSB vault: $LOGINS$. Add them to this vault.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "Delete the old FSB vault? Logins that will be lost: $LOGINS$. Cards: $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Type it exactly as shown, dashes included."
+  },
+  "panel_54b8ed6cae": {
+    "message": "The .kdbx file can't be opened without its key file. Save the key file first, or close again to leave without it."
+  },
+  "panel_716c088ff5": {
+    "message": "This vault is too large for FSB to export in one file."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB can't keep this many groups turned off. Turn fewer off, then try again."
+  },
+  "panel_9223180779": {
+    "message": "This file holds more entries or groups than FSB can import."
+  },
+  "panel_f28662ac89": {
+    "message": "Importing turns on Auto-Login and Saved Payment Methods."
+  },
+  "panel_be22a6ce07": {
+    "message": "Importing turns on Auto-Login."
+  },
+  "panel_726abc1d2a": {
+    "message": "Importing turns on Saved Payment Methods."
+  },
+  "panel_93bcfc41b1": {
+    "message": "Not in a group, here or in your vault"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Entries: $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "Saved to your downloads: look for $FILE$. Entries in it: $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Unlock your FSB vault"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "It stays unlocked until you close the browser."
+  },
+  "entry_vault_unavailable": {
+    "message": "Can't open your FSB vault"
+  },
+  "copy_9fee619d39": {
+    "message": "Save to FSB vault"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Not saved · your FSB vault is locked"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Unlock your FSB vault instead"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "Save this login?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Choose a 6-digit PIN for your FSB vault. FSB asks for it once each time you open the browser."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Not now"
+  },
+  "entry_vault_checking_vault": {
+    "message": "Checking your FSB vault"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Filled from your FSB vault"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Filled · saved to your FSB vault"
+  },
+  "entry_vault_locked_vault": {
+    "message": "Your FSB vault is locked"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "unlock it in FSB"
+  },
+  "copy_eb1f34734a": {
+    "message": "Signed in from your vault"
+  },
+  "copy_f9e5257885": {
+    "message": "Saved to your vault"
+  },
+  "copy_612116595f": {
+    "message": "Nothing was read from your vault."
+  },
+  "copy_83e84fdf99": {
+    "message": "Your vault is locked"
+  },
+  "copy_c03af41478": {
+    "message": "Unlock it to sign in or fill cards."
+  },
+  "copy_291df759f3": {
+    "message": "Saved cards are off"
+  },
+  "copy_1f661ced6b": {
+    "message": "Turn on Enable Saved Payment Methods on the Vault page."
+  },
+  "copy_431e2053cd": {
+    "message": "Enter your vault PIN to fill it"
+  },
+  "copy_bb98df2b5a": {
+    "message": "Enter your vault PIN to see your saved cards"
+  },
+  "copy_09d93fb9fa": {
+    "message": "Bring over your old logins?"
+  },
+  "copy_c176a62719": {
+    "message": "Your old FSB vault may still hold logins for this site. Enter your vault PIN to move them into this vault."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Choose a card"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "No cards are saved in your FSB vault."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Enter your FSB vault PIN to fill it"
+  },
+  "entry_vault_declined": {
+    "message": "Declined · nothing filled"
+  },
+  "entry_vault_payments_off": {
+    "message": "Not filled · saved cards are off"
+  },
+  "entry_vault_no_cards": {
+    "message": "Not filled · no cards saved"
+  },
+  "copy_ace7956e0e": {
+    "message": "Session playback"
+  },
+  "copy_c7ab272787": {
+    "message": "Load page images"
+  },
+  "copy_2fa3c9cc3b": {
+    "message": "Show FSB overlays"
+  },
+  "copy_8b1e5d9990": {
+    "message": "Follow the agent"
+  },
+  "copy_0f0309db88": {
+    "message": "Loading recording…"
+  },
+  "copy_11b39c9377": {
+    "message": "Agent"
+  },
+  "copy_730c9f9f65": {
+    "message": "Previous action"
+  },
+  "copy_436e61016e": {
+    "message": "Play"
+  },
+  "copy_858e4ba7a2": {
+    "message": "Pause"
+  },
+  "copy_365987d015": {
+    "message": "Next action"
+  },
+  "copy_67ae3405bc": {
+    "message": "Seek"
+  },
+  "copy_afec2b2211": {
+    "message": "Playback speed"
+  },
+  "copy_7e5def23e4": {
+    "message": "Playback is look-only: nothing here can click, type or submit on any site."
+  },
+  "copy_3e6af86b93": {
+    "message": "No recording was found for this session."
+  },
+  "copy_3e0a806bfa": {
+    "message": "Could not load this recording."
+  },
+  "copy_674fe2acd0": {
+    "message": "Full screen"
+  },
+  "copy_897e0cf78b": {
+    "message": "Exit full screen"
+  },
+  "copy_4499eaf30e": {
+    "message": "Other sessions"
+  },
+  "copy_3d907479fa": {
+    "message": "No other sessions have a recording yet."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Show more"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Recording"
+  },
+  "copy_59700a1c28": {
+    "message": "Expires $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Expires soon"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Autopilot"
+  },
+  "copy_00b3e86690": {
+    "message": "This session is still recording. Playback shows it up to now."
+  },
+  "copy_f5a13d552c": {
+    "message": "This recording was cut short because it reached its size limit."
+  },
+  "copy_e7869cc29f": {
+    "message": "This tab opens later in the session."
+  },
+  "copy_c867f88b72": {
+    "message": "Tab $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "Nothing was recorded here: $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "a browser page FSB cannot record"
+  },
+  "copy_89a5dfdec6": {
+    "message": "this is not a web page"
+  },
+  "copy_d2d36106ed": {
+    "message": "the page blocked recording"
+  },
+  "copy_3cb5448220": {
+    "message": "the page was too large to record"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "the recording reached its size limit"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "the recorder fell behind"
+  },
+  "copy_cd9603f2cf": {
+    "message": "recording paused"
+  },
+  "shell_watch_session": {
+    "message": "Watch session"
+  },
+  "shell_run_session_again": {
+    "message": "Run this session again"
+  },
+  "panel_e1cebde35d": {
+    "message": "Record pages for video playback"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "Records the pages an MCP agent or Autopilot acts on, on this device only, so you can watch a session later without running it again. Passwords and fields that look like secrets are masked. A recording is deleted with its session."
+  },
+  "panel_36fc19ad69": {
+    "message": "Anonymous usage data is NOT being sent. Click to re-enable."
+  },
+  "panel_01003693b8": {
+    "message": "Provider changed outside this panel. Refresh models to list more."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Digit $INDEX$ of $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5a71fc84bf": {
+    "message": "Built-in site knowledge"
+  },
+  "panel_40991aa359": {
+    "message": "The site guides FSB ships with, by category."
+  },
+  "panel_d4b1ea5708": {
+    "message": "Overview"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "Expanded"
+  },
+  "panel_420885a678": {
+    "message": "Graph detail level"
+  },
+  "panel_9554c8e9f0": {
+    "message": "Highlight a site or category..."
+  },
+  "panel_0599643f61": {
+    "message": "Knowledge by category"
+  },
+  "panel_d62c72c60e": {
+    "message": "Drag to rotate · pinch or ⌘/Ctrl + scroll to zoom · hover a node"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ site",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ sites",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ selector",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ selectors",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ workflow",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ workflows",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ warning",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ warnings",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "Generic Career / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "Demo E-Commerce Store"
+  },
+  "panel_dd799edc08": {
+    "message": "Mega-Menu Navigation"
+  },
+  "panel_2346faedd8": {
+    "message": "Nike 3D Viewer"
+  },
+  "panel_33d62ab649": {
+    "message": "Canvas Browser Game (HTML5/WebGL)"
+  },
+  "panel_bce0532db6": {
+    "message": "Podcast Audio Player"
+  },
+  "panel_80fe98a8c2": {
+    "message": "HTML5 Video Player"
+  },
+  "panel_0e54491406": {
+    "message": "Online Voice Recorder"
+  },
+  "panel_3ecf4298f7": {
+    "message": "Online Virtual Piano"
+  },
+  "panel_c2331942cb": {
+    "message": "News Feed (Infinite Scroll)"
+  },
+  "panel_c64dd05d2d": {
+    "message": "CRM HR Cross-Reference"
+  },
+  "panel_438fd7f845": {
+    "message": "Online PDF Editor"
+  },
+  "panel_d460082659": {
+    "message": "PDF Viewer (Virtualized)"
+  },
+  "panel_7cb6b660ec": {
+    "message": "SaaS Pricing Table"
+  },
+  "panel_be399141f5": {
+    "message": "Live Sports Scores"
+  },
+  "panel_c202e4d81a": {
+    "message": "Adblocker Modal Bypass"
+  },
+  "panel_93908831ba": {
+    "message": "Anti-Scrape Text Extraction"
+  },
+  "panel_5c1143b40b": {
+    "message": "Buried Login Link"
+  },
+  "panel_d25754a162": {
+    "message": "Camouflaged Close Button"
+  },
+  "panel_15bc5168c2": {
+    "message": "Horizontal Carousel"
+  },
+  "panel_ba42602c05": {
+    "message": "Color Picker"
+  },
+  "panel_38953e1ebd": {
+    "message": "Cookie Opt-Out Hidden Reject"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "File Upload Dropzone"
+  },
+  "panel_50d47d0961": {
+    "message": "Freeware Download Ad Avoidance"
+  },
+  "panel_6cfae42d64": {
+    "message": "Newsletter Uncheck Before Submit"
+  },
+  "panel_8531bd7874": {
+    "message": "Premium Highlighting Avoidance"
+  },
+  "panel_3edb49f977": {
+    "message": "Session Expiry Re-Authentication"
+  },
+  "panel_4587609333": {
+    "message": "Shuffled Cancel Button"
+  },
+  "panel_82f5e6c467": {
+    "message": "Skip Ad Countdown"
+  },
+  "panel_487e4cf005": {
+    "message": "Slider CAPTCHA"
+  },
+  "panel_76fdefeb18": {
+    "message": "Support Chatbot"
+  },
+  "panel_bc074b60af": {
+    "message": "Two-Factor Authentication"
+  },
+  "panel_2f6e353e7d": {
+    "message": "Past sessions, their recordings, and what FSB learned from them"
+  },
+  "panel_c6b43895cd": {
+    "message": "Watch, review and export past automation sessions"
+  },
+  "panel_e7218b5e4a": {
+    "message": "Memories"
+  },
+  "panel_f42bca637c": {
+    "message": "Productivity"
+  },
+  "panel_be1caf486c": {
+    "message": "Maps & Navigation"
+  },
+  "panel_75ae300911": {
+    "message": "Page: $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "On the page or in the Control Panel, naming the card and the shop."
+  },
+  "toolbar_opens_control_panel": {
+    "message": "Click FSB in the browser toolbar to open the Control Panel."
+  },
+  "panel_a3f7f563d1": {
+    "message": "More fields"
+  },
+  "panel_d68d486841": {
+    "message": "For sites that ask for more than a password: a PIN, a customer number, a memorable word or a security question."
+  },
+  "panel_5f42d901b6": {
+    "message": "Add field"
+  },
+  "panel_709e58acb6": {
+    "message": "PIN"
+  },
+  "panel_91cf6a48ed": {
+    "message": "Customer or account number"
+  },
+  "panel_4195447a42": {
+    "message": "Memorable word"
+  },
+  "panel_2a287e5f21": {
+    "message": "Security question"
+  },
+  "panel_eb4c4e2391": {
+    "message": "Date of birth"
+  },
+  "panel_0a4387d25c": {
+    "message": "Postcode"
+  },
+  "panel_f97e9da0e3": {
+    "message": "Other"
+  },
+  "panel_289aff12b0": {
+    "message": "Question"
+  },
+  "panel_b2a3aa6027": {
+    "message": "Answer"
+  },
+  "panel_2f5574bc5e": {
+    "message": "Field name"
+  },
+  "panel_8e37953d23": {
+    "message": "Value"
+  },
+  "panel_7b3cbb646a": {
+    "message": "Hide this value"
+  },
+  "panel_7afbf56864": {
+    "message": "Remove field"
+  },
+  "panel_3943ab1388": {
+    "message": "Leave blank to keep the saved value"
+  },
+  "panel_4a1b1fb181": {
+    "message": "Show $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "Enter a password or another field"
+  },
+  "panel_7f70a385ba": {
+    "message": "Give this field a name"
+  },
+  "panel_72ff285e1f": {
+    "message": "Enter a value for each new field"
+  },
+  "panel_a3524b0931": {
+    "message": "Another field already has this name"
+  },
+  "panel_452e5ea021": {
+    "message": "This name is kept for KeePass's own fields"
+  },
+  "panel_613cc30473": {
+    "message": "A login holds up to 20 more fields"
+  },
+  "panel_34c8e37f50": {
+    "message": "Enter the date of birth"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "FSB fills the rest from your FSB vault."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "Add to this login"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "PIN for this site"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "Customer or account number"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "Memorable word"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "Answer"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "Date of birth"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "Postcode"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "Asked by this site:"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "Show what you typed"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "Hide what you typed"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN"
+  },
+  "entry_vault_chip_id": {
+    "message": "ID"
+  },
+  "entry_vault_chip_word": {
+    "message": "Word"
+  },
+  "entry_vault_chip_answer": {
+    "message": "Answer"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "Birth date"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "Postcode"
+  },
+  "entry_vault_chip_field": {
+    "message": "Field"
+  },
+  "entry_vault_no_fields": {
+    "message": "Not filled · no sign-in fields here"
+  },
+  "entry_vault_needs_you": {
+    "message": "Not filled · this step needs you"
+  },
+  "panel_4cb5690841": {
+    "message": "Recorded $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "Duration $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "Size $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "Pill position"
+  },
+  "pill_position_hint": {
+    "message": "Choose a position for every site, or drag the pill during a run."
+  },
+  "pill_position_top_left": {
+    "message": "Top left"
+  },
+  "pill_position_top_center": {
+    "message": "Top center"
+  },
+  "pill_position_top_right": {
+    "message": "Top right"
+  },
+  "pill_position_bottom_left": {
+    "message": "Bottom left"
+  },
+  "pill_position_bottom_center": {
+    "message": "Bottom center"
+  },
+  "pill_position_bottom_right": {
+    "message": "Bottom right"
+  },
+  "pill_position_error": {
+    "message": "Could not save the pill position. Try again."
+  },
+  "panel_3843971dcf": {
+    "message": "ID"
+  },
+  "panel_3a2860ece5": {
+    "message": "Word"
+  },
+  "panel_5164b24512": {
+    "message": "Birth date"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "Field"
+  },
+  "panel_892fbc4ebe": {
+    "message": "Show answer"
+  },
   "panel_7079b26af7": {
     "message": "Jev fast mode (experimental)"
   },
@@ -4777,12 +5778,6 @@
   },
   "panel_6be9548325": {
     "message": "Experimental: until FSB has calibrated it, fast mode stays inactive and acts on nothing, though a task may still send one step description before it stops asking. You can turn it off at any time."
-  },
-  "panel_36fc19ad69": {
-    "message": "Anonymous usage data is NOT being sent. Click to re-enable."
-  },
-  "panel_01003693b8": {
-    "message": "Provider changed outside this panel. Refresh models to list more."
   },
   "copy_bd47072fe5": {
     "message": "Turn off Skopeo"

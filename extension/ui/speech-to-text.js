@@ -31,7 +31,10 @@ class FSBSpeechToText {
     this.audioChunks = [];
     this.sttProvider = 'browser'; // 'browser' or 'whisper'
     this.openaiApiKey = null;
-    this.voiceInputEnabled = true;
+    // Voice input is off until the saved setting says otherwise, so the mic
+    // stays hidden while settings load.
+    this.voiceInputEnabled = false;
+    this._settingsLoaded = false;
     this._preExistingText = '';
     this._finalTranscript = '';
 
@@ -41,7 +44,7 @@ class FSBSpeechToText {
 
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area === 'local' && changes.voiceInputEnabled) {
-        this._applyVoiceInputEnabled(changes.voiceInputEnabled.newValue !== false);
+        this._applyVoiceInputEnabled(changes.voiceInputEnabled.newValue === true);
       }
       if (area === 'local' && (changes.sttProvider || changes.openaiApiKey)) {
         this._settingsReady = this._loadSettings();
@@ -58,9 +61,11 @@ class FSBSpeechToText {
       ]);
       this.openaiApiKey = data.openaiApiKey || null;
       this.sttProvider = data.sttProvider || 'browser';
-      this._applyVoiceInputEnabled(data.voiceInputEnabled !== false);
+      this._applyVoiceInputEnabled(data.voiceInputEnabled === true);
     } catch (e) {
       console.warn('[STT] Failed to load settings:', e);
+    } finally {
+      this._settingsLoaded = true;
     }
   }
 
@@ -75,7 +80,7 @@ class FSBSpeechToText {
   }
 
   _applyVoiceInputEnabled(enabled) {
-    const nextEnabled = enabled !== false;
+    const nextEnabled = enabled === true;
     const wasEnabled = this.voiceInputEnabled;
     this.voiceInputEnabled = nextEnabled;
 
@@ -142,7 +147,9 @@ class FSBSpeechToText {
   }
 
   async start() {
-    if (!this.voiceInputEnabled || this.isStarting || this.isRecording || this.isTranscribing) return;
+    // Before settings load, the check after `await this._settingsReady` decides.
+    if ((this._settingsLoaded && !this.voiceInputEnabled) ||
+        this.isStarting || this.isRecording || this.isTranscribing) return;
 
     const startToken = ++this._startToken;
     this._preExistingText = (this.targetInput.textContent || '').trimEnd();

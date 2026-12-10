@@ -24,8 +24,21 @@
 
 type TextTable = Readonly<Record<string, string>>;
 
+export const LIST_BROWSERS_DESCRIPTION =
+  'List every browser FSB is running in on this machine: each Chrome profile that has the extension, other Chromium browsers '
+  + '(Edge, Brave, Arc), and Safari. Each entry gives the `browser` value that names it; the browser and profile as the browser shows them '
+  + '(`browserName` such as Chrome or Brave, `profileName`, and `profileDirectory`, which tells apart two profiles with the same name), '
+  + 'present when FSB can read them from the browser\'s own files on this machine, for Chrome, Edge, Brave and Chromium; its extension version; '
+  + 'its regular window and tab counts and the front tab when it is outside Incognito. These details are null when the extension cannot confirm Incognito was excluded. '
+  + '`otherProfiles` lists profiles that have FSB installed but are not connected, and why. '
+  + 'Call it before your first open_tab when the user names a browser or profile, or when the work belongs somewhere other than where you are. '
+  + 'Then pass that `browser` value to open_tab, list_tabs or run_task: your later calls stay in that browser, and each agent chooses for itself, '
+  + 'so several agents can work in different browsers and profiles at once. Read-only: it opens nothing and does not move you. '
+  + 'Related: list_tabs (the tabs of one browser), open_tab (start working in one).';
+
 // Common parameter text, shared by every tool that publishes the parameter.
 export const MCP_COMMON_PARAM_DESCRIPTIONS: TextTable = Object.freeze({
+  browser: 'Browser/profile from list_browsers, or chrome/safari. Omit to keep the current browser; choosing one routes later calls there.',
   tab_id: "Optional target tab; omit if this agent owns one tab. Another agent's tab is rejected (TAB_NOT_OWNED).",
   visual_reason: 'Short reason shown in the overlay.',
   client: 'Client label such as Claude, Codex, Cursor, ChatGPT, Gemini, VS Code, Copilot or Antigravity; case, spaces, _ and - are ignored.',
@@ -87,7 +100,8 @@ export const MCP_TOOL_DESCRIPTIONS: TextTable = Object.freeze({
   get_text: 'Get the text content of one element by selector or ref, without reading the whole page. For attributes such as href or src, use get_attribute.',
   get_attribute: 'Get an HTML attribute value from an element, such as href, src, value, a data attribute or an ARIA state. For element text, use get_text.',
   get_dom_snapshot: 'Get a structured DOM snapshot of the page elements with refs (e1, e2, ...), tag, text, attributes and position. Take one before click, type_text, hover and other actions, which accept a ref (e5) in place of a selector. For plain page text, use read_page.',
-  list_tabs: 'List open browser tabs with their ID, title, URL and active state. Pass an ID to switch_tab to switch tabs.',
+  list_browsers: LIST_BROWSERS_DESCRIPTION,
+  list_tabs: 'List open tabs: ID, title, URL and active state.',
   read_sheet: 'Read cell values from a spreadsheet range, such as A1:C5; returns them as an array. Navigate to the sheet first; to write cells, use fill_sheet.',
   get_page_snapshot: 'Get a markdown snapshot of the current page with ref IDs for its interactive elements. Take one at the start of each page and before clicking or typing. For plain text, use read_page.',
   get_site_guide: 'Get the site guide for a domain: known selectors, navigation patterns and automation tips. Use it when starting on a new site or when standard selectors fail.',
@@ -105,10 +119,10 @@ export const MCP_TOOL_DESCRIPTIONS: TextTable = Object.freeze({
   capture_screenshot: 'Capture a screenshot of the page as a lossless PNG: the viewport, the full page, a region or one element. It renders CSS, fonts, SVG, canvas and open shadow DOM but not browser chrome; FSB overlays are hidden by default. Returns an image and a private saved file. Desktop or mobile emulation is temporary and never reloads the page or changes the user agent.',
 
   // --- vault tools (vault.ts) ---
-  list_credentials: 'List saved credentials as domain and username pairs; passwords are never returned. To fill a login form, use fill_credential.',
-  fill_credential: "Fill a login form with the saved credential for the tab's domain. The password is resolved inside the extension and typed into the page; it is never returned or sent over the bridge. The credential vault must be unlocked.",
-  list_payment_methods: 'List saved payment methods: card brand, last 4 digits and cardholder name only; full card numbers and CVV are never returned. To fill a checkout form, use use_payment_method.',
-  use_payment_method: 'Use a saved payment method to fill a checkout form. A confirmation prompt shows the card brand, last 4 digits and merchant domain before any fill. Card data is resolved inside the extension and never returned; the merchant domain comes from the tab URL, not this request. The credential vault and payment access must be unlocked.',
+  list_credentials: "List logins in FSB vault, the password vault built into the FSB extension (KeePassXC-compatible). Lists IDs and usernames; passwords are never returned.",
+  fill_credential: "Fill a login on its matching site. Passwords and codes are filled inside the extension and never returned. If the vault is locked, FSB first asks the user for their vault PIN on the page. Missing fields prompt there too (saved: true or false). Never ask for a password, PIN or code in chat. For multiple matches pass credential_id. Submit completed steps yourself; call again on the next sign-in page. Let the user handle needs_person steps.",
+  list_payment_methods: "List cards. Card numbers and CVV are never returned. Errors: payments_disabled or vault_locked when the vault is locked: then call use_payment_method without payment_method_id instead.",
+  use_payment_method: "Fill a payment form. FSB asks the user to approve the fill on the page itself, showing the merchant and the card, and asks for their vault PIN in the same prompt if the vault is locked. Omit payment_method_id to let the user choose the card in that prompt. Name the merchant in chat. Wait for the confirmation prompt before any fill. Card data stays inside the extension, never returned. Never ask for a card number, security code or PIN in chat.",
 
   // --- capability tools (capabilities.ts) ---
   search_capabilities: 'Search the FSB capability catalog by intent; use it before DOM tools for first-party actions on the current site. Returns up to topN hits ranked toward the tab origin, each with slug, service, side-effect class (read, mutate or destructive), readiness and a params schema. Only t1-ready hits run as direct API calls.',
@@ -119,7 +133,7 @@ export const MCP_TOOL_DESCRIPTIONS: TextTable = Object.freeze({
   list_sessions: 'List past FSB automation sessions with task, status, duration, action count and cost. Pass a session ID to get_session_detail to inspect it.',
   get_session_detail: 'Get full detail for one automation session: logs, action history and timing, as JSON or a text report. For a session still running (currentSessionId from get_task_status), it returns a partial snapshot with final: false.',
   get_session_replay: 'Get the verified, redacted replay manifest of a recorded session: executable steps, logical tab targets, risk classes and the manifest hash, without signing receipts. Use it instead of rebuilding a replay from logs.',
-  replay_session: 'Replay a recorded session after the user approves it. FSB verifies the signed manifest and shows one approval card in the side panel; nothing runs until the user approves that exact manifest. FSB opens the recorded tabs itself, so never ask the user to open target pages manually.',
+  replay_session: "Replay a verified, signed session. In side-panel mode the user approves the manifest; in MCP-only mode it runs immediately and stops on an uncertain step. FSB opens the recorded tabs itself; never ask the user to open target pages manually.",
   get_logs: 'Get recent automation logs, or the logs of one session, with an error and warning summary, to debug what FSB has been doing.',
   search_memory: 'Search FSB memory for past experiences on similar sites or tasks, ranked by keyword relevance and recency. Use it before automating a site to reuse what FSB learned.',
   get_memory_stats: 'Get FSB memory statistics: total count, breakdown by type and storage used.',
@@ -279,10 +293,11 @@ export const MCP_PARAM_DESCRIPTIONS: Readonly<Record<string, TextTable>> = Objec
 
   // --- vault tools (inline; every parameter listed, tab_id uses the common text) ---
   fill_credential: Object.freeze({
+    credential_id: 'Login ID from list_credentials to choose among matches for this site.',
     domain: 'Ignored hint kept for compatibility; the tab URL picks the credential.',
   }),
   use_payment_method: Object.freeze({
-    payment_method_id: 'Payment method ID from list_payment_methods.',
+    payment_method_id: 'Optional. ID of the card to use (from list_payment_methods). Omit it to let the user choose the card in FSB\'s prompt on the page.',
   }),
 
   // --- capability tools (inline; every parameter listed, tab_id uses the common text) ---

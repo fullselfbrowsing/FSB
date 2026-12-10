@@ -52,7 +52,15 @@
     return safe;
   }
 
-  function _safeEntry(entry) {
+  // A diagnostic entry leaves out every secret value FSB filled into a tab
+  // (vault/secret-registry.js), where the service worker holds that record.
+  function _scrubFilledSecrets(value) {
+    var registry = typeof globalThis !== 'undefined' ? globalThis.fsbSecretRegistry : null;
+    return registry && typeof registry.scrub === 'function' ? registry.scrub(null, value) : value;
+  }
+
+  function _safeEntry(rawEntry) {
+    var entry = _scrubFilledSecrets(rawEntry);
     if (!entry || typeof entry !== 'object') return null;
     return {
       ts: typeof entry.ts === 'number' ? entry.ts : Date.now(),

@@ -70,6 +70,14 @@ function requestAnimationFrameStub(cb) {
 function cancelAnimationFrameStub(id) {
   rafQueue = rafQueue.filter(e => e.id !== id);
 }
+// One browser frame: runs the callbacks queued so far. Callbacks they queue wait for the next one.
+function tickRAF() {
+  const batch = rafQueue;
+  rafQueue = [];
+  for (const e of batch) {
+    try { e.cb(); } catch (err) { console.error('rAF callback threw:', err); }
+  }
+}
 
 function makeElement(tag, opts) {
   opts = opts || {};
@@ -454,6 +462,68 @@ console.log('\n--- Test: a new call during the exit morphs the pill straight bac
   o.destroy();
 }
 
+console.log('\n--- Test: a trigger pulse during the exit does not bring the pill back ---');
+{
+  const scheduled = [];
+  const realSetTimeout = sandbox.setTimeout;
+  const realClearTimeout = sandbox.clearTimeout;
+  sandbox.setTimeout = function(fn, delay) {
+    const timer = { fn, delay, cleared: false };
+    scheduled.push(timer);
+    return timer;
+  };
+  sandbox.clearTimeout = function(timer) {
+    if (timer) timer.cleared = true;
+  };
+  const live = (delay) => scheduled.find((timer) => timer.delay === delay && !timer.cleared);
+
+  setNow(5500);
+  const o = buildOverlay();
+  o.update(makeState({ phase: 'acting', detail: 'Clicking' }));
+  o.update(makeState({ lifecycle: 'final', result: 'success', detail: 'Done' }));
+  live(3000).fn();
+  assertEq(o._leaving, 1, 'the hold has ended and the exit is running');
+  // The update messaging.js sends for triggerPulseStart.
+  o.update({ lifecycle: 'running', phase: 'trigger-watch', mode: 'trigger-watch',
+    display: { title: 'FSB Trigger', subtitle: '', detail: 'Watching DOM for change' },
+    progress: { mode: 'indeterminate', percent: null, label: 'Watching', eta: null } });
+  assert(o._leaving > 0, 'the pill keeps leaving');
+  assertEq(o._frozen, true, 'the finished pill stays frozen');
+  assertEq(o.container.querySelector('.pl-in').textContent, 'Done', 'the pill does not take the watch caption');
+  const remove = live(1080);
+  assert(!!remove, 'the removal at the end of the exit is still scheduled');
+  remove.fn();
+  assertEq(o.container, null, 'the pill is removed as planned');
+
+  sandbox.setTimeout = realSetTimeout;
+  sandbox.clearTimeout = realClearTimeout;
+}
+
+console.log('\n--- Test: with reduced motion the orbit bead holds still ---');
+{
+  setNow(5800);
+  const startedAt = 1000000;
+  const beadOffsets = (reduced) => {
+    const o = buildOverlay();
+    o._reduced = reduced;
+    o.update(makeState({ phase: 'acting', detail: 'Reading page' }));
+    o.setMotion({ form: 'orbit', startedAt });
+    const bead = o.container.querySelector('.pl-bead');
+    o._paintMotion(startedAt + 1000);
+    const first = bead.style.strokeDashoffset;
+    o._paintMotion(startedAt + 2500);
+    const second = bead.style.strokeDashoffset;
+    const shown = bead.style.opacity;
+    o.destroy();
+    return { first, second, shown };
+  };
+  const moving = beadOffsets(false);
+  assert(moving.first !== moving.second, 'without reduced motion the bead travels (' + moving.first + ' -> ' + moving.second + ')');
+  const still = beadOffsets(true);
+  assertEq(still.shown, '1', 'with reduced motion the orbit still shows its bead');
+  assertEq(still.second, still.first, 'with reduced motion the bead stays where it is');
+}
+
 console.log('\n--- Test: reset() lets a new session take over a finished pill ---');
 {
   setNow(6000);
@@ -469,6 +539,164 @@ console.log('\n--- Test: reset() lets a new session take over a finished pill --
   assertEq(o.container.querySelector('.pl-time').textContent, '0:00', 'the timer starts again');
   assert(o.container.classList.contains('acting'), 'the new session takes its own tone');
   o.destroy();
+}
+
+console.log('\n--- Test: a final sessionStatus fades the viewport glow out instead of cutting it ---');
+{
+  // Run messaging.js's real sessionStatus case against the real ViewportGlow
+  // and the real overlay-state builder. Timers are captured, never fired.
+  const caseStart = messagingSrc.indexOf("      case 'sessionStatus':");
+  const caseEnd = messagingSrc.indexOf("      case 'getDOM':", caseStart);
+  assert(caseStart !== -1 && caseEnd > caseStart, 'located the sessionStatus case in messaging.js');
+
+  const scheduled = [];
+  const fakeSetTimeout = function(fn, delay) {
+    const timer = { fn, delay, cleared: false };
+    scheduled.push(timer);
+    return timer;
+  };
+  const fakeClearTimeout = function(timer) { if (timer) timer.cleared = true; };
+  const liveTimer = (delay) => scheduled.find((timer) => timer.delay === delay && !timer.cleared);
+  const realSetTimeout = sandbox.setTimeout;
+  const realClearTimeout = sandbox.clearTimeout;
+  const previousMatchMedia = matchMediaResult;
+  sandbox.setTimeout = fakeSetTimeout;
+  sandbox.clearTimeout = fakeClearTimeout;
+  setMatchMedia(false);
+
+  const calls = [];
+  function buildGlow() {
+    scheduled.length = 0;
+    const glow = new sandbox.window.FSB.ViewportGlow();
+    glow.host = makeElement('div');
+    glow.shadow = glow.host.attachShadow({ mode: 'open' });
+    const root = makeElement('div');
+    root.classList.add('viewport-glow-root', 'state-thinking');
+    glow.shadow.appendChild(root);
+    documentElement.appendChild(glow.host);
+    glow.state = 'thinking';
+    ['show', 'setState', 'dismiss', 'destroy'].forEach((name) => {
+      const real = glow[name].bind(glow);
+      glow[name] = function(...args) {
+        calls.push({ name, hostAlive: !!glow.host });
+        return real(...args);
+      };
+    });
+    return { glow, root };
+  }
+
+  function makeHandler(glow) {
+    const noop = () => {};
+    const fsb = {
+      overlayState: null,
+      progressOverlay: { reset: noop, setMotion: noop, create: noop, update: noop, show: noop, dismiss: noop },
+      replayPlayerOverlay: { create: noop, update: noop, show: noop, destroy: noop },
+      actionGlowOverlay: { destroy: noop, hide: noop },
+      viewportGlow: glow
+    };
+    const handlerContext = {
+      window: { FSBOverlayStateUtils: overlayStateExports },
+      FSB: fsb,
+      setTimeout: fakeSetTimeout,
+      clearTimeout: fakeClearTimeout,
+      console, Object, Boolean
+    };
+    vm.createContext(handlerContext);
+    vm.runInContext(
+      declarationSource(messagingSrc, 'fsbShouldReplaceFinalOverlay') + '\n' +
+        'this.handleSessionStatus = function(request, sendResponse) {\n' +
+        '  switch (request.action) {\n' + messagingSrc.slice(caseStart, caseEnd) + '  }\n' +
+        '};',
+      handlerContext,
+      { filename: 'extension/content/messaging.js' }
+    );
+    return function send(statusData) {
+      let response = null;
+      handlerContext.handleSessionStatus({
+        action: 'sessionStatus',
+        overlayState: overlayStateExports.buildOverlayState(statusData, null)
+      }, (value) => { response = value; });
+      return response;
+    };
+  }
+
+  // The status finalizeMcpVisualSession sends: lifecycle final, highlights off.
+  const finalStatus = {
+    phase: 'complete', lifecycle: 'final', result: 'success',
+    sessionToken: 'tok', version: 2, animatedHighlights: false, statusText: 'Task completed'
+  };
+  assertEq(overlayStateExports.buildOverlayState(finalStatus, null).highlight.animated, false,
+    'a final overlay state never carries animated highlights');
+
+  {
+    const { glow, root } = buildGlow();
+    const send = makeHandler(glow);
+    send({ phase: 'acting', lifecycle: 'running', sessionToken: 'tok', version: 1, statusText: 'Clicking checkout' });
+    assertEq(glow.state, 'acting', 'a running animated status shows the glow');
+
+    calls.length = 0;
+    const response = send(finalStatus);
+    assert(response && response.success === true && !response.ignored, 'the final status is applied');
+    const firstDestroy = calls.findIndex((call) => call.name === 'destroy');
+    const firstDismiss = calls.findIndex((call) => call.name === 'dismiss');
+    assert(firstDismiss !== -1 && (firstDestroy === -1 || firstDismiss < firstDestroy),
+      'a final status does not destroy the glow before dismissing it');
+    assert(calls.some((call) => call.name === 'dismiss' && call.hostAlive),
+      'dismiss() runs while the glow is still on the page');
+    assert(glow.host !== null, 'the glow is still on the page after the final status');
+    assert(root.classList.contains('out'), 'the glow starts its fade-out');
+    const fade = liveTimer(500);
+    assert(!!fade, 'the glow schedules its 500ms fade');
+    if (fade) fade.fn();
+    assertEq(glow.host, null, 'the glow is removed when the fade ends');
+  }
+
+  {
+    const { glow, root } = buildGlow();
+    const send = makeHandler(glow);
+    send({ phase: 'acting', lifecycle: 'running', sessionToken: 'tok', version: 1, statusText: 'Clicking checkout' });
+    send(finalStatus);
+    const fade = liveTimer(500);
+    send({ phase: 'thinking', lifecycle: 'running', sessionToken: 'tok-2', version: 1, statusText: 'Reading the page' });
+    assert(glow.host !== null, 'a new session during the fade keeps the glow');
+    assert(!root.classList.contains('out'), 'a new session during the fade cancels it');
+    assert(!!fade && fade.cleared, 'the pending fade timer is cleared');
+    glow.destroy();
+  }
+
+  {
+    const { glow } = buildGlow();
+    const send = makeHandler(glow);
+    send({ phase: 'acting', lifecycle: 'running', sessionToken: 'tok', version: 1, statusText: 'Clicking checkout' });
+    send({ phase: 'acting', lifecycle: 'running', sessionToken: 'tok', version: 2, animatedHighlights: false, statusText: 'Paused' });
+    assertEq(glow.host, null, 'a running status with highlights off still removes the glow at once');
+  }
+
+  // An action still in flight when the session ends finishes inside the fade and
+  // calls setState() on the glow (messaging.js, after executeContentAction). Only
+  // show() may bring a fading glow back; a speed change must let the fade finish.
+  [
+    { label: 'final', status: finalStatus },
+    { label: 'cleared', status: { phase: 'ended', lifecycle: 'cleared', sessionToken: 'tok', version: 2, statusText: 'Stopped' } }
+  ].forEach(({ label, status }) => {
+    const { glow, root } = buildGlow();
+    const send = makeHandler(glow);
+    send({ phase: 'acting', lifecycle: 'running', sessionToken: 'tok', version: 1, statusText: 'Clicking checkout' });
+    send(status);
+    const fade = liveTimer(500);
+    assert(!!fade, 'a ' + label + ' status starts the 500ms fade');
+    glow.setState('thinking');
+    glow.setState('acting');
+    assert(!!fade && !fade.cleared, 'a straggling action does not cancel the fade after a ' + label + ' status');
+    assert(root.classList.contains('out'), 'the glow keeps fading after a ' + label + ' status');
+    // A cancelled timer never fires, so only a fade still pending can remove the glow.
+    if (fade && !fade.cleared) fade.fn();
+    assert(glow.host === null, 'the glow is gone once the fade ends after a ' + label + ' status');
+  });
+
+  sandbox.setTimeout = realSetTimeout;
+  sandbox.clearTimeout = realClearTimeout;
+  setMatchMedia(previousMatchMedia);
 }
 
 // ===========================================================================
@@ -808,6 +1036,50 @@ console.log('\n--- Test: ordinary sessions retain agent identity and stop contro
   o.destroy();
 }
 
+console.log('\n--- Test: only the pointer leaving the page closes the hover row ---');
+{
+  // A capture listener on <html> would also hear the mouseleave of every page element. The pill
+  // takes no pointer events, so the page under it would close the row whenever it scrolled or
+  // re-rendered beneath a resting cursor.
+  const adds = [];
+  const removes = [];
+  const realAdd = documentElement.addEventListener;
+  const realRemove = documentElement.removeEventListener;
+  documentElement.addEventListener = function (type, listener, opts) {
+    adds.push({ type, listener, opts });
+    return realAdd.call(this, type, listener, opts);
+  };
+  documentElement.removeEventListener = function (type, listener, opts) {
+    removes.push({ type, listener, opts });
+    const list = this._listeners[type] || [];
+    this._listeners[type] = list.filter(fn => fn !== listener);
+  };
+  try {
+    setNow(107500);
+    const o = buildOverlay();
+    o.update(makeState({ phase: 'acting', detail: 'Clicking submit', clientLabel: 'Codex', agentIdShort: 'agent_abc123', stoppable: true }));
+    await sleep(500);
+    o._trackPointer(true);
+    const leave = adds.find(call => call.type === 'mouseleave');
+    assert(!!leave, 'the pill listens for the pointer leaving the page');
+    const capture = !!leave && (leave.opts === true || !!(leave.opts && leave.opts.capture));
+    assert(!capture, 'the leave listener is not capture-phase, so a page element it leaves cannot close the row');
+    o._pointerAt(50, 20);
+    assert(o.container.classList.contains('more'), 'hover opens the agent id row');
+    documentElement.dispatchEvent({ type: 'mouseleave', target: documentElement });
+    assert(!o.container.classList.contains('more'), 'the pointer leaving the page closes the agent id row');
+    o._trackPointer(false);
+    const off = removes.find(call => call.type === 'mouseleave');
+    assert(!!off && !!leave && off.listener === leave.listener, 'the leave listener is removed');
+    assert(!!off && !!leave && off.opts === leave.opts, 'it is removed with the options it was added with');
+    o.destroy();
+  } finally {
+    documentElement.addEventListener = realAdd;
+    if (realRemove) documentElement.removeEventListener = realRemove;
+    else delete documentElement.removeEventListener;
+  }
+}
+
 console.log('\n--- Test: FSB autopilot carries no name ---');
 {
   setNow(108000);
@@ -827,12 +1099,16 @@ console.log('\n--- Test: shapes and sizes match the spec board ---');
   o._stage = 0;
   o.update(makeState({ phase: 'acting', detail: 'Continuing to payment', clientLabel: 'Claude' }));
   assertEq(o.container.style.width + ' ' + o.container.style.height, '56px 36px', 'seed is 56 x 36');
+  // Each shape is its own beat in the real pill, so a frame passes between them.
+  tickRAF();
   o._stage = 1;
   o._render();
   assertEq(o.container.style.width + ' ' + o.container.style.height, '161px 36px', 'top line is 89 plus name and timer: 161 x 36');
+  tickRAF();
   o._stage = 2;
   o._render();
   assertEq(o.container.style.width + ' ' + o.container.style.height, '168px 58px', 'two lines are the status plus 26: 168 x 58');
+  tickRAF();
   o._folded = true;
   o._render();
   assertEq(o.container.style.width + ' ' + o.container.style.height, '161px 36px', 'folded is the top line');
@@ -861,6 +1137,73 @@ console.log('\n--- Test: shapes and sizes match the spec board ---');
   // 161 for the top line plus the 20px tick
   assertEq(done.container.style.width, '181px', 'done adds the 20px tick by the timer');
   done.destroy();
+}
+
+console.log('\n--- Test: the pill shrinks on the shrinking curve however many times it renders ---');
+{
+  // update() renders two or three times before the next frame when it writes the
+  // status at once. The browser only sees the shape it lands on, so the curve has
+  // to follow the change since the last frame, not since the last render.
+  const LONG = 'Filling in the delivery address from the saved profile';
+  const SHORT = 'Continuing to payment';
+  const size = (o) => o.container.style.width + ' ' + o.container.style.height;
+  setMatchMedia(false);
+
+  setNow(109500);
+  const shorter = buildOverlay();
+  shorter.update(makeState({ phase: 'acting', detail: LONG, clientLabel: 'Claude' }));
+  tickRAF();
+  advanceNow(1300); // past the dwell floor, so the next status is written at once
+  shorter.update(makeState({ phase: 'acting', detail: SHORT, clientLabel: 'Claude' }));
+  assertEq(size(shorter), '168px 58px', 'the shorter status is written at once');
+  assert(shorter.container.classList.contains('shrink'), 'a shorter status written at once shrinks on the shrinking curve');
+  shorter.destroy();
+
+  setNow(111000);
+  const finished = buildOverlay();
+  finished.update(makeState({ phase: 'acting', detail: LONG, clientLabel: 'Claude' }));
+  tickRAF();
+  finished.update(makeState({ lifecycle: 'final', result: 'success', detail: 'Task completed', clientLabel: 'Claude' }));
+  assertEq(size(finished), '181px 58px', 'Done is the top line, the tick and one line');
+  assert(finished.container.classList.contains('shrink'), 'the final Done shrinks on the shrinking curve');
+  finished.destroy();
+
+  setNow(112500);
+  const longer = buildOverlay();
+  longer.update(makeState({ phase: 'acting', detail: SHORT, clientLabel: 'Claude' }));
+  tickRAF();
+  advanceNow(1300);
+  longer.update(makeState({ phase: 'acting', detail: LONG, clientLabel: 'Claude' }));
+  assertEq(size(longer), '248px 75px', 'the longer status is written at once');
+  assert(!longer.container.classList.contains('shrink'), 'a longer status grows on the growing curve');
+  longer.destroy();
+
+  // A new session takes over a pill that was leaving: reset() renders the full pill
+  // with the old status, then update() writes a shorter one, both before the next
+  // frame. On screen the seed grows into the new pill.
+  setNow(114000);
+  const revived = buildOverlay();
+  revived.update(makeState({ phase: 'acting', detail: LONG, clientLabel: 'Claude' }));
+  tickRAF();
+  revived.dismiss();
+  tickRAF();
+  revived._leaving = 2;
+  revived._render();
+  assertEq(size(revived), '56px 36px', 'the leaving pill has drawn back to the seed');
+  tickRAF();
+  revived.reset();
+  revived.update(makeState({ phase: 'acting', detail: SHORT, clientLabel: 'Claude' }));
+  assertEq(size(revived), '168px 58px', 'the new session opens the full pill');
+  assert(!revived.container.classList.contains('shrink'), 'a revived pill grows on the growing curve');
+  revived.destroy();
+
+  setNow(115500);
+  const gone = buildOverlay();
+  gone.update(makeState({ phase: 'acting', detail: SHORT, clientLabel: 'Claude' }));
+  const marker = gone._styledAreaRAF;
+  gone.destroy();
+  assert(typeof marker === 'number' && gone._styledAreaRAF === null && !rafQueue.some(e => e.id === marker),
+    'destroy cancels the pending frame marker');
 }
 
 console.log('\n--- Test: the status folds 2.6s after an action ends, and stays open while it runs ---');

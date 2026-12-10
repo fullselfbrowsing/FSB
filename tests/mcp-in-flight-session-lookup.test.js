@@ -1,18 +1,7 @@
 'use strict';
 
-/**
- * Phase 225-01 (Task 2): in-flight session lookup for stop_task and
- * get_session_detail.
- *
- * Today the dispatcher's session lookup only consults the COMPLETED-sessions
- * history store (automationLogger.loadSession). A session that is currently
- * running lives in the activeSessions map, never in history yet, so MCP
- * surfaces a misleading "Session not found" / "Page navigation" error while
- * the user can clearly see the run via get_task_status.
- *
- * These tests exercise handleGetSessionMessageRoute and handleStopAutomationRoute
- * against a minimal harness that mocks activeSessions + automationLogger.
- */
+// Verify MCP session lookup, stop routing, and an agent iteration whose model
+// returns after its session has ended or been replaced.
 
 const fs = require('fs');
 const path = require('path');
@@ -152,6 +141,24 @@ async function runGetSessionDetailMissingCase() {
   assert(result && result.errorCode === 'session_not_found', 'unknown session returns errorCode=session_not_found (not generic action_rejected)');
   assert(result && typeof result.error === 'string' && result.error.includes('not found'), 'error message describes the actual failure');
   assert(result && typeof result.recoveryHint === 'string' && result.recoveryHint.includes('list_sessions') && result.recoveryHint.includes('get_task_status'), 'recovery hint suggests list_sessions and get_task_status');
+}
+
+async function runCompletedReplayLookupCase() {
+  const { dispatcher, context } = buildHarness();
+  const id = 'replay_123_test';
+  for (const status of ['replay_completed', 'replay_failed', 'replay_stopped']) {
+    context.FsbLatticeReplay = { getTerminalReplayOutcome: async requestedId => requestedId === id
+      ? { id, status, actionCount: 2, nextStep: 2, startedAt: 100, finishedAt: 200, error: null } : null };
+    const json = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-session', payload: { sessionId: id } });
+    assert(json.success && json.session.final && json.session.sessionId === id && json.session.status === status &&
+      json.session.startedAt === 100 && json.session.finishedAt === 200 && json.session.nextStep === 2,
+      'JSON returns the saved ' + status + ' outcome after worker restart');
+    const text = await dispatcher.dispatchMcpMessageRoute({ type: 'mcp:get-session', payload: { sessionId: id, format: 'text' } });
+    assert(text.success && text.format === 'text' && text.text.includes(status) && text.text.includes(id) &&
+      text.text.includes('Started at (Unix ms): 100') && text.text.includes('Finished at (Unix ms): 200') &&
+      text.text.includes('Next step index: 2') && text.text.includes('Recorded actions: 2'),
+      'text returns the saved ' + status + ' outcome');
+  }
 }
 
 async function runStopTaskInFlightCase() {
@@ -1260,9 +1267,67 @@ async function runListSessionsBasisCase() {
   assert(findBareTotalCost(detail, '') === null, 'no bare totalCost in the detail response');
 }
 
+async function runLateModelResponseCase({ rejectResponse = false, replaceSession = false } = {}) {
+  require('../extension/ai/lattice-provider-bridge.js');
+  const { runAgentIteration } = require('../extension/ai/agent-loop.js');
+  const sessionId = 'held-model';
+  const session = {
+    sessionId, status: 'running', tabId: 9, startTime: Date.now(),
+    messages: [{ role: 'user', content: 'Test a held response' }],
+    tools: [], actionHistory: [],
+    agentState: { iterationCount: 0, totalInputTokens: 0, totalOutputTokens: 0, totalCost: 0, startTime: Date.now() },
+    providerConfig: {
+      providerKey: 'xai', model: 'fixture',
+      providerInstance: { config: { keyField: 'apiKey' }, settings: { apiKey: 'fixture' } },
+    },
+  };
+  const sessions = new Map([[sessionId, session]]);
+  let release;
+  let pageCalls = 0;
+  let writes = 0;
+  const previousChrome = global.chrome;
+  global.chrome = {
+    runtime: { id: 'fsb-test', sendMessage: async (message) => {
+      if (message.type !== 'lattice-provider-execute') return;
+      await new Promise(resolve => { release = resolve; });
+      if (rejectResponse) throw new Error('late provider failure');
+      return { ok: true, response: { rawResponse: { choices: [{
+        finish_reason: 'tool_calls', message: { role: 'assistant', tool_calls: [
+          { id: 'read', type: 'function', function: { name: 'get_page_snapshot', arguments: '{}' } },
+          { id: 'done', type: 'function', function: { name: 'complete_task', arguments: '{"summary":"Late completion"}' } },
+        ] },
+      }] } } };
+    } },
+    tabs: { sendMessage: async () => { pageCalls++; } },
+  };
+  try {
+    const iteration = runAgentIteration(sessionId, {
+      activeSessions: sessions, persistSession: async () => { writes++; }, sendSessionStatus: async () => {},
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    if (!release) throw new Error('Iteration never reached the model fixture');
+    if (replaceSession) {
+      sessions.set(sessionId, { sessionId, status: 'running' });
+    } else {
+      session.status = 'stopped';
+      sessions.delete(sessionId);
+    }
+    release();
+    await iteration;
+    const label = replaceSession ? 'replaced session' : (rejectResponse ? 'stopped run with a model error' : 'stopped run with model tool calls');
+    assert(pageCalls === 0 && writes === 0, label + ' performs no page action or session write');
+    assert(session.status === (replaceSession ? 'running' : 'stopped') && !session._nextIterationTimer,
+      label + ' leaves the original status intact without scheduling another iteration');
+  } finally {
+    clearTimeout(session._nextIterationTimer);
+    global.chrome = previousChrome;
+  }
+}
+
 async function run() {
   await runGetSessionDetailFallbackCase();
   await runGetSessionDetailMissingCase();
+  await runCompletedReplayLookupCase();
   await runStopTaskInFlightCase();
   await runStopTaskNoSessionCase();
   await runDispatcherMessageRouteTimingCase();
@@ -1285,6 +1350,9 @@ async function run() {
   await runLegacyMcpMeasurementCase();
   await runLegacyCostBasisCases();
   await runListSessionsBasisCase();
+  await runLateModelResponseCase();
+  await runLateModelResponseCase({ rejectResponse: true });
+  await runLateModelResponseCase({ replaceSession: true });
 
   console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   process.exit(failed > 0 ? 1 : 0);

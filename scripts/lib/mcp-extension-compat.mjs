@@ -48,6 +48,12 @@ export const MCP_EXTENSION_COMPAT = Object.freeze({
   }),
   // 66.1-03: older extensions answer SETTING_UNSUPPORTED; 69-06: they report
   // expect_result uncertain with extension_unsupported.
+  '0.95.0': entry({
+    minimum: '0.9.99',
+    feature: null,
+    bulletReason: 'for browser selection and the built-in vault',
+    pairReason: 'for browser selection and the built-in vault.',
+  }),
   '0.12.0': entry({
     minimum: '0.9.95',
     feature: { version: '1.0.0', names: ['settings', 'expect'] },

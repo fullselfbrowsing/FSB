@@ -1,9 +1,10 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import type { WebSocketBridge } from '../bridge.js';
+import type { BrowserNotConnectedError, WebSocketBridge } from '../bridge.js';
 import type { TaskQueue } from '../queue.js';
 import { AgentScope } from '../agent-scope.js';
-import { sendAgentScopedBridgeMessage } from '../agent-bridge.js';
+import { routeBrowserCall, sendAgentScopedBridgeMessage } from '../agent-bridge.js';
+import { browserRouteFailure } from '../browser-routing.js';
 import { FSB_ERROR_MESSAGES, mapFSBError } from '../errors.js';
 import { mcpToolDescription, mcpParamDescription } from './descriptions.js';
 
@@ -154,10 +155,11 @@ export function registerSettingsTool(
   _queue: TaskQueue,
   agentScope: AgentScope,
 ): void {
-  const send = (type: 'mcp:get-settings' | 'mcp:set-setting', payload: Record<string, unknown>) =>
+  const send = (type: 'mcp:get-settings' | 'mcp:set-setting', payload: Record<string, unknown>, browser?: string | null) =>
     sendAgentScopedBridgeMessage(bridge, agentScope, type, payload, {
       timeout: SETTINGS_TIMEOUT_MS,
       includeOwnershipToken: false,
+      returnToBrowser: browser,
     });
 
   server.tool(
@@ -192,8 +194,15 @@ export function registerSettingsTool(
         }
 
         // Write: the value-safe preflight. key is defined here.
-        const preflight = await send('mcp:get-settings', { key });
+        const route = routeBrowserCall(bridge, agentScope);
+        if (!route.ok) return failure(route.failure);
+        const preflight = await send('mcp:get-settings', { key }, route.place);
         if (isUnsupported(preflight)) return unsupported();
+        // An initial settings call establishes the default profile, unless
+        // another call has already placed the session while this read waited.
+        if (route.place && !agentScope.browserSession().current && isSuccess(preflight)) {
+          agentScope.noteBrowserUse(route.place);
+        }
         let writePayload: Record<string, unknown>;
         if (isSuccess(preflight) && preflight.writable === true) {
           writePayload = { key, value };
@@ -205,12 +214,23 @@ export function registerSettingsTool(
           return failure(preflight);
         }
 
+        const roster = bridge.browserRoster;
+        if (roster && !roster.some(entry => entry.key === route.place)) {
+          return mapFSBError(browserRouteFailure({
+            ok: false, code: 'BROWSER_NOT_CONNECTED', browser: route.place,
+            connectedBrowsers: roster.map(entry => entry.key),
+          }));
+        }
         writeSent = writePayload.value !== undefined;
-        const written = await send('mcp:set-setting', writePayload);
+        const written = await send('mcp:set-setting', writePayload, route.place);
         if (isUnsupported(written)) return unsupported();
         if (!isSuccess(written)) return failure(written);
         return compact(written, WRITE_FIELDS);
       } catch (err) {
+        if ((err as BrowserNotConnectedError)?.code === 'BROWSER_NOT_CONNECTED') {
+          const { code, browser, connectedBrowsers } = err as BrowserNotConnectedError;
+          return mapFSBError(browserRouteFailure({ ok: false, code, browser, connectedBrowsers }));
+        }
         // Bridge errors (not connected, timeout, lost link) name only the
         // message type and id, never the payload. Not connected means nothing
         // was sent; anything else after the write went out leaves its outcome

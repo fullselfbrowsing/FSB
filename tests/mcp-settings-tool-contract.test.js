@@ -10,16 +10,13 @@
  *
  * Part 1, the built-runtime contract:
  * - tool shape: exactly one `settings` tool, its short description, its
- *   host-safe inputSchema and no annotations (SC1, D-03, D-04)
- * - the 72 tools that existed at 8a058bdf keep their names and their
- *   description-free shape, compared with the frozen Phase 69 fixture
- *   (tests/fixtures/mcp-tools-list-8a058bdf.json, which still carries
- *   BASELINE_8A058BDF_TOOLS_DIGEST). Phase 69 shortens their descriptions on
- *   purpose (69-CONTEXT D-22), so description equality moved to
- *   tests/mcp-description-budget.test.js (SC5, D-21, MCP-04)
- * - the MCP prompts (with the tool-reference table) and resources (with
- *   fsb://config) are byte-identical, and reading fsb://config still sends
- *   exactly one mcp:get-config request (D-21, MCP-04)
+ *   host-safe inputSchema, and the title and hints every tool now carries
+ *   (SC1, D-03; mcp/src/tools/annotations.ts)
+ * - fsb://config is still listed and reading it still sends exactly one
+ *   mcp:get-config request (D-21). The rest of the MCP surface is guarded
+ *   where it lives: the registry hash (capability-mcp-surface), the prompt
+ *   table and tool count (mcp-version-parity), not by a frozen whole-surface
+ *   digest that every unrelated MCP change would move.
  * - every runtime (stdio and HTTP sessions) registers settings, and settings
  *   stays out of TOOL_REGISTRY and the queue's readOnlyTools (SC5)
  * - the built mapFSBError renders SETTING_ codes under the Settings label and
@@ -46,8 +43,7 @@
  * check() writes through the original streams, so its own lines are never
  * part of that scan.
  *
- * The suite reads no .planning file and runs no git: the baseline values are
- * literal constants below.
+ * The suite reads no .planning file and runs no git.
  *
  * Standalone: npm --prefix mcp run build && node tests/mcp-settings-tool-contract.test.js
  * The root test chain builds mcp before this suite runs.
@@ -59,35 +55,6 @@ const util = require('util');
 const { pathToFileURL } = require('url');
 
 const ROOT = path.resolve(__dirname, '..');
-
-// ---------------------------------------------------------------------------
-// Pinned baselines (D-21). Never change one of these to match a new build: a
-// mismatch is a regression to find in the owning file.
-// ---------------------------------------------------------------------------
-
-// tools/list minus `settings`, measured from a build whose mcp/src equals
-// 8a058bdf (66.1-TOOLS-DIGEST-BASELINE.json; Node 24 and Node 20 agree).
-// Phase 69 intentionally shortens the existing descriptions (69-CONTEXT
-// D-22), so this value is now asserted against the frozen 8a058bdf fixture,
-// not the current build; the current build is held to the fixture's names and
-// description-free shape below.
-const BASELINE_8A058BDF_TOOLS_DIGEST = { count: 72, sha256: '8321cc7234a7e1d817b5a3e818e75e243d76e60d1911d88b410d38147c8c4a05' };
-
-// Prompts and resources, measured on 2026-10-15 from a build of 469907cb,
-// whose mcp/src equals 8a058bdf. Phase 69 keeps these constants unchanged.
-const BASELINE_8A058BDF_PROMPTS_DIGEST = { count: 6, sha256: 'cc2dbc24a668a8e6b3866388ce188cba93ef4e900499ee158e9032ccdd55d3c8' };
-// The prompt tool table ("# FSB Tool Reference (49 tools)"), kept separate so
-// a failure names the table.
-const BASELINE_8A058BDF_TOOL_REFERENCE_SHA256 = 'dfa3846f76ab304be341b97dffabd4b0259e8a37cf7bfbeecebc8248350bcb95';
-const BASELINE_8A058BDF_RESOURCES_DIGEST = { count: 5, sha256: '2a328451612964481d9b9da1c3feca343c1d77cc8ca9a626acc9c6ee8afb01f7' };
-
-// getPrompt arguments for the prompts that take any; the other two take none.
-const FIXED_PROMPT_ARGS = {
-  'search-and-extract': { site: 'example.com', query: 'q', fields: 'a,b' },
-  'fill-form': { url: 'https://example.com/form', formData: 'name: A' },
-  'monitor-page': { url: 'https://example.com', watchFor: 'price change' },
-  'navigate-and-read': { url: 'https://example.com', extract: 'title' }
-};
 
 const CANNED_CONFIG = { success: true, provider: 'xai', model: 'grok-4-1-fast', apiKeyConfigured: true, connected: true };
 
@@ -211,16 +178,14 @@ let mcp = null;
 async function loadMcp() {
   const sdk = (p) => pathToFileURL(path.join(ROOT, 'mcp', 'node_modules', '@modelcontextprotocol', 'sdk', 'dist', 'esm', p)).href;
   const build = (p) => pathToFileURL(path.join(ROOT, 'mcp', 'build', p)).href;
-  const [clientModule, transportModule, runtimeModule, errorsModule, queueModule, inventoryModule, identityModule, phase69Module] =
+  const [clientModule, transportModule, runtimeModule, errorsModule, queueModule, inventoryModule] =
     await Promise.all([
       import(sdk('client/index.js')),
       import(sdk('inMemory.js')),
       import(build('runtime.js')),
       import(build('errors.js')),
       import(build('queue.js')),
-      import(build('client-inventory.js')),
-      import(pathToFileURL(path.join(ROOT, 'scripts', 'bench', 'lib', 'identity.mjs')).href),
-      import(pathToFileURL(path.join(ROOT, 'tests', 'helpers', 'mcp-in-process.mjs')).href)
+      import(build('client-inventory.js'))
     ]);
   // AgentScope's lazy agent:register reads the client inventory. Answer it
   // from fixed dependencies so no version probe runs on this machine.
@@ -238,14 +203,7 @@ async function loadMcp() {
     mapFSBError: errorsModule.mapFSBError,
     FSB_ERROR_MESSAGES: errorsModule.FSB_ERROR_MESSAGES,
     TaskQueue: queueModule.TaskQueue,
-    resetInventory: () => inventoryModule.__configureClientInventoryForTests(null),
-    toolsListDigest: identityModule.toolsListDigest,
-    canonicalJson: identityModule.canonicalJson,
-    sha256Hex: identityModule.sha256Hex,
-    readBaselineFixture: phase69Module.readBaselineFixture,
-    projectShape: phase69Module.projectShape,
-    EXPECT_TOOL_NAMES_VERBATIM: phase69Module.EXPECT_TOOL_NAMES_VERBATIM,
-    RETIRED_TOOL_NAMES: phase69Module.RETIRED_TOOL_NAMES
+    resetInventory: () => inventoryModule.__configureClientInventoryForTests(null)
   };
 }
 
@@ -391,69 +349,25 @@ async function partContract() {
       check(properties.key && properties.key.type === 'string' && properties.value && properties.value.type === 'string',
         'both parameters are plain type string');
       check(!JSON.stringify(schema).includes('maxLength'), 'the schema carries no maxLength');
-      check(tool.annotations === undefined, 'settings carries no annotations');
+      // Every tool carries a title and hints since 0.95.0 (Claude directory policy
+      // 5.E). settings can change any writable setting, so hosts may ask first.
+      const hints = tool.annotations || {};
+      check(tool.title === 'FSB Settings' && hints.title === 'FSB Settings', 'settings is titled FSB Settings');
+      check(hints.readOnlyHint === false && hints.destructiveHint === true && hints.idempotentHint === false
+        && hints.openWorldHint === false, 'settings is annotated as a destructive, closed-world write');
 
       const offenders = tools.filter((candidate) => usesUnionOrTypeArray(candidate.inputSchema)).map((candidate) => candidate.name);
-      checkDeep(offenders, [], 'no tool in tools/list uses anyOf or a type array (unchanged from the baseline)');
-
-      // Phase 69 (69-CONTEXT D-22): descriptions of the 72 baseline tools are
-      // shortened on purpose, so description equality is replaced by the
-      // budget gate and the must-keep table in tests/mcp-description-budget.test.js
-      // (plus its manual-site coverage checks). Names and shape stay frozen
-      // here against the committed 8a058bdf fixture, and the "minus settings"
-      // rule stays.
-      const fixture = mcp.readBaselineFixture();
-      checkDeep(mcp.toolsListDigest(fixture.tools), BASELINE_8A058BDF_TOOLS_DIGEST,
-        'the frozen 8a058bdf fixture carries BASELINE_8A058BDF_TOOLS_DIGEST');
-      const baselineTools = tools.filter((candidate) => candidate.name !== 'settings');
-      checkDeep(baselineTools.map((tool) => tool.name).sort(),
-        fixture.tools.map((tool) => tool.name).filter((name) => !mcp.RETIRED_TOOL_NAMES.includes(name)).sort(),
-        'the current tool names minus settings equal the 8a058bdf names minus the tools 0.11.5 retired');
-      const expectNames = new Set(mcp.EXPECT_TOOL_NAMES_VERBATIM);
-      const fixtureByName = new Map(fixture.tools.map((tool) => [tool.name, tool]));
-      const drifted = [];
-      for (const tool of baselineTools) {
-        const fixtureTool = fixtureByName.get(tool.name);
-        if (!fixtureTool) continue; // reported by the name check above
-        const projection = mcp.projectShape(tool);
-        const properties = projection.inputSchema && projection.inputSchema.properties;
-        if (expectNames.has(tool.name) && properties && hasOwn(properties, 'expect')) delete properties.expect;
-        if (mcp.canonicalJson(projection) !== mcp.canonicalJson(mcp.projectShape(fixtureTool))) drifted.push(tool.name);
-      }
-      checkDeep(drifted, [],
-        'the 69 tools kept from 8a058bdf keep their description-free shape (expect allowed on the 28 D-12 tools)');
-      if (drifted.length > 0) {
-        out('  DIAG: a drifted shape means a pre-existing tool changed a type, required list, default, enum or other');
-        out('  DIAG: non-description key; diff against tests/fixtures/mcp-tools-list-8a058bdf.json and fix the owning file.');
-      }
+      checkDeep(offenders, [], 'no tool in tools/list uses anyOf or a type array');
     });
   });
 
-  await section('prompts and resources are byte-identical to 8a058bdf (D-21, MCP-04)', async () => {
+  await section('fsb://config still answers from one mcp:get-config request (D-21)', async () => {
     await withSession(makeBridge(), async (client) => {
       const { prompts } = await client.listPrompts();
-      const messages = {};
-      for (const prompt of prompts) {
-        const reply = await client.getPrompt({ name: prompt.name, arguments: FIXED_PROMPT_ARGS[prompt.name] || {} });
-        messages[prompt.name] = reply.messages;
-      }
-      const promptsDigest = { count: prompts.length, sha256: mcp.sha256Hex(mcp.canonicalJson({ prompts, messages })) };
-      checkDeep(promptsDigest, BASELINE_8A058BDF_PROMPTS_DIGEST,
-        'listPrompts plus every getPrompt reply equals BASELINE_8A058BDF_PROMPTS_DIGEST');
-
-      const table = messages['tool-reference'] && messages['tool-reference'][0] && messages['tool-reference'][0].content
-        ? messages['tool-reference'][0].content.text
-        : '';
-      check(String(table).startsWith('# FSB Tool Reference (49 tools)'), 'the tool-reference prompt is the 49-tool table');
-      check(mcp.sha256Hex(String(table)) === BASELINE_8A058BDF_TOOL_REFERENCE_SHA256,
-        'the prompt tool table equals BASELINE_8A058BDF_TOOL_REFERENCE_SHA256');
-
+      check(!prompts.some((prompt) => prompt.name === 'settings'), 'the settings tool adds no prompt');
       const { resources } = await client.listResources();
-      const { resourceTemplates } = await client.listResourceTemplates();
-      const resourcesDigest = { count: resources.length, sha256: mcp.sha256Hex(mcp.canonicalJson({ resources, resourceTemplates })) };
-      checkDeep(resourcesDigest, BASELINE_8A058BDF_RESOURCES_DIGEST,
-        'listResources plus listResourceTemplates equals BASELINE_8A058BDF_RESOURCES_DIGEST');
       check(resources.some((resource) => resource.uri === 'fsb://config'), 'fsb://config is still listed');
+      check(!resources.some((resource) => /settings/i.test(String(resource.uri))), 'the settings tool adds no resource');
     });
 
     const configBridge = makeBridge({
@@ -881,6 +795,7 @@ function nextTick() {
 function resetStorage(initial) {
   fakeStorage.store = clone(initial || {});
   fakeStorage.setCalls = [];
+  fakeStorage.removeCalls = [];
 }
 
 function pickFromStore(keys) {
@@ -943,6 +858,28 @@ function installExtensionFakes() {
               changes[key] = { oldValue: clone(fakeStorage.store[key]), newValue: clone(snapshot[key]) };
               fakeStorage.store[key] = clone(snapshot[key]);
             }
+            for (const listener of fakeStorage.listeners.slice()) {
+              try { listener(changes, 'local'); } catch (_e) { /* a listener cannot break the writer */ }
+            }
+          });
+          if (typeof callback === 'function') {
+            promise.then(() => callback(), () => callback());
+            return undefined;
+          }
+          return promise;
+        },
+        // A removed key fires onChanged with only oldValue, as Chrome does.
+        remove(keys, callback) {
+          const list = (typeof keys === 'string' ? [keys] : (Array.isArray(keys) ? keys : [])).slice();
+          fakeStorage.removeCalls.push(list);
+          const promise = nextTick().then(() => {
+            const changes = {};
+            for (const key of list) {
+              if (!hasOwn(fakeStorage.store, key)) continue;
+              changes[key] = { oldValue: clone(fakeStorage.store[key]) };
+              delete fakeStorage.store[key];
+            }
+            if (Object.keys(changes).length === 0) return;
             for (const listener of fakeStorage.listeners.slice()) {
               try { listener(changes, 'local'); } catch (_e) { /* a listener cannot break the writer */ }
             }
@@ -1063,11 +1000,14 @@ async function partEndToEnd() {
         checkDeep(parsed && Object.keys(parsed).sort(), ['readOnly', 'settings'], 'read-all parses to {settings, readOnly}');
         const settings = (parsed && parsed.settings) || {};
         const productionKeys = PRODUCTION_SCHEMA.keys();
-        check(productionKeys.length === 37 && Object.keys(settings).length === productionKeys.length,
-          'read-all returns every schema key (37 today, got ' + Object.keys(settings).length + ')');
+        // 36: captchaSolverEnabled and captchaApiKey left with the 2Captcha solver,
+        // and fsbPillPosition joined with pill placement.
+        check(productionKeys.length === 36 && Object.keys(settings).length === productionKeys.length,
+          'read-all returns every schema key (36 today, got ' + Object.keys(settings).length + ')');
         checkDeep(Object.keys(settings).sort(), productionKeys.slice().sort(), 'read-all keys are the schema keys');
         check(settings.apiKey === '[set]', "the stored apiKey reads as '[set]'");
-        check(parsed && Array.isArray(parsed.readOnly) && parsed.readOnly.length === 11, 'read-all lists 11 read-only keys');
+        // 8 since captchaApiKey, a secret, went with the 2Captcha solver.
+        check(parsed && Array.isArray(parsed.readOnly) && parsed.readOnly.length === 8, 'read-all lists 8 read-only keys');
         checkDeep(parsed && parsed.readOnly, PRODUCTION_SCHEMA.readOnlyKeys(), 'readOnly is the schema read-only list');
         check(!all.text.includes('sk-E2E'), 'the stored secret never appears in read-all');
 
@@ -1172,6 +1112,38 @@ async function partEndToEnd() {
         check(fakeStorage.setCalls.length === 1, 'the pair is written in one storage set call');
         check(!result.text.includes('gm-E2E'), 'the stored provider key never appears in the reply');
       });
+    });
+
+    await section('end to end: oneway switches and the interface language (fsbUiLocale auto)', async () => {
+      resetStorage({ enableLogin: true, fsbMcpSessionRetentionDays: 60 });
+      const bridge = makeBridge({ dispatcher });
+      await withSession(bridge, async (client) => {
+        const off = await callSettings(client, { key: 'enableLogin', value: false });
+        check(off.text === '{"key":"enableLogin","value":false,"previous":true,"changed":["enableLogin"]}',
+          'turning auto sign-in off is accepted (got ' + off.text + ')');
+        const on = await callSettings(client, { key: 'enableLogin', value: true });
+        check(on.isError === true && on.text.includes('SETTING_PROTECTED_KEY'), 'turning auto sign-in back on is refused');
+        check(on.text.includes('enableLogin can only be set to false over MCP'), 'the refusal says which way MCP may move it');
+        check(fakeStorage.store.enableLogin === false, 'storage keeps auto sign-in off');
+        const lower = await callSettings(client, { key: 'fsbMcpSessionRetentionDays', value: 7 });
+        check(lower.isError === true && lower.text.includes('can only be raised over MCP'), 'lowering the retention is refused');
+        check(fakeStorage.store.fsbMcpSessionRetentionDays === 60, 'the stored retention is untouched');
+        const read = await callSettings(client, { key: 'fsbMcpSessionRetentionDays' });
+        check(read.text === '{"key":"fsbMcpSessionRetentionDays","value":60,"type":"integer","writable":true,"range":{"min":60,"max":365}}',
+          'a one-key read of the retention starts its range at the current value (got ' + read.text + ')');
+
+        const de = await callSettings(client, { key: 'fsbUiLocale', value: 'de' });
+        check(de.text === '{"key":"fsbUiLocale","value":"de","previous":"auto","changed":["fsbUiLocale"]}',
+          'fsbUiLocale de is accepted (got ' + de.text + ')');
+        const auto = await callSettings(client, { key: 'fsbUiLocale', value: 'auto' });
+        check(auto.text === '{"key":"fsbUiLocale","value":"auto","previous":"de","changed":["fsbUiLocale"]}',
+          'fsbUiLocale auto is accepted (got ' + auto.text + ')');
+        check(!hasOwn(fakeStorage.store, 'fsbUiLocale'), 'auto leaves no fsbUiLocale key behind');
+        checkDeep(fakeStorage.removeCalls, [['fsbUiLocale']], 'auto is one storage remove of fsbUiLocale');
+      });
+      const writes = bridge.settingsCalls().filter((call) => call.type === 'mcp:set-setting');
+      check(writes.length === 5 && writes.every((call) => hasOwn(call.payload, 'value')),
+        'every oneway and language write carries its value to the extension (the preflight sees them as writable)');
     });
 
     await section('end to end: a delegated agent can read but not write (SC5, D-20)', async () => {

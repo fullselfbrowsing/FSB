@@ -21,7 +21,7 @@
     "message": "FSB"
   },
   "ext_description": {
-    "message": "FSB 是一款由 AI 驱动的通用浏览器自动化助手。"
+    "message": "FSB 让 AI 智能体在你已登录的浏览器中工作。"
   },
   "shell_fast_task": {
     "message": "快速开始任务"
@@ -125,12 +125,6 @@
   "shell_install_copied": {
     "message": "已复制原生助手安装命令"
   },
-  "shell_site_map_ready": {
-    "message": "站点地图已就绪。要重试该任务吗？ "
-  },
-  "shell_retry_sitemap": {
-    "message": "使用站点地图重试"
-  },
   "shell_locked_ext": {
     "message": "扩展程序已锁定。请先打开弹出式窗口解锁。"
   },
@@ -139,12 +133,6 @@
   },
   "shell_session_ended": {
     "message": "会话意外结束。可以开始下一个任务。"
-  },
-  "shell_no_map": {
-    "message": "此网站还没有地图。侦察可以帮助 FSB 学习网站结构，从而提升表现。"
-  },
-  "shell_run_recon": {
-    "message": "开始侦察"
   },
   "shell_stuck": {
     "message": "自动化一直在重复同样的操作。这里有一些提示："
@@ -424,17 +412,8 @@
   "panel_8ad747d05c": {
     "message": "API 配置"
   },
-  "panel_8d261a372f": {
-    "message": "同步"
-  },
   "panel_703390318b": {
     "message": "测试版"
-  },
-  "panel_be146b37a0": {
-    "message": "密码"
-  },
-  "panel_632e1c5839": {
-    "message": "付款"
   },
   "panel_22d4f6088b": {
     "message": "高级设置"
@@ -568,21 +547,6 @@
   "panel_14e36783b5": {
     "message": "需要 OpenAI API 密钥。关闭后使用浏览器自带的语音识别。"
   },
-  "panel_e1461bf33a": {
-    "message": "CAPTCHA 求解"
-  },
-  "panel_2909841c62": {
-    "message": "启用 CAPTCHA 求解"
-  },
-  "panel_1955b2ec44": {
-    "message": "使用 2Captcha 解决 reCAPTCHA v2、hCaptcha 和 Cloudflare Turnstile"
-  },
-  "panel_5ac544cb2f": {
-    "message": "2Captcha API 密钥"
-  },
-  "panel_a003f76423": {
-    "message": "在此注册"
-  },
   "panel_b6ff7ee96e": {
     "message": "代理 CLI"
   },
@@ -658,9 +622,6 @@
   "panel_eb1a70e392": {
     "message": "放弃"
   },
-  "panel_49e49bb440": {
-    "message": "生成"
-  },
   "panel_0e91610117": {
     "message": "刷新"
   },
@@ -684,12 +645,6 @@
   },
   "panel_0286249762": {
     "message": "自动"
-  },
-  "panel_1a3a4b99db": {
-    "message": "还没有人报告 FSB 被识别为机器人并打断工作。不过并非每天都顺利。这是为不顺利的时候准备的。"
-  },
-  "panel_1a187ac034": {
-    "message": "，充值后从仪表盘复制 API 密钥。可解决 reCAPTCHA v2、hCaptcha 和 Turnstile。"
   },
   "panel_92f1115a37": {
     "message": "FSB 使用此 CLI 现有的本地登录。测试连接会发送一个不含工具的小型验证请求。"
@@ -847,12 +802,6 @@
   "panel_55b7c33a00": {
     "message": "聚焦可见元素，获得更快、更相关的结果"
   },
-  "panel_56cb122532": {
-    "message": "AI 站点地图优化"
-  },
-  "panel_bbabb56b4f": {
-    "message": "用 AI 自动优化站点地图，以发现导航策略和工作流"
-  },
   "panel_6a63ec792f": {
     "message": "视觉反馈"
   },
@@ -922,24 +871,6 @@
   "panel_9ec9376910": {
     "message": "阅读完整政策 →"
   },
-  "panel_04dfac3671": {
-    "message": "未连接"
-  },
-  "panel_acf2db1614": {
-    "message": "服务器同步"
-  },
-  "panel_609bbbdf07": {
-    "message": "哈希密钥"
-  },
-  "panel_534803768c": {
-    "message": "配对仪表盘"
-  },
-  "panel_9a177de63c": {
-    "message": "扫码配对"
-  },
-  "panel_43e3ece73f": {
-    "message": "剩余"
-  },
   "panel_c9b3c38247": {
     "message": "合计"
   },
@@ -961,12 +892,6 @@
   "panel_ddceb7adfd": {
     "message": "全部清除"
   },
-  "panel_6cc8519b91": {
-    "message": "开始"
-  },
-  "panel_d3f7409ad7": {
-    "message": "全部停止"
-  },
   "panel_f00611c47f": {
     "message": "按你的系统自动建议。范围 1 到 64。较低则资源使用更可预期，较高则并行代理更多。运行中降低此值不会赶走现有代理；超出新上限的新请求会被拒绝。"
   },
@@ -980,40 +905,10 @@
     "message": "默认 30。范围 1 到 365 天。只会自动删除过期的 MCP 重放会话；自动驾驶历史不会因此被裁剪。"
   },
   "panel_77f6039567": {
-    "message": "在侧边栏显示麦克风，并允许浏览器语音识别或 OpenAI Whisper。默认开启。"
+    "message": "在侧边栏显示麦克风，并允许浏览器语音识别或 OpenAI Whisper。默认关闭。"
   },
   "panel_509f0b9d50": {
     "message": "关闭语音输入后，FSB 不再使用麦克风，但不会撤销 Chrome 已保存的权限。"
-  },
-  "panel_76e917ee87": {
-    "message": "将此扩展程序与 FSB 仪表盘配对，以便远程控制和保存结果"
-  },
-  "panel_c11de3bb2e": {
-    "message": "连接 FSB 服务器以保存结果并访问仪表盘"
-  },
-  "panel_097b5fa7f6": {
-    "message": "生成密钥，然后配对仪表盘，将此浏览器连到 FSB 服务器。"
-  },
-  "panel_75d0625c55": {
-    "message": "后台代理已经离开"
-  },
-  "panel_d17d0cfd98": {
-    "message": "FSB 专注于一次到位的精确浏览器执行。定时和重复任务更适合专为此设计的工具："
-  },
-  "panel_5a694f4532": {
-    "message": "用于开源代理循环，以及"
-  },
-  "panel_6e34781c2f": {
-    "message": "用于托管的长时间自动化。选择适合你工作方式的那个。"
-  },
-  "panel_e76c360683": {
-    "message": "试用 OpenClaw"
-  },
-  "panel_1a58d9154d": {
-    "message": "试用 Claude Routines"
-  },
-  "panel_582ba53e9e": {
-    "message": "已在 v0.9.45rc1 停用 · 2026 年 4 月"
   },
   "panel_9f83a0b7bf": {
     "message": "从过往自动化会话中学到的长期记忆"
@@ -1039,41 +934,8 @@
   "panel_96452046b5": {
     "message": "还没有保存的记忆。记忆会从已完成的自动化会话中自动提取。"
   },
-  "panel_ba7fab765c": {
-    "message": "侦察"
-  },
-  "panel_cf0e1ec867": {
-    "message": "抓取网站，绘制其交互结构、导航和选择器"
-  },
-  "panel_ad2f160b7b": {
-    "message": "最大深度"
-  },
-  "panel_53e4d8efcc": {
-    "message": "最大页数"
-  },
-  "panel_8ccc2c0e78": {
-    "message": "研究结果"
-  },
-  "panel_452d842e33": {
-    "message": "查看并下载站点侦察数据，或保存为站点地图记忆"
-  },
-  "panel_df63a2da5f": {
-    "message": "还没有研究结果。使用上方的侦察来抓取网站。"
-  },
-  "panel_30c19209ac": {
-    "message": "合并记忆"
-  },
-  "panel_ba41142e62": {
-    "message": "站点地图"
-  },
   "panel_bb501d7877": {
     "message": "社区"
-  },
-  "panel_d4b1ea5708": {
-    "message": "概览"
-  },
-  "panel_e72d5d8d0b": {
-    "message": "展开"
   },
   "panel_73cde2ba51": {
     "message": "电商与购物"
@@ -1152,9 +1014,6 @@
   },
   "panel_edeead3f19": {
     "message": "会话历史"
-  },
-  "panel_fba294fa8b": {
-    "message": "查看并导出过往自动化会话的日志"
   },
   "panel_7a28e26099": {
     "message": "清除所有会话"
@@ -1555,8 +1414,8 @@
   "panel_d2286811e6": {
     "message": "连接 Claude Code 和 Cursor 等 MCP 客户端，然后用 doctor 命令验证"
   },
-  "panel_f3cb441c27": {
-    "message": "阅读 FSB 如何处理数据、存储和可选的服务器同步"
+  "panel_71b36c0b35": {
+    "message": "阅读 FSB 如何处理数据和存储"
   },
   "panel_476481e410": {
     "message": "报告缺陷、请求功能并跟踪开发进度"
@@ -1636,20 +1495,8 @@
   "panel_22965568d2": {
     "message": "已连接"
   },
-  "panel_ee172faa9c": {
-    "message": "无效密钥"
-  },
   "panel_031a8f0f65": {
     "message": "失败"
-  },
-  "panel_424a2551d3": {
-    "message": "已过期"
-  },
-  "panel_c7730178f4": {
-    "message": "生成新代码"
-  },
-  "panel_ac116124f7": {
-    "message": "无法生成配对码。请重试。"
   },
   "panel_d03fd96d28": {
     "message": "选择已加载的模型..."
@@ -1717,7 +1564,7 @@
     "message": "覆盖 17 个类别"
   },
   "entry_feat_tools": {
-    "message": "完整 MCP 工具集"
+    "message": "71 个 MCP 工具"
   },
   "entry_feat_tools_sub": {
     "message": "来自你的代理"
@@ -1744,7 +1591,7 @@
     "message": "推荐"
   },
   "entry_agent_desc": {
-    "message": "通过 MCP 为 Grok Bot、Muse、Dots、OpenClaw、Hermes 或你的编程代理提供真正的浏览器。无需 API 密钥，浏览器里不用配置。"
+    "message": "将 Claude Code、Codex、Cursor 或其他 MCP 客户端连接到你常用的浏览器配置文件。"
   },
   "entry_in_browser": {
     "message": "在此浏览器中"
@@ -1792,7 +1639,7 @@
     "message": "FSB 会把自己写入代理的 MCP 配置。"
   },
   "entry_mcp_2b": {
-    "message": "所有 FSB 工具"
+    "message": "71 个工具"
   },
   "entry_mcp_2c": {
     "message": "，无需手写 JSON。"
@@ -1822,13 +1669,13 @@
     "message": "选择你的 AI 提供方"
   },
   "entry_dont_need": {
-    "message": "你其实不需要这一步。"
+    "message": "使用 MCP 智能体？"
   },
   "entry_best_way": {
-    "message": "运行 FSB 的最佳方式是 MCP。无需密钥，也没有费用上限。"
+    "message": "直接操作浏览器时使用 MCP 客户端的模型。"
   },
   "entry_setup_mcp": {
-    "message": "改为设置 MCP"
+    "message": "连接你的智能体"
   },
   "entry_once_key": {
     "message": "设置密钥后，FSB 会自动列出每个可用的文本模型。"
@@ -1845,7 +1692,7 @@
     "message": "此步骤是可选的。"
   },
   "entry_shines": {
-    "message": "FSB 通过 MCP 最出色，因此你可以完全跳过密钥。"
+    "message": "MCP 客户端为直接调用浏览器提供模型。"
   },
   "entry_skip_use_mcp": {
     "message": "跳过并使用 MCP"
@@ -1914,7 +1761,7 @@
     "message": "工具"
   },
   "entry_sum_68": {
-    "message": "全部可用"
+    "message": "71 个可用"
   },
   "entry_sum_access": {
     "message": "访问"
@@ -2168,25 +2015,6 @@
   "entry_inspector": {
     "message": "FSB 检查模式（按 Ctrl+Shift+E 退出）"
   },
-  "entry_crawling": {
-    "message": "正在抓取 $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "entry_pages": {
-    "message": "$COLLECTED$ / $MAX$ 页",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
   "entry_toast_ready": {
     "message": "FSB 已就绪。正在打开侧边栏"
   },
@@ -2423,30 +2251,6 @@
   },
   "copy_47220517c7": {
     "message": "未安装 FSB 的本地助手。请运行：npx -y fsb-mcp-server@latest install --native-host"
-  },
-  "copy_d0b5d103f7": {
-    "message": "正在对 $DOMAIN$ 开始侦察...",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_7654da628e": {
-    "message": "侦察未能开始：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_ca79bcd4d7": {
-    "message": "侦察完成！已保存 $DOMAIN$ 的站点地图。",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0f654a723b": {
     "message": "自动化已完成，但没有提供摘要。如果任务未按预期完成，请重试。"
@@ -2938,9 +2742,6 @@
       }
     }
   },
-  "copy_344e10f557": {
-    "message": "输入你的 PIN"
-  },
   "copy_d8689df745": {
     "message": "锁定保险库出错：$ERROR$",
     "placeholders": {
@@ -3063,169 +2864,8 @@
       }
     }
   },
-  "copy_4f15f65f6e": {
-    "message": "请输入要探索的 URL"
-  },
   "copy_fb05645171": {
     "message": "URL 格式无效"
-  },
-  "copy_a6215dba6d": {
-    "message": "无法启动探索：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_284429f90b": {
-    "message": "已停止所有爬取"
-  },
-  "copy_aee9e10eae": {
-    "message": "$DOMAIN$ 的爬取失败",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_d604ffed30": {
-    "message": "未找到研究数据"
-  },
-  "copy_600bbdc0cf": {
-    "message": "无法加载研究详情"
-  },
-  "copy_b784ed64e1": {
-    "message": "已下载研究 JSON"
-  },
-  "copy_4a64e6ca83": {
-    "message": "无法下载研究数据"
-  },
-  "copy_1a2e7f1116": {
-    "message": "确定删除此研究结果吗？"
-  },
-  "copy_ec95ccc29e": {
-    "message": "无法删除研究数据"
-  },
-  "copy_dc94971b24": {
-    "message": "无法将研究数据转换为站点地图"
-  },
-  "copy_382f902a79": {
-    "message": "无法保存记忆"
-  },
-  "copy_2049875d89": {
-    "message": "已保存到记忆"
-  },
-  "copy_d504fbf25e": {
-    "message": "正在用 AI 优化站点地图..."
-  },
-  "copy_a249e56325": {
-    "message": "已保存并优化 $DOMAIN$ 的站点地图",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_237923127b": {
-    "message": "已保存 $DOMAIN$ 的站点地图（优化未返回数据）",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_35d9e0c46c": {
-    "message": "站点地图已保存（AI 优化失败：$ERROR$）",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c8c83ca919": {
-    "message": "已将 $DOMAIN$ 的站点地图保存到记忆",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_c32ea6d22f": {
-    "message": "保存到记忆失败：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_963ba004ea": {
-    "message": "确定删除全部研究结果吗？此操作无法撤销。"
-  },
-  "copy_1044224528": {
-    "message": "已清除全部研究结果"
-  },
-  "copy_84e9814ece": {
-    "message": "无法清除研究结果"
-  },
-  "copy_491c2ddc8e": {
-    "message": "请先输入服务器 URL"
-  },
-  "copy_9526d57756": {
-    "message": "已生成并保存哈希密钥"
-  },
-  "copy_fdc08c5f7b": {
-    "message": "无法生成哈希密钥"
-  },
-  "copy_52b3b70484": {
-    "message": "无法连接服务器：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_cbdbc53db1": {
-    "message": "没有可复制的哈希密钥"
-  },
-  "copy_f0b64c63d8": {
-    "message": "已复制哈希密钥"
-  },
-  "copy_0cf23c4489": {
-    "message": "复制失败"
-  },
-  "copy_8cab3b4552": {
-    "message": "请输入服务器 URL 和哈希密钥"
-  },
-  "copy_271b7b0f3b": {
-    "message": "服务器连接成功"
-  },
-  "copy_3e8bcabc0b": {
-    "message": "哈希密钥无效"
-  },
-  "copy_09f7c3ac2a": {
-    "message": "无法连接服务器"
-  },
-  "copy_0ea446a05f": {
-    "message": "服务器未返回哈希密钥"
-  },
-  "copy_e5697f10b5": {
-    "message": "配对响应格式错误"
-  },
-  "copy_30fa7c27e5": {
-    "message": "无法生成配对码：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "copy_acce51c1d3": {
-    "message": "无法注册哈希密钥：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_cb4c956be2": {
     "message": "删除此记忆？"
@@ -3235,32 +2875,6 @@
   },
   "copy_3d391897c3": {
     "message": "未找到记忆"
-  },
-  "copy_1c461596d3": {
-    "message": "图引擎不可用"
-  },
-  "copy_d85c704af2": {
-    "message": "此记忆中没有站点模式数据"
-  },
-  "copy_a658647978": {
-    "message": "站点地图中未找到页面"
-  },
-  "copy_4b23a9fe70": {
-    "message": "AI 优化器不可用"
-  },
-  "copy_920d3a68d9": {
-    "message": "未找到记忆，或它不是站点地图"
-  },
-  "copy_99a619a944": {
-    "message": "站点地图已优化"
-  },
-  "copy_a266f3a3ce": {
-    "message": "AI 优化失败：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
   },
   "copy_0b0bdbabab": {
     "message": "删除全部记忆？此操作无法撤销。"
@@ -3275,9 +2889,6 @@
         "content": "$1"
       }
     }
-  },
-  "copy_21ce69d58b": {
-    "message": "远程控制已启用"
   },
   "copy_23a711ebd2": {
     "message": "没有模型匹配搜索"
@@ -3357,9 +2968,6 @@
   "copy_8001f1687a": {
     "message": "输入你的自定义 API 密钥"
   },
-  "copy_ec8571e74c": {
-    "message": "输入你的 2Captcha API 密钥"
-  },
   "copy_9a679edbd3": {
     "message": "减少最大迭代次数"
   },
@@ -3402,20 +3010,11 @@
   "copy_f38984cf15": {
     "message": "正在发送匿名使用数据。点击以停止。"
   },
-  "copy_81649d0543": {
-    "message": "你的服务器哈希密钥"
-  },
-  "copy_e4cdf160f5": {
-    "message": "复制哈希密钥"
-  },
   "copy_8c16fe2070": {
     "message": "启用后，新记忆会由 AI 自动分析以获得更深入的见解"
   },
   "copy_0a221bc876": {
     "message": "将记忆导出为 JSON"
-  },
-  "copy_70e6248096": {
-    "message": "从 JSON 导入记忆"
   },
   "copy_1152ae520b": {
     "message": "新网站的默认同意模式"
@@ -3614,9 +3213,6 @@
   "entry_text_content": {
     "message": "文本内容"
   },
-  "entry_crawl_title": {
-    "message": "FSB 正在抓取"
-  },
   "panel_b2693770d3": {
     "message": "连接测试"
   },
@@ -3725,37 +3321,6 @@
   "panel_dfa4ae555e": {
     "message": "目标定位"
   },
-  "panel_14b981a43b": {
-    "message": "选择器："
-  },
-  "panel_9216cbad79": {
-    "message": "找到元素：是"
-  },
-  "panel_2dbfbc21aa": {
-    "message": "找到元素：否"
-  },
-  "panel_fe3d6f1947": {
-    "message": "坐标：($X$, $Y$)",
-    "placeholders": {
-      "x": {
-        "content": "$1"
-      },
-      "y": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_4e5b548d6d": {
-    "message": "元素"
-  },
-  "panel_848bf594dd": {
-    "message": "文本：“$TEXT$”",
-    "placeholders": {
-      "text": {
-        "content": "$1"
-      }
-    }
-  },
   "panel_e68b36b17c": {
     "message": "参数"
   },
@@ -3819,123 +3384,14 @@
   "panel_cae7d57bc0": {
     "message": "停止"
   },
-  "panel_ada26b6a54": {
-    "message": "正在开始抓取..."
-  },
-  "panel_7eae8fd81d": {
-    "message": "$COLLECTED$ / $MAX$ 页",
-    "placeholders": {
-      "collected": {
-        "content": "$1"
-      },
-      "max": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_a854c3e6d9": {
-    "message": "正在抓取 $DOMAIN$",
-    "placeholders": {
-      "domain": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b837e392c5": {
-    "message": "抓取完成：来自 $DOMAIN$ 的 $COUNT$ 个页面",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      },
-      "domain": {
-        "content": "$2"
-      }
-    }
-  },
-  "panel_44761df9d9": {
-    "message": "$COUNT$ 个页面",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d1bf045bb5": {
-    "message": "查看详情"
-  },
-  "panel_6c0a28c891": {
-    "message": "保存为站点地图记忆"
-  },
-  "panel_0f4baebaa0": {
-    "message": "无法加载研究结果：$ERROR$",
-    "placeholders": {
-      "error": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1c1944d338": {
-    "message": "第 $START$-$END$ 项，共 $TOTAL$ 项",
-    "placeholders": {
-      "start": {
-        "content": "$1"
-      },
-      "end": {
-        "content": "$2"
-      },
-      "total": {
-        "content": "$3"
-      }
-    }
-  },
   "panel_9046da16ae": {
     "message": "页面"
-  },
-  "panel_e1ff7a9061": {
-    "message": "元素"
   },
   "panel_858451263b": {
     "message": "表单"
   },
-  "panel_9024c197d8": {
-    "message": "链接"
-  },
-  "panel_a6d5df3737": {
-    "message": "起始 URL："
-  },
-  "panel_298d6c7549": {
-    "message": "时长："
-  },
-  "panel_184ab6989d": {
-    "message": "深度："
-  },
-  "panel_068fbd1599": {
-    "message": "已抓取页面（$COUNT$）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_59ba6ff1da": {
-    "message": "$COUNT$ 个元素",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_d81ab3063e": {
-    "message": "已优化"
-  },
   "panel_0e35f6e974": {
     "message": "基础"
-  },
-  "panel_6ab098444e": {
-    "message": "优化站点地图"
-  },
-  "panel_1e7f34ee8f": {
-    "message": "优化"
   },
   "panel_d9483244b6": {
     "message": "展开或收起详情"
@@ -3974,9 +3430,6 @@
   "panel_7bd31a025d": {
     "message": "失败"
   },
-  "panel_304230dd7b": {
-    "message": "站点地图"
-  },
   "panel_f02a172a35": {
     "message": "选择器"
   },
@@ -3986,81 +3439,14 @@
   "panel_c910d474dc": {
     "message": "通用"
   },
-  "panel_2502651aed": {
-    "message": "跨站点模式"
-  },
   "panel_22e2dbcfc1": {
     "message": "用户偏好"
-  },
-  "panel_82ac23744f": {
-    "message": "...还有 $COUNT$ 个",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b2fc7c1a37": {
-    "message": "（$COUNT$ 个表单）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_34a07bf033": {
-    "message": "（$COUNT$ 个表单）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_b358b78f08": {
-    "message": "（$COUNT$ 个导航项）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_2d597de6ea": {
-    "message": "（$COUNT$ 个导航项）",
-    "placeholders": {
-      "count": {
-        "content": "$1"
-      }
-    }
-  },
-  "panel_1b786c0eff": {
-    "message": "导航区块"
-  },
-  "panel_df71c8b46d": {
-    "message": "抓取时间"
-  },
-  "panel_2521c156e7": {
-    "message": "（已优化）"
-  },
-  "panel_c555ac6ba2": {
-    "message": "发现的页面"
-  },
-  "panel_8083e76d16": {
-    "message": "找到的表单"
   },
   "panel_3db65f8c2a": {
     "message": "导航"
   },
   "panel_97100721e2": {
     "message": "选择器信息"
-  },
-  "panel_041f11ea06": {
-    "message": "已分析的域名"
-  },
-  "panel_92f41ed9cf": {
-    "message": "常见表单类型"
-  },
-  "panel_7ea2d98ace": {
-    "message": "共享选择器模式"
   },
   "panel_53e6cf4452": {
     "message": "验证时间"
@@ -4088,21 +3474,6 @@
   },
   "panel_0a30a815d6": {
     "message": "页面"
-  },
-  "panel_96a5ba634b": {
-    "message": "已发现"
-  },
-  "panel_2e0e960ab3": {
-    "message": "表单"
-  },
-  "panel_2e2d5c5649": {
-    "message": "工作流"
-  },
-  "panel_3fee95da5a": {
-    "message": "简单"
-  },
-  "panel_008dacb6d1": {
-    "message": "完整"
   },
   "entry_phase_analyzing": {
     "message": "正在分析"
@@ -4501,9 +3872,6 @@
       }
     }
   },
-  "copy_c36ee348ff": {
-    "message": "在此页面上"
-  },
   "panel_cce75d8bcd": {
     "message": "$NAME$ 已不能用于自动驾驶。开始新任务前，请选择并保存其他提供方。",
     "placeholders": {
@@ -4754,6 +4122,1639 @@
       }
     }
   },
+  "panel_0f5320398c": {
+    "message": "删除旧保险库"
+  },
+  "panel_ed17465290": {
+    "message": "旧保险库已删除"
+  },
+  "panel_f44f4aefa8": {
+    "message": "正在迁移..."
+  },
+  "entry_vault_signing_typed": {
+    "message": "正在登录"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "由你输入 · 不会发送给 $CLIENT$",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "由你输入 · 不会发送给你的代理"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "已填写 · 未保存"
+  },
+  "entry_vault_cancelled": {
+    "message": "已取消 · 未填写任何内容"
+  },
+  "entry_vault_page_changed": {
+    "message": "页面已变化 · 未填写任何内容"
+  },
+  "entry_vault_several": {
+    "message": "$COUNT$ 个登录信息匹配 · $CLIENT$ 会询问你",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "$COUNT$ 个登录信息匹配 · 你的代理会询问你",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "用户名"
+  },
+  "entry_vault_chip_password": {
+    "message": "密码"
+  },
+  "entry_vault_chip_code": {
+    "message": "验证码"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "登录"
+  },
+  "entry_vault_sheet_user": {
+    "message": "邮箱或用户名"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "隐藏密码"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "已暂停"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· 点击继续输入"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "被页面部分遮挡"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "改为在此输入"
+  },
+  "entry_vault_entering_code": {
+    "message": "正在输入验证码"
+  },
+  "entry_vault_one_time_code": {
+    "message": "一次性验证码"
+  },
+  "entry_vault_not_https": {
+    "message": "未填写 · 页面不是 https"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "未填写 · 银行卡需要 https"
+  },
+  "entry_vault_filling_card": {
+    "message": "正在填写银行卡"
+  },
+  "entry_vault_card_filled": {
+    "message": "已填写银行卡 · 请核对后付款"
+  },
+  "entry_vault_chip_number": {
+    "message": "卡号"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "有效期"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "安全码"
+  },
+  "entry_vault_chip_name": {
+    "message": "持卡人"
+  },
+  "copy_e86c3bc142": {
+    "message": "哪个账号？"
+  },
+  "copy_02451a3272": {
+    "message": "以 $NAME$ 登录",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "maya-reyes"
+      }
+    }
+  },
+  "copy_83644bf92d": {
+    "message": "改为手动输入"
+  },
+  "copy_bfd402b2f6": {
+    "message": "登录"
+  },
+  "copy_2a347f1933": {
+    "message": "邮箱或用户名"
+  },
+  "copy_edfed2d184": {
+    "message": "已登录 $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "copy_22b3467c1b": {
+    "message": "未保存"
+  },
+  "copy_8a56b97150": {
+    "message": "已跳过登录"
+  },
+  "copy_7e0ea9bb72": {
+    "message": "FSB 会在不登录的情况下继续。"
+  },
+  "copy_735479c991": {
+    "message": "已在 $DOMAIN$ 填写银行卡",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "shop.example.com"
+      }
+    }
+  },
+  "copy_adffcba678": {
+    "message": "$CARD$ · $LAST4$。请核对后付款。",
+    "placeholders": {
+      "card": {
+        "content": "$1",
+        "example": "Everyday Visa"
+      },
+      "last4": {
+        "content": "$2",
+        "example": "4242"
+      }
+    }
+  },
+  "copy_007b25d9d1": {
+    "message": "你拒绝了填写银行卡"
+  },
+  "copy_db8bc38f4b": {
+    "message": "填写银行卡已超时"
+  },
+  "copy_58723d2bab": {
+    "message": "填写你的银行卡？"
+  },
+  "copy_a2d285b352": {
+    "message": "拒绝"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "填写银行卡"
+  },
+  "copy_2a48c44dfa": {
+    "message": "未在 $DOMAIN$ 填写",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "portal.example"
+      }
+    }
+  },
+  "copy_6490e5d9ad": {
+    "message": "页面不是 https。"
+  },
+  "copy_5decaf89b7": {
+    "message": "页面已变化，未填写任何内容"
+  },
+  "copy_b41f042ed0": {
+    "message": "标签页已转到其他网站。"
+  },
+  "copy_5cbafe67aa": {
+    "message": "打开保险库设置"
+  },
+  "copy_270e420dd3": {
+    "message": "此页面"
+  },
+  "panel_5d55c415e3": {
+    "message": "保险库"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "访问权限"
+  },
+  "panel_07ce99bab0": {
+    "message": "登录规则"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "仅限登录信息中保存的网站。"
+  },
+  "panel_374082363f": {
+    "message": "绝不从 https 用到 http。"
+  },
+  "panel_059151ea45": {
+    "message": "填写银行卡"
+  },
+  "panel_33e5a068d8": {
+    "message": "仅限 https 页面。"
+  },
+  "panel_e8cb2edbc4": {
+    "message": "代理能看到什么"
+  },
+  "panel_107fa062ba": {
+    "message": "通过 MCP 和自动驾驶"
+  },
+  "panel_ed87d52230": {
+    "message": "绝不会看到密码、验证码或卡号。"
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "项目"
+  },
+  "panel_543eb6e59b": {
+    "message": "登录信息"
+  },
+  "panel_a52fcbbc33": {
+    "message": "银行卡"
+  },
+  "panel_3304ef1777": {
+    "message": "搜索标题、用户名和网站"
+  },
+  "panel_a424e33d90": {
+    "message": "已锁定"
+  },
+  "panel_14493f5f54": {
+    "message": "已锁定"
+  },
+  "panel_ed4e942124": {
+    "message": "整个网站"
+  },
+  "panel_b20197643c": {
+    "message": "精确域名"
+  },
+  "panel_8b8c047cc1": {
+    "message": "此网站有 $COUNT$ 个",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "一次性验证码"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "无需设置 · 第一次保存时会要求设置 PIN"
+  },
+  "panel_32eeaf8b37": {
+    "message": "你的旧 FSB 保险库正在等待迁移"
+  },
+  "panel_498e96639e": {
+    "message": "尝试次数过多 · 请等待 $SECONDS$ 秒",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB 无法打开此设备上的保险库。"
+  },
+  "panel_94b768af74": {
+    "message": "未设置"
+  },
+  "panel_531c7b28ab": {
+    "message": "已解锁"
+  },
+  "panel_e159b06187": {
+    "message": "已暂停"
+  },
+  "panel_ca18449697": {
+    "message": "不可用"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB 已恢复你在 $DATE$ 保存的保险库副本。之后的更改已丢失。",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "你的 PIN 只有 4 位，很容易被猜到。请选择更长的 PIN。"
+  },
+  "panel_1d2aacfa5f": {
+    "message": "你的 PIN 来自旧 FSB 保险库，它可能在此设备上留下了副本。请选择新的 PIN。"
+  },
+  "panel_cd53d565b0": {
+    "message": "上次备份：$DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "还没有备份"
+  },
+  "panel_3bbc12a71a": {
+    "message": "暂时无法迁移你的旧 FSB 保险库。没有丢失任何内容，请重试。"
+  },
+  "panel_ad97d73457": {
+    "message": "你的旧 FSB 保险库已损坏，FSB 无法读取。"
+  },
+  "panel_8f75f321f9": {
+    "message": "输入旧 FSB 保险库的密码短语"
+  },
+  "panel_77000c6cee": {
+    "message": "迁移"
+  },
+  "panel_313d6ef989": {
+    "message": "对代理隐藏"
+  },
+  "panel_a60a56c584": {
+    "message": "隐藏密码"
+  },
+  "panel_7205b68eb3": {
+    "message": "显示卡号"
+  },
+  "panel_0e100ea6b0": {
+    "message": "添加登录信息"
+  },
+  "panel_f10daaf20d": {
+    "message": "编辑登录信息"
+  },
+  "panel_769c53b24e": {
+    "message": "添加银行卡"
+  },
+  "panel_42eb1e3f72": {
+    "message": "编辑银行卡"
+  },
+  "panel_adb2b9d886": {
+    "message": "请输入网站，例如 example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "请输入密码"
+  },
+  "panel_c1ac3029f1": {
+    "message": "该一次性验证码密钥无效"
+  },
+  "panel_66d2ed1b21": {
+    "message": "请输入卡号、有效期和持卡人姓名"
+  },
+  "panel_f39a3cebfb": {
+    "message": "安全码必须是 3 位或 4 位数字"
+  },
+  "panel_080a86a52e": {
+    "message": "已保存的卡号以 $LAST4$ 结尾。留空即可保留。",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "留空以保留已保存的安全码"
+  },
+  "panel_d8282aa98e": {
+    "message": "选择 PIN"
+  },
+  "panel_77374b2eb7": {
+    "message": "更改 PIN"
+  },
+  "panel_e40a6ea62b": {
+    "message": "输入 PIN 以显示"
+  },
+  "panel_61182a643d": {
+    "message": "当前 PIN"
+  },
+  "panel_6d8849e882": {
+    "message": "新 PIN"
+  },
+  "panel_c8c4425356": {
+    "message": "创建保险库"
+  },
+  "panel_0df6f1cad3": {
+    "message": "显示"
+  },
+  "panel_f743ac476d": {
+    "message": "请输入全部 $COUNT$ 位数字",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "保险库已创建"
+  },
+  "panel_c63001c5ce": {
+    "message": "PIN 已更改"
+  },
+  "panel_50cabe301d": {
+    "message": "重置保险库？"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB 无法找回忘记的 PIN。重置会删除此保险库中的所有登录信息、银行卡和一次性验证码。如果你导出过 .kdbx 文件，之后可以将其导入。"
+  },
+  "panel_dbdcc3015e": {
+    "message": "全部删除并重置"
+  },
+  "panel_15a93d44a5": {
+    "message": "保险库已重置"
+  },
+  "panel_9fd7de7619": {
+    "message": "删除保险库"
+  },
+  "panel_fb68f37005": {
+    "message": "保险库已删除"
+  },
+  "panel_dde7984006": {
+    "message": "此项目在你打开后已被更改。请重新打开。"
+  },
+  "panel_1084c1b61e": {
+    "message": "该项目已不在你的保险库中。"
+  },
+  "panel_85268e2be3": {
+    "message": "FSB 无法保存。未做任何更改。"
+  },
+  "panel_c00deb9a12": {
+    "message": "出了点问题。未做任何更改。"
+  },
+  "panel_fcf22d31ea": {
+    "message": "FSB 可以替你填写的登录信息、一次性验证码和银行卡。以 KeePass 格式在此设备上加密保存。"
+  },
+  "panel_67904face6": {
+    "message": "自动登录已开启。FSB 会使用你保存的登录信息登录。"
+  },
+  "panel_163648dbb2": {
+    "message": "已保存的银行卡已开启。每次填写前 FSB 都会先询问你。"
+  },
+  "panel_1d490739ac": {
+    "message": "FSB 保险库"
+  },
+  "panel_5ad3dbd124": {
+    "message": "知道了"
+  },
+  "panel_9c7eb27959": {
+    "message": "忘记 PIN？"
+  },
+  "panel_a2dd00b608": {
+    "message": "关闭浏览器、更新 FSB 或点按“锁定”后，FSB 会再次要求输入 PIN。"
+  },
+  "panel_f0f335620f": {
+    "message": "立即保存备份"
+  },
+  "panel_652f756737": {
+    "message": "FSB 无法找回忘记的 PIN。请将保险库导出为 .kdbx 文件并妥善保存。"
+  },
+  "panel_db44b8db4f": {
+    "message": "锁定"
+  },
+  "panel_583a21df96": {
+    "message": "闲置时锁定"
+  },
+  "panel_6300ef800b": {
+    "message": "从不"
+  },
+  "panel_2584b3eb33": {
+    "message": "5 分钟后"
+  },
+  "panel_a93357ee35": {
+    "message": "15 分钟后"
+  },
+  "panel_57cc7b5eba": {
+    "message": "1 小时后"
+  },
+  "panel_114660e41e": {
+    "message": "4 小时后"
+  },
+  "panel_fb51785b98": {
+    "message": "重置保险库"
+  },
+  "panel_8ad381a6d1": {
+    "message": "迁移你的旧 FSB 保险库"
+  },
+  "panel_f3e9d9876a": {
+    "message": "使用旧 FSB 保险库的 PIN"
+  },
+  "panel_5162da150a": {
+    "message": "FSB 如何使用"
+  },
+  "panel_6341c63d34": {
+    "message": "依据每条登录信息的网站"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB 会先询问你"
+  },
+  "panel_8c80cec19a": {
+    "message": "在页面上或侧边栏中询问，并注明银行卡和商家。"
+  },
+  "panel_b7f21c81e8": {
+    "message": "标题、用户名、网站；银行卡品牌、后四位、姓名和有效期。"
+  },
+  "panel_c02f91d9d2": {
+    "message": "还没有已保存的银行卡。在这里添加后，FSB 可在结账时提供。"
+  },
+  "panel_61ddfc9809": {
+    "message": "没有符合搜索条件的项目"
+  },
+  "panel_8280fbd6bc": {
+    "message": "标题（可选）"
+  },
+  "panel_f6bb20e950": {
+    "message": "留空以保留已保存的密码"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "一次性验证码密钥（可选）"
+  },
+  "panel_a0843de8df": {
+    "message": "开启双重验证登录时，网站显示的设置密钥或 otpauth:// 链接。"
+  },
+  "panel_f93af325a4": {
+    "message": "留空以保留已保存的密钥"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "移除已保存的一次性验证码密钥"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "安全码（可选）"
+  },
+  "panel_be7e07dc2b": {
+    "message": "PIN 用于锁定此保险库。每次打开浏览器时，FSB 会要求输入一次。"
+  },
+  "panel_6956733824": {
+    "message": "8 位"
+  },
+  "panel_99948a9441": {
+    "message": "FSB 无法找回忘记的 PIN。如需备份，请保留一份导出文件。"
+  },
+  "panel_c32b7aeab4": {
+    "message": "已迁移 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡。旧保险库已清除。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "已迁移 $MOVED$ 项。另有 $KEPT$ 项无法读取，仍保留在旧保险库中。",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "PIN 不正确 · 还剩 $COUNT$ 次",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "密码短语不正确 · 还剩 $COUNT$ 次",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "删除保险库？将从此浏览器中删除的条目：$COUNT$ 个。如果想保留，请先导出 .kdbx 文件。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "打开"
+  },
+  "panel_ae5c1e556e": {
+    "message": "正在打开数据库..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "正在导入..."
+  },
+  "panel_639e45361b": {
+    "message": "正在导出..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "登录信息：$LOGINS$ 个。银行卡：$CARDS$ 张。一次性验证码：$CODES$ 个。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "其他条目（如备注）：$COUNT$ 个。FSB 会保留它们，但从不用于填写。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "已在你的保险库中：$COUNT$ 个。FSB 会保留每个条目较新的版本，并把较旧的版本存入其历史记录。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "没有网站的条目：$COUNT$ 个。添加网站后 FSB 才会填写。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "在 KeePassXC 中对浏览器扩展隐藏的条目：$COUNT$ 个。FSB 从不列出或填写它们。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "回收站中的条目：$COUNT$ 个。FSB 会保留它们，但从不列出或填写。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "回收站中的条目：$COUNT$ 个。FSB 不会导入它们。",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "导入完成。新增：$ADDED$ 个。更新：$UPDATED$ 个。未变：$UNCHANGED$ 个。",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "不在任何群组中"
+  },
+  "panel_212a830809": {
+    "message": "未命名群组"
+  },
+  "panel_e0423c2c36": {
+    "message": "群组已保存"
+  },
+  "panel_262ba1b152": {
+    "message": "密码或密钥文件不正确。需要 YubiKey 的数据库无法在 FSB 中打开。"
+  },
+  "panel_0dcdfc9785": {
+    "message": "无法读取该密钥文件。"
+  },
+  "panel_ddd928f0a2": {
+    "message": "此文件不是 KeePass 数据库。"
+  },
+  "panel_60ed64189b": {
+    "message": "此数据库使用 FSB 无法打开的 Twofish 加密。请在 KeePassXC 中将其改为 AES-256 或 ChaCha20，保存后重试。"
+  },
+  "panel_17cfc1ea55": {
+    "message": "此数据库使用了 FSB 无法读取的设置。请在 KeePassXC 中用默认加密设置保存，然后重试。"
+  },
+  "panel_0deb7964a5": {
+    "message": "此数据库的密钥设置需要的内存或时间超出 FSB 允许的范围。请在 KeePassXC 的“数据库设置”中调低，然后重试。"
+  },
+  "panel_f41bd3e7ef": {
+    "message": "此数据库需要的线程数（并行度）超出 FSB 允许的范围。请在 KeePassXC 的“数据库设置”中将并行度设为 $MAX$ 或更少，然后重试。",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "此文件太大。FSB 可导入的文件最大为 $SIZE$ MB。",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "此数据库已损坏，FSB 无法读取。"
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB 无法在此页面打开数据库。请重新加载页面后重试。"
+  },
+  "panel_e8670a5dfa": {
+    "message": "请先保存密码，然后勾选此框。"
+  },
+  "panel_0f6dee62cb": {
+    "message": "请至少使用 $COUNT$ 个字符",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "两次输入的密码不一致"
+  },
+  "panel_2c42fa1a82": {
+    "message": "在这里添加，或从 KeePassXC 或其他 KeePass 应用导入 .kdbx 文件。"
+  },
+  "panel_f6cf7fe95c": {
+    "message": "导入 .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "导出 .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "代理可使用的群组"
+  },
+  "panel_a6bd365457": {
+    "message": "导入 KeePass 数据库"
+  },
+  "panel_0b10185960": {
+    "message": "数据库密码"
+  },
+  "panel_f88e601f3c": {
+    "message": "密钥文件（可选）"
+  },
+  "panel_b6b3749d73": {
+    "message": "选择密钥文件"
+  },
+  "panel_6f640f899b": {
+    "message": "移除密钥文件"
+  },
+  "panel_8f70f8188e": {
+    "message": "仅当此数据库使用密钥文件时才需要。"
+  },
+  "panel_fbac192d47": {
+    "message": "代理可以看到你导入的每个登录信息的标题、网站和用户名。"
+  },
+  "panel_4f5f70029d": {
+    "message": "代理只会列出和填写你勾选的群组中的登录信息和银行卡。你可以稍后在此页面更改。"
+  },
+  "panel_ebac41bf6b": {
+    "message": "导出你的保险库"
+  },
+  "panel_c2612c33ff": {
+    "message": "创建一个 KeePassXC 和其他 KeePass 应用可以打开的 .kdbx 文件。拥有该文件及其密码的任何人都能读取其中的所有登录信息和银行卡。"
+  },
+  "panel_4f6674bf9a": {
+    "message": "文件密码"
+  },
+  "panel_cd561b966b": {
+    "message": "使用生成的密码"
+  },
+  "panel_5700d8c4d3": {
+    "message": "换一个"
+  },
+  "panel_a4350baaf0": {
+    "message": "请把它写下来，或保存在其他密码管理器中。FSB 不会保存它，也无法再次显示。"
+  },
+  "panel_7db7db26d9": {
+    "message": "我已保存此密码"
+  },
+  "panel_cb144cccd7": {
+    "message": "使用我自己的密码"
+  },
+  "panel_5ac265f396": {
+    "message": "确认密码"
+  },
+  "panel_695e82aa1e": {
+    "message": "至少 14 个字符。不要重复使用你的 PIN。"
+  },
+  "panel_92ae8df4ff": {
+    "message": "同时创建密钥文件（.keyx）"
+  },
+  "panel_6c83280668": {
+    "message": "请将其与 .kdbx 文件分开保存。打开时两者都需要。"
+  },
+  "panel_230b4ed469": {
+    "message": "已删除的条目在文件中不会被标记为已删除。将其合并到 KeePassXC 数据库时，只会添加和更新条目，绝不会删除任何条目。"
+  },
+  "panel_4b6e5f18c3": {
+    "message": "输入 PIN 以导出"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "保存密钥文件（.keyx）"
+  },
+  "panel_5882d522d2": {
+    "message": "你的旧 FSB 保险库中有 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡。输入它的 PIN 即可将它们移到新保险库。PIN 保持不变。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "你的旧 FSB 保险库中有 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡。输入它的密码短语即可将它们移到新保险库，然后选择一个 PIN。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "你的旧 FSB 保险库中有 $LOGINS$ 个登录信息。将它们移到新保险库，然后选择一个 PIN。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "你的旧 FSB 保险库中仍有 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡。输入它的 PIN 即可将它们添加到此保险库。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "你的旧 FSB 保险库中仍有 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡。输入它的密码短语即可将它们添加到此保险库。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "你的旧 FSB 保险库中仍有 $LOGINS$ 个登录信息。将它们添加到此保险库。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "删除旧 FSB 保险库？其中的 $LOGINS$ 个登录信息和 $CARDS$ 张银行卡将会丢失。",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "请完全按照显示的内容输入，包括连字符。"
+  },
+  "panel_54b8ed6cae": {
+    "message": "没有密钥文件就无法打开 .kdbx 文件。请先保存密钥文件，或再次关闭以不保存它直接离开。"
+  },
+  "panel_716c088ff5": {
+    "message": "此保险库太大，FSB 无法将其导出为一个文件。"
+  },
+  "panel_6718ec8386": {
+    "message": "FSB 无法保存这么多已关闭的群组。请少关闭一些，然后重试。"
+  },
+  "panel_9223180779": {
+    "message": "此文件包含的条目或群组超出了 FSB 可导入的数量。"
+  },
+  "panel_f28662ac89": {
+    "message": "导入会开启自动登录和已保存的付款方式。"
+  },
+  "panel_be22a6ce07": {
+    "message": "导入会开启自动登录。"
+  },
+  "panel_726abc1d2a": {
+    "message": "导入会开启已保存的付款方式。"
+  },
+  "panel_93bcfc41b1": {
+    "message": "不在任何群组中（此文件和你的保险库）"
+  },
+  "panel_b4038dfdf8": {
+    "message": "条目：$COUNT$ 个",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "已保存到下载内容：请查找 $FILE$。其中的条目：$COUNT$ 个。",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "解锁你的 FSB 保险库"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "在你关闭浏览器之前，它会保持解锁状态。"
+  },
+  "entry_vault_unavailable": {
+    "message": "无法打开你的 FSB 保险库"
+  },
+  "copy_9fee619d39": {
+    "message": "保存到 FSB 保险库"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "不保存 · 你的 FSB 保险库已锁定"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "改为解锁 FSB 保险库"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "保存此登录信息？"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "为你的 FSB 保险库选择一个 6 位 PIN。每次打开浏览器时，FSB 会要求输入一次。"
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "以后再说"
+  },
+  "entry_vault_checking_vault": {
+    "message": "正在检查你的 FSB 保险库"
+  },
+  "entry_vault_filled_vault": {
+    "message": "已从你的 FSB 保险库填写"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "已填写 · 已保存到你的 FSB 保险库"
+  },
+  "entry_vault_locked_vault": {
+    "message": "你的 FSB 保险库已锁定"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "请在 FSB 中解锁"
+  },
+  "copy_eb1f34734a": {
+    "message": "已使用你的保险库登录"
+  },
+  "copy_f9e5257885": {
+    "message": "已保存到你的保险库"
+  },
+  "copy_612116595f": {
+    "message": "未从你的保险库读取任何内容。"
+  },
+  "copy_83e84fdf99": {
+    "message": "你的保险库已锁定"
+  },
+  "copy_c03af41478": {
+    "message": "解锁后即可登录或填写银行卡。"
+  },
+  "copy_291df759f3": {
+    "message": "已保存的银行卡已关闭"
+  },
+  "copy_1f661ced6b": {
+    "message": "请在保险库页面开启“启用已保存的付款方式”。"
+  },
+  "copy_431e2053cd": {
+    "message": "输入保险库 PIN 以填写银行卡"
+  },
+  "copy_bb98df2b5a": {
+    "message": "输入保险库 PIN 以查看已保存的银行卡"
+  },
+  "copy_09d93fb9fa": {
+    "message": "要迁移你的旧登录信息吗？"
+  },
+  "copy_c176a62719": {
+    "message": "你的旧 FSB 保险库中可能仍有此网站的登录信息。输入保险库 PIN 即可将它们迁移到此保险库。"
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "选择一张银行卡"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "你的 FSB 保险库中没有保存银行卡。"
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "输入 FSB 保险库 PIN 以填写银行卡"
+  },
+  "entry_vault_declined": {
+    "message": "已拒绝 · 未填写任何内容"
+  },
+  "entry_vault_payments_off": {
+    "message": "未填写 · 已保存的银行卡已关闭"
+  },
+  "entry_vault_no_cards": {
+    "message": "未填写 · 没有已保存的银行卡"
+  },
+  "copy_ace7956e0e": {
+    "message": "会话回放"
+  },
+  "copy_c7ab272787": {
+    "message": "加载页面图片"
+  },
+  "copy_2fa3c9cc3b": {
+    "message": "显示 FSB 叠加层"
+  },
+  "copy_8b1e5d9990": {
+    "message": "跟随代理"
+  },
+  "copy_0f0309db88": {
+    "message": "正在加载录制内容…"
+  },
+  "copy_11b39c9377": {
+    "message": "代理"
+  },
+  "copy_730c9f9f65": {
+    "message": "上一个操作"
+  },
+  "copy_436e61016e": {
+    "message": "播放"
+  },
+  "copy_858e4ba7a2": {
+    "message": "暂停"
+  },
+  "copy_365987d015": {
+    "message": "下一个操作"
+  },
+  "copy_67ae3405bc": {
+    "message": "定位"
+  },
+  "copy_afec2b2211": {
+    "message": "播放速度"
+  },
+  "copy_7e5def23e4": {
+    "message": "回放仅供观看：这里不会在任何网站上点击、输入或提交内容。"
+  },
+  "copy_3e6af86b93": {
+    "message": "未找到此会话的录制内容。"
+  },
+  "copy_3e0a806bfa": {
+    "message": "无法加载此录制内容。"
+  },
+  "copy_674fe2acd0": {
+    "message": "全屏"
+  },
+  "copy_897e0cf78b": {
+    "message": "退出全屏"
+  },
+  "copy_4499eaf30e": {
+    "message": "其他会话"
+  },
+  "copy_3d907479fa": {
+    "message": "暂无其他会话的录像。"
+  },
+  "copy_f5c9bd1314": {
+    "message": "显示更多"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "正在录制"
+  },
+  "copy_59700a1c28": {
+    "message": "$WHEN$到期",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "即将到期"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "自动驾驶"
+  },
+  "copy_00b3e86690": {
+    "message": "此会话仍在录制中。回放显示到目前为止的内容。"
+  },
+  "copy_f5a13d552c": {
+    "message": "此录制内容已达到大小上限，因此提前结束。"
+  },
+  "copy_e7869cc29f": {
+    "message": "此标签页会在会话稍后打开。"
+  },
+  "copy_c867f88b72": {
+    "message": "标签页 $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "此处未录制任何内容：$REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "FSB 无法录制的浏览器页面"
+  },
+  "copy_89a5dfdec6": {
+    "message": "这不是网页"
+  },
+  "copy_d2d36106ed": {
+    "message": "页面阻止了录制"
+  },
+  "copy_3cb5448220": {
+    "message": "页面太大，无法录制"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "录制内容已达到大小上限"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "录制跟不上页面变化"
+  },
+  "copy_cd9603f2cf": {
+    "message": "录制已暂停"
+  },
+  "shell_watch_session": {
+    "message": "观看会话"
+  },
+  "shell_run_session_again": {
+    "message": "再次运行此会话"
+  },
+  "panel_e1cebde35d": {
+    "message": "录制页面以便像视频一样回放"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "仅在此设备上录制 MCP 代理或 Autopilot 操作过的页面，让你稍后无需重新运行即可观看会话。密码和看起来像机密信息的字段会被遮盖。录制内容会随其会话一起删除。"
+  },
+  "panel_36fc19ad69": {
+    "message": "未发送匿名使用数据。点击以重新启用。"
+  },
+  "panel_01003693b8": {
+    "message": "提供方已在此面板之外更改。刷新模型以列出更多。"
+  },
+  "panel_b2906fe5a2": {
+    "message": "第 $INDEX$ 位，共 $COUNT$ 位",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5a71fc84bf": {
+    "message": "内置网站知识"
+  },
+  "panel_40991aa359": {
+    "message": "FSB 自带的网站指南，按类别排列。"
+  },
+  "panel_d4b1ea5708": {
+    "message": "概览"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "展开"
+  },
+  "panel_420885a678": {
+    "message": "图表详细程度"
+  },
+  "panel_9554c8e9f0": {
+    "message": "突出显示站点或类别..."
+  },
+  "panel_0599643f61": {
+    "message": "按类别分类的知识"
+  },
+  "panel_d62c72c60e": {
+    "message": "拖动旋转·双指捏合或 ⌘/Ctrl + 滚动缩放·悬停节点"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ 个站点",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ 个站点",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ 个选择器",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ 个选择器",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ 个工作流",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ 个工作流",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ 条警告",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ 条警告",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "通用招聘 / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "演示电商网站"
+  },
+  "panel_dd799edc08": {
+    "message": "大型菜单导航"
+  },
+  "panel_2346faedd8": {
+    "message": "Nike 3D 查看器"
+  },
+  "panel_33d62ab649": {
+    "message": "Canvas 浏览器游戏（HTML5/WebGL）"
+  },
+  "panel_bce0532db6": {
+    "message": "播客音频播放器"
+  },
+  "panel_80fe98a8c2": {
+    "message": "HTML5 视频播放器"
+  },
+  "panel_0e54491406": {
+    "message": "在线录音工具"
+  },
+  "panel_3ecf4298f7": {
+    "message": "在线虚拟钢琴"
+  },
+  "panel_c2331942cb": {
+    "message": "新闻流（无限滚动）"
+  },
+  "panel_c64dd05d2d": {
+    "message": "CRM 与 HR 交叉引用"
+  },
+  "panel_438fd7f845": {
+    "message": "在线 PDF 编辑器"
+  },
+  "panel_d460082659": {
+    "message": "PDF 查看器（虚拟化）"
+  },
+  "panel_7cb6b660ec": {
+    "message": "SaaS 定价表"
+  },
+  "panel_be399141f5": {
+    "message": "实时体育比分"
+  },
+  "panel_c202e4d81a": {
+    "message": "绕过广告拦截器弹窗"
+  },
+  "panel_93908831ba": {
+    "message": "反抓取文本提取"
+  },
+  "panel_5c1143b40b": {
+    "message": "隐藏很深的登录链接"
+  },
+  "panel_d25754a162": {
+    "message": "伪装的关闭按钮"
+  },
+  "panel_15bc5168c2": {
+    "message": "横向轮播"
+  },
+  "panel_ba42602c05": {
+    "message": "颜色选择器"
+  },
+  "panel_38953e1ebd": {
+    "message": "Cookie 退出设置的隐藏拒绝按钮"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "文件上传拖放区"
+  },
+  "panel_50d47d0961": {
+    "message": "下载免费软件时避开广告"
+  },
+  "panel_6cfae42d64": {
+    "message": "提交前取消勾选新闻简报订阅"
+  },
+  "panel_8531bd7874": {
+    "message": "避开高级版高亮提示"
+  },
+  "panel_3edb49f977": {
+    "message": "会话过期后重新认证"
+  },
+  "panel_4587609333": {
+    "message": "随机换位的取消按钮"
+  },
+  "panel_82f5e6c467": {
+    "message": "跳过广告倒计时"
+  },
+  "panel_487e4cf005": {
+    "message": "滑块 CAPTCHA"
+  },
+  "panel_76fdefeb18": {
+    "message": "客服聊天机器人"
+  },
+  "panel_bc074b60af": {
+    "message": "双重身份验证"
+  },
+  "panel_2f6e353e7d": {
+    "message": "过往会话、其录制内容，以及 FSB 从中学到的东西"
+  },
+  "panel_c6b43895cd": {
+    "message": "观看、查看并导出过往的自动化会话"
+  },
+  "panel_e7218b5e4a": {
+    "message": "记忆条目"
+  },
+  "panel_f42bca637c": {
+    "message": "效率"
+  },
+  "panel_be1caf486c": {
+    "message": "地图与导航"
+  },
+  "panel_75ae300911": {
+    "message": "页面：$URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "在页面上或控制面板中询问，并注明银行卡和商家。"
+  },
+  "toolbar_opens_control_panel": {
+    "message": "点击浏览器工具栏中的 FSB，即可打开控制面板。"
+  },
+  "panel_a3f7f563d1": {
+    "message": "更多字段"
+  },
+  "panel_d68d486841": {
+    "message": "适用于除密码外还要求其他信息的网站：PIN 码、客户号、记忆词或安全问题。"
+  },
+  "panel_5f42d901b6": {
+    "message": "添加字段"
+  },
+  "panel_709e58acb6": {
+    "message": "PIN 码"
+  },
+  "panel_91cf6a48ed": {
+    "message": "客户号或账号"
+  },
+  "panel_4195447a42": {
+    "message": "记忆词"
+  },
+  "panel_2a287e5f21": {
+    "message": "安全问题"
+  },
+  "panel_eb4c4e2391": {
+    "message": "出生日期"
+  },
+  "panel_0a4387d25c": {
+    "message": "邮政编码"
+  },
+  "panel_f97e9da0e3": {
+    "message": "其他"
+  },
+  "panel_289aff12b0": {
+    "message": "问题"
+  },
+  "panel_b2a3aa6027": {
+    "message": "答案"
+  },
+  "panel_2f5574bc5e": {
+    "message": "字段名称"
+  },
+  "panel_8e37953d23": {
+    "message": "值"
+  },
+  "panel_7b3cbb646a": {
+    "message": "隐藏此值"
+  },
+  "panel_7afbf56864": {
+    "message": "移除字段"
+  },
+  "panel_3943ab1388": {
+    "message": "留空以保留已保存的值"
+  },
+  "panel_4a1b1fb181": {
+    "message": "显示 $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "请输入密码或其他字段"
+  },
+  "panel_7f70a385ba": {
+    "message": "请为此字段命名"
+  },
+  "panel_72ff285e1f": {
+    "message": "请为每个新字段输入值"
+  },
+  "panel_a3524b0931": {
+    "message": "已有字段使用此名称"
+  },
+  "panel_452e5ea021": {
+    "message": "此名称保留给 KeePass 自身的字段"
+  },
+  "panel_613cc30473": {
+    "message": "每个登录最多可有 20 个额外字段"
+  },
+  "panel_34c8e37f50": {
+    "message": "请输入出生日期"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "其余内容由 FSB 从你的 FSB 保险库填写。"
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "添加到此登录"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "此网站的 PIN 码"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "客户号或账号"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "记忆词"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "答案"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "出生日期"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "邮政编码"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "此网站的问题："
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "显示输入内容"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "隐藏输入内容"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN 码"
+  },
+  "entry_vault_chip_id": {
+    "message": "编号"
+  },
+  "entry_vault_chip_word": {
+    "message": "记忆词"
+  },
+  "entry_vault_chip_answer": {
+    "message": "答案"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "出生日期"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "邮编"
+  },
+  "entry_vault_chip_field": {
+    "message": "字段"
+  },
+  "entry_vault_no_fields": {
+    "message": "未填写 · 此处没有登录字段"
+  },
+  "entry_vault_needs_you": {
+    "message": "未填写 · 这一步需要你操作"
+  },
+  "panel_4cb5690841": {
+    "message": "录制时间 $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "时长 $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "大小 $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "状态条位置"
+  },
+  "pill_position_hint": {
+    "message": "选择适用于所有网站的位置，也可以在运行时拖动状态条。"
+  },
+  "pill_position_top_left": {
+    "message": "左上方"
+  },
+  "pill_position_top_center": {
+    "message": "顶部居中"
+  },
+  "pill_position_top_right": {
+    "message": "右上方"
+  },
+  "pill_position_bottom_left": {
+    "message": "左下方"
+  },
+  "pill_position_bottom_center": {
+    "message": "底部居中"
+  },
+  "pill_position_bottom_right": {
+    "message": "右下方"
+  },
+  "pill_position_error": {
+    "message": "无法保存状态条位置，请重试。"
+  },
+  "panel_3843971dcf": {
+    "message": "编号"
+  },
+  "panel_3a2860ece5": {
+    "message": "记忆词"
+  },
+  "panel_5164b24512": {
+    "message": "出生日期"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "字段"
+  },
+  "panel_892fbc4ebe": {
+    "message": "显示答案"
+  },
   "panel_7079b26af7": {
     "message": "Jev 快速模式（实验性）"
   },
@@ -4777,12 +5778,6 @@
   },
   "panel_6be9548325": {
     "message": "实验性：在 FSB 完成校准前，快速模式保持未启用状态，不执行任何操作，但任务在停止询问前仍可能发送一次步骤描述。你可以随时关闭它。"
-  },
-  "panel_36fc19ad69": {
-    "message": "未发送匿名使用数据。点击以重新启用。"
-  },
-  "panel_01003693b8": {
-    "message": "提供方已在此面板之外更改。刷新模型以列出更多。"
   },
   "copy_bd47072fe5": {
     "message": "关闭 Skopeo"

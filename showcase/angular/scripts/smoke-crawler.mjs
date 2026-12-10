@@ -49,9 +49,6 @@ const MARKETING_ASSERTIONS = [
   { path: '/',               titleSubstr: 'Full Self-Browsing', canonical: `${PROD_HOST}`,
     licensedSoftware: (node) => node['@type'] === 'SoftwareApplication' && node.name === 'FSB' },
   { path: '/about',          titleSubstr: 'About',              canonical: `${PROD_HOST}/about` },
-  { path: '/agents',         titleSubstr: 'Agents',             canonical: `${PROD_HOST}/agents`,
-    licensedSoftware: (node) => node['@type'] === 'SoftwareApplication'
-      && node['@id'] === `${PROD_HOST}/agents#fsb-skill` },
   { path: '/support',        titleSubstr: 'Support',            canonical: `${PROD_HOST}/support` },
   { path: '/privacy',        titleSubstr: 'Privacy',            canonical: `${PROD_HOST}/privacy` },
   { path: '/release-notes',  titleSubstr: 'Release notes',      canonical: `${PROD_HOST}/release-notes` },
@@ -62,6 +59,13 @@ const MARKETING_ASSERTIONS = [
   { path: '/phantom-stream', titleSubstr: 'PhantomStream',      canonical: `${PROD_HOST}/phantom-stream` },
   { path: '/prometheus',     titleSubstr: 'Prometheus',         canonical: `${PROD_HOST}/prometheus` },
   { path: '/sitemaps',       titleSubstr: 'Site Maps',          canonical: `${PROD_HOST}/sitemaps` },
+  { path: '/blog',           titleSubstr: 'Blog',               canonical: `${PROD_HOST}/blog` },
+  { path: '/blog/fsb-is-mit', titleSubstr: 'FSB is MIT licensed', canonical: `${PROD_HOST}/blog/fsb-is-mit` },
+  { path: '/blog/claude-code-real-chrome', titleSubstr: 'Give Claude Code your real Chrome', canonical: `${PROD_HOST}/blog/claude-code-real-chrome` },
+  { path: '/blog/action-receipts', titleSubstr: 'What an independent researcher learned from FSB’s action receipts', canonical: `${PROD_HOST}/blog/action-receipts` },
+  { path: '/blog/webwright-real-sessions', titleSubstr: 'Webwright and the case for real sessions', canonical: `${PROD_HOST}/blog/webwright-real-sessions` },
+  { path: '/blog/why-fsb-runs-in-chrome', titleSubstr: 'Why FSB runs inside your Chrome', canonical: `${PROD_HOST}/blog/why-fsb-runs-in-chrome` },
+  { path: '/blog/grok-bot-benchmark', titleSubstr: 'Grok Bot benchmarked', canonical: `${PROD_HOST}/blog/grok-bot-benchmark` },
 ];
 
 // The sitemap declares every locale variant of every marketing route, so the
@@ -88,8 +92,8 @@ const EXPECTED_SITEMAP_LOCS = MARKETING_ASSERTIONS.flatMap(({ canonical }) => {
     return routePath === '' ? `${PROD_HOST}${prefix}` : `${PROD_HOST}${prefix}${routePath}`;
   });
 });
-const EXCLUDED_SITEMAP_LOCS = ['/legal', '/dashboard', '/stats'].map((path) => `${PROD_HOST}${path}`);
-const AEO_MUST_CONTAIN = [
+const EXCLUDED_SITEMAP_LOCS = ['/legal', '/stats'].map((path) => `${PROD_HOST}${path}`);
+const TOOL_REFERENCE_MARKERS = [
   'trigger',
   'stop_trigger',
   'get_trigger_status',
@@ -103,9 +107,15 @@ const AEO_MUST_CONTAIN = [
   't1-guarded-fail-closed',
   'fill_credential',
   'use_payment_method',
-  'secrets do not cross the MCP bridge',
+  'never reach the MCP client or the model',
   'OpenClaw',
   'Hermes',
+];
+const AEO_MUST_CONTAIN = [
+  'FSB gives your AI agent tools to work in the browser you’re already signed into.',
+  'fsb-mcp-server@latest',
+  '/#works-with',
+  'Open FSB’s About page in a new tab.',
   'FSB: E-Commerce Autopilot by Grok 4.1',
   'Flight Booking: Powered by Codex MCP',
   'OpenClaw Monitoring Doge Price',
@@ -188,7 +198,7 @@ const CRAWLER_FILES = [
   { path: '/robots.txt',    ctMatch: /text\/plain/i,        bodyMustContain: ['User-agent: GPTBot'] },
   { path: '/sitemap.xml',   ctMatch: /(application|text)\/xml/i, bodyMustContain: ['<urlset'] },
   { path: '/llms.txt',      ctMatch: /text\/plain/i,        bodyMustContain: ['# FSB (Full Self-Browsing)', ...AEO_MUST_CONTAIN], bodyMustNotContain: AEO_MUST_NOT_CONTAIN },
-  { path: '/llms-full.txt', ctMatch: /text\/plain/i,        bodyMustContain: AEO_MUST_CONTAIN, bodyMustNotContain: AEO_MUST_NOT_CONTAIN },
+  { path: '/llms-full.txt', ctMatch: /text\/plain/i,        bodyMustContain: [...AEO_MUST_CONTAIN, ...TOOL_REFERENCE_MARKERS], bodyMustNotContain: AEO_MUST_NOT_CONTAIN },
 ];
 
 async function checkCrawlerFiles() {
@@ -242,7 +252,7 @@ async function checkSitemapLocs() {
   record(
     excludedPresent.length === 0,
     'sitemap excludes noindex/client-only routes',
-    excludedPresent.length === 0 ? '/legal, /dashboard, /stats absent' : `present ${excludedPresent.join(', ')}`
+    excludedPresent.length === 0 ? '/legal, /stats absent' : `present ${excludedPresent.join(', ')}`
   );
   for (const loc of locs) {
     // When running locally, rewrite the prod-host URLs in sitemap.xml to BASE_URL

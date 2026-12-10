@@ -2503,9 +2503,6 @@ async function run() {
     await unsetCacheStore.ready();
     check((await unsetCacheStore.getElementCacheConfig()).elementCacheSize === 200,
       'an unset element-cache size falls back to the 200 default that Config and init-config use');
-    const captcha = await store.getCaptchaSettings();
-    check(captcha.enabled === true && captcha.apiKey === 'super-secret-captcha-key',
-      'CAPTCHA key remains obtainable only through the background-owned store');
 
     const messageHandler = store.createMessageHandler();
     const validSender = { id: fake.chrome.runtime.id, tab: { id: 7, url: 'https://example.test/page' } };
@@ -2538,6 +2535,18 @@ async function run() {
     const language = await invokeMessage(messageHandler, { action: api.MESSAGE.UI_LANGUAGE_GET }, validSender);
     check(language && language.ok === true && language.locale === 'ja' && Object.keys(language).join() === 'ok,locale',
       'a content sender receives only the saved FSB language');
+    for (const locale of ['pt-BR', 'id']) {
+      fake.values.fsbUiLocale = locale;
+      const choice = await invokeMessage(messageHandler, { action: api.MESSAGE.UI_LANGUAGE_GET }, validSender);
+      check(choice.locale === locale, 'the HUD can read the saved language ' + locale);
+    }
+    const position = await invokeMessage(messageHandler, { action: api.MESSAGE.PILL_POSITION_GET }, validSender);
+    check(position.ok && position.position === 'top-right', 'the overlay starts at the default position');
+    const place = value => invokeMessage(messageHandler, { action: api.MESSAGE.PILL_POSITION_SET, position: value }, validSender);
+    check((await place('bottom-center')).ok && fake.values.fsbPillPosition === 'bottom-center',
+      'the overlay can save a valid dock position');
+    check(!(await place('outside')).ok && fake.values.fsbPillPosition === 'bottom-center',
+      'an invalid position leaves the saved preference intact');
     fake.values.fsbUiLocale = 'xx';
     const unknownLanguage = await invokeMessage(messageHandler, { action: api.MESSAGE.UI_LANGUAGE_GET }, validSender);
     check(unknownLanguage && unknownLanguage.ok === true && unknownLanguage.locale === null,
@@ -2654,27 +2663,7 @@ async function run() {
     check(!directPattern.test(source), `${relativePath} has zero direct local calls/listeners on every branch`);
   }
 
-  const captchaAction = actionsSource.slice(
-    actionsSource.indexOf('solveCaptcha: async'),
-    actionsSource.indexOf('// Navigate to a URL', actionsSource.indexOf('solveCaptcha: async'))
-  );
-  check(!/\bapiKey\b|\bpageUrl\b|captchaApiKey|storage/.test(captchaAction),
-    'solveCaptcha content sends only type/sitekey and never reads/sends apiKey or pageUrl');
-
-  const captchaBlock = extractMarkedBlock(
-    backgroundSource,
-    '/* FSB_CAPTCHA_TRUSTED_HANDLER_START */',
-    '/* FSB_CAPTCHA_TRUSTED_HANDLER_END */'
-  );
-  check(!!captchaBlock, 'background exposes a marked production CAPTCHA handler oracle');
-  if (captchaBlock) {
-    check(/sender\.tab\.url/.test(captchaBlock) && /getCaptchaSettings/.test(captchaBlock),
-      'background derives page URL from sender and reads CAPTCHA settings trusted-only');
-    check(/hasExactOwnKeys/.test(captchaBlock) && /\['action', 'captchaType', 'sitekey'\]/.test(captchaBlock),
-      'background solveCaptcha accepts the exact secret-free message shape');
-    check(!/request\.(?:apiKey|pageUrl|tabId)/.test(captchaBlock),
-      'background never consumes content-provided CAPTCHA key, URL, or tab');
-  }
+  check(!actionsSource.includes('solveCaptcha: async'), 'the retired CAPTCHA action is absent');
 
   console.log('\n--- static boundary gate ---');
   const verifier = await import(path.join(ROOT, 'scripts/verify-skopeo-storage-boundary.mjs'));
@@ -2735,26 +2724,9 @@ async function run() {
     'extension/background.js': `${backgroundSource}\nconst mutatedStorageMessage = { action: 'storage', operation: 'get', key: 'corpus' };\n`
   }, /background\.js:\d+: generic operation-based storage bridge/);
 
-  checkMutation('secret-bearing CAPTCHA key payload', {
-    'extension/content/actions.js': actionsSource.replace(
-      'captchaType: captchaType,\n          sitekey: sitekey',
-      "captchaType: captchaType,\n          sitekey: sitekey,\n          apiKey: 'forged-secret'"
-    )
-  }, /actions\.js:\d+: solveCaptcha content path must not read or send apiKey/);
-
-  checkMutation('forged CAPTCHA page URL payload', {
-    'extension/content/actions.js': actionsSource.replace(
-      'captchaType: captchaType,\n          sitekey: sitekey',
-      "captchaType: captchaType,\n          sitekey: sitekey,\n          pageUrl: 'https:\/\/forged.test'"
-    )
-  }, /actions\.js:\d+: solveCaptcha content path must not read or send pageUrl/);
-
-  checkMutation('CAPTCHA secret setting reference', {
-    'extension/content/actions.js': actionsSource.replace(
-      'solveCaptcha: async (params) => {',
-      "solveCaptcha: async (params) => {\n    const captchaApiKey = 'forged-secret';"
-    )
-  }, /actions\.js:\d+: (?:solveCaptcha content path must not read or send captchaApiKey|CAPTCHA secret setting names are forbidden)/);
+  checkMutation('retired CAPTCHA action', {
+    'extension/content/actions.js': actionsSource + '\nconst retired = { solveCaptcha: async () => {} };'
+  }, /retired CAPTCHA action must not be exposed/);
 
   await runCorpusStoreContract();
 

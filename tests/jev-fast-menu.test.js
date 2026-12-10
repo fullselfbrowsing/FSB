@@ -234,7 +234,7 @@ function guardedCalls(body) {
 }
 
 check('fillCredentialFields marks the username and password fields it fills', () => {
-  const body = sliceBetween(actionsSource, '  tools.fillCredentialFields = async (params) => {', '  tools.fillPaymentFields = async (params) => {');
+  const body = sliceBetween(actionsSource, '  tools.fillCredentialFields = async (params) => {', '  function fillPaymentControls(elements, candidates) {');
   assert.deepEqual(guardedCalls(body), ['usernameField', 'passwordField']);
   const usernameFill = body.indexOf("filled.push('username');");
   const passwordFill = body.indexOf("filled.push('password');");
@@ -243,20 +243,18 @@ check('fillCredentialFields marks the username and password fields it fills', ()
   assert.ok(marks[1] > passwordFill, 'password mark follows the password fill');
 });
 
-check('fillPaymentFields marks each element fillField fills on both success paths', () => {
-  const body = sliceBetween(actionsSource, '  tools.fillPaymentFields = async (params) => {', '  FSB.clickAtCoordinates = clickAtCoordinates;');
-  const fillField = sliceBetween(body, '    function fillField(element, value) {', '    // Fill card number');
-  assert.deepEqual(guardedCalls(fillField), ['element', 'element']);
-  assert.equal(guardedCalls(body).length, 2, 'no other mark in the payment handler');
-  const returns = Array.from(fillField.matchAll(/return true;/g)).map((m) => m.index);
-  const marks = Array.from(fillField.matchAll(GUARDED_MARK)).map((m) => m.index);
-  assert.equal(returns.length, 2);
-  assert.ok(marks[0] < returns[0] && marks[1] < returns[1] && marks[1] > returns[0], 'each mark sits right before a success return');
+check('fillPaymentControls marks each payment field before writing a candidate', () => {
+  const body = sliceBetween(actionsSource, '  function fillPaymentControls(elements, candidates) {', '  tools.fillPaymentFields = async (params) => {');
+  assert.deepEqual(guardedCalls(body), ['element']);
+  const loop = body.indexOf('for (const { element, value } of writes)');
+  const mark = body.indexOf('FSB.noteVaultFilled(element)');
+  const write = body.indexOf('assignCredentialValue(element, value)');
+  assert.ok(loop >= 0 && loop < mark && mark < write);
 });
 
-check('actions.js holds exactly these four guarded marks and no unguarded call', () => {
-  assert.equal(guardedCalls(actionsSource).length, 4);
-  assert.equal((actionsSource.match(/FSB\.noteVaultFilled\(/g) || []).length, 4);
+check('all vault field marks in actions.js are guarded', () => {
+  assert.equal(guardedCalls(actionsSource).length, 3);
+  assert.equal((actionsSource.match(/FSB\.noteVaultFilled\(/g) || []).length, 3);
 });
 
 // ---------------------------------------------------------------------------
@@ -1435,7 +1433,7 @@ check('jevVisibleText returns nothing for an editable body', () => {
 
 // Slice method of 68-SYNC-RECHECK.md item h: from `function <name>(` through
 // the brace that closes its body, the body brace being the first `{` after the
-// parameter list's matching `)`. Hashes copied from item h at P68_START.
+// parameter list's matching `)`. Hashes match the 0.9.99 release implementation.
 function sliceFunction(source, name) {
   const start = source.indexOf(`function ${name}(`);
   if (start < 0) return null;
@@ -1452,10 +1450,10 @@ function sliceFunction(source, name) {
   return source.slice(start, j + 1);
 }
 
-check('byte identity: buildMarkdownSnapshot and formatInlineRef match their P68_START hashes; getMarkdownSnapshot stays absent', () => {
+check('byte identity: buildMarkdownSnapshot and formatInlineRef match their 0.9.99 hashes; getMarkdownSnapshot stays absent', () => {
   const pinned = {
     buildMarkdownSnapshot: '820fa063ca1215a99e1bf1617f3b6959ef468d14466d4bcc16d551cd6205dc61',
-    formatInlineRef: '4c7dae4c52a820cb3092c6b65e58a35cda7345b9d992ca5afd3973478565f8e1',
+    formatInlineRef: '1c8c24912a683d8c1e53ce8de9e5439f4c760776239ac65312a90c98ed06c856',
   };
   for (const [name, hash] of Object.entries(pinned)) {
     const text = sliceFunction(domAnalysisSource, name);

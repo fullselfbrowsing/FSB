@@ -957,7 +957,7 @@ const ROUTER_DATA = deepFreeze({
   name: 'Quarterly plan draft',
   values: ['Northwind', 'Contoso'],
   table: [['Latency', '18 ms'], ['Errors', '0']],
-  labels: ['Due date', 'Owner', 'Name', 'Value']
+  labels: ['Due date', 'Owner', 'Metric name', 'Measured value']
 });
 const READ_COMPLETE = Object.freeze({
   kind: 'notice', tone: 'info', heading: 'Read complete',
@@ -994,7 +994,7 @@ function typedReadResults(actionLabel) {
       status: 'success', actionLabel,
       sections: [
         { kind: 'items', heading: 'Results', items: [{ text: ROUTER_DATA.name, metadata: 'Owner: ' + ROUTER_DATA.owner }] },
-        { kind: 'table', heading: 'Results', columns: ['Name', 'Value'], rows: ROUTER_DATA.table.map(function (row) { return row.slice(); }) },
+        { kind: 'table', heading: 'Results', columns: ['Metric name', 'Measured value'], rows: ROUTER_DATA.table.map(function (row) { return row.slice(); }) },
         READ_COMPLETE
       ]
     }],
@@ -1859,7 +1859,7 @@ function surfaceAdaptiveArguments() {
   }
   const narrowContext = contextFor('dashboard-admin');
   const tableAtoms = deepFreeze([{
-    type: 'compact-table', heading: 'Metrics', columns: ['Name', 'Value'],
+    type: 'compact-table', heading: 'Metrics', columns: ['Metric name', 'Measured value'],
     rows: [['Latency', '18 ms'], ['Errors', '0']]
   }]);
   useData(narrowContext, tableAtoms);

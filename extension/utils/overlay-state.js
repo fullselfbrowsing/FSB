@@ -48,7 +48,7 @@
     if (!str) return '';
 
     // Tool command regex from UI-SPEC L124
-    var toolPattern = /^(click|rightClick|doubleClick|hover|type|clearInput|selectText|pressEnter|keyPress|selectOption|toggleCheckbox|navigate|searchGoogle|scroll|waitForElement|getText|getAttribute|setAttribute|moveMouse|focus|blur|refresh|goBack|goForward|solveCaptcha)\b/i;
+    var toolPattern = /^(click|rightClick|doubleClick|hover|type|clearInput|selectText|pressEnter|keyPress|selectOption|toggleCheckbox|navigate|searchGoogle|scroll|waitForElement|getText|getAttribute|setAttribute|moveMouse|focus|blur|refresh|goBack|goForward)\b/i;
     var match = str.match(toolPattern);
     if (!match) return str; // Already human-readable
 
@@ -77,8 +77,7 @@
       blur: 'Focusing element',
       refresh: 'Refreshing page',
       goback: 'Going back',
-      goforward: 'Going forward',
-      solvecaptcha: 'Handling verification'
+      goforward: 'Going forward'
     };
 
     return replacements[tool] || str;
@@ -249,7 +248,7 @@
     var raw = statusData && statusData.replay;
     if (!raw || typeof raw !== 'object' || typeof raw.sessionId !== 'string' || !raw.sessionId) return null;
     var allowedStatuses = { playing: true, paused: true, decision: true, completed: true, stopped: true, failed: true };
-    var allowedSpeeds = { '0.5': true, '1': true, '2': true, '4': true };
+    var allowedSpeeds = { '0.5': true, '1': true, '2': true, '4': true, '8': true };
     var durationMs = Math.max(0, Math.round(Number(raw.durationMs) || 0));
     var positionMs = Math.max(0, Math.min(durationMs, Math.round(Number(raw.positionMs) || 0)));
     var interpolationTargetMs = Math.max(

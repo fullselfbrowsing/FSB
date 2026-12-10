@@ -21,14 +21,12 @@ function aliasTag(rawTag, supportedLower) {
   if (lower.startsWith('zh-hant') || ZH_HANT_TARGETS.has(lower)) {
     return supportedLower.has('zh-tw') ? 'zh-TW' : null;
   }
-  // zh-XX (HK, MO, TW already handled; CN, SG already handled). Catch other zh-* as Hant if explicitly Taiwan-leaning region tags exist.
-  // Exact-case match against supported (case-insensitive) wins next.
-  for (const code of supportedLower) {
-    if (code === lower) return supportedLower.get(code);
-  }
-  // Primary subtag fallback: `es-MX` -> `es`.
+  if (supportedLower.has(lower)) return supportedLower.get(lower);
+
   const primary = lower.split('-')[0];
   if (supportedLower.has(primary)) return supportedLower.get(primary);
+  if (primary === 'pt' && supportedLower.has('pt-br')) return supportedLower.get('pt-br');
+  if (primary === 'in' && supportedLower.has('id')) return supportedLower.get('id');
   return null;
 }
 
@@ -99,27 +97,23 @@ function createAcceptLanguageMiddleware(options) {
   const defaultLocale = (options && options.defaultLocale) || 'en';
   const cookieName = (options && options.cookieName) || 'fsb-locale';
   const supportedSet = new Set(supported);
+  const negotiatedLocales = [...supportedSet, defaultLocale];
 
   return function acceptLanguageMiddleware(req, res, next) {
     try {
       if (req.method !== 'GET' && req.method !== 'HEAD') return next();
       if (req.path !== '/') return next();
 
+      res.vary('Cookie');
+      res.vary('Accept-Language');
       const cookieVal = parseCookieHeader(req.headers && req.headers.cookie, cookieName);
-      if (cookieVal) {
-        // Default locale cookie: serve EN root (never redirect to /en/).
-        if (cookieVal === defaultLocale) return next();
-        // Valid non-default picker cookie: redirect to that locale's subpath.
-        if (supportedSet.has(cookieVal)) {
-          return res.redirect(302, '/' + cookieVal + '/' + getQuerySuffix(req));
-        }
-        // Unknown cookie value: ignore and fall through to Accept-Language.
-      }
+      const locale = supportedSet.has(cookieVal) || cookieVal === defaultLocale
+        ? cookieVal
+        : pickBestLocale(req.headers && req.headers['accept-language'], negotiatedLocales);
+      if (!locale || locale === defaultLocale) return next();
 
-      const best = pickBestLocale(req.headers && req.headers['accept-language'], supported);
-      if (!best || best === defaultLocale) return next();
-
-      res.redirect(302, '/' + best + '/');
+      res.set('Cache-Control', 'private, no-store');
+      return res.redirect(302, '/' + locale + getQuerySuffix(req));
     } catch {
       // T-267-04: any error -> fall through to EN root.
       return next();
@@ -127,4 +121,4 @@ function createAcceptLanguageMiddleware(options) {
   };
 }
 
-module.exports = { pickBestLocale, createAcceptLanguageMiddleware, parseCookieHeader };
+module.exports = { pickBestLocale, createAcceptLanguageMiddleware, parseCookieHeader, getQuerySuffix };

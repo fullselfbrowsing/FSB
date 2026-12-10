@@ -9,6 +9,9 @@ import { screenshotStore, type ManagedScreenshotAttestor } from '../screenshot-s
 import {
   TOOL_REGISTRY,
   jsonSchemaToZod,
+  BROWSER_ARGUMENT_TOOLS,
+  splitBrowserArgument,
+  withBrowserArgument,
   PARAM_TRANSFORMS,
   type ToolDefinition,
 } from './schema-bridge.js';
@@ -347,12 +350,14 @@ async function execAction(
   visualSession: VisualSessionSidecar | null,
   screenshotAttestor: ManagedScreenshotAttestor,
   expect?: unknown,
+  browser?: unknown,
 ): Promise<ToolCallResult> {
   if (!bridge.isConnected) {
     console.error(`[FSB Manual] ${toolName}: bridge not connected`);
     return mapFSBError({ success: false, error: 'extension_not_connected' });
   }
-  console.error(`[FSB Manual] ${toolName}: sending verb=${fsbVerb} params=${JSON.stringify(params).slice(0, 150)}`);
+  // Log parameter names only: values can hold typed text, URLs and page scripts.
+  console.error(`[FSB Manual] ${toolName}: sending verb=${fsbVerb} paramKeys=${Object.keys(params).join(',')}`);
   // fill_sheet types cell-by-cell into Google Sheets and can take minutes for large datasets.
   // Leave room for delivery, the content script's 120s execution budget, and the reply.
   const LONG_TIMEOUT_TOOLS = new Set(['fill_sheet', 'read_sheet']);
@@ -399,7 +404,7 @@ async function execAction(
         agentScope,
         'mcp:execute-action',
         basePayload,
-        { timeout, targetTabId: targetTabIdFromParams(params) },
+        { timeout, targetTabId: targetTabIdFromParams(params), browser },
       );
       if (!result?.success) {
         console.error(`[FSB Manual] ${toolName}: FAILED - ${result?.error || 'unknown error'}`);
@@ -453,12 +458,13 @@ export function registerManualTools(
     server.tool(
       tool.name,
       description,
-      zodShape,
-      async (params: Record<string, unknown>) => {
-        // Phase 69 D-15: lift `expect` out first, so the validator, the
-        // strip and PARAM_TRANSFORMS (which rebuild params from scratch)
-        // run on exactly the params they saw before Phase 69. zod already
-        // rejected a malformed expect (D-16); null arrives as undefined.
+      withBrowserArgument(tool.name, zodShape),
+      async (rawParams: Record<string, unknown>) => {
+        // The browser argument is this server's routing. It is taken out here,
+        // before anything below reads or forwards the params.
+        const { browser, params } = BROWSER_ARGUMENT_TOOLS.has(tool.name)
+          ? splitBrowserArgument(rawParams)
+          : { browser: undefined, params: rawParams };
         const { expect, ...callerParams } = params;
 
         // Phase 255 Plan 03: visual-session field-bundle gate runs
@@ -489,6 +495,7 @@ export function registerManualTools(
           visualSession,
           screenshotAttestor,
           expect,
+          browser,
         );
       },
     );

@@ -156,7 +156,7 @@ test('content-script hold and drag requests size their lease like the direct ver
     }
   };
   const run = vm.runInNewContext(
-    `async ${pick('runLegacyCdpMessageWithLease')}\n${pick('cdpToolLeaseHoldMs')}\nrunLegacyCdpMessageWithLease`,
+    `async ${pick('withPagePointerInput')}\nasync ${pick('runLegacyCdpMessageWithLease')}\n${pick('cdpToolLeaseHoldMs')}\nrunLegacyCdpMessageWithLease`,
     context);
   const sender = { tab: { id: 4 } };
   await run(async () => {}, { x: 1, y: 2, holdMs: 30000 }, sender, () => {});
@@ -569,6 +569,26 @@ test('navigate returns the committed redirect URL rather than the previous tab U
   assert.equal(h.recoveryCalls(), 1);
   assert.ok(Object.values(h.events).every(e => e.listeners.size === 0));
   assert.equal(h.removed.listeners.size, 0);
+});
+
+test('a tabs API shutdown during navigation reports the lost browser and an unknown outcome', async () => {
+  for (const eventsAvailable of [false, true]) {
+    const rejectShutdown = async () => { throw new Error('The browser is shutting down.'); };
+    const event = { addListener() {}, removeListener() {} };
+    const context = {
+      URL, setTimeout, clearTimeout,
+      chrome: {
+        tabs: { update: rejectShutdown, get: async () => ({ id: 9, url: 'https://old.test/' }) },
+        webNavigation: eventsAvailable ? { onCommitted: event } : null,
+      },
+    };
+    vm.runInNewContext(dispatcher, context);
+    const result = await context.dispatchMcpToolRoute({ tool: 'navigate', params: { tabId: 9, url: 'https://new.test/' } });
+    assert.equal(result.errorCode, 'BROWSER_NOT_CONNECTED');
+    assert.equal(result.outcome, 'unknown');
+    assert.equal(result.mayHaveExecuted, true);
+    assert.equal(result.retryable, false);
+  }
 });
 
 test('navigate without a commit reports the pending navigation as uncertain', async () => {

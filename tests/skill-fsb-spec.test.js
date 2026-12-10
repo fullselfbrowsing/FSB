@@ -1,233 +1,171 @@
 'use strict';
 
-/**
- * Phase 251 -- static-content tests for the FSB OpenClaw + Hermes skill at
- * skills/fsb/. Locks SKILL.md frontmatter, scripts/print-stdio.mjs
- * stdio block parity with mcp/src/install.ts, references/*.md
- * completeness, multi-agent typed error coverage, and USAGE.md links
- * against silent regression. Wired into root npm test chain so the
- * existing ci / all-green PR gate covers the skill.
- *
- * No network. No live FSB extension. No build step. No new dev deps.
- *
- * Covers: TEST-01 (CI wiring -- this file is invoked from npm test),
- *         TEST-02 (frontmatter), TEST-03 (stdio parity),
- *         TEST-04 (references), TEST-05 (USAGE links).
- *
- * Run: node tests/skill-fsb-spec.test.js
- */
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
 
-const fs = require('fs');
-const path = require('path');
+const repo = path.resolve(__dirname, '..');
+const root = path.join(repo, 'skills', 'fsb');
+const read = file => fs.readFileSync(file, 'utf8');
+const version = require('../extension/manifest.json').version;
 
-let passed = 0;
-let failed = 0;
-
-function check(cond, msg) {
-  if (cond) { passed++; console.log('  PASS:', msg); }
-  else { failed++; console.error('  FAIL:', msg); }
+// The shipped frontmatter uses single-line scalars and one flat metadata map.
+function stringValue(raw) {
+  if (raw.startsWith('"')) return JSON.parse(raw);
+  if (/^'(?:[^']|'')*'$/.test(raw)) return raw.slice(1, -1).replace(/''/g, "'");
+  assert(raw && !/^(?:[-?:](?:\s|$)|[!&*{}[\]|>@`'"#])/.test(raw), `Expected a string: ${raw}`);
+  assert(!/^(?:null|~|true|false|[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)$/i.test(raw),
+    `Quote non-string YAML values: ${raw}`);
+  return raw;
 }
 
-const repoRoot = path.resolve(__dirname, '..');
-const skillRoot = path.join(repoRoot, 'skills', 'fsb');
-const productVersion = require('../extension/manifest.json').version;
-
-const skillMd = path.join(skillRoot, 'SKILL.md');
-const usageMd = path.join(skillRoot, 'USAGE.md');
-const printStdio = path.join(skillRoot, 'scripts', 'print-stdio.mjs');
-const installTs = path.join(repoRoot, 'mcp', 'src', 'install.ts');
-const toolDefs = path.join(repoRoot, 'mcp', 'ai', 'tool-definitions.cjs');
-const refs = {
-  'tool-decision-tree.md': path.join(skillRoot, 'references', 'tool-decision-tree.md'),
-  'multi-agent-contract.md': path.join(skillRoot, 'references', 'multi-agent-contract.md'),
-  'restricted-tab-recovery.md': path.join(skillRoot, 'references', 'restricted-tab-recovery.md'),
-  'default-to-fsb.md': path.join(skillRoot, 'references', 'default-to-fsb.md'),
-  'vault-boundary.md': path.join(skillRoot, 'references', 'vault-boundary.md'),
-  'visual-session-lifecycle.md': path.join(skillRoot, 'references', 'visual-session-lifecycle.md'),
-};
-
-console.log('=== TEST-02: SKILL.md frontmatter ===');
-
-check(fs.existsSync(skillMd), 'SKILL.md exists');
-const skillSrc = fs.readFileSync(skillMd, 'utf8');
-
-// Extract frontmatter (between first two --- lines)
-const fmMatch = skillSrc.match(/^---\n([\s\S]*?)\n---\n/);
-check(fmMatch !== null, 'SKILL.md has YAML frontmatter');
-const fm = fmMatch ? fmMatch[1] : '';
-
-// Minimal regex parsing of relevant fields
-const nameMatch = fm.match(/^name:\s*(\S.*?)\s*$/m);
-check(nameMatch && nameMatch[1] === 'fsb', 'frontmatter name === fsb');
-
-const versionMatch = fm.match(/^version:\s*(\S+)\s*$/m);
-check(versionMatch && versionMatch[1] === productVersion, `frontmatter version === ${productVersion}`);
-
-// requires.bins must include node and npx
-const binsMatch = fm.match(/bins:\s*\[([^\]]*)\]/);
-check(binsMatch !== null, 'frontmatter has requires.bins array');
-if (binsMatch) {
-  const bins = binsMatch[1].split(',').map(s => s.trim().replace(/['"]/g, ''));
-  check(bins.includes('node'), 'requires.bins includes node');
-  check(bins.includes('npx'), 'requires.bins includes npx');
+function frontmatter(source) {
+  const match = source.match(/^---\n([\s\S]*?)\n---\n/);
+  assert(match, 'Missing SKILL.md frontmatter');
+  const fields = Object.create(null);
+  let parent;
+  for (const line of match[1].split('\n')) {
+    const entry = line.match(/^(  )?([\w-]+):(?: (.+))?$/);
+    assert(entry, `Unexpected frontmatter line: ${line}`);
+    const [, indent, key, raw] = entry;
+    if (!indent) parent = key;
+    if (indent) assert.equal(parent, 'metadata', 'Only metadata contains a map');
+    const target = indent ? fields.metadata : fields;
+    assert(target && typeof target === 'object', 'Expected a metadata map');
+    assert(!Object.hasOwn(target, key), `Duplicate frontmatter key: ${key}`);
+    if (!indent && key === 'metadata') {
+      assert.equal(raw, undefined);
+      target[key] = Object.create(null);
+    } else {
+      target[key] = stringValue(raw || '');
+      assert.equal(typeof target[key], 'string');
+    }
+  }
+  for (const key of Object.keys(fields)) {
+    assert(['name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools'].includes(key),
+      `Unsupported frontmatter field: ${key}`);
+  }
+  assert.equal(fields.name, path.basename(root));
+  assert(fields.description?.includes('Use when') && fields.description.length <= 1024);
+  assert(fields.compatibility === undefined || fields.compatibility.length <= 500);
+  assert.equal(fields.metadata?.version, version);
+  return source.slice(match[0].length);
 }
 
-// requires.env must be empty
-const envMatch = fm.match(/env:\s*\[([^\]]*)\]/);
-check(envMatch !== null, 'frontmatter has requires.env array');
-if (envMatch) {
-  const env = envMatch[1].trim();
-  check(env === '' || env.length === 0, 'requires.env is empty array');
+function readDocs(dir) {
+  const docs = new Map();
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const file = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      for (const [name, source] of readDocs(file)) docs.set(name, source);
+    } else if (entry.name.endsWith('.md')) {
+      docs.set(path.relative(root, file), read(file));
+    }
+  }
+  return docs;
 }
 
-// metadata.openclaw must be valid JSON with kind: node, package: fsb-mcp-server
-const ocMatch = fm.match(/openclaw:\s*(\{[^\n]*\})/);
-check(ocMatch !== null, 'frontmatter has metadata.openclaw single-line JSON');
-if (ocMatch) {
-  let oc = null;
-  try { oc = JSON.parse(ocMatch[1]); } catch (e) { /* fail below */ }
-  check(oc !== null, 'metadata.openclaw parses as JSON');
-  if (oc) {
-    check(Array.isArray(oc.install) && oc.install.length >= 1, 'metadata.openclaw.install is non-empty array');
-    if (Array.isArray(oc.install) && oc.install.length >= 1) {
-      const first = oc.install[0];
-      check(first.kind === 'node', 'install[0].kind === node');
-      check(first.package === 'fsb-mcp-server', 'install[0].package === fsb-mcp-server');
+const reportFields = [
+  'change_report', 'change_report_hint', 'dialogs_opened', 'nodes_added', 'nodes_removed',
+  'attrs_changed', 'inputs_changed', 'focus_shift', 'title_changed', 'cross_origin', 'mcp_fsb_click',
+];
+const retired = ['wait_for_element', 'wait_for_stable', 'report_progress', 'start_visual_session', 'end_visual_session', 'back'];
+
+function checkDoc(name, body, known) {
+  // This release stamp is maintained by the product version script.
+  if (name === 'references/multi-agent-contract.md') {
+    const stamp = `current as of v${version}`;
+    assert(body.includes(stamp), `Missing contract version: ${stamp}`);
+    body = body.replace(stamp, '');
+  }
+  assert.doesNotMatch(body.replaceAll('127.0.0.1', ''), /\d+\.\d+\.\d+/, name);
+  assert.doesNotMatch(body, /\.planning\/|\.\.\/|\b\d+[- ](?:MCP )?tools?\b/i, name);
+  for (const [, url] of body.matchAll(/\[[^\]\n]*\]\(([^)\n]+)\)/g)) {
+    if (/^https?:\/\//.test(url) || url.startsWith('#')) continue;
+    const file = path.resolve(root, path.dirname(name), decodeURIComponent(url.split('#')[0]));
+    assert(fs.existsSync(file) && fs.realpathSync(file).startsWith(root + path.sep), `${name}: broken or external link ${url}`);
+  }
+  for (const [, token] of body.matchAll(/`([a-z][a-z0-9]*(?:_[a-z0-9]+)*)`/g)) {
+    assert(!retired.includes(token), `${name}: retired tool ${token}`);
+    if (token.includes('_')) {
+      assert(known.has(token) || /^(?:vault|credential|payment)_/.test(token), `${name}: unknown token ${token}`);
     }
   }
 }
 
-// Forbidden keys
-check(!/^priority:/m.test(fm), 'no priority key in frontmatter');
-check(!/^must-use:/m.test(fm), 'no must-use key in frontmatter');
-
-// Hermes Skills Hub additions (v0.9.69+): platforms array and metadata.hermes block
-check(/^platforms:\s*\[[^\]]*macos[^\]]*\]/m.test(fm), 'frontmatter has platforms array including macos');
-check(/^\s*hermes:\s*$/m.test(fm), 'frontmatter metadata has hermes block');
-
-console.log('\n=== TEST-03: stdio block parity ===');
-
-check(fs.existsSync(printStdio), 'scripts/print-stdio.mjs exists');
-check(fs.existsSync(installTs), 'mcp/src/install.ts exists');
-const printSrc = fs.readFileSync(printStdio, 'utf8');
-const installSrc = fs.readFileSync(installTs, 'utf8');
-
-// Both must reference the canonical command shape
-check(/"command":\s*"npx"/.test(printSrc), 'print-stdio.mjs has "command": "npx"');
-check(/"args":\s*\[\s*"-y"\s*,\s*"fsb-mcp-server@latest"\s*\]/.test(printSrc), 'print-stdio.mjs has args ["-y", "fsb-mcp-server@latest"]');
-check(/STDIO_COMMAND\s*=\s*'npx -y fsb-mcp-server@latest'/.test(installSrc), 'install.ts STDIO_COMMAND === "npx -y fsb-mcp-server@latest"');
-check(/"command":\s*"npx"/.test(installSrc), 'install.ts has "command": "npx" sample');
-check(/"args":\s*\[\s*"-y"\s*,\s*"fsb-mcp-server@latest"\s*\]/.test(installSrc), 'install.ts has args ["-y", "fsb-mcp-server@latest"] sample');
-
-console.log('\n=== TEST-04: references completeness ===');
-
-for (const [name, p] of Object.entries(refs)) {
-  check(fs.existsSync(p), `references/${name} exists`);
+function tableRows(source) {
+  return source.split('\n').map(line => line.trim()).filter(line => line.startsWith('|'))
+    .map(line => line.slice(1, -1).split('|').map(cell => cell.trim()));
 }
 
-const macSrc = fs.existsSync(refs['multi-agent-contract.md'])
-  ? fs.readFileSync(refs['multi-agent-contract.md'], 'utf8')
-  : '';
-const typedErrors = ['TAB_NOT_OWNED', 'AGENT_CAP_REACHED', 'TAB_INCOGNITO_NOT_SUPPORTED', 'TAB_OUT_OF_SCOPE'];
-for (const err of typedErrors) {
-  check(macSrc.includes(err), `multi-agent-contract.md mentions ${err}`);
-}
-check(/\[GOOD\] go_back\(/.test(macSrc) && !/\[GOOD\] back\(|Prefer `back`/.test(macSrc), 'multi-agent-contract.md points history navigation at go_back, not the removed back tool');
-
-// tool-decision-tree.md tool token cross-reference
-const tdtSrc = fs.existsSync(refs['tool-decision-tree.md'])
-  ? fs.readFileSync(refs['tool-decision-tree.md'], 'utf8')
-  : '';
-const toolDefsSrc = fs.readFileSync(toolDefs, 'utf8');
-const definedTools = new Set();
-const nameRegex = /name:\s*['"]([a-z_][a-z0-9_]*)['"]/g;
-let m;
-while ((m = nameRegex.exec(toolDefsSrc)) !== null) {
-  definedTools.add(m[1]);
-}
-check(definedTools.size >= 30, `tool-definitions.cjs has >= 30 tools (found ${definedTools.size})`);
-
-// Extract backtick-wrapped tool tokens from tool-decision-tree.md
-const tokenRegex = /`([a-z_][a-z0-9_]*)`/g;
-const referenced = new Set();
-let tm;
-while ((tm = tokenRegex.exec(tdtSrc)) !== null) {
-  referenced.add(tm[1]);
-}
-// Allow non-tool-name tokens (e.g., generic words). Filter to those that look like FSB tool names:
-// any token that is also in definedTools must NOT be a typo. Conversely, tokens that look like
-// tool names but are NOT in definedTools could be drift. Allowlist common non-tool tokens AND
-// real MCP tools that live on different surfaces (autopilot, visual sessions) and are
-// intentionally not in tool-definitions.cjs.
-const nonToolAllowlist = new Set([
-  'value', 'autopilot', 'true', 'false', 'undefined', 'null',
-  'browser', 'fsb', 'extension', 'mcp', 'openclaw', 'chrome',
-  'agent_id', 'session_token', 'client', 'reason',
-  // v0.9.62 implicit visual-session field-bundle keys (action-tool inputs, not tools):
-  'visual_reason', 'is_final',
-  // Real MCP tools served from mcp/src/tools/*.ts (not in mcp/ai/tool-definitions.cjs):
-  'run_task', 'stop_task', 'get_task_status',
-  'start_visual_session', 'end_visual_session', 'progress_visual_session',
-  'fill_credential', 'use_payment_method',
-  // Hermes-side imported-tool prefix examples (Hermes auto-prefixes MCP tools as mcp_fsb_<tool>):
-  'mcp_fsb_click', 'mcp_fsb_read_page', 'mcp_fsb_type_text',
-  'mcp_fsb_get_dom_snapshot', 'mcp_fsb_execute_js',
-  // v0.9.90 Capability Catalog MCP tools (mcp runtime surface, not in tool-definitions.cjs):
-  'search_capabilities', 'invoke_capability',
-  // v0.9.90 Trigger Watchers params / conditions (action inputs, not tools):
-  'trigger_id', 'include_terminal', 'delta_percent',
-  // Phase 71 same-call expect result field and its older-extension reason (outputs, not tools):
-  'expect_result', 'extension_unsupported',
-]);
-let unknownTokens = [];
-for (const token of referenced) {
-  if (definedTools.has(token)) continue;       // valid -- defined tool
-  if (nonToolAllowlist.has(token)) continue;   // valid -- known non-tool word
-  // unknown token; only flag if it looks like a tool name (snake_case with > 1 segment)
-  if (/^[a-z]+_[a-z_]+$/.test(token)) {
-    unknownTokens.push(token);
+function checkToolRows(source, reg, params) {
+  const documented = new Set();
+  for (const [first, keys] of tableRows(source)) {
+    if (first === 'Tool' || /^-+$/.test(first)) continue;
+    const name = first.match(/^`(\w+)`$/)?.[1];
+    assert(Object.hasOwn(reg, name), `Unknown tool row: ${first}`);
+    assert(!documented.has(name), `Duplicate tool row: ${name}`);
+    documented.add(name);
+    for (const [, key] of keys.matchAll(/`([^`]+)`/g)) {
+      assert(params(name).includes(key), `${name} has no ${key} parameter`);
+    }
   }
+  assert.deepEqual(documented, new Set(Object.keys(reg)), 'Tool reference differs from registry');
 }
-check(unknownTokens.length === 0, `tool-decision-tree.md tool tokens all defined (unknown: ${unknownTokens.join(', ')})`);
 
-console.log('\n=== TEST-05: USAGE.md links ===');
+async function main() {
+  const build = path.join(repo, 'mcp/build');
+  assert(fs.existsSync(path.join(build, 'runtime.js')), 'run `npm --prefix mcp run build`');
+  const load = name => import(pathToFileURL(path.join(build, name)).href);
+  const { createRuntime } = await load('runtime.js');
+  const { DIAGNOSTIC_LAYER_LABELS: layers } = await load('diagnostics.js');
+  const { normalizeMcpVisualClientLabel: clientLabel } = await load('tools/visual-session.js');
+  const { server } = createRuntime();
+  const reg = server._registeredTools;
+  const params = name => Object.keys(reg[name].inputSchema?.shape ?? {});
+  const errorLiterals = Array.from(read(path.join(repo, 'mcp/src/errors.ts')).matchAll(/['"]([a-z][a-z0-9_]+)['"]/g), m => m[1]);
+  const known = new Set([...Object.keys(reg), ...Object.keys(reg).flatMap(params),
+    ...Object.keys(layers), ...errorLiterals, ...reportFields]);
 
-check(fs.existsSync(usageMd), 'USAGE.md exists');
-const usageSrc = fs.readFileSync(usageMd, 'utf8');
-
-const webStoreUrl = 'https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk';
-check(usageSrc.includes(webStoreUrl), 'USAGE.md contains exact Chrome Web Store URL');
-
-const githubReleasesPattern = /github\.com\/[^/\s]+\/FSB\/releases/i;
-check(githubReleasesPattern.test(usageSrc), 'USAGE.md contains GitHub Releases fallback link');
-
-console.log('\n=== ASCII-only enforcement ===');
-
-// All skill artifacts and this test file must be ASCII-only (project rule).
-const asciiArtifacts = [
-  skillMd, usageMd, printStdio,
-  refs['tool-decision-tree.md'], refs['multi-agent-contract.md'],
-  refs['restricted-tab-recovery.md'], refs['default-to-fsb.md'],
-  refs['vault-boundary.md'], refs['visual-session-lifecycle.md'],
-  // Hermes Skills Hub additions (created in Task 2 of QUICK-260520-gi0).
-  // The loop below skips missing files via fs.existsSync, so these are safe
-  // to assert pre-Task-2 and become enforced once the files exist.
-  path.join(skillRoot, 'references', 'hermes-tool-prefix.md'),
-  path.join(skillRoot, 'references', 'v0.9.62-contract-mirror.md'),
-  path.join(skillRoot, 'scripts', 'print-hermes-yaml.mjs'),
-];
-for (const f of asciiArtifacts) {
-  if (!fs.existsSync(f)) continue;
-  const buf = fs.readFileSync(f);
-  let nonAscii = 0;
-  for (let i = 0; i < buf.length; i++) {
-    if (buf[i] > 127) { nonAscii++; }
+  const docs = readDocs(root);
+  const skill = docs.get('SKILL.md');
+  assert(skill.trimEnd().split('\n').length < 500, 'SKILL.md exceeds the line budget');
+  for (const [name, source] of docs) {
+    assert.doesNotMatch(source, /[^\x00-\x7F]/, name);
+    checkDoc(name, name === 'SKILL.md' ? frontmatter(source) : source, known);
   }
-  check(nonAscii === 0, `${path.relative(repoRoot, f)} is ASCII-only (non-ASCII bytes: ${nonAscii})`);
+
+  checkToolRows(docs.get('references/tools.md'), reg, params);
+  await assert.rejects(server.validateToolInput(reg.switch_tab,
+    { tab_id: 1, visual_reason: 'Select results', client: 'Claude' }, 'switch_tab'), { code: -32602 });
+
+  const clientTable = skill.match(/^[ \t]*\| Host \| `client` \|\n(?:[ \t]*\|[^\n]+\n)+/m);
+  assert(clientTable, 'Missing host/client table');
+  const clients = tableRows(clientTable[0]).slice(2);
+  assert(clients.length > 0, 'Client table has no labels');
+  for (const [, label] of clients) {
+    assert.match(label, /^`[^`]+`$/);
+    assert.notEqual(clientLabel(label.slice(1, -1)), null, `Rejected client label ${label}`);
+  }
+  assert.equal(clientLabel('Claude Code'), null);
+
+  const setup = docs.get('references/setup.md');
+  const doctorRows = tableRows(setup).filter(([first]) => first.startsWith('`'))
+    .map(([id, label]) => [id.slice(1, -1), label]);
+  assert.equal(doctorRows.length, Object.keys(layers).length);
+  assert.deepEqual(Object.fromEntries(doctorRows), layers);
+
+  const { command, args } = JSON.parse(setup.match(/```json\n([\s\S]+?)\n```/)[1]).mcpServers.fsb;
+  const install = read(path.join(repo, 'mcp/src/install.ts'));
+  assert.equal([command, ...args].join(' '), install.match(/const STDIO_COMMAND = '([^']+)'/)[1]);
+  const usage = docs.get('USAGE.md');
+  assert(usage.includes('https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk'));
+  assert(usage.includes('https://github.com/fullselfbrowsing/FSB/releases'));
+  console.log('FSB skill matches the registered MCP tools, doctor, client labels and installer.');
 }
 
-console.log('\n=== Results: ' + passed + ' passed, ' + failed + ' failed ===');
-if (failed > 0) {
-  process.exit(1);
-}
-console.log('All checks passed.');
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});

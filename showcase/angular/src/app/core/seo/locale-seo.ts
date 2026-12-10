@@ -1,6 +1,6 @@
 // Phase 264 / SEO-01 -- Per-locale canonical + hreflang fan-out helper.
 // Used by every marketing page component (home, about, agents, privacy, support)
-// to set the locale-aware <link rel="canonical"> and the 8 locales + x-default
+// to set the locale-aware <link rel="canonical"> and the 10 locales + x-default
 // <link rel="alternate" hreflang> block at prerender time.
 //
 // Contract:
@@ -18,6 +18,21 @@ import { Renderer2 } from '@angular/core';
 import { LOCALES, LOCALE_SUBPATHS, isValidLocale, type LocaleCode } from '../i18n/locale-constants';
 
 export const HOST = 'https://full-selfbrowsing.com';
+
+// Open Graph uses language_TERRITORY rather than BCP 47 language tags.
+const OG_LOCALES: Record<LocaleCode, string> = {
+  en: 'en_US', es: 'es_ES', de: 'de_DE', 'pt-BR': 'pt_BR', id: 'id_ID',
+  ru: 'ru_RU',
+  ja: 'ja_JP', ko: 'ko_KR', 'zh-CN': 'zh_CN', 'zh-TW': 'zh_TW',
+};
+
+/** Remove indexable route metadata before rendering a private or utility page. */
+export function clearPublicHead(doc: Document): void {
+  doc.head.querySelectorAll([
+    'link[rel="canonical"]', 'link[rel="alternate"][hreflang]', 'script[data-ld]',
+    'meta[property^="og:"]', 'meta[property^="article:"]', 'meta[name^="twitter:"]',
+  ].join(', ')).forEach(node => node.remove());
+}
 
 function safeLocale(localeId: string): LocaleCode {
   if (isValidLocale(localeId)) {
@@ -48,7 +63,7 @@ export function buildLocaleUrl(localeId: string, routePath: string): string {
 
 /**
  * Upsert canonical + replace hreflang block on document.head.
- * Idempotent: removes pre-existing <link rel="alternate"> tags before appending
+ * Idempotent: removes pre-existing hreflang alternates before appending
  * the fresh fan-out so CSR re-entry on a route does not accumulate stale links.
  */
 export function emitLocaleHead(
@@ -57,7 +72,17 @@ export function emitLocaleHead(
   localeId: string,
   routePath: string
 ): void {
-  const canonical = buildLocaleUrl(localeId, routePath);
+  const currentLocale = safeLocale(localeId);
+  const canonical = buildLocaleUrl(currentLocale, routePath);
+  // A client-side transition from Legal or Stats must restore public indexability.
+  doc.head.querySelector('meta[name="robots"]')?.remove();
+  doc.head.querySelectorAll('meta[property^="og:locale"]').forEach(node => node.remove());
+  for (const locale of LOCALES) {
+    const tag = renderer.createElement('meta');
+    renderer.setAttribute(tag, 'property', locale === currentLocale ? 'og:locale' : 'og:locale:alternate');
+    renderer.setAttribute(tag, 'content', OG_LOCALES[locale]);
+    renderer.appendChild(doc.head, tag);
+  }
 
   // 1. Upsert canonical (matches existing per-page pattern).
   let canonicalLink = doc.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
@@ -69,7 +94,7 @@ export function emitLocaleHead(
   renderer.setAttribute(canonicalLink, 'href', canonical);
 
   // 2. Remove existing alternates (idempotency on CSR route revisit).
-  const existing = doc.head.querySelectorAll('link[rel="alternate"]');
+  const existing = doc.head.querySelectorAll('link[rel="alternate"][hreflang]');
   existing.forEach((node) => renderer.removeChild(doc.head, node));
 
   // 3. Emit one alternate per LOCALES entry, in declaration order.

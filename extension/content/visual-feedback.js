@@ -102,13 +102,11 @@
     if (!root || typeof root.querySelector !== 'function') return;
     var locale = globalThis.fsbUiLocale;
     if (locale && typeof locale.current === 'function' && typeof root.setAttribute === 'function') root.setAttribute('lang', locale.current());
-    var crawlTitle = root.querySelector('.fsb-crawl-title');
-    if (crawlTitle && ownedText(crawlTitle.textContent, 'entry_crawl_title', 'FSB Crawling')) crawlTitle.textContent = ov('entry_crawl_title', 'FSB Crawling');
     var stop = root.querySelector('.pl-stop');
     if (stop && ownedText(stop.getAttribute('aria-label'), 'entry_stop', 'Stop')) stop.setAttribute('aria-label', ov('entry_stop', 'Stop'));
     // The pill's status line; the outgoing copy behind it is only ever animating out.
     rewriteLabel(root.querySelector('.pl-in'));
-    ['.fsb-crawl-domain', '.fsb-crawl-pages', '.fsb-replay-speed', '.badge-watching', '.badge-fired'].forEach(function (selector) {
+    ['.fsb-replay-speed', '.badge-watching', '.badge-fired'].forEach(function (selector) {
       rewriteKeyed(root.querySelector(selector));
     });
     if (root.getAttribute && ownedText(root.getAttribute('aria-label'), 'entry_replay_controls', 'Replay controls')) {
@@ -342,7 +340,7 @@
   function markOverlayElement(element, role) {
     if (!element) return element;
     element.setAttribute('data-fsb-overlay', 'true');
-    element.setAttribute('aria-hidden', 'true');
+    if (role !== 'progress-host') element.setAttribute('aria-hidden', 'true');
     if (role) {
       element.setAttribute('data-fsb-overlay-role', role);
     }
@@ -350,7 +348,7 @@
   }
 
   /**
-   * ProgressOverlay - the compact status pill in the top-right corner.
+   * ProgressOverlay - the compact, dockable status pill.
    *
    * While FSB works it reads on two lines: the wordmark, the agent name and the
    * elapsed time on top, the status underneath. Between calls it folds to the
@@ -364,9 +362,8 @@
    * and the pill move together.
    *
    * Shadow DOM keeps the page's styles out. The host is promoted to the top
-   * layer through the Popover API and never takes pointer events. Only the Stop
-   * button does, so a click the agent sends to that corner still reaches the
-   * page; hover is found by comparing the pointer with the pill's rectangle.
+   * layer through the Popover API. A separate dock handles positioning and
+   * dragging while the pill continues to render live status.
    */
   // Phase 229-01: minimum interval (ms) between visible status-text writes.
   // Rapid bursts of update() inside this window coalesce to the latest payload.
@@ -378,6 +375,8 @@
   const MIN_DISPLAY_DURATION_MS = 1200;
 
   const PILL_MAX_W = 248;
+  const PILL_ROW_HEIGHT = 36;
+  const PILL_STOP_SIZE = 44;
   // The toolbar icon's four motions and their periods in ms (utils/action-icon.js).
   // The service worker picks the winner (breathe, then ring, then orbit or sweep).
   const PILL_FORMS = Object.freeze({ sweep: 1200, orbit: 4000, ring: 1600, breathe: 2400 });
@@ -393,8 +392,9 @@
   const PILL_ENDED = Object.freeze({ done: true, error: true, partial: true, stopped: true });
   const PILL_ACTING_PHASES = Object.freeze({ acting: true, writing: true, switching_tab: true });
   const PILL_STATUS_FONT = "500 12.5px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif";
-  const PILL_MONO = "'fsb-pill-mono', 'Space Mono', 'SFMono-Regular', Consolas, Menlo, monospace";
-  const PILL_MONO_URL = 'assets/onboarding/fonts/space-mono-400.ttf';
+  // The platform monospace stack (design-system/decisions/0012). A shadow root
+  // ignores font-face rules, so the pill uses fonts the system already has.
+  const PILL_MONO = "'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace";
 
   // The wordmark as outlines: F from Poppins ExtraLight, S from Poppins Black
   // (both SIL Open Font License 1.1) and B the brand path. Drawn rather than set
@@ -411,7 +411,7 @@
       :host { all: initial; }
       *, *::before, *::after { box-sizing: border-box; }
 
-      @keyframes plPop { from { opacity: 0; transform: translateY(-16px) scale(0.3); filter: blur(6px); } }
+      @keyframes plPop { from { opacity: 0; transform: translateY(var(--pill-enter-y)) scale(0.3); filter: blur(6px); } }
       @keyframes plInA { from { opacity: 0; transform: scale(1.1); filter: blur(4px); } }
       @keyframes plInB { from { opacity: 0; transform: scale(1.1); filter: blur(4px); } }
       @keyframes plOutA { from { opacity: 1; transform: none; filter: none; } to { opacity: 0; transform: scale(0.9); filter: blur(4px); } }
@@ -421,10 +421,11 @@
          overshoot, then settle. Content leaves before a shape shrinks and arrives
          after it starts to grow. */
       .pl-host {
-        position: absolute; top: 0; right: 0;
+        position: relative; max-width: 100%;
+        max-height: calc(100dvh - var(--pill-top) - var(--pill-bottom) - var(--pill-lift));
         --c1: #ff8c00; --ring: rgba(255, 140, 0, 0.3);
         --morph: cubic-bezier(0.5, 0, 0.15, 1.22);
-        transform-origin: calc(100% - 28px) 0;
+        transform-origin: var(--pill-origin-x) var(--pill-origin-y);
         transition: width 0.52s var(--morph), height 0.52s var(--morph), opacity 0.26s ease-in, transform 0.3s cubic-bezier(0.5, 0, 0.9, 0.5), filter 0.26s ease-in;
         animation: plPop 0.4s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
       }
@@ -440,7 +441,7 @@
       .pl-host.done { --c1: #34d399; --ring: rgba(52, 211, 153, 0.55); }
       .pl-host.error { --c1: #f87171; --ring: rgba(248, 113, 113, 0.55); }
       .pl-host.waiting, .pl-host.stopped { --c1: #94a3b8; --ring: rgba(255, 255, 255, 0.22); }
-      .pl-host.gone { opacity: 0; transform: translateY(-16px) scale(0.3); filter: blur(6px); }
+      .pl-host.gone { opacity: 0; transform: translateY(var(--pill-enter-y)) scale(0.3); filter: blur(6px); }
 
       .pl-body {
         position: relative; display: flex; flex-direction: column; align-items: stretch;
@@ -450,17 +451,18 @@
         box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px var(--ring);
         transition: box-shadow 0.4s ease;
       }
-      .pl-row { flex: none; display: flex; align-items: center; height: 36px; padding: 0 14px 0 12px; white-space: nowrap; }
+      .pl-row { flex: none; display: flex; align-items: center; height: ${PILL_ROW_HEIGHT}px; padding: 0 14px 0 12px; white-space: nowrap; }
+      .pl-host.stoppable .pl-row { height: ${PILL_STOP_SIZE}px; }
       .pl-mark { flex: none; display: block; width: 32px; height: 17px; color: #ffffff; }
       .pl-wm { display: block; width: 27.05px; height: 17px; overflow: visible; fill: currentColor; }
       .pl-host.waiting .pl-mark { opacity: 0.5; }
       .pl-div { flex: none; width: 1px; height: 14px; margin: 0 10px; background: rgba(255, 255, 255, 0.16); }
-      /* The top line slides out from behind the right cap as the seed stretches,
+      /* The top line slides out from the docked edge as the seed stretches,
          and tucks back in first on the way out. */
       .pl-div, .pl-time, .pl-ok, .pl-stop { transition: opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s; }
       .pl-time { transition-delay: 0.24s, 0.16s; }
       .pl-host.seed .pl-div, .pl-host.seed .pl-agent, .pl-host.seed .pl-time, .pl-host.seed .pl-ok, .pl-host.seed .pl-stop {
-        opacity: 0; transform: translateX(10px); transition: opacity 0.14s ease, transform 0.2s ease;
+        opacity: 0; transform: translateX(var(--pill-reveal-x)); transition: opacity 0.14s ease, transform 0.2s ease;
       }
       .pl-agent {
         flex: none; height: 36px; overflow: hidden;
@@ -468,6 +470,8 @@
         transition: width 0.52s var(--morph), opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s;
       }
       .pl-name { display: block; transform-origin: left center; }
+      .pl-host.stoppable .pl-agent { flex-shrink: 1; }
+      .pl-host.stoppable .pl-name { overflow: hidden; text-overflow: ellipsis; }
       .pl-name.a { animation: plInA 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
       .pl-name.b { animation: plInB 0.42s cubic-bezier(0.16, 1, 0.3, 1); }
       .pl-host.anon .pl-div, .pl-host.anon .pl-agent { display: none; }
@@ -477,8 +481,8 @@
       .pl-time { flex: none; font: 400 10.5px/1 ${PILL_MONO}; letter-spacing: 0.04em; color: #94a3b8; white-space: nowrap; }
       .pl-stop {
         display: none; flex: none; align-items: center; justify-content: center;
-        width: 36px; height: 36px; margin: 0 -12px 0 2px; padding: 0; border: 0; border-radius: 50%;
-        background: none; color: #ffffff; font: inherit; cursor: pointer; pointer-events: auto;
+        width: ${PILL_STOP_SIZE}px; height: ${PILL_STOP_SIZE}px; margin: 0 -12px 0 2px; padding: 0; border: 0; border-radius: 50%;
+        background: none; color: #ffffff; font: inherit; cursor: pointer; pointer-events: var(--fsb-pill-hit, auto);
       }
       .pl-host.stoppable .pl-stop { display: flex; }
       .pl-stop span { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: rgba(255, 255, 255, 0.14); transition: background 0.15s ease; }
@@ -500,10 +504,10 @@
       .pl-text.split { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
       .pl-text.split .pl-in { display: block; flex: 1 1 auto; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
       .pl-text.split .pl-count { display: block; }
-      .pl-host.head .pl-text, .pl-host.seed .pl-text { opacity: 0; transform: translateY(-6px); transition: opacity 0.14s ease, transform 0.2s ease; }
+      .pl-host.head .pl-text, .pl-host.seed .pl-text { opacity: 0; transform: translateY(var(--pill-detail-y)); transition: opacity 0.14s ease, transform 0.2s ease; }
 
       /* The third row: a capability call, a blocked site, or the agent id. */
-      .pl-more { flex: none; display: block; margin-top: -6px; padding: 0 14px 0 12px; opacity: 0; transform: translateY(-6px); transition: opacity 0.14s ease, transform 0.2s ease; }
+      .pl-more { flex: none; display: block; margin-top: -6px; padding: 0 14px 0 12px; opacity: 0; transform: translateY(var(--pill-detail-y)); transition: opacity 0.14s ease, transform 0.2s ease; }
       .pl-host.more .pl-more { opacity: 1; transform: none; transition: opacity 0.3s ease 0.14s, transform 0.5s var(--morph) 0.08s; }
       .pl-meta { display: none; align-items: center; gap: 10px; height: 26px; padding-bottom: 8px; font: 400 10px/1 ${PILL_MONO}; letter-spacing: 0.18em; text-transform: uppercase; color: #94a3b8; white-space: nowrap; }
       .pl-host.k-who .pl-meta, .pl-host.k-cap .pl-meta { display: flex; }
@@ -635,27 +639,11 @@
     return Math.ceil(text.length * 6.8) + 6;
   }
 
-  // The name, the timer and the count are set in Space Mono, so their widths
-  // follow from the character count whatever font has loaded.
+  // The name, the timer and the count are set in a monospace font, so their widths
+  // follow from the character count. The per-character widths were measured for
+  // Space Mono (0.612em); the platform fonts are no wider (Monaco 0.606em).
   function pillMonoWidth(text, perChar) {
     return text ? Math.ceil(text.length * perChar) : 0;
-  }
-
-  // Space Mono for the name and timer, registered on the document because a
-  // font-face rule inside a shadow root is ignored. Until it loads, or if it
-  // cannot, the fallback monospace stack takes its place.
-  var pillFontRequested = false;
-  function ensurePillFont() {
-    if (pillFontRequested) return;
-    pillFontRequested = true;
-    try {
-      if (typeof FontFace !== 'function' || !document.fonts || typeof document.fonts.add !== 'function') return;
-      var face = new FontFace('fsb-pill-mono', 'url("' + chrome.runtime.getURL(PILL_MONO_URL) + '") format("truetype")', { style: 'normal', weight: '400', display: 'swap' });
-      document.fonts.add(face);
-      face.load().catch(function () { /* the fallback stack stays in use */ });
-    } catch (e) {
-      // the fallback stack stays in use
-    }
   }
 
   function pillSetStyle(el, cache, key, prop, value) {
@@ -695,6 +683,8 @@
       this._flip = 0;
       this._nameFlip = 0;
       this._lastArea = 0;
+      this._styledArea = 0;              // the area the browser last drew; shrinking is measured from it
+      this._styledAreaRAF = null;        // the next frame, which moves _styledArea forward
       this._paint = null;                // element refs and last painted values for the motion loop
       this._onPointerMove = null;
       this._onPointerLeave = null;
@@ -855,8 +845,9 @@
       var ended = !!PILL_ENDED[v.tone];
       var still = ended || v.tone === 'waiting';
       var form = !still && this._motion && PILL_FORMS[this._motion.form] ? this._motion.form : null;
+      // Reduced motion holds every form at its first frame, the orbit's bead included.
       var p = 0;
-      if (form) {
+      if (form && !this._reduced) {
         var period = PILL_FORMS[form];
         var into = (now - this._motion.startedAt) % period;
         p = (into < 0 ? into + period : into) / period;
@@ -908,6 +899,9 @@
       var v = this._view;
       var ended = !!PILL_ENDED[v.tone];
       var leaving = this._leaving > 0;
+      var seed = this._stage === 0 || this._leaving >= 2;
+      var showStop = v.stop && !seed && !leaving;
+      var rowHeight = showStop ? PILL_STOP_SIZE : PILL_ROW_HEIGHT;
       var peek = this._peek && !ended && !leaving && !!v.agentId;
       var kind = leaving ? null : (v.kind || (peek ? 'who' : null));
       if (kind) v.lastKind = kind;
@@ -920,7 +914,8 @@
       }
       var nameW = pillMonoWidth(v.name, 7.3);
       var timeW = pillMonoWidth(v.time, 6.75) + 1;
-      var headW = 12 + 32 + (v.name ? 21 + nameW : 0) + 10 + (v.tone === 'done' ? 20 : 0) + timeW + (v.stop ? 26 : 0) + 14;
+      var stopWidth = showStop ? PILL_STOP_SIZE + 2 - 12 : 0;
+      var headW = 12 + 32 + (v.name ? 21 + nameW : 0) + 10 + (v.tone === 'done' ? 20 : 0) + timeW + stopWidth + 14;
       var lines = 1;
       var lineW;
       if (v.count) {
@@ -932,14 +927,22 @@
       }
       // A capability call and a blocked site take the full width.
       var fullW = kind === 'cap' || kind === 'guard' ? PILL_MAX_W : lineW;
-      var fullH = 41 + lines * 17 + (kind === 'guard' ? 38 : kind ? 20 : 0);
+      var fullH = rowHeight + 5 + lines * 17 + (kind === 'guard' ? 38 : kind ? 20 : 0);
       // Three shapes to morph between: the seed (wordmark only), the top line, and the full pill.
-      var seed = this._stage === 0 || this._leaving >= 2;
       var head = !seed && (this._stage === 1 || this._leaving === 1 || ((this._folded || !statusText) && !kind));
       var w = seed ? 56 : head ? headW : fullW;
-      var h = seed || head ? 36 : fullH;
+      var h = seed || head ? rowHeight : fullH;
       var area = w * h;
-      var shrinking = area < this._lastArea - 1;
+      // update() can render more than once before the next frame, and the browser
+      // takes the transition timing from the style it lands on then. Measure the
+      // direction from the shape the last frame drew, so a repeat render with the
+      // same shape cannot undo the shrink timing.
+      if (this._styledAreaRAF === null) {
+        this._styledArea = this._lastArea;
+        var self = this;
+        this._styledAreaRAF = requestAnimationFrame(function () { self._styledAreaRAF = null; });
+      }
+      var shrinking = area < this._styledArea - 1;
       this._lastArea = area;
       this._lastW = w;
       this._lastH = h;
@@ -951,7 +954,7 @@
       c.classList.toggle('shrink', shrinking);
       c.classList.toggle('gone', this._leaving >= 3);
       c.classList.toggle('anon', !v.name);
-      c.classList.toggle('stoppable', v.stop);
+      c.classList.toggle('stoppable', showStop);
       c.classList.toggle('det', v.percent !== null && !ended);
       ['who', 'cap', 'guard'].forEach(function (k) { c.classList.toggle('k-' + k, v.lastKind === k); });
       var textEl = c.querySelector('.pl-text');
@@ -1030,12 +1033,14 @@
         this._onPointerLeave = function () { self._pointerAt(-1, -1); };
         try {
           window.addEventListener('pointermove', this._onPointerMove, { capture: true, passive: true });
-          document.documentElement.addEventListener('mouseleave', this._onPointerLeave, true);
+          // Not capture: on the way down it would also hear every page element the pointer
+          // leaves. Without it, <html> only hears the pointer leaving the page.
+          document.documentElement.addEventListener('mouseleave', this._onPointerLeave);
         } catch (e) { /* hover is optional */ }
       } else if (!on && this._onPointerMove) {
         try {
           window.removeEventListener('pointermove', this._onPointerMove, { capture: true });
-          document.documentElement.removeEventListener('mouseleave', this._onPointerLeave, true);
+          document.documentElement.removeEventListener('mouseleave', this._onPointerLeave);
         } catch (e) { /* ignore */ }
         this._onPointerMove = null;
         this._onPointerLeave = null;
@@ -1061,7 +1066,6 @@
      */
     create() {
       if (this.host) return; // Already created
-      ensurePillFont();
 
       // Create host element
       this.host = markOverlayElement(document.createElement('div'), 'progress-host');
@@ -1072,9 +1076,9 @@
       all: initial !important;
       display: block !important;
       position: fixed !important;
-      inset: auto !important;
-      top: 16px !important;
-      right: 16px !important;
+      inset: 0 !important;
+      width: auto !important; height: auto !important;
+      max-width: none !important; max-height: none !important; overflow: visible !important;
       z-index: 2147483647 !important;
       pointer-events: none !important;
       margin: 0 !important;
@@ -1109,7 +1113,7 @@
         });
       }
 
-      this.shadow.appendChild(this.container);
+      this.placement = new FSB.PillPlacement(this.shadow, this.container, true);
       watchChrome(this.container);
 
       this._reduced = pillReducedMotion();
@@ -1154,8 +1158,12 @@
         return;
       }
 
-      // A new call while the pill is leaving morphs it straight back.
-      if (this._leaving && (!state || !state.lifecycle || state.lifecycle === 'running')) this._revive();
+      // A new call while the pill is leaving morphs it straight back. A trigger pulse is
+      // not a call: it only relabels a pill that is up, so a leaving pill keeps leaving.
+      if (this._leaving) {
+        if (state && state.mode === 'trigger-watch') return;
+        if (!state || !state.lifecycle || state.lifecycle === 'running') this._revive();
+      }
 
       // Once frozen (lifecycle=final received), ignore further updates
       // to prevent post-completion status messages from altering the display
@@ -1323,11 +1331,6 @@
 
       this._render();
       this._paintMotion(Date.now());
-
-      // Auto-broadcast overlay state to dashboard if streaming
-      if (window.FSB && window.FSB.domStream && window.FSB.domStream.isStreaming()) {
-        window.FSB.domStream.broadcastOverlayState();
-      }
     }
 
     /**
@@ -1367,6 +1370,8 @@
      * Show the overlay: re-promote it so it stays above newly opened popovers.
      */
     show() {
+      // Hiding a popover or reparenting its host releases pointer capture.
+      if (this.placement?.drag) return;
       if (this.host && this.host.parentNode) {
         if (this._inTopLayer) {
           // Re-promote to top layer to ensure we're on top of any newly opened popovers
@@ -1453,6 +1458,8 @@
      * Remove the pill from the page at once (page unload, port disconnect).
      */
     destroy() {
+      this.placement?.destroy();
+      this.placement = null;
       this._stopTimerLoop();
       this._clearBeats();
       this._clearFold();
@@ -1483,6 +1490,11 @@
       this._shownEnglish = null;
       this._lastDetail = null;
       this._lastArea = 0;
+      if (this._styledAreaRAF !== null) {
+        cancelAnimationFrame(this._styledAreaRAF);
+        this._styledAreaRAF = null;
+      }
+      this._styledArea = 0;
       this._paint = null;
       this._view = this._freshView();
       if (this.host) {
@@ -1593,6 +1605,7 @@
       this._controlsVisible = visible !== false;
       if (this.container) {
         this.container.classList.toggle('controls-hidden', !this._controlsVisible);
+        FSB.setPillObstacle('replay', this._controlsVisible ? this.container : this.container.querySelector('.fsb-replay-minimal-track'));
       }
     }
 
@@ -2199,6 +2212,7 @@
     }
 
     destroy() {
+      FSB.setPillObstacle('replay', null);
       this._stopReplayClock();
       this._clearAutoHideTimer();
       this._cancelTerminalRemoval();
@@ -2232,6 +2246,14 @@
   const progressOverlay = new ProgressOverlay();
   const replayPlayerOverlay = new ReplayPlayerOverlay();
 
+  // The top layer has no z-index: the host promoted last paints on top. The edge
+  // glow and the target highlight call this after they promote themselves, so
+  // the status pill and the replay controls stay above them.
+  function raiseStatusChrome() {
+    try { progressOverlay.show(); } catch (e) { /* non-blocking */ }
+    try { replayPlayerOverlay.show(); } catch (e) { /* non-blocking */ }
+  }
+
   // Persist the last action-specific status text so thinking phases can reuse it
   // (shared state -- attached to FSB namespace below)
   let lastActionStatusText = null;
@@ -2261,6 +2283,8 @@
       this._startTime = null;
       this._bars = null; // cached DOM references: { top, right, bottom, left }
       this._fadeTimer = null;
+      this._motionPreference = null;
+      this._onMotionPreferenceChange = () => this._startAnimation();
     }
 
     show(state) {
@@ -2270,6 +2294,8 @@
         this.state = state;
         const root = this.shadow.querySelector('.viewport-glow-root');
         if (root) root.classList.add(`state-${state}`);
+        this._motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+        this._motionPreference?.addEventListener?.('change', this._onMotionPreferenceChange);
         this._startAnimation();
         return;
       }
@@ -2282,12 +2308,15 @@
           // Fallback: Re-append to ensure we're last in DOM (wins z-index ties)
           document.documentElement.appendChild(this.host);
         }
+        raiseStatusChrome();
       }
       this.setState(state);
     }
 
     setState(state) {
-      this._cancelFade();
+      // A glow fading out stays on its way out: an action that ends after the
+      // session has, changing only the speed, must not bring it back. show() does.
+      if (this._fadeTimer !== null) return;
       if (!this.shadow || this.state === state) return;
       // Preserve visual position across speed change
       if (this._startTime !== null) {
@@ -2367,6 +2396,11 @@
     }
 
     _startAnimation() {
+      this._stopAnimation();
+      if (this._motionPreference?.matches) {
+        this._updateBars(0);
+        return;
+      }
       this._startTime = performance.now();
       const tick = (now) => {
         const duration = this._getDuration();
@@ -2565,6 +2599,7 @@
       if (!this._inTopLayer) {
         document.documentElement.appendChild(this.host);
       }
+      raiseStatusChrome();
     }
 
     _cancelFade() {
@@ -2598,6 +2633,8 @@
         this._fadeTimer = null;
       }
       this._stopAnimation();
+      this._motionPreference?.removeEventListener?.('change', this._onMotionPreferenceChange);
+      this._motionPreference = null;
       if (this.host) {
         demoteFromTopLayer(this.host);
         this.host.remove();
@@ -2741,6 +2778,7 @@
         this.root.classList.add('visible');
       }
 
+      FSB.setPillObstacle('trigger', this.root);
       writeKeyed(this.watchingEl, 'entry_watching', '$COUNT$ watching', { count: watching });
       if (this.firedEl) {
         writeKeyed(this.firedEl, 'entry_fired', '$COUNT$ fired', { count: fired });
@@ -2765,6 +2803,7 @@
     }
 
     destroy() {
+      FSB.setPillObstacle('trigger', null);
       if (this.host) {
         try { demoteFromTopLayer(this.host); } catch (_e) { /* best-effort */ }
         try { this.host.remove(); } catch (_e) { /* best-effort */ }
@@ -3243,6 +3282,7 @@
       if (!this._inTopLayer) {
         document.documentElement.appendChild(this.host);
       }
+      raiseStatusChrome();
 
       // Position over element
       // Phase 229-01 (OVERLAY-02): initial sync compute, then mark cache clean
@@ -3262,11 +3302,6 @@
 
       // Start position tracking
       this._startTracking();
-
-      // Broadcast glow position to dashboard DOM stream
-      if (window.FSB && window.FSB.domStream && window.FSB.domStream.isStreaming()) {
-        window.FSB.domStream.broadcastOverlayState();
-      }
     }
 
     showPulse(element) {
@@ -3351,20 +3386,6 @@
       };
     }
 
-    getStreamState() {
-      if (!this.currentGeometry) return null;
-
-      return {
-        x: this.currentGeometry.x,
-        y: this.currentGeometry.y,
-        w: this.currentGeometry.w,
-        h: this.currentGeometry.h,
-        state: 'active',
-        mode: this.currentGeometry.mode || 'box',
-        fragments: this.currentGeometry.fragments || null
-      };
-    }
-
     _startTracking() {
       // Phase 229-01 (OVERLAY-02): attach invalidation listeners ONCE per lifecycle.
       // Cached rect is reused on every rAF tick until resize/scroll/show() fires.
@@ -3412,13 +3433,6 @@
     }
 
     hide() {
-      // Broadcast glow removal to dashboard DOM stream before clearing
-      if (window.FSB && window.FSB.domStream && window.FSB.domStream.isStreaming()) {
-        this.currentGeometry = null;
-        this.targetElement = null;
-        window.FSB.domStream.broadcastOverlayState();
-      }
-
       this._stopTracking();
 
       this._setActiveState(false);
@@ -3443,13 +3457,6 @@
     }
 
     destroy() {
-      // Broadcast glow removal to dashboard DOM stream
-      if (window.FSB && window.FSB.domStream && window.FSB.domStream.isStreaming()) {
-        this.currentGeometry = null;
-        this.targetElement = null;
-        window.FSB.domStream.broadcastOverlayState();
-      }
-
       this._stopTracking();
       if (this.host) {
         demoteFromTopLayer(this.host);
@@ -3682,221 +3689,6 @@
     }
   });
 
-  /**
-   * CrawlProgressOverlay - In-page progress indicator for site crawler
-   *
-   * Uses Shadow DOM for complete style isolation from host page.
-   * Shows domain, page count, progress bar, and current pathname.
-   * Positioned in bottom-right corner to avoid conflict with ProgressOverlay (top-right).
-   * Blue accent color (#38bdf8) to distinguish from automation's orange.
-   * Promoted to top layer via Popover API.
-   */
-  class CrawlProgressOverlay {
-    constructor() {
-      this.host = null;
-      this.shadow = null;
-      this.container = null;
-    }
-
-    /**
-     * Create the overlay in Shadow DOM if not already created
-     */
-    create() {
-      if (this.host) return;
-
-      this.host = markOverlayElement(document.createElement('div'), 'crawl-progress-host');
-      this.host.id = 'fsb-crawl-progress-host';
-      this.host.style.cssText = `
-      all: initial !important;
-      display: block !important;
-      position: fixed !important;
-      inset: auto !important;
-      bottom: 16px !important;
-      right: 16px !important;
-      z-index: 2147483647 !important;
-      pointer-events: none !important;
-      margin: 0 !important;
-      padding: 0 !important;
-      border: none !important;
-      background: none !important;
-    `;
-
-      this.shadow = this.host.attachShadow({ mode: 'open' });
-
-      const style = document.createElement('style');
-      style.textContent = `
-      :host {
-        display: block !important;
-      }
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-      .fsb-crawl-overlay {
-        width: 280px;
-        background: rgba(15, 23, 42, 0.92);
-        color: #ffffff;
-        padding: 12px 16px;
-        border-radius: 10px;
-        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-        font-size: 13px;
-        line-height: 1.4;
-        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(56, 189, 248, 0.3);
-        pointer-events: auto;
-        opacity: 1;
-        transition: opacity 0.2s ease-out;
-        contain: paint;
-      }
-      .fsb-crawl-overlay.hidden {
-        opacity: 0;
-        pointer-events: none;
-      }
-      .fsb-crawl-header {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 8px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-      }
-      .fsb-crawl-logo {
-        width: 18px;
-        height: 18px;
-        border-radius: 4px;
-        object-fit: contain;
-      }
-      .fsb-crawl-title {
-        font-weight: 600;
-        color: #38bdf8;
-        font-size: 12px;
-      }
-      .fsb-crawl-domain {
-        color: rgba(255, 255, 255, 0.8);
-        font-size: 12px;
-        margin-bottom: 6px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .fsb-crawl-count {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        margin-bottom: 6px;
-      }
-      .fsb-crawl-pages {
-        color: rgba(255, 255, 255, 0.7);
-        font-size: 11px;
-      }
-      .fsb-crawl-percent {
-        background: rgba(56, 189, 248, 0.2);
-        color: #38bdf8;
-        padding: 2px 8px;
-        border-radius: 4px;
-        font-size: 11px;
-        font-weight: 600;
-      }
-      .fsb-crawl-progress-bar {
-        height: 4px;
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 2px;
-        overflow: hidden;
-        margin-bottom: 6px;
-      }
-      .fsb-crawl-progress-fill {
-        height: 100%;
-        background: linear-gradient(90deg, #0ea5e9, #38bdf8);
-        border-radius: 2px;
-        transition: width 0.3s ease-out;
-      }
-      .fsb-crawl-path {
-        color: rgba(255, 255, 255, 0.5);
-        font-size: 10px;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-    `;
-      this.shadow.appendChild(style);
-
-      this.container = document.createElement('div');
-      this.container.className = 'fsb-crawl-overlay';
-      this.container.innerHTML = `
-      <div class="fsb-crawl-header">
-        <img class="fsb-crawl-logo" src="" alt="FSB">
-        <span class="fsb-crawl-title">${ov('entry_crawl_title', 'FSB Crawling')}</span>
-      </div>
-      <div class="fsb-crawl-domain">--</div>
-      <div class="fsb-crawl-count">
-        <span class="fsb-crawl-pages">${ov('entry_pages', '$COLLECTED$ / $MAX$ pages', { collected: 0, max: 0 })}</span>
-        <span class="fsb-crawl-percent">0%</span>
-      </div>
-      <div class="fsb-crawl-progress-bar">
-        <div class="fsb-crawl-progress-fill" style="width: 0%"></div>
-      </div>
-      <div class="fsb-crawl-path"></div>
-    `;
-
-      // Set logo
-      const logoImg = this.container.querySelector('.fsb-crawl-logo');
-      logoImg.src = chrome.runtime.getURL('assets/icon48.png');
-
-      this.shadow.appendChild(this.container);
-      watchChrome(this.container);
-
-      this._inTopLayer = promoteToTopLayer(this.host);
-      if (!this._inTopLayer) {
-        document.documentElement.appendChild(this.host);
-      }
-    }
-
-    /**
-     * Update overlay content
-     * @param {Object} data
-     * @param {string} data.domain
-     * @param {number} data.pagesCollected
-     * @param {number} data.maxPages
-     * @param {string} data.currentPath
-     * @param {number} data.percent
-     */
-    update(data) {
-      if (!this.container) return;
-
-      if (data.domain !== undefined) {
-        writeKeyed(this.container.querySelector('.fsb-crawl-domain'), 'entry_crawling', 'Crawling $DOMAIN$', { domain: data.domain });
-      }
-      if (data.pagesCollected !== undefined && data.maxPages !== undefined) {
-        writeKeyed(this.container.querySelector('.fsb-crawl-pages'), 'entry_pages', '$COLLECTED$ / $MAX$ pages', { collected: data.pagesCollected, max: data.maxPages });
-      }
-      if (data.percent !== undefined) {
-        const clamped = Math.min(100, Math.max(0, data.percent));
-        this.container.querySelector('.fsb-crawl-percent').textContent = clamped + '%';
-        this.container.querySelector('.fsb-crawl-progress-fill').style.width = clamped + '%';
-      }
-      if (data.currentPath !== undefined) {
-        this.container.querySelector('.fsb-crawl-path').textContent = data.currentPath || '';
-      }
-    }
-
-    /**
-     * Remove overlay from DOM completely
-     */
-    destroy() {
-      if (this.host) {
-        demoteFromTopLayer(this.host);
-        this.host.remove();
-        this.host = null;
-        this.shadow = null;
-        this.container = null;
-        this._inTopLayer = false;
-      }
-    }
-  }
-
-  // Singleton instance for crawl progress overlay
-  const crawlProgressOverlay = new CrawlProgressOverlay();
-
   // VIS-07: Clean up visual feedback on page navigation/unload
   // PERF: Also disconnect MutationObservers to prevent orphaned observers on BFCache navigation
   window.addEventListener('beforeunload', () => {
@@ -3911,7 +3703,6 @@
       highlightManager.cleanup();
       progressOverlay.destroy();
       replayPlayerOverlay.destroy();
-      crawlProgressOverlay.destroy();
       elementInspector.disable();
       FSB.overlayState = null;
       // Disconnect MutationObservers to prevent leaks on BFCache/re-injection
@@ -3925,6 +3716,10 @@
   });
 
   window.addEventListener('pagehide', (e) => {
+    // Returning through the back-forward cache starts with normal pointer routing.
+    window.__fsbPagePointerInputs = 0;
+    progressOverlay.placement?.finish(false);
+    progressOverlay.placement?.updateHitTesting();
     if (e.persisted) return;
     try {
       actionGlowOverlay.destroy();
@@ -3944,7 +3739,6 @@
   FSB.ActionGlowOverlay = ActionGlowOverlay;
   FSB.TriggerBadge = TriggerBadge;
   FSB.ElementInspector = ElementInspector;
-  FSB.CrawlProgressOverlay = CrawlProgressOverlay;
 
   // Singleton instances
   FSB.highlightManager = highlightManager;
@@ -3954,7 +3748,6 @@
   FSB.actionGlowOverlay = actionGlowOverlay;
   FSB.triggerBadge = triggerBadge;
   FSB.elementInspector = elementInspector;
-  FSB.crawlProgressOverlay = crawlProgressOverlay;
 
   // Utility functions
   FSB.promoteToTopLayer = promoteToTopLayer;

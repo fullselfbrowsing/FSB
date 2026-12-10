@@ -182,6 +182,8 @@ const replayState = overlayStateUtils.buildOverlayState({
 assertEqual(replayState.replay.sessionId, 'replay_123', 'replay session ID passes through');
 assertEqual(replayState.replay.status, 'paused', 'replay paused state passes through');
 assertEqual(replayState.replay.speed, 2, 'replay speed passes through');
+assertEqual(overlayStateUtils.buildReplayControl({ replay: { sessionId: 'replay_123', speed: 8 } }).speed,
+  8, 'the fastest supported replay speed passes through');
 assertEqual(replayState.replay.positionMs, 4200, 'replay position passes through');
 assertEqual(replayState.replay.durationMs, 10000, 'replay duration passes through');
 assertEqual(replayState.replay.currentStep, 3, 'replay current step passes through');
@@ -291,7 +293,6 @@ assertEqual(overlayStateUtils.sanitizeActionText('blur #input'), 'Focusing eleme
 assertEqual(overlayStateUtils.sanitizeActionText('refresh'), 'Refreshing page', 'refresh maps to Refreshing page');
 assertEqual(overlayStateUtils.sanitizeActionText('goBack'), 'Going back', 'goBack maps to Going back');
 assertEqual(overlayStateUtils.sanitizeActionText('goForward'), 'Going forward', 'goForward maps to Going forward');
-assertEqual(overlayStateUtils.sanitizeActionText('solveCaptcha'), 'Handling verification', 'solveCaptcha maps to Handling verification');
 
 console.log('\n--- sanitizeActionText preserves human-readable text ---');
 

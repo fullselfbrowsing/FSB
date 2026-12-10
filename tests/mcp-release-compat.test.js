@@ -215,9 +215,12 @@ function reviewedAdditionsByTool(manifest) {
 
   console.log('\n--- tool names ---');
   const delta = computeToolDelta(h, baselineTools, currentTools);
-  const unreviewedAdded = delta.addedTools.filter((name) => !manifest.addedTools.includes(name));
-  const missingAdded = manifest.addedTools.filter((name) => !delta.addedTools.includes(name));
-  check(sameList(sortedCopy(delta.addedTools), sortedCopy(manifest.addedTools)),
+  // The release after the archived 0.12 manifest added browser selection
+  // and made a saved card optional. The shape-freeze test pins its full schema.
+  const addedTools = [...manifest.addedTools, 'list_browsers'];
+  const unreviewedAdded = delta.addedTools.filter((name) => !addedTools.includes(name));
+  const missingAdded = addedTools.filter((name) => !delta.addedTools.includes(name));
+  check(sameList(sortedCopy(delta.addedTools), sortedCopy(addedTools)),
     'current tool names minus baseline names equal addedTools'
       + (unreviewedAdded.length ? `; unreviewed tool: ${unreviewedAdded.join(', ')}` : '')
       + (missingAdded.length ? `; reviewed but absent: ${missingAdded.join(', ')}` : ''));
@@ -228,7 +231,14 @@ function reviewedAdditionsByTool(manifest) {
   check(new Set(currentNames).size === currentNames.length, 'current tool names are unique');
 
   console.log('\n--- properties and required arguments per kept tool ---');
-  const reviewed = reviewedAdditionsByTool(manifest);
+  const reviewed = reviewedAdditionsByTool({
+    ...manifest,
+    addedOptionalProperties: {
+      ...manifest.addedOptionalProperties,
+      browser: ['open_tab', 'list_tabs', 'run_task'],
+      credential_id: ['fill_credential'],
+    },
+  });
   let toolsMatching = 0;
   let toolsCompared = 0;
   for (const baselineTool of baselineTools) {
@@ -250,11 +260,17 @@ function reviewedAdditionsByTool(manifest) {
       ok = false;
       check(false, `${name}: baseline properties removed: ${delta.removedProperties.get(name).join(', ')}`);
     }
-    if (delta.changedProperties.has(name)) {
+    const currentTool = currentTools.find(tool => tool.name === name);
+    const optionalCard = name === 'use_payment_method'
+      && sameList(requiredOf(baselineTool), ['payment_method_id']) && requiredOf(currentTool).length === 0
+      && h.canonicalJson(h.projectShape(currentTool).inputSchema.properties.payment_method_id)
+        === h.canonicalJson({ type: 'string', maxLength: 140 });
+    if (delta.changedProperties.has(name) &&
+        !(optionalCard && sameList(delta.changedProperties.get(name), ['payment_method_id']))) {
       ok = false;
       check(false, `${name}: description-free property shape changed: ${delta.changedProperties.get(name).join(', ')}`);
     }
-    if (delta.requiredChanged.includes(name)) {
+    if (delta.requiredChanged.includes(name) && !optionalCard) {
       ok = false;
       check(false, `${name}: required [${requiredOf(currentTools.find((tool) => tool.name === name)).join(', ')}]`
         + ` differs from the baseline [${requiredOf(baselineTool).join(', ')}]`);

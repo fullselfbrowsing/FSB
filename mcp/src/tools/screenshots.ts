@@ -7,6 +7,7 @@ import { mapFSBError } from '../errors.js';
 import { screenshotStore } from '../screenshot-store.js';
 import { getToolByName, jsonSchemaToZod } from './schema-bridge.js';
 import { mcpToolDescription, mcpParamDescriptions } from './descriptions.js';
+import { isReadOnlyTool } from './annotations.js';
 
 type ScreenshotMetadata = Record<string, unknown> & {
   warnings?: Array<Record<string, unknown>>;
@@ -74,7 +75,7 @@ export function registerScreenshotTools(
           agentScope,
           'mcp:capture-screenshot',
           params,
-          { timeout: 45_000, targetTabId },
+          { timeout: 45_000, targetTabId, readsOnly: isReadOnlyTool(tool.name) },
         );
         if (result.success !== true) return mapScreenshotError(result);
 
