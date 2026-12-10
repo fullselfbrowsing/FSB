@@ -1,4 +1,4 @@
-# 0034. The repository README ships in ten languages with rotating screens and live badges
+# 0038. The repository README ships in ten languages with rotating screens and live badges
 
 - Status: Accepted
 - Date: 2026-12-09
