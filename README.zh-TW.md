@@ -54,9 +54,34 @@
   </picture>
 </a>
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [連接你的代理程式](#connect-your-agent) · [為什麼選擇 FSB](#why-fsb) · [第一項任務](#try-it-in-your-agent) · [架構](#architecture) · [基準測試](#benchmark) · [部落格](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB 是什麼？](#what-is-fsb) · [連接你的代理程式](#connect-your-agent) · [為什麼選擇 FSB](#why-fsb) · [第一項任務](#try-it-in-your-agent) · [架構](#architecture) · [基準測試](#benchmark) · [部落格](#from-the-blog)
 
 </div>
+
+<a id="what-is-fsb"></a><a id="overview"></a><a id="what-it-does"></a>
+
+## FSB 是什麼？
+
+**能在瀏覽器裡做的事，你的代理程式都能替你做。**
+
+Claude Code、Codex、Cursor 等 AI 代理程式可以處理你的檔案、程式碼，以及少數有連接器的服務。網路上大部分的地方都沒有連接器：供應商入口網站、管理後台、工單系統、預備環境、競爭對手的價格頁面。這些地方只能透過瀏覽器登入進去。FSB 把這個瀏覽器，也就是以你的身分登入的 Chrome，交給你的代理程式，讓它在那裡完成工作。
+
+**大家用它做什麼**
+
+- **UAT 與 QA。** 代理程式像真實使用者一樣操作預備環境的版本：登入、走完流程、填寫表單，並回報哪裡壞了。
+- **競品分析。** 瀏覽競爭對手的網站、價格頁面和更新紀錄，整理成一份比較。
+- **工單與訂單。** 在沒有 API 的入口網站查看支援工單、訂單和申請的狀態，或守在頁面上直到狀態改變。
+- **取消訂閱與整理。** 逐一檢查電子報、免費試用和訂閱服務，關掉你不需要的。
+- **購物結帳。** 找到商品、比較賣家，填好購物車和收件表單。儲存的信用卡只有在你核准後才會填入，而且填卡本身絕不會送出訂單。
+- **日常瀏覽器雜事。** 在試算表和網頁表單之間搬移資料、上傳檔案，在十幾個後台裡修改同一項設定。
+
+**為什麼用你自己的瀏覽器**
+
+- **登入資訊安全。** 代理程式使用你已經登入的網站。網站要求登入時，FSB 會從你的保險庫填入，密碼不會經過聊天。
+- **你可以在旁觀看。** 代理程式在自己的分頁中工作，操作時頁面上會顯示標示。
+- **任何代理程式都能用。** FSB 支援 Claude Code、Codex、Cursor、VS Code，以及任何支援 MCP 的應用程式。MCP 是 AI 應用程式接上工具的開放標準。
+
+**各部分如何搭配：** FSB 擴充功能在你的瀏覽器裡閱讀和點擊。你電腦上的小型輔助程式 `fsb-mcp-server` 把擴充功能和代理程式連起來，一行指令就能完成設定。
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -169,7 +194,7 @@ npx -y fsb-mcp-server@latest install --all
 
 ## 為什麼選擇 FSB
 
-沙箱或無介面瀏覽器每次都從頭開始，沒有你的登入狀態。透過 CDP 附加連線，需要以啟用遠端偵錯的方式重新啟動 Chrome。FSB 是你平常使用的 Chrome 設定檔中的擴充功能：你的代理程式會沿用你的登入狀態，在自己的分頁中工作，並在操作時於頁面上顯示標示。
+讓代理程式使用瀏覽器的其他方式，要不是啟動一個沒有任何登入狀態的新瀏覽器，就是透過偵錯連接埠連到 Chrome，而這需要以特殊模式重新啟動 Chrome。它們和 FSB 的比較如下：
 
 <!-- browser-access:start -->
 
@@ -196,7 +221,7 @@ npx -y fsb-mcp-server@latest install --all
 
 Grok Bot 用相同的任務比較了 FSB 與自己的畫面擷取瀏覽器，並公開了結果。[閱讀比較](https://full-selfbrowsing.com/zh-TW/blog/grok-bot-benchmark) · [為什麼 FSB 在你的 Chrome 裡執行](https://full-selfbrowsing.com/zh-TW/blog/why-fsb-runs-in-chrome)
 
-<div><a id="overview"></a><a id="what-it-does"></a><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+<div><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
 
 <a id="try-it-in-your-agent"></a>
 

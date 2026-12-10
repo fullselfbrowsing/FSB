@@ -54,9 +54,34 @@
   </picture>
 </a>
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Agenten verbinden](#connect-your-agent) · [Warum FSB](#why-fsb) · [Erste Aufgabe](#try-it-in-your-agent) · [Architektur](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Was ist FSB?](#what-is-fsb) · [Agenten verbinden](#connect-your-agent) · [Warum FSB](#why-fsb) · [Erste Aufgabe](#try-it-in-your-agent) · [Architektur](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
 
 </div>
+
+<a id="what-is-fsb"></a><a id="overview"></a><a id="what-it-does"></a>
+
+## Was ist FSB?
+
+**Was du in deinem Browser erledigen kannst, kann dein Agent für dich erledigen.**
+
+KI-Agenten wie Claude Code, Codex und Cursor arbeiten mit deinen Dateien, deinem Code und den wenigen Diensten, für die es einen Connector gibt. Der größte Teil des Webs hat keinen: Lieferantenportale, Admin-Oberflächen, Ticketsysteme, Staging-Umgebungen, die Preisseite eines Wettbewerbers. Dorthin kommst du über einen Browser und eine Anmeldung. FSB gibt deinem Agenten genau diesen Browser, dein eigenes Chrome, in dem du angemeldet bist, damit er die Arbeit dort erledigt.
+
+**Wofür Leute es nutzen**
+
+- **UAT und QA.** Der Agent klickt sich wie ein echter Nutzer durch eine Staging-Umgebung: Er meldet sich an, geht den Ablauf durch, füllt die Formulare aus und meldet, was wo kaputt ist.
+- **Wettbewerbsanalyse.** Er geht Websites, Preisseiten und Changelogs der Konkurrenz durch und liefert einen einzigen Vergleich.
+- **Tickets und Bestellungen.** Er prüft Support-Tickets, Bestellungen und Anträge in Portalen ohne API oder wartet auf einer Seite, bis sich ein Status ändert.
+- **Abmelden und Aufräumen.** Er geht Newsletter, Testzugänge und Abos durch und kündigt die, die du nicht willst.
+- **Einkaufen.** Er findet den Artikel, vergleicht Händler und füllt Warenkorb und Lieferformular aus. Deine gespeicherte Karte wird erst eingetragen, wenn du zustimmst, und das Eintragen der Karte löst nie die Bestellung aus.
+- **Alltägliche Browser-Arbeit.** Er überträgt Daten zwischen einer Tabelle und einem Webformular, lädt Dateien hoch und ändert dieselbe Einstellung in einem Dutzend Dashboards.
+
+**Warum dein eigener Browser**
+
+- **Deine Anmeldungen bleiben sicher.** Der Agent nutzt die Websites, bei denen du schon angemeldet bist. Fragt eine Website nach einem Login, trägt FSB ihn aus deinem Tresor ein, und das Passwort geht nie durch den Chat.
+- **Du kannst zusehen.** Der Agent arbeitet in eigenen Tabs und zeigt auf der Seite eine Anzeige, solange er handelt.
+- **Jeder Agent.** FSB funktioniert mit Claude Code, Codex, Cursor, VS Code und jeder App, die MCP spricht, den offenen Standard, über den KI-Apps Werkzeuge einbinden.
+
+**So greift alles ineinander:** Die FSB-Erweiterung liest und klickt in deinem Browser. Ein kleines Hilfsprogramm auf deinem Computer, `fsb-mcp-server`, verbindet die Erweiterung mit deinem Agenten, und ein einziger Befehl richtet es ein.
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -169,7 +194,7 @@ Sobald der Client neu geladen ist, suche in seinen MCP-Tools nach `fsb` und `ope
 
 ## Warum FSB
 
-Ein Sandbox- oder Headless-Browser startet leer, ohne deine Anmeldungen. Für die Verbindung über CDP muss Chrome mit aktiviertem Remote-Debugging neu gestartet werden. FSB ist eine Erweiterung in dem Chrome-Profil, das du bereits nutzt: Dein Agent behält deine Anmeldungen, arbeitet in eigenen Tabs und zeigt auf der Seite eine Anzeige, solange er handelt.
+Andere Wege, einem Agenten einen Browser zu geben, starten entweder einen frischen Browser ohne deine Anmeldungen oder verbinden sich über den Debugging-Port mit Chrome, wofür Chrome in einem besonderen Modus neu gestartet werden muss. So schneiden sie im Vergleich zu FSB ab:
 
 <!-- browser-access:start -->
 
@@ -196,7 +221,7 @@ Ein Sandbox- oder Headless-Browser startet leer, ohne deine Anmeldungen. Für di
 
 Grok Bot verglich FSB bei denselben Aufgaben mit dem eigenen Screenshot-Browser und veröffentlichte die Ergebnisse. [Vergleich lesen](https://full-selfbrowsing.com/de/blog/grok-bot-benchmark) · [Warum FSB in deinem Chrome läuft](https://full-selfbrowsing.com/de/blog/why-fsb-runs-in-chrome)
 
-<div><a id="overview"></a><a id="what-it-does"></a><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+<div><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
 
 <a id="try-it-in-your-agent"></a>
 

@@ -54,9 +54,34 @@
   </picture>
 </a>
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [连接你的智能体](#connect-your-agent) · [为什么选择 FSB](#why-fsb) · [第一个任务](#try-it-in-your-agent) · [架构](#architecture) · [基准测试](#benchmark) · [博客](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB 是什么？](#what-is-fsb) · [连接你的智能体](#connect-your-agent) · [为什么选择 FSB](#why-fsb) · [第一个任务](#try-it-in-your-agent) · [架构](#architecture) · [基准测试](#benchmark) · [博客](#from-the-blog)
 
 </div>
+
+<a id="what-is-fsb"></a><a id="overview"></a><a id="what-it-does"></a>
+
+## FSB 是什么？
+
+**能在浏览器里做的事，你的智能体都能替你做。**
+
+Claude Code、Codex、Cursor 等 AI 智能体可以处理你的文件、代码，以及少数有连接器的服务。网络上的大部分地方都没有连接器：供应商门户、管理后台、工单系统、预发布环境、竞争对手的定价页面。这些地方只能通过浏览器登录进入。FSB 把这个浏览器，也就是以你的身份登录的 Chrome，交给你的智能体，让它在那里完成工作。
+
+**大家用它来做什么**
+
+- **UAT 与 QA。** 智能体像真实用户一样操作预发布版本：登录、走完流程、填写表单，并报告哪里出了问题。
+- **竞品分析。** 浏览竞争对手的网站、定价页面和更新日志，整理成一份对比。
+- **工单与订单。** 在没有 API 的门户里查看支持工单、订单和申请的状态，或者守在页面上直到状态变化。
+- **退订与清理。** 逐一检查邮件订阅、免费试用和会员订阅，关掉你不需要的。
+- **购物结账。** 找到商品、比较卖家，填好购物车和收货表单。保存的银行卡只有在你批准后才会填入，而且填卡本身绝不会提交订单。
+- **日常浏览器杂务。** 在电子表格和网页表单之间搬运数据、上传文件，在十几个后台里修改同一项设置。
+
+**为什么用你自己的浏览器**
+
+- **登录信息安全。** 智能体使用你已经登录的网站。网站要求登录时，FSB 从你的保险库中填入，密码不会经过聊天。
+- **你可以旁观。** 智能体在自己的标签页中工作，操作时页面上会显示徽标。
+- **任何智能体都能用。** FSB 支持 Claude Code、Codex、Cursor、VS Code，以及任何支持 MCP 的应用。MCP 是 AI 应用接入工具的开放标准。
+
+**各部分如何配合：** FSB 扩展在你的浏览器里阅读和点击。你电脑上的小型辅助程序 `fsb-mcp-server` 把扩展和智能体连接起来，一条命令即可完成设置。
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -169,7 +194,7 @@ npx -y fsb-mcp-server@latest install --all
 
 ## 为什么选择 FSB
 
-沙盒浏览器或无头浏览器每次都从头开始，没有你的登录状态。通过 CDP 连接需要在启用远程调试的情况下重启 Chrome。FSB 是你已在使用的 Chrome 配置文件中的一个扩展：你的智能体沿用你的登录状态，在自己的标签页中工作，并在操作时于页面上显示徽标。
+让智能体使用浏览器的其他方式，要么启动一个没有任何登录状态的新浏览器，要么通过调试端口连接 Chrome，而这需要以特殊模式重启 Chrome。它们与 FSB 的对比如下：
 
 <!-- browser-access:start -->
 
@@ -196,7 +221,7 @@ npx -y fsb-mcp-server@latest install --all
 
 Grok Bot 用相同的任务比较了 FSB 和自己的截图浏览器，并公开了结果。[阅读比较](https://full-selfbrowsing.com/zh-CN/blog/grok-bot-benchmark) · [为什么 FSB 在你的 Chrome 中运行](https://full-selfbrowsing.com/zh-CN/blog/why-fsb-runs-in-chrome)
 
-<div><a id="overview"></a><a id="what-it-does"></a><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+<div><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
 
 <a id="try-it-in-your-agent"></a>
 

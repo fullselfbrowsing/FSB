@@ -54,9 +54,34 @@
   </picture>
 </a>
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [エージェントを接続](#connect-your-agent) · [FSB を選ぶ理由](#why-fsb) · [最初のタスク](#try-it-in-your-agent) · [アーキテクチャ](#architecture) · [ベンチマーク](#benchmark) · [ブログ](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB とは](#what-is-fsb) · [エージェントを接続](#connect-your-agent) · [FSB を選ぶ理由](#why-fsb) · [最初のタスク](#try-it-in-your-agent) · [アーキテクチャ](#architecture) · [ベンチマーク](#benchmark) · [ブログ](#from-the-blog)
 
 </div>
+
+<a id="what-is-fsb"></a><a id="overview"></a><a id="what-it-does"></a>
+
+## FSB とは
+
+**ブラウザでできることなら、エージェントが代わりにやってくれます。**
+
+Claude Code、Codex、Cursor などの AI エージェントは、ファイルやコード、それにコネクタのある一部のサービスなら扱えます。けれども、ウェブの大半にはコネクタがありません。取引先のポータル、管理画面、チケットシステム、ステージング環境、競合の料金ページ。こうした場所には、ブラウザとログインでしかたどり着けません。FSB は、そのブラウザ、つまりあなたとしてログインしている普段の Chrome をエージェントに渡し、そこで作業できるようにします。
+
+**よくある使い方**
+
+- **UAT と QA。** エージェントが実際のユーザーのようにステージング環境を操作します。ログインし、フローをたどり、フォームを入力して、どこで何が壊れたかを報告します。
+- **競合分析。** 競合のサイト、料金ページ、変更履歴を見て回り、ひとつの比較にまとめます。
+- **チケットと注文。** API のないポータルでサポートチケット、注文、申請の状況を確認したり、ステータスが変わるまでページを見張ったりします。
+- **配信停止と整理。** ニュースレター、無料トライアル、サブスクリプションを順に確認し、不要なものを止めます。
+- **購入手続き。** 商品を探し、販売元を比べ、カートと配送フォームを入力します。保存したカードはあなたが承認したときだけ入力され、カードの入力で注文が確定することはありません。
+- **ブラウザでの定型作業。** スプレッドシートとウェブフォームの間でデータを写し、ファイルをアップロードし、十数個のダッシュボードで同じ設定を変更します。
+
+**普段のブラウザを使う理由**
+
+- **ログイン情報は安全です。** エージェントは、すでにログインしているサイトを使います。サイトがログインを求めると、FSB が保管庫から入力するので、パスワードがチャットを通ることはありません。
+- **様子を見ていられます。** エージェントは専用のタブで作業し、操作中はページ上にバッジを表示します。
+- **どのエージェントでも。** FSB は Claude Code、Codex、Cursor、VS Code のほか、MCP に対応したどのアプリでも使えます。MCP は、AI アプリがツールを接続するためのオープンな標準です。
+
+**全体のしくみ：** FSB 拡張機能がブラウザ内で読み取りとクリックを行います。コンピューター上の小さな補助プログラム `fsb-mcp-server` が拡張機能とエージェントをつなぎ、セットアップはコマンド 1 つで済みます。
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -169,7 +194,7 @@ npx -y fsb-mcp-server@latest install --all
 
 ## FSB を選ぶ理由
 
-サンドボックスやヘッドレスのブラウザは、ログイン状態のないまっさらな状態で起動します。CDP 経由の接続では、リモートデバッグを有効にして Chrome を再起動する必要があります。FSB は、普段使っている Chrome プロファイルに入れる拡張機能です。エージェントはあなたのログイン状態をそのまま使い、専用のタブで作業し、操作中はページ上にバッジを表示します。
+エージェントにブラウザを使わせるほかの方法には、ログイン状態のない新しいブラウザを起動するものと、デバッグ用ポート経由で Chrome に接続するものがあります。後者は Chrome を特別なモードで再起動する必要があります。FSB との違いは次のとおりです。
 
 <!-- browser-access:start -->
 
@@ -196,7 +221,7 @@ npx -y fsb-mcp-server@latest install --all
 
 Grok Bot は同じタスクで FSB と自身のスクリーンショット方式のブラウザを比較し、結果を公開しました。[比較を読む](https://full-selfbrowsing.com/ja/blog/grok-bot-benchmark) · [FSB が普段使いの Chrome の中で動く理由](https://full-selfbrowsing.com/ja/blog/why-fsb-runs-in-chrome)
 
-<div><a id="overview"></a><a id="what-it-does"></a><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+<div><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
 
 <a id="try-it-in-your-agent"></a>
 

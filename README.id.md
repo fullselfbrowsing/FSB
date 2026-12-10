@@ -54,9 +54,34 @@
   </picture>
 </a>
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Hubungkan agen Anda](#connect-your-agent) · [Mengapa FSB](#why-fsb) · [Tugas pertama](#try-it-in-your-agent) · [Arsitektur](#architecture) · [Tolok ukur](#benchmark) · [Blog](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Apa itu FSB?](#what-is-fsb) · [Hubungkan agen Anda](#connect-your-agent) · [Mengapa FSB](#why-fsb) · [Tugas pertama](#try-it-in-your-agent) · [Arsitektur](#architecture) · [Tolok ukur](#benchmark) · [Blog](#from-the-blog)
 
 </div>
+
+<a id="what-is-fsb"></a><a id="overview"></a><a id="what-it-does"></a>
+
+## Apa itu FSB?
+
+**Kalau Anda bisa melakukannya di browser, agen Anda bisa melakukannya untuk Anda.**
+
+Agen AI seperti Claude Code, Codex, dan Cursor bisa bekerja dengan file, kode, dan segelintir layanan yang punya konektor. Sebagian besar web tidak punya: portal vendor, panel admin, sistem tiket, lingkungan staging, halaman harga pesaing. Semua itu Anda buka lewat browser dan login. FSB memberi agen Anda browser itu, yaitu Chrome Anda sendiri yang sudah login sebagai Anda, agar agen bisa bekerja di sana.
+
+**Untuk apa orang memakainya**
+
+- **UAT dan QA.** Agen menelusuri lingkungan staging seperti pengguna sungguhan: login, menjalankan alur, mengisi formulir, lalu melaporkan apa yang rusak dan di mana.
+- **Analisis pesaing.** Agen menjelajahi situs, halaman harga, dan changelog pesaing, lalu kembali dengan satu perbandingan.
+- **Tiket dan pesanan.** Agen memeriksa tiket dukungan, pesanan, dan pengajuan di portal yang tidak punya API, atau menunggu di sebuah halaman sampai statusnya berubah.
+- **Berhenti berlangganan dan bersih-bersih.** Agen menelusuri newsletter, masa uji coba, dan langganan, lalu mematikan yang tidak Anda inginkan.
+- **Checkout.** Agen mencari barang, membandingkan penjual, lalu mengisi keranjang dan formulir pengiriman. Kartu tersimpan Anda baru diisikan setelah Anda menyetujuinya, dan pengisian kartu tidak pernah menyelesaikan pesanan.
+- **Pekerjaan rutin di browser.** Agen menyalin data antara spreadsheet dan formulir web, mengunggah file, dan mengubah pengaturan yang sama di belasan dasbor.
+
+**Mengapa browser Anda sendiri**
+
+- **Login Anda tetap aman.** Agen memakai situs tempat Anda sudah login. Saat situs meminta login, FSB mengetikkannya dari brankas Anda, sehingga kata sandi tidak pernah melewati chat.
+- **Anda bisa mengawasi.** Agen bekerja di tab miliknya sendiri dan menampilkan lencana di halaman saat bertindak.
+- **Agen apa pun.** FSB bekerja dengan Claude Code, Codex, Cursor, VS Code, dan aplikasi apa pun yang mendukung MCP, standar terbuka yang dipakai aplikasi AI untuk memasang alat.
+
+**Cara semuanya terhubung:** ekstensi FSB membaca dan mengklik di browser Anda. Program pembantu kecil di komputer Anda, `fsb-mcp-server`, menghubungkan ekstensi dengan agen Anda, dan satu perintah sudah cukup untuk memasangnya.
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -169,7 +194,7 @@ Setelah klien dimuat ulang, cari `fsb` dan `open_tab` di daftar alat MCP-nya. Mo
 
 ## Mengapa FSB
 
-Browser sandbox atau headless selalu dimulai dari awal, tanpa sesi login Anda. Koneksi CDP mengharuskan Chrome dimulai ulang dengan remote debugging aktif. FSB adalah ekstensi di profil Chrome yang sudah Anda gunakan: agen Anda tetap memakai sesi login Anda, bekerja di tab miliknya sendiri, dan menampilkan lencana di halaman saat bertindak.
+Cara lain untuk memberi agen sebuah browser biasanya membuka browser baru tanpa sesi login Anda, atau terhubung ke Chrome lewat port debugging, yang berarti Chrome harus dimulai ulang dalam mode khusus. Berikut perbandingannya dengan FSB:
 
 <!-- browser-access:start -->
 
@@ -196,7 +221,7 @@ Browser sandbox atau headless selalu dimulai dari awal, tanpa sesi login Anda. K
 
 Grok Bot membandingkan FSB dengan browser miliknya yang mengandalkan tangkapan layar pada tugas yang sama, lalu memublikasikan hasilnya. [Baca perbandingannya](https://full-selfbrowsing.com/id/blog/grok-bot-benchmark) · [Mengapa FSB berjalan di dalam Chrome Anda](https://full-selfbrowsing.com/id/blog/why-fsb-runs-in-chrome)
 
-<div><a id="overview"></a><a id="what-it-does"></a><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+<div><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
 
 <a id="try-it-in-your-agent"></a>
 

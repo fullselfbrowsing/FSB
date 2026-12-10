@@ -54,9 +54,34 @@
   </picture>
 </a>
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Conecta tu agente](#connect-your-agent) · [Por qué FSB](#why-fsb) · [Primera tarea](#try-it-in-your-agent) · [Arquitectura](#architecture) · [Comparativa](#benchmark) · [Blog](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [¿Qué es FSB?](#what-is-fsb) · [Conecta tu agente](#connect-your-agent) · [Por qué FSB](#why-fsb) · [Primera tarea](#try-it-in-your-agent) · [Arquitectura](#architecture) · [Comparativa](#benchmark) · [Blog](#from-the-blog)
 
 </div>
+
+<a id="what-is-fsb"></a><a id="overview"></a><a id="what-it-does"></a>
+
+## ¿Qué es FSB?
+
+**Si puedes hacerlo en tu navegador, tu agente puede hacerlo por ti.**
+
+Los agentes de IA como Claude Code, Codex y Cursor pueden trabajar con tus archivos, tu código y los pocos servicios que tienen un conector. La mayor parte de la web no tiene ninguno: portales de proveedores, paneles de administración, sistemas de tickets, entornos de staging, la página de precios de un competidor. A todo eso llegas con un navegador y un inicio de sesión. FSB le da a tu agente ese navegador, tu propio Chrome con tu sesión iniciada, para que haga el trabajo ahí.
+
+**Para qué lo usa la gente**
+
+- **UAT y QA.** El agente recorre un entorno de staging como un usuario real: inicia sesión, sigue el flujo, rellena los formularios e informa de qué falló y dónde.
+- **Análisis de la competencia.** Revisa los sitios, las páginas de precios y los registros de cambios de la competencia y vuelve con una sola comparación.
+- **Tickets y pedidos.** Consulta tickets de soporte, pedidos y solicitudes en portales sin API, o espera en una página hasta que cambie un estado.
+- **Bajas y limpieza.** Repasa boletines, pruebas gratuitas y suscripciones y cancela las que no quieres.
+- **Compras.** Encuentra el artículo, compara vendedores y rellena el carrito y el formulario de envío. Tu tarjeta guardada solo se introduce después de que la apruebes, y rellenarla nunca confirma el pedido.
+- **Tareas rutinarias del navegador.** Copia datos entre una hoja de cálculo y un formulario web, sube archivos y cambia el mismo ajuste en una docena de paneles.
+
+**Por qué tu propio navegador**
+
+- **Tus sesiones, seguras.** El agente usa los sitios en los que ya iniciaste sesión. Cuando un sitio pide credenciales, FSB las escribe desde tu bóveda, así que la contraseña nunca pasa por el chat.
+- **Puedes mirar.** El agente trabaja en sus propias pestañas y muestra un indicador en la página mientras actúa.
+- **Cualquier agente.** FSB funciona con Claude Code, Codex, Cursor, VS Code y cualquier app que hable MCP, el estándar abierto que usan las apps de IA para conectar herramientas.
+
+**Cómo encaja todo:** la extensión FSB lee y hace clic en tu navegador. Un pequeño programa auxiliar en tu equipo, `fsb-mcp-server`, conecta la extensión con tu agente, y un solo comando lo configura.
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -169,7 +194,7 @@ Cuando el cliente se recargue, busca `fsb` y `open_tab` entre sus herramientas M
 
 ## Por qué FSB
 
-Un navegador aislado o sin interfaz empieza desde cero, sin tus sesiones iniciadas. La conexión por CDP exige reiniciar Chrome con la depuración remota activada. FSB es una extensión en el perfil de Chrome que ya usas: tu agente conserva tus sesiones iniciadas, trabaja en sus propias pestañas y muestra un indicador en la página mientras actúa.
+Hay otras formas de darle un navegador a un agente: abrir un navegador nuevo sin ninguna de tus sesiones, o conectarse a Chrome por su puerto de depuración, lo que obliga a reiniciarlo en un modo especial. Así se comparan con FSB:
 
 <!-- browser-access:start -->
 
@@ -196,7 +221,7 @@ Un navegador aislado o sin interfaz empieza desde cero, sin tus sesiones iniciad
 
 Grok Bot comparó FSB con su propio navegador de capturas de pantalla en las mismas tareas y publicó los resultados. [Lee la comparativa](https://full-selfbrowsing.com/es/blog/grok-bot-benchmark) · [Por qué FSB funciona dentro de tu Chrome](https://full-selfbrowsing.com/es/blog/why-fsb-runs-in-chrome)
 
-<div><a id="overview"></a><a id="what-it-does"></a><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+<div><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
 
 <a id="try-it-in-your-agent"></a>
 

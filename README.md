@@ -54,9 +54,34 @@
   </picture>
 </a>
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [Connect your agent](#connect-your-agent) · [Why FSB](#why-fsb) · [First task](#try-it-in-your-agent) · [Architecture](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [What is FSB?](#what-is-fsb) · [Connect your agent](#connect-your-agent) · [Why FSB](#why-fsb) · [First task](#try-it-in-your-agent) · [Architecture](#architecture) · [Benchmark](#benchmark) · [Blog](#from-the-blog)
 
 </div>
+
+<a id="what-is-fsb"></a><a id="overview"></a><a id="what-it-does"></a>
+
+## What is FSB?
+
+**If you can do it in your browser, your agent can do it for you.**
+
+AI agents like Claude Code, Codex and Cursor can work with your files, your code and the few services that have a connector. Most of the web has none: vendor portals, admin panels, ticket systems, staging builds, a competitor’s pricing page. You reach those through a browser and a login. FSB gives your agent that browser, your own Chrome signed in as you, so it can do the work there.
+
+**What people use it for**
+
+- **UAT and QA.** The agent clicks through a staging build like a real user: it signs in, runs the flow, fills the forms and reports what broke and where.
+- **Competitive analysis.** It works through competitors’ sites, pricing pages and changelogs and comes back with one comparison.
+- **Tickets and orders.** It checks support tickets, orders and applications in portals that have no API, or waits on a page until a status changes.
+- **Unsubscribing and cleanup.** It goes through newsletters, trials and subscriptions and turns off the ones you don’t want.
+- **Checking out.** It finds the item, compares sellers, and fills the cart and the shipping form. Your saved card goes in only after you approve it, and filling the card never places the order.
+- **Everyday browser chores.** It copies data between a spreadsheet and a web form, uploads files, and changes the same setting across a dozen dashboards.
+
+**Why your own browser**
+
+- **Your sign-ins stay safe.** The agent uses sites you’re already signed in to. When a site asks for a login, FSB types it from your vault, so the password never passes through the chat.
+- **You can watch.** The agent works in its own tabs and shows a badge on the page while it acts.
+- **Any agent.** FSB works with Claude Code, Codex, Cursor, VS Code and any app that speaks MCP, the open standard AI apps use to plug in tools.
+
+**How it fits together:** the FSB extension does the reading and clicking in your browser. A small helper on your computer, `fsb-mcp-server`, connects the extension to your agent, and one command sets it up.
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -169,7 +194,7 @@ Once the client reloads, look for `fsb` and `open_tab` in its MCP tools. The mod
 
 ## Why FSB
 
-A sandboxed or headless browser starts fresh, without your sign-ins. CDP attach needs Chrome restarted with remote debugging turned on. FSB is an extension in the Chrome profile you already use: your agent keeps your sign-ins, works in tabs of its own, and shows a badge on the page while it acts.
+Other ways to give an agent a browser either start a fresh one with none of your sign-ins, or attach to Chrome through its debugging port, which means restarting it in a special mode. Here is how they compare with FSB:
 
 <!-- browser-access:start -->
 
@@ -196,7 +221,7 @@ A sandboxed or headless browser starts fresh, without your sign-ins. CDP attach 
 
 Grok Bot compared FSB with its own screenshot browser on the same tasks and published the results. [Read the comparison](https://full-selfbrowsing.com/blog/grok-bot-benchmark) · [Why FSB runs inside your Chrome](https://full-selfbrowsing.com/blog/why-fsb-runs-in-chrome)
 
-<div><a id="overview"></a><a id="what-it-does"></a><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+<div><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
 
 <a id="try-it-in-your-agent"></a>
 

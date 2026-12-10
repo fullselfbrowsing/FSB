@@ -54,9 +54,34 @@
   </picture>
 </a>
 
-[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [에이전트 연결하기](#connect-your-agent) · [FSB를 쓰는 이유](#why-fsb) · [첫 작업](#try-it-in-your-agent) · [아키텍처](#architecture) · [벤치마크](#benchmark) · [블로그](#from-the-blog)
+[Chrome Web Store](https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk) · [FSB란?](#what-is-fsb) · [에이전트 연결하기](#connect-your-agent) · [FSB를 쓰는 이유](#why-fsb) · [첫 작업](#try-it-in-your-agent) · [아키텍처](#architecture) · [벤치마크](#benchmark) · [블로그](#from-the-blog)
 
 </div>
+
+<a id="what-is-fsb"></a><a id="overview"></a><a id="what-it-does"></a>
+
+## FSB란?
+
+**브라우저에서 할 수 있는 일이라면 에이전트가 대신할 수 있습니다.**
+
+Claude Code, Codex, Cursor 같은 AI 에이전트는 파일과 코드, 그리고 커넥터가 있는 몇몇 서비스만 다룰 수 있습니다. 웹의 대부분에는 커넥터가 없습니다. 거래처 포털, 관리자 화면, 티켓 시스템, 스테이징 환경, 경쟁사의 가격 페이지가 그렇습니다. 이런 곳은 브라우저와 로그인으로만 들어갈 수 있습니다. FSB는 바로 그 브라우저, 즉 사용자로 로그인된 평소의 Chrome을 에이전트에게 넘겨 거기서 일하게 합니다.
+
+**이렇게 사용합니다**
+
+- **UAT와 QA.** 에이전트가 실제 사용자처럼 스테이징 빌드를 사용합니다. 로그인하고, 흐름을 따라가고, 양식을 채운 뒤 어디서 무엇이 깨졌는지 알려 줍니다.
+- **경쟁사 분석.** 경쟁사의 사이트, 가격 페이지, 변경 기록을 둘러보고 하나의 비교로 정리해 옵니다.
+- **티켓과 주문.** API가 없는 포털에서 지원 티켓, 주문, 신청 상태를 확인하거나, 상태가 바뀔 때까지 페이지를 지켜봅니다.
+- **구독 해지와 정리.** 뉴스레터, 무료 체험, 구독을 하나씩 살펴보고 원하지 않는 것을 끕니다.
+- **쇼핑과 결제.** 상품을 찾고, 판매자를 비교하고, 장바구니와 배송 양식을 채웁니다. 저장된 카드는 사용자가 승인한 뒤에만 입력되며, 카드를 입력해도 주문이 확정되지는 않습니다.
+- **반복적인 브라우저 작업.** 스프레드시트와 웹 양식 사이에서 데이터를 옮기고, 파일을 올리고, 여러 대시보드에서 같은 설정을 바꿉니다.
+
+**평소 쓰는 브라우저인 이유**
+
+- **로그인 정보는 안전합니다.** 에이전트는 이미 로그인한 사이트를 사용합니다. 사이트가 로그인을 요구하면 FSB가 보관함에서 입력하므로 비밀번호가 채팅을 거치지 않습니다.
+- **지켜볼 수 있습니다.** 에이전트는 전용 탭에서 작업하고, 동작하는 동안 페이지에 배지를 표시합니다.
+- **어떤 에이전트든.** FSB는 Claude Code, Codex, Cursor, VS Code는 물론 MCP를 지원하는 모든 앱과 함께 동작합니다. MCP는 AI 앱이 도구를 연결할 때 쓰는 개방형 표준입니다.
+
+**전체 구조:** FSB 확장 프로그램이 브라우저에서 읽고 클릭합니다. 컴퓨터에서 실행되는 작은 보조 프로그램 `fsb-mcp-server`가 확장 프로그램과 에이전트를 연결하며, 명령 하나로 설치할 수 있습니다.
 
 <div><a id="quick-start"></a><a id="quick-start-tldr"></a><a id="prerequisites"></a><a id="install-the-extension"></a><a id="first-run-checklist"></a><a id="one-command-install"></a><a id="manual-examples"></a><a id="mcp-server"></a></div>
 
@@ -169,7 +194,7 @@ npx -y fsb-mcp-server@latest install --all
 
 ## FSB를 쓰는 이유
 
-샌드박스 브라우저나 헤드리스 브라우저는 로그인 상태 없이 새로 시작합니다. CDP 연결은 원격 디버깅을 켠 상태로 Chrome을 다시 시작해야 합니다. FSB는 평소 쓰는 Chrome 프로필에 설치하는 확장 프로그램입니다. 에이전트는 로그인 상태를 그대로 유지하고, 전용 탭에서 작업하며, 동작하는 동안 페이지에 배지를 표시합니다.
+에이전트에게 브라우저를 주는 다른 방법은 로그인 상태가 없는 새 브라우저를 띄우거나, 디버깅 포트로 Chrome에 연결하는 것입니다. 후자는 Chrome을 특별한 모드로 다시 시작해야 합니다. FSB와 비교하면 다음과 같습니다.
 
 <!-- browser-access:start -->
 
@@ -196,7 +221,7 @@ npx -y fsb-mcp-server@latest install --all
 
 Grok Bot이 같은 작업에서 FSB와 자체 스크린샷 브라우저를 비교하고 결과를 공개했습니다. [비교 결과 읽기](https://full-selfbrowsing.com/ko/blog/grok-bot-benchmark) · [FSB가 평소 쓰는 Chrome 안에서 동작하는 이유](https://full-selfbrowsing.com/ko/blog/why-fsb-runs-in-chrome)
 
-<div><a id="overview"></a><a id="what-it-does"></a><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
+<div><a id="why-dom-first"></a><a id="mcp-usage-guidance"></a></div>
 
 <a id="try-it-in-your-agent"></a>
 
