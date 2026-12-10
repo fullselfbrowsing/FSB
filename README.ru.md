@@ -16,19 +16,17 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
-  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="https://img.shields.io/badge/Web_Store-Install-0078D4?style=for-the-badge" alt="Установить из Chrome Web Store" width="136"></a>
-  <a href="extension/manifest.json"><img src="https://img.shields.io/badge/Extension-Chrome-34A853?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Манифест расширения Chrome" width="160"></a>
+  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="Расширение FSB для Chrome и Safari" width="216"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="Лицензия MIT" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="Результат FSB в Online-Mind2Web" width="174"></a>
 </p>
 <p align="center">
-  <a href="https://full-selfbrowsing.com/ru/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users%20(365d)&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="Пользователи FSB за последние 365 дней по данным страницы публичной статистики"></a>
+  <a href="https://full-selfbrowsing.com/ru/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="Пользователи FSB по данным страницы публичной статистики"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="Загрузки fsb-mcp-server из npm за месяц"></a>
   <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews"><img src="https://img.shields.io/chrome-web-store/rating/badgafnfchcihdfnjneklogedcdkmjfk?style=flat-square&amp;logo=googlechrome&amp;logoColor=white&amp;label=Web%20Store%20rating" alt="Рейтинг в Chrome Web Store"></a>
   <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="Звёзды FSB на GitHub"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="Форки"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issues"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB/commits"><img src="https://img.shields.io/github/last-commit/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Last%20Commit" alt="Последний коммит"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -70,7 +68,7 @@
 
 <!-- install-picker:start -->
 <details open>
-<summary><strong>Выберите клиент</strong><br>
+<summary><strong>Одна команда. Выберите агента.</strong><br>
   <picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
     <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
@@ -80,7 +78,7 @@
     <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
-    <img src="docs/assets/install-picker-compact-light.svg" alt="Команда установки по очереди показывает Claude Code, Codex и Cursor.">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="Команда установки по очереди показывает Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode и Cline.">
   </picture>
 </summary>
 
@@ -184,9 +182,13 @@ npx -y fsb-mcp-server@latest install --all
 
 <!-- browser-access:end -->
 
-> this is genuinely good and very fast, … must have for claude.
+<!-- research-callout:start -->
+
+> Отчёт об изменениях FSB вдохновил Григория Шевченко на создание сводок действий. Его контролируемый эксперимент с браузерным MCP показывает, как стабильность ответов помогает кэшировать запросы к модели.
 >
-> [Suraj Gaud в X](https://x.com/notsurajgaud/status/2112872943885980056)
+> [Что независимый исследователь узнал из сводок действий FSB](https://full-selfbrowsing.com/ru/blog/action-receipts)
+
+<!-- research-callout:end -->
 
 > I've used it for research, filling out forms, and a few repetitive tasks, and it's already saved me a lot of time.
 >
@@ -262,18 +264,34 @@ its title and YouTube link.
 
 Действие выбирает ваш агент. Локальный MCP-сервер передаёт его расширению FSB в вашем браузере. Фоновый воркер расширения отправляет операции со страницей контент-скрипту во вкладке задачи. Текст страницы, ссылки и результаты действий возвращаются в тот же диалог.
 
-<a href="mcp/docs/runtime.md#bridge-architecture">
-  <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/local-connection-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="docs/assets/local-connection-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/local-connection-dark.svg">
-    <img src="docs/assets/local-connection-light.svg" alt="Агент → локальный MCP-сервер через stdio → браузерное расширение через WebSocket. Вкладка задачи отправляет результат обратно агенту.">
-  </picture>
-</a>
+<!-- architecture:start -->
+
+```mermaid
+flowchart TB
+    accTitle: Как FSB связывает вашего агента с вашим браузером
+    accDescr: Ваш ИИ-агент вызывает локальный fsb-mcp-server через stdio или Streamable HTTP. Сервер связывается с фоновым воркером расширения через WebSocket на localhost. Воркер отправляет операции со страницей контент-скрипту во вкладке задачи, где вы уже вошли в свои аккаунты.
+    subgraph Agent["Ваш ИИ-агент"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · любой MCP-клиент"]
+    end
+    subgraph Computer["Ваш компьютер"]
+        Server["fsb-mcp-server<br/>локальный MCP-сервер"]
+        subgraph Browser["Ваш браузер · Chrome или Safari"]
+            direction LR
+            Worker["Расширение FSB<br/>фоновый воркер"]
+            Script["Контент-скрипт"]
+            Page["Вкладка задачи<br/>сайты, где вы уже вошли"]
+            Worker <--> Script <--> Page
+        end
+    end
+    Client <-->|"stdio или Streamable HTTP"| Server
+    Server <-->|"WebSocket на localhost"| Browser
+    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server,Worker fsb
+```
+
+[Подробнее об архитектуре моста](mcp/docs/runtime.md#bridge-architecture)
+
+<!-- architecture:end -->
 
 <div><a id="quick-troubleshooting"></a></div>
 

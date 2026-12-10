@@ -16,19 +16,17 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
-  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="https://img.shields.io/badge/Web_Store-Install-0078D4?style=for-the-badge" alt="Install from the Chrome Web Store" width="136"></a>
-  <a href="extension/manifest.json"><img src="https://img.shields.io/badge/Extension-Chrome-34A853?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Chrome extension manifest" width="160"></a>
+  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="FSB extension for Chrome and Safari" width="216"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="MIT license" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="FSB’s Online-Mind2Web score" width="174"></a>
 </p>
 <p align="center">
-  <a href="https://full-selfbrowsing.com/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users%20(365d)&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="FSB users over the last 365 days, from the public stats page"></a>
+  <a href="https://full-selfbrowsing.com/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="FSB users, from the public stats page"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="Monthly npm downloads of fsb-mcp-server"></a>
   <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews"><img src="https://img.shields.io/chrome-web-store/rating/badgafnfchcihdfnjneklogedcdkmjfk?style=flat-square&amp;logo=googlechrome&amp;logoColor=white&amp;label=Web%20Store%20rating" alt="Chrome Web Store rating"></a>
   <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="FSB stars on GitHub"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="Forks"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issues"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB/commits"><img src="https://img.shields.io/github/last-commit/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Last%20Commit" alt="Last commit"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -70,7 +68,7 @@ Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail
 
 <!-- install-picker:start -->
 <details open>
-<summary><strong>Choose your client</strong><br>
+<summary><strong>One command. Pick your agent.</strong><br>
   <picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
     <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
@@ -80,7 +78,7 @@ Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail
     <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
-    <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Codex, and Cursor.">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode, and Cline.">
   </picture>
 </summary>
 
@@ -184,9 +182,13 @@ A sandboxed or headless browser starts fresh, without your sign-ins. CDP attach 
 
 <!-- browser-access:end -->
 
-> this is genuinely good and very fast, … must have for claude.
+<!-- research-callout:start -->
+
+> FSB’s change report inspired Gregory Shevchenko’s action receipts. His controlled browser MCP experiment shows how stable output can help prompt caching.
 >
-> [Suraj Gaud on X](https://x.com/notsurajgaud/status/2112872943885980056)
+> [What an independent researcher learned from FSB’s action receipts](https://full-selfbrowsing.com/blog/action-receipts)
+
+<!-- research-callout:end -->
 
 > I've used it for research, filling out forms, and a few repetitive tasks, and it's already saved me a lot of time.
 >
@@ -262,18 +264,34 @@ The browser also exposes site guides and saved memory as MCP resources. A client
 
 Your agent chooses the action. The local MCP server routes it to the FSB extension in your browser. The extension’s background worker sends page operations to the content script in the task tab. Page text, links, and action results travel back to the same conversation.
 
-<a href="mcp/docs/runtime.md#bridge-architecture">
-  <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/local-connection-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="docs/assets/local-connection-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/local-connection-dark.svg">
-    <img src="docs/assets/local-connection-light.svg" alt="Agent → local MCP server over stdio → browser extension over WebSocket. The task tab sends its result back to the agent.">
-  </picture>
-</a>
+<!-- architecture:start -->
+
+```mermaid
+flowchart TB
+    accTitle: How FSB connects your agent to your browser
+    accDescr: Your AI agent calls the local fsb-mcp-server over stdio or Streamable HTTP. The server reaches the extension’s background worker over a WebSocket on localhost. The worker sends page operations to the content script in the task tab, where your sign-ins already live.
+    subgraph Agent["Your AI agent"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · any MCP client"]
+    end
+    subgraph Computer["Your computer"]
+        Server["fsb-mcp-server<br/>local MCP server"]
+        subgraph Browser["Your browser · Chrome or Safari"]
+            direction LR
+            Worker["FSB extension<br/>background worker"]
+            Script["Content script"]
+            Page["Task tab<br/>your signed-in sites"]
+            Worker <--> Script <--> Page
+        end
+    end
+    Client <-->|"stdio or Streamable HTTP"| Server
+    Server <-->|"WebSocket on localhost"| Browser
+    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server,Worker fsb
+```
+
+[Bridge architecture in detail](mcp/docs/runtime.md#bridge-architecture)
+
+<!-- architecture:end -->
 
 <div><a id="quick-troubleshooting"></a></div>
 

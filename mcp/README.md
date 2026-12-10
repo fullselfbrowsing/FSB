@@ -52,7 +52,7 @@ Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail
 
 <!-- install-picker:start -->
 <details open>
-<summary><strong>Choose your client</strong><br>
+<summary><strong>One command. Pick your agent.</strong><br>
   <picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
     <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
@@ -62,7 +62,7 @@ Install [FSB from the Chrome Web Store](https://chromewebstore.google.com/detail
     <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
-    <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Codex, and Cursor.">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="The install command cycles through Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode, and Cline.">
   </picture>
 </summary>
 

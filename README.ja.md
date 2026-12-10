@@ -16,19 +16,17 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
-  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="https://img.shields.io/badge/Web_Store-Install-0078D4?style=for-the-badge" alt="Chrome Web Store からインストール" width="136"></a>
-  <a href="extension/manifest.json"><img src="https://img.shields.io/badge/Extension-Chrome-34A853?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Chrome 拡張機能のマニフェスト" width="160"></a>
+  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="Chrome と Safari 向けの FSB 拡張機能" width="216"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="MIT ライセンス" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="FSB の Online-Mind2Web スコア" width="174"></a>
 </p>
 <p align="center">
-  <a href="https://full-selfbrowsing.com/ja/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users%20(365d)&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="公開統計ページによる過去 365 日間の FSB ユーザー数"></a>
+  <a href="https://full-selfbrowsing.com/ja/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="公開統計ページによる FSB のユーザー数"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="fsb-mcp-server の npm 月間ダウンロード数"></a>
   <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews"><img src="https://img.shields.io/chrome-web-store/rating/badgafnfchcihdfnjneklogedcdkmjfk?style=flat-square&amp;logo=googlechrome&amp;logoColor=white&amp;label=Web%20Store%20rating" alt="Chrome Web Store での評価"></a>
   <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="GitHub での FSB のスター数"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="フォーク"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issues"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB/commits"><img src="https://img.shields.io/github/last-commit/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Last%20Commit" alt="最終コミット"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -70,7 +68,7 @@
 
 <!-- install-picker:start -->
 <details open>
-<summary><strong>クライアントを選択</strong><br>
+<summary><strong>コマンドは 1 つ。エージェントを選ぶだけです。</strong><br>
   <picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
     <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
@@ -80,7 +78,7 @@
     <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
-    <img src="docs/assets/install-picker-compact-light.svg" alt="インストールコマンドが Claude Code、Codex、Cursor の順に切り替わります。">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="インストールコマンドが Claude Code、Claude Desktop、Cursor、VS Code、Antigravity、Codex、OpenCode、Cline の順に切り替わります。">
   </picture>
 </summary>
 
@@ -184,9 +182,13 @@ npx -y fsb-mcp-server@latest install --all
 
 <!-- browser-access:end -->
 
-> this is genuinely good and very fast, … must have for claude.
+<!-- research-callout:start -->
+
+> Gregory Shevchenko は FSB の変更レポートをヒントにアクションレシートを実装しました。ブラウザ MCP を使った対照実験では、安定した出力がプロンプトキャッシュの再利用にどう役立つかを調べています。
 >
-> [X での Suraj Gaud の投稿](https://x.com/notsurajgaud/status/2112872943885980056)
+> [FSB を参考にしたアクションレシートから、独立研究者が学んだこと](https://full-selfbrowsing.com/ja/blog/action-receipts)
+
+<!-- research-callout:end -->
 
 > I've used it for research, filling out forms, and a few repetitive tasks, and it's already saved me a lot of time.
 >
@@ -262,18 +264,34 @@ its title and YouTube link.
 
 どの操作を行うかはエージェントが決めます。ローカルの MCP サーバーが、その操作をブラウザ内の FSB 拡張機能に届けます。拡張機能のバックグラウンドワーカーは、タスク用タブのコンテンツスクリプトにページ操作を送ります。ページのテキスト、リンク、操作結果は同じ会話に戻ってきます。
 
-<a href="mcp/docs/runtime.md#bridge-architecture">
-  <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/local-connection-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="docs/assets/local-connection-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/local-connection-dark.svg">
-    <img src="docs/assets/local-connection-light.svg" alt="エージェント → stdio 経由でローカル MCP サーバー → WebSocket 経由でブラウザ拡張機能。タスク用のタブが結果をエージェントに返します。">
-  </picture>
-</a>
+<!-- architecture:start -->
+
+```mermaid
+flowchart TB
+    accTitle: FSB がエージェントとブラウザをつなぐしくみ
+    accDescr: AI エージェントは stdio または Streamable HTTP でローカルの fsb-mcp-server を呼び出します。サーバーは localhost 上の WebSocket で拡張機能のバックグラウンドワーカーに接続します。ワーカーは、ログイン済みのタスク用タブにあるコンテンツスクリプトへページ操作を送ります。
+    subgraph Agent["AI エージェント"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · 任意の MCP クライアント"]
+    end
+    subgraph Computer["お使いのコンピューター"]
+        Server["fsb-mcp-server<br/>ローカル MCP サーバー"]
+        subgraph Browser["お使いのブラウザ · Chrome または Safari"]
+            direction LR
+            Worker["FSB 拡張機能<br/>バックグラウンドワーカー"]
+            Script["コンテンツスクリプト"]
+            Page["タスク用タブ<br/>ログイン済みのサイト"]
+            Worker <--> Script <--> Page
+        end
+    end
+    Client <-->|"stdio または Streamable HTTP"| Server
+    Server <-->|"localhost の WebSocket"| Browser
+    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server,Worker fsb
+```
+
+[ブリッジのアーキテクチャの詳細](mcp/docs/runtime.md#bridge-architecture)
+
+<!-- architecture:end -->
 
 <div><a id="quick-troubleshooting"></a></div>
 

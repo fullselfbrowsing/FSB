@@ -16,19 +16,17 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
-  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="https://img.shields.io/badge/Web_Store-Install-0078D4?style=for-the-badge" alt="从 Chrome Web Store 安装" width="136"></a>
-  <a href="extension/manifest.json"><img src="https://img.shields.io/badge/Extension-Chrome-34A853?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Chrome 扩展清单" width="160"></a>
+  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="适用于 Chrome 和 Safari 的 FSB 扩展" width="216"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="MIT 许可证" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="FSB 的 Online-Mind2Web 得分" width="174"></a>
 </p>
 <p align="center">
-  <a href="https://full-selfbrowsing.com/zh-CN/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users%20(365d)&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="过去 365 天的 FSB 用户数，数据来自公开统计页面"></a>
+  <a href="https://full-selfbrowsing.com/zh-CN/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="FSB 用户数，数据来自公开统计页面"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="fsb-mcp-server 的 npm 月下载量"></a>
   <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews"><img src="https://img.shields.io/chrome-web-store/rating/badgafnfchcihdfnjneklogedcdkmjfk?style=flat-square&amp;logo=googlechrome&amp;logoColor=white&amp;label=Web%20Store%20rating" alt="Chrome Web Store 评分"></a>
   <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="FSB 在 GitHub 上的星标数"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="分支数"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="问题"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB/commits"><img src="https://img.shields.io/github/last-commit/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Last%20Commit" alt="最近提交"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -70,7 +68,7 @@
 
 <!-- install-picker:start -->
 <details open>
-<summary><strong>选择你的客户端</strong><br>
+<summary><strong>一条命令，选择你的智能体。</strong><br>
   <picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
     <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
@@ -80,7 +78,7 @@
     <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
-    <img src="docs/assets/install-picker-compact-light.svg" alt="安装命令依次切换 Claude Code、Codex 和 Cursor。">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="安装命令依次切换 Claude Code、Claude Desktop、Cursor、VS Code、Antigravity、Codex、OpenCode和Cline。">
   </picture>
 </summary>
 
@@ -184,9 +182,13 @@ npx -y fsb-mcp-server@latest install --all
 
 <!-- browser-access:end -->
 
-> this is genuinely good and very fast, … must have for claude.
+<!-- research-callout:start -->
+
+> FSB 的变更报告启发了 Gregory Shevchenko 的操作回执设计。他的浏览器 MCP 受控实验说明了稳定输出如何帮助复用提示词缓存。
 >
-> [Suraj Gaud 发表于 X](https://x.com/notsurajgaud/status/2112872943885980056)
+> [一位独立研究者从 FSB 的操作回执中学到了什么](https://full-selfbrowsing.com/zh-CN/blog/action-receipts)
+
+<!-- research-callout:end -->
 
 > I've used it for research, filling out forms, and a few repetitive tasks, and it's already saved me a lot of time.
 >
@@ -262,18 +264,34 @@ its title and YouTube link.
 
 智能体选择要执行的操作。本地 MCP 服务器将其转发给浏览器中的 FSB 扩展。扩展的后台工作线程把页面操作发送给任务标签页中的内容脚本。页面文本、链接和操作结果会回到同一个对话中。
 
-<a href="mcp/docs/runtime.md#bridge-architecture">
-  <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/local-connection-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="docs/assets/local-connection-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/local-connection-dark.svg">
-    <img src="docs/assets/local-connection-light.svg" alt="智能体 → 通过 stdio 连接本地 MCP 服务器 → 通过 WebSocket 连接浏览器扩展。任务标签页把结果发回给智能体。">
-  </picture>
-</a>
+<!-- architecture:start -->
+
+```mermaid
+flowchart TB
+    accTitle: FSB 如何把智能体连接到你的浏览器
+    accDescr: AI 智能体通过 stdio 或 Streamable HTTP 调用本地的 fsb-mcp-server。服务器通过 localhost 上的 WebSocket 连接扩展的后台工作线程。工作线程把页面操作发送给任务标签页中的内容脚本，你本来就在那里登录着。
+    subgraph Agent["你的 AI 智能体"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · 任意 MCP 客户端"]
+    end
+    subgraph Computer["你的电脑"]
+        Server["fsb-mcp-server<br/>本地 MCP 服务器"]
+        subgraph Browser["你的浏览器 · Chrome 或 Safari"]
+            direction LR
+            Worker["FSB 扩展<br/>后台工作线程"]
+            Script["内容脚本"]
+            Page["任务标签页<br/>已登录的网站"]
+            Worker <--> Script <--> Page
+        end
+    end
+    Client <-->|"stdio 或 Streamable HTTP"| Server
+    Server <-->|"localhost 上的 WebSocket"| Browser
+    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server,Worker fsb
+```
+
+[查看桥接架构详情](mcp/docs/runtime.md#bridge-architecture)
+
+<!-- architecture:end -->
 
 <div><a id="quick-troubleshooting"></a></div>
 

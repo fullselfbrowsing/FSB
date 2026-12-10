@@ -16,19 +16,17 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
-  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="https://img.shields.io/badge/Web_Store-Install-0078D4?style=for-the-badge" alt="Instalar pela Chrome Web Store" width="136"></a>
-  <a href="extension/manifest.json"><img src="https://img.shields.io/badge/Extension-Chrome-34A853?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Manifesto da extensão do Chrome" width="160"></a>
+  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="Extensão do FSB para Chrome e Safari" width="216"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="Licença MIT" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="Pontuação do FSB no Online-Mind2Web" width="174"></a>
 </p>
 <p align="center">
-  <a href="https://full-selfbrowsing.com/pt-BR/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users%20(365d)&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="Usuários do FSB nos últimos 365 dias, segundo a página de estatísticas públicas"></a>
+  <a href="https://full-selfbrowsing.com/pt-BR/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="Usuários do FSB, segundo a página de estatísticas públicas"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="Downloads mensais do fsb-mcp-server no npm"></a>
   <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews"><img src="https://img.shields.io/chrome-web-store/rating/badgafnfchcihdfnjneklogedcdkmjfk?style=flat-square&amp;logo=googlechrome&amp;logoColor=white&amp;label=Web%20Store%20rating" alt="Avaliação na Chrome Web Store"></a>
   <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="Estrelas do FSB no GitHub"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="Forks"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="Issues"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB/commits"><img src="https://img.shields.io/github/last-commit/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Last%20Commit" alt="Último commit"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -70,7 +68,7 @@ Instale o [FSB pela Chrome Web Store](https://chromewebstore.google.com/detail/f
 
 <!-- install-picker:start -->
 <details open>
-<summary><strong>Escolha seu cliente</strong><br>
+<summary><strong>Um comando. Escolha seu agente.</strong><br>
   <picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
     <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
@@ -80,7 +78,7 @@ Instale o [FSB pela Chrome Web Store](https://chromewebstore.google.com/detail/f
     <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
-    <img src="docs/assets/install-picker-compact-light.svg" alt="O comando de instalação alterna entre Claude Code, Codex e Cursor.">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="O comando de instalação alterna entre Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode e Cline.">
   </picture>
 </summary>
 
@@ -184,9 +182,13 @@ Um navegador isolado ou sem interface começa do zero, sem as suas sessões aute
 
 <!-- browser-access:end -->
 
-> this is genuinely good and very fast, … must have for claude.
+<!-- research-callout:start -->
+
+> O relatório de alterações do FSB inspirou os comprovantes de ação de Gregory Shevchenko. Seu experimento controlado com MCP no navegador mostra como uma saída estável pode ajudar o cache de prompts.
 >
-> [Suraj Gaud no X](https://x.com/notsurajgaud/status/2112872943885980056)
+> [O que um pesquisador independente aprendeu com os comprovantes de ação do FSB](https://full-selfbrowsing.com/pt-BR/blog/action-receipts)
+
+<!-- research-callout:end -->
 
 > I've used it for research, filling out forms, and a few repetitive tasks, and it's already saved me a lot of time.
 >
@@ -262,18 +264,34 @@ O navegador também expõe os guias de sites e a memória salva como recursos MC
 
 Seu agente escolhe a ação. O servidor MCP local a encaminha para a extensão FSB no seu navegador. O worker em segundo plano da extensão envia operações de página ao script de conteúdo na guia da tarefa. O texto da página, os links e os resultados das ações voltam para a mesma conversa.
 
-<a href="mcp/docs/runtime.md#bridge-architecture">
-  <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/local-connection-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="docs/assets/local-connection-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/local-connection-dark.svg">
-    <img src="docs/assets/local-connection-light.svg" alt="Agente → servidor MCP local via stdio → extensão do navegador via WebSocket. A guia da tarefa devolve o resultado ao agente.">
-  </picture>
-</a>
+<!-- architecture:start -->
+
+```mermaid
+flowchart TB
+    accTitle: Como o FSB conecta seu agente ao seu navegador
+    accDescr: Seu agente de IA chama o fsb-mcp-server local via stdio ou Streamable HTTP. O servidor alcança o worker em segundo plano da extensão por um WebSocket em localhost. O worker envia operações de página ao script de conteúdo na guia da tarefa, onde você já está conectado.
+    subgraph Agent["Seu agente de IA"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · qualquer cliente MCP"]
+    end
+    subgraph Computer["Seu computador"]
+        Server["fsb-mcp-server<br/>servidor MCP local"]
+        subgraph Browser["Seu navegador · Chrome ou Safari"]
+            direction LR
+            Worker["Extensão FSB<br/>worker em segundo plano"]
+            Script["Script de conteúdo"]
+            Page["Guia da tarefa<br/>seus sites conectados"]
+            Worker <--> Script <--> Page
+        end
+    end
+    Client <-->|"stdio ou Streamable HTTP"| Server
+    Server <-->|"WebSocket em localhost"| Browser
+    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server,Worker fsb
+```
+
+[A arquitetura da ponte em detalhes](mcp/docs/runtime.md#bridge-architecture)
+
+<!-- architecture:end -->
 
 <div><a id="quick-troubleshooting"></a></div>
 

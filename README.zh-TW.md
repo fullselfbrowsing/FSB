@@ -16,19 +16,17 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
-  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="https://img.shields.io/badge/Web_Store-Install-0078D4?style=for-the-badge" alt="從 Chrome Web Store 安裝" width="136"></a>
-  <a href="extension/manifest.json"><img src="https://img.shields.io/badge/Extension-Chrome-34A853?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Chrome 擴充功能資訊清單" width="160"></a>
+  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="適用於 Chrome 和 Safari 的 FSB 擴充功能" width="216"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="MIT 授權" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="FSB 的 Online-Mind2Web 分數" width="174"></a>
 </p>
 <p align="center">
-  <a href="https://full-selfbrowsing.com/zh-TW/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users%20(365d)&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="過去 365 天的 FSB 使用者人數，資料來自公開統計頁面"></a>
+  <a href="https://full-selfbrowsing.com/zh-TW/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="FSB 使用者人數，資料來自公開統計頁面"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="fsb-mcp-server 的 npm 每月下載次數"></a>
   <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews"><img src="https://img.shields.io/chrome-web-store/rating/badgafnfchcihdfnjneklogedcdkmjfk?style=flat-square&amp;logo=googlechrome&amp;logoColor=white&amp;label=Web%20Store%20rating" alt="Chrome Web Store 評分"></a>
   <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="FSB 在 GitHub 上的星標數"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="分支數"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="問題回報"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB/commits"><img src="https://img.shields.io/github/last-commit/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Last%20Commit" alt="最近一次提交"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -70,7 +68,7 @@
 
 <!-- install-picker:start -->
 <details open>
-<summary><strong>選擇你的用戶端</strong><br>
+<summary><strong>一行指令，選擇你的代理程式。</strong><br>
   <picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
     <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
@@ -80,7 +78,7 @@
     <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
-    <img src="docs/assets/install-picker-compact-light.svg" alt="安裝指令會依序切換 Claude Code、Codex 和 Cursor。">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="安裝指令會依序切換 Claude Code、Claude Desktop、Cursor、VS Code、Antigravity、Codex、OpenCode和Cline。">
   </picture>
 </summary>
 
@@ -184,9 +182,13 @@ npx -y fsb-mcp-server@latest install --all
 
 <!-- browser-access:end -->
 
-> this is genuinely good and very fast, … must have for claude.
+<!-- research-callout:start -->
+
+> FSB 的變更報告啟發了 Gregory Shevchenko 的動作回執設計。他在受控的瀏覽器 MCP 實驗中說明，穩定的輸出如何改善提示快取的重用。
 >
-> [Suraj Gaud 發表於 X](https://x.com/notsurajgaud/status/2112872943885980056)
+> [一位獨立研究者從 FSB 的動作回執學到什麼](https://full-selfbrowsing.com/zh-TW/blog/action-receipts)
+
+<!-- research-callout:end -->
 
 > I've used it for research, filling out forms, and a few repetitive tasks, and it's already saved me a lot of time.
 >
@@ -262,18 +264,34 @@ its title and YouTube link.
 
 代理程式選擇要執行的動作。本機 MCP 伺服器將它轉送到瀏覽器中的 FSB 擴充功能。擴充功能的背景工作執行緒把頁面操作傳送給任務分頁中的內容指令碼。頁面文字、連結和動作結果會回到同一段對話中。
 
-<a href="mcp/docs/runtime.md#bridge-architecture">
-  <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/local-connection-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="docs/assets/local-connection-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/local-connection-dark.svg">
-    <img src="docs/assets/local-connection-light.svg" alt="代理程式 → 透過 stdio 連到本機 MCP 伺服器 → 透過 WebSocket 連到瀏覽器擴充功能。任務分頁會把結果傳回給代理程式。">
-  </picture>
-</a>
+<!-- architecture:start -->
+
+```mermaid
+flowchart TB
+    accTitle: FSB 如何把代理程式連接到你的瀏覽器
+    accDescr: AI 代理程式透過 stdio 或 Streamable HTTP 呼叫本機的 fsb-mcp-server。伺服器透過 localhost 上的 WebSocket 連到擴充功能的背景工作執行緒。工作執行緒把頁面操作傳送給任務分頁中的內容指令碼，你原本就在那裡登入。
+    subgraph Agent["你的 AI 代理程式"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · 任何 MCP 用戶端"]
+    end
+    subgraph Computer["你的電腦"]
+        Server["fsb-mcp-server<br/>本機 MCP 伺服器"]
+        subgraph Browser["你的瀏覽器 · Chrome 或 Safari"]
+            direction LR
+            Worker["FSB 擴充功能<br/>背景工作執行緒"]
+            Script["內容指令碼"]
+            Page["任務分頁<br/>已登入的網站"]
+            Worker <--> Script <--> Page
+        end
+    end
+    Client <-->|"stdio 或 Streamable HTTP"| Server
+    Server <-->|"localhost 上的 WebSocket"| Browser
+    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server,Worker fsb
+```
+
+[查看橋接架構詳情](mcp/docs/runtime.md#bridge-architecture)
+
+<!-- architecture:end -->
 
 <div><a id="quick-troubleshooting"></a></div>
 

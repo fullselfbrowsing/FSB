@@ -16,19 +16,17 @@
 
 <p align="center">
   <a href="https://full-selfbrowsing.com"><img src="https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge" alt="FSB · Full Self Browsing" width="180"></a>
-  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="https://img.shields.io/badge/Web_Store-Install-0078D4?style=for-the-badge" alt="Chrome Web Store에서 설치" width="136"></a>
-  <a href="extension/manifest.json"><img src="https://img.shields.io/badge/Extension-Chrome-34A853?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" alt="Chrome 확장 프로그램 매니페스트" width="160"></a>
+  <a href="https://chromewebstore.google.com/detail/fsb/badgafnfchcihdfnjneklogedcdkmjfk"><img src="docs/assets/extension-badge.svg" alt="Chrome 및 Safari용 FSB 확장 프로그램" width="216"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge" alt="MIT 라이선스" width="102"></a>
   <a href="#benchmark"><img src="docs/assets/online-mind2web-badge.svg" alt="FSB의 Online-Mind2Web 점수" width="174"></a>
 </p>
 <p align="center">
-  <a href="https://full-selfbrowsing.com/ko/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users%20(365d)&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="공개 통계 페이지 기준 최근 365일 동안의 FSB 사용자 수"></a>
+  <a href="https://full-selfbrowsing.com/ko/stats"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Ffull-selfbrowsing.com%2Fapi%2Fpublic-stats%2Fglobal&amp;query=%24.users_365d&amp;label=Users&amp;style=flat-square&amp;color=ff6b35&amp;cacheSeconds=3600" alt="공개 통계 페이지 기준 FSB 사용자 수"></a>
   <a href="https://www.npmjs.com/package/fsb-mcp-server"><img src="https://img.shields.io/npm/dm/fsb-mcp-server?style=flat-square&amp;logo=npm&amp;label=npm%20downloads" alt="fsb-mcp-server의 월간 npm 다운로드 수"></a>
   <a href="https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk/reviews"><img src="https://img.shields.io/chrome-web-store/rating/badgafnfchcihdfnjneklogedcdkmjfk?style=flat-square&amp;logo=googlechrome&amp;logoColor=white&amp;label=Web%20Store%20rating" alt="Chrome Web Store 평점"></a>
   <a href="https://github.com/fullselfbrowsing/FSB"><img src="https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Stars" alt="GitHub의 FSB 스타 수"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/forks"><img src="https://img.shields.io/github/forks/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Forks" alt="포크 수"></a>
   <a href="https://github.com/fullselfbrowsing/FSB/issues"><img src="https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Issues" alt="이슈"></a>
-  <a href="https://github.com/fullselfbrowsing/FSB/commits"><img src="https://img.shields.io/github/last-commit/fullselfbrowsing/FSB?style=flat-square&amp;logo=github&amp;label=Last%20Commit" alt="마지막 커밋"></a>
 </p>
 
 <!-- readme-languages:start -->
@@ -70,7 +68,7 @@
 
 <!-- install-picker:start -->
 <details open>
-<summary><strong>클라이언트 선택</strong><br>
+<summary><strong>명령 하나면 됩니다. 에이전트를 선택하세요.</strong><br>
   <picture>
     <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-dark.svg#still">
     <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/install-picker-compact-light.svg#still">
@@ -80,7 +78,7 @@
     <source media="(max-width: 560px)" srcset="docs/assets/install-picker-compact-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/install-picker-dark.svg">
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/install-picker-light.svg">
-    <img src="docs/assets/install-picker-compact-light.svg" alt="설치 명령이 Claude Code, Codex, Cursor 순서로 바뀝니다.">
+    <img src="docs/assets/install-picker-compact-light.svg" alt="설치 명령이 Claude Code, Claude Desktop, Cursor, VS Code, Antigravity, Codex, OpenCode 및 Cline 순서로 바뀝니다.">
   </picture>
 </summary>
 
@@ -184,9 +182,13 @@ npx -y fsb-mcp-server@latest install --all
 
 <!-- browser-access:end -->
 
-> this is genuinely good and very fast, … must have for claude.
+<!-- research-callout:start -->
+
+> FSB의 변경 보고서는 Gregory Shevchenko의 동작 확인 기록에 아이디어를 제공했습니다. 통제된 브라우저 MCP 실험을 통해 일관된 출력이 프롬프트 캐싱에 어떻게 도움이 되는지 살펴봅니다.
 >
-> [X의 Suraj Gaud](https://x.com/notsurajgaud/status/2112872943885980056)
+> [독립 연구자가 FSB의 동작 확인 방식에서 알아낸 것](https://full-selfbrowsing.com/ko/blog/action-receipts)
+
+<!-- research-callout:end -->
 
 > I've used it for research, filling out forms, and a few repetitive tasks, and it's already saved me a lot of time.
 >
@@ -262,18 +264,34 @@ its title and YouTube link.
 
 에이전트가 동작을 선택합니다. 로컬 MCP 서버는 그 동작을 브라우저의 FSB 확장 프로그램으로 전달합니다. 확장 프로그램의 백그라운드 워커는 페이지 작업을 작업 탭의 콘텐츠 스크립트로 보냅니다. 페이지 텍스트, 링크, 동작 결과는 같은 대화로 돌아옵니다.
 
-<a href="mcp/docs/runtime.md#bridge-architecture">
-  <picture>
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-dark.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-compact-light.svg#still">
-    <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-dark.svg#still">
-    <source media="(prefers-color-scheme: light) and (prefers-reduced-motion: reduce)" srcset="docs/assets/local-connection-light.svg#still">
-    <source media="(max-width: 560px) and (prefers-color-scheme: dark)" srcset="docs/assets/local-connection-compact-dark.svg">
-    <source media="(max-width: 560px)" srcset="docs/assets/local-connection-compact-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/local-connection-dark.svg">
-    <img src="docs/assets/local-connection-light.svg" alt="에이전트 → stdio로 로컬 MCP 서버 → WebSocket으로 브라우저 확장 프로그램. 작업 탭은 결과를 에이전트에게 돌려보냅니다.">
-  </picture>
-</a>
+<!-- architecture:start -->
+
+```mermaid
+flowchart TB
+    accTitle: FSB가 에이전트와 브라우저를 연결하는 방식
+    accDescr: AI 에이전트는 stdio 또는 Streamable HTTP로 로컬 fsb-mcp-server를 호출합니다. 서버는 localhost의 WebSocket으로 확장 프로그램의 백그라운드 워커에 연결합니다. 워커는 이미 로그인된 작업 탭의 콘텐츠 스크립트로 페이지 작업을 보냅니다.
+    subgraph Agent["AI 에이전트"]
+        Client["Claude Code · Codex · Cursor<br/>VS Code · 모든 MCP 클라이언트"]
+    end
+    subgraph Computer["내 컴퓨터"]
+        Server["fsb-mcp-server<br/>로컬 MCP 서버"]
+        subgraph Browser["내 브라우저 · Chrome 또는 Safari"]
+            direction LR
+            Worker["FSB 확장 프로그램<br/>백그라운드 워커"]
+            Script["콘텐츠 스크립트"]
+            Page["작업 탭<br/>로그인된 사이트"]
+            Worker <--> Script <--> Page
+        end
+    end
+    Client <-->|"stdio 또는 Streamable HTTP"| Server
+    Server <-->|"localhost의 WebSocket"| Browser
+    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px
+    class Server,Worker fsb
+```
+
+[브리지 아키텍처 자세히 보기](mcp/docs/runtime.md#bridge-architecture)
+
+<!-- architecture:end -->
 
 <div><a id="quick-troubleshooting"></a></div>
 

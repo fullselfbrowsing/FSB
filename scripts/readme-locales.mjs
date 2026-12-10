@@ -82,22 +82,45 @@ const posts = order.map(name => {
   return { path: source.match(/path: '([^']+)'/)[1], title: unitIn(source, 'title'), dek: unitIn(source, 'dek') };
 });
 
+const localSite = locale => `${SITE}${SUBPATHS[locale] ? `/${SUBPATHS[locale]}` : ''}`;
+
 export function blogCards(locale) {
-  const prefix = SUBPATHS[locale] ? `/${SUBPATHS[locale]}` : '';
-  return posts.map(post => `- **[${message(locale, post.title)}](${SITE}${prefix}${post.path})**<br>${message(locale, post.dek)}`).join('\n');
+  return posts.map(post => `- **[${message(locale, post.title)}](${localSite(locale)}${post.path})**<br>${message(locale, post.dek)}`).join('\n');
 }
 
-// Copy for the generated install picker and benchmark table. English is the source;
-// readme-i18n.json holds the translations, and a missing key fails the build.
+// The independent write-up of FSB's action receipts, set like the review quote that follows it.
+export function researchCallout(locale) {
+  const post = posts.find(entry => entry.path === '/blog/action-receipts');
+  if (!post) throw new Error('the blog index no longer lists /blog/action-receipts');
+  return `> ${message(locale, post.dek)}\n>\n> [${message(locale, post.title)}](${localSite(locale)}${post.path})`;
+}
+
+// Copy for the generated install picker, architecture diagram and benchmark table.
+// English is the source; readme-i18n.json holds the translations, and a missing key fails the build.
 const ENGLISH = {
-  chooseClient: 'Choose your client',
-  pickerAlt: 'The install command cycles through Claude Code, Codex, and Cursor.',
+  installLabel: 'One command. Pick your agent.',
+  pickerAlt: 'The install command cycles through {clients}.',
   claudeCode: 'Restart Claude Code, open `/mcp`, and look for `fsb`. Or install the [Full Self Browsing plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), which adds the FSB skill with a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use one or the other.',
   codex: 'Start a fresh Codex session. In the CLI, open `/mcp` and find `fsb`.',
   cursor: 'Reload Cursor and open MCP tools in Cursor Settings.',
   moreClients: '<strong>More clients</strong> · VS Code, Claude Desktop, Antigravity, OpenCode, Cline, and OpenClaw',
   openClaw: 'Add the following as a stdio MCP server command in your host configuration.',
   allClients: 'All supported clients',
+  archTitle: 'How FSB connects your agent to your browser',
+  archDescr: 'Your AI agent calls the local fsb-mcp-server over stdio or Streamable HTTP. The server reaches the extension’s background worker over a WebSocket on localhost. The worker sends page operations to the content script in the task tab, where your sign-ins already live.',
+  archAgent: 'Your AI agent',
+  archAnyClient: 'any MCP client',
+  archComputer: 'Your computer',
+  archServer: 'local MCP server',
+  archBrowser: 'Your browser · Chrome or Safari',
+  archExtension: 'FSB extension',
+  archWorker: 'background worker',
+  archScript: 'Content script',
+  archTab: 'Task tab',
+  archSites: 'your signed-in sites',
+  archTransport: 'stdio or Streamable HTTP',
+  archSocket: 'WebSocket on localhost',
+  archLink: 'Bridge architecture in detail',
   benchmarkResult: 'FSB completed **{passed} of {total} tasks ({score})** in the AI-reviewed run. The other scores come from the published leaderboard.',
   agentColumn: 'Agent',
   scoreColumn: 'Average success rate',
@@ -105,14 +128,54 @@ const ENGLISH = {
 const translations = JSON.parse(read('scripts/readme-i18n.json'));
 
 export function readmeCopy(locale) {
-  if (locale === 'en') return ENGLISH;
-  const copy = translations[locale];
+  const copy = locale === 'en' ? ENGLISH : translations[locale];
   if (!copy) throw new Error(`scripts/readme-i18n.json has no ${locale} entry`);
   const missing = Object.keys(ENGLISH).filter(key => typeof copy[key] !== 'string' || !copy[key].trim());
   if (missing.length) throw new Error(`scripts/readme-i18n.json ${locale} is missing ${missing.join(', ')}`);
+  const extra = Object.keys(copy).filter(key => !(key in ENGLISH));
+  if (extra.length) throw new Error(`scripts/readme-i18n.json ${locale} has keys English no longer uses: ${extra.join(', ')}`);
   return copy;
 }
 
 export function percent(locale, value) {
   return new Intl.NumberFormat(locale, { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value / 100);
+}
+
+export const listOf = (locale, items) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(items);
+
+// The high-level picture under ## Architecture. GitHub draws Mermaid natively, so the
+// labels stay text a reader can translate, select and search.
+export function architectureDiagram(locale, copy) {
+  const label = key => {
+    if (/["\n]/.test(copy[key])) throw new Error(`${key} in ${locale} cannot hold a quote or a line break inside a Mermaid label`);
+    return copy[key];
+  };
+  return [
+    '```mermaid',
+    'flowchart TB',
+    `    accTitle: ${label('archTitle')}`,
+    `    accDescr: ${label('archDescr')}`,
+    `    subgraph Agent["${label('archAgent')}"]`,
+    `        Client["Claude Code · Codex · Cursor<br/>VS Code · ${label('archAnyClient')}"]`,
+    '    end',
+    `    subgraph Computer["${label('archComputer')}"]`,
+    `        Server["fsb-mcp-server<br/>${label('archServer')}"]`,
+    `        subgraph Browser["${label('archBrowser')}"]`,
+    // The lane links only through its frame, so Mermaid keeps it left to right inside a
+    // top-to-bottom chart that fits the README column.
+    '            direction LR',
+    `            Worker["${label('archExtension')}<br/>${label('archWorker')}"]`,
+    `            Script["${label('archScript')}"]`,
+    `            Page["${label('archTab')}<br/>${label('archSites')}"]`,
+    '            Worker <--> Script <--> Page',
+    '        end',
+    '    end',
+    `    Client <-->|"${label('archTransport')}"| Server`,
+    `    Server <-->|"${label('archSocket')}"| Browser`,
+    '    classDef fsb fill:#ff6b35,stroke:#e55a2b,color:#0f172a,stroke-width:2px',
+    '    class Server,Worker fsb',
+    '```',
+    '',
+    `[${copy.archLink}](mcp/docs/runtime.md#bridge-architecture)`,
+  ].join('\n');
 }

@@ -10,7 +10,8 @@
  *
  * The root README also ships in the showcase's nine other languages. Each translation keeps the
  * English file's anchors, images, generated blocks and commands, so a deep link or an asset works
- * the same in every language. Regenerate their shared blocks with `node scripts/build-readme-art.mjs`
+ * the same in every language; only the labels of the generated architecture diagram are translated.
+ * Regenerate their shared blocks, badges and install picker with `node scripts/build-readme-art.mjs`
  * and the rotating screens with `node scripts/build-readme-screens.mjs`.
  */
 
@@ -89,16 +90,31 @@ async function main() {
     check(`${theme} wordmark ships with the package`, logo === read(`mcp/${name}`), name);
   }
   check('both headers use version-free badges', sections.every(s => !/shields\.io\/(?:chrome-web-store|npm)\/v\/|badge\/version-|fsb_logo_.*\.png/.test(s)), 'version badge or tagged logo in header');
-  const badges = ['badge/FSB-', 'badge/Web_Store-', 'badge/Extension-', 'badge/license-', 'online-mind2web-badge.svg',
-    'github/stars/', 'github/forks/', 'github/issues/', 'github/last-commit/'];
+  // One generated badge names both browser builds. The store link replaces a separate install badge,
+  // and the live counters (users, downloads, rating, stars) replace the last-commit date.
+  const badges = ['badge/FSB-', 'extension-badge.svg', 'badge/license-', 'online-mind2web-badge.svg',
+    'public-stats%2Fglobal', 'npm/dm/fsb-mcp-server', 'chrome-web-store/rating/', 'github/stars/', 'github/forks/', 'github/issues/'];
+  const retiredBadges = /badge\/Web_Store-|badge\/Extension-|github\/last-commit\/|Users%20\(365d\)/;
   check('masthead includes the project and activity badges', badges.every(badge => sections[0].includes(badge)), 'missing badge');
+  check('masthead drops the retired badges', !retiredBadges.test(sections[0]), 'install, Chrome-only, last-commit or 365d badge');
+  const extensionBadge = read('docs/assets/extension-badge.svg');
+  check('extension badge names Chrome and Safari with both marks', ['<symbol id="chrome"', '<symbol id="safari"', '>CHROME<', '>SAFARI<'].every(part => extensionBadge.includes(part)), 'badge content');
+  check('Safari mark is outlined from the showcase font', read('docs/assets/fa-safari.svg').includes('Font Awesome Free Safari by Fonticons, Inc. (CC BY 4.0)'), 'fa-safari.svg attribution');
+  for (const name of ['install-picker-dark', 'install-picker-light', 'install-picker-compact-dark', 'install-picker-compact-light']) {
+    const svg = read(`docs/assets/${name}.svg`);
+    check(`${name} cycles every showcase client`, widget.clients.every(c => svg.includes(`>${c.flag}</text>`)) && svg.includes(`animation: rest ${widget.clients.length * widget.rotationMs}ms`), 'client or loop missing');
+    check(`${name} holds still for reduced motion and #still`, svg.includes(':root:target * { animation: none !important }') && svg.includes('@media (prefers-reduced-motion: no-preference)'), 'motion guard missing');
+    check(`${name} stays within 80 KB`, Buffer.byteLength(svg) <= 80 * 1024, `${Buffer.byteLength(svg)} bytes`);
+  }
   check('npm masthead links to the package', sections[1].includes('www.npmjs.com/package/fsb-mcp-server'), 'missing npm badge');
   for (const [i, doc] of [readme, packageReadme].entries()) {
     const picker = doc.match(/<!-- install-picker:start -->([\s\S]*?)<!-- install-picker:end -->/)?.[1] || '';
     check(`picker ${i + 1} has copyable commands for all showcase clients`, widget.clients.every(c => picker.includes('```sh\n' + widget.command + ' ' + c.flag + '\n```')), 'missing fenced install command');
     check(`picker ${i + 1} has native client controls`, ['Claude Code', 'Codex', 'Cursor'].every(n => picker.includes(`<summary><strong>${n}</strong></summary>`)), 'missing client disclosure');
-    check(`architecture ${i + 1} uses both mobile and desktop figures`, ['dark', 'light'].every(t => doc.includes(`local-connection-${t}.svg`) && doc.includes(`local-connection-compact-${t}.svg`)), 'missing themed diagram');
   }
+  // npm shows the drawn connection figure. The root README draws the same path as a Mermaid diagram.
+  check('package architecture uses both mobile and desktop figures', ['dark', 'light'].every(t => packageReadme.includes(`local-connection-${t}.svg`) && packageReadme.includes(`local-connection-compact-${t}.svg`)), 'missing themed diagram');
+  check('README architecture opens with the high-level Mermaid diagram', /^## Architecture$\n\n[^\n]+\n\n<!-- architecture:start -->\n\n```mermaid\nflowchart TB\n/mu.test(readme) && !readme.includes('local-connection-'), 'diagram missing or connection figure still in README.md');
   check('README includes the full extension architecture as a native diagram', /^## Architecture$[\s\S]*?^```mermaid\nflowchart [\s\S]*?MV3 background worker/mu.test(readme), 'missing runtime map');
   check('package links to its complete architecture reference', packageReadme.includes('runtime.md#bridge-architecture') && read('mcp/docs/runtime.md').includes('accTitle: FSB MCP server and browser tools'), 'missing MCP architecture');
   const trailer = JSON.parse(read('showcase/angular/src/app/core/seo/trailer-video.json'));
@@ -122,7 +138,10 @@ async function main() {
   const ids = doc => [...doc.matchAll(/<a id="([^"]+)"/g)].map(m => m[1]).join(' ');
   const assetsOf = doc => [...doc.matchAll(/\b(?:src|srcset)="([^"]+)"/g)].map(m => m[1]).join(' ');
   const markers = doc => [...doc.matchAll(/<!-- ([\w-]+:(?:start|end)) -->/g)].map(m => m[1]).join(' ');
-  const fences = doc => [...doc.matchAll(/^```[\w-]*\n[\s\S]*?^```$/gm)].map(m => m[0]).join('\n');
+  // The architecture diagram's labels are translated, so its structure is compared on its own.
+  const architecture = /<!-- architecture:start -->([\s\S]*?)<!-- architecture:end -->/;
+  const fences = doc => [...doc.replace(architecture, '').matchAll(/^```[\w-]*\n[\s\S]*?^```$/gm)].map(m => m[0]).join('\n');
+  const diagramShape = doc => (doc.match(architecture)?.[1] || '').replace(/^\s*acc(?:Title|Descr): .*$/gm, '').replace(/"[^"]*"/g, '""').replace(/\[[^\]]*\]\(/g, '](');
   // Translations point site links at their own language; compare them in their English form.
   const links = doc => [...doc.matchAll(/\bhref="([^"]+)"|\]\(([^)\s]+)\)/g)].map(m => (m[1] || m[2])
     .replace(new RegExp(`^${SITE}/(?:${locales.LOCALES.filter(l => l !== 'en').join('|')})(?=[/#]|$)`), SITE)
@@ -138,7 +157,7 @@ async function main() {
     const still = `docs/assets/screenshots/${screens.SCREENS[0]}${theme === 'dark' ? '-dark' : ''}.webp`;
     check(`README hero holds the ${theme} first screen for reduced motion`, sections[0].includes(file) && sections[0].includes(`srcset="${still}"`), still);
   }
-  const english = { ids: ids(readme), assets: assetsOf(readme), markers: markers(readme), fences: fences(readme), links: links(readme) };
+  const english = { ids: ids(readme), assets: assetsOf(readme), markers: markers(readme), fences: fences(readme), links: links(readme), diagram: diagramShape(readme) };
   for (const locale of locales.LOCALES) {
     const file = locales.readmePath(locale);
     const exists = fs.existsSync(path.join(ROOT, file));
@@ -156,6 +175,7 @@ async function main() {
     check(`${file} shows the same images`, assetsOf(doc) === english.assets, 'image list differs from README.md');
     check(`${file} keeps every generated block`, markers(doc) === english.markers, 'marker list differs from README.md');
     check(`${file} keeps the code and commands`, fences(doc) === english.fences, 'fenced blocks differ from README.md');
+    check(`${file} draws the same architecture`, english.diagram.includes('flowchart TB') && diagramShape(doc) === english.diagram, 'Mermaid nodes or edges differ from README.md');
     check(`${file} links the same places`, links(doc) === english.links, 'link list differs from README.md');
   }
   for (const locale of locales.LOCALES) {
