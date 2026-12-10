@@ -35,6 +35,7 @@ is ambiguous, report that to the user and leave the action pending.
 | Restricted page | Browser and extension pages block injection. Open a normal HTTP(S) site. |
 | Page navigation | The URL did not load (or the browser downloaded it instead), the history step has no page to go to, or no tab is active. |
 | Page state | The catch-all: a stale selector, an element that is not there, a CSP denial or any other refusal without a label of its own. Read Why before choosing a recovery. |
+| Page dialog | A JavaScript alert, confirm, prompt or "Leave site?" dialog holds the page, and nothing else runs there until it is answered. `press_key` with Enter accepts it and with Escape dismisses it; `insert_text` gives a prompt its reply first. `close_tab` closes the tab instead. |
 | Active tab guard | `close_tab` refused the tab in the foreground. Pass `allow_active: true` only when closing it is intended. |
 | Capability | A capability call was refused. Why holds the RECIPE_ code; Next action names the site to open or the consent to ask for, or the DOM tools to continue with. |
 | Visual session contract | Fix the client label or missing reason. Omit stale tokens. If autopilot owns the surface, wait for it or cancel your own task when appropriate. |

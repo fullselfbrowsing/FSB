@@ -1800,6 +1800,9 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    // A JavaScript dialog blocks the page (utils/dialog-watch.js).
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'get_dom_snapshot');
+    if (dialogRefusal) return dialogRefusal;
     // The content script reads its limits from options. Without a caller
     // value it keeps its own default.
     const maxElements = Number(params.maxElements);
@@ -1822,6 +1825,8 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'read_page');
+    if (dialogRefusal) return dialogRefusal;
     // The content script reads its flags from params.
     const response = await this._sendToContentScript(resolved.tabId, {
       action: 'readPage',
@@ -2294,6 +2299,19 @@ class MCPBridgeClient {
       const fieldRefusal = await secretRegistry.attributeWriteRefusal(tabId, params.selector, params.attribute);
       if (fieldRefusal) return fieldRefusal;
     }
+    // A JavaScript dialog blocks its page (utils/dialog-watch.js). press_key
+    // Enter or Escape and press_enter answer it, insert_text fills a prompt
+    // and close_tab closes the tab; any other call is refused at once instead
+    // of waiting on the page.
+    const dialogWatch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+    const dialogStep = dialogWatch && typeof dialogWatch.stepFor === 'function'
+      ? dialogWatch.stepFor(tabId, toolDef.name, params)
+      : null;
+    if (dialogStep && dialogStep.refusal) return scrubbed(dialogStep.refusal);
+    // A call that answers a dialog, or would have answered one the user
+    // closed meanwhile, never touches the page.
+    const answersDialog = !!(dialogStep
+      && (dialogStep.answer || dialogStep.alreadyClosed || typeof dialogStep.promptText === 'string'));
 
     // Phase 256 Plan 03 -- implicit visual-session lifecycle tick.
     // Runs AFTER resolveAgentTabOrError approves the tab + agent pairing
@@ -2315,7 +2333,7 @@ class MCPBridgeClient {
     // The wrapper short-circuits to executeFn() when either gate is off, so
     // adding this wrap is zero-overhead for read tools / opt-out tools / when
     // fsbChangeReportsEnabled is false.
-    const rawExecuteFn = async () => {
+    const routeAction = async () => {
       if (toolDef && toolDef._route === 'background') {
         return this._handleExecuteBackground(tab, payload, toolDef, routeParams);
       }
@@ -2351,6 +2369,18 @@ class MCPBridgeClient {
       }
       return send();
     };
+    // A dialog is answered here, so the call is recorded and its visual
+    // session ends like any other. An action ends as soon as it opens a
+    // dialog, which the call after it has to answer; close_tab closes a tab
+    // whose page asks "Leave site?". The navigation routes report a dialog
+    // that holds them on their own, as a navigation that has not happened.
+    const rawExecuteFn = async () => {
+      if (!dialogWatch) return routeAction();
+      if (answersDialog) return dialogWatch.carryOut(tabId, toolDef.name, dialogStep);
+      if (toolDef.name === 'close_tab') return dialogWatch.closing(tabId, routeAction);
+      if (['navigate', 'refresh', 'go_back', 'go_forward'].includes(toolDef.name)) return routeAction();
+      return dialogWatch.race(tabId, toolDef.name, routeAction);
+    };
     const executeFn = async () => {
       const provenance = (typeof globalThis !== 'undefined')
         ? globalThis.FsbAgentTabSpawnProvenance
@@ -2376,7 +2406,7 @@ class MCPBridgeClient {
     const recordTarget = await this._resolveMcpSessionRecordTarget(tabId);
 
     let actionResult;
-    if (typeof wrapWithChangeReport === 'function' && !usesDispatcherSyntheticChangeReport) {
+    if (typeof wrapWithChangeReport === 'function' && !usesDispatcherSyntheticChangeReport && !answersDialog) {
       actionResult = await wrapWithChangeReport({
         toolName: payload.tool,
         tabId,
@@ -3367,6 +3397,9 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    // A JavaScript dialog blocks the page, and the fill would wait on it.
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'fill_credential');
+    if (dialogRefusal) return dialogRefusal;
     const itemId = typeof params.credentialId === 'string' && params.credentialId ? params.credentialId : undefined;
     const tabId = resolved.tabId;
     const client = await this._visualClientLabel(tabId);
@@ -3436,6 +3469,8 @@ class MCPBridgeClient {
     if (resolved.success === false) {
       return resolved;
     }
+    const dialogRefusal = globalThis.FsbDialogWatch?.refusal?.(resolved.tabId, 'use_payment_method');
+    if (dialogRefusal) return dialogRefusal;
     // FSB asks the user to approve the card fill before the card is read:
     // on the page under vaultProtocol 2 (with the vault PIN in the same
     // step when the vault is locked, and a choice of cards when none was

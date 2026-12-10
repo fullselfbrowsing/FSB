@@ -203,6 +203,28 @@ function vaultSheetRefusal(tabId, tool, readOnly) {
   return vaultFill.sheetGuard(tabId, tool, readOnly === true);
 }
 
+// While a JavaScript dialog blocks a tab's page, a call that reaches the page
+// would wait on it: the refusal (DIALOG_OPEN) from utils/dialog-watch.js, or
+// null.
+function dialogRefusal(tabId, tool) {
+  const watch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+  if (!watch || typeof watch.refusal !== 'function' || !Number.isFinite(tabId)) return null;
+  return watch.refusal(tabId, tool);
+}
+
+// Watches a tab for a dialog while a navigation FSB started waits: opened
+// resolves with the dialog, until dispose().
+function watchTabDialogs(tabId) {
+  const watch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+  if (!watch || !watch.onOpened || typeof watch.blockedNavigation !== 'function') return null;
+  let listener;
+  const opened = new Promise((resolve) => {
+    listener = (openedTabId, dialog) => { if (openedTabId === tabId) resolve(dialog); };
+    watch.onOpened.addListener(listener);
+  });
+  return { opened, dispose: () => watch.onOpened.removeListener(listener) };
+}
+
 // What a route returns leaves out every secret value FSB filled into a tab
 // (vault/secret-registry.js), before it is recorded or sent. A route's
 // result is not tied to one tab here, so every live value counts.
@@ -1089,6 +1111,8 @@ async function handleCaptureScreenshotMessageRoute({ payload = {}, client = null
   // No picture of a tab where FSB's vault sheet is asking the user.
   const sheetRefusal = vaultSheetRefusal(resolved.tabId, 'capture_screenshot', true);
   if (sheetRefusal) return sheetRefusal;
+  const blockedByDialog = dialogRefusal(resolved.tabId, 'capture_screenshot');
+  if (blockedByDialog) return blockedByDialog;
 
   let tab;
   try {
@@ -1472,6 +1496,11 @@ async function navigateTabAndWaitForCommit(tabId, url) {
   listen(chrome.tabs.onRemoved, removedId => {
     if (removedId === tabId) finish({ success: false, errorCode: 'navigation_failed', error: 'Tab closed during navigation' });
   });
+  // "Leave site?" holds the navigation until it is answered, which FSB leaves
+  // to the agent (utils/dialog-watch.js).
+  listen(globalThis.FsbDialogWatch?.onOpened, (openedTabId, dialog) => {
+    if (openedTabId === tabId) finish(globalThis.FsbDialogWatch.blockedNavigation('navigate', tabId, dialog));
+  });
   timer = setTimeout(() => finish({ success: false, errorCode: 'PAGE_UNRESPONSIVE',
     outcome: navigationRequested ? 'unknown' : 'failed', mayHaveExecuted: navigationRequested, retryable: false,
     error: navigationRequested
@@ -1698,13 +1727,23 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
     _stampAgentNavigation(targetTabId);
     // Watch from before the call: a step can commit before the call returns.
     const watcher = watchTabCommits(targetTabId);
+    // "Leave site?" holds the step until it is answered, which FSB leaves to
+    // the agent (utils/dialog-watch.js); so does Page.navigateToHistoryEntry.
+    const dialogs = watchTabDialogs(targetTabId);
+    const unlessDialog = (work) => (dialogs
+      ? Promise.race([work, dialogs.opened.then((dialog) => ({ blockedByDialog: dialog }))])
+      : work);
+    const blockedBy = (value) => (value && typeof value === 'object' && value.blockedByDialog) || null;
     let note = null;
     try {
       if (tool === 'refresh') {
-        await chrome.tabs.reload(targetTabId);
         // tabs.reload resolves once the reload is requested, before the page
         // reloads, so the result waits for the new document.
-        if (watcher && !(await watcher.waitFor((commit) => commit.newDocument, Date.now() + RELOAD_COMMIT_WAIT_MS, 0))) {
+        const reloaded = await unlessDialog(chrome.tabs.reload(targetTabId).then(() => (watcher
+          ? watcher.waitFor((commit) => commit.newDocument, Date.now() + RELOAD_COMMIT_WAIT_MS, 0)
+          : true)));
+        if (blockedBy(reloaded)) return globalThis.FsbDialogWatch.blockedNavigation(tool, targetTabId, blockedBy(reloaded));
+        if (!reloaded) {
           return {
             success: false, errorCode: 'PAGE_UNRESPONSIVE', tool, tabId: targetTabId,
             outcome: 'unknown', mayHaveExecuted: true, retryable: false,
@@ -1712,7 +1751,8 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
           };
         }
       } else {
-        const step = await _stepThroughHistory(tool, targetTabId);
+        const step = await unlessDialog(_stepThroughHistory(tool, targetTabId));
+        if (blockedBy(step)) return globalThis.FsbDialogWatch.blockedNavigation(tool, targetTabId, blockedBy(step));
         if (step.noEntry) {
           return {
             success: false, errorCode: 'navigation_unavailable', tool, tabId: targetTabId,
@@ -1722,7 +1762,9 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
             recoveryHint: 'Use navigate with the URL of the page you want.'
           };
         }
-        if (watcher && !(await watcher.waitFor(() => true, Date.now() + HISTORY_STEP_WAIT_MS, 0))) {
+        const reported = watcher ? await unlessDialog(watcher.waitFor(() => true, Date.now() + HISTORY_STEP_WAIT_MS, 0)) : true;
+        if (blockedBy(reported)) return globalThis.FsbDialogWatch.blockedNavigation(tool, targetTabId, blockedBy(reported));
+        if (!reported) {
           // No new document, fragment or history-state change. A page that
           // still answers may have handled the step itself; one that does not
           // answer is stuck.
@@ -1738,6 +1780,7 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
       }
     } finally {
       if (watcher) watcher.dispose();
+      if (dialogs) dialogs.dispose();
     }
 
     // Phase 240 D-08: bindTab on the navigated tab BEFORE returning success.
@@ -3192,6 +3235,8 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
       error: 'Active tab is restricted'
     });
   }
+  const blockedByDialog = dialogRefusal(resolved.tabId, 'get_page_snapshot');
+  if (blockedByDialog) return blockedByDialog;
 
   const charBudget = boundedPositiveInt(payload?.charBudget, 12000, 32000);
   const maxElements = boundedPositiveInt(payload?.maxElements, 80, 250);
@@ -3978,6 +4023,8 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
   const sheetRefusal = vaultSheetRefusal(tabId, 'invoke_capability',
     replayCatalogEntry?.descriptor?.sideEffectClass === 'read');
   if (sheetRefusal) return sheetRefusal;
+  const blockedByDialog = dialogRefusal(tabId, 'invoke_capability');
+  if (blockedByDialog) return blockedByDialog;
   // Capability-call overlay treatment: emit a distinct "calling" status
   // before dispatch and a "guarded" status on a typed pending/blocked
   // result, so the on-page overlay shows something other than the generic
@@ -4664,6 +4711,25 @@ async function _injectFn(tabId, func, args) {
   }
 }
 
+// The change report of an action that opened a JavaScript dialog, which keeps
+// the page from being read until it is answered.
+function _dialogChangeReport(url, dialog) {
+  return {
+    url: { before: url || null, after: url || null, changed: false },
+    title_changed: false,
+    dialogs_opened: [{ type: dialog.type, text: dialog.message }],
+    nodes_added: [],
+    nodes_removed: [],
+    attrs_changed: [],
+    inputs_changed: {},
+    focus_shift: null,
+    mutation_count: 0,
+    settle_ms: 0,
+    truncated: false,
+    partial: true
+  };
+}
+
 async function _safeGetTabUrl(tabId) {
   try {
     if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.get !== 'function') return null;
@@ -4706,6 +4772,11 @@ async function wrapWithChangeReport(ctx) {
       ['navigate', 'close_tab', 'refresh', 'go_back', 'go_forward', 'open_tab', 'switch_tab'].includes(toolName)) {
     return execute();
   }
+  // A JavaScript dialog blocks the page, so nothing can be injected there
+  // until it is answered (utils/dialog-watch.js).
+  const dialogWatch = typeof globalThis !== 'undefined' ? globalThis.FsbDialogWatch : null;
+  const openDialog = () => (dialogWatch && typeof dialogWatch.current === 'function' ? dialogWatch.current(tabId) : null);
+  if (openDialog()) return execute();
 
   // Begin harvest. If injection fails (cross-origin start, restricted page,
   // missing chrome.scripting), skip wrap and run action without change_report.
@@ -4725,6 +4796,15 @@ async function wrapWithChangeReport(ctx) {
   } catch (err) {
     // Surface the error; harvest cleanup happens below.
     response = { success: false, error: err && err.message ? err.message : String(err) };
+  }
+
+  // The action opened a dialog: report it and leave the page alone. A started
+  // harvest stops once the dialog is answered.
+  const dialog = openDialog();
+  if (dialog) {
+    if (startedHarvest) _injectFn(tabId, _fsbHarvestStopInPage, [harvestToken]);
+    if (response && typeof response === 'object') response.change_report = _dialogChangeReport(beforeUrl, dialog);
+    return response;
   }
 
   if (!startedHarvest) return response;

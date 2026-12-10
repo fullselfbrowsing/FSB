@@ -121,6 +121,7 @@ Send booleans as JSON booleans.
 | Tick a checkbox | `click` the box or its label | `check_box` only toggles plain HTML checkboxes |
 | Upload a file | `upload_file` (`selector`, absolute `file_path`) | |
 | Press a shortcut | `press_key` (native input) | Ctrl, Shift and Alt only; no Cmd |
+| Answer an alert, confirm, prompt or "Leave site?" | `press_key` with Enter (accept) or Escape (dismiss) | An action that opens one returns its `dialog`, and other calls on that tab fail until it is answered. For a prompt, `insert_text` the reply first |
 | Scroll | `scroll`, `scroll_to_element`, `scroll_to_bottom` | `scroll` moves one screen; inner panes need `execute_js` or `scroll_at` |
 | Canvas, maps, sliders, cross-origin frames | `click_at`, `drag`, `scroll_at` (native input) | Coordinates from `get_dom_snapshot` `position` or `getBoundingClientRect()`; `insert_text` types at the caret even in a hidden tab |
 | Many cells in Google Sheets | `fill_sheet`, `read_sheet` | |
