@@ -1,46 +1,46 @@
 ---
 gsd_state_version: 1.0
-milestone: v1.3.0
-milestone_name: Extension multilingual UI
-status: completed
-last_updated: "2026-10-13T20:22:29.068Z"
-last_activity: 2026-10-13
+milestone: v1.4.0
+milestone_name: Verified App APIs
+status: planning
+last_updated: "2026-12-10T18:58:20.794Z"
+last_activity: 2026-12-10
 progress:
-  total_phases: 6
-  completed_phases: 6
-  total_plans: 6
-  completed_plans: 6
-  percent: 100
+  total_phases: 8
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
-
-*Note: progress counts in the frontmatter are for v1.3.0 only. v0.9.91 is paused, not shipped. Its snapshot is `.planning/milestones/v0.9.91-STATE.md`.*
 
 # Project State
 
-> **v1.3.0 supersession (2026-10-11):** The active milestone is Extension multilingual UI. v0.9.91 MCP Clients as Providers is paused with human UAT still pending. Do not mark that UAT passed, and do not continue Phase 65 from this file. Archived copies: `.planning/milestones/v0.9.91-ROADMAP.md`, `.planning/milestones/v0.9.91-REQUIREMENTS.md`, `.planning/milestones/v0.9.91-phases/`.
-
 ## Project Reference
 
-See: .planning/PROJECT.md (v1.3.0 Extension multilingual UI)
-See: .planning/ROADMAP.md (v1.3.0, Phases 66-71)
-See: .planning/REQUIREMENTS.md (LOC, WIRE, SHELL, SET, ENTRY, QUAL, LANG, COPY)
-See: .planning/research/SUMMARY.md (extension i18n research, 2026-10-11)
-See: showcase/angular/src/app/core/i18n/locale-constants.ts (the seven locale codes)
-See: showcase/angular/src/locale/DO-NOT-TRANSLATE.md (protected literals)
+- [Project](PROJECT.md)
+- [Requirements](REQUIREMENTS.md)
+- [Roadmap](ROADMAP.md)
+- [Research summary](research/SUMMARY.md)
 
-**Core value:** Reliable single-attempt execution — the AI decides correctly, the mechanics execute precisely. v1.3.0 does not change automation or the MCP wire. It makes package-owned extension chrome render in the seven showcase locales.
-**Current focus:** Phases 66–71 passed. The product version is 0.9.93. v1.3.0 is the planning label only.
-
-## Historical context (v0.9.91 and earlier)
-
-The sections below this banner are accumulated decisions from earlier milestones, including the paused v0.9.91 work. They are not the current task. The v0.9.91 project-reference notes that used to live here are in the archived state snapshot.
+**Core value** Reliable single-attempt execution.
+**Current focus** Plan Phase 72, Chrome smoke and hotfix evidence.
 
 ## Current Position
 
-Phase: 71 — Language control (passed)
-Plan: 71-01
-Status: Milestone v1.3.0 is in PR #150. Six review findings are open, two of them blocking.
-Last activity: 2026-10-13, opened PR #150 for review
+Phase: 72 of 79 — Chrome smoke and hotfix evidence
+Plan: —
+Status: Ready to plan
+Last activity: 2026-12-10 — Started v1.4.0 and mapped 21 requirements to eight phases
+
+## Milestone Continuity
+
+Milestone v1.3.0 completed Phases 66–71. Its [state snapshot](milestones/v1.3.0-STATE.md) preserves the earlier review record.
+Milestone v0.9.91 remains paused with human UAT pending. See its [state snapshot](milestones/v0.9.91-STATE.md).
+The A–K hotfixes are on local branch `LakshmanTurlapati/fsb-api-hotfix-batch`. Phase 72 tracks integration and browser evidence.
+
+## Historical context
+
+The remaining roadmap notes, invariants, and metrics below document prior milestones.
 
 ## Roadmap At A Glance (v0.9.91, Phases 57-65)
 
@@ -420,13 +420,13 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 
 ## Session Continuity
 
-Last session: 2026-07-22T18:44:34.205Z
-Stopped at: Phase 65 automated verification passed; human UAT65-01 through UAT65-03 pending
+Last session: 2026-12-10
+Stopped at: Verified App APIs milestone initialized
 Resume file: None
 
 ## Next Actions
 
-Execute 64-10-PLAN.md next. Generalize durable event/controller hydration and safe per-adapter drift diagnostics while preserving the canonical accepted-run provider context established in Plan 09.
+Plan Phase 72. Pin a Chrome smoke baseline, review the hotfix branch, and give each pending account-backed check an explicit evidence status.
 
 ## Performance Metrics
 

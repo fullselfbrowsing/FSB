@@ -1,106 +1,88 @@
-# Requirements: FSB Extension multilingual UI
+# Requirements for FSB Verified App APIs
 
-**Defined:** 2026-10-11
-**Core Value:** Reliable single-attempt execution. This milestone does not change automation. It makes package-owned extension chrome render in the seven locales the showcase already ships.
+**Milestone** v1.4.0
 
-## v1 Requirements
+**Defined** 2026-12-10
 
-### Locale catalog
+**Core value** Reliable single-attempt execution through the existing capability surface.
 
-- [x] **LOC-01**: The packaged extension declares `default_locale` `en` and loads messages for `en`, `es`, `de`, `ja`, `ko`, `zh-CN`, and `zh-TW`. Chrome reads Chinese from `_locales/zh_CN` and `_locales/zh_TW`.
-- [x] **LOC-02**: One module maps those public codes to Chrome folders and applies the showcase alias rules: `zh`, `zh-Hans`, `zh-CN`, and `zh-SG` resolve to `zh-CN`; `zh-Hant`, `zh-TW`, `zh-HK`, and `zh-MO` resolve to `zh-TW`; any other tag falls back to its primary subtag when that subtag is supported.
-- [x] **LOC-03**: A missing or empty message shows the English message, never a blank control.
-- [x] **LOC-04**: A locale saved in `chrome.storage.local` under `fsbUiLocale` overrides the browser UI language. With no saved choice, the browser UI language is used.
-- [x] **LOC-05**: The resolver does not read the website `fsb-locale` cookie.
+## v1.4.0 requirements
 
-### Wire stability
+### Browser verification
 
-- [x] **WIRE-01**: MCP tool names, tool descriptions, JSON-RPC methods, error codes, storage keys, and bridge message types stay byte-stable. Localization does not change them.
+- [ ] **SMOKE-01** A read-only smoke runner invokes the packaged extension through `invoke_capability` on a selected Chrome tab. The inventory names a low-cost read and its expected result for every app or records the policy or access constraint that prevents a run.
+- [ ] **SMOKE-02** Each attempt produces a dated record keyed by operation and extension build, with the route, evidence source, and outcome. Fixtures, Node vendor responses, and Chrome runs remain distinguishable. Records exclude credentials, identifiers from argument values, and response bodies.
+- [ ] **SMOKE-03** Reconcile hotfix items A–K with main in a separately reviewable change. The Stack Overflow answer read must enforce origin checks before any redirect request or remain unavailable. Chrome checks cover the public fixes and the signed-in shortlist, including second-page cursors, when account access is available.
 
-### Shell chrome
+### Runtime and readiness
 
-- [x] **SHELL-01**: Chrome shows a localized extension name and description for each of the seven locales. `FSB` stays untranslated. The manifest `version` field stays the version.
-- [x] **SHELL-02**: Side-panel package-owned labels, buttons, empty states, and status text render in the active locale.
-- [x] **SHELL-03**: Popup package-owned labels, buttons, and status text render in the active locale.
+- [ ] **RUN-01** Bundled, versioned recipes are validated against a closed schema and can describe typed inputs, request bodies, response projections, GraphQL reads, and bounded pagination. Existing recipe versions and handler callers continue to work.
+- [ ] **RUN-02** Fetches have a timeout and an enforced response byte limit. Allowed headers support routing decisions and pagination. Host rules bind requests to an approved active-tab origin or explicitly allowed origin, and redirect destinations are checked before the next request.
+- [ ] **RUN-03** Callers can distinguish login required, forbidden, bad input, not found or retired, rate limiting with available retry timing, timeout, server error, size limit, and response-shape failure. Transient outcomes leave the operation eligible for a later call. A projection miss can return bounded data when the response is otherwise valid.
+- [ ] **RUN-04** Search and the readiness report share the same derivation of `verified`, `unverified`, and `not-invocable` from execution eligibility and current evidence. Policy blocks and guarded writes override recipe availability. Fixture parity and Node smoke alone cannot promote a read to browser-verified.
 
-### Settings
+### Compiler and pilot
 
-- [x] **SET-01**: Options and control-panel package-owned labels, buttons, hints, and status text render in the active locale.
+- [ ] **PILOT-01** An offline compiler emits deterministic, schema-valid recipe candidates and reports unsupported operations for review.
+- [ ] **PILOT-02** CI compares request and result parity for each migration, including optional inputs and pagination where applicable. Differences require an explicit, tested contract change.
+- [ ] **PILOT-03** Enable a public read and a signed-in paginated read on recipes through the normal router. Each needs passing Chrome evidence and parity, with page two proven for the paginated operation. The wider migration starts after this gate.
 
-### Entry and overlay
+### Migration and audit repairs
 
-- [x] **ENTRY-01**: Onboarding package-owned copy renders in the active locale.
-- [x] **ENTRY-02**: Unlock and microphone-permission package-owned copy renders in the active locale.
-- [x] **ENTRY-03**: Page-overlay labels that FSB authors (`Stop`, `Done`, elapsed captions, replay speed, and the same class of chrome) render in the active locale. Task titles, model summaries, and page content stay raw.
+- [ ] **MIG-01** Switch the initial straightforward read cohort in batches with per-operation parity and browser smoke evidence for each app transport used. A failed batch can be rolled back by cohort.
+- [ ] **MIG-02** Disposition all audit P0 findings. Fix confirmed defects and prove the changed behavior, or record the reason and mark unsupported operations unavailable. Prioritize false successes, retired endpoints, tenant origins, and mislabeled handlers.
+- [ ] **MIG-03** Allow POST reads only when the operation, request shape, and origin are explicitly classified and proven read-only. Guarded and destructive operations retain the existing write activation policy.
 
-### Catalog quality
+### Observation and drift
 
-- [x] **QUAL-01**: CI fails when any locale is missing a key that English has, has an empty message, or adds or drops a placeholder.
-- [x] **QUAL-02**: CI fails when a non-English message copies English prose that is not on the hash-bound allowlist.
-- [x] **QUAL-03**: Protected literals from `showcase/angular/src/locale/DO-NOT-TRANSLATE.md` are unchanged inside every translated message.
+- [ ] **OBS-01** Users can enable and revoke local observation for eligible app origins. The observer retains only approved non-sensitive metadata needed to compare a known read with its recipe. Sensitive origins and raw request or response values are excluded.
+- [ ] **OBS-02** A mismatch can flag a known recipe as stale. A reviewed persisted GraphQL read may update its non-secret identifier locally only within the same approved operation, origin, and request contract. Failed verification leaves the existing policy in force.
 
-### Coverage
+### Account-backed reads and browser fallback
 
-- [x] **COPY-01**: CI fails when an in-scope UI file still contains package-owned user-facing English prose outside the catalog and outside the producer-owned exceptions.
+- [ ] **APP-01** Migrate account-backed reads when the supported app API or the user's existing authorized tab session can execute them within the catalog's origin and policy rules. Record unsupported authentication as a typed result.
+- [ ] **APP-02** Use approved browser reads of app data visible in the active page where direct API access is unavailable. Rebuild unsupported, incorrectly attributed catalog reads from verified sources or mark them unavailable and correct their provenance.
 
-### Language control
+### Recurring validation
 
-- [x] **LANG-01**: The user can choose one of the seven locales from a control that shows `English`, `Español`, `Deutsch`, `日本語`, `한국어`, `简体中文`, and `繁體中文`. Those autonyms are not translated.
-- [x] **LANG-02**: The choice persists in `chrome.storage.local` and applies to the side panel, popup, options, onboarding, unlock, microphone permission, and overlay chrome without a Chrome restart.
-- [x] **LANG-03**: The user can clear the choice and return to the browser UI language.
+- [ ] **CI-01** Scheduled public smoke runs exercise the packaged browser path and record transient network failures, rate limits, and unavailable endpoints distinctly.
+- [ ] **CI-02** Check migrated endpoints and parameters against available vendor specs in CI. Exceptions are explicit and reviewable, and catalog regeneration preserves reviewed overrides.
 
-## v2 Requirements
+### Retirement and catalog audit
 
-Deferred. Not in this roadmap.
+- [ ] **DONE-01** At least 80% of the pinned eligible call-making read baseline routes to recipes with parity evidence. Retire a handler only after its replacement has approved parity and current browser evidence.
+- [ ] **DONE-02** The closing audit reports dated live or observed outcomes across the full catalog, with explicit reasons for access- or policy-blocked apps. Repeat eligible smoke runs on separate dates and report remaining gaps at the operation level.
 
-### Locale reach
+## Deferred
 
-- **FUT-01**: The extension follows the website `fsb-locale` cookie.
-- **FUT-02**: Locales beyond the seven showcase codes.
-- **FUT-03**: Right-to-left layout.
-
-## Out of Scope
-
-| Feature | Reason |
-|---------|--------|
-| Showcase Angular i18n | Already shipped. Policy is `I18N-BOUNDARIES.md`. |
-| Captured page DOM, user prompts, model output, vault secrets, logs, site-map content | Producer-owned. Translating it corrupts the product. |
-| MCP tool names, descriptions, methods, error codes, storage keys, message types | Wire stays byte-stable (WIRE-01). |
-| New context menus or `chrome.notifications` | The extension does not use those APIs. Do not add them in order to translate them. |
-| Marking v0.9.91 shipped | Human UAT is still pending. That milestone is paused. |
+- New app coverage and write activation.
+- Background-tab reads, pending a separate decision about user consent and tab ownership.
+- Any remote scalar update channel, pending a separate design for signing and rollback. This milestone ships recipes with the extension.
 
 ## Traceability
 
-Which phases cover which requirements. Updated during roadmap creation.
-
 | Requirement | Phase | Status |
-|-------------|-------|--------|
-| LOC-01 | Phase 66 | Complete |
-| LOC-02 | Phase 66 | Complete |
-| LOC-03 | Phase 66 | Complete |
-| LOC-04 | Phase 66 | Complete |
-| LOC-05 | Phase 66 | Complete |
-| WIRE-01 | Phase 66 | Complete |
-| QUAL-01 | Phase 66 | Complete |
-| QUAL-02 | Phase 66 | Complete |
-| QUAL-03 | Phase 66 | Complete |
-| SHELL-01 | Phase 67 | Complete |
-| SHELL-02 | Phase 67 | Complete |
-| SHELL-03 | Phase 67 | Complete |
-| SET-01 | Phase 68 | Complete |
-| ENTRY-01 | Phase 69 | Complete |
-| ENTRY-02 | Phase 69 | Complete |
-| ENTRY-03 | Phase 69 | Complete |
-| COPY-01 | Phase 70 | Pending |
-| LANG-01 | Phase 71 | Pending |
-| LANG-02 | Phase 71 | Pending |
-| LANG-03 | Phase 71 | Pending |
+|---|---|---|
+| SMOKE-01 | Phase 72 | Pending |
+| SMOKE-02 | Phase 72 | Pending |
+| SMOKE-03 | Phase 72 | Pending |
+| RUN-01 | Phase 73 | Pending |
+| RUN-02 | Phase 73 | Pending |
+| RUN-03 | Phase 73 | Pending |
+| RUN-04 | Phase 73 | Pending |
+| PILOT-01 | Phase 74 | Pending |
+| PILOT-02 | Phase 74 | Pending |
+| PILOT-03 | Phase 74 | Pending |
+| MIG-01 | Phase 75 | Pending |
+| MIG-02 | Phase 75 | Pending |
+| MIG-03 | Phase 75 | Pending |
+| OBS-01 | Phase 76 | Pending |
+| OBS-02 | Phase 76 | Pending |
+| APP-01 | Phase 77 | Pending |
+| APP-02 | Phase 77 | Pending |
+| CI-01 | Phase 78 | Pending |
+| CI-02 | Phase 78 | Pending |
+| DONE-01 | Phase 79 | Pending |
+| DONE-02 | Phase 79 | Pending |
 
-**Coverage:**
-- v1 requirements: 20 total
-- Mapped to phases: 20
-- Unmapped: 0
-
----
-*Requirements defined: 2026-10-11*
-*Last updated: 2026-10-11 after roadmap creation*
+**Coverage** 21 mapped, 0 unmapped.
