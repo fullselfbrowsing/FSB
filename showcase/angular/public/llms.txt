@@ -115,6 +115,26 @@ More demos on the YouTube channel:
 - [Warum FSB für die Browserautomatisierung eine Chrome-Erweiterung nutzt](https://full-selfbrowsing.com/de/blog/why-fsb-runs-in-chrome)
 - [Browser-Benchmark von Grok Bot | FSB und Screenshot-Automatisierung](https://full-selfbrowsing.com/de/blog/grok-bot-benchmark)
 
+### fr
+
+- [Full Self-Browsing (FSB) | Automatisation du navigateur Chrome et MCP](https://full-selfbrowsing.com/fr)
+- [À propos de FSB | Démo dans le navigateur, mémoire des sites et actions](https://full-selfbrowsing.com/fr/about)
+- [Assistance FSB | Configuration de Chrome et dépannage MCP](https://full-selfbrowsing.com/fr/support)
+- [Politique de confidentialité | FSB](https://full-selfbrowsing.com/fr/privacy)
+- [Notes de version de FSB | Mises à jour de l'extension Chrome et du MCP](https://full-selfbrowsing.com/fr/release-notes)
+- [Lattice | SDK d'exécution de capacités pour les applications d'IA](https://full-selfbrowsing.com/fr/lattice)
+- [Concierge | Consentement et actions signées pour les applications web](https://full-selfbrowsing.com/fr/concierge)
+- [PhantomStream | Mise en miroir de navigateur en direct avec le DOM](https://full-selfbrowsing.com/fr/phantom-stream)
+- [Prometheus | Construire un navigateur natif pour les agents IA](https://full-selfbrowsing.com/fr/prometheus)
+- [Plans de sites communautaires pour l'automatisation du navigateur | FSB](https://full-selfbrowsing.com/fr/sitemaps)
+- [Blog de FSB | Guides et recherches sur l'automatisation du navigateur](https://full-selfbrowsing.com/fr/blog)
+- [FSB et la licence MIT | Ce que vous pouvez réutiliser](https://full-selfbrowsing.com/fr/blog/fsb-is-mit)
+- [Connecter Claude Code à votre profil Chrome avec FSB](https://full-selfbrowsing.com/fr/blog/claude-code-real-chrome)
+- [Reçus d'action MCP pour navigateur et mise en cache des prompts | FSB](https://full-selfbrowsing.com/fr/blog/action-receipts)
+- [Webwright et FSB | Deux approches des sessions de navigateur](https://full-selfbrowsing.com/fr/blog/webwright-real-sessions)
+- [Pourquoi FSB utilise une extension Chrome pour l'automatisation du navigateur](https://full-selfbrowsing.com/fr/blog/why-fsb-runs-in-chrome)
+- [Benchmark de navigateur de Grok Bot | FSB et automatisation par captures d'écran](https://full-selfbrowsing.com/fr/blog/grok-bot-benchmark)
+
 ### pt-BR
 
 - [Full Self-Browsing (FSB) | Automação do navegador Chrome e MCP](https://full-selfbrowsing.com/pt-BR)

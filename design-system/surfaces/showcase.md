@@ -9,7 +9,7 @@ Home lists [supported agents](https://full-selfbrowsing.com/#works-with) and the
 ## What it is
 
 - **App.** [`app.routes.ts`](../../showcase/angular/src/app/app.routes.ts) `routes` lazy-loads one component per page, and [`app.component.html`](../../showcase/angular/src/app/app.component.html) wraps every route in `<app-showcase-shell>`.
-- **Build.** Static output (`outputMode: "static"` in [`angular.json`](../../showcase/angular/angular.json)) for the eleven locales of its `i18n` block. [`app.routes.server.ts`](../../showcase/angular/src/app/app.routes.server.ts) `serverRoutes` prerenders every page except `/stats` and `/legal` (`RenderMode.Client`). `/dashboard` and `/agents` are retired: fsb-server redirects them home (`RETIRED_PAGE_ROUTES`).
+- **Build.** Static output (`outputMode: "static"` in [`angular.json`](../../showcase/angular/angular.json)) for the twelve locales of its `i18n` block. [`app.routes.server.ts`](../../showcase/angular/src/app/app.routes.server.ts) `serverRoutes` prerenders every page except `/stats` and `/legal` (`RenderMode.Client`). `/dashboard` and `/agents` are retired: fsb-server redirects them home (`RETIRED_PAGE_ROUTES`).
 - **Serving.** [`server.js`](../../showcase/server/server.js) serves `dist/showcase-angular/browser` through `express.static`, after a locale redirect that honours the `fsb-locale` cookie, and sends `SHOWCASE_CSP` on every response. It deploys as the Fly app in [`fly.toml`](../../fly.toml).
 - **Three page families**, set by route data and read by [`showcase-shell.component.ts`](../../showcase/angular/src/app/layout/showcase-shell/showcase-shell.component.ts) `DEPTH_PATHS` and `SHELLLESS_PATHS`:
 

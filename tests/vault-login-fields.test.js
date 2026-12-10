@@ -278,6 +278,9 @@ async function scans() {
     ['ko', '<form><label for="k">고객번호</label><input id="k"><label for="p">비밀번호</label><input id="p" type="password"><button>로그인</button></form>', 'identifier,password'],
     ['he', '<form><label for="k">מספר זהות</label><input id="k"><label for="u">שם משתמש</label><input id="u"><label for="p">סיסמה</label><input id="p" type="password"><label for="c">מיקוד</label><input id="c"><button>כניסה</button></form>', 'identifier,username,password,postcode'],
     ['he', '<form><label for="t">ת"ז</label><input id="t"><label for="s">קוד סודי</label><input id="s" type="password"><button>התחברות</button></form>', 'identifier,pin'],
+    ['fr', '<form><label for="k">Numéro client</label><input id="k"><label for="u">Nom d\'utilisateur</label><input id="u"><label for="p">Mot de passe</label><input id="p" type="password"><label for="c">Code postal</label><input id="c"><button>Se connecter</button></form>', 'identifier,username,password,postcode'],
+    // A typographic apostrophe, as French sites usually write it.
+    ['fr', '<form><label for="u">Nom d’utilisateur</label><input id="u"><label for="s">Code confidentiel</label><input id="s" type="password"><button>Connexion</button></form>', 'username,pin'],
     ['ru', '<form><label for="k">Номер клиента</label><input id="k"><label for="p">ПИН-код</label><input id="p" type="password"><button>Войти</button></form>', 'identifier,pin'],
     ['zh-CN', '<form><label for="k">客户号</label><input id="k"><label for="p">密码</label><input id="p" type="password"><button>登录</button></form>', 'identifier,password'],
     ['zh-TW', '<form><label for="k">客戶編號</label><input id="k"><label for="p">密碼</label><input id="p" type="password"><button>登入</button></form>', 'identifier,password'],

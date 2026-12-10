@@ -1776,6 +1776,353 @@
         "reason": "Browser is the standard German word for a web browser."
       }
     ],
+    "fr": [
+      {
+        "id": "shell.footer.col.blog.title",
+        "sourceSha256": "8c6bc099534a0251b576f6b88bd2db124ae9497c64bd9242e92a6aec23e6a73a",
+        "reason": "Blog is the standard French name for this page section."
+      },
+      {
+        "id": "shell.footer.col.pages.title",
+        "sourceSha256": "9046da16aea909ba75a36cec13b56cb2144dc2ede45cde361e99a8d79802eabf",
+        "reason": "Pages is spelled the same in French."
+      },
+      {
+        "id": "about.actions.cat.nav.title",
+        "sourceSha256": "5e1d828964f5910487e3068adcc6fde8091349c001179da9253f9accca9e777f",
+        "reason": "Navigation is spelled the same in French."
+      },
+      {
+        "id": "about.memory.graph.siteCountOne",
+        "sourceSha256": "aac8c039433037a1b96ffb4080291989edfac107556e70ce8c22451bdf61f618",
+        "reason": "site is the standard French word for a website."
+      },
+      {
+        "id": "about.memory.graph.siteCount",
+        "sourceSha256": "8eb2830471b723b336ba155502082164a345e3e08cbacb830dd0ae628446a841",
+        "reason": "site is the standard French word for a website."
+      },
+      {
+        "id": "about.memory.stats.sites",
+        "sourceSha256": "9d7690937436d9e3bd5d93ac56f1fcd68c8afbe028983d140cbf93a79025e51e",
+        "reason": "site is the standard French word for a website."
+      },
+      {
+        "id": "depth.rail.index",
+        "sourceSha256": "39c3be1198a2fddf18d03608348d9cfaf8823d2dda4d5ff13fdb851bd15d29ea",
+        "reason": "Index is spelled the same in French."
+      },
+      {
+        "id": "blog.mit.changed.redistribution",
+        "sourceSha256": "29aa6c37f0425e3769f4b40be7d76487cc092f731a5f31770342d8969af85780",
+        "reason": "Redistribution is spelled the same in French."
+      },
+      {
+        "id": "blog.mit.card.kicker",
+        "sourceSha256": "67a0d2e0dab41fca184a37454ca4e946011756ec7b74eede7810d7df89904a18",
+        "reason": "open source is the established French term for this licence model."
+      },
+      {
+        "id": "blog.grok.kicker",
+        "sourceSha256": "1fa330e271ba9b77e05c07ed9b7aacfceed8593aa76b21d9bc4640cf3c9ac483",
+        "reason": "benchmark is the established French term in software writing."
+      },
+      {
+        "id": "blog.grok.category.extraction",
+        "sourceSha256": "3ded2af71d1e62505e98a2727138ff675facec427ba82bed38f910c557edaa07",
+        "reason": "Extraction is spelled the same in French."
+      },
+      {
+        "id": "blog.grok.category.navigation",
+        "sourceSha256": "3db65f8c2a7d1861b4bca37da3adec5aa7905931eb6faddbc595a35f75e6ca40",
+        "reason": "Navigation is spelled the same in French."
+      },
+      {
+        "id": "blog.grok.unit.actions",
+        "sourceSha256": "3ae7eb4e5dfbe19cc028bffd53abc47c296e5a2ee8f71392d7bb6697eb37c45a",
+        "reason": "actions is spelled the same in French."
+      },
+      {
+        "id": "concierge.how.owner.app.title",
+        "sourceSha256": "5d01c246f2dd3dcf15ad9707896bbbf2e5f1d41b546e73e63909d1fbe7e905b4",
+        "reason": "Application is spelled the same in French."
+      },
+      {
+        "id": "concierge.footer.pages.title",
+        "sourceSha256": "9046da16aea909ba75a36cec13b56cb2144dc2ede45cde361e99a8d79802eabf",
+        "reason": "Pages is spelled the same in French."
+      },
+      {
+        "id": "home.depth.rail.benchmark",
+        "sourceSha256": "1fa330e271ba9b77e05c07ed9b7aacfceed8593aa76b21d9bc4640cf3c9ac483",
+        "reason": "benchmark is the established French term in software writing."
+      },
+      {
+        "id": "lattice.subnav.modules",
+        "sourceSha256": "76c86c4c32432be30bdd4037aae3c816045cc2a34a0b41b2322bb2c37927323e",
+        "reason": "Modules is spelled the same in French."
+      },
+      {
+        "id": "lattice.subnav.audit",
+        "sourceSha256": "bb6aea28739637ea0edb0fbb6e228db85821b76bf8f5e15d1c02ed3949814fc4",
+        "reason": "Audit is spelled the same in French."
+      },
+      {
+        "id": "lattice.capability.audit.title",
+        "sourceSha256": "bb6aea28739637ea0edb0fbb6e228db85821b76bf8f5e15d1c02ed3949814fc4",
+        "reason": "Audit is spelled the same in French."
+      },
+      {
+        "id": "lattice.capability.agents.title",
+        "sourceSha256": "279b44d2ab4b40c0fc132f8f3051293544cca91de9c8aa14f2cd29adb132b0ee",
+        "reason": "Agents is spelled the same in French."
+      },
+      {
+        "id": "lattice.audit.eyebrow",
+        "sourceSha256": "df49245d11aaf5eade28135c614ce38f76b6cf1e0efb1d960e4026d52c32175a",
+        "reason": "Audit is spelled the same in French."
+      },
+      {
+        "id": "lattice.footer.pages.title",
+        "sourceSha256": "9046da16aea909ba75a36cec13b56cb2144dc2ede45cde361e99a8d79802eabf",
+        "reason": "Pages is spelled the same in French."
+      },
+      {
+        "id": "legal.section.consentModel.table.header.mode",
+        "sourceSha256": "5e23ec6a300dc60a79641769017e16e9bf042cbd8fd0a54586a048ab9da972ff",
+        "reason": "Mode is spelled the same in French."
+      },
+      {
+        "id": "legal.contact.title",
+        "sourceSha256": "2b5c3d26721ae9c350cf3009318b626f0fc8a90b4a2ac0ca8099c05aa849282e",
+        "reason": "Contact is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.side.introduction",
+        "sourceSha256": "b605350bc00209520b7cd8f546322663356ba630708f71bbf30aead6b3dd608e",
+        "reason": "Introduction is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.side.architecture",
+        "sourceSha256": "cd74053c54816e473883dede0ad3b152f38a41995409eade6b42704919bb1359",
+        "reason": "Architecture is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.side.docs",
+        "sourceSha256": "c205924de0fe636ccdde4ed616fef66f75b78e98b03620637965c033fd161141",
+        "reason": "Documentation is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.problem.kicker",
+        "sourceSha256": "89b1f4c3df983454e25b233320781610a2af048169f175b0f6f06300bf041d03",
+        "reason": "Motivation is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.architecture.kicker",
+        "sourceSha256": "cd74053c54816e473883dede0ad3b152f38a41995409eade6b42704919bb1359",
+        "reason": "Architecture is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.stage.page.title",
+        "sourceSha256": "0a30a815d67d7dd2018fe18f4e995a26f3b753369cd4327e9b6034b50a2cd153",
+        "reason": "Page is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.quickstart.tab.capture",
+        "sourceSha256": "1900b478a5860384597f32d4b22c4bfb537daf25016106d3657d44442b183f2b",
+        "reason": "Capture is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.docs.title",
+        "sourceSha256": "c205924de0fe636ccdde4ed616fef66f75b78e98b03620637965c033fd161141",
+        "reason": "Documentation is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.doc.architecture.title",
+        "sourceSha256": "cd74053c54816e473883dede0ad3b152f38a41995409eade6b42704919bb1359",
+        "reason": "Architecture is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.toc.architecture",
+        "sourceSha256": "cd74053c54816e473883dede0ad3b152f38a41995409eade6b42704919bb1359",
+        "reason": "Architecture is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.toc.docs",
+        "sourceSha256": "c205924de0fe636ccdde4ed616fef66f75b78e98b03620637965c033fd161141",
+        "reason": "Documentation is spelled the same in French."
+      },
+      {
+        "id": "phantomStream.footer.pages.title",
+        "sourceSha256": "9046da16aea909ba75a36cec13b56cb2144dc2ede45cde361e99a8d79802eabf",
+        "reason": "Pages is spelled the same in French."
+      },
+      {
+        "id": "privacy.contact.title",
+        "sourceSha256": "2b5c3d26721ae9c350cf3009318b626f0fc8a90b4a2ac0ca8099c05aa849282e",
+        "reason": "Contact is spelled the same in French."
+      },
+      {
+        "id": "prometheus.countdown.minutes",
+        "sourceSha256": "4f846a84e7fc9ef6e68468c270c9153c20204641bd7b839ad4b8e5233e1c86d0",
+        "reason": "Minutes is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v0992.001.extension",
+        "sourceSha256": "26f1de33979d065ba8d86789de634228e3540fee2f6e5a66eebf93f78d83077d",
+        "reason": "extension is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v0991.042.extension",
+        "sourceSha256": "26f1de33979d065ba8d86789de634228e3540fee2f6e5a66eebf93f78d83077d",
+        "reason": "extension is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v0970.004.extension",
+        "sourceSha256": "26f1de33979d065ba8d86789de634228e3540fee2f6e5a66eebf93f78d83077d",
+        "reason": "extension is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v0970.009.exact",
+        "sourceSha256": "fa79d4746c21cd960a17b92db8976ddef95a7e20b590721f8e0fa7847a05e486",
+        "reason": "exact is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v0960.045.urlCheckout",
+        "sourceSha256": "748c36b2063fe6eb1bd968b30735494d40a6ddb0a66f15ea48c0a8ee5da12360",
+        "reason": "URL is the same acronym in French; the path is a literal."
+      },
+      {
+        "id": "releaseNotes.v0960.049.clickE",
+        "sourceSha256": "40b05470bc6d81912573d372e6fed8f0bf4311925db50a24f8c59fd374d0d818",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0960.055.client",
+        "sourceSha256": "948fe603f61dc036b5c596dc09fe3ce3f3d30dc90f024c85f3c82db2ccab679d",
+        "reason": "client is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v0960.064.navigation",
+        "sourceSha256": "d70d5a7909ed5910fbc67667c7464f0b53fd935653afb327e53067bb7ca578ca",
+        "reason": "Navigation is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v0960.071.click",
+        "sourceSha256": "e5c7ffac26fed654fe62045898f55b551a0dc120badf3d116bcd364418f3ec16",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0960.082.navigate",
+        "sourceSha256": "d0cda6559bb347db706f6fa92a5b2491658e0c1e5bda98bb14e3c8a711b8fa33",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0950.001.extension",
+        "sourceSha256": "26f1de33979d065ba8d86789de634228e3540fee2f6e5a66eebf93f78d83077d",
+        "reason": "extension is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v0930.009.hook",
+        "sourceSha256": "0648298b48be031996277ae472115a46e7964d2ac3882e61b84351f3c3f8a547",
+        "reason": "hook is the term French developers use, as elsewhere on the site."
+      },
+      {
+        "id": "releaseNotes.v0930.027.actions",
+        "sourceSha256": "f8819aa491ad5e8162f8514c0cd04c604112e528cd5046a06eacf466a8190de6",
+        "reason": "actions is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v0920.001.clickE",
+        "sourceSha256": "40b05470bc6d81912573d372e6fed8f0bf4311925db50a24f8c59fd374d0d818",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0920.002.toolUseClick",
+        "sourceSha256": "584c7b0be7ef62db0e21a79b1464837acdac2bcaab132659e99f53bd868177af",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0920.034.extraction",
+        "sourceSha256": "2d82451b16a8fed970ab776fd8483a8a3a91216b9275ed1772cc300a67c95cca",
+        "reason": "Extraction is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v0920.056.aFClickE",
+        "sourceSha256": "a5525799932fb6fc92d39f0555add4cad826f00fa1f603c1d5024940e5a07330",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0920.057.aFClickE",
+        "sourceSha256": "a5525799932fb6fc92d39f0555add4cad826f00fa1f603c1d5024940e5a07330",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0920.058.aFClickE",
+        "sourceSha256": "a5525799932fb6fc92d39f0555add4cad826f00fa1f603c1d5024940e5a07330",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v091.005.clickE",
+        "sourceSha256": "40b05470bc6d81912573d372e6fed8f0bf4311925db50a24f8c59fd374d0d818",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v090.007.visible",
+        "sourceSha256": "87a6a7c6e00d6e0415bb8537ffc48dc6e9070afbe4d8792dd6b04086db2db08a",
+        "reason": "visible is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v090.022.stable",
+        "sourceSha256": "f379ccb92b9116442dc65bdc35648a85d3786b34779db7f704a901fa07b00cb6",
+        "reason": "stable is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v090.029.inspection",
+        "sourceSha256": "3b1957f394d1b896c8064464feca7a2fcdcacad82e22ee7413eca63e5e7cc596",
+        "reason": "inspection is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v090.055.dom",
+        "sourceSha256": "7e6e9877fff0dbcc576df15fd6e6de65a95d6dce6ced8fc47c4cf9dba3484195",
+        "reason": "DOM is the same acronym in French."
+      },
+      {
+        "id": "releaseNotes.v02.013.configuration",
+        "sourceSha256": "b332c3492d5eb10a118eb6d8b0dcd689bc2477ce2ae16b303753b942b54377bc",
+        "reason": "Configuration is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v02.015.sessions",
+        "sourceSha256": "0a0027b89ed58c5d16800c7d58bbeb793616eb5d7877a5229801da25797bb72d",
+        "reason": "sessions is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v01.001.prototype",
+        "sourceSha256": "c570c5baee7ad0d9654107fd0b32c0018fa3b5b0015fde36a4721acc5ac29ba3",
+        "reason": "Prototype is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v01.009.interfaces",
+        "sourceSha256": "e5ac2c2b24825157e401eb95bf3b6c7785acd991902e676f1517eb3d1693b511",
+        "reason": "Interfaces is spelled the same in French."
+      },
+      {
+        "id": "releaseNotes.v01.014.captcha",
+        "sourceSha256": "e54154cc0a4e97e99609fad08e18f6b463e7c530d836baef6d67c1ec11ddde59",
+        "reason": "captcha is the established French term."
+      },
+      {
+        "id": "stats.view.cumulativeCommits",
+        "sourceSha256": "d09648c6058a4c843e196c5bf964277ef9159c3ad40e0683eb8b3ea680af2313",
+        "reason": "commit is the established French term for a Git commit."
+      },
+      {
+        "id": "support.depth.rail.contact",
+        "sourceSha256": "2b5c3d26721ae9c350cf3009318b626f0fc8a90b4a2ac0ca8099c05aa849282e",
+        "reason": "Contact is spelled the same in French."
+      }
+    ],
     "pt-BR": [
       {
         "id": "shell.footer.col.blog.title",
@@ -2138,6 +2485,20 @@
         "sourceSha256": "b3eacd33433b31b5252351032c9b3e7a2e7aa7738d5decdf0dd6c62680853c06",
         "targetSha256": "aef7de28d52977f1b5cd0fecfdc151717610adf41e0aa33b4d9f7522a43337ef",
         "reason": "natural German loanword or product name"
+      }
+    ],
+    "fr": [
+      {
+        "id": "privacy.section.openSource.title",
+        "sourceSha256": "fdb627efb86ba73e631686e916f746d4b946f5d2f1594109caf982ca2b694fe2",
+        "targetSha256": "67a0d2e0dab41fca184a37454ca4e946011756ec7b74eede7810d7df89904a18",
+        "reason": "open source is the established French term for this licence model."
+      },
+      {
+        "id": "releaseNotes.v091.006.typeEAcme",
+        "sourceSha256": "8483a25c5e1b66aef62c31f22681dcf1b8bb211c112eaa4cdd57238a2827ef80",
+        "targetSha256": "945df72b9ba7d51c26641817371278d7e03ed1812dfef620e5b5833406f16e3c",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
       }
     ],
     "pt-BR": [

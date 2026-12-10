@@ -147,6 +147,7 @@ const snapshot = messages(november).filter(([id]) => id !== 'privacy.archive.nov
 const hashes = {
   es: '1026b1b1e75fa8bd2ef00ddc4664fb389f70f70b950322b074845ceed09aec90',
   de: 'e5d22ba39ac857a7ee9731e037da1c74fa5da17125ff272c4b3f7484ac7eebf4',
+  fr: '03b6b6d054eb8020fce55ff3ae8f666302219dd6b1cd837dcc4e77620c7dab1b',
   'pt-BR': '2cf4d927f65e650a59cdb93b3e25417c03f21e033c076f626ed4b0521cb2ae17',
   id: '027dd7e4409492123e26fc73d189430dbf51742113772223760b918a2e3ff29c',
   ru: '2af21b34942ab74bc7b64f93ec4498889c55d2d51a07bcf3586c9dcc8b920a88',

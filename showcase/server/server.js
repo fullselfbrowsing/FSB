@@ -277,6 +277,7 @@ const NOT_FOUND_COPY = {
   'en': { title: 'Page not found', home: 'Go to the home page' },
   'es': { title: 'Página no encontrada', home: 'Ir a la página de inicio' },
   'de': { title: 'Seite nicht gefunden', home: 'Zur Startseite' },
+  'fr': { title: 'Page introuvable', home: "Aller à la page d'accueil" },
   'pt-BR': { title: 'Página não encontrada', home: 'Ir para a página inicial' },
   'id': { title: 'Halaman tidak ditemukan', home: 'Buka beranda' },
   'ru': { title: 'Страница не найдена', home: 'На главную' },

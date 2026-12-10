@@ -181,7 +181,7 @@ check('source: no intro title rule forces translated text onto one line',
 
 // Each non-en locale must have a <target state="translated"> block for every
 // SHOWCASE_STATS_FSB_* id in the source.
-const LOCALES = ['es', 'de', 'pt-BR', 'id', 'ru', 'he', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+const LOCALES = ['es', 'de', 'fr', 'pt-BR', 'id', 'ru', 'he', 'ja', 'ko', 'zh-CN', 'zh-TW'];
 for (const lang of LOCALES) {
   const targetXlfPath = path.join(ROOT, `showcase/angular/src/locale/messages.${lang}.xlf`);
   if (!fs.existsSync(targetXlfPath)) {

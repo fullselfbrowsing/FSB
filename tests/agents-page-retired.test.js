@@ -31,7 +31,7 @@ const ROOT = path.resolve(__dirname, '..');
 const ANGULAR = 'showcase/angular';
 const ANGULAR_SRC = ANGULAR + '/src';
 const SERVER_DIR = 'showcase/server';
-const LOCALE_FILES = ['messages.xlf', 'messages.es.xlf', 'messages.de.xlf', 'messages.pt-BR.xlf', 'messages.id.xlf', 'messages.ru.xlf', 'messages.he.xlf', 'messages.ja.xlf',
+const LOCALE_FILES = ['messages.xlf', 'messages.es.xlf', 'messages.de.xlf', 'messages.fr.xlf', 'messages.pt-BR.xlf', 'messages.id.xlf', 'messages.ru.xlf', 'messages.he.xlf', 'messages.ja.xlf',
   'messages.ko.xlf', 'messages.zh-CN.xlf', 'messages.zh-TW.xlf'];
 
 let passed = 0;

@@ -38,7 +38,7 @@ before presentation.
 ## Catalogs
 
 The English source is `messages.xlf`. The target catalogs are
-`messages.es.xlf`, `messages.de.xlf`, `messages.pt-BR.xlf`, `messages.id.xlf`,
+`messages.es.xlf`, `messages.de.xlf`, `messages.fr.xlf`, `messages.pt-BR.xlf`, `messages.id.xlf`,
 `messages.ru.xlf`, `messages.he.xlf`, `messages.ja.xlf`, `messages.ko.xlf`,
 `messages.zh-CN.xlf` and `messages.zh-TW.xlf`.
 

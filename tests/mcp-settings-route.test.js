@@ -573,7 +573,7 @@ async function partA() {
     const autoAgain = await setSetting(writePayload('fsbUiLocale', 'auto'));
     checkDeep(autoAgain && autoAgain.changed, [], 'auto with nothing stored changes nothing');
     check(fakeStorage.removeCalls.length === 1, 'and makes no remove call');
-    const unknown = await setSetting(writePayload('fsbUiLocale', 'fr'));
+    const unknown = await setSetting(writePayload('fsbUiLocale', 'it'));
     check(isFailure(unknown, 'SETTING_VALUE_INVALID') && Array.isArray(unknown.values) && unknown.values.includes('zh-TW'),
       'an unknown language is SETTING_VALUE_INVALID with the allowed values');
   });

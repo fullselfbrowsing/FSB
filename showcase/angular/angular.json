@@ -25,6 +25,7 @@
         "locales": {
           "es":    { "translation": "src/locale/messages.es.xlf",    "subPath": "es" },
           "de":    { "translation": "src/locale/messages.de.xlf",    "subPath": "de" },
+          "fr":    { "translation": "src/locale/messages.fr.xlf",    "subPath": "fr" },
           "pt-BR": { "translation": "src/locale/messages.pt-BR.xlf", "subPath": "pt-BR" },
           "id":    { "translation": "src/locale/messages.id.xlf",    "subPath": "id" },
           "ru":    { "translation": "src/locale/messages.ru.xlf",    "subPath": "ru" },

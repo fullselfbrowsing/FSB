@@ -49,7 +49,8 @@ export function jsonLdNodes(html) {
   return [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
     .filter(match => attributes(match[1]).type === 'application/ld+json')
     .flatMap(match => {
-      const node = JSON.parse(match[2]);
+      // Fold whitespace in string values, as visibleText() does for catalog values.
+      const node = JSON.parse(match[2], (key, value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value));
       return Array.isArray(node) ? node : node['@graph'] || [node];
     });
 }
@@ -68,7 +69,10 @@ export function verifyPage({ html, locale, page, catalog, reviewedCopy, locales,
   const url = localeUrl(locale, PAGES[page], subpaths);
   const metas = [...html.matchAll(/<meta\b[^>]*>/gi)].map(match => attributes(match[0]));
   const links = [...html.matchAll(/<link\b[^>]*>/gi)].map(match => attributes(match[0]));
-  const meta = key => one(metas.filter(tag => tag.name === key || tag.property === key), `${label}: ${key}`).content;
+  // Fold whitespace as visibleText() does for catalog values, so a no-break space
+  // (French "FSB : …", "92,3 %") compares equal to the folded catalog text.
+  const meta = key => one(metas.filter(tag => tag.name === key || tag.property === key), `${label}: ${key}`).content
+    .replace(/\s+/g, ' ').trim();
   const title = expected(`${page}.meta.title`);
   const description = expected(`${page}.meta.description`);
   assert.equal(visibleText(one([...html.matchAll(/<title\b[^>]*>([\s\S]*?)<\/title>/gi)], `${label}: title`)[1]), title, `${label}: localized title`);
