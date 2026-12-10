@@ -13,7 +13,8 @@
  *   2. The cut corners must hold only black. The toolbar animation rebuilds the uncut tile by
  *      painting black under the artwork, which is only lossless if the corners were black.
  *   3. Copies must match their source files. The MCP icon uses the corner cut on the
- *      version-free FSB artwork, and the registry uses an identical copy.
+ *      version-free FSB artwork, and the registry and the Claude plugin listing use identical
+ *      copies (design-system decision 0033).
  *   4. extension/utils/action-icon.js draws every animated frame over these files and cuts it
  *      with their alpha, so its CORNER_RATIO must equal the script's radius, and the cut must
  *      still be there.
@@ -73,8 +74,14 @@ async function main() {
   }
 
   console.log('\n3. Icon copies match their sources');
-  check('the MCP icon rounds the version-free FSB artwork',
-    corners.samePng(bytes(corners.MCP_ICON), corners.cutCorners(bytes(corners.MCP_ICON_SOURCE))), fix);
+  // The MCP icon is cut in place, like the toolbar icons; the plugin listing icon is one of its copies.
+  const mcpIcon = bytes(corners.MCP_ICON);
+  check('the MCP icon is cut with the script\'s corners', corners.samePng(mcpIcon, corners.cutCorners(mcpIcon)), fix);
+  const mcpImage = corners.decodePng(mcpIcon);
+  check('the MCP icon has transparent corners', mcpImage.rgba[3] === 0 && mcpImage.rgba[mcpImage.rgba.length - 1] === 0,
+    `corner alpha ${mcpImage.rgba[3]}; ${fix}`);
+  check('the MCP icon: only black under the cut corners', corners.cornerInk(mcpIcon) <= corners.MAX_CORNER_LUMA,
+    `brightness ${corners.cornerInk(mcpIcon)}`);
   for (const [copy, source] of Object.entries(corners.COPIES)) {
     check(`${copy} is byte-identical to ${source}`, Buffer.compare(bytes(copy), bytes(source)) === 0, fix);
   }

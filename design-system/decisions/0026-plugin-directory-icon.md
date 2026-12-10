@@ -1,7 +1,9 @@
 # 0026. Give the plugin directory a square, version-free icon
 
-- Status: Accepted
+- Status: Superseded by 0033
 - Date: 2026-12-03
+
+Superseded by [0033](0033-plugin-directory-icon-is-the-rounded-app-icon.md): the listing icon is now the rounded app icon without its version tag, a copy of the MCP icon.
 
 ## Context and problem statement
 
