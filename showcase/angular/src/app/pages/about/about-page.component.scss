@@ -218,7 +218,7 @@
 
 .sitemap-link {
   flex: 0 0 auto;
-  margin-left: auto;
+  margin-inline-start: auto;
   align-self: center;
   display: inline-flex;
   align-items: center;
@@ -288,7 +288,7 @@
 
 .kg-search i {
   position: absolute;
-  left: 13px;
+  inset-inline-start: 13px;
   color: var(--text-muted);
   font-size: 0.8rem;
   pointer-events: none;
@@ -296,7 +296,8 @@
 
 .kg-search input {
   width: 100%;
-  padding: 8px 14px 8px 33px;
+  padding-block: 8px;
+  padding-inline: 33px 14px;
   background: var(--bg-body);
   border: 1px solid var(--border-color);
   border-radius: 999px;
@@ -388,7 +389,7 @@
 
 .sitemap-graph-overlay {
   position: absolute;
-  right: 16px;
+  inset-inline-end: 16px;
   bottom: 14px;
   display: flex;
   align-items: center;
@@ -576,7 +577,7 @@
   }
 
   .sitemap-link {
-    margin-left: 60px;
+    margin-inline-start: 60px;
   }
 
   .sitemap-graph {
@@ -625,7 +626,7 @@
 
   .sitemap-link {
     justify-self: start;
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .sitemap-hint {

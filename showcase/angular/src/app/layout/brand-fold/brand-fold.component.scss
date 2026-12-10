@@ -6,6 +6,13 @@
   position: relative;
 }
 
+/* The brand name and the mark it folds into read left to right on every page, a
+   right-to-left one included: the fold's widths and offsets are measured that way. */
+:host-context([dir='rtl']) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
 .fsbx-ref {
   position: absolute;
   display: inline-block;

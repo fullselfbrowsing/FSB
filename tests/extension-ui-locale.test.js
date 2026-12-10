@@ -49,11 +49,24 @@ for (const code of Object.keys(catalogs)) locale.setCatalog(code, catalogs[code]
 for (const [tag, code] of [
   ['pt', 'pt-BR'], ['pt-BR', 'pt-BR'], ['Pt_bR', 'pt-BR'], ['pt-PT', 'pt-BR'],
   ['id', 'id'], ['id-ID', 'id'], ['in', 'id'], ['in-ID', 'id'], ['ms-MY', 'en'],
+  ['he', 'he'], ['he-IL', 'he'], ['iw', 'he'], ['iw-IL', 'he'], ['yi', 'en'],
+  ['fr', 'fr'], ['fr-FR', 'fr'], ['fr-CA', 'fr'], ['fr-BE', 'fr'], ['fr_CH', 'fr'],
+  ['ar', 'ar'], ['ar-EG', 'ar'], ['ar-SA', 'ar'], ['ar_AE', 'ar'], ['ar-MA', 'ar'], ['fa-IR', 'en'], ['ur', 'en'],
+  ['vi', 'vi'], ['vi-VN', 'vi'], ['vi_VN', 'vi'], ['th-TH', 'en'],
 ]) {
   check(locale.resolveLocale(tag) === code, 'browser tag ' + tag + ' resolves to ' + code);
 }
 check(locale.folderFor('pt-BR') === 'pt_BR', 'Brazilian Portuguese folder is pt_BR');
 check(locale.folderFor('id') === 'id', 'Indonesian folder is id');
+check(locale.folderFor('he') === 'he', 'Hebrew folder is he');
+check(locale.folderFor('fr') === 'fr' && locale.directionFor('fr') === 'ltr', 'French folder is fr, read left to right');
+check(locale.directionFor('he') === 'rtl', 'Hebrew reads right to left');
+check(locale.folderFor('ar') === 'ar' && locale.directionFor('ar') === 'rtl', 'Arabic folder is ar, read right to left');
+check(locale.folderFor('vi') === 'vi' && locale.directionFor('vi') === 'ltr', 'Vietnamese folder is vi, read left to right');
+check(locale.PUBLIC_LOCALES.filter((code) => locale.directionFor(code) === 'rtl').join(',') === 'he,ar',
+  'Hebrew and Arabic are the right-to-left languages');
+check(locale.directionFor('constructor') === 'ltr' && locale.directionFor(undefined) === 'ltr',
+  'an unknown code reads left to right');
 check(locale.resolveLocale('de') === 'de', 'exact German tag');
 check(locale.resolveLocale('de-AT') === 'de', 'German region falls back to de');
 check(locale.resolveLocale('es-MX') === 'es', 'es-MX falls back to es');
@@ -64,7 +77,7 @@ check(locale.resolveLocale('zh-Hant') === 'zh-TW', 'zh-Hant maps to zh-TW');
 check(locale.resolveLocale('zh-HK') === 'zh-TW', 'zh-HK maps to zh-TW');
 check(locale.resolveLocale('zh_TW') === 'zh-TW', 'underscore zh_TW maps to zh-TW');
 check(locale.resolveLocale('ja-JP') === 'ja', 'ja-JP falls back to ja');
-check(locale.resolveLocale('fr-FR') === 'en', 'unknown tag falls back to English');
+check(locale.resolveLocale('it-IT') === 'en', 'unknown tag falls back to English');
 check(locale.resolveLocale(null) === 'en', 'missing tag falls back to English');
 check(locale.folderFor('zh-CN') === 'zh_CN', 'Simplified Chinese folder is zh_CN');
 check(locale.folderFor('zh-TW') === 'zh_TW', 'Traditional Chinese folder is zh_TW');
@@ -72,11 +85,11 @@ check(locale.folderFor('zh-TW') === 'zh_TW', 'Traditional Chinese folder is zh_T
 locale.setOverride(null);
 locale.setBrowserTag('de');
 check(locale.t('locale_seed_greeting') === 'FSB ist bereit', 'browser German loads the German seed');
-locale.setBrowserTag('fr');
+locale.setBrowserTag('it');
 check(locale.t('locale_seed_greeting') === 'FSB is ready', 'unknown browser language loads English');
 
 locale.setBrowserTag('en');
-locale.setPreferredLanguages(['fr-FR', 'de-DE', 'en']);
+locale.setPreferredLanguages(['it-IT', 'de-DE', 'en']);
 check(locale.t('locale_seed_greeting') === 'FSB ist bereit', "Chrome's language list picks German over an English UI");
 locale.setOverride('ja');
 check(locale.t('locale_seed_greeting') === 'FSBの準備ができました', 'stored ja overrides the automatic language');
@@ -91,9 +104,10 @@ check(locale.t('locale_seed_greeting') === 'FSB is ready', 'without a language l
 for (const [input, expected, label] of [
   [{ accept: ['ja', 'en'] }, 'ja', 'the first listed language wins'],
   [{ accept: ['en-US', 'ja'], ui: 'ja' }, 'en', 'English first stays English'],
-  [{ accept: ['fr', 'de'] }, 'de', 'an unsupported language is skipped'],
-  [{ accept: ['fr'], ui: 'ko' }, 'ko', 'no supported entry falls back to the UI language'],
-  [{ accept: ['fr'], ui: 'it-IT' }, 'en', 'no supported entry or UI language falls back to English'],
+  [{ accept: ['it', 'de'] }, 'de', 'an unsupported language is skipped'],
+  [{ accept: ['it'], ui: 'ko' }, 'ko', 'no supported entry falls back to the UI language'],
+  [{ accept: ['it'], ui: 'nl-NL' }, 'en', 'no supported entry or UI language falls back to English'],
+  [{ accept: ['fr-CA', 'en'] }, 'fr', 'Canadian French picks the French catalog'],
   [{ accept: [], ui: 'de-AT' }, 'de', 'an empty list falls back to the UI language'],
   [{ accept: ['zh', 'zh-TW'] }, 'zh-TW', 'a bare zh takes its script from a later zh-TW'],
   [{ accept: ['zh', 'en', 'zh-HK'], timeZone: 'Asia/Shanghai' }, 'zh-TW', 'a later regional zh beats the time zone'],
@@ -196,8 +210,8 @@ for (const name of ['bad-missing', 'bad-empty', 'bad-placeholder', 'bad-undefine
   check(result.status === 1, `${name} fixture fails the gate`);
 }
 
-const autonyms = ['English', 'Español', 'Deutsch', 'Português (Brasil)', 'Bahasa Indonesia', 'Русский', '日本語', '한국어', '简体中文', '繁體中文'];
-check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the ten native autonyms');
+const autonyms = ['English', 'Español', 'Deutsch', 'Français', 'Português (Brasil)', 'Bahasa Indonesia', 'Tiếng Việt', 'Русский', 'עברית', 'العربية', '日本語', '한국어', '简体中文', '繁體中文'];
+check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the fourteen native autonyms');
 locale.setBrowserTag('en');
 locale.setPreferredLanguages(['ja-JP', 'en']);
 locale.saveOverride('de');
@@ -1035,7 +1049,7 @@ function sidepanelMessageContext(api) {
   // A language change redraws the status pill's line and its Stop label from the
   // English they were written from.
   for (const name of ['ownedText', 'refreshOwnedChrome']) vm.runInContext(extractNamedFunction(overlaySource, name), overlay);
-  const status = { textContent: '' };
+  const status = fakeNode({}, '');
   const stopAttrs = {};
   const stop = { getAttribute: (key) => stopAttrs[key], setAttribute: (key, value) => { stopAttrs[key] = String(value); } };
   const overlayRoot = {
@@ -1051,6 +1065,19 @@ function sidepanelMessageContext(api) {
   overlay.refreshOwnedChrome(overlayRoot);
   check(status.textContent === de.entry_detail_watching && stopAttrs['aria-label'] === de.entry_stop,
     'a language change redraws the status pill line and its Stop label');
+  // Hebrew lines read right to left inside the overlay's left-to-right frame;
+  // text the overlay passes through as sent lets the browser pick a direction.
+  const he = shippedCatalogs.he;
+  shipped.setOverride('he');
+  overlay.refreshOwnedChrome(overlayRoot);
+  check(status.textContent === he.entry_detail_watching && status.attrs.dir === 'rtl' && stopAttrs['aria-label'] === he.entry_stop,
+    'a switch to Hebrew redraws the status pill line right to left');
+  shipped.setOverride('de');
+  overlay.refreshOwnedChrome(overlayRoot);
+  check(status.attrs.dir === 'ltr', 'a switch back from Hebrew restores a left-to-right pill line');
+  const passthrough = fakeNode({}, '');
+  overlay.writeLabel(passthrough, 'Clicked the Submit button');
+  check(passthrough.attrs.dir === 'auto', 'pill text the overlay passes through as sent takes its direction from its own letters');
   status.textContent = 'Clicked the Submit button';
   shipped.setOverride('ja');
   overlay.refreshOwnedChrome(overlayRoot);
@@ -2516,9 +2543,9 @@ async function asyncChecks() {
     const picker = fakeSelect();
     shipped.mountSelect(picker);
     const automatic = picker.options[0];
-    check(picker.options.length === 11 && automatic.value === ''
+    check(picker.options.length === 15 && automatic.value === ''
         && automatic.attrs['data-i18n'] === 'lang_follow_browser' && automatic.textContent === 'Automatic',
-      'the picker lists Automatic, keyed for translation, before the ten languages');
+      'the picker lists Automatic, keyed for translation, before the fourteen languages');
     check(JSON.stringify(picker.options.slice(1).map((o) => o.textContent)) === JSON.stringify(autonyms),
       'the picker lists each language by its own name');
     check(shippedCatalogs.ja.lang_follow_browser === '自動' && shippedCatalogs.de.lang_follow_browser === 'Automatisch',
@@ -2594,7 +2621,7 @@ async function asyncChecks() {
   check(['_locales/ko/messages.json', '_locales/ja/messages.json', '_locales/en/messages.json']
     .every((file) => promiseBoot.requests.indexOf(file) !== -1) && promiseBoot.requests.length === 3,
   'content-script boot loads the automatic, UI-language, and English catalogs');
-  const callbackBoot = bootSandbox({ getAcceptLanguages: (cb) => { cb(['fr', 'de-CH']); } });
+  const callbackBoot = bootSandbox({ getAcceptLanguages: (cb) => { cb(['it', 'de-CH']); } });
   await callbackBoot.api.boot();
   check(callbackBoot.api.current() === 'de', 'boot takes the language from getAcceptLanguages() (callback form)');
   const navigatorBoot = bootSandbox({}, { navigator: { languages: ['es-MX', 'en'] } });
@@ -2620,6 +2647,15 @@ async function asyncChecks() {
   extensionPage.fsbUiLocale.setOverride('zh-TW');
   extensionPage.fsbUiLocale.refresh();
   check(pageLang() === 'zh-TW', '<html lang> uses the public locale code');
+  const pageDir = () => extensionPage.document.documentElement.getAttribute('dir');
+  check(pageDir() === 'ltr', 'a left-to-right language sets <html dir="ltr">');
+  extensionPage.fsbUiLocale.setOverride('he');
+  extensionPage.fsbUiLocale.refresh();
+  check(pageLang() === 'he' && pageDir() === 'rtl', 'Hebrew sets <html lang="he" dir="rtl"> on extension pages');
+  check(extensionPage.fsbUiLocale.direction() === 'rtl', 'direction() follows the active language');
+  extensionPage.fsbUiLocale.setOverride('de');
+  extensionPage.fsbUiLocale.refresh();
+  check(pageDir() === 'ltr', 'leaving Hebrew restores <html dir="ltr">');
 
   const bootedPage = freshLocale({
     location: { protocol: 'chrome-extension:' },
@@ -2655,6 +2691,9 @@ async function asyncChecks() {
   hostPage.fsbUiLocale.setOverride('ja');
   hostPage.fsbUiLocale.refresh();
   check(hostPage.document.documentElement.getAttribute('lang') === 'fr', 'content scripts leave the host page <html lang> alone');
+  hostPage.fsbUiLocale.setOverride('he');
+  hostPage.fsbUiLocale.refresh();
+  check(hostPage.document.documentElement.getAttribute('dir') == null, 'content scripts never set dir on the host page');
 
   // The login prompt, payment prompt and history rows are built as HTML strings.
   // spHtml() and spAttr() keep a key on each piece of FSB copy, so a language

@@ -17,6 +17,13 @@
   const FSB = window.FSB;
   if (!FSB || FSB.vaultPill) return;
 
+  // The frame keeps its left-to-right geometry (it follows the docked corner);
+  // FSB's copy lines read in the interface language's direction.
+  function localeDir() {
+    var locale = globalThis.fsbUiLocale;
+    return locale && typeof locale.direction === 'function' ? locale.direction() : 'ltr';
+  }
+
   function ov(key, english, subs) {
     var locale = globalThis.fsbUiLocale;
     if (locale && typeof locale.text === 'function') return locale.text(key, english, subs);
@@ -39,7 +46,7 @@
     ':host { all: initial; }',
     '.dim { position: fixed; inset: 0; background: rgba(20, 18, 14, 0.18); opacity: 0; transition: opacity 0.3s ease; pointer-events: none; }',
     '.dim.on { opacity: 1; }',
-    '.op { position: relative; max-width: 100%; max-height: calc(100dvh - var(--pill-top) - var(--pill-bottom) - var(--pill-lift)); pointer-events: auto; --c1: #ff8c00; --ring: rgba(255, 140, 0, 0.32); --morph: cubic-bezier(0.5, 0, 0.15, 1.22); border-radius: 18px; background: #000000; color: #f1f5f9; font: 500 12.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; box-shadow: 0 10px 36px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--ring); overflow: hidden; transform-origin: var(--pill-origin-x) var(--pill-origin-y); transition: width 0.52s var(--morph), height 0.52s var(--morph), box-shadow 0.4s ease, border-radius 0.52s var(--morph), opacity 0.26s ease, transform 0.36s cubic-bezier(0.3, 1.4, 0.5, 1); }',
+    '.op { position: relative; max-width: 100%; max-height: calc(100dvh - var(--pill-top) - var(--pill-bottom) - var(--pill-lift)); pointer-events: auto; --c1: #ff8c00; --ring: rgba(255, 140, 0, 0.32); --morph: cubic-bezier(0.5, 0, 0.15, 1.22); border-radius: 18px; background: #000000; color: #f1f5f9; font: 500 12.5px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; direction: ltr; box-shadow: 0 10px 36px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--ring); overflow: hidden; transform-origin: var(--pill-origin-x) var(--pill-origin-y); transition: width 0.52s var(--morph), height 0.52s var(--morph), box-shadow 0.4s ease, border-radius 0.52s var(--morph), opacity 0.26s ease, transform 0.36s cubic-bezier(0.3, 1.4, 0.5, 1); }',
     '.op.vault { --c1: #e4e4e7; --ring: rgba(255, 255, 255, 0.26); }',
     '.op.ask { overflow-y: auto; --c1: #ff8c00; --ring: rgba(255, 140, 0, 0.6); border-radius: 20px; }',
     '.op.guard { --c1: #f5a524; --ring: rgba(245, 165, 36, 0.65); }',
@@ -323,6 +330,7 @@
       p.className = 'op-text';
       p.style.paddingBottom = '12px';
       p.textContent = view.text || '';
+      p.setAttribute('dir', localeDir());
       wrap.appendChild(p);
       return wrap;
     }
@@ -330,6 +338,7 @@
       var line = document.createElement('p');
       line.className = 'op-text';
       line.textContent = view.text || '';
+      line.setAttribute('dir', localeDir());
       var meta = document.createElement('div');
       meta.className = 'op-meta';
       meta.innerHTML = KEY_SVG;

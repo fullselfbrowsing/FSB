@@ -14,6 +14,12 @@ Rows marked Native input send real keyboard or mouse events. They, and screensho
 tab that renders: one that `open_tab` or `switch_tab` reported with `rendersInBackground: true`,
 or one brought forward with `switch_tab` and `active: true`.
 
+A JavaScript alert, confirm, prompt or "Leave site?" dialog holds its page until it is
+answered. An action that opens one returns at once with it under `dialog` and in
+`dialogs_opened`. While it is open, `press_key` with Enter accepts it, with Escape
+dismisses it, and `insert_text` gives a prompt its reply before Enter. `close_tab` closes
+the tab. Any other call that reaches the page fails at once with Page dialog.
+
 ## Browsers and navigation
 
 | Tool | Key parameters | When to use it |

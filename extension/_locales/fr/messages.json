@@ -1,0 +1,5770 @@
+{
+  "locale_seed_greeting": {
+    "message": "FSB est prêt",
+    "description": "Seed string that proves a locale catalog can replace English."
+  },
+  "locale_seed_replay": {
+    "message": "Vitesse de lecture $SPEED$",
+    "description": "Seed string with one placeholder.",
+    "placeholders": {
+      "speed": {
+        "content": "$1",
+        "example": "1x"
+      }
+    }
+  },
+  "locale_seed_brand": {
+    "message": "FSB",
+    "description": "Allowlisted invariant brand token."
+  },
+  "ext_name": {
+    "message": "FSB"
+  },
+  "ext_description": {
+    "message": "FSB donne à votre agent IA des outils pour travailler dans le navigateur où vous êtes déjà connecté."
+  },
+  "shell_fast_task": {
+    "message": "Lancement rapide de tâches"
+  },
+  "shell_workspace": {
+    "message": "Espace de travail persistant"
+  },
+  "shell_ready": {
+    "message": "Prêt"
+  },
+  "shell_pin_window": {
+    "message": "Épingler la fenêtre"
+  },
+  "shell_test_api": {
+    "message": "Tester la connexion à l'API"
+  },
+  "shell_settings": {
+    "message": "Paramètres"
+  },
+  "shell_ask": {
+    "message": "Demandez-moi d'automatiser quelque chose..."
+  },
+  "shell_stop": {
+    "message": "Arrêter l'automatisation"
+  },
+  "shell_voice": {
+    "message": "Saisie vocale"
+  },
+  "shell_send": {
+    "message": "Envoyer le message"
+  },
+  "shell_pin_hint": {
+    "message": "Épinglez la fenêtre si vous avez besoin qu'elle reste ouverte"
+  },
+  "shell_lockout": {
+    "message": "La saisie dans le panneau latéral est désactivée pendant que l'automatisation travaille sur cet onglet"
+  },
+  "shell_history": {
+    "message": "Historique des sessions"
+  },
+  "shell_delete_all": {
+    "message": "Supprimer toutes les sessions"
+  },
+  "shell_clear_all": {
+    "message": "Tout effacer"
+  },
+  "shell_running": {
+    "message": "Automatisation en cours"
+  },
+  "shell_confirm_payment": {
+    "message": "Confirmer le remplissage des informations de paiement"
+  },
+  "shell_payment_note": {
+    "message": "Les champs du formulaire seront remplis avec les informations de la carte. FSB ne validera pas le paiement."
+  },
+  "shell_allow": {
+    "message": "Autoriser"
+  },
+  "shell_deny": {
+    "message": "Refuser"
+  },
+  "shell_new_chat": {
+    "message": "Démarrer une nouvelle conversation"
+  },
+  "shell_welcome": {
+    "message": "Bienvenue dans FSB. Comment puis-je vous aider ?"
+  },
+  "shell_no_automation": {
+    "message": "Aucune automatisation active à arrêter."
+  },
+  "shell_stopped": {
+    "message": "Automatisation arrêtée. Dites-moi si vous avez besoin d'aide pour autre chose !"
+  },
+  "shell_partial": {
+    "message": "Résultat partiel"
+  },
+  "shell_try_again": {
+    "message": "Voulez-vous réessayer ? "
+  },
+  "shell_retry": {
+    "message": "Réessayer"
+  },
+  "shell_switched_popup": {
+    "message": "Passage en mode pop-up. L'extension se fermera si vous cliquez en dehors."
+  },
+  "shell_persistent": {
+    "message": "Exécution en mode fenêtre persistante."
+  },
+  "shell_try_again_help": {
+    "message": "Dites-moi si vous voulez réessayer ou si vous avez besoin d'aide pour autre chose."
+  },
+  "shell_locked_tab": {
+    "message": "Désactivé pendant que l'automatisation travaille sur cet onglet"
+  },
+  "shell_doctor_copied": {
+    "message": "Commande doctor copiée"
+  },
+  "shell_pair_copied": {
+    "message": "Commande de réinitialisation de l'association copiée"
+  },
+  "shell_install_copied": {
+    "message": "Commande d'installation de l'utilitaire natif copiée"
+  },
+  "shell_locked_ext": {
+    "message": "L'extension est verrouillée. Déverrouillez-la d'abord en ouvrant la fenêtre pop-up."
+  },
+  "shell_already_done": {
+    "message": "Déjà terminé"
+  },
+  "shell_session_ended": {
+    "message": "La session s'est terminée de manière inattendue. Prêt pour votre prochaine tâche."
+  },
+  "shell_stuck": {
+    "message": "L'automatisation s'est bloquée en répétant les mêmes actions. Voici quelques conseils :"
+  },
+  "shell_tip_specific": {
+    "message": "Essayez d'être plus précis sur ce que vous voulez accomplir"
+  },
+  "shell_tip_captcha": {
+    "message": "Vérifiez si la page exige des étapes manuelles, comme la résolution d'un CAPTCHA"
+  },
+  "shell_tip_loaded": {
+    "message": "Assurez-vous que la page est entièrement chargée avant de commencer"
+  },
+  "shell_no_worries": {
+    "message": "Pas de souci ! Le panneau latéral est toujours là. Réessayez ou demandez de l'aide pour autre chose."
+  },
+  "shell_password": {
+    "message": "Mot de passe"
+  },
+  "shell_signing_in": {
+    "message": "Connexion..."
+  },
+  "shell_login_skipped": {
+    "message": "Connexion ignorée. Poursuite de l'automatisation..."
+  },
+  "shell_payment_selected": {
+    "message": "Moyen de paiement enregistré sélectionné. FSB remplira les informations de la carte, mais ne validera pas le paiement final à votre place."
+  },
+  "shell_payment_skipped": {
+    "message": "Moyen de paiement enregistré ignoré. Vérifiez vous-même le formulaire de paiement avant toute étape de paiement finale."
+  },
+  "shell_replay_preview": {
+    "message": "Aperçu de relecture vérifié"
+  },
+  "shell_fresh_tab_fallback": {
+    "message": "Nouvel onglet sur le site enregistré"
+  },
+  "shell_approve_replay": {
+    "message": "Approuver la relecture"
+  },
+  "shell_cancel": {
+    "message": "Annuler"
+  },
+  "shell_replay_busy": {
+    "message": "Impossible de rejouer pendant qu'une autre automatisation est en cours. Arrêtez d'abord la tâche en cours."
+  },
+  "shell_replay_cancelled_request": {
+    "message": "Demande de relecture annulée. Aucun onglet cible n'a été ouvert."
+  },
+  "shell_replay_inspect_only": {
+    "message": "Cet enregistrement est vérifié pour inspection, mais il ne contient aucune étape exécutable."
+  },
+  "shell_replay_cancelled": {
+    "message": "Relecture annulée. L'enregistrement d'origine n'a pas été modifié."
+  },
+  "shell_session_missing": {
+    "message": "Données de session introuvables."
+  },
+  "shell_no_actions": {
+    "message": "Aucune action n'a été enregistrée dans cette session."
+  },
+  "shell_history_failed": {
+    "message": "Impossible de charger les sessions."
+  },
+  "shell_replay_session": {
+    "message": "Rejouer la session"
+  },
+  "shell_delete_session": {
+    "message": "Supprimer la session"
+  },
+  "shell_autopilot": {
+    "message": "Pilote automatique"
+  },
+  "shell_checking_local": {
+    "message": "Vérification du service d'agent local"
+  },
+  "shell_checking_local_sent": {
+    "message": "Vérification du service d'agent local. Votre message n'a pas été envoyé."
+  },
+  "shell_wake_body": {
+    "message": "FSB tente de rendre le service d'agent local disponible. Votre message n'a pas été envoyé."
+  },
+  "shell_checking_agent": {
+    "message": "Vérification du service d'agent"
+  },
+  "shell_agent_offline": {
+    "message": "Agent hors ligne"
+  },
+  "shell_offline_body": {
+    "message": "FSB ne parvient pas à joindre le service d'agent local. Exécutez la commande doctor, puis réessayez d'envoyer ce message."
+  },
+  "shell_copy_doctor": {
+    "message": "Copier la commande doctor"
+  },
+  "shell_open_provider": {
+    "message": "Ouvrir la configuration du fournisseur"
+  },
+  "shell_needs_helper": {
+    "message": "La connexion automatique nécessite l'utilitaire natif"
+  },
+  "shell_install_body": {
+    "message": "Installez ou mettez à jour l'utilitaire natif FSB, puis réessayez d'envoyer ce message. FSB connectera ce navigateur automatiquement."
+  },
+  "shell_copy_install": {
+    "message": "Copier la commande d'installation"
+  },
+  "shell_back_to_message": {
+    "message": "Retour au message"
+  },
+  "shell_checking_provider": {
+    "message": "Vérification du fournisseur"
+  },
+  "shell_checking_provider_body": {
+    "message": "FSB vérifie votre fournisseur d'IA avant d'envoyer votre message."
+  },
+  "shell_starting_agent": {
+    "message": "Démarrage de l'agent"
+  },
+  "shell_starting_agent_body": {
+    "message": "FSB transmet votre message à l'agent."
+  },
+  "shell_owned_by": {
+    "message": "Contrôlé par $LABEL$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_owned_title": {
+    "message": "Désactivé tant que l'onglet est contrôlé par $LABEL$",
+    "placeholders": {
+      "label": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_encountered": {
+    "message": "J'ai rencontré une erreur : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_generic": {
+    "message": "Un problème est survenu : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_background": {
+    "message": "Erreur de communication avec le script d'arrière-plan : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_stop": {
+    "message": "Erreur lors de l'arrêt de l'automatisation : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_starting": {
+    "message": "Démarrage de l'automatisation..."
+  },
+  "shell_continuing": {
+    "message": "Poursuite en cours..."
+  },
+  "shell_connecting": {
+    "message": "Connexion à la page..."
+  },
+  "shell_connected_analyzing": {
+    "message": "Connecté. Analyse de la page..."
+  },
+  "shell_analyzing": {
+    "message": "Analyse de la page..."
+  },
+  "shell_starting_plain": {
+    "message": "Démarrage de l'automatisation"
+  },
+  "shell_completed": {
+    "message": "Terminé"
+  },
+  "shell_run_ended": {
+    "message": "Exécution terminée"
+  },
+  "shell_stopping_plain": {
+    "message": "Arrêt de l'automatisation"
+  },
+  "shell_paused": {
+    "message": "Automatisation en pause"
+  },
+  "shell_resuming": {
+    "message": "Reprise de l'automatisation"
+  },
+  "shell_pausing": {
+    "message": "Mise en pause de l'automatisation"
+  },
+  "shell_resumed": {
+    "message": "Automatisation reprise"
+  },
+  "shell_testing_api": {
+    "message": "Test de la connexion à l'API $NAME$...",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_ok": {
+    "message": "La connexion à l'API $NAME$ fonctionne.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_model": {
+    "message": "Connecté au modèle : $MODEL$",
+    "placeholders": {
+      "model": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_failed": {
+    "message": "Échec de la connexion à l'API $NAME$. Vérifiez vos paramètres.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_api_status": {
+    "message": "Statut : $STATUS$ - $DETAIL$",
+    "placeholders": {
+      "status": {
+        "content": "$1"
+      },
+      "detail": {
+        "content": "$2"
+      }
+    }
+  },
+  "shell_api_details": {
+    "message": "Détails : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_error_details": {
+    "message": "Détails de l'erreur : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "shell_working": {
+    "message": "En cours"
+  },
+  "shell_error_status": {
+    "message": "Erreur"
+  },
+  "panel_67b6964686": {
+    "message": "Tableau de bord"
+  },
+  "panel_8ad747d05c": {
+    "message": "Configuration de l'API"
+  },
+  "panel_703390318b": {
+    "message": "Bêta"
+  },
+  "panel_22d4f6088b": {
+    "message": "Paramètres avancés"
+  },
+  "panel_c3963aedaa": {
+    "message": "Mémoire"
+  },
+  "panel_480d3c119a": {
+    "message": "Journaux et débogage"
+  },
+  "panel_2ccff1d108": {
+    "message": "Aide et documentation"
+  },
+  "panel_db17c74beb": {
+    "message": "Suivez votre utilisation de l'IA, vos coûts et les performances de l'automatisation"
+  },
+  "panel_cd41bf0d3e": {
+    "message": "Total des jetons"
+  },
+  "panel_dfa5cc738d": {
+    "message": "Coût total"
+  },
+  "panel_ada27592c9": {
+    "message": "Requêtes"
+  },
+  "panel_5068c6c343": {
+    "message": "Taux de réussite"
+  },
+  "panel_d909750b1b": {
+    "message": "Automatisation"
+  },
+  "panel_cddf50281d": {
+    "message": "Utilisation des jetons dans le temps"
+  },
+  "panel_615c5daff4": {
+    "message": "Dernières 24 heures"
+  },
+  "panel_b84372e5cb": {
+    "message": "7 derniers jours"
+  },
+  "panel_e9ddf63b38": {
+    "message": "30 derniers jours"
+  },
+  "panel_5e4bc34faf": {
+    "message": "Configurez votre fournisseur de modèles d'IA et vos paramètres d'API"
+  },
+  "panel_9b3cf4a154": {
+    "message": "Configuration du modèle d'IA"
+  },
+  "panel_84e1ec2c5b": {
+    "message": "Fournisseur d'IA"
+  },
+  "panel_994f468aae": {
+    "message": "Choisir un autre fournisseur"
+  },
+  "panel_e65d5614f4": {
+    "message": "Personnalisé (compatible OpenAI)"
+  },
+  "panel_e69daa3849": {
+    "message": "Les fournisseurs d'API utilisent des clés locales. Les CLI d'agent utilisent leur connexion locale existante."
+  },
+  "panel_daa5fed227": {
+    "message": "Choisir un autre fournisseur d'IA"
+  },
+  "panel_822a9fabc1": {
+    "message": "Ce fournisseur n'est plus disponible pour le Pilote automatique. Sélectionnez et enregistrez un autre fournisseur avant de lancer une nouvelle tâche."
+  },
+  "panel_5e2c614c23": {
+    "message": "Modèle"
+  },
+  "panel_dfa17046ae": {
+    "message": "Saisissez une clé API pour afficher les modèles"
+  },
+  "panel_00889a77ec": {
+    "message": "Sélectionnez le modèle d'IA à utiliser"
+  },
+  "panel_bc3286fa36": {
+    "message": "Clé API xAI"
+  },
+  "panel_a3fb46f4c6": {
+    "message": "Obtenez votre clé API sur"
+  },
+  "panel_8e9faa30de": {
+    "message": ". Votre clé est stockée localement dans votre navigateur."
+  },
+  "panel_53bca734db": {
+    "message": "Clé API Gemini"
+  },
+  "panel_8418bdbdcd": {
+    "message": "Clé API OpenAI"
+  },
+  "panel_e07165f5ce": {
+    "message": "OpenAI Platform"
+  },
+  "panel_959bc25166": {
+    "message": "Clé API Anthropic"
+  },
+  "panel_c481af39b2": {
+    "message": "la console Anthropic"
+  },
+  "panel_36e0497429": {
+    "message": "Clé API OpenRouter"
+  },
+  "panel_84de34181d": {
+    "message": ". Accédez à plus de 200 modèles avec une seule clé."
+  },
+  "panel_018833a024": {
+    "message": "URL du serveur LM Studio"
+  },
+  "panel_3efaf1b1c1": {
+    "message": "Utilise le serveur local compatible OpenAI de LM Studio. Aucune clé API requise. Les modèles sont détectés en direct depuis"
+  },
+  "panel_83419f15b8": {
+    "message": "Point de terminaison d'API personnalisé"
+  },
+  "panel_cfb67fffe3": {
+    "message": "Saisissez l'URL complète de votre point de terminaison d'API compatible OpenAI"
+  },
+  "panel_acb781f972": {
+    "message": "Clé API personnalisée"
+  },
+  "panel_5e2e7207a6": {
+    "message": "Votre clé est stockée localement dans votre navigateur."
+  },
+  "panel_abfe6d40e5": {
+    "message": "Transcription vocale"
+  },
+  "panel_5303c4374c": {
+    "message": "Utiliser OpenAI Whisper"
+  },
+  "panel_14e36783b5": {
+    "message": "Nécessite une clé API OpenAI. Si cette option est désactivée, la reconnaissance vocale intégrée au navigateur est utilisée."
+  },
+  "panel_b6ff7ee96e": {
+    "message": "CLI d'agent"
+  },
+  "panel_a1272b91cf": {
+    "message": "Vérification de la connexion..."
+  },
+  "panel_d696a35bdd": {
+    "message": "Profil"
+  },
+  "panel_3ac8bbca9a": {
+    "message": "Facturation"
+  },
+  "panel_cec3a9b89b": {
+    "message": "Données"
+  },
+  "panel_ccf75fb483": {
+    "message": "Connecter SuperGrok"
+  },
+  "panel_acfc5be785": {
+    "message": "Déconnecter"
+  },
+  "panel_1771a5d0f6": {
+    "message": "Poursuivre la connexion"
+  },
+  "panel_888a2f4fc6": {
+    "message": "Consulter l'utilisation de SuperGrok"
+  },
+  "panel_d334745b85": {
+    "message": "Guide d'installation"
+  },
+  "panel_adadface01": {
+    "message": "Non communiqué"
+  },
+  "panel_5bbbe53187": {
+    "message": "Connexion"
+  },
+  "panel_774bf7db76": {
+    "message": "État d'authentification"
+  },
+  "panel_2e5f79bb94": {
+    "message": "Vérification..."
+  },
+  "panel_02600e6189": {
+    "message": "Vérification de la connexion à l'API"
+  },
+  "panel_c02977b07e": {
+    "message": "Tester la connexion"
+  },
+  "panel_3907fa7f80": {
+    "message": "Apparence"
+  },
+  "panel_efb52e7172": {
+    "message": "Thème"
+  },
+  "panel_6725e7bbcd": {
+    "message": "Système"
+  },
+  "panel_60acc53f13": {
+    "message": "Sombre"
+  },
+  "panel_dbcd5e7bb7": {
+    "message": "Clair"
+  },
+  "panel_19766ed6cc": {
+    "message": "Annuler"
+  },
+  "panel_1509f561f2": {
+    "message": "Enregistrer"
+  },
+  "panel_35322b5bb5": {
+    "message": "Enregistrer les modifications"
+  },
+  "panel_eb1a70e392": {
+    "message": "Annuler les modifications"
+  },
+  "panel_0e91610117": {
+    "message": "Actualiser"
+  },
+  "panel_3664895579": {
+    "message": "Exporter"
+  },
+  "panel_2cff9baabf": {
+    "message": "Importer"
+  },
+  "panel_78b7d0379d": {
+    "message": "Accorder"
+  },
+  "panel_05a2d7332e": {
+    "message": "Refuser"
+  },
+  "panel_ca7981b46e": {
+    "message": "Désactivé"
+  },
+  "panel_b8c209cdea": {
+    "message": "Demander"
+  },
+  "panel_0286249762": {
+    "message": "Automatique"
+  },
+  "panel_92f1115a37": {
+    "message": "FSB utilise la connexion locale existante de cette CLI. \"Tester la connexion\" envoie une seule petite requête de validation, sans outils."
+  },
+  "panel_cfaa352b86": {
+    "message": "xAI · harnais local"
+  },
+  "panel_fd05c3a95a": {
+    "message": "FSB vérifie le protocole Grok requis, l'isolation et les capacités OAuth en cache sans envoyer de prompt."
+  },
+  "panel_ce4f452059": {
+    "message": "Utilise votre compte Grok connecté. L'utilisation de SuperGrok est décomptée de son quota hebdomadaire partagé ; des frais d'utilisation supplémentaires peuvent s'appliquer."
+  },
+  "panel_ba5c14963d": {
+    "message": "Le texte des tâches du navigateur et les résultats MCP de FSB sont envoyés à Grok pour l'inférence. FSB désactive la télémétrie secondaire et l'envoi des traces pour ce profil privé."
+  },
+  "panel_baf4338a6f": {
+    "message": "Anthropic · harnais local"
+  },
+  "panel_7b14b6ca11": {
+    "message": "Utilise le compte connecté à Claude Code. FSB n'a pas besoin de vos identifiants Anthropic."
+  },
+  "panel_8cceeb4d83": {
+    "message": "L'utilisation et les frais dépendent de l'abonnement Claude ou de la configuration API de ce compte."
+  },
+  "panel_d9daa99f67": {
+    "message": "Claude Code ne communique aucun état d'authentification que FSB puisse lire en toute sécurité."
+  },
+  "panel_00604d2592": {
+    "message": "Consulter les abonnements et la facturation Claude"
+  },
+  "panel_b9f2d95fd0": {
+    "message": "Ajustez le comportement et les performances de l'automatisation"
+  },
+  "panel_d987fa1b93": {
+    "message": "Apparence du panneau de contrôle"
+  },
+  "panel_1b0daa3cbf": {
+    "message": "\"Système\" suit l'apparence de votre système d'exploitation. Par défaut : Système."
+  },
+  "panel_0c2634ded4": {
+    "message": "Exécution et limites"
+  },
+  "panel_a429108292": {
+    "message": "Limites de l'automatisation"
+  },
+  "panel_a6db09cd31": {
+    "message": "Contrôlez les limites d'exécution des tâches"
+  },
+  "panel_7f9bd64777": {
+    "message": "Nombre maximal d'itérations"
+  },
+  "panel_efb8da8405": {
+    "message": "Empêche les boucles d'automatisation incontrôlées"
+  },
+  "panel_217a08135e": {
+    "message": "Analyse du DOM"
+  },
+  "panel_f57d34cd62": {
+    "message": "Optimisez le traitement des éléments de la page"
+  },
+  "panel_f239d1c5e2": {
+    "message": "Limite d'éléments"
+  },
+  "panel_a0981cec31": {
+    "message": "Équilibre entre couverture et vitesse"
+  },
+  "panel_44551744d4": {
+    "message": "Taille du cache d'éléments"
+  },
+  "panel_bc63ff6878": {
+    "message": "50 (minimal - pages simples)"
+  },
+  "panel_6e13b13acc": {
+    "message": "100 (léger - pages standard)"
+  },
+  "panel_f5e5f028c7": {
+    "message": "200 (standard - recommandé)"
+  },
+  "panel_51a4656787": {
+    "message": "500 (élevé - SPA complexes)"
+  },
+  "panel_b497c0b77d": {
+    "message": "Personnalisé..."
+  },
+  "panel_3bba622285": {
+    "message": "Met en cache les recherches d'éléments pour accélérer les requêtes répétées. Plus élevé = plus rapide sur les pages complexes, mais plus de mémoire."
+  },
+  "panel_964b6d2feb": {
+    "message": "Simultanéité des agents"
+  },
+  "panel_93bdf716dc": {
+    "message": "Nombre maximal d'agents simultanés"
+  },
+  "panel_05f46c29ed": {
+    "message": "Plafond de simultanéité"
+  },
+  "panel_599bc7e4ae": {
+    "message": "Rétablir la valeur recommandée (8)"
+  },
+  "panel_26f41aac5c": {
+    "message": "Doit être compris entre 1 et 64"
+  },
+  "panel_dd39c865d3": {
+    "message": "Actifs : 0 sur 8"
+  },
+  "panel_8b2e97f4e5": {
+    "message": "Simultanéité des déclencheurs"
+  },
+  "panel_1844d05c26": {
+    "message": "Nombre maximal de surveillances de déclencheurs simultanées"
+  },
+  "panel_5aa4aff46c": {
+    "message": "Rétablir la valeur par défaut (8)"
+  },
+  "panel_4f6e909317": {
+    "message": "Comportement de l'automatisation"
+  },
+  "panel_87fb620509": {
+    "message": "Rapports de modifications des actions"
+  },
+  "panel_8807532414": {
+    "message": "Différentiel intégré renvoyé avec chaque action"
+  },
+  "panel_5d2f08be69": {
+    "message": "Renvoyer les rapports de modifications des actions (recommandé)"
+  },
+  "panel_814f4c658e": {
+    "message": "Relecture des sessions MCP"
+  },
+  "panel_d93120e9c3": {
+    "message": "Historique local et parfaitement fidèle des actions des agents MCP"
+  },
+  "panel_e3d0d26ac8": {
+    "message": "Enregistrer les sessions MCP pour les rejouer"
+  },
+  "panel_8c338dcb22": {
+    "message": "Conservation des relectures MCP (jours)"
+  },
+  "panel_a3a33e657a": {
+    "message": "Optimisations des performances"
+  },
+  "panel_318ba4fefb": {
+    "message": "Activez des fonctionnalités intelligentes pour améliorer la vitesse et la précision"
+  },
+  "panel_718ec50194": {
+    "message": "Envoi différentiel"
+  },
+  "panel_4df3ccd4f7": {
+    "message": "N'envoyer que les modifications du DOM après la première analyse (réduction du contexte de 70 à 90 %)"
+  },
+  "panel_386c10cfbb": {
+    "message": "Priorité à la zone visible"
+  },
+  "panel_55b7c33a00": {
+    "message": "Se concentrer sur les éléments visibles pour des résultats plus rapides et plus pertinents"
+  },
+  "panel_6a63ec792f": {
+    "message": "Retour visuel"
+  },
+  "panel_d9db4fd5a6": {
+    "message": "Contrôlez les indicateurs visuels pendant l'automatisation"
+  },
+  "panel_882726c86c": {
+    "message": "Surbrillance animée des actions"
+  },
+  "panel_525c3926bb": {
+    "message": "Afficher un halo pulsant autour des éléments pendant l'exécution des actions"
+  },
+  "panel_b8c545e36f": {
+    "message": "Progression des étapes dans le panneau latéral"
+  },
+  "panel_cd7487b136": {
+    "message": "Afficher les étapes des actions dans le panneau latéral pendant l'automatisation"
+  },
+  "panel_915c0ef81c": {
+    "message": "Confidentialité et développeur"
+  },
+  "panel_02d7d5cfae": {
+    "message": "Saisie vocale"
+  },
+  "panel_936f490e8e": {
+    "message": "Contrôlez la saisie par micro dans le panneau latéral FSB"
+  },
+  "panel_92f7b96921": {
+    "message": "Activer la saisie vocale par micro"
+  },
+  "panel_e007c1f5fd": {
+    "message": "Vérification de l'autorisation du micro…"
+  },
+  "panel_7df7702416": {
+    "message": "Chrome gère l'autorisation du micro pour l'ensemble de l'extension."
+  },
+  "panel_5e09a0b0eb": {
+    "message": "Activer le micro"
+  },
+  "panel_2c0acdeddf": {
+    "message": "Ouvrir les paramètres de Chrome"
+  },
+  "panel_d7de9cfa12": {
+    "message": "Options pour les développeurs"
+  },
+  "panel_fef2fc10ae": {
+    "message": "Outils de débogage et de dépannage"
+  },
+  "panel_5f75368293": {
+    "message": "Mode débogage"
+  },
+  "panel_64b2d259ae": {
+    "message": "Activer la journalisation détaillée dans la console pour résoudre les problèmes d'automatisation"
+  },
+  "panel_38d35a351e": {
+    "message": "Confidentialité et télémétrie"
+  },
+  "panel_21bf1bebea": {
+    "message": "Données d'utilisation anonymes"
+  },
+  "panel_451d787c00": {
+    "message": "Envoyer des données d'utilisation anonymes"
+  },
+  "panel_57f9a109d4": {
+    "message": "Jetons utilisés, nom du client MCP, nombre d'agents actifs. Aucune URL, aucun prompt, aucun DOM."
+  },
+  "panel_9ec9376910": {
+    "message": "Lire la politique complète →"
+  },
+  "panel_c9b3c38247": {
+    "message": "Total"
+  },
+  "panel_a69c4dece1": {
+    "message": "Stockage"
+  },
+  "panel_ae65d09655": {
+    "message": "Capacité"
+  },
+  "panel_a039dfb962": {
+    "message": "Jetons"
+  },
+  "panel_4bc74b2135": {
+    "message": "Tâche"
+  },
+  "panel_2f36130ebc": {
+    "message": "Consolider"
+  },
+  "panel_ddceb7adfd": {
+    "message": "Tout effacer"
+  },
+  "panel_f00611c47f": {
+    "message": "Valeur recommandée automatiquement pour votre système. Plage : 1 à 64. Plus bas = consommation de ressources prévisible ; plus haut = davantage d'agents en parallèle. Réduire cette valeur pendant que des agents actifs s'exécutent ne les évince pas ; les nouvelles demandes au-delà du nouveau plafond sont refusées (principe des droits acquis)."
+  },
+  "panel_bfd6b0808c": {
+    "message": "8 par défaut. Plage : 1 à 64. Plus bas = consommation de ressources prévisible ; plus haut = davantage de surveillances en parallèle. Réduire cette valeur pendant que des déclencheurs sont actifs n'arrête pas les surveillances existantes ; les nouveaux déclencheurs au-delà du nouveau plafond sont refusés."
+  },
+  "panel_552aa7152b": {
+    "message": "Renvoie un différentiel compact décrivant ce que chaque action a modifié, pour que l'IA n'ait pas à relire la page. Activé par défaut."
+  },
+  "panel_15d535c04f": {
+    "message": "Onglets en arrière-plan"
+  },
+  "panel_0affbc6d3d": {
+    "message": "Onglets des agents que vous ne regardez pas"
+  },
+  "panel_1f63fab2a0": {
+    "message": "Laisser les agents travailler dans les onglets en arrière-plan (recommandé)"
+  },
+  "panel_003cd9bd6c": {
+    "message": "Chrome cesse d'afficher un onglet que vous ne regardez pas : sa page peut alors omettre du contenu et manquer des clics et des frappes au clavier. Avec cette option activée, FSB demande à Chrome de continuer à afficher les onglets dans lesquels un agent travaille, sans les mettre au premier plan. Un onglet se remet en veille quelques minutes après la dernière action de l'agent. Activé par défaut."
+  },
+  "panel_bb0522a484": {
+    "message": "30 par défaut. Plage : 1 à 365 jours. Ce paramètre supprime automatiquement les sessions de relecture MCP expirées uniquement ; il ne purge jamais l'historique du Pilote automatique."
+  },
+  "panel_77f6039567": {
+    "message": "Afficher le micro dans le panneau latéral et autoriser la reconnaissance vocale du navigateur ou OpenAI Whisper. Désactivé par défaut."
+  },
+  "panel_509f0b9d50": {
+    "message": "Désactiver la saisie vocale empêche FSB d'utiliser votre micro, mais ne révoque pas l'autorisation enregistrée dans Chrome."
+  },
+  "panel_9f83a0b7bf": {
+    "message": "Mémoire à long terme acquise lors des sessions d'automatisation passées"
+  },
+  "panel_76a6bcf157": {
+    "message": "Analyse automatique"
+  },
+  "panel_50d0c5511b": {
+    "message": "Épisodique"
+  },
+  "panel_9c11c99c77": {
+    "message": "Sémantique"
+  },
+  "panel_2e3e91ffbd": {
+    "message": "Procédurale"
+  },
+  "panel_ee6cfab445": {
+    "message": "Coût (30 j)"
+  },
+  "panel_bc01325482": {
+    "message": "Tous les types"
+  },
+  "panel_96452046b5": {
+    "message": "Aucune entrée de mémoire enregistrée pour l'instant. Les entrées de mémoire sont extraites automatiquement des sessions d'automatisation terminées."
+  },
+  "panel_bb501d7877": {
+    "message": "Communauté"
+  },
+  "panel_73cde2ba51": {
+    "message": "E-commerce et achats"
+  },
+  "panel_8dfdbc2ef4": {
+    "message": "Réseaux sociaux"
+  },
+  "panel_6c335e2a76": {
+    "message": "Finance et bourse"
+  },
+  "panel_822c302ddc": {
+    "message": "Voyages et réservations"
+  },
+  "panel_7b1b7b315b": {
+    "message": "Plateformes d'e-mail"
+  },
+  "panel_cbb811ada2": {
+    "message": "Plateformes de développement"
+  },
+  "panel_c47f423a0a": {
+    "message": "Carrière et recherche d'emploi"
+  },
+  "panel_08cf7301b0": {
+    "message": "Plateformes de jeux vidéo"
+  },
+  "panel_2d995d5860": {
+    "message": "Outils de productivité"
+  },
+  "panel_95bfe584eb": {
+    "message": "Design et tableau blanc"
+  },
+  "panel_d9dae78103": {
+    "message": "Jeux"
+  },
+  "panel_d357175cfe": {
+    "message": "Médias"
+  },
+  "panel_6eb00b4b26": {
+    "message": "Musique"
+  },
+  "panel_69752f2313": {
+    "message": "Actualités"
+  },
+  "panel_71bf90935f": {
+    "message": "Références"
+  },
+  "panel_9b1f5daf0a": {
+    "message": "Sport"
+  },
+  "panel_0a035c2b85": {
+    "message": "Utilitaires"
+  },
+  "panel_4b7ef9d8cd": {
+    "message": "Surveillez l'activité de l'automatisation et résolvez les problèmes"
+  },
+  "panel_65e5078378": {
+    "message": "Effacer les journaux"
+  },
+  "panel_5ddbf16ab1": {
+    "message": "Exporter les journaux"
+  },
+  "panel_03f1acb9e6": {
+    "message": "Tous les journaux"
+  },
+  "panel_ee585cc4bd": {
+    "message": "Erreurs uniquement"
+  },
+  "panel_0b3ff2c6ee": {
+    "message": "Avertissements et erreurs"
+  },
+  "panel_2d9e112fc2": {
+    "message": "Infos et niveaux supérieurs"
+  },
+  "panel_122df75095": {
+    "message": "Panneau de contrôle FSB chargé"
+  },
+  "panel_edeead3f19": {
+    "message": "Historique des sessions"
+  },
+  "panel_7a28e26099": {
+    "message": "Effacer toutes les sessions"
+  },
+  "panel_600cf8138b": {
+    "message": "Aucune session enregistrée pour l'instant. Lancez une tâche d'automatisation pour voir les journaux de session ici."
+  },
+  "panel_e38737d4e5": {
+    "message": "Outils de débogage des statistiques"
+  },
+  "panel_c0b1dd0e52": {
+    "message": "Testez et vérifiez la collecte des données statistiques"
+  },
+  "panel_bc93dddbb3": {
+    "message": "Tester le suivi des jetons"
+  },
+  "panel_4267998cbe": {
+    "message": "Afficher les données stockées"
+  },
+  "panel_056a9215e5": {
+    "message": "Effacer les données statistiques"
+  },
+  "panel_2ed2274015": {
+    "message": "Exporter les données"
+  },
+  "panel_a239457076": {
+    "message": "Sortie de débogage :"
+  },
+  "panel_38b6a17864": {
+    "message": "Consentement et audit"
+  },
+  "panel_94ef5e0fd6": {
+    "message": "Le réglage par défaut ci-dessous s'applique à tous les sites que vous n'avez pas configurés ; la liste par origine vous permet d'exclure des sites un par un."
+  },
+  "panel_6e133ee86d": {
+    "message": "Par défaut pour les nouveaux sites"
+  },
+  "panel_9693a6dbf3": {
+    "message": "Les services financiers et gouvernementaux sont toujours bloqués, quel que soit ce paramètre. Réglé sur \"Automatique\" à l'installation ; choisissez \"Désactivé\" pour rétablir le consentement préalable strict."
+  },
+  "panel_01914d2038": {
+    "message": "Consentement par origine"
+  },
+  "panel_96db3ff001": {
+    "message": "Chaque site suit le réglage par défaut ci-dessus, sauf si vous le modifiez ici. Réglez un site sur \"Désactivé\" pour empêcher FSB d'y agir."
+  },
+  "panel_48cfb671aa": {
+    "message": "Aucun site pour l'instant. Chaque site sur lequel FSB agit apparaît ici pour que vous puissiez l'exclure en le réglant sur \"Désactivé\". Les nouveaux sites suivent le réglage par défaut ci-dessus."
+  },
+  "panel_2c64c030d4": {
+    "message": "Sensible"
+  },
+  "panel_18f2a0947f": {
+    "message": "Bloqué"
+  },
+  "panel_5f351832fd": {
+    "message": "Autoriser les appels de modification (écriture)"
+  },
+  "panel_45a8c38cdf": {
+    "message": "Métadonnées de compatibilité pour POST/PUT/PATCH/DELETE. En mode \"Automatique\", FSB peut effectuer des lectures et des écritures sur les origines non bloquées."
+  },
+  "panel_87b1794408": {
+    "message": "Demandes en attente"
+  },
+  "panel_0334c4fb39": {
+    "message": "0 en attente"
+  },
+  "panel_10fd874b68": {
+    "message": "écriture"
+  },
+  "panel_47751f88ed": {
+    "message": "Journal d'audit"
+  },
+  "panel_818cb91030": {
+    "message": "Exporter le journal"
+  },
+  "panel_533e26bdcc": {
+    "message": "Effacer le journal"
+  },
+  "panel_33b93476cf": {
+    "message": "Heure"
+  },
+  "panel_d3e1c5f8a6": {
+    "message": "Origine"
+  },
+  "panel_5faf58a69d": {
+    "message": "Capacité"
+  },
+  "panel_52a0f9b65b": {
+    "message": "Méthode"
+  },
+  "panel_bce87826df": {
+    "message": "Effet de bord"
+  },
+  "panel_d37e0cd00f": {
+    "message": "Consentement"
+  },
+  "panel_4e80abb5b1": {
+    "message": "Résultat"
+  },
+  "panel_5934628d0f": {
+    "message": "Informations juridiques et politique de service"
+  },
+  "panel_fea0aab06e": {
+    "message": "Lire la posture juridique →"
+  },
+  "panel_4fc14539b2": {
+    "message": "Afficher les services bloqués →"
+  },
+  "panel_efc0b9cac2": {
+    "message": "Politique de confidentialité →"
+  },
+  "panel_bfe73827c5": {
+    "message": "Activer la connexion automatique"
+  },
+  "panel_bbf6a83734": {
+    "message": "Coffre-fort d'identifiants"
+  },
+  "panel_07dd5f0064": {
+    "message": "Vérification de l'état du coffre-fort..."
+  },
+  "panel_50b231118c": {
+    "message": "Verrouiller le coffre-fort"
+  },
+  "panel_ac22d297f8": {
+    "message": "Choisissez la longueur du code PIN"
+  },
+  "panel_3e785bbc44": {
+    "message": "4 chiffres"
+  },
+  "panel_7856e511a2": {
+    "message": "6 chiffres"
+  },
+  "panel_f246c76813": {
+    "message": "Saisissez le code PIN"
+  },
+  "panel_4fa10c7baa": {
+    "message": "Confirmez le code PIN"
+  },
+  "panel_73134c8143": {
+    "message": "Configurer le coffre-fort"
+  },
+  "panel_872ac152d2": {
+    "message": "Saisissez votre code PIN pour déverrouiller"
+  },
+  "panel_b41986e3f5": {
+    "message": "Déverrouiller le coffre-fort"
+  },
+  "panel_c1dc92c680": {
+    "message": "Ajouter"
+  },
+  "panel_35d74dfd8d": {
+    "message": "Ajouter un identifiant"
+  },
+  "panel_85a85dc9a2": {
+    "message": "Site web / Domaine"
+  },
+  "panel_657144f3f7": {
+    "message": "Nom d'utilisateur / E-mail"
+  },
+  "panel_e7cf3ef4f1": {
+    "message": "Mot de passe"
+  },
+  "panel_6239b93e96": {
+    "message": "Remarques (facultatif)"
+  },
+  "panel_9caa27b9d0": {
+    "message": "Autoriser cet identifiant sur les sous-domaines"
+  },
+  "panel_8816182605": {
+    "message": "Exemple : un identifiant enregistré pour"
+  },
+  "panel_eb1c90412b": {
+    "message": "peut aussi être utilisé sur"
+  },
+  "panel_195ab9772f": {
+    "message": "Activer les moyens de paiement enregistrés"
+  },
+  "panel_b45d64e4a3": {
+    "message": "Moyens de paiement enregistrés"
+  },
+  "panel_a92743920d": {
+    "message": "Vérification de l'état des moyens de paiement..."
+  },
+  "panel_bbc3d7eb41": {
+    "message": "Verrouiller les moyens de paiement"
+  },
+  "panel_24e06db48e": {
+    "message": "Ouvrir les mots de passe"
+  },
+  "panel_186f818f5f": {
+    "message": "Déverrouiller les moyens de paiement enregistrés"
+  },
+  "panel_82f87079c6": {
+    "message": "Ajouter une carte"
+  },
+  "panel_b610b1ecca": {
+    "message": "Ajouter un moyen de paiement"
+  },
+  "panel_7cbcb92acd": {
+    "message": "Surnom (facultatif)"
+  },
+  "panel_85dfa9ba97": {
+    "message": "Affiché dans le sélecteur de cartes et dans la liste des cartes enregistrées."
+  },
+  "panel_d6bc26851d": {
+    "message": "Nom du titulaire"
+  },
+  "panel_4566e068a2": {
+    "message": "Numéro de carte"
+  },
+  "panel_b764cdc0ea": {
+    "message": "Inconnue"
+  },
+  "panel_25ec19a82f": {
+    "message": "La marque de la carte est détectée automatiquement pendant la saisie."
+  },
+  "panel_43533009b2": {
+    "message": "Mois d'expiration"
+  },
+  "panel_310ca503ef": {
+    "message": "Mois"
+  },
+  "panel_ca7aaef8c5": {
+    "message": "Année d'expiration"
+  },
+  "panel_8a944d3d0e": {
+    "message": "Nom de facturation"
+  },
+  "panel_1b77352e0b": {
+    "message": "Adresse de facturation, ligne 1"
+  },
+  "panel_ff2bc02380": {
+    "message": "Adresse de facturation, ligne 2 (facultatif)"
+  },
+  "panel_fc33f73246": {
+    "message": "Ville"
+  },
+  "panel_9630a4b030": {
+    "message": "État / Région"
+  },
+  "panel_8198b202a8": {
+    "message": "Code postal"
+  },
+  "panel_701d021d08": {
+    "message": "Pays"
+  },
+  "panel_d00eca1bae": {
+    "message": "Premiers pas"
+  },
+  "panel_c772928cb0": {
+    "message": "Découvrez les bases de l'automatisation du navigateur avec FSB"
+  },
+  "panel_584aa47f13": {
+    "message": "Visiter le site web"
+  },
+  "panel_b50c780ec8": {
+    "message": "Configuration guidée"
+  },
+  "panel_01c470e51f": {
+    "message": "Relancer la configuration"
+  },
+  "panel_c205924de0": {
+    "message": "Documentation"
+  },
+  "panel_ed16cec106": {
+    "message": "Voir le dépôt"
+  },
+  "panel_4c4a152a2b": {
+    "message": "Assistance et FAQ"
+  },
+  "panel_7302582a6f": {
+    "message": "Ouvrir l'assistance"
+  },
+  "panel_d4a48a753a": {
+    "message": "Configuration MCP"
+  },
+  "panel_2df575344e": {
+    "message": "Voir le guide MCP"
+  },
+  "panel_506ff39462": {
+    "message": "Politique de confidentialité"
+  },
+  "panel_377733b622": {
+    "message": "Voir la politique de confidentialité"
+  },
+  "panel_666067dd37": {
+    "message": "Tickets"
+  },
+  "panel_cf82dd02e8": {
+    "message": "Voir les tickets"
+  },
+  "panel_bc47da663d": {
+    "message": "Code source"
+  },
+  "panel_6209d4d395": {
+    "message": "Voir sur GitHub"
+  },
+  "panel_bd4702c187": {
+    "message": "Notes de version"
+  },
+  "panel_1705ccc5a5": {
+    "message": "Voir les versions"
+  },
+  "panel_c011d6097b": {
+    "message": "Licence"
+  },
+  "panel_b392d33f2e": {
+    "message": "Voir la licence"
+  },
+  "panel_a4b17bc7db": {
+    "message": "Vous avez des modifications non enregistrées"
+  },
+  "panel_8e0f9288e2": {
+    "message": "La façon dont FSB traite un site que vous n'avez pas configuré. En mode \"Automatique\", FSB peut appeler l'API authentifiée de n'importe quel site non bloqué (lecture et écriture). En mode \"Désactivé\", vous devez d'abord activer chaque site. En mode \"Demander\", une demande est mise en file d'attente pour que vous l'approuviez."
+  },
+  "panel_811f8544eb": {
+    "message": "Demandes en attente de votre décision. Si vous en accordez une, l'appelant peut réessayer ; FSB n'agit jamais sans votre approbation."
+  },
+  "panel_b04eb08367": {
+    "message": "Aucune demande en attente. Lorsqu'un outil nécessite un consentement, il apparaît ici. Vous pouvez aussi accorder l'accès à l'avance depuis la liste ci-dessus."
+  },
+  "panel_1fdd802663": {
+    "message": "Un journal expurgé et en ajout seul des appels de capacités. Aucun argument, jeton d'authentification, cookie ni corps de réponse n'est jamais stocké."
+  },
+  "panel_787513f4fd": {
+    "message": "Aucune entrée d'audit pour l'instant. Les appels de capacités sont enregistrés ici dès que vous autorisez une origine. Les entrées sont expurgées et stockées uniquement en local."
+  },
+  "panel_323d6ff1f1": {
+    "message": "La posture de FSB en matière d'automatisation, la conservation des données d'audit et le modèle de consentement sont décrits dans LEGAL.md. Certaines origines sont exclues de l'automatisation par la liste de blocage du service."
+  },
+  "panel_e31b2a3d3f": {
+    "message": "Gérez les identifiants enregistrés et le coffre-fort d'identifiants partagé pour la connexion assistée"
+  },
+  "panel_93f508370d": {
+    "message": "Si cette option est activée, FSB détecte les pages de connexion et propose de vous connecter automatiquement avec les identifiants enregistrés"
+  },
+  "panel_10f7c25d31": {
+    "message": "Choisissez un code PIN pour protéger les identifiants enregistrés. Les anciens identifiants existants seront migrés automatiquement."
+  },
+  "panel_50c3db852a": {
+    "message": "Déverrouillez pour afficher, modifier, remplir automatiquement ou enregistrer des mots de passe."
+  },
+  "panel_b6680d54b2": {
+    "message": "Coffre-fort déverrouillé pour cette session de navigation. Les identifiants enregistrés sont disponibles ci-dessous."
+  },
+  "panel_8d5ab0fe44": {
+    "message": "La connexion automatique est actuellement désactivée. Vous pouvez toujours gérer les identifiants enregistrés ici, mais FSB ne les utilisera ni ne les enregistrera automatiquement tant que vous ne l'aurez pas activée."
+  },
+  "panel_c533cc0b87": {
+    "message": "Aucun identifiant enregistré pour l'instant. Les identifiants sont enregistrés automatiquement lorsque vous vous connectez pendant une automatisation, mais vous pouvez aussi les ajouter manuellement."
+  },
+  "panel_0153e2da59": {
+    "message": "Saisissez le domaine du site web (par ex. github.com, mail.google.com)"
+  },
+  "panel_83c6ad5aef": {
+    "message": "Gérez les cartes enregistrées pour le paiement assisté. Les moyens de paiement partagent le coffre-fort d'identifiants configuré dans la section \"Mots de passe\"."
+  },
+  "panel_ff7378d58d": {
+    "message": "Si cette option est activée, FSB peut proposer de remplir une carte enregistrée sur les pages de paiement. Il ne valide jamais le paiement final automatiquement."
+  },
+  "panel_7d1624ea92": {
+    "message": "Déverrouillez le coffre-fort d'identifiants avant de gérer les moyens de paiement enregistrés."
+  },
+  "panel_ad5f8e8263": {
+    "message": "Saisissez le code PIN de votre coffre-fort pour déverrouiller les moyens de paiement"
+  },
+  "panel_2035e1f48d": {
+    "message": "Les cartes enregistrées utilisent le même coffre-fort chiffré, mais nécessitent un déverrouillage distinct avant tout remplissage lors d'un paiement dans cette session de navigation."
+  },
+  "panel_0ec4dc2534": {
+    "message": "Les moyens de paiement enregistrés sont déverrouillés pour cette session de navigation. FSB peut proposer de remplir une carte enregistrée sur les pages de paiement détectées, mais il ne validera jamais le paiement final automatiquement."
+  },
+  "panel_5d38d8a7cf": {
+    "message": "La fonctionnalité \"Moyens de paiement enregistrés\" est actuellement désactivée. Vous pouvez toujours gérer les cartes stockées ici, mais FSB ne les proposera pas lors du paiement tant que vous n'aurez pas activé la fonctionnalité."
+  },
+  "panel_2fd67f06e0": {
+    "message": "Aucun moyen de paiement enregistré pour l'instant. Ajoutez une carte ici pour que FSB puisse la proposer sur les pages de paiement une fois l'accès aux paiements déverrouillé."
+  },
+  "panel_928895f662": {
+    "message": "Le CVV et les données du profil de facturation sont stockés chiffrés dans votre coffre-fort local. Vérifiez la sécurité de cet appareil avant d'utiliser cette fonctionnalité."
+  },
+  "panel_39d561254a": {
+    "message": "Enregistrer la carte"
+  },
+  "panel_e4d896bcce": {
+    "message": "Obtenez de l'aide et découvrez les fonctionnalités de FSB"
+  },
+  "panel_32623395c6": {
+    "message": "Relancez la configuration initiale guidée pour changer de fournisseur ou de configuration MCP"
+  },
+  "panel_db4cec18bf": {
+    "message": "Documentation complète et guides de configuration de FSB"
+  },
+  "panel_63dfe63d28": {
+    "message": "Consultez la FAQ et résolvez les problèmes de connexion courants"
+  },
+  "panel_d2286811e6": {
+    "message": "Connectez des clients MCP comme Claude Code et Cursor, puis vérifiez avec la commande doctor"
+  },
+  "panel_71b36c0b35": {
+    "message": "Découvrez comment FSB gère les données et le stockage"
+  },
+  "panel_476481e410": {
+    "message": "Signalez des bugs, demandez des fonctionnalités et suivez l'avancement du développement"
+  },
+  "panel_89b47ad370": {
+    "message": "Consultez le code source et contribuez au développement de FSB"
+  },
+  "panel_f775bb5cbf": {
+    "message": "Découvrez les nouveautés et les modifications de chaque version de FSB"
+  },
+  "panel_8abc0aef4e": {
+    "message": "FSB est open source sous licence MIT"
+  },
+  "panel_e235f8135c": {
+    "message": "Rejoignez les autres utilisateurs de FSB et suivez les nouveautés"
+  },
+  "panel_53e5555e9a": {
+    "message": "Stocke les données de relecture en local tout en masquant les champs contenant des secrets et les saisies sensibles. Le texte saisi ordinaire et les résultats des actions restent disponibles pour la relecture. Les clients MCP peuvent enregistrer en local une entrée de mémoire de tâche en fournissant un résumé d'achèvement, d'achèvement partiel ou d'échec ne contenant aucun secret ; aucun appel distinct à un fournisseur d'IA n'est effectué. La désactivation de cette option arrête les futurs enregistrements MCP et sauvegarde tout enregistrement en cours. L'historique de relecture MCP existant conserve au maximum les 50 sessions les plus récentes, et aucune session n'est conservée au-delà de la durée de conservation configurée. L'historique du Pilote automatique n'est pas concerné."
+  },
+  "panel_65b7096b6d": {
+    "message": "Automatisation interdite pour cette origine. "
+  },
+  "panel_d50f8b527c": {
+    "message": "Origine sensible. Les appels de capacités peuvent s'exécuter en mode \"Automatique\" ; la découverte par capture réseau nécessite toujours une confirmation."
+  },
+  "panel_47d2a515ef": {
+    "message": "Chargement..."
+  },
+  "panel_90e89ecfe7": {
+    "message": "Charger les 500 événements suivants"
+  },
+  "panel_935f2565d7": {
+    "message": "Réessayer de charger les événements"
+  },
+  "panel_4eee87e82f": {
+    "message": "Impossible de joindre le service du coffre-fort"
+  },
+  "panel_08bf951eda": {
+    "message": "Aucun coffre-fort configuré. Créez-en un pour protéger les identifiants enregistrés."
+  },
+  "panel_949bcb5f38": {
+    "message": "Le coffre-fort est verrouillé."
+  },
+  "panel_30cef3bfb8": {
+    "message": "Coffre-fort déverrouillé pour cette session."
+  },
+  "panel_05dc3c4c0a": {
+    "message": "Erreur lors de la vérification de l'état du coffre-fort."
+  },
+  "panel_890a216b7c": {
+    "message": "Déverrouillage..."
+  },
+  "panel_def70944c9": {
+    "message": "Création..."
+  },
+  "panel_93ad91e855": {
+    "message": "Déverrouillez d'abord le coffre-fort d'identifiants."
+  },
+  "panel_8221f05f8b": {
+    "message": "Les moyens de paiement sont verrouillés."
+  },
+  "panel_0b4ba676b0": {
+    "message": "Moyens de paiement déverrouillés pour cette session."
+  },
+  "panel_b82d31b688": {
+    "message": "Erreur lors de la vérification de l'état des paiements."
+  },
+  "panel_b197ab1d9b": {
+    "message": "Configurez d'abord un code PIN de coffre-fort dans la section \"Mots de passe\"."
+  },
+  "panel_160419ae70": {
+    "message": "Les moyens de paiement sont déverrouillés."
+  },
+  "panel_6c02a28421": {
+    "message": "Test en cours..."
+  },
+  "panel_22965568d2": {
+    "message": "Connecté"
+  },
+  "panel_031a8f0f65": {
+    "message": "Échec"
+  },
+  "panel_d03fd96d28": {
+    "message": "Choisissez un modèle chargé..."
+  },
+  "panel_e189657f5a": {
+    "message": "Aucun modèle ne correspond"
+  },
+  "entry_step": {
+    "message": "Étape $CURRENT$ sur $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_label_welcome": {
+    "message": "Bienvenue"
+  },
+  "entry_label_path": {
+    "message": "Parcours"
+  },
+  "entry_label_mcp": {
+    "message": "MCP"
+  },
+  "entry_label_provider": {
+    "message": "Fournisseur"
+  },
+  "entry_label_apikey": {
+    "message": "Clé API"
+  },
+  "entry_label_setup": {
+    "message": "Configuration"
+  },
+  "entry_label_pin": {
+    "message": "Épingler"
+  },
+  "entry_label_done": {
+    "message": "Terminé"
+  },
+  "entry_future_lead": {
+    "message": "L'avenir de la"
+  },
+  "entry_future_word": {
+    "message": "navigation"
+  },
+  "entry_future_tail": {
+    "message": "autonome."
+  },
+  "entry_welcome_sub": {
+    "message": "Vous avez fait le bon choix. Vos agents s'apprêtent à découvrir le meilleur moteur de navigation autonome de leur existence. Une précision pure basée sur le DOM, sans vision, sans approximation. Ils ne reviendront jamais aux clics à l'aveugle."
+  },
+  "entry_feat_api": {
+    "message": "API directe"
+  },
+  "entry_feat_api_sub": {
+    "message": "Dialogue avec les applications, au-delà des clics"
+  },
+  "entry_feat_guides": {
+    "message": "Plus de 130 guides"
+  },
+  "entry_feat_guides_sub": {
+    "message": "Répartis en 17 catégories"
+  },
+  "entry_feat_tools": {
+    "message": "71 outils MCP"
+  },
+  "entry_feat_tools_sub": {
+    "message": "Depuis votre agent"
+  },
+  "entry_get_started": {
+    "message": "Commencer"
+  },
+  "entry_skip_setup": {
+    "message": "Passer la configuration pour l'instant"
+  },
+  "entry_pick_path": {
+    "message": "Choisissez votre parcours"
+  },
+  "entry_how_run": {
+    "message": "Comment voulez-vous utiliser FSB ?"
+  },
+  "entry_two_ways": {
+    "message": "Deux façons de démarrer. Configurez-en une maintenant et ajoutez l'autre à tout moment dans les Paramètres."
+  },
+  "entry_agent": {
+    "message": "Agent"
+  },
+  "entry_recommended": {
+    "message": "Recommandé"
+  },
+  "entry_agent_desc": {
+    "message": "Connectez Claude Code, Codex, Cursor ou un autre client MCP au profil de navigateur que vous utilisez déjà."
+  },
+  "entry_in_browser": {
+    "message": "Dans ce navigateur"
+  },
+  "entry_byok": {
+    "message": "BYOK"
+  },
+  "entry_byok_desc": {
+    "message": "Discutez avec FSB dans le panneau latéral. Utilisez votre propre clé xAI, Anthropic ou Google, ou exécutez un modèle local sans aucune clé."
+  },
+  "entry_most_people": {
+    "message": "La plupart des gens commencent par le MCP, la façon la plus rapide et la moins chère d'utiliser FSB."
+  },
+  "entry_skip_mcp": {
+    "message": "Passer au MCP"
+  },
+  "entry_mcp_eyebrow": {
+    "message": "Parcours recommandé / MCP"
+  },
+  "entry_install_h": {
+    "message": "Installez le serveur MCP de FSB"
+  },
+  "entry_one_command": {
+    "message": "Une seule commande. Choisissez votre agent. FSB s'enregistre automatiquement. Aucune clé API nécessaire."
+  },
+  "entry_one_command_short": {
+    "message": "Une seule commande. Choisissez votre agent."
+  },
+  "entry_copy_command": {
+    "message": "Copier la commande"
+  },
+  "entry_copy_install": {
+    "message": "Copier la commande d'installation"
+  },
+  "entry_mcp_1a": {
+    "message": "Exécutez la commande dans votre terminal."
+  },
+  "entry_mcp_1b": {
+    "message": "Survolez le bouton Copier"
+  },
+  "entry_mcp_1c": {
+    "message": "pour choisir un client précis."
+  },
+  "entry_mcp_2a": {
+    "message": "FSB s'inscrit lui-même dans la configuration MCP de votre agent."
+  },
+  "entry_mcp_2b": {
+    "message": "71 outils"
+  },
+  "entry_mcp_2c": {
+    "message": ", aucune modification manuelle du JSON."
+  },
+  "entry_mcp_3": {
+    "message": "Demandez à votre agent de naviguer. Il pilote le moteur DOM de FSB pour vous."
+  },
+  "entry_agents_card_name": {
+    "message": "Vous utilisez un agent toujours actif ?"
+  },
+  "entry_agents_card_desc": {
+    "message": "Grok Bot, Muse, Dots, OpenClaw et Hermes pilotent aussi FSB via MCP. Découvrez comment sur la page Agents."
+  },
+  "entry_clawhub_lead": {
+    "message": "Vous utilisez OpenClaw ou Hermes ? Le moyen le plus rapide est le"
+  },
+  "entry_clawhub_link": {
+    "message": "Skill FSB sur ClawHub"
+  },
+  "entry_prefer_key": {
+    "message": "Vous préférez utiliser votre propre clé ?"
+  },
+  "entry_byok_eyebrow": {
+    "message": "Dans le navigateur / BYOK"
+  },
+  "entry_choose_provider": {
+    "message": "Choisissez votre fournisseur d'IA"
+  },
+  "entry_dont_need": {
+    "message": "Vous utilisez un agent MCP ?"
+  },
+  "entry_best_way": {
+    "message": "Les outils de navigateur directs utilisent le modèle de votre client MCP."
+  },
+  "entry_setup_mcp": {
+    "message": "Connecter votre agent"
+  },
+  "entry_once_key": {
+    "message": "Une fois votre clé définie, FSB liste automatiquement tous les modèles de texte disponibles."
+  },
+  "entry_key_heading": {
+    "message": "Ajoutez votre clé $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_optional": {
+    "message": "Cette étape est facultative."
+  },
+  "entry_shines": {
+    "message": "Votre client MCP fournit le modèle pour les appels directs au navigateur."
+  },
+  "entry_skip_use_mcp": {
+    "message": "Passer et utiliser le MCP"
+  },
+  "entry_checking": {
+    "message": "Vérification..."
+  },
+  "entry_continue": {
+    "message": "Continuer"
+  },
+  "entry_almost": {
+    "message": "Vous y êtes presque"
+  },
+  "entry_pin_h": {
+    "message": "Épinglez FSB pour l'avoir à portée de clic"
+  },
+  "entry_pin_sub": {
+    "message": "C'est la seule étape. Les autorisations de FSB s'activent automatiquement dès que Chrome l'installe. Vous n'avez rien à activer."
+  },
+  "entry_other_ext": {
+    "message": "Autre extension"
+  },
+  "entry_pinned": {
+    "message": "FSB épinglé"
+  },
+  "entry_ive_pinned": {
+    "message": "J'ai épinglé FSB"
+  },
+  "entry_skip_step": {
+    "message": "Passer cette étape"
+  },
+  "entry_all_set": {
+    "message": "Tout est prêt."
+  },
+  "entry_ready_sub": {
+    "message": "FSB est prêt. Voici votre configuration. Vous pourrez tout modifier plus tard dans les Paramètres."
+  },
+  "entry_running": {
+    "message": "FSB est en cours d'exécution"
+  },
+  "entry_open": {
+    "message": "Ouvrir FSB"
+  },
+  "entry_more": {
+    "message": "Il y a toujours beaucoup plus à découvrir sur FSB. Rendez-vous dans le"
+  },
+  "entry_control_panel": {
+    "message": "Panneau de contrôle"
+  },
+  "entry_docs": {
+    "message": "Documentation"
+  },
+  "entry_back": {
+    "message": "Retour"
+  },
+  "entry_sum_setup": {
+    "message": "Configuration"
+  },
+  "entry_sum_mcp": {
+    "message": "Serveur MCP"
+  },
+  "entry_sum_command": {
+    "message": "Commande"
+  },
+  "entry_sum_tools": {
+    "message": "Outils"
+  },
+  "entry_sum_68": {
+    "message": "71 disponibles"
+  },
+  "entry_sum_access": {
+    "message": "Accès"
+  },
+  "entry_sum_granted": {
+    "message": "Accordé à l'installation"
+  },
+  "entry_sum_version": {
+    "message": "Version"
+  },
+  "entry_sum_byok": {
+    "message": "BYOK dans le navigateur"
+  },
+  "entry_sum_provider": {
+    "message": "Fournisseur"
+  },
+  "entry_sum_apikey": {
+    "message": "Clé API"
+  },
+  "entry_sum_none": {
+    "message": "Non configuré"
+  },
+  "entry_sum_tip": {
+    "message": "Conseil"
+  },
+  "entry_sum_finish": {
+    "message": "Terminez la configuration dans les Paramètres"
+  },
+  "entry_free_tier": {
+    "message": "Offre gratuite"
+  },
+  "entry_local_nokey": {
+    "message": "Local / Sans clé"
+  },
+  "entry_all_clients": {
+    "message": "Tous les clients"
+  },
+  "entry_discovering": {
+    "message": "Recherche des modèles de chat chargés..."
+  },
+  "entry_waiting_url": {
+    "message": "En attente de stabilisation de l'URL du serveur..."
+  },
+  "entry_choose_model": {
+    "message": "Choisissez un modèle chargé..."
+  },
+  "entry_paste_key": {
+    "message": "Collez votre clé API $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_toggle_key": {
+    "message": "Afficher ou masquer la clé"
+  },
+  "entry_key_valid": {
+    "message": "La clé se terminant par $LAST$ est valide",
+    "placeholders": {
+      "last": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_required": {
+    "message": "La clé API $NAME$ est obligatoire",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_discovering_models": {
+    "message": "Recherche des modèles..."
+  },
+  "entry_no_models": {
+    "message": "Aucun modèle compatible disponible"
+  },
+  "entry_get_key": {
+    "message": "Obtenez votre clé sur"
+  },
+  "entry_stored_locally": {
+    "message": "stockée localement dans votre navigateur."
+  },
+  "entry_paste_clip": {
+    "message": "Coller depuis le presse-papiers"
+  },
+  "entry_unlock_title": {
+    "message": "Déverrouiller FSB"
+  },
+  "entry_unlock_h": {
+    "message": "Déverrouiller le coffre-fort"
+  },
+  "entry_unlock_sub": {
+    "message": "Saisissez votre code PIN pour déverrouiller"
+  },
+  "entry_unlock": {
+    "message": "Déverrouiller"
+  },
+  "entry_unlocking": {
+    "message": "Déverrouillage..."
+  },
+  "entry_unlock_failed": {
+    "message": "Échec du déverrouillage"
+  },
+  "entry_no_vault": {
+    "message": "Aucun coffre-fort configuré. Lancez d'abord la configuration."
+  },
+  "entry_bad_pin": {
+    "message": "Code PIN incorrect"
+  },
+  "entry_comm_error": {
+    "message": "Erreur de communication. Veuillez réessayer."
+  },
+  "entry_first_setup": {
+    "message": "Première utilisation ? Lancer la configuration"
+  },
+  "entry_mic_title": {
+    "message": "Activer le micro pour FSB"
+  },
+  "entry_mic_brand": {
+    "message": "Saisie vocale FSB"
+  },
+  "entry_mic_h": {
+    "message": "Activez votre micro"
+  },
+  "entry_mic_intro": {
+    "message": "Chrome exige que la première autorisation du micro soit accordée dans un onglet d'extension standard. Ensuite, la saisie vocale fonctionne depuis le panneau latéral FSB sur tous les sites web."
+  },
+  "entry_mic_instruction_lead": {
+    "message": "Dans la demande d'autorisation de Chrome, choisissez"
+  },
+  "entry_mic_instruction_action": {
+    "message": "Autoriser pendant la visite du site"
+  },
+  "entry_mic_instruction_tail": {
+    "message": "pour accorder à FSB une autorisation permanente."
+  },
+  "entry_mic_waiting": {
+    "message": "En attente de la demande d'autorisation de Chrome pour le micro…"
+  },
+  "entry_mic_allow": {
+    "message": "Autoriser le micro"
+  },
+  "entry_mic_settings": {
+    "message": "Ouvrir les paramètres du micro"
+  },
+  "entry_mic_footnote": {
+    "message": "Cette autorisation appartient à l'extension FSB, et non au site web de votre onglet actif."
+  },
+  "entry_mic_try": {
+    "message": "Réessayer"
+  },
+  "entry_mic_no_api": {
+    "message": "Cette version de Chrome ne donne pas accès au micro aux extensions."
+  },
+  "entry_mic_enabled": {
+    "message": "Micro activé. Retour à FSB…"
+  },
+  "entry_mic_blocked": {
+    "message": "L'accès au micro est bloqué pour FSB. Ouvrez les paramètres du micro de Chrome, supprimez l'entrée FSB bloquée, puis réessayez."
+  },
+  "entry_mic_none": {
+    "message": "Aucun micro détecté. Connectez ou activez un périphérique d'entrée, puis réessayez."
+  },
+  "entry_mic_busy": {
+    "message": "Le micro est occupé ou indisponible. Fermez les autres applications d'enregistrement, puis réessayez."
+  },
+  "entry_mic_macos": {
+    "message": "Chrome n'a pas pu accéder au micro. Sur macOS, activez Google Chrome dans Réglages Système → Confidentialité et sécurité → Micro, puis réessayez."
+  },
+  "entry_mic_generic": {
+    "message": "FSB n'a pas pu accéder au micro. Vérifiez les paramètres du micro de Chrome et de macOS, puis réessayez."
+  },
+  "entry_mic_manual": {
+    "message": "Ouvrez chrome://settings/content/microphone dans la barre d'adresse, puis supprimez l'entrée FSB bloquée."
+  },
+  "entry_automating": {
+    "message": "Automatisation FSB"
+  },
+  "entry_stop": {
+    "message": "Arrêter"
+  },
+  "entry_planning": {
+    "message": "Planification"
+  },
+  "entry_initializing": {
+    "message": "Initialisation..."
+  },
+  "entry_done_pill": {
+    "message": "Terminé"
+  },
+  "entry_actions": {
+    "message": "Actions : $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_replay_controls": {
+    "message": "Commandes de relecture"
+  },
+  "entry_pause_replay": {
+    "message": "Mettre la relecture en pause"
+  },
+  "entry_play_replay": {
+    "message": "Lancer la relecture"
+  },
+  "entry_replay_position": {
+    "message": "Position de la relecture, avance uniquement"
+  },
+  "entry_seek_forward": {
+    "message": "Avancer dans la relecture"
+  },
+  "entry_replay_speed": {
+    "message": "Vitesse de lecture $SPEED$. Activez pour passer à $NEXT$",
+    "placeholders": {
+      "speed": {
+        "content": "$1"
+      },
+      "next": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_replay_speed_title": {
+    "message": "Vitesse de lecture : $SPEED$ (cliquez pour modifier)",
+    "placeholders": {
+      "speed": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_inspect": {
+    "message": "Cliquez sur un élément pour l'inspecter"
+  },
+  "entry_selectors": {
+    "message": "Sélecteurs que FSB essaierait"
+  },
+  "entry_attributes": {
+    "message": "Attributs"
+  },
+  "entry_interact": {
+    "message": "Interactivité"
+  },
+  "entry_position": {
+    "message": "Position"
+  },
+  "entry_inspector": {
+    "message": "Mode inspecteur FSB (Ctrl+Shift+E pour quitter)"
+  },
+  "entry_toast_ready": {
+    "message": "FSB est prêt. Ouverture du panneau latéral"
+  },
+  "entry_toast_opened": {
+    "message": "Panneau latéral FSB ouvert"
+  },
+  "entry_toast_popup": {
+    "message": "Ouverture de FSB dans une fenêtre pop-up"
+  },
+  "entry_toast_copied": {
+    "message": "Commande d'installation copiée"
+  },
+  "entry_toast_panel": {
+    "message": "Ouverture du Panneau de contrôle"
+  },
+  "entry_explore": {
+    "message": "Explorer FSB"
+  },
+  "entry_panel_opened": {
+    "message": "Panneau de contrôle ouvert"
+  },
+  "entry_more_panel": {
+    "message": "Il y a toujours beaucoup plus à découvrir sur FSB. Tout se trouve dans le Panneau de contrôle."
+  },
+  "entry_connect_heading": {
+    "message": "Connectez $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_key_aria": {
+    "message": "Clé API $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_lm_url_aria": {
+    "message": "URL du serveur LM Studio"
+  },
+  "entry_cue_begin": {
+    "message": "Commencer"
+  },
+  "entry_nudge_path": {
+    "message": "Choisissez un parcours pour continuer"
+  },
+  "entry_nudge_key": {
+    "message": "Ajoutez une clé ou passez au MCP"
+  },
+  "entry_nudge_local": {
+    "message": "Lancez LM Studio ou passez au MCP"
+  },
+  "entry_stage_aria": {
+    "message": "Configuration initiale de FSB. Balayez l'écran ou utilisez les touches fléchées pour passer d'une étape à l'autre."
+  },
+  "entry_rail_aria": {
+    "message": "Étapes de la configuration initiale"
+  },
+  "entry_rail_back": {
+    "message": "Retour à $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_go": {
+    "message": "Aller à $STEP$",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_current": {
+    "message": "$STEP$, étape actuelle",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_rail_ahead": {
+    "message": "$STEP$, étape pas encore atteinte",
+    "placeholders": {
+      "step": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_onboarding_tag": {
+    "message": "Configuration initiale"
+  },
+  "copy_26b2f925d8": {
+    "message": "FSB - Panneau latéral"
+  },
+  "copy_9ca9c869e9": {
+    "message": "Il ne peut pas modifier de fichiers, exécuter de commandes shell ni récupérer des URL arbitraires."
+  },
+  "copy_65974683e8": {
+    "message": "Faire confiance à $NAME$ pour les prochaines exécutions",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_a9780e01fc": {
+    "message": "Cela désactive la confirmation pour les prochaines exécutions de $NAME$ dans ce navigateur.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_88cad98751": {
+    "message": "Impossible d'enregistrer la préférence de confirmation. Réessayez ou continuez sans accorder votre confiance."
+  },
+  "copy_b6b3428299": {
+    "message": "Impossible de démarrer l'agent. Vérifiez l'autorisation et réessayez."
+  },
+  "copy_02df469915": {
+    "message": "Autoriser et démarrer $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_63b90cc26c": {
+    "message": "L'utilitaire natif est associé à une autre extension"
+  },
+  "copy_606b6c7b99": {
+    "message": "Réinitialisez l'association de l'utilitaire natif, puis réessayez d'envoyer ce message. FSB associera cette extension automatiquement."
+  },
+  "copy_4662e7e99e": {
+    "message": "Copier la commande de réinitialisation"
+  },
+  "copy_7d6ee224d7": {
+    "message": "La session de l'agent local est indisponible"
+  },
+  "copy_abc3c6a9b5": {
+    "message": "Exécutez la commande doctor, redémarrez le service FSB local si vous y êtes invité, puis réessayez d'envoyer ce message."
+  },
+  "copy_392182513b": {
+    "message": "Le fournisseur sélectionné ne prend pas en charge les agents qui contrôlent les onglets du navigateur. Choisissez un fournisseur d'agent compatible, puis réessayez d'envoyer ce message."
+  },
+  "copy_664ba782e6": {
+    "message": "Connectez-vous à $NAME$ en local, puis réessayez d'envoyer ce message.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_1c5510dd75": {
+    "message": "\"Tester la connexion\" peut quand même réussir, car ce test ne lance pas d'exécution déléguée. Réessayez d'envoyer le message ou vérifiez la configuration du fournisseur."
+  },
+  "copy_266c761925": {
+    "message": "L'agent n'a pas pu démarrer cette tâche"
+  },
+  "copy_6271a1aa0b": {
+    "message": "Gardez ce message dans la zone de saisie, vérifiez les paramètres du fournisseur, puis réessayez."
+  },
+  "copy_07eab3e346": {
+    "message": "Exécution de l'agent terminée après le redémarrage du démon"
+  },
+  "copy_00143d759f": {
+    "message": "L'agent n'a pas pu terminer cette tâche"
+  },
+  "copy_81dfbf1a8a": {
+    "message": "Connexion à l'agent perdue"
+  },
+  "copy_c1db132cee": {
+    "message": "Le nettoyage de l'agent requiert votre attention"
+  },
+  "copy_66defff597": {
+    "message": "L'agent n'a pas pu reprendre le contrôle"
+  },
+  "copy_f5bb81be63": {
+    "message": "FSB a accepté cette exécution mais n'a pas pu l'enregistrer, et l'arrêt n'est pas confirmé."
+  },
+  "copy_1c86e2b334": {
+    "message": "Le processus précédent de l'agent a été arrêté et n'a pas été rattaché. Démarrez une nouvelle tâche lorsque le service local sera prêt."
+  },
+  "copy_1a103bf447": {
+    "message": "Démarrer une nouvelle tâche"
+  },
+  "copy_6c845be6a5": {
+    "message": "FSB n'a reçu aucune réponse du service d'agent local à trois reprises. L'exécution ne peut pas se poursuivre en toute sécurité."
+  },
+  "copy_4cf5603fc8": {
+    "message": "Installez ou mettez à jour l'utilitaire natif FSB, puis réessayez. FSB connectera ce navigateur automatiquement."
+  },
+  "copy_87db7a3927": {
+    "message": "FSB n'a pas pu rendre cet onglet à $NAME$ : l'exécution a donc pris fin et l'onglet reste sous votre contrôle. Démarrez une nouvelle tâche quand vous le souhaitez.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d1708202db": {
+    "message": "Renvoyer le message"
+  },
+  "copy_39ccfe7853": {
+    "message": "L'automatisation est en cours"
+  },
+  "copy_e609da84a5": {
+    "message": "Le contrôle de l'automatisation n'est plus disponible pour cet onglet."
+  },
+  "copy_a6b6ef6c4e": {
+    "message": "Impossible de confirmer l'arrêt. L'état précédent de l'agent est toujours affiché."
+  },
+  "copy_ba4af741ad": {
+    "message": "Votre message d'origine est toujours là. Relancez l'arrêt pour terminer le nettoyage."
+  },
+  "copy_e71b7995e6": {
+    "message": "FSB n'a pas pu enregistrer cette exécution de l'agent. L'arrêt a été confirmé pour cette exécution précise, et votre message a été conservé. Réessayez."
+  },
+  "copy_ee776a7565": {
+    "message": "Terminez le nettoyage en attente de l'agent dans son onglet et sa conversation d'origine avant de démarrer une autre tâche. Votre message a été conservé."
+  },
+  "copy_b3715a6900": {
+    "message": "FSB n'a pas pu rendre cet onglet à $NAME$ : l'exécution a donc pris fin et l'onglet reste sous votre contrôle.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_47220517c7": {
+    "message": "L'utilitaire local de FSB n'est pas installé. Exécutez : npx -y fsb-mcp-server@latest install --native-host"
+  },
+  "copy_0f654a723b": {
+    "message": "L'automatisation est terminée, mais aucun résumé n'a été fourni. Veuillez réessayer si la tâche n'a pas été accomplie comme prévu."
+  },
+  "copy_b6c7f59d4f": {
+    "message": "Page de connexion détectée..."
+  },
+  "copy_43d71bc905": {
+    "message": "Les moyens de paiement enregistrés ne sont pas disponibles pour ce paiement."
+  },
+  "copy_e46796d601": {
+    "message": "Aucune carte enregistrée"
+  },
+  "copy_40a0d5700e": {
+    "message": "Configuration du coffre-fort requise"
+  },
+  "copy_eef91deafe": {
+    "message": "Accès aux paiements verrouillé"
+  },
+  "copy_583fe8b004": {
+    "message": "Moyens de paiement enregistrés indisponibles"
+  },
+  "copy_5932e9b23f": {
+    "message": "Profil de facturation enregistré"
+  },
+  "copy_fbbc8ab36d": {
+    "message": "Remplissage de la carte enregistrée..."
+  },
+  "copy_e09653448c": {
+    "message": "Relecture mise en pause avant une écriture potentiellement dupliquée."
+  },
+  "copy_a378a72986": {
+    "message": "Échec de la décision de relecture"
+  },
+  "copy_aacf80d079": {
+    "message": "Nouvelle tentative de l'étape de relecture..."
+  },
+  "copy_8e731074ee": {
+    "message": "Saut de l'étape de relecture..."
+  },
+  "copy_2d7848007e": {
+    "message": "Impossible d'appliquer la décision de relecture : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0d3db7357d": {
+    "message": "Bloqué · saisie masquée"
+  },
+  "copy_4916a64c38": {
+    "message": "Un client MCP a demandé cette relecture dans $COUNT$ nouvel onglet.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c15b9f2acd": {
+    "message": "Un client MCP a demandé cette relecture dans $COUNT$ nouveaux onglets.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_552d4905b4": {
+    "message": "Une seule approbation ne couvre que le manifeste vérifié exact, y compris $COUNT$ étape à fort impact.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4c946b4834": {
+    "message": "Une seule approbation ne couvre que le manifeste vérifié exact, y compris $COUNT$ étapes à fort impact.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_9240c9c130": {
+    "message": "Une seule approbation ne couvre que le manifeste vérifié exact."
+  },
+  "copy_b0802ca35d": {
+    "message": "Ouverture des onglets de relecture enregistrés..."
+  },
+  "copy_c8a00bd3b5": {
+    "message": "Impossible de lancer la relecture"
+  },
+  "copy_1a0ef83852": {
+    "message": "Impossible de lancer la relecture demandée : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_98db9dc8c5": {
+    "message": "Échec de l'annulation de la relecture"
+  },
+  "copy_4ed0e5ecba": {
+    "message": "Impossible d'annuler la demande de relecture : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0d9f4051eb": {
+    "message": "Échec de la vérification de la relecture"
+  },
+  "copy_fc1f569fa7": {
+    "message": "Cet enregistrement peut seulement être inspecté, car seuls les $LATEST$ derniers appels enregistrés sur $TOTAL$ sont disponibles. L'état antérieur du navigateur ne peut pas être reconstitué de manière sûre.",
+    "placeholders": {
+      "latest": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_a2f62124e7": {
+    "message": "Rejouer cette chronologie vérifiée dans $COUNT$ nouvel onglet ?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4c55f6bc6e": {
+    "message": "Rejouer cette chronologie vérifiée dans $COUNT$ nouveaux onglets ?",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_dea4fcd3a0": {
+    "message": "Cette approbation unique couvre le manifeste signé exact : $DETAIL$.",
+    "placeholders": {
+      "detail": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_82e80a0531": {
+    "message": "La chronologie ne contient que des étapes de lecture et de navigation."
+  },
+  "copy_99b908db8f": {
+    "message": "Ouverture d'un nouvel onglet de relecture..."
+  },
+  "copy_b33e852b38": {
+    "message": "Impossible de lancer la relecture."
+  },
+  "copy_816797656b": {
+    "message": "Impossible de lancer la relecture : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6a7fdeaea6": {
+    "message": "Impossible de supprimer l'historique des sessions"
+  },
+  "copy_f50146d7ac": {
+    "message": "Échec de la vérification de la capture"
+  },
+  "copy_8249b3f554": {
+    "message": "Capture en attente de vérification"
+  },
+  "copy_712090559d": {
+    "message": "Impossible de charger la session : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c249c35164": {
+    "message": "Supprimer tout l'historique des sessions ? Cette action est irréversible."
+  },
+  "copy_357bab7911": {
+    "message": "Impossible d'effacer l'historique des sessions"
+  },
+  "copy_0d3875c352": {
+    "message": "Tâche partiellement terminée"
+  },
+  "copy_2786eaaa0e": {
+    "message": "Rétablir la valeur recommandée ($COUNT$)",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_03cea39622": {
+    "message": "Saisissez le nom de votre modèle ci-dessous"
+  },
+  "copy_df3a34abef": {
+    "message": "FSB utilise un profil Grok privé distinct. Connectez SuperGrok via OAuth dans le navigateur ; aucune clé API ni sélection de modèle n'est utilisée."
+  },
+  "copy_5eb9258e1b": {
+    "message": "Connecté via OAuth dans le navigateur"
+  },
+  "copy_4ebee382f9": {
+    "message": "État de connexion indisponible"
+  },
+  "copy_ee531932b4": {
+    "message": "Ouverture de la connexion à Grok..."
+  },
+  "copy_e591c14068": {
+    "message": "En attente de la connexion dans le navigateur..."
+  },
+  "copy_82d261c870": {
+    "message": "Grok Build ne peut pas se déconnecter tant qu'une tâche est active"
+  },
+  "copy_ab442992e8": {
+    "message": "Grok Build n'a pas répondu à temps à la demande de déconnexion. Vérifiez l'état de connexion avant de réessayer."
+  },
+  "copy_10e5c2a8ad": {
+    "message": "Grok Build n'a pas pu se déconnecter. Réessayez."
+  },
+  "copy_2becee5507": {
+    "message": "Grok Build n'a pas pu se déconnecter : le service d'agent local est indisponible"
+  },
+  "copy_1d29342190": {
+    "message": "Grok Build n'a pas répondu à temps à la demande de connexion. Actualisez l'état avant de réessayer."
+  },
+  "copy_b0fca87a8b": {
+    "message": "Grok Build n'a pas pu se connecter : le service d'agent local est indisponible"
+  },
+  "copy_90ac4e0d62": {
+    "message": "La connexion à Grok Build est bloquée, car la version installée de la CLI Grok n'est pas celle que FSB prend en charge. Votre compte n'est pas en cause. Consultez le badge de compatibilité, puis installez une CLI prise en charge."
+  },
+  "copy_9144f84f5c": {
+    "message": "Grok Build ne peut pas se connecter pendant qu'une tâche est en cours. Attendez la fin de l'exécution, puis réessayez."
+  },
+  "copy_ca4a99be2b": {
+    "message": "Grok Build n'a pas pu nettoyer une session précédente : la connexion est donc bloquée. Actualisez l'état pour relancer le nettoyage."
+  },
+  "copy_28c4c69520": {
+    "message": "La CLI Grok n'a pas pu démarrer le bac à sable strict exigé par FSB. Résolvez le problème d'environnement du bac à sable local, puis réessayez."
+  },
+  "copy_0b9a54a7f8": {
+    "message": "FSB n'a pas pu exécuter la CLI Grok. Vérifiez qu'elle est installée, puis actualisez l'état."
+  },
+  "copy_3f7ae97289": {
+    "message": "La connexion à Grok Build a été annulée"
+  },
+  "copy_6725ea7cca": {
+    "message": "La connexion à Grok Build n'a pas abouti"
+  },
+  "copy_80d9a75cd7": {
+    "message": "Grok Build est connecté au profil FSB privé"
+  },
+  "copy_ec4c183761": {
+    "message": "Échec de l'identification auprès de Grok Build"
+  },
+  "copy_53296a80a3": {
+    "message": "Déconnecter le profil Grok Build privé de FSB ? Votre connexion Grok habituelle reste inchangée."
+  },
+  "copy_ca0786266f": {
+    "message": "Grok Build déconnecté de FSB"
+  },
+  "copy_eb14344a7c": {
+    "message": "Utilisation du modèle chargé"
+  },
+  "copy_97e5afb52c": {
+    "message": "Choisissez et enregistrez un autre fournisseur d'IA avant de démarrer une nouvelle tâche"
+  },
+  "copy_682cc533d5": {
+    "message": "Fournisseur d'IA requis"
+  },
+  "copy_0947800d1f": {
+    "message": "Chargez et sélectionnez un modèle de chat LM Studio avant d'enregistrer"
+  },
+  "copy_eec68a3001": {
+    "message": "Modèle LM Studio requis"
+  },
+  "copy_79b57ba0c8": {
+    "message": "Lancez LM Studio, chargez un modèle de chat, puis actualisez et sélectionnez-le."
+  },
+  "copy_6dd8239043": {
+    "message": "Indiquez une clé API avant d'enregistrer ce fournisseur"
+  },
+  "copy_14249339ac": {
+    "message": "Chargez un modèle disponible de ce fournisseur avant d'enregistrer"
+  },
+  "copy_3b855d546e": {
+    "message": "Clé API requise"
+  },
+  "copy_32afa3cc46": {
+    "message": "Liste des modèles requise"
+  },
+  "copy_954e78bbdc": {
+    "message": "Clé API requise"
+  },
+  "copy_074a372298": {
+    "message": "Paramètres enregistrés avec succès"
+  },
+  "copy_cdb46a2041": {
+    "message": "Chargez et sélectionnez un modèle de chat LM Studio avant de tester la connexion."
+  },
+  "copy_8332d4b3d9": {
+    "message": "Aucune clé API configurée"
+  },
+  "copy_6bec306893": {
+    "message": "Aucune clé API"
+  },
+  "copy_ec6c5d7132": {
+    "message": "Configurez votre clé API $NAME$ pour commencer",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_59b831ea1c": {
+    "message": "La clé API est obligatoire"
+  },
+  "copy_7e4840a26d": {
+    "message": "Chargez la liste actuelle des modèles avant de tester la connexion."
+  },
+  "copy_220b5a97ab": {
+    "message": "Erreur de pont inconnue"
+  },
+  "copy_a45a37ddcc": {
+    "message": "Échec du test de connexion"
+  },
+  "copy_ad0770f1aa": {
+    "message": "Vérifié : les contrôles du protocole Grok, de l'isolation et de l'OAuth en cache ont réussi sans envoyer de prompt."
+  },
+  "copy_aab517a207": {
+    "message": "Échec de la vérification de compatibilité : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b33e732cc1": {
+    "message": "Journaux exportés avec succès"
+  },
+  "copy_11eb704622": {
+    "message": "Mode de consentement pour $ORIGIN$",
+    "placeholders": {
+      "origin": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_7655b9531e": {
+    "message": "Journal d'audit indisponible"
+  },
+  "copy_07856dc7ea": {
+    "message": "Journal d'audit exporté"
+  },
+  "copy_1945edab68": {
+    "message": "Échec de l'exportation du journal d'audit"
+  },
+  "copy_27efbed83b": {
+    "message": "Effacer le journal d'audit : cette action supprime définitivement toutes les entrées d'audit locales. Exportez-le d'abord si vous souhaitez en garder une copie. Continuer ?"
+  },
+  "copy_1b9414c45e": {
+    "message": "Journal d'audit effacé"
+  },
+  "copy_5e4c340bf4": {
+    "message": "Impossible d'effacer le journal d'audit"
+  },
+  "copy_e55422c604": {
+    "message": "Cette origine est exclue de l'automatisation"
+  },
+  "copy_74f10b929e": {
+    "message": "Accès accordé (origine sensible)"
+  },
+  "copy_8378642189": {
+    "message": "Voulez-vous vraiment effacer toutes les données statistiques ? Cette action est irréversible."
+  },
+  "copy_a58a92d42a": {
+    "message": "Données statistiques effacées"
+  },
+  "copy_53dd8a177f": {
+    "message": "Données statistiques exportées"
+  },
+  "copy_f5db4312c2": {
+    "message": "Données de session JSON"
+  },
+  "copy_b0e3e5d7c3": {
+    "message": "L'exportation de session en continu nécessite un navigateur prenant en charge \"Enregistrer sous\""
+  },
+  "copy_0eecfd3ae0": {
+    "message": "Le canal d'exportation des sessions n'est pas disponible"
+  },
+  "copy_0969eab862": {
+    "message": "Session introuvable"
+  },
+  "copy_fe13bdd0d0": {
+    "message": "Impossible de charger les détails de la session"
+  },
+  "copy_3096433e6f": {
+    "message": "Impossible de charger les événements de la session"
+  },
+  "copy_952bb703c9": {
+    "message": "Impossible de charger d'autres événements de la session : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_ce10cc25bb": {
+    "message": "Aucune session sélectionnée"
+  },
+  "copy_d633c264e7": {
+    "message": "JSON de la session téléchargé"
+  },
+  "copy_19404e5435": {
+    "message": "Relancez l'exportation du journal depuis le bouton de téléchargement de l'historique des sessions"
+  },
+  "copy_f431c1057b": {
+    "message": "Impossible de télécharger les journaux de la session"
+  },
+  "copy_ac475c80e9": {
+    "message": "Voulez-vous vraiment supprimer cette session ? Cette action est irréversible."
+  },
+  "copy_5c9c6608b4": {
+    "message": "Impossible de supprimer la session"
+  },
+  "copy_1a0b431718": {
+    "message": "Voulez-vous vraiment supprimer TOUT l'historique des sessions ? Cette action est irréversible."
+  },
+  "copy_40260f861d": {
+    "message": "Toutes les sessions ont été effacées"
+  },
+  "copy_ed9e6fe6eb": {
+    "message": "Impossible d'effacer les sessions"
+  },
+  "copy_14d37a14df": {
+    "message": "Aucun journal enregistré pour cette session."
+  },
+  "copy_c892490bc5": {
+    "message": "Rapport de session d'automatisation FSB"
+  },
+  "copy_76eb674a8c": {
+    "message": "JOURNAL DE CONVERSATION AVEC L'IA"
+  },
+  "copy_5a60378692": {
+    "message": "Catégorie | Nombre | Moy. (ms) | Min. | Max. | Total"
+  },
+  "copy_87968c8b4f": {
+    "message": "RÉSUMÉ DE L'UTILISATION DES JETONS"
+  },
+  "copy_09ed6ac4d2": {
+    "message": "Rapport de session exporté"
+  },
+  "copy_cc1e1981fb": {
+    "message": "Relancez l'exportation du journal depuis le bouton \"Exporter le texte\" de l'historique des sessions"
+  },
+  "copy_c183663b5c": {
+    "message": "Impossible d'exporter la session"
+  },
+  "copy_30784a43b1": {
+    "message": "Erreur lors du déverrouillage du coffre-fort : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b621934f80": {
+    "message": "Les codes PIN ne correspondent pas"
+  },
+  "copy_038efc029d": {
+    "message": "Coffre-fort d'identifiants créé"
+  },
+  "copy_b27730b0ad": {
+    "message": "Impossible de créer le coffre-fort"
+  },
+  "copy_be90a4301c": {
+    "message": "Erreur lors de la création du coffre-fort : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d8689df745": {
+    "message": "Erreur lors du verrouillage du coffre-fort : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_025f3d105c": {
+    "message": "Le domaine est obligatoire"
+  },
+  "copy_f0413d8913": {
+    "message": "Le nom d'utilisateur ou le mot de passe est obligatoire"
+  },
+  "copy_9afaa0cd06": {
+    "message": "Impossible d'enregistrer : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_161d5eb702": {
+    "message": "Erreur lors de l'enregistrement de l'identifiant : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_2be1559933": {
+    "message": "Supprimer l'identifiant enregistré pour \"$DOMAIN$\" ? Cette action est irréversible.",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_742e696153": {
+    "message": "Impossible de supprimer : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_f91e85ab50": {
+    "message": "Erreur lors de la suppression de l'identifiant : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6ddb0ed270": {
+    "message": "Moyens de paiement déverrouillés"
+  },
+  "copy_c75e2cc897": {
+    "message": "Erreur lors du déverrouillage des moyens de paiement : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_b69b2dc301": {
+    "message": "Moyens de paiement verrouillés"
+  },
+  "copy_454a57b219": {
+    "message": "Impossible de verrouiller les moyens de paiement"
+  },
+  "copy_af2ea4b480": {
+    "message": "Erreur lors du verrouillage des moyens de paiement : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_38c2cc72e3": {
+    "message": "Veuillez saisir votre code PIN numérique"
+  },
+  "copy_97334b1737": {
+    "message": "Modifier le moyen de paiement"
+  },
+  "copy_f8ab13ff2a": {
+    "message": "Tous les champs sont obligatoires, sauf \"Surnom\" et \"Adresse de facturation, ligne 2\""
+  },
+  "copy_2389d7d2a2": {
+    "message": "Numéro de carte non valide"
+  },
+  "copy_cc08ac8162": {
+    "message": "La carte a expiré ou la date d'expiration n'est pas valide"
+  },
+  "copy_0aed24cdfa": {
+    "message": "Moyen de paiement mis à jour"
+  },
+  "copy_8fb5f3db97": {
+    "message": "Moyen de paiement enregistré"
+  },
+  "copy_58adb591be": {
+    "message": "Erreur lors de l'enregistrement du moyen de paiement : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_f03b63954b": {
+    "message": "Supprimer ce moyen de paiement ? Cette action est irréversible."
+  },
+  "copy_62dd24dab7": {
+    "message": "Moyen de paiement supprimé"
+  },
+  "copy_2a0de92af3": {
+    "message": "Erreur lors de la suppression du moyen de paiement : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_fb05645171": {
+    "message": "Format d'URL non valide"
+  },
+  "copy_cb4c956be2": {
+    "message": "Supprimer cette entrée de mémoire ?"
+  },
+  "copy_7402b5cdc1": {
+    "message": "Impossible de charger les données de la mémoire"
+  },
+  "copy_3d391897c3": {
+    "message": "Entrée de mémoire introuvable"
+  },
+  "copy_0b0bdbabab": {
+    "message": "Supprimer TOUTES les entrées de mémoire ? Cette action est irréversible."
+  },
+  "copy_58589924e2": {
+    "message": "Toutes les entrées de mémoire ont été effacées"
+  },
+  "copy_e158cd5a5e": {
+    "message": "Impossible d'effacer les entrées de mémoire : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_23a711ebd2": {
+    "message": "Aucun modèle ne correspond à la recherche"
+  },
+  "copy_a5a9895b02": {
+    "message": "Aucun modèle disponible"
+  },
+  "copy_df9da4e214": {
+    "message": "Clé API non valide"
+  },
+  "copy_e93db4ad9a": {
+    "message": "Clé API non valide pour ce fournisseur"
+  },
+  "copy_7b582d9989": {
+    "message": "Aucun modèle LM Studio compatible disponible"
+  },
+  "copy_5742edc9d8": {
+    "message": "Lancez LM Studio, chargez un modèle de chat, puis actualisez la liste des modèles"
+  },
+  "copy_4b1527fd68": {
+    "message": "La détection des modèles LM Studio n'est pas disponible"
+  },
+  "copy_bd94818b82": {
+    "message": "Impossible de charger les modèles"
+  },
+  "copy_11c964536c": {
+    "message": "La détection des modèles n'est pas disponible"
+  },
+  "copy_c77feaa41e": {
+    "message": "Impossible de se connecter à LM Studio"
+  },
+  "copy_bdaaf4fde3": {
+    "message": "Impossible de charger les modèles de ce fournisseur"
+  },
+  "copy_6b3e293f22": {
+    "message": "Impossible d'actualiser la liste des modèles du fournisseur"
+  },
+  "copy_9aed9949c4": {
+    "message": "Aucun modèle de chat compatible n'est chargé dans LM Studio"
+  },
+  "copy_d068f8bbe0": {
+    "message": "Aucun modèle disponible"
+  },
+  "copy_ec819bcca6": {
+    "message": "Le fournisseur n'a renvoyé aucun modèle de texte disponible"
+  },
+  "copy_3329b92927": {
+    "message": "Le modèle LM Studio enregistré n'est pas disponible. Choisissez un modèle chargé, puis enregistrez."
+  },
+  "copy_5cb6d3f4e6": {
+    "message": "Le délai de détection des modèles a expiré. Actualisez pour réessayer."
+  },
+  "copy_e21ca6d204": {
+    "message": "Rechercher et sélectionner un modèle"
+  },
+  "copy_d6699494ff": {
+    "message": "Afficher ou masquer la liste des modèles"
+  },
+  "copy_9606bfc49e": {
+    "message": "Actualiser la liste des modèles"
+  },
+  "copy_881bf7079c": {
+    "message": "Saisissez votre clé API xAI"
+  },
+  "copy_1e9720ad1e": {
+    "message": "Saisissez votre clé API Gemini"
+  },
+  "copy_699e26dc48": {
+    "message": "Saisissez votre clé API OpenAI"
+  },
+  "copy_e73283ba69": {
+    "message": "Saisissez votre clé API Anthropic"
+  },
+  "copy_c545294348": {
+    "message": "Saisissez votre clé API OpenRouter"
+  },
+  "copy_8001f1687a": {
+    "message": "Saisissez votre clé API personnalisée"
+  },
+  "copy_9a679edbd3": {
+    "message": "Diminuer le nombre maximal d'itérations"
+  },
+  "copy_7ff25a6879": {
+    "message": "Augmenter le nombre maximal d'itérations"
+  },
+  "copy_1da98f8734": {
+    "message": "Diminuer la limite d'éléments"
+  },
+  "copy_396f15bbfe": {
+    "message": "Augmenter la limite d'éléments"
+  },
+  "copy_8418bb6be8": {
+    "message": "Diminuer la taille du cache d'éléments"
+  },
+  "copy_4d09f69eb1": {
+    "message": "Augmenter la taille du cache d'éléments"
+  },
+  "copy_8afc6eb606": {
+    "message": "Diminuer le plafond de simultanéité des agents"
+  },
+  "copy_484366fe68": {
+    "message": "Augmenter le plafond de simultanéité des agents"
+  },
+  "copy_cffeed4c47": {
+    "message": "Diminuer le plafond de simultanéité des déclencheurs"
+  },
+  "copy_3816b69dee": {
+    "message": "Augmenter le plafond de simultanéité des déclencheurs"
+  },
+  "copy_2a1df07657": {
+    "message": "Diminuer la durée de conservation des relectures MCP"
+  },
+  "copy_a346fdf291": {
+    "message": "Durée de conservation des relectures MCP (jours)"
+  },
+  "copy_71c20adba6": {
+    "message": "Augmenter la durée de conservation des relectures MCP"
+  },
+  "copy_f38984cf15": {
+    "message": "Des données d'utilisation anonymes sont envoyées. Cliquez pour arrêter."
+  },
+  "copy_8c16fe2070": {
+    "message": "Lorsque cette option est activée, les nouvelles entrées de mémoire sont automatiquement analysées par l'IA pour en tirer des informations plus approfondies"
+  },
+  "copy_0a221bc876": {
+    "message": "Exporter les entrées de mémoire au format JSON"
+  },
+  "copy_1152ae520b": {
+    "message": "Mode de consentement par défaut pour les nouveaux sites"
+  },
+  "copy_f5af3ff4e6": {
+    "message": "Mode de consentement pour l'origine"
+  },
+  "copy_8371bee1a3": {
+    "message": "Rechercher des cartes, des marques ou des informations de facturation..."
+  },
+  "copy_18bf091ea7": {
+    "message": "Nom du titulaire"
+  },
+  "copy_eb59dcee20": {
+    "message": "Nom du profil de facturation"
+  },
+  "copy_e151fee074": {
+    "message": "Appartement, bâtiment, étage"
+  },
+  "copy_7ec33c22aa": {
+    "message": "FSB - Panneau de contrôle"
+  },
+  "copy_34c70e4722": {
+    "message": "FSB - Configuration initiale"
+  },
+  "copy_1398385080": {
+    "message": "Étape 1 sur 5"
+  },
+  "copy_b51e205a4a": {
+    "message": "Sélectionnez un modèle de chat LM Studio chargé"
+  },
+  "copy_434171c580": {
+    "message": "LM Studio a répondu correctement"
+  },
+  "copy_900b7aa263": {
+    "message": "Le presse-papiers ne contenait pas de clé API"
+  },
+  "copy_8d78737e31": {
+    "message": "Échec de la lecture du presse-papiers"
+  },
+  "copy_08aae6eb74": {
+    "message": "Ignorée pour l'instant"
+  },
+  "lang_choose": {
+    "message": "Langue"
+  },
+  "lang_follow_browser": {
+    "message": "Automatique"
+  },
+  "lang_extensions_page": {
+    "message": "Le nom affiché sur chrome://extensions suit la langue du navigateur."
+  },
+  "lang_auto_hint": {
+    "message": "FSB suit votre liste de langues Chrome. Choisissez une langue ici pour la remplacer."
+  },
+  "copy_9a19a25438": {
+    "message": "$COUNT$ action effectuée",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5bb3cc9bbc": {
+    "message": "$COUNT$ actions effectuées",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_89858f87f6": {
+    "message": "Connexion requise"
+  },
+  "copy_969ccbd3cf": {
+    "message": "E-mail"
+  },
+  "copy_657144f3f7": {
+    "message": "Nom d'utilisateur / E-mail"
+  },
+  "copy_fb625242db": {
+    "message": "ce site"
+  },
+  "copy_3a4ba4367b": {
+    "message": "L'enregistrement n'est pas disponible pour cette session."
+  },
+  "copy_88712c434b": {
+    "message": "Connexion requise"
+  },
+  "copy_9a15079bb0": {
+    "message": "Saisissez vos identifiants pour vous connecter. Ils seront chiffrés et enregistrés pour une utilisation ultérieure."
+  },
+  "copy_5c4fb64721": {
+    "message": "Enregistrer pour une utilisation ultérieure"
+  },
+  "copy_bcc0bcc914": {
+    "message": "Se connecter"
+  },
+  "copy_28d03596d2": {
+    "message": "Passer"
+  },
+  "copy_71b27d1772": {
+    "message": "cette page de paiement"
+  },
+  "copy_3953987f92": {
+    "message": "Page de paiement détectée"
+  },
+  "copy_0fa359b5b5": {
+    "message": "Paiements désactivés"
+  },
+  "copy_22a8f98173": {
+    "message": "Coffre-fort verrouillé"
+  },
+  "copy_869a552f3f": {
+    "message": "Ouvrir les paiements"
+  },
+  "copy_48845bff33": {
+    "message": "Ignorer"
+  },
+  "copy_b764cdc0ea": {
+    "message": "Inconnu"
+  },
+  "copy_23f19f7bd3": {
+    "message": "$BRAND$ se terminant par $LAST$",
+    "placeholders": {
+      "brand": {
+        "content": "$1"
+      },
+      "last": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_9a09841b76": {
+    "message": "Exp. $MONTH$/$YEAR$",
+    "placeholders": {
+      "month": {
+        "content": "$1"
+      },
+      "year": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_e73906185a": {
+    "message": "Remplir la carte enregistrée"
+  },
+  "copy_297f2fc07e": {
+    "message": "Aucune session pour l'instant. Lancez une automatisation pour voir votre historique ici."
+  },
+  "copy_1369c6877b": {
+    "message": "Fermée pour inactivité"
+  },
+  "copy_a5fbb5c6ed": {
+    "message": "Tâche inconnue"
+  },
+  "copy_a147891596": {
+    "message": "Actions : $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_loaded_model": {
+    "message": "Modèle de chat chargé"
+  },
+  "entry_watching": {
+    "message": "En surveillance : $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_fired": {
+    "message": "Déclenchés : $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "entry_check_visible": {
+    "message": "Visible"
+  },
+  "entry_check_enabled": {
+    "message": "Activé"
+  },
+  "entry_check_viewport": {
+    "message": "Dans la zone d'affichage"
+  },
+  "entry_check_pointer": {
+    "message": "Événements de pointeur"
+  },
+  "entry_text_content": {
+    "message": "Contenu textuel"
+  },
+  "panel_b2693770d3": {
+    "message": "Test de connexion"
+  },
+  "panel_672f1efd8b": {
+    "message": "Fournisseur :"
+  },
+  "panel_755c8b2a9f": {
+    "message": "Statut :"
+  },
+  "panel_c88a0b9074": {
+    "message": "Réussi"
+  },
+  "panel_11a931060d": {
+    "message": "Modèle :"
+  },
+  "panel_8f6bed11e7": {
+    "message": "Temps de réponse :"
+  },
+  "panel_5e1834d89d": {
+    "message": "$MS$ ms",
+    "placeholders": {
+      "ms": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6170629067": {
+    "message": "Erreur :"
+  },
+  "panel_9ec41ffd77": {
+    "message": "Afficher les journaux"
+  },
+  "panel_9af63d68f9": {
+    "message": "Télécharger les journaux"
+  },
+  "panel_1c01ad70fe": {
+    "message": "Impossible de charger les sessions : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_aaa0442372": {
+    "message": "Exporter en texte lisible"
+  },
+  "panel_52a0e8b87e": {
+    "message": "Exporter le texte"
+  },
+  "panel_2e80d6e9a5": {
+    "message": "Télécharger les journaux JSON"
+  },
+  "panel_49e0e6d56e": {
+    "message": "Télécharger le JSON"
+  },
+  "panel_7d9eb7acb1": {
+    "message": "Fermer"
+  },
+  "panel_cb9ac5c561": {
+    "message": "ID de session"
+  },
+  "panel_ecbc89cd37": {
+    "message": "Début"
+  },
+  "panel_7cdc804e69": {
+    "message": "Fin"
+  },
+  "panel_4fc52a3c4c": {
+    "message": "Durée"
+  },
+  "panel_ff8059dc67": {
+    "message": "Actions"
+  },
+  "panel_4740b57371": {
+    "message": "Itérations"
+  },
+  "panel_73912999fa": {
+    "message": "Précédent"
+  },
+  "panel_1ff57a29d7": {
+    "message": "Suivant"
+  },
+  "panel_f03788e116": {
+    "message": "Étape $CURRENT$ sur $TOTAL$",
+    "placeholders": {
+      "current": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_a75ab6920d": {
+    "message": "Chargement des données de relecture..."
+  },
+  "panel_881c9fdb90": {
+    "message": "Afficher les journaux bruts"
+  },
+  "panel_57df179c4f": {
+    "message": "Masquer les journaux bruts"
+  },
+  "panel_51cbb3bf88": {
+    "message": "Aucune donnée de relecture disponible pour cette session"
+  },
+  "panel_dfa4ae555e": {
+    "message": "Ciblage"
+  },
+  "panel_e68b36b17c": {
+    "message": "Paramètres"
+  },
+  "panel_b1fa878a98": {
+    "message": "Diagnostic"
+  },
+  "panel_27c2ccd962": {
+    "message": "Erreur inconnue"
+  },
+  "panel_407fab696b": {
+    "message": "Suggestions :"
+  },
+  "panel_4de32d57f8": {
+    "message": "les $COUNT$ dernières étapes sur $TOTAL$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_23e0248aa9": {
+    "message": "Résumé :"
+  },
+  "panel_d6f290028c": {
+    "message": "$DONE$/$TOTAL$ étapes réussies",
+    "placeholders": {
+      "done": {
+        "content": "$1"
+      },
+      "total": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ba5c173754": {
+    "message": "Échecs : $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_af3c60331d": {
+    "message": "Aucun nom d'utilisateur"
+  },
+  "panel_6aeaa6a53d": {
+    "message": "Afficher le mot de passe"
+  },
+  "panel_464c4ffd01": {
+    "message": "Modifier"
+  },
+  "panel_e2d0a54968": {
+    "message": "Supprimer"
+  },
+  "panel_be3702e3f1": {
+    "message": "Carte"
+  },
+  "panel_cae7d57bc0": {
+    "message": "Arrêter"
+  },
+  "panel_9046da16ae": {
+    "message": "Pages"
+  },
+  "panel_858451263b": {
+    "message": "Formulaires"
+  },
+  "panel_0e35f6e974": {
+    "message": "Basique"
+  },
+  "panel_d9483244b6": {
+    "message": "Afficher ou masquer les détails"
+  },
+  "panel_cdf8d330f5": {
+    "message": "$COUNT$ accès",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_008de64db2": {
+    "message": "$PERCENT$ % de confiance",
+    "placeholders": {
+      "percent": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_3aba541421": {
+    "message": "Supprimer l'entrée de mémoire"
+  },
+  "panel_aab6c5e605": {
+    "message": "Rien d'enregistré"
+  },
+  "panel_dc937b5989": {
+    "message": "Aucun"
+  },
+  "panel_060b7c4116": {
+    "message": "URL finale"
+  },
+  "panel_e7dcad8673": {
+    "message": "Étapes effectuées"
+  },
+  "panel_7bd31a025d": {
+    "message": "Échecs"
+  },
+  "panel_f02a172a35": {
+    "message": "Sélecteur"
+  },
+  "panel_217baacf82": {
+    "message": "Modèle de site"
+  },
+  "panel_c910d474dc": {
+    "message": "Général"
+  },
+  "panel_22e2dbcfc1": {
+    "message": "Préférence utilisateur"
+  },
+  "panel_3db65f8c2a": {
+    "message": "Navigation"
+  },
+  "panel_97100721e2": {
+    "message": "Informations sur le sélecteur"
+  },
+  "panel_53e6cf4452": {
+    "message": "Validé le"
+  },
+  "panel_292c06f004": {
+    "message": "Catégorie"
+  },
+  "panel_7baf29fa69": {
+    "message": "Aucune étape enregistrée"
+  },
+  "panel_5b341c960f": {
+    "message": "URL cible"
+  },
+  "panel_4ccf1d74a7": {
+    "message": "Nombre total d'exécutions"
+  },
+  "panel_1de3df70dd": {
+    "message": "Étapes"
+  },
+  "panel_01b7cdd40d": {
+    "message": "Sélecteurs utilisés"
+  },
+  "panel_e70d8eb905": {
+    "message": "Analyse"
+  },
+  "panel_0a30a815d6": {
+    "message": "Page"
+  },
+  "entry_phase_analyzing": {
+    "message": "Analyse"
+  },
+  "entry_phase_acting": {
+    "message": "Action"
+  },
+  "entry_phase_recovering": {
+    "message": "Récupération"
+  },
+  "entry_phase_writing": {
+    "message": "Écriture"
+  },
+  "entry_phase_switching": {
+    "message": "Changement d'onglet"
+  },
+  "entry_phase_calling": {
+    "message": "Appel de l'API"
+  },
+  "entry_phase_watching": {
+    "message": "Surveillance d'un déclencheur"
+  },
+  "entry_phase_complete": {
+    "message": "Terminé"
+  },
+  "entry_phase_partial": {
+    "message": "Partiel"
+  },
+  "entry_phase_waiting": {
+    "message": "En attente"
+  },
+  "entry_phase_searching": {
+    "message": "Recherche"
+  },
+  "entry_phase_formatting": {
+    "message": "Mise en forme"
+  },
+  "entry_phase_formatted": {
+    "message": "Mis en forme"
+  },
+  "entry_detail_error": {
+    "message": "La tâche s'est terminée par une erreur"
+  },
+  "entry_detail_stopped": {
+    "message": "Tâche arrêtée"
+  },
+  "entry_detail_reviewing": {
+    "message": "Examen de l'état de la page"
+  },
+  "entry_detail_planning": {
+    "message": "Planification de l'étape suivante"
+  },
+  "entry_detail_planning_browser": {
+    "message": "Planification de l'étape suivante dans le navigateur"
+  },
+  "entry_detail_acting": {
+    "message": "Exécution d'une action dans le navigateur"
+  },
+  "entry_detail_recovering": {
+    "message": "Reprise après une interruption"
+  },
+  "entry_detail_updating": {
+    "message": "Mise à jour de la page"
+  },
+  "entry_detail_switching": {
+    "message": "Passage à un autre onglet"
+  },
+  "entry_detail_watching": {
+    "message": "Surveillance des modifications du DOM"
+  },
+  "entry_detail_ready": {
+    "message": "Prêt à commencer"
+  },
+  "entry_detail_calling_model": {
+    "message": "Appel du modèle"
+  },
+  "entry_detail_dispatching": {
+    "message": "Lancement de l'outil"
+  },
+  "entry_detail_scheduling": {
+    "message": "Programmation de l'étape suivante"
+  },
+  "copy_26de247a57": {
+    "message": "Arrêt de l'automatisation…"
+  },
+  "copy_5143a201f5": {
+    "message": "Une erreur s'est produite"
+  },
+  "copy_71fea45d26": {
+    "message": "Tâche terminée"
+  },
+  "copy_3d3a79831e": {
+    "message": "Tâche terminée"
+  },
+  "copy_b1482165c8": {
+    "message": "Automatisation arrêtée"
+  },
+  "copy_f88249eba2": {
+    "message": "Erreur de relecture"
+  },
+  "copy_890ab358a5": {
+    "message": "Détails techniques"
+  },
+  "copy_d6786d701f": {
+    "message": "Étape $NUMBER$ terminée",
+    "placeholders": {
+      "number": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_1f78c9a474": {
+    "message": "Relecture en cours..."
+  },
+  "copy_b93900bded": {
+    "message": "Traitement en cours..."
+  },
+  "copy_84a657bcf3": {
+    "message": "Nouvelle tentative..."
+  },
+  "copy_5044c249a6": {
+    "message": "Erreur : $ERROR$",
+    "placeholders": {
+      "error": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_8e136c1237": {
+    "message": "Modèle requis"
+  },
+  "copy_cdfea2ae82": {
+    "message": "Modèles requis"
+  },
+  "copy_42aa4e7bc5": {
+    "message": "Échec de la connexion"
+  },
+  "copy_ddb621f87c": {
+    "message": "Erreur de connexion"
+  },
+  "copy_58726e5dd9": {
+    "message": "Échec du test"
+  },
+  "copy_6fb7a46510": {
+    "message": "Modifications annulées"
+  },
+  "copy_0cd1f5ed36": {
+    "message": "Journaux effacés"
+  },
+  "copy_3c0cf36859": {
+    "message": "Session supprimée"
+  },
+  "copy_47d615a399": {
+    "message": "Coffre-fort déverrouillé"
+  },
+  "copy_f76f82ec1f": {
+    "message": "Code PIN incorrect"
+  },
+  "copy_f0341f8dbc": {
+    "message": "Identifiant enregistré"
+  },
+  "copy_c3f91ad26c": {
+    "message": "Identifiant mis à jour"
+  },
+  "copy_76287e726f": {
+    "message": "Identifiant supprimé"
+  },
+  "copy_3a6a2dbef5": {
+    "message": "Accès accordé"
+  },
+  "copy_1d01fc5159": {
+    "message": "Demande refusée"
+  },
+  "copy_1b372d29f6": {
+    "message": "Entrée de mémoire supprimée"
+  },
+  "copy_705ac60c9e": {
+    "message": "Entrées de mémoire exportées"
+  },
+  "copy_994f468aae": {
+    "message": "Choisir un autre fournisseur"
+  },
+  "copy_765876fb76": {
+    "message": "Autoriser $NAME$ à contrôler ce navigateur ?",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_ae0c803d28": {
+    "message": "$NAME$ pourra piloter les outils de navigateur de FSB pour cette tâche.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_6e6a3e06fc": {
+    "message": "$NAME$ ne peut pas exécuter de tâches dans le navigateur",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_d48cf39ab9": {
+    "message": "$NAME$ ne peut pas démarrer cette tâche",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_838ef605c4": {
+    "message": "Impossible de vérifier l'état de connexion de $NAME$. Utilisez \"Tester la connexion\" dans \"Configuration de l'API\", puis réessayez.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_fdfc35d2bb": {
+    "message": "$NAME$ n'a pas réussi les dernières vérifications de FSB avant le démarrage du navigateur délégué. \"Tester la connexion\" peut tout de même réussir, car ce test ne lance pas d'exécution déléguée. Renvoyez le message ou vérifiez la configuration du fournisseur.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_01c144a3f7": {
+    "message": "$NAME$ n'a pas pu lancer d'exécution déléguée dans le navigateur, car $REASON$ ($CODE$). \"Tester la connexion\" peut tout de même réussir, car ce test ne lance pas d'exécution déléguée. Renvoyez le message ou vérifiez la configuration du fournisseur.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      },
+      "reason": {
+        "content": "$2"
+      },
+      "code": {
+        "content": "$3"
+      }
+    }
+  },
+  "copy_943864cd7f": {
+    "message": "$NAME$ n'a pas pu se mettre en pause pour vous rendre la main.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5fdcceef8a": {
+    "message": "Fournisseur sélectionné"
+  },
+  "copy_d3a5554e33": {
+    "message": "$NAME$ a signalé une erreur avant de terminer cette tâche. La sortie brute du fournisseur n'a pas été conservée. Réessayez avec le même message.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_a6d2f8de32": {
+    "message": "$NAME$ s'est arrêté avant la fin de la tâche. Réessayez avec le même message.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_0b5a71f512": {
+    "message": "$NAME$ a signalé une erreur avant de terminer cette tâche. La sortie brute du fournisseur n'a pas été conservée.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5c07e2e840": {
+    "message": "$NAME$ a dépassé le délai imparti pour cette tâche.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_40bf459a21": {
+    "message": "$NAME$ a cessé d'envoyer des mises à jour, FSB a donc mis fin à l'exécution.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_5e1a9ee287": {
+    "message": "$NAME$ est injoignable. Démarrez le service FSB local, puis réessayez d'envoyer ce message.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_c346b6861e": {
+    "message": "$NAME$ ne peut pas exécuter de tâches dans le navigateur. Choisissez un fournisseur d'agent compatible dans les Paramètres.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_871ae6eaaf": {
+    "message": "$NAME$ s'est arrêté avant la fin de la tâche.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_750a4ad2a8": {
+    "message": "L'agent"
+  },
+  "copy_4341282a29": {
+    "message": "le fournisseur est devenu indisponible"
+  },
+  "copy_b4616517a1": {
+    "message": "le processus de l'agent n'a pas pu être démarré"
+  },
+  "copy_ff5ac3b107": {
+    "message": "le processus de l'agent n'a pas pu être vérifié"
+  },
+  "copy_3025330480": {
+    "message": "l'agent a utilisé un protocole inattendu"
+  },
+  "copy_d93f623f9d": {
+    "message": "la connexion au service local de l'agent a été perdue"
+  },
+  "copy_32995a6f7d": {
+    "message": "le service local de l'agent s'est arrêté"
+  },
+  "copy_2c6fa99ffc": {
+    "message": "un processus d'agent précédent ne s'est pas arrêté"
+  },
+  "copy_66be2e3182": {
+    "message": "une exécution précédente de l'agent n'a pas été nettoyée"
+  },
+  "copy_2403d17dd7": {
+    "message": "le démarrage a été annulé"
+  },
+  "panel_c54a41f6d6": {
+    "message": "Jetons d'entrée"
+  },
+  "panel_a0a1074faa": {
+    "message": "Jetons de sortie"
+  },
+  "panel_88cc87e3a4": {
+    "message": "Jetons : $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_70dc20bbb2": {
+    "message": "Agent arrêté, $COUNT$ onglet libéré",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_4b8cbffa31": {
+    "message": "Agent arrêté, $COUNT$ onglets libérés",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_2b4b8c0560": {
+    "message": "$NAME$ n'a pas pu démarrer cette tâche. Conservez le message et réessayez.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "copy_62c33d7a6c": {
+    "message": "Échec de la vérification de compatibilité : impossible de vérifier l'installation, la version, l'isolation, l'ACP ou l'OAuth en cache."
+  },
+  "copy_9fabe26076": {
+    "message": "sur $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cce75d8bcd": {
+    "message": "$NAME$ n'est plus disponible pour le Pilote automatique. Sélectionnez et enregistrez un autre fournisseur avant de lancer une nouvelle tâche.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0126b6243e": {
+    "message": "Connexion à $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_7b94920f6d": {
+    "message": "FSB utilise la connexion locale existante de $NAME$. \"Tester la connexion\" envoie une seule petite requête de validation, sans outils.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14deccb47b": {
+    "message": "Actifs : $ACTIVE$ sur $CAP$",
+    "placeholders": {
+      "active": {
+        "content": "$1"
+      },
+      "cap": {
+        "content": "$2"
+      }
+    }
+  },
+  "copy_grok_verified": {
+    "message": "Vérifié"
+  },
+  "copy_grok_verified_detail": {
+    "message": "FSB a vérifié les capacités de protocole et d'isolation requises de cette CLI."
+  },
+  "copy_grok_unverified": {
+    "message": "Actualisez l'état pour vérifier cette CLI avant de lancer une tâche."
+  },
+  "copy_grok_capability_missing": {
+    "message": "Cette CLI ne fournit pas les capacités requises par FSB."
+  },
+  "copy_grok_isolation_unavailable": {
+    "message": "FSB n'a pas pu vérifier que cette CLI est isolée de la configuration et des outils externes."
+  },
+  "copy_grok_sandbox_unavailable": {
+    "message": "Grok n'a pas pu appliquer le bac à sable strict requis. Vérifiez la configuration du socket Docker local, puis actualisez l'état."
+  },
+  "copy_grok_protocol_drift": {
+    "message": "Cette CLI a renvoyé une réponse de protocole incompatible."
+  },
+  "copy_grok_binary_changed": {
+    "message": "La CLI a changé pendant la vérification. Actualisez l'état pour vérifier l'exécutable mis à jour."
+  },
+  "copy_grok_task_sandbox": {
+    "message": "le bac à sable requis n'a pas pu démarrer"
+  },
+  "copy_grok_task_capability": {
+    "message": "il manque une capacité requise à la CLI"
+  },
+  "copy_grok_task_isolation": {
+    "message": "la configuration privée de l'agent n'a pas pu être vérifiée"
+  },
+  "copy_grok_task_binary": {
+    "message": "la CLI a changé pendant sa vérification"
+  },
+  "panel_0303e18246": {
+    "message": "Non connecté"
+  },
+  "panel_5ee01ca9e6": {
+    "message": "Échec de l'identification"
+  },
+  "panel_2de1d14a0b": {
+    "message": "Connexion annulée"
+  },
+  "panel_6f5bbfed56": {
+    "message": "$NAME$ n'est pas installé ou ne figure pas dans le PATH.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_86dc0fd216": {
+    "message": "$NAME$ doit être mis à jour vers une version prise en charge.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_36ba29572c": {
+    "message": "$NAME$ a été trouvé dans une version prise en charge, mais son profil d'isolation ou de protocole n'a pas pu être vérifié.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d3ed6a15f2": {
+    "message": "$NAME$ n'a pas pu démarrer le bac à sable strict requis. Résolvez le problème de l'environnement de bac à sable local, puis réessayez.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_766cce4889": {
+    "message": "Il manque à $NAME$ une capacité requise par FSB.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_7ae4eb6279": {
+    "message": "Les capacités de $NAME$ n'ont pas été vérifiées. Actualisez l'état du fournisseur et vérifiez que l'utilitaire natif est à jour.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b3e0c7aece": {
+    "message": "La configuration privée de $NAME$ n'a pas pu être vérifiée.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_fbbe98fc39": {
+    "message": "$NAME$ a renvoyé une réponse de protocole incompatible.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d126638cde": {
+    "message": "$NAME$ a changé pendant sa vérification. Réessayez.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_53f086de2f": {
+    "message": "Connectez-vous à $NAME$ en local, puis réessayez.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a43f3c4388": {
+    "message": "Connectez SuperGrok au profil Grok Build privé de FSB, puis réessayez."
+  },
+  "panel_5ed48f0f17": {
+    "message": "$NAME$ n'a pas répondu dans les 60 secondes.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c3fa2db456": {
+    "message": "Le test de connexion de $NAME$ a été annulé.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_621f130e52": {
+    "message": "$NAME$ a renvoyé une réponse non valide.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cfaf21eb87": {
+    "message": "$NAME$ a tenté d'utiliser des outils pendant la validation.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e6821e184d": {
+    "message": "$NAME$ n'a pas pu traiter la requête de validation.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2864938790": {
+    "message": "Le nettoyage après la validation de $NAME$ ne s'est pas terminé de manière sûre.",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_481e3360a0": {
+    "message": "Installez l'utilitaire natif FSB, puis réessayez : $COMMAND$",
+    "placeholders": {
+      "command": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_614bccf590": {
+    "message": "L'utilitaire natif FSB est associé à une autre extension. Réinitialisez l'association avec : $COMMAND$. Réessayez ensuite pour que FSB puisse associer automatiquement cette extension.",
+    "placeholders": {
+      "command": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c79e5bdc3e": {
+    "message": "Le service FSB local n'a publié aucune session utilisable. Redémarrez-le, puis réessayez."
+  },
+  "panel_bdb665fec7": {
+    "message": "Impossible de joindre le service local d'agent FSB. Réessayez."
+  },
+  "panel_d4e7a8bb52": {
+    "message": "Installez l'utilitaire natif FSB pour ce navigateur et cette extension, puis réessayez."
+  },
+  "panel_262861193c": {
+    "message": "Sélectionnez un fournisseur d'agent compatible."
+  },
+  "panel_00896ee08f": {
+    "message": "Modifier l'identifiant"
+  },
+  "panel_1bffbc03dc": {
+    "message": "$COUNT$ en attente",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0f5320398c": {
+    "message": "Supprimer l'ancien coffre-fort"
+  },
+  "panel_ed17465290": {
+    "message": "Ancien coffre-fort supprimé"
+  },
+  "panel_f44f4aefa8": {
+    "message": "Transfert en cours..."
+  },
+  "entry_vault_signing_typed": {
+    "message": "Connexion en cours"
+  },
+  "entry_vault_typed_by_you": {
+    "message": "saisi par vous · non envoyé à $CLIENT$",
+    "placeholders": {
+      "client": {
+        "content": "$1",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_typed_by_you_agent": {
+    "message": "saisi par vous · non envoyé à votre agent"
+  },
+  "entry_vault_filled_not_saved": {
+    "message": "Rempli · non enregistré"
+  },
+  "entry_vault_cancelled": {
+    "message": "Annulé · aucun champ rempli"
+  },
+  "entry_vault_page_changed": {
+    "message": "Page modifiée · aucun champ rempli"
+  },
+  "entry_vault_several": {
+    "message": "$COUNT$ identifiants correspondent · $CLIENT$ vous posera la question",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      },
+      "client": {
+        "content": "$2",
+        "example": "Claude"
+      }
+    }
+  },
+  "entry_vault_several_agent": {
+    "message": "$COUNT$ identifiants correspondent · votre agent vous posera la question",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "entry_vault_chip_username": {
+    "message": "Nom d'utilisateur"
+  },
+  "entry_vault_chip_password": {
+    "message": "Mot de passe"
+  },
+  "entry_vault_chip_code": {
+    "message": "Code"
+  },
+  "entry_vault_sheet_sign_in": {
+    "message": "Se connecter"
+  },
+  "entry_vault_sheet_user": {
+    "message": "E-mail ou nom d'utilisateur"
+  },
+  "entry_vault_sheet_hide": {
+    "message": "Masquer le mot de passe"
+  },
+  "entry_vault_sheet_paused": {
+    "message": "En pause"
+  },
+  "entry_vault_sheet_paused_hint": {
+    "message": "· cliquez pour continuer la saisie"
+  },
+  "entry_vault_sheet_covered": {
+    "message": "Partiellement masqué par la page"
+  },
+  "entry_vault_sheet_type_instead": {
+    "message": "Saisir ici manuellement"
+  },
+  "entry_vault_entering_code": {
+    "message": "Saisie du code"
+  },
+  "entry_vault_one_time_code": {
+    "message": "code à usage unique"
+  },
+  "entry_vault_not_https": {
+    "message": "Non rempli · la page n'est pas en https"
+  },
+  "entry_vault_card_needs_https": {
+    "message": "Non rempli · les cartes exigent https"
+  },
+  "entry_vault_filling_card": {
+    "message": "Remplissage de la carte"
+  },
+  "entry_vault_card_filled": {
+    "message": "Carte remplie · vérifiez et payez"
+  },
+  "entry_vault_chip_number": {
+    "message": "Numéro"
+  },
+  "entry_vault_chip_expiry": {
+    "message": "Expiration"
+  },
+  "entry_vault_chip_cvc": {
+    "message": "CVC"
+  },
+  "entry_vault_chip_name": {
+    "message": "Nom"
+  },
+  "copy_e86c3bc142": {
+    "message": "Quel compte ?"
+  },
+  "copy_02451a3272": {
+    "message": "Se connecter en tant que $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "maya-reyes"
+      }
+    }
+  },
+  "copy_83644bf92d": {
+    "message": "Saisir manuellement"
+  },
+  "copy_bfd402b2f6": {
+    "message": "Se connecter"
+  },
+  "copy_2a347f1933": {
+    "message": "E-mail ou nom d'utilisateur"
+  },
+  "copy_edfed2d184": {
+    "message": "Connecté sur $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "example.com"
+      }
+    }
+  },
+  "copy_22b3467c1b": {
+    "message": "Non enregistré"
+  },
+  "copy_8a56b97150": {
+    "message": "Connexion ignorée"
+  },
+  "copy_7e0ea9bb72": {
+    "message": "FSB continue sans se connecter."
+  },
+  "copy_735479c991": {
+    "message": "Carte remplie sur $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "shop.example.com"
+      }
+    }
+  },
+  "copy_adffcba678": {
+    "message": "$CARD$ · $LAST4$. Vérifiez, puis payez.",
+    "placeholders": {
+      "card": {
+        "content": "$1",
+        "example": "Everyday Visa"
+      },
+      "last4": {
+        "content": "$2",
+        "example": "4242"
+      }
+    }
+  },
+  "copy_007b25d9d1": {
+    "message": "Vous avez refusé le remplissage de la carte"
+  },
+  "copy_db8bc38f4b": {
+    "message": "Le délai de remplissage de la carte est dépassé"
+  },
+  "copy_58723d2bab": {
+    "message": "Remplir votre carte ?"
+  },
+  "copy_a2d285b352": {
+    "message": "Refuser"
+  },
+  "copy_99fd8ff2d5": {
+    "message": "Remplir la carte"
+  },
+  "copy_2a48c44dfa": {
+    "message": "Non rempli sur $DOMAIN$",
+    "placeholders": {
+      "domain": {
+        "content": "$1",
+        "example": "portal.example"
+      }
+    }
+  },
+  "copy_6490e5d9ad": {
+    "message": "La page n'est pas en https."
+  },
+  "copy_5decaf89b7": {
+    "message": "La page a changé, rien n'a été rempli"
+  },
+  "copy_b41f042ed0": {
+    "message": "L'onglet est passé sur un autre site."
+  },
+  "copy_5cbafe67aa": {
+    "message": "Ouvrir les paramètres du coffre-fort"
+  },
+  "copy_270e420dd3": {
+    "message": "cette page"
+  },
+  "panel_5d55c415e3": {
+    "message": "Coffre-fort"
+  },
+  "panel_ec5ba0abb7": {
+    "message": "Accès"
+  },
+  "panel_07ce99bab0": {
+    "message": "Règles de connexion"
+  },
+  "panel_7f70ddcd8e": {
+    "message": "Uniquement sur les sites enregistrés dans un identifiant."
+  },
+  "panel_374082363f": {
+    "message": "Jamais de https vers http."
+  },
+  "panel_059151ea45": {
+    "message": "Remplissage des cartes"
+  },
+  "panel_33e5a068d8": {
+    "message": "Pages https uniquement."
+  },
+  "panel_e8cb2edbc4": {
+    "message": "Ce que voient les agents"
+  },
+  "panel_107fa062ba": {
+    "message": "Via MCP et en pilote automatique"
+  },
+  "panel_ed87d52230": {
+    "message": "Jamais de mot de passe, de code ni de numéro de carte."
+  },
+  "panel_fb8e7a1a3c": {
+    "message": "Éléments"
+  },
+  "panel_543eb6e59b": {
+    "message": "Identifiants"
+  },
+  "panel_a52fcbbc33": {
+    "message": "Cartes"
+  },
+  "panel_3304ef1777": {
+    "message": "Rechercher par titre, nom d'utilisateur ou site"
+  },
+  "panel_a424e33d90": {
+    "message": "Verrouillé"
+  },
+  "panel_14493f5f54": {
+    "message": "verrouillé"
+  },
+  "panel_ed4e942124": {
+    "message": "Partout sur le site"
+  },
+  "panel_b20197643c": {
+    "message": "Domaine exact"
+  },
+  "panel_8b8c047cc1": {
+    "message": "$COUNT$ pour ce site",
+    "placeholders": {
+      "count": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "panel_1b774f3cfe": {
+    "message": "Code à usage unique"
+  },
+  "panel_1c5e0ec55f": {
+    "message": "Rien à configurer · le premier enregistrement demande un code PIN"
+  },
+  "panel_32eeaf8b37": {
+    "message": "Votre ancien coffre-fort FSB vous attend"
+  },
+  "panel_498e96639e": {
+    "message": "Trop de tentatives · patientez $SECONDS$ s",
+    "placeholders": {
+      "seconds": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_9921268d4e": {
+    "message": "FSB ne peut pas ouvrir le coffre-fort sur cet appareil."
+  },
+  "panel_94b768af74": {
+    "message": "Non configuré"
+  },
+  "panel_531c7b28ab": {
+    "message": "Déverrouillé"
+  },
+  "panel_e159b06187": {
+    "message": "En pause"
+  },
+  "panel_ca18449697": {
+    "message": "Indisponible"
+  },
+  "panel_46d5f21385": {
+    "message": "FSB a restauré la copie de votre coffre-fort enregistrée le $DATE$. Les modifications effectuées après cette date ont été perdues.",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_21e26e6131": {
+    "message": "Votre code PIN comporte 4 chiffres : il est facile à deviner. Choisissez-en un plus long."
+  },
+  "panel_1d2aacfa5f": {
+    "message": "Votre code PIN provient de votre ancien coffre-fort FSB, qui a pu en laisser des copies sur cet appareil. Choisissez-en un nouveau."
+  },
+  "panel_cd53d565b0": {
+    "message": "Dernière sauvegarde : $DATE$",
+    "placeholders": {
+      "date": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_73db33085e": {
+    "message": "Aucune sauvegarde pour l'instant"
+  },
+  "panel_3bbc12a71a": {
+    "message": "Votre ancien coffre-fort FSB n'a pas encore pu être transféré. Rien n'a été perdu ; réessayez."
+  },
+  "panel_ad97d73457": {
+    "message": "Votre ancien coffre-fort FSB est endommagé : FSB ne peut pas le lire."
+  },
+  "panel_8f75f321f9": {
+    "message": "Saisissez la phrase secrète de votre ancien coffre-fort FSB"
+  },
+  "panel_77000c6cee": {
+    "message": "Les transférer"
+  },
+  "panel_313d6ef989": {
+    "message": "Masqué aux agents"
+  },
+  "panel_a60a56c584": {
+    "message": "Masquer le mot de passe"
+  },
+  "panel_7205b68eb3": {
+    "message": "Afficher le numéro de carte"
+  },
+  "panel_0e100ea6b0": {
+    "message": "Ajouter un identifiant"
+  },
+  "panel_f10daaf20d": {
+    "message": "Modifier l'identifiant"
+  },
+  "panel_769c53b24e": {
+    "message": "Ajouter une carte"
+  },
+  "panel_42eb1e3f72": {
+    "message": "Modifier la carte"
+  },
+  "panel_adb2b9d886": {
+    "message": "Saisissez un site web, par exemple example.com"
+  },
+  "panel_7c94417a84": {
+    "message": "Saisissez un mot de passe"
+  },
+  "panel_c1ac3029f1": {
+    "message": "Cette clé de code à usage unique n'est pas valide"
+  },
+  "panel_66d2ed1b21": {
+    "message": "Saisissez le numéro de carte, la date d'expiration et le nom du titulaire"
+  },
+  "panel_f39a3cebfb": {
+    "message": "Le code de sécurité doit comporter 3 ou 4 chiffres"
+  },
+  "panel_080a86a52e": {
+    "message": "Le numéro enregistré se termine par $LAST4$. Laissez vide pour le conserver.",
+    "placeholders": {
+      "last4": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_520c1859d0": {
+    "message": "Laissez vide pour conserver le code enregistré"
+  },
+  "panel_d8282aa98e": {
+    "message": "Choisir un code PIN"
+  },
+  "panel_77374b2eb7": {
+    "message": "Modifier le code PIN"
+  },
+  "panel_e40a6ea62b": {
+    "message": "Saisissez votre code PIN pour l'afficher"
+  },
+  "panel_61182a643d": {
+    "message": "Code PIN actuel"
+  },
+  "panel_6d8849e882": {
+    "message": "Nouveau code PIN"
+  },
+  "panel_c8c4425356": {
+    "message": "Créer le coffre-fort"
+  },
+  "panel_0df6f1cad3": {
+    "message": "Afficher"
+  },
+  "panel_f743ac476d": {
+    "message": "Saisissez les $COUNT$ chiffres",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_14821469e2": {
+    "message": "Coffre-fort créé"
+  },
+  "panel_c63001c5ce": {
+    "message": "Code PIN modifié"
+  },
+  "panel_50cabe301d": {
+    "message": "Réinitialiser votre coffre-fort ?"
+  },
+  "panel_b3e884b291": {
+    "message": "FSB ne peut pas récupérer un code PIN oublié. La réinitialisation supprime tous les identifiants, cartes et codes à usage unique de ce coffre-fort. Si vous avez exporté un fichier .kdbx, vous pourrez l'importer ensuite."
+  },
+  "panel_dbdcc3015e": {
+    "message": "Tout supprimer et réinitialiser"
+  },
+  "panel_15a93d44a5": {
+    "message": "Coffre-fort réinitialisé"
+  },
+  "panel_9fd7de7619": {
+    "message": "Supprimer le coffre-fort"
+  },
+  "panel_fb68f37005": {
+    "message": "Coffre-fort supprimé"
+  },
+  "panel_dde7984006": {
+    "message": "Cet élément a été modifié depuis que vous l'avez ouvert. Rouvrez-le."
+  },
+  "panel_1084c1b61e": {
+    "message": "Cet élément ne se trouve plus dans votre coffre-fort."
+  },
+  "panel_85268e2be3": {
+    "message": "FSB n'a pas pu l'enregistrer. Rien n'a changé."
+  },
+  "panel_c00deb9a12": {
+    "message": "Un problème est survenu. Rien n'a changé."
+  },
+  "panel_fcf22d31ea": {
+    "message": "Les identifiants, codes à usage unique et cartes que FSB peut remplir pour vous. Chiffrés sur cet appareil, au format KeePass."
+  },
+  "panel_67904face6": {
+    "message": "La connexion automatique est activée. FSB se connecte avec les identifiants que vous enregistrez."
+  },
+  "panel_163648dbb2": {
+    "message": "Les cartes enregistrées sont activées. FSB vous demande confirmation avant chaque remplissage."
+  },
+  "panel_1d490739ac": {
+    "message": "Coffre-fort FSB"
+  },
+  "panel_5ad3dbd124": {
+    "message": "J'ai compris"
+  },
+  "panel_9c7eb27959": {
+    "message": "Code PIN oublié ?"
+  },
+  "panel_a2dd00b608": {
+    "message": "FSB vous redemande votre code PIN lorsque vous fermez le navigateur, mettez à jour FSB ou appuyez sur \"Verrouiller\"."
+  },
+  "panel_f0f335620f": {
+    "message": "Enregistrer une sauvegarde maintenant"
+  },
+  "panel_652f756737": {
+    "message": "FSB ne peut pas récupérer un code PIN oublié. Exportez votre coffre-fort dans un fichier .kdbx et conservez-le en lieu sûr."
+  },
+  "panel_db44b8db4f": {
+    "message": "Verrouiller"
+  },
+  "panel_583a21df96": {
+    "message": "Verrouiller en cas d'inactivité"
+  },
+  "panel_6300ef800b": {
+    "message": "Jamais"
+  },
+  "panel_2584b3eb33": {
+    "message": "Après 5 minutes"
+  },
+  "panel_a93357ee35": {
+    "message": "Après 15 minutes"
+  },
+  "panel_57cc7b5eba": {
+    "message": "Après 1 heure"
+  },
+  "panel_114660e41e": {
+    "message": "Après 4 heures"
+  },
+  "panel_fb51785b98": {
+    "message": "Réinitialiser le coffre-fort"
+  },
+  "panel_8ad381a6d1": {
+    "message": "Transférer votre ancien coffre-fort FSB"
+  },
+  "panel_f3e9d9876a": {
+    "message": "Utiliser le code PIN de votre ancien coffre-fort FSB"
+  },
+  "panel_5162da150a": {
+    "message": "Utilisation par FSB"
+  },
+  "panel_6341c63d34": {
+    "message": "Sur le site web de chaque identifiant"
+  },
+  "panel_e604a16c56": {
+    "message": "FSB demande d'abord votre accord"
+  },
+  "panel_8c80cec19a": {
+    "message": "Sur la page ou dans le panneau latéral, en indiquant la carte et la boutique."
+  },
+  "panel_b7f21c81e8": {
+    "message": "Titres, noms d'utilisateur, sites ; marque de la carte, quatre derniers chiffres, nom et date d'expiration."
+  },
+  "panel_c02f91d9d2": {
+    "message": "Aucune carte enregistrée pour l'instant. Ajoutez-en une ici pour que FSB puisse la proposer au moment du paiement."
+  },
+  "panel_61ddfc9809": {
+    "message": "Aucun résultat pour votre recherche"
+  },
+  "panel_8280fbd6bc": {
+    "message": "Titre (facultatif)"
+  },
+  "panel_f6bb20e950": {
+    "message": "Laissez vide pour conserver le mot de passe enregistré"
+  },
+  "panel_20ed1ef2f4": {
+    "message": "Clé de code à usage unique (facultatif)"
+  },
+  "panel_a0843de8df": {
+    "message": "La clé de configuration ou le lien otpauth:// qu'un site affiche lorsque vous activez l'authentification à deux facteurs."
+  },
+  "panel_f93af325a4": {
+    "message": "Laissez vide pour conserver la clé enregistrée"
+  },
+  "panel_ac1aaa41ef": {
+    "message": "Supprimer la clé de code à usage unique enregistrée"
+  },
+  "panel_a69cdfaf5b": {
+    "message": "Code de sécurité (facultatif)"
+  },
+  "panel_be7e07dc2b": {
+    "message": "Votre code PIN verrouille ce coffre-fort. FSB vous le demande une fois à chaque ouverture du navigateur."
+  },
+  "panel_6956733824": {
+    "message": "8 chiffres"
+  },
+  "panel_99948a9441": {
+    "message": "FSB ne peut pas récupérer un code PIN oublié. Conservez une exportation si vous avez besoin d'une sauvegarde."
+  },
+  "panel_c32b7aeab4": {
+    "message": "Identifiants transférés : $LOGINS$, cartes : $CARDS$. L'ancien coffre-fort a été effacé.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_888cb6d215": {
+    "message": "Éléments transférés : $MOVED$. Éléments illisibles restés dans l'ancien coffre-fort : $KEPT$.",
+    "placeholders": {
+      "moved": {
+        "content": "$1"
+      },
+      "kept": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_0279a1369c": {
+    "message": "Code PIN incorrect · tentatives restantes : $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_795f776c1f": {
+    "message": "Phrase secrète incorrecte · tentatives restantes : $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1263c5f4d4": {
+    "message": "Supprimer votre coffre-fort ? Entrées qui seront supprimées de ce navigateur : $COUNT$. Exportez d'abord un fichier .kdbx si vous souhaitez les conserver.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_ed077f3d81": {
+    "message": "Ouvrir"
+  },
+  "panel_ae5c1e556e": {
+    "message": "Ouverture de la base de données..."
+  },
+  "panel_b7a3cd401b": {
+    "message": "Importation..."
+  },
+  "panel_639e45361b": {
+    "message": "Exportation..."
+  },
+  "panel_1a2b87f4b4": {
+    "message": "Identifiants : $LOGINS$. Cartes : $CARDS$. Codes à usage unique : $CODES$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      },
+      "codes": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_328c5e05f9": {
+    "message": "Autres entrées, comme des notes : $COUNT$. FSB les conserve et ne les remplit jamais.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_1c35abd293": {
+    "message": "Déjà dans votre coffre-fort : $COUNT$. FSB conserve la copie la plus récente de chacune, et la plus ancienne dans son historique.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_e8ad01bc4b": {
+    "message": "Sans site web : $COUNT$. FSB les remplira dès que vous en aurez ajouté un.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_a6908e5926": {
+    "message": "Masquées aux extensions de navigateur dans KeePassXC : $COUNT$. FSB ne les répertorie et ne les remplit jamais.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_6c12b06d92": {
+    "message": "Dans la corbeille : $COUNT$. FSB les conserve, mais ne les répertorie et ne les remplit jamais.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_5c61a965dc": {
+    "message": "Dans la corbeille : $COUNT$. FSB les laisse de côté.",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_020ffd4788": {
+    "message": "Importation terminée. Ajouts : $ADDED$. Mises à jour : $UPDATED$. Sans changement : $UNCHANGED$.",
+    "placeholders": {
+      "added": {
+        "content": "$1"
+      },
+      "updated": {
+        "content": "$2"
+      },
+      "unchanged": {
+        "content": "$3"
+      }
+    }
+  },
+  "panel_e4ecf028dd": {
+    "message": "Hors groupe"
+  },
+  "panel_212a830809": {
+    "message": "Groupe sans nom"
+  },
+  "panel_e0423c2c36": {
+    "message": "Groupes enregistrés"
+  },
+  "panel_262ba1b152": {
+    "message": "Mot de passe ou fichier de clé incorrect. Les bases de données qui nécessitent une YubiKey ne peuvent pas être ouvertes dans FSB."
+  },
+  "panel_0dcdfc9785": {
+    "message": "Impossible de lire ce fichier de clé."
+  },
+  "panel_ddd928f0a2": {
+    "message": "Ce fichier n'est pas une base de données KeePass."
+  },
+  "panel_60ed64189b": {
+    "message": "Cette base de données utilise le chiffrement Twofish, que FSB ne peut pas ouvrir. Dans KeePassXC, passez-la en AES-256 ou ChaCha20, enregistrez-la, puis réessayez."
+  },
+  "panel_17cfc1ea55": {
+    "message": "Cette base de données utilise des paramètres que FSB ne peut pas lire. Dans KeePassXC, enregistrez-la avec les paramètres de chiffrement par défaut, puis réessayez."
+  },
+  "panel_0deb7964a5": {
+    "message": "Les paramètres de clé de cette base de données exigent plus de mémoire ou de temps que FSB ne le permet. Dans KeePassXC, réduisez-les dans \"Paramètres de la base de données\", puis réessayez."
+  },
+  "panel_f41bd3e7ef": {
+    "message": "Cette base de données demande plus de fils d'exécution (Parallélisme) que FSB ne le permet. Dans KeePassXC, réglez \"Parallélisme\" sur $MAX$ ou moins dans \"Paramètres de la base de données\", puis réessayez.",
+    "placeholders": {
+      "max": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_8aa9589072": {
+    "message": "Ce fichier est trop volumineux. FSB importe les fichiers jusqu'à $SIZE$ Mo.",
+    "placeholders": {
+      "size": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b33f332e0": {
+    "message": "Cette base de données est endommagée : FSB ne peut pas la lire."
+  },
+  "panel_9407a9b2a7": {
+    "message": "FSB n'a pas pu ouvrir la base de données sur cette page. Actualisez la page, puis réessayez."
+  },
+  "panel_e8670a5dfa": {
+    "message": "Enregistrez d'abord le mot de passe, puis cochez la case."
+  },
+  "panel_0f6dee62cb": {
+    "message": "Utilisez au moins $COUNT$ caractères",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_cbb845d23e": {
+    "message": "Les mots de passe ne correspondent pas"
+  },
+  "panel_2c42fa1a82": {
+    "message": "Ajoutez-en un ici, ou importez un fichier .kdbx depuis KeePassXC ou une autre application KeePass."
+  },
+  "panel_f6cf7fe95c": {
+    "message": "Importer un .kdbx"
+  },
+  "panel_d05d439eba": {
+    "message": "Exporter en .kdbx"
+  },
+  "panel_a1ed5e292c": {
+    "message": "Groupes accessibles aux agents"
+  },
+  "panel_a6bd365457": {
+    "message": "Importer une base de données KeePass"
+  },
+  "panel_0b10185960": {
+    "message": "Mot de passe de la base de données"
+  },
+  "panel_f88e601f3c": {
+    "message": "Fichier de clé (facultatif)"
+  },
+  "panel_b6b3749d73": {
+    "message": "Choisir un fichier de clé"
+  },
+  "panel_6f640f899b": {
+    "message": "Retirer le fichier de clé"
+  },
+  "panel_8f70f8188e": {
+    "message": "Uniquement si vous en utilisez un avec cette base de données."
+  },
+  "panel_fbac192d47": {
+    "message": "Les agents peuvent voir le titre, le site et le nom d'utilisateur de chaque identifiant que vous importez."
+  },
+  "panel_4f5f70029d": {
+    "message": "Les agents ne répertorient et ne remplissent que les identifiants et cartes des groupes que vous cochez. Vous pourrez modifier ce choix plus tard sur cette page."
+  },
+  "panel_ebac41bf6b": {
+    "message": "Exporter votre coffre-fort"
+  },
+  "panel_c2612c33ff": {
+    "message": "Crée un fichier .kdbx que KeePassXC et d'autres applications KeePass peuvent ouvrir. Toute personne disposant du fichier et de son mot de passe peut lire tous les identifiants et cartes qu'il contient."
+  },
+  "panel_4f6674bf9a": {
+    "message": "Mot de passe du fichier"
+  },
+  "panel_cd561b966b": {
+    "message": "Utiliser un mot de passe généré"
+  },
+  "panel_5700d8c4d3": {
+    "message": "En suggérer un autre"
+  },
+  "panel_a4350baaf0": {
+    "message": "Notez-le ou conservez-le dans un autre gestionnaire de mots de passe. FSB ne le conserve pas et ne pourra plus l'afficher."
+  },
+  "panel_7db7db26d9": {
+    "message": "J'ai enregistré ce mot de passe"
+  },
+  "panel_cb144cccd7": {
+    "message": "Utiliser mon propre mot de passe"
+  },
+  "panel_5ac265f396": {
+    "message": "Confirmer le mot de passe"
+  },
+  "panel_695e82aa1e": {
+    "message": "Au moins 14 caractères. Ne réutilisez pas votre code PIN."
+  },
+  "panel_92ae8df4ff": {
+    "message": "Créer aussi un fichier de clé (.keyx)"
+  },
+  "panel_6c83280668": {
+    "message": "Conservez-le séparément du fichier .kdbx. Les deux sont nécessaires pour l'ouvrir."
+  },
+  "panel_230b4ed469": {
+    "message": "Les éléments supprimés ne sont pas marqués comme supprimés dans le fichier. Le fusionner dans une base de données KeePassXC ajoute et met à jour des entrées ; cela n'en supprime jamais aucune."
+  },
+  "panel_4b6e5f18c3": {
+    "message": "Saisissez votre code PIN pour exporter"
+  },
+  "panel_0ba4e86ad3": {
+    "message": "Enregistrer le fichier de clé (.keyx)"
+  },
+  "panel_5882d522d2": {
+    "message": "Identifiants dans votre ancien coffre-fort FSB : $LOGINS$. Cartes : $CARDS$. Saisissez son code PIN pour les transférer dans le nouveau coffre-fort. Le code PIN reste le même.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_7744f91463": {
+    "message": "Identifiants dans votre ancien coffre-fort FSB : $LOGINS$. Cartes : $CARDS$. Saisissez sa phrase secrète pour les transférer dans le nouveau coffre-fort, puis choisissez un code PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_aed517f76b": {
+    "message": "Identifiants dans votre ancien coffre-fort FSB : $LOGINS$. Transférez-les dans le nouveau coffre-fort, puis choisissez un code PIN.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_d0ebf20871": {
+    "message": "Identifiants encore dans votre ancien coffre-fort FSB : $LOGINS$. Cartes : $CARDS$. Saisissez son code PIN pour les ajouter à ce coffre-fort.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_ac783b214a": {
+    "message": "Identifiants encore dans votre ancien coffre-fort FSB : $LOGINS$. Cartes : $CARDS$. Saisissez sa phrase secrète pour les ajouter à ce coffre-fort.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5579a05498": {
+    "message": "Identifiants encore dans votre ancien coffre-fort FSB : $LOGINS$. Ajoutez-les à ce coffre-fort.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_64317599db": {
+    "message": "Supprimer l'ancien coffre-fort FSB ? Identifiants qui seront perdus : $LOGINS$. Cartes : $CARDS$.",
+    "placeholders": {
+      "logins": {
+        "content": "$1"
+      },
+      "cards": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_18790764f9": {
+    "message": "Saisissez-le exactement tel qu'il est affiché, tirets compris."
+  },
+  "panel_54b8ed6cae": {
+    "message": "Le fichier .kdbx ne peut pas être ouvert sans son fichier de clé. Enregistrez d'abord le fichier de clé, ou fermez à nouveau pour quitter sans lui."
+  },
+  "panel_716c088ff5": {
+    "message": "Ce coffre-fort est trop volumineux pour que FSB l'exporte dans un seul fichier."
+  },
+  "panel_6718ec8386": {
+    "message": "FSB ne peut pas garder autant de groupes désactivés. Désactivez-en moins, puis réessayez."
+  },
+  "panel_9223180779": {
+    "message": "Ce fichier contient plus d'entrées ou de groupes que FSB ne peut en importer."
+  },
+  "panel_f28662ac89": {
+    "message": "L'importation active la connexion automatique et les moyens de paiement enregistrés."
+  },
+  "panel_be22a6ce07": {
+    "message": "L'importation active la connexion automatique."
+  },
+  "panel_726abc1d2a": {
+    "message": "L'importation active les moyens de paiement enregistrés."
+  },
+  "panel_93bcfc41b1": {
+    "message": "Hors groupe, ici ou dans votre coffre-fort"
+  },
+  "panel_b4038dfdf8": {
+    "message": "Entrées : $COUNT$",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_02958761d8": {
+    "message": "Enregistré dans vos téléchargements : recherchez $FILE$. Nombre d'entrées : $COUNT$.",
+    "placeholders": {
+      "file": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "entry_vault_sheet_unlock_title": {
+    "message": "Déverrouiller votre coffre-fort FSB"
+  },
+  "entry_vault_sheet_unlock_hint": {
+    "message": "Il reste déverrouillé jusqu'à ce que vous fermiez le navigateur."
+  },
+  "entry_vault_unavailable": {
+    "message": "Impossible d'ouvrir votre coffre-fort FSB"
+  },
+  "copy_9fee619d39": {
+    "message": "Enregistrer dans le coffre-fort FSB"
+  },
+  "entry_vault_sheet_locked_no_save": {
+    "message": "Non enregistré · votre coffre-fort FSB est verrouillé"
+  },
+  "entry_vault_sheet_unlock_instead": {
+    "message": "Déverrouiller plutôt votre coffre-fort FSB"
+  },
+  "entry_vault_sheet_save_title": {
+    "message": "Enregistrer cet identifiant ?"
+  },
+  "entry_vault_sheet_create_note": {
+    "message": "Choisissez un code PIN à 6 chiffres pour votre coffre-fort FSB. FSB vous le demande une fois à chaque ouverture du navigateur."
+  },
+  "entry_vault_sheet_not_now": {
+    "message": "Pas maintenant"
+  },
+  "entry_vault_checking_vault": {
+    "message": "Vérification de votre coffre-fort FSB"
+  },
+  "entry_vault_filled_vault": {
+    "message": "Rempli à partir de votre coffre-fort FSB"
+  },
+  "entry_vault_filled_saved_vault": {
+    "message": "Rempli · enregistré dans votre coffre-fort FSB"
+  },
+  "entry_vault_locked_vault": {
+    "message": "Votre coffre-fort FSB est verrouillé"
+  },
+  "entry_vault_unlock_in_fsb": {
+    "message": "déverrouillez-le dans FSB"
+  },
+  "copy_eb1f34734a": {
+    "message": "Connecté grâce à votre coffre-fort"
+  },
+  "copy_f9e5257885": {
+    "message": "Enregistré dans votre coffre-fort"
+  },
+  "copy_612116595f": {
+    "message": "Rien n'a été lu dans votre coffre-fort."
+  },
+  "copy_83e84fdf99": {
+    "message": "Votre coffre-fort est verrouillé"
+  },
+  "copy_c03af41478": {
+    "message": "Déverrouillez-le pour vous connecter ou remplir des cartes."
+  },
+  "copy_291df759f3": {
+    "message": "Les cartes enregistrées sont désactivées"
+  },
+  "copy_1f661ced6b": {
+    "message": "Activez l'option \"Activer les moyens de paiement enregistrés\" sur la page \"Coffre-fort\"."
+  },
+  "copy_431e2053cd": {
+    "message": "Saisissez le code PIN de votre coffre-fort pour la remplir"
+  },
+  "copy_bb98df2b5a": {
+    "message": "Saisissez le code PIN de votre coffre-fort pour voir vos cartes enregistrées"
+  },
+  "copy_09d93fb9fa": {
+    "message": "Transférer vos anciens identifiants ?"
+  },
+  "copy_c176a62719": {
+    "message": "Votre ancien coffre-fort FSB contient peut-être encore des identifiants pour ce site. Saisissez le code PIN de votre coffre-fort pour les transférer dans ce coffre-fort."
+  },
+  "entry_vault_sheet_pick_card": {
+    "message": "Choisir une carte"
+  },
+  "entry_vault_sheet_no_cards": {
+    "message": "Aucune carte n'est enregistrée dans votre coffre-fort FSB."
+  },
+  "entry_vault_sheet_card_pin": {
+    "message": "Saisissez le code PIN de votre coffre-fort FSB pour la remplir"
+  },
+  "entry_vault_declined": {
+    "message": "Refusé · rien n'a été rempli"
+  },
+  "entry_vault_payments_off": {
+    "message": "Non rempli · les cartes enregistrées sont désactivées"
+  },
+  "entry_vault_no_cards": {
+    "message": "Non rempli · aucune carte enregistrée"
+  },
+  "copy_ace7956e0e": {
+    "message": "Lecture de la session"
+  },
+  "copy_c7ab272787": {
+    "message": "Charger les images des pages"
+  },
+  "copy_2fa3c9cc3b": {
+    "message": "Afficher les superpositions FSB"
+  },
+  "copy_8b1e5d9990": {
+    "message": "Suivre l'agent"
+  },
+  "copy_0f0309db88": {
+    "message": "Chargement de l'enregistrement…"
+  },
+  "copy_11b39c9377": {
+    "message": "Agent"
+  },
+  "copy_730c9f9f65": {
+    "message": "Action précédente"
+  },
+  "copy_436e61016e": {
+    "message": "Lire"
+  },
+  "copy_858e4ba7a2": {
+    "message": "Mettre en pause"
+  },
+  "copy_365987d015": {
+    "message": "Action suivante"
+  },
+  "copy_67ae3405bc": {
+    "message": "Position de lecture"
+  },
+  "copy_afec2b2211": {
+    "message": "Vitesse de lecture"
+  },
+  "copy_7e5def23e4": {
+    "message": "La lecture permet seulement de regarder : rien ici ne peut cliquer, saisir ni envoyer quoi que ce soit sur un site."
+  },
+  "copy_3e6af86b93": {
+    "message": "Aucun enregistrement n'a été trouvé pour cette session."
+  },
+  "copy_3e0a806bfa": {
+    "message": "Impossible de charger cet enregistrement."
+  },
+  "copy_674fe2acd0": {
+    "message": "Plein écran"
+  },
+  "copy_897e0cf78b": {
+    "message": "Quitter le plein écran"
+  },
+  "copy_4499eaf30e": {
+    "message": "Autres sessions"
+  },
+  "copy_3d907479fa": {
+    "message": "Aucune autre session n'a encore d'enregistrement."
+  },
+  "copy_f5c9bd1314": {
+    "message": "Afficher plus"
+  },
+  "copy_80e8dd1a5a": {
+    "message": "Enregistrement en cours"
+  },
+  "copy_59700a1c28": {
+    "message": "Expire $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "in 28 days"
+      }
+    }
+  },
+  "copy_a5dcfef99b": {
+    "message": "Expire bientôt"
+  },
+  "copy_0c62cfcf5c": {
+    "message": "Pilote automatique"
+  },
+  "copy_00b3e86690": {
+    "message": "Cette session est toujours en cours d'enregistrement. La lecture l'affiche jusqu'à maintenant."
+  },
+  "copy_f5a13d552c": {
+    "message": "Cet enregistrement a été interrompu, car il a atteint sa taille maximale."
+  },
+  "copy_e7869cc29f": {
+    "message": "Cet onglet s'ouvre plus tard dans la session."
+  },
+  "copy_c867f88b72": {
+    "message": "Onglet $NUMBER$",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "copy_aeeb67ebe9": {
+    "message": "Rien n'a été enregistré ici : $REASON$",
+    "placeholders": {
+      "reason": {
+        "content": "$1",
+        "example": "the page blocked recording"
+      }
+    }
+  },
+  "copy_367f587bcc": {
+    "message": "une page du navigateur que FSB ne peut pas enregistrer"
+  },
+  "copy_89a5dfdec6": {
+    "message": "il ne s'agit pas d'une page web"
+  },
+  "copy_d2d36106ed": {
+    "message": "la page a bloqué l'enregistrement"
+  },
+  "copy_3cb5448220": {
+    "message": "la page était trop volumineuse pour être enregistrée"
+  },
+  "copy_83a4a6f0f6": {
+    "message": "l'enregistrement a atteint sa taille maximale"
+  },
+  "copy_b4dbe83fcc": {
+    "message": "l'enregistreur a pris du retard"
+  },
+  "copy_cd9603f2cf": {
+    "message": "enregistrement en pause"
+  },
+  "shell_watch_session": {
+    "message": "Regarder la session"
+  },
+  "shell_run_session_again": {
+    "message": "Rejouer cette session"
+  },
+  "panel_e1cebde35d": {
+    "message": "Enregistrer les pages pour la lecture vidéo"
+  },
+  "panel_7ee9d4b56e": {
+    "message": "Enregistre les pages sur lesquelles agit un agent MCP ou le Pilote automatique, sur cet appareil uniquement, afin que vous puissiez regarder une session plus tard sans la rejouer. Les mots de passe et les champs qui ressemblent à des secrets sont masqués. Un enregistrement est supprimé avec sa session."
+  },
+  "panel_36fc19ad69": {
+    "message": "Les données d'utilisation anonymes ne sont PAS envoyées. Cliquez pour les réactiver."
+  },
+  "panel_01003693b8": {
+    "message": "Fournisseur modifié en dehors de ce panneau. Actualisez les modèles pour en afficher davantage."
+  },
+  "panel_b2906fe5a2": {
+    "message": "Chiffre $INDEX$ sur $COUNT$",
+    "placeholders": {
+      "index": {
+        "content": "$1"
+      },
+      "count": {
+        "content": "$2"
+      }
+    }
+  },
+  "panel_5a71fc84bf": {
+    "message": "Connaissances intégrées sur les sites"
+  },
+  "panel_40991aa359": {
+    "message": "Les guides de site fournis avec FSB, par catégorie."
+  },
+  "panel_d4b1ea5708": {
+    "message": "Vue d'ensemble"
+  },
+  "panel_e72d5d8d0b": {
+    "message": "Développé"
+  },
+  "panel_420885a678": {
+    "message": "Niveau de détail du graphe"
+  },
+  "panel_9554c8e9f0": {
+    "message": "Mettre en évidence un site ou une catégorie..."
+  },
+  "panel_0599643f61": {
+    "message": "Connaissances par catégorie"
+  },
+  "panel_d62c72c60e": {
+    "message": "Faites glisser pour pivoter · pincez ou utilisez ⌘/Ctrl + défilement pour zoomer · survolez un nœud"
+  },
+  "panel_5f5417f67c": {
+    "message": "$COUNT$ site",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_50471c5f62": {
+    "message": "$COUNT$ sites",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b5aa72746": {
+    "message": "$COUNT$ sélecteur",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_b19c0ef97f": {
+    "message": "$COUNT$ sélecteurs",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_0b580f0199": {
+    "message": "$COUNT$ flux de travail",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_edd50c723b": {
+    "message": "$COUNT$ flux de travail",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_c60331e194": {
+    "message": "$COUNT$ avertissement",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_2a7c1c50d5": {
+    "message": "$COUNT$ avertissements",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "panel_dc65c9f9ad": {
+    "message": "Site de recrutement générique / ATS"
+  },
+  "panel_2e4b6d0e29": {
+    "message": "Boutique e-commerce de démonstration"
+  },
+  "panel_dd799edc08": {
+    "message": "Navigation par méga-menu"
+  },
+  "panel_2346faedd8": {
+    "message": "Visionneuse 3D Nike"
+  },
+  "panel_33d62ab649": {
+    "message": "Jeu de navigateur en canvas (HTML5/WebGL)"
+  },
+  "panel_bce0532db6": {
+    "message": "Lecteur audio de podcasts"
+  },
+  "panel_80fe98a8c2": {
+    "message": "Lecteur vidéo HTML5"
+  },
+  "panel_0e54491406": {
+    "message": "Enregistreur vocal en ligne"
+  },
+  "panel_3ecf4298f7": {
+    "message": "Piano virtuel en ligne"
+  },
+  "panel_c2331942cb": {
+    "message": "Fil d'actualités (défilement infini)"
+  },
+  "panel_c64dd05d2d": {
+    "message": "Recoupement CRM et RH"
+  },
+  "panel_438fd7f845": {
+    "message": "Éditeur PDF en ligne"
+  },
+  "panel_d460082659": {
+    "message": "Visionneuse PDF (virtualisée)"
+  },
+  "panel_7cb6b660ec": {
+    "message": "Grille tarifaire SaaS"
+  },
+  "panel_be399141f5": {
+    "message": "Scores sportifs en direct"
+  },
+  "panel_c202e4d81a": {
+    "message": "Contournement de la fenêtre modale anti-bloqueur de publicités"
+  },
+  "panel_93908831ba": {
+    "message": "Extraction de texte protégé contre le scraping"
+  },
+  "panel_5c1143b40b": {
+    "message": "Lien de connexion enfoui"
+  },
+  "panel_d25754a162": {
+    "message": "Bouton de fermeture camouflé"
+  },
+  "panel_15bc5168c2": {
+    "message": "Carrousel horizontal"
+  },
+  "panel_ba42602c05": {
+    "message": "Sélecteur de couleur"
+  },
+  "panel_38953e1ebd": {
+    "message": "Bouton de refus des cookies caché"
+  },
+  "panel_e3c74f5f6c": {
+    "message": "Zone de dépôt de fichiers"
+  },
+  "panel_50d47d0961": {
+    "message": "Évitement des publicités sur un site de logiciels gratuits"
+  },
+  "panel_6cfae42d64": {
+    "message": "Décocher la lettre d'information avant l'envoi"
+  },
+  "panel_8531bd7874": {
+    "message": "Évitement de l'offre premium mise en avant"
+  },
+  "panel_3edb49f977": {
+    "message": "Réauthentification après expiration de la session"
+  },
+  "panel_4587609333": {
+    "message": "Bouton d'annulation à position aléatoire"
+  },
+  "panel_82f5e6c467": {
+    "message": "Compte à rebours pour passer la publicité"
+  },
+  "panel_487e4cf005": {
+    "message": "CAPTCHA à curseur"
+  },
+  "panel_76fdefeb18": {
+    "message": "Chatbot d'assistance"
+  },
+  "panel_bc074b60af": {
+    "message": "Authentification à deux facteurs"
+  },
+  "panel_2f6e353e7d": {
+    "message": "Les sessions passées, leurs enregistrements et ce que FSB en a appris"
+  },
+  "panel_c6b43895cd": {
+    "message": "Regarder, examiner et exporter les sessions d'automatisation passées"
+  },
+  "panel_e7218b5e4a": {
+    "message": "Entrées de mémoire"
+  },
+  "panel_f42bca637c": {
+    "message": "Productivité"
+  },
+  "panel_be1caf486c": {
+    "message": "Cartes et navigation"
+  },
+  "panel_75ae300911": {
+    "message": "Page : $URL$",
+    "placeholders": {
+      "url": {
+        "content": "$1"
+      }
+    }
+  },
+  "mcp_only_card_approval": {
+    "message": "Sur la page ou dans le Panneau de contrôle, en indiquant la carte et la boutique."
+  },
+  "toolbar_opens_control_panel": {
+    "message": "Cliquez sur FSB dans la barre d'outils du navigateur pour ouvrir le Panneau de contrôle."
+  },
+  "panel_a3f7f563d1": {
+    "message": "Champs supplémentaires"
+  },
+  "panel_d68d486841": {
+    "message": "Pour les sites qui demandent plus qu'un mot de passe : un code PIN, un numéro client, un mot mémorable ou une question de sécurité."
+  },
+  "panel_5f42d901b6": {
+    "message": "Ajouter un champ"
+  },
+  "panel_709e58acb6": {
+    "message": "Code PIN"
+  },
+  "panel_91cf6a48ed": {
+    "message": "Numéro client ou de compte"
+  },
+  "panel_4195447a42": {
+    "message": "Mot mémorable"
+  },
+  "panel_2a287e5f21": {
+    "message": "Question de sécurité"
+  },
+  "panel_eb4c4e2391": {
+    "message": "Date de naissance"
+  },
+  "panel_0a4387d25c": {
+    "message": "Code postal"
+  },
+  "panel_f97e9da0e3": {
+    "message": "Autre"
+  },
+  "panel_289aff12b0": {
+    "message": "Question"
+  },
+  "panel_b2a3aa6027": {
+    "message": "Réponse"
+  },
+  "panel_2f5574bc5e": {
+    "message": "Nom du champ"
+  },
+  "panel_8e37953d23": {
+    "message": "Valeur"
+  },
+  "panel_7b3cbb646a": {
+    "message": "Masquer cette valeur"
+  },
+  "panel_7afbf56864": {
+    "message": "Supprimer le champ"
+  },
+  "panel_3943ab1388": {
+    "message": "Laissez vide pour conserver la valeur enregistrée"
+  },
+  "panel_4a1b1fb181": {
+    "message": "Afficher $NAME$",
+    "placeholders": {
+      "name": {
+        "content": "$1",
+        "example": "PIN"
+      }
+    }
+  },
+  "panel_2d95075a5e": {
+    "message": "Saisissez un mot de passe ou remplissez un autre champ"
+  },
+  "panel_7f70a385ba": {
+    "message": "Donnez un nom à ce champ"
+  },
+  "panel_72ff285e1f": {
+    "message": "Saisissez une valeur pour chaque nouveau champ"
+  },
+  "panel_a3524b0931": {
+    "message": "Un autre champ porte déjà ce nom"
+  },
+  "panel_452e5ea021": {
+    "message": "Ce nom est réservé aux champs propres à KeePass"
+  },
+  "panel_613cc30473": {
+    "message": "Un identifiant peut contenir jusqu'à 20 champs supplémentaires"
+  },
+  "panel_34c8e37f50": {
+    "message": "Saisissez la date de naissance"
+  },
+  "entry_vault_sheet_fills_rest": {
+    "message": "FSB remplit le reste à partir de votre coffre-fort FSB."
+  },
+  "entry_vault_sheet_add_to_login": {
+    "message": "Ajouter à cet identifiant"
+  },
+  "entry_vault_sheet_field_pin": {
+    "message": "Code PIN de ce site"
+  },
+  "entry_vault_sheet_field_identifier": {
+    "message": "Numéro client ou de compte"
+  },
+  "entry_vault_sheet_field_memorable": {
+    "message": "Mot mémorable"
+  },
+  "entry_vault_sheet_field_answer": {
+    "message": "Réponse"
+  },
+  "entry_vault_sheet_field_birthdate": {
+    "message": "Date de naissance"
+  },
+  "entry_vault_sheet_field_postcode": {
+    "message": "Code postal"
+  },
+  "entry_vault_sheet_asked": {
+    "message": "Demandé par ce site :"
+  },
+  "entry_vault_sheet_show_typed": {
+    "message": "Afficher ce que vous avez saisi"
+  },
+  "entry_vault_sheet_hide_typed": {
+    "message": "Masquer ce que vous avez saisi"
+  },
+  "entry_vault_chip_pin": {
+    "message": "PIN"
+  },
+  "entry_vault_chip_id": {
+    "message": "Numéro"
+  },
+  "entry_vault_chip_word": {
+    "message": "Mot"
+  },
+  "entry_vault_chip_answer": {
+    "message": "Réponse"
+  },
+  "entry_vault_chip_birthdate": {
+    "message": "Date de naissance"
+  },
+  "entry_vault_chip_postcode": {
+    "message": "Code postal"
+  },
+  "entry_vault_chip_field": {
+    "message": "Champ"
+  },
+  "entry_vault_no_fields": {
+    "message": "Non rempli · aucun champ de connexion ici"
+  },
+  "entry_vault_needs_you": {
+    "message": "Non rempli · cette étape nécessite votre intervention"
+  },
+  "panel_4cb5690841": {
+    "message": "Enregistré le $WHEN$",
+    "placeholders": {
+      "when": {
+        "content": "$1",
+        "example": "Dec 4, 2026, 3:20 PM"
+      }
+    }
+  },
+  "panel_2392d08fc3": {
+    "message": "Durée $DURATION$",
+    "placeholders": {
+      "duration": {
+        "content": "$1",
+        "example": "2:15"
+      }
+    }
+  },
+  "panel_23ecc60754": {
+    "message": "Taille $SIZE$",
+    "placeholders": {
+      "size": {
+        "content": "$1",
+        "example": "1.6 MB"
+      }
+    }
+  },
+  "pill_position_label": {
+    "message": "Position de la pastille"
+  },
+  "pill_position_hint": {
+    "message": "Choisissez une position pour tous les sites, ou faites glisser la pastille pendant une exécution."
+  },
+  "pill_position_top_left": {
+    "message": "En haut à gauche"
+  },
+  "pill_position_top_center": {
+    "message": "En haut au centre"
+  },
+  "pill_position_top_right": {
+    "message": "En haut à droite"
+  },
+  "pill_position_bottom_left": {
+    "message": "En bas à gauche"
+  },
+  "pill_position_bottom_center": {
+    "message": "En bas au centre"
+  },
+  "pill_position_bottom_right": {
+    "message": "En bas à droite"
+  },
+  "pill_position_error": {
+    "message": "Impossible d'enregistrer la position de la pastille. Réessayez."
+  },
+  "panel_3843971dcf": {
+    "message": "Numéro"
+  },
+  "panel_3a2860ece5": {
+    "message": "Mot"
+  },
+  "panel_5164b24512": {
+    "message": "Date de naissance"
+  },
+  "panel_f45fc1dfdc": {
+    "message": "Champ"
+  },
+  "panel_892fbc4ebe": {
+    "message": "Afficher la réponse"
+  }
+}

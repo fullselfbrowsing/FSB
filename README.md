@@ -345,7 +345,7 @@ The popup and side panel talk to the same worker. Direct MCP calls use your clie
 <details>
 <summary><strong>Follow a call through the bridge</strong> · transports, profiles, and tabs</summary>
 
-A stdio client starts `fsb-mcp-server` as a local process. A Streamable HTTP client reaches the local service’s `/mcp` endpoint. The extension connects to the WebSocket bridge. `open_tab` returns the tab ID for subsequent reads and actions, so different agents can work in their own tabs. On releases with browser routing, `list_browsers` lets an agent choose a connected profile before opening its tab.
+A stdio client starts `fsb-mcp-server` as a local process. A Streamable HTTP client reaches the local service’s `/mcp` endpoint. The extension connects to the WebSocket bridge. `open_tab` returns the tab ID for subsequent reads and actions, so different agents can work in their own tabs. `close_tab` refuses the active tab unless the call passes `allow_active: true`. On releases with browser routing, `list_browsers` lets an agent choose a connected profile before opening its tab.
 
 Run `npx -y fsb-mcp-server@latest doctor` to see which browser is attached or `npx -y fsb-mcp-server@latest status --watch` to follow connections live. [Transports and diagnostics](mcp/docs/runtime.md) · [Browser and tab ownership](mcp/docs/browser-tools.md#several-browsers-and-profiles-on-one-server) · [Release compatibility](mcp/docs/releases.md)
 

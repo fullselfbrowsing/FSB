@@ -32,7 +32,7 @@ System font for reading, Poppins for the wordmark, the platform monospace stack 
 
 The control panel has its own scale: `--dashboard-heading-*` and `--dashboard-body-*` inside `.dashboard-container` in options.css.
 
-The 0012 stack ships as `--fsb-font-mono` in the product core, with a `--font-mono` alias, and as `--font-mono` on the site and in onboarding's copy. Every monospace `font-family` in the stylesheets reads one of them. Only the CJK code rule keeps a literal, so that its CJK fallbacks come before `monospace`.
+The 0012 stack ships as `--fsb-font-mono` in the product core, with a `--font-mono` alias, and as `--font-mono` on the site and in onboarding's copy. Every monospace `font-family` in the stylesheets reads one of them. Only the CJK code rule keeps a literal, so that its CJK fallbacks come before `monospace`. Under `:root:lang(ar)` each mono token starts with `'FSB Arabic'`, a local-only face whose `unicode-range` is Arabic, so Arabic letters render in a proportional system Arabic font instead of a stretched monospaced one, and Latin keeps the stack ([0035](../decisions/0035-arabic.md)).
 
 ## Specimens
 

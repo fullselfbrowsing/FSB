@@ -796,9 +796,12 @@ const delegationCssSource = cssSource.slice(0, replayCssStart) + cssSource.slice
 // .vp-pin rules only, built from the .vp tokens. No delegation or ownership
 // rule changed. Rolled again when the Reconnaissance suggestion went with
 // the site crawler: its .recon-* rules were removed and nothing else
-// changed.
+// changed. Rolled again for the right-to-left (Hebrew) pass: physical
+// left/right properties became their logical twins, which compute the same
+// in left-to-right pages, and new [dir="rtl"] rules were appended. No
+// delegation or ownership rule changed its left-to-right rendering.
 assert.equal(sha256(delegationCssSource),
-  '851c7b70c25736386b3f6367b08259d6f3583a3ca537f99943088b5168fc8b63',
+  '44f006ed3d67e96f2bdce52e2daaebfd7576eefee9961fb54c29ff91d7fc6d59',
   'the intentional delegated and ownership-status CSS deltas remain exact outside replay UI');
 
 {
@@ -923,9 +926,9 @@ assert(cssSource.includes('.delegation-action:focus-visible')
 assert(cssSource.includes('[data-delegation-tone="success"]')
     && cssSource.includes('[data-delegation-tone="warning"]')
     && cssSource.includes('[data-delegation-tone="danger"]')
-    && cssSource.includes('border-left: 4px solid var(--fsb-success)')
-    && cssSource.includes('border-left: 4px solid var(--fsb-warning)')
-    && cssSource.includes('border-left: 4px solid var(--fsb-danger)'),
+    && cssSource.includes('border-inline-start: 4px solid var(--fsb-success)')
+    && cssSource.includes('border-inline-start: 4px solid var(--fsb-warning)')
+    && cssSource.includes('border-inline-start: 4px solid var(--fsb-danger)'),
   'closed state tones map to exact semantic color tokens');
 assert(!/\.delegation-entry-tool-call\s*\{[^}]*var\(--fsb-primary\)/s.test(cssSource),
   'tool rows no longer spend the primary accent');
@@ -1268,7 +1271,7 @@ assert(!/_delegationAction|createElement\(['"]button|success|toast/i.test(native
 assert(!htmlSource.includes('nativeWake') && !htmlSource.includes('native-wake'),
   'checking adds no static card or live region to sidepanel.html');
 
-assert(/\.delegation-state-card\[data-delegation-state="native-wake-checking"\][^{]*\{[^}]*border-left-color:\s*var\(--fsb-info\)/s.test(cssSource),
+assert(/\.delegation-state-card\[data-delegation-state="native-wake-checking"\][^{]*\{[^}]*border-inline-start-color:\s*var\(--fsb-info\)/s.test(cssSource),
   'checking card spends only the existing info token');
 assert(/\.delegation-native-wake-spinner\s*\{[^}]*color:\s*var\(--fsb-info\)[^}]*animation:\s*delegation-native-wake-spin/s.test(cssSource),
   'checking spinner uses the info token and one named motion cue');

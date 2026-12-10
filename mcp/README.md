@@ -235,7 +235,7 @@ The browser bridge listens on port 7225. The optional local HTTP service exposes
 
 ## Tools
 
-Keep a task’s returned tab ID with its results. When another agent starts a task, it gets its own identity and can open its own tab. In a release with multi-browser routing, `list_browsers` shows the available browsers and profiles. Pass the returned browser name to `open_tab` to choose where the work takes place. The [compatibility guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) identifies which pair supports this.
+Keep a task’s returned tab ID with its results. When another agent starts a task, it gets its own identity and can open its own tab. `close_tab` refuses the active tab unless the call passes `allow_active: true`. In a release with multi-browser routing, `list_browsers` shows the available browsers and profiles. Pass the returned browser name to `open_tab` to choose where the work takes place. The [compatibility guide](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/releases.md) identifies which pair supports this.
 
 - **Read and interact.** Inspect text, forms, and links, take a screenshot, or act on a specific element. Keep the task tab’s ID as you move between pages.
 - **Use an app’s capabilities.** Search for an operation by intent and inspect its readiness before invoking it in a signed-in tab.

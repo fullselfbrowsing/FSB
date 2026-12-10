@@ -240,6 +240,12 @@ Use `go_back` and `go_forward`. Both are ownership-gated, run on background tabs
 
 Most tools execute on background tabs without stealing focus. Tools that genuinely require focus opt in via the per-tool `_forceForeground` flag in `extension/ai/tool-definitions.js`. As of `0.8.0`, only `switch_tab` opts in. The dispatcher gate lives in both `extension/ws/mcp-tool-dispatcher.js` (`handleSwitchTabRoute`) and `extension/ai/tool-executor.js` (`case 'switch_tab'`).
 
+### JavaScript dialogs
+
+An `alert()`, `confirm()`, `prompt()` or "Leave site?" dialog holds its page: nothing runs there, FSB's reads included, until it is answered, and Chrome waits for the answer even in a background tab. An action that opens one returns as soon as it opens, with the dialog's type and text under `dialog` and in `change_report.dialogs_opened`. A `navigate`, `refresh`, `go_back` or `go_forward` held by "Leave site?" fails with `DIALOG_OPEN`: the navigation has not happened yet.
+
+While a dialog is open, the next call answers it. `press_key` with Enter accepts it (OK, or Leave) and with Escape dismisses it (Cancel, or Stay); `press_enter` accepts it; `insert_text` gives a prompt its reply, which Enter then submits. `close_tab` closes the tab, even one whose page asks "Leave site?". Any other call that reaches the page fails at once with `DIALOG_OPEN`, and its recovery hint names these answers. FSB never answers a dialog on its own.
+
 ---
 
 ## Tools
@@ -297,6 +303,7 @@ Notes:
 - `type_text` is preferred over setting `.value` manually for React, Angular, Vue, and similar controlled inputs.
 - `select_option` only targets native `<select>` elements; use click patterns for custom dropdowns.
 - `fill_sheet` can take longer than normal tools and uses a longer timeout.
+- `close_tab` refuses the active tab unless the call passes `allow_active: true`.
 - `upload_file(selector, file_path, tab_id?)` sets an absolute local disk path on a real `<input type="file">`, including inputs hidden behind styled dropzones. It uses a sensitive-path denylist and audit record; use `drop_file` for synthetic drag/drop cases or pure drag-only zones without a file input.
 
 ### Read Only (8)

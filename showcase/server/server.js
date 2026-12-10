@@ -277,14 +277,20 @@ const NOT_FOUND_COPY = {
   'en': { title: 'Page not found', home: 'Go to the home page' },
   'es': { title: 'Página no encontrada', home: 'Ir a la página de inicio' },
   'de': { title: 'Seite nicht gefunden', home: 'Zur Startseite' },
+  'fr': { title: 'Page introuvable', home: "Aller à la page d'accueil" },
   'pt-BR': { title: 'Página não encontrada', home: 'Ir para a página inicial' },
   'id': { title: 'Halaman tidak ditemukan', home: 'Buka beranda' },
+  'vi': { title: 'Không tìm thấy trang', home: 'Về trang chủ' },
   'ru': { title: 'Страница не найдена', home: 'На главную' },
+  'he': { title: 'הדף לא נמצא', home: 'מעבר לדף הבית' },
+  'ar': { title: 'لم يتم العثور على الصفحة', home: 'الانتقال إلى الصفحة الرئيسية' },
   'ja': { title: 'ページが見つかりません', home: 'ホームページへ移動' },
   'ko': { title: '페이지를 찾을 수 없습니다', home: '홈페이지로 이동' },
   'zh-CN': { title: '未找到页面', home: '前往首页' },
   'zh-TW': { title: '找不到頁面', home: '前往首頁' },
 };
+// Languages written right to left; their 404 page sets dir="rtl".
+const RTL_LOCALES = new Set(['he', 'ar']);
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (ch) => (
@@ -305,7 +311,7 @@ app.use((req, res) => {
   // must not be remembered under a name that is otherwise kept forever.
   res.setHeader('Cache-Control', 'no-store');
   res.status(404).type('html').send(
-    `<!doctype html><html lang="${escapeHtml(copyLocale)}"><head><meta charset="utf-8">` +
+    `<!doctype html><html lang="${escapeHtml(copyLocale)}" dir="${RTL_LOCALES.has(copyLocale) ? 'rtl' : 'ltr'}"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<meta name="robots" content="noindex"><title>${escapeHtml(copy.title)}</title></head>` +
     `<body style="margin:0;display:grid;place-items:center;min-height:100vh;` +

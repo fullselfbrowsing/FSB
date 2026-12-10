@@ -10,6 +10,7 @@ Quick, eased and quiet. One long loop, the hero glow, and nothing that bounces.
 - **README loops:** the repository README's rotating screens and install picker loop because they show content, the product's screens and its install commands. They hold their first frame for reduced motion. See [0034](../decisions/0034-readme-languages-rotating-screens-and-live-badges.md).
 - **MUST** honour `prefers-reduced-motion`. With it on, transitions and loops stop or drop to a single resting frame; shapes and colours may still change.
 - **MUST** plan motion toward the end state. When someone describes a motion by naming its parts ("everything zooms out and then readjusts"), every part they name is unwanted. Remove them rather than smoothing the jank between them.
+- **MUST** keep pointer-driven motion a hint. Parallax and tilt that follow the pointer stay within about 10px and 1.5° (the showcase's closing plane: `.35px` per unit of `--d`, tilt 1° / 1.5°). A hover that dims its neighbours keeps them readable: opacity .7 or higher, never blur.
 - **MUST NOT** shrink or zoom a section to make room for content that opens inside it. Keep its size and scroll inside it. See [0007](../decisions/0007-depth-pages-on-phones.md).
 - **Angular showcase:**
   - **MUST** give keyframe names a per-page prefix (`psPktFly`, `dashWakePulse`, `capMarq`).
