@@ -2,7 +2,7 @@
 
 ## Milestones
 
-- **v1.4.0 Verified App APIs** — Phases 72–79, planning.
+- **v1.4.0 Verified App APIs** — Phases 72–79, in progress.
 - **v1.3.0 Extension multilingual UI** — Phases 66–71 passed. [Archived roadmap](milestones/v1.3.0-ROADMAP.md)
 - **v0.9.91 MCP Clients as Providers** — Paused with human UAT pending. [Archived roadmap](milestones/v0.9.91-ROADMAP.md)
 - **v1.2.0 Showcase i18n Completeness** — Shipped. [Archived roadmap](milestones/v1.2.0-ROADMAP.md)
@@ -11,7 +11,7 @@
 
 ## Current Milestone: v1.4.0 Verified App APIs
 
-Make direct reads reliable enough to advertise from evidence. Establish browser verification and typed outcomes first, then prove the recipe path on two reads before moving catalog cohorts.
+Make direct reads reliable enough to advertise from evidence. Build the recipe path and move cohorts that pass automated parity. Record the live pilot and cohort checks in a follow-up verification pass.
 
 ## Phases
 
@@ -19,7 +19,7 @@ Make direct reads reliable enough to advertise from evidence. Establish browser 
 - [x] **Phase 73: Recipe runtime and typed outcomes** - Add the shared execution and readiness contract.
 - [ ] **Phase 74: Compiler parity and two-read pilot** - Verify one public and one signed-in paginated recipe.
 - [ ] **Phase 75: Catalog migration and P0 repairs** - Move the first eligible cohort and disposition confirmed defects.
-- [ ] **Phase 76: Opt-in observation and drift recovery** - Record bounded local evidence for approved reads.
+- [x] **Phase 76: Opt-in observation and drift recovery** - Record bounded local evidence for approved reads.
 - [ ] **Phase 77: Account-backed reads and browser fallback** - Extend proven reads to additional apps.
 - [ ] **Phase 78: Recurring smoke and spec checks** - Detect regressions in CI and scheduled runs.
 - [ ] **Phase 79: Handler retirement and final coverage audit** - Retire proven replacements and account for the full catalog.
@@ -51,11 +51,11 @@ Make direct reads reliable enough to advertise from evidence. Establish browser 
 **Success Criteria**:
 1. The compiler produces repeatable candidates and retains a review list for handlers it cannot translate.
 2. Both pilot operations pass request and result parity in CI and complete in Chrome through the recipe route. The signed-in pilot returns a valid second page. Use Wikipedia article sections for the public read and an existing authorized app for the signed-in pilot.
-3. The legacy handler remains available as a rollback for each pilot. The catalog stays on existing routes until the two-pilot gate passes.
+3. The legacy handler remains available as a rollback for each pilot. Fixture parity gates implementation. Live verification is deferred at the user’s direction and remains required for verified labels, broader rollout sign-off, and handler retirement.
 
 ### Phase 75: Catalog migration and P0 repairs
 **Goal**: Migrate straightforward reads in reviewable batches and correct inaccurate capability claims.
-**Depends on**: Phase 74 for cohort migrations. Independently verified audit repairs can land before the pilot finishes.
+**Depends on**: Phase 74 fixture parity. Browser confirmation is deferred.
 **Requirements**: MIG-01, MIG-02, MIG-03
 **Success Criteria**:
 1. Each migrated batch passes parity, gets browser smoke evidence for its app transports, and has a working cohort rollback.
@@ -96,15 +96,15 @@ Make direct reads reliable enough to advertise from evidence. Establish browser 
 
 ## Progress
 
-| Phase | Plans complete | Status |
+| Phase | Plans implemented | Status |
 |---|---:|---|
 | 72. Chrome smoke and hotfix evidence | 3/3 | Complete |
 | 73. Recipe runtime and typed outcomes | 3/3 | Complete |
-| 74. Compiler parity and two-read pilot | 1/2 | Awaiting a signed-in pagination pilot |
-| 75. Catalog migration and P0 repairs | 0/0 | Pending |
-| 76. Opt-in observation and drift recovery | 0/0 | Pending |
-| 77. Account-backed reads and browser fallback | 0/0 | Pending |
-| 78. Recurring smoke and spec checks | 0/0 | Pending |
-| 79. Handler retirement and final coverage audit | 0/0 | Pending |
+| 74. Compiler parity and two-read pilot | 2/2 | Signed-in pilot deferred |
+| 75. Catalog migration and P0 repairs | 1/1 | Initial cohorts and confirmed repairs implemented, remaining contracts and live checks open |
+| 76. Opt-in observation and drift recovery | 1/1 | Offline acceptance criteria passed |
+| 77. Account-backed reads and browser fallback | 1/1 | Account-backed cohorts and fallback implemented, remaining contracts and live checks open |
+| 78. Recurring smoke and spec checks | 1/1 | Conformance in CI, public smoke awaiting opt-in |
+| 79. Handler retirement and final coverage audit | 1/1 | Audit implemented, coverage and retirement gates open |
 
 **Coverage** 21 of 21 requirements mapped.

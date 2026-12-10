@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v1.4.0
 milestone_name: Verified App APIs
-status: blocked
-last_updated: "2026-12-10T20:48:54.754Z"
+status: verifying
+last_updated: "2026-12-10T21:23:07.562Z"
 last_activity: 2026-12-10
 progress:
   total_phases: 8
-  completed_phases: 2
-  total_plans: 8
-  completed_plans: 7
-  percent: 25
+  completed_phases: 3
+  total_plans: 13
+  completed_plans: 13
+  percent: 37
 ---
 
 # Project State
@@ -23,14 +23,16 @@ progress:
 - [Research summary](research/SUMMARY.md)
 
 **Core value** Reliable single-attempt execution.
-**Current focus** Verify a second page in an authorized app for Phase 74.
+**Current focus** Expand fixture-backed recipe coverage and track deferred browser verification.
 
 ## Current Position
 
-Phase: 74 of 79 — Compiler parity and two-read pilot
-Plan: 74-02
-Status: Awaiting an authorized account for the pagination pilot
-Last activity: 2026-12-10 — Phase 73 verified and Wikipedia recipe passed in packaged Chrome
+Phase: 79 of 79 — Handler retirement and final coverage audit
+Plan: 79-01
+Status: Initial implementation and local validation recorded. Browser tests deferred by request.
+Last activity: 2026-12-10 — Integrated six recipe cohorts, conformance checks, and retirement audit
+
+The migration audit reports 56 fixture-parity routes among 1,166 baseline reads, with a target of 933. Legacy handlers remain available. The live pagination pilot, transport checks, and broader catalog migration are open.
 
 ## Milestone Continuity
 
@@ -421,12 +423,12 @@ v2 deferred (see REQUIREMENTS.md v0.9.91 v2 section): CHAT-FUTURE-01/02 (chat-mo
 ## Session Continuity
 
 Last session: 2026-12-10
-Stopped at: Phase 74 awaiting an authorized account-backed browser check
+Stopped at: Phase 79 audit with initial recipe cohorts implemented and browser verification deferred
 Resume file: None
 
 ## Next Actions
 
-Choose a supported app with an authorized existing account and record its second-page result in the build-scoped ledger. Phase 75 starts after the two-read pilot passes.
+Continue reviewing candidate recipes against handler behavior and vendor contracts. When live testing resumes, record the signed-in pagination pilot and cohort outcomes under the current build.
 
 ## Performance Metrics
 

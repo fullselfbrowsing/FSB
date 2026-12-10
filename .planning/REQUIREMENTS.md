@@ -25,18 +25,18 @@
 
 - [x] **PILOT-01** An offline compiler emits deterministic, schema-valid recipe candidates and reports unsupported operations for review.
 - [x] **PILOT-02** CI compares request and result parity for each migration, including optional inputs and pagination where applicable. Differences require an explicit, tested contract change.
-- [ ] **PILOT-03** Enable a public read and a signed-in paginated read on recipes through the normal router. Each needs passing Chrome evidence and parity, with page two proven for the paginated operation. The wider migration starts after this gate.
+- [ ] **PILOT-03** Enable a public read and a signed-in paginated read on recipes through the normal router. Each needs passing Chrome evidence and parity, with page two proven for the paginated operation. Implementation can proceed from fixture parity. Final rollout verification and handler retirement wait for Chrome evidence.
 
 ### Migration and audit repairs
 
 - [ ] **MIG-01** Switch the initial straightforward read cohort in batches with per-operation parity and browser smoke evidence for each app transport used. A failed batch can be rolled back by cohort.
 - [ ] **MIG-02** Disposition all audit P0 findings. Fix confirmed defects and prove the changed behavior, or record the reason and mark unsupported operations unavailable. Prioritize false successes, retired endpoints, tenant origins, and mislabeled handlers.
-- [ ] **MIG-03** Allow POST reads only when the operation, request shape, and origin are explicitly classified and proven read-only. Guarded and destructive operations retain the existing write activation policy.
+- [x] **MIG-03** Allow POST reads only when the operation, request shape, and origin are explicitly classified and proven read-only. Guarded and destructive operations retain the existing write activation policy.
 
 ### Observation and drift
 
-- [ ] **OBS-01** Users can enable and revoke local observation for eligible app origins. The observer retains only approved non-sensitive metadata needed to compare a known read with its recipe. Sensitive origins and raw request or response values are excluded.
-- [ ] **OBS-02** A mismatch can flag a known recipe as stale. A reviewed persisted GraphQL read may update its non-secret identifier locally only within the same approved operation, origin, and request contract. Failed verification leaves the existing policy in force.
+- [x] **OBS-01** Users can enable and revoke local observation for eligible app origins. The observer retains only approved non-sensitive metadata needed to compare a known read with its recipe. Sensitive origins and raw request or response values are excluded.
+- [x] **OBS-02** A mismatch can flag a known recipe as stale. A reviewed persisted GraphQL read may update its non-secret identifier locally only within the same approved operation, origin, and request contract. Failed verification leaves the existing policy in force.
 
 ### Account-backed reads and browser fallback
 
@@ -46,7 +46,7 @@
 ### Recurring validation
 
 - [ ] **CI-01** Scheduled public smoke runs exercise the packaged browser path and record transient network failures, rate limits, and unavailable endpoints distinctly.
-- [ ] **CI-02** Check migrated endpoints and parameters against available vendor specs in CI. Exceptions are explicit and reviewable, and catalog regeneration preserves reviewed overrides.
+- [x] **CI-02** Check migrated endpoints and parameters against available vendor specs in CI. Exceptions are explicit and reviewable, and catalog regeneration preserves reviewed overrides.
 
 ### Retirement and catalog audit
 
@@ -72,17 +72,17 @@
 | RUN-04 | Phase 73 | Complete |
 | PILOT-01 | Phase 74 | Complete |
 | PILOT-02 | Phase 74 | Complete |
-| PILOT-03 | Phase 74 | Awaiting a signed-in pagination pilot |
-| MIG-01 | Phase 75 | Pending |
-| MIG-02 | Phase 75 | Pending |
-| MIG-03 | Phase 75 | Pending |
-| OBS-01 | Phase 76 | Pending |
-| OBS-02 | Phase 76 | Pending |
-| APP-01 | Phase 77 | Pending |
-| APP-02 | Phase 77 | Pending |
-| CI-01 | Phase 78 | Pending |
-| CI-02 | Phase 78 | Pending |
-| DONE-01 | Phase 79 | Pending |
-| DONE-02 | Phase 79 | Pending |
+| PILOT-03 | Phase 74 | Implementation ready, live pilot deferred |
+| MIG-01 | Phase 75 | Fixture parity and rollback implemented, live transport evidence deferred |
+| MIG-02 | Phase 75 | Confirmed defects repaired, remaining contracts under review |
+| MIG-03 | Phase 75 | Complete |
+| OBS-01 | Phase 76 | Complete |
+| OBS-02 | Phase 76 | Complete with synthetic recovery evidence |
+| APP-01 | Phase 77 | Initial cohorts implemented, live evidence deferred |
+| APP-02 | Phase 77 | Fallback and provenance repairs implemented, remaining contracts under review |
+| CI-01 | Phase 78 | Workflow implemented and opt-in, live execution deferred |
+| CI-02 | Phase 78 | Complete |
+| DONE-01 | Phase 79 | 56 of 1,166 reads migrated, 933 required |
+| DONE-02 | Phase 79 | Audit implemented, live and repeated evidence deferred |
 
 **Coverage** 21 mapped, 0 unmapped.
