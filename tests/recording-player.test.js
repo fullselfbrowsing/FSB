@@ -24,7 +24,7 @@ const css = read('extension/ui/recording-player.css');
 const hostJs = read('extension/utils/page-recorder-host.js');
 const contentJs = read('extension/content/page-recorder.js');
 const sidepanelJs = read('extension/ui/sidepanel.js');
-const LOCALES = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'ru', 'he', 'ja', 'ko', 'zh_CN', 'zh_TW'];
+const LOCALES = ['en', 'es', 'de', 'fr', 'pt_BR', 'id', 'ru', 'he', 'ar', 'ja', 'ko', 'zh_CN', 'zh_TW'];
 const catalogs = Object.fromEntries(LOCALES.map((loc) => [loc, JSON.parse(read('extension/_locales/' + loc + '/messages.json'))]));
 const copyKey = (english) => 'copy_' + crypto.createHash('sha256').update(english).digest('hex').slice(0, 10);
 

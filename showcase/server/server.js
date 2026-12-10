@@ -282,13 +282,14 @@ const NOT_FOUND_COPY = {
   'id': { title: 'Halaman tidak ditemukan', home: 'Buka beranda' },
   'ru': { title: 'Страница не найдена', home: 'На главную' },
   'he': { title: 'הדף לא נמצא', home: 'מעבר לדף הבית' },
+  'ar': { title: 'لم يتم العثور على الصفحة', home: 'الانتقال إلى الصفحة الرئيسية' },
   'ja': { title: 'ページが見つかりません', home: 'ホームページへ移動' },
   'ko': { title: '페이지를 찾을 수 없습니다', home: '홈페이지로 이동' },
   'zh-CN': { title: '未找到页面', home: '前往首页' },
   'zh-TW': { title: '找不到頁面', home: '前往首頁' },
 };
 // Languages written right to left; their 404 page sets dir="rtl".
-const RTL_LOCALES = new Set(['he']);
+const RTL_LOCALES = new Set(['he', 'ar']);
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (ch) => (

@@ -281,6 +281,10 @@ async function scans() {
     ['fr', '<form><label for="k">Numéro client</label><input id="k"><label for="u">Nom d\'utilisateur</label><input id="u"><label for="p">Mot de passe</label><input id="p" type="password"><label for="c">Code postal</label><input id="c"><button>Se connecter</button></form>', 'identifier,username,password,postcode'],
     // A typographic apostrophe, as French sites usually write it.
     ['fr', '<form><label for="u">Nom d’utilisateur</label><input id="u"><label for="s">Code confidentiel</label><input id="s" type="password"><button>Connexion</button></form>', 'username,pin'],
+    ['ar', '<form><label for="k">رقم العميل</label><input id="k"><label for="u">اسم المستخدم</label><input id="u"><label for="p">كلمة المرور</label><input id="p" type="password"><label for="c">الرمز البريدي</label><input id="c"><button>تسجيل الدخول</button></form>', 'identifier,username,password,postcode'],
+    // Hamza, vowel marks and ى spelled as sites write them.
+    ['ar', '<form><label for="u">البريد الإلكتروني</label><input id="u"><label for="s">الرَّقم السِّرّي</label><input id="s" type="password"><button>دخول</button></form>', 'username,pin'],
+    ['ar', '<form><label for="t">رقم الهوية الوطنية</label><input id="t"><label for="b">تاريخ الميلاد</label><input id="b"><label for="p">كلمة السر</label><input id="p" type="password"><button>متابعة</button></form>', 'identifier,birthdate,password'],
     ['ru', '<form><label for="k">Номер клиента</label><input id="k"><label for="p">ПИН-код</label><input id="p" type="password"><button>Войти</button></form>', 'identifier,pin'],
     ['zh-CN', '<form><label for="k">客户号</label><input id="k"><label for="p">密码</label><input id="p" type="password"><button>登录</button></form>', 'identifier,password'],
     ['zh-TW', '<form><label for="k">客戶編號</label><input id="k"><label for="p">密碼</label><input id="p" type="password"><button>登入</button></form>', 'identifier,password'],

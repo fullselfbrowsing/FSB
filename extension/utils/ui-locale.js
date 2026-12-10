@@ -23,7 +23,7 @@
     return;
   }
 
-  var PUBLIC_LOCALES = ['en', 'es', 'de', 'fr', 'pt-BR', 'id', 'ru', 'he', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+  var PUBLIC_LOCALES = ['en', 'es', 'de', 'fr', 'pt-BR', 'id', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'];
   var SOURCE_LOCALE = 'en';
   var STORAGE_KEY = 'fsbUiLocale';
   var FOLDERS = {
@@ -35,6 +35,7 @@
     id: 'id',
     ru: 'ru',
     he: 'he',
+    ar: 'ar',
     ja: 'ja',
     ko: 'ko',
     'zh-CN': 'zh_CN',
@@ -44,7 +45,7 @@
   var ZH_HANT = { 'zh-tw': true, 'zh-mo': true, 'zh-hk': true, 'zh-hant': true };
   // A bare "zh" says nothing about the script. These zones use Traditional.
   var HANT_TIME_ZONES = { 'Asia/Taipei': true, 'Asia/Hong_Kong': true, 'Asia/Macau': true, 'Asia/Macao': true };
-  var RTL_LOCALES = { he: true };
+  var RTL_LOCALES = { he: true, ar: true };
 
   var catalogs = {};
   var activeOverride = null;
@@ -525,6 +526,7 @@
     id: 'Bahasa Indonesia',
     ru: 'Русский',
     he: 'עברית',
+    ar: 'العربية',
     ja: '日本語',
     ko: '한국어',
     'zh-CN': '简体中文',

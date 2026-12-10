@@ -9,7 +9,7 @@ const { pickBestLocale, createAcceptLanguageMiddleware, parseCookieHeader } = re
   path.join(__dirname, '..', 'showcase', 'server', 'src', 'middleware', 'accept-language')
 );
 
-const SUPPORTED = ['es', 'de', 'fr', 'pt-BR', 'id', 'ru', 'he', 'ja', 'ko', 'zh-CN', 'zh-TW'];
+const SUPPORTED = ['es', 'de', 'fr', 'pt-BR', 'id', 'ru', 'he', 'ar', 'ja', 'ko', 'zh-CN', 'zh-TW'];
 let passed = 0;
 let failed = 0;
 
@@ -46,6 +46,7 @@ for (const [tag, locale] of [
   ['in', 'id'], ['in-ID', 'id'], ['id-ID', 'id'], ['ms', null],
   ['he', 'he'], ['he-IL', 'he'], ['iw', 'he'], ['iw-IL', 'he'], ['yi', null],
   ['fr', 'fr'], ['fr-FR', 'fr'], ['fr-CA', 'fr'], ['fr-BE', 'fr'], ['fr-CH', 'fr'],
+  ['ar', 'ar'], ['ar-EG', 'ar'], ['ar-SA', 'ar'], ['ar-AE', 'ar'], ['ar-MA', 'ar'],
 ]) {
   check('locale negotiation: ' + tag, locale, pickBestLocale(tag, SUPPORTED));
 }
@@ -155,7 +156,7 @@ check(
   mockReqRes('GET', '/', { 'accept-language': 'fr-CA,en;q=0.8' })
 );
 
-for (const locale of ['pt-BR', 'id', 'he', 'fr']) {
+for (const locale of ['pt-BR', 'id', 'he', 'fr', 'ar']) {
   check(
     'canonical locale cookie overrides language preference: ' + locale,
     { nextCalled: false, redirectArgs: { status: 302, location: '/' + locale } },

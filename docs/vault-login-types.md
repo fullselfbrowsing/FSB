@@ -33,8 +33,8 @@ Each more field is a KeePass string field. Its role is recorded in the entry's c
 | User name | User name, email or phone number | `UserName` | No | `autocomplete="username"`, `type="email"`, a label such as "Username", "Usuário", "Nama pengguna" or "שם משתמש", a phone box beside a code |
 | Password | The password | `Password` | Yes | `type="password"` |
 | One-time code | The TOTP key (6 to 10 digits, or a Steam Guard code) | `otp` | Yes | `autocomplete="one-time-code"`, a code label, split one-character boxes |
-| PIN | A site's PIN or passcode | `PIN` | Always | A PIN label in twelve languages; a masked numeric box of 4 to 8 digits |
-| Identifier | A customer, client, account, contract or company number | `Customer number`, or the page's own label | No (can be) | Labels such as "Customer number", "Zugangsnummer", "お客さま番号", "מספר זהות", "Numéro client" |
+| PIN | A site's PIN or passcode | `PIN` | Always | A PIN label in thirteen languages; a masked numeric box of 4 to 8 digits |
+| Identifier | A customer, client, account, contract or company number | `Customer number`, or the page's own label | No (can be) | Labels such as "Customer number", "Zugangsnummer", "お客さま番号", "מספר זהות", "Numéro client", "رقم العميل" |
 | Memorable word | A memorable word asked whole | `Memorable word` | Always | "Memorable word", "Merkwort", "合言葉" |
 | Answer | A security question's answer | Named by the question | Always | A security-question label, or a label ending in "?" (text above a user name, email or password box, such as "Have an account?", is not its question) |
 | Date of birth | `YYYY-MM-DD` | `Date of birth` | By default | A DOB label or `autocomplete="bday"` on a date or text field, or a birth date split into day, month and year controls |

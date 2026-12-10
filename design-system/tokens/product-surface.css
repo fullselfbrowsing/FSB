@@ -176,3 +176,25 @@
 
   --bg-nav: rgba(5, 5, 5, 0.72);
 }
+
+/* Arabic in technical text (decisions/0035-arabic.md). On macOS a monospace font hands
+   Arabic letters to a stretched monospaced Arabic face. 'FSB Arabic' loads no file: its
+   sources are system Arabic fonts and its unicode-range is Arabic only, so Arabic letters
+   render proportionally and Latin text keeps the platform mono stack. */
+@font-face {
+  font-family: 'FSB Arabic';
+  font-weight: 100 500;
+  src: local('Geeza Pro'), local('GeezaPro'), local('Segoe UI'), local('SegoeUI'), local('Noto Sans Arabic'), local('NotoSansArabic-Regular');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: 'FSB Arabic';
+  font-weight: 600 900;
+  src: local('Geeza Pro Bold'), local('GeezaPro-Bold'), local('Segoe UI Bold'), local('SegoeUI-Bold'), local('Noto Sans Arabic Bold'), local('NotoSansArabic-Bold');
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+:root:lang(ar) {
+  --fsb-font-mono: 'FSB Arabic', 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
+}

@@ -27,6 +27,7 @@ const DEFAULT_LOCALES = [
   ['id', 'id'],
   ['ru', 'ru'],
   ['he', 'he'],
+  ['ar', 'ar'],
   ['ja', 'ja'],
   ['ko', 'ko'],
   ['zh-CN', 'zh_CN'],

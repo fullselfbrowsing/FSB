@@ -51,6 +51,7 @@ for (const [tag, code] of [
   ['id', 'id'], ['id-ID', 'id'], ['in', 'id'], ['in-ID', 'id'], ['ms-MY', 'en'],
   ['he', 'he'], ['he-IL', 'he'], ['iw', 'he'], ['iw-IL', 'he'], ['yi', 'en'],
   ['fr', 'fr'], ['fr-FR', 'fr'], ['fr-CA', 'fr'], ['fr-BE', 'fr'], ['fr_CH', 'fr'],
+  ['ar', 'ar'], ['ar-EG', 'ar'], ['ar-SA', 'ar'], ['ar_AE', 'ar'], ['ar-MA', 'ar'], ['fa-IR', 'en'], ['ur', 'en'],
 ]) {
   check(locale.resolveLocale(tag) === code, 'browser tag ' + tag + ' resolves to ' + code);
 }
@@ -59,8 +60,9 @@ check(locale.folderFor('id') === 'id', 'Indonesian folder is id');
 check(locale.folderFor('he') === 'he', 'Hebrew folder is he');
 check(locale.folderFor('fr') === 'fr' && locale.directionFor('fr') === 'ltr', 'French folder is fr, read left to right');
 check(locale.directionFor('he') === 'rtl', 'Hebrew reads right to left');
-check(locale.PUBLIC_LOCALES.filter((code) => locale.directionFor(code) === 'rtl').join(',') === 'he',
-  'Hebrew is the only right-to-left language');
+check(locale.folderFor('ar') === 'ar' && locale.directionFor('ar') === 'rtl', 'Arabic folder is ar, read right to left');
+check(locale.PUBLIC_LOCALES.filter((code) => locale.directionFor(code) === 'rtl').join(',') === 'he,ar',
+  'Hebrew and Arabic are the right-to-left languages');
 check(locale.directionFor('constructor') === 'ltr' && locale.directionFor(undefined) === 'ltr',
   'an unknown code reads left to right');
 check(locale.resolveLocale('de') === 'de', 'exact German tag');
@@ -206,8 +208,8 @@ for (const name of ['bad-missing', 'bad-empty', 'bad-placeholder', 'bad-undefine
   check(result.status === 1, `${name} fixture fails the gate`);
 }
 
-const autonyms = ['English', 'Español', 'Deutsch', 'Français', 'Português (Brasil)', 'Bahasa Indonesia', 'Русский', 'עברית', '日本語', '한국어', '简体中文', '繁體中文'];
-check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the twelve native autonyms');
+const autonyms = ['English', 'Español', 'Deutsch', 'Français', 'Português (Brasil)', 'Bahasa Indonesia', 'Русский', 'עברית', 'العربية', '日本語', '한국어', '简体中文', '繁體中文'];
+check(JSON.stringify(locale.PUBLIC_LOCALES.map((code) => locale.NATIVE_LABELS[code])) === JSON.stringify(autonyms), 'language control uses the thirteen native autonyms');
 locale.setBrowserTag('en');
 locale.setPreferredLanguages(['ja-JP', 'en']);
 locale.saveOverride('de');
@@ -2539,9 +2541,9 @@ async function asyncChecks() {
     const picker = fakeSelect();
     shipped.mountSelect(picker);
     const automatic = picker.options[0];
-    check(picker.options.length === 13 && automatic.value === ''
+    check(picker.options.length === 14 && automatic.value === ''
         && automatic.attrs['data-i18n'] === 'lang_follow_browser' && automatic.textContent === 'Automatic',
-      'the picker lists Automatic, keyed for translation, before the twelve languages');
+      'the picker lists Automatic, keyed for translation, before the thirteen languages');
     check(JSON.stringify(picker.options.slice(1).map((o) => o.textContent)) === JSON.stringify(autonyms),
       'the picker lists each language by its own name');
     check(shippedCatalogs.ja.lang_follow_browser === '自動' && shippedCatalogs.de.lang_follow_browser === 'Automatisch',

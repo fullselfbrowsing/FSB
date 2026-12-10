@@ -2434,7 +2434,54 @@
     ],
     "ja": [],
     "zh-CN": [],
-    "zh-TW": []
+    "zh-TW": [],
+    "ar": [
+      {
+        "id": "releaseNotes.v0960.049.clickE",
+        "sourceSha256": "40b05470bc6d81912573d372e6fed8f0bf4311925db50a24f8c59fd374d0d818",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0960.071.click",
+        "sourceSha256": "e5c7ffac26fed654fe62045898f55b551a0dc120badf3d116bcd364418f3ec16",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0960.082.navigate",
+        "sourceSha256": "d0cda6559bb347db706f6fa92a5b2491658e0c1e5bda98bb14e3c8a711b8fa33",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0920.001.clickE",
+        "sourceSha256": "40b05470bc6d81912573d372e6fed8f0bf4311925db50a24f8c59fd374d0d818",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0920.002.toolUseClick",
+        "sourceSha256": "584c7b0be7ef62db0e21a79b1464837acdac2bcaab132659e99f53bd868177af",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0920.056.aFClickE",
+        "sourceSha256": "a5525799932fb6fc92d39f0555add4cad826f00fa1f603c1d5024940e5a07330",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0920.057.aFClickE",
+        "sourceSha256": "a5525799932fb6fc92d39f0555add4cad826f00fa1f603c1d5024940e5a07330",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v0920.058.aFClickE",
+        "sourceSha256": "a5525799932fb6fc92d39f0555add4cad826f00fa1f603c1d5024940e5a07330",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      },
+      {
+        "id": "releaseNotes.v091.005.clickE",
+        "sourceSha256": "40b05470bc6d81912573d372e6fed8f0bf4311925db50a24f8c59fd374d0d818",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
+      }
+    ]
   },
   "equivalentByLocale": {
     "de": [
@@ -2563,6 +2610,14 @@
         "sourceSha256": "e54154cc0a4e97e99609fad08e18f6b463e7c530d836baef6d67c1ec11ddde59",
         "targetSha256": "8c5ebc809b57398edde78a572b415fe4ab00629f86b83072e4cf5208a53e102a",
         "reason": "standard technical acronym"
+      }
+    ],
+    "ar": [
+      {
+        "id": "releaseNotes.v091.006.typeEAcme",
+        "sourceSha256": "8483a25c5e1b66aef62c31f22681dcf1b8bb211c112eaa4cdd57238a2827ef80",
+        "targetSha256": "945df72b9ba7d51c26641817371278d7e03ed1812dfef620e5b5833406f16e3c",
+        "reason": "FSB tool-call syntax shown as code in the illustration; tool names stay untranslated."
       }
     ]
   }

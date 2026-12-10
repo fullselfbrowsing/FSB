@@ -179,9 +179,12 @@ function createHarness(initialStore, options) {
   // Rolled again for the right-to-left (Hebrew) pass (decision 0033): physical
   // left/right properties became their logical twins, which compute the same
   // in left-to-right pages, and [dir="rtl"] rules were appended.
+  // Rolled again for Arabic (decision 0035): a local-only 'FSB Arabic' face for
+  // Arabic code points leads --font-mono under :root:lang(ar); other languages
+  // compute the same values.
   assert.strictEqual(
     sha256(ONBOARDING_CSS_PATH),
-    '6719ce8873aac2d24bb0d077f4daefcc3f457c4ae8651d9ef356fc6ecc32c0f8',
+    '3837daa83d49e0cbe63c8c32bdae99a7b2b200fa06f7a079ab1d435f61d3c735',
     'onboarding.css hash rolled: the wordmark B is 0.74em tall, level with the black S, as in the showcase fsb-wordmark.css; monospace labels use the platform stack'
   );
 

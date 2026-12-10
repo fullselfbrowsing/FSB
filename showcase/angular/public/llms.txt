@@ -215,6 +215,26 @@ More demos on the YouTube channel:
 - [למה FSB משתמש בתוסף Chrome לאוטומציה של הדפדפן](https://full-selfbrowsing.com/he/blog/why-fsb-runs-in-chrome)
 - [מבחן ביצועי הדפדפן של Grok Bot | FSB ואוטומציה מבוססת צילומי מסך](https://full-selfbrowsing.com/he/blog/grok-bot-benchmark)
 
+### ar
+
+- [Full Self-Browsing (FSB) | أتمتة متصفّح Chrome وMCP](https://full-selfbrowsing.com/ar)
+- [حول FSB | عرض توضيحي للمتصفّح وذاكرة المواقع والإجراءات](https://full-selfbrowsing.com/ar/about)
+- [دعم FSB | إعداد Chrome واستكشاف أخطاء MCP وإصلاحها](https://full-selfbrowsing.com/ar/support)
+- [سياسة الخصوصية | FSB](https://full-selfbrowsing.com/ar/privacy)
+- [ملاحظات إصدار FSB | تحديثات إضافة Chrome وMCP](https://full-selfbrowsing.com/ar/release-notes)
+- [Lattice | حزمة SDK لبيئة تشغيل القدرات في تطبيقات الذكاء الاصطناعي](https://full-selfbrowsing.com/ar/lattice)
+- [Concierge | الموافقة والإجراءات الموقَّعة لتطبيقات الويب](https://full-selfbrowsing.com/ar/concierge)
+- [PhantomStream | نسخ مطابق مباشر للمتصفّح باستخدام DOM](https://full-selfbrowsing.com/ar/phantom-stream)
+- [Prometheus | بناء متصفّح أصلي لوكلاء الذكاء الاصطناعي](https://full-selfbrowsing.com/ar/prometheus)
+- [خرائط مواقع من المجتمع لأتمتة المتصفّح | FSB](https://full-selfbrowsing.com/ar/sitemaps)
+- [مدونة FSB | أدلة وأبحاث حول أتمتة المتصفّح](https://full-selfbrowsing.com/ar/blog)
+- [FSB وترخيص MIT | ما يمكنك إعادة استخدامه](https://full-selfbrowsing.com/ar/blog/fsb-is-mit)
+- [ربط Claude Code بملفك الشخصي في Chrome باستخدام FSB](https://full-selfbrowsing.com/ar/blog/claude-code-real-chrome)
+- [إيصالات الإجراءات في خادم MCP للمتصفّح والتخزين المؤقت للطلبات | FSB](https://full-selfbrowsing.com/ar/blog/action-receipts)
+- [Webwright وFSB | نهجان لجلسات المتصفّح](https://full-selfbrowsing.com/ar/blog/webwright-real-sessions)
+- [لماذا يستخدم FSB إضافة Chrome لأتمتة المتصفّح](https://full-selfbrowsing.com/ar/blog/why-fsb-runs-in-chrome)
+- [اختبار Grok Bot المعياري للمتصفّح | FSB والأتمتة بلقطات الشاشة](https://full-selfbrowsing.com/ar/blog/grok-bot-benchmark)
+
 ### ja
 
 - [Full Self-Browsing (FSB) | Chrome ブラウザの自動化と MCP](https://full-selfbrowsing.com/ja)

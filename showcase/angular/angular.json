@@ -30,6 +30,7 @@
           "id":    { "translation": "src/locale/messages.id.xlf",    "subPath": "id" },
           "ru":    { "translation": "src/locale/messages.ru.xlf",    "subPath": "ru" },
           "he":    { "translation": "src/locale/messages.he.xlf",    "subPath": "he" },
+          "ar":    { "translation": "src/locale/messages.ar.xlf",    "subPath": "ar" },
           "ja":    { "translation": "src/locale/messages.ja.xlf",    "subPath": "ja" },
           "ko": { "translation": "src/locale/messages.ko.xlf", "subPath": "ko" },
           "zh-CN": { "translation": "src/locale/messages.zh-CN.xlf", "subPath": "zh-CN" },

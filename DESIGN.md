@@ -190,7 +190,7 @@ Rules: `@design-system/foundations/typography.md`.
 - **Sections.** 80px apart; 48px on phones.
 - **Nav.** 64px tall; 56px on phones.
 - **Spacing.** A 4px grid: 4, 8, 12, 16, 20, 24, 32, 48.
-- **Reading direction.** Hebrew pages run right to left. Layout that follows reading direction uses logical properties (`margin-inline-start`, `text-align: start`), forward and back arrows mirror, and code, URLs and keys stay left to right. Overlays on other sites keep their frame and turn only their text ([decision 0033](design-system/decisions/0033-hebrew-and-right-to-left-layout.md)).
+- **Reading direction.** Hebrew and Arabic pages run right to left. Layout that follows reading direction uses logical properties (`margin-inline-start`, `text-align: start`), forward and back arrows mirror, and code, URLs and keys stay left to right. Overlays on other sites keep their frame and turn only their text ([decision 0033](design-system/decisions/0033-hebrew-and-right-to-left-layout.md), [0035](design-system/decisions/0035-arabic.md)).
 - **Side panel.** It holds at 350px and 500px wide.
 - **Depth pages** (home, about, privacy, support) are fixed 3D stages. On phones:
   - on home, about and support, every plane fits one screen (privacy stays a scrolling document);
