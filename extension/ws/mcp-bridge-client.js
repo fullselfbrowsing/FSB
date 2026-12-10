@@ -1716,6 +1716,13 @@ class MCPBridgeClient {
     };
     const onDeliveryState = (state) => {
       if (settled) return;
+      // The action was delivered and its connection closed before an answer,
+      // as it does when the action navigates the page. The message carries
+      // the mark to runActionAcrossNavigation.
+      if (state === 'closed') {
+        message._fsbConnectionClosed = true;
+        return;
+      }
       dispatched = state === 'dispatching';
       // An undelivered attempt may retry only within the original delivery
       // window. A sheet that was dispatched gets its own execution budget.
@@ -1744,6 +1751,7 @@ class MCPBridgeClient {
           if (chrome.runtime.lastError) {
             const reason = chrome.runtime.lastError.message || '';
             if (message.action === 'executeAction' && !/receiving end does not exist|no tab with id/i.test(reason)) {
+              onDeliveryState('closed');
               resolve(uncertainResult());
               return;
             }
@@ -2324,12 +2332,24 @@ class MCPBridgeClient {
         return executeCDPToolDirect({ tool: toolDef._cdpVerb, params }, tabId);
       }
       // Default: send to content script (content-routed or unknown tools)
-      return this._sendToContentScript(tabId, {
+      const message = {
         action: 'executeAction',
         tool: payload.tool,
         params,
         source: 'mcp-manual',
-      });
+      };
+      const send = () => this._sendToContentScript(tabId, message);
+      // An action that navigates closes its connection before it can answer;
+      // the dispatcher then reports the navigation instead of an unknown outcome.
+      if (typeof globalThis !== 'undefined' && typeof globalThis.runActionAcrossNavigation === 'function') {
+        return globalThis.runActionAcrossNavigation({
+          toolName: payload.tool,
+          tabId,
+          execute: send,
+          connectionClosed: () => message._fsbConnectionClosed === true
+        });
+      }
+      return send();
     };
     const executeFn = async () => {
       const provenance = (typeof globalThis !== 'undefined')
