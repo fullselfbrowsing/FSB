@@ -10,9 +10,9 @@
 
 ### Browser verification
 
-- [ ] **SMOKE-01** A read-only smoke runner invokes the packaged extension through `invoke_capability` on a selected Chrome tab. The inventory names a low-cost read and its expected result for every app or records the policy or access constraint that prevents a run.
-- [ ] **SMOKE-02** Each attempt produces a dated record keyed by operation and extension build, with the route, evidence source, and outcome. Fixtures, Node vendor responses, and Chrome runs remain distinguishable. Records exclude credentials, identifiers from argument values, and response bodies.
-- [ ] **SMOKE-03** Reconcile hotfix items A–K with main in a separately reviewable change. The Stack Overflow answer read must enforce origin checks before any redirect request or remain unavailable. Chrome checks cover the public fixes and the signed-in shortlist, including second-page cursors, when account access is available.
+- [x] **SMOKE-01** A read-only smoke runner invokes the packaged extension through `invoke_capability` on a selected Chrome tab. The inventory names a low-cost read and its expected result for every app or records the policy or access constraint that prevents a run.
+- [x] **SMOKE-02** Each attempt produces a dated record keyed by operation and extension build, with the route, evidence source, and outcome. Fixtures, Node vendor responses, and Chrome runs remain distinguishable. Records exclude credentials, identifiers from argument values, and response bodies.
+- [x] **SMOKE-03** Reconcile hotfix items A–K with main in a separately reviewable change. The Stack Overflow answer read must enforce origin checks before any redirect request or remain unavailable. Chrome checks cover the public fixes and the signed-in shortlist, including second-page cursors, when account access is available.
 
 ### Runtime and readiness
 
@@ -63,9 +63,9 @@
 
 | Requirement | Phase | Status |
 |---|---|---|
-| SMOKE-01 | Phase 72 | Pending |
-| SMOKE-02 | Phase 72 | Pending |
-| SMOKE-03 | Phase 72 | Pending |
+| SMOKE-01 | Phase 72 | Complete |
+| SMOKE-02 | Phase 72 | Complete |
+| SMOKE-03 | Phase 72 | Complete |
 | RUN-01 | Phase 73 | Pending |
 | RUN-02 | Phase 73 | Pending |
 | RUN-03 | Phase 73 | Pending |

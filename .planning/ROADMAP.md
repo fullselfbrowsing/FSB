@@ -15,7 +15,7 @@ Make direct reads reliable enough to advertise from evidence. Establish browser 
 
 ## Phases
 
-- [ ] **Phase 72: Chrome smoke and hotfix evidence** - Establish the browser baseline and review the hotfixes.
+- [x] **Phase 72: Chrome smoke and hotfix evidence** - Establish the browser baseline and review the hotfixes.
 - [ ] **Phase 73: Recipe runtime and typed outcomes** - Add the shared execution and readiness contract.
 - [ ] **Phase 74: Compiler parity and two-read pilot** - Verify one public and one signed-in paginated recipe.
 - [ ] **Phase 75: Catalog migration and P0 repairs** - Move the first eligible cohort and disposition confirmed defects.
@@ -98,7 +98,7 @@ Make direct reads reliable enough to advertise from evidence. Establish browser 
 
 | Phase | Plans complete | Status |
 |---|---:|---|
-| 72. Chrome smoke and hotfix evidence | 0/0 | Pending |
+| 72. Chrome smoke and hotfix evidence | 3/3 | Complete |
 | 73. Recipe runtime and typed outcomes | 0/0 | Pending |
 | 74. Compiler parity and two-read pilot | 0/0 | Pending |
 | 75. Catalog migration and P0 repairs | 0/0 | Pending |
