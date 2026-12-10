@@ -6,11 +6,15 @@ The independently published `fsb-mcp-server` npm package keeps its own semver ch
 
 ## v1.0.0 — Background Tabs — 2026-12-09
 
-The extension, showcase, skill, documentation, and store metadata align at `1.0.0`. The independently versioned `fsb-mcp-server` stays at `0.95.0`, and its tool schemas are unchanged. The extension asks for no new permissions: the visibility lease runs on the debugger session FSB already holds for each agent tab.
+The extension, showcase, skill, documentation, and store metadata align at `1.0.0`. The independently versioned `fsb-mcp-server` advances to `0.95.1`, which gives refusals advice that fits them; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v0.95.1). Its tool schemas are unchanged. The extension asks for no new permissions: the visibility lease runs on the debugger session FSB already holds for each agent tab.
 
 ### Added
 
 - **Agents keep working in background tabs.** Chrome stops drawing a tab that is not in front, so its page left content out, waited out readiness checks, timed out screenshots, and dropped native clicks and keystrokes. FSB now asks Chrome to keep drawing each tab an agent works in, without bringing it forward, so readiness checks, screenshots and native input behave as they do in a front tab. A tab rests again 3 minutes after the agent's last action and comes back on the next one. **Keep agent tabs working in the background** in Advanced Settings turns this off; it is on by default, with copy in all ten extension languages.
+
+### Changed
+
+- The Claude Code and Grok Bot plugins launch `fsb-mcp-server@0.95.1`; they previously pinned 0.95.0.
 
 ### Fixed
 

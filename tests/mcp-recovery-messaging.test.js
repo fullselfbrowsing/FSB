@@ -116,7 +116,7 @@ async function run() {
       checks(text) {
         assert(text.includes('Agent scope'), 'NO_OWNED_TAB fixture names Agent scope layer');
         assert(text.includes('open_tab'), 'NO_OWNED_TAB fixture suggests open_tab');
-        assert(!text.includes('Page navigation'), 'NO_OWNED_TAB fixture does NOT use Page navigation layer');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'NO_OWNED_TAB fixture does NOT use Page navigation layer');
       },
     },
     {
@@ -131,7 +131,7 @@ async function run() {
         assert(text.includes('Agent scope'), 'AMBIGUOUS_TAB fixture names Agent scope layer');
         assert(text.includes('list_tabs'), 'AMBIGUOUS_TAB fixture suggests list_tabs');
         assert(text.includes('tab_id'), 'AMBIGUOUS_TAB fixture suggests tab_id');
-        assert(!text.includes('Page navigation'), 'AMBIGUOUS_TAB fixture does NOT use Page navigation layer');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'AMBIGUOUS_TAB fixture does NOT use Page navigation layer');
       },
     },
     {
@@ -146,7 +146,7 @@ async function run() {
       checks(text) {
         assert(text.includes('Tab ownership'), 'TAB_NOT_OWNED fixture names Tab ownership layer');
         assert(text.includes('agent_owner'), 'TAB_NOT_OWNED fixture mentions owner');
-        assert(!text.includes('Page navigation'), 'TAB_NOT_OWNED fixture does NOT use Page navigation layer');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'TAB_NOT_OWNED fixture does NOT use Page navigation layer');
       },
     },
     {
@@ -160,7 +160,7 @@ async function run() {
       checks(text) {
         assert(text.includes('Agent scope'), 'AGENT_CAP_REACHED fixture names Agent scope layer');
         assert(text.includes('8'), 'AGENT_CAP_REACHED fixture includes cap/active values');
-        assert(!text.includes('Page navigation'), 'AGENT_CAP_REACHED fixture does NOT use Page navigation layer');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'AGENT_CAP_REACHED fixture does NOT use Page navigation layer');
       },
     },
     {
@@ -181,7 +181,7 @@ async function run() {
         assert(text.includes('Session lookup'), 'session_not_found fixture names Session lookup layer');
         assert(text.includes('list_sessions'), 'session_not_found fixture suggests list_sessions');
         assert(text.includes('get_task_status'), 'session_not_found fixture suggests get_task_status');
-        assert(!text.includes('Page navigation'), 'session_not_found fixture does NOT use the misleading Page navigation label');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'session_not_found fixture does NOT use the misleading Page navigation label');
         assert(!text.includes('Refresh page state'), 'session_not_found fixture does NOT use the misleading Refresh page state hint');
       },
     },
@@ -209,6 +209,174 @@ async function run() {
         assert(text.includes('navigate') && text.includes('close_tab'), 'hung mutation points at the tab recovery tools');
         assert(!text.includes('read_page or get_dom_snapshot'), 'hung mutation does not send the agent to a read that will hang too');
         assert(!text.includes('then retry.'), 'hung mutation never recommends an immediate retry');
+      },
+    },
+    // Refusals with their own label and the extension's hint as the next action.
+    {
+      label: 'active_tab_close_rejected',
+      input: {
+        success: false,
+        errorCode: 'active_tab_close_rejected',
+        tool: 'close_tab',
+        routeFamily: 'browser',
+        tabId: 685070213,
+        recoveryHint: 'Pass allow_active:true only if you intentionally want to close the active tab.',
+        error: 'close_tab refused to close the active tab without allow_active:true',
+      },
+      checks(text) {
+        assert(text.includes('Detected: Active tab guard'), 'close_tab refusal names the active tab guard');
+        assert(text.includes('Next action: Pass allow_active:true only if you intentionally want to close the active tab.'),
+          'close_tab refusal passes on the hint that names allow_active');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state') && !text.includes('Refresh page state'),
+          'close_tab refusal is no longer a page navigation problem');
+      },
+    },
+    {
+      label: 'active_tab_close_rejected without a hint',
+      input: { success: false, errorCode: 'active_tab_close_rejected', error: 'close_tab refused to close the active tab without allow_active:true' },
+      checks(text) {
+        assert(text.includes('Detected: Active tab guard') && text.includes('allow_active: true'),
+          'a close_tab refusal without a hint still names allow_active');
+      },
+    },
+    {
+      label: 'navigation_unavailable (no earlier page)',
+      input: {
+        success: false,
+        errorCode: 'navigation_unavailable',
+        tool: 'go_back',
+        tabId: 7,
+        error: "There is no earlier page in this tab's history.",
+        recoveryHint: 'Use navigate with the URL of the page you want.',
+      },
+      checks(text) {
+        assert(text.includes('Detected: Page navigation'), 'a history step with nowhere to go is a page navigation refusal');
+        assert(text.includes("Why: There is no earlier page in this tab's history."), 'it says there is no earlier page');
+        assert(text.includes('Next action: Use navigate with the URL of the page you want.'), 'it points at navigate');
+        assert(!text.includes('Refresh page state'), 'it does not send the agent to re-read and retry');
+      },
+    },
+    {
+      label: 'navigation_unavailable from an older extension',
+      input: { success: false, errorCode: 'navigation_unavailable', tool: 'go_back', error: 'Cannot find a next page in history.' },
+      checks(text) {
+        assert(text.includes('Detected: Page navigation') && text.includes('Next action: Use navigate with the URL of the page you want.'),
+          'Chrome\'s refusal without a hint still points at navigate');
+      },
+    },
+    {
+      label: 'DIALOG_OPEN whose text says "not found"',
+      input: { success: false, errorCode: 'DIALOG_OPEN', tool: 'click', error: 'A dialog is open on the tab: "Item not found"' },
+      checks(text) {
+        assert(text.includes('Detected: Page dialog'), 'the code, not the dialog\'s words, decides the label');
+        assert(text.includes('press_key Enter') && text.includes('press_key Escape'), 'it says how to answer the dialog');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state'), 'a dialog is not a page navigation problem');
+      },
+    },
+    {
+      label: 'RECIPE_ORIGIN_MISMATCH with the site to open',
+      input: {
+        success: false,
+        code: 'RECIPE_ORIGIN_MISMATCH',
+        errorCode: 'RECIPE_ORIGIN_MISMATCH',
+        error: 'RECIPE_ORIGIN_MISMATCH',
+        origin: 'https://en.wikipedia.org',
+        tabOrigin: 'https://the-internet.herokuapp.com',
+        recoveryHint: 'This capability runs on https://en.wikipedia.org, and the tab is on https://the-internet.herokuapp.com. Open a tab on https://en.wikipedia.org with open_tab, then call invoke_capability with its tab_id.',
+      },
+      checks(text) {
+        assert(text.includes('Detected: Capability'), 'a capability refusal has its own label');
+        assert(text.includes('Why: RECIPE_ORIGIN_MISMATCH'), 'it keeps the code');
+        assert(text.includes('Open a tab on https://en.wikipedia.org with open_tab'), 'the next action names the site to open');
+        assert(!text.includes('Page navigation') && !text.includes('Detected: Page state') && !text.includes('Refresh page state'), 'it is not a page navigation problem');
+      },
+    },
+    {
+      label: 'RECIPE_CONSENT_REQUIRED for an origin that is not the tab\'s',
+      input: {
+        success: false,
+        errorCode: 'RECIPE_CONSENT_REQUIRED',
+        error: 'RECIPE_CONSENT_REQUIRED',
+        tool: 'search_capabilities',
+        routeFamily: 'capabilities',
+        reason: 'supplied origin does not match the target tab origin',
+        recoveryHint: "The tab is on https://the-internet.herokuapp.com, not https://en.wikipedia.org. Leave origin out to search the tab's site, or open a tab on https://en.wikipedia.org with open_tab and pass its tab_id.",
+      },
+      checks(text) {
+        assert(text.includes('Why: RECIPE_CONSENT_REQUIRED: supplied origin does not match the target tab origin'),
+          'the code comes with the extension\'s reason');
+        assert(text.includes('Leave origin out'), 'the next action is the extension\'s hint');
+      },
+    },
+    {
+      label: 'RECIPE_CONSENT_REQUIRED from an extension that sends the generic route hint',
+      input: {
+        success: false,
+        errorCode: 'RECIPE_CONSENT_REQUIRED',
+        error: 'RECIPE_CONSENT_REQUIRED',
+        reason: 'supplied origin does not match the target tab origin',
+        recoveryHint: 'Use an explicitly supported MCP route or a navigation recovery tool.',
+      },
+      checks(text) {
+        assert(text.includes('Detected: Capability'), 'an older extension\'s capability refusal gets the capability label');
+        assert(text.includes('Next action: Continue the task with the DOM tools'), 'the generic route hint gives way to the DOM tools');
+        assert(!text.includes('Use an explicitly supported MCP route'), 'the generic route hint is not shown');
+      },
+    },
+    {
+      label: 'RECIPE_DOM_FALLBACK_PENDING without a hint',
+      input: { success: false, code: 'RECIPE_DOM_FALLBACK_PENDING', errorCode: 'RECIPE_DOM_FALLBACK_PENDING', error: 'RECIPE_DOM_FALLBACK_PENDING', reason: 'ui-read-range-limit-exceeded' },
+      checks(text) {
+        assert(text.includes('Why: RECIPE_DOM_FALLBACK_PENDING: ui-read-range-limit-exceeded'), 'it keeps code and reason');
+        assert(text.includes('Next action: Continue the task with the DOM tools (read_page, click, type_text).'), 'it falls back to the DOM tools');
+      },
+    },
+    {
+      label: 'SETTING_UNSUPPORTED for a built-in AI setting',
+      input: {
+        success: false,
+        code: 'SETTING_UNSUPPORTED',
+        errorCode: 'SETTING_UNSUPPORTED',
+        key: 'apiKey',
+        error: "apiKey belongs to FSB's built-in AI, which this version runs without, so it is read-only.",
+        recoveryHint: 'Leave it as it is: the MCP browser tools do not use it.',
+      },
+      checks(text) {
+        assert(text.includes('Detected: Settings') && text.includes('read-only'), 'the refusal says the setting is read-only');
+        assert(text.includes('Next action: Leave it as it is: the MCP browser tools do not use it.'), 'the next action is the extension\'s hint');
+        assert(!text.includes('Update the FSB extension'), 'it no longer tells the user to update FSB');
+      },
+    },
+    {
+      label: 'tab_unavailable with the generic route hint',
+      input: {
+        success: false,
+        errorCode: 'tab_unavailable',
+        tool: 'search_capabilities',
+        routeFamily: 'capabilities',
+        recoveryHint: 'Use an explicitly supported MCP route or a navigation recovery tool.',
+        error: 'Resolved tabId 9 could not be loaded',
+      },
+      checks(text) {
+        assert(text.includes('Next action: Refresh page state with read_page or get_dom_snapshot, then retry.'),
+          'a result with the generic hint keeps today\'s advice');
+        assert(text.includes('Detected: Page state'), 'a refusal without a label of its own reads Page state');
+      },
+    },
+    {
+      label: 'an unlisted code with a specific hint',
+      input: {
+        success: false,
+        errorCode: 'session_not_running',
+        tool: 'stop_task',
+        error: 'No session is running on this tab.',
+        recoveryHint: 'Use get_task_status to confirm whether a session is running before calling stop_task.',
+      },
+      checks(text) {
+        assert(text.includes('Next action: Use get_task_status to confirm whether a session is running before calling stop_task.'),
+          'the catch-all passes on a specific hint');
+        assert(!text.includes('Refresh page state'), 'instead of the re-read advice');
+        assert(text.includes('Detected: Page state'), 'under the catch-all label');
       },
     },
   ];

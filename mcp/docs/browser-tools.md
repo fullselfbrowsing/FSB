@@ -297,6 +297,7 @@ Notes:
 - `type_text` is preferred over setting `.value` manually for React, Angular, Vue, and similar controlled inputs.
 - `select_option` only targets native `<select>` elements; use click patterns for custom dropdowns.
 - `fill_sheet` can take longer than normal tools and uses a longer timeout.
+- `close_tab` refuses the active tab unless the call passes `allow_active: true`.
 - `upload_file(selector, file_path, tab_id?)` sets an absolute local disk path on a real `<input type="file">`, including inputs hidden behind styled dropzones. It uses a sensitive-path denylist and audit record; use `drop_file` for synthetic drag/drop cases or pure drag-only zones without a file input.
 
 ### Read Only (8)
