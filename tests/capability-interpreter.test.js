@@ -322,6 +322,112 @@ const emptyQuery = I.interpretRecipe(Object.assign({}, valid, {
 check(emptyQuery && emptyQuery.success === true && emptyQuery.spec.url === '/api/list',
   'FETCH-03(d): empty query map -> spec.url equals the bare templated path, success (got ' + (emptyQuery && emptyQuery.spec && emptyQuery.spec.url) + ')');
 
+const v3Search = {
+  schemaVersion: 3,
+  id: 'jira.search_issues',
+  origin: 'https://example.atlassian.net',
+  tenantFamily: 'atlassian.net',
+  endpoint: '/rest/api/3/search/jql',
+  method: 'GET',
+  authStrategy: 'same-origin-cookie',
+  params: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['jql'],
+    properties: {
+      jql: { type: 'string' },
+      max_results: { type: 'integer', minimum: 1, default: 20 },
+      next_page_token: { type: 'string', minLength: 1, maxLength: 1024 }
+    }
+  },
+  request: {
+    query: { jql: '{{jql}}', maxResults: '{{max_results}}', nextPageToken: '{{next_page_token?}}' },
+    header: { Accept: 'application/json' }
+  },
+  extract: '{issues: issues, next_page_token: nextPageToken}',
+  expectedShape: 'issues',
+  pagination: { param: 'next_page_token', next: 'nextPageToken' },
+  maxBytes: 1024,
+  timeoutMs: 5000
+};
+const v3Options = { trustedProvenance: 'bundled', tabOrigin: 'https://team-1.atlassian.net' };
+const firstPage = I.interpretRecipe(v3Search, { jql: 'text ~ "A&B"' }, v3Options);
+check(firstPage.success === true &&
+  firstPage.spec.url === 'https://team-1.atlassian.net/rest/api/3/search/jql?jql=text%20~%20%22A%26B%22&maxResults=20' &&
+  firstPage.spec.origin === v3Options.tabOrigin && firstPage.spec.credentials === 'include',
+  'v3 scopes the first page to the selected tenant and omits an absent cursor while applying the typed default');
+check(firstPage.spec?.schemaVersion === 3 && firstPage.spec.extract === v3Search.extract &&
+  firstPage.spec.expectedShape === v3Search.expectedShape &&
+  firstPage.spec.pagination.next === 'nextPageToken' && firstPage.spec.pagination.maxLength === 1024 &&
+  firstPage.spec.timeoutMs === 5000 && firstPage.spec.maxBytes === 1024,
+  'v3 carries projection, cursor and fetch bounds to the request executor');
+const secondPage = I.interpretRecipe(v3Search, { jql: 'all', next_page_token: 'next+/=' }, v3Options);
+check(secondPage.success === true &&
+  secondPage.spec.url.endsWith('jql=all&maxResults=20&nextPageToken=next%2B%2F%3D'),
+  'v3 binds the next opaque cursor as one encoded query value');
+check(I.interpretRecipe(v3Search, { jql: 'all', next_page_token: 'x'.repeat(1025) }, v3Options).success === false,
+  'v3 rejects a cursor longer than the declared bound');
+
+for (const opts of [undefined, { trustedProvenance: 'local' }, { trustedProvenance: 'server' }]) {
+  check(I.interpretRecipe(v3Search, { jql: 'all' }, opts).code === 'RECIPE_SIGNATURE_INVALID',
+    'v3 rejects a recipe without trusted bundled provenance');
+}
+for (const tabOrigin of [
+  null, 'https://atlassian.net', 'https://other.example.com', 'https://team-1.atlassian.net:8443',
+  'https://team.other.atlassian.net', 'http://team-1.atlassian.net'
+]) {
+  check(I.interpretRecipe(v3Search, { jql: 'all' }, { ...v3Options, tabOrigin }).code === 'RECIPE_ORIGIN_MISMATCH',
+    'v3 refuses an origin outside the reviewed tenant rule');
+}
+
+const v3Post = {
+  schemaVersion: 3,
+  id: 'example.lookup',
+  origin: 'https://example.com',
+  endpoint: '/api/{{collection}}',
+  method: 'POST',
+  authStrategy: 'none',
+  params: {
+    type: 'object',
+    additionalProperties: false,
+    required: ['collection', 'flags'],
+    properties: {
+      collection: { type: 'string' },
+      flags: { type: 'array', items: { type: 'boolean' } },
+      page: { type: 'integer', default: 0 },
+      hint: { type: 'string' }
+    }
+  },
+  request: {
+    graphql: {
+      operationName: 'Lookup',
+      query: 'query Lookup($filter: Filter!) { results(filter: $filter) { id } }',
+      variables: { filter: { flags: '{{flags}}', page: '{{page}}', hint: '{{hint?}}', fixed: null } }
+    }
+  }
+};
+const graphResult = I.interpretRecipe(v3Post, { collection: 'a/b', flags: [false, true] }, v3Options);
+const graphBody = JSON.parse(graphResult.spec?.body || 'null');
+check(graphResult.success === true && graphResult.spec.url === 'https://example.com/api/a%2Fb' &&
+  graphResult.spec.headers['Content-Type'] === 'application/json' && graphBody.operationName === 'Lookup' &&
+  graphBody.query === v3Post.request.graphql.query &&
+  JSON.stringify(graphBody.variables.filter) === '{"flags":[false,true],"page":0,"fixed":null}',
+  'v3 binds one static named query with optional nested, typed variables');
+const literalHint = I.interpretRecipe(v3Post, { collection: 'items', flags: [], hint: '{{flags}}' }, v3Options);
+check(JSON.parse(literalHint.spec?.body || 'null')?.variables.filter.hint === '{{flags}}',
+  'v3 caller-supplied strings are encoded as data without template expansion');
+const oversized = I.interpretRecipe(v3Post, { collection: 'items', flags: [], hint: '\u{20000}'.repeat(20000) }, v3Options);
+check(oversized.success === false && oversized.reason === 'request-data-size',
+  'v3 measures the encoded JSON request byte budget');
+const normalizedPath = I.interpretRecipe(v3Post, { collection: '..', flags: [] }, v3Options);
+check(normalizedPath.code === 'RECIPE_ORIGIN_MISMATCH', 'v3 rejects endpoint normalization outside the bound path');
+const badGraph = {
+  ...v3Post,
+  request: { graphql: { ...v3Post.request.graphql, query: 'mutation Lookup { id }' } }
+};
+check(I.interpretRecipe(badGraph, { collection: 'items', flags: [] }, v3Options).reason === 'graphql-query-required',
+  'v3 refuses a GraphQL document whose selected operation is not a query');
+
 // ---- 7. CAP-02 NO-NETWORK PROOF: recorders never fired. --------------------
 // This is the load-bearing Phase 26/27 boundary assertion.
 check(executeScriptCalls.length === 0,

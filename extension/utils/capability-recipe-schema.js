@@ -66,6 +66,7 @@
   // is literally true at runtime.
 
   var FSB_RECIPE_SCHEMA_VERSION = 2;
+  var BUNDLED_RECIPE_SCHEMA_VERSION = 3;
 
   // ---- Forbidden script-like field names (D-07, Pitfall 2) ---------------
   //
@@ -175,6 +176,89 @@
     then: { required: ['csrf'] }
   };
 
+  // Keep the persisted v1/v2 schema stable. The interpreter separately checks
+  // trusted bundled provenance before binding a v3 recipe.
+  var parameterName = { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' };
+  var projection = { type: 'string', minLength: 1, maxLength: 4096 };
+  var headerValue = { type: 'string', maxLength: 1024, pattern: '^[ -~]*$' };
+  var payloadObject = { type: 'object', maxProperties: 128 };
+  var RECIPE_V3_SCHEMA = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['schemaVersion', 'id', 'origin', 'endpoint', 'method', 'authStrategy'],
+    properties: {
+      schemaVersion: { const: BUNDLED_RECIPE_SCHEMA_VERSION },
+      id: { type: 'string', pattern: '^[a-z0-9-]+\\.[A-Za-z0-9_.-]+$', maxLength: 128 },
+      origin: { type: 'string', pattern: '^https://[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?$', maxLength: 256 },
+      tenantFamily: { const: 'atlassian.net' },
+      endpoint: {
+        type: 'string',
+        pattern: '^/(?!/)[^?#\\s\\\\]*$',
+        not: { pattern: '(^|/)\\.\\.(/|$)' },
+        maxLength: 2048
+      },
+      method: { enum: ['GET', 'POST'] },
+      authStrategy: { enum: ['none', 'same-origin-cookie'] },
+      params: {
+        type: 'object',
+        required: ['type', 'properties', 'additionalProperties'],
+        properties: {
+          type: { const: 'object' },
+          properties: payloadObject,
+          additionalProperties: { const: false }
+        }
+      },
+      request: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          query: {
+            type: 'object',
+            maxProperties: 64,
+            additionalProperties: { type: ['string', 'number', 'boolean'], maxLength: 8192 }
+          },
+          header: {
+            type: 'object',
+            additionalProperties: false,
+            properties: {
+              'Accept': headerValue,
+              'Content-Type': { const: 'application/json' },
+              'X-Requested-With': headerValue
+            }
+          },
+          body: payloadObject,
+          graphql: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['operationName', 'query'],
+            properties: {
+              operationName: parameterName,
+              query: { type: 'string', minLength: 1, maxLength: 16384 },
+              variables: payloadObject
+            }
+          }
+        },
+        not: { required: ['body', 'graphql'] }
+      },
+      extract: projection,
+      expectedShape: projection,
+      pagination: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['param', 'next'],
+        properties: { param: parameterName, next: projection }
+      },
+      maxBytes: { type: 'integer', minimum: 1024, maximum: 4194304 },
+      timeoutMs: { type: 'integer', minimum: 100, maximum: 15000 }
+    },
+    if: { properties: { method: { const: 'GET' } } },
+    then: {
+      properties: {
+        request: { not: { anyOf: [{ required: ['body'] }, { required: ['graphql'] }] } }
+      }
+    }
+  };
+
   // ---- Vendored-validator accessor ----------------------------------------
   //
   // typeof-guarded so the module loads where CfworkerJsonSchema is absent
@@ -274,7 +358,8 @@
     }
 
     // 2. Validator availability.
-    var validator = getFSBRecipeValidator(RECIPE_SCHEMA, '2020-12');
+    var schema = recipe.schemaVersion === BUNDLED_RECIPE_SCHEMA_VERSION ? RECIPE_V3_SCHEMA : RECIPE_SCHEMA;
+    var validator = getFSBRecipeValidator(schema, '2020-12');
     if (!validator) {
       return createRecipeError('RECIPE_SCHEMA_INVALID', { error: 'validator unavailable' });
     }
@@ -338,7 +423,9 @@
 
   var exportsObj = {
     RECIPE_SCHEMA: RECIPE_SCHEMA,
+    RECIPE_V3_SCHEMA: RECIPE_V3_SCHEMA,
     FSB_RECIPE_SCHEMA_VERSION: FSB_RECIPE_SCHEMA_VERSION,
+    BUNDLED_RECIPE_SCHEMA_VERSION: BUNDLED_RECIPE_SCHEMA_VERSION,
     FORBIDDEN_FIELD_NAMES: FORBIDDEN_FIELD_NAMES,
     getFSBRecipeValidator: getFSBRecipeValidator,
     validateRecipe: validateRecipe

@@ -224,6 +224,190 @@
     return { success: true, query: q.value, headers: h.value, body: b.value };
   }
 
+  var V3_PARAM = /^\{\{([A-Za-z_][A-Za-z0-9_]{0,63})(\?)?\}\}$/;
+  var V3_MAX_REQUEST_BYTES = 65536;
+  var V3_MAX_CURSOR_LENGTH = 2048;
+
+  function owns(value, key) {
+    return Object.prototype.hasOwnProperty.call(value, key);
+  }
+
+  // The same bounded walk copies argument data and binds authored templates.
+  // Parameter values are copied without interpreting their contents as templates.
+  function bindV3Json(value, budget, bindings, depth) {
+    budget.nodes -= 1;
+    if (budget.nodes < 0 || depth > 12) {
+      throw new Error('request-data-size');
+    }
+    if (typeof value === 'string') {
+      if (bindings) {
+        var match = V3_PARAM.exec(value);
+        if (match) {
+          var name = match[1];
+          var optional = !!match[2];
+          if (!owns(bindings.properties, name)) { throw new Error('undeclared-param'); }
+          if (optional) { bindings.optional.add(name); }
+          if (owns(bindings.args, name)) {
+            return bindV3Json(bindings.args[name], budget, null, depth);
+          }
+          if (optional) { return undefined; }
+          throw new Error('missing-param');
+        }
+        if (value.indexOf('{{') !== -1) {
+          throw new Error('invalid-param-template');
+        }
+      }
+      budget.characters -= value.length;
+      if (budget.characters < 0) { throw new Error('request-data-size'); }
+      return value;
+    }
+    if (value === null || typeof value === 'boolean' || Number.isFinite(value)) {
+      return value;
+    }
+    if (!value || typeof value !== 'object') { throw new Error('invalid-json-value'); }
+    var array = Array.isArray(value);
+    if (!array && Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) {
+      throw new Error('invalid-json-value');
+    }
+    var keys = Object.keys(value);
+    if (keys.length > 128 || (array && keys.length !== value.length)) {
+      throw new Error('request-data-size');
+    }
+    var output = array ? [] : Object.create(null);
+    for (var key of keys) {
+      budget.characters -= key.length;
+      if (budget.characters < 0) { throw new Error('request-data-size'); }
+      var entry = bindV3Json(value[key], budget, bindings, depth + 1);
+      if (entry === undefined) { continue; }
+      if (array) { output.push(entry); }
+      else { output[key] = entry; }
+    }
+    return output;
+  }
+
+  function v3Budget() {
+    return { nodes: 2048, characters: V3_MAX_REQUEST_BYTES };
+  }
+
+  function prepareV3Args(args, params) {
+    if (!args || typeof args !== 'object' || Array.isArray(args)) {
+      throw new Error('invalid-param-object');
+    }
+    var budget = v3Budget();
+    var result = bindV3Json(args, budget, null, 0);
+    var properties = params ? params.properties : {};
+    for (var key of Object.keys(properties)) {
+      var field = properties[key];
+      if (!owns(result, key) && field && owns(field, 'default')) {
+        result[key] = bindV3Json(field.default, budget, null, 0);
+      }
+    }
+    for (var arg of Object.keys(result)) {
+      if (!owns(properties, arg)) { throw new Error('undeclared-param'); }
+    }
+    return result;
+  }
+
+  function atlassianTenantOrigin(origin) {
+    return typeof origin === 'string' &&
+      /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.atlassian\.net$/.test(origin);
+  }
+
+  function bindV3Request(recipe, args, authMod, opts) {
+    var origin = recipe.origin;
+    if (recipe.tenantFamily === 'atlassian.net') {
+      if (!atlassianTenantOrigin(origin) || !atlassianTenantOrigin(opts.tabOrigin)) {
+        return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'tenant-origin' });
+      }
+      origin = opts.tabOrigin;
+    }
+
+    try {
+      var properties = recipe.params ? recipe.params.properties : {};
+      var bindings = { properties: properties, args: args, optional: new Set() };
+      var request = recipe.request || {};
+      var budget = v3Budget();
+      var pathLength = recipe.endpoint.length;
+      var path = recipe.endpoint.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, function(match, name) {
+        if (!owns(args, name) || (typeof args[name] !== 'string' && typeof args[name] !== 'number')) {
+          throw new Error('invalid-endpoint-param');
+        }
+        var bound = encodeURIComponent(String(args[name]));
+        pathLength += bound.length - match.length;
+        if (pathLength > 16384) { throw new Error('request-url-size'); }
+        return bound;
+      });
+      if (/[{}]/.test(path)) { throw new Error('invalid-endpoint-template'); }
+      var url = new URL(path, origin);
+      if (url.origin !== origin || url.pathname !== path) {
+        return createRecipeError('RECIPE_ORIGIN_MISMATCH', { reason: 'request-target' });
+      }
+      var query = bindV3Json(request.query || {}, budget, bindings, 0);
+      var queryPairs = [];
+      for (var name of Object.keys(query)) {
+        var value = query[name];
+        if (typeof value !== 'string' && typeof value !== 'boolean' && !Number.isFinite(value)) {
+          throw new Error('invalid-query-param');
+        }
+        queryPairs.push(encodeURIComponent(name) + '=' + encodeURIComponent(String(value)));
+      }
+      var requestUrl = url.href + (queryPairs.length ? '?' + queryPairs.join('&') : '');
+      if (requestUrl.length > 16384) { throw new Error('request-url-size'); }
+
+      var payload = null;
+      if (request.graphql) {
+        var graphql = request.graphql;
+        // The named query is fixed by the recipe. Only its variables accept
+        // caller input, and the request always selects that named operation.
+        var operation = /^\s*query[\s,]+([_A-Za-z][_0-9A-Za-z]*)\b/.exec(graphql.query);
+        if (!operation || operation[1] !== graphql.operationName) { throw new Error('graphql-query-required'); }
+        payload = {
+          operationName: graphql.operationName,
+          query: graphql.query,
+          variables: bindV3Json(graphql.variables || {}, budget, bindings, 0)
+        };
+      } else if (request.body) {
+        payload = bindV3Json(request.body, budget, bindings, 0);
+      }
+      var body = payload === null ? null : JSON.stringify(payload);
+      if (body !== null && new TextEncoder().encode(body).length > V3_MAX_REQUEST_BYTES) {
+        throw new Error('request-data-size');
+      }
+      var headers = Object.assign({}, request.header);
+      if (body !== null) { headers['Content-Type'] = 'application/json'; }
+
+      var spec = {
+        schemaVersion: 3,
+        url: requestUrl,
+        method: recipe.method,
+        origin: origin,
+        authStrategy: recipe.authStrategy,
+        headers: headers,
+        body: body,
+        extract: recipe.extract || null,
+        expectedShape: recipe.expectedShape || null
+      };
+      if (recipe.maxBytes !== undefined) { spec.maxBytes = recipe.maxBytes; }
+      if (recipe.timeoutMs !== undefined) { spec.timeoutMs = recipe.timeoutMs; }
+      if (recipe.pagination) {
+        var param = recipe.pagination.param;
+        var field = owns(properties, param) ? properties[param] : null;
+        if (!field || field.type !== 'string' || !Number.isInteger(field.minLength) || field.minLength < 1 ||
+            !Number.isInteger(field.maxLength) || field.maxLength < 1 || field.maxLength > V3_MAX_CURSOR_LENGTH ||
+            owns(field, 'default') || (recipe.params.required || []).includes(param) ||
+            !bindings.optional.has(param)) {
+          throw new Error('invalid-cursor-param');
+        }
+        spec.pagination = { next: recipe.pagination.next, maxLength: field.maxLength };
+      }
+
+      var shaped = authMod.bindAuthStrategy(recipe.authStrategy, spec, recipe);
+      return shaped && shaped.success === false ? shaped : { success: true, spec: shaped };
+    } catch (err) {
+      return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: err.message });
+    }
+  }
+
   // ---- interpretRecipe -- validate -> bind -> emit spec (D-11) ------------
   //
   // RETURNS one of:
@@ -329,6 +513,10 @@
     var trustedProvenance = (opts && typeof opts.trustedProvenance === 'string')
       ? opts.trustedProvenance : null;
 
+    if (recipe && recipe.schemaVersion === 3 && trustedProvenance !== 'bundled') {
+      return createRecipeError('RECIPE_SIGNATURE_INVALID', { reason: 'bundled-provenance-required' });
+    }
+
     var schemaMod = getFSBRecipeSchema();
     if (!schemaMod || typeof schemaMod.validateRecipe !== 'function') {
       return createRecipeError('RECIPE_SCHEMA_INVALID', { error: 'recipe schema module unavailable' });
@@ -363,7 +551,7 @@
     // longer dodge verification. Bind synchronously and return the typed result as
     // a plain object so every current synchronous caller behaves identically.
     if (!envelope || trustedProvenance === 'bundled' || trustedProvenance === 'local') {
-      return bindRecipeCore(recipe, args, authMod);
+      return bindRecipeCore(recipe, args, authMod, opts);
     }
 
     // 1b. SIGNATURE VERIFY HOOK (Phase 30, SIGN-02, D-06/D-07) -- any envelope NOT
@@ -413,8 +601,16 @@
   // strategy -- performing NO network call and never running the path query lib
   // against any live response (recipe.extract is carried unevaluated -- D-14).
   // Returns the same typed shapes the interpreter has always returned.
-  function bindRecipeCore(recipe, args, authMod) {
+  function bindRecipeCore(recipe, args, authMod, opts) {
+    var isV3 = recipe.schemaVersion === 3;
     var safeArgs = (args && typeof args === 'object') ? args : {};
+    if (isV3) {
+      try {
+        safeArgs = prepareV3Args(args == null ? {} : args, recipe.params);
+      } catch (err) {
+        return createRecipeError('RECIPE_SCHEMA_INVALID', { reason: err.message });
+      }
+    }
 
     // 2. Invoke-args gate: validate against the recipe's params sub-schema.
     //    recipe.params is an optional, intentionally-open JSON-Schema document
@@ -455,6 +651,8 @@
         });
       }
     }
+
+    if (isV3) { return bindV3Request(recipe, safeArgs, authMod, opts); }
 
     // 3. Endpoint templating ({var} -> escaped validated args).
     var templated = templateEndpoint(recipe.endpoint, safeArgs);
