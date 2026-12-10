@@ -114,6 +114,22 @@ test('parallel agents, cross-tab overlap, replay timeout, retries and a worker r
   assert.notEqual(next.id, first.id);
 });
 
+test('clients may reuse local call IDs while a parallel request is being retried', async () => {
+  const f = fixture();
+  const w = f.worker();
+  const first = await f.begin(w, 'agent:A', '1');
+  const retry = await f.begin(w, 'agent:A', '1');
+  const other = await f.begin(w, 'agent:B', '1');
+  await w.end(first, {});
+  f.advance(31 * 60000);
+  await f.flush(w);
+  assert.equal(f.reports.size, 0);
+  await w.end(other, {}, true);
+  await w.end(retry, {}, true);
+  await f.flush(w);
+  assert.equal(f.reports.size, 2);
+});
+
 test('inferred idle boundaries survive restarts and explicit interrupted jobs are not reported as complete', async () => {
   const f = fixture();
   let w = f.worker();
@@ -171,4 +187,40 @@ test('late measured totals replace estimates and attribute an inclusive delegate
     [75, 4, 'mixed']
   );
   assert.equal(f.reports.get(c.id).tokens, 35);
+});
+
+test('explicit receipts retain their ID for late measurement after raw calls expire', async () => {
+  const f = fixture();
+  const worker = f.worker();
+  const handle = await f.begin(worker, 'client:task', 'one', true);
+  await worker.end(handle, {});
+  await worker.complete('client:task', 'unknown', null);
+  await f.flush(worker);
+  f.advance(8 * 86400000);
+  const resumed = f.worker();
+  await f.flush(resumed);
+  const state = f.db.fsbTaskAccountingV1[handle.id];
+  assert.equal(state.calls, undefined);
+  await resumed.complete('client:task', 'mixed', { tokens: 190, cached: null });
+  await f.flush(resumed);
+  assert.equal(f.reports.size, 1);
+  assert.equal(f.reports.get(handle.id).tokens, 190);
+});
+
+test('privacy resets abort a report in flight and clear pending retries', async () => {
+  const f = fixture();
+  const worker = f.worker();
+  const handle = await f.begin(worker, 'agent:A', 'one');
+  await worker.end(handle, {}, true);
+  let started;
+  const sending = new Promise(resolve => { started = resolve; });
+  const flushing = worker.flush('install', 'unused', async (_, init) => {
+    started();
+    await new Promise((_, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted'))));
+  });
+  await sending;
+  f.pause();
+  await worker.clear();
+  await flushing;
+  assert.deepEqual(f.db, {});
 });

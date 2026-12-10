@@ -215,21 +215,24 @@
           if (previous.open) {
             previous.worker = worker;
             previous.until = at + Math.max(60000, Number(lease) || 0);
-            liveCalls.set(call, (liveCalls.get(call) ?? 0) + 1);
+            const key = seen.id + ':' + call;
+            liveCalls.set(key, (liveCalls.get(key) ?? 0) + 1);
           }
           return { id: seen.id, call };
         }
         const t = owner ?? task(state, key, client, explicit, at);
         if (t.finished) return;
-        const family = /^(read|get|list|search|capture|inspect|find)_/.test(tool)
+        // Older MCP hosts send dispatcher aliases such as getText and executeJS.
+        const name = tool.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase();
+        const family = /^(read|get|list|search|capture|inspect|find)_/.test(name) || name === 'readsheet'
           ? 0
-          : ['execute_js', 'execute_script'].includes(tool)
+          : ['execute_js', 'execute_script', 'execute_java_script'].includes(name)
             ? 1
             : 2;
         t.features[family]++;
         t.features[3] += byteLength(args);
         if (!Object.values(t.calls).some((c) => c.open)) t.activeSince = at;
-        liveCalls.set(call, 1);
+        liveCalls.set(t.id + ':' + call, 1);
         t.calls[call] = { open: true, worker, until: at + Math.max(60000, Number(lease) || 0) };
         t.last = at;
         return { id: t.id, call };
@@ -242,12 +245,13 @@
         const t = state[handle.id];
         const c = t?.calls?.[handle.call];
         if (!c?.open || t.finished) return;
-        const remaining = (liveCalls.get(handle.call) ?? 1) - 1;
+        const key = t.id + ':' + handle.call;
+        const remaining = (liveCalls.get(key) ?? 1) - 1;
         if (remaining > 0) {
-          liveCalls.set(handle.call, remaining);
+          liveCalls.set(key, remaining);
           return;
         }
-        liveCalls.delete(handle.call);
+        liveCalls.delete(key);
         const retry = (result?.errorCode ?? result?.code) === 'AGENT_NOT_REGISTERED';
         t.calls[handle.call] = retry ? { open: false, retry: true } : { open: false };
         if (!retry) t.features[4] += byteLength(result);
