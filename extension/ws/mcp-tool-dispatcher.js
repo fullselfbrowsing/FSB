@@ -130,8 +130,8 @@ const MCP_PHASE199_MESSAGE_ROUTES = {
   // FsbCapabilityRouter.invoke(...) -- the one engine both front doors hit (INV-02); the old
   // routerless body (getRecipeBySlug -> interpretRecipe -> executeBoundSpec) moved INTO the router's
   // T1b tier. The reroute is INTERNAL-ONLY: these wire names and handler bindings are byte-unchanged,
-  // so the frozen INV-01 registry hash never moves. Typed RECIPE_* reasons surface verbatim via the
-  // existing errors.ts /^RECIPE_.+$/ passthrough (no errors.ts edit).
+  // so the frozen INV-01 registry hash never moves. Typed RECIPE_* reasons surface verbatim, with a
+  // recovery hint (withRecipeRecoveryHint) that errors.ts shows as the next action.
   'mcp:capabilities-search': { routeFamily: 'capabilities', handler: handleCapabilitiesSearchMessageRoute },
   'mcp:capabilities-invoke': { routeFamily: 'capabilities', handler: handleCapabilitiesInvokeMessageRoute },
   // Phase 31 (DISC-01, D-01): the user-initiated, time-boxed discovery trigger. An
@@ -3492,6 +3492,10 @@ const SETTING_RECOVERY_HINTS = Object.freeze({
   default: 'Call settings with only a key to see its type and allowed values, or with no arguments to list every setting.'
 });
 
+// A setting only the built-in AI reads, in a version that runs without it.
+// Neither updating FSB nor the Control Panel, which greys it out, changes it.
+const SETTING_BUILT_IN_AI_OFF_HINT = 'Leave it as it is: the MCP browser tools do not use it.';
+
 // Same sentence as the schema's unknown-key failure.
 const SETTING_UNKNOWN_KEY_ERROR = 'Unknown setting key. Call settings with no arguments to list keys.';
 
@@ -3684,7 +3688,9 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
     return await _withSettingsWriteLock(async function () {
       const key = request.key;
       if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) {
-        return refuse('SETTING_UNSUPPORTED', 'Built-in AI settings are off in this version of FSB.', { key });
+        return refuse('SETTING_UNSUPPORTED',
+          `${key} belongs to FSB's built-in AI, which this version runs without, so it is read-only.`,
+          { key, recoveryHint: SETTING_BUILT_IN_AI_OFF_HINT });
       }
       const stored = await _readSettingsStorage(schema.keys());
       const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
@@ -3760,6 +3766,73 @@ async function handleSearchMemoryMessageRoute({ payload }) {
   };
 }
 
+// The next action each RECIPE_* refusal from search_capabilities and
+// invoke_capability carries. mcp/src/errors.ts shows a result's recoveryHint
+// and keeps no table of its own. The code, error and reason stay as the
+// capability engine wrote them.
+const RECIPE_DOM_TOOLS = 'the DOM tools (read_page, click, type_text)';
+const RECIPE_RECOVERY_HINTS = Object.freeze({
+  RECIPE_NOT_FOUND: `No capability with this slug runs on the tab's site. Call search_capabilities on the tab to list the ones that do, or use ${RECIPE_DOM_TOOLS}.`,
+  RECIPE_CONSENT_REQUIRED: `FSB could not confirm that capability calls are allowed on this site. Use ${RECIPE_DOM_TOOLS}.`,
+  RECIPE_CONSENT_MUTATING_REQUIRED: `This capability changes data on a sensitive site, and writes there need the user's approval in the FSB Control Panel, under Advanced Settings, Consent & Audit. Until then, use ${RECIPE_DOM_TOOLS}.`,
+  RECIPE_CONSENT_BLOCKED: `FSB does not run capabilities on this site. Use ${RECIPE_DOM_TOOLS}.`,
+  RECIPE_LEARN_PENDING: `FSB has not learned this capability yet. Use ${RECIPE_DOM_TOOLS} for this task.`,
+  RECIPE_DOM_FALLBACK_PENDING: `This capability cannot run as a direct call here. Continue the task with ${RECIPE_DOM_TOOLS}.`,
+  RECIPE_SCHEMA_INVALID: `Check the params against the capability's search_capabilities hit, then call again. If they match, use ${RECIPE_DOM_TOOLS}.`,
+  default: `Call search_capabilities on the tab to see what runs there, or use ${RECIPE_DOM_TOOLS}.`
+});
+
+// An origin as a refusal names it, capped so an odd URL cannot swell it.
+function _recipeSite(origin) {
+  return typeof origin === 'string' && origin ? origin.slice(0, 200) : '';
+}
+
+// The two capability tools refuse an origin hint that is not the tab's own
+// site. The code and reason stay; the hint names both sites.
+function _capabilityOriginHintMismatch(tool, suppliedOrigin, tabOrigin) {
+  const supplied = _recipeSite(suppliedOrigin);
+  const tabSite = _recipeSite(tabOrigin);
+  const recoveryHint = tool === 'search_capabilities'
+    ? `The tab is on ${tabSite}, not ${supplied}. Leave origin out to search the tab's site, or open a tab on ${supplied} with open_tab and pass its tab_id.`
+    : `The tab is on ${tabSite}, not ${supplied}. Leave origin out, or open a tab on ${supplied} with open_tab and call invoke_capability with its tab_id.`;
+  return createMcpRouteError(tool, 'capabilities', recoveryHint, {
+    errorCode: 'RECIPE_CONSENT_REQUIRED',
+    error: 'RECIPE_CONSENT_REQUIRED',
+    reason: 'supplied origin does not match the target tab origin'
+  });
+}
+
+// A RECIPE_* refusal with the hint its code calls for. A hint the engine
+// already wrote is kept, and every other result passes through unchanged.
+function withRecipeRecoveryHint(result) {
+  if (!result || typeof result !== 'object' || result.success !== false) return result;
+  const code = typeof result.code === 'string' ? result.code
+    : (typeof result.errorCode === 'string' ? result.errorCode : '');
+  if (code.indexOf('RECIPE_') !== 0) return result;
+  if (typeof result.recoveryHint === 'string' && result.recoveryHint.trim()) return result;
+  let recoveryHint;
+  if (code === 'RECIPE_ORIGIN_MISMATCH') {
+    const capabilitySite = _recipeSite(result.origin);
+    const tabSite = _recipeSite(result.tabOrigin);
+    recoveryHint = capabilitySite
+      ? `This capability runs on ${capabilitySite}${tabSite && tabSite !== capabilitySite ? `, and the tab is on ${tabSite}` : ''}. Open a tab on ${capabilitySite} with open_tab, then call invoke_capability with its tab_id.`
+      : 'The capability and the tab are on different sites. Open a tab on the capability\'s site with open_tab, then call invoke_capability with its tab_id.';
+  } else if (code === 'RECIPE_CONSENT_REQUIRED' && !result.reason) {
+    // With a reason, FSB's own consent check failed; the table covers that.
+    const site = _recipeSite(result.origin);
+    recoveryHint = site
+      ? `Capability calls on ${site} need the user's consent. The user can give it in the FSB Control Panel, under Advanced Settings, Consent & Audit. Until then, use ${RECIPE_DOM_TOOLS}.`
+      : 'Capabilities run only on a tab with a website open. Open the capability\'s site with open_tab, then call invoke_capability with its tab_id.';
+  } else if (code === 'RECIPE_LEARN_PENDING' && typeof result.message === 'string' && result.message.trim()) {
+    recoveryHint = `${result.message.trim()} Until then, use ${RECIPE_DOM_TOOLS}.`;
+  } else {
+    recoveryHint = Object.prototype.hasOwnProperty.call(RECIPE_RECOVERY_HINTS, code)
+      ? RECIPE_RECOVERY_HINTS[code]
+      : RECIPE_RECOVERY_HINTS.default;
+  }
+  return { ...result, recoveryHint };
+}
+
 // Phase 28 SURF-01: read-only capability search. Non-legacy MCP agents resolve
 // the owned tab before origin biasing (D-11); payload.origin is only an expected
 // origin hint on that path. Legacy/missing-agent callers keep active-tab/origin-
@@ -3811,11 +3884,7 @@ async function handleCapabilitiesSearchMessageRoute({ payload, client }) {
       ownedOrigin = null;
     }
     if (payload.origin && ownedOrigin && payload.origin !== ownedOrigin) {
-      return createMcpRouteError('search_capabilities', 'capabilities', MCP_ROUTE_RECOVERY_HINT, {
-        errorCode: 'RECIPE_CONSENT_REQUIRED',
-        error: 'RECIPE_CONSENT_REQUIRED',
-        reason: 'supplied origin does not match the target tab origin'
-      });
+      return _capabilityOriginHintMismatch('search_capabilities', payload.origin, ownedOrigin);
     }
   }
   const topN = boundedPositiveInt(payload.topN, 5, 5);
@@ -3835,8 +3904,8 @@ async function handleCapabilitiesSearchMessageRoute({ payload, client }) {
 // only accepted as a matching hint. The router routes but never re-targets -- the
 // two-point origin-pin still holds downstream in executeBoundSpec. Typed RECIPE_*
 // fall-through reasons (RECIPE_NOT_FOUND / RECIPE_LEARN_PENDING /
-// RECIPE_DOM_FALLBACK_PENDING) surface verbatim via the existing errors.ts
-// /^RECIPE_.+$/ passthrough (no errors.ts edit). The reroute is internal-only --
+// RECIPE_DOM_FALLBACK_PENDING) surface verbatim, with the recovery hint
+// withRecipeRecoveryHint adds for errors.ts to show. The reroute is internal-only --
 // there is no second invoke path (INV-02).
 async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
   if (typeof FsbCapabilityRouter === 'undefined' || typeof FsbCapabilityRouter.invoke !== 'function') {
@@ -3902,11 +3971,7 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
     configurable: true
   });
   if (payload.origin && origin && payload.origin !== origin) {
-    return createMcpRouteError('invoke_capability', 'capabilities', MCP_ROUTE_RECOVERY_HINT, {
-      errorCode: 'RECIPE_CONSENT_REQUIRED',
-      error: 'RECIPE_CONSENT_REQUIRED',
-      reason: 'supplied origin does not match the target tab origin'
-    });
+    return _capabilityOriginHintMismatch('invoke_capability', payload.origin, origin);
   }
   // A capability that writes acts as the user on the tab; only one that
   // reads may run while FSB's vault sheet asks there.
@@ -3976,7 +4041,7 @@ async function handleCapabilitiesInvokeMessageRoute({ payload, client }) {
     }
   }
 
-  return invokeResult;
+  return withRecipeRecoveryHint(invokeResult);
 }
 
 // Phase 31 DISC-01 / D-01: the user-initiated, time-boxed discovery trigger. This
@@ -4968,6 +5033,10 @@ const _mcp_dispatcher_exports = {
   handleGetSettingsMessageRoute,
   handleSetSettingMessageRoute,
   _withSettingsWriteLock,
+  SETTING_BUILT_IN_AI_OFF_HINT,
+  // The hints capability refusals carry (test access).
+  RECIPE_RECOVERY_HINTS,
+  withRecipeRecoveryHint,
   // Phase 66.1 D-19 recording sanitizers (test access).
   sanitizeMcpMessageRequestForRecording,
   sanitizeMcpMessageResponseForRecording,

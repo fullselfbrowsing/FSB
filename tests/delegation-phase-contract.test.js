@@ -226,6 +226,7 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/mcp-action-navigation.test.js',
   'node tests/enter-submits-forms.test.js',
   'node tests/navigation-history-results.test.js',
+  'node tests/refusal-hints.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

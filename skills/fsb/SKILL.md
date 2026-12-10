@@ -178,10 +178,14 @@ Why for the detail.
   `navigate` or `close_tab` first. Never repeat a submit, payment, post or delete until you
   have confirmed it did not happen.
 - "Page navigation" is the catch-all, so read Why. "not found" or "stale": the page changed;
-  re-read and use a fresh selector or `text`. "allow_active": pass `allow_active: true`.
+  re-read and use a fresh selector or `text`.
   "unsafe-eval" or "TrustedScript": the site blocks `execute_js`. `ERR_ABORTED` from
   `navigate`: the browser may have handed the URL to its download manager. Check for the expected
   file in Downloads before retrying or claiming success.
+- "Active tab guard": `close_tab` refused the tab in the foreground. Pass `allow_active: true`
+  only if you mean to close it.
+- "Capability": Why holds the RECIPE_ code. Do the Next action: open the site it names, ask the
+  user for consent in FSB, or continue with `read_page`, `click` and `type_text`.
 - "Agent scope": "foreground" means `switch_tab` with `active: true`, then retry; "does not
   currently own any tabs" means `open_tab`; "owns multiple tabs" means pass `tab_id`; an
   agent cap means release an idle agent session, or ask the user about the cap.

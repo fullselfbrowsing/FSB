@@ -51,12 +51,15 @@ const LAYER_LABELS = {
   toolRouting: 'Tool routing',
   agentScope: 'Agent scope',
   tabOwnership: 'Tab ownership',
+  activeTabGuard: 'Active tab guard',
   restrictedPage: 'Restricted page',
   pageNavigation: 'Page navigation',
+  pageDialog: 'Page dialog',
   tabVisibility: 'Tab visibility',
   visualSession: 'Visual session contract',
   sessionLookup: 'Session lookup',
   settings: 'Settings',
+  capability: 'Capability',
   vault: 'FSB vault',
   vaultFill: 'FSB vault fill refused',
   browserChoice: 'Browser choice',
@@ -66,6 +69,25 @@ const LAYER_LABELS = {
 // recovery hint; this is the one Next action used when a result carries none.
 const SETTING_NEXT_ACTION_FALLBACK =
   'Call settings with only a key to see its type and allowed values, or with no arguments to list every setting.';
+
+// The Next action for a RECIPE_* refusal that carries no hint of its own:
+// whatever a capability, or the Sheets tools that share these codes, cannot
+// do, the DOM tools can still try.
+const RECIPE_NEXT_ACTION_FALLBACK = 'Continue the task with the DOM tools (read_page, click, type_text).';
+
+// Hints the extension sends when it has nothing specific to say: the default
+// of its route errors and two bridge fallbacks. A result carrying one of them
+// keeps the advice written here, as do results from extensions without hints.
+const GENERIC_RECOVERY_HINTS = new Set([
+  'Use an explicitly supported MCP route or a navigation recovery tool.',
+  'Use a supported MCP browser/tab route.',
+  'Update the FSB extension and MCP server, then retry with a supported tool.',
+]);
+
+function specificRecoveryHint(fsbResult: Record<string, unknown> | null | undefined): string {
+  const hint = typeof fsbResult?.recoveryHint === 'string' ? fsbResult.recoveryHint.trim() : '';
+  return hint && !GENERIC_RECOVERY_HINTS.has(hint) ? hint : '';
+}
 
 // Error codes from the FSB vault tools (fill_credential, use_payment_method,
 // list_credentials, list_payment_methods), the vault built into the FSB
@@ -127,6 +149,12 @@ const CODE_ONLY_ERROR_KEYS = new Set([
   'BROWSER_NOT_CONNECTED',
   'AMBIGUOUS_TAB_BROWSER',
   'BROWSER_CHOICE_UNAVAILABLE',
+  // Refusals whose sentence must not be classified by its words: a close_tab
+  // guard, a history step with nowhere to go, and a page dialog, whose own
+  // text could read as anything.
+  'active_tab_close_rejected',
+  'navigation_unavailable',
+  'DIALOG_OPEN',
 ]);
 
 type LayerLabel = typeof LAYER_LABELS[keyof typeof LAYER_LABELS];
@@ -194,7 +222,7 @@ function resolveErrorKey(
   // error:code). resolveErrorKey matches on errorCode/code (not the message), so
   // the substring fallthrough below never sees these and the codes would
   // otherwise collapse to 'action_rejected'. Surfacing them verbatim lets
-  // buildLayeredDetail's default arm report the specific code; because the raw
+  // buildLayeredDetail's RECIPE_ branch report the specific code; because the raw
   // `error` equals the resolved key, appendRawError's `errorMsg === errorKey`
   // guard suppresses the duplicate "Raw error:" line. INV-01: no MCP tool schema
   // is touched -- this is only the error passthrough regex.
@@ -302,6 +330,17 @@ function buildLayeredDetail(
     };
   }
 
+  // The capability tools, and the Sheets tools that share the RECIPE_ codes.
+  // The extension's hint names the site to open or the consent to give.
+  if (errorKey.startsWith('RECIPE_')) {
+    const reason = typeof fsbResult?.reason === 'string' ? fsbResult.reason.trim().slice(0, 200) : '';
+    return {
+      detected: LAYER_LABELS.capability,
+      why: reason ? `${errorKey}: ${reason}` : errorKey,
+      nextAction: specificRecoveryHint(fsbResult) || RECIPE_NEXT_ACTION_FALLBACK,
+    };
+  }
+
   switch (errorKey) {
     case 'package_version_mismatch':
       return {
@@ -380,6 +419,26 @@ function buildLayeredDetail(
         detected: LAYER_LABELS.pageNavigation,
         why: `Navigation to ${url || 'the requested URL'} failed.`,
         nextAction: 'Verify the destination URL or switch to a normal website tab, then retry.',
+      };
+    case 'navigation_unavailable':
+      return {
+        detected: LAYER_LABELS.pageNavigation,
+        why: errorMsg || 'The tab could not move through its history.',
+        nextAction: specificRecoveryHint(fsbResult) || 'Use navigate with the URL of the page you want.',
+      };
+    case 'active_tab_close_rejected':
+      return {
+        detected: LAYER_LABELS.activeTabGuard,
+        why: errorMsg || 'close_tab refused to close the active tab.',
+        nextAction: specificRecoveryHint(fsbResult)
+          || 'Pass allow_active: true only if you mean to close the active tab; otherwise close another tab.',
+      };
+    case 'DIALOG_OPEN':
+      return {
+        detected: LAYER_LABELS.pageDialog,
+        why: errorMsg || 'A JavaScript dialog is open on the tab.',
+        nextAction: specificRecoveryHint(fsbResult)
+          || 'Answer the dialog first: press_key Enter accepts it, press_key Escape dismisses it, and insert_text fills a prompt before Enter. Then retry.',
       };
     case 'BROWSER_NOT_CONNECTED': {
       const refusal = typeof fsbResult?.refusalReason === 'string' ? fsbResult.refusalReason : '';
@@ -713,7 +772,7 @@ function buildLayeredDetail(
           : (errorKey && errorKey !== 'action_rejected'
             ? `Tool returned error code: ${errorKey}.`
             : 'The current page state did not allow the requested tool call to complete.'),
-        nextAction: 'Refresh page state with read_page or get_dom_snapshot, then retry.',
+        nextAction: specificRecoveryHint(fsbResult) || 'Refresh page state with read_page or get_dom_snapshot, then retry.',
       };
   }
 }
