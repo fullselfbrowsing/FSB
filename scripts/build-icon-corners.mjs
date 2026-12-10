@@ -25,7 +25,8 @@
  * the toolbar animation rebuild the uncut tile by painting white under it.
  *
  * The MCP icon uses the same corner cut on the version-free FSB artwork, and the Claude plugin's
- * listing icon is a copy of it (design-system decision 0033). Like the toolbar icons it is cut
+ * listing icon is a copy of it at plugins/claude/.claude-plugin/icon.png, the only place the
+ * plugin directory reads it (design-system decision 0033). Like the toolbar icons it is cut
  * in place, so a re-exported square version-free icon dropped at MCP_ICON only needs this
  * script run over it again. The plugin README's header (README_HEADER) is that icon shrunk onto
  * a wide transparent canvas, rebuilt from it here too.
@@ -55,7 +56,7 @@ export const COPIES = {
   'showcase/assets/icon48.png': 'extension/assets/icon48.png',
   'showcase/assets/icon128.png': 'extension/assets/icon128.png',
   'showcase/assets/fsb-mcp-icon.png': MCP_ICON,
-  'plugins/claude/assets/logo.png': MCP_ICON,
+  'plugins/claude/.claude-plugin/icon.png': MCP_ICON,
 };
 // Light icon -> the source it inverts. Only the two sizes the toolbar animation draws from.
 export const LIGHT = {
