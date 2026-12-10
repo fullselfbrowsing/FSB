@@ -169,7 +169,7 @@ There are three palettes, each tied to where it ships ([decision 0002](design-sy
 ## Typography
 
 - **System stack** for every readable word.
-- **Poppins 100 and 900** only in the wordmark. The GitHub and npm READMEs center the version-free mark and draw on the showcase’s pixel loader and browser connection diagram. [README wordmark and motion](design-system/decisions/0025-readme-wordmark-and-showcase-motion.md)
+- **Poppins 100 and 900** only in the wordmark. The GitHub and npm READMEs center the version-free mark and draw on the showcase’s pixel loader and browser connection diagram. [README wordmark and motion](design-system/decisions/0025-readme-wordmark-and-showcase-motion.md) The repository README adds a language row, rotating product screens, a Chrome and Safari badge, and a Mermaid architecture chart in place of the drawn diagram. [README languages, screens and badges](design-system/decisions/0038-readme-languages-rotating-screens-and-live-badges.md)
 - **The platform monospace stack** (`--font-mono`: SF Mono, Monaco, Cascadia Code and on) for code, selectors, tool names, version tags and eyebrows, marked `translate="no"`. No web font; Chrome on a Mac draws it in Monaco ([decision 0012](design-system/decisions/0012-platform-mono-for-technical-text.md)).
 - **Site headings** are 700 and fluid; pages that track them use -0.02em (home, about and support do not):
 

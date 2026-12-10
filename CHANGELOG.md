@@ -20,6 +20,10 @@ The extension, showcase, skill, documentation, and store metadata align at `1.0.
 
 - The Claude Code and Grok Bot plugins launch `fsb-mcp-server@0.95.1`; they previously pinned 0.95.0.
 
+### Changed
+
+- **Page recordings store repeated HTML and CSS once.** The long strings in a recording's snapshots, such as the page markup and the stylesheets every keyframe repeats, are cut into pieces kept in a new `parts` store, each piece once per recording, so a recording of a page that changes little between keyframes takes a fraction of the space. A recording's Size, its cap and the storage budget all count what is stored. Recordings made earlier play as they are. The page recordings database moves to version 3, which older builds cannot open.
+
 ### Fixed
 
 - **Hidden tabs no longer hang actions.** Readiness checks, scrolling and the screenshot settle no longer wait for frames a hidden tab never draws. When an element cannot render because the whole tab is hidden (the setting is off, or Chrome cannot draw the tab), the action fails with the typed `TAB_HIDDEN` code and the advice to bring the tab forward with `switch_tab`, instead of a generic visibility failure.
