@@ -5357,6 +5357,12 @@ const tools = {
       };
     }
 
+    // Whether node is element or inside it, across shadow roots
+    const within = (node, element) => {
+      for (let n = node; n; n = n.parentNode || n.host) if (n === element) return true;
+      return false;
+    };
+
     function sourceMoved(before, after) {
       // Source moved to another parent, even if no count changed
       if (before.sourceParent !== after.sourceParent) return true;
@@ -5436,11 +5442,19 @@ const tools = {
           if (dropAllowed) {
             // Handlers run inside dispatchEvent, so changes read this early came from
             // the drop rather than the page's own timers. Class and style changes are
-            // usually hover cleanup, so they prove nothing.
+            // usually hover cleanup, so they prove nothing. A page that swaps or hands
+            // over content changes what both ends hold and moves neither. That counts
+            // only when neither end holds the other, and only for content, because
+            // pages reset aria and data flags on both ends when a drag ends.
             let pageChanged = false;
+            const ends = within(tracked, target) || within(target, tracked) ? [] : [tracked, target];
+            const changedEnds = new Set();
             const noteChanges = (records) => {
-              pageChanged ||= records.some(record => record.type !== 'attributes' ||
-                !['class', 'style'].includes(record.attributeName));
+              for (const record of records) {
+                const content = record.type !== 'attributes';
+                if (content || !['class', 'style'].includes(record.attributeName)) pageChanged = true;
+                if (content) for (const end of ends) if (within(record.target, end)) changedEnds.add(end);
+              }
             };
             const watcher = new MutationObserver(noteChanges);
             for (const root of new Set([document, source.getRootNode(), target.getRootNode()])) {
@@ -5458,6 +5472,7 @@ const tools = {
 
             const after = snapshotState();
             if (detectChange(before, after)) return html5Moved();
+            if (explicitDrag && changedEnds.size === 2) return html5Moved();
             if (explicitDrag && pageChanged) {
               logger.log('info', 'dragdrop delivered: page reacted without moving the element', { sessionId: FSB.sessionId, method: 'html5_drag' });
               return {

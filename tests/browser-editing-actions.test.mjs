@@ -1005,9 +1005,44 @@ test('drag_drop sees every kind of move, including inside shadow roots',
         on(targetList.querySelector('#three'), 'dragover', allow);
         on(targetList.querySelector('#three'), 'drop', () => later(() => targetList.append(document.createElement('i'))));
         out.shadowTargetSiblings = result(await drag('#card', 'flat-list >>> #three'));
+
+        // Columns that trade their content on drop and stay where they are, as on
+        // the-internet's drag_and_drop page. Agents often name the visible header.
+        const columns = () => {
+          stage('<div id="column-a" class="column" draggable="true"><header>A</header></div>' +
+            '<div id="column-b" class="column" draggable="true"><header>B</header></div>');
+          let picked = null;
+          for (const column of document.querySelectorAll('.column')) {
+            on(column, 'dragstart', event => { picked = column; event.dataTransfer.setData('text/html', column.innerHTML); });
+            on(column, 'dragover', allow);
+            on(column, 'drop', event => {
+              if (picked === column) return;
+              picked.innerHTML = column.innerHTML;
+              column.innerHTML = event.dataTransfer.getData('text/html');
+            });
+          }
+        };
+        const heads = () => [...document.querySelectorAll('.column header')].map(head => head.textContent).join('');
+        columns();
+        out.swap = { ...result(await drag('#column-a', '#column-b')), heads: heads() };
+        columns();
+        out.swapByHeader = { ...result(await drag('#column-a header', '#column-b')), heads: heads() };
+
+        stage('<div id="from" draggable="true" style="position:absolute;left:0;top:0;width:80px;height:40px">Task</div>' +
+          '<div id="to" style="position:absolute;left:0;top:100px;width:80px;height:40px"></div>');
+        on($('#to'), 'dragover', allow);
+        on($('#to'), 'drop', () => { $('#to').textContent = $('#from').textContent; $('#from').textContent = ''; });
+        out.handOver = { ...result(await drag('#from', '#to')), texts: [$('#from').textContent, $('#to').textContent] };
       `);
       assert.equal(results.parent.cardIn, 'items');
       assert.equal(results.ancestorMoved.cardIn, 'items');
+      assert.equal(results.swap.heads, 'BA', 'the columns traded their headers');
+      assert.equal(results.swapByHeader.heads, 'BA');
+      assert.deepEqual(results.handOver.texts, ['', 'Task']);
+      for (const name of ['swap', 'swapByHeader', 'handOver']) {
+        assert.equal(results[name].hadEffect, true, name);
+        assert.equal(results[name].seen.drop, 1, `${name} drops once`);
+      }
       for (const [name, value] of Object.entries(results)) {
         assert.equal(value.success, true, `${name}: ${value.error}`);
         assert.equal(value.method, 'html5_drag', name);
@@ -1117,6 +1152,18 @@ test('drag_drop never claims a move it did not see, and never invites a repeat o
         own.querySelector('#one').draggable = true;
         on($('#drop'), 'drop', () => { own.querySelector('#three').dataset.dropped = 'true'; });
         reacted.sourceShadow = result(await drag('flat-list >>> #one', '#drop'));
+        // None of these is a swap: one end changes, one end holds the other, or only
+        // flags change on both ends.
+        stage(source + '<div id="drop" ondragover="event.preventDefault()"></div>');
+        on($('#drop'), 'drop', () => { $('#drag').textContent = 'Picked'; });
+        reacted.sourceOnly = result(await drag('#drag', '#drop'));
+        stage('<div id="drop" ondragover="event.preventDefault()"><div id="drag" draggable="true">Drag</div><p id="note"></p></div>');
+        on($('#drop'), 'drop', () => { $('#drag').textContent = 'Dropped'; $('#note').textContent = 'Already in this column'; });
+        reacted.nested = result(await drag('#drag', '#drop'));
+        stage('<div id="a"><div id="drag" draggable="true" aria-grabbed="true">Drag</div></div>' +
+          '<div id="drop" aria-dropeffect="move" ondragover="event.preventDefault()"></div>');
+        on($('#drop'), 'drop', () => { $('#drag').setAttribute('aria-grabbed', 'false'); $('#drop').setAttribute('aria-dropeffect', 'none'); });
+        reacted.flagsOnly = result(await drag('#drag', '#drop'));
 
         stage(source + '<div id="drop" ondragover="event.preventDefault()" ondrop="event.preventDefault();window.drops++">Drop</div>');
         unknown.memoryOnly = result(await drag('#drag', '#drop'));
