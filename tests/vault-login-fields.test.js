@@ -166,6 +166,17 @@ async function scans() {
     const scan = await p.scan();
     check(roles(scan) === 'identifier,birthdate' && scan.fields[1].format === 'parts', 'a date of birth in day, month and year selects');
   }
+  // "Ngày sinh" (date of birth) holds the Vietnamese word for day, and "Ngày
+  // tháng năm sinh" all three; a label the three selects share must not make
+  // each of them the day.
+  for (const [label, html] of [
+    ['Ngày sinh', '<span id="dob">Ngày sinh</span><select aria-labelledby="dob" name="day"><option>1</option></select><select aria-labelledby="dob" name="month"><option>1</option></select><select aria-labelledby="dob" name="year"><option>1980</option></select>'],
+    ['Ngày tháng năm sinh', '<select aria-label="Ngày tháng năm sinh" name="dob_day"><option>1</option></select><select aria-label="Ngày tháng năm sinh" name="dob_month"><option>1</option></select><select aria-label="Ngày tháng năm sinh" name="dob_year"><option>1980</option></select>'],
+  ]) {
+    const p = page('<form><label for="c">Mã khách hàng</label><input id="c">' + html + '<button>Đăng nhập</button></form>');
+    const scan = await p.scan();
+    check(roles(scan) === 'identifier,birthdate' && scan.fields[1].format === 'parts', 'Vietnamese day, month and year selects under one "' + label + '" label');
+  }
   {
     const p = page('<form><p>Enter characters from your memorable information</p><label for="a">Character 2</label><select id="a"><option>a</option></select><label for="b">Character 5</label><select id="b"></select><label for="c">Character 7</label><select id="c"></select></form>');
     const scan = await p.scan();

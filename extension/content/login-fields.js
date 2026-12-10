@@ -334,9 +334,13 @@
     if (auto.indexOf('bday-day') >= 0) return 'day';
     if (auto.indexOf('bday-month') >= 0) return 'month';
     if (auto.indexOf('bday-year') >= 0) return 'year';
-    if (WORDS.day.test(text)) return 'day';
-    if (WORDS.month.test(text)) return 'month';
-    if (WORDS.year.test(text)) return 'year';
+    // Vietnamese "ngay sinh" (date of birth) holds the word for day, and
+    // "ngay thang nam sinh" all three. A label the day, month and year boxes
+    // share must not name the part; their own name or id then does.
+    const words = text.replace(/(^| )ngay (thang nam )?sinh(?= |$)/g, ' ');
+    if (WORDS.day.test(words)) return 'day';
+    if (WORDS.month.test(words)) return 'month';
+    if (WORDS.year.test(words)) return 'year';
     if (tagOf(el) === 'select') {
       let count = 0;
       try { count = el.querySelectorAll('option').length; } catch (error) { count = 0; }
