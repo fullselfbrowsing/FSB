@@ -6,7 +6,7 @@ The independently published `fsb-mcp-server` npm package keeps its own semver ch
 
 ## v1.0.0 — Background Tabs — 2026-12-09
 
-The extension, showcase, skill, documentation, and store metadata align at `1.0.0`. The independently versioned `fsb-mcp-server` stays at `0.95.0`, and its tool schemas are unchanged. The extension asks for no new permissions: the visibility lease runs on the debugger session FSB already holds for each agent tab.
+The extension, showcase, skill, documentation, and store metadata align at `1.0.0`. The independently versioned `fsb-mcp-server` advances to `0.95.1`, which gives refusals advice that fits them; see [`mcp/CHANGELOG.md`](./mcp/CHANGELOG.md#v0.95.1). Its tool schemas are unchanged. The extension asks for no new permissions: the visibility lease runs on the debugger session FSB already holds for each agent tab.
 
 ### Added
 
@@ -15,6 +15,10 @@ The extension, showcase, skill, documentation, and store metadata align at `1.0.
 - **French.** Choose Français in the Chrome extension or on the showcase at `/fr/`; both offer the same languages. The copy follows Chrome's own French: it says vous, names Paramètres, onglet and panneau latéral as Chrome does, and puts a no-break space before : ; ! and ?. Browsers set to Canadian, Belgian or Swiss French get it too. The vault also recognises French sign-in labels such as Nom d'utilisateur, Mot de passe, Numéro client and Code confidentiel.
 - **Hebrew, right to left.** Choose עברית in the Chrome extension or on the showcase at `/he/`; both offer the same languages. Hebrew pages lay out from the right: the side panel, popup, Control Panel, onboarding and vault pages and the showcase mirror their layout, arrows and chevrons, while code, commands, URLs and keys stay left to right. Browsers that send the retired code `iw` get Hebrew too. On other sites the status pill and vault prompts keep their frame and set only their text from the right, and a right-to-left website no longer reverses the pill's frame. The vault also recognises Hebrew sign-in labels such as שם משתמש, סיסמה, מספר זהות and מיקוד.
 - **Agents keep working in background tabs.** Chrome stops drawing a tab that is not in front, so its page left content out, waited out readiness checks, timed out screenshots, and dropped native clicks and keystrokes. FSB now asks Chrome to keep drawing each tab an agent works in, without bringing it forward, so readiness checks, screenshots and native input behave as they do in a front tab. A tab rests again 3 minutes after the agent's last action and comes back on the next one. **Keep agent tabs working in the background** in Advanced Settings turns this off; it is on by default, with copy in every extension language.
+
+### Changed
+
+- The Claude Code and Grok Bot plugins launch `fsb-mcp-server@0.95.1`; they previously pinned 0.95.0.
 
 ### Fixed
 

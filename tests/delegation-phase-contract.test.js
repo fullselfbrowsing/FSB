@@ -222,6 +222,12 @@ const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
   'node tests/hidden-tab-readiness.test.js',
   'node tests/background-tab-results.test.js',
   'node tests/hover-native-pointer.test.js',
+  'node tests/read-tools-plumbing.test.js',
+  'node tests/mcp-action-navigation.test.js',
+  'node tests/enter-submits-forms.test.js',
+  'node tests/navigation-history-results.test.js',
+  'node tests/refusal-hints.test.js',
+  'node tests/dialog-watch.test.js',
 ]);
 
 const PHASE64_RETAINED_ROOT_COMMANDS = Object.freeze([

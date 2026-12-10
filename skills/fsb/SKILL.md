@@ -121,6 +121,7 @@ Send booleans as JSON booleans.
 | Tick a checkbox | `click` the box or its label | `check_box` only toggles plain HTML checkboxes |
 | Upload a file | `upload_file` (`selector`, absolute `file_path`) | |
 | Press a shortcut | `press_key` (native input) | Ctrl, Shift and Alt only; no Cmd |
+| Answer an alert, confirm, prompt or "Leave site?" | `press_key` with Enter (accept) or Escape (dismiss) | An action that opens one returns its `dialog`, and other calls on that tab fail until it is answered. For a prompt, `insert_text` the reply first |
 | Scroll | `scroll`, `scroll_to_element`, `scroll_to_bottom` | `scroll` moves one screen; inner panes need `execute_js` or `scroll_at` |
 | Canvas, maps, sliders, cross-origin frames | `click_at`, `drag`, `scroll_at` (native input) | Coordinates from `get_dom_snapshot` `position` or `getBoundingClientRect()`; `insert_text` types at the caret even in a hidden tab |
 | Many cells in Google Sheets | `fill_sheet`, `read_sheet` | |
@@ -177,11 +178,16 @@ Why for the detail.
   that navigated. Read the page first, unless Why says the page stopped responding; then
   `navigate` or `close_tab` first. Never repeat a submit, payment, post or delete until you
   have confirmed it did not happen.
-- "Page navigation" is the catch-all, so read Why. "not found" or "stale": the page changed;
-  re-read and use a fresh selector or `text`. "allow_active": pass `allow_active: true`.
-  "unsafe-eval" or "TrustedScript": the site blocks `execute_js`. `ERR_ABORTED` from
-  `navigate`: the browser may have handed the URL to its download manager. Check for the expected
-  file in Downloads before retrying or claiming success.
+- "Page state" is the catch-all, so read Why. "not found" or "stale": the page changed;
+  re-read and use a fresh selector or `text`. "unsafe-eval" or "TrustedScript": the site
+  blocks `execute_js`.
+- "Page navigation": the URL did not load, the history step has no page to go to, or no tab
+  is active. `ERR_ABORTED` from `navigate`: the browser may have handed the URL to its download
+  manager. Check for the expected file in Downloads before retrying or claiming success.
+- "Active tab guard": `close_tab` refused the tab in the foreground. Pass `allow_active: true`
+  only if you mean to close it.
+- "Capability": Why holds the RECIPE_ code. Do the Next action: open the site it names, ask the
+  user for consent in FSB, or continue with `read_page`, `click` and `type_text`.
 - "Agent scope": "foreground" means `switch_tab` with `active: true`, then retry; "does not
   currently own any tabs" means `open_tab`; "owns multiple tabs" means pass `tab_id`; an
   agent cap means release an idle agent session, or ask the user about the cap.

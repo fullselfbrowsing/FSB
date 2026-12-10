@@ -24,7 +24,10 @@
  * icon has exactly the same rounded edge, and its cut corners come out white, which is what lets
  * the toolbar animation rebuild the uncut tile by painting white under it.
  *
- * The MCP icon uses the same corner cut on the version-free FSB artwork.
+ * The MCP icon uses the same corner cut on the version-free FSB artwork, and the Claude plugin's
+ * listing icon is a copy of it (design-system decision 0033). Like the toolbar icons it is cut
+ * in place, so a re-exported square version-free icon dropped at MCP_ICON only needs this
+ * script run over it again.
  *
  * No dependencies: PNG decoding and encoding use node:zlib and a CRC table, and the output
  * holds only IHDR, IDAT and IEND, so editor metadata in a re-exported file is dropped.
@@ -39,7 +42,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const RADIUS_128 = 30;
 export const SOURCES = ['extension/assets/icon16.png', 'extension/assets/icon48.png', 'extension/assets/icon128.png'];
-export const MCP_ICON_SOURCE = 'plugins/claude/assets/logo.png';
 export const MCP_ICON = 'mcp/assets/fsb-mcp-icon.png';
 // Copy -> source. These ship the same icon from other folders.
 export const COPIES = {
@@ -47,6 +49,7 @@ export const COPIES = {
   'showcase/assets/icon48.png': 'extension/assets/icon48.png',
   'showcase/assets/icon128.png': 'extension/assets/icon128.png',
   'showcase/assets/fsb-mcp-icon.png': MCP_ICON,
+  'plugins/claude/assets/logo.png': MCP_ICON,
 };
 // Light icon -> the source it inverts. Only the two sizes the toolbar animation draws from.
 export const LIGHT = {
@@ -287,8 +290,7 @@ function main() {
     }
     rounded[target] = write(target, cutCorners(bytes));
   };
-  for (const source of SOURCES) round(source);
-  round(MCP_ICON_SOURCE, MCP_ICON);
+  for (const source of [...SOURCES, MCP_ICON]) round(source);
   for (const [copy, source] of Object.entries(COPIES)) write(copy, rounded[source], true);
   for (const [light, source] of Object.entries(LIGHT)) write(light, invertLuma(rounded[source]));
   if (check) {
