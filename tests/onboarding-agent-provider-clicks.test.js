@@ -176,7 +176,7 @@ function createHarness(initialStore, options) {
   // steps (design-system/decisions/0018); every changed computed value was
   // traced to that decision. Rolled again when Space Mono was retired for
   // --font-mono and its @font-face rules were removed (decision 0012).
-  // Rolled again for the right-to-left (Hebrew) pass (decision 0033): physical
+  // Rolled again for the right-to-left (Hebrew) pass (decision 0037): physical
   // left/right properties became their logical twins, which compute the same
   // in left-to-right pages, and [dir="rtl"] rules were appended.
   // Rolled again for Arabic (decision 0035): a local-only 'FSB Arabic' face for

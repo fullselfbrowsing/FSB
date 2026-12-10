@@ -40,4 +40,4 @@ The in-extension and showcase resolvers route `fr` and its regional tags (`fr-FR
 
 ## Evidence
 
-[Extension locale resolver](../../extension/utils/ui-locale.js) · [Showcase locale registry](../../showcase/angular/src/app/core/i18n/locale-constants.ts) · [Accept-Language tests](../../tests/server-accept-language.test.js) · [Extension locale tests](../../tests/extension-ui-locale.test.js) · [Login-field labels](../../extension/content/login-fields.js) · [Decision 0033](0033-hebrew-and-right-to-left-layout.md).
+[Extension locale resolver](../../extension/utils/ui-locale.js) · [Showcase locale registry](../../showcase/angular/src/app/core/i18n/locale-constants.ts) · [Accept-Language tests](../../tests/server-accept-language.test.js) · [Extension locale tests](../../tests/extension-ui-locale.test.js) · [Login-field labels](../../extension/content/login-fields.js) · [Decision 0037](0037-hebrew-and-right-to-left-layout.md).

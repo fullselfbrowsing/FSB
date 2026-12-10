@@ -1,4 +1,4 @@
-# 0033. Hebrew and right-to-left layout
+# 0037. Hebrew and right-to-left layout
 
 - Status: Accepted
 - Date: 2026-12-09

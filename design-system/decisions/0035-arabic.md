@@ -5,7 +5,7 @@
 
 ## Context and problem statement
 
-The Chrome extension and the showcase share one language list. Arabic was the largest language still missing from it. It reads right to left like Hebrew, so it can reuse the right-to-left layout from [decision 0033](0033-hebrew-and-right-to-left-layout.md). Three things differ from Hebrew:
+The Chrome extension and the showcase share one language list. Arabic was the largest language still missing from it. It reads right to left like Hebrew, so it can reuse the right-to-left layout from [decision 0037](0037-hebrew-and-right-to-left-layout.md). Three things differ from Hebrew:
 
 - Arabic has six plural forms.
 - It has its own punctuation (، ؛ ؟) and two digit systems.
@@ -54,4 +54,4 @@ The in-extension and showcase resolvers route `ar` and every regional tag (`ar-E
 
 ## Evidence
 
-[Extension locale resolver](../../extension/utils/ui-locale.js) · [Showcase locale registry](../../showcase/angular/src/app/core/i18n/locale-constants.ts) · [Showcase styles](../../showcase/angular/src/styles.scss) · [Product core tokens](../../extension/shared/fsb-ui-core.css) · [Login-field labels](../../extension/content/login-fields.js) · [Extension locale tests](../../tests/extension-ui-locale.test.js) · [Decision 0033](0033-hebrew-and-right-to-left-layout.md) · [Decision 0034](0034-french.md).
+[Extension locale resolver](../../extension/utils/ui-locale.js) · [Showcase locale registry](../../showcase/angular/src/app/core/i18n/locale-constants.ts) · [Showcase styles](../../showcase/angular/src/styles.scss) · [Product core tokens](../../extension/shared/fsb-ui-core.css) · [Login-field labels](../../extension/content/login-fields.js) · [Extension locale tests](../../tests/extension-ui-locale.test.js) · [Decision 0037](0037-hebrew-and-right-to-left-layout.md) · [Decision 0034](0034-french.md).
