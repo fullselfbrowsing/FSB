@@ -223,6 +223,7 @@ Rules: `@design-system/foundations/elevation.md`.
 - **Hover:** cards lift 4px, buttons 2px. No bounce, spring or scale-in.
 - **Reduced motion:** honour `prefers-reduced-motion` everywhere.
 - **Plan motion toward the end state.** When someone names the parts of a motion that feel wrong, every part they name goes.
+- **Pointer motion is a hint.** Parallax and tilt that follow the pointer stay within about 10px and 1.5°. A hover that dims its neighbours keeps them readable: opacity .7 or higher, never blur.
 - **Showcase keyframes:** prefix the names per page. Never put an `animation` in an Angular inline style; it silently does nothing.
 
 Rules: `@design-system/foundations/motion.md`.

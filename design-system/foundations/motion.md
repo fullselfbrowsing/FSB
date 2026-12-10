@@ -9,6 +9,7 @@ Quick, eased and quiet. One long loop, the hero glow, and nothing that bounces.
 - **MUST NOT** use bounce, spring or scale-in. The only decorative loop on the site is the hero glow, a soft orange radial that breathes on a 12–14s cycle.
 - **MUST** honour `prefers-reduced-motion`. With it on, transitions and loops stop or drop to a single resting frame; shapes and colours may still change.
 - **MUST** plan motion toward the end state. When someone describes a motion by naming its parts ("everything zooms out and then readjusts"), every part they name is unwanted. Remove them rather than smoothing the jank between them.
+- **MUST** keep pointer-driven motion a hint. Parallax and tilt that follow the pointer stay within about 10px and 1.5° (the showcase's closing plane: `.35px` per unit of `--d`, tilt 1° / 1.5°). A hover that dims its neighbours keeps them readable: opacity .7 or higher, never blur.
 - **MUST NOT** shrink or zoom a section to make room for content that opens inside it. Keep its size and scroll inside it. See [0007](../decisions/0007-depth-pages-on-phones.md).
 - **Angular showcase:**
   - **MUST** give keyframe names a per-page prefix (`psPktFly`, `dashWakePulse`, `capMarq`).

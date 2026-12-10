@@ -20,15 +20,15 @@
     "lastmod": "2026-12-10"
   },
   "/lattice": {
-    "hash": "3fc93725aec13ebaa298ab4bac9e0da6426673a2e7eb3da13048b5282130d428",
+    "hash": "940b728458a046c859d1077ebab434bc7c8abe30feaa27780a9139e25986eb4f",
     "lastmod": "2026-12-10"
   },
   "/concierge": {
-    "hash": "de259404f3efe489855806e93ddfb757b358f06bcb8df1e5844b06d801dfccdb",
+    "hash": "b3a004651e7aedb057ac5dccae779c545d52e68801cb9861eb263a61c20faf37",
     "lastmod": "2026-12-10"
   },
   "/phantom-stream": {
-    "hash": "8fdcb1aa78bf7008e74a96b8b48ae9336f19197159bbba7212dcc142abad7b97",
+    "hash": "e0cb14cca393b8e85e753bceccf72cb8beab89b997a507c4ee4e6eef395c3ebd",
     "lastmod": "2026-12-10"
   },
   "/prometheus": {
@@ -40,31 +40,31 @@
     "lastmod": "2026-12-10"
   },
   "/blog": {
-    "hash": "e0d3bebc043fca77273fbdf00b013588f6a4ec905eb336755d4e030277df2090",
+    "hash": "4b5793a2e92c1e0379a4f690715df306c968115dc30812bd3505ec8fff4eec1b",
     "lastmod": "2026-12-10"
   },
   "/blog/fsb-is-mit": {
-    "hash": "ae007f8b9f8e2439a5b606601daa2710966998155474c441d3aea32b153b0f97",
+    "hash": "a39c5de52ae16b0c65d934f48cee61ef7258039d4131a78d6f4df275a87b3233",
     "lastmod": "2026-12-10"
   },
   "/blog/claude-code-real-chrome": {
-    "hash": "5c1c13516c3a7fd94b5d905e3c0a9dd4eadca8303b8854a614b279544345cec6",
+    "hash": "f52cdbea5359f4e46185317e1192506c903d14a81d16f6ecf391e61ed2d4d49e",
     "lastmod": "2026-12-10"
   },
   "/blog/action-receipts": {
-    "hash": "7bcf01645d17d9573598aa00ac8416bd198cffd01b5ad304b1890e16a3aa8673",
+    "hash": "f54935e5f363259669eff6298ff852d7219ba05d7276f40fd0f8fbacb2d7f8b8",
     "lastmod": "2026-12-10"
   },
   "/blog/webwright-real-sessions": {
-    "hash": "c49aa861e45c4d02681ec30cb5bc6ed692342863781d38bbf0b178247218a3f2",
+    "hash": "e39e5ae4ee289ccc441413caf6809c2a6d126b1580e8d34e2062bca10de7d118",
     "lastmod": "2026-12-10"
   },
   "/blog/why-fsb-runs-in-chrome": {
-    "hash": "c96a3f9fc87ab5d3523ceddb7d7a93c46fb6904af85314682f18da0f6e981e89",
+    "hash": "3e47b2a07a1dcad086b1153d7a61e92feaf2f7474cd4cd3b961f8e8ed0867c68",
     "lastmod": "2026-12-10"
   },
   "/blog/grok-bot-benchmark": {
-    "hash": "6acfb0ea238f74a63d8e4c045ce1743dba903f62243a57789bc764b38acc4dda",
+    "hash": "b08b65d65ae26d497ced391f1e241851282a66732638c30ae6177ae6f94ead00",
     "lastmod": "2026-12-10"
   }
 }

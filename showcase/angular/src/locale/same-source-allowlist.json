@@ -1714,16 +1714,6 @@
       "id": "releaseNotes.v0920.063.openrouter",
       "sourceSha256": "b7890f8207e83a0be1b218965ada9108f9fa85a10de9352688250218dad06ae7",
       "reason": "provider identifier with a numeric share"
-    },
-    {
-      "id": "blog.claude.card.short",
-      "sourceSha256": "246ef8c1130d56f5d9df740a4b26c033a8b9c064daba9bb0a052d18993e87373",
-      "reason": "Untranslated product name in the blog link"
-    },
-    {
-      "id": "blog.webwright.card.short",
-      "sourceSha256": "21f1094ca248e4154bd678eed6ab910d609e93fbde391fd198d2a2d94c1df556",
-      "reason": "Untranslated product name in the blog link"
     }
   ],
   "byLocale": {
