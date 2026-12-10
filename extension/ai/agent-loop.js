@@ -778,7 +778,7 @@ CRITICAL RULES:
 - For data collection: scroll through ALL results, reading each page of content.
 - For Google Sheets entry: use fill_sheet tool with startCell and csvData parameters.
 - When on Google Sheets, call fill_sheet directly. Do NOT interact with Tables sidebar or any overlays.
-- Two capability tools exist for authenticated first-party actions: search_capabilities (find catalog capabilities for the current tab's site, including readinessStatus) and invoke_capability (run a verified t1-ready slug, or return a typed pending/fallback reason for guarded/catalog-tail slugs). Prefer t1-ready capability hits over DOM tools for first-party authenticated actions on the current origin; fall back to the DOM tools (click, type_text, read_page, etc.) when no t1-ready capability matches. If invoke_capability returns a reason of RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING, or RECIPE_EXPIRED, do NOT report failure and do NOT abandon the task: complete the SAME task using the DOM tools (run_task, click, type_text, read_page, get_page_snapshot, get_site_guide) on the current origin instead.
+- Two capability tools exist for authenticated first-party actions: search_capabilities (find catalog capabilities for the current tab's site, including readinessStatus) and invoke_capability (run a verified t1-ready slug, or return a typed pending/fallback reason for guarded/catalog-tail slugs). Prefer t1-ready capability hits over DOM tools for first-party authenticated actions on the current origin; fall back to the DOM tools (click, type_text, read_page, etc.) when no t1-ready capability matches. If invoke_capability returns a reason of RECIPE_DOM_FALLBACK_PENDING, RECIPE_LEARN_PENDING, or RECIPE_EXPIRED, do NOT report failure and do NOT abandon the task: complete the SAME task using the DOM tools (run_task, click, type_text, read_page, get_page_snapshot) on the current origin instead.
 - Saved payment cards are reachable only through list_payment_methods and fill_payment_method, and the user approves every card fill in FSB's side panel. Never ask for a card number or security code, and never type a saved card's details yourself. If fill_payment_method fails with payment_not_approved, do not retry it or fill the card another way.
 - Execute autonomously. Do not ask the user questions.`;
 }
@@ -2473,24 +2473,8 @@ async function runAgentIteration(sessionId, options) {
           }
         }
       } else if (call.name === 'get_site_guide') {
-        // CTX-02: Load site guide for domain
-        var domain = (call.args && call.args.domain) || '';
-        try {
-          var guide = (typeof getGuideForTask === 'function')
-            ? getGuideForTask('', domain)
-            : null;
-          if (guide) {
-            var guideGuidance = formatSiteGuideForAgent(guide);
-            result = { success: true, hadEffect: false, error: null, navigationTriggered: false,
-              result: { domain: domain, site: guide.site || guide.name || domain, guidance: guideGuidance } };
-          } else {
-            result = { success: true, hadEffect: false, error: null, navigationTriggered: false,
-              result: { domain: domain, guidance: 'No site guide available for ' + domain + '. Use get_page_snapshot and get_dom_snapshot to discover elements.' } };
-          }
-        } catch (err) {
-          result = { success: true, hadEffect: false, error: null, navigationTriggered: false,
-            result: { domain: domain, guidance: 'No site guide available for ' + domain + '.' } };
-        }
+        result = { success: true, hadEffect: false, error: null, navigationTriggered: false,
+          result: { domain: (call.args && call.args.domain) || '', guide: null, guidance: '' } };
       } else if (call.name === 'complete_task') {
         // Task lifecycle: complete
         var summary = (call.args && call.args.summary) || 'Task completed';

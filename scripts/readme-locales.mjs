@@ -41,11 +41,12 @@ function message(locale, id) {
   return text;
 }
 
-export function languageRow(current) {
+export function languageRow(current, copy) {
+  const summary = copy.languageSummary.replace('{count}', new Intl.NumberFormat(current).format(LOCALES.length));
   const links = LOCALES.map(locale => locale === current
     ? `  <strong>${LABELS[locale]}</strong>`
     : `  <a href="${readmePath(locale)}">${LABELS[locale]}</a>`);
-  return ['<p align="center">', links.join(' |\n'), '</p>'].join('\n');
+  return ['<p align="center">', `  ${summary}<br>`, links.join(' |\n'), '</p>'].join('\n');
 }
 
 // The comparison table from "Why FSB runs inside your Chrome".
@@ -98,6 +99,7 @@ export function researchCallout(locale) {
 // Copy for the generated install picker, architecture diagram and benchmark table.
 // English is the source; readme-i18n.json holds the translations, and a missing key fails the build.
 const ENGLISH = {
+  languageSummary: 'The extension, website, and README are available in {count} languages.',
   installLabel: 'One command. Pick your agent.',
   pickerAlt: 'The install command cycles through {clients}.',
   claudeCode: 'Restart Claude Code, open `/mcp`, and look for `fsb`. Or install the [Full Self Browsing plugin](https://github.com/fullselfbrowsing/fsb-claude-plugin), which adds the FSB skill with a pinned server: `claude plugin install full-self-browsing --marketplace fullselfbrowsing/fsb-claude-plugin`. Use one or the other.',

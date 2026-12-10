@@ -3320,18 +3320,8 @@ async function handleGetPageSnapshotRoute({ payload, client }) {
   }
 }
 
-async function handleGetSiteGuidesRoute({ payload }) {
-  const task = payload.task || payload.query || '';
-  const url = payload.url || payload.domain || '';
-  let guide = null;
-
-  if (task && typeof getGuideForTask === 'function') {
-    guide = getGuideForTask(task, url);
-  } else if (url && typeof getGuideForUrl === 'function') {
-    guide = getGuideForUrl(url);
-  }
-
-  return { success: true, guide: guide || null };
+async function handleGetSiteGuidesRoute() {
+  return { success: true, guide: null };
 }
 
 async function handleGetDiagnosticsMessageRoute() {
@@ -3686,18 +3676,27 @@ async function handleGetSettingsMessageRoute({ payload } = {}) {
       return _settingsFailure('SETTING_UNKNOWN_KEY', SETTING_UNKNOWN_KEY_ERROR, { key: schema.safeKeyLabel(key) });
     }
     const stored = await _readSettingsStorage(schema.keys());
-    if (key === undefined) {
-      const ctx = await _buildSettingsContext(schema, stored, null);
-      return Object.assign({ success: true }, schema.projectAll(stored, ctx));
-    }
     const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
     const hosted = provider !== '' && _isHostedSettingsProvider(schema, provider);
     const ctx = await _buildSettingsContext(schema, stored, hosted ? provider : null);
+    const enterprise = globalThis.FsbEnterpriseMode;
+    if (enterprise) await enterprise.ready;
+    const locked = enterprise?.current.enabled ? enterprise.forced : null;
+    if (locked) Object.assign(stored, locked);
+    if (key === undefined) {
+      const result = schema.projectAll(stored, ctx);
+      if (locked) result.readOnly = [...new Set([...result.readOnly, ...Object.keys(locked)])];
+      return Object.assign({ success: true }, result);
+    }
     const described = schema.describe(key, stored, ctx);
     if (!described) {
       return _settingsFailure('SETTING_UNKNOWN_KEY', SETTING_UNKNOWN_KEY_ERROR, { key: schema.safeKeyLabel(key) });
     }
     const reply = Object.assign({ success: true }, described);
+    if (locked && Object.hasOwn(locked, key)) {
+      reply.writable = false;
+      delete reply.values;
+    }
     if (key === 'modelName' && hosted) {
       const cap = Number.isInteger(schema.MODEL_LIST_CAP) ? schema.MODEL_LIST_CAP : 25;
       reply.values = schema.knownModelIds(provider, ctx.discoveredModelIds).slice(0, cap);
@@ -3765,6 +3764,20 @@ async function handleSetSettingMessageRoute({ payload, client } = {}) {
       const provider = key === 'modelName' ? _settingsCurrentProvider(schema, stored) : '';
       const ctx = await _buildSettingsContext(schema, stored,
         provider !== '' && _isHostedSettingsProvider(schema, provider) ? provider : null);
+      const enterprise = globalThis.FsbEnterpriseMode;
+      if (enterprise) await enterprise.ready;
+      if (key === 'fsbEnterpriseMode') {
+        return refuse('SETTING_PROTECTED_KEY', 'Only the employee or Chrome managed policy can change Enterprise mode.', {
+          key, recoveryHint: 'Open Advanced settings or contact your administrator.'
+        });
+      }
+      if (enterprise?.current.enabled && typeof key === 'string' && Object.hasOwn(enterprise.forced, key)) {
+        return refuse('SETTING_ENTERPRISE_MODE', 'Enterprise mode controls this setting.', {
+          key, recoveryHint: enterprise.current.managed
+            ? 'Your organization manages Enterprise mode. Contact your administrator.'
+            : 'Change Enterprise mode in Advanced settings.'
+        });
+      }
       const plan = schema.planWrite(key, request.value, stored, ctx);
       if (!plan || plan.ok !== true) {
         const code = plan && typeof plan.code === 'string' ? plan.code : 'SETTING_REQUEST_INVALID';

@@ -8,7 +8,7 @@
  *
  * Regenerate the artwork with `node scripts/build-benchmark-assets.mjs --og`.
  *
- * The root README also ships in the showcase's nine other languages. Each translation keeps the
+ * The root README also ships in every showcase language. Each translation keeps the
  * English file's anchors, images, generated blocks and commands, so a deep link or an asset works
  * the same in every language; only the labels of the generated architecture diagram are translated.
  * Regenerate their shared blocks, badges and install picker with `node scripts/build-readme-art.mjs`

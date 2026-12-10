@@ -1288,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "Restart Setup"
   },
-  "panel_c205924de0": {
-    "message": "Documentation"
-  },
-  "panel_ed16cec106": {
-    "message": "View Repository"
-  },
   "panel_4c4a152a2b": {
     "message": "Support & FAQ"
   },
   "panel_7302582a6f": {
     "message": "Open Support"
   },
-  "panel_d4a48a753a": {
-    "message": "MCP Setup"
-  },
-  "panel_2df575344e": {
-    "message": "View MCP Guide"
+  "panel_83831f9af8": {
+    "message": "Read policy"
   },
   "panel_506ff39462": {
     "message": "Privacy Policy"
   },
-  "panel_377733b622": {
-    "message": "View Privacy Policy"
-  },
   "panel_666067dd37": {
     "message": "Issues"
-  },
-  "panel_cf82dd02e8": {
-    "message": "View Issues"
   },
   "panel_bc47da663d": {
     "message": "Source Code"
   },
-  "panel_6209d4d395": {
-    "message": "View GitHub"
-  },
   "panel_bd4702c187": {
     "message": "Release Notes"
   },
-  "panel_1705ccc5a5": {
-    "message": "View Releases"
-  },
   "panel_c011d6097b": {
     "message": "License"
-  },
-  "panel_b392d33f2e": {
-    "message": "View License"
   },
   "panel_a4b17bc7db": {
     "message": "You have unsaved changes"
@@ -1417,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "Re-run the onboarding walkthrough to change your provider or MCP setup"
   },
-  "panel_db4cec18bf": {
-    "message": "Complete documentation and setup guides for FSB"
-  },
   "panel_63dfe63d28": {
     "message": "Browse FAQs and fix common connection issues"
-  },
-  "panel_d2286811e6": {
-    "message": "Connect MCP clients like Claude Code and Cursor, then verify with the doctor command"
   },
   "panel_71b36c0b35": {
     "message": "Read how FSB handles data and storage"
@@ -1443,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "Join other FSB users and follow along for updates"
+  },
+  "panel_9859597853": {
+    "message": "Project"
+  },
+  "panel_979d6300fd": {
+    "message": "Research"
+  },
+  "panel_300e7d63cd": {
+    "message": "Explore the other projects we are building"
+  },
+  "panel_b4a7365740": {
+    "message": "Stats"
+  },
+  "panel_a2672a6987": {
+    "message": "Live adoption, usage and repository numbers"
+  },
+  "panel_9a2d108247": {
+    "message": "Routes AI requests across providers and runs tools"
+  },
+  "panel_c635cf9f35": {
+    "message": "Typed, consent-checked actions that web apps publish for agents"
+  },
+  "panel_f6e47d47e7": {
+    "message": "Mirrors a live tab from DOM snapshots instead of video"
+  },
+  "panel_b878484501": {
+    "message": "A native browser built for AI agents"
+  },
+  "panel_8c6bc09953": {
+    "message": "Blog"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "All posts"
+  },
+  "panel_599b4731f7": {
+    "message": "Independent research"
   },
   "panel_53e5555e9a": {
     "message": "Stores replay data locally while redacting secret-bearing fields and sensitive inputs. Ordinary typed text and action results remain available for replay. MCP clients can save a local task memory by providing a secret-free completion, partial, or failure summary; no separate AI-provider call is made. Turning this off stops future MCP recording and saves any open recording. Existing MCP replay history stores up to the 50 most recent sessions, and no session is kept longer than the configured retention period. Autopilot history is unaffected."
@@ -4441,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "Paused"
   },
+  "panel_3c86be3eae": {
+    "message": "Temporarily unavailable"
+  },
   "panel_ca18449697": {
     "message": "Unavailable"
   },
@@ -5766,5 +5775,44 @@
   },
   "panel_892fbc4ebe": {
     "message": "Show answer"
+  },
+  "enterprise_mode": {
+    "message": "Enterprise mode"
+  },
+  "enterprise_mode_description": {
+    "message": "Turn off usage telemetry, MCP session replay, and page recording."
+  },
+  "enterprise_managed": {
+    "message": "Managed by your organization"
+  },
+  "enterprise_controlled": {
+    "message": "Controlled by Enterprise mode"
+  },
+  "panel_4445361473": {
+    "message": "Where FSB has worked"
+  },
+  "panel_b7f0fcd390": {
+    "message": "Explore sites where FSB completed tasks in benchmarks and recorded browsing sessions."
+  },
+  "panel_ae5bd31ce2": {
+    "message": "Sites by category"
+  },
+  "panel_bfa0623ae6": {
+    "message": "Benchmark tasks completed"
+  },
+  "panel_97ba775a38": {
+    "message": "Recorded session"
+  },
+  "panel_2e49fab45f": {
+    "message": "Read an existing email conversation."
+  },
+  "panel_512ab3c6b9": {
+    "message": "Education"
+  },
+  "panel_55898449eb": {
+    "message": "Health"
+  },
+  "panel_76f5ad6722": {
+    "message": "Housing"
   }
 }

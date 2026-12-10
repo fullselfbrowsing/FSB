@@ -2297,10 +2297,12 @@ function loadSettings() {
     }
 
     if (elements.fsbMcpSessionRecordingEnabled) {
-      elements.fsbMcpSessionRecordingEnabled.checked = settings.fsbMcpSessionRecordingEnabled !== false;
+      elements.fsbMcpSessionRecordingEnabled.checked = globalThis.FsbEnterpriseMode?.current?.values.fsbMcpSessionRecordingEnabled
+        ?? (settings.fsbMcpSessionRecordingEnabled !== false);
     }
     if (elements.fsbPageRecordingEnabled) {
-      elements.fsbPageRecordingEnabled.checked = settings.fsbPageRecordingEnabled !== false;
+      elements.fsbPageRecordingEnabled.checked = globalThis.FsbEnterpriseMode?.current?.values.fsbPageRecordingEnabled
+        ?? (settings.fsbPageRecordingEnabled !== false);
     }
     if (elements.fsbBackgroundRenderingEnabled) {
       elements.fsbBackgroundRenderingEnabled.checked = settings.fsbBackgroundRenderingEnabled !== false;
@@ -2652,8 +2654,12 @@ function saveSettings() {
   // Phase 66.1 D-16: leave out keys another writer changed that the user has
   // not touched, then record what this Save actually writes and which fields
   // it covers.
+  const enterprise = globalThis.FsbEnterpriseMode;
   for (const key of Object.keys(settings)) {
-    if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)) delete settings[key];
+    if (globalThis.FsbPlatform?.isUnavailableSetting?.(key)
+        || (enterprise && enterprise.current?.enabled !== false && Object.hasOwn(enterprise.forced, key))) {
+      delete settings[key];
+    }
   }
   let touchedAtSave = null;
   if (globalThis.FSBSettingsSync) {
@@ -5333,17 +5339,7 @@ async function exportSessionText(sessionId, storageBackend) {
 // Auto-Login and Enable Saved Payment Methods switches on that page are
 // saved by vault-page.js as soon as they change, not with the Save bar.
 
-// The Memory tab's "Built-in site knowledge" graph is the showcase About page
-// graph (lib/visualization/knowledge-graph.js and its data snapshot, both
-// byte-identical copies). It shows no user data. The toolbar highlights a site
-// or category and switches between Overview and Expanded; drag rotates, pinch
-// or Cmd/Ctrl + scroll zooms, and hovering a node shows its counts. The canvas
-// answers only to the pointer, so it is hidden from assistive technology and
-// the legend under it lists the same categories, in the same colours, as text.
-// The graph renders the first time the tab is shown and pauses while the tab
-// is hidden. With reduced motion it never orbits: it draws one still frame,
-// redrawn when the window, the theme or the language changes, and the renderer
-// redraws it after a drag, a zoom, a highlight or a detail switch.
+// Memory and the showcase About page share the tested sites renderer and data.
 const memoryGraph = (() => {
   let reducedMotionQuery = null;
   let listening = false;
@@ -5355,82 +5351,33 @@ const memoryGraph = (() => {
   const graph = () => (typeof KnowledgeGraph !== 'undefined' ? KnowledgeGraph : null);
   const reducedMotion = () => !!(reducedMotionQuery && reducedMotionQuery.matches);
 
-  // The data snapshot names categories and sites in English, and the renderer
-  // words its tooltips from __FSB_GRAPH_COPY; the canvas draws all three in the
-  // page language.
   function applyGraphCopy() {
     window.__FSB_CATEGORY_LABELS = {
       'E-Commerce & Shopping': fsbUiLine('E-Commerce & Shopping'),
-      'Social Media': fsbUiLine('Social Media'),
-      'Finance & Trading': fsbUiLine('Finance & Trading'),
       'Travel & Booking': fsbUiLine('Travel & Booking'),
-      'Email Platforms': fsbUiLine('Email Platforms'),
-      'Coding Platforms': fsbUiLine('Coding Platforms'),
+      'Finance & Trading': fsbUiLine('Finance & Trading'),
       'Career & Job Search': fsbUiLine('Career & Job Search'),
-      'Gaming Platforms': fsbUiLine('Gaming Platforms'),
-      'Productivity Tools': fsbUiLine('Productivity Tools'),
-      'Design & Whiteboard': fsbUiLine('Design & Whiteboard'),
-      Games: fsbUiLine('Games'),
-      Media: fsbUiLine('Media'),
-      Music: fsbUiLine('Music'),
-      News: fsbUiLine('News'),
-      Productivity: fsbUiLine('Productivity'),
-      Reference: fsbUiLine('Reference'),
-      Sports: fsbUiLine('Sports'),
-      'Maps & Navigation': fsbUiLine('Maps & Navigation'),
-      Utilities: fsbUiLine('Utilities')
+      'Education': fsbUiLine('Education'),
+      'Health': fsbUiLine('Health'),
+      'Housing': fsbUiLine('Housing'),
+      'Media': fsbUiLine('Media'),
+      'Sports': fsbUiLine('Sports'),
+      'Reference': fsbUiLine('Reference'),
+      'Coding Platforms': fsbUiLine('Coding Platforms'),
+      'Utilities': fsbUiLine('Utilities'),
+      'Email Platforms': fsbUiLine('Email Platforms'),
     };
-    // Expanded draws every site. Brand names stay as they are; these generic
-    // ones are translated, as on the About page.
-    window.__FSB_SITE_LABELS = {
-      'Generic Career / ATS': fsbUiLine('Generic Career / ATS'),
-      'Demo E-Commerce Store': fsbUiLine('Demo E-Commerce Store'),
-      'Mega-Menu Navigation': fsbUiLine('Mega-Menu Navigation'),
-      'Nike 3D Viewer': fsbUiLine('Nike 3D Viewer'),
-      'Canvas Browser Game (HTML5/WebGL)': fsbUiLine('Canvas Browser Game (HTML5/WebGL)'),
-      'Podcast Audio Player': fsbUiLine('Podcast Audio Player'),
-      'HTML5 Video Player': fsbUiLine('HTML5 Video Player'),
-      'Online Voice Recorder': fsbUiLine('Online Voice Recorder'),
-      'Online Virtual Piano': fsbUiLine('Online Virtual Piano'),
-      'News Feed (Infinite Scroll)': fsbUiLine('News Feed (Infinite Scroll)'),
-      'CRM HR Cross-Reference': fsbUiLine('CRM HR Cross-Reference'),
-      'Online PDF Editor': fsbUiLine('Online PDF Editor'),
-      'PDF Viewer (Virtualized)': fsbUiLine('PDF Viewer (Virtualized)'),
-      'SaaS Pricing Table': fsbUiLine('SaaS Pricing Table'),
-      'Live Sports Scores': fsbUiLine('Live Sports Scores'),
-      'Adblocker Modal Bypass': fsbUiLine('Adblocker Modal Bypass'),
-      'Anti-Scrape Text Extraction': fsbUiLine('Anti-Scrape Text Extraction'),
-      'Buried Login Link': fsbUiLine('Buried Login Link'),
-      'Camouflaged Close Button': fsbUiLine('Camouflaged Close Button'),
-      'Horizontal Carousel': fsbUiLine('Horizontal Carousel'),
-      'Color Picker': fsbUiLine('Color Picker'),
-      'Cookie Opt-Out Hidden Reject': fsbUiLine('Cookie Opt-Out Hidden Reject'),
-      'File Upload Dropzone': fsbUiLine('File Upload Dropzone'),
-      'Freeware Download Ad Avoidance': fsbUiLine('Freeware Download Ad Avoidance'),
-      'Newsletter Uncheck Before Submit': fsbUiLine('Newsletter Uncheck Before Submit'),
-      'Premium Highlighting Avoidance': fsbUiLine('Premium Highlighting Avoidance'),
-      'Session Expiry Re-Authentication': fsbUiLine('Session Expiry Re-Authentication'),
-      'Shuffled Cancel Button': fsbUiLine('Shuffled Cancel Button'),
-      'Skip Ad Countdown': fsbUiLine('Skip Ad Countdown'),
-      'Slider CAPTCHA': fsbUiLine('Slider CAPTCHA'),
-      'Support Chatbot': fsbUiLine('Support Chatbot'),
-      'Two-Factor Authentication': fsbUiLine('Two-Factor Authentication')
-    };
-    // Nodes often carry a count of 1, so each count has a singular form.
     window.__FSB_GRAPH_COPY = {
-      unknown: fsbUiLine('Unknown'),
       siteCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ site' : '$COUNT$ sites', { count }),
-      selectorCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ selector' : '$COUNT$ selectors', { count }),
-      workflowCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ workflow' : '$COUNT$ workflows', { count }),
-      warningCount: (count) => fsbUiLine(count === 1 ? '$COUNT$ warning' : '$COUNT$ warnings', { count })
+      benchmarkTasks: fsbUiLine('Benchmark tasks completed'),
+      session: fsbUiLine('Recorded session'),
+      readThread: fsbUiLine('Read an existing email conversation.'),
     };
   }
 
-  // The legend lists __FSB_CATEGORIES in the order the renderer colours them,
-  // each dot in the colour the canvas draws for the current theme (options.css).
   function renderLegend() {
     const list = document.getElementById('memoryGraphLegend');
-    const categories = window.__FSB_CATEGORIES;
+    const categories = window.FSB_TESTED_SITES;
     if (!list || !Array.isArray(categories)) return;
     const labels = window.__FSB_CATEGORY_LABELS || {};
     list.replaceChildren(...categories.map((category) => {
@@ -5446,7 +5393,7 @@ const memoryGraph = (() => {
       const count = document.createElement('span');
       count.className = 'memory-graph-legend-count';
       count.setAttribute('translate', 'no');
-      count.textContent = String(category.count);
+      count.textContent = String(category.sites.length);
       item.append(dot, name, count);
       return item;
     }));
@@ -5532,7 +5479,8 @@ const memoryGraph = (() => {
     if (!rendered) {
       applyGraphCopy();
       renderLegend();
-      kg.render(host, { detailLevel: detail });
+      kg.render(host, { detailLevel: detail, siteList: document.getElementById('testedSiteNames'),
+        evidenceOutput: document.getElementById('memoryGraphEvidence') });
       rendered = true;
       if (reducedMotion()) kg.pause();
       // After pause, so a paused graph draws the highlight as a still frame.
@@ -7657,6 +7605,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
       }
       if (!hasOwn(FIELD_REFRESHERS, key)) return;
+      const enterprise = globalThis.FsbEnterpriseMode;
+      if (enterprise?.current?.enabled && Object.hasOwn(enterprise.forced, key)) return;
       try {
         if (FIELD_REFRESHERS[key](effectiveValue(key, apply[key]), resolved) === true) syncLabels = true;
         applied.push(key);

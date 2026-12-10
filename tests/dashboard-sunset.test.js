@@ -542,8 +542,8 @@ function listFiles(rel, extensions) {
     'found: ' + retired.join(', '));
   check(!/dashboard-runtime-state|phantom-stream-viewer/.test(raw),
     'angular.json names neither retired script anywhere');
-  check(globs.includes('fsb-knowledge-data.js') && globs.includes('knowledge-graph.js'),
-    'angular.json still copies the knowledge-graph scripts');
+  check(globs.includes('knowledge-graph.js'),
+    'angular.json still copies the tested sites renderer');
 }
 
 {

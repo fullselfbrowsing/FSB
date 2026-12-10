@@ -1,4 +1,4 @@
-# 0038. The repository README ships in ten languages with rotating screens and live badges
+# 0038. The repository README ships in every public locale with rotating screens and live badges
 
 - Status: Accepted
 - Date: 2026-12-09
@@ -46,11 +46,11 @@ After reviewing the first version, the owner asked for five more changes:
 
 **Rotating image.** An animated WebP, built by `scripts/build-readme-screens.mjs` from the six captures in `docs/assets/screenshots`, one file per theme. Firefox applies an SVG image's CSP header, which would block embedded screenshots; a raster animation renders in every browser.
 - Every held screen is a key frame, so no fade leaves traces behind.
-- Frames carry no text, so all ten READMEs share them.
+- Frames carry no text, so all translations share them.
 - With reduced motion, the `<picture>` shows the first capture still, as the wordmark and install picker do ([0025](0025-readme-wordmark-and-showcase-motion.md)).
 
-**Languages.** `README.md` plus one root file per public code: `README.es.md` and so on, in 0032's order and labels.
-- From the showcase XLIFF catalogs: the language row, the browser-access table, the research callout and the blog cards.
+**Languages.** Each public locale has a root README. English uses `README.md`, and translations use names such as `README.es.md`. The language row follows the showcase locale registry for its count, order and native labels.
+- The browser-access table, the research callout and the blog cards use the showcase XLIFF catalogs.
 - From `scripts/readme-i18n.json`: the picker's caption and notes, the architecture labels and the benchmark sentence.
 - `scripts/build-readme-art.mjs` writes all of these between markers, and the prose around them is translated by hand.
 
@@ -94,7 +94,7 @@ The chart runs top to bottom, with a left-to-right lane for the browser, so it f
   - the extension badge's two marks;
   - that each picker SVG cycles every client, holds still and stays under 80 KB;
   - that every translation draws the same Mermaid nodes and edges.
-- A change to README prose has to be repeated in the nine translations; the test catches structural drift, not wording.
+- A change to README prose has to be repeated in each translation. The test checks their structure.
 - Replacing a capture means running `node scripts/build-readme-screens.mjs` locally, with ImageMagick and libwebp installed. CI only checks the committed files.
 - A new client in `install-widget.json` joins the picker's loop on the next build. Its logo must exist in `showcase/assets/providers/`.
 - The README carries the KeePass line that [0019](0019-name-keepass-as-a-format.md) asks for.

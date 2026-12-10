@@ -195,8 +195,9 @@ check(
 // the parity tests, did not change.
 // Rolled again in 0.9.99 when the drag, client and task-outcome descriptions
 // dropped CAPTCHA and retired visual-session wording; that moved the registry hash.
+// The reserved site guide lookup now documents its empty response.
 check(
-  sha256('extension/ai/tool-definitions.js') === '0d16243a6134b08125d7ba9f409944ba04000eb231e4352829d2f0c1d5b3f246',
+  sha256('extension/ai/tool-definitions.js') === '0e78714125d4fef52babbc8b02088d0d0fcf2e5b9c29ffdc68f1bb8893408fd8',
   'extension/ai/tool-definitions.js is byte-stable'
 );
 

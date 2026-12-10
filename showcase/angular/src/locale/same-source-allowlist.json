@@ -1724,11 +1724,6 @@
         "reason": "Blog is the standard Spanish name for this page section."
       },
       {
-        "id": "about.memory.graph.selectorCountOne",
-        "sourceSha256": "83708e301f5eea7ec1f6673e36dbd5274df474c1d294fe88139306e609eaf77a",
-        "reason": "identical term in Spanish"
-      },
-      {
         "id": "home.install.manualFlag",
         "sourceSha256": "36bde66f289a35683683b041c6d8f418a5f36607b547da25d00ad55891e80b88",
         "reason": "natural Spanish technical term or product name"
@@ -1739,11 +1734,6 @@
         "id": "shell.footer.col.blog.title",
         "sourceSha256": "8c6bc099534a0251b576f6b88bd2db124ae9497c64bd9242e92a6aec23e6a73a",
         "reason": "Blog is the standard German name for this page section."
-      },
-      {
-        "id": "about.memory.category.design",
-        "sourceSha256": "5ed5105680207b4de7fda499d5a5c202b21424b4ee0465603ba99218a6c22891",
-        "reason": "natural German loanword or product name"
       },
       {
         "id": "phantomStream.schema.runtimePlatform",
@@ -2542,24 +2532,6 @@
   },
   "equivalentByLocale": {
     "de": [
-      {
-        "id": "about.memory.site.nike3dViewer",
-        "sourceSha256": "2346faedd82ad289372c5cfef6fb734e7095e229505b996efd199227ea1fa43a",
-        "targetSha256": "7cd63cda62b9fd2c3cf600932a33bf8690cc9d09301fcc0a365c0680b518f75d",
-        "reason": "natural German compound spelling with an invariant product name"
-      },
-      {
-        "id": "about.memory.site.onlinePdfEditor",
-        "sourceSha256": "438fd7f8450c732344370009d7687af6b6682a93a988a2d3e9f67d305298772f",
-        "targetSha256": "43a2d18f3e8fd1fcee7ed10b9af2933c87bd3382f3d207c169e3b08d02810d45",
-        "reason": "natural German compound spelling for a technical product label"
-      },
-      {
-        "id": "about.memory.site.supportChatbot",
-        "sourceSha256": "76fdefeb182deaf6f854e1de1612f48a88358af73b63752aff9a2ec2b06f7912",
-        "targetSha256": "1ebe8cf4f395b169e5c6c60a5cf9214472f807b5600bbbd89e1f26cac52a6a8e",
-        "reason": "natural German compound spelling for a technical product label"
-      },
       {
         "id": "phantomStream.feature.playwright.title",
         "sourceSha256": "2d5d932c138cb4edd4bb75c3ad2d17ea19e99a3ed73066080520bb4f395abdd2",

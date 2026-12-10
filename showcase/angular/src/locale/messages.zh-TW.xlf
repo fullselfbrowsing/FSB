@@ -674,6 +674,114 @@
           <context context-type="linenumber">84</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="about.coverage.title" datatype="html">
+        <source>Where FSB has worked</source>
+        <target state="translated">FSB 曾完成任務的網站</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">45,46</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.subtitle" datatype="html">
+        <source>Explore sites where FSB completed tasks in benchmarks and recorded browsing sessions.</source>
+        <target state="translated">探索 FSB 在基準測試與已記錄的瀏覽工作階段中完成過任務的網站。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">46,48</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.categories" datatype="html">
+        <source>Sites by category</source>
+        <target state="translated">依類別查看網站</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">100,101</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.completed" datatype="html">
+        <source>Benchmark tasks completed</source>
+        <target state="translated">已完成的基準測試任務</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">51</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.session" datatype="html">
+        <source>Recorded session</source>
+        <target state="translated">已記錄的工作階段</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">52</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readThread" datatype="html">
+        <source>Read an existing email conversation.</source>
+        <target state="translated">閱讀既有的電子郵件討論串。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">53</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.education" datatype="html">
+        <source>Education</source>
+        <target state="translated">教育</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">42</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.health" datatype="html">
+        <source>Health</source>
+        <target state="translated">健康</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">43</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.housing" datatype="html">
+        <source>Housing</source>
+        <target state="translated">住宅</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">44</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.sitesTitle" datatype="html">
+        <source>Tested sites</source>
+        <target state="translated">已測試的網站</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">71,73</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">346</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.results" datatype="html">
+        <source>Benchmark results</source>
+        <target state="translated">基準測試結果</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">76,78</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.meta.title" datatype="html">
+        <source>About FSB | Browser demo, tested sites and actions</source>
+        <target state="translated">關於 FSB – 瀏覽器示範、已測試的網站與操作</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">132</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.meta.description" datatype="html">
+        <source>Watch FSB work in Chrome, explore sites where it has completed tasks, and see which browser actions an AI agent can use through MCP.</source>
+        <target state="translated">觀看 FSB 在 Chrome 中的示範，探索它完成過任務的網站，並瞭解 AI 代理程式可透過 MCP 執行哪些瀏覽器操作。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">133</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="about.depth.aria" datatype="html">
         <source>About FSB. Scroll, swipe or use the arrow keys to move between sections.</source>
         <target state="translated">關於 FSB。捲動、滑動或使用方向鍵在各區段之間切換。</target>
@@ -704,62 +812,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
           <context context-type="linenumber">30,32</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.title" datatype="html">
-        <source>Memory</source>
-        <target state="translated">記憶</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">45,46</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.subtitle" datatype="html">
-        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ships with built-in memory for the web&apos;s most-used sites. It already knows their selectors, workflows, and gotchas. Start with the categories, then switch to <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Expanded<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> to branch out to every site <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> already understands.</source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 內建熱門網站的瀏覽記憶，已掌握各站的選取器、工作流程與常見陷阱。先從分類開始，再切換到 <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>展開<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>，探索 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> 已理解的所有網站。</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">46,47</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.card.title" datatype="html">
-        <source>Consolidated Memory</source>
-        <target state="translated">整合式記憶</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">71,72</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.card.badge" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-cube&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Built-in</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-cube&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 內建</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">72,73</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.card.meta" datatype="html">
-        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>130 sites<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>19 categories<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>1,440 selectors mapped<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>130 個網站<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>19 個分類<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>已對應 1,440 個選取器<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">75,76</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.sitemaps.title" datatype="html">
-        <source>Site Maps</source>
-        <target state="translated">網站地圖</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">80,81</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.sitemaps.sub" datatype="html">
-        <source>Community</source>
-        <target state="translated">社群</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">81,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.memory.search.placeholder" datatype="html">
@@ -800,14 +852,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
           <context context-type="linenumber">99,100</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.categories.label" datatype="html">
-        <source>Knowledge by category</source>
-        <target state="translated">依分類呈現的知識</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">103,104</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.actions.title" datatype="html">
@@ -1434,14 +1478,6 @@
           <context context-type="linenumber">33</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.category.social" datatype="html">
-        <source>Social Media</source>
-        <target state="translated">社群媒體</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">34</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.category.finance" datatype="html">
         <source>Finance &amp; Trading</source>
         <target state="translated">金融與交易</target>
@@ -1482,68 +1518,12 @@
           <context context-type="linenumber">39</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.category.gaming" datatype="html">
-        <source>Gaming Platforms</source>
-        <target state="translated">遊戲平台</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">40</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.productivityTools" datatype="html">
-        <source>Productivity Tools</source>
-        <target state="translated">生產力工具</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">41</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.design" datatype="html">
-        <source>Design &amp; Whiteboard</source>
-        <target state="translated">設計與白板</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">42</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.games" datatype="html">
-        <source>Games</source>
-        <target state="translated">遊戲</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">43</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.category.media" datatype="html">
         <source>Media</source>
         <target state="translated">媒體</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">44</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.music" datatype="html">
-        <source>Music</source>
-        <target state="translated">音樂</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">45</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.news" datatype="html">
-        <source>News</source>
-        <target state="translated">新聞</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">46</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.productivity" datatype="html">
-        <source>Productivity</source>
-        <target state="translated">生產力</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">47</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.memory.category.reference" datatype="html">
@@ -1562,284 +1542,12 @@
           <context context-type="linenumber">49</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.category.maps" datatype="html">
-        <source>Maps &amp; Navigation</source>
-        <target state="translated">地圖與導覽</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">50</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.category.utilities" datatype="html">
         <source>Utilities</source>
         <target state="translated">公用工具</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">51</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.genericCareerAts" datatype="html">
-        <source>Generic Career / ATS</source>
-        <target state="translated">一般職缺網站／ATS</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">55</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.demoEcommerceStore" datatype="html">
-        <source>Demo E-Commerce Store</source>
-        <target state="translated">示範電子商務商店</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">56</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.megaMenuNavigation" datatype="html">
-        <source>Mega-Menu Navigation</source>
-        <target state="translated">大型選單導覽</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">57</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.nike3dViewer" datatype="html">
-        <source>Nike 3D Viewer</source>
-        <target state="translated">Nike 3D 檢視器</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">58</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.canvasBrowserGame" datatype="html">
-        <source>Canvas Browser Game (HTML5/WebGL)</source>
-        <target state="translated">Canvas 瀏覽器遊戲（HTML5/WebGL）</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">59</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.podcastAudioPlayer" datatype="html">
-        <source>Podcast Audio Player</source>
-        <target state="translated">Podcast 音訊播放器</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">60</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.html5VideoPlayer" datatype="html">
-        <source>HTML5 Video Player</source>
-        <target state="translated">HTML5 影片播放器</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">61</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.onlineVoiceRecorder" datatype="html">
-        <source>Online Voice Recorder</source>
-        <target state="translated">線上錄音機</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">62</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.onlineVirtualPiano" datatype="html">
-        <source>Online Virtual Piano</source>
-        <target state="translated">線上虛擬鋼琴</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">63</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.newsFeedInfiniteScroll" datatype="html">
-        <source>News Feed (Infinite Scroll)</source>
-        <target state="translated">新聞動態（無限捲動）</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">64</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.crmHrCrossReference" datatype="html">
-        <source>CRM HR Cross-Reference</source>
-        <target state="translated">CRM 與 HR 交叉參照</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">65</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.onlinePdfEditor" datatype="html">
-        <source>Online PDF Editor</source>
-        <target state="translated">線上 PDF 編輯器</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">66</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.pdfViewerVirtualized" datatype="html">
-        <source>PDF Viewer (Virtualized)</source>
-        <target state="translated">PDF 檢視器（虛擬化）</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">67</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.saasPricingTable" datatype="html">
-        <source>SaaS Pricing Table</source>
-        <target state="translated">SaaS 定價表</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">68</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.liveSportsScores" datatype="html">
-        <source>Live Sports Scores</source>
-        <target state="translated">即時體育比分</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">69</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.adblockerModalBypass" datatype="html">
-        <source>Adblocker Modal Bypass</source>
-        <target state="translated">略過廣告攔截器對話方塊</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">70</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.antiScrapeTextExtraction" datatype="html">
-        <source>Anti-Scrape Text Extraction</source>
-        <target state="translated">反爬蟲文字擷取</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">71</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.buriedLoginLink" datatype="html">
-        <source>Buried Login Link</source>
-        <target state="translated">深藏的登入連結</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">72</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.camouflagedCloseButton" datatype="html">
-        <source>Camouflaged Close Button</source>
-        <target state="translated">偽裝的關閉按鈕</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">73</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.horizontalCarousel" datatype="html">
-        <source>Horizontal Carousel</source>
-        <target state="translated">水平輪播</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">74</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.colorPicker" datatype="html">
-        <source>Color Picker</source>
-        <target state="translated">色彩選擇器</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">75</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.cookieOptOutHiddenReject" datatype="html">
-        <source>Cookie Opt-Out Hidden Reject</source>
-        <target state="translated">Cookie 選擇退出（隱藏的拒絕按鈕）</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">76</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.fileUploadDropzone" datatype="html">
-        <source>File Upload Dropzone</source>
-        <target state="translated">檔案上傳拖放區</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">77</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.freewareDownloadAdAvoidance" datatype="html">
-        <source>Freeware Download Ad Avoidance</source>
-        <target state="translated">免費軟體下載（避開廣告）</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">78</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.newsletterUncheckBeforeSubmit" datatype="html">
-        <source>Newsletter Uncheck Before Submit</source>
-        <target state="translated">送出前取消勾選電子報</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">79</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.premiumHighlightingAvoidance" datatype="html">
-        <source>Premium Highlighting Avoidance</source>
-        <target state="translated">避開付費版醒目提示</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">80</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.sessionExpiryReAuthentication" datatype="html">
-        <source>Session Expiry Re-Authentication</source>
-        <target state="translated">工作階段到期後重新驗證</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">81</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.shuffledCancelButton" datatype="html">
-        <source>Shuffled Cancel Button</source>
-        <target state="translated">位置隨機變動的取消按鈕</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">82</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.skipAdCountdown" datatype="html">
-        <source>Skip Ad Countdown</source>
-        <target state="translated">略過廣告倒數</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">83</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.sliderCaptcha" datatype="html">
-        <source>Slider CAPTCHA</source>
-        <target state="translated">滑桿 CAPTCHA</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">84</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.supportChatbot" datatype="html">
-        <source>Support Chatbot</source>
-        <target state="translated">客服聊天機器人</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">85</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.twoFactorAuthentication" datatype="html">
-        <source>Two-Factor Authentication</source>
-        <target state="translated">雙因素驗證</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">86</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.unknown" datatype="html">
-        <source>Unknown</source>
-        <target state="translated">未知</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.memory.graph.siteCountOne" datatype="html">
@@ -1858,62 +1566,6 @@
           <context context-type="linenumber">97</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.graph.selectorCountOne" datatype="html">
-        <source><x id="count" equiv-text="count"/> selector</source>
-        <target state="translated"><x id="count" equiv-text="count"/> 個選取器</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">99</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.selectorCount" datatype="html">
-        <source><x id="count" equiv-text="count"/> selectors</source>
-        <target state="translated"><x id="count" equiv-text="count"/> 個選取器</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">100</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.workflowCountOne" datatype="html">
-        <source><x id="count" equiv-text="count"/> workflow</source>
-        <target state="translated"><x id="count" equiv-text="count"/> 個工作流程</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">102</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.workflowCount" datatype="html">
-        <source><x id="count" equiv-text="count"/> workflows</source>
-        <target state="translated"><x id="count" equiv-text="count"/> 個工作流程</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">103</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.warningCountOne" datatype="html">
-        <source><x id="count" equiv-text="count"/> warning</source>
-        <target state="translated"><x id="count" equiv-text="count"/> 則警告</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">105</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.warningCount" datatype="html">
-        <source><x id="count" equiv-text="count"/> warnings</source>
-        <target state="translated"><x id="count" equiv-text="count"/> 則警告</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">106</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.taskDiscovered" datatype="html">
-        <source>task-discovered</source>
-        <target state="translated">已發現任務</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">107</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.stats.sites" datatype="html">
         <source>Sites</source>
         <target state="translated">網站</target>
@@ -1930,30 +1582,6 @@
           <context context-type="linenumber">167</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.stats.selectors" datatype="html">
-        <source>Selectors</source>
-        <target state="translated">選取器</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">168</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.stats.workflows" datatype="html">
-        <source>Workflows</source>
-        <target state="translated">工作流程</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">169</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.stats.warnings" datatype="html">
-        <source>Warnings</source>
-        <target state="translated">警告</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">170</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.schema.trailer.name" datatype="html">
         <source>FSB Demo: AI Browser Automation in Chrome</source>
         <target state="translated">FSB 示範：在 Chrome 中實現 AI 瀏覽器自動化</target>
@@ -1968,22 +1596,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">186</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.meta.title" datatype="html">
-        <source>About FSB | Browser demo, site memory and actions</source>
-        <target state="translated">認識 FSB | 瀏覽器示範、網站記憶與操作功能</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">194</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.meta.description" datatype="html">
-        <source>Watch FSB work in Chrome, explore the sites it knows, and see which browser actions an AI agent can use through MCP.</source>
-        <target state="translated">看看 FSB 如何操作 Chrome，探索它熟悉的網站，以及 AI 代理能透過 MCP 執行哪些瀏覽器操作。</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">195</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.aria" datatype="html">
@@ -2012,14 +1624,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">412</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.depth.rail.memory" datatype="html">
-        <source>Memory</source>
-        <target state="translated">記憶</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">413</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.siteGraph" datatype="html">
@@ -2466,6 +2070,14 @@
           <context context-type="linenumber">72,74</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="blog.claude.reviews.dailyList" datatype="html">
+        <source>MCP Market ranked FSB first on its <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.mcpMarket&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>November 2, 2026 daily list of newly discovered servers<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated">MCP Market 在<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.mcpMarket&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>2026 年 11 月 2 日的新發現伺服器每日排行榜<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>中將 FSB 列為第一名。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">74,75</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="blog.claude.try.research" datatype="html">
         <source>Research. Summarize the open issues in my project and group them by topic.</source>
         <target state="translated">研究：摘要我的專案中仍待處理的議題，並依主題分類。</target>
@@ -2688,6 +2300,22 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
           <context context-type="linenumber">87,88</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.build.xroga" datatype="html">
+        <source>Xroga credits FSB’s reactive triggers for the idea behind its <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.xroga&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>tool for waiting until a value on the page changes<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated">Xroga 表示，其<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.xroga&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>等待網頁上的值改變的工具<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>是從 FSB 的反應式觸發機制獲得靈感。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">88,89</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.build.phantomStream" datatype="html">
+        <source>Two projects use PhantomStream, FSB’s library for mirroring a page. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.shareGate&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Share-Gate<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> sends an initial snapshot and then only the changes. <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.jetBrowser&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>jet-browser<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> uses the Playwright adapter to build its page preview.</source>
+        <target state="translated">兩個專案使用了 FSB 的網頁鏡像函式庫 PhantomStream。<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.shareGate&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Share-Gate<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> 先傳送初始快照，之後只傳送變更。<x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.jetBrowser&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>jet-browser<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> 使用 Playwright 轉接器產生網頁預覽。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">89,90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.mit.cite.p1" datatype="html">
@@ -3838,6 +3466,14 @@
           <context context-type="linenumber">49,50</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="blog.webwright.compare.tabOwnership" datatype="html">
+        <source>The <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.ownershipRelease&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>May 2026 FSB release notes<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> describe <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TAB_NOT_OWNED<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, the error an agent gets when it tries to use another agent’s tab. In October, while running eight Claude Code agents in parallel, josephsanj cited that rule in a <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.playwrightRequest&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Playwright MCP request for a separate browser context per client<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated">根據<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.ownershipRelease&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>FSB 於 2026 年 5 月發布的版本說明<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>，代理程式嘗試使用其他代理程式的分頁時，會收到 <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TAB_NOT_OWNED<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 錯誤。10 月，josephsanj 同時執行八個 Claude Code 代理程式時引用了這項規則，並<x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.playwrightRequest&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>請求 Playwright MCP 為每個用戶端提供獨立的瀏覽器環境<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">50,51</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="blog.webwright.compare.figure" datatype="html">
         <source>What each browser setup keeps</source>
         <target state="translated">各種瀏覽器設定會保留什麼</target>
@@ -4092,6 +3728,14 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
           <context context-type="linenumber">68,69</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.hermes" datatype="html">
+        <source>The surp-router project <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.hermes&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>documented its Hermes setup<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. It registered FSB as an MCP server and checked both local connections, HTTP and WebSocket.</source>
+        <target state="translated">surp-router 專案<x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.hermes&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>記錄了 Hermes 的設定過程<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>。專案將 FSB 註冊為 MCP 伺服器，並驗證了 HTTP 和 WebSocket 兩種本機連線。</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">69,70</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.p1" datatype="html">
@@ -20678,9 +20322,9 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">11,15</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="sitemaps.cta.memory" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Back to memory </source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 返回記憶 </target>
+      <trans-unit id="sitemaps.cta.about" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> About FSB </source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 關於 FSB </target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/sitemaps/sitemaps-page.component.html</context>
           <context context-type="linenumber">18,21</context>
@@ -20711,8 +20355,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="sitemaps.meta.description" datatype="html">
-        <source>FSB is developing community site maps to teach the browser agent how individual sites work. Explore built-in site memory and the project on GitHub.</source>
-        <target state="translated">FSB 正在開發社群網站地圖，協助瀏覽器代理學會各網站的操作方式。探索內建的網站記憶，也可前往 GitHub 瞭解專案。</target>
+        <source>FSB is developing community site maps to teach the browser agent how individual sites work.</source>
+        <target state="translated">FSB 正在開發社群網站地圖，協助瀏覽器代理學會各網站的操作方式。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/sitemaps/sitemaps-page.component.ts</context>
           <context context-type="linenumber">55</context>

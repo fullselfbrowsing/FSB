@@ -184,7 +184,7 @@ The answer is **FSB Demo: AI Browser Automation in Chrome** and the [YouTube wat
 
 Start with `get_page_snapshot` and the task’s tab ID to see the page layout. Use `get_dom_snapshot` when you need a selector for a particular control. For text inside an element, use `get_text`. For a destination stored on a link, request its `href` with `get_attribute`. An element’s visible label and its destination can differ, as they do for the trailer’s **Watch on YouTube** link.
 
-A client that supports MCP resources can also read `fsb://site-guides` for guidance on familiar sites. [Resource and prompt directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md#resources-and-prompts)
+A client that supports MCP resources can also read `fsb://site-guides` as a reserved resource. It currently returns a null guide. [Resource and prompt directory](https://github.com/fullselfbrowsing/FSB/blob/main/mcp/docs/browser-tools.md#resources-and-prompts)
 
 </details>
 

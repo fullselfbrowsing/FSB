@@ -31,12 +31,17 @@
 
 <!-- readme-languages:start -->
 <p align="center">
+  Die Erweiterung, die Website und diese README sind in 14 Sprachen verfügbar.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <strong>Deutsch</strong> |
+  <a href="README.fr.md">Français</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.vi.md">Tiếng Việt</a> |
   <a href="README.ru.md">Русский</a> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
   <a href="README.ja.md">日本語</a> |
   <a href="README.ko.md">한국어</a> |
   <a href="README.zh-CN.md">简体中文</a> |
@@ -279,7 +284,7 @@ Die Seite beschriftet ihren Link mit **Watch on YouTube**. Das Auslesen von `hre
 | „Finde die Operationen, die für diese App verfügbar sind.“ | Benannte App-Fähigkeiten, ihre Parameter und eine Bereitschaftsprüfung für die aktuelle Website. |
 | „Zeig mir die Schritte aus diesem Browserlauf.“ | Den Aktionsverlauf der Sitzung und verfügbare Wiedergabedaten. |
 
-Der Browser stellt außerdem Website-Leitfäden und das gespeicherte Gedächtnis als MCP-Ressourcen bereit. Ein Client, der Ressourcen unterstützt, kann `fsb://site-guides` oder `fsb://memory` lesen, bevor er sein nächstes Tool wählt. [Browser-Tools, Ressourcen und Prompts](mcp/docs/browser-tools.md)
+MCP-Clients können das gespeicherte Gedächtnis unter `fsb://memory` lesen. Die reservierte Ressource `fsb://site-guides` liefert derzeit einen Nullwert für den Leitfaden. [Browser-Tools, Ressourcen und Prompts](mcp/docs/browser-tools.md)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -339,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-Popup und Seitenleiste sprechen mit demselben Worker. Direkte MCP-Aufrufe nutzen das Modell deines Clients. Für eine ganze Aufgabe bittet `run_task` den in der Erweiterung konfigurierten Anbieter, sie zu planen und auszuführen. Vorerst läuft Chrome wie Safari nur über MCP: Popup, Seitenleiste und der eingebaute Autopilot hinter `run_task` bleiben ausgeschaltet, bis der neu geschriebene Autopilot erscheint, und das Symbol in der Symbolleiste öffnet das Kontrollzentrum ([Entscheidung 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Das Kontrollzentrum hält Sitzungsverlauf, Gedächtnis und Website-Leitfäden zwischen den Läufen bereit. [Anleitung zur Erweiterung](extension/README.md)
+Popup und Seitenleiste sprechen mit demselben Worker. Direkte MCP-Aufrufe nutzen das Modell deines Clients. Für eine ganze Aufgabe bittet `run_task` den in der Erweiterung konfigurierten Anbieter, sie zu planen und auszuführen. Vorerst läuft Chrome wie Safari nur über MCP: Popup, Seitenleiste und der eingebaute Autopilot hinter `run_task` bleiben ausgeschaltet, bis der neu geschriebene Autopilot erscheint, und das Symbol in der Symbolleiste öffnet das Kontrollzentrum ([Entscheidung 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Das Kontrollzentrum hält Sitzungsverlauf, Gedächtnis und die Übersicht getesteter Websites zwischen den Läufen bereit. [Anleitung zur Erweiterung](extension/README.md)
 
 </details>
 <details>
@@ -412,7 +417,7 @@ FSB hat im KI-geprüften Lauf **277 von 300 Aufgaben (92,3 %)** gelöst. Die ü
 
 ## Anleitungen
 
-- **Arbeite im Browser.** Entdecke [App-Fähigkeiten](mcp/docs/browser-tools.md#capabilities-2), [Website-Leitfäden](mcp/docs/browser-tools.md#resources-and-prompts), den [Tresor](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) und die [Sitzungswiedergabe](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **Arbeite im Browser.** Entdecke [App-Fähigkeiten](mcp/docs/browser-tools.md#capabilities-2), [MCP-Ressourcen](mcp/docs/browser-tools.md#resources-and-prompts), den [Tresor](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) und die [Sitzungswiedergabe](mcp/docs/browser-tools.md#observability-and-replay-7).
 - **Sieh es dir an.** [Screenshots in voller Größe](docs/assets/screenshots/) · [Demo-Trailer](https://www.youtube.com/watch?v=osNHSquClo0) · [Live-Nutzungsstatistiken](https://full-selfbrowsing.com/de/stats)
 - **Entwickle mit FSB.** [Agent Skill](skills/fsb/USAGE.md) · [Dokumentationsübersicht](docs/README.md) · [Mitwirken](CONTRIBUTING.md) · [Versionshinweise](CHANGELOG.md) · [MIT-Lizenz](LICENSE)
 

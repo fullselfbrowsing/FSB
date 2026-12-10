@@ -122,6 +122,10 @@ async function invokeTool(harness, toolName, params = {}, extra = null) {
   }
 
   assert(result && Array.isArray(result.content), `${toolName} smoke returns MCP content output`);
+  if (toolName === 'get_site_guide') {
+    assertDeepEqual(JSON.parse(result.content[0].text), { success: true, guide: null },
+      'the reserved lookup delivers the null guide to the MCP client');
+  }
   return call ? normalizeRecordingSidecar(toolName, call) : call;
 }
 
@@ -250,7 +254,7 @@ async function run() {
       'mcp:read-page': { success: true, content: 'Example page' },
       'mcp:get-dom': { success: true, elements: [{ ref: 'e5' }] },
       'mcp:get-page-snapshot': { success: true, snapshot: '# Example\n- e1: button "Submit"', elementCount: 1 },
-      'mcp:get-site-guides': { success: true, guide: { site: 'example.com', selectors: {} } },
+      'mcp:get-site-guides': { success: true, guide: null },
       'mcp:get-session-replay': {
         success: true,
         replay: { verified: true, manifestHash: 'smoke-manifest-hash', steps: [] }

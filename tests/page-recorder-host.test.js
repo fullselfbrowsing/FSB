@@ -137,6 +137,12 @@ function setup(options) {
     journal: () => ({ hasSession: async (id) => existing.has(id) }),
     logger: () => ({ loadSession: async () => null })
   });
+  if (opts.enterprisePolicy) {
+    const policyScript = require.resolve('../extension/utils/enterprise-mode.js');
+    const context = { chrome };
+    require('node:vm').runInNewContext(require('node:fs').readFileSync(policyScript, 'utf8'), context);
+    globalThis.FsbEnterpriseMode = context.FsbEnterpriseMode;
+  }
   host.init();
   return { chrome, legacy, existing, backend };
 }
@@ -207,6 +213,37 @@ test('the first MCP action starts a track, injects, and streams chunks with acks
   const actionStart = markers.find((m) => m.kind === 'action-start');
   assert.equal(actionStart.data.label, 'Clicking "…"');
   assert.ok(port.received.some((m) => m.type === 'mark' && m.kind === 'action-start'));
+});
+
+test('Enterprise mode stops a live page capture, preserves its prefix, and rejects a late batch', async t => {
+  t.after(() => { delete globalThis.FsbEnterpriseMode; });
+  const { chrome } = setup({ enterprisePolicy: true });
+  const input = { driver: 'mcp', agentId: 'A', tabId: 5, recordingRunId: 'active-run' };
+  const { port, start } = await startTrack(chrome, input);
+  await chrome.storage.local.set({ fsbEnterpriseMode: true });
+  await port.send({ type: 'batch', seq: 1, recordingId: start.recordingId, chunks: [keyframeChunk(1, clock)] });
+  const recording = await store.getRecording(start.recordingId);
+  assert.equal(recording.endReason, 'enterprise-mode');
+  assert.equal(recording.chunkCount, 1);
+  assert.ok(port.received.some(message => message.type === 'stop'));
+  await host.noteActionStart({ driver: 'autopilot', sessionId: 'another-session', tabId: 7 });
+  assert.equal(chrome._injections.length, 1);
+  await chrome.storage.local.set({ fsbEnterpriseMode: false });
+  await tick();
+  const resumed = await startTrack(chrome, { ...input, recordingRunId: 'new-run' });
+  assert.notEqual(resumed.start.recordingId, start.recordingId);
+});
+
+test('a disconnected recorder cannot deliver a buffered batch across a privacy boundary', async t => {
+  t.after(() => { delete globalThis.FsbEnterpriseMode; });
+  const { chrome } = setup({ enterprisePolicy: true });
+  const { port, start } = await startTrack(chrome, { driver: 'mcp', agentId: 'A', tabId: 5, recordingRunId: 'R' });
+  port.disconnect();
+  await chrome.storage.local.set({ fsbEnterpriseMode: true });
+  await chrome.storage.local.set({ fsbEnterpriseMode: false });
+  await port.send({ type: 'batch', seq: 1, recordingId: start.recordingId, chunks: [keyframeChunk(1, clock)] });
+  assert.equal((await store.getRecording(start.recordingId)).chunkCount, 1);
+  assert.ok(!port.received.some(message => message.type === 'ack' && message.seq === 1));
 });
 
 test('duplicate batches are acked without writing twice', async () => {

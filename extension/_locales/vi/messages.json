@@ -1288,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "Thiết lập lại"
   },
-  "panel_c205924de0": {
-    "message": "Tài liệu"
-  },
-  "panel_ed16cec106": {
-    "message": "Xem kho mã"
-  },
   "panel_4c4a152a2b": {
     "message": "Hỗ trợ và câu hỏi thường gặp"
   },
   "panel_7302582a6f": {
     "message": "Mở trang hỗ trợ"
   },
-  "panel_d4a48a753a": {
-    "message": "Thiết lập MCP"
-  },
-  "panel_2df575344e": {
-    "message": "Xem hướng dẫn MCP"
+  "panel_83831f9af8": {
+    "message": "Đọc chính sách"
   },
   "panel_506ff39462": {
     "message": "Chính sách quyền riêng tư"
   },
-  "panel_377733b622": {
-    "message": "Xem chính sách quyền riêng tư"
-  },
   "panel_666067dd37": {
     "message": "Vấn đề"
-  },
-  "panel_cf82dd02e8": {
-    "message": "Xem vấn đề"
   },
   "panel_bc47da663d": {
     "message": "Mã nguồn"
   },
-  "panel_6209d4d395": {
-    "message": "Xem trên GitHub"
-  },
   "panel_bd4702c187": {
     "message": "Ghi chú phát hành"
   },
-  "panel_1705ccc5a5": {
-    "message": "Xem các bản phát hành"
-  },
   "panel_c011d6097b": {
     "message": "Giấy phép"
-  },
-  "panel_b392d33f2e": {
-    "message": "Xem giấy phép"
   },
   "panel_a4b17bc7db": {
     "message": "Bạn có thay đổi chưa lưu"
@@ -1417,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "Thực hiện lại phần hướng dẫn thiết lập ban đầu để thay đổi nhà cung cấp hoặc thiết lập MCP"
   },
-  "panel_db4cec18bf": {
-    "message": "Tài liệu đầy đủ và hướng dẫn thiết lập cho FSB"
-  },
   "panel_63dfe63d28": {
     "message": "Xem các câu hỏi thường gặp và khắc phục sự cố kết nối phổ biến"
-  },
-  "panel_d2286811e6": {
-    "message": "Kết nối các ứng dụng khách MCP như Claude Code và Cursor, rồi kiểm tra bằng lệnh chẩn đoán doctor"
   },
   "panel_71b36c0b35": {
     "message": "Tìm hiểu cách FSB xử lý và lưu trữ dữ liệu"
@@ -1443,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "Tham gia cùng những người dùng FSB khác và theo dõi để nhận thông tin cập nhật"
+  },
+  "panel_9859597853": {
+    "message": "Dự án"
+  },
+  "panel_979d6300fd": {
+    "message": "Nghiên cứu"
+  },
+  "panel_300e7d63cd": {
+    "message": "Khám phá các dự án khác mà chúng tôi đang xây dựng"
+  },
+  "panel_b4a7365740": {
+    "message": "Thống kê"
+  },
+  "panel_a2672a6987": {
+    "message": "Số liệu trực tiếp về mức độ áp dụng, lượt sử dụng và kho mã"
+  },
+  "panel_9a2d108247": {
+    "message": "Định tuyến yêu cầu AI qua nhiều nhà cung cấp và chạy công cụ"
+  },
+  "panel_c635cf9f35": {
+    "message": "Các hành động có kiểu, được kiểm tra sự đồng ý, mà ứng dụng web công bố cho tác nhân"
+  },
+  "panel_f6e47d47e7": {
+    "message": "Phản chiếu một tab trực tiếp từ ảnh chụp DOM thay vì video"
+  },
+  "panel_b878484501": {
+    "message": "Trình duyệt gốc được xây dựng cho tác nhân AI"
+  },
+  "panel_8c6bc09953": {
+    "message": "Blog"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "Tất cả bài viết"
+  },
+  "panel_599b4731f7": {
+    "message": "Nghiên cứu độc lập"
   },
   "panel_53e5555e9a": {
     "message": "Lưu trữ cục bộ dữ liệu chạy lại, đồng thời che các trường chứa bí mật và dữ liệu nhập nhạy cảm. Văn bản nhập thông thường và kết quả thao tác vẫn có sẵn để chạy lại. Ứng dụng khách MCP có thể lưu một mục bộ nhớ tác vụ cục bộ bằng cách cung cấp bản tóm tắt không chứa bí mật về việc hoàn thành, hoàn thành một phần hoặc thất bại; không có lệnh gọi riêng nào tới nhà cung cấp AI. Khi tắt tuỳ chọn này, việc ghi lại MCP trong tương lai sẽ dừng và mọi bản ghi đang mở sẽ được lưu. Lịch sử chạy lại MCP hiện có lưu tối đa 50 phiên gần đây nhất, và không phiên nào được giữ lâu hơn thời gian lưu giữ đã định cấu hình. Lịch sử Lái tự động không bị ảnh hưởng."
@@ -4441,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "Đã tạm dừng"
   },
+  "panel_3c86be3eae": {
+    "message": "Tạm thời không khả dụng"
+  },
   "panel_ca18449697": {
     "message": "Không khả dụng"
   },
@@ -5766,5 +5775,44 @@
   },
   "panel_892fbc4ebe": {
     "message": "Hiện câu trả lời"
+  },
+  "enterprise_mode": {
+    "message": "Chế độ doanh nghiệp"
+  },
+  "enterprise_mode_description": {
+    "message": "Tắt tính năng gửi số liệu sử dụng, ghi phiên MCP để phát lại và ghi trang."
+  },
+  "enterprise_managed": {
+    "message": "Do tổ chức của bạn quản lý"
+  },
+  "enterprise_controlled": {
+    "message": "Do chế độ doanh nghiệp kiểm soát"
+  },
+  "panel_4445361473": {
+    "message": "Những trang web FSB đã hoàn thành tác vụ"
+  },
+  "panel_b7f0fcd390": {
+    "message": "Khám phá các trang web nơi FSB đã hoàn thành tác vụ trong các bài đánh giá và phiên duyệt web được ghi lại."
+  },
+  "panel_ae5bd31ce2": {
+    "message": "Trang web theo danh mục"
+  },
+  "panel_bfa0623ae6": {
+    "message": "Tác vụ đánh giá đã hoàn thành"
+  },
+  "panel_97ba775a38": {
+    "message": "Phiên duyệt web đã ghi"
+  },
+  "panel_2e49fab45f": {
+    "message": "Đọc một chuỗi email hiện có."
+  },
+  "panel_512ab3c6b9": {
+    "message": "Giáo dục"
+  },
+  "panel_55898449eb": {
+    "message": "Sức khỏe"
+  },
+  "panel_76f5ad6722": {
+    "message": "Nhà ở"
   }
 }

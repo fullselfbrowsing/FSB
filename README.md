@@ -31,12 +31,17 @@
 
 <!-- readme-languages:start -->
 <p align="center">
+  The extension, website, and README are available in 14 languages.<br>
   <strong>English</strong> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.vi.md">Tiếng Việt</a> |
   <a href="README.ru.md">Русский</a> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
   <a href="README.ja.md">日本語</a> |
   <a href="README.ko.md">한국어</a> |
   <a href="README.zh-CN.md">简体中文</a> |
@@ -279,7 +284,7 @@ The page labels its link **Watch on YouTube**. Reading its `href` returns the sa
 | “Find the operations available for this app.” | Named app capabilities, their parameters, and a readiness check for the current site. |
 | “Show me the steps from that browser run.” | The session’s action history and available replay data. |
 
-The browser also exposes site guides and saved memory as MCP resources. A client that supports resources can read `fsb://site-guides` or `fsb://memory` before choosing its next tool. [Browser tools, resources, and prompts](mcp/docs/browser-tools.md)
+MCP clients can read saved memory at `fsb://memory`. The reserved `fsb://site-guides` resource currently returns a null guide. [Browser tools, resources, and prompts](mcp/docs/browser-tools.md)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -339,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-The popup and side panel talk to the same worker. Direct MCP calls use your client’s model. For a whole task, `run_task` asks the extension’s configured provider to plan and execute it. For now Chrome runs MCP-only, as Safari does: the popup, the side panel and the built-in autopilot behind `run_task` are off until the rewritten autopilot ships, and the toolbar icon opens the control panel ([decision 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). The control panel keeps session history, memory, and site guides available between runs. [Extension guide](extension/README.md)
+The popup and side panel talk to the same worker. Direct MCP calls use your client’s model. For a whole task, `run_task` asks the extension’s configured provider to plan and execute it. For now Chrome runs MCP-only, as Safari does: the popup, the side panel and the built-in autopilot behind `run_task` are off until the rewritten autopilot ships, and the toolbar icon opens the control panel ([decision 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). The control panel keeps session history, memory, and the tested sites graph available between runs. [Extension guide](extension/README.md)
 
 </details>
 <details>
@@ -412,7 +417,7 @@ FSB completed **277 of 300 tasks (92.3%)** in the AI-reviewed run. The other sco
 
 ## Guides
 
-- **Work in a browser.** Discover [app capabilities](mcp/docs/browser-tools.md#capabilities-2), [site guides](mcp/docs/browser-tools.md#resources-and-prompts), the [vault](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards), and [session replay](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **Work in a browser.** Discover [app capabilities](mcp/docs/browser-tools.md#capabilities-2), [MCP resources](mcp/docs/browser-tools.md#resources-and-prompts), the [vault](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards), and [session replay](mcp/docs/browser-tools.md#observability-and-replay-7).
 - **See it.** [Full-size screenshots](docs/assets/screenshots/) · [Demo trailer](https://www.youtube.com/watch?v=osNHSquClo0) · [Live usage stats](https://full-selfbrowsing.com/stats)
 - **Build with FSB.** [Agent Skill](skills/fsb/USAGE.md) · [Documentation index](docs/README.md) · [Contributing](CONTRIBUTING.md) · [Release notes](CHANGELOG.md) · [MIT license](LICENSE)
 

@@ -1288,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "Einrichtung neu starten"
   },
-  "panel_c205924de0": {
-    "message": "Dokumentation"
-  },
-  "panel_ed16cec106": {
-    "message": "Repository ansehen"
-  },
   "panel_4c4a152a2b": {
     "message": "Support und FAQ"
   },
   "panel_7302582a6f": {
     "message": "Support öffnen"
   },
-  "panel_d4a48a753a": {
-    "message": "MCP-Einrichtung"
-  },
-  "panel_2df575344e": {
-    "message": "MCP-Anleitung ansehen"
+  "panel_83831f9af8": {
+    "message": "Datenschutzerklärung lesen"
   },
   "panel_506ff39462": {
     "message": "Datenschutzrichtlinie"
   },
-  "panel_377733b622": {
-    "message": "Datenschutzrichtlinie ansehen"
-  },
   "panel_666067dd37": {
     "message": "Probleme"
-  },
-  "panel_cf82dd02e8": {
-    "message": "Probleme ansehen"
   },
   "panel_bc47da663d": {
     "message": "Quellcode"
   },
-  "panel_6209d4d395": {
-    "message": "GitHub ansehen"
-  },
   "panel_bd4702c187": {
     "message": "Versionshinweise"
   },
-  "panel_1705ccc5a5": {
-    "message": "Versionen ansehen"
-  },
   "panel_c011d6097b": {
     "message": "Lizenz"
-  },
-  "panel_b392d33f2e": {
-    "message": "Lizenz ansehen"
   },
   "panel_a4b17bc7db": {
     "message": "Du hast ungespeicherte Änderungen"
@@ -1417,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "Die Einführung erneut starten, um Anbieter oder MCP-Einrichtung zu ändern"
   },
-  "panel_db4cec18bf": {
-    "message": "Vollständige Dokumentation und Einrichtungsanleitungen für FSB"
-  },
   "panel_63dfe63d28": {
     "message": "FAQs durchsehen und häufige Verbindungsprobleme beheben"
-  },
-  "panel_d2286811e6": {
-    "message": "MCP-Clients wie Claude Code und Cursor verbinden und dann mit dem Befehl doctor prüfen"
   },
   "panel_71b36c0b35": {
     "message": "Lies, wie FSB Daten und Speicher behandelt"
@@ -1443,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "Schließe dich anderen FSB-Nutzerinnen und Nutzern an und folge den Aktualisierungen"
+  },
+  "panel_9859597853": {
+    "message": "Projekt"
+  },
+  "panel_979d6300fd": {
+    "message": "Forschung"
+  },
+  "panel_300e7d63cd": {
+    "message": "Entdecke die anderen Projekte, an denen wir arbeiten"
+  },
+  "panel_b4a7365740": {
+    "message": "Statistiken"
+  },
+  "panel_a2672a6987": {
+    "message": "Live-Zahlen zu Verbreitung, Nutzung und Repository"
+  },
+  "panel_9a2d108247": {
+    "message": "Leitet KI-Anfragen an verschiedene Anbieter weiter und führt Tools aus"
+  },
+  "panel_c635cf9f35": {
+    "message": "Typisierte Aktionen mit Einwilligungsprüfung, die Web-Apps für Agenten veröffentlichen"
+  },
+  "panel_f6e47d47e7": {
+    "message": "Spiegelt einen Live-Tab aus DOM-Snapshots statt per Video"
+  },
+  "panel_b878484501": {
+    "message": "Ein nativer Browser für KI-Agenten"
+  },
+  "panel_8c6bc09953": {
+    "message": "Blog"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "Alle Beiträge"
+  },
+  "panel_599b4731f7": {
+    "message": "Unabhängige Forschung"
   },
   "panel_53e5555e9a": {
     "message": "Speichert Wiedergabedaten lokal und schwärzt Felder mit Geheimnissen und sensible Eingaben. Gewöhnlicher getippter Text und Aktionsergebnisse bleiben für die Wiedergabe verfügbar. MCP-Clients können ein lokales Aufgabengedächtnis speichern, indem sie eine geheimnisfreie Abschluss-, Teil- oder Fehlerzusammenfassung liefern; es erfolgt kein separater Aufruf beim AI-Anbieter. Ausschalten beendet künftige MCP-Aufzeichnungen und speichert jede offene Aufzeichnung. Der vorhandene MCP-Wiedergabeverlauf behält bis zu die 50 neuesten Sitzungen, und keine Sitzung länger als die eingestellte Aufbewahrung. Der Automatikverlauf bleibt unberührt."
@@ -4441,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "Pausiert"
   },
+  "panel_3c86be3eae": {
+    "message": "Vorübergehend nicht verfügbar"
+  },
   "panel_ca18449697": {
     "message": "Nicht verfügbar"
   },
@@ -5766,5 +5775,44 @@
   },
   "panel_892fbc4ebe": {
     "message": "Antwort anzeigen"
+  },
+  "enterprise_mode": {
+    "message": "Unternehmensmodus"
+  },
+  "enterprise_mode_description": {
+    "message": "Nutzungstelemetrie, Aufzeichnung von MCP-Sitzungen zur Wiedergabe und Seitenaufzeichnung ausschalten."
+  },
+  "enterprise_managed": {
+    "message": "Von Ihrer Organisation verwaltet"
+  },
+  "enterprise_controlled": {
+    "message": "Vom Unternehmensmodus gesteuert"
+  },
+  "panel_4445361473": {
+    "message": "Wo FSB bereits Aufgaben erledigt hat"
+  },
+  "panel_b7f0fcd390": {
+    "message": "Entdecke Websites, auf denen FSB in Benchmarks und aufgezeichneten Browsersitzungen Aufgaben erledigt hat."
+  },
+  "panel_ae5bd31ce2": {
+    "message": "Websites nach Kategorie"
+  },
+  "panel_bfa0623ae6": {
+    "message": "Abgeschlossene Benchmark-Aufgaben"
+  },
+  "panel_97ba775a38": {
+    "message": "Aufgezeichnete Sitzung"
+  },
+  "panel_2e49fab45f": {
+    "message": "Einen bestehenden E-Mail-Verlauf lesen."
+  },
+  "panel_512ab3c6b9": {
+    "message": "Bildung"
+  },
+  "panel_55898449eb": {
+    "message": "Gesundheit"
+  },
+  "panel_76f5ad6722": {
+    "message": "Wohnen"
   }
 }

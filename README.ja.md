@@ -31,12 +31,17 @@
 
 <!-- readme-languages:start -->
 <p align="center">
+  拡張機能、ウェブサイト、README は 14 言語に対応しています。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.vi.md">Tiếng Việt</a> |
   <a href="README.ru.md">Русский</a> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
   <strong>日本語</strong> |
   <a href="README.ko.md">한국어</a> |
   <a href="README.zh-CN.md">简体中文</a> |
@@ -279,7 +284,7 @@ its title and YouTube link.
 | 「このアプリで使える操作を探して」 | 名前付きのアプリのケイパビリティ、そのパラメーター、現在のサイトでの準備状況チェック。 |
 | 「さっきのブラウザ実行の手順を見せて」 | セッションの操作履歴と、利用可能なリプレイデータ。 |
 
-ブラウザは、サイトガイドと保存済みのメモリも MCP リソースとして公開します。リソースに対応したクライアントは、次のツールを選ぶ前に `fsb://site-guides` や `fsb://memory` を読み取れます。[ブラウザのツール、リソース、プロンプト](mcp/docs/browser-tools.md)
+MCP クライアントは `fsb://memory` から保存済みメモリを読み取れます。予約済みのリソース `fsb://site-guides` は現在、ガイドとして null を返します。[ブラウザのツール、リソース、プロンプト](mcp/docs/browser-tools.md)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -339,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-ポップアップとサイドパネルは同じワーカーとやり取りします。MCP の直接呼び出しには、クライアントのモデルが使われます。タスク全体を任せる場合、`run_task` は拡張機能で設定したプロバイダーにタスクの計画と実行を依頼します。現在、Chrome は Safari と同じく MCP 専用で動作します。書き直したオートパイロットが公開されるまで、ポップアップ、サイドパネル、`run_task` の背後にある組み込みオートパイロットは無効になっており、ツールバーのアイコンはコントロールパネルを開きます（[決定 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。コントロールパネルでは、セッション履歴、メモリ、サイトガイドを実行の合間にも利用できます。[拡張機能ガイド](extension/README.md)
+ポップアップとサイドパネルは同じワーカーとやり取りします。MCP の直接呼び出しには、クライアントのモデルが使われます。タスク全体を任せる場合、`run_task` は拡張機能で設定したプロバイダーにタスクの計画と実行を依頼します。現在、Chrome は Safari と同じく MCP 専用で動作します。書き直したオートパイロットが公開されるまで、ポップアップ、サイドパネル、`run_task` の背後にある組み込みオートパイロットは無効になっており、ツールバーのアイコンはコントロールパネルを開きます（[決定 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。コントロールパネルでは、セッション履歴、メモリ、検証済みサイトのグラフを実行の合間にも利用できます。[拡張機能ガイド](extension/README.md)
 
 </details>
 <details>
@@ -412,7 +417,7 @@ FSB は AI によるレビュー付きの実行で **300 件中 277 件のタス
 
 ## ガイド
 
-- **ブラウザで作業する。** [アプリのケイパビリティ](mcp/docs/browser-tools.md#capabilities-2)、[サイトガイド](mcp/docs/browser-tools.md#resources-and-prompts)、[保管庫](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards)、[セッションリプレイ](mcp/docs/browser-tools.md#observability-and-replay-7)について説明します。
+- **ブラウザで作業する。** [アプリのケイパビリティ](mcp/docs/browser-tools.md#capabilities-2)、[MCP リソース](mcp/docs/browser-tools.md#resources-and-prompts)、[保管庫](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards)、[セッションリプレイ](mcp/docs/browser-tools.md#observability-and-replay-7)について説明します。
 - **実際に見る。** [フルサイズのスクリーンショット](docs/assets/screenshots/) · [デモトレーラー](https://www.youtube.com/watch?v=osNHSquClo0) · [リアルタイムの利用統計](https://full-selfbrowsing.com/ja/stats)
 - **FSB で開発する。** [Agent Skill](skills/fsb/USAGE.md) · [ドキュメント索引](docs/README.md) · [コントリビューション](CONTRIBUTING.md) · [リリースノート](CHANGELOG.md) · [MIT ライセンス](LICENSE)
 

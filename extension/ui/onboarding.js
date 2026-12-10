@@ -672,7 +672,7 @@
         <span class="version-tag" translate="no">v${escapeHtml(VERSION)}</span>
         <div class="ob-done-links">
           <a href="https://github.com/fullselfbrowsing/FSB" target="_blank" rel="noopener"><i class="fa-brands fa-github"></i> GitHub</a>
-          <a href="https://discord.gg/fullselfbrowsing" target="_blank" rel="noopener"><i class="fa-brands fa-discord"></i> Discord</a>
+          <a href="https://discord.gg/xRbj6JQpY" target="_blank" rel="noopener"><i class="fa-brands fa-discord"></i> Discord</a>
           <a href="https://full-selfbrowsing.com" target="_blank" rel="noopener"><i class="fa-solid fa-book"></i> ${escapeHtml(ob('entry_docs', 'Docs'))}</a>
         </div>
       </div>

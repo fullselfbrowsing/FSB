@@ -37,7 +37,59 @@
     return globalThis.fsbInstallIdentity || null;
   }
 
+  function initEnterpriseSwitch() {
+    const policy = globalThis.FsbEnterpriseMode;
+    const toggle = document.getElementById('fsbEnterpriseMode');
+    if (!policy || !toggle) return;
+
+    function showStatus(id, locked, managed) {
+      const note = document.getElementById(id + 'Status');
+      note.hidden = !locked;
+      if (locked) {
+        if (managed) fsbUiLocale.fill(note, 'enterprise_managed', 'Managed by your organization');
+        else fsbUiLocale.fill(note, 'enterprise_controlled', 'Controlled by Enterprise mode');
+      } else {
+        note.textContent = '';
+      }
+    }
+
+    function render(state, previous) {
+      if (previous && previous.enabled === state.enabled && previous.managed === state.managed) return;
+      toggle.checked = state.enabled;
+      toggle.disabled = state.managed;
+      showStatus(toggle.id, state.managed, true);
+      for (const [key, value] of Object.entries(state.values)) {
+        const input = document.getElementById(key);
+        input.disabled = state.enabled;
+        input.checked = key === TOGGLE_ID ? !value : value;
+        showStatus(key, state.enabled, state.managed);
+        if (key === TOGGLE_ID) {
+          if (state.enabled) input.setAttribute('aria-labelledby', 'telemetryToggleLabel');
+          else input.removeAttribute('aria-labelledby');
+          applyAriaLabel(input.checked);
+        }
+      }
+    }
+
+    policy.subscribe(render);
+    toggle.addEventListener('change', async () => {
+      if (!policy.current || policy.current.managed) return;
+      toggle.disabled = true;
+      try {
+        await chrome.storage.local.set({ fsbEnterpriseMode: toggle.checked });
+      } catch (error) {
+        const note = document.getElementById('fsbEnterpriseModeStatus');
+        render(policy.current);
+        note.hidden = false;
+        fsbUiLocale.markExact(note, 'FSB could not save that. Nothing changed.');
+      } finally {
+        toggle.disabled = policy.current.managed;
+      }
+    });
+  }
+
   async function initPrivacyToggle() {
+    initEnterpriseSwitch();
     const el = document.getElementById(TOGGLE_ID);
     if (!el) return;
     const mod = getModule();
@@ -53,14 +105,15 @@
         const data = await chrome.storage.local.get(['fsbTelemetryOptOut']);
         optedOut = !!(data && data.fsbTelemetryOptOut === true);
       }
-      el.checked = !optedOut; // checked = telemetry ON
+      el.checked = !(globalThis.FsbEnterpriseMode?.current?.values.fsbTelemetryOptOut ?? optedOut);
       applyAriaLabel(el.checked);
     } catch (_e) {
       // Storage unavailable -- default UI to ON (matches D-02 default-on policy).
-      el.checked = true;
-      applyAriaLabel(true);
+      el.checked = !globalThis.FsbEnterpriseMode?.current?.enabled;
+      applyAriaLabel(el.checked);
     }
     el.addEventListener('change', async () => {
+      if (globalThis.FsbEnterpriseMode?.current?.enabled) return;
       const optedOut = !el.checked; // checked off -> opted out
       applyAriaLabel(el.checked);
       try {

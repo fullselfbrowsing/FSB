@@ -1288,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "설정 다시 시작"
   },
-  "panel_c205924de0": {
-    "message": "문서"
-  },
-  "panel_ed16cec106": {
-    "message": "저장소 보기"
-  },
   "panel_4c4a152a2b": {
     "message": "지원 및 FAQ"
   },
   "panel_7302582a6f": {
     "message": "지원 열기"
   },
-  "panel_d4a48a753a": {
-    "message": "MCP 설정"
-  },
-  "panel_2df575344e": {
-    "message": "MCP 가이드 보기"
+  "panel_83831f9af8": {
+    "message": "처리방침 읽기"
   },
   "panel_506ff39462": {
     "message": "개인정보 처리방침"
   },
-  "panel_377733b622": {
-    "message": "개인정보 처리방침 보기"
-  },
   "panel_666067dd37": {
     "message": "이슈"
-  },
-  "panel_cf82dd02e8": {
-    "message": "이슈 보기"
   },
   "panel_bc47da663d": {
     "message": "소스 코드"
   },
-  "panel_6209d4d395": {
-    "message": "GitHub 보기"
-  },
   "panel_bd4702c187": {
     "message": "릴리스 노트"
   },
-  "panel_1705ccc5a5": {
-    "message": "릴리스 보기"
-  },
   "panel_c011d6097b": {
     "message": "라이선스"
-  },
-  "panel_b392d33f2e": {
-    "message": "라이선스 보기"
   },
   "panel_a4b17bc7db": {
     "message": "저장하지 않은 변경 내용이 있습니다"
@@ -1417,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "온보딩을 다시 실행하여 공급자 또는 MCP 설정을 바꿉니다"
   },
-  "panel_db4cec18bf": {
-    "message": "FSB의 전체 문서와 설정 안내"
-  },
   "panel_63dfe63d28": {
     "message": "FAQ를 살펴보고 흔한 연결 문제를 해결합니다"
-  },
-  "panel_d2286811e6": {
-    "message": "Claude Code와 Cursor 같은 MCP 클라이언트를 연결한 뒤 doctor 명령으로 확인합니다"
   },
   "panel_71b36c0b35": {
     "message": "FSB가 데이터와 저장을 어떻게 다루는지 읽습니다"
@@ -1443,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "다른 FSB 사용자와 함께 업데이트를 따라갑니다"
+  },
+  "panel_9859597853": {
+    "message": "프로젝트"
+  },
+  "panel_979d6300fd": {
+    "message": "연구"
+  },
+  "panel_300e7d63cd": {
+    "message": "저희가 만들고 있는 다른 프로젝트를 살펴보세요"
+  },
+  "panel_b4a7365740": {
+    "message": "통계"
+  },
+  "panel_a2672a6987": {
+    "message": "도입, 사용량, 저장소 실시간 수치"
+  },
+  "panel_9a2d108247": {
+    "message": "여러 제공업체로 AI 요청을 라우팅하고 도구를 실행합니다"
+  },
+  "panel_c635cf9f35": {
+    "message": "웹 앱이 에이전트용으로 게시하는, 타입이 지정되고 동의를 확인하는 작업"
+  },
+  "panel_f6e47d47e7": {
+    "message": "동영상 대신 DOM 스냅샷으로 실시간 탭을 미러링합니다"
+  },
+  "panel_b878484501": {
+    "message": "AI 에이전트를 위한 네이티브 브라우저"
+  },
+  "panel_8c6bc09953": {
+    "message": "블로그"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "모든 글"
+  },
+  "panel_599b4731f7": {
+    "message": "독립 연구"
   },
   "panel_53e5555e9a": {
     "message": "비밀이 있는 항목과 민감한 입력을 가린 뒤 재생 데이터를 로컬에 저장합니다. 일반적인 입력 텍스트와 동작 결과는 재생에 남습니다. MCP 클라이언트는 비밀이 없는 완료, 부분, 실패 요약을 제공해 로컬 작업 메모리를 저장할 수 있습니다. 별도의 AI 공급자 호출은 하지 않습니다. 끄면 이후 MCP 기록이 멈추고, 열려 있는 기록은 저장됩니다. 기존 MCP 재생 기록은 최근 50개 세션까지 보관하며, 설정한 보관 기간보다 오래 남는 세션은 없습니다. 오토파일럿 기록은 영향을 받지 않습니다."
@@ -4441,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "일시 중지됨"
   },
+  "panel_3c86be3eae": {
+    "message": "일시적으로 이용할 수 없음"
+  },
   "panel_ca18449697": {
     "message": "사용할 수 없음"
   },
@@ -5766,5 +5775,44 @@
   },
   "panel_892fbc4ebe": {
     "message": "답변 표시"
+  },
+  "enterprise_mode": {
+    "message": "기업 모드"
+  },
+  "enterprise_mode_description": {
+    "message": "사용 통계 전송, 재생용 MCP 세션 기록 및 페이지 녹화를 끕니다."
+  },
+  "enterprise_managed": {
+    "message": "조직에서 관리함"
+  },
+  "enterprise_controlled": {
+    "message": "기업 모드에서 제어함"
+  },
+  "panel_4445361473": {
+    "message": "FSB가 작업을 완료한 사이트"
+  },
+  "panel_b7f0fcd390": {
+    "message": "벤치마크와 녹화된 브라우징 세션에서 FSB가 작업을 완료한 사이트를 살펴보세요."
+  },
+  "panel_ae5bd31ce2": {
+    "message": "카테고리별 사이트"
+  },
+  "panel_bfa0623ae6": {
+    "message": "완료한 벤치마크 작업"
+  },
+  "panel_97ba775a38": {
+    "message": "녹화된 세션"
+  },
+  "panel_2e49fab45f": {
+    "message": "기존 이메일 대화 읽기."
+  },
+  "panel_512ab3c6b9": {
+    "message": "교육"
+  },
+  "panel_55898449eb": {
+    "message": "건강"
+  },
+  "panel_76f5ad6722": {
+    "message": "주거"
   }
 }

@@ -330,7 +330,7 @@ for (const locale of LOCALES) {
   const file = readmePath(locale);
   const copy = readmeCopy(locale);
   const doc = read(file);
-  let next = fill(file, doc, 'readme-languages', languageRow(locale));
+  let next = fill(file, doc, 'readme-languages', languageRow(locale, copy));
   next = fill(file, next, 'install-picker', pickerMarkup(locale, copy));
   next = fill(file, next, 'browser-access', browserAccessTable(locale), '\n\n');
   next = fill(file, next, 'research-callout', researchCallout(locale), '\n\n');

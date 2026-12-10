@@ -239,6 +239,7 @@ Font Awesome 6.6 Free; showcase glyphs go through the self-hosted subset (`node 
 - **Casing:** sentence case everywhere. Uppercase only for eyebrows, footer column titles and the `recommended` flag.
 - **Feedback:** a toast confirms an action with no visible trace. Errors appear inline, next to their control.
 - **Numbers:** never type a version, a tool count or a benchmark figure into a page by hand.
+- The tested sites graph on the showcase and in Memory names sites where FSB completed a reviewed benchmark task or a documented session workflow. Each site includes an example. [Tested sites](design-system/decisions/0039-tested-sites.md)
 - **Other apps' names:** on web-page surfaces the vault is the "FSB vault". KeePassXC and KeePass appear in plain text only, as the file format ("a KeePass database") or as apps that open or make the file, never as a brand of FSB's vault and never as a logo, icon or colour. Buttons name the file type (`.kdbx`) ([decision 0019](design-system/decisions/0019-name-keepass-as-a-format.md)).
 - **Extension copy** goes through `extension/_locales` (checked by `scripts/verify-extension-copy.mjs`).
 - **Showcase copy** carries Angular i18n markers (checked by `lint:i18n`). Terms that stay English are listed in `showcase/angular/src/locale/DO-NOT-TRANSLATE.md`.

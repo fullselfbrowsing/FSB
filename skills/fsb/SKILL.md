@@ -105,7 +105,6 @@ Send booleans as JSON booleans.
 | Text or a plain input's live value | `get_text` returns rendered text, falling back to the field value. Use `get_attribute` for HTML attributes |
 | Lists, tables, counts, many attributes, or the site's API with the user's login | `execute_js` |
 | What a page or section looks like | `capture_screenshot`. For a section pass `mode: "element"` and its CSS `selector`. A tab that does not render in the background must be in front. |
-| Known selectors and pitfalls for a site | `get_site_guide` with `domain`, e.g. `docs.google.com/spreadsheets` |
 
 ### Act
 

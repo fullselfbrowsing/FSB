@@ -31,12 +31,17 @@
 
 <!-- readme-languages:start -->
 <p align="center">
+  Ekstensi, situs web, dan README ini tersedia dalam 14 bahasa.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <strong>Bahasa Indonesia</strong> |
+  <a href="README.vi.md">Tiếng Việt</a> |
   <a href="README.ru.md">Русский</a> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
   <a href="README.ja.md">日本語</a> |
   <a href="README.ko.md">한국어</a> |
   <a href="README.zh-CN.md">简体中文</a> |
@@ -279,7 +284,7 @@ Halaman memberi tautannya label **Watch on YouTube**. Membaca atribut `href` tau
 | “Cari operasi yang tersedia untuk aplikasi ini.” | Kemampuan aplikasi yang bernama, parameternya, dan pemeriksaan kesiapan untuk situs saat ini. |
 | “Tunjukkan langkah-langkah dari eksekusi browser tadi.” | Riwayat tindakan sesi dan data putar ulang yang tersedia. |
 
-Browser juga menyediakan panduan situs dan memori tersimpan sebagai sumber daya MCP. Klien yang mendukung sumber daya dapat membaca `fsb://site-guides` atau `fsb://memory` sebelum memilih alat berikutnya. [Alat, sumber daya, dan prompt browser](mcp/docs/browser-tools.md)
+Klien MCP dapat membaca memori tersimpan di `fsb://memory`. Sumber daya cadangan `fsb://site-guides` saat ini mengembalikan nilai null untuk panduan. [Alat, sumber daya, dan prompt browser](mcp/docs/browser-tools.md)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -339,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-Pop-up dan panel samping berkomunikasi dengan worker yang sama. Panggilan MCP langsung memakai model klien Anda. Untuk satu tugas utuh, `run_task` meminta penyedia yang dikonfigurasi di ekstensi untuk merencanakan dan menjalankannya. Untuk saat ini Chrome hanya berjalan lewat MCP, seperti Safari: pop-up, panel samping, dan pilot otomatis bawaan di balik `run_task` dinonaktifkan sampai pilot otomatis versi baru dirilis, dan ikon toolbar membuka panel kontrol ([keputusan 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Panel kontrol membuat riwayat sesi, memori, dan panduan situs tetap tersedia di antara eksekusi. [Panduan ekstensi](extension/README.md)
+Pop-up dan panel samping berkomunikasi dengan worker yang sama. Panggilan MCP langsung memakai model klien Anda. Untuk satu tugas utuh, `run_task` meminta penyedia yang dikonfigurasi di ekstensi untuk merencanakan dan menjalankannya. Untuk saat ini Chrome hanya berjalan lewat MCP, seperti Safari: pop-up, panel samping, dan pilot otomatis bawaan di balik `run_task` dinonaktifkan sampai pilot otomatis versi baru dirilis, dan ikon toolbar membuka panel kontrol ([keputusan 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). Panel kontrol membuat riwayat sesi, memori, dan grafik situs yang diuji tetap tersedia di antara eksekusi. [Panduan ekstensi](extension/README.md)
 
 </details>
 <details>
@@ -412,7 +417,7 @@ FSB menyelesaikan **277 dari 300 tugas (92,3%)** dalam uji yang ditinjau AI. Sko
 
 ## Panduan
 
-- **Bekerja di browser.** Pelajari [kemampuan aplikasi](mcp/docs/browser-tools.md#capabilities-2), [panduan situs](mcp/docs/browser-tools.md#resources-and-prompts), [brankas](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards), dan [putar ulang sesi](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **Bekerja di browser.** Pelajari [kemampuan aplikasi](mcp/docs/browser-tools.md#capabilities-2), [sumber daya MCP](mcp/docs/browser-tools.md#resources-and-prompts), [brankas](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards), dan [putar ulang sesi](mcp/docs/browser-tools.md#observability-and-replay-7).
 - **Lihat sendiri.** [Tangkapan layar ukuran penuh](docs/assets/screenshots/) · [Cuplikan demo](https://www.youtube.com/watch?v=osNHSquClo0) · [Statistik penggunaan langsung](https://full-selfbrowsing.com/id/stats)
 - **Bangun dengan FSB.** [Agent Skill](skills/fsb/USAGE.md) · [Indeks dokumentasi](docs/README.md) · [Berkontribusi](CONTRIBUTING.md) · [Catatan rilis](CHANGELOG.md) · [Lisensi MIT](LICENSE)
 

@@ -1,0 +1,908 @@
+[
+  {
+    "name": "E-Commerce & Shopping",
+    "color": "#4285f4",
+    "colorDark": "#5b9bf5",
+    "sites": [
+      {
+        "host": "amazon.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find a pair of wireless headphones on Amazon with active noise canceling for $100 or less and add them to the cart."
+      },
+      {
+        "host": "apple.com",
+        "passed": 4,
+        "attempted": 4,
+        "example": "Find technical specs for the latest Macbook Air on Apple."
+      },
+      {
+        "host": "backcountry.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the GORE-TEX men's hiking shoe with the highest percentage discount, priced between $100.00 and $199.99, with a rating of 4 stars or higher."
+      },
+      {
+        "host": "bestbuy.com",
+        "passed": 9,
+        "attempted": 11,
+        "example": "View the speakers that are bluetooth and wireless and filter the results to only show models that are on sale and cost less than $50."
+      },
+      {
+        "host": "bhphotovideo.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "If there are any used Apple Mac Studio that has M4 Max 16-core processor, add the one with the largest absolute discount to my cart; otherwise, add the cheapest one."
+      },
+      {
+        "host": "birkenstock.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Add the most top-selling Birkenstock's men clogs in brown, size 10-10.5 to my cart."
+      },
+      {
+        "host": "carmax.com",
+        "passed": 3,
+        "attempted": 3,
+        "example": "Find a 2022 Tesla Model 3 on CarMax."
+      },
+      {
+        "host": "cars.com",
+        "passed": 7,
+        "attempted": 7,
+        "example": "Find the highest-rated dealer for Cadillac with a rating above 4 stars within 20 miles of zip 60606."
+      },
+      {
+        "host": "carvana.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the cheapest used Honda Civic that meets all the following criteria: under $25,000, fewer than 30,000 miles, includes Apple CarPlay, adaptive cruise control, and blind-spot sensors."
+      },
+      {
+        "host": "craigslist.org",
+        "passed": 4,
+        "attempted": 4,
+        "example": "Browse apartments with at least 2 bedrooms and 2 bathrooms and a max price of $4000 per month."
+      },
+      {
+        "host": "dillards.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "My name is Mike. I would like to send Christene (christenson@gmail.com) a Dillard’s $100 eGift Card for her birthday. The delivery date should be set for next Monday. Please include the message: “Happy Birthday, wishing you many more years to come.”"
+      },
+      {
+        "host": "ikea.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Add the cheapest black sofa with at least three seats, a leather finish, and at least four stars to my cart."
+      },
+      {
+        "host": "jcpenney.com",
+        "passed": 4,
+        "attempted": 4,
+        "example": "Show me a list of blue baby boys' pajamas under $40, with 5 star review sorted by lowest price."
+      },
+      {
+        "host": "kbb.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Browse used Audi cars made before 2015 and sort by lowest price on KBB."
+      },
+      {
+        "host": "microcenter.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Show me the most helpful reviews of the PlayStation 5 Digital Edition on Micro Center."
+      },
+      {
+        "host": "nvidia.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Find the HGX H100 driver for Ubuntu 22.04 on AMD64 CPU."
+      },
+      {
+        "host": "parkers.co.uk",
+        "passed": 2,
+        "attempted": 2,
+        "example": "What is the ownership cost of the first car in the list 'best cars'?"
+      },
+      {
+        "host": "porsche.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the cheapest certified pre-owned Porsche 911 with a model year of 2019 or newer, within a 200-mile radius of ZIP code 97007."
+      },
+      {
+        "host": "raisingcanes.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Add a Box Combo to my bag with Diet Coke as the drink, and a Kids Combo with milk as the drink. Select the store closest to ZIP 10001 for pickup tomorrow at 12:00 PM."
+      },
+      {
+        "host": "samsung.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Look for the most useful reviews of the highest-rated anti-reflective TVs with screen sizes from 55in to 64in."
+      },
+      {
+        "host": "target.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Search for a job in Miami, Florida, in Human Resources on target."
+      },
+      {
+        "host": "traderjoes.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the store location and hours of the closest Trader Joe's to zip code 90028 and set it as my home store."
+      },
+      {
+        "host": "uniqlo.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Show me the list of Men's Blazers, Black, Size M on Uniqlo."
+      },
+      {
+        "host": "us-appliance.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find me the most viewed refrigerator that is 33-36 inches wide, with stainless steel finish, and has a customer review rating of 4 stars or higher"
+      },
+      {
+        "host": "versus.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Compare the first and second most popular smartphones manufactured by Xiaomi and show the comparison chart."
+      },
+      {
+        "host": "zara.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Can you show me products under the category path 'zara home' -> 'rug', with an additional filter for the color beige?"
+      }
+    ]
+  },
+  {
+    "name": "Travel & Booking",
+    "color": "#34a853",
+    "colorDark": "#4ec973",
+    "sites": [
+      {
+        "host": "airbnb.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Find an Airbnb in Cleveland for three nights. The check-in date is the day after tomorrow. We have 2 adults, 2 kids, and 1 pet. The budget is $100 to $300 per night. Essential amenities include free parking, a washer, and a gym."
+      },
+      {
+        "host": "amtrak.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Tell me information about what identification I need to bring on my trip on Amtrak."
+      },
+      {
+        "host": "carnival.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "What are the onboard activities of the cheapest cruise, departing from Los Angeles that lasts at least 8 days?"
+      },
+      {
+        "host": "flightaware.com",
+        "passed": 3,
+        "attempted": 3,
+        "example": "Compare available plans for the AeroAPI on Flightaware."
+      },
+      {
+        "host": "marriott.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Browse Marriott Bonvoy credit cards on Marriott."
+      },
+      {
+        "host": "new.mta.info",
+        "passed": 3,
+        "attempted": 3,
+        "example": "Get the report from the final environmental impact statement for the Jamaica Bus Depot expansion on new.mta.info."
+      },
+      {
+        "host": "qatarairways.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the weight of baggage allowance for economy class on Qatar Airways."
+      },
+      {
+        "host": "recreation.gov",
+        "passed": 7,
+        "attempted": 8,
+        "example": "Find the next available date for Albion Basin."
+      },
+      {
+        "host": "spothero.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find parking near the San Francisco Museum of Modern Art for next Sunday from 1:00 PM to 5:00 PM. I'm driving a Ford F-150 and need a garage that allows in-and-out privileges. If there are multiple options, show me the details of the one with the lowest price."
+      },
+      {
+        "host": "tourradar.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the cheapest travel deal or discount to Thailand that lasts more than 10 days, departs in next month, and show the total price."
+      },
+      {
+        "host": "united.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Show me the options for a roundtrip leaving from Las Vegas on flexible dates on the interactive map on united."
+      },
+      {
+        "host": "us.megabus.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find out what to do when I lose an item on a bus on us.megabus."
+      },
+      {
+        "host": "us.trip.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Select a high speed train ticket with a departure time before 23:00  from Shanghai to Beijing."
+      },
+      {
+        "host": "wanderlog.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "What is the second stop among the best stops along the road trip from Yellowstone National Park to Las Vegas?"
+      }
+    ]
+  },
+  {
+    "name": "Finance & Trading",
+    "color": "#ea4335",
+    "colorDark": "#f07068",
+    "sites": [
+      {
+        "host": "americanexpress.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Show me the comparison of the first two personal credit cards that do not charge foreign transaction fees."
+      },
+      {
+        "host": "chase.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Using a calculator to determine how much I can have in my 401(k) account at retirement, if I work from age 22 to 65, with an annual rate of return of 3%, annual employee contributions of $8,000, and annual employer contributions of $8,000."
+      },
+      {
+        "host": "coinmarketcap.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Open the XRP yearly chart."
+      },
+      {
+        "host": "finance.yahoo.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Find the closing stock price for Tesla on March 17, 2023."
+      },
+      {
+        "host": "nyse.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the NYSE Rule 605 Market Center Files data for July 2024."
+      },
+      {
+        "host": "smartasset.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Estimate the federal income tax I would owe on $158,500 of taxable income in ZIP code 97007, filing as single."
+      }
+    ]
+  },
+  {
+    "name": "Career & Job Search",
+    "color": "#fbbc04",
+    "colorDark": "#f5d058",
+    "sites": [
+      {
+        "host": "amazon.jobs",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Check the most recent full-time medical health and safety jobs, requiring 1-3 years of industry experience available in the US."
+      },
+      {
+        "host": "careers.walmart.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find support services jobs in Bentonville, in the state of Arkansas."
+      },
+      {
+        "host": "jobs.chronicle.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Browse tenured/tenure-track faculty positions in Computer Sciences & Technology in California."
+      },
+      {
+        "host": "ohiomeansjobs.ohio.gov",
+        "passed": 3,
+        "attempted": 3,
+        "example": "Find a permanent job in Logistics within 20 miles of New York, zip 11005, in the middle-income range for a high school diploma holder."
+      },
+      {
+        "host": "ziprecruiter.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Search for in-person, full-time jobs within 10 miles of ZIP code 14810 that allow Quick Apply."
+      }
+    ]
+  },
+  {
+    "name": "Education",
+    "color": "#8b5cf6",
+    "colorDark": "#a78bfa",
+    "sites": [
+      {
+        "host": "arxiv.org",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Search for papers related to reinforcement learning under the topics of computer science and mathematics on arxiv, with recent submission dates between September 2024 and January 2025."
+      },
+      {
+        "host": "berkeley.edu",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Please find graduate-level computer science courses scheduled on Tuesdays starting time from 2:00 to 6:00 PM in the Fall 2023 semester."
+      },
+      {
+        "host": "coolmath4kids.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Complete a multiplication quiz on https://www.coolmath4kids.com/, covering multiplication facts for 11-12. The quiz should consist of 10 questions, with unlimited time allowed for each. The goal is to achieve a perfect score of 10 out of 10."
+      },
+      {
+        "host": "coursera.org",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Explore courses related to Psychology."
+      },
+      {
+        "host": "dblp.org",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the most cited publication at the 2022 CVPR main conference."
+      },
+      {
+        "host": "iclr.cc",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Open the page for the first Best Paper Award video recording of talks from ICLR 2016."
+      },
+      {
+        "host": "instructure.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find and open the earliest press release."
+      },
+      {
+        "host": "kaggle.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Identify the ongoing competition that offers the highest prize and find the code that received the most votes in that competition."
+      },
+      {
+        "host": "osu.edu",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Browse the class schedule of graduate-level computer science courses."
+      },
+      {
+        "host": "phet.colorado.edu",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Show me the result of a proton emission decay for a Beryllium nucleus with 4 protons and 2 neutrons in the simulation."
+      },
+      {
+        "host": "stanford.edu",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Browse the class schedule of graduate-level chemistry courses on Monday afternoons in the winter of 2023."
+      },
+      {
+        "host": "ted.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the most viewed TED talk on the topic of robots that lasts between 12 and 18 minutes."
+      },
+      {
+        "host": "umich.edu",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the way to give a gift to UM-Dearborn."
+      }
+    ]
+  },
+  {
+    "name": "Health",
+    "color": "#06b6d4",
+    "colorDark": "#38d0e8",
+    "sites": [
+      {
+        "host": "americashealthrankings.org",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Show the figure comparing Occupational Fatalities Trends between Ohio and New York."
+      },
+      {
+        "host": "babycenter.com",
+        "passed": 3,
+        "attempted": 3,
+        "example": "Show me community posts about pregnancy fever from the past 30 days."
+      },
+      {
+        "host": "doctor.webmd.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the best Audiologist within 50 miles of New York, NY, with a rating of 4 and above."
+      },
+      {
+        "host": "drugs.com",
+        "passed": 8,
+        "attempted": 8,
+        "example": "Browse the natural products database."
+      },
+      {
+        "host": "healthgrades.com",
+        "passed": 6,
+        "attempted": 6,
+        "example": "Browse dermatologists within 10 miles of zip code 10019 and filter by only those who accept Blue Medicare Advantage."
+      },
+      {
+        "host": "healthline.com",
+        "passed": 3,
+        "attempted": 6,
+        "example": "Compare two pescatarian diets for eating healthier."
+      },
+      {
+        "host": "mayoclinic.org",
+        "passed": 5,
+        "attempted": 5,
+        "example": "Find Florida internship programs in the Mayo Clinic College of Medicine and Science."
+      },
+      {
+        "host": "medicare.gov",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Within 25 Miles of 96817, find a nursing home that accepts medicare."
+      },
+      {
+        "host": "webmd.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Help me identify a pink round pill with 150 written on it."
+      }
+    ]
+  },
+  {
+    "name": "Housing",
+    "color": "#ec4899",
+    "colorDark": "#f472b6",
+    "sites": [
+      {
+        "host": "apartments.com",
+        "passed": 8,
+        "attempted": 8,
+        "example": "Search for rentals in Corning, CA with a maximum price of $1500."
+      },
+      {
+        "host": "compass.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Find the cheapest 2 bed and 3+ bath apartment listing for rent in New York."
+      },
+      {
+        "host": "landwatch.com",
+        "passed": 4,
+        "attempted": 4,
+        "example": "Get owner-financing homesite land for sale in New Mexico, Luna County,  listed in the last 30 days, and contact the cheapest per acre land seller."
+      },
+      {
+        "host": "remax.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the most experienced real estate agent in St Augustine, FL, and open his or her profile page."
+      },
+      {
+        "host": "student.com",
+        "passed": 2,
+        "attempted": 3,
+        "example": "Show me the private rooms in New York that has a private bathroom, wifi, and gas included in the bills."
+      }
+    ]
+  },
+  {
+    "name": "Media",
+    "color": "#f97316",
+    "colorDark": "#fb923c",
+    "sites": [
+      {
+        "host": "9gag.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the top posts from last year on 9GAG."
+      },
+      {
+        "host": "bandcamp.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the best-selling vinyl record by an artist from New York City in the classical music genre."
+      },
+      {
+        "host": "boardgamegeek.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the most popular board game on the 'The Hotness' list that has a rating above 7.5 and is suitable for 2 players."
+      },
+      {
+        "host": "discogs.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Open the page with an overview of the submission of releases on Discogs."
+      },
+      {
+        "host": "disney.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the most popular Lilo & Stitch toys that is less than $20."
+      },
+      {
+        "host": "eventbrite.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Help me find a list of school activity events in New York for this month."
+      },
+      {
+        "host": "fandom.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find photos related to Trinity in The Matrix Wiki community."
+      },
+      {
+        "host": "ign.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Find a walkthrough for the game \"The Legend of Zelda: Breath of the Wild\" on ign."
+      },
+      {
+        "host": "imdb.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Show crazy credits for the movie \" Prometheus\" on IMDb."
+      },
+      {
+        "host": "imgur.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Create a meme with a frog as the background and leave the only text with \"Enjoy your life\"."
+      },
+      {
+        "host": "leagueoflegends.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Browse the final skin in the list for the champion Ahri."
+      },
+      {
+        "host": "rottentomatoes.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "View the list of the Most Popular TV on rotten tomatoes."
+      },
+      {
+        "host": "soundcloud.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Browse a user homepage that reposted the top song from the Top 50 Rock chart."
+      },
+      {
+        "host": "store.steampowered.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Browse the latest negative reviews from players with over 100 hours of playtime for the game that won the 2023 VR Game of the Year Award."
+      },
+      {
+        "host": "stubhub.com",
+        "passed": 2,
+        "attempted": 3,
+        "example": "Show theatre events for Las Vegas and select one."
+      },
+      {
+        "host": "ticketmaster.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find a help page about “how presale works” on ticketmaster."
+      },
+      {
+        "host": "tumblr.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the posts liked by the user Taylor Swift on Tumblr."
+      },
+      {
+        "host": "youtube.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find and open an animal learning course on YouTube Kids for my 6-year-old without login in. As a parent born in 1992, I would prefer not to enable search."
+      }
+    ]
+  },
+  {
+    "name": "Sports",
+    "color": "#14b8a6",
+    "colorDark": "#3dd6c4",
+    "sites": [
+      {
+        "host": "espn.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Can you play the recap from the most recent NBA game?"
+      },
+      {
+        "host": "foxsports.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Check the current standings for MLS on Fox Sports."
+      },
+      {
+        "host": "nba.com",
+        "passed": 3,
+        "attempted": 4,
+        "example": "Find a medium Devin Booker jersey and add it to the shopping cart."
+      },
+      {
+        "host": "nfl.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the current NFL standings for the AFC East division on NFL.com and go to the page on which team is in first place."
+      },
+      {
+        "host": "redbull.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Browse the upcoming SuperBike events taking place in Italy."
+      }
+    ]
+  },
+  {
+    "name": "Reference",
+    "color": "#a855f7",
+    "colorDark": "#c084fc",
+    "sites": [
+      {
+        "host": "accuweather.com",
+        "passed": 6,
+        "attempted": 6,
+        "example": "Show me the wind flow map for Belo Horizonte."
+      },
+      {
+        "host": "akc.org",
+        "passed": 4,
+        "attempted": 5,
+        "example": "Find obedience trials in the state of New York in the next month."
+      },
+      {
+        "host": "allrecipes.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Open the reviews of a recipe with beef sirloin."
+      },
+      {
+        "host": "ca.gov",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find full-time legal occupation jobs in San Diego County with a minimum salary of $4,000+ per month."
+      },
+      {
+        "host": "cbp.gov",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Show me the page with average wait times for U.S. citizens arriving at Raleigh-Durham International Airport on 2025-03-12."
+      },
+      {
+        "host": "cookpad.com",
+        "passed": 3,
+        "attempted": 3,
+        "example": "Find a recipe that includes eggplant and mushrooms."
+      },
+      {
+        "host": "dmv.virginia.gov",
+        "passed": 3,
+        "attempted": 3,
+        "example": "Show Teen Driver Safety program information."
+      },
+      {
+        "host": "google.com",
+        "passed": 9,
+        "attempted": 9,
+        "example": "Search for smart TVs with a screen size of 55 to 65 inches and filter the results to show only those that have an LED display."
+      },
+      {
+        "host": "gov.uk",
+        "passed": 2,
+        "attempted": 3,
+        "example": "Check if a visa is required to work in the UK for longer than 6 months in Healthcare as an American citizen."
+      },
+      {
+        "host": "irs.gov",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Open the form 8843 for tax year 2022."
+      },
+      {
+        "host": "justice.gov",
+        "passed": 3,
+        "attempted": 3,
+        "example": "Browse the list of Civil Division forms."
+      },
+      {
+        "host": "merriam-webster.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the most frequent word that rhymes with \"thought\" and has three syllables."
+      },
+      {
+        "host": "ohio.gov",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the procedure to get the license for Athletic Trainer."
+      },
+      {
+        "host": "phys.org",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the comments for the most popular news in the past month under the Quantum Physics topic."
+      },
+      {
+        "host": "sec.gov",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Compare the U.S. ETP Odd Lot Rate (%) between Quartile 1 and Quartile 4, viewing quartiles by price, and display the chart with a logarithmic scale on the vertical axis."
+      },
+      {
+        "host": "theweathernetwork.com",
+        "passed": 3,
+        "attempted": 4,
+        "example": "Find the weather for Vancouver, British Columbia for the next seven days."
+      },
+      {
+        "host": "uscis.gov",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Can you show me the page with the filing fee for a self-petitioned I-140 application?"
+      },
+      {
+        "host": "weather.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find out the cold and flu forecast and today's air quality in Champaign, IL."
+      }
+    ]
+  },
+  {
+    "name": "Coding Platforms",
+    "color": "#0891b2",
+    "colorDark": "#22b8cf",
+    "sites": [
+      {
+        "host": "azure.microsoft.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Estimate the total cost (with basic support) of using 5 million input tokens and 5 million output tokens each for GPT-4o and GPT-4o Mini, both deployed in the US/EU Data Zones under Standard (On-Demand) in the East US region."
+      },
+      {
+        "host": "github.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Identify the open issue with the most comments in the first trending open-source repository this week."
+      },
+      {
+        "host": "sourceforge.net",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Show me the most popular open-source software on SourceForge that runs on Linux and macOS, belongs to the category of “Agentic AI”, is licensed under MIT, and has a production/stable development status."
+      },
+      {
+        "host": "ycombinator.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find all startup companies from the 2022 and 2023 Y Combinator batches that are based in France and currently have job openings."
+      }
+    ]
+  },
+  {
+    "name": "Utilities",
+    "color": "#d946ef",
+    "colorDark": "#e879f9",
+    "sites": [
+      {
+        "host": "4shared.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the latest Doraemon video in MP4 format that is over 20 minutes long and has a medium file size."
+      },
+      {
+        "host": "adoptapet.com",
+        "passed": 9,
+        "attempted": 9,
+        "example": "Find a shelter or rescue group near zip code 90011."
+      },
+      {
+        "host": "bbb.org",
+        "passed": 6,
+        "attempted": 6,
+        "example": "Find roofing contractors within 5 miles of zip code 10002."
+      },
+      {
+        "host": "fedex.com",
+        "passed": 4,
+        "attempted": 4,
+        "example": "Calculate a FedEx Ground shipping rate for a 3-pound package from zip code 10019 to zip code 90028."
+      },
+      {
+        "host": "mega.io",
+        "passed": 1,
+        "attempted": 1,
+        "example": "View the pricing plan for 'Business'. Specifically, we have 100 users. We need a 1PB storage quota and a 50 TB transfer quota."
+      },
+      {
+        "host": "petfinder.com",
+        "passed": 4,
+        "attempted": 4,
+        "example": "Find cats available for adoption within 25 miles of zip code 94587, Young or adult-age cats, sorted by Oldest Addition."
+      },
+      {
+        "host": "publicstorage.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Locate a self-storage unit near zip code 60538 that can fit the contens of two small bedrooms and is climate-controlled."
+      },
+      {
+        "host": "superlawyers.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Show me a Dallas-based divorce lawyer who was once included in Top 50 Women Texas Super Lawyers list."
+      },
+      {
+        "host": "thumbtack.com",
+        "passed": 5,
+        "attempted": 5,
+        "example": "Estimate the cost of a photographer in 07055 for a 4-hour project."
+      },
+      {
+        "host": "ups.com",
+        "passed": 4,
+        "attempted": 5,
+        "example": "Find a UPS drop-off point near Miami Florida."
+      },
+      {
+        "host": "usps.com",
+        "passed": 2,
+        "attempted": 2,
+        "example": "Find the nearest location to zip code 54620 that offers size 4 P.O. Boxes."
+      },
+      {
+        "host": "verizon.com",
+        "passed": 1,
+        "attempted": 1,
+        "example": "Find the total monthly price for four prepaid unlimited lines without autopay discounts."
+      }
+    ]
+  },
+  {
+    "name": "Email Platforms",
+    "color": "#0d9488",
+    "colorDark": "#2dd4bf",
+    "sites": [
+      {
+        "host": "mail.google.com",
+        "exampleKey": "readThread",
+        "example": "Read an existing email conversation."
+      }
+    ]
+  }
+]

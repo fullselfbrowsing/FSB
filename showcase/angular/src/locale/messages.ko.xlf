@@ -674,6 +674,114 @@
           <context context-type="linenumber">84</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="about.coverage.title" datatype="html">
+        <source>Where FSB has worked</source>
+        <target state="translated">FSB가 작업을 완료한 사이트</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">45,46</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.subtitle" datatype="html">
+        <source>Explore sites where FSB completed tasks in benchmarks and recorded browsing sessions.</source>
+        <target state="translated">벤치마크와 녹화된 브라우징 세션에서 FSB가 작업을 완료한 사이트를 살펴보세요.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">46,48</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.categories" datatype="html">
+        <source>Sites by category</source>
+        <target state="translated">카테고리별 사이트</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">100,101</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.completed" datatype="html">
+        <source>Benchmark tasks completed</source>
+        <target state="translated">완료한 벤치마크 작업</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">51</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.session" datatype="html">
+        <source>Recorded session</source>
+        <target state="translated">녹화된 세션</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">52</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readThread" datatype="html">
+        <source>Read an existing email conversation.</source>
+        <target state="translated">기존 이메일 대화 읽기.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">53</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.education" datatype="html">
+        <source>Education</source>
+        <target state="translated">교육</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">42</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.health" datatype="html">
+        <source>Health</source>
+        <target state="translated">건강</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">43</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.housing" datatype="html">
+        <source>Housing</source>
+        <target state="translated">주거</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">44</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.sitesTitle" datatype="html">
+        <source>Tested sites</source>
+        <target state="translated">테스트한 사이트</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">71,73</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">346</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.results" datatype="html">
+        <source>Benchmark results</source>
+        <target state="translated">벤치마크 결과</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">76,78</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.meta.title" datatype="html">
+        <source>About FSB | Browser demo, tested sites and actions</source>
+        <target state="translated">FSB 소개 – 브라우저 데모, 테스트한 사이트 및 작업</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">132</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.meta.description" datatype="html">
+        <source>Watch FSB work in Chrome, explore sites where it has completed tasks, and see which browser actions an AI agent can use through MCP.</source>
+        <target state="translated">Chrome에서 FSB의 작동 모습을 보고 작업을 완료한 사이트와 AI 에이전트가 MCP를 통해 사용할 수 있는 브라우저 동작을 확인하세요.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">133</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="about.depth.aria" datatype="html">
         <source>About FSB. Scroll, swipe or use the arrow keys to move between sections.</source>
         <target state="translated">FSB 소개. 스크롤하거나 스와이프하거나 화살표 키를 사용해 섹션 사이를 이동하십시오.</target>
@@ -704,62 +812,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
           <context context-type="linenumber">30,32</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.title" datatype="html">
-        <source>Memory</source>
-        <target state="translated">메모리</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">45,46</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.subtitle" datatype="html">
-        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ships with built-in memory for the web&apos;s most-used sites. It already knows their selectors, workflows, and gotchas. Start with the categories, then switch to <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Expanded<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> to branch out to every site <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> already understands.</source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>는 웹에서 가장 많이 쓰이는 사이트에 대한 내장 메모리를 갖추고 있습니다. 이미 그 선택자, 워크플로, 함정을 알고 있습니다. 카테고리부터 시작한 뒤 <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Expanded<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/>으로 전환하여 <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/>가 이미 이해하고 있는 모든 사이트로 넓혀 보십시오.</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">46,47</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.card.title" datatype="html">
-        <source>Consolidated Memory</source>
-        <target state="translated">통합 메모리</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">71,72</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.card.badge" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-cube&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Built-in</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-cube&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 내장</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">72,73</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.card.meta" datatype="html">
-        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>130 sites<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>19 categories<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>1,440 selectors mapped<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>130개 사이트<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>19개 카테고리<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>1,440개 선택자 매핑<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">75,76</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.sitemaps.title" datatype="html">
-        <source>Site Maps</source>
-        <target state="translated">사이트 맵</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">80,81</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.sitemaps.sub" datatype="html">
-        <source>Community</source>
-        <target state="translated">커뮤니티</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">81,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.memory.search.placeholder" datatype="html">
@@ -800,14 +852,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
           <context context-type="linenumber">99,100</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.categories.label" datatype="html">
-        <source>Knowledge by category</source>
-        <target state="translated">카테고리별 지식</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">103,104</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.actions.title" datatype="html">
@@ -1434,14 +1478,6 @@
           <context context-type="linenumber">33</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.category.social" datatype="html">
-        <source>Social Media</source>
-        <target state="translated">소셜 미디어</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">34</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.category.finance" datatype="html">
         <source>Finance &amp; Trading</source>
         <target state="translated">금융 및 거래</target>
@@ -1482,68 +1518,12 @@
           <context context-type="linenumber">39</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.category.gaming" datatype="html">
-        <source>Gaming Platforms</source>
-        <target state="translated">게임 플랫폼</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">40</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.productivityTools" datatype="html">
-        <source>Productivity Tools</source>
-        <target state="translated">생산성 도구</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">41</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.design" datatype="html">
-        <source>Design &amp; Whiteboard</source>
-        <target state="translated">디자인 및 화이트보드</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">42</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.games" datatype="html">
-        <source>Games</source>
-        <target state="translated">게임</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">43</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.category.media" datatype="html">
         <source>Media</source>
         <target state="translated">미디어</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">44</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.music" datatype="html">
-        <source>Music</source>
-        <target state="translated">음악</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">45</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.news" datatype="html">
-        <source>News</source>
-        <target state="translated">뉴스</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">46</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.productivity" datatype="html">
-        <source>Productivity</source>
-        <target state="translated">생산성</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">47</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.memory.category.reference" datatype="html">
@@ -1562,284 +1542,12 @@
           <context context-type="linenumber">49</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.category.maps" datatype="html">
-        <source>Maps &amp; Navigation</source>
-        <target state="translated">지도 및 내비게이션</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">50</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.category.utilities" datatype="html">
         <source>Utilities</source>
         <target state="translated">유틸리티</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">51</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.genericCareerAts" datatype="html">
-        <source>Generic Career / ATS</source>
-        <target state="translated">일반 채용 / ATS</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">55</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.demoEcommerceStore" datatype="html">
-        <source>Demo E-Commerce Store</source>
-        <target state="translated">데모 전자상거래 스토어</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">56</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.megaMenuNavigation" datatype="html">
-        <source>Mega-Menu Navigation</source>
-        <target state="translated">메가 메뉴 탐색</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">57</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.nike3dViewer" datatype="html">
-        <source>Nike 3D Viewer</source>
-        <target state="translated">Nike 3D 뷰어</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">58</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.canvasBrowserGame" datatype="html">
-        <source>Canvas Browser Game (HTML5/WebGL)</source>
-        <target state="translated">캔버스 브라우저 게임 (HTML5/WebGL)</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">59</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.podcastAudioPlayer" datatype="html">
-        <source>Podcast Audio Player</source>
-        <target state="translated">팟캐스트 오디오 플레이어</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">60</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.html5VideoPlayer" datatype="html">
-        <source>HTML5 Video Player</source>
-        <target state="translated">HTML5 동영상 플레이어</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">61</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.onlineVoiceRecorder" datatype="html">
-        <source>Online Voice Recorder</source>
-        <target state="translated">온라인 음성 녹음기</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">62</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.onlineVirtualPiano" datatype="html">
-        <source>Online Virtual Piano</source>
-        <target state="translated">온라인 가상 피아노</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">63</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.newsFeedInfiniteScroll" datatype="html">
-        <source>News Feed (Infinite Scroll)</source>
-        <target state="translated">뉴스 피드 (무한 스크롤)</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">64</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.crmHrCrossReference" datatype="html">
-        <source>CRM HR Cross-Reference</source>
-        <target state="translated">CRM 인사 교차 조회</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">65</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.onlinePdfEditor" datatype="html">
-        <source>Online PDF Editor</source>
-        <target state="translated">온라인 PDF 편집기</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">66</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.pdfViewerVirtualized" datatype="html">
-        <source>PDF Viewer (Virtualized)</source>
-        <target state="translated">PDF 뷰어 (가상 스크롤)</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">67</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.saasPricingTable" datatype="html">
-        <source>SaaS Pricing Table</source>
-        <target state="translated">SaaS 가격표</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">68</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.liveSportsScores" datatype="html">
-        <source>Live Sports Scores</source>
-        <target state="translated">실시간 스포츠 점수</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">69</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.adblockerModalBypass" datatype="html">
-        <source>Adblocker Modal Bypass</source>
-        <target state="translated">광고 차단 안내창 우회</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">70</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.antiScrapeTextExtraction" datatype="html">
-        <source>Anti-Scrape Text Extraction</source>
-        <target state="translated">스크래핑 방지 텍스트 추출</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">71</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.buriedLoginLink" datatype="html">
-        <source>Buried Login Link</source>
-        <target state="translated">숨겨진 로그인 링크</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">72</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.camouflagedCloseButton" datatype="html">
-        <source>Camouflaged Close Button</source>
-        <target state="translated">위장된 닫기 버튼</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">73</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.horizontalCarousel" datatype="html">
-        <source>Horizontal Carousel</source>
-        <target state="translated">가로 캐러셀</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">74</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.colorPicker" datatype="html">
-        <source>Color Picker</source>
-        <target state="translated">색상 선택기</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">75</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.cookieOptOutHiddenReject" datatype="html">
-        <source>Cookie Opt-Out Hidden Reject</source>
-        <target state="translated">쿠키 거부 버튼 숨김</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">76</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.fileUploadDropzone" datatype="html">
-        <source>File Upload Dropzone</source>
-        <target state="translated">파일 업로드 드롭존</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">77</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.freewareDownloadAdAvoidance" datatype="html">
-        <source>Freeware Download Ad Avoidance</source>
-        <target state="translated">무료 소프트웨어 다운로드 광고 회피</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">78</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.newsletterUncheckBeforeSubmit" datatype="html">
-        <source>Newsletter Uncheck Before Submit</source>
-        <target state="translated">제출 전 뉴스레터 체크 해제</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">79</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.premiumHighlightingAvoidance" datatype="html">
-        <source>Premium Highlighting Avoidance</source>
-        <target state="translated">프리미엄 강조 회피</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">80</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.sessionExpiryReAuthentication" datatype="html">
-        <source>Session Expiry Re-Authentication</source>
-        <target state="translated">세션 만료 재인증</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">81</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.shuffledCancelButton" datatype="html">
-        <source>Shuffled Cancel Button</source>
-        <target state="translated">위치가 바뀌는 취소 버튼</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">82</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.skipAdCountdown" datatype="html">
-        <source>Skip Ad Countdown</source>
-        <target state="translated">광고 건너뛰기 카운트다운</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">83</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.sliderCaptcha" datatype="html">
-        <source>Slider CAPTCHA</source>
-        <target state="translated">슬라이더 CAPTCHA</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">84</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.supportChatbot" datatype="html">
-        <source>Support Chatbot</source>
-        <target state="translated">고객지원 챗봇</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">85</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.twoFactorAuthentication" datatype="html">
-        <source>Two-Factor Authentication</source>
-        <target state="translated">2단계 인증</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">86</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.unknown" datatype="html">
-        <source>Unknown</source>
-        <target state="translated">알 수 없음</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.memory.graph.siteCountOne" datatype="html">
@@ -1858,62 +1566,6 @@
           <context context-type="linenumber">97</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.graph.selectorCountOne" datatype="html">
-        <source><x id="count" equiv-text="count"/> selector</source>
-        <target state="translated"><x id="count" equiv-text="count"/>개 선택자</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">99</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.selectorCount" datatype="html">
-        <source><x id="count" equiv-text="count"/> selectors</source>
-        <target state="translated"><x id="count" equiv-text="count"/>개 선택자</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">100</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.workflowCountOne" datatype="html">
-        <source><x id="count" equiv-text="count"/> workflow</source>
-        <target state="translated"><x id="count" equiv-text="count"/>개 워크플로</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">102</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.workflowCount" datatype="html">
-        <source><x id="count" equiv-text="count"/> workflows</source>
-        <target state="translated"><x id="count" equiv-text="count"/>개 워크플로</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">103</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.warningCountOne" datatype="html">
-        <source><x id="count" equiv-text="count"/> warning</source>
-        <target state="translated"><x id="count" equiv-text="count"/>개 경고</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">105</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.warningCount" datatype="html">
-        <source><x id="count" equiv-text="count"/> warnings</source>
-        <target state="translated"><x id="count" equiv-text="count"/>개 경고</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">106</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.taskDiscovered" datatype="html">
-        <source>task-discovered</source>
-        <target state="translated">작업 중 발견</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">107</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.stats.sites" datatype="html">
         <source>Sites</source>
         <target state="translated">사이트</target>
@@ -1930,30 +1582,6 @@
           <context context-type="linenumber">167</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.stats.selectors" datatype="html">
-        <source>Selectors</source>
-        <target state="translated">선택자</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">168</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.stats.workflows" datatype="html">
-        <source>Workflows</source>
-        <target state="translated">워크플로</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">169</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.stats.warnings" datatype="html">
-        <source>Warnings</source>
-        <target state="translated">경고</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">170</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.schema.trailer.name" datatype="html">
         <source>FSB Demo: AI Browser Automation in Chrome</source>
         <target state="translated">FSB 데모: Chrome에서 AI 브라우저 자동화</target>
@@ -1968,22 +1596,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">186</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.meta.title" datatype="html">
-        <source>About FSB | Browser demo, site memory and actions</source>
-        <target state="translated">FSB 소개 | 브라우저 데모, 사이트 메모리와 작업</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">194</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.meta.description" datatype="html">
-        <source>Watch FSB work in Chrome, explore the sites it knows, and see which browser actions an AI agent can use through MCP.</source>
-        <target state="translated">Chrome에서 FSB가 작동하는 모습을 보고, 어떤 사이트를 기억하는지, AI 에이전트가 MCP를 통해 어떤 브라우저 작업을 할 수 있는지 확인하세요.</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">195</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.aria" datatype="html">
@@ -2012,14 +1624,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">412</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.depth.rail.memory" datatype="html">
-        <source>Memory</source>
-        <target state="translated">메모리</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">413</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.siteGraph" datatype="html">
@@ -2466,6 +2070,14 @@
           <context context-type="linenumber">72,74</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="blog.claude.reviews.dailyList" datatype="html">
+        <source>MCP Market ranked FSB first on its <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.mcpMarket&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>November 2, 2026 daily list of newly discovered servers<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated">MCP Market은 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.mcpMarket&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>2026년 11월 2일에 발표한 새로 발견된 서버 일일 목록<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>에서 FSB를 1위로 꼽았습니다.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">74,75</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="blog.claude.try.research" datatype="html">
         <source>Research. Summarize the open issues in my project and group them by topic.</source>
         <target state="translated">조사. 내 프로젝트의 미해결 이슈를 요약하고 주제별로 묶어 줘.</target>
@@ -2688,6 +2300,22 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
           <context context-type="linenumber">87,88</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.build.xroga" datatype="html">
+        <source>Xroga credits FSB’s reactive triggers for the idea behind its <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.xroga&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>tool for waiting until a value on the page changes<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated">Xroga는 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.xroga&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>페이지의 값이 바뀔 때까지 기다리는 도구<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>의 아이디어를 FSB의 반응형 트리거에서 얻었다고 설명합니다.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">88,89</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.build.phantomStream" datatype="html">
+        <source>Two projects use PhantomStream, FSB’s library for mirroring a page. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.shareGate&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Share-Gate<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> sends an initial snapshot and then only the changes. <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.jetBrowser&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>jet-browser<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> uses the Playwright adapter to build its page preview.</source>
+        <target state="translated">두 프로젝트가 FSB의 페이지 미러링 라이브러리인 PhantomStream을 사용합니다. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.shareGate&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Share-Gate<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>는 처음에 스냅샷을 보내고 그다음부터는 변경 사항만 보냅니다. <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.jetBrowser&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>jet-browser<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>는 Playwright 어댑터로 페이지 미리보기를 만듭니다.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">89,90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.mit.cite.p1" datatype="html">
@@ -3838,6 +3466,14 @@
           <context context-type="linenumber">49,50</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="blog.webwright.compare.tabOwnership" datatype="html">
+        <source>The <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.ownershipRelease&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>May 2026 FSB release notes<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> describe <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TAB_NOT_OWNED<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, the error an agent gets when it tries to use another agent’s tab. In October, while running eight Claude Code agents in parallel, josephsanj cited that rule in a <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.playwrightRequest&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Playwright MCP request for a separate browser context per client<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated"><x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.ownershipRelease&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>2026년 5월 FSB 릴리스 노트<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>에서는 에이전트가 다른 에이전트의 탭을 사용하려 할 때 반환되는 <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TAB_NOT_OWNED<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> 오류를 설명합니다. 10월에 Claude Code 에이전트 여덟 개를 병렬로 실행하던 josephsanj는 이 규칙을 예로 들며 <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.playwrightRequest&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Playwright MCP에 클라이언트마다 별도의 브라우저 컨텍스트를 제공해 달라고 요청했습니다<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">50,51</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="blog.webwright.compare.figure" datatype="html">
         <source>What each browser setup keeps</source>
         <target state="translated">브라우저 구성별로 유지되는 상태</target>
@@ -4092,6 +3728,14 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
           <context context-type="linenumber">68,69</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.hermes" datatype="html">
+        <source>The surp-router project <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.hermes&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>documented its Hermes setup<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. It registered FSB as an MCP server and checked both local connections, HTTP and WebSocket.</source>
+        <target state="translated">surp-router 프로젝트는 <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.hermes&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Hermes 설정 과정을 기록했습니다<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. FSB를 MCP 서버로 등록하고 HTTP와 WebSocket을 통한 로컬 연결을 모두 확인했습니다.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">69,70</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.p1" datatype="html">
@@ -20678,9 +20322,9 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">11,15</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="sitemaps.cta.memory" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Back to memory </source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> 메모리로 돌아가기 </target>
+      <trans-unit id="sitemaps.cta.about" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> About FSB </source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> FSB 소개 </target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/sitemaps/sitemaps-page.component.html</context>
           <context context-type="linenumber">18,21</context>
@@ -20711,8 +20355,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="sitemaps.meta.description" datatype="html">
-        <source>FSB is developing community site maps to teach the browser agent how individual sites work. Explore built-in site memory and the project on GitHub.</source>
-        <target state="translated">FSB는 브라우저 에이전트에게 개별 사이트의 작동 방식을 알려 주는 커뮤니티 사이트 맵을 개발 중입니다. 내장 사이트 메모리와 GitHub 프로젝트를 살펴보세요.</target>
+        <source>FSB is developing community site maps to teach the browser agent how individual sites work.</source>
+        <target state="translated">FSB는 브라우저 에이전트에게 개별 사이트의 작동 방식을 알려 주는 커뮤니티 사이트 맵을 개발 중입니다.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/sitemaps/sitemaps-page.component.ts</context>
           <context context-type="linenumber">55</context>

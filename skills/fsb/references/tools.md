@@ -46,7 +46,7 @@ the tab. Any other call that reaches the page fails at once with Page dialog.
 | `get_dom_snapshot` | `maxElements`, `tab_id` | Get visible elements with selectors and position. Later snapshots may be deltas. The element limit is not forwarded. |
 | `execute_js` | `code`, `tab_id` | Run synchronous page code. Return a bounded result. CSP or Trusted Types can block evaluation. |
 | `capture_screenshot` | `mode`, `coordinate_space`, `x`, `y`, `width`, `height`, `selector`, `device_mode`, `viewport_width`, `viewport_height`, `device_scale_factor`, `orientation`, `wait_ms`, `include_fsb_overlays`, `tab_id` | Needs a tab that renders. Capture the viewport, page, an in-bounds region or an element. Element mode accepts CSS or a snapshot ref. |
-| `get_site_guide` | `domain` | Find site-specific selectors and workflows. Translate CLI examples such as "click e5" to a live CSS selector or unique text. |
+| `get_site_guide` | `domain` | Reserved lookup. Returns a null guide for every domain. |
 
 ## Elements and forms
 

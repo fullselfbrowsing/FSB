@@ -1329,6 +1329,31 @@ textarea.form-input {
   line-height: 1.4;
 }
 
+/* Keep the native Enterprise mode switch keyboard-accessible. */
+.adv-group .enterprise-toggle {
+  position: relative;
+  min-height: 44px;
+  min-width: 44px;
+  align-items: center;
+}
+.modern-toggle.enterprise-toggle input {
+  display: block;
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.enterprise-toggle input:focus-visible + .toggle-track {
+  outline: 2px solid var(--fsb-text-primary);
+  outline-offset: 3px;
+  box-shadow: var(--fsb-focus-ring);
+}
+.enterprise-status:not([hidden]) { display: block; }
+.adv-group .enterprise-status[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .enterprise-toggle, .enterprise-toggle .toggle-track, .enterprise-toggle .toggle-thumb { transition: none; }
+}
+
 /* Dark theme adjustments */
 [data-theme="dark"] .settings-card {
   background: var(--bg-primary);
@@ -1881,99 +1906,328 @@ textarea.form-input {
   border-bottom: none;
 }
 
-/* Help Grid: masonry via column-count so the taller Community card doesn't force
-   every card in its row to stretch to match it. Cards are shrunk (narrower column
-   + tighter padding/icon/type) so more columns fit and descriptions wrap at
-   different lengths per card -- that's what produces a visible staggered masonry
-   rather than a uniform-height grid. */
-.help-grid {
-  display: block;
-  column-count: 3;
-  column-gap: var(--space-xl);
+/* Help: four start-here cards, then project resources and blog posts.
+   Each card and each row is one link,
+   so the hover state sits on what is clickable and every target is at least
+   44px tall. Column counts follow the section's own width, not the window's,
+   and only ever halve: four cards become two, never three and an orphan. */
+#help {
+  container: help / inline-size;
+}
+
+.help-start {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-lg);
+  margin-bottom: var(--space-lg);
 }
 
 .help-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-md);
+  padding: var(--space-lg);
   background: var(--bg-primary);
   border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: 0.85rem;
-  text-align: center;
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
-  transition: all var(--transition-base);
-  break-inside: avoid;
-  margin-bottom: var(--space-xl);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
 }
 
 .help-card:hover {
-  box-shadow: var(--shadow-md);
   border-color: var(--border-hover);
+  box-shadow: var(--shadow-md);
+}
+
+.help-card:focus-visible,
+.help-row:focus-visible {
+  outline: none;
+  border-color: var(--primary-color);
+  box-shadow: var(--fsb-focus-ring);
 }
 
 .help-icon {
-  width: 2.15rem;
-  height: 2.15rem;
-  margin: 0 auto 0.7rem;
-  background: var(--bg-accent);
-  border-radius: var(--radius-xl);
+  width: var(--dashboard-help-icon-size);
+  height: var(--dashboard-help-icon-size);
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: var(--radius-lg);
+  background: var(--bg-accent);
+  color: var(--primary-color);
+  font-size: var(--dashboard-help-icon-glyph-size);
 }
 
-.help-icon i {
-  font-size: 1rem;
-  color: var(--primary-color);
+/* The description takes the spare height, so the links line up along the
+   bottom of a row of cards whose descriptions wrap differently. */
+.help-card-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--space-xs);
 }
 
 .help-card h3 {
-  font-size: 0.88rem;
+  font-size: var(--dashboard-heading-sm);
   font-weight: 600;
   color: var(--text-primary);
-  margin-bottom: 0.35rem;
 }
 
 .help-card p {
-  color: var(--text-secondary);
-  margin-bottom: 0.7rem;
+  flex: 1;
+  font-size: var(--dashboard-body-md);
   line-height: 1.5;
-  font-size: 0.78rem;
+  color: var(--text-secondary);
 }
 
-.help-card .help-links-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-lg);
-  flex-wrap: wrap;
-}
-
-.help-link {
+.help-card-cta {
   display: inline-flex;
   align-items: center;
   gap: var(--space-sm);
-  color: var(--primary-color);
+  margin-top: var(--space-sm);
+  font-size: var(--dashboard-body-md);
   font-weight: 600;
-  text-decoration: none;
+  color: var(--primary-color);
   transition: color var(--transition-fast);
 }
 
-.help-card .help-link {
-  font-size: 0.82rem;
+.help-card-cta i {
+  font-size: var(--dashboard-body-sm);
 }
 
-.help-link:hover {
+.help-card:hover .help-card-cta {
   color: var(--primary-hover);
 }
 
-/* Native grid-lanes fallback (masonry via grid where supported) */
-@supports (display: grid-lanes) {
-  .help-grid {
-    display: grid-lanes;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-xl);
+[dir="rtl"] .help-flip-rtl {
+  transform: scaleX(-1);
+}
+
+.help-groups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-lg);
+  align-items: start;
+}
+
+.help-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.help-blog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.help-blog .help-rows {
+  margin-top: var(--space-xs);
+}
+
+@container help (max-width: 60rem) {
+  .help-start {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .help-card {
-    margin-bottom: 0;
+}
+
+@container help (max-width: 36rem) {
+  .help-start,
+  .help-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.help-group {
+  padding: var(--space-lg);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+
+.help-group-title {
+  font-size: var(--dashboard-heading-sm);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.help-group-sub {
+  margin-top: var(--space-xs);
+  font-size: var(--dashboard-body-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+/* Rows reach a little past the group's padding, so the hover wash has the
+   same inset as the text inside it. */
+.help-rows {
+  list-style: none;
+  margin-top: var(--space-md);
+  margin-inline: calc(var(--space-sm) * -1);
+}
+
+.help-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-height: 44px;
+  padding: var(--space-sm);
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+a.help-row:hover {
+  background: var(--bg-secondary);
+}
+
+.help-row[aria-disabled="true"] {
+  color: var(--text-muted);
+  filter: grayscale(1);
+}
+
+.help-row[aria-disabled="true"] :is(.help-row-label, .help-row-icon) {
+  color: inherit;
+}
+
+.help-row-icon {
+  width: 1.25rem;
+  flex-shrink: 0;
+  text-align: center;
+  color: var(--primary-color);
+}
+
+/* Research rows show each project's own mark in a small tile. Lattice and
+   Concierge are their published SVGs (extension/assets/research/), drawn in
+   currentColor through a mask so they follow the theme; Prometheus is its
+   thin-P, heavy-M lettering in Poppins, as on its app icon. */
+.help-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: var(--bg-primary);
+  color: var(--primary-color);
+  font-size: var(--dashboard-body-md);
+}
+
+.help-logo-art {
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  background-color: currentColor;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+}
+
+.help-logo-art--lattice {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--text-primary);
+  -webkit-mask-image: url('../assets/research/lattice-mark.svg');
+  mask-image: url('../assets/research/lattice-mark.svg');
+}
+
+.help-logo-art--concierge {
+  width: 1.75rem;
+  -webkit-mask-image: url('../assets/research/concierge-mark.svg');
+  mask-image: url('../assets/research/concierge-mark.svg');
+}
+
+.help-phantom-mirror {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.help-phantom-replica {
+  color: var(--text-muted);
+}
+
+/* The packet travels from the source tab to the mirror on the showcase's one-second cycle. */
+@keyframes help-phantom-transfer {
+  0%, 8% { opacity: 0; transform: translate(-4px, 8px); }
+  18% { opacity: 1; }
+  38% { opacity: 1; transform: translate(4px, -8px); }
+  46%, 100% { opacity: 0; transform: translate(4px, -8px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .help-row:is(:hover, :focus-visible) .help-phantom-packet {
+    animation: help-phantom-transfer 1s ease-in-out infinite;
+  }
+}
+
+/* The letters are a logo: they keep their order on a right-to-left page. */
+.help-logo--prometheus {
+  direction: ltr;
+  color: var(--text-primary);
+  font-family: "Poppins", var(--font-system); /* design-literal-ok: the Prometheus mark is set in Poppins, self-hosted at the top of this file */
+  font-size: var(--dashboard-body-lg);
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.help-logo-thin {
+  font-weight: 100;
+}
+
+.help-logo-heavy {
+  font-weight: 900;
+}
+
+.help-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.help-row-label {
+  font-size: var(--dashboard-body-md);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.help-row-desc {
+  font-size: var(--dashboard-body-sm);
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.help-row-go {
+  flex-shrink: 0;
+  font-size: var(--dashboard-body-sm);
+  color: var(--text-muted);
+  transition: color var(--transition-fast);
+}
+
+.help-row:hover .help-row-go {
+  color: var(--primary-color);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-card,
+  .help-card-cta,
+  .help-row,
+  .help-row-go {
+    transition: none;
   }
 }
 
@@ -2369,10 +2623,6 @@ textarea.form-input {
     padding: var(--space-lg);
   }
   
-  
-  .help-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 768px) {
@@ -2453,7 +2703,8 @@ textarea.form-input {
   
   .form-card,
   .logs-card,
-  .help-card {
+  .help-card,
+  .help-group {
     box-shadow: none;
     border: 1px solid #000;
     break-inside: avoid;
@@ -4985,7 +5236,7 @@ textarea.form-input {
 }
 
 /* ==========================================
-   Memory Tab: Built-in Site Knowledge Graph
+   Memory Tab: Tested Sites
    ========================================== */
 
 /* The showcase About page graph (see memoryGraph in options.js): a highlight
@@ -5023,6 +5274,14 @@ textarea.form-input {
 .memory-graph-toolbar .detail-btn:focus-visible {
   outline: 2px solid var(--primary-color);
   outline-offset: -2px;
+}
+
+#memoryGraphEvidence:not([hidden]) {
+  display: block;
+  margin-block: var(--space-sm) var(--space-md);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  color: var(--fsb-text-secondary);
 }
 
 .memory-graph-wrap {

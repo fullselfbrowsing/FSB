@@ -4,7 +4,7 @@
     "lastmod": "2026-12-10"
   },
   "/about": {
-    "hash": "9f91c226b4a7e1bf041fc76ea7144366ab699c6af4bd50089bb7d26fbf5e95ca",
+    "hash": "d45a7fdd30f352cb172aceadec5d21a121405e235ee24b3bbf1165cb13737167",
     "lastmod": "2026-12-10"
   },
   "/support": {
@@ -36,7 +36,7 @@
     "lastmod": "2026-12-10"
   },
   "/sitemaps": {
-    "hash": "64885d4f44a55b0ad0075bc4e76c3dfd12b632b2c0901ed7d00a9dd3e7278504",
+    "hash": "5f59e56d7a361c28317a4194d5589aff8c59e2eac38805800a520df61e5fb07f",
     "lastmod": "2026-12-10"
   },
   "/blog": {
@@ -44,11 +44,11 @@
     "lastmod": "2026-12-10"
   },
   "/blog/fsb-is-mit": {
-    "hash": "a39c5de52ae16b0c65d934f48cee61ef7258039d4131a78d6f4df275a87b3233",
+    "hash": "2ac911285b3db97246ecbce5b4e0db1ec289eb86b995a7f7a5f9493404b5e5ca",
     "lastmod": "2026-12-10"
   },
   "/blog/claude-code-real-chrome": {
-    "hash": "f52cdbea5359f4e46185317e1192506c903d14a81d16f6ecf391e61ed2d4d49e",
+    "hash": "4bc2f1e89a08611a0028a98a7a55120e84bcd954faff8babd0a4a376286d7ae3",
     "lastmod": "2026-12-10"
   },
   "/blog/action-receipts": {
@@ -56,11 +56,11 @@
     "lastmod": "2026-12-10"
   },
   "/blog/webwright-real-sessions": {
-    "hash": "e39e5ae4ee289ccc441413caf6809c2a6d126b1580e8d34e2062bca10de7d118",
+    "hash": "129cbc7a643a23d0c752c021c91316b61db2dfd1a9cb8cb65924466bd63b7088",
     "lastmod": "2026-12-10"
   },
   "/blog/why-fsb-runs-in-chrome": {
-    "hash": "3e47b2a07a1dcad086b1153d7a61e92feaf2f7474cd4cd3b961f8e8ed0867c68",
+    "hash": "c7f9c00333d5ff2edc304459b490945d8c0097a083f8b695514e2f3f17cfec7b",
     "lastmod": "2026-12-10"
   },
   "/blog/grok-bot-benchmark": {

@@ -1288,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "重新开始设置"
   },
-  "panel_c205924de0": {
-    "message": "文档"
-  },
-  "panel_ed16cec106": {
-    "message": "查看仓库"
-  },
   "panel_4c4a152a2b": {
     "message": "支持与常见问题"
   },
   "panel_7302582a6f": {
     "message": "打开支持"
   },
-  "panel_d4a48a753a": {
-    "message": "MCP 设置"
-  },
-  "panel_2df575344e": {
-    "message": "查看 MCP 指南"
+  "panel_83831f9af8": {
+    "message": "阅读隐私政策"
   },
   "panel_506ff39462": {
     "message": "隐私政策"
   },
-  "panel_377733b622": {
-    "message": "查看隐私政策"
-  },
   "panel_666067dd37": {
     "message": "议题"
-  },
-  "panel_cf82dd02e8": {
-    "message": "查看议题"
   },
   "panel_bc47da663d": {
     "message": "源代码"
   },
-  "panel_6209d4d395": {
-    "message": "查看 GitHub"
-  },
   "panel_bd4702c187": {
     "message": "发行说明"
   },
-  "panel_1705ccc5a5": {
-    "message": "查看版本"
-  },
   "panel_c011d6097b": {
     "message": "许可证"
-  },
-  "panel_b392d33f2e": {
-    "message": "查看许可证"
   },
   "panel_a4b17bc7db": {
     "message": "你有未保存的更改"
@@ -1417,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "重新运行新手引导，以更改提供方或 MCP 设置"
   },
-  "panel_db4cec18bf": {
-    "message": "FSB 的完整文档和设置指南"
-  },
   "panel_63dfe63d28": {
     "message": "浏览常见问题并修复常见连接问题"
-  },
-  "panel_d2286811e6": {
-    "message": "连接 Claude Code 和 Cursor 等 MCP 客户端，然后用 doctor 命令验证"
   },
   "panel_71b36c0b35": {
     "message": "阅读 FSB 如何处理数据和存储"
@@ -1443,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "加入其他 FSB 用户并关注更新"
+  },
+  "panel_9859597853": {
+    "message": "项目"
+  },
+  "panel_979d6300fd": {
+    "message": "研究"
+  },
+  "panel_300e7d63cd": {
+    "message": "探索我们正在打造的其他项目"
+  },
+  "panel_b4a7365740": {
+    "message": "统计"
+  },
+  "panel_a2672a6987": {
+    "message": "实时的采用、使用和仓库数据"
+  },
+  "panel_9a2d108247": {
+    "message": "在多个提供商之间路由 AI 请求并运行工具"
+  },
+  "panel_c635cf9f35": {
+    "message": "Web 应用为智能体发布的、带类型且经过同意检查的操作"
+  },
+  "panel_f6e47d47e7": {
+    "message": "以 DOM 快照而非视频镜像实时标签页"
+  },
+  "panel_b878484501": {
+    "message": "为 AI 智能体打造的原生浏览器"
+  },
+  "panel_8c6bc09953": {
+    "message": "博客"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "全部文章"
+  },
+  "panel_599b4731f7": {
+    "message": "独立研究"
   },
   "panel_53e5555e9a": {
     "message": "在脱敏含密字段和敏感输入后，将重放数据保存在本地。普通输入文本和操作结果仍可用于重放。MCP 客户端可以提供不含机密的完成、部分或失败摘要，以保存本地任务记忆；不会另外调用 AI 提供方。关闭后会停止以后的 MCP 录制，并保存任何未结束的录制。现有 MCP 重放历史最多保留最近 50 个会话，且不会超过所配置的保留期。自动驾驶历史不受影响。"
@@ -4441,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "已暂停"
   },
+  "panel_3c86be3eae": {
+    "message": "暂时不可用"
+  },
   "panel_ca18449697": {
     "message": "不可用"
   },
@@ -5766,5 +5775,44 @@
   },
   "panel_892fbc4ebe": {
     "message": "显示答案"
+  },
+  "enterprise_mode": {
+    "message": "企业模式"
+  },
+  "enterprise_mode_description": {
+    "message": "关闭使用情况遥测、用于回放的 MCP 会话录制和页面录制。"
+  },
+  "enterprise_managed": {
+    "message": "由您的组织管理"
+  },
+  "enterprise_controlled": {
+    "message": "由企业模式控制"
+  },
+  "panel_4445361473": {
+    "message": "FSB 完成过任务的网站"
+  },
+  "panel_b7f0fcd390": {
+    "message": "探索 FSB 在基准测试和已记录的浏览会话中完成过任务的网站。"
+  },
+  "panel_ae5bd31ce2": {
+    "message": "按类别查看网站"
+  },
+  "panel_bfa0623ae6": {
+    "message": "已完成的基准测试任务"
+  },
+  "panel_97ba775a38": {
+    "message": "已记录的会话"
+  },
+  "panel_2e49fab45f": {
+    "message": "阅读已有的电子邮件会话。"
+  },
+  "panel_512ab3c6b9": {
+    "message": "教育"
+  },
+  "panel_55898449eb": {
+    "message": "健康"
+  },
+  "panel_76f5ad6722": {
+    "message": "住房"
   }
 }

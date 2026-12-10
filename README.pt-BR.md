@@ -31,12 +31,17 @@
 
 <!-- readme-languages:start -->
 <p align="center">
+  A extensão, o site e este README estão disponíveis em 14 idiomas.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
   <strong>Português (Brasil)</strong> |
   <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.vi.md">Tiếng Việt</a> |
   <a href="README.ru.md">Русский</a> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
   <a href="README.ja.md">日本語</a> |
   <a href="README.ko.md">한국어</a> |
   <a href="README.zh-CN.md">简体中文</a> |
@@ -279,7 +284,7 @@ A página rotula o link como **Watch on YouTube**. Ler o `href` retorna o mesmo 
 | “Encontre as operações disponíveis neste app.” | Os recursos nomeados do app, seus parâmetros e uma verificação de prontidão para o site atual. |
 | “Mostre as etapas daquela execução no navegador.” | O histórico de ações da sessão e os dados de reprodução disponíveis. |
 
-O navegador também expõe os guias de sites e a memória salva como recursos MCP. Um cliente com suporte a recursos pode ler `fsb://site-guides` ou `fsb://memory` antes de escolher a próxima ferramenta. [Ferramentas, recursos e prompts do navegador](mcp/docs/browser-tools.md)
+Os clientes MCP podem ler a memória salva em `fsb://memory`. O recurso reservado `fsb://site-guides` retorna um valor nulo para o guia no momento. [Ferramentas, recursos e prompts do navegador](mcp/docs/browser-tools.md)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -339,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-O pop-up e o painel lateral falam com o mesmo worker. Chamadas MCP diretas usam o modelo do seu cliente. Para uma tarefa completa, `run_task` pede ao provedor configurado na extensão que a planeje e execute. Por enquanto, o Chrome funciona só via MCP, como o Safari: o pop-up, o painel lateral e o Piloto automático integrado por trás de `run_task` ficam desativados até o lançamento do Piloto automático reescrito, e o ícone da barra de ferramentas abre o Painel de controle ([decisão 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). O Painel de controle mantém o histórico de sessões, a memória e os guias de sites disponíveis entre as execuções. [Guia da extensão](extension/README.md)
+O pop-up e o painel lateral falam com o mesmo worker. Chamadas MCP diretas usam o modelo do seu cliente. Para uma tarefa completa, `run_task` pede ao provedor configurado na extensão que a planeje e execute. Por enquanto, o Chrome funciona só via MCP, como o Safari: o pop-up, o painel lateral e o Piloto automático integrado por trás de `run_task` ficam desativados até o lançamento do Piloto automático reescrito, e o ícone da barra de ferramentas abre o Painel de controle ([decisão 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). O Painel de controle mantém o histórico de sessões, a memória e o gráfico de sites testados disponíveis entre as execuções. [Guia da extensão](extension/README.md)
 
 </details>
 <details>
@@ -412,7 +417,7 @@ O FSB concluiu **277 de 300 tarefas (92,3%)** na execução revisada por IA. As 
 
 ## Guias
 
-- **Trabalhe no navegador.** Conheça os [recursos de apps](mcp/docs/browser-tools.md#capabilities-2), os [guias de sites](mcp/docs/browser-tools.md#resources-and-prompts), o [cofre](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) e a [reprodução de sessões](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **Trabalhe no navegador.** Conheça os [recursos de apps](mcp/docs/browser-tools.md#capabilities-2), os [recursos MCP](mcp/docs/browser-tools.md#resources-and-prompts), o [cofre](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) e a [reprodução de sessões](mcp/docs/browser-tools.md#observability-and-replay-7).
 - **Veja em ação.** [Capturas de tela em tamanho real](docs/assets/screenshots/) · [Trailer de demonstração](https://www.youtube.com/watch?v=osNHSquClo0) · [Estatísticas de uso ao vivo](https://full-selfbrowsing.com/pt-BR/stats)
 - **Desenvolva com o FSB.** [Agent Skill](skills/fsb/USAGE.md) · [Índice da documentação](docs/README.md) · [Como contribuir](CONTRIBUTING.md) · [Notas de versão](CHANGELOG.md) · [Licença MIT](LICENSE)
 

@@ -1288,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "Relancer la configuration"
   },
-  "panel_c205924de0": {
-    "message": "Documentation"
-  },
-  "panel_ed16cec106": {
-    "message": "Voir le dépôt"
-  },
   "panel_4c4a152a2b": {
     "message": "Assistance et FAQ"
   },
   "panel_7302582a6f": {
     "message": "Ouvrir l'assistance"
   },
-  "panel_d4a48a753a": {
-    "message": "Configuration MCP"
-  },
-  "panel_2df575344e": {
-    "message": "Voir le guide MCP"
+  "panel_83831f9af8": {
+    "message": "Lire la politique"
   },
   "panel_506ff39462": {
     "message": "Politique de confidentialité"
   },
-  "panel_377733b622": {
-    "message": "Voir la politique de confidentialité"
-  },
   "panel_666067dd37": {
     "message": "Tickets"
-  },
-  "panel_cf82dd02e8": {
-    "message": "Voir les tickets"
   },
   "panel_bc47da663d": {
     "message": "Code source"
   },
-  "panel_6209d4d395": {
-    "message": "Voir sur GitHub"
-  },
   "panel_bd4702c187": {
     "message": "Notes de version"
   },
-  "panel_1705ccc5a5": {
-    "message": "Voir les versions"
-  },
   "panel_c011d6097b": {
     "message": "Licence"
-  },
-  "panel_b392d33f2e": {
-    "message": "Voir la licence"
   },
   "panel_a4b17bc7db": {
     "message": "Vous avez des modifications non enregistrées"
@@ -1417,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "Relancez la configuration initiale guidée pour changer de fournisseur ou de configuration MCP"
   },
-  "panel_db4cec18bf": {
-    "message": "Documentation complète et guides de configuration de FSB"
-  },
   "panel_63dfe63d28": {
     "message": "Consultez la FAQ et résolvez les problèmes de connexion courants"
-  },
-  "panel_d2286811e6": {
-    "message": "Connectez des clients MCP comme Claude Code et Cursor, puis vérifiez avec la commande doctor"
   },
   "panel_71b36c0b35": {
     "message": "Découvrez comment FSB gère les données et le stockage"
@@ -1443,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "Rejoignez les autres utilisateurs de FSB et suivez les nouveautés"
+  },
+  "panel_9859597853": {
+    "message": "Projet"
+  },
+  "panel_979d6300fd": {
+    "message": "Recherche"
+  },
+  "panel_300e7d63cd": {
+    "message": "Découvrez les autres projets que nous développons"
+  },
+  "panel_b4a7365740": {
+    "message": "Statistiques"
+  },
+  "panel_a2672a6987": {
+    "message": "Chiffres en direct sur l'adoption, l'usage et le dépôt"
+  },
+  "panel_9a2d108247": {
+    "message": "Achemine les requêtes d'IA entre fournisseurs et exécute des outils"
+  },
+  "panel_c635cf9f35": {
+    "message": "Des actions typées, soumises au consentement, que les applications web publient pour les agents"
+  },
+  "panel_f6e47d47e7": {
+    "message": "Reproduit un onglet en direct à partir d'instantanés du DOM plutôt qu'en vidéo"
+  },
+  "panel_b878484501": {
+    "message": "Un navigateur natif conçu pour les agents IA"
+  },
+  "panel_8c6bc09953": {
+    "message": "Blog"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "Tous les articles"
+  },
+  "panel_599b4731f7": {
+    "message": "Recherche indépendante"
   },
   "panel_53e5555e9a": {
     "message": "Stocke les données de relecture en local tout en masquant les champs contenant des secrets et les saisies sensibles. Le texte saisi ordinaire et les résultats des actions restent disponibles pour la relecture. Les clients MCP peuvent enregistrer en local une entrée de mémoire de tâche en fournissant un résumé d'achèvement, d'achèvement partiel ou d'échec ne contenant aucun secret ; aucun appel distinct à un fournisseur d'IA n'est effectué. La désactivation de cette option arrête les futurs enregistrements MCP et sauvegarde tout enregistrement en cours. L'historique de relecture MCP existant conserve au maximum les 50 sessions les plus récentes, et aucune session n'est conservée au-delà de la durée de conservation configurée. L'historique du Pilote automatique n'est pas concerné."
@@ -4441,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "En pause"
   },
+  "panel_3c86be3eae": {
+    "message": "Temporairement indisponible"
+  },
   "panel_ca18449697": {
     "message": "Indisponible"
   },
@@ -5766,5 +5775,44 @@
   },
   "panel_892fbc4ebe": {
     "message": "Afficher la réponse"
+  },
+  "enterprise_mode": {
+    "message": "Mode entreprise"
+  },
+  "enterprise_mode_description": {
+    "message": "Désactiver la télémétrie d’utilisation, l’enregistrement des sessions MCP pour leur relecture et l’enregistrement des pages."
+  },
+  "enterprise_managed": {
+    "message": "Géré par votre organisation"
+  },
+  "enterprise_controlled": {
+    "message": "Contrôlé par le mode entreprise"
+  },
+  "panel_4445361473": {
+    "message": "Où FSB a déjà fait ses preuves"
+  },
+  "panel_b7f0fcd390": {
+    "message": "Découvrez les sites sur lesquels FSB a accompli des tâches lors de tests de performance et de sessions de navigation enregistrées."
+  },
+  "panel_ae5bd31ce2": {
+    "message": "Sites par catégorie"
+  },
+  "panel_bfa0623ae6": {
+    "message": "Tâches de référence accomplies"
+  },
+  "panel_97ba775a38": {
+    "message": "Session enregistrée"
+  },
+  "panel_2e49fab45f": {
+    "message": "Lire un échange de courriels existant."
+  },
+  "panel_512ab3c6b9": {
+    "message": "Éducation"
+  },
+  "panel_55898449eb": {
+    "message": "Santé"
+  },
+  "panel_76f5ad6722": {
+    "message": "Logement"
   }
 }

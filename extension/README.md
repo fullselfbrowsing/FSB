@@ -46,7 +46,6 @@ Google Sheets capabilities reuse an already signed-in, agent-owned spreadsheet t
 | `ws/` | Local MCP bridge client and MCP tool dispatcher. |
 | `vault/` | The FSB vault: site matching, one-time codes, the KeePass (KDBX 4) engine, storage, the PIN and its key, the service-worker vault and fills, and the Vault page's import and export helpers. |
 | `lib/` | Vendored libraries (including kdbxweb, hash-wasm's Argon2, and xmldom for the vault, listed in `lib/vault-libs.json`) plus memory and visualization subsystems. |
-| `site-guides/` | Domain and category-specific automation guidance. |
 | `config/` | Defaults, migration, and secure encrypted configuration. |
 | `assets/` | Icons, logos, and screenshots. |
 

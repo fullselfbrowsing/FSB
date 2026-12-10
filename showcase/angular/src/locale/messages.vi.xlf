@@ -674,6 +674,114 @@
           <context context-type="linenumber">84</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="about.coverage.title" datatype="html">
+        <source>Where FSB has worked</source>
+        <target state="translated">Những trang web FSB đã hoàn thành tác vụ</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">45,46</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.subtitle" datatype="html">
+        <source>Explore sites where FSB completed tasks in benchmarks and recorded browsing sessions.</source>
+        <target state="translated">Khám phá các trang web nơi FSB đã hoàn thành tác vụ trong các bài đánh giá và phiên duyệt web được ghi lại.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">46,48</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.categories" datatype="html">
+        <source>Sites by category</source>
+        <target state="translated">Trang web theo danh mục</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">100,101</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.completed" datatype="html">
+        <source>Benchmark tasks completed</source>
+        <target state="translated">Tác vụ đánh giá đã hoàn thành</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">51</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.session" datatype="html">
+        <source>Recorded session</source>
+        <target state="translated">Phiên duyệt web đã ghi</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">52</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.readThread" datatype="html">
+        <source>Read an existing email conversation.</source>
+        <target state="translated">Đọc một chuỗi email hiện có.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">53</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.education" datatype="html">
+        <source>Education</source>
+        <target state="translated">Giáo dục</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">42</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.health" datatype="html">
+        <source>Health</source>
+        <target state="translated">Sức khỏe</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">43</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.housing" datatype="html">
+        <source>Housing</source>
+        <target state="translated">Nhà ở</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">44</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.sitesTitle" datatype="html">
+        <source>Tested sites</source>
+        <target state="translated">Trang web đã thử nghiệm</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">71,73</context>
+        </context-group>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">346</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.coverage.results" datatype="html">
+        <source>Benchmark results</source>
+        <target state="translated">Kết quả đánh giá</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
+          <context context-type="linenumber">76,78</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.meta.title" datatype="html">
+        <source>About FSB | Browser demo, tested sites and actions</source>
+        <target state="translated">Giới thiệu FSB – Bản trình diễn, trang web đã thử nghiệm và thao tác</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">132</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="about.meta.description" datatype="html">
+        <source>Watch FSB work in Chrome, explore sites where it has completed tasks, and see which browser actions an AI agent can use through MCP.</source>
+        <target state="translated">Xem FSB hoạt động trong Chrome, khám phá các trang web nơi FSB đã hoàn thành tác vụ và tìm hiểu các thao tác trình duyệt mà tác nhân AI có thể dùng qua MCP.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
+          <context context-type="linenumber">133</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="about.depth.aria" datatype="html">
         <source>About FSB. Scroll, swipe or use the arrow keys to move between sections.</source>
         <target state="translated">Giới thiệu FSB. Hãy cuộn, vuốt hoặc dùng các phím mũi tên để di chuyển giữa các phần.</target>
@@ -704,62 +812,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
           <context context-type="linenumber">30,32</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.title" datatype="html">
-        <source>Memory</source>
-        <target state="translated">Bộ nhớ</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">45,46</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.subtitle" datatype="html">
-        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> ships with built-in memory for the web&apos;s most-used sites. It already knows their selectors, workflows, and gotchas. Start with the categories, then switch to <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Expanded<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> to branch out to every site <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> already understands.</source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> có sẵn bộ nhớ tích hợp cho những trang web được dùng nhiều nhất. Tiện ích đã biết bộ chọn, quy trình và các cạm bẫy của những trang này. Hãy bắt đầu với các danh mục, rồi chuyển sang <x id="START_TAG_STRONG" ctype="x-strong" equiv-text="&lt;strong&gt;"/>Mở rộng<x id="CLOSE_TAG_STRONG" ctype="x-strong" equiv-text="&lt;/strong&gt;"/> để toả nhánh tới mọi trang web mà <x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>FSB<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/> đã hiểu.</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">46,47</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.card.title" datatype="html">
-        <source>Consolidated Memory</source>
-        <target state="translated">Bộ nhớ hợp nhất</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">71,72</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.card.badge" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-cube&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Built-in</source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-cube&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Tích hợp sẵn</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">72,73</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.card.meta" datatype="html">
-        <source><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>130 sites<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>19 categories<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>1,440 selectors mapped<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></source>
-        <target state="translated"><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>130 trang web<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>19 danh mục<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>·<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/><x id="START_TAG_SPAN" ctype="x-span" equiv-text="&lt;span&gt;"/>1.440 bộ chọn đã ánh xạ<x id="CLOSE_TAG_SPAN" ctype="x-span" equiv-text="&lt;/span&gt;"/></target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">75,76</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.sitemaps.title" datatype="html">
-        <source>Site Maps</source>
-        <target state="translated">Sơ đồ trang web</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">80,81</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.sitemaps.sub" datatype="html">
-        <source>Community</source>
-        <target state="translated">Cộng đồng</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">81,83</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.memory.search.placeholder" datatype="html">
@@ -800,14 +852,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
           <context context-type="linenumber">99,100</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.categories.label" datatype="html">
-        <source>Knowledge by category</source>
-        <target state="translated">Kiến thức theo danh mục</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.html</context>
-          <context context-type="linenumber">103,104</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.actions.title" datatype="html">
@@ -1434,14 +1478,6 @@
           <context context-type="linenumber">33</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.category.social" datatype="html">
-        <source>Social Media</source>
-        <target state="translated">Mạng xã hội</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">34</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.category.finance" datatype="html">
         <source>Finance &amp; Trading</source>
         <target state="translated">Tài chính và giao dịch</target>
@@ -1482,68 +1518,12 @@
           <context context-type="linenumber">39</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.category.gaming" datatype="html">
-        <source>Gaming Platforms</source>
-        <target state="translated">Nền tảng trò chơi</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">40</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.productivityTools" datatype="html">
-        <source>Productivity Tools</source>
-        <target state="translated">Công cụ năng suất</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">41</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.design" datatype="html">
-        <source>Design &amp; Whiteboard</source>
-        <target state="translated">Thiết kế và bảng trắng</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">42</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.games" datatype="html">
-        <source>Games</source>
-        <target state="translated">Trò chơi</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">43</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.category.media" datatype="html">
         <source>Media</source>
         <target state="translated">Đa phương tiện</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">44</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.music" datatype="html">
-        <source>Music</source>
-        <target state="translated">Âm nhạc</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">45</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.news" datatype="html">
-        <source>News</source>
-        <target state="translated">Tin tức</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">46</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.category.productivity" datatype="html">
-        <source>Productivity</source>
-        <target state="translated">Năng suất</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">47</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.memory.category.reference" datatype="html">
@@ -1562,284 +1542,12 @@
           <context context-type="linenumber">49</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.category.maps" datatype="html">
-        <source>Maps &amp; Navigation</source>
-        <target state="translated">Bản đồ và chỉ đường</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">50</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.category.utilities" datatype="html">
         <source>Utilities</source>
         <target state="translated">Công cụ tiện ích</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">51</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.genericCareerAts" datatype="html">
-        <source>Generic Career / ATS</source>
-        <target state="translated">Trang tuyển dụng chung / ATS</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">55</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.demoEcommerceStore" datatype="html">
-        <source>Demo E-Commerce Store</source>
-        <target state="translated">Cửa hàng thương mại điện tử minh hoạ</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">56</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.megaMenuNavigation" datatype="html">
-        <source>Mega-Menu Navigation</source>
-        <target state="translated">Điều hướng bằng menu lớn</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">57</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.nike3dViewer" datatype="html">
-        <source>Nike 3D Viewer</source>
-        <target state="translated">Trình xem 3D của Nike</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">58</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.canvasBrowserGame" datatype="html">
-        <source>Canvas Browser Game (HTML5/WebGL)</source>
-        <target state="translated">Trò chơi canvas trên trình duyệt (HTML5/WebGL)</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">59</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.podcastAudioPlayer" datatype="html">
-        <source>Podcast Audio Player</source>
-        <target state="translated">Trình phát âm thanh podcast</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">60</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.html5VideoPlayer" datatype="html">
-        <source>HTML5 Video Player</source>
-        <target state="translated">Trình phát video HTML5</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">61</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.onlineVoiceRecorder" datatype="html">
-        <source>Online Voice Recorder</source>
-        <target state="translated">Trình ghi âm trực tuyến</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">62</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.onlineVirtualPiano" datatype="html">
-        <source>Online Virtual Piano</source>
-        <target state="translated">Đàn piano ảo trực tuyến</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">63</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.newsFeedInfiniteScroll" datatype="html">
-        <source>News Feed (Infinite Scroll)</source>
-        <target state="translated">Bảng tin (cuộn vô hạn)</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">64</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.crmHrCrossReference" datatype="html">
-        <source>CRM HR Cross-Reference</source>
-        <target state="translated">Đối chiếu CRM và nhân sự</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">65</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.onlinePdfEditor" datatype="html">
-        <source>Online PDF Editor</source>
-        <target state="translated">Trình chỉnh sửa PDF trực tuyến</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">66</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.pdfViewerVirtualized" datatype="html">
-        <source>PDF Viewer (Virtualized)</source>
-        <target state="translated">Trình xem PDF (ảo hoá)</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">67</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.saasPricingTable" datatype="html">
-        <source>SaaS Pricing Table</source>
-        <target state="translated">Bảng giá SaaS</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">68</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.liveSportsScores" datatype="html">
-        <source>Live Sports Scores</source>
-        <target state="translated">Tỷ số thể thao trực tiếp</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">69</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.adblockerModalBypass" datatype="html">
-        <source>Adblocker Modal Bypass</source>
-        <target state="translated">Vượt qua hộp thoại phát hiện trình chặn quảng cáo</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">70</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.antiScrapeTextExtraction" datatype="html">
-        <source>Anti-Scrape Text Extraction</source>
-        <target state="translated">Trích xuất văn bản trên trang chống thu thập dữ liệu</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">71</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.buriedLoginLink" datatype="html">
-        <source>Buried Login Link</source>
-        <target state="translated">Liên kết đăng nhập bị ẩn sâu</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">72</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.camouflagedCloseButton" datatype="html">
-        <source>Camouflaged Close Button</source>
-        <target state="translated">Nút đóng được nguỵ trang</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">73</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.horizontalCarousel" datatype="html">
-        <source>Horizontal Carousel</source>
-        <target state="translated">Băng chuyền ngang</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">74</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.colorPicker" datatype="html">
-        <source>Color Picker</source>
-        <target state="translated">Công cụ chọn màu</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">75</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.cookieOptOutHiddenReject" datatype="html">
-        <source>Cookie Opt-Out Hidden Reject</source>
-        <target state="translated">Chọn không tham gia cookie với nút từ chối bị ẩn</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">76</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.fileUploadDropzone" datatype="html">
-        <source>File Upload Dropzone</source>
-        <target state="translated">Vùng thả tệp để tải lên</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">77</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.freewareDownloadAdAvoidance" datatype="html">
-        <source>Freeware Download Ad Avoidance</source>
-        <target state="translated">Tránh quảng cáo khi tải phần mềm miễn phí</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">78</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.newsletterUncheckBeforeSubmit" datatype="html">
-        <source>Newsletter Uncheck Before Submit</source>
-        <target state="translated">Bỏ chọn đăng ký bản tin trước khi gửi</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">79</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.premiumHighlightingAvoidance" datatype="html">
-        <source>Premium Highlighting Avoidance</source>
-        <target state="translated">Tránh gói cao cấp được làm nổi bật</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">80</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.sessionExpiryReAuthentication" datatype="html">
-        <source>Session Expiry Re-Authentication</source>
-        <target state="translated">Xác thực lại khi phiên hết hạn</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">81</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.shuffledCancelButton" datatype="html">
-        <source>Shuffled Cancel Button</source>
-        <target state="translated">Nút huỷ bị xáo trộn vị trí</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">82</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.skipAdCountdown" datatype="html">
-        <source>Skip Ad Countdown</source>
-        <target state="translated">Đếm ngược bỏ qua quảng cáo</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">83</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.sliderCaptcha" datatype="html">
-        <source>Slider CAPTCHA</source>
-        <target state="translated">CAPTCHA thanh trượt</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">84</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.supportChatbot" datatype="html">
-        <source>Support Chatbot</source>
-        <target state="translated">Chatbot hỗ trợ</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">85</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.site.twoFactorAuthentication" datatype="html">
-        <source>Two-Factor Authentication</source>
-        <target state="translated">Xác minh 2 bước</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">86</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.unknown" datatype="html">
-        <source>Unknown</source>
-        <target state="translated">Không xác định</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.memory.graph.siteCountOne" datatype="html">
@@ -1858,62 +1566,6 @@
           <context context-type="linenumber">97</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.graph.selectorCountOne" datatype="html">
-        <source><x id="count" equiv-text="count"/> selector</source>
-        <target state="translated"><x id="count" equiv-text="count"/> bộ chọn</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">99</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.selectorCount" datatype="html">
-        <source><x id="count" equiv-text="count"/> selectors</source>
-        <target state="translated"><x id="count" equiv-text="count"/> bộ chọn</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">100</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.workflowCountOne" datatype="html">
-        <source><x id="count" equiv-text="count"/> workflow</source>
-        <target state="translated"><x id="count" equiv-text="count"/> quy trình</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">102</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.workflowCount" datatype="html">
-        <source><x id="count" equiv-text="count"/> workflows</source>
-        <target state="translated"><x id="count" equiv-text="count"/> quy trình</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">103</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.warningCountOne" datatype="html">
-        <source><x id="count" equiv-text="count"/> warning</source>
-        <target state="translated"><x id="count" equiv-text="count"/> cảnh báo</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">105</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.warningCount" datatype="html">
-        <source><x id="count" equiv-text="count"/> warnings</source>
-        <target state="translated"><x id="count" equiv-text="count"/> cảnh báo</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">106</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.graph.taskDiscovered" datatype="html">
-        <source>task-discovered</source>
-        <target state="translated">phát hiện qua tác vụ</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">107</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.memory.stats.sites" datatype="html">
         <source>Sites</source>
         <target state="translated">Trang web</target>
@@ -1930,30 +1582,6 @@
           <context context-type="linenumber">167</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="about.memory.stats.selectors" datatype="html">
-        <source>Selectors</source>
-        <target state="translated">Bộ chọn</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">168</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.stats.workflows" datatype="html">
-        <source>Workflows</source>
-        <target state="translated">Quy trình</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">169</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.memory.stats.warnings" datatype="html">
-        <source>Warnings</source>
-        <target state="translated">Cảnh báo</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">170</context>
-        </context-group>
-      </trans-unit>
       <trans-unit id="about.schema.trailer.name" datatype="html">
         <source>FSB Demo: AI Browser Automation in Chrome</source>
         <target state="translated">Bản minh hoạ FSB: tự động hoá trình duyệt bằng AI trong Chrome</target>
@@ -1968,22 +1596,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">186</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.meta.title" datatype="html">
-        <source>About FSB | Browser demo, site memory and actions</source>
-        <target state="translated">Giới thiệu FSB | Bản minh hoạ trình duyệt, bộ nhớ trang web và thao tác</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">194</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.meta.description" datatype="html">
-        <source>Watch FSB work in Chrome, explore the sites it knows, and see which browser actions an AI agent can use through MCP.</source>
-        <target state="translated">Xem FSB hoạt động trong Chrome, khám phá các trang web mà tiện ích biết và xem tác nhân AI có thể dùng những thao tác trình duyệt nào thông qua MCP.</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">195</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.aria" datatype="html">
@@ -2012,14 +1624,6 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
           <context context-type="linenumber">412</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="about.depth.rail.memory" datatype="html">
-        <source>Memory</source>
-        <target state="translated">Bộ nhớ</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/about/about-page.component.ts</context>
-          <context context-type="linenumber">413</context>
         </context-group>
       </trans-unit>
       <trans-unit id="about.depth.rail.siteGraph" datatype="html">
@@ -2466,6 +2070,14 @@
           <context context-type="linenumber">72,74</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="blog.claude.reviews.dailyList" datatype="html">
+        <source>MCP Market ranked FSB first on its <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.mcpMarket&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>November 2, 2026 daily list of newly discovered servers<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated">MCP Market xếp FSB đứng đầu <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.mcpMarket&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>danh sách máy chủ mới được phát hiện ngày 2 tháng 11 năm 2026<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-claude-code-real-chrome/blog-claude-code-real-chrome-page.component.html</context>
+          <context context-type="linenumber">74,75</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="blog.claude.try.research" datatype="html">
         <source>Research. Summarize the open issues in my project and group them by topic.</source>
         <target state="translated">Nghiên cứu. Tóm tắt các vấn đề đang mở trong dự án của tôi và nhóm chúng theo chủ đề.</target>
@@ -2688,6 +2300,22 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
           <context context-type="linenumber">87,88</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.build.xroga" datatype="html">
+        <source>Xroga credits FSB’s reactive triggers for the idea behind its <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.xroga&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>tool for waiting until a value on the page changes<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated">Xroga cho biết các trình kích hoạt phản ứng của FSB đã gợi ý tưởng cho <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.xroga&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>công cụ chờ một giá trị trên trang thay đổi<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> của họ.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">88,89</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.mit.build.phantomStream" datatype="html">
+        <source>Two projects use PhantomStream, FSB’s library for mirroring a page. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.shareGate&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Share-Gate<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> sends an initial snapshot and then only the changes. <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.jetBrowser&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>jet-browser<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> uses the Playwright adapter to build its page preview.</source>
+        <target state="translated">Hai dự án sử dụng PhantomStream, thư viện của FSB để tạo bản sao đồng bộ của trang. <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.shareGate&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Share-Gate<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> gửi ảnh chụp trạng thái ban đầu, sau đó chỉ gửi các thay đổi. <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.jetBrowser&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>jet-browser<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> dùng bộ điều hợp Playwright để tạo bản xem trước của trang.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-fsb-is-mit/blog-fsb-is-mit-page.component.html</context>
+          <context context-type="linenumber">89,90</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.mit.cite.p1" datatype="html">
@@ -3838,6 +3466,14 @@
           <context context-type="linenumber">49,50</context>
         </context-group>
       </trans-unit>
+      <trans-unit id="blog.webwright.compare.tabOwnership" datatype="html">
+        <source>The <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.ownershipRelease&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>May 2026 FSB release notes<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> describe <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TAB_NOT_OWNED<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/>, the error an agent gets when it tries to use another agent’s tab. In October, while running eight Claude Code agents in parallel, josephsanj cited that rule in a <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.playwrightRequest&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Playwright MCP request for a separate browser context per client<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</source>
+        <target state="translated"><x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.ownershipRelease&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>Ghi chú phát hành FSB tháng 5 năm 2026<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/> mô tả lỗi <x id="START_TAG_CODE" ctype="x-code" equiv-text="&lt;code [attr.translate]=&quot;&apos;no&apos;&quot;&gt;"/>TAB_NOT_OWNED<x id="CLOSE_TAG_CODE" ctype="x-code" equiv-text="&lt;/code&gt;"/> mà một tác nhân nhận được khi cố dùng tab của tác nhân khác. Tháng 10, khi chạy song song tám tác nhân Claude Code, josephsanj đã viện dẫn quy tắc này trong <x id="START_LINK_1" equiv-text="&lt;a [href]=&quot;data.sources.playwrightRequest&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>đề nghị Playwright MCP cấp ngữ cảnh trình duyệt riêng cho từng máy khách<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-webwright-real-sessions/blog-webwright-real-sessions-page.component.html</context>
+          <context context-type="linenumber">50,51</context>
+        </context-group>
+      </trans-unit>
       <trans-unit id="blog.webwright.compare.figure" datatype="html">
         <source>What each browser setup keeps</source>
         <target state="translated">Mỗi cách thiết lập trình duyệt giữ lại những gì</target>
@@ -4092,6 +3728,14 @@
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
           <context context-type="linenumber">68,69</context>
+        </context-group>
+      </trans-unit>
+      <trans-unit id="blog.chrome.extension.hermes" datatype="html">
+        <source>The surp-router project <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.hermes&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>documented its Hermes setup<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. It registered FSB as an MCP server and checked both local connections, HTTP and WebSocket.</source>
+        <target state="translated">Dự án surp-router đã <x id="START_LINK" ctype="x-a" equiv-text="&lt;a [href]=&quot;data.sources.hermes&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;"/>ghi lại cách cấu hình Hermes<x id="CLOSE_LINK" ctype="x-a" equiv-text="&lt;/a&gt;"/>. Họ đăng ký FSB làm máy chủ MCP và kiểm tra cả hai kết nối cục bộ qua HTTP và WebSocket.</target>
+        <context-group purpose="location">
+          <context context-type="sourcefile">src/app/pages/blog-why-fsb-runs-in-chrome/blog-why-fsb-runs-in-chrome-page.component.html</context>
+          <context context-type="linenumber">69,70</context>
         </context-group>
       </trans-unit>
       <trans-unit id="blog.chrome.permissions.p1" datatype="html">
@@ -20678,9 +20322,9 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="linenumber">11,15</context>
         </context-group>
       </trans-unit>
-      <trans-unit id="sitemaps.cta.memory" datatype="html">
-        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Back to memory </source>
-        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Quay lại Bộ nhớ </target>
+      <trans-unit id="sitemaps.cta.about" datatype="html">
+        <source><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> About FSB </source>
+        <target state="translated"><x id="START_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;i class=&quot;fa-solid fa-arrow-left&quot; aria-hidden=&quot;true&quot;&gt;"/><x id="CLOSE_ITALIC_TEXT" ctype="x-i" equiv-text="&lt;/i&gt;"/> Giới thiệu FSB </target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/sitemaps/sitemaps-page.component.html</context>
           <context context-type="linenumber">18,21</context>
@@ -20711,8 +20355,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="sitemaps.meta.description" datatype="html">
-        <source>FSB is developing community site maps to teach the browser agent how individual sites work. Explore built-in site memory and the project on GitHub.</source>
-        <target state="translated">FSB đang phát triển sơ đồ trang web cộng đồng để dạy tác nhân trình duyệt cách hoạt động của từng trang web. Khám phá bộ nhớ trang web tích hợp sẵn và dự án trên GitHub.</target>
+        <source>FSB is developing community site maps to teach the browser agent how individual sites work.</source>
+        <target state="translated">FSB đang phát triển sơ đồ trang web cộng đồng để dạy tác nhân trình duyệt cách hoạt động của từng trang web.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/sitemaps/sitemaps-page.component.ts</context>
           <context context-type="linenumber">55</context>

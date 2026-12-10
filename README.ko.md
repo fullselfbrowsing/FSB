@@ -31,12 +31,17 @@
 
 <!-- readme-languages:start -->
 <p align="center">
+  확장 프로그램, 웹사이트, README는 14개 언어를 지원합니다.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.vi.md">Tiếng Việt</a> |
   <a href="README.ru.md">Русский</a> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
   <a href="README.ja.md">日本語</a> |
   <strong>한국어</strong> |
   <a href="README.zh-CN.md">简体中文</a> |
@@ -279,7 +284,7 @@ its title and YouTube link.
 | “이 앱에서 사용할 수 있는 작업을 찾아 주세요.” | 이름이 붙은 앱 기능과 그 매개변수, 현재 사이트에 대한 준비 상태 확인. |
 | “그 브라우저 실행의 단계를 보여 주세요.” | 세션의 작업 기록과 사용 가능한 재생 데이터. |
 
-브라우저는 사이트 가이드와 저장된 메모리도 MCP 리소스로 제공합니다. 리소스를 지원하는 클라이언트는 다음 도구를 고르기 전에 `fsb://site-guides`나 `fsb://memory`를 읽을 수 있습니다. [브라우저 도구, 리소스, 프롬프트](mcp/docs/browser-tools.md)
+MCP 클라이언트는 `fsb://memory`에서 저장된 메모리를 읽을 수 있습니다. 예약된 리소스 `fsb://site-guides`는 현재 가이드 값으로 null을 반환합니다. [브라우저 도구, 리소스, 프롬프트](mcp/docs/browser-tools.md)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -339,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-팝업과 사이드 패널은 같은 워커와 통신합니다. MCP를 직접 호출하면 클라이언트의 모델을 사용합니다. 작업 전체를 맡기면 `run_task`가 확장 프로그램에 설정된 공급자에게 계획과 실행을 요청합니다. 현재 Chrome은 Safari와 마찬가지로 MCP 전용으로 동작합니다. 새로 작성한 오토파일럿이 출시될 때까지 팝업, 사이드 패널, `run_task` 뒤의 기본 제공 오토파일럿은 꺼져 있으며, 도구 모음 아이콘을 누르면 제어판이 열립니다([결정 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). 제어판에서는 실행과 실행 사이에도 세션 기록, 메모리, 사이트 가이드를 계속 사용할 수 있습니다. [확장 프로그램 가이드](extension/README.md)
+팝업과 사이드 패널은 같은 워커와 통신합니다. MCP를 직접 호출하면 클라이언트의 모델을 사용합니다. 작업 전체를 맡기면 `run_task`가 확장 프로그램에 설정된 공급자에게 계획과 실행을 요청합니다. 현재 Chrome은 Safari와 마찬가지로 MCP 전용으로 동작합니다. 새로 작성한 오토파일럿이 출시될 때까지 팝업, 사이드 패널, `run_task` 뒤의 기본 제공 오토파일럿은 꺼져 있으며, 도구 모음 아이콘을 누르면 제어판이 열립니다([결정 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). 제어판에서는 실행과 실행 사이에도 세션 기록, 메모리, 테스트한 사이트 그래프를 계속 사용할 수 있습니다. [확장 프로그램 가이드](extension/README.md)
 
 </details>
 <details>
@@ -412,7 +417,7 @@ FSB는 AI 검토 실행에서 **300개 작업 중 277개(92.3%)를** 완료했�
 
 ## 가이드
 
-- **브라우저에서 작업하기.** [앱 기능](mcp/docs/browser-tools.md#capabilities-2), [사이트 가이드](mcp/docs/browser-tools.md#resources-and-prompts), [보관함](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards), [세션 재생](mcp/docs/browser-tools.md#observability-and-replay-7)을 살펴보세요.
+- **브라우저에서 작업하기.** [앱 기능](mcp/docs/browser-tools.md#capabilities-2), [MCP 리소스](mcp/docs/browser-tools.md#resources-and-prompts), [보관함](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards), [세션 재생](mcp/docs/browser-tools.md#observability-and-replay-7)을 살펴보세요.
 - **직접 보기.** [원본 크기 스크린샷](docs/assets/screenshots/) · [데모 예고편](https://www.youtube.com/watch?v=osNHSquClo0) · [실시간 사용 통계](https://full-selfbrowsing.com/ko/stats)
 - **FSB로 개발하기.** [에이전트 스킬](skills/fsb/USAGE.md) · [문서 색인](docs/README.md) · [기여 안내](CONTRIBUTING.md) · [릴리스 노트](CHANGELOG.md) · [MIT 라이선스](LICENSE)
 

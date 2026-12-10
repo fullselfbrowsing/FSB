@@ -1574,6 +1574,7 @@ const COMPUTED_KEY_WRITERS = {
 const WRITER_EXCLUSIONS = {
   fsbThemePreference: 'a mirror of each page’s localStorage theme for the toolbar icon; every page copies its own value back on load',
   fsbConsentPolicies: 'capability consent: an agent must never grant itself consent',
+  fsbEnterpriseMode: 'only the employee or Chrome managed policy can change Enterprise mode',
   fsbAuditLog: 'the capability audit trail',
   fsbDiscoveryCache: 'model discovery results; writing it would let a client add model ids modelName then accepts',
   fsbUsageData: 'usage analytics the dashboard charts',
@@ -1643,7 +1644,7 @@ function scanStorageWriters(fileEntries) {
       sites.push({ where, area: call.area, op: call.op, keys: out.keys, unresolved: out.unresolved });
     }
     // Every other `.storage` token: reads, listeners, guards and alias lines only.
-    for (const m of src.matchAll(/\.storage\b(?:\??\.(local|sync|session))?(\??\.[A-Za-z]+)?/g)) {
+    for (const m of src.matchAll(/\.storage\b(?:\??\.(local|sync|session|managed))?(\??\.[A-Za-z]+)?/g)) {
       const after = src.slice(m.index + m[0].length);
       const before = src.slice(0, m.index).replace(/[\w$.?]+$/, '').trimEnd();
       const op = (m[2] || '').replace('?', '');
@@ -1699,9 +1700,9 @@ runSection('writer coverage: every control-panel storage write is a setting or a
   const report = coverageReport(scan);
   const writerFiles = new Set(scan.sites.map((site) => site.where.split(':')[0]));
   // The panel and live pill share an immediate writer in utils/pill-position.js.
-  // The background rendering switch saves as it changes in options.js (34).
-  check(scan.sites.length === 34 && writerFiles.size === 13,
-    `the panel's scripts hold 34 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
+  // The background rendering and Enterprise mode switches each save as they change.
+  check(scan.sites.length === 35 && writerFiles.size === 13,
+    `the panel's scripts hold 35 storage writes in 13 files (got ${scan.sites.length} in ${writerFiles.size})`);
   check(report.unresolved.length === 0, `every write has resolvable keys (unresolved: ${report.unresolved.join(' | ') || 'none'})`);
   check(scan.strays.length === 0, `every other .storage token is a read, listener, guard or alias (strays: ${scan.strays.join(' | ') || 'none'})`);
   check(report.unclassified.length === 0, `every written key is a schema key or an exclusion (unclassified: ${report.unclassified.join(', ') || 'none'})`);

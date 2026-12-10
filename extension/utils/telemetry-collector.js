@@ -184,6 +184,66 @@ function _withLock(fn) {
 // Helpers
 // ---------------------------------------------------------------------------
 
+// Serialize privacy boundaries with queue and watermark writes. The persisted
+// pause also covers a policy removed while the browser was closed.
+var enterprisePolicy = globalThis.FsbEnterpriseMode;
+var enterpriseEpoch = 0;
+var activePost = null;
+var pendingPrivacyBoundary = null;
+var PRIVACY_PAUSED_KEY = 'fsbTelemetryEnterprisePaused';
+
+async function applyPrivacyBoundary() {
+  var boundary = pendingPrivacyBoundary;
+  if (!boundary) return;
+  var storage = _resolveStorage();
+  if (!storage) return;
+  if (boundary.initial && !boundary.enabled) {
+    var stored = await storage.get(PRIVACY_PAUSED_KEY);
+    if (!stored[PRIVACY_PAUSED_KEY]) {
+      if (pendingPrivacyBoundary === boundary) pendingPrivacyBoundary = null;
+      return;
+    }
+  }
+  await storage.set({
+    [QUEUE_KEY]: [], [WATERMARK_KEY]: boundary.time, [PRIVACY_PAUSED_KEY]: boundary.enabled
+  });
+  if (pendingPrivacyBoundary === boundary) pendingPrivacyBoundary = null;
+}
+
+if (enterprisePolicy) {
+  enterprisePolicy.subscribe(function (state, previous) {
+    if (previous && state.enabled === previous.enabled) return;
+    enterpriseEpoch++;
+    if (activePost) activePost.abort();
+    pendingPrivacyBoundary = { enabled: state.enabled, time: Date.now(), initial: !previous };
+    _withLock(applyPrivacyBoundary);
+  });
+}
+
+// Attribute a delayed install announcement to the reporting interval when
+// installation occurred. Releasing the preset must not resurrect that event.
+async function scheduleInstallAnnouncement() {
+  if (enterprisePolicy) await enterprisePolicy.ready;
+  if (enterprisePolicy?.current.enabled) return;
+  var epoch = enterpriseEpoch;
+  setTimeout(async function () {
+    if (epoch !== enterpriseEpoch) return;
+    await enqueue({ event_type: 'install_announce' });
+    await flush();
+  }, 30000);
+}
+
+async function withReportingEnabled(operation) {
+  if (enterprisePolicy && !enterprisePolicy.current) await enterprisePolicy.ready;
+  var epoch = enterpriseEpoch;
+  var paused = enterprisePolicy?.current.enabled;
+  return _withLock(async function () {
+    await applyPrivacyBoundary();
+    if (paused || epoch !== enterpriseEpoch || enterprisePolicy?.current.enabled) return;
+    return operation();
+  }).catch(function () { /* Retry a failed privacy boundary before the next report. */ });
+}
+
 function _now() { return Date.now(); }
 
 function _floorToMinute(tsMs) {
@@ -570,7 +630,7 @@ async function _advanceWatermark(storage, valueMs) {
  * @returns {Promise<void>}
  */
 function enqueue(input) {
-  return _withLock(async function () {
+  return withReportingEnabled(async function () {
     try {
       var storage = _resolveStorage();
       if (!storage) return;
@@ -630,10 +690,11 @@ function enqueue(input) {
  * @returns {Promise<void>}
  */
 function flush() {
-  return _withLock(_runFlush);
+  return withReportingEnabled(_runFlush);
 }
 
 async function _runFlush() {
+  var epoch = enterpriseEpoch;
   try {
     var storage = _resolveStorage();
     if (!storage) return;
@@ -822,7 +883,10 @@ async function _runFlush() {
     var ok = false;
     var status = 0;
     try {
+      if (epoch !== enterpriseEpoch || (enterprisePolicy && enterprisePolicy.current.enabled)) return;
+      activePost = enterprisePolicy ? new AbortController() : null;
       var response = await fetchFn(TELEMETRY_ENDPOINT, {
+        signal: activePost ? activePost.signal : undefined,
         keepalive: true,
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -833,7 +897,10 @@ async function _runFlush() {
     } catch (_netErr) {
       ok = false;
       status = 0;
+    } finally {
+      activePost = null;
     }
+    if (epoch !== enterpriseEpoch) return;
 
     // Re-read queue post-POST. The lock prevents concurrent flushes, but a
     // concurrent enqueue (install_announce timer firing during a periodic
@@ -914,6 +981,7 @@ async function getPendingCount() {
 // Service-worker / importScripts surface. Pattern mirrors install-identity.js +
 // mcp-metrics-recorder.js.
 globalThis.fsbTelemetryCollector = {
+  scheduleInstallAnnouncement: scheduleInstallAnnouncement,
   flush: flush,
   enqueue: enqueue,
   getPendingCount: getPendingCount,

@@ -1288,53 +1288,29 @@
   "panel_01c470e51f": {
     "message": "Reiniciar configuração"
   },
-  "panel_c205924de0": {
-    "message": "Documentação"
-  },
-  "panel_ed16cec106": {
-    "message": "Ver repositório"
-  },
   "panel_4c4a152a2b": {
     "message": "Suporte e perguntas frequentes"
   },
   "panel_7302582a6f": {
     "message": "Abrir suporte"
   },
-  "panel_d4a48a753a": {
-    "message": "Configuração do MCP"
-  },
-  "panel_2df575344e": {
-    "message": "Ver guia do MCP"
+  "panel_83831f9af8": {
+    "message": "Ler a política"
   },
   "panel_506ff39462": {
     "message": "Política de privacidade"
   },
-  "panel_377733b622": {
-    "message": "Ver política de privacidade"
-  },
   "panel_666067dd37": {
     "message": "Problemas"
-  },
-  "panel_cf82dd02e8": {
-    "message": "Ver problemas"
   },
   "panel_bc47da663d": {
     "message": "Código-fonte"
   },
-  "panel_6209d4d395": {
-    "message": "Ver no GitHub"
-  },
   "panel_bd4702c187": {
     "message": "Notas de versão"
   },
-  "panel_1705ccc5a5": {
-    "message": "Ver versões"
-  },
   "panel_c011d6097b": {
     "message": "Licença"
-  },
-  "panel_b392d33f2e": {
-    "message": "Ver licença"
   },
   "panel_a4b17bc7db": {
     "message": "Você tem alterações não salvas"
@@ -1417,14 +1393,8 @@
   "panel_32623395c6": {
     "message": "Refaça a configuração inicial guiada para mudar de provedor ou configurar o MCP"
   },
-  "panel_db4cec18bf": {
-    "message": "Documentação completa e guias de configuração do FSB"
-  },
   "panel_63dfe63d28": {
     "message": "Consulte perguntas frequentes e resolva problemas comuns de conexão"
-  },
-  "panel_d2286811e6": {
-    "message": "Conecte clientes MCP como Claude Code e Cursor e verifique a conexão com o comando doctor"
   },
   "panel_71b36c0b35": {
     "message": "Veja como o FSB trata e armazena dados"
@@ -1443,6 +1413,42 @@
   },
   "panel_e235f8135c": {
     "message": "Participe da comunidade de usuários do FSB e acompanhe as novidades"
+  },
+  "panel_9859597853": {
+    "message": "Projeto"
+  },
+  "panel_979d6300fd": {
+    "message": "Pesquisa"
+  },
+  "panel_300e7d63cd": {
+    "message": "Conheça os outros projetos que estamos criando"
+  },
+  "panel_b4a7365740": {
+    "message": "Estatísticas"
+  },
+  "panel_a2672a6987": {
+    "message": "Números ao vivo de adoção, uso e do repositório"
+  },
+  "panel_9a2d108247": {
+    "message": "Roteia solicitações de IA entre provedores e executa ferramentas"
+  },
+  "panel_c635cf9f35": {
+    "message": "Ações tipadas e com consentimento que apps web publicam para agentes"
+  },
+  "panel_f6e47d47e7": {
+    "message": "Espelha uma aba ao vivo a partir de snapshots do DOM em vez de vídeo"
+  },
+  "panel_b878484501": {
+    "message": "Um navegador nativo feito para agentes de IA"
+  },
+  "panel_8c6bc09953": {
+    "message": "Blog"
+  },
+  "panel_3a2e5c2c34": {
+    "message": "Todas as publicações"
+  },
+  "panel_599b4731f7": {
+    "message": "Pesquisa independente"
   },
   "panel_53e5555e9a": {
     "message": "Armazena dados de reprodução localmente e oculta campos com segredos e entradas sensíveis. O texto comum digitado e os resultados das ações continuam disponíveis para reprodução. Clientes MCP podem salvar uma memória local da tarefa com um resumo de conclusão, resultado parcial ou falha que não contenha segredos. Nenhuma chamada separada ao provedor de IA é feita. Desativar esta opção interrompe futuras gravações MCP e salva qualquer gravação em andamento. O histórico de reprodução MCP guarda até 50 sessões recentes. Cada sessão é mantida por até o período de retenção configurado. O histórico do Piloto automático é preservado."
@@ -4441,6 +4447,9 @@
   "panel_e159b06187": {
     "message": "Pausado"
   },
+  "panel_3c86be3eae": {
+    "message": "Temporariamente indisponível"
+  },
   "panel_ca18449697": {
     "message": "Indisponível"
   },
@@ -5766,5 +5775,44 @@
   },
   "panel_892fbc4ebe": {
     "message": "Mostrar resposta"
+  },
+  "enterprise_mode": {
+    "message": "Modo empresarial"
+  },
+  "enterprise_mode_description": {
+    "message": "Desative a telemetria de uso, a gravação de sessões MCP para reprodução e a gravação de páginas."
+  },
+  "enterprise_managed": {
+    "message": "Gerenciado pela sua organização"
+  },
+  "enterprise_controlled": {
+    "message": "Controlado pelo modo empresarial"
+  },
+  "panel_4445361473": {
+    "message": "Onde o FSB já funcionou"
+  },
+  "panel_b7f0fcd390": {
+    "message": "Explore os sites em que o FSB concluiu tarefas em testes de desempenho e sessões de navegação gravadas."
+  },
+  "panel_ae5bd31ce2": {
+    "message": "Sites por categoria"
+  },
+  "panel_bfa0623ae6": {
+    "message": "Tarefas de avaliação concluídas"
+  },
+  "panel_97ba775a38": {
+    "message": "Sessão gravada"
+  },
+  "panel_2e49fab45f": {
+    "message": "Ler uma conversa de e-mail existente."
+  },
+  "panel_512ab3c6b9": {
+    "message": "Educação"
+  },
+  "panel_55898449eb": {
+    "message": "Saúde"
+  },
+  "panel_76f5ad6722": {
+    "message": "Moradia"
   }
 }

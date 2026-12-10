@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="options.css">
   <!-- Load platform capabilities before the UI initializes. -->
   <script src="../utils/platform-adapter.js"></script>
+  <script src="../utils/enterprise-mode.js"></script>
   <script src="../lib/chart.min.js"></script>
 </head>
 <body>
@@ -43,31 +44,31 @@
         <nav class="sidebar-nav">
           <ul class="nav-list">
             <li class="nav-item active" data-section="dashboard">
-              <i class="fas fa-tachometer-alt"></i>
+              <i class="fas fa-tachometer-alt" aria-hidden="true"></i>
               <span data-i18n="panel_67b6964686">Dashboard</span>
             </li>
             <li class="nav-item" data-section="api-config">
-              <i class="fas fa-key"></i>
+              <i class="fas fa-key" aria-hidden="true"></i>
               <span data-i18n="panel_8ad747d05c">API Configuration</span>
             </li>
             <li class="nav-item" data-section="vault">
-              <i class="fas fa-vault"></i>
+              <i class="fas fa-vault" aria-hidden="true"></i>
               <span><span data-i18n="panel_5d55c415e3">Vault</span> <span class="feature-badge beta" data-i18n="panel_703390318b">Beta</span></span>
             </li>
             <li class="nav-item" data-section="advanced">
-              <i class="fas fa-sliders-h"></i>
+              <i class="fas fa-sliders-h" aria-hidden="true"></i>
               <span data-i18n="panel_22d4f6088b">Advanced Settings</span>
             </li>
             <li class="nav-item" data-section="memory">
-              <i class="fas fa-brain"></i>
+              <i class="fas fa-brain" aria-hidden="true"></i>
               <span data-i18n="panel_c3963aedaa">Memory</span>
             </li>
             <li class="nav-item" data-section="logs">
-              <i class="fas fa-terminal"></i>
+              <i class="fas fa-terminal" aria-hidden="true"></i>
               <span data-i18n="panel_480d3c119a">Logs & Debugging</span>
             </li>
             <li class="nav-item" data-section="help">
-              <i class="fas fa-question-circle"></i>
+              <i class="fas fa-question-circle" aria-hidden="true"></i>
               <span data-i18n="panel_2ccff1d108">Help & Documentation</span>
             </li>
           </ul>
@@ -655,25 +656,27 @@
               <div class="settings-card-content">
                 <div class="setting-item">
                   <label class="modern-toggle">
-                    <input type="checkbox" id="fsbMcpSessionRecordingEnabled" checked>
+                    <input type="checkbox" id="fsbMcpSessionRecordingEnabled" aria-describedby="fsbMcpSessionRecordingEnabledStatus" checked disabled>
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
                     </span>
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_e3d0d26ac8">Record MCP sessions for replay</span>
                       <span class="toggle-desc" data-i18n="panel_53e5555e9a">Stores replay data locally while redacting secret-bearing fields and sensitive inputs. Ordinary typed text and action results remain available for replay. MCP clients can save a local task memory by providing a secret-free completion, partial, or failure summary; no separate AI-provider call is made. Turning this off stops future MCP recording and saves any open recording. Existing MCP replay history stores up to the 50 most recent sessions, and no session is kept longer than the configured retention period. Autopilot history is unaffected.</span>
+                      <span class="setting-hint enterprise-status" id="fsbMcpSessionRecordingEnabledStatus" hidden></span>
                     </div>
                   </label>
                 </div>
                 <div class="setting-item">
                   <label class="modern-toggle">
-                    <input type="checkbox" id="fsbPageRecordingEnabled" checked>
+                    <input type="checkbox" id="fsbPageRecordingEnabled" aria-describedby="fsbPageRecordingEnabledStatus" checked disabled>
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
                     </span>
                     <div class="toggle-content">
                       <span class="toggle-label" data-i18n="panel_e1cebde35d">Record pages for video playback</span>
                       <span class="toggle-desc" data-i18n="panel_7ee9d4b56e">Records the pages an MCP agent or Autopilot acts on, on this device only, so you can watch a session later without running it again. Passwords and fields that look like secrets are masked. A recording is deleted with its session.</span>
+                      <span class="setting-hint enterprise-status" id="fsbPageRecordingEnabledStatus" hidden></span>
                     </div>
                   </label>
                 </div>
@@ -900,14 +903,15 @@
               <div class="settings-card-content">
                 <div class="setting-item">
                   <label class="modern-toggle">
-                    <input type="checkbox" id="fsbTelemetryOptOut" checked
+                    <input type="checkbox" id="fsbTelemetryOptOut" aria-describedby="fsbTelemetryOptOutStatus" checked disabled
                            aria-label="Anonymous usage data is being sent. Click to stop." data-i18n-attr="aria-label:copy_f38984cf15">
                     <span class="toggle-track">
                       <span class="toggle-thumb"></span>
                     </span>
                     <div class="toggle-content">
-                      <span class="toggle-label" data-i18n="panel_451d787c00">Send anonymous usage data</span>
+                      <span class="toggle-label" id="telemetryToggleLabel" data-i18n="panel_451d787c00">Send anonymous usage data</span>
                       <span class="toggle-desc" data-i18n="panel_57f9a109d4">Tokens used, MCP client name, active agent count. No URLs, prompts, or DOM.</span>
+                      <span class="setting-hint enterprise-status" id="fsbTelemetryOptOutStatus" hidden></span>
                     </div>
                   </label>
                   <a class="setting-hint" href="https://full-selfbrowsing.com/privacy#telemetry-disclosure"
@@ -921,7 +925,7 @@
           </div>
         </section>
 
-        <!-- Memory Section: sessions and their recordings, learned memories, built-in site knowledge -->
+        <!-- Memory Section: sessions and their recordings, learned memories, tested sites -->
         <section class="content-section" id="memory">
           <div class="section-header">
             <h2 data-i18n="panel_c3963aedaa">Memory</h2>
@@ -1061,30 +1065,32 @@
             </div>
           </div>
 
-          <!-- Built-in site knowledge: the showcase About page graph with its highlight search,
+          <!-- Tested sites: the showcase About page graph with its highlight search,
                Overview/Expanded toggle and category legend. The canvas is pointer-only, so it is
                hidden from assistive technology; the legend is its text. -->
           <div class="memory-graph-section">
             <div class="section-header">
-              <h3 data-i18n="panel_5a71fc84bf">Built-in site knowledge</h3>
-              <p data-i18n="panel_40991aa359">The site guides FSB ships with, by category.</p>
+              <h3 data-i18n="panel_4445361473">Where FSB has worked</h3>
+              <p data-i18n="panel_b7f0fcd390">Explore sites where FSB completed tasks in benchmarks and recorded browsing sessions.</p>
             </div>
             <div class="memory-graph-toolbar">
               <div class="credentials-search-wrapper memory-graph-search">
                 <i class="fas fa-search" aria-hidden="true"></i>
-                <input type="search" id="memoryGraphSearch" class="form-input" placeholder="Highlight a site or category..." aria-label="Highlight a site or category..." data-i18n-attr="placeholder:panel_9554c8e9f0,aria-label:panel_9554c8e9f0">
+                <input type="search" list="testedSiteNames" id="memoryGraphSearch" class="form-input" placeholder="Highlight a site or category..." aria-label="Highlight a site or category..." data-i18n-attr="placeholder:panel_9554c8e9f0,aria-label:panel_9554c8e9f0">
               </div>
+              <datalist id="testedSiteNames"></datalist>
               <div class="site-graph-detail-toggle" id="memoryGraphDetail" role="group" aria-label="Graph detail level" data-i18n-attr="aria-label:panel_420885a678">
                 <button type="button" class="detail-btn active" data-detail="simple" aria-pressed="true" data-i18n="panel_d4b1ea5708">Overview</button>
                 <button type="button" class="detail-btn" data-detail="full" aria-pressed="false" data-i18n="panel_e72d5d8d0b">Expanded</button>
               </div>
             </div>
+            <output id="memoryGraphEvidence" aria-live="polite" hidden></output>
             <div class="memory-graph-wrap">
               <div class="memory-graph" id="memoryGraph" aria-hidden="true"></div>
               <span class="memory-graph-hint" aria-hidden="true"><i class="fas fa-arrows-rotate"></i> <span data-i18n="panel_d62c72c60e">Drag to rotate · pinch or ⌘/Ctrl + scroll to zoom · hover a node</span></span>
             </div>
             <div class="memory-graph-legend-block">
-              <div class="memory-graph-legend-label" id="memoryGraphLegendLabel" data-i18n="panel_0599643f61">Knowledge by category</div>
+              <div class="memory-graph-legend-label" id="memoryGraphLegendLabel" data-i18n="panel_ae5bd31ce2">Sites by category</div>
               <ul class="memory-graph-legend" id="memoryGraphLegend" aria-labelledby="memoryGraphLegendLabel"></ul>
             </div>
           </div>
@@ -1172,10 +1178,29 @@
           <div class="advanced-settings-grid">
             <div class="adv-sub-group">
               <div class="adv-sub"><i class="fas fa-clipboard-check"></i><span id="advSubConsent" data-i18n="panel_38b6a17864">Consent &amp; Audit</span><span class="adv-sub-rule"></span></div>
-              <p class="adv-sub-desc" data-i18n="panel_94ef5e0fd6">The default below applies to every site you have not configured; the per-origin list lets you opt individual sites out.</p>
             </div>
 
           <div class="adv-group" role="group" aria-labelledby="advSubConsent">
+            <div class="settings-card">
+              <div class="settings-card-header">
+                <div class="settings-card-icon"><i class="fas fa-building" aria-hidden="true"></i></div>
+                <div class="settings-card-title">
+                  <h3><label for="fsbEnterpriseMode" id="enterpriseModeLabel" data-i18n="enterprise_mode">Enterprise mode</label></h3>
+                </div>
+              </div>
+              <div class="settings-card-content">
+                <label class="modern-toggle enterprise-toggle">
+                  <input type="checkbox" role="switch" id="fsbEnterpriseMode" disabled
+                         aria-labelledby="enterpriseModeLabel" aria-describedby="enterpriseModeDescription fsbEnterpriseModeStatus">
+                  <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                  <span class="toggle-content">
+                    <span id="enterpriseModeDescription" data-i18n="enterprise_mode_description">Turn off usage telemetry, MCP session replay, and page recording.</span>
+                    <span class="setting-hint enterprise-status" id="fsbEnterpriseModeStatus" aria-live="polite" hidden></span>
+                  </span>
+                </label>
+              </div>
+            </div>
+
           <!-- Default for New Sites Card (global consent default; opt-out posture) -->
           <div class="settings-card">
             <div class="settings-card-header">
@@ -1188,8 +1213,9 @@
               </div>
             </div>
             <div class="settings-card-content">
+              <p class="setting-hint" id="consentDefaultHint" data-i18n="panel_94ef5e0fd6">The default below applies to every site you have not configured; the per-origin list lets you opt individual sites out.</p>
               <div class="adv-inline">
-                <div class="site-graph-detail-toggle consent-default-toggle" role="radiogroup" aria-label="Default consent mode for new sites" id="consentDefaultModeToggle" data-i18n-attr="aria-label:copy_1152ae520b">
+                <div class="site-graph-detail-toggle consent-default-toggle" role="radiogroup" aria-label="Default consent mode for new sites" aria-describedby="consentDefaultHint" id="consentDefaultModeToggle" data-i18n-attr="aria-label:copy_1152ae520b">
                   <button type="button" class="detail-btn" data-default-mode="off" role="radio" aria-checked="false" data-i18n="panel_ca7981b46e">Off</button>
                   <button type="button" class="detail-btn" data-default-mode="ask" role="radio" aria-checked="false" data-i18n="panel_b8c209cdea">Ask</button>
                   <button type="button" class="detail-btn" data-default-mode="auto" role="radio" aria-checked="true" data-i18n="panel_0286249762">Auto</button>
@@ -1377,7 +1403,7 @@
               <a class="setting-hint" href="../config/service-denylist.json"
                  target="_blank" rel="noopener noreferrer"
                  style="display:block; margin-top:8px;" data-i18n="panel_4fc14539b2">View blocked services &rarr;</a>
-              <a class="setting-hint" href="https://full-selfbrowsing.com/privacy.html"
+              <a class="setting-hint" href="https://full-selfbrowsing.com/privacy"
                  target="_blank" rel="noopener noreferrer"
                  style="display:block; margin-top:8px;" data-i18n="panel_efc0b9cac2">Privacy policy &rarr;</a>
             </div>
@@ -1965,107 +1991,218 @@
             <h2 data-i18n="panel_2ccff1d108">Help & Documentation</h2>
             <p data-i18n="panel_e4d896bcce">Get help and learn more about FSB features</p>
           </div>
-          
-          <div class="help-grid">
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fas fa-rocket"></i>
+
+          <div class="help-start">
+            <a class="help-card" href="https://full-selfbrowsing.com" target="_blank" rel="noopener">
+              <span class="help-icon" aria-hidden="true"><i class="fas fa-rocket"></i></span>
+              <div class="help-card-body">
+                <h3 data-i18n="panel_d00eca1bae">Getting Started</h3>
+                <p data-i18n="panel_c772928cb0">Learn the basics of browser automation with FSB</p>
+                <span class="help-card-cta"><span data-i18n="panel_584aa47f13">Visit Website</span> <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></span>
               </div>
-              <h3 data-i18n="panel_d00eca1bae">Getting Started</h3>
-              <p data-i18n="panel_c772928cb0">Learn the basics of browser automation with FSB</p>
-              <a href="https://full-selfbrowsing.com" target="_blank" rel="noopener" class="help-link" data-i18n="panel_584aa47f13">Visit Website</a>
+            </a>
+
+            <a class="help-card" href="onboarding.html" target="_blank">
+              <span class="help-icon" aria-hidden="true"><i class="fas fa-route"></i></span>
+              <div class="help-card-body">
+                <h3 data-i18n="panel_b50c780ec8">Guided Setup</h3>
+                <p data-i18n="panel_32623395c6">Re-run the onboarding walkthrough to change your provider or MCP setup</p>
+                <span class="help-card-cta"><span data-i18n="panel_01c470e51f">Restart Setup</span> <i class="fas fa-arrow-right help-flip-rtl" aria-hidden="true"></i></span>
+              </div>
+            </a>
+
+            <a class="help-card" href="https://full-selfbrowsing.com/privacy" target="_blank" rel="noopener">
+              <span class="help-icon" aria-hidden="true"><i class="fas fa-shield-halved"></i></span>
+              <div class="help-card-body">
+                <h3 data-i18n="panel_506ff39462">Privacy Policy</h3>
+                <p data-i18n="panel_71b36c0b35">Read how FSB handles data and storage</p>
+                <span class="help-card-cta"><span data-i18n="panel_83831f9af8">Read policy</span> <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></span>
+              </div>
+            </a>
+
+            <a class="help-card" href="https://full-selfbrowsing.com/support" target="_blank" rel="noopener">
+              <span class="help-icon" aria-hidden="true"><i class="fas fa-life-ring"></i></span>
+              <div class="help-card-body">
+                <h3 data-i18n="panel_4c4a152a2b">Support & FAQ</h3>
+                <p data-i18n="panel_63dfe63d28">Browse FAQs and fix common connection issues</p>
+                <span class="help-card-cta"><span data-i18n="panel_7302582a6f">Open Support</span> <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></span>
+              </div>
+            </a>
+          </div>
+
+          <div class="help-groups">
+            <div class="help-stack">
+              <div class="help-group">
+                <h3 class="help-group-title" data-i18n="panel_9859597853">Project</h3>
+                <ul class="help-rows">
+                  <li>
+                    <a class="help-row" href="https://github.com/fullselfbrowsing/FSB" target="_blank" rel="noopener">
+                      <i class="fa-brands fa-github help-row-icon" aria-hidden="true"></i>
+                      <span class="help-row-text">
+                        <span class="help-row-label" data-i18n="panel_bc47da663d">Source Code</span>
+                        <span class="help-row-desc" data-i18n="panel_89b47ad370">View the source code and contribute to FSB development</span>
+                      </span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="help-row" href="https://github.com/fullselfbrowsing/FSB/issues" target="_blank" rel="noopener">
+                      <i class="fas fa-bug help-row-icon" aria-hidden="true"></i>
+                      <span class="help-row-text">
+                        <span class="help-row-label" data-i18n="panel_666067dd37">Issues</span>
+                        <span class="help-row-desc" data-i18n="panel_476481e410">Report bugs, request features, and track development progress</span>
+                      </span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="help-row" href="https://full-selfbrowsing.com/release-notes" target="_blank" rel="noopener">
+                      <i class="fas fa-clock-rotate-left help-row-icon" aria-hidden="true"></i>
+                      <span class="help-row-text">
+                        <span class="help-row-label" data-i18n="panel_bd4702c187">Release Notes</span>
+                        <span class="help-row-desc" data-i18n="panel_f775bb5cbf">See what's new and changed in each FSB release</span>
+                      </span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="help-row" href="https://full-selfbrowsing.com/stats" target="_blank" rel="noopener">
+                      <i class="fas fa-chart-line help-row-icon" aria-hidden="true"></i>
+                      <span class="help-row-text">
+                        <span class="help-row-label" data-i18n="panel_b4a7365740">Stats</span>
+                        <span class="help-row-desc" data-i18n="panel_a2672a6987">Live adoption, usage and repository numbers</span>
+                      </span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="help-row" href="https://github.com/fullselfbrowsing/FSB/blob/main/LICENSE" target="_blank" rel="noopener">
+                      <i class="fas fa-gavel help-row-icon" aria-hidden="true"></i>
+                      <span class="help-row-text">
+                        <span class="help-row-label" data-i18n="panel_c011d6097b">License</span>
+                        <span class="help-row-desc" data-i18n="panel_8abc0aef4e">FSB is open source under the MIT license</span>
+                      </span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                </ul>
+              </div>
+
+              <div class="help-group help-blog">
+                <div class="help-blog-header">
+                  <h3 class="help-group-title" data-i18n="panel_8c6bc09953">Blog</h3>
+                  <a class="help-row" href="https://full-selfbrowsing.com/blog" target="_blank" rel="noopener">
+                    <span class="help-row-label" data-i18n="panel_3a2e5c2c34">All posts</span>
+                    <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                  </a>
+                </div>
+                <ul class="help-rows">
+                  <li>
+                    <a class="help-row" href="https://full-selfbrowsing.com/blog/action-receipts" target="_blank" rel="noopener">
+                      <i class="fas fa-magnifying-glass help-row-icon" aria-hidden="true"></i>
+                      <span class="help-row-text"><span class="help-row-label" data-i18n="panel_599b4731f7">Independent research</span></span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="help-row" href="https://full-selfbrowsing.com/blog/webwright-real-sessions" target="_blank" rel="noopener">
+                      <i class="fas fa-route help-row-icon" aria-hidden="true"></i>
+                      <span class="help-row-text"><span class="help-row-label" translate="no">Webwright</span></span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="help-row" href="https://full-selfbrowsing.com/blog/grok-bot-benchmark" target="_blank" rel="noopener">
+                      <i class="fas fa-chart-simple help-row-icon" aria-hidden="true"></i>
+                      <span class="help-row-text"><span class="help-row-label" translate="no">Grok Bot</span></span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                </ul>
+              </div>
             </div>
 
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fas fa-route"></i>
+            <div class="help-stack">
+              <div class="help-group">
+                <h3 class="help-group-title" data-i18n="panel_979d6300fd">Research</h3>
+                <p class="help-group-sub" data-i18n="panel_300e7d63cd">Explore the other projects we are building</p>
+                <ul class="help-rows">
+                  <li>
+                    <a class="help-row" href="https://full-selfbrowsing.com/lattice" target="_blank" rel="noopener">
+                      <span class="help-logo" aria-hidden="true"><span class="help-logo-art help-logo-art--lattice"></span></span>
+                      <span class="help-row-text">
+                        <span class="help-row-label" translate="no">Lattice</span>
+                        <span class="help-row-desc" data-i18n="panel_9a2d108247">Routes AI requests across providers and runs tools</span>
+                      </span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="help-row" href="https://full-selfbrowsing.com/concierge" target="_blank" rel="noopener">
+                      <span class="help-logo" aria-hidden="true"><span class="help-logo-art help-logo-art--concierge"></span></span>
+                      <span class="help-row-text">
+                        <span class="help-row-label" translate="no">Concierge</span>
+                        <span class="help-row-desc" data-i18n="panel_c635cf9f35">Typed, consent-checked actions that web apps publish for agents</span>
+                      </span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="help-row" href="https://full-selfbrowsing.com/phantom-stream" target="_blank" rel="noopener">
+                      <span class="help-logo" aria-hidden="true">
+                        <svg class="help-phantom-mirror" viewBox="0 0 32 32" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5">
+                          <g class="help-phantom-replica">
+                            <rect x="9.5" y="1.5" width="21" height="13" rx="2" stroke-dasharray="2 1.5"/>
+                            <path d="M10 6h20 M13 10h7"/>
+                          </g>
+                          <rect x="1.5" y="17.5" width="21" height="13" rx="2"/>
+                          <path d="M2 22h20 M5 26h7"/>
+                          <path class="help-phantom-packet" d="m15.5 17.5 1.5-3" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                      </span>
+                      <span class="help-row-text">
+                        <span class="help-row-label" translate="no">PhantomStream</span>
+                        <span class="help-row-desc" data-i18n="panel_f6e47d47e7">Mirrors a live tab from DOM snapshots instead of video</span>
+                      </span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                  <li>
+                    <a class="help-row" href="https://full-selfbrowsing.com/prometheus" target="_blank" rel="noopener">
+                      <span class="help-logo help-logo--prometheus" aria-hidden="true" translate="no"><span class="help-logo-thin">P</span><span class="help-logo-heavy">M</span></span>
+                      <span class="help-row-text">
+                        <span class="help-row-label" translate="no">Prometheus</span>
+                        <span class="help-row-desc" data-i18n="panel_b878484501">A native browser built for AI agents</span>
+                      </span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                </ul>
               </div>
-              <h3 data-i18n="panel_b50c780ec8">Guided Setup</h3>
-              <p data-i18n="panel_32623395c6">Re-run the onboarding walkthrough to change your provider or MCP setup</p>
-              <a href="onboarding.html" target="_blank" class="help-link" data-i18n="panel_01c470e51f">Restart Setup</a>
-            </div>
 
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fas fa-book"></i>
-              </div>
-              <h3 data-i18n="panel_c205924de0">Documentation</h3>
-              <p data-i18n="panel_db4cec18bf">Complete documentation and setup guides for FSB</p>
-              <a href="https://github.com/fullselfbrowsing/FSB" target="_blank" class="help-link" data-i18n="panel_ed16cec106">View Repository</a>
-            </div>
-
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fas fa-life-ring"></i>
-              </div>
-              <h3 data-i18n="panel_4c4a152a2b">Support & FAQ</h3>
-              <p data-i18n="panel_63dfe63d28">Browse FAQs and fix common connection issues</p>
-              <a href="https://full-selfbrowsing.com/support" target="_blank" rel="noopener" class="help-link" data-i18n="panel_7302582a6f">Open Support</a>
-            </div>
-
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fas fa-plug"></i>
-              </div>
-              <h3 data-i18n="panel_d4a48a753a">MCP Setup</h3>
-              <p data-i18n="panel_d2286811e6">Connect MCP clients like Claude Code and Cursor, then verify with the doctor command</p>
-              <a href="https://full-selfbrowsing.com/agents" target="_blank" rel="noopener" class="help-link" data-i18n="panel_2df575344e">View MCP Guide</a>
-            </div>
-
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fas fa-shield-alt"></i>
-              </div>
-              <h3 data-i18n="panel_506ff39462">Privacy Policy</h3>
-              <p data-i18n="panel_71b36c0b35">Read how FSB handles data and storage</p>
-              <a href="https://full-selfbrowsing.com/privacy.html" target="_blank" rel="noopener" class="help-link" data-i18n="panel_377733b622">View Privacy Policy</a>
-            </div>
-
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fas fa-bug"></i>
-              </div>
-              <h3 data-i18n="panel_666067dd37">Issues</h3>
-              <p data-i18n="panel_476481e410">Report bugs, request features, and track development progress</p>
-              <a href="https://github.com/fullselfbrowsing/FSB/issues" target="_blank" class="help-link" data-i18n="panel_cf82dd02e8">View Issues</a>
-            </div>
-
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fa-brands fa-github"></i>
-              </div>
-              <h3 data-i18n="panel_bc47da663d">Source Code</h3>
-              <p data-i18n="panel_89b47ad370">View the source code and contribute to FSB development</p>
-              <a href="https://github.com/fullselfbrowsing/FSB" target="_blank" class="help-link" data-i18n="panel_6209d4d395">View GitHub</a>
-            </div>
-
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fas fa-clock-rotate-left"></i>
-              </div>
-              <h3 data-i18n="panel_bd4702c187">Release Notes</h3>
-              <p data-i18n="panel_f775bb5cbf">See what's new and changed in each FSB release</p>
-              <a href="https://github.com/LakshmanTurlapati/FSB/releases" target="_blank" rel="noopener" class="help-link" data-i18n="panel_1705ccc5a5">View Releases</a>
-            </div>
-
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fas fa-gavel"></i>
-              </div>
-              <h3 data-i18n="panel_c011d6097b">License</h3>
-              <p data-i18n="panel_8abc0aef4e">FSB is open source under the MIT license</p>
-              <a href="https://github.com/LakshmanTurlapati/FSB/blob/main/LICENSE" target="_blank" rel="noopener" class="help-link" data-i18n="panel_b392d33f2e">View License</a>
-            </div>
-
-            <div class="help-card">
-              <div class="help-icon">
-                <i class="fas fa-users"></i>
-              </div>
-              <h3 data-i18n="panel_bb501d7877">Community</h3>
-              <p data-i18n="panel_e235f8135c">Join other FSB users and follow along for updates</p>
-              <div class="help-links-row">
-                <a href="https://discord.gg/fullselfbrowsing" target="_blank" rel="noopener" class="help-link"><i class="fa-brands fa-discord"></i> Discord</a>
-                <a href="https://x.com/fullselfbrowsing" target="_blank" rel="noopener" class="help-link" aria-label="X"><i class="fa-brands fa-x-twitter"></i></a>
+              <div class="help-group">
+                <h3 class="help-group-title" data-i18n="panel_bb501d7877">Community</h3>
+                <p class="help-group-sub" data-i18n="panel_e235f8135c">Join other FSB users and follow along for updates</p>
+                <ul class="help-rows">
+                  <li>
+                    <a class="help-row" href="https://x.com/fsb0804" target="_blank" rel="noopener">
+                      <i class="fa-brands fa-x-twitter help-row-icon" aria-hidden="true"></i>
+                      <span class="help-row-text">
+                        <span class="help-row-label" translate="no">X</span>
+                      </span>
+                      <i class="fas fa-arrow-up-right-from-square help-row-go" aria-hidden="true"></i>
+                    </a>
+                  </li>
+                  <li>
+                    <span class="help-row" role="link" aria-disabled="true">
+                      <i class="fa-brands fa-discord help-row-icon" aria-hidden="true"></i>
+                      <span class="help-row-text">
+                        <span class="help-row-label" translate="no">Discord</span>
+                        <span class="help-row-desc" data-i18n="panel_3c86be3eae">Temporarily unavailable</span>
+                      </span>
+                    </span>
+                  </li>
+                </ul>
               </div>
             </div>
           </div>
@@ -2115,7 +2252,7 @@
   <script src="../lib/memory/memory-extractor.js"></script>
   <script src="../lib/memory/memory-manager.js"></script>
   <script src="../lib/memory/memory-consolidator.js"></script>
-  <!-- Built-in site knowledge graph (Memory tab): byte-identical copies of the showcase
+  <!-- Tested sites graph (Memory tab): shared showcase
        About page renderer and its data snapshot, which also lists the legend's categories;
        tests/control-panel-memory-tab.test.js checks the match. -->
   <script src="../lib/visualization/fsb-knowledge-data.js"></script>

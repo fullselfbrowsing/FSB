@@ -21,7 +21,6 @@ For most browser work, start read-only and then choose the smallest mutating too
 - Use `read_page` when text is enough.
 - Use `get_dom_snapshot` when selectors, inputs, forms, buttons, and refs matter.
 - Use `get_page_snapshot` when an agent needs a compact planning view.
-- Use `get_site_guide` when a site has known workflow quirks or selectors.
 - Use `execute_js` for robust DOM reads and simple DOM-triggered actions.
 - Use native tools such as `type_text`, `press_key`, `click`, and `drag` when frameworks need real events.
 - Use coordinate tools for canvas, maps, overlays, and controls that do not expose useful DOM selectors.
@@ -315,7 +314,7 @@ Notes:
 | `get_attribute` | Read an attribute from a selected element. |
 | `get_dom_snapshot` | Get structured DOM elements, refs, selectors, and forms. |
 | `get_page_snapshot` | Get a compact page snapshot for agent planning. |
-| `get_site_guide` | Retrieve site-specific automation guidance. |
+| `get_site_guide` | Reserved lookup. Returns a null guide for every domain. |
 | `list_tabs` | List open tabs. With `browser` set, also makes that browser the session's own. |
 | `read_sheet` | Read spreadsheet ranges. |
 

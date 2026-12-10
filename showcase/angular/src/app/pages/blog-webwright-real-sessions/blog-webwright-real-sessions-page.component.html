@@ -47,6 +47,7 @@
         <section id="bww-compare" class="ba-section" aria-labelledby="bww-compare-title">
           <h2 id="bww-compare-title">{{ article.sections[2].label }}</h2>
           <p i18n="@@blog.webwright.compare.p1">With FSB, the MCP client runs the model and the browser extension runs in the Chrome profile you already use. Each agent gets its own scoped tabs in that profile, so the site can use your existing sign-ins. <a [href]="data.sources.fsb" target="_blank" rel="noopener">Read the FSB architecture and tab ownership docs.</a></p>
+          <p i18n="@@blog.webwright.compare.tabOwnership">The <a [href]="data.sources.ownershipRelease" target="_blank" rel="noopener">May 2026 FSB release notes</a> describe <code [attr.translate]="'no'">TAB_NOT_OWNED</code>, the error an agent gets when it tries to use another agent’s tab. In October, while running eight Claude Code agents in parallel, josephsanj cited that rule in a <a [href]="data.sources.playwrightRequest" target="_blank" rel="noopener">Playwright MCP request for a separate browser context per client</a>.</p>
           <figure class="ba-figure">
             <figcaption id="bww-table" class="ba-fig-title" i18n="@@blog.webwright.compare.figure">What each browser setup keeps</figcaption>
             <div class="ba-table-wrap" role="region" aria-labelledby="bww-table" tabindex="0">

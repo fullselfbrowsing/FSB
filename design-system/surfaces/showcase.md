@@ -6,6 +6,8 @@ The marketing, docs and research site: an Angular app under `showcase/angular`, 
 
 Home lists [supported agents](https://full-selfbrowsing.com/#works-with) and their install commands. The [first-task walkthrough](../../mcp/README.md#try-your-first-task) reads the trailer heading and watch URL from the About page.
 
+The About page and the extension Memory tab show the same tested sites, categories and task examples. [Tested sites decision](../decisions/0039-tested-sites.md)
+
 ## What it is
 
 - **App.** [`app.routes.ts`](../../showcase/angular/src/app/app.routes.ts) `routes` lazy-loads one component per page, and [`app.component.html`](../../showcase/angular/src/app/app.component.html) wraps every route in `<app-showcase-shell>`.

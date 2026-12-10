@@ -217,6 +217,7 @@
 }
 
 .sitemap-link {
+  min-height: 44px;
   flex: 0 0 auto;
   margin-inline-start: auto;
   align-self: center;
@@ -295,6 +296,7 @@
 }
 
 .kg-search input {
+  min-height: 44px;
   width: 100%;
   padding-block: 8px;
   padding-inline: 33px 14px;
@@ -325,6 +327,7 @@
 }
 
 .kg-toggle-btn {
+  min-height: 44px;
   padding: 6px 16px;
   border: none;
   background: transparent;
@@ -345,6 +348,21 @@
 
 .kg-toggle-btn:not(.active):hover {
   color: var(--text-primary);
+}
+
+.sitemap-card output:not([hidden]) {
+  display: block;
+  padding: 0.5rem 1rem;
+  overflow-wrap: anywhere;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.kg-toggle-btn:focus-visible,
+.sitemap-link:focus-visible,
+.kg-search input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .sitemap-graph-wrap {

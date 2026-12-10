@@ -16,7 +16,7 @@ The control panel is the extension's options page: provider setup, settings, the
   - Vault carries a `.feature-badge.beta`. Old `#passwords` and `#payments` links land on `#vault`.
   - Entering `#advanced` also shows `#consent-audit` (`switchSection`).
 - **MCP-only.** [`platform-adapter.js`](../../extension/utils/platform-adapter.js) loads in `<head>`. While `FsbPlatform.caps.builtInAI` is false, `configureMcpOnlySettings()` removes the `#api-config` rail item (`hiddenSections`; its links open `#dashboard`), and wraps each `[data-builtin-ai]` group in a disabled `fieldset.builtin-ai-off` at 0.55 opacity: Automation Limits, Element Limit, DOM optimization, viewport priority, side panel progress, voice input and memory auto-analyze. The fieldset has no box (`display: contents`), but selectors still see it as the group's parent, so every `.adv-group` rule that reaches a card, row or toggle through `>` or `+` also names `.builtin-ai-off`; [chrome-mcp-only.test.js](../../tests/chrome-mcp-only.test.js) checks this. `#cardApprovalDialog` approves a card fill for an MCP server older than 0.95.0 over the `fsb-card-approval` port; Fill card arms after the delay the worker names, and both buttons are 44px.
-  - Memory holds Session History (in `#logs` before v0.9.99), the memory list, and an explorable graph of FSB's built-in site knowledge with its category legend. `#logs` keeps the live log and the analytics debug tools.
+  - Memory holds Session History (in `#logs` before v0.9.99), the memory list, and an explorable graph of sites where FSB has completed tasks with its category legend. `#logs` keeps the live log and the analytics debug tools.
 
 ## Palette and tokens
 
@@ -59,11 +59,16 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 | Dashboard hero | `.analytics-hero` | a 135° orange gradient card with `.hero-metric` values and `--shadow-glow`, above `.chart-section` (Chart.js `#usageChart`) |
 | Save bar | `#saveBar.save-bar` | fixed to the bottom: `.save-message` with `#discardBtn` and `#saveBtn` |
 | Toast | `#statusToast.status-toast` | fixed top right: `.toast-text` and a `.toast-dismiss` button |
-| Memory tab | `#memory` | three cards in order: `.session-history-section` (Session History), `.memory-list-section` (Auto-Analyze, stats, search, type filter, Export, Consolidate, Clear All and the list), `.memory-graph-section` (built-in site knowledge: `.memory-graph-toolbar`, the graph, `.memory-graph-legend`) |
+| Memory tab | `#memory` | three cards in order: `.session-history-section` (Session History), `.memory-list-section` (Auto-Analyze, stats, search, type filter, Export, Consolidate, Clear All and the list), `.memory-graph-section` (tested sites, `.memory-graph-toolbar`, the graph, `.memory-graph-legend`) |
 | Session row | `.session-item` in `#sessionList` | task, action count, source and status, with View logs, Download logs and Delete actions. A recorded row adds a 112×63 Play thumbnail and shows the local recording date and time, playback duration, and stored size. Log-only rows show the session date and duration. |
-| Site knowledge graph | `#memoryGraph.memory-graph` | the showcase About page graph from byte-identical copies of `showcase/js/knowledge-graph.js` and `fsb-knowledge-data.js` in `extension/lib/visualization/`, 480px tall (360px at 768px and below). Drag rotates, pinch or Cmd/Ctrl + scroll zooms, hover shows the renderer's `.knowledge-graph-tooltip`; a plain scroll passes to the page. `.memory-graph-hint` names the gestures. No user data ([0028](../decisions/0028-control-panel-site-knowledge-graph.md)) |
-| Site knowledge toolbar | `.memory-graph-toolbar` | `#memoryGraphSearch` (highlight a site or category) and `#memoryGraphDetail`, a `role="group"` of two `.detail-btn` toggles with `aria-pressed`: Overview (categories) and Expanded (every site). Both 44px |
-| Site knowledge legend | `#memoryGraphLegend.memory-graph-legend` | one row per `window.__FSB_CATEGORIES` entry: a dot in the colour the canvas draws (`--kg-dot`, `--kg-dot-dark` under dark), the translated name, the site count |
+| Tested sites graph | `#memoryGraph.memory-graph` | the shared About page graph of tested sites, 480px tall (360px at 768px and below). Drag rotates, pinch or Cmd/Ctrl + scroll zooms, hover shows the renderer's `.knowledge-graph-tooltip`; a plain scroll passes to the page. `.memory-graph-hint` names the gestures. [Tested sites decision](../decisions/0039-tested-sites.md) |
+| Tested sites toolbar | `.memory-graph-toolbar` | `#memoryGraphSearch` (highlight a site or category) and `#memoryGraphDetail`, a `role="group"` of two `.detail-btn` toggles with `aria-pressed`: Overview (categories) and Expanded (every site). Both 44px |
+| Tested sites legend | `#memoryGraphLegend.memory-graph-legend` | one row per `window.FSB_TESTED_SITES` entry: a dot in the colour the canvas draws (`--kg-dot`, `--kg-dot-dark` under dark), the translated name, the site count |
+| Help cards | `#help .help-start > a.help-card` | The four tiles link to Getting Started, Guided Setup, Privacy Policy and Support & FAQ. Each card is one link with a 2.75rem tinted icon box, a title, a description and an orange call to action at the bottom. |
+| Help groups | `.help-groups` > `.help-stack` | Two equal-width columns hold the link groups. Blog sits below Project, and Community sits below Research. The columns stack on narrow panels. |
+| Blog | `.help-blog` | Independent research, Webwright and Grok Bot each have their own link row. “All posts” opens the full blog index. |
+| Help row | `a.help-row` | icon, label over a muted description, and the external-link glyph at the end; at least 44px tall. Release notes opens the website's `/release-notes`, which shows the shipped version's notes, or the newest written ones |
+| Research marks | `.help-logo` in the Research rows | each project's own mark in a 36px tile. Lattice and Concierge are their published SVGs, copied unchanged into `extension/assets/research/` (from `fullselfbrowsing/Lattice` `assets/favicon-32.svg` and `fullselfbrowsing/Concierge` `assets/concierge-mark-small-orange.svg`) and drawn in `currentColor` through a mask: Lattice in `--text-primary`, Concierge in `--primary-color`. Prometheus is its thin P and heavy M in self-hosted Poppins, kept left to right on RTL pages, as on its app icon. PhantomStream uses a miniature of the [source tab and dashed DOM mirror on its showcase page](../../showcase/angular/src/app/pages/phantom-stream/phantom-stream-page.component.html). On hover or keyboard focus a packet travels between them. Reduced motion keeps the illustration still. |
 
 ## States
 
@@ -86,9 +91,12 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 - **Narrow and print.**
   - At 1024px and below, `.dashboard-sidebar` moves to `translateX(-100%)` and `.menu-toggle` shows.
   - At 768px and below, the header wraps and the toast spans the width.
+  - Help sizes its columns from its own width (`container: help`), never the window's: four cards, then two at 60rem and below, then one at 36rem; the two group columns stack at 36rem.
   - `@media print` hides the header, rail, save bar and toast.
 
 **Pill position** in Advanced Settings → Visual Feedback is a miniature viewport with six native radio targets. The selected pill opens inward from its slot. Two strokes stand in for the header and status line, and an orange dot pulses like the activity light in the release notes. The caption names the position. A selection takes effect immediately across tabs, and dragging the live pill updates the picker. [Pill placement](../decisions/0030-pill-placement.md)
+
+Enterprise mode is the first row in **Advanced Settings → Consent & Audit**. Its native switch saves immediately. When active, the telemetry and two recording switches show their effective off state with the source of the restriction beside each switch. Chrome managed policy also locks the Enterprise mode switch itself. [Enterprise policy and deployment](../../docs/LEGAL.md#enterprise-mode)
 
 ## Motion
 
@@ -100,11 +108,12 @@ The control panel uses the product palette ([0002](../decisions/0002-three-palet
 | Toggle | `.toggle-track`, `.toggle-thumb` | `--transition-fast` | keeps running |
 | Pill position preview | `.pill-position-marker`, `.pill-position-dot` | opens over `--transition-base`, then rests after two activity pulses | the expanded pill and dot are still |
 | Card hover | `.settings-card`; rows inside `.adv-group` stay flat | `all var(--transition-base)` | keeps running |
+| Help hover | `.help-card` border and shadow; `.help-row` wash, `.help-card-cta` and `.help-row-go` colour | `--transition-base` (cards), `--transition-fast` (rows) | stopped |
 | Panel reveal | `slideDown`, `detailSlideDown` (max-height) | 200ms | keeps running |
 | Checking dot | `.status-dot.checking` (`pulse`) | 2s loop | keeps running |
 | Vault status pill dot | `.sync-status-pill[data-state="connecting"] .dot` | 2s pulse | runs only under `no-preference` |
 | Model discovery | `.discovery-status.loading::before` (`discovery-spin`) | 0.8s loop | stopped |
-| Site knowledge graph | `#memoryGraph` canvas (`KnowledgeGraph`, `requestAnimationFrame`) | a slow orbit while Memory is shown; paused on other sections | no orbit: one still frame, redrawn on resize, theme and language changes; the renderer draws a frame for each drag, zoom, highlight and detail switch |
+| Tested sites graph | `#memoryGraph` canvas (`KnowledgeGraph`, `requestAnimationFrame`) | a slow orbit while Memory is shown; paused on other sections | no orbit: one still frame, redrawn on resize, theme and language changes; the renderer draws a frame for each drag, zoom, highlight and detail switch |
 | Scrolling | `html` `scroll-behavior: smooth` | — | keeps running |
 
 - **Different timings.** The `--transition-*` names are the site's, but the values (150, 200 and 300ms `ease-in-out`) are not. See [motion.md](../foundations/motion.md).
@@ -118,7 +127,7 @@ See [voice-and-copy.md](../foundations/voice-and-copy.md).
   - [`panel-exact.js`](../../extension/utils/panel-exact.js) (`panel_*`) and [`copy-exact.js`](../../extension/utils/copy-exact.js) (`copy_*`) map English to keys.
   - `showToast()` passes its message to `fsbUiLocale.markExact()`.
   - `refreshFsbSelectOptions()`, registered with `fsbUiLocale.onChange`, re-copies translated option text into the custom menus.
-  - The site knowledge graph draws category and site labels on the canvas from `window.__FSB_CATEGORY_LABELS` and `window.__FSB_SITE_LABELS`, and words its tooltip counts from `window.__FSB_GRAPH_COPY` (a singular for 1). `memoryGraph` fills all three with `fsbUiLine()` and refreshes them, and the legend, on `fsbUiLocale.onChange`.
+  - The tested sites graph shows hostnames and original benchmark prompts. It translates category names and evidence labels using `fsbUiLine()` and refreshes them when the language changes.
 - **Language picker.** `#fsbUiLocaleSelect` in `#advanced`, right after the Theme row, is the extension's only language picker. [`ui-locale-page.js`](../../extension/ui/ui-locale-page.js) boots the locale, calls `mountSelect()` and then `refresh()`.
 - **Gate.** [`verify-extension-copy.mjs`](../../scripts/verify-extension-copy.mjs) lists control_panel.html and options.js in `SCOPE`.
 
@@ -131,7 +140,8 @@ See [accessibility.md](../foundations/accessibility.md).
   - `.fsb-refresh-icon:focus-visible` and `.fsb-stepper:focus-within` show the ring too.
 - **Theme switch.** It is a radio group with `aria-checked`, and `renderThemeModeToggle()` keeps it current.
 - **Session rows.** The thumbnail Play button is always visible and has a target of at least 44×44px. View, Download and Delete appear on hover, when a row action has keyboard focus, and in narrow layouts. The buttons use `--fsb-focus-ring` on `:focus-visible`.
-- **The site knowledge graph** canvas answers only to the pointer, so it stays `aria-hidden` with no focusable parts; the legend under it is its text, listing every category with its site count. The search and the Overview/Expanded toggle are keyboard controls with a visible focus outline. Under `prefers-reduced-motion` it never orbits or drifts and the toggle does not animate; input still redraws it.
+- **The tested sites graph** canvas answers only to the pointer, so it stays `aria-hidden` with no focusable parts; the legend under it is its text, listing every category with its site count. Selecting a hostname in the search field also displays its example in a live text region. The search and the Overview/Expanded toggle are keyboard controls with a visible focus outline. Under `prefers-reduced-motion` it never orbits or drifts and the toggle does not animate; input still redraws it.
+- **Help.** Each available destination has a single link with a target of at least 44px, and `:focus-visible` gives it an orange border and `--fsb-focus-ring`. The glyphs are `aria-hidden`; product names (Lattice, Concierge, PhantomStream, Prometheus, X, Discord) are `translate="no"`. Discord appears as a muted, disabled link with a localized “Temporarily unavailable” label and stays out of the tab order.
 - **Model list.** The searchable `.model-combobox` is the keyboard-complete widget: arrow keys move the selection and set `aria-activedescendant`.
 - **Hidden headings.** `.visually-hidden` keeps H2 landmarks where the visible heading lives in a decorated row.
 - **Gaps.** Most other controls fail keyboard use; see Known issues.

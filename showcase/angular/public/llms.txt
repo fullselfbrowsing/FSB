@@ -1,4 +1,4 @@
-<!-- generated 2026-12-09 by build-crawler-files.mjs; edit llms.source.md -->
+<!-- generated 2026-12-10 by build-crawler-files.mjs; edit llms.source.md -->
 # FSB (Full Self-Browsing)
 
 FSB gives your AI agent tools to work in the browser you’re already signed into. The client’s model chooses actions. A local MCP server passes calls to the extension, and the agent can read the results in the task tab.
@@ -58,7 +58,7 @@ More demos on the YouTube channel:
 ### en
 
 - [Full Self-Browsing (FSB) | Chrome Browser Automation & MCP](https://full-selfbrowsing.com)
-- [About FSB | Browser demo, site memory and actions](https://full-selfbrowsing.com/about)
+- [About FSB | Browser demo, tested sites and actions](https://full-selfbrowsing.com/about)
 - [FSB Support | Chrome setup and MCP troubleshooting](https://full-selfbrowsing.com/support)
 - [Privacy Policy | FSB](https://full-selfbrowsing.com/privacy)
 - [FSB release notes | Chrome extension and MCP updates](https://full-selfbrowsing.com/release-notes)
@@ -78,7 +78,7 @@ More demos on the YouTube channel:
 ### es
 
 - [Full Self-Browsing (FSB) | Automatización del navegador Chrome y MCP](https://full-selfbrowsing.com/es)
-- [Acerca de FSB | Demo, memoria de sitios y acciones](https://full-selfbrowsing.com/es/about)
+- [Acerca de FSB – Demostración, sitios probados y acciones](https://full-selfbrowsing.com/es/about)
 - [Soporte de FSB | Configuración de Chrome y solución de problemas con MCP](https://full-selfbrowsing.com/es/support)
 - [Política de privacidad | FSB](https://full-selfbrowsing.com/es/privacy)
 - [Notas de versión de FSB | Novedades de la extensión de Chrome y MCP](https://full-selfbrowsing.com/es/release-notes)
@@ -98,7 +98,7 @@ More demos on the YouTube channel:
 ### de
 
 - [Full Self-Browsing (FSB) | Browserautomatisierung in Chrome und MCP](https://full-selfbrowsing.com/de)
-- [Über FSB | Browser-Demo, Website-Wissen und Aktionen](https://full-selfbrowsing.com/de/about)
+- [Über FSB – Browser-Demo, getestete Websites und Aktionen](https://full-selfbrowsing.com/de/about)
 - [FSB-Support | Chrome einrichten und MCP-Probleme lösen](https://full-selfbrowsing.com/de/support)
 - [Datenschutzerklärung | FSB](https://full-selfbrowsing.com/de/privacy)
 - [FSB-Versionshinweise | Updates für Chrome-Erweiterung und MCP](https://full-selfbrowsing.com/de/release-notes)
@@ -118,7 +118,7 @@ More demos on the YouTube channel:
 ### fr
 
 - [Full Self-Browsing (FSB) | Automatisation du navigateur Chrome et MCP](https://full-selfbrowsing.com/fr)
-- [À propos de FSB | Démo dans le navigateur, mémoire des sites et actions](https://full-selfbrowsing.com/fr/about)
+- [À propos de FSB – Démo, sites testés et actions](https://full-selfbrowsing.com/fr/about)
 - [Assistance FSB | Configuration de Chrome et dépannage MCP](https://full-selfbrowsing.com/fr/support)
 - [Politique de confidentialité | FSB](https://full-selfbrowsing.com/fr/privacy)
 - [Notes de version de FSB | Mises à jour de l'extension Chrome et du MCP](https://full-selfbrowsing.com/fr/release-notes)
@@ -138,7 +138,7 @@ More demos on the YouTube channel:
 ### pt-BR
 
 - [Full Self-Browsing (FSB) | Automação do navegador Chrome e MCP](https://full-selfbrowsing.com/pt-BR)
-- [Sobre o FSB | Demonstração no navegador, memória de sites e ações](https://full-selfbrowsing.com/pt-BR/about)
+- [Sobre o FSB – Demonstração, sites testados e ações](https://full-selfbrowsing.com/pt-BR/about)
 - [Suporte do FSB | Configuração no Chrome e solução de problemas com MCP](https://full-selfbrowsing.com/pt-BR/support)
 - [Política de privacidade | FSB](https://full-selfbrowsing.com/pt-BR/privacy)
 - [Notas de versão do FSB | Atualizações da extensão do Chrome e do MCP](https://full-selfbrowsing.com/pt-BR/release-notes)
@@ -158,7 +158,7 @@ More demos on the YouTube channel:
 ### id
 
 - [Full Self-Browsing (FSB) | Otomatisasi browser Chrome dan MCP](https://full-selfbrowsing.com/id)
-- [Tentang FSB | Demo browser, memori situs, dan tindakan](https://full-selfbrowsing.com/id/about)
+- [Tentang FSB – Demo browser, situs yang diuji, dan tindakan](https://full-selfbrowsing.com/id/about)
 - [Dukungan FSB | Penyiapan Chrome dan pemecahan masalah MCP](https://full-selfbrowsing.com/id/support)
 - [Kebijakan privasi | FSB](https://full-selfbrowsing.com/id/privacy)
 - [Catatan rilis FSB | Pembaruan ekstensi Chrome dan MCP](https://full-selfbrowsing.com/id/release-notes)
@@ -178,7 +178,7 @@ More demos on the YouTube channel:
 ### vi
 
 - [Full Self-Browsing (FSB) | Tự động hoá trình duyệt Chrome và MCP](https://full-selfbrowsing.com/vi)
-- [Giới thiệu FSB | Bản minh hoạ trình duyệt, bộ nhớ trang web và thao tác](https://full-selfbrowsing.com/vi/about)
+- [Giới thiệu FSB – Bản trình diễn, trang web đã thử nghiệm và thao tác](https://full-selfbrowsing.com/vi/about)
 - [Hỗ trợ FSB | Thiết lập Chrome và khắc phục sự cố MCP](https://full-selfbrowsing.com/vi/support)
 - [Chính sách quyền riêng tư | FSB](https://full-selfbrowsing.com/vi/privacy)
 - [Ghi chú phát hành FSB | Bản cập nhật tiện ích Chrome và MCP](https://full-selfbrowsing.com/vi/release-notes)
@@ -198,7 +198,7 @@ More demos on the YouTube channel:
 ### ru
 
 - [Full Self-Browsing (FSB) | Автоматизация браузера Chrome и MCP](https://full-selfbrowsing.com/ru)
-- [О FSB | Демонстрация в браузере, память о сайтах и действия](https://full-selfbrowsing.com/ru/about)
+- [О FSB – Демонстрация в браузере, проверенные сайты и действия](https://full-selfbrowsing.com/ru/about)
 - [Поддержка FSB | Настройка Chrome и решение проблем с MCP](https://full-selfbrowsing.com/ru/support)
 - [Политика конфиденциальности | FSB](https://full-selfbrowsing.com/ru/privacy)
 - [История версий FSB | Обновления расширения Chrome и MCP](https://full-selfbrowsing.com/ru/release-notes)
@@ -218,7 +218,7 @@ More demos on the YouTube channel:
 ### he
 
 - [Full Self-Browsing (FSB) | אוטומציה לדפדפן Chrome ו-MCP](https://full-selfbrowsing.com/he)
-- [אודות FSB | הדגמת דפדפן, זיכרון אתרים ופעולות](https://full-selfbrowsing.com/he/about)
+- [על FSB – הדגמה בדפדפן, אתרים שנבדקו ופעולות](https://full-selfbrowsing.com/he/about)
 - [תמיכה ב-FSB | הגדרה ב-Chrome ופתרון בעיות MCP](https://full-selfbrowsing.com/he/support)
 - [מדיניות הפרטיות | FSB](https://full-selfbrowsing.com/he/privacy)
 - [הערות גרסה של FSB | עדכוני תוסף Chrome ו-MCP](https://full-selfbrowsing.com/he/release-notes)
@@ -238,7 +238,7 @@ More demos on the YouTube channel:
 ### ar
 
 - [Full Self-Browsing (FSB) | أتمتة متصفّح Chrome وMCP](https://full-selfbrowsing.com/ar)
-- [حول FSB | عرض توضيحي للمتصفّح وذاكرة المواقع والإجراءات](https://full-selfbrowsing.com/ar/about)
+- [حول FSB – عرض توضيحي ومواقع مختبَرة وإجراءات](https://full-selfbrowsing.com/ar/about)
 - [دعم FSB | إعداد Chrome واستكشاف أخطاء MCP وإصلاحها](https://full-selfbrowsing.com/ar/support)
 - [سياسة الخصوصية | FSB](https://full-selfbrowsing.com/ar/privacy)
 - [ملاحظات إصدار FSB | تحديثات إضافة Chrome وMCP](https://full-selfbrowsing.com/ar/release-notes)
@@ -258,7 +258,7 @@ More demos on the YouTube channel:
 ### ja
 
 - [Full Self-Browsing (FSB) | Chrome ブラウザの自動化と MCP](https://full-selfbrowsing.com/ja)
-- [FSB の紹介 | ブラウザ操作のデモ、サイトの記憶とアクション](https://full-selfbrowsing.com/ja/about)
+- [FSB について – ブラウザーのデモ、検証済みサイト、操作](https://full-selfbrowsing.com/ja/about)
 - [FSB サポート | Chrome の設定と MCP のトラブルシューティング](https://full-selfbrowsing.com/ja/support)
 - [プライバシーポリシー | FSB](https://full-selfbrowsing.com/ja/privacy)
 - [FSB リリースノート | Chrome 拡張機能と MCP の更新履歴](https://full-selfbrowsing.com/ja/release-notes)
@@ -278,7 +278,7 @@ More demos on the YouTube channel:
 ### ko
 
 - [Full Self-Browsing (FSB) | Chrome 브라우저 자동화와 MCP](https://full-selfbrowsing.com/ko)
-- [FSB 소개 | 브라우저 데모, 사이트 메모리와 작업](https://full-selfbrowsing.com/ko/about)
+- [FSB 소개 – 브라우저 데모, 테스트한 사이트 및 작업](https://full-selfbrowsing.com/ko/about)
 - [FSB 지원 | Chrome 설정 및 MCP 문제 해결](https://full-selfbrowsing.com/ko/support)
 - [개인정보처리방침 | FSB](https://full-selfbrowsing.com/ko/privacy)
 - [FSB 릴리스 노트 | Chrome 확장 프로그램 및 MCP 업데이트](https://full-selfbrowsing.com/ko/release-notes)
@@ -298,7 +298,7 @@ More demos on the YouTube channel:
 ### zh-CN
 
 - [Full Self-Browsing (FSB) | Chrome 浏览器自动化与 MCP](https://full-selfbrowsing.com/zh-CN)
-- [了解 FSB | 浏览器操作演示、站点记忆与可用动作](https://full-selfbrowsing.com/zh-CN/about)
+- [关于 FSB – 浏览器演示、已测试的网站和操作](https://full-selfbrowsing.com/zh-CN/about)
 - [FSB 支持 | Chrome 设置与 MCP 故障排查](https://full-selfbrowsing.com/zh-CN/support)
 - [隐私政策 | FSB](https://full-selfbrowsing.com/zh-CN/privacy)
 - [FSB 版本说明 | Chrome 扩展与 MCP 更新](https://full-selfbrowsing.com/zh-CN/release-notes)
@@ -318,7 +318,7 @@ More demos on the YouTube channel:
 ### zh-TW
 
 - [Full Self-Browsing (FSB) | Chrome 瀏覽器自動化與 MCP](https://full-selfbrowsing.com/zh-TW)
-- [認識 FSB | 瀏覽器示範、網站記憶與操作功能](https://full-selfbrowsing.com/zh-TW/about)
+- [關於 FSB – 瀏覽器示範、已測試的網站與操作](https://full-selfbrowsing.com/zh-TW/about)
 - [FSB 支援 | Chrome 設定與 MCP 疑難排解](https://full-selfbrowsing.com/zh-TW/support)
 - [隱私政策 | FSB](https://full-selfbrowsing.com/zh-TW/privacy)
 - [FSB 版本資訊 | Chrome 擴充功能與 MCP 更新](https://full-selfbrowsing.com/zh-TW/release-notes)

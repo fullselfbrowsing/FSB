@@ -31,12 +31,17 @@
 
 <!-- readme-languages:start -->
 <p align="center">
+  Расширение, сайт и README доступны на 14 языках.<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.vi.md">Tiếng Việt</a> |
   <strong>Русский</strong> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
   <a href="README.ja.md">日本語</a> |
   <a href="README.ko.md">한국어</a> |
   <a href="README.zh-CN.md">简体中文</a> |
@@ -279,7 +284,7 @@ its title and YouTube link.
 | «Найди операции, доступные для этого приложения.» | Именованные возможности приложения, их параметры и проверку готовности для текущего сайта. |
 | «Покажи шаги того запуска в браузере.» | Историю действий сессии и доступные данные для воспроизведения. |
 
-Браузер также предоставляет руководства по сайтам и сохранённую память в виде ресурсов MCP. Клиент с поддержкой ресурсов может прочитать `fsb://site-guides` или `fsb://memory`, прежде чем выбрать следующий инструмент. [Инструменты, ресурсы и промпты браузера](mcp/docs/browser-tools.md)
+Клиенты MCP могут читать сохранённую память по адресу `fsb://memory`. Зарезервированный ресурс `fsb://site-guides` сейчас возвращает значение null в поле guide. [Инструменты, ресурсы и промпты браузера](mcp/docs/browser-tools.md)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -339,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-Всплывающее окно и боковая панель обращаются к одному и тому же воркеру. Прямые вызовы MCP используют модель вашего клиента. Для целой задачи `run_task` поручает провайдеру, настроенному в расширении, спланировать и выполнить её. Пока Chrome, как и Safari, работает только через MCP: всплывающее окно, боковая панель и встроенный автопилот, на котором работает `run_task`, отключены до выхода переписанного автопилота, а значок на панели инструментов открывает панель управления ([решение 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). В панели управления история сессий, память и руководства по сайтам остаются доступны между запусками. [Руководство по расширению](extension/README.md)
+Всплывающее окно и боковая панель обращаются к одному и тому же воркеру. Прямые вызовы MCP используют модель вашего клиента. Для целой задачи `run_task` поручает провайдеру, настроенному в расширении, спланировать и выполнить её. Пока Chrome, как и Safari, работает только через MCP: всплывающее окно, боковая панель и встроенный автопилот, на котором работает `run_task`, отключены до выхода переписанного автопилота, а значок на панели инструментов открывает панель управления ([решение 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). В панели управления история сессий, память и граф проверенных сайтов остаются доступны между запусками. [Руководство по расширению](extension/README.md)
 
 </details>
 <details>
@@ -412,7 +417,7 @@ FSB выполнил **277 из 300 задач (92,3 %)** в прогоне с 
 
 ## Руководства
 
-- **Работа в браузере.** Узнайте о [возможностях приложений](mcp/docs/browser-tools.md#capabilities-2), [руководствах по сайтам](mcp/docs/browser-tools.md#resources-and-prompts), [сейфе](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) и [воспроизведении сессий](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **Работа в браузере.** Узнайте о [возможностях приложений](mcp/docs/browser-tools.md#capabilities-2), [ресурсах MCP](mcp/docs/browser-tools.md#resources-and-prompts), [сейфе](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) и [воспроизведении сессий](mcp/docs/browser-tools.md#observability-and-replay-7).
 - **Посмотреть в деле.** [Скриншоты в полном размере](docs/assets/screenshots/) · [Демо-трейлер](https://www.youtube.com/watch?v=osNHSquClo0) · [Статистика использования в реальном времени](https://full-selfbrowsing.com/ru/stats)
 - **Разработка с FSB.** [Agent Skill](skills/fsb/USAGE.md) · [Указатель документации](docs/README.md) · [Участие в разработке](CONTRIBUTING.md) · [Примечания к выпускам](CHANGELOG.md) · [Лицензия MIT](LICENSE)
 

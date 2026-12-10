@@ -6,7 +6,7 @@
  *   - Session History lives in Memory, ahead of the memory list. A row whose
  *     session has a page recording shows a compact preview and recording
  *     details. Watch starts the look-only player in its own tab.
- *   - "Built-in site knowledge" draws the showcase About page graph from
+ *   - "Where FSB has worked" draws the showcase About page graph from
  *     byte-identical copies of its renderer and data snapshot, with a
  *     highlight search, an Overview/Expanded toggle (44px, focus visible), a
  *     hint, and a category legend in the colours the canvas draws. Drag,
@@ -59,11 +59,8 @@ const sidepanel = read('extension/ui/sidepanel.js');
 
 async function main() {
   console.log('\n--- the graph is the showcase About page graph ---');
-  for (const name of ['knowledge-graph.js', 'fsb-knowledge-data.js']) {
-    const shipped = fs.readFileSync(path.join(ROOT, 'extension/lib/visualization', name));
-    const showcase = fs.readFileSync(path.join(ROOT, 'showcase/js', name));
-    check(shipped.equals(showcase), 'extension/lib/visualization/' + name + ' is byte-identical to showcase/js/' + name);
-  }
+  check(read('extension/lib/visualization/knowledge-graph.js') === read('showcase/js/knowledge-graph.js'),
+    'the extension ships the same tested sites renderer as the showcase');
   const scripts = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map((m) => m[1]);
   const dataAt = scripts.indexOf('../lib/visualization/fsb-knowledge-data.js');
   const graphAt = scripts.indexOf('../lib/visualization/knowledge-graph.js');
@@ -81,7 +78,7 @@ async function main() {
   check(retiredScripts.length === 0, 'the panel loads no site guide, d3, site graph, site map or crawler script',
     retiredScripts.join(', '));
 
-  console.log('\n--- the Memory tab: sessions, memories, built-in site knowledge ---');
+  console.log('\n--- the Memory tab: sessions, memories, tested sites ---');
   const sectionOf = (id) => {
     const start = html.indexOf('<section class="content-section" id="' + id + '">');
     const end = html.indexOf('</section>', start);
@@ -121,7 +118,7 @@ async function main() {
   check(/<span class="memory-graph-hint" aria-hidden="true">/.test(memory) && memory.includes('data-i18n="panel_d62c72c60e"'),
     'the pointer hint is translated and hidden from assistive technology, like the canvas it describes');
   check(/<ul class="memory-graph-legend" id="memoryGraphLegend" aria-labelledby="memoryGraphLegendLabel"><\/ul>/.test(memory)
-      && /id="memoryGraphLegendLabel" data-i18n="panel_0599643f61"/.test(memory),
+      && /id="memoryGraphLegendLabel" data-i18n="panel_ae5bd31ce2"/.test(memory),
     'the legend is a list named by its translated label');
 
   const ruleBody = (selector) => {
@@ -320,9 +317,8 @@ async function main() {
   dataCtx.self = dataCtx;
   vm.createContext(dataCtx);
   vm.runInContext(read('extension/lib/visualization/fsb-knowledge-data.js'), dataCtx);
-  const drawn = Object.keys(dataCtx.getSiteGuidesByCategory());
-  const listed = (dataCtx.window.__FSB_CATEGORIES || []).map((category) => category.name);
-  const categories = [...new Set(drawn.concat(listed))];
+  const groups = dataCtx.window.FSB_TESTED_SITES;
+  const categories = groups.map(group => group.name);
 
   function graphHarness(reducedMotion) {
     const calls = [];
@@ -363,7 +359,7 @@ async function main() {
       window: {
         addEventListener: (type, fn) => { on.window[type] = fn; },
         matchMedia: () => media,
-        __FSB_CATEGORIES: dataCtx.window.__FSB_CATEGORIES
+        FSB_TESTED_SITES: groups
       },
       document: {
         hidden: false,
@@ -402,7 +398,7 @@ async function main() {
     check(h.take() === 'render:true:simple', 'the first visit renders the Overview graph into #memoryGraph');
     const labels = h.ctx.window.__FSB_CATEGORY_LABELS || {};
     const missing = categories.filter((name) => labels[name] !== 'tr:' + name);
-    check(categories.length >= 19 && missing.length === 0,
+    check(categories.length > 0 && missing.length === 0,
       'every category the snapshot draws has a translated label (' + categories.length + ')', missing.join(', '));
     check(typeof h.on.window.resize === 'function' && typeof h.on.document.visibilitychange === 'function'
         && h.on.observed === 1 && typeof h.on.locale === 'function' && typeof h.on.media === 'function',
@@ -449,7 +445,7 @@ async function main() {
     h.search.value = 'git'; // a value the browser kept in the field
     h.graph.enter();
     check(h.take() === 'render:true:simple,highlight:git', 'the first visit renders Overview and applies a search already in the field');
-    const expected = dataCtx.window.__FSB_CATEGORIES || [];
+    const expected = groups;
     const items = h.legend.items;
     const wrong = items.filter((item, i) => {
       const want = expected[i] || {};
@@ -458,26 +454,17 @@ async function main() {
         || dot.className !== 'memory-graph-legend-dot' || dot.attrs['aria-hidden'] !== 'true'
         || dot.vars['--kg-dot'] !== want.color || dot.vars['--kg-dot-dark'] !== want.colorDark
         || name.textContent !== 'tr:' + want.name
-        || count.className !== 'memory-graph-legend-count' || count.attrs.translate !== 'no' || count.textContent !== String(want.count);
+        || count.className !== 'memory-graph-legend-count' || count.attrs.translate !== 'no' || count.textContent !== String(want.sites.length);
     });
-    check(expected.length === 19 && items.length === expected.length && wrong.length === 0,
+    check(items.length === expected.length && wrong.length === 0,
       'the legend lists every category in snapshot order with its light and dark colours, translated name and site count');
 
     const copy = h.ctx.window.__FSB_GRAPH_COPY || {};
     check(copy.siteCount(1) === 'tr:1 site' && copy.siteCount(2) === 'tr:2 sites'
-        && copy.selectorCount(1) === 'tr:1 selector' && copy.selectorCount(5) === 'tr:5 selectors'
-        && copy.workflowCount(1) === 'tr:1 workflow' && copy.workflowCount(0) === 'tr:0 workflows'
-        && copy.warningCount(1) === 'tr:1 warning' && copy.warningCount(3) === 'tr:3 warnings'
-        && copy.unknown === 'tr:Unknown',
-      'the tooltip counts are translated, with a singular for a count of 1');
-    const siteLabels = h.ctx.window.__FSB_SITE_LABELS || {};
-    const shippedSites = new Set((dataCtx.window.__FSB_GUIDES || []).map((guide) => guide.site));
-    const aboutBlock = (read('showcase/angular/src/app/pages/about/about-page.component.ts')
-      .match(/const KNOWLEDGE_SITE_LABELS[^=]*= \{([\s\S]*?)\n\};/) || ['', ''])[1];
-    const aboutSites = [...aboutBlock.matchAll(/^\s*'([^']+)':/gm)].map((m) => m[1]);
-    const badSites = Object.keys(siteLabels).filter((name) => !shippedSites.has(name) || siteLabels[name] !== 'tr:' + name);
-    check(aboutSites.length === 32 && Object.keys(siteLabels).join('|') === aboutSites.join('|') && badSites.length === 0,
-      'Expanded translates the same generic site names as the About page, each a site in the snapshot', badSites.join(', '));
+        && copy.benchmarkTasks === 'tr:Benchmark tasks completed'
+        && copy.session === 'tr:Recorded session'
+        && copy.readThread === 'tr:Read an existing email conversation.',
+      'tooltips translate counts, evidence sources and the recorded workflow');
 
     h.toggle.listeners.click({ target: h.buttons.full });
     check(h.take() === 'detail:full' && h.buttons.full.attrs['aria-pressed'] === 'true' && h.buttons.full.classes.has('active')
@@ -498,9 +485,9 @@ async function main() {
 
     h.ctx.prefix = 'de:';
     h.on.locale();
-    check(h.take() === 'refresh' && h.legend.items.length === 19
+    check(h.take() === 'refresh' && h.legend.items.length === groups.length
         && h.legend.items.every((item, i) => item.children[1].textContent === 'de:' + expected[i].name)
-        && h.ctx.window.__FSB_GRAPH_COPY.siteCount(2) === 'de:2 sites' && h.ctx.window.__FSB_SITE_LABELS['Color Picker'] === 'de:Color Picker',
+        && h.ctx.window.__FSB_GRAPH_COPY.siteCount(2) === 'de:2 sites' && h.ctx.window.__FSB_GRAPH_COPY.session === 'de:Recorded session',
       'a language change relabels the legend, the canvas and the tooltips');
   }
 
@@ -562,14 +549,20 @@ async function main() {
       pending.forEach((fn) => fn(1000));
     };
 
-    kg.render(container, { detailLevel: 'simple' });
+    const evidenceOutput = {};
+    kg.render(container, { detailLevel: 'simple', evidenceOutput });
     const state = container._knowledgeGraphState;
     check(drawn === 1 && state && state.running, 'render draws its first frame at once');
     kg.pause();
     flush();
     check(drawn === 1 && queue.size === 0, 'a paused graph draws nothing on its own');
     kg.highlight('git');
-    kg.highlight('github');
+    kg.highlight('mail.google.com');
+    check(!evidenceOutput.hidden && evidenceOutput.innerHTML.includes('Recorded session')
+      && evidenceOutput.innerHTML.includes('Read an existing email conversation.'), 'search exposes recorded session evidence');
+    kg.highlight('github.com');
+    check(!evidenceOutput.hidden && evidenceOutput.innerHTML.includes('Benchmark tasks completed')
+      && evidenceOutput.innerHTML.includes('lang="en"'), 'search exposes a reviewed benchmark example in its original language');
     check(queue.size === 1, 'highlights while paused ask for one frame, however many arrive before it');
     flush();
     check(drawn === 2 && queue.size === 0 && !state.running, 'and draw it once without restarting the loop');
@@ -592,6 +585,12 @@ async function main() {
     const overviewNodes = state.nodes.length;
     const zoomed = state.zoom;
     kg.setDetailLevel('full');
+    const categoryNodes = state.nodes.filter(node => node.isCat);
+    check(categoryNodes.length === groups.length && categoryNodes.every((node, index) => {
+      const group = groups[index];
+      return node.label === group.name && node.siteCount === group.sites.length
+        && node.color === group.color && node.colorDark === group.colorDark;
+    }), 'expanded canvas categories use the same names, counts and colours as the legend');
     const fit = state.zoom;
     check(state.nodes.length > overviewNodes && fit !== zoomed && state.zoomAnimId === null && queue.size === 1,
       'Expanded while paused takes its fitted zoom at once and asks for one frame');

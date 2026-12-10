@@ -31,12 +31,17 @@
 
 <!-- readme-languages:start -->
 <p align="center">
+  La extensión, el sitio web y este README están disponibles en 14 idiomas.<br>
   <a href="README.md">English</a> |
   <strong>Español</strong> |
   <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.vi.md">Tiếng Việt</a> |
   <a href="README.ru.md">Русский</a> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
   <a href="README.ja.md">日本語</a> |
   <a href="README.ko.md">한국어</a> |
   <a href="README.zh-CN.md">简体中文</a> |
@@ -279,7 +284,7 @@ La página rotula su enlace como **Watch on YouTube**. Leer su `href` devuelve e
 | «Busca las operaciones disponibles para esta aplicación.» | Las capacidades de la aplicación con nombre, sus parámetros y una comprobación de disponibilidad para el sitio actual. |
 | «Muéstrame los pasos de esa ejecución en el navegador.» | El historial de acciones de la sesión y los datos de reproducción disponibles. |
 
-El navegador también expone las guías de sitios y la memoria guardada como recursos MCP. Un cliente compatible con recursos puede leer `fsb://site-guides` o `fsb://memory` antes de elegir su siguiente herramienta. [Herramientas, recursos y prompts del navegador](mcp/docs/browser-tools.md)
+Los clientes MCP pueden leer la memoria guardada en `fsb://memory`. El recurso reservado `fsb://site-guides` devuelve actualmente una guía nula. [Herramientas, recursos y prompts del navegador](mcp/docs/browser-tools.md)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -339,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-La ventana emergente y el panel lateral se comunican con el mismo worker. Las llamadas MCP directas usan el modelo de tu cliente. Para una tarea completa, `run_task` pide al proveedor configurado en la extensión que la planifique y la ejecute. Por ahora Chrome funciona solo con MCP, igual que Safari: la ventana emergente, el panel lateral y el piloto automático integrado detrás de `run_task` están desactivados hasta que llegue el piloto automático reescrito, y el icono de la barra de herramientas abre el panel de control ([decisión 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). El panel de control mantiene disponibles el historial de sesiones, la memoria y las guías de sitios entre ejecuciones. [Guía de la extensión](extension/README.md)
+La ventana emergente y el panel lateral se comunican con el mismo worker. Las llamadas MCP directas usan el modelo de tu cliente. Para una tarea completa, `run_task` pide al proveedor configurado en la extensión que la planifique y la ejecute. Por ahora Chrome funciona solo con MCP, igual que Safari: la ventana emergente, el panel lateral y el piloto automático integrado detrás de `run_task` están desactivados hasta que llegue el piloto automático reescrito, y el icono de la barra de herramientas abre el panel de control ([decisión 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)). El panel de control mantiene disponibles el historial de sesiones, la memoria y el gráfico de sitios probados entre ejecuciones. [Guía de la extensión](extension/README.md)
 
 </details>
 <details>
@@ -412,7 +417,7 @@ FSB completó **277 de 300 tareas (92,3 %)** en la ejecución revisada por IA. 
 
 ## Guías
 
-- **Trabaja en un navegador.** Descubre las [capacidades de las aplicaciones](mcp/docs/browser-tools.md#capabilities-2), las [guías de sitios](mcp/docs/browser-tools.md#resources-and-prompts), la [bóveda](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) y la [reproducción de sesiones](mcp/docs/browser-tools.md#observability-and-replay-7).
+- **Trabaja en un navegador.** Descubre las [capacidades de las aplicaciones](mcp/docs/browser-tools.md#capabilities-2), los [recursos MCP](mcp/docs/browser-tools.md#resources-and-prompts), la [bóveda](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards) y la [reproducción de sesiones](mcp/docs/browser-tools.md#observability-and-replay-7).
 - **Míralo.** [Capturas de pantalla a tamaño completo](docs/assets/screenshots/) · [Tráiler de la demo](https://www.youtube.com/watch?v=osNHSquClo0) · [Estadísticas de uso en directo](https://full-selfbrowsing.com/es/stats)
 - **Crea con FSB.** [Agent Skill](skills/fsb/USAGE.md) · [Índice de la documentación](docs/README.md) · [Cómo contribuir](CONTRIBUTING.md) · [Notas de versión](CHANGELOG.md) · [Licencia MIT](LICENSE)
 

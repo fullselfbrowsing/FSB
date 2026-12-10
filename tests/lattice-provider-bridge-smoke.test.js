@@ -649,9 +649,10 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // -> 325. The visibility lease (utils/visibility-lease.js) loads just before
   // the debugger session manager that takes it -> 326. The dialog watch
   // (utils/dialog-watch.js) loads right after the session manager -> 327.
+  // Enterprise mode resolves the privacy policy before telemetry and recorders load.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  // Whole-task telemetry loads its estimator and collector in one call.
-  passAssertEqual(importScriptsCount, 328, 'background.js worker loads include whole-task telemetry');
+  // Retiring the site guide registry and its guidance files removes 94 worker imports.
+  passAssertEqual(importScriptsCount, 235, 'background.js retains its remaining worker loads');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -705,10 +706,10 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // The secret-value record's own load is call site 325. The page recorder
   // adds one -> 326. Removing the site crawler's five loads -> 321. The
   // platform adapter's load -> 322. The visibility lease's load -> 323.
-  // The dialog watch's load -> 324.
+  // The dialog watch's load -> 324. The shared Enterprise mode controller adds one.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  // Whole-task telemetry loads its estimator and collector in one call.
-  passAssertEqual(importScriptsCallSites, 325, 'background.js worker loads include whole-task telemetry');
+  // Retiring the site guide registry and its guidance files removes 94 worker imports.
+  passAssertEqual(importScriptsCallSites, 232, 'background.js retains its remaining worker import calls');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));

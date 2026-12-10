@@ -1,6 +1,5 @@
 import {
   AfterViewInit,
-  ChangeDetectorRef,
   Component,
   ElementRef,
   NgZone,
@@ -13,7 +12,7 @@ import {
   LOCALE_ID,
 } from '@angular/core';
 import { Title, Meta } from '@angular/platform-browser';
-import { RouterLink } from '@angular/router';
+import TESTED_SITES from '../../../../../js/tested-sites.json';
 
 import { DepthEndComponent } from '../../layout/depth/depth-end.component';
 import { DepthRailComponent, type DepthRailItem } from '../../layout/depth/depth-rail.component';
@@ -31,91 +30,31 @@ const YOUTUBE_CHANNEL = 'https://www.youtube.com/@parzival5707';
 
 const KNOWLEDGE_CATEGORY_LABELS: Readonly<Record<string, string>> = {
   'E-Commerce & Shopping': $localize`:@@about.memory.category.ecommerce:E-Commerce & Shopping`,
-  'Social Media': $localize`:@@about.memory.category.social:Social Media`,
   'Finance & Trading': $localize`:@@about.memory.category.finance:Finance & Trading`,
   'Travel & Booking': $localize`:@@about.memory.category.travel:Travel & Booking`,
   'Email Platforms': $localize`:@@about.memory.category.email:Email Platforms`,
   'Coding Platforms': $localize`:@@about.memory.category.coding:Coding Platforms`,
   'Career & Job Search': $localize`:@@about.memory.category.career:Career & Job Search`,
-  'Gaming Platforms': $localize`:@@about.memory.category.gaming:Gaming Platforms`,
-  'Productivity Tools': $localize`:@@about.memory.category.productivityTools:Productivity Tools`,
-  'Design & Whiteboard': $localize`:@@about.memory.category.design:Design & Whiteboard`,
-  Games: $localize`:@@about.memory.category.games:Games`,
   Media: $localize`:@@about.memory.category.media:Media`,
-  Music: $localize`:@@about.memory.category.music:Music`,
-  News: $localize`:@@about.memory.category.news:News`,
-  Productivity: $localize`:@@about.memory.category.productivity:Productivity`,
   Reference: $localize`:@@about.memory.category.reference:Reference`,
   Sports: $localize`:@@about.memory.category.sports:Sports`,
-  'Maps & Navigation': $localize`:@@about.memory.category.maps:Maps & Navigation`,
   Utilities: $localize`:@@about.memory.category.utilities:Utilities`,
-};
-
-const KNOWLEDGE_SITE_LABELS: Readonly<Record<string, string>> = {
-  'Generic Career / ATS': $localize`:@@about.memory.site.genericCareerAts:Generic Career / ATS`,
-  'Demo E-Commerce Store': $localize`:@@about.memory.site.demoEcommerceStore:Demo E-Commerce Store`,
-  'Mega-Menu Navigation': $localize`:@@about.memory.site.megaMenuNavigation:Mega-Menu Navigation`,
-  'Nike 3D Viewer': $localize`:@@about.memory.site.nike3dViewer:Nike 3D Viewer`,
-  'Canvas Browser Game (HTML5/WebGL)': $localize`:@@about.memory.site.canvasBrowserGame:Canvas Browser Game (HTML5/WebGL)`,
-  'Podcast Audio Player': $localize`:@@about.memory.site.podcastAudioPlayer:Podcast Audio Player`,
-  'HTML5 Video Player': $localize`:@@about.memory.site.html5VideoPlayer:HTML5 Video Player`,
-  'Online Voice Recorder': $localize`:@@about.memory.site.onlineVoiceRecorder:Online Voice Recorder`,
-  'Online Virtual Piano': $localize`:@@about.memory.site.onlineVirtualPiano:Online Virtual Piano`,
-  'News Feed (Infinite Scroll)': $localize`:@@about.memory.site.newsFeedInfiniteScroll:News Feed (Infinite Scroll)`,
-  'CRM HR Cross-Reference': $localize`:@@about.memory.site.crmHrCrossReference:CRM HR Cross-Reference`,
-  'Online PDF Editor': $localize`:@@about.memory.site.onlinePdfEditor:Online PDF Editor`,
-  'PDF Viewer (Virtualized)': $localize`:@@about.memory.site.pdfViewerVirtualized:PDF Viewer (Virtualized)`,
-  'SaaS Pricing Table': $localize`:@@about.memory.site.saasPricingTable:SaaS Pricing Table`,
-  'Live Sports Scores': $localize`:@@about.memory.site.liveSportsScores:Live Sports Scores`,
-  'Adblocker Modal Bypass': $localize`:@@about.memory.site.adblockerModalBypass:Adblocker Modal Bypass`,
-  'Anti-Scrape Text Extraction': $localize`:@@about.memory.site.antiScrapeTextExtraction:Anti-Scrape Text Extraction`,
-  'Buried Login Link': $localize`:@@about.memory.site.buriedLoginLink:Buried Login Link`,
-  'Camouflaged Close Button': $localize`:@@about.memory.site.camouflagedCloseButton:Camouflaged Close Button`,
-  'Horizontal Carousel': $localize`:@@about.memory.site.horizontalCarousel:Horizontal Carousel`,
-  'Color Picker': $localize`:@@about.memory.site.colorPicker:Color Picker`,
-  'Cookie Opt-Out Hidden Reject': $localize`:@@about.memory.site.cookieOptOutHiddenReject:Cookie Opt-Out Hidden Reject`,
-  'File Upload Dropzone': $localize`:@@about.memory.site.fileUploadDropzone:File Upload Dropzone`,
-  'Freeware Download Ad Avoidance': $localize`:@@about.memory.site.freewareDownloadAdAvoidance:Freeware Download Ad Avoidance`,
-  'Newsletter Uncheck Before Submit': $localize`:@@about.memory.site.newsletterUncheckBeforeSubmit:Newsletter Uncheck Before Submit`,
-  'Premium Highlighting Avoidance': $localize`:@@about.memory.site.premiumHighlightingAvoidance:Premium Highlighting Avoidance`,
-  'Session Expiry Re-Authentication': $localize`:@@about.memory.site.sessionExpiryReAuthentication:Session Expiry Re-Authentication`,
-  'Shuffled Cancel Button': $localize`:@@about.memory.site.shuffledCancelButton:Shuffled Cancel Button`,
-  'Skip Ad Countdown': $localize`:@@about.memory.site.skipAdCountdown:Skip Ad Countdown`,
-  'Slider CAPTCHA': $localize`:@@about.memory.site.sliderCaptcha:Slider CAPTCHA`,
-  'Support Chatbot': $localize`:@@about.memory.site.supportChatbot:Support Chatbot`,
-  'Two-Factor Authentication': $localize`:@@about.memory.site.twoFactorAuthentication:Two-Factor Authentication`,
+  Education: $localize`:@@about.coverage.education:Education`,
+  Health: $localize`:@@about.coverage.health:Health`,
+  Housing: $localize`:@@about.coverage.housing:Housing`,
 };
 
 const KNOWLEDGE_GRAPH_COPY = {
-  unknown: $localize`:@@about.memory.graph.unknown:Unknown`,
-  // Graph nodes routinely carry a count of 1, so a single form rendered
-  // "1 selectors" in en/de/es. A singular/plural pair covers those two-form
-  // locales; ja/ko/zh translate both forms identically, and ru (one/few/many)
-  // uses a count-neutral "noun: N" wording in both forms.
   siteCount: (count: number) => count === 1
     ? $localize`:@@about.memory.graph.siteCountOne:${count}:count: site`
     : $localize`:@@about.memory.graph.siteCount:${count}:count: sites`,
-  selectorCount: (count: number) => count === 1
-    ? $localize`:@@about.memory.graph.selectorCountOne:${count}:count: selector`
-    : $localize`:@@about.memory.graph.selectorCount:${count}:count: selectors`,
-  workflowCount: (count: number) => count === 1
-    ? $localize`:@@about.memory.graph.workflowCountOne:${count}:count: workflow`
-    : $localize`:@@about.memory.graph.workflowCount:${count}:count: workflows`,
-  warningCount: (count: number) => count === 1
-    ? $localize`:@@about.memory.graph.warningCountOne:${count}:count: warning`
-    : $localize`:@@about.memory.graph.warningCount:${count}:count: warnings`,
-  taskDiscovered: $localize`:@@about.memory.graph.taskDiscovered:task-discovered`,
+  benchmarkTasks: $localize`:@@about.coverage.completed:Benchmark tasks completed`,
+  session: $localize`:@@about.coverage.session:Recorded session`,
+  readThread: $localize`:@@about.coverage.readThread:Read an existing email conversation.`,
 };
 
-interface KnowledgeCategory {
-  readonly name: string;
-  readonly color: string;
-  readonly colorDark?: string;
-  readonly count: number;
-}
-
 interface KnowledgeGraphApi {
-  render(container: HTMLElement, options?: { detailLevel?: GraphDetail }): void;
+  render(container: HTMLElement, options?: { detailLevel?: GraphDetail; siteList?: HTMLDataListElement; evidenceOutput?: HTMLElement }): void;
   destroy(container: HTMLElement): void;
   setDetailLevel(level: GraphDetail): void;
   highlight(query: string): void;
@@ -124,9 +63,8 @@ interface KnowledgeGraphApi {
 }
 
 interface FsbKnowledgeWindow extends Window {
-  __FSB_CATEGORIES?: KnowledgeCategory[];
+  FSB_TESTED_SITES?: typeof TESTED_SITES;
   __FSB_CATEGORY_LABELS?: Readonly<Record<string, string>>;
-  __FSB_SITE_LABELS?: Readonly<Record<string, string>>;
   __FSB_GRAPH_COPY?: typeof KNOWLEDGE_GRAPH_COPY;
   KnowledgeGraph?: KnowledgeGraphApi;
 }
@@ -138,12 +76,15 @@ let knowledgeGraphLoadPromise: Promise<void> | null = null;
 @Component({
   selector: 'app-about-page',
   standalone: true,
-  imports: [RouterLink, DepthStageDirective, DepthRailComponent, DepthEndComponent],
+  imports: [DepthStageDirective, DepthRailComponent, DepthEndComponent],
   templateUrl: './about-page.component.html',
   styleUrl: './about-page.component.scss',
 })
 export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   @ViewChild('graphHost') private graphHost?: ElementRef<HTMLElement>;
+
+  @ViewChild('siteList') private siteList?: ElementRef<HTMLDataListElement>;
+  @ViewChild('evidenceOutput') private evidenceOutput?: ElementRef<HTMLElement>;
 
   private readonly pageJsonLd = inject(PageJsonLdService);
   private readonly title = inject(Title);
@@ -152,23 +93,20 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly doc = inject(DOCUMENT);
   private readonly localeId = inject(LOCALE_ID);
   private readonly themeService = inject(ThemeService);
-  private readonly cdr = inject(ChangeDetectorRef);
   private readonly zone = inject(NgZone);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  categories: KnowledgeCategory[] = localizedCategories(KNOWLEDGE_CATEGORIES);
+  readonly categories = TESTED_SITES.map(group => ({
+    ...group, name: KNOWLEDGE_CATEGORY_LABELS[group.name] || group.name, count: group.sites.length,
+  }));
   graphDetail: GraphDetail = 'simple';
-
-  // Counts are formatted per locale, not hardcoded: a literal '1,440' rendered a
-  // comma separator next to the translated '1.440' in the card meta below on
-  // /de/about. Keep these numeric and let Intl pick the separator.
+  private graphQuery = '';
   readonly memoryStats = [
-    { value: 130, label: $localize`:@@about.memory.stats.sites:Sites` },
-    { value: 19, label: $localize`:@@about.memory.stats.categories:Categories` },
-    { value: 1440, label: $localize`:@@about.memory.stats.selectors:Selectors` },
-    { value: 342, label: $localize`:@@about.memory.stats.workflows:Workflows` },
-    { value: 639, label: $localize`:@@about.memory.stats.warnings:Warnings` },
-  ] as const;
+    { value: this.categories.reduce((total, group) => total + group.count, 0), label: $localize`:@@about.memory.stats.sites:Sites` },
+    { value: this.categories.length, label: $localize`:@@about.memory.stats.categories:Categories` },
+    { value: TESTED_SITES.reduce((total, group) => total + group.sites.reduce(
+        (sum, site) => sum + ('passed' in site ? site.passed : 0), 0), 0), label: KNOWLEDGE_GRAPH_COPY.benchmarkTasks },
+  ];
 
   formatStatValue(value: number): string {
     try {
@@ -191,8 +129,8 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
     // Title and description carry user-facing copy (browser tab + meta description / social cards).
     // Marked via $localize so per-locale builds emit translated strings; embedded brand tokens
     // (FSB, MCP) are listed in DO-NOT-TRANSLATE.md for translators.
-    const t = $localize`:@@about.meta.title:About FSB | Browser demo, site memory and actions`;
-    const d = $localize`:@@about.meta.description:Watch FSB work in Chrome, explore the sites it knows, and see which browser actions an AI agent can use through MCP.`;
+    const t = $localize`:@@about.meta.title:About FSB | Browser demo, tested sites and actions`;
+    const d = $localize`:@@about.meta.description:Watch FSB work in Chrome, explore sites where it has completed tasks, and see which browser actions an AI agent can use through MCP.`;
     this.applyMeta(t, d, url);
     this.injectTrailerVideoJsonLd();
   }
@@ -203,6 +141,7 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.motionPreference?.removeEventListener('change', this.onMotionChange);
     this.pageJsonLd.remove('about-trailer-video');
     this.destroyMemoryGraph();
     this.disarmVideoShield?.();
@@ -215,7 +154,8 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   onGraphSearch(event: Event): void {
     const input = event.target as HTMLInputElement | null;
-    this.getKnowledgeGraph()?.highlight(input?.value ?? '');
+    this.graphQuery = input?.value ?? '';
+    this.getKnowledgeGraph()?.highlight(this.graphQuery);
   }
 
   private applyMeta(t: string, d: string, url: string): void {
@@ -283,25 +223,25 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
       await this.loadKnowledgeGraphScripts();
       const win = window as FsbKnowledgeWindow;
       win.__FSB_CATEGORY_LABELS = KNOWLEDGE_CATEGORY_LABELS;
-      win.__FSB_SITE_LABELS = KNOWLEDGE_SITE_LABELS;
+      win.FSB_TESTED_SITES = TESTED_SITES;
       win.__FSB_GRAPH_COPY = KNOWLEDGE_GRAPH_COPY;
-      // The legend is already drawn from KNOWLEDGE_CATEGORIES; what the script loaded wins.
-      const loaded = win.__FSB_CATEGORIES;
-      if (Array.isArray(loaded)) {
-        this.categories = localizedCategories(loaded);
-      }
-
-      this.cdr.detectChanges();
       await new Promise((resolve) => window.requestAnimationFrame(resolve));
       const currentHost = this.graphHost?.nativeElement;
-      if (!currentHost) return;
+      if (!currentHost?.isConnected) return;
       this.zone.runOutsideAngular(() => {
-        win.KnowledgeGraph?.render(currentHost, { detailLevel: this.graphDetail });
+        win.KnowledgeGraph?.render(currentHost, {
+          detailLevel: this.graphDetail,
+          siteList: this.siteList?.nativeElement,
+          evidenceOutput: this.evidenceOutput?.nativeElement,
+        });
+        if (this.graphQuery) win.KnowledgeGraph?.highlight(this.graphQuery);
+        this.motionPreference = win.matchMedia('(prefers-reduced-motion: reduce)');
+        this.motionPreference.addEventListener('change', this.onMotionChange);
         this.graphRunning = true;
         this.syncGraphMotion();
       });
     } catch (error) {
-      console.warn('Knowledge graph render failed:', error);
+      console.warn('Tested sites graph render failed:', error);
     }
   }
 
@@ -314,8 +254,7 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private loadKnowledgeGraphScripts(): Promise<void> {
     if (!knowledgeGraphLoadPromise) {
-      knowledgeGraphLoadPromise = this.loadScript('/assets/fsb-knowledge-data.js', 'fsb-knowledge-data')
-        .then(() => this.loadScript('/assets/knowledge-graph.js', 'fsb-knowledge-graph'));
+      knowledgeGraphLoadPromise = this.loadScript('/assets/knowledge-graph.js', 'fsb-knowledge-graph');
     }
     return knowledgeGraphLoadPromise;
   }
@@ -346,6 +285,8 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly railLabel = ABOUT_RAIL_ARIA;
   private activePlane = 0;
   private graphRunning = false;
+  private motionPreference?: MediaQueryList;
+  private readonly onMotionChange = () => this.syncGraphMotion();
   private disarmVideoShield?: () => void;
 
   onDepthActive(index: number): void {
@@ -356,7 +297,7 @@ export class AboutPageComponent implements OnInit, AfterViewInit, OnDestroy {
   private syncGraphMotion(): void {
     const graph = this.getKnowledgeGraph();
     if (!graph || !this.graphHost) return;
-    const want = this.activePlane === GRAPH_PLANE;
+    const want = this.activePlane === GRAPH_PLANE && !this.motionPreference?.matches;
     if (want === this.graphRunning) return;
     this.graphRunning = want;
     this.zone.runOutsideAngular(() => (want ? graph.resume?.() : graph.pause?.()));
@@ -410,42 +351,9 @@ const ABOUT_RAIL_ARIA = $localize`:@@about.depth.rail.aria:About FSB sections`;
 const ABOUT_RAIL_LABELS: readonly string[] = [
   $localize`:@@depth.rail.intro:Intro`,
   $localize`:@@about.depth.rail.demo:Demo`,
-  $localize`:@@about.depth.rail.memory:Memory`,
+  $localize`:@@about.coverage.sitesTitle:Tested sites`,
   $localize`:@@about.depth.rail.siteGraph:Site graph`,
   $localize`:@@about.depth.rail.actionLibrary:Action library`,
   $localize`:@@about.depth.rail.moreActions:More actions`,
   $localize`:@@depth.rail.index:Index`,
 ];
-
-/* The legend under the site graph, as showcase/js/fsb-knowledge-data.js lists it
-   (tests/about-knowledge-categories-parity.test.js keeps the two equal). Holding
-   it here puts the legend in the prerendered page: before, it was inserted when
-   that script arrived and pushed the card around after first paint. */
-const KNOWLEDGE_CATEGORIES: readonly KnowledgeCategory[] = [
-  { name: 'E-Commerce & Shopping', color: '#4285f4', colorDark: '#5b9bf5', count: 8 },
-  { name: 'Social Media', color: '#34a853', colorDark: '#4ec973', count: 7 },
-  { name: 'Finance & Trading', color: '#ea4335', colorDark: '#f07068', count: 6 },
-  { name: 'Travel & Booking', color: '#fbbc04', colorDark: '#f5d058', count: 7 },
-  { name: 'Email Platforms', color: '#8b5cf6', colorDark: '#a78bfa', count: 3 },
-  { name: 'Coding Platforms', color: '#06b6d4', colorDark: '#38d0e8', count: 7 },
-  { name: 'Career & Job Search', color: '#ec4899', colorDark: '#f472b6', count: 45 },
-  { name: 'Gaming Platforms', color: '#f97316', colorDark: '#fb923c', count: 4 },
-  { name: 'Productivity Tools', color: '#14b8a6', colorDark: '#3dd6c4', count: 9 },
-  { name: 'Design & Whiteboard', color: '#a855f7', colorDark: '#c084fc', count: 3 },
-  { name: 'Games', color: '#0891b2', colorDark: '#22b8cf', count: 2 },
-  { name: 'Media', color: '#d946ef', colorDark: '#e879f9', count: 3 },
-  { name: 'Music', color: '#4285f4', colorDark: '#5b9bf5', count: 1 },
-  { name: 'News', color: '#34a853', colorDark: '#4ec973', count: 2 },
-  { name: 'Productivity', color: '#ea4335', colorDark: '#f07068', count: 3 },
-  { name: 'Reference', color: '#fbbc04', colorDark: '#f5d058', count: 1 },
-  { name: 'Sports', color: '#8b5cf6', colorDark: '#a78bfa', count: 1 },
-  { name: 'Maps & Navigation', color: '#06b6d4', colorDark: '#38d0e8', count: 1 },
-  { name: 'Utilities', color: '#ec4899', colorDark: '#f472b6', count: 17 },
-];
-
-function localizedCategories(categories: readonly KnowledgeCategory[]): KnowledgeCategory[] {
-  return categories.map((category) => ({
-    ...category,
-    name: KNOWLEDGE_CATEGORY_LABELS[category.name] || category.name,
-  }));
-}

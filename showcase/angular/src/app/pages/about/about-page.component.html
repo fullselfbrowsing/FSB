@@ -42,8 +42,8 @@
       <section class="memory-section section" id="memory" [attr.data-theme]="graphTheme">
         <div class="container">
           <div class="section-header reveal" data-di="0">
-            <h2 i18n="@@about.memory.title">Memory</h2>
-            <p i18n="@@about.memory.subtitle"><span [attr.translate]="'no'">FSB</span> ships with built-in memory for the web's most-used sites. It already knows their selectors, workflows, and gotchas. Start with the categories, then switch to <strong>Expanded</strong> to branch out to every site <span [attr.translate]="'no'">FSB</span> already understands.</p>
+            <h2 i18n="@@about.coverage.title">Where FSB has worked</h2>
+            <p i18n="@@about.coverage.subtitle">Explore sites where FSB completed tasks in benchmarks and recorded browsing sessions.</p>
           </div>
           <div class="mem-stats reveal">
             @for (stat of memoryStats; track stat.label) {
@@ -68,17 +68,12 @@
               <div class="sitemap-head-icon" aria-hidden="true"><i class="fa-solid fa-brain"></i></div>
               <div class="sitemap-head-main">
                 <div class="sitemap-title-row">
-                  <h3 i18n="@@about.memory.card.title">Consolidated Memory</h3>
-                  <span class="sitemap-badge" i18n="@@about.memory.card.badge"><i class="fa-solid fa-cube"></i> Built-in</span>
-                </div>
-                <div class="sitemap-meta" i18n="@@about.memory.card.meta">
-                  <span>130 sites</span><span>·</span><span>19 categories</span><span>·</span><span>1,440 selectors mapped</span>
+                  <h3 i18n="@@about.coverage.sitesTitle">Tested sites</h3>
                 </div>
               </div>
-              <a class="sitemap-link" routerLink="/sitemaps">
+              <a class="sitemap-link" href="https://github.com/fullselfbrowsing/FSB/blob/main/mind2web/BENCHMARK-REPORT.md">
                 <span class="sitemap-link-main">
-                  <span class="sitemap-link-title" i18n="@@about.memory.sitemaps.title">Site Maps</span>
-                  <span class="sitemap-link-sub" i18n="@@about.memory.sitemaps.sub">Community</span>
+                  <span class="sitemap-link-title" i18n="@@about.coverage.results">Benchmark results</span>
                 </span>
                 <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i>
               </a>
@@ -86,25 +81,27 @@
             <div class="kg-toolbar">
               <div class="kg-search">
                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
-                <input type="search" placeholder="Highlight a site or category..." i18n-placeholder="@@about.memory.search.placeholder" (input)="onGraphSearch($event)">
+                <input type="search" list="testedSiteNames" aria-label="Highlight a site or category..." i18n-aria-label="@@about.memory.search.placeholder" placeholder="Highlight a site or category..." i18n-placeholder="@@about.memory.search.placeholder" (input)="onGraphSearch($event)">
+                <datalist #siteList id="testedSiteNames"></datalist>
               </div>
               <div class="kg-toggle" role="group" aria-label="Graph detail level" i18n-aria-label="@@about.memory.toggle.aria">
-                <button class="kg-toggle-btn" [class.active]="graphDetail === 'simple'" type="button" (click)="setGraphDetail('simple')" i18n="@@about.memory.toggle.overview">Overview</button>
-                <button class="kg-toggle-btn" [class.active]="graphDetail === 'full'" type="button" (click)="setGraphDetail('full')" i18n="@@about.memory.toggle.expanded">Expanded</button>
+                <button class="kg-toggle-btn" [class.active]="graphDetail === 'simple'" [attr.aria-pressed]="graphDetail === 'simple'" type="button" (click)="setGraphDetail('simple')" i18n="@@about.memory.toggle.overview">Overview</button>
+                <button class="kg-toggle-btn" [class.active]="graphDetail === 'full'" [attr.aria-pressed]="graphDetail === 'full'" type="button" (click)="setGraphDetail('full')" i18n="@@about.memory.toggle.expanded">Expanded</button>
               </div>
             </div>
+            <output #evidenceOutput aria-live="polite" hidden></output>
             <div class="sitemap-graph-wrap">
-              <div class="sitemap-graph" #graphHost data-depth-own></div>
+              <div class="sitemap-graph" #graphHost aria-hidden="true" data-depth-own></div>
               <div class="sitemap-graph-overlay">
                 <span class="sitemap-hint" i18n="@@about.memory.graph.hint"><i class="fa-solid fa-arrows-rotate"></i> Drag to rotate · pinch or ⌘/Ctrl + scroll to zoom · hover a node</span>
               </div>
             </div>
             <footer class="sitemap-foot sitemap-cats">
-              <div class="sitemap-block-label" i18n="@@about.memory.categories.label">Knowledge by category</div>
+              <div class="sitemap-block-label" i18n="@@about.coverage.categories">Sites by category</div>
               <div class="cat-legend">
                 @for (category of categories; track category.name) {
                   <span class="cat-legend-item">
-                    <span class="cat-dot" [style.background]="category.color" aria-hidden="true"></span>
+                    <span class="cat-dot" [style.background]="graphTheme === 'dark' ? category.colorDark : category.color" aria-hidden="true"></span>
                     <span>{{ category.name }}</span>
                     <span class="cat-count" [attr.translate]="'no'">{{ category.count }}</span>
                   </span>

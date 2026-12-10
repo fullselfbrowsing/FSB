@@ -31,12 +31,17 @@
 
 <!-- readme-languages:start -->
 <p align="center">
+  擴充功能、網站與 README 均提供 14 種語言版本。<br>
   <a href="README.md">English</a> |
   <a href="README.es.md">Español</a> |
   <a href="README.de.md">Deutsch</a> |
+  <a href="README.fr.md">Français</a> |
   <a href="README.pt-BR.md">Português (Brasil)</a> |
   <a href="README.id.md">Bahasa Indonesia</a> |
+  <a href="README.vi.md">Tiếng Việt</a> |
   <a href="README.ru.md">Русский</a> |
+  <a href="README.he.md">עברית</a> |
+  <a href="README.ar.md">العربية</a> |
   <a href="README.ja.md">日本語</a> |
   <a href="README.ko.md">한국어</a> |
   <a href="README.zh-CN.md">简体中文</a> |
@@ -279,7 +284,7 @@ its title and YouTube link.
 | 「找出這個應用程式可用的操作。」 | 具名的應用程式能力及其參數，以及針對目前網站的就緒檢查。 |
 | 「給我看看那次瀏覽器執行的步驟。」 | 該工作階段的操作紀錄和可用的重播資料。 |
 
-瀏覽器也會把網站指南和已儲存的記憶以 MCP 資源的形式公開。支援資源的用戶端可以在選擇下一個工具之前讀取 `fsb://site-guides` 或 `fsb://memory`。[瀏覽器工具、資源與提示詞](mcp/docs/browser-tools.md)
+MCP 用戶端可透過 `fsb://memory` 讀取已儲存的記憶。保留資源 `fsb://site-guides` 目前傳回的指南為 null。[瀏覽器工具、資源與提示詞](mcp/docs/browser-tools.md)
 
 <div><a id="how-the-connection-works"></a><a id="main-runtime-pieces"></a><a id="automation-flow"></a><a id="state-and-data-flow"></a></div>
 
@@ -339,7 +344,7 @@ flowchart TB
     class BG worker
 ```
 
-彈出式視窗和側邊欄與同一個背景工作執行緒通訊。直接的 MCP 呼叫會使用你的用戶端的模型。若要交付整項任務，`run_task` 會請擴充功能中設定的供應商來規劃並執行。目前 Chrome 與 Safari 一樣只支援 MCP：在重寫的自動駕駛推出之前，彈出式視窗、側邊欄以及 `run_task` 背後的內建自動駕駛都會保持關閉，點選工具列圖示會開啟控制面板（[決策 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。控制面板會在多次執行之間保留工作階段紀錄、記憶和網站指南。[擴充功能指南](extension/README.md)
+彈出式視窗和側邊欄與同一個背景工作執行緒通訊。直接的 MCP 呼叫會使用你的用戶端的模型。若要交付整項任務，`run_task` 會請擴充功能中設定的供應商來規劃並執行。目前 Chrome 與 Safari 一樣只支援 MCP：在重寫的自動駕駛推出之前，彈出式視窗、側邊欄以及 `run_task` 背後的內建自動駕駛都會保持關閉，點選工具列圖示會開啟控制面板（[決策 0029](design-system/decisions/0029-chrome-mcp-only-until-autopilot-returns.md)）。控制面板會在多次執行之間保留工作階段紀錄、記憶和已測試網站的關聯圖。[擴充功能指南](extension/README.md)
 
 </details>
 <details>
@@ -412,7 +417,7 @@ stdio 用戶端會將 `fsb-mcp-server` 作為本機程序啟動。Streamable HTT
 
 ## 指南
 
-- **在瀏覽器中工作。** 探索[應用程式能力](mcp/docs/browser-tools.md#capabilities-2)、[網站指南](mcp/docs/browser-tools.md#resources-and-prompts)、[保險庫](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards)和[工作階段重播](mcp/docs/browser-tools.md#observability-and-replay-7)。
+- **在瀏覽器中工作。** 探索[應用程式能力](mcp/docs/browser-tools.md#capabilities-2)、[MCP 資源](mcp/docs/browser-tools.md#resources-and-prompts)、[保險庫](mcp/docs/browser-tools.md#the-fsb-vault-for-logins-and-cards)和[工作階段重播](mcp/docs/browser-tools.md#observability-and-replay-7)。
 - **親眼看看。** [完整尺寸螢幕截圖](docs/assets/screenshots/) · [示範預告片](https://www.youtube.com/watch?v=osNHSquClo0) · [即時使用統計](https://full-selfbrowsing.com/zh-TW/stats)
 - **用 FSB 開發。** [代理程式技能](skills/fsb/USAGE.md) · [文件索引](docs/README.md) · [貢獻指南](CONTRIBUTING.md) · [版本說明](CHANGELOG.md) · [MIT 授權](LICENSE)
 
