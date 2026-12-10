@@ -120,6 +120,12 @@ async function main() {
     ['a second MCP server', (root) => editJson(root, '.mcp.json', (config) => {
       config.mcpServers.other = { command: 'node', args: ['server.js'] };
     }), /exactly one "fsb" server/u],
+    ['a top-level .mcp.json key the directory does not accept', (root) => editJson(root, '.mcp.json', (config) => {
+      config.version = '1';
+    }), /\.mcp\.json must not set version; besides mcpServers/u],
+    ['a .mcp.json description that is not text', (root) => editJson(root, '.mcp.json', (config) => {
+      config.description = { text: 'FSB' };
+    }), /\.mcp\.json description must be text/u],
     ['a reserved plugin name', (root) => editJson(root, '.claude-plugin/plugin.json', (manifest) => {
       manifest.name = 'claude-browser';
     }), /reserved prefix/u],
@@ -132,6 +138,21 @@ async function main() {
     ['an engines field', (root) => editJson(root, '.claude-plugin/plugin.json', (manifest) => {
       manifest.engines = { 'claude-code': '>=2.1.400' };
     }), /must not set engines/u],
+    ['a network field, unknown to the directory for an unverified organization', (root) => editJson(root, '.claude-plugin/plugin.json', (manifest) => {
+      manifest.network = { hosts: ['registry.npmjs.org'] };
+    }), /plugin\.json must not set network; the plugin directory accepts only/u],
+    ['a listing icon outside .claude-plugin', (root) => {
+      fs.renameSync(path.join(root, '.claude-plugin', 'icon.png'), path.join(root, 'assets', 'logo.png'));
+      editJson(root, '.claude-plugin/plugin.json', (manifest) => {
+        manifest.icon = './assets/logo.png';
+      });
+    }, /icon must be \.\/\.claude-plugin\/icon\.png/u],
+    ['a PNG listing icon named icon.jpg', (root) => {
+      fs.renameSync(path.join(root, '.claude-plugin', 'icon.png'), path.join(root, '.claude-plugin', 'icon.jpg'));
+      editJson(root, '.claude-plugin/plugin.json', (manifest) => {
+        manifest.icon = './.claude-plugin/icon.jpg';
+      });
+    }, /icon\.jpg must be a JPEG/u],
     ['a marketplace entry with its own version', (root) => editJson(root, '.claude-plugin/marketplace.json', (marketplace) => {
       marketplace.plugins[0].version = '1.0.0';
     }), /must not set version/u],
@@ -147,14 +168,8 @@ async function main() {
       fs.writeFileSync(path.join(root, 'bin', 'run.md'), 'x\n');
     }, /bin\/ must not be in the plugin/u],
     ['an unsupported binary file', (root) => fs.writeFileSync(path.join(root, 'assets', 'logo.ico'), 'x'), /unsupported file type/u],
-    ['a listing icon with an alpha channel (cut corners)', (root) => {
-      const file = path.join(root, 'assets', 'logo.png');
-      const bytes = fs.readFileSync(file);
-      bytes[25] = 6; // IHDR colour type: RGBA
-      fs.writeFileSync(file, bytes);
-    }, /must be an opaque full-bleed square/u],
     ['a listing icon that is not square', (root) => {
-      const file = path.join(root, 'assets', 'logo.png');
+      const file = path.join(root, '.claude-plugin', 'icon.png');
       const bytes = fs.readFileSync(file);
       bytes.writeUInt32BE(bytes.readUInt32BE(20) - 10, 20); // IHDR height
       fs.writeFileSync(file, bytes);
@@ -173,7 +188,7 @@ async function main() {
     }, /must disclose "registry\.npmjs\.org"/u],
     ['a README with an HTML image', (root) => fs.appendFileSync(
       path.join(root, 'README.md'),
-      '\n<img src="assets/logo.png" alt="logo" />\n',
+      '\n<img src="assets/readme-header.png" alt="logo" />\n',
     ), /Markdown image syntax only/u],
     ['a skill that names a tool the server does not register', (root) => fs.appendFileSync(
       path.join(root, 'skills', 'fsb', 'SKILL.md'),
@@ -190,6 +205,38 @@ async function main() {
         `rejects ${label}`,
         caseErrors.join(' | ') || 'no errors reported',
       );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  console.log('\n--- the checker accepts what the directory allows ---');
+  // A minimal 1000 x 1000 baseline JPEG: SOI, one SOF0 frame header, EOI.
+  const squareJpeg = Buffer.from([
+    0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x03, 0xe8, 0x03, 0xe8,
+    0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01, 0xff, 0xd9,
+  ]);
+  const positiveCases = [
+    ['the text keys .mcp.json may carry besides mcpServers', (root) => editJson(root, '.mcp.json', (config) => {
+      Object.assign(config, { $schema: 'https://example.com/mcp.schema.json', description: 'FSB', _comment: 'note', '//': 'note' });
+    })],
+    ['the catalog and comment keys plugin.json may carry', (root) => editJson(root, '.claude-plugin/plugin.json', (manifest) => {
+      Object.assign(manifest, { categories: ['productivity'], tags: ['browser'], contributors: [{ name: 'FSB' }], _comment: 'note', $comment: 'note' });
+    })],
+    ['a square JPEG listing icon at .claude-plugin/icon.jpg', (root) => {
+      fs.rmSync(path.join(root, '.claude-plugin', 'icon.png'));
+      fs.writeFileSync(path.join(root, '.claude-plugin', 'icon.jpg'), squareJpeg);
+      editJson(root, '.claude-plugin/plugin.json', (manifest) => {
+        manifest.icon = './.claude-plugin/icon.jpg';
+      });
+    }],
+  ];
+  for (const [label, mutate] of positiveCases) {
+    const root = copyPlugin();
+    try {
+      mutate(root);
+      const caseErrors = collectClaudePluginErrors(root, { mcpVersion, toolNames });
+      check(caseErrors.length === 0, `accepts ${label}`, caseErrors.join(' | '));
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

@@ -23,10 +23,10 @@ The greyed-out icon (`ExtensionIconTintedImageRep`) fills the icon's shape with 
 Chosen option: 1, picked by the user.
 
 - **Why `#1a1a1a`.** It takes the black tile to 0.138, and its dimmest breathe frame to 0.123. Drawn through Safari's own greyed-out code, that is a gray tile with white FSB letters.
-- **Where it applies.** Tabs FSB can act on keep Chrome's pure black tile and the rim of [0033](0033-safari-toolbar-icon-carries-its-colour-in-a-rim.md). The white tile needs no twin.
+- **Where it applies.** Tabs FSB can act on keep Chrome's pure black tile and the rim of [0037](0037-safari-toolbar-icon-carries-its-colour-in-a-rim.md). The white tile needs no twin.
 - **Why not the others:**
   - Option 2 would make the tile gray on every website too.
-  - Option 3 adds orange to every frame, the look 0033 turned down.
+  - Option 3 adds orange to every frame, the look 0037 turned down.
   - Option 4 leaves the mark unreadable wherever the user hasn't allowed FSB.
 
 ## Consequences
