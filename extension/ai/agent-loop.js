@@ -2265,13 +2265,13 @@ async function runAgentIteration(sessionId, options) {
     for (var ci = 0; ci < toolCalls.length; ci++) {
       if (!stillRunning()) return;
       var call = toolCalls[ci];
-      var tokenCall = await globalThis.fsbTaskTokens?.begin({scope:'autopilot:'+sessionId, explicit:true,
-        client:'Autopilot',callId:call.id || (iterNum+'-'+ci),tool:call.name,args:call.args});
       var result;
       // Tab whose page recording saw this call start; its end is noted there.
       var pageRecordingTabId = null;
       // The tab this call runs on, before a tab tool moves the run.
       var callTabId = session.tabId;
+      var tokenCall = await globalThis.fsbTaskTokens?.begin({scope:'autopilot:'+sessionId, explicit:true,
+        client:'Autopilot',callId:call.id || (iterNum+'-'+ci),tool:call.name,args:call.args});
 
       // Malformed/truncated JSON arguments (flagged by parseToolCalls): do NOT
       // execute. Return a paired error result so the assistant tool_calls
@@ -2837,7 +2837,6 @@ async function runAgentIteration(sessionId, options) {
 
       result = _al_scrubSecrets(callTabId, result);
       toolResults.push({ callId: call.id, name: call.name, result: result });
-      await globalThis.fsbTaskTokens?.end(tokenCall, result);
       // Only a call that noted a start notes an end, on the tab it started on:
       // report_progress never starts one, and open_tab / switch_tab have
       // already moved session.tabId to the new tab by now.
@@ -2853,6 +2852,8 @@ async function runAgentIteration(sessionId, options) {
           });
         } catch (_recErr) { /* best-effort */ }
       }
+
+      await globalThis.fsbTaskTokens?.end(tokenCall, result);
 
       // Phase 10 FINT-17/FINT-18 -- record autopilot dispatch row with
       // driving-model attribution (CONTEXT D-04). Fires AFTER toolResults.push

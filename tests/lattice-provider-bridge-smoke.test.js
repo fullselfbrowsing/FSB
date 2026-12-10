@@ -650,7 +650,8 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // the debugger session manager that takes it -> 326. The dialog watch
   // (utils/dialog-watch.js) loads right after the session manager -> 327.
   const importScriptsCount = (bgSource.match(/importScripts/g) || []).length;
-  passAssertEqual(importScriptsCount, 327, 'background.js importScripts count includes the retained debugger session manager');
+  // Whole-task telemetry loads its estimator and collector in one call.
+  passAssertEqual(importScriptsCount, 328, 'background.js worker loads include whole-task telemetry');
   // Companion call-site-only count (regex requires open paren): Phase 5 baseline
   // was 150 actual importScripts() calls; Phase 6 adds 1 -> 151; Phase 8 adds 1 -> 152;
   // Phase 14 adds 2 (trigger-store + trigger-lifecycle) -> 154; Phase 15 adds 2
@@ -706,7 +707,8 @@ async function loadOffscreenHandlerSource(chromeMock) {
   // platform adapter's load -> 322. The visibility lease's load -> 323.
   // The dialog watch's load -> 324.
   const importScriptsCallSites = (bgSource.match(/importScripts\(/g) || []).length;
-  passAssertEqual(importScriptsCallSites, 324, 'background.js importScripts() call sites include the retained debugger session manager');
+  // Whole-task telemetry loads its estimator and collector in one call.
+  passAssertEqual(importScriptsCallSites, 325, 'background.js worker loads include whole-task telemetry');
   passAssertEqual((bgSource.match(/importScripts\(['"]utils\/debugger-sessions\.js['"]\)/g) || []).length, 1,
     'debugger session manager is loaded exactly once');
   const lineLease = bgLines.findIndex(line => /importScripts\(['"]utils\/cdp-lease\.js['"]\)/.test(line));
