@@ -129,6 +129,8 @@ const PHASE65_NEW_ROOT_COMMANDS = Object.freeze([
 ]);
 
 const REFINEMENT_ROOT_TEST_COMMANDS = Object.freeze([
+  'node tests/server-session-tokens.test.js',
+  'node tests/session-token-accounting.test.js',
   'node tests/mcp-bridge-events.test.js',
   'node tests/mcp-agent-connection-test.test.js',
   'node tests/lmstudio-agent-request.test.js',

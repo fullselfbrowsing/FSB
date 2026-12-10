@@ -160,7 +160,6 @@ class Queries {
     this.deleteEventsByUuid = this.db.prepare('DELETE FROM telemetry_events WHERE install_uuid = ?');
     this.deleteRollupsByUuid = this.db.prepare('DELETE FROM telemetry_rollups_daily WHERE install_uuid = ?');
     this.deleteOldEvents = this.db.prepare('DELETE FROM telemetry_events WHERE received_at < ?');
-    this.deleteOldRollups = this.db.prepare('DELETE FROM telemetry_rollups_daily WHERE day_utc < ?');
 
     // Day-range range scans use the (install_uuid, ts_minute) index when filtered by
     // install_uuid, otherwise fall back to a sequential scan -- the housekeeper's
@@ -268,7 +267,7 @@ class Queries {
        WHERE membership_rank = 1
        ORDER BY install_uuid ASC`
     );
-    // Last successful geo that day for the 365-day rollup copy. Popular-region
+    // Last successful geo that day for the install's daily rollup. Popular-region
     // membership still uses the unfiltered query above (unknown is a real daily
     // bucket). Rollup location must not let a later unknown replace an earlier
     // hit on the same UTC day -- that is the only retained copy for first-day
@@ -296,8 +295,7 @@ class Queries {
     // Recency ranks only successful geo: a newer 'unknown' (dataset miss, Fly
     // 6PN ULA, failed lookup) must not replace an older real region the globe
     // is meant to keep. Installs that never resolved stay out of the census.
-    // Bounded to the same day window as users_365d so rows past retention do
-    // not count while they wait for the hourly housekeeper delete.
+    // Use the same reporting window as users_365d.
     this.selectLastKnownRollupRegions = this.db.prepare(
       `SELECT region, install_uuid
        FROM (
@@ -321,7 +319,7 @@ class Queries {
 
     // Phase 274 / AGG-01..09 -- public aggregates read paths (no writes).
     // Each is hand-built from typed fields per T-274-01; no SELECT *.
-    // Distinct users scan the retained 365-day per-install rollups; lifetime
+    // Distinct users count installs in the 365-day reporting window. Lifetime
     // tokens and agent-days scan anonymous global day rows.
     this.aggregateTotalUsers = this.db.prepare(
       'SELECT COUNT(DISTINCT install_uuid) AS n FROM telemetry_rollups_daily WHERE day_utc >= ? AND day_utc <= ?'
@@ -451,11 +449,12 @@ class Queries {
   }
 
   forgetInstallUuid(installUuid) {
-    // Order: events first, then rollups. (No FK between them; either order is
-    // fine, but events is the larger table and the obvious user-visible target.)
-    const a = this.deleteEventsByUuid.run(installUuid);
-    const b = this.deleteRollupsByUuid.run(installUuid);
-    return { eventsDeleted: a.changes, rollupsDeleted: b.changes };
+    return this.db.transaction(() => {
+      require('../telemetry/task-tokens').forget(this.db, installUuid);
+      const events = this.deleteEventsByUuid.run(installUuid);
+      const rollups = this.deleteRollupsByUuid.run(installUuid);
+      return {eventsDeleted:events.changes, rollupsDeleted:rollups.changes};
+    })();
   }
 
   pruneOldTelemetryEvents(beforeMs) {
@@ -527,8 +526,7 @@ class Queries {
     const activeHistoryStart = this.selectActiveHistoryStart.get(todayKey)?.day_utc || null;
     return {
       users_365d:            users365d,
-      // Deprecated compatibility alias; per-install identifiers are retained
-      // for 365 days and cannot support a truthful lifetime distinct count.
+      // Deprecated alias for the same 365-day count.
       total_users:           users365d,
       // Pre-v2 active counts are known-corrupt and intentionally excluded.
       // A truthful lifetime active-agent metric is therefore unavailable.

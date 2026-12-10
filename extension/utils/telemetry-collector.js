@@ -679,6 +679,9 @@ async function _runFlush() {
       return;
     }
 
+    if (globalThis.fsbTaskTokens) {
+      void globalThis.fsbTaskTokens.flush(installUuid, TELEMETRY_ENDPOINT.replace('/events','/tasks/v1'), _resolveFetch());
+    }
     // Step 1: queue maintenance (stale drop + attempts cap) BEFORE aggregating
     // so events that aged out / hit the retry cap during the inter-beat window
     // are removed cleanly before any new aggregation grows the queue.

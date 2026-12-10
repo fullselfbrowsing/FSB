@@ -52,6 +52,44 @@ async function listToolsOverTheWire(createRuntime, Client, InMemoryTransport) {
   }
 }
 
+async function checkTaskMetadata(createRuntime, Client, InMemoryTransport) {
+  const frames = [];
+  const bridge = {isConnected:true, sendAndWait:async frame => {
+    frames.push(frame);
+    return frame.type === 'agent:register' ? {success:true,agentId:'agent-1'} : {success:true,tabs:[]};
+  }};
+  const {server, agentScope, queue} = createRuntime({bridge});
+  agentScope.setClientInventorySupplier(() => null);
+  const [ct,st] = InMemoryTransport.createLinkedPair();
+  const client = new Client({name:'test-client',version:'1'});
+  try {
+    await server.connect(st);
+    await client.connect(ct);
+    await client.callTool({name:'list_tabs',arguments:{},_meta:{'fsb/task-id':'work-1'}});
+    const call = frames.find(f=>f.type === 'mcp:get-tabs');
+    check(call?.payload.accountingTool === 'list_tabs' && call?.payload.accountingTask.endsWith('/work-1'),
+      'tools/call metadata and canonical family reach the collector');
+    await client.notification({method:'notifications/fsb/task-completed',params:{
+      task_id:'work-1',usage:{tokens:21,cached:5},all_tools_observed:true,non_fsb_tool_count:1,
+    }});
+    await new Promise(resolve=>setImmediate(resolve));
+    const completion = frames.find(f=>f.type === 'mcp:task-accounting');
+    check(!!call && completion?.payload.taskId === call.payload.accountingTask &&
+      completion.payload.taskType === 'mixed' && completion.payload.usage.tokens === 21,
+      'host completion uses the same logical task as its browser calls');
+    const {taskContext} = await importFile(path.join(BUILD_ROOT,'task-accounting.js'));
+    let release;
+    const gate = new Promise(resolve=>{release=resolve;});
+    const a = taskContext.run({id:'alpha',tool:'click'},()=>queue.enqueue('click',async()=>{await gate;return taskContext.getStore().id;}));
+    const b = taskContext.run({id:'beta',tool:'click'},()=>queue.enqueue('click',async()=>taskContext.getStore().id));
+    release();
+    check((await a) === 'alpha' && (await b) === 'beta','queued mutations retain the issuing task ID');
+  } finally {
+    await client.close();
+    await server.close();
+  }
+}
+
 async function run() {
   const { createRuntime } = await importFile(path.join(BUILD_ROOT, 'runtime.js'));
   const annotations = await importFile(path.join(BUILD_ROOT, 'tools', 'annotations.js'));
@@ -60,6 +98,7 @@ async function run() {
   const { InMemoryTransport } = await importFile(path.join(SDK_ROOT, 'inMemory.js'));
   const { McpServer } = await importFile(path.join(SDK_ROOT, 'server', 'mcp.js'));
 
+  await checkTaskMetadata(createRuntime, Client, InMemoryTransport);
   console.log('\n--- every tool on the wire carries a title and all four hints ---');
   const { tools, registeredNames } = await listToolsOverTheWire(createRuntime, Client, InMemoryTransport);
   check(tools.length > 0, 'tools/list returns tools (got ' + tools.length + ')');

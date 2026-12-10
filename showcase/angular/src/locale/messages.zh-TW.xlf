@@ -10891,8 +10891,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 2, 2026</source>
-        <target state="translated">最後更新日期：2026 年 12 月 2 日</target>
+        <source>Last updated: December 10, 2026</source>
+        <target state="translated">最後更新日期：2026 年 12 月 10 日</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -11075,8 +11075,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention" datatype="html">
-        <source>Raw events expire after 7 days. Daily totals for each installation, including its region, expire after 365 days. Public totals across installations are kept indefinitely.</source>
-        <target state="translated">原始事件會在 7 天後刪除。各份安裝的每日統計及其地區資料會保留 365 天。彙整所有安裝的公開總數會無限期保留。</target>
+        <source>Raw events expire after 7 days. We keep daily totals for each installation, including its approximate region, indefinitely unless you request erasure. Public totals across installations are kept indefinitely.</source>
+        <target state="translated">原始事件會在 7 天後刪除。除非您要求刪除，否則我們會無限期保留每份安裝的每日統計資料，包括其大致所在地區。彙整所有安裝的公開總數會無限期保留。</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">58,59</context>
@@ -20799,8 +20799,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="SHOWCASE_STATS_FSB_HEADLINE_TOKENS" datatype="html">
-        <source>tokens (24h)</source>
-        <target state="translated">權杖（24 小時）</target>
+        <source>Tokens in FSB-assisted tasks</source>
+        <target state="translated">FSB 輔助任務的權杖數</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
           <context context-type="linenumber">51,54</context>
@@ -21060,22 +21060,6 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
           <context context-type="linenumber">354</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="stats.metric.tokensLifetime" datatype="html">
-        <source>tokens</source>
-        <target state="translated">權杖</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">364</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="stats.metric.tokens24h" datatype="html">
-        <source>tokens (24h)</source>
-        <target state="translated">權杖（24 小時）</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.trackedClients" datatype="html">
@@ -21621,6 +21605,54 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">169</context>
         </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.session.receipts" datatype="html">
+        <source>Task reports include a random task ID, completion time, client, tool-use category and token totals. Usage covers the request through the final answer. FSB estimates totals when the client only exposes browser calls. We retain day-level receipts to replace estimates and erase them with the installation ID. Transcripts stay on the device.</source>
+        <target state="translated">任務報告包含隨機任務 ID、完成時間、用戶端、工具使用類別與權杖總數。用量涵蓋從使用者請求到最終回覆的全程。若用戶端只提供瀏覽器呼叫，FSB 會估算總數。我們保留精確到日期的紀錄以替換估計值，並可依安裝 ID 刪除這些紀錄。對話紀錄會留在裝置上。</target>
+      </trans-unit>
+      <trans-unit id="stats.session.since" datatype="html">
+        <source>Since</source>
+        <target state="translated">起始日期</target>
+      </trans-unit>
+      <trans-unit id="stats.session.estimated" datatype="html">
+        <source>Estimated</source>
+        <target state="translated">估計值</target>
+      </trans-unit>
+      <trans-unit id="stats.session.cached" datatype="html">
+        <source>Cache hits (known usage)</source>
+        <target state="translated">快取命中（已知用量）</target>
+      </trans-unit>
+      <trans-unit id="stats.session.awaiting" datatype="html">
+        <source>Awaiting session data</source>
+        <target state="translated">等候工作階段資料</target>
+      </trans-unit>
+      <trans-unit id="stats.session.total" datatype="html">
+        <source>Total</source>
+        <target state="translated">總計</target>
+      </trans-unit>
+      <trans-unit id="stats.session.exclusive" datatype="html">
+        <source>FSB-only</source>
+        <target state="translated">僅使用 FSB</target>
+      </trans-unit>
+      <trans-unit id="stats.session.mixed" datatype="html">
+        <source>Mixed</source>
+        <target state="translated">混合使用</target>
+      </trans-unit>
+      <trans-unit id="stats.session.unclassified" datatype="html">
+        <source>Unknown task type</source>
+        <target state="translated">未知任務類型</target>
+      </trans-unit>
+      <trans-unit id="stats.session.measured" datatype="html">
+        <source>Measured</source>
+        <target state="translated">實測值</target>
+      </trans-unit>
+      <trans-unit id="stats.session.day" datatype="html">
+        <source>Last 24 hours</source>
+        <target state="translated">過去 24 小時</target>
+      </trans-unit>
+      <trans-unit id="stats.session.cumulative" datatype="html">
+        <source>Since rollout</source>
+        <target state="translated">自推出以來</target>
       </trans-unit>
     </body>
   </file>

@@ -10891,8 +10891,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 2, 2026</source>
-        <target state="translated">Terakhir diperbarui pada 2 Desember 2026</target>
+        <source>Last updated: December 10, 2026</source>
+        <target state="translated">Terakhir diperbarui pada 10 Desember 2026</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -11075,8 +11075,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention" datatype="html">
-        <source>Raw events expire after 7 days. Daily totals for each installation, including its region, expire after 365 days. Public totals across installations are kept indefinitely.</source>
-        <target state="translated">Peristiwa mentah kedaluwarsa setelah 7 hari. Total harian setiap instalasi, termasuk wilayahnya, kedaluwarsa setelah 365 hari. Total publik yang menggabungkan semua instalasi disimpan tanpa batas waktu.</target>
+        <source>Raw events expire after 7 days. We keep daily totals for each installation, including its approximate region, indefinitely unless you request erasure. Public totals across installations are kept indefinitely.</source>
+        <target state="translated">Peristiwa mentah kedaluwarsa setelah 7 hari. Kami menyimpan total harian setiap instalasi, termasuk perkiraan wilayahnya, tanpa batas waktu kecuali Anda meminta penghapusan. Total publik yang menggabungkan semua instalasi disimpan tanpa batas waktu.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">58,59</context>
@@ -20799,8 +20799,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="SHOWCASE_STATS_FSB_HEADLINE_TOKENS" datatype="html">
-        <source>tokens (24h)</source>
-        <target state="translated">token (24 jam)</target>
+        <source>Tokens in FSB-assisted tasks</source>
+        <target state="translated">Token dalam tugas berbantuan FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
           <context context-type="linenumber">51,54</context>
@@ -21060,22 +21060,6 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
           <context context-type="linenumber">354</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="stats.metric.tokensLifetime" datatype="html">
-        <source>tokens</source>
-        <target state="translated">token</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">364</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="stats.metric.tokens24h" datatype="html">
-        <source>tokens (24h)</source>
-        <target state="translated">token (24 jam)</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.trackedClients" datatype="html">
@@ -21621,6 +21605,54 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">169</context>
         </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.session.receipts" datatype="html">
+        <source>Task reports include a random task ID, completion time, client, tool-use category and token totals. Usage covers the request through the final answer. FSB estimates totals when the client only exposes browser calls. We retain day-level receipts to replace estimates and erase them with the installation ID. Transcripts stay on the device.</source>
+        <target state="translated">Laporan tugas memuat ID tugas acak, waktu selesai, klien, kategori penggunaan alat, dan jumlah token. Penggunaan dihitung dari permintaan hingga jawaban akhir. FSB memperkirakan jumlahnya jika klien hanya menampilkan panggilan browser. Kami menyimpan catatan dengan tanggal untuk mengganti perkiraan dan menghapusnya berdasarkan ID instalasi. Transkrip tetap berada di perangkat.</target>
+      </trans-unit>
+      <trans-unit id="stats.session.since" datatype="html">
+        <source>Since</source>
+        <target state="translated">Sejak</target>
+      </trans-unit>
+      <trans-unit id="stats.session.estimated" datatype="html">
+        <source>Estimated</source>
+        <target state="translated">Perkiraan</target>
+      </trans-unit>
+      <trans-unit id="stats.session.cached" datatype="html">
+        <source>Cache hits (known usage)</source>
+        <target state="translated">Pembacaan cache (penggunaan diketahui)</target>
+      </trans-unit>
+      <trans-unit id="stats.session.awaiting" datatype="html">
+        <source>Awaiting session data</source>
+        <target state="translated">Menunggu data sesi</target>
+      </trans-unit>
+      <trans-unit id="stats.session.total" datatype="html">
+        <source>Total</source>
+        <target state="translated">Jumlah</target>
+      </trans-unit>
+      <trans-unit id="stats.session.exclusive" datatype="html">
+        <source>FSB-only</source>
+        <target state="translated">Hanya FSB</target>
+      </trans-unit>
+      <trans-unit id="stats.session.mixed" datatype="html">
+        <source>Mixed</source>
+        <target state="translated">Campuran</target>
+      </trans-unit>
+      <trans-unit id="stats.session.unclassified" datatype="html">
+        <source>Unknown task type</source>
+        <target state="translated">Jenis tugas tidak diketahui</target>
+      </trans-unit>
+      <trans-unit id="stats.session.measured" datatype="html">
+        <source>Measured</source>
+        <target state="translated">Terukur</target>
+      </trans-unit>
+      <trans-unit id="stats.session.day" datatype="html">
+        <source>Last 24 hours</source>
+        <target state="translated">24 jam terakhir</target>
+      </trans-unit>
+      <trans-unit id="stats.session.cumulative" datatype="html">
+        <source>Since rollout</source>
+        <target state="translated">Sejak peluncuran</target>
       </trans-unit>
     </body>
   </file>

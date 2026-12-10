@@ -1681,6 +1681,7 @@ async function runAgentIteration(sessionId, options) {
         }
       }
     } catch (_e) { /* non-fatal */ }
+    await globalThis.fsbTaskTokens?.finishAutopilot(sid,sess.agentState.iterationCount);
     notifySidepanel(sid, sess, terminal);
     // Give the final overlay state a moment to render before cleanup clears it.
     await sleep(900);
@@ -2050,6 +2051,7 @@ async function runAgentIteration(sessionId, options) {
     }
 
     // h. Extract and accumulate usage
+    await globalThis.fsbTaskTokens?.response(sessionId,iterNum,providerKey,response);
     var usage = _extractUsage(response, providerKey);
     var inputTokens = usage.input || 0;
     var outputTokens = usage.output || 0;
@@ -2263,6 +2265,8 @@ async function runAgentIteration(sessionId, options) {
     for (var ci = 0; ci < toolCalls.length; ci++) {
       if (!stillRunning()) return;
       var call = toolCalls[ci];
+      var tokenCall = await globalThis.fsbTaskTokens?.begin({scope:'autopilot:'+sessionId, explicit:true,
+        client:'Autopilot',callId:call.id || (iterNum+'-'+ci),tool:call.name,args:call.args});
       var result;
       // Tab whose page recording saw this call start; its end is noted there.
       var pageRecordingTabId = null;
@@ -2281,6 +2285,7 @@ async function runAgentIteration(sessionId, options) {
           navigationTriggered: false, result: null
         };
         toolResults.push({ callId: call.id, name: call.name, result: result });
+        await globalThis.fsbTaskTokens?.end(tokenCall, result);
         // ADOPT-04: Use ActionHistory instance or fallback to raw array
         if (session._actionHistory) {
           session._actionHistory.push({
@@ -2322,6 +2327,7 @@ async function runAgentIteration(sessionId, options) {
             navigationTriggered: false, result: null
           };
           toolResults.push({ callId: call.id, name: call.name, result: result });
+          await globalThis.fsbTaskTokens?.end(tokenCall, result);
           // ADOPT-04: Use ActionHistory instance or fallback to raw array
           if (session._actionHistory) {
             session._actionHistory.push({
@@ -2519,6 +2525,7 @@ async function runAgentIteration(sessionId, options) {
           });
         }
         await persist(sessionId, session);
+        await globalThis.fsbTaskTokens?.end(tokenCall, {});
         await finalizeSession(sessionId, session, successOutcome);
         return; // End the loop -- task is done
       } else if (call.name === 'partial_task') {
@@ -2621,6 +2628,7 @@ async function runAgentIteration(sessionId, options) {
           });
         }
         await persist(sessionId, session);
+        await globalThis.fsbTaskTokens?.end(tokenCall, {});
         await finalizeSession(sessionId, session, partialOutcome);
         return; // End the loop -- task ended with a non-error partial outcome
         }
@@ -2657,6 +2665,7 @@ async function runAgentIteration(sessionId, options) {
           });
         }
         await persist(sessionId, session);
+        await globalThis.fsbTaskTokens?.end(tokenCall, {});
         await finalizeSession(sessionId, session, errorOutcome);
         return; // End the loop -- task failed
       } else if (call.name === 'report_progress') {
@@ -2828,6 +2837,7 @@ async function runAgentIteration(sessionId, options) {
 
       result = _al_scrubSecrets(callTabId, result);
       toolResults.push({ callId: call.id, name: call.name, result: result });
+      await globalThis.fsbTaskTokens?.end(tokenCall, result);
       // Only a call that noted a start notes an end, on the tab it started on:
       // report_progress never starts one, and open_tab / switch_tab have
       // already moved session.tabId to the new tab by now.

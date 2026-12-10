@@ -10891,8 +10891,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 2, 2026</source>
-        <target state="translated">Последнее обновление: 2 декабря 2026 года</target>
+        <source>Last updated: December 10, 2026</source>
+        <target state="translated">Последнее обновление: 10 декабря 2026 года</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -11075,8 +11075,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention" datatype="html">
-        <source>Raw events expire after 7 days. Daily totals for each installation, including its region, expire after 365 days. Public totals across installations are kept indefinitely.</source>
-        <target state="translated">Исходные события удаляются через 7 дней. Суточные показатели каждой установки, включая регион, хранятся 365 дней. Общедоступные сводные показатели по всем установкам хранятся бессрочно.</target>
+        <source>Raw events expire after 7 days. We keep daily totals for each installation, including its approximate region, indefinitely unless you request erasure. Public totals across installations are kept indefinitely.</source>
+        <target state="translated">Исходные события удаляются через 7 дней. Мы храним суточные показатели каждой установки, включая её примерный регион, бессрочно, если вы не попросите их удалить. Общедоступные сводные показатели по всем установкам хранятся бессрочно.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">58,59</context>
@@ -20799,8 +20799,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="SHOWCASE_STATS_FSB_HEADLINE_TOKENS" datatype="html">
-        <source>tokens (24h)</source>
-        <target state="translated">токены (24 ч)</target>
+        <source>Tokens in FSB-assisted tasks</source>
+        <target state="translated">Токены в задачах с участием FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
           <context context-type="linenumber">51,54</context>
@@ -21060,22 +21060,6 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
           <context context-type="linenumber">354</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="stats.metric.tokensLifetime" datatype="html">
-        <source>tokens</source>
-        <target state="translated">токены</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">364</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="stats.metric.tokens24h" datatype="html">
-        <source>tokens (24h)</source>
-        <target state="translated">токены (24 ч)</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.trackedClients" datatype="html">
@@ -21621,6 +21605,54 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">169</context>
         </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.session.receipts" datatype="html">
+        <source>Task reports include a random task ID, completion time, client, tool-use category and token totals. Usage covers the request through the final answer. FSB estimates totals when the client only exposes browser calls. We retain day-level receipts to replace estimates and erase them with the installation ID. Transcripts stay on the device.</source>
+        <target state="translated">Отчёты содержат случайный идентификатор задачи, время завершения, клиент, категорию использования инструментов и число токенов. Учитывается весь период от запроса до окончательного ответа. Если клиент сообщает только о вызовах браузера, FSB оценивает расход. Мы храним записи с точностью до дня для замены оценок и удаляем их по идентификатору установки. Тексты диалогов остаются на устройстве.</target>
+      </trans-unit>
+      <trans-unit id="stats.session.since" datatype="html">
+        <source>Since</source>
+        <target state="translated">С даты</target>
+      </trans-unit>
+      <trans-unit id="stats.session.estimated" datatype="html">
+        <source>Estimated</source>
+        <target state="translated">Оценка</target>
+      </trans-unit>
+      <trans-unit id="stats.session.cached" datatype="html">
+        <source>Cache hits (known usage)</source>
+        <target state="translated">Попадания в кеш (известный расход)</target>
+      </trans-unit>
+      <trans-unit id="stats.session.awaiting" datatype="html">
+        <source>Awaiting session data</source>
+        <target state="translated">Ожидание данных сеансов</target>
+      </trans-unit>
+      <trans-unit id="stats.session.total" datatype="html">
+        <source>Total</source>
+        <target state="translated">Всего</target>
+      </trans-unit>
+      <trans-unit id="stats.session.exclusive" datatype="html">
+        <source>FSB-only</source>
+        <target state="translated">Только FSB</target>
+      </trans-unit>
+      <trans-unit id="stats.session.mixed" datatype="html">
+        <source>Mixed</source>
+        <target state="translated">Смешанные</target>
+      </trans-unit>
+      <trans-unit id="stats.session.unclassified" datatype="html">
+        <source>Unknown task type</source>
+        <target state="translated">Тип задачи неизвестен</target>
+      </trans-unit>
+      <trans-unit id="stats.session.measured" datatype="html">
+        <source>Measured</source>
+        <target state="translated">Измерено</target>
+      </trans-unit>
+      <trans-unit id="stats.session.day" datatype="html">
+        <source>Last 24 hours</source>
+        <target state="translated">За последние 24 часа</target>
+      </trans-unit>
+      <trans-unit id="stats.session.cumulative" datatype="html">
+        <source>Since rollout</source>
+        <target state="translated">С начала сбора</target>
       </trans-unit>
     </body>
   </file>

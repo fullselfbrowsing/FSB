@@ -114,6 +114,13 @@ jobs:
           name: fsb-extension-v${{ needs.package.outputs.version }}
           path: dist
 
+      - uses: actions/checkout@v4
+        with:
+          path: release-source
+
+      - name: Verify production supports task token receipts
+        run: node release-source/scripts/session-tokens/verify.mjs --server-ready
+
       - name: Upload to Chrome Web Store
         uses: mnao305/chrome-extension-upload@v5.0.0
         with:

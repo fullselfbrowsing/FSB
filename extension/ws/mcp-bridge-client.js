@@ -1457,12 +1457,33 @@ class MCPBridgeClient {
       } catch (_error) { /* recording never gates routing */ }
     }
 
+    const accounting = globalThis.fsbTaskTokens;
+    let accountingCall;
+    let accountingResult;
+    const countCall = accounting && payload?.agentId && type.startsWith('mcp:') &&
+      !['mcp:task-accounting','mcp:start-visual-session','mcp:end-visual-session','mcp:get-task-snapshot'].includes(type);
+    if (countCall) {
+      const delegate = payload.accountingDelegation;
+      const explicit = delegate || payload.accountingTask;
+      const scope = delegate ? 'delegate:'+delegate : explicit ? 'client:'+explicit : 'agent:'+(payload.accountingAgent || payload.agentId);
+      const tool = payload.accountingTool || payload.tool || type.slice(4).replace(/-/g,'_');
+      const {agentId, accountingAgent, recordingRunId, recordingCallId, connectionId, ownershipToken,
+        recordingLeaseMs, visualSession, accountingTask, accountingCall:logicalCall, accountingDelegation, accountingTool, ...args} = payload;
+      accountingCall = await accounting.begin({scope, explicit:!!explicit, tool,
+        client:globalThis.resolveMcpClientLabel?.(payload), callId:logicalCall || recordingCallId || id,
+        args:payload.params ?? args, lease:recordingLeaseMs});
+    }
     try {
       const result = await this._routeMessage(type, payload || {}, id);
+      accountingResult = result;
       this._sendResult(id, { success: true, ...result });
     } catch (err) {
       this._sendError(id, err.message || 'Unknown error');
     } finally {
+      if (accountingCall) {
+        const status = {complete_task:'completed',partial_task:'partial',fail_task:'failed'}[payload.tool];
+        await accounting.end(accountingCall,accountingResult,type === 'mcp:task-status' && !!status && accountingResult?.status === status);
+      }
       if (recordingIdentity && recorder && typeof recorder.endCall === 'function') {
         try { await recorder.endCall(recordingIdentity); } catch (_error) { /* recording never gates routing */ }
       }
@@ -1540,6 +1561,11 @@ class MCPBridgeClient {
 
       case 'mcp:end-visual-session':
         return this._handleEndVisualSession(payload);
+
+      case 'mcp:task-accounting':
+        await globalThis.fsbTaskTokens?.complete('client:'+payload.taskId,payload.taskType,payload.usage,
+          payload.includedChildren || []);
+        return {accepted:true};
 
       case 'mcp:task-status': {
         const taskParams = (payload.params && typeof payload.params === 'object')

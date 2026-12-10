@@ -10891,8 +10891,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.header.updated" datatype="html">
-        <source>Last updated: December 2, 2026</source>
-        <target state="translated">آخر تحديث: 2 ديسمبر 2026</target>
+        <source>Last updated: December 10, 2026</source>
+        <target state="translated">آخر تحديث: 10 ديسمبر 2026</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">14,17</context>
@@ -11075,8 +11075,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="privacy.current.retention" datatype="html">
-        <source>Raw events expire after 7 days. Daily totals for each installation, including its region, expire after 365 days. Public totals across installations are kept indefinitely.</source>
-        <target state="translated">تنتهي صلاحية الأحداث الخام بعد 7 أيام. وتنتهي صلاحية الإجماليات اليومية لكل تثبيت، بما في ذلك منطقته، بعد 365 يومًا. أما الإجماليات العامة على مستوى جميع التثبيتات فيُحتفظ بها إلى أجل غير مسمّى.</target>
+        <source>Raw events expire after 7 days. We keep daily totals for each installation, including its approximate region, indefinitely unless you request erasure. Public totals across installations are kept indefinitely.</source>
+        <target state="translated">تنتهي صلاحية الأحداث الخام بعد 7 أيام. ونحتفظ بالإجماليات اليومية لكل تثبيت، بما في ذلك منطقته التقريبية، إلى أجل غير مسمّى ما لم تطلب محوها. أما الإجماليات العامة على مستوى جميع التثبيتات فيُحتفظ بها إلى أجل غير مسمّى.</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/privacy/privacy-page.component.html</context>
           <context context-type="linenumber">58,59</context>
@@ -20799,8 +20799,8 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         </context-group>
       </trans-unit>
       <trans-unit id="SHOWCASE_STATS_FSB_HEADLINE_TOKENS" datatype="html">
-        <source>tokens (24h)</source>
-        <target state="translated">الرموز المميزة (24 ساعة)</target>
+        <source>Tokens in FSB-assisted tasks</source>
+        <target state="translated">الرموز في المهام التي ساعد فيها FSB</target>
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.html</context>
           <context context-type="linenumber">51,54</context>
@@ -21060,22 +21060,6 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
         <context-group purpose="location">
           <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
           <context context-type="linenumber">354</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="stats.metric.tokensLifetime" datatype="html">
-        <source>tokens</source>
-        <target state="translated">الرموز المميزة</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">364</context>
-        </context-group>
-      </trans-unit>
-      <trans-unit id="stats.metric.tokens24h" datatype="html">
-        <source>tokens (24h)</source>
-        <target state="translated">الرموز المميزة (24 ساعة)</target>
-        <context-group purpose="location">
-          <context context-type="sourcefile">src/app/pages/stats/stats-page.component.ts</context>
-          <context context-type="linenumber">365</context>
         </context-group>
       </trans-unit>
       <trans-unit id="stats.metric.trackedClients" datatype="html">
@@ -21621,6 +21605,54 @@ https://full-selfbrowsing.com/api/telemetry/forget<x id="CLOSE_TAG_CODE" ctype="
           <context context-type="sourcefile">src/app/pages/support/support-page.component.ts</context>
           <context context-type="linenumber">169</context>
         </context-group>
+      </trans-unit>
+      <trans-unit id="privacy.session.receipts" datatype="html">
+        <source>Task reports include a random task ID, completion time, client, tool-use category and token totals. Usage covers the request through the final answer. FSB estimates totals when the client only exposes browser calls. We retain day-level receipts to replace estimates and erase them with the installation ID. Transcripts stay on the device.</source>
+        <target state="translated">تشمل تقارير المهام معرّفًا عشوائيًا للمهمة ووقت الانتهاء والعميل وفئة استخدام الأدوات ومجموع الرموز. يشمل الاستخدام الفترة من الطلب إلى الرد النهائي. يقدّر FSB المجموع عندما يعرض العميل استدعاءات المتصفح فقط. نحتفظ بسجلات على مستوى اليوم لاستبدال التقديرات ونمحوها باستخدام معرّف التثبيت. تبقى نصوص المحادثات على الجهاز.</target>
+      </trans-unit>
+      <trans-unit id="stats.session.since" datatype="html">
+        <source>Since</source>
+        <target state="translated">منذ</target>
+      </trans-unit>
+      <trans-unit id="stats.session.estimated" datatype="html">
+        <source>Estimated</source>
+        <target state="translated">تقديري</target>
+      </trans-unit>
+      <trans-unit id="stats.session.cached" datatype="html">
+        <source>Cache hits (known usage)</source>
+        <target state="translated">الرموز المسترجعة من الذاكرة المؤقتة (الاستخدام المعروف)</target>
+      </trans-unit>
+      <trans-unit id="stats.session.awaiting" datatype="html">
+        <source>Awaiting session data</source>
+        <target state="translated">بانتظار بيانات الجلسة</target>
+      </trans-unit>
+      <trans-unit id="stats.session.total" datatype="html">
+        <source>Total</source>
+        <target state="translated">الإجمالي</target>
+      </trans-unit>
+      <trans-unit id="stats.session.exclusive" datatype="html">
+        <source>FSB-only</source>
+        <target state="translated">FSB فقط</target>
+      </trans-unit>
+      <trans-unit id="stats.session.mixed" datatype="html">
+        <source>Mixed</source>
+        <target state="translated">مختلط</target>
+      </trans-unit>
+      <trans-unit id="stats.session.unclassified" datatype="html">
+        <source>Unknown task type</source>
+        <target state="translated">نوع المهمة غير معروف</target>
+      </trans-unit>
+      <trans-unit id="stats.session.measured" datatype="html">
+        <source>Measured</source>
+        <target state="translated">مقاس</target>
+      </trans-unit>
+      <trans-unit id="stats.session.day" datatype="html">
+        <source>Last 24 hours</source>
+        <target state="translated">آخر 24 ساعة</target>
+      </trans-unit>
+      <trans-unit id="stats.session.cumulative" datatype="html">
+        <source>Since rollout</source>
+        <target state="translated">منذ الإطلاق</target>
       </trans-unit>
     </body>
   </file>

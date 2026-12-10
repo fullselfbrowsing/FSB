@@ -3035,6 +3035,7 @@ async function handleAgentRegisterRoute({ payload, client, bindRegisteredAgent, 
         rolledBack
       };
     }
+    await globalThis.fsbTaskTokens?.openDelegation(delegationId,'unknown',agentId);
     fsbDelegatedAgentIds.add(agentId);
     console.log('[FSB MCP Dispatcher] delegated agent tracked ' + String(agentId).slice(0, 12));
     while (fsbDelegatedAgentIds.size > FSB_DELEGATED_AGENT_LIMIT) {

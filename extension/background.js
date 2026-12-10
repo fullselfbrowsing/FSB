@@ -116,6 +116,7 @@ try { importScripts('utils/page-recording-store.js', 'utils/page-recorder-host.j
 // (collector reads the rows the recorder writes to fsbUsageData). The alarm
 // handler in chrome.alarms.onAlarm + the install_announce setTimeout in
 // chrome.runtime.onInstalled are wired below.
+try { importScripts('utils/session-token-model.js', 'utils/session-accounting.js'); } catch (e) { console.error('[FSB] Task telemetry unavailable:', e.message); }
 try { importScripts('utils/telemetry-collector.js'); } catch (e) { console.error('[FSB] Failed to load telemetry-collector.js:', e.message); }
 importScripts('utils/analytics.js');
 importScripts('utils/keyboard-emulator.js');
@@ -2773,6 +2774,12 @@ async function fsbSettleDelegationFromFinal(delegationId, finalResult, transport
         ...(answer === null ? {} : { answer })
       }
     });
+    if (code === 'completed' && globalThis.fsbTaskTokens) {
+      const provider = runContext.acceptedIdentity.providerId === 'claude-code' ? 'anthropic' : 'grok';
+      const usage = globalThis.fsbTaskTokens.normalize(provider, finalResult?.terminal?.payload?.usage);
+      await globalThis.fsbTaskTokens.complete('delegate:'+delegationId, snapshot.entries.some(entry => entry.tool?.status === 'running' && typeof entry.tool.name === 'string' &&
+        !/^(?:mcp__)?(?:plugin_fsb_fsb|fsb|user-fsb)__/.test(entry.tool.name)) ? 'mixed' : 'fsb_only', usage);
+    }
     fsbLogDelegationTerminalSettlement(delegationId, code, finalResult, runContext);
     if (code === 'agent_protocol_drift') {
       fsbReportAgentProtocolDriftOnce(delegationId, finalResult, runContext);
@@ -2933,6 +2940,8 @@ async function fsbDelegationStartCommand(request) {
             if (!startedRun || startedRun.ok !== true) {
               throw new Error('delegation controller rejected start');
             }
+            await globalThis.fsbTaskTokens?.openDelegation(started.delegationId,
+              echoedIdentity.providerId === 'claude-code' ? 'Claude' : 'Grok');
             fsbDelegationRunContexts.set(started.delegationId, runContext);
             if (originTabId !== null && globalThis.FsbDelegationTabSeed) {
               globalThis.FsbDelegationTabSeed.reserve({

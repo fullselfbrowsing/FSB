@@ -1,0 +1,174 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { create, normalize } = require('../extension/utils/session-accounting');
+require('../extension/utils/session-token-model');
+
+function fixture() {
+  const db = {};
+  const reports = new Map();
+  let time = Date.now();
+  let allowed = true;
+  const store = {
+    get: async () => structuredClone(db),
+    set: async (value) => Object.assign(db, structuredClone(value)),
+    remove: async (key) => {
+      delete db[key];
+    },
+  };
+  const worker = () =>
+    create({
+      storage: store,
+      model: globalThis.FsbSessionModel,
+      enabled: async () => allowed,
+      now: () => time,
+    });
+  return {
+    worker,
+    reports,
+    db,
+    advance: (ms) => {
+      time += ms;
+    },
+    pause: () => {
+      allowed = false;
+    },
+    begin: (w, scope, callId, explicit = false) =>
+      w.begin({
+        scope,
+        callId,
+        explicit,
+        client: 'Claude',
+        tool: 'read_page',
+        args: { text: 'private request' },
+      }),
+    flush: (w) =>
+      w.flush('install', 'unused', async (_, init) => {
+        const r = JSON.parse(init.body);
+        reports.set(r.task_id, r);
+        return { ok: true };
+      }),
+  };
+}
+
+test('provider counters include read and write cache, reasoning and output exactly once', () => {
+  assert.deepEqual(
+    normalize('anthropic', {
+      input_tokens: 10,
+      output_tokens: 7,
+      cache_read_input_tokens: 4,
+      cache_creation_input_tokens: 3,
+    }),
+    { tokens: 24, cached: 4 }
+  );
+  assert.deepEqual(
+    normalize('openai', {
+      prompt_tokens: 10,
+      completion_tokens: 8,
+      prompt_tokens_details: { cached_tokens: 6 },
+      completion_tokens_details: { reasoning_tokens: 5 },
+    }),
+    { tokens: 18, cached: 6 }
+  );
+  assert.deepEqual(
+    normalize('gemini', {
+      totalTokenCount: 20,
+      candidatesTokenCount: 2,
+      thoughtsTokenCount: 11,
+      cachedContentTokenCount: 4,
+    }),
+    { tokens: 20, cached: 4 }
+  );
+  assert.equal(normalize('anthropic', { input_tokens: 1 }), null);
+});
+
+test('parallel agents, cross-tab overlap, replay timeout, retries and a worker restart', async () => {
+  const f = fixture();
+  let w = f.worker();
+  const first = await f.begin(w, 'agent:A', 'first');
+  await w.end(first, { text: 'private result' });
+  f.advance(90_000);
+  const long = await f.begin(w, 'agent:A', 'second');
+  assert.equal(long.id, first.id);
+  const other = await f.begin(w, 'agent:B', 'third');
+  assert.notEqual(other.id, first.id);
+  await w.end(other, {}, true);
+  f.advance(31 * 60000);
+  await f.flush(w);
+  assert.equal(f.reports.size, 1);
+  const concurrent = await f.begin(w, 'agent:A', 'fourth');
+  assert.equal(concurrent.id, long.id);
+  await w.end(concurrent, {}, true);
+  await w.end(long, {});
+  w = f.worker();
+  const retry = await f.begin(w, 'agent:A', 'first');
+  assert.equal(retry.id, first.id);
+  await w.end(retry, {});
+  await f.flush(w);
+  assert.equal(f.reports.size, 2);
+  assert.equal(f.reports.get(first.id).task_type, 'unknown');
+  assert.equal(f.reports.get(first.id).source, 'estimated');
+  assert.ok(!JSON.stringify(f.db).includes('private'));
+  const next = await f.begin(w, 'agent:A', 'after-completion');
+  assert.notEqual(next.id, first.id);
+});
+
+test('inferred idle boundaries survive restarts and explicit interrupted jobs are not reported as complete', async () => {
+  const f = fixture();
+  let w = f.worker();
+  const seen = await f.begin(w, 'opaque', 'call');
+  await w.end(seen, {});
+  await f.begin(w, 'explicit', 'interrupted', true);
+  w = f.worker();
+  f.advance(31 * 60000);
+  await f.flush(w);
+  assert.equal(f.reports.size, 1);
+  assert.equal(f.reports.get(seen.id).source, 'estimated');
+  const later = await f.begin(w, 'opaque', 'later');
+  assert.notEqual(later.id, seen.id);
+  await w.clear();
+  f.pause();
+  await f.begin(w, 'disabled', 'private');
+  assert.deepEqual(f.db, {});
+});
+
+test('Autopilot deduplicates responses and rejects incomplete coverage', async () => {
+  const f = fixture(),
+    w = f.worker();
+  const data = { id: 'first', usage: { input_tokens: 10, output_tokens: 3, cache_read_input_tokens: 5 } };
+  await w.response('native', 1, 'anthropic', data);
+  await w.response('native', 1, 'anthropic', data);
+  await w.response('native', 2, 'anthropic', { id: 'final', usage: { input_tokens: 2, output_tokens: 4 } });
+  await w.finishAutopilot('native', 2);
+  await w.response('partial', 2, 'anthropic', data);
+  await w.finishAutopilot('partial', 2);
+  await f.flush(w);
+  const [complete, partial] = [...f.reports.values()];
+  assert.deepEqual(
+    [complete.client, complete.task_type, complete.tokens, complete.cached],
+    ['Autopilot', 'fsb_only', 24, 5]
+  );
+  assert.equal(partial.source, 'estimated');
+});
+
+test('late measured totals replace estimates and attribute an inclusive delegated child once', async () => {
+  const f = fixture(),
+    w = f.worker();
+  const p = await f.begin(w, 'client:parent', 'one', true);
+  const c = await f.begin(w, 'client:child', 'two', true);
+  await w.end(p, {});
+  await w.end(c, {});
+  await w.complete('client:parent', 'unknown', null);
+  await f.flush(w);
+  assert.equal(f.reports.get(p.id).source, 'estimated');
+  await w.complete('client:parent', 'mixed', { tokens: 110, cached: 12 }, ['client:child', 'client:child']);
+  await w.complete('client:child', 'fsb_only', { tokens: 35, cached: 8 });
+  await w.complete('client:parent', 'mixed', { tokens: 110, cached: 12 }, ['client:child']);
+  await f.flush(w);
+  assert.deepEqual(
+    [f.reports.get(p.id).tokens, f.reports.get(p.id).cached, f.reports.get(p.id).task_type],
+    [75, 4, 'mixed']
+  );
+  assert.equal(f.reports.get(c.id).tokens, 35);
+});

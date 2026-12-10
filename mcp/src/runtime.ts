@@ -1,3 +1,4 @@
+import { registerTaskCompletion } from './task-accounting.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createServer } from './server.js';
 import { WebSocketBridge } from './bridge.js';
@@ -37,6 +38,7 @@ export function createRuntime(options: RuntimeOptions = {}): FSBRuntime {
   const agentScope = options.agentScope ?? new AgentScope();
   const server = createServer();
   annotateTools(server);
+  registerTaskCompletion(server,bridge,agentScope);
 
   if (typeof agentScope.setClientInfoSupplier === 'function') {
     agentScope.setClientInfoSupplier(() => server.server.getClientVersion?.() ?? null);

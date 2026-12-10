@@ -3,15 +3,13 @@
  *
  * Every hour:
  *   1. DELETE telemetry_events older than 7 days (retention policy).
- *   2. Enforce 365-day retention on per-UUID telemetry_rollups_daily rows;
- *      pre-v2 active values remain quarantined as untrusted history.
- *   3. Re-aggregate today + yesterday per install_uuid into telemetry_rollups_daily,
+ *   2. Re-aggregate today + yesterday per install_uuid into telemetry_rollups_daily,
  *      including the install's last successful coarse region + geo_kind
- *      (anonymous, 365-day durable last-known location; never an IP). A later
+ *      (kept indefinitely unless the installation requests erasure). A later
  *      'unknown' that day must not replace a real region already on the row.
- *   3b. Copy last-successful region/geo_kind onto existing rollup rows for the
+ *   2b. Copy last-successful region/geo_kind onto existing rollup rows for the
  *       rest of the 7-day event window so a deploy backfills remaining events.
- *   4. Recompute telemetry_global_aggregates for today + yesterday, applying
+ *   3. Recompute telemetry_global_aggregates for today + yesterday, applying
  *      a k>=K_ANONYMITY_FLOOR anonymity floor on the mcp_client popular list
  *      (below-k labels bucket as "Other"). Floor history:
  *        - v0.9.69: floor=5 (free-form-label defaults)
@@ -25,11 +23,11 @@
  *      via total_users. Bucketing single-install labels into "Other" only
  *      hides legitimate diversity at single-digit install totals (the live
  *      bug: 3 installs, 3 distinct clients, all surfaced as 100% "Other").
- *   5. Nudge salt rotation by calling hashIp('0.0.0.0', db) -- the result is
+ *   4. Nudge salt rotation by calling hashIp('0.0.0.0', db) -- the result is
  *      discarded; '0.0.0.0' is a harmless throwaway literal; the side effect
  *      is the lazy getOrMintTodaySalt() inside hashIp.
- *   6. Phase 67: prune jev_decisions after 7 days and jev_daily after 365 days
- *      (src/jev/ledger.js), in a separate guarded step after steps 1-5.
+ *   5. Phase 67: prune jev_decisions after 7 days and jev_daily after 365 days
+ *      (src/jev/ledger.js), in a separate guarded step after steps 1-4.
  *
  * Errors are logged via console.error but NEVER thrown. The interval must
  * never crash. tests/server-telemetry-housekeeper.test.js exercises a single
@@ -46,7 +44,6 @@ const { pruneJevLedger } = require('../jev/ledger');
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const ROLLUP_RETENTION_DAYS = 365;
 const ACTIVE_COUNT_VERSION = 2;
 const K_ANONYMITY_FLOOR = 1;
 // Quick task 260630-hct -- region anonymity floor. HARD-required at k>=5 by
@@ -165,16 +162,9 @@ function runHousekeeperTick(db, queries, nowMs = Date.now()) {
 
     // Step 1: 7-day raw-event retention.
     queries.deleteOldEvents.run(nowMs - SEVEN_DAYS_MS);
+    require('./task-tokens').prune(db, nowMs);
 
-    // Step 2: retain exactly today + the prior 364 UTC days. Legacy active
-    // maxima are deliberately not normalized into public history: rows written
-    // before active-count v2 are known-corrupt and remain quarantined.
-    const oldestRetainedRollupDay = dayUtcKey(
-      floorToUtcDayMs(nowMs) - (ROLLUP_RETENTION_DAYS - 1) * ONE_DAY_MS
-    );
-    queries.deleteOldRollups.run(oldestRetainedRollupDay);
-
-    // Step 3 + 4: recompute rollups + globals for today and yesterday.
+    // Steps 2 and 3: recompute rollups + globals for today and yesterday.
     for (const dayOffset of [0, 1]) {
       const dayStart = floorToUtcDayMs(nowMs - dayOffset * ONE_DAY_MS);
       const dayEnd = dayStart + ONE_DAY_MS;
@@ -261,7 +251,7 @@ function runHousekeeperTick(db, queries, nowMs = Date.now()) {
       }
     }
 
-    // Step 5: nudge salt rotation. The '0.0.0.0' literal is a throwaway value
+    // Step 4: nudge salt rotation. The '0.0.0.0' literal is a throwaway value
     // that never reaches storage; hashIp's side effect is the lazy
     // getOrMintTodaySalt() which we want to fire on every tick so the salt
     // table contains today's row even if no real traffic arrived.
@@ -305,7 +295,6 @@ module.exports = {
   applyMcpKFloor,
   K_ANONYMITY_FLOOR,
   REGION_K_FLOOR,
-  ROLLUP_RETENTION_DAYS,
   ACTIVE_COUNT_VERSION,
   ONE_HOUR_MS,
 };

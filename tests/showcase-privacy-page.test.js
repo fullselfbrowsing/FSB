@@ -108,7 +108,9 @@ test('usage reports disclose the installation ID, coarse region, public totals, 
     assert.ok(excluded.includes(field), 'Missing usage exclusion: ' + field);
   }
   assert.match(current('region'), /IP address.*city, state or province, and country.*DB-IP.*hash salted daily.*discards the address.*five installations/);
-  assert.match(current('retention'), /7 days.*365 days.*indefinitely/);
+  assert.match(current('retention'), /Raw events expire after 7 days\./);
+  assert.match(current('retention'), /daily totals for each installation.*approximate region.*indefinitely unless you request erasure/i);
+  assert.match(current('retention'), /Public totals across installations are kept indefinitely/);
   assert.match(current('optout'), /Control Panel.*Advanced Settings.*Send anonymous usage data/);
   assert.match(current('erase'), /Chrome DevTools.*local storage.*fsbInstallUuid.*<your-uuid>/);
   const command = [...live].find(([id]) => id.startsWith('PRIVACY_TELEMETRY_ERASE_CURL'))[1]

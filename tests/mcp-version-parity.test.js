@@ -446,6 +446,8 @@ async function run() {
   console.log('\n--- Phase 57 additive wire freeze ---');
   const messageTypes = extractMcpMessageTypes(typesSource);
   const mergedAdditiveMessageTypes = [
+    // Host completion reports add an optional bridge message.
+    'mcp:task-accounting',
     'mcp:task-status',
     'mcp:capture-screenshot',
     'mcp:get-session-replay',

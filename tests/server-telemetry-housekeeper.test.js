@@ -27,7 +27,6 @@ const {
   floorToUtcDayMs,
   applyMcpKFloor,
   K_ANONYMITY_FLOOR,
-  ROLLUP_RETENTION_DAYS,
 } = require(path.join(__dirname, '..', 'showcase', 'server', 'src', 'telemetry', 'housekeeper'));
 
 let passed = 0;
@@ -46,12 +45,8 @@ const NOW = Date.UTC(2026, 4, 14, 12, 0, 0); // 2026-05-14 12:00 UTC
 const ONE_DAY_MS = 86400000;
 const TODAY = new Date(floorToUtcDayMs(NOW)).toISOString().slice(0, 10);              // 2026-05-14
 const YESTERDAY = new Date(floorToUtcDayMs(NOW - ONE_DAY_MS)).toISOString().slice(0, 10); // 2026-05-13
-const OLDEST_RETAINED_ROLLUP = new Date(
-  floorToUtcDayMs(NOW) - (ROLLUP_RETENTION_DAYS - 1) * ONE_DAY_MS
-).toISOString().slice(0, 10);
-const EXPIRED_ROLLUP = new Date(
-  floorToUtcDayMs(NOW) - ROLLUP_RETENTION_DAYS * ONE_DAY_MS
-).toISOString().slice(0, 10);
+const FIRST_REPORTING_DAY = new Date(floorToUtcDayMs(NOW) - 364 * ONE_DAY_MS).toISOString().slice(0, 10);
+const HISTORICAL_DAY = '2020-05-14';
 
 const UUID_A = '11111111-1111-4111-8111-111111111111';
 const UUID_B = '22222222-2222-4222-8222-222222222222';
@@ -93,13 +88,13 @@ queries.insertTelemetryEventWithRegionV2.run(
   'Claude', 'm', 50, 25, 1, 2, 'periodic', 'h1', NOW - 12 * 60 * 60 * 1000, 'IN-Maharashtra'
 );
 
-// Seed rollup retention boundaries plus deliberately corrupt historical
+// Seed rollups inside and outside the reporting window, plus deliberately corrupt
 // legacy global agent sums. The tick must quarantine them rather than
 // laundering known-corrupt pre-v2 peaks into public history.
-queries.upsertRollupDailyRow('44444444-4444-4444-8444-444444444444', OLDEST_RETAINED_ROLLUP, 0, 0, 4, 1);
-queries.upsertRollupDailyRow('55555555-5555-4555-8555-555555555555', EXPIRED_ROLLUP, 0, 0, 5, 1);
-queries.upsertGlobalAggregateRow(OLDEST_RETAINED_ROLLUP, 1, 0, 0, 999, '[]', '[]');
-queries.upsertGlobalAggregateRow(EXPIRED_ROLLUP, 1, 0, 0, 999, '[]', '[]');
+queries.upsertRollupDailyRow('44444444-4444-4444-8444-444444444444', FIRST_REPORTING_DAY, 0, 0, 4, 1);
+queries.upsertRollupDailyV3.run('55555555-5555-4555-8555-555555555555', HISTORICAL_DAY, 80, 23, 5, 1, 2, 'US-NY', 'ipv4');
+queries.upsertGlobalAggregateRow(FIRST_REPORTING_DAY, 1, 0, 0, 999, '[]', '[]');
+queries.upsertGlobalAggregateRow(HISTORICAL_DAY, 1, 0, 0, 999, '[]', '[]');
 
 const before = db.prepare('SELECT COUNT(*) AS c FROM telemetry_events').get().c;
 check('seed: 7 events present (1 old + 3 today A + 2 today B + 1 yesterday A)', before === 7, `got ${before}`);
@@ -120,30 +115,20 @@ check('after tick: old event (>7d) deleted, 6 events remain', afterEvents === 6,
 const oldStill = db.prepare("SELECT COUNT(*) AS c FROM telemetry_events WHERE event_id = '00000000-0000-4000-8000-000000000001'").get().c;
 check('the >7d event is gone', oldStill === 0, `got ${oldStill}`);
 
-check('ROLLUP_RETENTION_DAYS is exactly 365', ROLLUP_RETENTION_DAYS === 365,
-  `got ${ROLLUP_RETENTION_DAYS}`);
-const retainedBoundaryCount = db.prepare(
-  'SELECT COUNT(*) AS c FROM telemetry_rollups_daily WHERE day_utc = ?'
-).get(OLDEST_RETAINED_ROLLUP).c;
-const expiredBoundaryCount = db.prepare(
-  'SELECT COUNT(*) AS c FROM telemetry_rollups_daily WHERE day_utc = ?'
-).get(EXPIRED_ROLLUP).c;
-check('365-day retention keeps the inclusive oldest boundary row', retainedBoundaryCount === 1,
-  `got ${retainedBoundaryCount}`);
-check('365-day retention deletes the row one day beyond the boundary', expiredBoundaryCount === 0,
-  `got ${expiredBoundaryCount}`);
-const repairedRetainedGlobal = db.prepare(
-  'SELECT agents_active_sum FROM telemetry_global_aggregates WHERE day_utc = ?'
-).get(OLDEST_RETAINED_ROLLUP);
-const repairedExpiredGlobal = db.prepare(
-  'SELECT agents_active_sum FROM telemetry_global_aggregates WHERE day_utc = ?'
-).get(EXPIRED_ROLLUP);
-check('historical retained legacy agent total remains quarantined',
-  repairedRetainedGlobal && repairedRetainedGlobal.agents_active_sum === 999,
-  `got ${JSON.stringify(repairedRetainedGlobal)}`);
-check('historical expired legacy agent total is not normalized before pruning',
-  repairedExpiredGlobal && repairedExpiredGlobal.agents_active_sum === 999,
-  `got ${JSON.stringify(repairedExpiredGlobal)}`);
+const historicalRollup = db.prepare(
+  'SELECT tokens_in, tokens_out, max_active_agents, event_count, region FROM telemetry_rollups_daily WHERE day_utc = ?'
+).get(HISTORICAL_DAY);
+check('per-install totals and region survive housekeeping years after collection',
+  historicalRollup && historicalRollup.tokens_in === 80 && historicalRollup.tokens_out === 23
+    && historicalRollup.max_active_agents === 5 && historicalRollup.event_count === 2 && historicalRollup.region === 'US-NY',
+  `got ${JSON.stringify(historicalRollup)}`);
+for (const day of [FIRST_REPORTING_DAY, HISTORICAL_DAY]) {
+  const legacyGlobal = db.prepare(
+    'SELECT agents_active_sum FROM telemetry_global_aggregates WHERE day_utc = ?'
+  ).get(day);
+  check(`legacy agent total on ${day} remains quarantined`,
+    legacyGlobal && legacyGlobal.agents_active_sum === 999, `got ${JSON.stringify(legacyGlobal)}`);
+}
 
 // Step 2: rollups per (uuid, day).
 const rollupAToday = db.prepare('SELECT * FROM telemetry_rollups_daily WHERE install_uuid = ? AND day_utc = ?').get(UUID_A, TODAY);
@@ -185,7 +170,7 @@ check('global aggregate exists for yesterday', !!globalYesterday, `got ${JSON.st
 check('global yesterday.unique_installs === 1 (A)', globalYesterday && globalYesterday.unique_installs === 1, `got ${JSON.stringify(globalYesterday)}`);
 
 const headlineRows = queries.getPublicHeadlineRows(NOW);
-check('users_365d excludes the expired rollup and deduplicates A across days (A+B+retained = 3)',
+check('users_365d excludes older retained rows and counts each install in the reporting window once',
   headlineRows.users_365d === 3 && headlineRows.total_users === 3,
   `got ${JSON.stringify(headlineRows)}`);
 check('lifetime active fields are null and only v2 daily peaks are accumulated',

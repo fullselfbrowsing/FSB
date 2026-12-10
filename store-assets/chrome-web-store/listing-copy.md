@@ -60,7 +60,7 @@ What FSB collects:
 - A random per-install UUID stored locally as `fsbInstallUuid` in `chrome.storage.local` (generated client-side, never tied to user identity).
 - The name of the MCP client used (Claude Code, Cursor, Codex, …) — drawn from a fixed allowlist.
 - The name of the model used (grok-4-fast, claude-opus-4, …) — drawn from a fixed allowlist.
-- Aggregate input/output token counts per session.
+- Browser-call token estimates and separate whole-task token reports. Each task report includes a random receipt ID, completion minute, client, tool-use category, and measured or estimated tokens. Estimates include a model version and range. Measured reports include cache hits when available.
 - A count of active FSB agents on the install (an integer).
 
 What FSB does NOT collect:
@@ -75,8 +75,8 @@ What FSB does NOT collect:
 
 Retention:
 
-- Raw events: 7 days.
-- Daily rollups (one row per install per day): 365 days.
+- Raw events and completion minutes expire after seven days. Day-level task receipts are retained for corrections and erased with the installation ID.
+- We keep daily totals for each installation, including its approximate region, indefinitely unless you request erasure for that installation.
 - Global aggregates (one row per day, no per-install dimension): indefinite, so historical charts on `/stats` remain stable.
 
 Opt-out path:

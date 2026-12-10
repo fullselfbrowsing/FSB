@@ -270,7 +270,7 @@ function initializeDatabase(db) {
     --   never persisted.
     -- Quick task 260630-hct -- short-lived region column (coarse city/state/country
     -- label, e.g. US-CA/San Jose, DEFAULT 'unknown'). Derived at ingest from Fly-Client-IP,
-    -- copied onto 365-day rollups (durable anonymous last-known location), and
+    -- copied onto per-install daily rollups (durable anonymous last-known location), and
     -- the raw event row is still dropped by 7-day retention. geo_kind stores
     -- only the address family that produced the label (ipv4 / ipv6 / ...), never
     -- the IP, so 'unknown' is diagnosable after events expire.
@@ -300,7 +300,7 @@ function initializeDatabase(db) {
     CREATE INDEX IF NOT EXISTS idx_telemetry_events_labeled_ts
       ON telemetry_events(ts_minute, mcp_client, install_uuid) WHERE mcp_client <> 'unknown';
 
-    -- telemetry_rollups_daily: per-UUID per-day aggregates; 365-day retention; powers Phase 274.
+    -- telemetry_rollups_daily: per-install daily aggregates kept indefinitely unless erased by installation ID.
     -- region / geo_kind are the install's latest coarse location for that UTC day
     -- (anonymous: city/state/country label + address family, never an IP).
     CREATE TABLE IF NOT EXISTS telemetry_rollups_daily (
@@ -499,6 +499,7 @@ function initializeDatabase(db) {
   // deleted regardless of payload version. ETags are cleared and every
   // retained row stays incomplete, forcing a full repoll.
   scrubLegacyGithubCache(db);
+  require('../telemetry/task-tokens').initialize(db);
 
   // Rows from before ip_hash was shortened keep grouping with new rows.
   shortenStoredIpHashes(db);
