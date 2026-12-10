@@ -223,12 +223,18 @@
       params: withProps(Object.assign({ workspace_gid: GID }, PAGING), ['workspace_gid']),
       async handle(args, ctx) {
         var a = args || {};
+        // This endpoint documents no limit param (it returns up to 2000 users
+        // sorted by name), so the list is capped here instead.
         var res = await ctx.executeBoundSpec(buildGetSpec('/workspaces/' + encodeURIComponent(String(a.workspace_gid)) + '/users', [
           ['opt_fields', 'name,email'],
-          ['limit', a.limit === undefined ? 20 : a.limit],
           ['offset', a.offset]
         ]), ctx.tabId);
-        return guardData(res, 'asana.list_users_for_workspace', 'array');
+        var out = guardData(res, 'asana.list_users_for_workspace', 'array');
+        if (!out || out.success !== true) { return out; }
+        var limit = a.limit === undefined ? 20 : a.limit;
+        return Object.assign({}, out, {
+          data: Object.assign({}, out.data, { data: out.data.data.slice(0, limit) })
+        });
       }
     },
 

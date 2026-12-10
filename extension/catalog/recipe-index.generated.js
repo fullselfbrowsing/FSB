@@ -7198,19 +7198,21 @@
           },
           "search_query": {
             "type": "string",
-            "description": "Search query string"
-          },
-          "page": {
-            "description": "Page number for pagination (default 1)",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "description": "Search term, at most 1024 characters (keep it unchanged when paging)"
           },
           "pagelen": {
-            "description": "Number of results per page (default 25, max 100)",
+            "description": "Maximum number of matched files per page (1 to 100, default 50)",
             "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "minimum": 1,
+            "maximum": 100
+          },
+          "request_id": {
+            "type": "string",
+            "description": "Pass back the previous response's request_id, together with next_cursor, to fetch the next page"
+          },
+          "next_cursor": {
+            "type": "string",
+            "description": "Pass back the previous response's next_cursor, together with request_id, to fetch the next page"
           }
         },
         "required": [
@@ -22738,7 +22740,7 @@
         "properties": {
           "query": {
             "type": "string",
-            "description": "Search query to filter services by name or attributes"
+            "description": "Text matched against service names (dd-service), case-insensitive substring"
           },
           "page_size": {
             "description": "Results per page",
@@ -42255,9 +42257,9 @@
             "description": "Maximum number of results to return (default 20, max 100)",
             "type": "number"
           },
-          "start_at": {
-            "description": "Index of the first result to return for pagination",
-            "type": "number"
+          "next_page_token": {
+            "description": "Token from the previous page's next_page_token",
+            "type": "string"
           }
         },
         "required": [
@@ -72744,7 +72746,7 @@
         "see all my alerts in sentry",
         "list alert rules in the organization in sentry"
       ],
-      "description": "List alert rules for the current Sentry organization. Returns alert name, status, type, and associated project.",
+      "description": "List alerts (workflows) for the current Sentry organization. Returns each alert's name, type, enabled state, environment, and linked monitor IDs.",
       "actionVerb": "list",
       "sideEffectClass": "read",
       "params": {

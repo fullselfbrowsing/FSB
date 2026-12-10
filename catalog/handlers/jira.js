@@ -97,9 +97,13 @@
   var LIST_PROJECTS_PARAMS = schema(withPaging({
     query: stringField('Project search query')
   }));
-  var SEARCH_ISSUES_PARAMS = schema(withPaging({
-    jql: stringField('JQL query string')
-  }), ['jql']);
+  // /search/jql pages with an opaque nextPageToken instead of startAt, so this
+  // op keeps its own paging fields rather than the shared PAGE_PARAMS.
+  var SEARCH_ISSUES_PARAMS = schema({
+    jql: stringField('JQL query string'),
+    max_results: numberField('Maximum number of results'),
+    next_page_token: stringField("Token from the previous page's next_page_token")
+  }, ['jql']);
   var SEARCH_USERS_PARAMS = schema(withPaging({
     query: stringField('User search query')
   }));
@@ -289,6 +293,25 @@
     };
   }
 
+  // Wraps a read so a successful result also carries the next-page token and
+  // last-page flag in snake_case; callers pass next_page_token back unchanged.
+  function withPageToken(entry) {
+    var read = entry.handle;
+    entry.handle = async function(args, ctx) {
+      var res = await read(args, ctx);
+      if (!res || res.success !== true || !isObject(res.data)) { return res; }
+      var token = typeof res.data.nextPageToken === 'string' && res.data.nextPageToken
+        ? res.data.nextPageToken
+        : null;
+      var data = Object.assign({}, res.data, {
+        next_page_token: token,
+        is_last: typeof res.data.isLast === 'boolean' ? res.data.isLast : token === null
+      });
+      return Object.assign({}, res, { data: data });
+    };
+    return entry;
+  }
+
   function guarded(slug, sideEffectClass, params, reason) {
     return {
       tier: 'T1a',
@@ -379,18 +402,18 @@
     }, function(data) {
       return isObject(data) && Array.isArray(data.values);
     }),
-    'jira.search_issues': readHandler('jira.search_issues', SEARCH_ISSUES_PARAMS, API_BASE, function() {
+    'jira.search_issues': withPageToken(readHandler('jira.search_issues', SEARCH_ISSUES_PARAMS, API_BASE, function() {
       return '/search/jql';
     }, function(a) {
       return {
         jql: a.jql,
         maxResults: firstDefined(a.max_results, 20),
-        startAt: firstDefined(a.start_at, 0),
+        nextPageToken: a.next_page_token,
         fields: ISSUE_FIELDS
       };
     }, function(data) {
       return isObject(data) && Array.isArray(data.issues);
-    }),
+    })),
     'jira.search_users': readHandler('jira.search_users', SEARCH_USERS_PARAMS, API_BASE, function() {
       return '/user/search';
     }, function(a) {

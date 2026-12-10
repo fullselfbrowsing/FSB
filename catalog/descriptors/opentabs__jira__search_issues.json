@@ -20,9 +20,9 @@
         "description": "Maximum number of results to return (default 20, max 100)",
         "type": "number"
       },
-      "start_at": {
-        "description": "Index of the first result to return for pagination",
-        "type": "number"
+      "next_page_token": {
+        "description": "Token from the previous page's next_page_token",
+        "type": "string"
       }
     },
     "required": [

@@ -119,14 +119,14 @@
   //
   // D-03 / Wall-1: this function is stringified by chrome.scripting.executeScript
   // and re-parsed in the page realm. It MUST reference ONLY Web APIs (document,
-  // fetch, JSON, URL, Object) and args[0] (spec). It captures NOTHING from this
+  // location, fetch, JSON, URL, Object) and args[0] (spec). It captures NOTHING from this
   // module: no _getChrome, no _getTaskStore, no jmespath, no sibling helper. Any
   // free identifier that is not a Web API or a spec field would throw a
   // ReferenceError against a real page (CI's stubbed executeScript never runs the
   // body, which is why a static toString() guard asserts the prohibition).
   //
   // It returns ONLY non-secret response data { ok, status, finalUrl, redirected,
-  // json, text }; it NEVER reads or returns cookies or auth material. The
+  // json, text, truncated }; it NEVER reads or returns cookies or auth material. The
   // read-only extract is NOT run here -- it runs service-worker-side (D-07).
 
   function capabilityFetchInPage(spec) {
@@ -281,6 +281,7 @@
         var credentials = (spec && spec.credentials)
           ? spec.credentials
           : ((spec && spec.authStrategy === 'none') ? 'omit' : 'include');
+        var followRedirects = !!(spec && spec.followRedirects === true);
         var init = {
           method: method,
           headers: headers,
@@ -288,10 +289,13 @@
           // cookies. Explicit anonymous specs use credentials:'omit' so public CORS
           // endpoints with wildcard ACAO are not rejected as credentialed requests.
           credentials: credentials,
-          // redirect:'manual' keeps a 302 -> /login observable as the logged-out
-          // signal (D-14) instead of being silently followed.
-          redirect: 'manual'
+          // Manual mode preserves login redirects. Same-origin mode lets the
+          // browser enforce the origin of each request when following share links.
+          redirect: followRedirects ? 'follow' : 'manual'
         };
+        if (followRedirects) {
+          init.mode = 'same-origin';
+        }
         // Only attach a body for non-GET/HEAD methods.
         if (spec && spec.body != null && method !== 'GET' && method !== 'HEAD') {
           init.body = (typeof spec.body === 'string') ? spec.body : JSON.stringify(spec.body);
@@ -303,30 +307,54 @@
         // 200-vs-302 signal is never lost to a parse throw on an HTML body.
         var status = resp.status;
         var finalUrl = resp.url;
-        // IN-01: under redirect:'manual' (init above) a 3xx is surfaced as an
-        // opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
-        // opaqueredirect disjunct is what actually fires for a login redirect and the
-        // numeric (status >= 300 && status < 400) range is effectively unreachable on
-        // THIS path. The numeric disjunct is kept as a belt-and-suspenders guard so the
-        // logged-out signal stays correct if this init is ever changed to a redirect
-        // mode that surfaces a live 3xx status; it does NOT mean the fetcher follows
-        // redirects.
+        // IN-01: in the default redirect:'manual' mode (init above) a 3xx is surfaced
+        // as an opaqueredirect (resp.type === 'opaqueredirect', status 0), so the
+        // opaqueredirect disjunct is what actually fires for a login redirect. The
+        // numeric (status >= 300 && status < 400) range is kept as a
+        // belt-and-suspenders guard so any response that still carries a live 3xx
+        // status is reported as redirected too.
         var redirected = resp.type === 'opaqueredirect' || (status >= 300 && status < 400);
+        // A followed response must also have a valid final URL on the tab origin.
+        if (followRedirects) {
+          var landedOrigin = null;
+          try {
+            landedOrigin = new URL(finalUrl).origin;
+          } catch (landedErr) {
+            landedOrigin = null;
+          }
+          var pageOrigin = (typeof location !== 'undefined' && location) ? location.origin : null;
+          if (!landedOrigin || !pageOrigin || landedOrigin !== pageOrigin) {
+            redirected = true;
+          }
+        }
 
+        // Parse first, then cap. A JSON body up to PARSE_LIMIT is parsed whole so a
+        // large but valid document is never broken by the text cap. Only a body that
+        // does not parse, or is too large to parse, is cut to CAP and flagged as
+        // truncated so callers can tell a partial body from a complete one.
         var CAP = 256 * 1024;
+        var PARSE_LIMIT = 4 * 1024 * 1024;
         var text = '';
         try {
           text = await resp.text();
         } catch (bodyErr) {
           text = '';
         }
-        if (text && text.length > CAP) { text = text.slice(0, CAP); }
 
         var json = null;
-        try {
-          json = JSON.parse(text);
-        } catch (parseErr) {
-          json = null;
+        var parsed = false;
+        if (text && text.length <= PARSE_LIMIT) {
+          try {
+            json = JSON.parse(text);
+            parsed = true;
+          } catch (parseErr) {
+            json = null;
+          }
+        }
+        var truncated = false;
+        if (!parsed && text && text.length > CAP) {
+          text = text.slice(0, CAP);
+          truncated = true;
         }
 
         // Return ONLY non-secret response data. No cookies, no auth material.
@@ -336,7 +364,8 @@
           finalUrl: finalUrl,
           redirected: redirected,
           json: json,
-          text: json ? null : text
+          text: json ? null : text,
+          truncated: truncated
         };
       } catch (err) {
         return { error: (err && err.message) ? err.message : String(err) };
@@ -1421,17 +1450,18 @@
         return supabaseList(data.lints);
       }
       function supabaseLogsQuery(source) {
-        var tableMap = {
+        var sourceMap = {
           postgres: 'postgres_logs',
           auth: 'auth_logs',
           realtime: 'realtime_logs',
           storage: 'storage_logs',
-          'edge-functions': 'edge_logs',
+          'edge-functions': 'function_logs',
           postgrest: 'postgrest_logs'
         };
-        var table = tableMap[supabaseStr(source)];
-        if (!table) { return null; }
-        return 'select id, timestamp, event_message from ' + table + ' order by timestamp desc limit 100';
+        var logSource = sourceMap[supabaseStr(source)];
+        if (!logSource) { return null; }
+        // The filter column follows the Management API logs reference (`source`).
+        return "select id, timestamp, event_message from logs where source = '" + logSource + "' order by timestamp desc limit 100";
       }
       async function supabaseRead(action, args) {
         args = args || {};
@@ -1525,7 +1555,7 @@
           if (!sql) { return fallback('supabase-log-source-unsupported'); }
           var end = new Date().toISOString();
           var start = new Date(Date.now() - 3600000).toISOString();
-          out = await supabaseApi('/projects/' + supabaseSegment(args.ref) + '/analytics/endpoints/logs.all', {
+          out = await supabaseApi('/projects/' + supabaseSegment(args.ref) + '/analytics/endpoints/logs', {
             iso_timestamp_start: start,
             iso_timestamp_end: end,
             sql: sql
@@ -5609,7 +5639,7 @@
   //      "right URL, wrong tab session" is rejected here).
   //   2. FETCH-04 (D-10): write a BEFORE_API_REQUEST in_progress snapshot (with
   //      method + origin for the D-11 classifier) BEFORE executeScript.
-  //   3. Inject the FIXED capabilityFetchInPage into the page MAIN world.
+  //   3. Inject capabilityFetchInPage into the tab.
   //   4. Write a terminal snapshot then delete it (best-effort).
   //   5. D-07: run the read-only JMESPath extract service-worker-side after the
   //      body returns (the engine is not in page scope).
@@ -5659,12 +5689,12 @@
       origin: spec && spec.origin
     });
 
-    // ---- 3. Inject the FIXED func into the page MAIN world. -----------------
+    // Keep redirected requests in an isolated world with the browser's fetch.
     var results;
     try {
       results = await c.scripting.executeScript({
         target: { tabId: tabId },
-        world: 'MAIN',
+        world: spec.followRedirects === true ? 'ISOLATED' : 'MAIN',
         func: capabilityFetchInPage,
         args: [spec]
       });
@@ -5725,7 +5755,8 @@
       finalUrl: r.finalUrl,
       redirected: r.redirected,
       data: data,
-      text: r.text
+      text: r.text,
+      truncated: r.truncated === true
     };
   }
 

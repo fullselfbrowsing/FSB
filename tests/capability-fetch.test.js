@@ -249,6 +249,19 @@ async function afterDrive() {
   await runCsrfInPageCases(Fc);
 
   // -------------------------------------------------------------------------
+  // BODY-CAP: JSON bodies are parsed before the 256 KiB text cap applies, and
+  // the truncated flag crosses executeBoundSpec unchanged.
+  // -------------------------------------------------------------------------
+  await runBodyCapInPageCases(Fc);
+  await runTruncatedPassthroughCases();
+
+  // -------------------------------------------------------------------------
+  // REDIRECT: manual by default; followRedirects:true follows and only a
+  // landing on the page's own origin reads as an ordinary (unredirected) result.
+  // -------------------------------------------------------------------------
+  await runRedirectFollowInPageCases(Fc);
+
+  // -------------------------------------------------------------------------
   // FETCH-05: the built mcp errors module surfaces RECOVERY_AMBIGUOUS verbatim.
   // -------------------------------------------------------------------------
   await checkErrorsPassthrough();
@@ -1219,6 +1232,169 @@ async function runCsrfInPageCases(F) {
   if (priorDocument === undefined) { delete globalThis.document; } else { globalThis.document = priorDocument; }
   if (priorLocalStorage === undefined) { delete globalThis.localStorage; } else { globalThis.localStorage = priorLocalStorage; }
   if (priorDiscordWebpack === undefined) { delete globalThis.webpackChunkdiscord_app; } else { globalThis.webpackChunkdiscord_app = priorDiscordWebpack; }
+}
+
+// ---- BODY-CAP: parse the whole JSON body first, cap only what cannot parse ----
+async function runBodyCapInPageCases(F) {
+  const CAP = 256 * 1024;
+  const PARSE_LIMIT = 4 * 1024 * 1024;
+  const priorLocation = globalThis.location;
+  const priorFetch = globalThis.fetch;
+  let body = '';
+  try {
+    globalThis.location = { origin: 'https://en.wikipedia.org' };
+    globalThis.fetch = async function (url) {
+      return { status: 200, ok: true, type: 'basic', url: String(url), text: async () => body };
+    };
+    const spec = {
+      url: 'https://en.wikipedia.org/api/rest_v1/feed/featured/2026/11/30',
+      method: 'GET',
+      origin: 'https://en.wikipedia.org'
+    };
+
+    // A valid JSON body larger than the text cap parses whole.
+    body = '{"pad":"' + 'a'.repeat(300000 - 10) + '"}';
+    check(body.length === 300000, 'BODY-CAP: the large JSON fixture is 300,000 chars (got ' + body.length + ')');
+    const bigJson = await F.capabilityFetchInPage(spec);
+    check(bigJson && bigJson.json && typeof bigJson.json.pad === 'string'
+      && bigJson.json.pad.length === 300000 - 10
+      && bigJson.text === null && bigJson.truncated === false,
+      'BODY-CAP: a valid 300,000-char JSON body returns parsed json with truncated:false (got truncated='
+      + JSON.stringify(bigJson && bigJson.truncated) + ', json=' + (bigJson && bigJson.json ? 'object' : 'null') + ')');
+
+    // An unparseable body over the cap is cut to the cap and flagged.
+    body = '<html>' + 'x'.repeat(300000) + '</html>';
+    const bigHtml = await F.capabilityFetchInPage(spec);
+    check(bigHtml && bigHtml.json === null && typeof bigHtml.text === 'string'
+      && bigHtml.text.length === CAP && bigHtml.text.length === 262144 && bigHtml.truncated === true,
+      'BODY-CAP: an unparseable body over 256 KiB is cut to 262144 chars with truncated:true (got length='
+      + (bigHtml && bigHtml.text ? bigHtml.text.length : 'n/a') + ', truncated=' + JSON.stringify(bigHtml && bigHtml.truncated) + ')');
+
+    // A JSON body over the parse limit is not parsed; it is cut to the cap and flagged.
+    body = '{"pad":"' + 'a'.repeat(PARSE_LIMIT) + '"}';
+    check(body.length > 4194304, 'BODY-CAP: the oversize JSON fixture exceeds 4,194,304 chars');
+    const hugeJson = await F.capabilityFetchInPage(spec);
+    check(hugeJson && hugeJson.json === null && typeof hugeJson.text === 'string'
+      && hugeJson.text.length === CAP && hugeJson.truncated === true,
+      'BODY-CAP: a JSON body over 4 MiB is not parsed, is cut to 256 KiB and returns truncated:true (got length='
+      + (hugeJson && hugeJson.text ? hugeJson.text.length : 'n/a') + ', truncated=' + JSON.stringify(hugeJson && hugeJson.truncated) + ')');
+
+    // A small unparseable body comes back whole and untruncated.
+    body = '<html>small</html>';
+    const smallHtml = await F.capabilityFetchInPage(spec);
+    check(smallHtml && smallHtml.json === null && smallHtml.text === '<html>small</html>'
+      && smallHtml.truncated === false,
+      'BODY-CAP: a small unparseable body is returned whole with truncated:false');
+  } finally {
+    if (priorLocation === undefined) { delete globalThis.location; } else { globalThis.location = priorLocation; }
+    if (priorFetch === undefined) { delete globalThis.fetch; } else { globalThis.fetch = priorFetch; }
+  }
+}
+
+// ---- BODY-CAP: executeBoundSpec copies the page result's truncated flag ----
+async function runTruncatedPassthroughCases() {
+  let pageResult = null;
+  const handle = harness.installChromeMock({ tabs: [{ id: 46, url: 'https://en.wikipedia.org/wiki/Main_Page' }] });
+  freshRequireStore();
+  handle.chrome.scripting = {
+    async executeScript() {
+      return [{ result: pageResult }];
+    }
+  };
+  try {
+    const F = freshRequireFetch();
+    const spec = {
+      url: 'https://en.wikipedia.org/api/rest_v1/feed/featured/2026/11/30',
+      method: 'GET',
+      origin: 'https://en.wikipedia.org'
+    };
+
+    pageResult = {
+      ok: true, status: 200, finalUrl: 'https://en.wikipedia.org/api/rest_v1/feed/featured/2026/11/30',
+      redirected: false, json: null, text: 'x', truncated: true
+    };
+    const out = await F.executeBoundSpec(spec, 46);
+    check(out && out.success === true && out.truncated === true && out.text === 'x',
+      'BODY-CAP: executeBoundSpec copies truncated:true onto its success result (got '
+      + JSON.stringify(out && out.truncated) + ')');
+
+    pageResult = {
+      ok: true, status: 200, finalUrl: 'https://en.wikipedia.org/api/rest_v1/feed/featured/2026/11/30',
+      redirected: false, json: { ok: true }, text: null
+    };
+    const whole = await F.executeBoundSpec(spec, 46);
+    check(whole && whole.success === true && whole.truncated === false,
+      'BODY-CAP: executeBoundSpec reports truncated:false when the page result carries no flag (got '
+      + JSON.stringify(whole && whole.truncated) + ')');
+  } finally {
+    handle.restore();
+  }
+}
+
+// ---- REDIRECT: opt-in, same-origin-only redirect follow ----------------------
+async function runRedirectFollowInPageCases(F) {
+  const priorLocation = globalThis.location;
+  const priorFetch = globalThis.fetch;
+  const QUESTION_URL = 'https://stackoverflow.com/questions/11227809/why-is-branch-prediction-faster/11227902';
+  const QUESTION_HTML = '<html><body><div id="answer-11227902" class="answer">Accepted answer</div></body></html>';
+  let recordedRedirect = null;
+  let recordedMode;
+  // Where a followed redirect ends; the default models the /a/<id> share link
+  // landing on its own question page.
+  let followLandsOn = QUESTION_URL;
+  try {
+    globalThis.location = { origin: 'https://stackoverflow.com' };
+    globalThis.fetch = async function (url, init) {
+      recordedRedirect = init ? init.redirect : null;
+      recordedMode = init?.mode;
+      if (init && init.redirect === 'follow') {
+        return { status: 200, ok: true, type: 'basic', url: followLandsOn, text: async () => QUESTION_HTML };
+      }
+      // Manual mode: the browser hands back the 302 as an opaque redirect.
+      return { status: 0, ok: false, type: 'opaqueredirect', url: String(url), text: async () => '' };
+    };
+    const base = {
+      url: 'https://stackoverflow.com/a/11227902',
+      method: 'GET',
+      origin: 'https://stackoverflow.com',
+      headers: { Accept: 'text/html' }
+    };
+
+    const manualOut = await F.capabilityFetchInPage(base);
+    check(recordedRedirect === 'manual' && recordedMode === undefined && manualOut && manualOut.redirected === true,
+      'REDIRECT: a spec without followRedirects still fetches with redirect:manual and reports the 302 as redirected (got '
+      + JSON.stringify(recordedRedirect) + ', redirected=' + JSON.stringify(manualOut && manualOut.redirected) + ')');
+
+    const looseOut = await F.capabilityFetchInPage(Object.assign({}, base, { followRedirects: 'yes' }));
+    check(recordedRedirect === 'manual' && looseOut && looseOut.redirected === true,
+      'REDIRECT: only followRedirects === true opts in; any other value keeps redirect:manual (got '
+      + JSON.stringify(recordedRedirect) + ')');
+
+    followLandsOn = QUESTION_URL;
+    const sameOriginOut = await F.capabilityFetchInPage(Object.assign({}, base, { followRedirects: true }));
+    check(recordedRedirect === 'follow' && recordedMode === 'same-origin',
+      'REDIRECT: redirect opt-in constrains every Fetch request to the same origin');
+    check(sameOriginOut && sameOriginOut.redirected === false
+      && sameOriginOut.finalUrl === QUESTION_URL
+      && sameOriginOut.text === QUESTION_HTML,
+      'REDIRECT: a followed redirect that lands on location.origin returns redirected:false with the final question HTML (got redirected='
+      + JSON.stringify(sameOriginOut && sameOriginOut.redirected) + ')');
+
+    followLandsOn = 'https://login.example.com/sso?return=%2Fa%2F11227902';
+    const crossOriginOut = await F.capabilityFetchInPage(Object.assign({}, base, { followRedirects: true }));
+    check(recordedRedirect === 'follow' && crossOriginOut && crossOriginOut.redirected === true
+      && crossOriginOut.finalUrl === 'https://login.example.com/sso?return=%2Fa%2F11227902',
+      'REDIRECT: a followed redirect that lands on another origin returns redirected:true (got '
+      + JSON.stringify(crossOriginOut && crossOriginOut.redirected) + ')');
+
+    followLandsOn = 'not a url';
+    const badUrlOut = await F.capabilityFetchInPage(Object.assign({}, base, { followRedirects: true }));
+    check(badUrlOut && badUrlOut.redirected === true,
+      'REDIRECT: a followed response whose final URL cannot be parsed is treated as redirected');
+  } finally {
+    if (priorLocation === undefined) { delete globalThis.location; } else { globalThis.location = priorLocation; }
+    if (priorFetch === undefined) { delete globalThis.fetch; } else { globalThis.fetch = priorFetch; }
+  }
 }
 
 // ---- FETCH-05: built errors.ts passthrough (RECOVERY_AMBIGUOUS verbatim) -----

@@ -268,29 +268,61 @@
     return Math.floor(width / 40);
   }
 
+  // The author link may carry no hnuser class, so fall back to the first
+  // user?id= link in the comment header. Returns null when there is no author.
+  function commentAuthor(segment) {
+    var node = classInner(segment, 'hnuser');
+    if (node) { return stripTags(node.html); }
+    var head = classInner(segment, 'comhead');
+    if (!head) { return null; }
+    var re = /<a\b([^>]*)>([\s\S]*?)<\/a>/gi;
+    var m;
+    while ((m = re.exec(head.html)) !== null) {
+      if (attrValue(m[1] || '', 'href').indexOf('user?id=') === 0) { return stripTags(m[2] || ''); }
+    }
+    return null;
+  }
+
+  // An item page nests the story row inside an outer layout row and gives each
+  // comment row its own nested table, so a non-greedy <tr>...</tr> match loses
+  // the story row. Rows are split by their opening tags instead: each segment
+  // runs from a <tr class="athing ..."> start tag to the next one, and the last
+  // runs to the end of the page.
   function parseComments(html) {
-    var rows = parseRows(html);
+    var source = String(html || '');
+    var starts = [];
+    var tagRe = /<tr\b([^>]*)>/gi;
+    var m;
+    while ((m = tagRe.exec(source)) !== null) {
+      if (classHas(m[1] || '', 'athing')) {
+        starts.push({ start: m.index, bodyStart: tagRe.lastIndex, attrs: m[1] || '' });
+      }
+    }
     var total = 0;
     var sawStory = false;
     var comments = [];
-    for (var i = 0; i < rows.length; i++) {
-      var row = rows[i];
-      if (!classHas(row.attrs, 'athing')) { continue; }
+    for (var i = 0; i < starts.length; i++) {
+      var row = starts[i];
+      var end = i + 1 < starts.length ? starts[i + 1].start : source.length;
+      var segment = source.slice(row.bodyStart, end);
       if (!classHas(row.attrs, 'comtr')) {
         sawStory = true;
-        total = extractCommentCount(rows[i + 1] ? rows[i + 1].html : '');
+        // The story segment includes its subtext row. Count from the subtext so a
+        // title that mentions "comment" is not read as the count.
+        var sub = /\bclass\s*=\s*(['"])[^'"]*\b(subtext|subline)\b/i.exec(segment);
+        total = extractCommentCount(sub ? segment.slice(sub.index) : segment);
         continue;
       }
       var id = positiveInt(attrValue(row.attrs, 'id'), 0);
-      var byNode = classInner(row.html, 'hnuser');
-      var textNode = classInner(row.html, 'commtext');
+      var textNode = classInner(segment, 'commtext');
       if (!id || !textNode) { continue; }
+      var by = commentAuthor(segment);
       comments.push({
         id: id,
-        by: byNode ? stripTags(byNode.html) : '[deleted]',
+        by: by === null ? '[deleted]' : by,
         text: textNode.html,
-        time: extractAgeTime(row.html),
-        indent: parseIndent(row.html)
+        time: extractAgeTime(segment),
+        indent: parseIndent(segment)
       });
     }
     if (!sawStory) { return null; }

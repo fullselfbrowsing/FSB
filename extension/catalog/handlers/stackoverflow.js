@@ -133,8 +133,8 @@
     return parts.length ? '?' + parts.join('&') : '';
   }
 
-  function buildGetSpec(path) {
-    return {
+  function buildGetSpec(path, options) {
+    var spec = {
       url: STACKOVERFLOW_ORIGIN + path,
       method: 'GET',
       headers: { 'Accept': 'text/html' },
@@ -144,6 +144,8 @@
       origin: STACKOVERFLOW_ORIGIN,
       extract: '@'
     };
+    if (options && options.followRedirects) { spec.followRedirects = true; }
+    return spec;
   }
 
   function htmlDecode(value) {
@@ -564,7 +566,7 @@
     return { success: true, text: result.text, status: result.status, finalUrl: result.finalUrl, redirected: result.redirected };
   }
 
-  function htmlHandler(slug, params, pathForArgs, parseResult) {
+  function htmlHandler(slug, params, pathForArgs, parseResult, specOptions) {
     return {
       tier: 'T1a',
       origin: STACKOVERFLOW_ORIGIN,
@@ -576,7 +578,7 @@
         }
         var path = pathForArgs(args || {});
         if (!path) { return fallback(slug, 'stackoverflow-invalid-args'); }
-        var res = await ctx.executeBoundSpec(buildGetSpec(path), ctx.tabId);
+        var res = await ctx.executeBoundSpec(buildGetSpec(path, specOptions), ctx.tabId);
         var html = guardHtml(res, slug);
         if (!html || html.success !== true) { return html; }
         var data = parseResult(html.text, args || {});
@@ -596,9 +598,11 @@
     'stackoverflow.get_question': htmlHandler('stackoverflow.get_question', QUESTION_ID_PARAMS, function(args) {
       return '/questions/' + pathSegment(args.question_id);
     }, parseQuestion),
+    // /a/<id> is a share link that always redirects to the question page, so this
+    // read follows the same-origin redirect and picks the answer out of that page.
     'stackoverflow.get_answer': htmlHandler('stackoverflow.get_answer', ANSWER_ID_PARAMS, function(args) {
       return '/a/' + pathSegment(args.answer_id);
-    }, parseGetAnswer),
+    }, parseGetAnswer, { followRedirects: true }),
     'stackoverflow.get_question_answers': htmlHandler('stackoverflow.get_question_answers', QUESTION_ANSWERS_PARAMS, function(args) {
       return '/questions/' + pathSegment(args.question_id) + buildQuery([
         ['answertab', sortTab(args.sort || 'votes').toLowerCase()],

@@ -8,7 +8,7 @@
     "see all my alerts in sentry",
     "list alert rules in the organization in sentry"
   ],
-  "description": "List alert rules for the current Sentry organization. Returns alert name, status, type, and associated project.",
+  "description": "List alerts (workflows) for the current Sentry organization. Returns each alert's name, type, enabled state, environment, and linked monitor IDs.",
   "actionVerb": "list",
   "sideEffectClass": "read",
   "params": {

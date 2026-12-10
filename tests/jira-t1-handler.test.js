@@ -124,6 +124,65 @@ function makeCtx(responseForSpec) {
     && boardsCtx.calls[0].spec.url === 'https://acme.atlassian.net/rest/agile/1.0/board?projectKeyOrId=KAN&type=scrum&maxResults=50&startAt=0',
     'jira.list_boards uses the tenant-pinned Agile REST base with safe defaults');
 
+  const searchCtx = makeCtx(function(spec) {
+    return spec.url.indexOf('/rest/api/3/search/jql') !== -1
+      ? { success: true, status: 200, data: { issues: [], nextPageToken: 'tok3', isLast: false } }
+      : { success: false, code: 'unexpected-url' };
+  });
+  const search = await jira['jira.search_issues'].handle({
+    jql: 'project = KAN',
+    max_results: 5,
+    next_page_token: 'tok2'
+  }, searchCtx.ctx);
+  const searchUrl = searchCtx.calls.length ? searchCtx.calls[0].spec.url : '';
+  check(searchCtx.calls.length === 1
+    && searchUrl.indexOf('https://acme.atlassian.net/rest/api/3/search/jql?') === 0
+    && searchUrl.indexOf('jql=project%20%3D%20KAN') !== -1
+    && searchUrl.indexOf('maxResults=5') !== -1
+    && searchUrl.indexOf('nextPageToken=tok2') !== -1
+    && searchUrl.indexOf('startAt') === -1,
+    'jira.search_issues pages /search/jql with nextPageToken and never sends startAt');
+  check(search && search.success === true
+    && Array.isArray(search.data.issues)
+    && search.data.next_page_token === 'tok3'
+    && search.data.is_last === false,
+    'jira.search_issues returns next_page_token and is_last from the response');
+
+  const lastPageCtx = makeCtx(function() {
+    return { success: true, status: 200, data: { issues: [{ id: '1', key: 'KAN-1' }] } };
+  });
+  const lastPage = await jira['jira.search_issues'].handle({ jql: 'project = KAN' }, lastPageCtx.ctx);
+  check(lastPage && lastPage.success === true
+    && lastPageCtx.calls[0].spec.url.indexOf('nextPageToken') === -1
+    && lastPageCtx.calls[0].spec.url.indexOf('maxResults=20') !== -1
+    && lastPage.data.next_page_token === null
+    && lastPage.data.is_last === true,
+    'jira.search_issues reports the last page when the response has no token');
+
+  const searchParams = jira['jira.search_issues'].params;
+  check(searchParams && searchParams.additionalProperties === false
+    && !Object.prototype.hasOwnProperty.call(searchParams.properties, 'start_at')
+    && searchParams.properties.next_page_token
+    && searchParams.properties.next_page_token.type === 'string'
+    && JSON.stringify(searchParams.required) === JSON.stringify(['jql']),
+    'jira.search_issues params reject start_at and accept next_page_token');
+
+  const searchDescriptor = bySlug(require(CATALOG_PATH).descriptors || [], 'jira.search_issues');
+  check(searchDescriptor
+    && !Object.prototype.hasOwnProperty.call(searchDescriptor.params.properties, 'start_at')
+    && searchDescriptor.params.properties.next_page_token
+    && searchDescriptor.params.properties.next_page_token.type === 'string',
+    'jira.search_issues descriptor advertises next_page_token and no start_at');
+
+  const searchFailCtx = makeCtx(function() {
+    return { success: true, status: 200, data: { errorMessages: ['bad jql'] } };
+  });
+  const searchFail = await jira['jira.search_issues'].handle({ jql: 'nope' }, searchFailCtx.ctx);
+  check(searchFail && searchFail.success === false
+    && searchFail.reason === 'jira-logged-out-or-shape-mismatch'
+    && !Object.prototype.hasOwnProperty.call(searchFail, 'data'),
+    'jira.search_issues leaves fallbacks untouched');
+
   const badOriginCalls = [];
   const badOrigin = await jira['jira.get_myself'].handle({}, {
     origin: 'https://atlassian.net.evil.example',

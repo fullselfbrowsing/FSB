@@ -136,7 +136,9 @@
     return result;
   }
 
-  function readHandler(slug, params, pathForArgs, queryForArgs, guard) {
+  // `transform(data, args)` is optional; it reshapes the data of a guarded
+  // success only, so fallbacks pass through untouched.
+  function readHandler(slug, params, pathForArgs, queryForArgs, guard, transform) {
     return {
       tier: 'T1a',
       origin: ORIGIN,
@@ -150,9 +152,48 @@
         var path = typeof pathForArgs === 'function' ? pathForArgs(a) : pathForArgs;
         var query = typeof queryForArgs === 'function' ? queryForArgs(a) : queryForArgs;
         var res = await ctx.executeBoundSpec(buildSpec(path, query || {}), ctx.tabId);
-        return guardResult(res, slug, guard);
+        var out = guardResult(res, slug, guard);
+        if (typeof transform !== 'function' || !out || out.success !== true) { return out; }
+        return Object.assign({}, out, { data: transform(out.data, a) });
       }
     };
+  }
+
+  // GET /api/v1/metrics accepts only from, host and tag_filter, so the metric
+  // name prefix is applied here. A trailing "*" is ignored; "*" alone keeps all.
+  function filterMetricNames(data, a) {
+    if (!isObject(data) || !Array.isArray(data.metrics)) { return data; }
+    var prefix = String(a.query == null ? '' : a.query).replace(/\*+$/, '');
+    if (!prefix) { return data; }
+    return Object.assign({}, data, {
+      metrics: data.metrics.filter(function(name) {
+        return typeof name === 'string' && name.indexOf(prefix) === 0;
+      })
+    });
+  }
+
+  // v2 and later schemas name the service in dd-service; the deprecated v1
+  // schema keeps it under info.
+  function serviceDefinitionName(entry) {
+    var doc = isObject(entry) && isObject(entry.attributes) ? entry.attributes.schema : null;
+    if (!isObject(doc)) { return ''; }
+    var name = doc['dd-service'];
+    if (typeof name !== 'string' && isObject(doc.info)) { name = doc.info['dd-service']; }
+    return typeof name === 'string' ? name : '';
+  }
+
+  // GET /api/v2/services/definitions accepts only page[size], page[number] and
+  // schema_version, so the name match runs here over one page of up to 100
+  // definitions (the documented maximum). Entries without a name are dropped.
+  function filterServiceDefinitions(data, a) {
+    if (!isObject(data) || !Array.isArray(data.data)) { return data; }
+    var needle = String(a.query == null ? '' : a.query).toLowerCase();
+    return Object.assign({}, data, {
+      data: data.data.filter(function(entry) {
+        var name = serviceDefinitionName(entry);
+        return name !== '' && name.toLowerCase().indexOf(needle) !== -1;
+      }).slice(0, a.page_size || 25)
+    });
   }
 
   function objOrArray(data) {
@@ -364,8 +405,8 @@
       function(a) { return '/api/ui/metrics/all-tags/' + encodePath(a.metric_name); }, null, arrayKey('tags')),
     'datadog.list_metrics': readHandler('datadog.list_metrics', params.listMetrics,
       '/api/v1/metrics',
-      function(a) { return { q: a.query, from: a.from || (Math.floor(Date.now() / 1000) - 3600) }; },
-      arrayKey('metrics')),
+      function(a) { return { from: a.from || (Math.floor(Date.now() / 1000) - 3600) }; },
+      arrayKey('metrics'), filterMetricNames),
     'datadog.list_monitor_downtimes': readHandler('datadog.list_monitor_downtimes', params.monitorId,
       function(a) { return '/api/v1/monitor/' + encodePath(a.monitor_id); },
       { with_downtimes: true }, objOrArray),
@@ -373,7 +414,8 @@
       '/api/v1/monitor/tags', null, arrayKey('tags')),
     'datadog.list_monitors': readHandler('datadog.list_monitors', params.listMonitors,
       '/api/v1/monitor',
-      function(a) { return { page: a.page || 0, per_page: a.per_page || 50, tags: a.tags }; },
+      // GET /api/v1/monitor pages with page + page_size; the op keeps its per_page name.
+      function(a) { return { page: a.page || 0, page_size: a.per_page || 50, tags: a.tags }; },
       function(data) { return Array.isArray(data); }),
     'datadog.list_notebooks': readHandler('datadog.list_notebooks', params.listNotebooks,
       '/api/v1/notebooks',
@@ -388,7 +430,7 @@
       '/api/v1/slo/correction', null, objectDataOrArray),
     'datadog.list_slos': readHandler('datadog.list_slos', params.listSlos,
       '/api/v1/slo',
-      function(a) { return { limit: a.limit || 25, offset: a.offset || 0, tags_filter: a.tags }; },
+      function(a) { return { limit: a.limit || 25, offset: a.offset || 0, tags_query: a.tags }; },
       objectDataOrArray),
     'datadog.list_synthetics_tests': readHandler('datadog.list_synthetics_tests', params.pageSizeNumber,
       '/api/v1/synthetics/tests',
@@ -419,8 +461,8 @@
       objectDataOrArray),
     'datadog.search_services': readHandler('datadog.search_services', params.searchServices,
       '/api/v2/services/definitions',
-      function(a) { return { 'page[size]': a.page_size || 25, 'filter[query]': a.query }; },
-      objectDataOrArray),
+      function() { return { 'page[size]': 100 }; },
+      objectDataOrArray, filterServiceDefinitions),
     'datadog.search_slos': readHandler('datadog.search_slos', params.searchSlos,
       '/api/v1/slo',
       function(a) { return { query: a.query, limit: a.limit || 25 }; }, objectDataOrArray)

@@ -173,7 +173,7 @@ function mockResponse(data, status) {
           created_at: '2026-07-01T00:00:00Z',
         }], 200);
       }
-      if (String(url).indexOf('/analytics/endpoints/logs.all') !== -1) {
+      if (String(url).indexOf('/analytics/endpoints/logs?') !== -1) {
         return mockResponse({ result: [{ id: 'log_1', event_message: 'ok' }] }, 200);
       }
       return mockResponse({}, 404);
@@ -201,10 +201,37 @@ function mockResponse(data, status) {
     const logUrl = fetchCalls[1] && fetchCalls[1].url;
     check(logsOut && logsOut.success === true
         && logsOut.data.logs[0].id === 'log_1'
-        && logUrl.indexOf('/projects/abcdefghijklmnopqrst/analytics/endpoints/logs.all') !== -1
-        && decodeURIComponent(logUrl).indexOf('auth_logs') !== -1,
-      'Supabase logs page-read uses the reviewed log-source allowlist');
+        && logUrl.indexOf('/projects/abcdefghijklmnopqrst/analytics/endpoints/logs?') !== -1
+        && logUrl.indexOf('logs.all') === -1
+        && decodeURIComponent(logUrl).indexOf("from logs where source = 'auth_logs'") !== -1,
+      'Supabase logs page-read uses the unified logs endpoint and the reviewed log-source allowlist');
 
+    const postgresOut = await fetchMod.capabilityPageReadInPage({
+      origin: 'https://supabase.com',
+      namespace: 'supabase',
+      action: 'get_project_logs',
+      args: { ref: 'abcdefghijklmnopqrst', source: 'postgres' },
+    });
+    const postgresUrl = fetchCalls[2] && fetchCalls[2].url;
+    check(postgresOut && postgresOut.success === true
+        && postgresUrl.indexOf('/projects/abcdefghijklmnopqrst/analytics/endpoints/logs?') !== -1
+        && decodeURIComponent(postgresUrl).indexOf("from logs where source = 'postgres_logs'") !== -1,
+      'Supabase postgres logs filter the unified logs table by postgres_logs');
+
+    const edgeOut = await fetchMod.capabilityPageReadInPage({
+      origin: 'https://supabase.com',
+      namespace: 'supabase',
+      action: 'get_project_logs',
+      args: { ref: 'abcdefghijklmnopqrst', source: 'edge-functions' },
+    });
+    const edgeUrl = fetchCalls[3] && fetchCalls[3].url;
+    check(edgeOut && edgeOut.success === true
+        && edgeUrl.indexOf('/projects/abcdefghijklmnopqrst/analytics/endpoints/logs?') !== -1
+        && decodeURIComponent(edgeUrl).indexOf("from logs where source = 'function_logs'") !== -1
+        && decodeURIComponent(edgeUrl).indexOf('edge_logs') === -1,
+      'Supabase edge-functions logs read Edge Function console output (function_logs)');
+
+    const fetchCountBeforeBadSource = fetchCalls.length;
     const badSource = await fetchMod.capabilityPageReadInPage({
       origin: 'https://supabase.com',
       namespace: 'supabase',
@@ -212,7 +239,8 @@ function mockResponse(data, status) {
       args: { ref: 'abcdefghijklmnopqrst', source: 'bad_table;drop' },
     });
     check(badSource && badSource.success === false
-        && badSource.reason === 'supabase-log-source-unsupported',
+        && badSource.reason === 'supabase-log-source-unsupported'
+        && fetchCalls.length === fetchCountBeforeBadSource,
       'Supabase logs page-read rejects unsupported log sources before fetch');
   } finally {
     if (priorLocation === undefined) delete globalThis.location;

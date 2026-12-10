@@ -14,7 +14,7 @@
     "properties": {
       "query": {
         "type": "string",
-        "description": "Search query to filter services by name or attributes"
+        "description": "Text matched against service names (dd-service), case-insensitive substring"
       },
       "page_size": {
         "description": "Results per page",

@@ -2091,7 +2091,7 @@ function defaultInstacartData(url) {
     };
   }
   if (url.indexOf('operationName=OrderDelivery') !== -1) {
-    return { data: { orderDelivery: instacartOrder(vars.id || 'order-test') } };
+    return { data: { orderDelivery: instacartOrder(vars.order_delivery_id || 'order-test') } };
   }
   return { data: {} };
 }
@@ -3851,7 +3851,47 @@ function makeCtx(origin, tabId, opts) {
         } else if (url.indexOf('https://bitbucket.org/!api/2.0') === 0) {
           const pathOnly = url.split('?')[0];
           const repoSegs = pathOnly.split('/repositories/')[1];
-          if (pathOnly.indexOf('/src/') !== -1) {
+          if (/\/user\/workspaces$/.test(pathOnly)) {
+            // Bitbucket's documented paginated_workspace_access example (note: no workspace name).
+            data = {"pagelen":25,"page":1,"size":1,"values":[{"administrator":true,"type":"workspace_access",
+              "workspace":{"links":{"avatar":{"href":"https://api.bitbucket.org/workspaces/bbworkspace1/avatar/"},
+              "self":{"href":"https://api.bitbucket.org/2.0/workspaces/bbworkspace1"}},
+              "slug":"bbworkspace1","type":"workspace_base","uuid":"{470c176d-3574-44ea-bb41-89e8638bcca4}"}}]};
+          } else if (/\/codesearch$/.test(pathOnly)) {
+            // Built from the response fields Bitbucket documents for POST /codesearch;
+            // the extra key stands in for the undocumented fields callers must ignore.
+            data = {
+              id: '550e8400-e29b-41d4-a716-446655440000',
+              pagination: { next_cursor: 'eyJlbnRyaWVzIjpbXX0', has_more: true },
+              metadata: { total_count: 42 },
+              repositories: [{ url: 'https://bitbucket.org/team-test/fsb', host: 'bitbucket.org', ns: 'team-test', name: 'fsb' }],
+              matched_files: [{
+                path: 'src/index.js',
+                name: 'index.js',
+                language: 'javascript',
+                url: 'https://bitbucket.org/team-test/fsb/src/abc123/src/index.js',
+                repositoryId: 'repo-1',
+                version: 'abc123',
+                branch_or_tag_name: 'main',
+                is_default_branch: true,
+                matched_chunks: [{
+                  source_code: '// TODO: fixture\n',
+                  line_range: { start: 3, end: 3 },
+                  matched_line_numbers: [3],
+                  matched_ranges: [[3, 3, 7]]
+                }]
+              }, {
+                path: 'README.md',
+                name: 'README.md',
+                language: null,
+                url: 'https://bitbucket.org/team-test/fsb/src/abc123/README.md',
+                repositoryId: 'repo-1',
+                version: 'abc123',
+                matched_chunks: []
+              }],
+              search_backend_trace: 'ignored'
+            };
+          } else if (pathOnly.indexOf('/src/') !== -1) {
             data = null;
             text = 'export const bitbucketFixture = true;\n';
           } else if (pathOnly.indexOf('/diff') !== -1) {
@@ -3865,7 +3905,6 @@ function makeCtx(origin, tabId, opts) {
               || pathOnly.indexOf('/comments') !== -1
               || /\/pipelines\/?$/.test(pathOnly)
               || /\/pullrequests\/?$/.test(pathOnly)
-              || pathOnly.indexOf('/search/code') !== -1
               || (repoSegs && repoSegs.split('/').length < 2)) {
             data = { values: [{ uuid: '{workspace-test}', slug: 'workspace-test', name: 'Workspace test' }] };
           } else {
@@ -3885,6 +3924,14 @@ function makeCtx(origin, tabId, opts) {
             data = { items: [{ name: 'NODE_ENV', value: 'xxxx' }] };
           } else if (pathOnly.indexOf('/schedule') !== -1) {
             data = { items: [{ id: 'schedule-test', name: 'Nightly' }] };
+          } else if (/\/pipeline\/mine$/.test(pathOnly)) {
+            data = {
+              items: [
+                { id: 'pipeline-main', number: 2, project_slug: 'gh/org/repo', vcs: { branch: 'main' } },
+                { id: 'pipeline-dev', number: 3, project_slug: 'gh/org/repo', vcs: { branch: 'dev' } }
+              ],
+              next_page_token: null
+            };
           } else if (pathOnly.indexOf('/pipeline/') !== -1 && /\/workflow$/.test(pathOnly)) {
             data = { items: [{ id: 'workflow-test', name: 'build', status: 'success' }] };
           } else if (pathOnly.indexOf('/pipeline/') !== -1) {
@@ -4595,9 +4642,7 @@ const Schema = require(SCHEMA_PATH);
       ['bitbucket.list_workspace_members', { workspace: 'team-test', page: 2, pagelen: 25 },
         'https://bitbucket.org/!api/2.0/workspaces/team-test/members?page=2&pagelen=25'],
       ['bitbucket.list_workspaces', { page: 2, pagelen: 25 },
-        'https://bitbucket.org/!api/2.0/workspaces?page=2&pagelen=25'],
-      ['bitbucket.search_code', { workspace: 'team-test', search_query: 'TODO', page: 2, pagelen: 25 },
-        'https://bitbucket.org/!api/2.0/workspaces/team-test/search/code?search_query=TODO&page=2&pagelen=25']
+        'https://bitbucket.org/!api/2.0/user/workspaces?page=2&pagelen=25']
     ];
     const bbGuardedSlugs = [
       'bitbucket.approve_pull_request',
@@ -4647,6 +4692,156 @@ const Schema = require(SCHEMA_PATH);
       check(out && out.success === true,
         row[0] + ' accepts a logged-in Bitbucket response shape');
     }
+
+    const bbWs = makeCtx('https://bitbucket.org', 47);
+    const bbWsOut = await bb['bitbucket.list_workspaces'].handle({ page: 2, pagelen: 25 }, bbWs.ctx);
+    const bbWsRow = bbWsOut && bbWsOut.data && Array.isArray(bbWsOut.data.values) && bbWsOut.data.values[0];
+    check(bbWsOut && bbWsOut.success === true
+      && bbWsOut.data.values.length === 1
+      && bbWsRow.slug === 'bbworkspace1'
+      && bbWsRow.uuid === '{470c176d-3574-44ea-bb41-89e8638bcca4}'
+      && bbWsRow.type === 'workspace_base'
+      && bbWsRow.links && bbWsRow.links.self
+      && bbWsRow.links.self.href === 'https://api.bitbucket.org/2.0/workspaces/bbworkspace1'
+      && bbWsRow.administrator === true
+      && bbWsRow.name === ''
+      && !Object.prototype.hasOwnProperty.call(bbWsRow, 'workspace')
+      && bbWsOut.data.page === 1 && bbWsOut.data.pagelen === 25 && bbWsOut.data.size === 1,
+      'bitbucket.list_workspaces flattens workspace_access to the workspace plus administrator and keeps the envelope');
+    const bbWsMixed = makeCtx('https://bitbucket.org', 47, { readData: {
+      page: 1, pagelen: 10, size: 2, next: 'https://bitbucket.org/!api/2.0/user/workspaces?page=2',
+      values: [
+        { administrator: false, type: 'workspace_access', workspace: { slug: 'named', uuid: '{named}', name: 'Named' } },
+        { administrator: true, type: 'workspace_access' }
+      ]
+    } });
+    const bbWsMixedOut = await bb['bitbucket.list_workspaces'].handle({}, bbWsMixed.ctx);
+    check(bbWsMixedOut && bbWsMixedOut.success === true
+      && bbWsMixed.calls[0].spec.url === 'https://bitbucket.org/!api/2.0/user/workspaces'
+      && bbWsMixedOut.data.values.length === 1
+      && bbWsMixedOut.data.values[0].slug === 'named'
+      && bbWsMixedOut.data.values[0].name === 'Named'
+      && bbWsMixedOut.data.values[0].administrator === false
+      && bbWsMixedOut.data.next === 'https://bitbucket.org/!api/2.0/user/workspaces?page=2',
+      'bitbucket.list_workspaces keeps a present name, skips values without a workspace and passes next through');
+    const bbWsNeg = makeCtx('https://bitbucket.org', 47, { readData: { type: 'error', error: { message: 'no auth' } } });
+    const bbWsNegOut = await bb['bitbucket.list_workspaces'].handle({}, bbWsNeg.ctx);
+    check(bbWsNegOut && bbWsNegOut.success === false
+      && bbWsNegOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
+      && bbWsNegOut.reason === 'bitbucket-logged-out-or-shape-mismatch',
+      'bitbucket.list_workspaces rejects a Bitbucket error envelope -> RECIPE_DOM_FALLBACK_PENDING');
+
+    const bbCodeEntry = bb['bitbucket.search_code'];
+    const bbCodeProps = bbCodeEntry && bbCodeEntry.params && bbCodeEntry.params.properties;
+    check(bbCodeEntry && bbCodeEntry.tier === 'T1a' && bbCodeEntry.origin === 'https://bitbucket.org'
+      && bbCodeEntry.sideEffectClass === 'read' && typeof bbCodeEntry.handle === 'function'
+      && JSON.stringify(Object.keys(bbCodeProps).sort())
+        === JSON.stringify(['next_cursor', 'pagelen', 'request_id', 'search_query', 'workspace'])
+      && bbCodeProps.pagelen.type === 'integer' && bbCodeProps.pagelen.minimum === 1 && bbCodeProps.pagelen.maximum === 100
+      && bbCodeProps.request_id.type === 'string' && bbCodeProps.next_cursor.type === 'string'
+      && JSON.stringify(bbCodeEntry.params.required) === JSON.stringify(['workspace', 'search_query']),
+      'bitbucket.search_code stays a T1a read with workspace/search_query/pagelen/request_id/next_cursor params and no page');
+    const bbCodeDescriptor = readJson(path.join(DESCRIPTORS_DIR, 'opentabs__bitbucket__search_code.json'));
+    check(require('util').isDeepStrictEqual(bbCodeDescriptor.params, bbCodeEntry.params)
+      && bbCodeDescriptor.sideEffectClass === 'read',
+      'bitbucket.search_code descriptor params mirror the handler schema (no page) and stay a read');
+
+    const bbCode = makeCtx('https://bitbucket.org', 47);
+    const bbCodeOut = await bbCodeEntry.handle({ workspace: 'team-test', search_query: 'TODO', pagelen: 25 }, bbCode.ctx);
+    const bbCodeSpec = bbCode.calls[0] && bbCode.calls[0].spec;
+    const bbCodeBody = bbCodeSpec && typeof bbCodeSpec.body === 'string' ? JSON.parse(bbCodeSpec.body) : null;
+    check(bbCode.calls.length === 1
+      && bbCodeSpec.method === 'POST'
+      && bbCodeSpec.url === 'https://bitbucket.org/!api/2.0/workspaces/team-test/codesearch'
+      && bbCodeSpec.origin === 'https://bitbucket.org'
+      && bbCodeSpec.authStrategy === 'same-origin-cookie'
+      && bbCodeSpec.headers['Content-Type'] === 'application/json'
+      && bbCodeSpec.headers['Accept'] === 'application/json'
+      && bbCodeSpec.extract === '@'
+      && bbCodeSpec.csrfSource
+      && bbCodeSpec.csrfSource.from === 'cookie'
+      && bbCodeSpec.csrfSource.selector === 'csrftoken'
+      && bbCodeSpec.csrfSource.header === 'X-CSRFToken',
+      'bitbucket.search_code builds one same-origin JSON POST spec to /workspaces/{ws}/codesearch with the cookie CSRF source');
+    check(JSON.stringify(bbCodeBody) === JSON.stringify({ query: { search_term: 'TODO' }, config: { max_results: 25 } })
+      && Number.isInteger(bbCodeBody.config.max_results),
+      'bitbucket.search_code sends query.search_term and an integer config.max_results, nothing else');
+    const bbCodeData = bbCodeOut && bbCodeOut.data;
+    const bbCodeFile = bbCodeData && bbCodeData.matched_files && bbCodeData.matched_files[0];
+    const bbCodeFile2 = bbCodeData && bbCodeData.matched_files && bbCodeData.matched_files[1];
+    check(bbCodeOut && bbCodeOut.success === true
+      && JSON.stringify(Object.keys(bbCodeData).sort())
+        === JSON.stringify(['has_more', 'matched_files', 'next_cursor', 'repositories', 'request_id', 'total_count'])
+      && bbCodeData.request_id === '550e8400-e29b-41d4-a716-446655440000'
+      && bbCodeData.next_cursor === 'eyJlbnRyaWVzIjpbXX0'
+      && bbCodeData.has_more === true
+      && bbCodeData.total_count === 42
+      && JSON.stringify(bbCodeData.repositories)
+        === JSON.stringify([{ url: 'https://bitbucket.org/team-test/fsb', host: 'bitbucket.org', ns: 'team-test', name: 'fsb' }])
+      && bbCodeData.matched_files.length === 2,
+      'bitbucket.search_code maps request_id, next_cursor, has_more, total_count and repositories from the response');
+    check(bbCodeFile
+      && bbCodeFile.path === 'src/index.js' && bbCodeFile.name === 'index.js' && bbCodeFile.language === 'javascript'
+      && bbCodeFile.url === 'https://bitbucket.org/team-test/fsb/src/abc123/src/index.js'
+      && bbCodeFile.repository_id === 'repo-1' && bbCodeFile.version === 'abc123'
+      && bbCodeFile.branch_or_tag_name === 'main' && bbCodeFile.is_default_branch === true
+      && JSON.stringify(bbCodeFile.matched_chunks) === JSON.stringify([{
+        source_code: '// TODO: fixture\n',
+        line_range: { start: 3, end: 3 },
+        matched_line_numbers: [3],
+        matched_ranges: [[3, 3, 7]]
+      }])
+      && bbCodeFile2 && bbCodeFile2.language === null
+      && bbCodeFile2.branch_or_tag_name === null && bbCodeFile2.is_default_branch === null
+      && Array.isArray(bbCodeFile2.matched_chunks) && bbCodeFile2.matched_chunks.length === 0,
+      'bitbucket.search_code maps matched_files with matched_chunks and keeps unknown branch/language fields null');
+
+    const bbCodeNext = makeCtx('https://bitbucket.org', 47);
+    await bbCodeEntry.handle({
+      workspace: 'team-test', search_query: '  TODO  ', pagelen: 250, request_id: 'req-1', next_cursor: 'cur-1'
+    }, bbCodeNext.ctx);
+    const bbCodeNextBody = bbCodeNext.calls[0] && JSON.parse(bbCodeNext.calls[0].spec.body);
+    check(bbCodeNext.calls.length === 1
+      && JSON.stringify(bbCodeNextBody) === JSON.stringify({
+        query: { search_term: 'TODO' },
+        config: { max_results: 100 },
+        request_id: 'req-1',
+        pagination: { next_cursor: 'cur-1' }
+      }),
+      'bitbucket.search_code pages with request_id + pagination.next_cursor and clamps max_results to 100');
+    const bbCodeBare = makeCtx('https://bitbucket.org', 47);
+    await bbCodeEntry.handle({ workspace: 'team-test', search_query: 'x'.repeat(1024) }, bbCodeBare.ctx);
+    const bbCodeBareBody = bbCodeBare.calls[0] && JSON.parse(bbCodeBare.calls[0].spec.body);
+    check(bbCodeBare.calls.length === 1
+      && JSON.stringify(Object.keys(bbCodeBareBody)) === JSON.stringify(['query'])
+      && bbCodeBareBody.query.search_term.length === 1024,
+      'bitbucket.search_code accepts a 1024-char term and omits config when pagelen is not given');
+
+    const bbCodeInvalidArgs = [
+      { workspace: 'team-test', search_query: 'TODO', next_cursor: 'cur-1' },
+      { workspace: 'team-test', search_query: '   ' },
+      { workspace: 'team-test', search_query: 'x'.repeat(1025) }
+    ];
+    for (let i = 0; i < bbCodeInvalidArgs.length; i++) {
+      const bbCodeBad = makeCtx('https://bitbucket.org', 47);
+      const bbCodeBadOut = await bbCodeEntry.handle(bbCodeInvalidArgs[i], bbCodeBad.ctx);
+      check(bbCodeBadOut && bbCodeBadOut.success === false
+        && bbCodeBadOut.code === 'RECIPE_DOM_FALLBACK_PENDING'
+        && bbCodeBadOut.reason === 'bitbucket-search-code-invalid-args'
+        && bbCodeBad.calls.length === 0,
+        'bitbucket.search_code invalid args case ' + i + ' (cursor without request_id / blank / over-1024 term) falls back without a request');
+    }
+    const bbCodeErr = makeCtx('https://bitbucket.org', 47, { readData: { type: 'error', error: { message: 'Not logged in', code: 'unauthorized' } } });
+    const bbCodeErrOut = await bbCodeEntry.handle({ workspace: 'team-test', search_query: 'TODO' }, bbCodeErr.ctx);
+    const bbCodeOld = makeCtx('https://bitbucket.org', 47, { readData: { values: [{ file: { path: 'a.js' } }] } });
+    const bbCodeOldOut = await bbCodeEntry.handle({ workspace: 'team-test', search_query: 'TODO' }, bbCodeOld.ctx);
+    check(bbCodeErrOut && bbCodeErrOut.success === false
+      && bbCodeErrOut.reason === 'bitbucket-logged-out-or-shape-mismatch'
+      && bbCodeOldOut && bbCodeOldOut.success === false
+      && bbCodeOldOut.reason === 'bitbucket-logged-out-or-shape-mismatch',
+      'bitbucket.search_code rejects an error envelope or a body without matched_files');
+    check(bbSrc.indexOf('/search/code') === -1 && bbSrc.indexOf('/codesearch\'') !== -1,
+      'bitbucket.js calls /codesearch instead of the retired /search/code route');
 
     const bbNeg = makeCtx('https://bitbucket.org', 47, { readData: { type: 'error', error: { message: 'no auth' } } });
     const bbNegOut = await bb['bitbucket.get_repository'].handle({ workspace: 'team-test', repo_slug: 'fsb' }, bbNeg.ctx);
@@ -4700,7 +4895,7 @@ const Schema = require(SCHEMA_PATH);
       'circleci.get_current_user accepts a logged-in user object');
 
     const ccPipes = makeCtx('https://app.circleci.com', 48);
-    await cc['circleci.list_pipelines'].handle({
+    const ccPipesOut = await cc['circleci.list_pipelines'].handle({
       project_slug: 'gh/org/repo',
       branch: 'main',
       mine: true,
@@ -4709,8 +4904,30 @@ const Schema = require(SCHEMA_PATH);
     check(ccPipes.calls.length === 1 && ccPipes.calls[0].spec.origin === 'https://app.circleci.com',
       'circleci.list_pipelines pins the spec to app.circleci.com');
     check(ccPipes.calls.length === 1 && ccPipes.calls[0].spec.url ===
-      'https://app.circleci.com/api/v2/project/gh/org/repo/pipeline?branch=main&mine=true&page-token=next-token',
+      'https://app.circleci.com/api/v2/project/gh/org/repo/pipeline/mine?page-token=next-token',
+      'circleci.list_pipelines routes mine to /pipeline/mine with only page-token');
+    check(ccPipesOut && ccPipesOut.success === true
+      && JSON.stringify(ccPipesOut.data.items.map(function (item) { return item.id; })) === JSON.stringify(['pipeline-main'])
+      && ccPipesOut.data.next_page_token === null,
+      'circleci.list_pipelines applies a branch given with mine to the returned items');
+    const ccMineAll = makeCtx('https://app.circleci.com', 48);
+    const ccMineAllOut = await cc['circleci.list_pipelines'].handle({ project_slug: 'gh/org/repo', mine: true }, ccMineAll.ctx);
+    check(ccMineAll.calls.length === 1 && ccMineAll.calls[0].spec.url ===
+      'https://app.circleci.com/api/v2/project/gh/org/repo/pipeline/mine'
+      && ccMineAllOut && ccMineAllOut.success === true && ccMineAllOut.data.items.length === 2,
+      'circleci.list_pipelines with mine and no branch keeps every returned pipeline');
+    const ccBranchPipes = makeCtx('https://app.circleci.com', 48);
+    await cc['circleci.list_pipelines'].handle({
+      project_slug: 'gh/org/repo',
+      branch: 'main',
+      mine: false,
+      page_token: 'next-token'
+    }, ccBranchPipes.ctx);
+    check(ccBranchPipes.calls.length === 1 && ccBranchPipes.calls[0].spec.url ===
+      'https://app.circleci.com/api/v2/project/gh/org/repo/pipeline?branch=main&page-token=next-token',
       'circleci.list_pipelines preserves project_slug path segments and maps page_token to page-token');
+    check(ccSrc.indexOf("['mine'") === -1,
+      'circleci.js never sends a mine query param');
 
     const ccProject = makeCtx('https://app.circleci.com', 48);
     await cc['circleci.get_project'].handle({ project_slug: 'gh/org/repo' }, ccProject.ctx);
@@ -5197,6 +5414,31 @@ const Schema = require(SCHEMA_PATH);
       && asSearch.calls[0].spec.url.indexOf('projects.any=project-a%2Cproject-b') !== -1,
       'asana.search_tasks maps filtered search query params');
 
+    const asUsersPage = [];
+    for (let i = 0; i < 25; i++) { asUsersPage.push({ gid: 'user-' + i, name: 'User ' + i }); }
+    const asWsUsers = makeCtx('https://app.asana.com', 51, { readData: { data: asUsersPage } });
+    const asWsUsersOut = await as['asana.list_users_for_workspace'].handle({ workspace_gid: 'workspace-test', offset: 'next-page' }, asWsUsers.ctx);
+    check(asWsUsers.calls.length === 1
+      && asWsUsers.calls[0].spec.url === 'https://app.asana.com/api/1.0/workspaces/workspace-test/users?opt_fields=name%2Cemail&offset=next-page'
+      && asWsUsers.calls[0].spec.url.indexOf('limit=') === -1,
+      'asana.list_users_for_workspace sends opt_fields and offset but no limit');
+    check(asWsUsersOut && asWsUsersOut.success === true
+      && asWsUsersOut.data.data.length === 20
+      && asWsUsersOut.data.data[0].gid === 'user-0'
+      && asUsersPage.length === 25,
+      'asana.list_users_for_workspace caps the user list at 20 by default');
+    const asWsUsersCapped = makeCtx('https://app.asana.com', 51, { readData: { data: asUsersPage } });
+    const asWsUsersCappedOut = await as['asana.list_users_for_workspace'].handle({ workspace_gid: 'workspace-test', limit: 3 }, asWsUsersCapped.ctx);
+    check(asWsUsersCappedOut && asWsUsersCappedOut.success === true
+      && JSON.stringify(asWsUsersCappedOut.data.data.map(function (u) { return u.gid; })) === JSON.stringify(['user-0', 'user-1', 'user-2'])
+      && asWsUsersCapped.calls[0].spec.url.indexOf('limit=') === -1,
+      'asana.list_users_for_workspace returns at most limit users');
+    const asWsUsersNeg = makeCtx('https://app.asana.com', 51, { readData: { errors: [{ message: 'not authenticated' }] } });
+    const asWsUsersNegOut = await as['asana.list_users_for_workspace'].handle({ workspace_gid: 'workspace-test' }, asWsUsersNeg.ctx);
+    check(asWsUsersNegOut && asWsUsersNegOut.success === false
+      && asWsUsersNegOut.code === 'RECIPE_DOM_FALLBACK_PENDING',
+      'asana.list_users_for_workspace leaves error fallbacks untouched');
+
     const asNeg = makeCtx('https://app.asana.com', 51, { readData: { errors: [{ message: 'not authenticated' }] } });
     const asNegOut = await as['asana.list_workspaces'].handle({}, asNeg.ctx);
     check(asNegOut && asNegOut.success === false
@@ -5561,6 +5803,96 @@ const Schema = require(SCHEMA_PATH);
       && hnCommentsOut.data.comments[0].indent === 1
       && hnCommentsOut.data.comments[0].by === 'bob',
       'hackernews.get_story_comments parses comment rows, total count, and indent');
+
+    // Trimmed from https://news.ycombinator.com/item?id=8863 (fetched 2026-12-01). The
+    // markup and nesting are the page's own: the story row sits inside an outer layout
+    // row, each comment row wraps a nested table, and the author links carry no hnuser
+    // class. Only the comment text is shortened and the comments after the first three
+    // are removed; the subtext still says 71 comments.
+    const HN_ITEM_8863_HTML = [
+    '<html lang="en" op="item"><head><meta name="referrer" content="origin"><meta name="viewport" content="width=device-width, initial-scale=1.0">',
+    '<link rel="icon" href="y18.svg"><link rel="stylesheet" type="text/css" href="news.css?QYdOM7bV8T2xE2v2qj9a"><link rel="canonical" href="https://news.ycombinator.com/item?id=8863">',
+    '<title>My YC app: Dropbox - Throw away your USB drive | Hacker News</title></head><body><center><table id="hnmain" border="0" cellpadding="0" cellspacing="0" width="85%" bgcolor="#f6f6ef">',
+    '<tr><td bgcolor="#ff6600"><table border="0" cellpadding="0" cellspacing="0" width="100%" style="padding:2px">',
+    '<tr><td style="width:18px;padding-right:4px"><a href="https://news.ycombinator.com"><img src="y18.svg" width="18" height="18" style="border:1px white solid; display:block">',
+    '</a></td><td style="line-height:12pt; height:10px;"><span class="pagetop"><b class="hnname"><a href="news">Hacker News</a>',
+    '</b><a href="newest">new</a> | <a href="front">past</a> | <a href="newcomments">comments</a> | <a href="ask">ask</a> | <a href="show">show</a> | <a href="jobs">',
+    'jobs</a> | <a href="submit" rel="nofollow">submit</a></span></td><td style="text-align:right;padding-right:4px;">',
+    '<span class="pagetop"><a href="login?goto=item%3Fid%3D8863">login</a></span></td></tr></table></td></tr>',
+    '<tr style=\'height:10px\'/>',
+    '<tr id="bigbox"><td><table class="fatitem" border="0">',
+    '<tr class="athing submission" id="8863"><td align="right" valign="top" class="title"><span class="rank"></span>',
+    '</td><td valign="top" class="votelinks"><center><a id=\'up_8863\' href=\'vote?id=8863&amp;how=up&amp;goto=item%3Fid%3D8863\'>',
+    '<div class=\'votearrow\' title=\'upvote\'></div></a></center></td><td class="title"><span class="titleline"><a href="http://www.getdropbox.com/u/2/screencast.html">',
+    'My YC app: Dropbox - Throw away your USB drive</a><span class="sitebit comhead"> (<a href="from?site=getdropbox.com">',
+    '<span class="sitestr">getdropbox.com</span></a>)</span></span></td></tr>',
+    '<tr><td colspan="2"></td><td class="subtext"><span class="subline"><span class="score" id="score_8863">104 points</span> by <a href="user?id=dhouston">',
+    'dhouston</a> <span class="age" title="2007-04-04T19:16:40"><a href="item?id=8863">on April 4, 2007</a></span> <span id="unv_8863">',
+    '</span> | <a href="https://hn.algolia.com/?query=My%20YC%20app%3A%20Dropbox%20-%20Throw%20away%20your%20USB%20drive&type=story&dateRange=all&sort=byDate&storyText=false&prefix&page=0" class="hnpast">',
+    'past</a> | <a href="fave?id=8863">favorite</a> | <a href="item?id=8863">71&nbsp;comments</a></span></td></tr>',
+    '<tr><td colspan="2"></td><td><div class="toptext"></div></td></tr></table><br>\n',
+    '<table border="0" class="comment-tree">',
+    '<tr class="athing comtr" id="9224"><td><table border="0">',
+    '<tr><td class="ind" indent="0"><img src="s.gif" height="1" width="0"></td><td valign="top" class="votelinks"><center>',
+    '<a id=\'up_9224\' href=\'vote?id=9224&amp;how=up&amp;goto=item%3Fid%3D8863#9224\'><div class=\'votearrow\' title=\'upvote\'>',
+    '</div></a></center></td><td class="default"><div style="margin-top:2px; margin-bottom:-10px;"><span class="comhead">',
+    '<a href="user?id=BrandonM">BrandonM</a> <span class="age" title="2007-04-05T15:16:54"><a href="item?id=9224">on April 5, 2007</a>',
+    '</span> <span id="unv_9224"></span><span class="navs"> | <a href="#8917" class="clicky" aria-hidden="true">next</a> <a class="togg clicky" id="9224" n="3" href="javascript:void(0)">[\u2013]</a>',
+    '<span class="onstory"></span></span></span></div><br>\n',
+    '<div class="comment"><div class="commtext c00">I have a few qualms with this app:<p>1. For a Linux user, you can already build such a system yourself quite trivially by getting an FTP account, mounting it locally with curlftpfs, and then using SVN or CVS on the mounted filesystem.</div>',
+    '<div class="reply"><p><font size="1"></font></div></div></td></tr></table></td></tr>',
+    '<tr class="athing comtr" id="9272"><td><table border="0">',
+    '<tr><td class="ind" indent="1"><img src="s.gif" height="1" width="40"></td><td valign="top" class="votelinks"><center>',
+    '<a id=\'up_9272\' href=\'vote?id=9272&amp;how=up&amp;goto=item%3Fid%3D8863#9272\'><div class=\'votearrow\' title=\'upvote\'>',
+    '</div></a></center></td><td class="default"><div style="margin-top:2px; margin-bottom:-10px;"><span class="comhead">',
+    '<a href="user?id=dhouston">dhouston</a> <span class="age" title="2007-04-05T16:47:01"><a href="item?id=9272">on April 5, 2007</a>',
+    '</span> <span id="unv_9272"></span><span class="navs"> | <a href="#9224" class="clicky" aria-hidden="true">parent</a> | <a href="#8917" class="clicky" aria-hidden="true">',
+    'next</a> <a class="togg clicky" id="9272" n="2" href="javascript:void(0)">[\u2013]</a><span class="onstory"></span></span></span></div><br>\n',
+    '<div class="comment"><div class="commtext c00">1. re: the first part, many people want something plug and play.<p>3. there are some unannounced viral parts i didn\'t get to show in there :) it\'ll be a freemium model. up to x gb free, tiered plans above that.</div>',
+    '<div class="reply"><p><font size="1"></font></div></div></td></tr></table></td></tr>',
+    '<tr class="athing comtr" id="9479"><td><table border="0">',
+    '<tr><td class="ind" indent="2"><img src="s.gif" height="1" width="80"></td><td valign="top" class="votelinks"><center>',
+    '<a id=\'up_9479\' href=\'vote?id=9479&amp;how=up&amp;goto=item%3Fid%3D8863#9479\'><div class=\'votearrow\' title=\'upvote\'>',
+    '</div></a></center></td><td class="default"><div style="margin-top:2px; margin-bottom:-10px;"><span class="comhead">',
+    '<a href="user?id=BrandonM">BrandonM</a> <span class="age" title="2007-04-06T01:39:04"><a href="item?id=9479">on April 6, 2007</a>',
+    '</span> <span id="unv_9479"></span><span class="navs"> | <a href="#9224" class="clicky" aria-hidden="true">root</a> | <a href="#9272" class="clicky" aria-hidden="true">',
+    'parent</a> | <a href="#8917" class="clicky" aria-hidden="true">next</a> <a class="togg clicky" id="9479" n="1" href="javascript:void(0)">[\u2013]</a>',
+    '<span class="onstory"></span></span></span></div><br>\n',
+    '<div class="comment"><div class="commtext c00">You are correct that this presents a very good, easy-to-install piece of functionality for Windows users.</div>',
+    '<div class="reply"><p><font size="1"></font></div></div></td></tr></table></td></tr></table><br><br>\n',
+    '</td></tr>',
+    '<tr><td><img src="s.gif" height="10" width="0"><table width="100%" cellspacing="0" cellpadding="1">',
+    '<tr><td bgcolor="#ff6600"></td></tr></table><br>\n',
+    '<center><span class="yclinks"><a href="newsguidelines.html">Guidelines</a> | <a href="newsfaq.html">FAQ</a> | <a href="lists">Lists</a> | <a href="https://github.com/HackerNews/API">',
+    'API</a> | <a href="security.html">Security</a> | <a href="https://www.ycombinator.com/legal/">Legal</a> | <a href="https://www.ycombinator.com/apply/">',
+    'Apply to YC</a> | <a href="mailto:hn@ycombinator.com">Contact</a></span><br><br>\n',
+    '<form method="get" action="//hn.algolia.com/">Search: <input type="text" name="q" size="17" autocorrect="off" spellcheck="false" autocapitalize="off" autocomplete="off">',
+    '</form></center></td></tr></table></center></body><script type="text/javascript" src="hn.js?QYdOM7bV8T2xE2v2qj9a"></script></html>'
+    ].join('');
+    const hnNested = makeCtx('https://news.ycombinator.com', 106, { hackernewsText: HN_ITEM_8863_HTML });
+    const hnNestedOut = await hn['hackernews.get_story_comments'].handle({ story_id: 8863 }, hnNested.ctx);
+    const hnNestedComments = hnNestedOut && hnNestedOut.data && hnNestedOut.data.comments;
+    check(hnNested.calls.length === 1
+      && hnNested.calls[0].spec.url === 'https://news.ycombinator.com/item?id=8863'
+      && hnNestedOut && hnNestedOut.success === true
+      && hnNestedOut.data.total === 71
+      && hnNestedOut.data.has_more === false
+      && Array.isArray(hnNestedComments) && hnNestedComments.length === 3,
+      'hackernews.get_story_comments parses a real item page whose story row is nested in an outer layout row');
+    check(Array.isArray(hnNestedComments)
+      && JSON.stringify(hnNestedComments.map(function(c) { return c.id; })) === JSON.stringify([9224, 9272, 9479])
+      && JSON.stringify(hnNestedComments.map(function(c) { return c.by; })) === JSON.stringify(['BrandonM', 'dhouston', 'BrandonM'])
+      && JSON.stringify(hnNestedComments.map(function(c) { return c.indent; })) === JSON.stringify([0, 1, 2])
+      && hnNestedComments[0].time === '2007-04-05T15:16:54'
+      && hnNestedComments[0].text.indexOf('I have a few qualms with this app:<p>') === 0
+      && hnNestedComments[2].text === 'You are correct that this presents a very good, easy-to-install piece of functionality for Windows users.',
+      'hackernews.get_story_comments reads ids, header-link authors, times, text and indents from nested comment rows');
+    const hnTitled = makeCtx('https://news.ycombinator.com', 107, {
+      hackernewsText: hackernewsStoryPageHtml().replace('Example &amp; Story', '10 comments on comment threads')
+    });
+    const hnTitledOut = await hn['hackernews.get_story_comments'].handle({ story_id: 123 }, hnTitled.ctx);
+    check(hnTitledOut && hnTitledOut.success === true && hnTitledOut.data.total === 7,
+      'hackernews.get_story_comments takes the total from the subtext, not a story title that mentions comments');
 
     const hnUser = makeCtx('https://news.ycombinator.com', 104);
     const hnUserOut = await hn['hackernews.get_user'].handle({ username: 'pg' }, hnUser.ctx);
@@ -6944,6 +7276,9 @@ const Schema = require(SCHEMA_PATH);
       && soQuestion.calls[0].spec.origin === 'https://stackoverflow.com'
       && soQuestion.calls[0].spec.headers.Accept === 'text/html',
       'stackoverflow.get_question pins the spec to stackoverflow.com public HTML');
+    check(soQuestion.calls.length === 1
+      && !Object.prototype.hasOwnProperty.call(soQuestion.calls[0].spec, 'followRedirects'),
+      'stackoverflow.get_question keeps the default manual redirect mode (no followRedirects on its spec)');
     check(soQuestionOut && soQuestionOut.success === true
       && soQuestionOut.data.question.question_id === 11227809
       && soQuestionOut.data.question.title === 'Why is branch prediction faster?'
@@ -6966,6 +7301,8 @@ const Schema = require(SCHEMA_PATH);
     const soAnswerOut = await so['stackoverflow.get_answer'].handle({ answer_id: 11227902 }, soAnswer.ctx);
     check(soAnswer.calls.length === 1 && soAnswer.calls[0].spec.url === 'https://stackoverflow.com/a/11227902',
       'stackoverflow.get_answer targets /a/{answer_id}');
+    check(soAnswer.calls.length === 1 && soAnswer.calls[0].spec.followRedirects === true,
+      'stackoverflow.get_answer opts in to following the same-origin /a/{answer_id} share-link redirect');
     check(soAnswerOut && soAnswerOut.success === true
       && soAnswerOut.data.answer.answer_id === 11227902
       && soAnswerOut.data.answer.body.indexOf('Accepted answer body') !== -1,
@@ -10628,7 +10965,8 @@ const Schema = require(SCHEMA_PATH);
     const icOrderVars = icOrder.calls.length ? instacartVariables(icOrder.calls[0].spec.url) : {};
     check(icOrder.calls.length === 1
       && icOrder.calls[0].spec.url.indexOf('operationName=OrderDelivery') !== -1
-      && icOrderVars.id === 'order-test',
+      && icOrderVars.order_delivery_id === 'order-test'
+      && !Object.prototype.hasOwnProperty.call(icOrderVars, 'id'),
       'instacart.get_order targets OrderDelivery with the requested order ID');
     check(icOrderOut && icOrderOut.success === true
       && icOrderOut.data.order.total === '$42.17'
@@ -14318,6 +14656,41 @@ const Schema = require(SCHEMA_PATH);
           if (pathAndSearch.indexOf('/api/0/organizations/acme/replays/') === 0) {
             return { success: true, status: 200, data: { data: [{ id: 'replay-1', title: 'Checkout replay', duration: 12 }] } };
           }
+          if (pathAndSearch.indexOf('/api/0/organizations/acme/workflows/') === 0) {
+            return { success: true, status: 200, headers: pageHeaders, data: [{
+              id: '123',
+              name: 'Send a notification for high priority issues',
+              type: 'alert',
+              organizationId: '1',
+              createdBy: null,
+              dateCreated: '2025-03-18T20:48:55.495059Z',
+              dateUpdated: '2025-03-18T20:48:55.579094Z',
+              triggers: { id: '12345', organizationId: '1', logicType: 'any-short', conditions: [], actions: [] },
+              actionFilters: [],
+              environment: 'production',
+              config: { frequency: 30 },
+              detectorIds: ['901', '902'],
+              enabled: true,
+              lastTriggered: '2026-11-30T12:00:00Z',
+              owner: 'user:123456'
+            }, {
+              id: '456',
+              name: 'Notify team #example-team',
+              type: 'alert',
+              organizationId: '1',
+              createdBy: '34567',
+              dateCreated: '2026-01-15T23:46:39.594915Z',
+              dateUpdated: '2026-01-15T23:46:39.594903Z',
+              triggers: { id: '12346', organizationId: '1', logicType: 'any-short', conditions: [], actions: [] },
+              actionFilters: [],
+              environment: null,
+              config: { frequency: 1440 },
+              detectorIds: null,
+              enabled: false,
+              lastTriggered: null,
+              owner: 'team:456789'
+            }] };
+          }
           return { success: true, status: 404, data: { detail: 'not found' } };
         }
       };
@@ -14367,6 +14740,44 @@ const Schema = require(SCHEMA_PATH);
       && sentryMissingOrg.reason === 'sentry-org-slug-unavailable'
       && sentryMissingOrgCtx.calls.length === 0,
       'sentry.get_organization fails closed before execution when no org slug is available');
+
+    const sentryAlertsCtx = makeSentryCtx({ tabId: 277 });
+    const sentryAlerts = await sentry['sentry.list_alerts'].handle({ cursor: 'c1' }, sentryAlertsCtx);
+    const sentryAlertRows = sentryAlerts && sentryAlerts.data && sentryAlerts.data.alerts;
+    const sentryAlertOn = sentryAlertRows && sentryAlertRows[0];
+    const sentryAlertOff = sentryAlertRows && sentryAlertRows[1];
+    check(sentryAlerts && sentryAlerts.success === true
+      && sentryAlertsCtx.calls.length === 1
+      && sentryAlertsCtx.calls[0].tabId === 277
+      && sentryAlertsCtx.calls[0].spec.url === 'https://sentry.io/api/0/organizations/acme/workflows/?cursor=c1'
+      && sentryAlertsCtx.calls[0].spec.method === 'GET'
+      && sentryAlertsCtx.calls[0].spec.authStrategy === 'same-origin-cookie'
+      && sentryAlerts.data.cursor === 'next-cursor'
+      && sentryAlertRows.length === 2,
+      'sentry.list_alerts reads /organizations/{org}/workflows/ with the cursor and keeps Link-header paging');
+    check(sentryAlertOn
+      && sentryAlertOn.id === '123'
+      && sentryAlertOn.name === 'Send a notification for high priority issues'
+      && sentryAlertOn.type === 'alert'
+      && sentryAlertOn.enabled === true
+      && sentryAlertOn.status === 'active'
+      && sentryAlertOn.environment === 'production'
+      && JSON.stringify(sentryAlertOn.detector_ids) === JSON.stringify(['901', '902'])
+      && sentryAlertOn.date_created === '2025-03-18T20:48:55.495059Z'
+      && sentryAlertOn.date_updated === '2025-03-18T20:48:55.579094Z'
+      && sentryAlertOn.last_triggered === '2026-11-30T12:00:00Z'
+      && !Object.prototype.hasOwnProperty.call(sentryAlertOn, 'project_slug')
+      && !Object.prototype.hasOwnProperty.call(sentryAlertOn, 'owner'),
+      'sentry.list_alerts maps documented workflow fields onto alerts[] and drops project_slug');
+    check(sentryAlertOff
+      && sentryAlertOff.enabled === false
+      && sentryAlertOff.status === 'disabled'
+      && sentryAlertOff.environment === null
+      && Array.isArray(sentryAlertOff.detector_ids) && sentryAlertOff.detector_ids.length === 0
+      && sentryAlertOff.last_triggered === null,
+      'sentry.list_alerts derives disabled status and keeps null environment/last_triggered for a disabled workflow');
+    check(sentrySrc.indexOf('combined-rules') === -1,
+      'sentry.js no longer calls the retired combined-rules route');
 
     const sentryGuardCalls = [];
     const sentryCommentGuard = await sentry['sentry.create_comment'].handle({ issue_id: 'issue-1', text: 'hi' }, {
@@ -16241,6 +16652,78 @@ const Schema = require(SCHEMA_PATH);
     check(ddTrace.calls.length === 1
       && ddTrace.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/trace/15',
       'datadog.get_trace converts hex trace IDs to decimal path IDs');
+
+    const ddSlos = makeDatadogCtx({ data: { data: [] } });
+    await datadog['datadog.list_slos'].handle({ tags: 'env:prod', limit: 10, offset: 5 }, ddSlos.ctx);
+    check(ddSlos.calls.length === 1
+      && ddSlos.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/slo?limit=10&offset=5&tags_query=env%3Aprod'
+      && ddSlos.calls[0].spec.url.indexOf('tags_filter') === -1,
+      'datadog.list_slos sends tags as tags_query');
+
+    const ddMonitors = makeDatadogCtx({ data: [] });
+    await datadog['datadog.list_monitors'].handle({ tags: 'env:prod', page: 2, per_page: 10 }, ddMonitors.ctx);
+    check(ddMonitors.calls.length === 1
+      && ddMonitors.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/monitor?page=2&page_size=10&tags=env%3Aprod'
+      && ddMonitors.calls[0].spec.url.indexOf('per_page') === -1,
+      'datadog.list_monitors sends per_page as page_size with page');
+    const ddMonitorsDefault = makeDatadogCtx({ data: [] });
+    await datadog['datadog.list_monitors'].handle({}, ddMonitorsDefault.ctx);
+    check(ddMonitorsDefault.calls.length === 1
+      && ddMonitorsDefault.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/monitor?page=0&page_size=50',
+      'datadog.list_monitors defaults to page 0 with page_size 50');
+
+    const ddMetricList = makeDatadogCtx({ data: { from: '1700000000', metrics: ['system.cpu.user', 'aws.ec2.cpu', 'system.mem.free'] } });
+    const ddMetricListOut = await datadog['datadog.list_metrics'].handle({ query: 'system.cpu', from: 1700000000 }, ddMetricList.ctx);
+    check(ddMetricList.calls.length === 1
+      && ddMetricList.calls[0].spec.url === 'https://app.datadoghq.com/api/v1/metrics?from=1700000000'
+      && ddMetricList.calls[0].spec.url.indexOf('q=') === -1,
+      'datadog.list_metrics sends only from to /api/v1/metrics');
+    check(ddMetricListOut && ddMetricListOut.success === true
+      && JSON.stringify(ddMetricListOut.data.metrics) === JSON.stringify(['system.cpu.user'])
+      && ddMetricListOut.data.from === '1700000000',
+      'datadog.list_metrics keeps only metric names starting with the query prefix');
+    const ddMetricPrefixStar = makeDatadogCtx({ data: { metrics: ['system.cpu.user', 'aws.ec2.cpu'] } });
+    const ddMetricPrefixStarOut = await datadog['datadog.list_metrics'].handle({ query: 'aws.*' }, ddMetricPrefixStar.ctx);
+    check(ddMetricPrefixStarOut && ddMetricPrefixStarOut.success === true
+      && JSON.stringify(ddMetricPrefixStarOut.data.metrics) === JSON.stringify(['aws.ec2.cpu'])
+      && /^https:\/\/app\.datadoghq\.com\/api\/v1\/metrics\?from=\d+$/.test(ddMetricPrefixStar.calls[0].spec.url),
+      'datadog.list_metrics ignores a trailing * and defaults from');
+    const ddMetricAll = makeDatadogCtx({ data: { metrics: ['system.cpu.user', 'aws.ec2.cpu'] } });
+    const ddMetricAllOut = await datadog['datadog.list_metrics'].handle({ query: '*' }, ddMetricAll.ctx);
+    check(ddMetricAllOut && ddMetricAllOut.success === true
+      && JSON.stringify(ddMetricAllOut.data.metrics) === JSON.stringify(['system.cpu.user', 'aws.ec2.cpu']),
+      'datadog.list_metrics returns every metric name for query "*"');
+
+    const ddServiceDefs = [
+      { id: 's1', type: 'service-definition', attributes: { schema: { 'schema-version': 'v2.2', 'dd-service': 'web-store' } } },
+      { id: 's2', type: 'service-definition', attributes: { schema: { 'schema-version': 'v2.1', 'dd-service': 'billing' } } },
+      { id: 's3', type: 'service-definition', attributes: { schema: { 'schema-version': 'v2', 'dd-service': 'Payments-WEB' } } },
+      { id: 's4', type: 'service-definition', attributes: { schema: { 'schema-version': 'v1', info: { 'dd-service': 'legacy-webhooks' } } } },
+      { id: 's5', type: 'service-definition', attributes: { schema: { 'schema-version': 'v2.2' } } },
+      { id: 's6', type: 'service-definition', attributes: { schema: { 'schema-version': 'v2.2', 'dd-service': 'webapp' } } }
+    ];
+    const ddServices = makeDatadogCtx({ data: { data: ddServiceDefs } });
+    const ddServicesOut = await datadog['datadog.search_services'].handle({ query: 'Web' }, ddServices.ctx);
+    check(ddServices.calls.length === 1
+      && ddServices.calls[0].spec.url === 'https://app.datadoghq.com/api/v2/services/definitions?page%5Bsize%5D=100'
+      && ddServices.calls[0].spec.url.indexOf('filter') === -1,
+      'datadog.search_services requests one 100-entry page and sends no filter param');
+    check(ddServicesOut && ddServicesOut.success === true
+      && JSON.stringify(ddServicesOut.data.data.map(function(entry) { return entry.id; })) === JSON.stringify(['s1', 's3', 's4', 's6']),
+      'datadog.search_services keeps services whose dd-service contains the query, case-insensitively');
+    const ddServicesPaged = makeDatadogCtx({ data: { data: ddServiceDefs } });
+    const ddServicesPagedOut = await datadog['datadog.search_services'].handle({ query: 'web', page_size: 2 }, ddServicesPaged.ctx);
+    check(ddServicesPagedOut && ddServicesPagedOut.success === true
+      && JSON.stringify(ddServicesPagedOut.data.data.map(function(entry) { return entry.id; })) === JSON.stringify(['s1', 's3'])
+      && ddServicesPaged.calls[0].spec.url.indexOf('page%5Bsize%5D=100') !== -1,
+      'datadog.search_services caps filtered matches at page_size');
+    const ddServicesError = makeDatadogCtx({ result: { success: true, status: 200, data: { errors: ['Forbidden'] } } });
+    const ddServicesErrorOut = await datadog['datadog.search_services'].handle({ query: 'web' }, ddServicesError.ctx);
+    check(ddServicesErrorOut && ddServicesErrorOut.success === false
+      && ddServicesErrorOut.reason === 'datadog-api-error-envelope',
+      'datadog.search_services leaves error fallbacks untouched by the name filter');
+    check(datadogSrc.indexOf("'filter[query]'") === -1 && datadogSrc.indexOf('q: a.query') === -1,
+      'datadog.js no longer sends the ignored metric and service filters');
 
     const ddNoPrimitive = await datadog['datadog.list_dashboards'].handle({}, { tabId: 303 });
     check(ddNoPrimitive && ddNoPrimitive.success === false

@@ -356,7 +356,7 @@
       'instacart.get_order',
       ORDER_ID_PARAMS,
       'OrderDelivery',
-      function (args) { return { id: str(args.order_id) }; },
+      function (args) { return { order_delivery_id: str(args.order_id) }; },
       function (data) {
         if (!isObject(data.orderDelivery)) { return null; }
         return { order: mapOrder(data.orderDelivery) };
