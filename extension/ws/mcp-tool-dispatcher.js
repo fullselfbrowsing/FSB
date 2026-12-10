@@ -1601,6 +1601,80 @@ async function handleNavigateRoute({ params, client, tab }) {
   }
 }
 
+// go_back and go_forward wait this long for the tab to report the step;
+// refresh waits for the reloaded document as long as navigate waits for its
+// destination.
+const HISTORY_STEP_WAIT_MS = 2000;
+const RELOAD_COMMIT_WAIT_MS = 10000;
+
+function _stampAgentNavigation(tabId) {
+  try {
+    if (typeof globalThis !== 'undefined'
+        && globalThis.fsbAgentRegistryInstance
+        && typeof globalThis.fsbAgentRegistryInstance.stampAgentNavigation === 'function') {
+      globalThis.fsbAgentRegistryInstance.stampAgentNavigation(tabId);
+    }
+  } catch (_e) { /* best-effort */ }
+}
+
+// Runs in the page: one step through the tab's own history. Returns
+// history.length, so the caller can tell a tab that has a single entry.
+function _fsbHistoryStepInPage(step) {
+  const length = window.history.length;
+  if (length > 1) {
+    if (step < 0) window.history.back();
+    else window.history.forward();
+  }
+  return length;
+}
+
+function _fsbPageAnswersInPage() {
+  return true;
+}
+
+// One step back or forward through a tab's history. Chrome's own Back and
+// Forward (tabs.goBack / goForward) pass over entries that were added without
+// a user gesture, which is how FSB's navigate and click add them: they refuse
+// when every entry on that side is such an entry, and otherwise jump past
+// them, so go_forward from a tab's first entry can land on its last page.
+// The step therefore goes through the debugger's list of the tab's entries
+// when FSB holds a session on the tab: exactly one entry, and the list says
+// exactly when there is none on that side. Without a session Chrome's own
+// Back or Forward runs, and where it refuses, history.back() or
+// history.forward() in the page takes the step.
+// Resolves to { moved: true } or { noEntry: true }.
+async function _stepThroughHistory(tool, tabId) {
+  const back = tool === 'go_back';
+  const sessions = globalThis.FsbDebuggerSessions;
+  if (sessions && typeof sessions.isReady === 'function' && sessions.isReady(tabId)
+      && chrome.debugger && typeof chrome.debugger.sendCommand === 'function') {
+    try {
+      const history = await chrome.debugger.sendCommand({ tabId }, 'Page.getNavigationHistory');
+      const entries = history && Array.isArray(history.entries) ? history.entries : null;
+      if (entries && Number.isInteger(history.currentIndex)) {
+        const target = entries[history.currentIndex + (back ? -1 : 1)];
+        if (!target) return { noEntry: true };
+        await chrome.debugger.sendCommand({ tabId }, 'Page.navigateToHistoryEntry', { entryId: target.id });
+        return { moved: true };
+      }
+    } catch (_) { /* Chrome's own Back and Forward below */ }
+  }
+  let refusal;
+  try {
+    await (back ? chrome.tabs.goBack(tabId) : chrome.tabs.goForward(tabId));
+    return { moved: true };
+  } catch (error) {
+    refusal = error;
+  }
+  _stampAgentNavigation(tabId);
+  const length = await _injectFn(tabId, _fsbHistoryStepInPage, [back ? -1 : 1]);
+  if (!Number.isFinite(length)) {
+    const reason = refusal && refusal.message ? refusal.message : String(refusal);
+    throw new Error(`Chrome could not go ${back ? 'back' : 'forward'} in this tab (${reason}), and the page's own history could not be reached.`);
+  }
+  return length <= 1 ? { noEntry: true } : { moved: true };
+}
+
 async function handleNavigationHistoryRoute({ tool, params, client }) {
   const { agentId } = params || {};
   // Phase 240: agentId now load-bearing for the bindTab D-08 site below.
@@ -1621,19 +1695,49 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
     // agent-tab-user-navigation emission within the 500ms window. The
     // auto_bookmark / reload transitionTypes both fall in
     // USER_INITIATED_TRANSITIONS and would otherwise trip a false positive.
+    _stampAgentNavigation(targetTabId);
+    // Watch from before the call: a step can commit before the call returns.
+    const watcher = watchTabCommits(targetTabId);
+    let note = null;
     try {
-      if (typeof globalThis !== 'undefined'
-          && globalThis.fsbAgentRegistryInstance
-          && typeof globalThis.fsbAgentRegistryInstance.stampAgentNavigation === 'function') {
-        globalThis.fsbAgentRegistryInstance.stampAgentNavigation(targetTabId);
+      if (tool === 'refresh') {
+        await chrome.tabs.reload(targetTabId);
+        // tabs.reload resolves once the reload is requested, before the page
+        // reloads, so the result waits for the new document.
+        if (watcher && !(await watcher.waitFor((commit) => commit.newDocument, Date.now() + RELOAD_COMMIT_WAIT_MS, 0))) {
+          return {
+            success: false, errorCode: 'PAGE_UNRESPONSIVE', tool, tabId: targetTabId,
+            outcome: 'unknown', mayHaveExecuted: true, retryable: false,
+            error: 'The reload did not commit before its deadline. Use navigate or close_tab to recover the tab.'
+          };
+        }
+      } else {
+        const step = await _stepThroughHistory(tool, targetTabId);
+        if (step.noEntry) {
+          return {
+            success: false, errorCode: 'navigation_unavailable', tool, tabId: targetTabId,
+            error: tool === 'go_back'
+              ? "There is no earlier page in this tab's history."
+              : "There is no later page in this tab's history.",
+            recoveryHint: 'Use navigate with the URL of the page you want.'
+          };
+        }
+        if (watcher && !(await watcher.waitFor(() => true, Date.now() + HISTORY_STEP_WAIT_MS, 0))) {
+          // No new document, fragment or history-state change. A page that
+          // still answers may have handled the step itself; one that does not
+          // answer is stuck.
+          if (await _injectFn(targetTabId, _fsbPageAnswersInPage, []) !== true) {
+            return {
+              success: false, errorCode: 'PAGE_UNRESPONSIVE', tool, tabId: targetTabId,
+              outcome: 'unknown', mayHaveExecuted: true, retryable: false,
+              error: 'The tab did not report the history step, and its page does not answer. Use navigate or close_tab to recover the tab.'
+            };
+          }
+          note = 'The tab did not report a history change within 2 seconds, though its page answers. Read the page to see where it is before acting on it.';
+        }
       }
-    } catch (_e) { /* best-effort */ }
-    if (tool === 'go_back') {
-      await chrome.tabs.goBack(targetTabId);
-    } else if (tool === 'go_forward') {
-      await chrome.tabs.goForward(targetTabId);
-    } else {
-      await chrome.tabs.reload(targetTabId);
+    } finally {
+      if (watcher) watcher.dispose();
     }
 
     // Phase 240 D-08: bindTab on the navigated tab BEFORE returning success.
@@ -1649,11 +1753,12 @@ async function handleNavigationHistoryRoute({ tool, params, client }) {
         bindResult = null;
       }
     }
-    const response = { success: true, tool, tabId: targetTabId };
-    if (bindResult && bindResult.ownershipToken) {
-      response.ownershipToken = bindResult.ownershipToken;
-    }
-    return response;
+    // The page the tab shows now, as navigate reports it.
+    const tab = await _safeGetTab(targetTabId);
+    return sanitizeSingleTab(tool, tab || { id: targetTabId }, {
+      ...(bindResult && bindResult.ownershipToken ? { ownershipToken: bindResult.ownershipToken } : {}),
+      ...(note ? { note } : {})
+    });
   } catch (error) {
     return {
       success: false,
@@ -4626,6 +4731,201 @@ async function wrapWithChangeReport(ctx) {
   return response;
 }
 
+// =============================================================================
+// Actions answered by the navigation they start
+// =============================================================================
+//
+// An action that navigates the tab (a click on a link, Enter in a search box)
+// unloads the page before its content script can answer, and the message
+// connection closes. On its own a closed connection is an unknown outcome.
+// When the tab also navigated after the action was sent (its URL changed, or
+// its main frame committed a new document), the action is reported as a
+// success that navigated, with the tab's new URL and title.
+//
+// Nothing waits unless the connection closed, and then only while a commit is
+// due: a navigation is pending, or the main frame already holds a new document
+// whose commit has not been reported yet. That wait ends with the commit or
+// after ACTION_NAVIGATION_WAIT_MS. The unknown outcome is returned unchanged
+// when the tab shows no navigation, when none commits in that time, and when
+// the tab was already navigating as the action was sent, since that navigation
+// is not the action's. Reads and sheet fills are never rewritten: their answer
+// is their product, which a navigation cannot stand in for.
+
+const ACTION_NAVIGATION_WAIT_MS = 1000;
+
+// Records the main-frame navigations of one tab from the moment it is called,
+// so one that lands before the caller looks is not missed. New documents,
+// fragment changes and history-state changes all count; with
+// newDocumentsOnly, only new documents do. Null where the browser offers no
+// navigation events.
+function watchTabCommits(tabId, options) {
+  const events = (typeof chrome !== 'undefined' && chrome.webNavigation) ? chrome.webNavigation : null;
+  if (!Number.isFinite(tabId) || !events || !events.onCommitted
+      || typeof events.onCommitted.addListener !== 'function') return null;
+  const newDocumentsOnly = !!(options && options.newDocumentsOnly === true);
+  const commits = [];
+  const listeners = [];
+  let seq = 0;
+  let wake = null;
+  let disposed = false;
+  const record = (details, newDocument) => {
+    if (!details || details.tabId !== tabId || details.frameId !== 0) return;
+    commits.push({ seq: ++seq, url: typeof details.url === 'string' ? details.url : '', newDocument });
+    if (commits.length > 8) commits.shift();
+    if (wake) wake();
+  };
+  const listen = (event, listener) => {
+    if (!event || typeof event.addListener !== 'function') return;
+    try { event.addListener(listener); listeners.push([event, listener]); } catch (_) { /* best-effort */ }
+  };
+  listen(events.onCommitted, (details) => record(details, true));
+  if (!newDocumentsOnly) {
+    listen(events.onReferenceFragmentUpdated, (details) => record(details, false));
+    listen(events.onHistoryStateUpdated, (details) => record(details, false));
+  }
+  const find = (accept, afterSeq) => {
+    for (const commit of commits) {
+      if (commit.seq > afterSeq && accept(commit)) return commit;
+    }
+    return null;
+  };
+  return {
+    lastSeq() {
+      return commits.length > 0 ? commits[commits.length - 1].seq : 0;
+    },
+    // The first navigation after afterSeq that accept() takes, or null at the
+    // deadline or once the watcher is disposed.
+    async waitFor(accept, deadline, afterSeq) {
+      const take = typeof accept === 'function' ? accept : () => true;
+      for (;;) {
+        const hit = find(take, afterSeq || 0);
+        if (hit) return hit;
+        const remaining = deadline - Date.now();
+        if (disposed || remaining <= 0) return null;
+        await new Promise((resolve) => {
+          const timer = setTimeout(done, remaining);
+          function done() { clearTimeout(timer); if (wake === done) wake = null; resolve(); }
+          wake = done;
+        });
+      }
+    },
+    dispose() {
+      disposed = true;
+      while (listeners.length > 0) {
+        const [event, listener] = listeners.pop();
+        try { event.removeListener(listener); } catch (_) { /* best-effort */ }
+      }
+      if (wake) wake();
+    }
+  };
+}
+
+async function _safeGetTab(tabId) {
+  try {
+    if (typeof chrome === 'undefined' || !chrome.tabs || typeof chrome.tabs.get !== 'function') return null;
+    return (await chrome.tabs.get(tabId)) || null;
+  } catch (_) { return null; }
+}
+
+// The tab with the id of the document in its main frame, or null when the
+// tab is gone. documentId is null where the browser does not report one.
+async function _readTabDocument(tabId) {
+  const events = (typeof chrome !== 'undefined' && chrome.webNavigation) ? chrome.webNavigation : null;
+  let frameRead = null;
+  if (events && typeof events.getFrame === 'function') {
+    try { frameRead = Promise.resolve(events.getFrame({ tabId, frameId: 0 })).then((frame) => frame, () => null); }
+    catch (_) { frameRead = null; }
+  }
+  const [tab, frame] = await Promise.all([_safeGetTab(tabId), frameRead]);
+  if (!tab) return null;
+  return {
+    tab,
+    url: typeof tab.url === 'string' ? tab.url : '',
+    pending: typeof tab.pendingUrl === 'string' && tab.pendingUrl.length > 0,
+    documentId: (frame && typeof frame.documentId === 'string' && frame.documentId) ? frame.documentId : null
+  };
+}
+
+// The tab once the navigation that followed an action has committed, or null
+// when it shows none by the deadline. `before` is the tab as it was when the
+// action was sent, with the number of new documents `watcher` had recorded in
+// its main frame by then.
+async function _awaitActionNavigation(tabId, before, watcher, deadline) {
+  if (!before || before.pending) return null;
+  for (;;) {
+    const seen = watcher ? watcher.lastSeq() : 0;
+    const now = await _readTabDocument(tabId);
+    if (!now) return null;
+    const navigated = seen > before.commits || (before.url !== '' && now.url !== '' && now.url !== before.url);
+    if (navigated && !now.pending) return now.tab;
+    // A changed document id alone is not taken as a navigation: it only says
+    // that a commit is about to be reported.
+    const commitDue = now.pending
+      || (before.documentId !== null && now.documentId !== null && now.documentId !== before.documentId);
+    if (!commitDue || !watcher || Date.now() >= deadline) return navigated ? now.tab : null;
+    const commit = await watcher.waitFor(() => true, deadline, seen);
+    if (!commit) return navigated ? now.tab : null;
+  }
+}
+
+function _actionAnsweredByNavigation(toolNameOrVerb) {
+  let def = null;
+  try {
+    def = (typeof _mcp_getToolByNameOrVerb === 'function') ? _mcp_getToolByNameOrVerb(toolNameOrVerb) : null;
+  } catch (_) { def = null; }
+  if (!def || def._route !== 'content' || def._readOnly === true || def.name === 'fill_sheet') return null;
+  return def.name;
+}
+
+/**
+ * Run one content-script action. When its connection closes and the tab
+ * navigated after the action was sent, the navigation is the answer (see the
+ * section comment); every other response is returned as execute() gave it.
+ *
+ * @param {Object} ctx
+ * @param {string} ctx.toolName - MCP tool name or wire verb
+ * @param {number} ctx.tabId - the tab the action runs in
+ * @param {Function} ctx.execute - async () => response
+ * @param {Function} ctx.connectionClosed - () => true once the action was sent
+ *   and its connection closed before an answer
+ * @returns {Promise<Object>} the response, or a success that names the navigation
+ */
+async function runActionAcrossNavigation(ctx) {
+  const execute = ctx && ctx.execute;
+  if (typeof execute !== 'function') {
+    return { success: false, error: 'runActionAcrossNavigation requires execute callback' };
+  }
+  const tabId = Number.isFinite(ctx.tabId) ? ctx.tabId : null;
+  const toolName = _actionAnsweredByNavigation(ctx.toolName);
+  if (tabId === null || typeof ctx.connectionClosed !== 'function' || !toolName) {
+    return execute();
+  }
+  const watcher = watchTabCommits(tabId, { newDocumentsOnly: true });
+  try {
+    // Read before the action is sent. A click can start, and even commit, its
+    // navigation within a few milliseconds, so a read made alongside the send
+    // would already show the new page and hide the navigation.
+    const sentFrom = await _readTabDocument(tabId).then(
+      (doc) => (doc ? { ...doc, commits: watcher ? watcher.lastSeq() : 0 } : null),
+      () => null
+    );
+    const response = await execute();
+    if (ctx.connectionClosed() !== true) return response;
+    if (!response || typeof response !== 'object' || response.success === true || response.mayHaveExecuted !== true) {
+      return response;
+    }
+    try {
+      const tab = await _awaitActionNavigation(tabId, sentFrom, watcher, Date.now() + ACTION_NAVIGATION_WAIT_MS);
+      if (!tab) return response;
+      return sanitizeSingleTab(toolName, tab, { hadEffect: true, navigationTriggered: true });
+    } catch (_) {
+      return response;
+    }
+  } finally {
+    if (watcher) watcher.dispose();
+  }
+}
+
 const _mcp_dispatcher_exports = {
   dispatchMcpToolRoute,
   dispatchMcpMessageRoute,
@@ -4644,6 +4944,10 @@ const _mcp_dispatcher_exports = {
   handleAgentStatusRoute,
   // Phase 245: change_report harvest wrap-around + toggle accessors (test-only).
   wrapWithChangeReport,
+  // Actions answered by the navigation they started.
+  runActionAcrossNavigation,
+  watchTabCommits,
+  ACTION_NAVIGATION_WAIT_MS,
   _getChangeReportsEnabled,
   _setChangeReportsEnabledForTest,
   // Telemetry client-label extraction (regression guard against the
@@ -4685,6 +4989,9 @@ if (typeof globalThis !== 'undefined') {
   // the same SW global scope) so action-tool dispatch can opt into the
   // change_report wrap-around without a circular import.
   globalThis.wrapWithChangeReport = wrapWithChangeReport;
+  // The bridge hands content-script actions to this, so an action whose
+  // navigation closed the connection reports the page it opened.
+  globalThis.runActionAcrossNavigation = runActionAcrossNavigation;
   // Surface the connection-scoped client-label cache reset so the bridge
   // client can clear it on every fresh _ws.onopen (different MCP client
   // attaching on the same port must not inherit the prior client's label).

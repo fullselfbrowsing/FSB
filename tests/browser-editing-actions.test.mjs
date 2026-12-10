@@ -625,6 +625,71 @@ test('Enter/Tab consumption, empty rich text, and refused editor CDP preserve tr
     } finally { await close(); }
   });
 
+// The page's keyboard requests run through the shipped KeyboardEmulator, whose
+// debugger commands go to this page, so the keys Chrome delivers are the
+// emulator's own. Only a trusted Enter submits a plain form.
+test('a plain form submits on press_enter and on press_key Enter', { skip: !chrome }, async () => {
+  const { ws, close } = await openFixture('enter-forms.html');
+  const require = createRequire(import.meta.url);
+  const emulatorPath = require.resolve('../extension/utils/keyboard-emulator.js');
+  const previousChrome = globalThis.chrome;
+  globalThis.chrome = { debugger: {
+    async attach() {}, async detach() {},
+    sendCommand: (_target, method, params) => cdp(ws, method, params)
+  } };
+  delete require.cache[emulatorPath];
+  const emulator = new (require(emulatorPath).KeyboardEmulator)();
+  const onBinding = async event => {
+    const message = JSON.parse(event.data);
+    if (message.method !== 'Runtime.bindingCalled' || message.params.name !== '__fsbKeyboard') return;
+    const { id, request } = JSON.parse(message.params.payload);
+    const result = request.action === 'keyboardDebuggerAction' && request.method === 'pressKey'
+      ? await emulator.pressKey(1, request.key, request.modifiers || {})
+      : { success: false, error: 'unexpected request' };
+    await evaluate(ws, `__fsbKeyboardReply(${id}, ${JSON.stringify({ success: result.success, result, error: result.error })})`);
+  };
+  ws.addEventListener('message', onBinding);
+  try {
+    await cdp(ws, 'Runtime.addBinding', { name: '__fsbKeyboard' });
+    const results = await evaluate(ws, `(async () => {
+      const pending = new Map();
+      let next = 0;
+      window.__fsbKeyboardReply = (id, response) => { pending.get(id)(response); pending.delete(id); };
+      const bridge = { runtime: { sendMessage: request => new Promise(resolve => {
+        const id = ++next; pending.set(id, resolve); __fsbKeyboard(JSON.stringify({ id, request }));
+      }) } };
+      const settle = () => new Promise(resolve => setTimeout(resolve, 300));
+      const out = {};
+      window.chrome = Object.assign(window.chrome || {}, bridge);
+      out.pressEnter = await FSB.tools.pressEnter({ selector: '#enter-field' });
+      await settle();
+      document.getElementById('key-field').focus();
+      out.pressKey = await FSB.tools.keyPress({ key: 'Enter', useDebuggerAPI: true });
+      await settle();
+      // Without the debugger path, Enter is simulated and the form stays unsent.
+      window.chrome = Object.assign(window.chrome, { runtime: {} });
+      out.simulated = await FSB.tools.pressEnter({ selector: '#plain-field' });
+      await settle();
+      out.submits = { ...window.submits };
+      return out;
+    })()`);
+    assert.equal(results.pressEnter.success, true, JSON.stringify(results.pressEnter));
+    assert.equal(results.pressEnter.isInsideForm, true);
+    assert.equal(results.pressEnter.warning, undefined);
+    assert.equal(results.pressKey.success, true, JSON.stringify(results.pressKey));
+    assert.equal(results.pressKey.method, 'debuggerAPI');
+    assert.deepEqual(results.submits, { 'enter-form': 1, 'key-form': 1, 'plain-form': 0 });
+    assert.equal(results.simulated.success, false);
+    assert.equal(results.simulated.outcome, 'unknown');
+    assert.match(results.simulated.warning, /simulated key event/);
+  } finally {
+    ws.removeEventListener('message', onBinding);
+    globalThis.chrome = previousChrome;
+    delete require.cache[emulatorPath];
+    await close();
+  }
+});
+
 test('shadow clicks pass real readiness and post-click failures never invite another click',
   { skip: !chrome }, async () => {
     const { ws, close } = await openFixture('shadow-components.html');
