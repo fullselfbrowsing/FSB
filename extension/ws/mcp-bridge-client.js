@@ -2379,10 +2379,16 @@ class MCPBridgeClient {
       if (!dialogWatch) return routeAction();
       if (answersDialog) return dialogWatch.carryOut(tabId, toolDef.name, dialogStep);
       if (toolDef.name === 'close_tab') {
+        // The route closes the tab its params name. A legacy:* call resolves
+        // to the active tab but closes the one it names, so the dialog and the
+        // active-tab check are those of the tab closed. With none named the
+        // route refuses the call, and no dialog is answered.
+        const closeTabId = routeParams.tabId;
+        if (!Number.isFinite(closeTabId)) return routeAction();
         const refuse = typeof globalThis !== 'undefined' && typeof globalThis.closeTabRefusal === 'function'
-          ? async () => globalThis.closeTabRefusal(tabId, await chrome.tabs.get(tabId), routeParams)
+          ? async () => globalThis.closeTabRefusal(closeTabId, await chrome.tabs.get(closeTabId), routeParams)
           : null;
-        return dialogWatch.closing(tabId, routeAction, refuse);
+        return dialogWatch.closing(closeTabId, routeAction, refuse);
       }
       if (['navigate', 'refresh', 'go_back', 'go_forward'].includes(toolDef.name)) return routeAction();
       return dialogWatch.race(tabId, toolDef.name, routeAction);

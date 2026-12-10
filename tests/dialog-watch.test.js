@@ -1046,6 +1046,51 @@ test('close_tab on the active tab leaves "Leave site?" alone without allow_activ
   assert.deepEqual(b.calls.cdp[0].params, { accept: false }, 'Stay, then the close');
 });
 
+test('a side-panel or popup close_tab answers and checks the tab it closes, not the active one', async () => {
+  // agent-tab-resolver.js resolves a legacy:* call to the active tab, while
+  // the close route closes the tab the call names.
+  const b = makeBrowser();
+  const bridge = loadBridge(b);
+  bridge.context.resolveAgentTabOrError = async () => ({ tabId: 7, skipGate: true, ownershipToken: null });
+  const closed = [];
+  bridge.client._handleExecuteBackground = async (tab, payload, toolDef, routeParams) => {
+    closed.push(routeParams.tabId);
+    return { success: true, tool: 'close_tab', tabId: routeParams.tabId };
+  };
+  let activeTabId = 7;
+  b.chrome.tabs.get = async (id) => ({ id, url: CART, title: 'Cart - Shop', status: 'complete', active: id === activeTabId, windowId: 1 });
+
+  // The active tab asks "Leave site?"; a background tab is closed.
+  b.openDialog('beforeunload');
+  const background = await bridge.call('close_tab', { tabId: 9 });
+  assert.equal(background.success, true, JSON.stringify(background));
+  assert.deepEqual(closed, [9]);
+  assert.deepEqual(b.calls.cdp, [], 'nothing answers the active tab\'s dialog');
+  assert.notEqual(b.watch.current(7), null, 'its dialog is still open');
+
+  // The tab being closed asks "Leave site?", and Chrome brought it forward.
+  activeTabId = 9;
+  b.openDialog('beforeunload', '', { tabId: 9 });
+  const refused = await bridge.call('close_tab', { tabId: 9 });
+  assert.equal(refused.errorCode, 'active_tab_close_rejected');
+  assert.equal(refused.tabId, 9);
+  assert.deepEqual(closed, [9], 'the close route never runs');
+  assert.deepEqual(b.calls.cdp, [], 'nothing answers either dialog');
+
+  const allowed = await bridge.call('close_tab', { tabId: 9, allow_active: true });
+  assert.equal(allowed.success, true);
+  assert.deepEqual(closed, [9, 9]);
+  assert.deepEqual(b.calls.cdp, [{ tabId: 9, method: 'Page.handleJavaScriptDialog', params: { accept: false } }],
+    'Stay on the tab closed, then the close');
+
+  // With no tab named, the route refuses the call and no dialog is answered.
+  const unnamed = await bridge.call('close_tab', {});
+  assert.equal(unnamed.success, true, 'the stubbed route answers');
+  assert.deepEqual(closed, [9, 9, undefined]);
+  assert.equal(b.calls.cdp.length, 1, 'still only the one Stay');
+  assert.notEqual(b.watch.current(7), null, 'the active tab\'s dialog is still open');
+});
+
 test('navigate keeps the route\'s own answer when "Leave site?" holds it', async () => {
   const b = makeBrowser();
   const bridge = loadBridge(b);
