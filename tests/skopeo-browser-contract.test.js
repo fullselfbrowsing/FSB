@@ -11,10 +11,12 @@
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
 const crypto = require('node:crypto');
+const { EventEmitter, once } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const url = require('node:url');
+const testPageRanking = require('./helpers/skopeo-page-ranking-browser.js');
 
 const ROOT = path.resolve(__dirname, '..');
 // CI runs Node 20, which has no global WebSocket; the MCP package's ws
@@ -147,6 +149,7 @@ function fixtureHtml(scriptUrls) {
   const escapedRegistryUrl = escapedScriptUrl('registry');
   const escapedAdaptersUrl = escapedScriptUrl('adapters');
   const escapedHudSchemaUrl = escapedScriptUrl('hudSchema');
+  const escapedPatternsUrl = escapedScriptUrl('patterns');
   const escapedComposerUrl = escapedScriptUrl('composer');
   const escapedRenderersUrl = escapedScriptUrl('renderers');
   const escapedShellUrl = escapedScriptUrl('shell');
@@ -186,6 +189,7 @@ function fixtureHtml(scriptUrls) {
   <script src="${escapedRegistryUrl}"></script>
   <script src="${escapedAdaptersUrl}"></script>
   <script src="${escapedHudSchemaUrl}"></script>
+  <script src="${escapedPatternsUrl}"></script>
   <script src="${escapedComposerUrl}"></script>
   <script src="${escapedRenderersUrl}"></script>
   <script src="${escapedShellUrl}"></script>
@@ -1587,6 +1591,7 @@ function fixtureHtml(scriptUrls) {
         typeof FSBSkopeoAppContextResolver === 'object' &&
         typeof FSBSkopeoAnchorRegistry === 'object' &&
         typeof FSBSkopeoAdapterRegistry === 'object' &&
+        typeof FSBSkopeoPagePatterns === 'object' &&
         typeof FSBSkopeoAdaptiveComposer === 'object' &&
         typeof FSBSkopeoRendererRegistry === 'object' &&
         typeof FSBSkopeoShell === 'object' &&
@@ -1992,6 +1997,7 @@ function fixtureHtml(scriptUrls) {
           'skopeo-anchor-registry.js',
           'skopeo-adapter-registry.js',
           'skopeo-hud-schema.js',
+          'skopeo-page-patterns.js',
           'skopeo-adaptive-composer.js',
           'skopeo-renderer-registry.js',
           'skopeo-shell.js',
@@ -2119,6 +2125,7 @@ function openCdpClient(endpoint) {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(endpoint);
     const pending = new Map();
+    const events = new EventEmitter();
     let nextId = 1;
     let opened = false;
     const openingTimeout = setTimeout(() => reject(new Error('DevTools WebSocket open timed out')), 5000);
@@ -2135,6 +2142,10 @@ function openCdpClient(endpoint) {
       opened = true;
       clearTimeout(openingTimeout);
       resolve({
+        nextEvent(method, sessionId) {
+          return once(events, sessionId + ':' + method, { signal: AbortSignal.timeout(10000) })
+            .then(([params]) => params);
+        },
         command(method, params, sessionId) {
           const id = nextId++;
           const message = { id, method, params: params || {} };
@@ -2160,7 +2171,8 @@ function openCdpClient(endpoint) {
       } catch (_error) {
         return;
       }
-      if (!message.id || !pending.has(message.id)) return;
+      if (message.method) events.emit(message.sessionId + ':' + message.method, message.params);
+      if (!pending.has(message.id)) return;
       const waiter = pending.get(message.id);
       pending.delete(message.id);
       clearTimeout(waiter.timeout);
@@ -2326,7 +2338,7 @@ function prepareStorageSentinelExtension(tempRoot) {
   };
 }
 
-async function runLoadedExtensionStorageContract(resolution, tempRoot) {
+async function runDevToolsContracts(resolution, tempRoot) {
   const server = startLoopbackFixture(tempRoot);
   const profilePath = path.join(tempRoot, 'profile-storage-boundary');
   let chromeStderr = '';
@@ -2360,6 +2372,7 @@ async function runLoadedExtensionStorageContract(resolution, tempRoot) {
       () => chromeStderr
     );
     cdp = await openCdpClient(endpoint);
+    await testPageRanking(cdp);
     const loaded = await cdp.command('Extensions.loadUnpacked', { path: prepared.extensionRoot });
     assert.equal(loaded.id, prepared.extensionId,
       'DevTools loads the deterministic production extension identity');
@@ -2413,6 +2426,7 @@ async function runChromeContract() {
     registry: url.pathToFileURL(path.join(contentRoot, 'skopeo-anchor-registry.js')).href,
     adapters: url.pathToFileURL(path.join(contentRoot, 'skopeo-adapter-registry.js')).href,
     hudSchema: url.pathToFileURL(path.join(utilsRoot, 'skopeo-hud-schema.js')).href,
+    patterns: url.pathToFileURL(path.join(ROOT, 'extension/catalog/skopeo-page-patterns.js')).href,
     composer: url.pathToFileURL(path.join(contentRoot, 'skopeo-adaptive-composer.js')).href,
     renderers: url.pathToFileURL(path.join(contentRoot, 'skopeo-renderer-registry.js')).href,
     shell: url.pathToFileURL(path.join(contentRoot, 'skopeo-shell.js')).href,
@@ -2473,7 +2487,7 @@ async function runChromeContract() {
       if (!expectedDumpTimeout) assert.equal(run.status, 0, 'local Chrome exits successfully\n' + String(run.stderr || ''));
       return { stdout: String(run.stdout || ''), stderr: String(run.stderr || '') };
     }
-    const storageBoundary = await runLoadedExtensionStorageContract(resolution, tempRoot);
+    const storageBoundary = await runDevToolsContracts(resolution, tempRoot);
     const result = runAt(1024, 768, 'normal');
     result.storageBoundary = storageBoundary;
 
@@ -2820,6 +2834,7 @@ async function runChromeContract() {
       'skopeo-anchor-registry.js',
       'skopeo-adapter-registry.js',
       'skopeo-hud-schema.js',
+      'skopeo-page-patterns.js',
       'skopeo-adaptive-composer.js',
       'skopeo-renderer-registry.js',
       'skopeo-shell.js',

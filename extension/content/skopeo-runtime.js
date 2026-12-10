@@ -178,6 +178,7 @@
       projection: null,
       contextResolver: null,
       appContext: null,
+      matchingPageActions: [],
       adaptiveModel: null,
       selectedGroupId: null,
       selectedActionSlug: null,
@@ -1899,6 +1900,10 @@
       if (!context || context.status !== 'recognized' ||
           !window.FSBSkopeoAppContextResolver.validateResult(context)) return false;
       state.appContext = context;
+      const patterns = window.FSBSkopeoPagePatterns;
+      state.matchingPageActions = patterns
+        ? patterns.matchingActions(context.app.appStem, context.exactOrigin, rawUrl)
+        : [];
       state.selectedGroupId = null;
       state.selectedActionSlug = null;
       state.adaptiveResult = null;
@@ -1939,7 +1944,7 @@
           result: result || null,
           consequence: consequence || null,
           argumentCollection: argumentCollection || null
-        });
+        }, state.matchingPageActions);
       } catch (_error) {
         return false;
       }
@@ -2511,6 +2516,7 @@
       state.controller = null;
       state.contextResolver = null;
       state.appContext = null;
+      state.matchingPageActions = [];
       state.adaptiveModel = null;
       state.adaptiveResult = null;
       state.renderedAtoms = Object.freeze([]);

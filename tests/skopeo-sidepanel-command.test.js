@@ -34,6 +34,7 @@ const ADAPTIVE_INJECTION_FILES = Object.freeze([
   'content/skopeo-anchor-registry.js',
   'content/skopeo-adapter-registry.js',
   'utils/skopeo-hud-schema.js',
+  'catalog/skopeo-page-patterns.js',
   'content/skopeo-adaptive-composer.js',
   'content/skopeo-renderer-registry.js',
   'content/skopeo-shell.js',

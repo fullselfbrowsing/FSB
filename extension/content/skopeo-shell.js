@@ -375,7 +375,7 @@
     '  left: 50%;',
     '  width: 320px;',
     '  max-width: calc(100vw - 32px);',
-    '  max-height: calc(100dvh - 32px);',
+    '  max-height: calc(100dvh - 64px - 16px);',
     '  padding: 16px;',
     '  border: 1px solid rgba(255, 241, 232, 0.18);',
     '  border-radius: 12px;',

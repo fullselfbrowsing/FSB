@@ -680,7 +680,8 @@ function testExactCopyAndStyles() {
   assert.ok(/prefers-reduced-motion:[^)]+\)[\s\S]*animation-duration:\s*0ms/.test(source), 'reduced motion sets animation duration to zero');
   assert.ok(source.includes('@media (max-width: 479px)'), 'narrow viewport reflow starts below 480 CSS px');
   assert.ok(source.includes('max-width: calc(100vw - 32px)'), 'surfaces remain within zoomed viewport width');
-  assert.ok(source.includes('max-height: calc(100dvh - 32px)'), 'focused/gate surfaces reflow within viewport height');
+  // Long action lists must fit below the 64px top offset with the 16px bottom clearance.
+  assert.ok(source.includes('max-height: calc(100dvh - 64px - 16px)'), 'focused/gate surfaces fit inside their safe viewport');
   assert.ok(source.includes('flex-direction: column'), 'narrow gate actions stack vertically');
   assert.ok(source.includes('120ms'), 'entry/reposition timing is 120ms');
   assert.ok(/\.skopeo-semantic-anchor\s*\{[^}]*transition:\s*opacity 120ms ease-out;/s.test(source), 'fresh semantic mark entry is opacity-only');

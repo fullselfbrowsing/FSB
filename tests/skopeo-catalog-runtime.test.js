@@ -56,6 +56,7 @@ const EXPECTED_DYNAMIC_FILES = Object.freeze([
   'content/skopeo-anchor-registry.js',
   'content/skopeo-adapter-registry.js',
   'utils/skopeo-hud-schema.js',
+  'catalog/skopeo-page-patterns.js',
   'content/skopeo-adaptive-composer.js',
   'content/skopeo-renderer-registry.js',
   'content/skopeo-shell.js',
@@ -226,6 +227,52 @@ function assertIsolatedDynamicProjectionCoherence(background) {
   assert.equal(sandbox.FSBSkopeoAppContextResolver.validateResult(resolved), true,
     'the recognized isolated-world result passes the public resolver contract');
   sandbox.__FSB_SKOPEO_RUNTIME__.disposeForReplacement();
+}
+
+function assertFrozenPageRankings() {
+  // One row per frozen live page. Only capture-specific tracking values were replaced.
+  const pages = require('./fixtures/skopeo-catalog/page-ranking.json');
+  const patterns = require('../extension/catalog/skopeo-page-patterns.js');
+  const resolver = require('../extension/content/skopeo-app-context-resolver.js');
+  const adapters = require('../extension/content/skopeo-adapter-registry.js');
+  const composer = require('../extension/content/skopeo-adaptive-composer.js');
+  let matches = 0;
+  let misses = 0;
+  for (const [origin, rows] of Object.entries(pages)) {
+    const projection = projector.createProjection({ tabId: 1, generation: 1, url: origin }, profileIndex);
+    const page = resolver.createResolver({ generation: 1, projection, resolveAdapter: adapters.resolve });
+    const canonicalOrigin = 'https://' + projection.service;
+    if (canonicalOrigin !== origin) {
+      assert.equal(page.resolve({ url: canonicalOrigin }).reason, 'origin-mismatch',
+        'an alias projection only admits its own exact origin');
+    }
+    for (const [address, expected] of rows) {
+      const url = origin + address;
+      const context = page.resolve({ url, requestedLens: 'app-actions', adapterEvidence: [] });
+      assert.ok(resolver.validateResult(context), url);
+      const input = {
+        context, intent: { kind: 'open-actions', source: 'skopeo-control' },
+        selectedGroupId: null, selectedActionSlug: null, anomalyEvidence: null,
+        result: null, consequence: null, argumentCollection: null
+      };
+      const candidates = patterns.matchingActions(context.app.appStem, context.exactOrigin, url);
+      const model = composer.compose(input, candidates);
+      assert.ok(composer.validateRenderModel(model), url);
+      const first = model.readyGroups[0]?.rows[0]?.slug;
+      if (expected === null) {
+        assert.equal(candidates.includes(first), false, url);
+        assert.deepEqual(model.readyGroups, composer.compose(input).readyGroups, url);
+        misses++;
+      } else {
+        assert.ok(candidates.includes(expected), url);
+        assert.equal(first, expected, url);
+        assert.equal(model.readyGroups[0].rows[0].primary, true, url);
+        matches++;
+      }
+    }
+    page.dispose();
+  }
+  assert.deepEqual({ matches, misses }, { matches: 131, misses: 95 });
 }
 
 function assertCatalogProjectionClosure() {
@@ -1029,6 +1076,7 @@ async function main() {
   assertStaticAndOrderedContracts(background, runtime, manifest);
   assertIsolatedDynamicProjectionCoherence(background);
   assertCatalogProjectionClosure();
+  assertFrozenPageRankings();
   assertGenreFixtureEvidenceIsNotLiveApproval();
   assertReadyReadAndConsequenceChokepoints(background);
   assertAuthorityAndLateResultSourceContracts(background, runtime);

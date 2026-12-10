@@ -344,10 +344,11 @@
     return Object.freeze(normalized);
   }
 
-  function appFromProjection(projection) {
+  function appFromProjection(projection, pageHost) {
     return Object.freeze({
       appStem: projection.appStem,
-      service: projection.service,
+      // Content adapters bind to the admitted page host, which can be a catalog alias.
+      service: pageHost,
       displayName: projection.profile.displayName,
       pageNoun: projection.profile.pageNoun
     });
@@ -605,12 +606,12 @@
       if (!evidence) {
         return failure(STATUS.UNCERTAIN, generation, epoch, REASON.ADAPTER_EVIDENCE_INVALID);
       }
-      var app = appFromProjection(projection);
+      var app = appFromProjection(projection, currentUrl.hostname);
       var risk = riskFromGroups(projection.capabilityGroups);
       var closedInput = deepFreeze({
         generation: projection.generation,
         exactOrigin: projection.exactOrigin,
-        service: projection.service,
+        service: app.service,
         appStem: projection.appStem,
         profileId: projection.profileId,
         profileVersion: projection.profileVersion,

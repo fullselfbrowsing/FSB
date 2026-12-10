@@ -1773,11 +1773,50 @@ function runContractComposerContract(composer) {
   console.log('skopeo-adaptive-composer contract-view: PASS');
 }
 
+function testPagePatternRanking(composer) {
+  const { matchingActions } = require('../extension/catalog/skopeo-page-patterns.js');
+  const wikipedia = 'https://en.wikipedia.org';
+  const wiki = address => matchingActions('wikipedia', wikipedia, wikipedia + address);
+  assert.deepEqual(wiki('/wiki/MAIN_PAGE'), ['wikipedia.get_featured_content', 'wikipedia.get_article']);
+  assert.deepEqual(wiki('/w/index.php?title=FSB&action=history#diff=1'), ['wikipedia.get_revisions']);
+  assert.deepEqual(wiki('/w/index.php?' + 'x'.repeat(200) + '&diff=1'), []);
+  assert.deepEqual(wiki('/w/index.php#?diff=1'), []);
+  assert.deepEqual(matchingActions('wikipedia', wikipedia, 'https://other.example/wiki/Main_Page'), []);
+  assert.deepEqual(matchingActions('unsupported', wikipedia, wikipedia + '/wiki/Main_Page'), []);
+
+  const row = (slug, disposition = 't1-ready', effect = 'read') =>
+    capability(disposition, effect, slug.split('.')[1], { slug });
+  const context = contextFor('generic-app', { groups: [
+    { id: 'search', label: 'Search', capabilities: [row('wikipedia.search_articles')] },
+    { id: 'articles', label: 'Articles', capabilities: [
+      row('wikipedia.get_revisions'), row('wikipedia.get_featured_content', 'blocked'),
+      row('wikipedia.get_article'), row('wikipedia.edit_article', 't1-ready', 'write')
+    ] }
+  ] });
+  const input = inputFor(context, { intent: { kind: 'open-actions', source: 'skopeo-control' } });
+  const order = model => model.readyGroups.map(group => group.rows.map(action => action.slug));
+  const original = [['wikipedia.search_articles'], ['wikipedia.get_revisions', 'wikipedia.get_article'],
+    ['wikipedia.edit_article']];
+  const hints = wiki('/wiki/Main_Page');
+  const ranked = composer.compose(input, hints);
+  assert.deepEqual(order(ranked), [['wikipedia.get_article', 'wikipedia.get_revisions'], original[0], original[2]]);
+  assert.equal(ranked.readyGroups[0].rows[0].primary, true);
+  assert.equal(ranked.unavailableSummary.count, 1);
+  assert.deepEqual(order(composer.compose(input, ['wikipedia.edit_article'])), original);
+  assert.deepEqual(order(composer.compose(input, wiki('/unknown'))), original);
+
+  const selected = composer.compose({ ...input, selectedGroupId: 'search',
+    selectedActionSlug: 'wikipedia.search_articles' }, hints);
+  assert.deepEqual(selected.readyGroups.flatMap(group => group.rows).filter(row => row.primary)
+    .map(row => row.slug), ['wikipedia.search_articles']);
+}
+
 function runComposerContract(composer) {
   testExportsAndClosedModel(composer);
   testGenreSparseComposition(composer);
   testExplicitAttentionAndAnomaly(composer);
   testReadinessAndCopy(composer);
+  testPagePatternRanking(composer);
   testClosedValidationAndMutations(composer);
   testArgumentCollectionModel(composer);
   console.log('skopeo-adaptive-composer composer-only: PASS');

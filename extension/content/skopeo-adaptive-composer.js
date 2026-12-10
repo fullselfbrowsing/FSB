@@ -648,11 +648,25 @@
     return safeLabel;
   }
 
-  function normalizeGroups(context, selectedGroupId, selectedActionSlug) {
+  function promoteMatchingRead(readyGroups, matchingActions) {
+    for (var slug of matchingActions) {
+      for (var group of readyGroups) {
+        if (group.sideEffectClass !== 'read') break;
+        var index = group.rows.findIndex(function (row) { return row.slug === slug; });
+        if (index < 0) continue;
+        var row = group.rows.splice(index, 1)[0];
+        group.rows.unshift(row);
+        readyGroups.splice(readyGroups.indexOf(group), 1);
+        readyGroups.unshift(group);
+        return;
+      }
+    }
+  }
+
+  function normalizeGroups(context, selectedGroupId, selectedActionSlug, matchingActions) {
     var readyGroups = [];
     var unavailableRows = [];
     var selectedReady = null;
-    var firstReady = null;
     SIDE_EFFECTS.forEach(function (sideEffectClass) {
       context.capabilityGroups.forEach(function (sourceGroup) {
         var readyRows = [];
@@ -682,7 +696,6 @@
               primary: false,
               interactive: true
             };
-            if (!firstReady) firstReady = normalized;
             if (sourceGroup.id === selectedGroupId && row.slug === selectedActionSlug) selectedReady = normalized;
             readyRows.push(normalized);
           } else if (sideEffectClass === 'read') {
@@ -711,7 +724,8 @@
         }
       });
     });
-    var primary = selectedReady || firstReady;
+    promoteMatchingRead(readyGroups, matchingActions);
+    var primary = selectedReady || readyGroups[0]?.rows[0];
     if (primary) primary.primary = true;
     return {
       readyGroups: readyGroups,
@@ -885,7 +899,7 @@
     };
   }
 
-  function compose(input) {
+  function compose(input, matchingActions = []) {
     try {
       if (!hasExactKeys(input, INPUT_KEYS) || !validContext(input.context) || !validIntent(input.intent) ||
           !validResult(input.result) ||
@@ -896,7 +910,7 @@
 
       var context = input.context;
       var entity = stableEntity(context);
-      var normalized = normalizeGroups(context, input.selectedGroupId, input.selectedActionSlug);
+      var normalized = normalizeGroups(context, input.selectedGroupId, input.selectedActionSlug, matchingActions);
       var lens = lensModel(context, normalized.readyCount);
       var result = validResult(input.result) ? input.result : null;
       var copy = copyModel(context, lens, entity, result);
