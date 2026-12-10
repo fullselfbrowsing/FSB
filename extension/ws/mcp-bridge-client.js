@@ -2372,12 +2372,18 @@ class MCPBridgeClient {
     // A dialog is answered here, so the call is recorded and its visual
     // session ends like any other. An action ends as soon as it opens a
     // dialog, which the call after it has to answer; close_tab closes a tab
-    // whose page asks "Leave site?". The navigation routes report a dialog
-    // that holds them on their own, as a navigation that has not happened.
+    // whose page asks "Leave site?", unless its own active-tab check refuses
+    // the close first. The navigation routes report a dialog that holds them
+    // on their own, as a navigation that has not happened.
     const rawExecuteFn = async () => {
       if (!dialogWatch) return routeAction();
       if (answersDialog) return dialogWatch.carryOut(tabId, toolDef.name, dialogStep);
-      if (toolDef.name === 'close_tab') return dialogWatch.closing(tabId, routeAction);
+      if (toolDef.name === 'close_tab') {
+        const refuse = typeof globalThis !== 'undefined' && typeof globalThis.closeTabRefusal === 'function'
+          ? async () => globalThis.closeTabRefusal(tabId, await chrome.tabs.get(tabId), routeParams)
+          : null;
+        return dialogWatch.closing(tabId, routeAction, refuse);
+      }
       if (['navigate', 'refresh', 'go_back', 'go_forward'].includes(toolDef.name)) return routeAction();
       return dialogWatch.race(tabId, toolDef.name, routeAction);
     };

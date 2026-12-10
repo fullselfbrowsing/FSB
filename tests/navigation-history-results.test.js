@@ -12,7 +12,9 @@
 //     own Back or Forward runs, and history.back() / forward() in the page
 //     takes the step where Chrome refuses.
 //   - No entry on that side is navigation_unavailable, worded for the
-//     direction, with a recovery hint that names navigate.
+//     direction, with a recovery hint that names navigate. Without a session
+//     the page's Navigation API says so when it lists every entry; with
+//     cross-origin or frame entries it cannot, and the step is tried.
 //   - A step the tab never reports is a success with a note when the page
 //     answers, and PAGE_UNRESPONSIVE when it does not.
 //   - refresh waits for the reloaded document; none in time is
@@ -44,6 +46,10 @@ function makeBrowser({
   reportsSteps = true,
   reloadCommits = true,
   reloadCommitDelayMs = 0,
+  // What the page's Navigation API lists: every entry ('all', one origin),
+  // only the current one, its neighbours being cross-origin ('partial'), or
+  // nothing, the API being missing ('none').
+  navigationApi = 'all',
 } = {}) {
   const listeners = { committed: [], fragment: [], history: [] };
   const event = (key) => ({
@@ -61,6 +67,21 @@ function makeBrowser({
     state.index = next;
     if (reportsSteps) commit(entries[next]);
     return true;
+  };
+  // The page the in-page step runs in. history.back() and forward() do
+  // nothing past either end, as in Chrome.
+  const pageWindow = () => {
+    const page = { history: { length: entries.length, back() { move(-1); }, forward() { move(1); } } };
+    if (navigationApi === 'all') {
+      page.navigation = {
+        entries: () => entries.map((url) => ({ url })),
+        canGoBack: state.index > 0,
+        canGoForward: state.index < entries.length - 1,
+      };
+    } else if (navigationApi === 'partial') {
+      page.navigation = { entries: () => [{ url: entries[state.index] }], canGoBack: false, canGoForward: false };
+    }
+    return page;
   };
   const chrome = {
     webNavigation: {
@@ -112,9 +133,15 @@ function makeBrowser({
         calls.scripts.push({ name: func.name, args: args ? [...args] : [] });
         if (!scriptable) throw new Error('Cannot access contents of the page.');
         if (func.name === '_fsbHistoryStepInPage') {
-          const length = entries.length;
-          if (length > 1) move(args[0] < 0 ? -1 : 1);
-          return [{ result: length }];
+          // The real step, run against the page this fake keeps.
+          const previous = global.window;
+          global.window = pageWindow();
+          try {
+            return [{ result: func(...(args || [])) }];
+          } finally {
+            if (previous === undefined) delete global.window;
+            else global.window = previous;
+          }
         }
         if (func.name === '_fsbPageAnswersInPage') return [{ result: true }];
         return [{ result: null }];
@@ -211,11 +238,33 @@ test('without a session, where Chrome refuses, the page\'s own history takes the
   assert.deepEqual(b.calls.scripts, [{ name: '_fsbHistoryStepInPage', args: [-1] }]);
 });
 
+test('without a session, a page whose Navigation API cannot see every entry still takes the step', async () => {
+  // Cross-origin or frame entries: the API lists fewer entries than
+  // history.length, so history.length decides, as before.
+  for (const navigationApi of ['partial', 'none']) {
+    const b = use({ sessionReady: false, navigationApi });
+    const { result } = await run('go_back', b);
+    assert.equal(result.success, true, `${navigationApi}: ${JSON.stringify(result)}`);
+    assert.equal(result.url, B, `${navigationApi}: exactly one entry back`);
+  }
+
+  // The limit that leaves: at the first entry with neighbours the API cannot
+  // see, history.back() does nothing, and the result is the hedged note.
+  const edge = use({ sessionReady: false, navigationApi: 'partial', index: 0 });
+  const { value } = await withSkippedClock(() => run('go_back', edge));
+  assert.equal(value.result.success, true);
+  assert.match(value.result.note, /did not report a history change within 2 seconds/);
+});
+
 test('no earlier or later entry is navigation_unavailable, worded for the direction', async () => {
   for (const [tool, options, sentence] of [
     ['go_back', { index: 0 }, "There is no earlier page in this tab's history."],
     ['go_forward', { index: 2 }, "There is no later page in this tab's history."],
     ['go_back', { entries: [A], index: 0, sessionReady: false }, "There is no earlier page in this tab's history."],
+    // Without a session, at either end of a longer history: Chrome refuses,
+    // and the page's Navigation API, listing every entry, says there is none.
+    ['go_back', { index: 0, sessionReady: false }, "There is no earlier page in this tab's history."],
+    ['go_forward', { index: 2, sessionReady: false }, "There is no later page in this tab's history."],
   ]) {
     const b = use(options);
     const { result, listeners } = await run(tool, b);

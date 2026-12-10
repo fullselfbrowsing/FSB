@@ -13,7 +13,8 @@
  * of each tab. The MCP bridge uses it to refuse calls that would wait on the
  * page and to say why, and to answer the dialog when the agent asks with the
  * keyboard tools. FSB never answers a dialog on its own, except that close_tab
- * closes a tab whose page asks "Leave site?", since closing the tab leaves it.
+ * closes a tab whose page asks "Leave site?", since closing the tab leaves it
+ * (a close that close_tab refuses answers nothing).
  */
 (function initDialogWatch(root) {
   'use strict';
@@ -84,7 +85,11 @@
     if (method === 'Page.javascriptDialogOpening') {
       const type = params && TYPES.has(params.type) ? params.type : 'alert';
       const dialog = { type, message: clip(params && params.message), openedAt: Date.now() };
-      if (type === 'prompt') dialog.defaultPrompt = clip(params && params.defaultPrompt);
+      if (type === 'prompt') {
+        dialog.defaultPrompt = clip(params && params.defaultPrompt);
+        // Results show the shortened copy; the answer gives the page its own text.
+        dialog.rawDefaultPrompt = params && typeof params.defaultPrompt === 'string' ? params.defaultPrompt : '';
+      }
       open.set(tabId, dialog);
       closedUnanswered.delete(tabId);
       for (const listener of [...openListeners]) {
@@ -100,13 +105,20 @@
 
   // Sends Page.enable on a tab FSB holds a debugger session on. Best effort:
   // false when the command failed or did not answer in time.
+  //
+  // Page.enable does not answer while a dialog is open, so one kept from
+  // before this call has closed unseen: FSB detached on its own (which fires
+  // no onDetach), and its close came while no session listened. A dialog that
+  // opens while the command is on its way replaces the kept one and stays.
   async function enable(tabId) {
+    const kept = open.get(tabId);
     try {
       await send(tabId, 'Page.enable', {}, ENABLE_TIMEOUT_MS);
-      return true;
     } catch (_error) {
       return false;
     }
+    if (kept && open.get(tabId) === kept) gone(tabId);
+    return true;
   }
 
   function current(tabId) {
@@ -207,7 +219,7 @@
     if (command.accept && dialog.type === 'prompt') {
       command.promptText = typeof promptText === 'string'
         ? promptText
-        : (typeof dialog.promptText === 'string' ? dialog.promptText : dialog.defaultPrompt || '');
+        : (typeof dialog.promptText === 'string' ? dialog.promptText : dialog.rawDefaultPrompt || '');
     }
     try {
       await send(tabId, 'Page.handleJavaScriptDialog', command);
@@ -314,12 +326,25 @@
   // then asks for itself, and closing the tab leaves the page anyway, so that
   // one is answered with Leave. Chrome closes a tab with any other dialog by
   // itself.
-  async function closing(tabId, run) {
+  //
+  // refuse(), when given, is close_tab's own check (the active tab without
+  // allow_active), asked only while "Leave site?" is open: Chrome brings such
+  // a tab forward, and Stay would cancel the navigation for a close that is
+  // then refused. Its refusal is the answer, and the dialog stays open. A
+  // check that fails counts as none; the close route reports a tab that is gone.
+  async function closing(tabId, run, refuse) {
     const leave = (openedTabId, dialog) => {
       if (openedTabId === tabId && dialog.type === 'beforeunload') answer(tabId, { accept: true }).catch(() => {});
     };
     const asking = open.get(tabId);
-    if (asking && asking.type === 'beforeunload') await answer(tabId, { accept: false }).catch(() => {});
+    if (asking && asking.type === 'beforeunload') {
+      let refused = null;
+      if (typeof refuse === 'function') {
+        try { refused = await refuse(); } catch (_error) { refused = null; }
+      }
+      if (refused) return refused;
+      await answer(tabId, { accept: false }).catch(() => {});
+    }
     openListeners.add(leave);
     try {
       return await run();

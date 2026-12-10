@@ -1646,15 +1646,29 @@ function _stampAgentNavigation(tabId) {
   } catch (_e) { /* best-effort */ }
 }
 
-// Runs in the page: one step through the tab's own history. Returns
-// history.length, so the caller can tell a tab that has a single entry.
+// Runs in the page: one step through the tab's own history, when there is an
+// entry on that side. history.length counts the entries on both sides, so it
+// cannot tell the first or last entry by itself. The Navigation API lists
+// this frame's same-origin entries; when it lists every entry of the history,
+// its canGoBack and canGoForward are exact. With cross-origin or frame entries
+// it lists fewer, and a history of more than one entry takes the step as
+// before: history.back() at the first entry then does nothing, and the caller
+// reports a step the tab never confirmed.
+// Returns { length, stepped }.
 function _fsbHistoryStepInPage(step) {
   const length = window.history.length;
-  if (length > 1) {
+  let stepped = length > 1;
+  const nav = window.navigation;
+  if (nav && typeof nav.entries === 'function') {
+    try {
+      if (nav.entries().length === length) stepped = step < 0 ? nav.canGoBack === true : nav.canGoForward === true;
+    } catch (_) { /* history.length decides */ }
+  }
+  if (stepped) {
     if (step < 0) window.history.back();
     else window.history.forward();
   }
-  return length;
+  return { length, stepped };
 }
 
 function _fsbPageAnswersInPage() {
@@ -1696,12 +1710,12 @@ async function _stepThroughHistory(tool, tabId) {
     refusal = error;
   }
   _stampAgentNavigation(tabId);
-  const length = await _injectFn(tabId, _fsbHistoryStepInPage, [back ? -1 : 1]);
-  if (!Number.isFinite(length)) {
+  const inPage = await _injectFn(tabId, _fsbHistoryStepInPage, [back ? -1 : 1]);
+  if (!inPage || typeof inPage.stepped !== 'boolean') {
     const reason = refusal && refusal.message ? refusal.message : String(refusal);
     throw new Error(`Chrome could not go ${back ? 'back' : 'forward'} in this tab (${reason}), and the page's own history could not be reached.`);
   }
-  return length <= 1 ? { noEntry: true } : { moved: true };
+  return inPage.stepped ? { moved: true } : { noEntry: true };
 }
 
 async function handleNavigationHistoryRoute({ tool, params, client }) {
@@ -2239,11 +2253,13 @@ async function handleOpenTabRoute({ params }) {
     // is preserved byte-for-byte.
     const { tab, bindResult } = await createMcpControlledTab({ tool: 'open_tab', url: params.url || 'about:blank', active: params.active === true, agentId });
     if (bindResult?.success === false) return bindResult;
-    if (tab && Number.isFinite(tab.id)) await activateSidePanelAgentTab(agentId, tab.id);
+    const activated = !!(tab && Number.isFinite(tab.id)) && await activateSidePanelAgentTab(agentId, tab.id);
     const extra = (bindResult && bindResult.ownershipToken)
       ? { ownershipToken: bindResult.ownershipToken }
       : {};
-    return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', tab, { ...describeTabVisibility(tab), ...extra }), params);
+    // A side-panel agent's tab is brought to the front once it exists; say so.
+    const visibility = describeTabVisibility(activated ? { ...tab, active: true } : tab);
+    return attachOpenTabChangeReport(sanitizeSingleTab('open_tab', tab, { ...visibility, ...extra }), params);
   } catch (error) {
     return createMcpRouteError('open_tab', 'browser', MCP_ROUTE_RECOVERY_HINT, { error: error.message || String(error) });
   }
@@ -2350,6 +2366,18 @@ async function handleSwitchTabRoute({ params }) {
   }
 }
 
+// close_tab leaves the active tab alone unless the call says allow_active:true.
+// The refusal, or null when the close may go ahead. The bridge asks the same
+// before it answers a "Leave site?" dialog for the close (utils/dialog-watch.js).
+function closeTabRefusal(tabId, tab, params) {
+  if (!(tab && tab.active === true) || (params && params.allow_active === true)) return null;
+  return createMcpRouteError('close_tab', 'browser', 'Pass allow_active:true only if you intentionally want to close the active tab.', {
+    errorCode: 'active_tab_close_rejected',
+    tabId,
+    error: 'close_tab refused to close the active tab without allow_active:true'
+  });
+}
+
 async function handleCloseTabRoute({ params }) {
   const tabId = params && Number.isFinite(params.tabId) ? params.tabId : null;
   if (!Number.isFinite(tabId)) {
@@ -2359,13 +2387,8 @@ async function handleCloseTabRoute({ params }) {
   try {
     getChromeTabsApi();
     const tab = await chrome.tabs.get(tabId);
-    if (tab && tab.active === true && params.allow_active !== true) {
-      return createMcpRouteError('close_tab', 'browser', 'Pass allow_active:true only if you intentionally want to close the active tab.', {
-        errorCode: 'active_tab_close_rejected',
-        tabId,
-        error: 'close_tab refused to close the active tab without allow_active:true'
-      });
-    }
+    const refused = closeTabRefusal(tabId, tab, params);
+    if (refused) return refused;
 
     await chrome.tabs.remove(tabId);
     if (typeof globalThis !== 'undefined'
@@ -5091,6 +5114,7 @@ const _mcp_dispatcher_exports = {
   wrapWithChangeReport,
   // Actions answered by the navigation they started.
   runActionAcrossNavigation,
+  closeTabRefusal,
   watchTabCommits,
   ACTION_NAVIGATION_WAIT_MS,
   _getChangeReportsEnabled,
@@ -5141,6 +5165,9 @@ if (typeof globalThis !== 'undefined') {
   // The bridge hands content-script actions to this, so an action whose
   // navigation closed the connection reports the page it opened.
   globalThis.runActionAcrossNavigation = runActionAcrossNavigation;
+  // The bridge asks close_tab's active-tab check before it answers a
+  // "Leave site?" dialog for the close.
+  globalThis.closeTabRefusal = closeTabRefusal;
   // Surface the connection-scoped client-label cache reset so the bridge
   // client can clear it on every fresh _ws.onopen (different MCP client
   // attaching on the same port must not inherit the prior client's label).

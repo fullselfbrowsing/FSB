@@ -182,6 +182,32 @@ test('enable turns the Page domain on, and gives up after a second', async () =>
   assert.ok(elapsed >= 900 && elapsed < 2500, `gave up after about a second (${elapsed} ms)`);
 });
 
+test('a dialog kept from before a session is dropped once Page.enable answers', async () => {
+  // FSB's own detach fires no onDetach, so a dialog that closed while FSB held
+  // no session is still kept. Page.enable answers only while no dialog is open.
+  const b = makeBrowser();
+  b.openDialog('alert', 'Saved.');
+  b.watch.refusal(7, 'click');
+  assert.equal(await b.watch.enable(7), true);
+  assert.equal(b.watch.current(7), null, 'the kept dialog is dropped');
+  assert.deepEqual(b.watch.stepFor(7, 'press_key', { key: 'Escape' }), { alreadyClosed: { type: 'alert', message: 'Saved.' } },
+    'the agent told about it presses nothing on the page');
+
+  // One that opens while Page.enable is on its way is kept.
+  let during = null;
+  const opening = makeBrowser({ cdp: async () => { during(); return {}; } });
+  during = () => opening.openDialog('confirm', 'Delete?');
+  opening.openDialog('alert', 'Old.');
+  assert.equal(await opening.watch.enable(7), true);
+  assert.deepEqual(opening.watch.current(7), { type: 'confirm', message: 'Delete?' });
+
+  // Page.enable that does not answer leaves the dialog where it is.
+  const held = makeBrowser({ cdp: () => new Promise(() => {}) });
+  held.openDialog('alert', 'Still here.');
+  assert.equal(await held.watch.enable(7), false);
+  assert.deepEqual(held.watch.current(7), { type: 'alert', message: 'Still here.' });
+});
+
 test('a call on a tab with an open dialog is refused at once, with how to answer it', () => {
   const { watch, openDialog } = makeBrowser();
   assert.equal(watch.refusal(7, 'click'), null, 'nothing to refuse');
@@ -292,6 +318,20 @@ test('a prompt takes the text insert_text gave it, and no result shows that text
   // The text went nowhere when the prompt had closed.
   const late = await b.watch.carryOut(7, 'insert_text', { promptText: 'Ada' });
   assert.deepEqual(late, { success: true, tool: 'insert_text', tabId: 7, note: 'The prompt had already closed, so the text went nowhere.' });
+});
+
+test('a prompt accepted without a reply gets its default exactly as the page gave it', async () => {
+  // Results show a shortened copy of the default; the page must get it whole,
+  // its spacing, line breaks and length included, as Enter in its field gives.
+  const b = makeBrowser();
+  const whole = `Quarterly  report.pdf\nsecond line ${'x'.repeat(260)}`;
+  b.openDialog('prompt', 'Rename?', { defaultPrompt: whole });
+  const shown = b.watch.current(7).defaultPrompt;
+  assert.equal(shown.length, 200, 'results show a shortened copy');
+  assert.ok(shown.startsWith('Quarterly report.pdf second line ') && shown.endsWith('…'));
+  const accepted = await b.watch.carryOut(7, 'press_key', { answer: { accept: true } });
+  assert.deepEqual(b.calls.cdp, [{ tabId: 7, method: 'Page.handleJavaScriptDialog', params: { accept: true, promptText: whole } }]);
+  assert.equal(accepted.dialog.defaultPrompt, shown, 'the result keeps the shortened copy');
 });
 
 test('an answered "Leave site?" says where the page went', async () => {
@@ -478,6 +518,45 @@ test('close_tab closes a tab whose page asks "Leave site?", and lets Chrome clos
   assert.deepEqual(order, ['close']);
 });
 
+test('close_tab leaves "Leave site?" alone when the close would be refused', async () => {
+  // Chrome brings a tab forward for "Leave site?", and close_tab refuses the
+  // active tab without allow_active. Stay would cancel the navigation for a
+  // close that never happens.
+  const b = makeBrowser();
+  const refusal = { success: false, errorCode: 'active_tab_close_rejected' };
+  b.openDialog('beforeunload');
+  let ran = false;
+  const refused = await b.watch.closing(7, async () => { ran = true; return { success: true }; }, async () => refusal);
+  assert.equal(refused, refusal);
+  assert.equal(ran, false, 'the close does not run');
+  assert.deepEqual(b.calls.cdp, [], 'nothing answers the dialog');
+  assert.deepEqual(b.watch.current(7), { type: 'beforeunload', message: '' }, 'the dialog is still open');
+
+  // A close that may go ahead: Stay, then the close.
+  const order = [];
+  const sendCommand = b.chrome.debugger.sendCommand;
+  b.chrome.debugger.sendCommand = async (target, method, params) => {
+    order.push(`${method}:${params && params.accept}`);
+    return sendCommand(target, method, params);
+  };
+  await b.watch.closing(7, async () => { order.push('close'); return { success: true }; }, async () => null);
+  assert.deepEqual(order, ['Page.handleJavaScriptDialog:false', 'close']);
+
+  // A check that fails counts as none: the close route reports a tab that is gone.
+  order.length = 0;
+  b.openDialog('beforeunload');
+  await b.watch.closing(7, async () => { order.push('close'); return { success: true }; }, async () => { throw new Error('No tab with id: 7'); });
+  assert.deepEqual(order, ['Page.handleJavaScriptDialog:false', 'close']);
+
+  // With no "Leave site?" open the check is never asked.
+  order.length = 0;
+  let asked = false;
+  b.openDialog('alert', 'Saved.');
+  await b.watch.closing(7, async () => { order.push('close'); return { success: true }; }, async () => { asked = true; return refusal; });
+  assert.equal(asked, false);
+  assert.deepEqual(order, ['close']);
+});
+
 test('a navigation a dialog holds is reported as one that has not happened', () => {
   const { watch } = makeBrowser();
   const leave = { type: 'beforeunload', message: '' };
@@ -513,7 +592,7 @@ test('every listener hears each dialog, even after one throws', () => {
 // ---------------------------------------------------------------------------
 // Part 2: the Page domain is on before any dialog can open
 
-function sessionContext(sendCommand) {
+function sessionContext(sendCommand, { fastInit = false } = {}) {
   const events = [];
   const context = {
     setTimeout, clearTimeout, console,
@@ -534,7 +613,10 @@ function sessionContext(sendCommand) {
   };
   vm.createContext(context);
   vm.runInContext(read('extension/utils/cdp-lease.js'), context);
-  vm.runInContext(read('extension/utils/debugger-sessions.js'), context);
+  // fastInit cuts the two-second Runtime.enable deadline to 20 ms, as
+  // hung-page-recovery.test.js does.
+  const sessionsSource = read('extension/utils/debugger-sessions.js');
+  vm.runInContext(fastInit ? sessionsSource.replace('2000);', '20);') : sessionsSource, context);
   vm.runInContext(read('extension/utils/dialog-watch.js'), context);
   return { context, events, sessions: context.FsbDebuggerSessions };
 }
@@ -555,6 +637,38 @@ test('a tab whose page already shows a dialog is still held', async () => {
   assert.equal(sessions.isReady(11), true);
   assert.ok(Date.now() - started < 2500, 'waited about a second at most');
   assert.equal(events.filter(([method]) => method === 'detach').length, 0);
+});
+
+test('a dialog that closed while FSB held no session stops nothing once the tab is held again', async () => {
+  const { context, sessions } = sessionContext();
+  const watch = context.FsbDialogWatch;
+  await sessions.retain(11);
+  context.chrome.debugger.onEvent.emit({ tabId: 11 }, 'Page.javascriptDialogOpening', { type: 'alert', message: 'Saved.' });
+  watch.refusal(11, 'click');
+  // FSB detaches on its own (the agent's ownership ended). Chrome fires no
+  // onDetach for that, and the dialog may still be open, so it is kept.
+  await sessions.detach({ tabId: 11 }, true);
+  assert.deepEqual(plain(watch.current(11)), { type: 'alert', message: 'Saved.' });
+  // The user answered it meanwhile. Holding the tab again finds the page answering.
+  await sessions.retain(11);
+  assert.equal(watch.current(11), null);
+  assert.equal(watch.stepFor(11, 'read_page', {}), null, 'read_page is no longer refused');
+});
+
+test('a dialog still open when FSB holds the tab again stays', async () => {
+  // While a dialog is open Runtime.enable does not answer, so retain gives up
+  // and detaches; the dialog is kept and calls on the tab stay refused.
+  let blocked = false;
+  const { context, sessions } = sessionContext(
+    (method) => (blocked && method === 'Runtime.enable' ? new Promise(() => {}) : {}), { fastInit: true });
+  const watch = context.FsbDialogWatch;
+  await sessions.retain(11);
+  context.chrome.debugger.onEvent.emit({ tabId: 11 }, 'Page.javascriptDialogOpening', { type: 'alert', message: 'Saved.' });
+  blocked = true;
+  await sessions.detach({ tabId: 11 }, true);
+  await assert.rejects(sessions.retain(11), /timed out/);
+  assert.deepEqual(plain(watch.current(11)), { type: 'alert', message: 'Saved.' });
+  assert.equal(watch.stepFor(11, 'read_page', {}).refusal.errorCode, 'DIALOG_OPEN');
 });
 
 // ---------------------------------------------------------------------------
@@ -666,6 +780,33 @@ test('refresh and go_back held by "Leave site?" come back at once', async () => 
   }
 });
 
+test('close_tab refuses the active tab without allow_active, by one check the bridge shares', async () => {
+  const refused = dispatcher.closeTabRefusal(7, { id: 7, active: true }, {});
+  assert.deepEqual(refused, {
+    success: false,
+    errorCode: 'active_tab_close_rejected',
+    tool: 'close_tab',
+    routeFamily: 'browser',
+    recoveryHint: 'Pass allow_active:true only if you intentionally want to close the active tab.',
+    error: 'close_tab refused to close the active tab without allow_active:true',
+    tabId: 7,
+  });
+  assert.equal(dispatcher.closeTabRefusal(7, { id: 7, active: true }, { allow_active: true }), null);
+  assert.equal(dispatcher.closeTabRefusal(7, { id: 7, active: false }, {}), null);
+  assert.equal(dispatcher.closeTabRefusal(7, null, {}), null);
+
+  // The route uses the same check.
+  const b = makeBrowser();
+  const removed = [];
+  b.chrome.tabs.get = async (id) => ({ id, url: CART, title: 'Cart - Shop', status: 'complete', active: true, windowId: 1 });
+  b.chrome.tabs.remove = async (id) => { removed.push(id); };
+  assert.deepEqual(await toolRoutes.close_tab.handler({ params: { tabId: 7 } }), refused);
+  assert.deepEqual(removed, []);
+  const closed = await toolRoutes.close_tab.handler({ params: { tabId: 7, allow_active: true } });
+  assert.equal(closed.success, true);
+  assert.deepEqual(removed, [7]);
+});
+
 test('a screenshot, a page snapshot or a capability call on a blocked tab is refused', async () => {
   const b = makeBrowser();
   let reached = 0;
@@ -735,6 +876,7 @@ function loadBridge(b) {
     isEmptyChangeReport: av.isEmptyChangeReport,
     wrapWithChangeReport: dispatcher.wrapWithChangeReport,
     runActionAcrossNavigation: dispatcher.runActionAcrossNavigation,
+    closeTabRefusal: dispatcher.closeTabRefusal,
     // The same watch the dispatcher reads.
     FsbDialogWatch: b.watch,
     automationLogger: { logComm() {}, logRecovery() {}, logNavigation() {}, logTiming() {}, debug() {} },
@@ -882,6 +1024,26 @@ test('close_tab cancels the navigation "Leave site?" asks about before it closes
   assert.equal(payload.success, true);
   assert.deepEqual(order, ['Page.handleJavaScriptDialog', 'close_tab']);
   assert.deepEqual(b.calls.cdp[0].params, { accept: false }, 'Stay');
+});
+
+test('close_tab on the active tab leaves "Leave site?" alone without allow_active', async () => {
+  // Chrome brought the tab forward for the dialog; the guard refuses the
+  // close, and the dialog and the navigation it asks about stay as they were.
+  const b = makeBrowser();
+  const bridge = loadBridge(b);
+  b.chrome.tabs.get = async (id) => ({ id, url: CART, title: 'Cart - Shop', status: 'complete', active: true, windowId: 1 });
+  b.openDialog('beforeunload');
+  const refused = await bridge.call('close_tab', {});
+  assert.equal(refused.success, false);
+  assert.equal(refused.errorCode, 'active_tab_close_rejected');
+  assert.deepEqual(b.calls.cdp, [], 'nothing answers the dialog');
+  assert.deepEqual(bridge.background, [], 'the close route never runs');
+  assert.notEqual(b.watch.current(7), null, 'the dialog is still open');
+
+  const closed = await bridge.call('close_tab', { allow_active: true });
+  assert.equal(closed.success, true);
+  assert.deepEqual(bridge.background, ['close_tab']);
+  assert.deepEqual(b.calls.cdp[0].params, { accept: false }, 'Stay, then the close');
 });
 
 test('navigate keeps the route\'s own answer when "Leave site?" holds it', async () => {

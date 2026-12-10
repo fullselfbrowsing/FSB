@@ -122,6 +122,18 @@ async function run() {
     check(result.foreground === true && !('note' in result), 'foreground true, no note');
   }
 
+  console.log('\n--- a side-panel agent\'s tab, brought to the front after it opens, says so ---');
+  {
+    // activateSidePanelAgentTab selects the tab once it exists; the result
+    // reports the tab as it then is, not as chrome.tabs.create returned it.
+    const result = await openTab({ url: 'https://example.com/', agentId: 'legacy:sidepanel' }, false);
+    check(result && result.success === true, 'open_tab succeeds for a side-panel agent');
+    check(calls.create.length === 1 && calls.create[0].active === false, 'the tab opens in the background');
+    check(calls.update.some((call) => call.props.active === true), 'then it is brought to the front');
+    check(result.foreground === true, `foreground is true (got ${JSON.stringify(result.foreground)})`);
+    check(!('note' in result), 'no note that the page is hidden');
+  }
+
   console.log('\n--- a blank tab reports about:blank ---');
   {
     const result = await openTab({}, true);
