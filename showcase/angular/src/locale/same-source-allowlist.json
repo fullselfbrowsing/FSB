@@ -2223,11 +2223,6 @@
         "id": "SHOWCASE_STATS_FSB_VIEW_TOKENS",
         "sourceSha256": "a039dfb9628b53ddaebcfe8ef0793e3fdf19867601295f00d192acef59050869",
         "reason": "established Portuguese technical loanword for model tokens"
-      },
-      {
-        "id": "stats.metric.tokensLifetime",
-        "sourceSha256": "c51e455b41df6c017327e16001dd064b8b6733faeaa69b23d9bd79c8079237d5",
-        "reason": "Portuguese technical loanword for model tokens"
       }
     ],
     "id": [
