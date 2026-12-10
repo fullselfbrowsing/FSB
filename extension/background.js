@@ -34,6 +34,7 @@ importScripts('ai/tool-definitions.js');
 importScripts('utils/cdp-lease.js');
 importScripts('utils/visibility-lease.js');
 importScripts('utils/debugger-sessions.js');
+importScripts('utils/dialog-watch.js');
 importScripts('utils/screenshot-capture.js');
 importScripts('utils/mcp-visual-session.js');
 importScripts('utils/mcp-visual-session-lifecycle.js');

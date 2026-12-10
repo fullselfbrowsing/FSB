@@ -57,6 +57,9 @@
       if (!state || sessions.get(tabId) !== state) throw new Error('Debugger detached during session initialization');
       state.ready = true;
       root.automationLogger?.debug('Controlled tab debugger established', { tabId });
+      // Chrome reports a JavaScript dialog only to a session whose Page domain
+      // was on before the dialog opened (dialog-watch.js). Best effort.
+      await root.FsbDialogWatch?.enable(tabId);
       // From here the page renders as a visible one, wherever its tab is.
       // Taken before the caller navigates, so the destination page never
       // sees a hidden document.

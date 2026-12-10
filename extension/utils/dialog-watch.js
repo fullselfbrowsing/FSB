@@ -1,0 +1,370 @@
+/**
+ * JavaScript dialogs in FSB-controlled tabs.
+ *
+ * alert(), confirm(), prompt() and the "Leave site?" dialog of a beforeunload
+ * handler block their page. Until the dialog is answered, the page's scripts,
+ * FSB's content script and every debugger command that needs the renderer
+ * wait. In a tab FSB controls, Chrome waits for the answer even while the tab
+ * is in the background; it brings the tab forward only for "Leave site?".
+ *
+ * Chrome reports a dialog to FSB's debugger session only when the session's
+ * Page domain was enabled before the dialog opened, so debugger-sessions.js
+ * calls enable() as soon as it holds a tab. This module keeps the open dialog
+ * of each tab. The MCP bridge uses it to refuse calls that would wait on the
+ * page and to say why, and to answer the dialog when the agent asks with the
+ * keyboard tools. FSB never answers a dialog on its own, except that close_tab
+ * closes a tab whose page asks "Leave site?", since closing the tab leaves it.
+ */
+(function initDialogWatch(root) {
+  'use strict';
+
+  const TYPES = new Set(['alert', 'confirm', 'prompt', 'beforeunload']);
+  const TEXT_LIMIT = 200;
+  const COMMAND_TIMEOUT_MS = 2000;
+  // Page.enable answers at once unless a dialog is already open.
+  const ENABLE_TIMEOUT_MS = 1000;
+
+  const open = new Map();
+  // A dialog FSB told an agent about that closed without FSB answering it:
+  // the user answered it, or its page went away. When the agent's next call
+  // on the tab answers a dialog, it presses nothing on the page.
+  const closedUnanswered = new Map();
+  const openListeners = new Set();
+
+  // Listeners get (tabId, dialog) for each dialog that opens; the shape
+  // chrome events have, so the navigation waits can listen() to it.
+  const onOpened = Object.freeze({
+    addListener(listener) { if (typeof listener === 'function') openListeners.add(listener); },
+    removeListener(listener) { openListeners.delete(listener); },
+    hasListener(listener) { return openListeners.has(listener); }
+  });
+
+  function clip(text) {
+    const value = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : '';
+    return value.length > TEXT_LIMIT ? `${value.slice(0, TEXT_LIMIT - 1)}…` : value;
+  }
+
+  // What a result says about a dialog: never the page URL, nor a prompt answer.
+  function describe(dialog) {
+    const shown = { type: dialog.type, message: dialog.message };
+    if (dialog.type === 'prompt') shown.defaultPrompt = dialog.defaultPrompt;
+    return shown;
+  }
+
+  function send(tabId, method, params, timeoutMs = COMMAND_TIMEOUT_MS) {
+    let timer;
+    return Promise.race([
+      root.chrome.debugger.sendCommand({ tabId }, method, params || {}),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`${method} timed out`)), timeoutMs); })
+    ]).finally(() => clearTimeout(timer));
+  }
+
+  function forget(tabId) {
+    open.delete(tabId);
+    closedUnanswered.delete(tabId);
+  }
+
+  // The dialog went away without FSB answering it.
+  function gone(tabId) {
+    const dialog = open.get(tabId);
+    open.delete(tabId);
+    if (dialog && dialog.reported && !dialog.answering) closedUnanswered.set(tabId, describe(dialog));
+  }
+
+  // The open dialog of a tab, marked as one an agent has been told about.
+  function told(tabId) {
+    const dialog = open.get(tabId);
+    if (dialog) dialog.reported = true;
+    return dialog;
+  }
+
+  function handleEvent(source, method, params) {
+    const tabId = source && source.tabId;
+    if (!Number.isFinite(tabId)) return;
+    if (method === 'Page.javascriptDialogOpening') {
+      const type = params && TYPES.has(params.type) ? params.type : 'alert';
+      const dialog = { type, message: clip(params && params.message), openedAt: Date.now() };
+      if (type === 'prompt') dialog.defaultPrompt = clip(params && params.defaultPrompt);
+      open.set(tabId, dialog);
+      closedUnanswered.delete(tabId);
+      for (const listener of [...openListeners]) {
+        try { listener(tabId, describe(dialog)); } catch (_error) { /* one listener never stops the rest */ }
+      }
+    } else if (method === 'Page.javascriptDialogClosed' || method === 'Inspector.targetCrashed') {
+      gone(tabId);
+    } else if (method === 'Page.frameNavigated' && params && params.frame && !params.frame.parentId) {
+      // A new document in the main frame: the old one's dialog went with it.
+      gone(tabId);
+    }
+  }
+
+  // Sends Page.enable on a tab FSB holds a debugger session on. Best effort:
+  // false when the command failed or did not answer in time.
+  async function enable(tabId) {
+    try {
+      await send(tabId, 'Page.enable', {}, ENABLE_TIMEOUT_MS);
+      return true;
+    } catch (_error) {
+      return false;
+    }
+  }
+
+  function current(tabId) {
+    const dialog = open.get(tabId);
+    return dialog ? describe(dialog) : null;
+  }
+
+  function named(dialog) {
+    const text = dialog.message ? ` ("${dialog.message}")` : '';
+    switch (dialog.type) {
+      case 'beforeunload': return 'A "Leave site?" dialog';
+      case 'confirm': return `A JavaScript confirm dialog${text}`;
+      case 'prompt': return `A JavaScript prompt${text}`;
+      default: return `A JavaScript alert${text}`;
+    }
+  }
+
+  function howToAnswer(dialog) {
+    switch (dialog.type) {
+      case 'beforeunload':
+        return 'press_key Enter leaves the page, losing changes it did not save, and press_key Escape stays on it.';
+      case 'confirm':
+        return 'press_key Enter accepts it (OK), and press_key Escape dismisses it (Cancel).';
+      case 'prompt':
+        return 'insert_text sets the reply, press_key Enter accepts the prompt, and press_key Escape dismisses it.';
+      default:
+        return 'press_key Enter or press_key Escape closes it.';
+    }
+  }
+
+  // Also the check of a call that reaches the page: after one, a dialog that
+  // closed earlier no longer stops an answer.
+  function refusal(tabId, tool, reason) {
+    const dialog = told(tabId);
+    if (!dialog) {
+      closedUnanswered.delete(tabId);
+      return null;
+    }
+    const blocked = reason || `${tool} cannot run until it is answered`;
+    return {
+      success: false,
+      errorCode: 'DIALOG_OPEN',
+      tool,
+      tabId,
+      dialog: describe(dialog),
+      error: `${named(dialog)} is open on this tab, and its page waits for the answer, so ${blocked}.`,
+      recoveryHint: `Answer it first: ${howToAnswer(dialog)} close_tab closes the tab instead.`
+    };
+  }
+
+  // What a keyboard call says to a dialog: 'accept', 'dismiss', or null for
+  // another key or a key with a modifier.
+  function keyAnswer(tool, p) {
+    if (tool === 'press_enter') return 'accept';
+    if (tool !== 'press_key') return null;
+    const key = typeof p.key === 'string' ? p.key.trim().toLowerCase() : '';
+    // The MCP server sends ctrl, shift and alt as ctrlKey, shiftKey and altKey.
+    if (['ctrl', 'shift', 'alt', 'meta'].some((name) => p[`${name}Key`] === true || p[name] === true)) return null;
+    if (key === 'enter' || key === 'return') return 'accept';
+    if (key === 'escape' || key === 'esc') return 'dismiss';
+    return null;
+  }
+
+  // What a call may do on a tab with an open dialog: null when none is open;
+  // otherwise { refusal }, { answer: { accept } }, { promptText } or { close }.
+  // { alreadyClosed } is an answer to a dialog that closed without FSB.
+  // open_tab and switch_tab never ask: they leave the page alone.
+  function stepFor(tabId, tool, params) {
+    const dialog = open.get(tabId);
+    const p = params || {};
+    if (!dialog) {
+      const closed = closedUnanswered.get(tabId);
+      closedUnanswered.delete(tabId);
+      const answers = closed && (keyAnswer(tool, p) || (tool === 'insert_text' && closed.type === 'prompt'));
+      return answers ? { alreadyClosed: closed } : null;
+    }
+    if (tool === 'close_tab') return { close: true };
+    if (tool === 'press_enter' || tool === 'press_key') {
+      const said = keyAnswer(tool, p);
+      if (said) return { answer: { accept: said === 'accept' } };
+      return { refusal: refusal(tabId, tool, 'only press_key Enter or press_key Escape, without modifiers, reaches it') };
+    }
+    if (tool === 'insert_text') {
+      if (dialog.type === 'prompt') return { promptText: typeof p.text === 'string' ? p.text : String(p.text ?? '') };
+      return { refusal: refusal(tabId, tool, 'insert_text cannot type into the page, and only a prompt takes text') };
+    }
+    return { refusal: refusal(tabId, tool) };
+  }
+
+  // Page.handleJavaScriptDialog. A prompt accepted without text of its own is
+  // answered with the text it showed, as Enter in its field would.
+  async function answer(tabId, { accept, promptText } = {}) {
+    const dialog = open.get(tabId);
+    if (!dialog) return { answered: false };
+    const command = { accept: accept === true };
+    // Its close event is FSB's own answer.
+    dialog.answering = true;
+    if (command.accept && dialog.type === 'prompt') {
+      command.promptText = typeof promptText === 'string'
+        ? promptText
+        : (typeof dialog.promptText === 'string' ? dialog.promptText : dialog.defaultPrompt || '');
+    }
+    try {
+      await send(tabId, 'Page.handleJavaScriptDialog', command);
+    } catch (error) {
+      // "No dialog is showing": it was answered or closed meanwhile.
+      if (/no dialog is showing/i.test(error && error.message)) {
+        forget(tabId);
+        return { answered: false, dialog: describe(dialog), closedMeanwhile: true };
+      }
+      dialog.answering = false;
+      throw error;
+    }
+    if (open.get(tabId) === dialog) forget(tabId);
+    return { answered: true, dialog: describe(dialog), accepted: command.accept };
+  }
+
+  // Carries out a step from stepFor that answers the dialog or keeps a
+  // prompt's text. Never touches the page otherwise.
+  async function carryOut(tabId, tool, step) {
+    if (step && step.alreadyClosed) {
+      return {
+        success: true,
+        tool,
+        tabId,
+        dialog: step.alreadyClosed,
+        note: 'The dialog had already closed, so nothing was pressed. Read the page before acting on it.'
+      };
+    }
+    if (step && typeof step.promptText === 'string') {
+      const dialog = open.get(tabId);
+      if (!dialog) return { success: true, tool, tabId, note: 'The prompt had already closed, so the text went nowhere.' };
+      dialog.promptText = step.promptText;
+      return {
+        success: true,
+        tool,
+        tabId,
+        dialog: describe(dialog),
+        note: 'The prompt takes this text when press_key Enter accepts it.'
+      };
+    }
+    const accept = !!(step && step.answer && step.answer.accept);
+    let outcome;
+    try {
+      outcome = await answer(tabId, { accept });
+    } catch (error) {
+      const failed = refusal(tabId, tool, `FSB could not answer it (${error && error.message ? error.message : String(error)})`);
+      return failed || { success: false, errorCode: 'DIALOG_OPEN', tool, tabId, error: 'FSB could not answer the dialog.' };
+    }
+    if (!outcome.answered) {
+      return {
+        success: true,
+        tool,
+        tabId,
+        ...(outcome.dialog ? { dialog: outcome.dialog } : {}),
+        note: 'The dialog had already closed, so nothing was pressed. Read the page before acting on it.'
+      };
+    }
+    const shown = { ...outcome.dialog, answer: outcome.accepted ? 'accepted' : 'dismissed' };
+    const result = { success: true, tool, tabId, dialog: shown };
+    if (outcome.dialog.type === 'beforeunload') {
+      result.note = outcome.accepted
+        ? 'The page is leaving. Read it, or call list_tabs, to see where the tab is now.'
+        : 'The page stays, and the navigation that asked was cancelled.';
+    }
+    return result;
+  }
+
+  // Runs an action, and ends it when a dialog opens on its tab: the action
+  // cannot finish until the dialog is answered, and the call that answers it
+  // would wait behind this one. The action's own answer, which comes after
+  // the dialog closes, is dropped.
+  async function race(tabId, tool, run) {
+    // One that opened after the call was checked: the action would wait.
+    if (open.has(tabId)) return refusal(tabId, tool);
+    let listener;
+    const opened = new Promise((resolve) => {
+      listener = (openedTabId, dialog) => { if (openedTabId === tabId) resolve(dialog); };
+      openListeners.add(listener);
+    });
+    const running = Promise.resolve().then(run);
+    try {
+      const winner = await Promise.race([
+        running.then((result) => ({ result })),
+        opened.then((dialog) => ({ dialog }))
+      ]);
+      if (!winner.dialog) return winner.result;
+      running.catch(() => { /* answered after the dialog closed; nobody waits for it */ });
+      const dialog = told(tabId) || winner.dialog;
+      return {
+        success: true,
+        tool,
+        tabId,
+        dialog: describe(dialog),
+        note: `${named(dialog)} opened during ${tool}, and the page waits for the answer before anything else runs there. ${howToAnswer(dialog)}`
+      };
+    } finally {
+      openListeners.delete(listener);
+    }
+  }
+
+  // close_tab: Chrome does not close a tab while "Leave site?" is open on it.
+  // One already open asks about a navigation, and a tab closed while that
+  // navigation commits stays open, so it is answered with Stay. The close
+  // then asks for itself, and closing the tab leaves the page anyway, so that
+  // one is answered with Leave. Chrome closes a tab with any other dialog by
+  // itself.
+  async function closing(tabId, run) {
+    const leave = (openedTabId, dialog) => {
+      if (openedTabId === tabId && dialog.type === 'beforeunload') answer(tabId, { accept: true }).catch(() => {});
+    };
+    const asking = open.get(tabId);
+    if (asking && asking.type === 'beforeunload') await answer(tabId, { accept: false }).catch(() => {});
+    openListeners.add(leave);
+    try {
+      return await run();
+    } finally {
+      openListeners.delete(leave);
+    }
+  }
+
+  // A navigation FSB started that a dialog stopped, usually "Leave site?".
+  function blockedNavigation(tool, tabId, dialog) {
+    const held = told(tabId);
+    const shown = dialog && TYPES.has(dialog.type) ? dialog : (held || { type: 'alert', message: '' });
+    const action = tool === 'refresh' ? 'reload' : 'navigation';
+    const lead = shown.type === 'beforeunload'
+      ? `The page asks "Leave site?" before it ${tool === 'refresh' ? 'reloads' : 'leaves'}, and the ${action} waits for the answer.`
+      : `${named(shown)} opened during ${tool}, and the ${action} waits until it is answered.`;
+    return {
+      success: false,
+      errorCode: 'DIALOG_OPEN',
+      tool,
+      tabId,
+      dialog: describe(shown),
+      error: lead,
+      recoveryHint: `Answer it first: ${howToAnswer(shown)}`
+    };
+  }
+
+  root.chrome?.debugger?.onEvent?.addListener(handleEvent);
+  root.chrome?.debugger?.onDetach?.addListener((source) => { if (source) forget(source.tabId); });
+  root.chrome?.tabs?.onRemoved?.addListener((tabId) => forget(tabId));
+
+  const api = {
+    enable,
+    current,
+    refusal,
+    stepFor,
+    answer,
+    carryOut,
+    race,
+    closing,
+    blockedNavigation,
+    onOpened,
+    handleEvent,
+    forget
+  };
+  root.FsbDialogWatch = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : self);
