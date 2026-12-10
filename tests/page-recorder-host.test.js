@@ -111,7 +111,8 @@ let clock = 1_800_000_000_000;
 
 function setup(options) {
   const opts = options || {};
-  store._setBackendForTests(store._createMemoryBackend());
+  const backend = store._createMemoryBackend();
+  store._setBackendForTests(backend);
   store._resetLimitsForTests();
   host._test.reset();
   const chrome = makeChrome();
@@ -137,7 +138,7 @@ function setup(options) {
     logger: () => ({ loadSession: async () => null })
   });
   host.init();
-  return { chrome, legacy, existing };
+  return { chrome, legacy, existing, backend };
 }
 
 async function connect(chrome, tabId, documentId, hello) {
@@ -834,6 +835,40 @@ test('secrets FSB filled into a tab never reach its recording', async () => {
     const markers = await store.readMarkers(start.recordingId);
     assert.ok(!JSON.stringify(markers).includes(PASSWORD), 'markers are scrubbed too');
     assert.ok(markers.some((m) => m.kind === 'progress' && m.data.label === 'Typed [hidden]'));
+  } finally {
+    host._test.setDeps({ secrets: () => null });
+  }
+});
+
+// A snapshot this long is stored in parts (utils/page-recording-store.js), so
+// the scrub must have run before the store cuts and hashes it.
+test('a secret inside a snapshot stored in parts is hidden, and the batch is still acknowledged', async () => {
+  const PASSWORD = 'Sup3r-Secret-Passw0rd!';
+  const { chrome, backend } = setup();
+  const registry = secretRegistry();
+  host._test.setDeps({ secrets: () => registry });
+  try {
+    const { port, start } = await startTrack(chrome, { driver: 'mcp', tabId: 7, agentId: 'A', recordingRunId: 'R-vault-parts', actionId: 'c1', tool: 'fill_credential' });
+    registry.note(7, [PASSWORD]);
+    const filler = '<ul>' + Array.from({ length: 500 }, (_, i) => '<li>Item ' + i + '</li>').join('') + '</ul>';
+    const html = '<form><input name="pw" value="' + PASSWORD + '"><p>Signed in with ' + PASSWORD + '</p></form>' + filler;
+    assert.ok(html.length >= 8192, 'an 8 KiB snapshot');
+    const events = [{ t: clock, type: 'ext:dom-snapshot', payload: { html, nodeIds: ['1', '2'], streamSessionId: 'stream_1', snapshotId: 2 } }];
+    const bytes = JSON.stringify(events).length;
+    await port.send({
+      type: 'batch', seq: 1, recordingId: start.recordingId, bytes,
+      chunks: [{ trackId: 'ignored', segment: 99, seq: 1, t0: clock, t1: clock, keyframe: true, bytes, events }]
+    });
+    for (let i = 0; i < 100 && !port.received.some((m) => m.type === 'ack' && m.seq === 1); i++) await tick(5);
+    assert.ok(port.received.some((m) => m.type === 'ack' && m.seq === 1), 'the batch is acknowledged');
+    const parts = Array.from(backend._state.parts.values());
+    assert.ok(parts.length > 0, 'the snapshot went to the parts store');
+    assert.ok(!JSON.stringify(parts).includes(PASSWORD), 'no part holds the secret');
+    const chunks = await store.readTrackChunks(start.recordingId, 'primary');
+    const snapshot = chunks[1].events[0].payload;
+    assert.ok(!snapshot.html.includes(PASSWORD), 'the read-back snapshot does not hold it either');
+    assert.ok(snapshot.html.includes('[hidden]') && snapshot.html.endsWith(filler));
+    assert.ok(!JSON.stringify(chunks).includes(PASSWORD));
   } finally {
     host._test.setDeps({ secrets: () => null });
   }

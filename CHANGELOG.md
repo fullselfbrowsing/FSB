@@ -12,6 +12,10 @@ The extension, showcase, skill, documentation, and store metadata align at `1.0.
 
 - **Agents keep working in background tabs.** Chrome stops drawing a tab that is not in front, so its page left content out, waited out readiness checks, timed out screenshots, and dropped native clicks and keystrokes. FSB now asks Chrome to keep drawing each tab an agent works in, without bringing it forward, so readiness checks, screenshots and native input behave as they do in a front tab. A tab rests again 3 minutes after the agent's last action and comes back on the next one. **Keep agent tabs working in the background** in Advanced Settings turns this off; it is on by default, with copy in all ten extension languages.
 
+### Changed
+
+- **Page recordings store repeated HTML and CSS once.** The long strings in a recording's snapshots, such as the page markup and the stylesheets every keyframe repeats, are cut into pieces kept in a new `parts` store, each piece once per recording, so a recording of a page that changes little between keyframes takes a fraction of the space. A recording's Size, its cap and the storage budget all count what is stored. Recordings made earlier play as they are. The page recordings database moves to version 3, which older builds cannot open.
+
 ### Fixed
 
 - **Hidden tabs no longer hang actions.** Readiness checks, scrolling and the screenshot settle no longer wait for frames a hidden tab never draws. When an element cannot render because the whole tab is hidden (the setting is off, or Chrome cannot draw the tab), the action fails with the typed `TAB_HIDDEN` code and the advice to bring the tab forward with `switch_tab`, instead of a generic visibility failure.
