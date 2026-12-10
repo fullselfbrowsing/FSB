@@ -27,7 +27,8 @@
  * The MCP icon uses the same corner cut on the version-free FSB artwork, and the Claude plugin's
  * listing icon is a copy of it (design-system decision 0033). Like the toolbar icons it is cut
  * in place, so a re-exported square version-free icon dropped at MCP_ICON only needs this
- * script run over it again.
+ * script run over it again. The plugin README's header (README_HEADER) is that icon shrunk onto
+ * a wide transparent canvas, rebuilt from it here too.
  *
  * No dependencies: PNG decoding and encoding use node:zlib and a CRC table, and the output
  * holds only IHDR, IDAT and IEND, so editor metadata in a re-exported file is dropped.
@@ -43,6 +44,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const RADIUS_128 = 30;
 export const SOURCES = ['extension/assets/icon16.png', 'extension/assets/icon48.png', 'extension/assets/icon128.png'];
 export const MCP_ICON = 'mcp/assets/fsb-mcp-icon.png';
+// The plugin README allows Markdown images only, which cannot be sized, so its header is the
+// MCP icon shrunk by an integer factor and centred on a wide transparent canvas. A README
+// column of about 840 px shows the icon about 130 px across, at roughly 2x for sharp screens.
+export const README_HEADER = 'plugins/claude/assets/readme-header.png';
+export const README_HEADER_LAYOUT = { width: 1600, height: 300, icon: 250 };
 // Copy -> source. These ship the same icon from other folders.
 export const COPIES = {
   'extension/assets/onboarding/icon48.png': 'extension/assets/icon48.png',
@@ -255,6 +261,41 @@ export function invertLuma(bytes) {
   return encodePng({ width: image.width, height: image.height, rgba });
 }
 
+/**
+ * PNG bytes of a square icon -> README_HEADER_LAYOUT's canvas with the icon shrunk to
+ * `icon` px (area average over premultiplied alpha, so the cut edge keeps no dark fringe)
+ * and centred. Integer arithmetic only, so every Node writes the same pixels.
+ */
+export function readmeHeader(bytes, layout = README_HEADER_LAYOUT) {
+  const image = decodePng(bytes);
+  const factor = image.width / layout.icon;
+  const left = (layout.width - layout.icon) / 2;
+  const top = (layout.height - layout.icon) / 2;
+  if (image.width !== image.height || !Number.isInteger(factor) || !Number.isInteger(left) || !Number.isInteger(top)) {
+    throw new Error(`cannot shrink a ${image.width}x${image.height} icon to ${layout.icon} px on ${layout.width}x${layout.height}`);
+  }
+  const rgba = new Uint8Array(layout.width * layout.height * 4);
+  const area = factor * factor;
+  for (let y = 0; y < layout.icon; y++) {
+    for (let x = 0; x < layout.icon; x++) {
+      let alpha = 0;
+      const colour = [0, 0, 0];
+      for (let sy = 0; sy < factor; sy++) {
+        for (let sx = 0; sx < factor; sx++) {
+          const i = ((y * factor + sy) * image.width + (x * factor + sx)) * 4;
+          const a = image.rgba[i + 3];
+          alpha += a;
+          for (let c = 0; c < 3; c++) colour[c] += image.rgba[i + c] * a;
+        }
+      }
+      const at = ((top + y) * layout.width + (left + x)) * 4;
+      for (let c = 0; c < 3; c++) rgba[at + c] = alpha ? Math.round(colour[c] / alpha) : 0;
+      rgba[at + 3] = Math.round(alpha / area);
+    }
+  }
+  return encodePng({ width: layout.width, height: layout.height, rgba });
+}
+
 function main() {
   const check = process.argv.includes('--check');
   const stale = [];
@@ -293,6 +334,7 @@ function main() {
   for (const source of [...SOURCES, MCP_ICON]) round(source);
   for (const [copy, source] of Object.entries(COPIES)) write(copy, rounded[source], true);
   for (const [light, source] of Object.entries(LIGHT)) write(light, invertLuma(rounded[source]));
+  write(README_HEADER, readmeHeader(rounded[MCP_ICON]));
   if (check) {
     if (stale.length) {
       console.error(`out of date: ${stale.join(', ')}\nrun node scripts/build-icon-corners.mjs`);

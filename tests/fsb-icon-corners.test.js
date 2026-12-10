@@ -85,6 +85,8 @@ async function main() {
   for (const [copy, source] of Object.entries(corners.COPIES)) {
     check(`${copy} is byte-identical to ${source}`, Buffer.compare(bytes(copy), bytes(source)) === 0, fix);
   }
+  check(`${corners.README_HEADER} is the MCP icon shrunk onto the README canvas`,
+    corners.samePng(bytes(corners.README_HEADER), corners.readmeHeader(mcpIcon)), fix);
 
   console.log('\n4. The toolbar animation uses the same corners');
   const icon = read('extension/utils/action-icon.js');
