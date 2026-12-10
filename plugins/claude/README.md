@@ -1,6 +1,14 @@
+<div align="center">
+
+![Full Self Browsing logo](assets/readme-header.png)
+
 # Full Self Browsing for Claude
 
-![Full Self Browsing logo](assets/logo.png)
+[![FSB: Full Self Browsing](https://img.shields.io/badge/FSB-Full_Self_Browsing-000000?style=for-the-badge)](https://full-selfbrowsing.com) [![Install from the Chrome Web Store](https://img.shields.io/badge/Web_Store-Install-0078D4?style=for-the-badge)](https://chromewebstore.google.com/detail/badgafnfchcihdfnjneklogedcdkmjfk) [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-Plugin-D97757?style=for-the-badge&logo=claude&logoColor=white)](#install) [![fsb-mcp-server on npm](https://img.shields.io/badge/MCP_server-npm-CB3837?style=for-the-badge&logo=npm&logoColor=white)](https://www.npmjs.com/package/fsb-mcp-server) [![MIT license](https://img.shields.io/badge/license-MIT-F5C518?style=for-the-badge)](LICENSE)
+
+[![FSB stars on GitHub](https://img.shields.io/github/stars/fullselfbrowsing/FSB?style=flat-square&logo=github&label=Stars)](https://github.com/fullselfbrowsing/FSB) [![FSB issues on GitHub](https://img.shields.io/github/issues/fullselfbrowsing/FSB?style=flat-square&logo=github&label=Issues)](https://github.com/fullselfbrowsing/FSB/issues)
+
+</div>
 
 Full Self Browsing (FSB) lets Claude read and operate websites in your own Chrome, Edge or Brave browser, with the sessions you are already signed in to. Claude can open tabs, read pages, fill forms, click, scroll, take screenshots and use site capabilities, while you watch every action in the browser.
 
