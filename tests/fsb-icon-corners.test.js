@@ -14,7 +14,8 @@
  *      painting black under the artwork, which is only lossless if the corners were black.
  *   3. Copies must match their source files. The MCP icon uses the corner cut on the
  *      version-free FSB artwork, and the registry and the Claude plugin listing use identical
- *      copies (design-system decision 0033).
+ *      copies (design-system decision 0033). The listing copy sits at
+ *      plugins/claude/.claude-plugin/icon.png, the one place the plugin directory reads it.
  *   4. extension/utils/action-icon.js draws every animated frame over these files and cuts it
  *      with their alpha, so its CORNER_RATIO must equal the script's radius, and the cut must
  *      still be there.
@@ -82,6 +83,11 @@ async function main() {
     `corner alpha ${mcpImage.rgba[3]}; ${fix}`);
   check('the MCP icon: only black under the cut corners', corners.cornerInk(mcpIcon) <= corners.MAX_CORNER_LUMA,
     `brightness ${corners.cornerInk(mcpIcon)}`);
+  // The plugin directory reads the listing icon only from .claude-plugin/icon.png (its
+  // ICON_PLACED_ELSEWHERE finding), so the copy must live there.
+  check('the Claude plugin listing icon is the MCP icon copied to plugins/claude/.claude-plugin/icon.png',
+    corners.COPIES['plugins/claude/.claude-plugin/icon.png'] === corners.MCP_ICON,
+    'COPIES in scripts/build-icon-corners.mjs must map plugins/claude/.claude-plugin/icon.png to MCP_ICON');
   for (const [copy, source] of Object.entries(corners.COPIES)) {
     check(`${copy} is byte-identical to ${source}`, Buffer.compare(bytes(copy), bytes(source)) === 0, fix);
   }
